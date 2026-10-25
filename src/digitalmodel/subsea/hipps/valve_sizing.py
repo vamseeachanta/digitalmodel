@@ -10,6 +10,12 @@ https://www.emerson.com/is/content/emerson/es/final-control/isolation-valves/doc
 (liquid equations and example rechecked 2026-10-18, pp. 113–115).
 The liquid worked arithmetic is in section 5.8.4.
 
+The attached-fittings choking relation in section 5.8.2 is also given in
+Emerson, Control Valve Sourcebook — Oil & Gas (2013), chapter 3, p. 3-5
+(flow equation on p. 3-3), available at
+https://www.emerson.com/is/content/emerson/en/final-control/pressure-management/jt-valves/documents/guide-control-valve-sourcebook-oil-gas-fisher-en-135836.pdf
+(both public sources rechecked 2026-10-25).
+
 The handbook describes the ISA-75.01 / IEC 60534-2-1 sizing method. This
 module does not certify standards compliance. Unit constants N1/N6, adjusted
 piping/recovery factors, gas choking ratio and fluid properties are required
