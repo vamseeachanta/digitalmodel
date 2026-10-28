@@ -335,6 +335,15 @@ docs/reports/*
 !/docs/reports/modules/vesselseakeeping/index.html
 !/docs/reports/modules/vesselseakeeping/changes.json
 !/docs/reports/modules/vesselseakeeping/manifest.json
+
+# Reproducible scalar capping-stack report; retain only these deliverables.
+!/docs/reports/modules/capping_stack/
+/docs/reports/modules/capping_stack/*
+!/docs/reports/modules/capping_stack/index.html
+!/docs/reports/modules/capping_stack/changes.json
+!/docs/reports/modules/capping_stack/results.json
+!/docs/reports/modules/capping_stack/manifest.json
+!/docs/reports/modules/capping_stack/README.md
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -662,4 +671,5 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/
 /scripts/reports/*
 !/scripts/reports/build_vessel_seakeeping_module_report.py
+!/scripts/reports/build_capping_stack_module_report.py
 !/docs/reports/
