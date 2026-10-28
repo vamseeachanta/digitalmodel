@@ -86,3 +86,9 @@ store instead. The shared workspace provides an implementation example at `${ACE
 ## Operational runbooks
 
 - [Detached commands over SSH](runbooks/ssh-detached-launch.md): explicit stream redirection, Linux session separation and completion checks.
+
+## Module analyses
+
+- [Parachute module analysis](reports/modules/parachute/index.html): existing
+  methods, synthetic drag and elastic cantilever arithmetic, independent checks
+  and explicit `NOT_EVALUATED` qualification limits.
