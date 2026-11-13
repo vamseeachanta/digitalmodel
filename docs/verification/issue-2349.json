@@ -1,0 +1,52 @@
+{
+  "issue": 2349,
+  "verified_on": "2026-11-13",
+  "base_commit": "2d862ad27d605f767ef4bb4d7b68917cc524a5d0",
+  "implementation_commit": "d17b94e348b9facde9e214c42a4583a746aeb550",
+  "implementation_pr": 2452,
+  "disposition": "Implementation and all ten approved renderer regressions already exist on main. This commit records verification only.",
+  "plan_review": {
+    "all_issue_comments_read": true,
+    "latest_comment_date": "2026-11-13",
+    "latest_comment_conclusion": "Already delivered by merged #2452.",
+    "patterns": "Singular failure/cell and whitespace runs are validated; IGNORECASE, finditer, every occurrence and planned totals are retained.",
+    "status_mapping": [
+      "installation_seastate_report.py:127 emits FAILED on evidence verification failure.",
+      "installation_partial_report.py:34 defaults uncaptured cases to MISSING.",
+      "installation_partial_report.py:307 counts each case status using Counter."
+    ]
+  },
+  "tests": {
+    "module": "test_installation_report_layout.py",
+    "selection": "not solver",
+    "red": {
+      "method": "Before the green run, extract _COVERAGE_CLAIMS and _coverage_status_errors by AST from the implementation commit's parent and execute those definitions in the current layout module in memory. Run the eight unchanged renderer rejection regressions. No tracked source or test file is changed.",
+      "failed_as_expected": 8,
+      "deselected": 57,
+      "errors": 0,
+      "reason": "Each stale singular or whitespace claim fails with DID NOT RAISE ValueError.",
+      "exit_code": 1,
+      "solver_import_attempts": 0
+    },
+    "green": {
+      "method": "A fresh process tests the unmodified main implementation, including all ten planned regressions and all existing renderer-layout tests.",
+      "passed": 65,
+      "failed": 0,
+      "errors": 0,
+      "skipped": 0,
+      "exit_code": 0,
+      "solver_import_attempts": 0
+    },
+    "isolation": "A temporary virtual environment and writable temporary MPLCONFIGDIR were used. An import finder raises RuntimeError before loading OrcFxAPI; neither run attempted that import.",
+    "initial_environment_errors": "Missing SQLAlchemy and incompatible newly resolved SciPy/NumPy versions were resolved by installing dependencies and selecting compatible versions. No warning filter, test, gate or threshold was changed."
+  },
+  "closeout": {
+    "status": "BLOCKED",
+    "reason": "The tests-workflows gate includes the unmarked test_native_named_override_preserves_connections in test_installation_hydrodynamic_sensitivity.py:117-120. It calls pytest.importorskip('OrcFxAPI') and api.Model(threadCount=1). The required not-solver marker selection does not exclude it. The complete gate was not launched because importing OrcFxAPI or running a licensed solver is forbidden for this job.",
+    "gate_criteria_waived": false,
+    "production_or_test_modules_changed": false,
+    "new_tests_added": false,
+    "new_implementation_claimed": false,
+    "commands_refused": []
+  }
+}
