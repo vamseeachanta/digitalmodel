@@ -323,7 +323,8 @@ class RiserTensioner(BaseModel):
         radius: Plan radius of the vessel points about the riser top (m).
         vessel_z: Height of the vessel points in vessel axes (m).
         start_angle: Plan angle of the first unit in vessel axes (deg).
-        arc_length: Riser attachment arc length from End A (m).
+        arc_length: Riser attachment arc length from End A (m); 0 or a
+            section boundary, so that it is a node.
     """
 
     name: str = Field(..., min_length=1, description="Link name prefix")
@@ -493,9 +494,20 @@ class Riser(BaseModel):
 
     @model_validator(mode="after")
     def validate_tensioners(self) -> "Riser":
-        """Tensioners support the free End A of a defined line; names unique."""
+        """Tensioners support the free End A of a defined line at a node.
+
+        Emitted link names (explicit links and ``<name>_<i>`` per tensioner
+        unit) must be unique, compared case-insensitively.
+
+        OrcaFlex connects a child of a line at the node nearest the given arc
+        length (Orcina help, Object connections). The tensioner prestress is
+        computed at ``arc_length`` itself, so it is accepted only at End A or
+        a section boundary, which are nodes whatever the segmentation.
+        """
         lines = {line.name: line for line in self.lines}
-        names = [t.name for t in self.tensioners] + [link.name for link in self.links]
+        names = [link.name for link in self.links] + [
+            f"{t.name}_{i}" for t in self.tensioners for i in range(1, t.count + 1)
+        ]
         for tensioner in self.tensioners:
             line = lines.get(tensioner.line)
             if line is None:
@@ -511,6 +523,21 @@ class Riser(BaseModel):
                 raise ValueError(
                     f"Tensioner '{tensioner.name}' arc_length beyond line '{line.name}'"
                 )
-        if len(names) != len(set(names)):
-            raise ValueError(f"Duplicate link or tensioner names: {names}")
+            nodes = [0.0]
+            for section in line.sections:
+                nodes.append(nodes[-1] + section.length)
+            if not any(abs(tensioner.arc_length - node) <= 1e-6 for node in nodes):
+                raise ValueError(
+                    f"Tensioner '{tensioner.name}': arc_length {tensioner.arc_length} m is "
+                    f"not at a guaranteed node of line '{line.name}'. OrcaFlex attaches "
+                    f"at the nearest node, so the prestress would not be the target. "
+                    f"Use End A (0) or a section boundary {nodes[:-1]} m, or split a "
+                    f"section at the attachment."
+                )
+        folded = [name.casefold() for name in names]
+        duplicates = sorted({n for n, f in zip(names, folded) if folded.count(f) > 1})
+        if duplicates:
+            raise ValueError(
+                f"Duplicate link or tensioner link names (case-insensitive): {duplicates}"
+            )
         return self

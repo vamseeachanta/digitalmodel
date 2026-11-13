@@ -99,9 +99,13 @@ class RiserLinksBuilder(BaseBuilder):
 
         if riser_link.link_type == LinkType.SPRING_DAMPER:
             # Native spring/damper data (public example "H03 Floating and stowed lines"):
-            # a linear spring uses UnstretchedLength and Stiffness (kN/m).
+            # a linear spring uses UnstretchedLength and Stiffness (kN/m). No
+            # damping is a linear damper with constant 0, as in that example;
+            # LinearDamper No selects a nonlinear velocity-tension table
+            # (Orcina help, Links: Data), which is not emitted here.
             link_def["LinearSpring"] = "Yes"
-            link_def["LinearDamper"] = "No"
+            link_def["LinearDamper"] = "Yes"
+            link_def["DampingConstant"] = 0
 
         if riser_link.release_stage is not None:
             link_def["ReleaseStage"] = riser_link.release_stage
@@ -113,7 +117,10 @@ class RiserLinksBuilder(BaseBuilder):
         """Vessel points, link length, tension and unstretched length per unit.
 
         The riser attachment point is taken at ``arc_length`` vertically below
-        the free End A position (a vertical riser top). Coordinates of the
+        the free End A position (a vertical riser top). Schema validation
+        limits ``arc_length`` to End A or a section boundary, which are always
+        nodes, so this is the node OrcaFlex connects to (Orcina help, Object
+        connections: a line child connects at the nearest node). Coordinates of the
         vessel points are in vessel axes (vessel position and heading).
         """
         line = next(line for line in riser.lines if line.name == tensioner.line)
@@ -167,9 +174,10 @@ class RiserLinksBuilder(BaseBuilder):
                 "LinearSpring": "Yes",
                 "UnstretchedLength": round(unit["unstretched_length"], 6),
                 "Stiffness": tensioner.stiffness,
-                "LinearDamper": "Yes" if tensioner.damping else "No",
+                # Linear damper always; zero damping is DampingConstant 0
+                # (see _build_link).
+                "LinearDamper": "Yes",
+                "DampingConstant": tensioner.damping,
             }
-            if tensioner.damping:
-                link_def["DampingConstant"] = tensioner.damping
             links.append(link_def)
         return links

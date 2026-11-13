@@ -4,27 +4,38 @@
 #
 # Riser: 10.75 in steel, OD 0.2731 m, ID 0.2223 m, 0.1552 te/m, EI 31,709
 # kN.m2, EA 4.091e6 kN, contents 1.0 te/m3; vertical from the seabed anchor
-# (z -500 m) to a free top at z +12 m; length 512 m. EI, EA and GJ use
-# E = 207 GPa and Poisson ratio 0.3, assumed, based on previous experience,
-# and not taken from a cited material source. The tensioner stiffness and
-# target tension are illustrative inputs, not sourced equipment data.
-# Tensioners: 4 linear spring/damper links, 50 kN/m each, from vessel points
-# on a 3 m radius at z +20 m to the riser top; target vertical total 1000 kN.
+# (z -500 m) to a free top at z +12 m; length 512 m, 500 m below the mean
+# water level (z 0) and 12 m above it. EI, EA and GJ use E = 207 GPa and
+# Poisson ratio 0.3. These are assumed values: no public material standard
+# giving them has been read. The same pair is the elastic input of the
+# finite element model of a strip specimen cut from forged steel J-lay
+# connectors in Zhang, Maddox and Manteghi (2016), Int. J. Fatigue 92,
+# 246-261, section 3.2.1; that paper is a fatigue study, not a material
+# specification.
+# The tensioner stiffness and target tension are illustrative inputs, not
+# sourced equipment data.
+# Tensioners: 4 linear spring/damper links, 50 kN/m each, no damping
+# (linear damper, constant 0), from vessel points on a 3 m radius at
+# z +20 m to the riser top (End A node); target vertical total 1000 kN.
 #
-# Hand checks (g 9.80665 m/s2, seawater 1.025 te/m3):
-#   Submerged weight w = (0.1552 + 1.0 x 0.03881 - 1.025 x 0.05858) g
-#     = 1.314 kN/m; riser W = w x 512 = 672.7 kN.
+# Hand checks (g 9.80665 m/s2, seawater 1.025 te/m3; seawater displacement
+# below z 0 only):
+#   Dry weight w_d = (0.1552 + 1.0 x 0.03881) g = 1.903 kN/m;
+#     submerged weight w_w = w_d - 1.025 x 0.05858 g = 1.314 kN/m;
+#     riser W = 1.903 x 12 + 1.314 x 500 = 22.8 kN + 656.9 kN = 679.7 kN.
 #   Generated links: L = sqrt(3^2 + 8^2) = 8.544 m, unit tension
 #     T = 250 x 8.544 / 8 = 267.0 kN, unstretched L0 = 8.544 - 267.0 / 50
 #     = 3.204 m.
 #   Static equilibrium (riser axial stiffness EA / L = 7990 kN/m, tensioner
-#     vertical stiffness 190.8 kN/m incl. geometric term): top rises about
-#     0.081 m; top effective tension about 984.5 kN, bottom about 311.9 kN.
-#     Identity: top - bottom effective tension = W = 672.7 kN.
-#   The equilibrium estimate uses effective tension for stretch. Wall-tension
-#     pressure terms (external up to about 294 kN, internal up to about 195 kN
-#     at the bottom) and Poisson coupling are omitted; their effect on the
-#     rise and the top tension is not established offline.
+#     vertical stiffness 190.8 kN/m incl. geometric term; stretch from the
+#     mean effective tension over the length, 1000 - 343.3 kN at zero rise):
+#     top rises about 0.080 m; top effective tension about 984.7 kN, bottom
+#     about 305.0 kN. Identity: top - bottom effective tension = W = 679.7 kN.
+#   The equilibrium estimate uses effective tension for stretch and does not
+#     move the water line with the 0.08 m rise. Wall-tension pressure terms
+#     (external up to about 294 kN, internal up to about 195 kN at the
+#     bottom) and Poisson coupling are omitted; their effect on the rise and
+#     the top tension is not established offline.
 #
 # Generate:
 #   python -m digitalmodel.solvers.orcaflex.modular_generator generate \
