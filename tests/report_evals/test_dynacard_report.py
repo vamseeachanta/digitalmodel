@@ -176,6 +176,19 @@ def test_stale_shape_score_is_rejected(tmp_path):
         basis.shape_evidence(CardData(position=[0, 1, 2], load=[1, 2, 1]), tmp_path)
 
 
+@pytest.mark.parametrize('stored_as', ['dynacard_shape_classifier.json',
+                                       'dynacard_shape_classifier.json.gz'])
+def test_shape_model_digest_is_independent_of_gzip_storage(tmp_path, monkeypatch, stored_as):
+    import gzip
+    import hashlib
+    basis = module('model_basis')
+    payload = b'{"model": "shape-only", "classes": ["NORMAL"]}'
+    path = tmp_path / stored_as
+    path.write_bytes(gzip.compress(payload) if stored_as.endswith('.gz') else payload)
+    monkeypatch.setattr(basis, 'SHAPE_MODEL_PATH', path)
+    assert basis.shape_model_digest() == hashlib.sha256(payload).hexdigest()
+
+
 def test_committed_manifest_equals_fresh_build(analysis):
     assert json.loads((HERE / 'results.json').read_text()) == module('build_results').manifest(analysis)
     for row in module('build_results').numerical_results(analysis):

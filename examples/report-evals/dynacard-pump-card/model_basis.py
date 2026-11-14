@@ -1,4 +1,5 @@
 """Sanitised input basis, model assumptions and public shape evidence."""
+import gzip
 import hashlib
 import json
 
@@ -89,9 +90,19 @@ def assumptions(ctx, raw):
     return [{'id': key, 'status': 'ASSUMED', 'value': value, 'why': why} for key, value, why in rows]
 
 
+def shape_model_digest():
+    """SHA-256 of the shape-model JSON used for inference, as the plate score records it.
+
+    Gzip storage is decompressed first, so the digest identifies the model
+    content rather than its storage representation.
+    """
+    raw = SHAPE_MODEL_PATH.read_bytes()
+    return hashlib.sha256(gzip.decompress(raw) if SHAPE_MODEL_PATH.suffix == '.gz' else raw).hexdigest()
+
+
 def shape_evidence(card, root):
     record = json.loads((root / SCORE).read_text(encoding='utf-8'))
-    digest = hashlib.sha256(SHAPE_MODEL_PATH.read_bytes()).hexdigest()
+    digest = shape_model_digest()
     if digest != record['models']['shape_only']['sha256']:
         raise ValueError('recorded plate score does not match the shape model; rescore before reporting')
     score = {name: {key: record['shape_only'][name][key] for key in ('correct', 'count')}
