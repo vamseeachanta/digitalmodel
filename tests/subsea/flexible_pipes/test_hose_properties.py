@@ -59,6 +59,7 @@ def test_empty_contents_and_zero_bore_limits():
     for update in ({"contents_density_kg_m3": 0.0}, {"bore_diameter_m": 0.0}):
         result = hose_mass_properties(replace(illustrative_hose(), **update))
         assert result.contents_mass_kg == 0.0
+        assert math.copysign(1.0, result.contents_mass_kg) == 1.0
         assert result.filled_submerged_mass_kg_equivalent == result.empty_submerged_mass_kg_equivalent
 
 

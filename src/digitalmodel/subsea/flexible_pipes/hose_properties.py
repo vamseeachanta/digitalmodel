@@ -1,9 +1,9 @@
 """Aggregate hose mass, displacement diameter and annular stiffness geometry.
 
 Aggregate hose properties from explicit SI inputs. Units are metres, kilograms
-and kg/m^3. Apparent submerged mass is reported
-in kg-equivalent, meaning weight divided by gravitational acceleration; negative
-values indicate upward net buoyancy. These results are not forces in newtons.
+and kg/m^3. Apparent submerged mass is reported in kg-equivalent, meaning weight
+divided by gravitational acceleration; negative values indicate upward net
+buoyancy. These results are not forces in newtons.
 
 Methods:
 * Existing circular areas give contents and displaced-water volumes A*L.
@@ -109,8 +109,8 @@ def hose_mass_properties(data: HoseMassInput) -> HoseMassProperties:
     try:
         bore_volume = cross_sectional_area(data.bore_diameter_m, 0.0) * data.length_m
         displaced_volume = cross_sectional_area(data.buoyancy_diameter_m, 0.0) * data.length_m
-        contents = -submerged_weight(0.0, bore_volume, data.contents_density_kg_m3) / G
-        displacement = -submerged_weight(0.0, displaced_volume, data.water_density_kg_m3) / G
+        contents = -submerged_weight(0.0, bore_volume, data.contents_density_kg_m3) / G + 0.0
+        displacement = -submerged_weight(0.0, displaced_volume, data.water_density_kg_m3) / G + 0.0
         empty = submerged_weight(data.dry_mass_kg, displaced_volume, data.water_density_kg_m3) / G
         filled = submerged_weight(data.dry_mass_kg + contents, displaced_volume, data.water_density_kg_m3) / G
         values = (data.dry_mass_kg / data.length_m, contents, displacement, empty, filled)
@@ -156,6 +156,7 @@ def volume_equivalent_diameter(segments: Sequence[DiameterSegment]) -> float:
         for weight, item in zip(weights, items)
     ))
     # Binary scaling keeps the area representable for the existing conversion.
+    # hydrodynamic_od_m(pi/4·m²/S) = m/√S, so the result is Dmax·numerator/√S = √(ΣL·D²/ΣL).
     norm_mantissa, norm_exponent = math.frexp(numerator)
     volume_per_m = cross_sectional_area(norm_mantissa, 0.0) / math.hypot(*weights) ** 2
     result = diameter_scale * math.ldexp(hydrodynamic_od_m(volume_per_m), norm_exponent)
