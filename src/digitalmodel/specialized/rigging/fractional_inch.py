@@ -1,6 +1,5 @@
 """Fractional-inch dimensions from the bolt-type anchor shackle table.
 
-Source: src/digitalmodel/data/crosby/26_shackles_bolt_type_anchor_g2130.xlsx.
 Only size formulas are converted; the table's other columns are constants.
 """
 

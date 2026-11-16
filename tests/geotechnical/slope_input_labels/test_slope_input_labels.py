@@ -1,20 +1,19 @@
 """Independent per-cell evidence for every formula in the scoped workbooks.
 
 Text results compare exactly. Numeric results use relative 1e-9 and absolute
-1e-12; fractional inches are binary-exact here, requiring no relaxed tolerance.
+1e-12, with no relaxed tolerance.
 """
 
 import importlib.util
 import json
 from collections import Counter
-from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
 import re
 
 import pytest
 
-from digitalmodel.geotechnical.spreadsheet_inputs_sc09.slope import (
+from digitalmodel.geotechnical.slope_input_labels import (
     MaterialLabel,
     MaterialLabelInput,
     PolygonLabelInput,
@@ -26,17 +25,12 @@ from digitalmodel.geotechnical.spreadsheet_inputs_sc09.slope import (
     polygon_material_name,
     reinforcement_properties,
 )
-from digitalmodel.geotechnical.spreadsheet_inputs_sc09.shackle import (
-    FractionalInchDimension,
-    decimal_inches,
-)
 
 
 HERE = Path(__file__).parent
 REPOSITORY = HERE.parents[2]
 FIXTURES = tuple(HERE / "fixtures" / name for name in (
     "xslope_simple1.json", "xslope_clay_blanket.json",
-    "26_shackles_bolt_type_anchor_g2130.json",
 ))
 
 
@@ -47,7 +41,7 @@ def read_live_evidence(source):
     if not path.is_file():
         pytest.skip("Source workbook is absent; committed JSON remains testable")
     spec = importlib.util.spec_from_file_location(
-        "sc09_extractor", HERE / "extract_cached_values.py",
+        "workbook_evidence_extractor", REPOSITORY / "tests/workbook_evidence.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -152,13 +146,6 @@ def compare_formula(evidence, sheet, address):
         mode = evidence["constants"]["main"][selector]
         actual = distributed_load_guidance(WaterLoadInput(mode))
         expected = match[1] if mode is not None and mode.lower() == "auto" else ""
-    elif sheet == "Sheet1":
-        match = re.fullmatch(r'=(\d+)/(\d+)', record["formula"])
-        assert match, record
-        numerator, denominator = map(int, match.groups())
-        actual = decimal_inches(FractionalInchDimension(numerator, denominator))
-        # Independent exact rational arithmetic, then conversion to float.
-        expected = float(Fraction(record["formula"][1:]))
     else:
         pytest.fail(f"Unmapped formula: {sheet}!{address}")
     assert_result(actual, expected, record)
@@ -186,7 +173,7 @@ def test_formulas_from_workbook(fixture, sheet, address):
     compare_formula(live, sheet, address)
 
 
-@pytest.mark.parametrize("fixture,total,cached", zip(FIXTURES, (72, 72, 4), (2, 4, 4)))
+@pytest.mark.parametrize("fixture,total,cached", zip(FIXTURES, (72, 72), (2, 4)))
 def test_formula_inventory(fixture, total, cached):
     evidence = json.loads(fixture.read_text())
     records = evidence["formulas"]
@@ -199,7 +186,7 @@ def test_formula_inventory(fixture, total, cached):
     }
 
 
-@pytest.mark.parametrize("fixture", FIXTURES[:2])
+@pytest.mark.parametrize("fixture", FIXTURES)
 @pytest.mark.parametrize("selected", (
     "Geosynthetic", "Nail", "Tieback", "Anchor", "nAiL", "unknown", "", None,
 ))
@@ -211,7 +198,7 @@ def test_reinforcement_populated_and_failed_lookup(fixture, selected):
         compare_formula(evidence, "reinforce", address)
 
 
-@pytest.mark.parametrize("fixture", FIXTURES[:2])
+@pytest.mark.parametrize("fixture", FIXTURES)
 def test_material_lookup_missing_id_blank_name_and_first_match(fixture):
     evidence = json.loads(fixture.read_text())
     rows = material_rows(evidence)
@@ -242,15 +229,3 @@ def test_reinforcement_first_match_and_blank_return_cells():
         ReinforcementRule("Nail", "Axial", "Passive"),
     )
     assert reinforcement_properties(ReinforcementInput("Nail"), rules) == (0, 0)
-
-
-@pytest.mark.parametrize("denominator", (0, -1, 16.0, True))
-def test_invalid_fraction_denominator(denominator):
-    with pytest.raises(ValueError, match="denominator_dimensionless"):
-        decimal_inches(FractionalInchDimension(3, denominator))
-
-
-@pytest.mark.parametrize("numerator", (-1, float("nan"), float("inf")))
-def test_invalid_fraction_numerator(numerator):
-    with pytest.raises(ValueError, match="numerator_in"):
-        decimal_inches(FractionalInchDimension(numerator, 16))

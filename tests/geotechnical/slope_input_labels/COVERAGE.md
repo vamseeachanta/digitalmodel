@@ -1,4 +1,4 @@
-# Formula coverage — sc09
+# Slope input-label formula coverage
 
 Covered means checked by both the committed fixture regression and the direct-workbook regression when the source is present. Missing caches never cause a formula to be omitted or skipped in fixture testing. Text outputs compare exactly; numeric outputs use relative tolerance 1e-9 and absolute tolerance 1e-12, with no relaxed tolerances.
 
@@ -59,15 +59,6 @@ Formula families:
 - polygon!A7:AQ7, every third column: the same lookup gated by blank/material region type; the hand test evaluates the gate independently.
 - reinforce!H3:I22: IF/IFERROR and exact VLOOKUP. The hand test scans the formula-referenced table and selects the requested column. All source selectors are blank, so supplemental populated selectors exercise the real table contents.
 - dloads!B2 and dloads (2)!B2: water-mode conditional text. The hand test reads the referenced main cell and selects the literal instruction from the formula.
-
-## `src/digitalmodel/data/crosby/26_shackles_bolt_type_anchor_g2130.xlsx`
-
-| Sheet | Formula cells total | Covered by a test | Not covered | Cached checks | Missing-cache hand checks | Evidence / reason |
-| --- | ---: | ---: | ---: | ---: | ---: | --- |
-| Sheet1 | 4 | 4 | 0 | 4 | 0 | Cached decimal-inch sizes; exact rational hand check and stated numeric tolerance. |
-| **Total** | **4** | **4** | **0** | **4** | **0** | All formula cells tested. |
-
-Formula cells: Sheet1!A2 `=3/16`, A4 `=5/16`, A5 `=3/8`, A6 `=7/16`. All are fractional inches to decimal inches, rather than conversions between physical unit systems. Independent expectations use exact rational arithmetic.
 
 ## Cache mismatches and limitations
 

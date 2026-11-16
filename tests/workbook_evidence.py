@@ -1,7 +1,7 @@
 """Extract formula evidence and referenced inputs; never save a source workbook.
 
 Run from the repository root:
-    python tests/geotechnical/spreadsheet_inputs_sc09/extract_cached_values.py
+    ../.venv/bin/python tests/workbook_evidence.py
 
 openpyxl is an extraction/test dependency only. Whole-column lookup inputs are
 stored through the sheet's used row bound; omitted later rows are empty.
@@ -18,7 +18,7 @@ from openpyxl.formula import Tokenizer
 from openpyxl.utils.cell import range_boundaries
 
 
-REPOSITORY = Path(__file__).resolve().parents[3]
+REPOSITORY = Path(__file__).resolve().parents[1]
 SOURCES = (
     "tests/fixtures/geotechnical/slope/xslope_simple1.xlsx",
     "tests/fixtures/geotechnical/slope/xslope_clay_blanket.xlsx",
@@ -97,14 +97,22 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--output-dir", type=Path, default=Path(__file__).parent / "fixtures",
+        "--output-dir", type=Path,
+        help="Override the destination directory for all fixture files",
     )
     args = parser.parse_args()
-    args.output_dir.resolve().relative_to(REPOSITORY)
-    args.output_dir.mkdir(parents=True, exist_ok=True)
     for source in SOURCES:
         evidence = extract_workbook(REPOSITORY / source)
-        destination = args.output_dir / (Path(source).stem + ".json")
+        if "geotechnical" in source:
+            output_dir = REPOSITORY / "tests/geotechnical/slope_input_labels/fixtures"
+            filename = Path(source).stem + ".json"
+        else:
+            output_dir = REPOSITORY / "tests/specialized/rigging/fractional_inch/fixtures"
+            filename = "anchor_shackle_sizes.json"
+        output_dir = args.output_dir if args.output_dir is not None else output_dir
+        output_dir.resolve().relative_to(REPOSITORY)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        destination = output_dir / filename
         destination.write_text(
             json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
         )
