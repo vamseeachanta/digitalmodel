@@ -96,7 +96,8 @@ def component():
     namespace = {"Q_": Q_, "PipeSizing": PipeSizing, "math": math, "logging": logging}
     exec(compile(ast.Module(body=[definition], type_ignores=[]), str(path), "exec"), namespace)
     # The grade label is required by the existing interface; the arbitrary
-    # numbers below are illustrative inputs, not qualified grade properties.
+    # SMYS and SMUS numbers below are illustrative inputs and are not the
+    # properties of the labelled grade.
     material = {"Steel": {"E": 20e6, "Rho": 0.27, "Poissionsratio": 0.25,
                           "Grades": {"API 5L X80": {"SMYS": 50000, "SMUS": 60000}}},
                 "SeaWater": {"Rho": 1000}}  # Explicit density basis: kg/m**3.
@@ -252,10 +253,10 @@ def test_existing_stack_joint_lengths_and_cumulative_positions(stack_class):
 
 
 def test_existing_stack_weights_across_water_surface_and_tension_chain(stack_class):
-    # Illustrative example: dry, submerged and half-submerged segments.
+    # Illustrative example: dry, half-submerged and submerged segments.
     # Weight intensities in kN/m; elevations and lengths in m.
     model = SimpleNamespace(
-        stack_up_table=pd.DataFrame({"Component": ["illustrative a", "illustrative b", "illustrative c"]}),
+        stack_up_table=pd.DataFrame({"Component": ["illustrative a", "illustrative c", "illustrative b"]}),
         water_depth=1000.0, riser_type="illustrative", support_spring=True,
         cfg={"stack_up": {"overpull": {"illustrative": {
             "bottom_of_component": "illustrative a", "value": 0.0,
@@ -263,9 +264,9 @@ def test_existing_stack_weights_across_water_surface_and_tension_chain(stack_cla
     )
     calc = stack_class(model)
     calc.stack_up_properties_df = pd.DataFrame({
-        "component_bottom_elevation_above_mudline": [1100.0, 800.0, 900.0],
-        "component_top_elevation_above_mudline": [1200.0, 900.0, 1100.0],
-        "stack_length": [100.0, 100.0, 200.0],
+        "component_bottom_elevation_above_mudline": [1100.0, 900.0, 800.0],
+        "component_top_elevation_above_mudline": [1200.0, 1100.0, 900.0],
+        "stack_length": [100.0, 200.0, 100.0],
         "dry_weight_per_unit_length": [10.0] * 3,
         "wet_weight_per_unit_length": [6.0] * 3,
         "internal_fluid_weight_per_unit_length": [2.0] * 3,
@@ -276,13 +277,37 @@ def test_existing_stack_weights_across_water_surface_and_tension_chain(stack_cla
     })
     calc.evaluate_stack_in_service_weights()
     # Length-integrated intensities, including the surface split.
-    expected_weights = [100 * (10 + 2), 100 * (6 + 1), 100 * (6 + 1) + 100 * (10 + 2)]
+    expected_weights = [100 * (10 + 2), 100 * (6 + 1) + 100 * (10 + 2), 100 * (6 + 1)]
     assert calc.stack_up_properties_df["stack_in_service_weight"].tolist() == expected_weights
     calc.evaluate_effective_tension()
     # Zero overpull at the first component bottom is the closed-form limit.
     assert calc.stack_up_properties_df["component_bottom_effective_tension"].tolist() == [
         0.0, -expected_weights[1], -sum(expected_weights[1:]),
     ]
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError,
+                   reason="existing overpull conversion returns N against kN stack weights")
+def test_existing_overpull_against_exact_lbf_to_kn_conversion(stack_class):
+    # Illustrative overpull assumed in lbf; stack weights and tensions in kN.
+    model = SimpleNamespace(
+        stack_up_table=pd.DataFrame({"Component": ["illustrative a", "illustrative b"]}),
+        riser_type="illustrative", support_spring=True,
+        cfg={"stack_up": {"overpull": {"illustrative": {
+            "bottom_of_component": "illustrative a", "value": 1000.0,
+        }}}},
+    )
+    calc = stack_class(model)
+    calc.stack_up_properties_df = pd.DataFrame({
+        "stack_in_service_weight": [0.0, 0.0],
+        "component_bottom_effective_tension": [0.0, 0.0],
+        "component_top_effective_tension": [0.0, 0.0],
+    })
+    calc.evaluate_effective_tension()
+    expected_kn = 1000 * 0.45359237 * 9.80665 / 1000
+    assert calc.stack_up_properties_df.loc[0, "component_bottom_effective_tension"] == pytest.approx(
+        expected_kn, rel=1e-12
+    )
 
 
 def test_exact_shared_unit_conversions():
