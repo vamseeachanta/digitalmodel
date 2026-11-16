@@ -132,7 +132,11 @@ def test_sixth_degree_rotational_curve_between_samples(solver, ratio):
     assert solver.get_newman_ca(a, b, ratio, 1 / ratio) == pytest.approx(expected, rel=1e-11)
 
 
-@pytest.mark.parametrize("axis,a,b", [("x", 4, math.sqrt(8 / math.pi)), ("y", 2, math.sqrt(16 / math.pi)), ("z", 1, math.sqrt(32 / math.pi))])
+@pytest.mark.parametrize("axis,a,b", [
+    ("x", 4, math.sqrt(8 / math.pi)),
+    ("y", 2, math.sqrt(16 / math.pi)),
+    ("z", 1, math.sqrt(32 / math.pi)),
+])
 def test_axis_rotational_coefficient_geometry(solver, axis, a, b):
     ratio = b / a
     expected = 2 + ratio if ratio < 1.6 else (4 - 1 / ratio) * 2 * ratio**3 / (1 + ratio**2)
@@ -158,10 +162,17 @@ def test_intrinsic_box_inertia_is_independent_of_origin(solver):
     assert solver.get_mass_moment_of_inertia() == expected
 
 
-@pytest.mark.parametrize("bad", [None, {}, {"Ix": 4, "Iy": 6},
-    {"Ix": True, "Iy": 6, "Iz": 8}, {"Ix": float("nan"), "Iy": 6, "Iz": 8},
-    {"Ix": float("inf"), "Iy": 6, "Iz": 8}, {"Ix": -4, "Iy": 6, "Iz": 8},
-    {"Ix": 0, "Iy": 6, "Iz": 8}, {"Ix": 20, "Iy": 6, "Iz": 8}])
+@pytest.mark.parametrize("bad", [
+    None,
+    {},
+    {"Ix": 4, "Iy": 6},
+    {"Ix": True, "Iy": 6, "Iz": 8},
+    {"Ix": float("nan"), "Iy": 6, "Iz": 8},
+    {"Ix": float("inf"), "Iy": 6, "Iz": 8},
+    {"Ix": -4, "Iy": 6, "Iz": 8},
+    {"Ix": 0, "Iy": 6, "Iz": 8},
+    {"Ix": 20, "Iy": 6, "Iz": 8},
+])
 def test_supplied_inertia_validation(solver, bad):
     solver.cfg["inputs"]["moments_of_inertia_at_cog"] = bad
     with pytest.raises(ValueError, match="moments_of_inertia_at_cog"):
