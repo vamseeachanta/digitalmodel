@@ -21,6 +21,7 @@ def test_equivalent_diameter_preserves_volume():
     # Illustrative example: unequal cylindrical pieces, lengths 2 and 7 m.
     segments = (h.HoseSegment(2.0, 0.8), h.HoseSegment(7.0, 0.3))
     diameter = h.equivalent_buoyancy_diameter_m(segments)
+    assert diameter == pytest.approx(math.sqrt(1.91 / 9), rel=1e-12)
     volume = math.pi * ((0.8 / 2) ** 2 * 2 + (0.3 / 2) ** 2 * 7)
     assert math.pi * (diameter / 2) ** 2 * 9 == pytest.approx(volume, rel=1e-13)
 
@@ -81,10 +82,39 @@ def test_buoyancy_reserve_round_trip():
     inputs = h.BuoyancyRequirement(90.0, 70.0, 1100.0, 0.25)
     mass = h.required_displaced_mass_kg_m(inputs)
     diameter = h.required_buoyancy_diameter_m(inputs)
+    assert diameter == pytest.approx(math.sqrt(800 / (1100 * math.pi)), rel=1e-12)
     assert mass == 200.0
     assert 1100 * math.pi * diameter**2 / 4 == pytest.approx(200.0, rel=1e-13)
     unreserved = h.BuoyancyRequirement(90.0, 70.0, 1100.0, 0.0)
     assert h.required_buoyancy_diameter_m(unreserved) < diameter
+
+
+@pytest.mark.parametrize("values", [
+    (90.0, 70.0, 1100.0, 0.25),
+    (1e308, 0.0, 1100.0, 0.0),
+])
+def test_buoyancy_diameter_matches_existing_circular_geometry(values):
+    from digitalmodel.drilling_riser.global_model.build import hydrodynamic_od_m
+    h = methods()
+    inputs = h.BuoyancyRequirement(*values)
+    volume = h.required_displaced_mass_kg_m(inputs) / inputs.fluid_density_kg_m3
+    expected = math.sqrt(volume * (4 / math.pi))
+    assert hydrodynamic_od_m(volume) == pytest.approx(expected, rel=1e-12)
+    assert h.required_buoyancy_diameter_m(inputs) == pytest.approx(hydrodynamic_od_m(volume))
+
+
+def test_buoyancy_diameter_rejects_underflowed_volume():
+    h = methods()
+    inputs = h.BuoyancyRequirement(1e-200, 0.0, 1e200, 0.0)
+    with pytest.raises(ValueError):
+        h.required_buoyancy_diameter_m(inputs)
+
+
+def test_buoyancy_diameter_rejects_unrepresentable_existing_result():
+    h = methods()
+    inputs = h.BuoyancyRequirement(1e308, 0.0, 1.0, 0.0)
+    with pytest.raises(ValueError):
+        h.required_buoyancy_diameter_m(inputs)
 
 
 def test_zero_dry_or_content_mass_is_supported():
@@ -186,6 +216,13 @@ def test_component_unrepresentable_intermediate_raises_value_error():
         h.equivalent_annular_bore_m(inputs)
 
 
+def test_component_rejects_bore_rounded_to_outer_diameter():
+    h = methods()
+    inputs = h.ImmersedComponent(0.8, 2.0, 1700.0, 900.0, 1e200)
+    with pytest.raises(ValueError, match="displacement cannot be resolved"):
+        h.equivalent_annular_bore_m(inputs)
+
+
 def test_scaling_rejects_malformed_records():
     h = methods()
     section = h.AnnularSection(0.8, 0.3)
@@ -215,4 +252,4 @@ def test_remaining_unrepresentable_results_raise():
     with pytest.raises(ValueError):
         h.scale_rotational_rigidity_n_m2(h.RigidityReference(1e308, section), larger, basis="second_moment")
     with pytest.raises(ValueError):
-        h.required_buoyancy_diameter_m(h.BuoyancyRequirement(1e308, 0.0, 1100.0, 0.0))
+        h.required_buoyancy_diameter_m(h.BuoyancyRequirement(1e308, 0.0, 0.25, 0.0))

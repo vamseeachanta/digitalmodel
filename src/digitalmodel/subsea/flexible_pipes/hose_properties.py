@@ -1,7 +1,7 @@
 """Effective hose geometry, reference-property transfer and hydrostatic sizing.
 
-Methods extracted from a legacy engineering workbook use SI throughout: lengths
-in m, linear masses in kg/m, total masses in kg, density in kg/m³, forces in N
+These methods use SI throughout: lengths in m, linear masses in kg/m, total
+masses in kg, density in kg/m³, forces in N
 and rotational rigidities in N·m². Records are frozen; empirical inputs have no
 defaults. Existing PipeSection geometry supplies annular area and second moment.
 
@@ -9,13 +9,13 @@ The equivalent buoyancy diameter preserves volume, using a length-weighted mean
 of squared diameters. It does not establish an equivalent drag diameter. Property
 transfer assumes equal effective material response: force scales with annular
 area, while rotational rigidity uses an explicitly selected geometric basis.
-Selecting area for rotational rigidity reproduces a source assumption, rather
-than demonstrating its validity for bending or torsion of a different hose.
+Selecting area for rotational rigidity is a simplifying assumption, not
+demonstrated for bending or torsion of a different hose.
 
 Buoyancy reserve is additional displaced mass divided by loaded mass. Circular
 diameter sizing uses pi*D²/4. Inverse component buoyancy assumes a uniform flooded
 annulus, with total displaced mass rho*pi*(OD²-ID²)*L/4. These definitions retain
-the circular-area factor and component length even where the source omits them.
+the circular-area factor and component length.
 Apparent submerged mass means signed submerged force divided by gravity.
 
 Standards named in the source: ISO 13628-11; OCIMF – Guide to Manufacturing and
@@ -207,10 +207,16 @@ def required_displaced_mass_kg_m(inputs: BuoyancyRequirement) -> float:
 
 
 def required_buoyancy_diameter_m(inputs: BuoyancyRequirement) -> float:
-    """Solve rho*pi*D²/4 = required displaced mass per length for circular D."""
+    """Solve rho*pi*D²/4 = required displaced mass per length for circular D.
+
+    Delegate to hydrodynamic_od_m after validating positive finite volume;
+    its nonpositive-volume clamp is excluded by this adapter.
+    """
+    from digitalmodel.drilling_riser.global_model.build import hydrodynamic_od_m
+
     mass = required_displaced_mass_kg_m(inputs)
-    squared = _positive_result(4 * mass / (math.pi * inputs.fluid_density_kg_m3))
-    return _positive_result(math.sqrt(squared))
+    volume = _positive_result(mass / inputs.fluid_density_kg_m3)
+    return _positive_result(hydrodynamic_od_m(volume))
 
 
 @dataclass(frozen=True)
@@ -248,9 +254,13 @@ def equivalent_annular_bore_m(inputs: ImmersedComponent) -> float:
         denominator = _positive_result(inputs.fluid_density_kg_m3 * math.pi * inputs.length_m)
         bore_squared = outer_squared - 4 * displaced_mass / denominator
         _positive_result(bore_squared)
+        # In exact arithmetic; rounding can still erase the displacement.
+        # defensive: unreachable for positive displaced mass
         if bore_squared >= outer_squared:
             raise ValueError("displacement cannot be resolved within outer diameter")
         bore = _positive_result(math.sqrt(bore_squared))
+        # In exact arithmetic; the square root can round to the outer diameter.
+        # defensive: unreachable for positive displaced mass
         if bore >= inputs.outer_diameter_m:
             raise ValueError("bore cannot be resolved below outer diameter")
         return bore
