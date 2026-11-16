@@ -2,9 +2,8 @@
 
 Inputs and outputs use SI: lengths m, forces and axial rigidity EA N, area m²,
 modulus Pa, and strain as a dimensionless ratio. Inputs are frozen dataclasses.
-Engineering
-strain and force/strain rigidity reuse existing repository functions; exact
-boundary conversions use the shared unit registry. No material defaults apply.
+Engineering strain and force/strain rigidity reuse existing repository functions;
+exact boundary conversions use the shared unit registry. No material defaults apply.
 
 Method
 ------
@@ -22,7 +21,7 @@ requires reference extension zref = (Vref+z) q/(1+q), and reference added length
 z-zref. A negative shortening or added length denotes the opposite adjustment.
 
 Standards context as stated in the source
-----------------------------------------
+-----------------------------------------
 "ABS Guidance Notes, THE APPLICATION OF FIBER ROPE FOR OFFSHORE MOORING (2014)"
 and "ISO 18692": clause not stated in source.
 Neither standard is applied by the equations in this module.
