@@ -29,8 +29,8 @@ def read_live_evidence(source):
     if not path.is_file():
         pytest.skip("Source workbook is absent; committed JSON remains testable")
     spec = importlib.util.spec_from_file_location(
-        "workbook_evidence_extractor",
-        REPOSITORY / "tests/geotechnical/slope_input_labels/workbook_evidence.py",
+        "formula_evidence_extractor",
+        REPOSITORY / "tests/geotechnical/slope_input_labels/formula_evidence.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

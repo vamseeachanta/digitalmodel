@@ -1,10 +1,10 @@
 """Extract formula evidence and referenced inputs; never save a source workbook.
 
 Run from the repository root:
-    python tests/geotechnical/slope_input_labels/workbook_evidence.py
+    python tests/geotechnical/slope_input_labels/formula_evidence.py
 
 openpyxl is an extraction/test dependency only. Whole-column lookup inputs are
-stored through the sheet's used row bound; omitted later rows are empty.
+stored through the sheet's last nonblank row; omitted later rows are blank.
 """
 
 from __future__ import annotations
@@ -30,8 +30,9 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
     """Read formulas and caches separately, including referenced blank inputs.
 
     Formula literals remain in formula text. Constants include every referenced
-    cell within the used bounds, plus visible unit labels. Unsupported named or
-    external references fail rather than silently omitting input evidence.
+    cell within the used bounds, plus visible unit labels. Whole-column inputs
+    end at the last nonblank sheet row; omitted later rows are blank. Unsupported
+    named or external references fail rather than silently omitting input evidence.
     """
     source = path.resolve().relative_to(repository.resolve()).as_posix()
     formulas_book = load_workbook(path, data_only=False, keep_links=True)
@@ -62,9 +63,14 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
                         target = formulas_book[title.strip("'")]
                     references.append({"sheet": target.title, "range": address})
                     min_col, min_row, max_col, max_row = range_boundaries(address)
+                    if max_row is None:
+                        max_row = max(
+                            (c.row for row in target for c in row if c.value is not None),
+                            default=1,
+                        )
                     for row in target.iter_rows(
                         min_col=min_col, max_col=max_col,
-                        min_row=min_row or 1, max_row=max_row or target.max_row,
+                        min_row=min_row or 1, max_row=max_row,
                     ):
                         for dependency in row:
                             if dependency.data_type != "f":
@@ -95,7 +101,7 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
 
 
 def format_evidence(evidence: dict) -> str:
-    """Keep all constant cells, grouping each worksheet row on one JSON line."""
+    """Group each constant row and each formula record on one JSON line."""
     constants = evidence["constants"]
     lines = ["{"]
     for sheet, cells in constants.items():
@@ -116,9 +122,17 @@ def format_evidence(evidence: dict) -> str:
     lines.append("  }")
     expanded = json.dumps(constants, ensure_ascii=False, indent=2)
     expanded = expanded.replace("\n", "\n  ")
-    return json.dumps(evidence, ensure_ascii=False, indent=2).replace(
+    formatted = json.dumps(evidence, ensure_ascii=False, indent=2).replace(
         '"constants": ' + expanded, '"constants": ' + "\n".join(lines), 1,
-    ) + "\n"
+    )
+    records = evidence["formulas"]
+    compact = "[\n" + ",\n".join(
+        "    " + json.dumps(record, ensure_ascii=False, separators=(", ", ": "))
+        for record in records
+    ) + "\n  ]" if records else "[]"
+    expanded = json.dumps(records, ensure_ascii=False, indent=2)
+    expanded = expanded.replace("\n", "\n  ")
+    return formatted.replace('"formulas": ' + expanded, '"formulas": ' + compact, 1) + "\n"
 
 
 def main() -> None:
