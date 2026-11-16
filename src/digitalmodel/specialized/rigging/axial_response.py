@@ -2,7 +2,7 @@
 
 Inputs and outputs use SI: lengths m, forces and axial rigidity EA N, area m²,
 modulus Pa, and strain as a dimensionless ratio. Inputs are frozen dataclasses.
-The method is transcribed from a legacy engineering workbook. Engineering
+Engineering
 strain and force/strain rigidity reuse existing repository functions; exact
 boundary conversions use the shared unit registry. No material defaults apply.
 
