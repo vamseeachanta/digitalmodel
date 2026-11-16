@@ -86,27 +86,25 @@ def compare_formula(evidence, sheet, address):
     record = next(
         f for f in evidence["formulas"] if (f["sheet"], f["cell"]) == (sheet, address)
     )
-    references = record["references"]
     cells = evidence["constants"][sheet]
-    # The profile's first reference is its ID. Polygon references start with
-    # region type twice (OR operands), then ID. These come from formula tokens.
-    selector = references[0]["range"].replace("$", "") if references else None
     if sheet == "profile":
-        assert re.fullmatch(
-            r'=_xlfn.XLOOKUP\([A-Z]+5,mat!\$A:\$A, mat!\$B:\$B,""\) & ""',
+        m = re.fullmatch(
+            r'=_xlfn.XLOOKUP\(([A-Z]+5),mat!\$A:\$A, mat!\$B:\$B,""\) & ""',
             record["formula"],
         )
-        key = cells[selector]
+        assert m, record
+        key = cells[m[1]]
         actual = material_name(MaterialLabelInput(key), material_rows(evidence))
         expected = hand_material_name(key, evidence)
     elif sheet == "polygon":
-        assert re.fullmatch(
+        m = re.fullmatch(
             r'=IF\(OR\((?P<col>[A-Z]+)5="",(?P=col)5="material"\),'
             r'_xlfn.XLOOKUP\((?P=col)6,mat!\$A:\$A, mat!\$B:\$B,""\) & "",""\)',
             record["formula"],
         )
-        region_type = cells[selector]
-        key = cells[references[2]["range"].replace("$", "")]
+        assert m, record
+        region_type = cells[m["col"] + "5"]
+        key = cells[m["col"] + "6"]
         actual = polygon_material_name(
             PolygonLabelInput(key, region_type), material_rows(evidence),
         )
@@ -127,7 +125,7 @@ def compare_formula(evidence, sheet, address):
             cells[f"{first_col}{row}"], cells[f"{middle_col}{row}"],
             cells[f"{last_col}{row}"],
         ) for row in range(8, 12))
-        selected = cells[selector]
+        selected = cells["G" + match[1]]
         output_index = int(match[4]) - 2
         actual = reinforcement_properties(ReinforcementInput(selected), rules)[output_index]
         # Independent hand VLOOKUP: inspect the actual first table column,
@@ -141,11 +139,11 @@ def compare_formula(evidence, sheet, address):
                     expected = 0 if value is None else value
                     break
     elif sheet in ("dloads", "dloads (2)"):
-        match = re.fullmatch(r'=IF\(main!\$D\$(?:23|24)="auto","([^"]*)",""\)', record["formula"])
+        match = re.fullmatch(r'=IF\(main!\$D\$(23|24)="auto","([^"]*)",""\)', record["formula"])
         assert match, record
-        mode = evidence["constants"]["main"][selector]
+        mode = evidence["constants"]["main"]["D" + match[1]]
         actual = distributed_load_guidance(WaterLoadInput(mode))
-        expected = match[1] if mode is not None and mode.lower() == "auto" else ""
+        expected = match[2] if mode is not None and mode.lower() == "auto" else ""
     else:
         pytest.fail(f"Unmapped formula: {sheet}!{address}")
     assert_result(actual, expected, record)

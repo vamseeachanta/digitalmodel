@@ -52,7 +52,6 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
                 ),
             })
             for cell in cells:
-                references = []
                 for token in Tokenizer(cell.value).items:
                     if token.type != "OPERAND" or token.subtype != "RANGE":
                         continue
@@ -61,7 +60,6 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
                     if "!" in address:
                         title, address = address.rsplit("!", 1)
                         target = formulas_book[title.strip("'")]
-                    references.append({"sheet": target.title, "range": address})
                     min_col, min_row, max_col, max_row = range_boundaries(address)
                     if max_row is None:
                         max_row = max(
@@ -80,7 +78,6 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
                     "cell": cell.coordinate,
                     "formula": cell.value,
                     "cached_value": cached_book[sheet.title][cell.coordinate].value,
-                    "references": references,
                 })
         if "main" in constants:
             constants["main"]["D8"] = formulas_book["main"]["D8"].value
