@@ -16,10 +16,10 @@ The existing measured model builder infers displaced diameter from linear
 dry/submerged mass using annular displacement balance, including the flooded
 bore area. Its input mass entries are interpreted as thousands of pounds and
 water density as kg/m3, inferred from its formula. Returned linear mass is
-kg/m despite weight-like keys. Legacy mass-per-length and EI conversion
-differences are characterized separately from geometric closure. Legacy EA/GJ
-and material-strength conversions are outside these neutral tests. The direct
-SI section method's EA/EI/GJ are tested independently.
+kg/m despite weight-like keys. Legacy mass-per-length and EI use rounded
+conversion factors; tests compare them with exact conversions at rel=2e-4.
+Legacy EA/GJ and material-strength conversions are outside these neutral tests.
+The direct SI section method's EA/EI/GJ are tested independently.
 
 The existing effective_tension function is exercised as an arithmetic force
 decrement with explicit net submerged force in kN; no pressure-corrected or
@@ -153,6 +153,7 @@ def measured_properties(*, dry_klb, wet_klb, length_ft, bore_in, water_kg_m3):
 
     model = VerticalRiser({"Material": {
         "Steel": {"E": 28e6, "Poissionsratio": 0.25, "Rho": 0.28,
+                  # Key must match the grade name hardcoded in get_fea_properties; strength values are unused placeholders.
                   "Grades": {"API 5L X80": {"SMYS": 60_000., "SMUS": 80_000.}}},
         "SeaWater": {"Rho": water_kg_m3},
     }})
@@ -196,7 +197,7 @@ def test_measured_mass_matches_exact_conversion():
     result = measured_properties(dry_klb=3.0, wet_klb=2.0, length_ft=12.0,
                                  bore_in=15.0, water_kg_m3=1000.0)
     exact_kg_m = (Q_(3000.0, "lb") / Q_(12.0, "ft")).to("kg/m").magnitude
-    # The existing module uses rounded factors 0.4536 and 6.894745; the tolerance covers them.
+    # The existing module uses the rounded lb->kg factor 0.4536; rel=2e-4 covers it.
     assert result["MassPerUnitLength"] == pytest.approx(exact_kg_m, rel=2e-4)
 
 
@@ -206,7 +207,7 @@ def test_measured_stiffness_matches_exact_conversion():
     # Illustrative example: geometry in inch powers and E in psi; EI is in kN*m2.
     inertia_in4 = math.pi / 4.0 * (8.0**4 - 7.5**4)
     exact_kn_m2 = Q_(28e6, "psi").to("kPa").magnitude * inertia_in4 * 0.0254**4
-    # The existing module uses rounded factors 0.4536 and 6.894745; the tolerance covers them.
+    # The existing module uses the rounded psi->kPa factor 6.894745; rel=2e-4 covers it.
     assert result["EI"] == pytest.approx(exact_kn_m2, rel=2e-4)
 
 
@@ -224,4 +225,3 @@ def test_existing_exact_converter_preserves_distributed_force_dimensions():
     # This checks the existing converter only; no p-y constitutive law is added.
     result = Q_(100.0, "lbf/in").to("N/m").magnitude
     assert result == close_to(100.0 * 4.4482216152605 / 0.0254)
-
