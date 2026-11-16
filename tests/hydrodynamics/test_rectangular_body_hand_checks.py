@@ -232,52 +232,21 @@ def test_swapping_length_and_width_swaps_translational_axes(solver):
         })
 
 
-@pytest.mark.parametrize("moments", [
-    {"Ix": 4, "Iy": 5, "Iz": 6}, {"Ix": 2, "Iy": 3, "Iz": 5},
-])
-def test_supplied_principal_inertia_overrides_estimate(solver, moments):
-    """Catch ignored supplied inertia, including the planar triangle boundary."""
-    solver.cfg["inputs"]["moments_of_inertia_at_cog"] = moments
-    assert solver.get_mass_moment_of_inertia() == moments
-
-
-@pytest.mark.parametrize("moments", [
-    None, [], {}, {"Ix": 4, "Iy": 5},
-    {"Ix": 4, "Iy": 5, "Iz": 6, "Ixy": 0},
-    {"Ix": 20, "Iy": 5, "Iz": 6},
-])
-def test_malformed_or_impossible_supplied_inertia_is_rejected(solver, moments):
-    """Catch silent box fallback, wrong keys or missing triangle validation."""
-    solver.cfg["inputs"]["moments_of_inertia_at_cog"] = moments
-    with pytest.raises(ValueError, match="moments_of_inertia_at_cog"):
-        solver.get_mass_moment_of_inertia()
-
-
-@pytest.mark.parametrize("value", [True, "4", 0, -1, math.nan, math.inf])
-def test_supplied_inertia_requires_positive_finite_numbers(solver, value):
-    """Catch boolean/string coercion, zero, negative or nonfinite acceptance."""
-    solver.cfg["inputs"]["moments_of_inertia_at_cog"] = {
-        "Ix": value, "Iy": 5, "Iz": 6,
-    }
-    with pytest.raises(ValueError, match="moments_of_inertia_at_cog"):
-        solver.get_mass_moment_of_inertia()
-
-
-@pytest.mark.parametrize("method,dimensions", [
-    ("get_translational_ca", {"a": 1, "b": 6, "c": 1, "volume": 16}),
-    ("get_translational_cd", {"a": 1, "b": 6, "c": 1, "volume": 16}),
-    ("get_translational_cd", {"a": 1, "b": 1, "c": 6, "volume": 16}),
-    ("get_translational_cd", {"a": 1, "b": 1, "c": 0.25, "volume": 16}),
+@pytest.mark.parametrize("method,dimensions,plate_drag_ratio", [
+    ("get_translational_ca", {"a": 1, "b": 6, "c": 1, "volume": 16}, None),
+    ("get_translational_cd", {"a": 1, "b": 6, "c": 1, "volume": 16}, None),
+    ("get_translational_cd", {"a": 1, "b": 1, "c": 6, "volume": 16}, None),
+    ("get_translational_cd", {"a": 1, "b": 1, "c": 0.25, "volume": 16}, [2, 4.5]),
 ])
 def test_out_of_table_queries_raise_instead_of_extrapolating(
-    solver, method, dimensions,
+    solver, method, dimensions, plate_drag_ratio,
 ):
     """Catch extrapolation beyond either supplied plate or prism domain.
 
     The last case narrows the plate domain so a positive physical face
     ratio is below its lower endpoint; geometry remains unchanged.
     """
-    if dimensions["c"] == 0.25:
-        solver.cfg["look_up"]["plate"]["drag"]["ratio"] = [2, 4.5]
+    if plate_drag_ratio is not None:
+        solver.cfg["look_up"]["plate"]["drag"]["ratio"] = plate_drag_ratio
     with pytest.raises(ValueError):
         getattr(solver, method)(dimensions, 0)

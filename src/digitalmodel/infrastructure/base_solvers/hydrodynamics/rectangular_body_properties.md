@@ -26,7 +26,7 @@ coefficients are dimensionless. These return units require separate treatment.
 
 ## Method and source-stated references
 
-References below are those stated in a legacy engineering workbook. They are
+References below are those stated in a legacy engineering calculation. They are
 traceability references, rather than an independent verification of standard
 content, applicability or compliance. The existing implementation retains its
 historical H103 name; no equivalence of standard editions is established.
@@ -68,10 +68,10 @@ the finite-body correction remain unverified.
 
 The existing calculator lacks comprehensive positive-finite geometry,
 displacement and perforation validation. Its lookup interpolator rejects
-out-of-domain queries; supplied principal inertia is checked for finite
-positive values and triangle inequalities. These existing checks do not
-establish physical applicability. Caller validation and qualified coefficient
-data remain necessary.
+out-of-domain queries. Supplied-inertia validation is covered by
+`tests/hydrodynamics/test_rectangular_buoy_inertia.py`. These existing checks
+do not establish physical applicability. Caller validation and qualified
+coefficient data remain necessary.
 
 The public tests characterize arithmetic using independent hand formulas,
 symmetry, limiting cases, branch boundaries and existing rejection behavior.
