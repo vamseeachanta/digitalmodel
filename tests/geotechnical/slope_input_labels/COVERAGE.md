@@ -27,7 +27,7 @@ For every missing-cache formula the evidence classification is **no cached value
 
 Formula families:
 
-- profile!A6:AQ6, every third column: exact material-ID lookup followed by text concatenation. Independent expectation scans mat columns A:B, returning text `0` for a matched blank name.
+- profile!A6:AQ6, every third column: exact material-ID lookup followed by text concatenation. Independent expectation scans mat columns A:B, returning empty text for a matched blank name after concatenation, following documented Excel coercion (no cached source value covers this case).
 - polygon!A7:AQ7, every third column: the same lookup gated by blank/material region type; the hand test evaluates the gate independently.
 - reinforce!H3:I22: IF/IFERROR and exact VLOOKUP. The hand test scans the formula-referenced table and selects the requested column. All source selectors are blank, so supplemental populated selectors exercise the real table contents.
 - dloads!B2 and dloads (2)!B2: water-mode conditional text. The hand test reads the referenced main cell and selects the literal instruction from the formula.
@@ -55,7 +55,7 @@ Formula families:
 
 Formula families:
 
-- profile!A6:AQ6, every third column: exact material-ID lookup followed by text concatenation. Independent expectation scans mat columns A:B, returning text `0` for a matched blank name.
+- profile!A6:AQ6, every third column: exact material-ID lookup followed by text concatenation. Independent expectation scans mat columns A:B, returning empty text for a matched blank name after concatenation, following documented Excel coercion (no cached source value covers this case).
 - polygon!A7:AQ7, every third column: the same lookup gated by blank/material region type; the hand test evaluates the gate independently.
 - reinforce!H3:I22: IF/IFERROR and exact VLOOKUP. The hand test scans the formula-referenced table and selects the requested column. All source selectors are blank, so supplemental populated selectors exercise the real table contents.
 - dloads!B2 and dloads (2)!B2: water-mode conditional text. The hand test reads the referenced main cell and selects the literal instruction from the formula.

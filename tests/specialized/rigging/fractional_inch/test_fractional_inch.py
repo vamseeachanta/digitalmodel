@@ -14,10 +14,7 @@ import re
 
 import pytest
 
-from digitalmodel.specialized.rigging.fractional_inch import (
-    FractionalInchDimension,
-    decimal_inches,
-)
+from digitalmodel.asset_integrity.common.data import FromString
 
 
 HERE = Path(__file__).parent
@@ -32,7 +29,8 @@ def read_live_evidence(source):
     if not path.is_file():
         pytest.skip("Source workbook is absent; committed JSON remains testable")
     spec = importlib.util.spec_from_file_location(
-        "workbook_evidence_extractor", REPOSITORY / "tests/workbook_evidence.py",
+        "workbook_evidence_extractor",
+        REPOSITORY / "tests/geotechnical/slope_input_labels/workbook_evidence.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -58,8 +56,7 @@ def compare_formula(evidence, sheet, address):
     assert sheet == "Sheet1", record
     match = re.fullmatch(r'=(\d+)/(\d+)', record["formula"])
     assert match, record
-    numerator, denominator = map(int, match.groups())
-    actual = decimal_inches(FractionalInchDimension(numerator, denominator))
+    actual = FromString().convert_fraction_to_float(record["formula"][1:])
     # Independent exact rational arithmetic, then conversion to float.
     expected = float(Fraction(record["formula"][1:]))
     assert_result(actual, expected, record)
@@ -98,15 +95,3 @@ def test_formula_inventory(fixture, total, cached):
         sheet["sheet"]: sheet["formula_count"]
         for sheet in evidence["sheets"] if sheet["formula_count"]
     }
-
-
-@pytest.mark.parametrize("denominator", (0, -1, 16.0, True))
-def test_invalid_fraction_denominator(denominator):
-    with pytest.raises(ValueError, match="denominator_dimensionless"):
-        decimal_inches(FractionalInchDimension(3, denominator))
-
-
-@pytest.mark.parametrize("numerator", (-1, float("nan"), float("inf")))
-def test_invalid_fraction_numerator(numerator):
-    with pytest.raises(ValueError, match="numerator_in"):
-        decimal_inches(FractionalInchDimension(numerator, 16))

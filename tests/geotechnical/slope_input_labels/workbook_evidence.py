@@ -1,7 +1,7 @@
 """Extract formula evidence and referenced inputs; never save a source workbook.
 
 Run from the repository root:
-    ../.venv/bin/python tests/workbook_evidence.py
+    python tests/geotechnical/slope_input_labels/workbook_evidence.py
 
 openpyxl is an extraction/test dependency only. Whole-column lookup inputs are
 stored through the sheet's used row bound; omitted later rows are empty.
@@ -15,10 +15,10 @@ from pathlib import Path
 
 from openpyxl import load_workbook
 from openpyxl.formula import Tokenizer
-from openpyxl.utils.cell import range_boundaries
+from openpyxl.utils.cell import coordinate_from_string, range_boundaries
 
 
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = Path(__file__).resolve().parents[3]
 SOURCES = (
     "tests/fixtures/geotechnical/slope/xslope_simple1.xlsx",
     "tests/fixtures/geotechnical/slope/xslope_clay_blanket.xlsx",
@@ -94,6 +94,33 @@ def extract_workbook(path: Path, repository: Path = REPOSITORY) -> dict:
         cached_book.close()
 
 
+def format_evidence(evidence: dict) -> str:
+    """Keep all constant cells, grouping each worksheet row on one JSON line."""
+    constants = evidence["constants"]
+    lines = ["{"]
+    for sheet, cells in constants.items():
+        lines.append(f"    {json.dumps(sheet)}: {{")
+        rows = {}
+        for address, value in cells.items():
+            row = coordinate_from_string(address)[1]
+            rows.setdefault(row, {})[address] = value
+        lines.extend(
+            "      " + json.dumps(cells, ensure_ascii=False)[1:-1] + ","
+            for _, cells in sorted(rows.items())
+        )
+        if rows:
+            lines[-1] = lines[-1].removesuffix(",")
+        lines.append("    },")
+    if constants:
+        lines[-1] = lines[-1].removesuffix(",")
+    lines.append("  }")
+    expanded = json.dumps(constants, ensure_ascii=False, indent=2)
+    expanded = expanded.replace("\n", "\n  ")
+    return json.dumps(evidence, ensure_ascii=False, indent=2).replace(
+        '"constants": ' + expanded, '"constants": ' + "\n".join(lines), 1,
+    ) + "\n"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -114,7 +141,7 @@ def main() -> None:
         output_dir.mkdir(parents=True, exist_ok=True)
         destination = output_dir / filename
         destination.write_text(
-            json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8",
+            format_evidence(evidence), encoding="utf-8",
         )
         print(f"{destination.relative_to(REPOSITORY)}: {len(evidence['formulas'])} formulas")
 

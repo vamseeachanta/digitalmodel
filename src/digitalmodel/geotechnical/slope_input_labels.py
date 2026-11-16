@@ -40,12 +40,13 @@ def material_name(
     """Return the first exact XLOOKUP name followed by Excel text coercion.
 
     profile row 6 in both slope workbooks. XLOOKUP's not-found argument is
-    empty text. A matched blank return cell is zero, so concatenation yields
-    text "0". No engineering standard or clause is cited in the workbook.
+    empty text. A matched blank return cell concatenated with empty text yields
+    empty text, following documented Excel coercion; no cached value in the
+    source covers this case. No engineering standard or clause is cited.
     """
     for material in materials:
         if material.material_id_dimensionless == selection.material_id_dimensionless:
-            return "0" if material.name_text is None else material.name_text
+            return "" if material.name_text is None else material.name_text
     return ""
 
 

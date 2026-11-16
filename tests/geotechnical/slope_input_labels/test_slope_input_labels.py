@@ -41,7 +41,7 @@ def read_live_evidence(source):
     if not path.is_file():
         pytest.skip("Source workbook is absent; committed JSON remains testable")
     spec = importlib.util.spec_from_file_location(
-        "workbook_evidence_extractor", REPOSITORY / "tests/workbook_evidence.py",
+        "workbook_evidence_extractor", HERE / "workbook_evidence.py",
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -59,14 +59,14 @@ def material_rows(evidence):
 def hand_material_name(key, evidence):
     """Independent hand formula: scan the referenced full-column input range.
 
-    First matching A entry returns B. A blank B is zero before & "". This
+    First matching A entry returns B. A blank B concatenated with "" is "". This
     scans the extracted source columns directly rather than calling helpers.
     """
     cells = evidence["constants"]["mat"]
     for address, identifier in cells.items():
         if address.startswith("A") and identifier == key:
             name = cells["B" + address[1:]]
-            return str(0 if name is None else name)
+            return "" if name is None else str(name)
     return ""
 
 
@@ -203,7 +203,7 @@ def test_material_lookup_missing_id_blank_name_and_first_match(fixture):
     evidence = json.loads(fixture.read_text())
     rows = material_rows(evidence)
     assert material_name(MaterialLabelInput(1), rows) == "soil"
-    assert material_name(MaterialLabelInput(2), rows) == "0"
+    assert material_name(MaterialLabelInput(2), rows) == ""
     assert material_name(MaterialLabelInput(999), rows) == ""
     duplicate = (MaterialLabel(1, "first"),) + rows
     assert material_name(MaterialLabelInput(1), duplicate) == "first"

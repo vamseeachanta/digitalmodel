@@ -62,7 +62,7 @@ Slope helper inputs are dimensionless material IDs and text (names, region types
 
 ## Method
 
-Use exact, first-match, case-insensitive Excel lookups. A matched empty material name returns numeric zero before text concatenation, hence text `0`; a missing ID returns empty text. Polygon labels apply only to blank or material region types. Reinforcement rows return blank for an unused type or failed exact lookup. Load guidance follows main!D23 in the simple case and main!D24 in the clay case. Repeated blocks use one function per operation.
+Use exact, first-match, case-insensitive Excel lookups. A matched empty material name concatenated with empty text returns empty text, following documented Excel coercion. No cached source value covers this case. A missing ID returns empty text. Polygon labels apply only to blank or material region types. Reinforcement rows return blank for an unused type or failed exact lookup. Load guidance follows main!D23 in the simple case and main!D24 in the clay case. Repeated blocks use one function per operation.
 
 ## Standards and clauses
 
@@ -70,7 +70,7 @@ No cited engineering standards or clauses were found in the workbook cell text o
 
 ## Input gaps
 
-No unlabelled numeric constant is used by the converted formulas. Lookup indices are structural column selectors. The blank material names at mat!B12:B25 in both slope workbooks are missing labels: preserve them as None inputs and reproduce the resulting text `0`, without supplying names. The unused reinforcement selectors at reinforce!G3:G22 remain None inputs and produce empty text. These gaps do not affect the existing slope solver.
+No unlabelled numeric constant is used by the converted formulas. Lookup indices are structural column selectors. The blank material names at mat!B12:B25 in both slope workbooks are missing labels: preserve them as None inputs and return empty text after concatenation, without supplying names. The unused reinforcement selectors at reinforce!G3:G22 remain None inputs and produce empty text. These gaps do not affect the existing slope solver.
 
 The defined names mesh, solution1 and solution2 point to mat!#REF! in both slope workbooks. No formula in this scope uses them. No replacement target is assumed. The clay reinforcement table is shifted to AB8:AD11 and its formulas correctly reference that location; the simple case uses Z8:AB11.
 
@@ -82,17 +82,17 @@ All formulas in scope are implemented and tested. No formula conversion remains.
 
 Calculation code is in `src/digitalmodel/geotechnical/slope_input_labels.py` and implements material, polygon, reinforcement and load-guidance helpers. Inputs are frozen dataclasses, collections are tuples, and functions do not mutate inputs or import Excel libraries. Literal reinforcement names use case-insensitive first-match lookups. The two source tables have equivalent contents at their respective locations.
 
-The shared `tests/workbook_evidence.py` extractor reads each workbook twice and writes all formula texts, cached values (including null), references, required input constants (including blank cells), sheet counts, defined names and link/VBA metadata into `fixtures/`. Whole-column material lookups are captured through the used sheet bounds; later blank rows cannot match the nonblank material IDs in these workbooks.
+The shared `tests/geotechnical/slope_input_labels/workbook_evidence.py` extractor reads each workbook twice and writes all formula texts, cached values (including null), references, required input constants (including blank cells, grouped one worksheet row per JSON line), sheet counts, defined names and link/VBA metadata into `fixtures/`. Whole-column material lookups are captured through the used sheet bounds; later blank rows cannot match the nonblank material IDs in these workbooks.
 
 `test_slope_input_labels.py` runs one fixture case and one direct-workbook case for every formula cell. It independently scans source lookup rows and evaluates the IF conditions, for the slope labels and guidance. Direct-workbook cases verify extracted evidence equals the committed fixture and skip if a workbook is absent. The fixture cases still run without workbooks. Text is compared exactly. Numbers use relative tolerance 1e-9 and absolute tolerance 1e-12; no tolerance is relaxed. Supplemental cases exercise populated and failed reinforcement lookups, case-insensitive conditions, missing material IDs, duplicate lookup IDs, and blank return cells.
 
-The slope tests contain 313 cases. Of 144 formula cells, 6 have non-null cached values and 138 are checked by independent hand formulas. See `COVERAGE.md` for the sheet-level accounting and cache limits. The final run is recorded in the job report.
+The slope tests contain 313 cases. Of 144 formula cells, 6 have non-null cached values and 138 are checked by independent hand formulas. See `COVERAGE.md` for the sheet-level accounting and cache limits.
 
-From the job folder, run:
+From the repository root, run:
 
 ```sh
-./.venv/bin/python -m pytest repo/tests/geotechnical/slope_input_labels
-./.venv/bin/python repo/tests/workbook_evidence.py
+python -m pytest tests/geotechnical/slope_input_labels tests/specialized/rigging/fractional_inch
+python tests/geotechnical/slope_input_labels/workbook_evidence.py
 ```
 
 Example without a workbook at runtime:
