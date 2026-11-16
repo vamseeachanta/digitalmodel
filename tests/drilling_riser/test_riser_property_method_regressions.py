@@ -61,7 +61,9 @@ def test_annulus_section_properties_match_radius_identities():
     assert actual.bending_stiffness == pytest.approx(1.08e9 * math.pi, rel=1e-9)
     assert actual.torsional_stiffness == pytest.approx(0.864e9 * math.pi, rel=1e-9)
     assert geometry['ea_n'] == pytest.approx(elastic_modulus_pa * area_m2, rel=1e-9)
-    assert geometry['ei_nm2'] == pytest.approx(elastic_modulus_pa * inertia_m4, rel=1e-9)
+    assert geometry['ei_nm2'] == pytest.approx(
+        elastic_modulus_pa * inertia_m4, rel=1e-9
+    )
 
 
 def test_length_scaling_preserves_area_and_stiffness_powers():
@@ -70,9 +72,15 @@ def test_length_scaling_preserves_area_and_stiffness_powers():
     scaled = section_properties(2.4, 1.2, 180e9, 0.25)
     assert scaled.area / base.area == pytest.approx(9.0, rel=1e-9)
     assert scaled.axial_stiffness / base.axial_stiffness == pytest.approx(9.0, rel=1e-9)
-    assert scaled.moment_of_inertia / base.moment_of_inertia == pytest.approx(81.0, rel=1e-9)
-    assert scaled.bending_stiffness / base.bending_stiffness == pytest.approx(81.0, rel=1e-9)
-    assert scaled.torsional_stiffness / base.torsional_stiffness == pytest.approx(81.0, rel=1e-9)
+    assert scaled.moment_of_inertia / base.moment_of_inertia == pytest.approx(
+        81.0, rel=1e-9
+    )
+    assert scaled.bending_stiffness / base.bending_stiffness == pytest.approx(
+        81.0, rel=1e-9
+    )
+    assert scaled.torsional_stiffness / base.torsional_stiffness == pytest.approx(
+        81.0, rel=1e-9
+    )
 
 
 def test_imperial_boundary_against_quantity_conversion_and_radius_formulas():
@@ -88,7 +96,9 @@ def test_imperial_boundary_against_quantity_conversion_and_radius_formulas():
     assert actual.moment_of_inertia == pytest.approx(inertia_m4, rel=1e-9, abs=1e-12)
     assert actual.axial_stiffness == pytest.approx(modulus_pa * area_m2, rel=1e-9)
     assert actual.bending_stiffness == pytest.approx(modulus_pa * inertia_m4, rel=1e-9)
-    assert actual.torsional_stiffness == pytest.approx(modulus_pa * inertia_m4 / (1 + nu), rel=1e-9)
+    assert actual.torsional_stiffness == pytest.approx(
+        modulus_pa * inertia_m4 / (1 + nu), rel=1e-9
+    )
 
 
 def test_diameter_inverts_supplied_displaced_volume_with_flooded_bore():
@@ -97,15 +107,20 @@ def test_diameter_inverts_supplied_displaced_volume_with_flooded_bore():
     dry_mass_kg_m = 600.0
     wet_mass_kg_m = dry_mass_kg_m - density_kg_m3 * 0.12 * math.pi
     bore_area_m2 = math.pi * 0.2**2
-    displaced_volume_m3_m = (dry_mass_kg_m - wet_mass_kg_m) / density_kg_m3 + bore_area_m2
-    assert hydrodynamic_od_m(displaced_volume_m3_m) == pytest.approx(0.8, rel=1e-9, abs=1e-12)
+    annulus_volume_m3_m = (dry_mass_kg_m - wet_mass_kg_m) / density_kg_m3
+    displaced_volume_m3_m = annulus_volume_m3_m + bore_area_m2
+    assert hydrodynamic_od_m(displaced_volume_m3_m) == pytest.approx(
+        0.8, rel=1e-9, abs=1e-12
+    )
 
 
 @pytest.mark.parametrize('diameter_m', [0.2, 0.8, 1.6])
 def test_diameter_inverse_area_identity(diameter_m):
     # Illustrative example: area from radius is the independent input.
     volume_m3_m = math.pi * (diameter_m / 2)**2
-    assert hydrodynamic_od_m(volume_m3_m) == pytest.approx(diameter_m, rel=1e-9, abs=1e-12)
+    assert hydrodynamic_od_m(volume_m3_m) == pytest.approx(
+        diameter_m, rel=1e-9, abs=1e-12
+    )
 
 
 def test_tension_chain_accumulates_weight_and_signed_uplift():
@@ -139,7 +154,10 @@ def test_existing_tube_boundary_rejects_impossible_geometry(od_m, wall_m):
         tube_section(od_m=od_m, wall_m=wall_m, youngs_modulus_pa=180e9)
 
 
-@pytest.mark.parametrize('value', [-1.0, math.inf, -math.inf, math.nan, True, '8', None])
+@pytest.mark.parametrize(
+    'value',
+    [-1.0, math.inf, -math.inf, math.nan, True, '8', None],
+)
 def test_existing_length_boundary_rejects_invalid_numeric_values(value):
     with pytest.raises(ValueError, match='finite nonnegative'):
         length_in_metres(value, 'ft')
@@ -153,5 +171,7 @@ def test_existing_length_boundary_requires_supported_explicit_unit(unit):
 
 def test_existing_length_boundary_matches_quantity_registry():
     # Illustrative example: round length; international foot, no inferred unit.
-    assert length_in_metres(8.0, 'ft') == pytest.approx(Q_(8.0, 'ft').to('m').magnitude, rel=1e-9)
+    assert length_in_metres(8.0, 'ft') == pytest.approx(
+        Q_(8.0, 'ft').to('m').magnitude, rel=1e-9
+    )
     assert length_in_metres(0.0, 'm') == 0.0
