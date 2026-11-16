@@ -1,7 +1,7 @@
 """Illustrative examples for existing annular area and nominal axial stress.
 
-A legacy engineering workbook applies load factors before dividing by steel
-area. These neutral examples use SI inputs and independently derived values;
+Load factors are applied before dividing by steel area.
+These neutral examples use SI inputs and independently derived values;
 they do not establish combined-stress or design-code acceptance.
 """
 

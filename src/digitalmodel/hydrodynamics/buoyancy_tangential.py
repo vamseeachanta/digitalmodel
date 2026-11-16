@@ -1,6 +1,6 @@
 """Tangential added-mass geometry for a cylindrical buoyancy section.
 
-The algebra is transcribed from a legacy engineering workbook. Inputs are SI
+The algebra follows a legacy in-house calculation. Inputs are SI
 lengths: bare pipe outer diameter, radial insulation thickness, outer buoyancy
 diameter and individual buoyancy-section length, all in metres. Convert declared
 boundary units with the repository's existing converters before constructing
@@ -18,8 +18,8 @@ N and Q have units m3. Ca and L/Db are dimensionless. Equivalently, with
 r = d/Db and ell = L/Db, Ca = (2/3)*(1-r)**2/((1+2*r**2)*ell).
 The equality d=Db is the zero-added-volume mathematical limit.
 
-Standards and Input gaps
------------------------
+Standards and input gaps
+------------------------
 The source states ``DNV-C-205`` beside a tangential drag input: clause not stated
 in source. That label is retained exactly; its association with the adjacent
 added-mass expression, edition and applicable geometry limits are not established.
@@ -34,10 +34,9 @@ Limits and what is left
 -----------------------
 This is a geometry calculation, without a design acceptance criterion. It
 does not solve catenary equilibrium, derive buoyancy sizing, compute drag or
-establish standards compliance. ``API-STD-2RD`` pressure/utilization results in
-the source are imported, with clause not stated in source; their underlying
-calculation is absent. Nominal axial stress and pipe area are already provided
-by ``installation.pipelay.stress`` and ``drilling_riser.section`` respectively.
+establish standards compliance. Nominal axial stress and annular steel area are
+available from ``installation.pipelay.stress.axial_stress`` and
+``drilling_riser.section.cross_sectional_area``.
 No combined-stress check is inferred from nominal force divided by steel area.
 """
 
