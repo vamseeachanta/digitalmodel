@@ -1,7 +1,7 @@
 """Neutral illustrative example regression tests against existing methods.
 
 A legacy engineering workbook cites DnV-RP-C201,Section 7.5, eqn7.38,
-eqn7.42, eqn7.43, eqn7.44, eqn7.24, eqn7.32 and eqn7.27 ans 7.28.
+eqn7.42, eqn7.43, eqn7.44, eqn7.24, eqn7.32 and eqn7.27 and 7.28.
 Its edition is unstated. These tests verify formulas, not design qualification.
 The existing combined-section method uses one consistent centroid reference;
 comparison against an inconsistent source inertia is a private follow-up.
@@ -11,7 +11,7 @@ import math
 
 import pytest
 
-from digitalmodel.structural.structural_analysis.models import MaterialProperties
+from digitalmodel.structural.structural_analysis.models import MaterialProperties, StressState
 from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenerGeometry,
     StiffenedPanelGeometry,
@@ -50,8 +50,8 @@ def test_existing_plate_elastic_references():
 
 def test_existing_equivalent_stress_and_euler_load():
     analyzer, panel = example()
-    assert analyzer._von_mises(60, 25, 8) == pytest.approx(math.sqrt(60**2+25**2-60*25+3*8**2))
-    assert analyzer._von_mises(60, 0, 0) == 60
+    assert StressState(sigma_x=60, sigma_y=25, tau_xy=8).von_mises() == pytest.approx(math.sqrt(60**2+25**2-60*25+3*8**2))
+    assert StressState(sigma_x=60).von_mises() == 60
     section = analyzer.effective_section(panel)
     assert analyzer.column_analyzer.euler_buckling_load(section['I'], 2800) == pytest.approx(math.pi**2*190000*section['I']/2800**2)
 

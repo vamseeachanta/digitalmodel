@@ -9,15 +9,19 @@ Transcribed method citations from a legacy engineering workbook:
   flexural slenderness and characteristic resistance.
 - DnV-RP-C201,Section 7.2, eqn7.6; Section 7.6, eqn7.45; eqn7.46:
   local/global elastic shear candidates and yield resistance.
-- DnV-RP-C201,Section 7.7.3, eqn7.65 through eqn7.72:
-  axial and moment resistance products.
+- DnV-RP-C201,Section 7.7.3, eqn7.65 through eqn7.71; the Euler load
+  locator eqn7.72 is supplied by the caller.
+  Axial and moment resistance products.
 - DnV-RP-C201,Section 7.71, eqn7.50 through eqn7.53:
   four plate-pressure interactions. The source repeats a second set for
   stiffener-side pressure: clause not stated in source for that second set.
 - DnV-RP-C201,Section 7.7, Equation: fixed-end line-load moments;
   equation number not stated in source.
-These are source locators, including its unusual "7.71" spelling; no edition
-or independent clause verification is established. No design approval follows.
+- u: DnV-RP-C201, Section 7.7, eqn7.58 (as stated in source).
+These are source locators, including its unusual "7.71" spelling; the source
+edition is not established. Only the plate-4 and stiffener-2 axial-capacity
+choices have been checked against DnV-RP-C201, October 2010, Section 7.7.1,
+eqn7.53 and eqn7.55. No design approval follows.
 
 Input gaps: the standard edition; qualification of the local elastic shear
 multiplier and the global shear coefficient; effective areas and widths;
@@ -303,6 +307,9 @@ def combined_panel_utilizations(a: PanelActions, r: PanelResistances, *, basis: 
     Plate pressure: Section 7.71, eqn7.50, eqn7.51, eqn7.52, eqn7.53,
     as transcribed in a legacy engineering workbook. Opposite-face equations:
     clause not stated in source. N is compression; moments are magnitudes.
+    Plate-4 and stiffener-2 use Nkp,Rd, checked against DnV-RP-C201,
+    October 2010, Section 7.7.1, eqn7.53 and eqn7.55.
+    u: DnV-RP-C201, Section 7.7, eqn7.58 (as stated in source).
     N*z uses N.m consistently on both pressure faces. At or above NE no
     interaction value is returned because the amplification has left its domain.
     """
@@ -319,11 +326,11 @@ def combined_panel_utilizations(a: PanelActions, r: PanelResistances, *, basis: 
         n+(m1-e)/(r.moment_stiffener_1_nm*d)+u,
         p-y+(m1-e)/(r.moment_plate_nm*d)+u,
         n-y+(m2+e)/(r.moment_tension_nm*d)+u,
-        n+(m2+e)/(r.moment_plate_nm*d)+u,
+        p+(m2+e)/(r.moment_plate_nm*d)+u,
     )
     stiffener = (
         n-y+(m1+e)/(r.moment_tension_nm*d)+u,
-        n+(m1+e)/(r.moment_plate_nm*d)+u,
+        p+(m1+e)/(r.moment_plate_nm*d)+u,
         n+(m2-e)/(r.moment_stiffener_2_nm*d)+u,
         p-y+(m2-e)/(r.moment_plate_nm*d)+u,
     )

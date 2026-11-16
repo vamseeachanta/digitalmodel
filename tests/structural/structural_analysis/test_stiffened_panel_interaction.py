@@ -41,11 +41,11 @@ def test_all_eight_interactions_with_nonzero_eccentricity(basis):
         120000 / 550000 + (22000 - eccentric_moment) / (70000 * amplification) + shear,
         120000 / 650000 - 2 * 120000 / 900000 + (22000 - eccentric_moment) / (85000 * amplification) + shear,
         120000 / 550000 - 2 * 120000 / 900000 + (11000 + eccentric_moment) / (95000 * amplification) + shear,
-        120000 / 550000 + (11000 + eccentric_moment) / (85000 * amplification) + shear,
+        120000 / 650000 + (11000 + eccentric_moment) / (85000 * amplification) + shear,
     )
     expected_stiffener = (
         120000 / 550000 - 2 * 120000 / 900000 + (22000 + eccentric_moment) / (95000 * amplification) + shear,
-        120000 / 550000 + (22000 + eccentric_moment) / (85000 * amplification) + shear,
+        120000 / 650000 + (22000 + eccentric_moment) / (85000 * amplification) + shear,
         120000 / 550000 + (11000 - eccentric_moment) / (60000 * amplification) + shear,
         120000 / 650000 - 2 * 120000 / 900000 + (11000 - eccentric_moment) / (85000 * amplification) + shear,
     )
@@ -54,6 +54,23 @@ def test_all_eight_interactions_with_nonzero_eccentricity(basis):
     assert result.stiffener_pressure_utilizations == pytest.approx(expected_stiffener)
     assert result.plate_pressure_maximum == max(result.plate_pressure_utilizations)
     assert result.stiffener_pressure_maximum == max(result.stiffener_pressure_utilizations)
+
+
+@pytest.mark.parametrize('plate_n, stiffener_n', [(650000.0, 550000.0), (450000.0, 750000.0)])
+def test_each_interaction_uses_its_axial_capacity(plate_n, stiffener_n, basis):
+    """Illustrative unequal capacities isolate the eight axial terms."""
+    r = replace(resistances(), axial_plate_n=plate_n, axial_stiffener_n=stiffener_n)
+    assert r.axial_plate_n != r.axial_stiffener_n
+    result = combined_panel_utilizations(PanelActions(120000, 0, 0, 0, 0), r, basis=basis)
+    plate = 120000 / plate_n
+    stiffener = 120000 / stiffener_n
+    yield_term = 2 * 120000 / 900000
+    assert result.plate_pressure_utilizations == pytest.approx(
+        (stiffener, plate - yield_term, stiffener - yield_term, plate)
+    )
+    assert result.stiffener_pressure_utilizations == pytest.approx(
+        (stiffener - yield_term, plate, stiffener, plate - yield_term)
+    )
 
 
 def test_pure_shear_and_zero_loading_identities(basis):
