@@ -8,6 +8,7 @@ import pytest
 
 from digitalmodel.drilling_riser.section import cross_sectional_area
 from digitalmodel.marine_ops.installation.jumper_lift import compute_sling_stiffness
+from digitalmodel.marine_ops.marine_analysis.catenary.utils import calculate_elongation
 from digitalmodel.specialized.rigging.axial_response import (
     ElasticRope,
     EqualStrainInputs,
@@ -34,10 +35,20 @@ def test_existing_circular_area_illustrative_example():
     assert cross_sectional_area(0.08, 0.0) == pytest.approx(math.pi * 0.04**2)
 
 
+def test_existing_elongation_illustrative_example():
+    extension = calculate_elongation(24000.0, 8.0, 600000.0)
+    assert extension == pytest.approx(0.32)
+    assert elastic_response(ElasticRope(8.0, 600000.0, 24000.0)).extension_m == extension
+
+
 def test_si_adapters_preserve_mechanics():
     assert strain_from_extension(8.0, 0.08) == pytest.approx(0.01)
     assert strain_from_extension(8.0, -0.08) == pytest.approx(-0.01)
     assert rigidity_from_force_strain(24000.0, 0.04) == pytest.approx(600000.0)
+
+
+def test_rigidity_adapter_gravity_cancellation():
+    assert rigidity_from_force_strain(9810.0, 0.01) == pytest.approx(981000.0, rel=1e-12)
 
 
 def test_elastic_response_and_zero_load():
@@ -101,6 +112,18 @@ def test_equal_strain_shortening_and_vertical_lengthening(horizontal, lateral, v
     # Equal strain gives equal tension only when EA values are equal.
     assert 600000.0 * result.adjusted_strain_ratio == pytest.approx(30000.0)
     assert 1200000.0 * result.adjusted_strain_ratio == pytest.approx(60000.0)
+
+
+def test_equal_strain_literal_illustrative_example():
+    result = equal_strain_adjustment(
+        EqualStrainInputs(8.0, 0.4, SlingGeometry(8.0, 6.0, 0.0))
+    )
+    assert result.original_length_m == 10.0
+    assert result.displaced_length_m == pytest.approx(10.32279, rel=1e-6)
+    assert result.adjusted_length_m == pytest.approx(9.83123, abs=1e-5)
+    assert result.shortening_m == pytest.approx(0.16877, abs=1e-5)
+    assert result.reference_extension_m == pytest.approx(0.26267, abs=1e-5)
+    assert result.reference_added_length_m == pytest.approx(0.13733, abs=1e-5)
 
 
 def test_zero_displacement_has_no_adjustment():

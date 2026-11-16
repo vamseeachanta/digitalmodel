@@ -24,9 +24,9 @@ z-zref. A negative shortening or added length denotes the opposite adjustment.
 Standards context as stated in the source
 ----------------------------------------
 "ABS Guidance Notes, THE APPLICATION OF FIBER ROPE FOR OFFSHORE MOORING (2014)"
-and "ISO 18692": clause not stated in source. The former accompanies rope
-terminology and ancillary creep equations; the latter accompanies a yarn
-strength note. No standard clause is attached to the geometric derivation or
+and "ISO 18692": clause not stated in source.
+Neither standard is applied by the equations in this module.
+No standard clause is attached to the geometric derivation or
 test-point equations. These calculations do not establish standards compliance.
 
 Limits and Input gaps
@@ -60,6 +60,7 @@ from digitalmodel.marine_ops.installation.jumper_lift import (
     GRAVITY_M_S2,
     compute_sling_stiffness,
 )
+from digitalmodel.marine_ops.marine_analysis.catenary.utils import calculate_elongation
 from digitalmodel.naval_architecture.fundamentals import engineering_strain
 from digitalmodel.units import Q_
 
@@ -96,6 +97,8 @@ def rigidity_from_force_strain(force_n: float, strain_ratio: float) -> float:
     The existing routine expects tonne-force and returns kN. Its own exported
     gravity is used solely to reverse that boundary convention; gravity cancels
     algebraically. No mass or site gravity is a physical input to this function.
+    If compute_sling_stiffness ever applies its own defaults or validation to
+    MBL or elongation, this adapter must be revisited.
     """
     force = _number("force_n", force_n, positive=True)
     strain = _number("strain_ratio", strain_ratio, positive=True)
@@ -136,7 +139,11 @@ def elastic_response(rope: ElasticRope) -> ElasticResponse:
                         positive=True)
     strain = _number("strain_ratio", rope.tension_n / rope.axial_rigidity_n,
                      positive=rope.tension_n > 0)
-    extension = _number("extension_m", strain * rope.length_m, positive=strain > 0)
+    extension = _number(
+        "extension_m",
+        calculate_elongation(rope.tension_n, rope.length_m, rope.axial_rigidity_n),
+        positive=rope.tension_n > 0,
+    )
     return ElasticResponse(stiffness, strain, extension)
 
 
