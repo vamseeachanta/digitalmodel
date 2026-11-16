@@ -3,6 +3,7 @@
 from dataclasses import FrozenInstanceError, replace
 from math import pi, sqrt
 
+import numpy as np
 import pytest
 
 from digitalmodel.common.units import length_in_metres
@@ -31,6 +32,11 @@ def test_equivalent_diameter_is_invariant_to_segmentation():
     split = (DiameterSegment(3.0, 1.0), DiameterSegment(5.0, 1.0))
     assert equivalent_buoyancy_diameter_m(whole) == 1.0
     assert equivalent_buoyancy_diameter_m(split) == 1.0
+
+
+def test_diameter_segment_accepts_numpy_integer_inputs():
+    segment = DiameterSegment(np.int64(2), np.int64(1))
+    assert equivalent_buoyancy_diameter_m((segment,)) == 1.0
 
 
 def test_equivalent_diameter_lies_between_extremes():

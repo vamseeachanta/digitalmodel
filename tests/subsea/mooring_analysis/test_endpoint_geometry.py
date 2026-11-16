@@ -3,6 +3,7 @@
 from dataclasses import FrozenInstanceError, replace
 from math import sqrt
 
+import numpy as np
 import pytest
 
 from digitalmodel.subsea.mooring_analysis.dynmoor import DynmoorLine, anchor_position
@@ -26,10 +27,16 @@ def test_existing_anchor_kernel_axis_case():
 
 def test_endpoint_adapter_three_dimensional_chord():
     result = mooring_endpoint_geometry(inputs())
-    assert result.anchor_x_m == pytest.approx(14.0)
+    assert result.anchor_x_m == 14.0
     assert result.anchor_y_m == pytest.approx(3.0)
     assert result.anchor_z_m == -7.0
     assert result.chord_length_m == pytest.approx(13.0)  # 5-12-13 triangle.
+
+
+def test_endpoint_adapter_accepts_numpy_integer_inputs():
+    result = mooring_endpoint_geometry(inputs(horizontal_span_m=np.int64(12)))
+    assert result.anchor_x_m == pytest.approx(14.0)
+    assert result.chord_length_m == pytest.approx(13.0)
 
 
 def test_reflection_applies_to_translated_coordinate():

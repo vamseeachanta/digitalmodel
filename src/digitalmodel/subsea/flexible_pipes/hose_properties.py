@@ -17,7 +17,7 @@ units at the boundary with the repository's existing converters.
 
 Source references: ISO 13628-11, Flexible Pipe Systems for Subsea and Marine
 Applications; OCIMF, Guide to Manufacturing and Purchasing Hoses for Offshore
-Moorings, GMPHOM 2009; API RP 2A, 2007. For each: clause not stated in source.
+Moorings, GMPHOM 2009. For each: clause not stated in source.
 The references are named in the source; formula-specific attribution is not
 established. No standard compliance or strength acceptance is calculated.
 
@@ -35,6 +35,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, fields
 import math
+import numbers
 
 import numpy as np
 
@@ -47,7 +48,7 @@ from digitalmodel.subsea.flexible_pipes.cross_section import (
 
 
 def _finite(value: float, name: str, *, positive: bool = False) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
         raise ValueError(f"{name} must be a finite number")
     if not math.isfinite(value) or (value <= 0 if positive else value < 0):
         bound = "positive" if positive else "nonnegative"
