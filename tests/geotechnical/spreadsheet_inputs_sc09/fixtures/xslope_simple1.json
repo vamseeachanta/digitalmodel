@@ -1,0 +1,1844 @@
+{
+  "source": "tests/fixtures/geotechnical/slope/xslope_simple1.xlsx",
+  "sheets": [
+    {
+      "sheet": "main",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "mat",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "profile",
+      "formula_count": 15,
+      "cached_count": 0
+    },
+    {
+      "sheet": "polygon",
+      "formula_count": 15,
+      "cached_count": 0
+    },
+    {
+      "sheet": "piezo",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "circles",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "non-circ",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "dloads",
+      "formula_count": 1,
+      "cached_count": 1
+    },
+    {
+      "sheet": "dloads (2)",
+      "formula_count": 1,
+      "cached_count": 1
+    },
+    {
+      "sheet": "reinforce",
+      "formula_count": 40,
+      "cached_count": 0
+    },
+    {
+      "sheet": "piles",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "lloads",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "seep bc",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "seep bc (2)",
+      "formula_count": 0,
+      "cached_count": 0
+    },
+    {
+      "sheet": "tseep",
+      "formula_count": 0,
+      "cached_count": 0
+    }
+  ],
+  "defined_names": {
+    "crack_depth": "main!$D$11",
+    "crack_depth_water": "main!$D$12",
+    "gamma_w": "main!$D$10",
+    "k": "main!$D$13",
+    "max_depth": "profile!$B$2",
+    "mesh": "mat!#REF!",
+    "solution1": "mat!#REF!",
+    "solution2": "mat!#REF!",
+    "version": "main!$D$5"
+  },
+  "external_links_count": 0,
+  "vba_present": false,
+  "constants": {
+    "main": {
+      "D23": "auto",
+      "D8": "Imperial"
+    },
+    "mat": {
+      "A1": null,
+      "A2": null,
+      "A3": null,
+      "A4": null,
+      "A5": null,
+      "A6": null,
+      "A7": null,
+      "A8": null,
+      "A9": null,
+      "A10": "mat",
+      "A11": 1,
+      "A12": 2,
+      "A13": 3,
+      "A14": 4,
+      "A15": 5,
+      "A16": 6,
+      "A17": 7,
+      "A18": 8,
+      "A19": 9,
+      "A20": 10,
+      "A21": 11,
+      "A22": 12,
+      "A23": 13,
+      "A24": 14,
+      "A25": 15,
+      "A26": null,
+      "A27": null,
+      "A28": null,
+      "A29": null,
+      "A30": null,
+      "A31": null,
+      "A32": null,
+      "A33": null,
+      "A34": null,
+      "A35": null,
+      "A36": null,
+      "A37": null,
+      "A38": null,
+      "A39": null,
+      "A40": null,
+      "A41": null,
+      "A42": null,
+      "A43": null,
+      "A44": null,
+      "A45": null,
+      "A46": null,
+      "A47": null,
+      "A48": null,
+      "A49": null,
+      "A50": null,
+      "A51": null,
+      "A52": null,
+      "B1": null,
+      "B2": null,
+      "B3": null,
+      "B4": null,
+      "B5": null,
+      "B6": null,
+      "B7": null,
+      "B8": null,
+      "B9": null,
+      "B10": "name",
+      "B11": "soil",
+      "B12": null,
+      "B13": null,
+      "B14": null,
+      "B15": null,
+      "B16": null,
+      "B17": null,
+      "B18": null,
+      "B19": null,
+      "B20": null,
+      "B21": null,
+      "B22": null,
+      "B23": null,
+      "B24": null,
+      "B25": null,
+      "B26": null,
+      "B27": null,
+      "B28": null,
+      "B29": null,
+      "B30": null,
+      "B31": null,
+      "B32": null,
+      "B33": null,
+      "B34": null,
+      "B35": null,
+      "B36": null,
+      "B37": null,
+      "B38": null,
+      "B39": null,
+      "B40": null,
+      "B41": null,
+      "B42": null,
+      "B43": null,
+      "B44": null,
+      "B45": null,
+      "B46": null,
+      "B47": null,
+      "B48": null,
+      "B49": null,
+      "B50": null,
+      "B51": null,
+      "B52": null
+    },
+    "profile": {
+      "B5": 1,
+      "E5": 2,
+      "H5": 3,
+      "K5": 4,
+      "N5": 5,
+      "Q5": 6,
+      "T5": 7,
+      "W5": 8,
+      "Z5": 9,
+      "AC5": 10,
+      "AF5": 11,
+      "AI5": 12,
+      "AL5": 13,
+      "AO5": 14,
+      "AR5": 15
+    },
+    "polygon": {
+      "B5": "material",
+      "B6": 1,
+      "E5": "material",
+      "E6": 2,
+      "H5": "material",
+      "H6": 3,
+      "K5": "material",
+      "K6": 4,
+      "N5": "material",
+      "N6": 5,
+      "Q5": "material",
+      "Q6": 6,
+      "T5": "material",
+      "T6": 7,
+      "W5": "material",
+      "W6": 8,
+      "Z5": "material",
+      "Z6": 9,
+      "AC5": "material",
+      "AC6": 10,
+      "AF5": "material",
+      "AF6": 11,
+      "AI5": "material",
+      "AI6": 12,
+      "AL5": "material",
+      "AL6": 13,
+      "AO5": "material",
+      "AO6": 14,
+      "AR5": "material",
+      "AR6": 15
+    },
+    "piezo": {},
+    "circles": {},
+    "non-circ": {},
+    "dloads": {},
+    "dloads (2)": {},
+    "reinforce": {
+      "G3": null,
+      "Z8": "Geosynthetic",
+      "AA8": "Tangent",
+      "AB8": "Active",
+      "Z9": "Nail",
+      "AA9": "Axial",
+      "AB9": "Passive",
+      "Z10": "Tieback",
+      "AA10": "Axial",
+      "AB10": "Active",
+      "Z11": "Anchor",
+      "AA11": "Axial",
+      "AB11": "Active",
+      "G4": null,
+      "G5": null,
+      "G6": null,
+      "G7": null,
+      "G8": null,
+      "G9": null,
+      "G10": null,
+      "G11": null,
+      "G12": null,
+      "G13": null,
+      "G14": null,
+      "G15": null,
+      "G16": null,
+      "G17": null,
+      "G18": null,
+      "G19": null,
+      "G20": null,
+      "G21": null,
+      "G22": null
+    },
+    "piles": {},
+    "lloads": {},
+    "seep bc": {},
+    "seep bc (2)": {},
+    "tseep": {}
+  },
+  "formulas": [
+    {
+      "sheet": "profile",
+      "cell": "A6",
+      "formula": "=_xlfn.XLOOKUP(B5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "B5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "D6",
+      "formula": "=_xlfn.XLOOKUP(E5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "E5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "G6",
+      "formula": "=_xlfn.XLOOKUP(H5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "H5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "J6",
+      "formula": "=_xlfn.XLOOKUP(K5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "K5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "M6",
+      "formula": "=_xlfn.XLOOKUP(N5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "N5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "P6",
+      "formula": "=_xlfn.XLOOKUP(Q5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "Q5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "S6",
+      "formula": "=_xlfn.XLOOKUP(T5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "T5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "V6",
+      "formula": "=_xlfn.XLOOKUP(W5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "W5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "Y6",
+      "formula": "=_xlfn.XLOOKUP(Z5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "Z5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "AB6",
+      "formula": "=_xlfn.XLOOKUP(AC5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "AC5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "AE6",
+      "formula": "=_xlfn.XLOOKUP(AF5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "AF5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "AH6",
+      "formula": "=_xlfn.XLOOKUP(AI5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "AI5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "AK6",
+      "formula": "=_xlfn.XLOOKUP(AL5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "AL5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "AN6",
+      "formula": "=_xlfn.XLOOKUP(AO5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "AO5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "profile",
+      "cell": "AQ6",
+      "formula": "=_xlfn.XLOOKUP(AR5,mat!$A:$A, mat!$B:$B,\"\") & \"\"",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "profile",
+          "range": "AR5"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "A7",
+      "formula": "=IF(OR(B5=\"\",B5=\"material\"),_xlfn.XLOOKUP(B6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "B5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "B5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "B6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "D7",
+      "formula": "=IF(OR(E5=\"\",E5=\"material\"),_xlfn.XLOOKUP(E6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "E5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "E5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "E6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "G7",
+      "formula": "=IF(OR(H5=\"\",H5=\"material\"),_xlfn.XLOOKUP(H6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "H5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "H5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "H6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "J7",
+      "formula": "=IF(OR(K5=\"\",K5=\"material\"),_xlfn.XLOOKUP(K6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "K5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "K5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "K6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "M7",
+      "formula": "=IF(OR(N5=\"\",N5=\"material\"),_xlfn.XLOOKUP(N6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "N5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "N5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "N6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "P7",
+      "formula": "=IF(OR(Q5=\"\",Q5=\"material\"),_xlfn.XLOOKUP(Q6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "Q5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "Q5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "Q6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "S7",
+      "formula": "=IF(OR(T5=\"\",T5=\"material\"),_xlfn.XLOOKUP(T6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "T5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "T5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "T6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "V7",
+      "formula": "=IF(OR(W5=\"\",W5=\"material\"),_xlfn.XLOOKUP(W6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "W5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "W5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "W6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "Y7",
+      "formula": "=IF(OR(Z5=\"\",Z5=\"material\"),_xlfn.XLOOKUP(Z6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "Z5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "Z5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "Z6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "AB7",
+      "formula": "=IF(OR(AC5=\"\",AC5=\"material\"),_xlfn.XLOOKUP(AC6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "AC5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AC5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AC6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "AE7",
+      "formula": "=IF(OR(AF5=\"\",AF5=\"material\"),_xlfn.XLOOKUP(AF6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "AF5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AF5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AF6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "AH7",
+      "formula": "=IF(OR(AI5=\"\",AI5=\"material\"),_xlfn.XLOOKUP(AI6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "AI5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AI5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AI6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "AK7",
+      "formula": "=IF(OR(AL5=\"\",AL5=\"material\"),_xlfn.XLOOKUP(AL6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "AL5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AL5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AL6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "AN7",
+      "formula": "=IF(OR(AO5=\"\",AO5=\"material\"),_xlfn.XLOOKUP(AO6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "AO5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AO5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AO6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "polygon",
+      "cell": "AQ7",
+      "formula": "=IF(OR(AR5=\"\",AR5=\"material\"),_xlfn.XLOOKUP(AR6,mat!$A:$A, mat!$B:$B,\"\") & \"\",\"\")",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "polygon",
+          "range": "AR5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AR5"
+        },
+        {
+          "sheet": "polygon",
+          "range": "AR6"
+        },
+        {
+          "sheet": "mat",
+          "range": "$A:$A"
+        },
+        {
+          "sheet": "mat",
+          "range": "$B:$B"
+        }
+      ]
+    },
+    {
+      "sheet": "dloads",
+      "cell": "B2",
+      "formula": "=IF(main!$D$23=\"auto\",\"Enter non-water loads only — water loads derive automatically from the piezometric line / seepage boundary conditions.\",\"\")",
+      "cached_value": "Enter non-water loads only — water loads derive automatically from the piezometric line / seepage boundary conditions.",
+      "references": [
+        {
+          "sheet": "main",
+          "range": "$D$23"
+        }
+      ]
+    },
+    {
+      "sheet": "dloads (2)",
+      "cell": "B2",
+      "formula": "=IF(main!$D$23=\"auto\",\"Enter non-water loads only — water loads derive automatically from the piezometric line / seepage boundary conditions.\",\"\")",
+      "cached_value": "Enter non-water loads only — water loads derive automatically from the piezometric line / seepage boundary conditions.",
+      "references": [
+        {
+          "sheet": "main",
+          "range": "$D$23"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H3",
+      "formula": "=IF($G3=\"\",\"\",IFERROR(VLOOKUP($G3,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G3"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G3"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I3",
+      "formula": "=IF($G3=\"\",\"\",IFERROR(VLOOKUP($G3,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G3"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G3"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H4",
+      "formula": "=IF($G4=\"\",\"\",IFERROR(VLOOKUP($G4,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G4"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G4"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I4",
+      "formula": "=IF($G4=\"\",\"\",IFERROR(VLOOKUP($G4,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G4"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G4"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H5",
+      "formula": "=IF($G5=\"\",\"\",IFERROR(VLOOKUP($G5,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G5"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G5"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I5",
+      "formula": "=IF($G5=\"\",\"\",IFERROR(VLOOKUP($G5,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G5"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G5"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H6",
+      "formula": "=IF($G6=\"\",\"\",IFERROR(VLOOKUP($G6,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G6"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G6"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I6",
+      "formula": "=IF($G6=\"\",\"\",IFERROR(VLOOKUP($G6,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G6"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G6"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H7",
+      "formula": "=IF($G7=\"\",\"\",IFERROR(VLOOKUP($G7,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G7"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G7"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I7",
+      "formula": "=IF($G7=\"\",\"\",IFERROR(VLOOKUP($G7,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G7"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G7"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H8",
+      "formula": "=IF($G8=\"\",\"\",IFERROR(VLOOKUP($G8,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G8"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G8"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I8",
+      "formula": "=IF($G8=\"\",\"\",IFERROR(VLOOKUP($G8,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G8"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G8"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H9",
+      "formula": "=IF($G9=\"\",\"\",IFERROR(VLOOKUP($G9,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G9"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G9"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I9",
+      "formula": "=IF($G9=\"\",\"\",IFERROR(VLOOKUP($G9,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G9"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G9"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H10",
+      "formula": "=IF($G10=\"\",\"\",IFERROR(VLOOKUP($G10,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G10"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G10"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I10",
+      "formula": "=IF($G10=\"\",\"\",IFERROR(VLOOKUP($G10,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G10"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G10"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H11",
+      "formula": "=IF($G11=\"\",\"\",IFERROR(VLOOKUP($G11,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G11"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G11"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I11",
+      "formula": "=IF($G11=\"\",\"\",IFERROR(VLOOKUP($G11,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G11"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G11"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H12",
+      "formula": "=IF($G12=\"\",\"\",IFERROR(VLOOKUP($G12,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G12"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G12"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I12",
+      "formula": "=IF($G12=\"\",\"\",IFERROR(VLOOKUP($G12,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G12"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G12"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H13",
+      "formula": "=IF($G13=\"\",\"\",IFERROR(VLOOKUP($G13,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G13"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G13"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I13",
+      "formula": "=IF($G13=\"\",\"\",IFERROR(VLOOKUP($G13,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G13"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G13"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H14",
+      "formula": "=IF($G14=\"\",\"\",IFERROR(VLOOKUP($G14,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G14"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G14"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I14",
+      "formula": "=IF($G14=\"\",\"\",IFERROR(VLOOKUP($G14,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G14"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G14"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H15",
+      "formula": "=IF($G15=\"\",\"\",IFERROR(VLOOKUP($G15,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G15"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G15"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I15",
+      "formula": "=IF($G15=\"\",\"\",IFERROR(VLOOKUP($G15,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G15"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G15"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H16",
+      "formula": "=IF($G16=\"\",\"\",IFERROR(VLOOKUP($G16,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G16"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G16"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I16",
+      "formula": "=IF($G16=\"\",\"\",IFERROR(VLOOKUP($G16,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G16"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G16"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H17",
+      "formula": "=IF($G17=\"\",\"\",IFERROR(VLOOKUP($G17,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G17"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G17"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I17",
+      "formula": "=IF($G17=\"\",\"\",IFERROR(VLOOKUP($G17,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G17"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G17"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H18",
+      "formula": "=IF($G18=\"\",\"\",IFERROR(VLOOKUP($G18,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G18"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G18"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I18",
+      "formula": "=IF($G18=\"\",\"\",IFERROR(VLOOKUP($G18,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G18"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G18"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H19",
+      "formula": "=IF($G19=\"\",\"\",IFERROR(VLOOKUP($G19,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G19"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G19"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I19",
+      "formula": "=IF($G19=\"\",\"\",IFERROR(VLOOKUP($G19,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G19"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G19"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H20",
+      "formula": "=IF($G20=\"\",\"\",IFERROR(VLOOKUP($G20,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G20"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G20"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I20",
+      "formula": "=IF($G20=\"\",\"\",IFERROR(VLOOKUP($G20,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G20"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G20"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H21",
+      "formula": "=IF($G21=\"\",\"\",IFERROR(VLOOKUP($G21,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G21"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G21"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I21",
+      "formula": "=IF($G21=\"\",\"\",IFERROR(VLOOKUP($G21,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G21"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G21"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "H22",
+      "formula": "=IF($G22=\"\",\"\",IFERROR(VLOOKUP($G22,$Z$8:$AB$11,2,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G22"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G22"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    },
+    {
+      "sheet": "reinforce",
+      "cell": "I22",
+      "formula": "=IF($G22=\"\",\"\",IFERROR(VLOOKUP($G22,$Z$8:$AB$11,3,0),\"\"))",
+      "cached_value": null,
+      "references": [
+        {
+          "sheet": "reinforce",
+          "range": "$G22"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$G22"
+        },
+        {
+          "sheet": "reinforce",
+          "range": "$Z$8:$AB$11"
+        }
+      ]
+    }
+  ]
+}
