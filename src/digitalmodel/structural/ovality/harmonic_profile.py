@@ -40,6 +40,7 @@ from typing import Iterable
 
 from digitalmodel.cad.units import resolve_units
 from digitalmodel.drilling_riser.section import cross_sectional_area
+from digitalmodel.structural.analysis.wall_thickness import PipeGeometry
 from digitalmodel.structural.ovality.workflow import _out_of_roundness
 
 
@@ -142,21 +143,15 @@ def capped_roundness_limit(inputs: RoundnessLimit) -> RoundnessAllowance:
     return RoundnessAllowance(relative, min(relative, inputs.absolute_limit_m))
 
 
-@dataclass(frozen=True)
-class DiameterThickness:
-    """Nominal outside diameter and wall thickness, in metres."""
-
-    diameter_m: float
-    thickness_m: float
-
-
-def diameter_thickness_ratio(inputs: DiameterThickness) -> float:
-    """Return D/t for a pipe with positive bore; no adequacy criterion is applied."""
-    _finite("diameter_m", inputs.diameter_m, positive=True)
-    _finite("thickness_m", inputs.thickness_m, positive=True)
-    if inputs.thickness_m >= inputs.diameter_m / 2:
-        raise ValueError("thickness must leave a positive bore")
-    return _finite_result("diameter/thickness ratio", inputs.diameter_m / inputs.thickness_m, positive=True)
+def diameter_thickness_ratio(diameter_m: float, thickness_m: float) -> float:
+    """Reuse PipeGeometry.d_over_t for dimensions in metres; no adequacy check."""
+    _finite("diameter_m", diameter_m, positive=True)
+    _finite("thickness_m", thickness_m, positive=True)
+    return PipeGeometry(
+        outer_diameter=diameter_m,
+        wall_thickness=thickness_m,
+        fabrication_tolerance=0.0,
+    ).d_over_t
 
 
 @dataclass(frozen=True)
@@ -220,12 +215,20 @@ def summarize_profile(
     Axes are max(x), max(y); offset axes add the required offset. Area proxy
     is pi*max(x)*max(y), circle area is pi*(D/2)^2, and diameter difference
     is twice the difference between maximum and minimum radial deviations.
-    Cardinal samples prevent one-sided grids from implying a section area;
-    they do not establish convergence of the sampled coordinate maxima.
+    Cardinal samples within 1e-9 degrees prevent one-sided grids from implying
+    a section area; they do not establish convergence of sampled coordinate maxima.
     """
     _finite("axis_offset_m", axis_offset_m)
     points = sample_profile(pipe, angles_deg)
-    if not {0, 90, 180, 270}.issubset({point.angle_deg % 360 for point in points}):
+    angles = tuple(point.angle_deg % 360 for point in points)
+    if not all(
+        any(
+            math.isclose(angle, cardinal, rel_tol=0.0, abs_tol=1e-9)
+            or (cardinal == 0 and math.isclose(angle, 360.0, rel_tol=0.0, abs_tol=1e-9))
+            for angle in angles
+        )
+        for cardinal in (0, 90, 180, 270)
+    ):
         raise ValueError("section summary requires all four cardinal directions")
     a, b = max(point.x_m for point in points), max(point.y_m for point in points)
     low = min(point.radial_difference_m for point in points)

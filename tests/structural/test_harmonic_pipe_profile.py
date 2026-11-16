@@ -2,13 +2,14 @@
 
 import math
 from dataclasses import FrozenInstanceError
+from itertools import accumulate
 
 import pytest
 
 from digitalmodel.cad.units import resolve_units
 from digitalmodel.drilling_riser.section import cross_sectional_area
+from digitalmodel.structural.analysis.wall_thickness import PipeGeometry
 from digitalmodel.structural.ovality.harmonic_profile import (
-    DiameterThickness,
     HarmonicPipe,
     RoundnessLimit,
     capped_roundness_limit,
@@ -24,6 +25,12 @@ CARDINALS = (0.0, 90.0, 180.0, 270.0)
 
 def test_existing_scalar_ratio_for_illustrative_diameters():
     assert _out_of_roundness(0.8, 0.81, 0.79) == pytest.approx(0.02 / 0.8)
+
+
+def test_ovality_adapter_matches_extreme_diameter_definition():
+    assert HarmonicPipe(0.8, 0.02).ovality_fraction == pytest.approx(
+        _out_of_roundness(0.8, 0.81, 0.79)
+    )
 
 
 def test_existing_circle_area_identity():
@@ -78,6 +85,8 @@ def test_cardinal_diameter_difference_and_area_proxy():
     assert result.offset_max_y_m == pytest.approx(b + 0.03)
     assert result.axis_product_area_m2 == pytest.approx(math.pi * a * b)
     assert result.circle_area_m2 == pytest.approx(math.pi * (0.8 / 2) ** 2)
+    assert result.axis_product_area_m2 == pytest.approx(0.502576284)
+    assert result.circle_area_m2 == pytest.approx(0.502654825)
     assert result.diameter_difference_m == pytest.approx(0.02)
     assert result.max_radial_difference_m == pytest.approx(0.02 / 4)
     assert result.min_radial_difference_m == pytest.approx(-0.02 / 4)
@@ -89,6 +98,7 @@ def test_oblique_point_by_double_angle_identity():
     point, = sample_profile(pipe, (37.0,))
     expected_r = 0.8 / 2 + 0.02 / 4 * (2 * math.cos(angle) ** 2 - 1)
     assert point.radius_m == pytest.approx(expected_r)
+    assert point.radius_m == pytest.approx(0.4013781868)
     assert point.x_m == pytest.approx(expected_r * math.cos(angle))
     assert point.y_m == pytest.approx(expected_r * math.sin(angle))
     assert point.radial_difference_m == pytest.approx(expected_r - 0.8 / 2)
@@ -123,6 +133,18 @@ def test_summary_uses_sampled_maxima_and_area_is_only_a_proxy():
     assert coarse.axis_product_area_m2 != pytest.approx(exact_enclosed_area)
 
 
+@pytest.mark.parametrize("angles", [
+    [i * 0.1 for i in range(3600)],
+    list(accumulate([0.1] * 3600, initial=0.0)),
+    [angle + 5e-10 for angle in CARDINALS],
+    [angle - 5e-10 for angle in CARDINALS],
+], ids=["fractional-grid", "accumulated-grid", "positive-roundoff", "negative-roundoff"])
+def test_summary_accepts_cardinal_roundoff(angles):
+    result = summarize_profile(HarmonicPipe(0.8, 0.02), angles, axis_offset_m=0.0)
+    assert result.diameter_difference_m == pytest.approx(0.02)
+    assert result.axis_product_area_m2 == pytest.approx(0.502576284)
+
+
 @pytest.mark.parametrize("fraction,cap,expected", [(0.02, 0.01, 0.01), (0.02, 0.03, 0.016), (0.0, 0.0, 0.0)])
 def test_required_policy_inputs_apply_relative_limit_and_absolute_cap(fraction, cap, expected):
     result = capped_roundness_limit(RoundnessLimit(0.8, fraction, cap))
@@ -130,8 +152,12 @@ def test_required_policy_inputs_apply_relative_limit_and_absolute_cap(fraction, 
     assert result.capped_limit_m == pytest.approx(expected)
 
 
-def test_diameter_thickness_ratio_is_geometric_only():
-    assert diameter_thickness_ratio(DiameterThickness(0.8, 0.02)) == 40.0
+def test_existing_diameter_thickness_ratio():
+    assert PipeGeometry(0.8, 0.02, fabrication_tolerance=0.0).d_over_t == 40.0
+
+
+def test_diameter_thickness_adapter():
+    assert diameter_thickness_ratio(0.8, 0.02) == 40.0
 
 
 @pytest.mark.parametrize("bad", [-0.2, math.nan, math.inf, -math.inf, True, "0.8", None])
@@ -152,7 +178,12 @@ def test_invalid_angle(angle):
         sample_profile(HarmonicPipe(0.8, 0.02), (angle,))
 
 
-@pytest.mark.parametrize("angles", [(), (37.0,), (180.0, 270.0)])
+@pytest.mark.parametrize("angles", [
+    (), (37.0,), (180.0, 270.0),
+    (0.0, 90.0 + 2e-9, 180.0, 270.0),
+    (0.0, 90.0, 180.0, 270.0 + 2e-9),
+    (360.0 - 2e-9, 90.0, 180.0, 270.0),
+])
 def test_summary_requires_all_cardinal_directions(angles):
     with pytest.raises(ValueError, match="cardinal"):
         summarize_profile(HarmonicPipe(0.8, 0.02), angles, axis_offset_m=0.0)
@@ -173,7 +204,13 @@ def test_invalid_limit_inputs(fraction, cap):
 @pytest.mark.parametrize("thickness", [0.0, -0.02, 0.4, math.nan, True])
 def test_invalid_wall_geometry(thickness):
     with pytest.raises(ValueError):
-        diameter_thickness_ratio(DiameterThickness(0.8, thickness))
+        diameter_thickness_ratio(0.8, thickness)
+
+
+@pytest.mark.parametrize("diameter", [0.0, -0.2, math.nan, math.inf, True, "0.8", None])
+def test_invalid_ratio_diameter(diameter):
+    with pytest.raises(ValueError):
+        diameter_thickness_ratio(diameter, 0.02)
 
 
 @pytest.mark.parametrize("diameter,difference", [(1e-320, 0.0), (0.8, 5e-324), (1.0, 1.5e-323)])
