@@ -1,7 +1,7 @@
 """Aggregate hose mass, displacement diameter and annular stiffness geometry.
 
-The method is extracted from a legacy engineering workbook. Inputs are explicit
-SI quantities: metres, kilograms and kg/m^3. Apparent submerged mass is reported
+Aggregate hose properties from explicit SI inputs. Units are metres, kilograms
+and kg/m^3. Apparent submerged mass is reported
 in kg-equivalent, meaning weight divided by gravitational acceleration; negative
 values indicate upward net buoyancy. These results are not forces in newtons.
 
@@ -38,7 +38,9 @@ from dataclasses import dataclass
 import math
 from typing import Sequence
 
+from digitalmodel.drilling_riser.global_model.build import hydrodynamic_od_m
 from digitalmodel.drilling_riser.section import cross_sectional_area, moment_of_inertia
+# Generic buoyancy accepts aggregate mass; FlexiblePipeSection requires layers.
 from digitalmodel.subsea.capping_stack.deployment import G, submerged_weight
 
 
@@ -136,6 +138,8 @@ def volume_equivalent_diameter(segments: Sequence[DiameterSegment]) -> float:
 
     Scaled lengths and diameters evaluate the weighted root mean square without
     squaring dimensional values or overflowing the total dimensional length.
+    hydrodynamic_od_m is the existing per-metre equivalent and returns MIN_OD_M
+    for zero volume, while this function returns 0.0.
     """
     items = tuple(segments)
     if not items:
@@ -151,7 +155,10 @@ def volume_equivalent_diameter(segments: Sequence[DiameterSegment]) -> float:
         weight * (item.buoyancy_diameter_m / diameter_scale)
         for weight, item in zip(weights, items)
     ))
-    result = diameter_scale * (numerator / math.hypot(*weights))
+    # Binary scaling keeps the area representable for the existing conversion.
+    norm_mantissa, norm_exponent = math.frexp(numerator)
+    volume_per_m = cross_sectional_area(norm_mantissa, 0.0) / math.hypot(*weights) ** 2
+    result = diameter_scale * math.ldexp(hydrodynamic_od_m(volume_per_m), norm_exponent)
     return _finite("equivalent diameter", result)
 
 

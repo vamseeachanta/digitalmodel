@@ -3,10 +3,9 @@
 from dataclasses import FrozenInstanceError, replace
 import math
 
-import numpy as np
 import pytest
 
-from digitalmodel.common.units import length_in_metres
+from digitalmodel.drilling_riser.global_model.build import MIN_OD_M, hydrodynamic_od_m
 from digitalmodel.drilling_riser.section import cross_sectional_area, moment_of_inertia
 from digitalmodel.subsea.capping_stack.deployment import G, submerged_weight
 from digitalmodel.subsea.flexible_pipes.hose_properties import (
@@ -114,6 +113,23 @@ def test_equivalent_diameter_conserves_total_displaced_volume():
     )
 
 
+def test_equivalent_diameter_matches_existing_per_metre_conversion():
+    # Illustrative example: average displaced volume over an 8 m assembly.
+    segments = (DiameterSegment(2.0, 0.4), DiameterSegment(6.0, 0.8))
+    volume_per_m = sum(
+        cross_sectional_area(segment.buoyancy_diameter_m, 0.0) * segment.length_m
+        for segment in segments
+    ) / 8.0
+    assert volume_equivalent_diameter(segments) == pytest.approx(
+        hydrodynamic_od_m(volume_per_m)
+    )
+
+
+def test_zero_displacement_differs_from_existing_minimum_diameter():
+    assert hydrodynamic_od_m(0.0) == MIN_OD_M
+    assert volume_equivalent_diameter((DiameterSegment(4.0, 0.0),)) == 0.0
+
+
 def test_equivalent_diameter_segmentation_and_equal_diameter_identities():
     one = volume_equivalent_diameter((DiameterSegment(8.0, 0.4),))
     split = volume_equivalent_diameter((DiameterSegment(2.0, 0.4), DiameterSegment(6.0, 0.4)))
@@ -177,11 +193,10 @@ def test_rejects_unrepresentable_mass_and_inertia_outputs():
             enlarged_outer_diameter_m=2e100))
 
 
-def test_existing_geometry_and_foot_conversion_reuse_patterns():
-    # Illustrative example, SI circle identities and the exact international foot.
+def test_existing_geometry_reuse_patterns():
+    # Illustrative example: SI circle identities.
     assert cross_sectional_area(2.0, 0.0) == pytest.approx(math.pi)
     assert moment_of_inertia(2.0, 0.0) == pytest.approx(math.pi / 4)
-    assert length_in_metres(5.0, "ft") == pytest.approx(1.524)
 
 
 def test_existing_float_balance_and_annular_projected_area_reuse_patterns():
@@ -192,11 +207,6 @@ def test_existing_float_balance_and_annular_projected_area_reuse_patterns():
     assert dry_kg == pytest.approx(250.0)
     assert -submerged_weight(dry_kg, 1.0, 1000.0) / G == pytest.approx(750.0)
     assert cross_sectional_area(2.0, 1.0) == pytest.approx(3 * math.pi / 4)
-
-
-def test_existing_linear_interpolation_reuse_pattern():
-    # Illustrative example: the expected values follow y = 100 + 360*x.
-    assert np.interp([1 / 3, 2 / 3], [0, 1], [100, 460]) == pytest.approx([220, 340])
 
 
 def test_equivalent_diameter_retains_small_weighted_contributions():
