@@ -9,8 +9,7 @@ by the same supplied factor; its centre is first moment divided by mass.
 These are mass moments [kg m], not force moments or moments of inertia.
 
 All physical inputs/results use SI: metres, kilograms, kg/m3, kg/m2 and kg m.
-Quantity and mass factors are dimensionless. For a tonne boundary, the exact
-conversion is 1 t = 1000 kg; no gravitational acceleration is applied.
+Quantity and mass factors are dimensionless; no gravitational acceleration is applied.
 
 Source context: a legacy engineering workbook names ISO 19901-5 (2016-02-15),
 Part 5, Weight control during engineering and construction; clause not stated
@@ -38,7 +37,7 @@ uncertainty envelopes and qualification of input geometry remain outside scope.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from math import fsum, isfinite
 from numbers import Real
 
@@ -56,21 +55,23 @@ def _finite(value: float, field: str) -> float:
 
 @dataclass(frozen=True)
 class RectangularPlate:
-    """Uniform rectangular components; all dimensions [m], density [kg/m3]."""
+    """Uniform rectangular components; dimensions [m], density [kg/m3].
+
+    The ``_1`` suffix marks a dimensionless count in ``quantity_1``.
+    """
 
     length_m: float
     width_m: float
     thickness_m: float
-    count_1: int
+    quantity_1: int
     density_kg_m3: float
 
     def __post_init__(self) -> None:
         for name in ("length_m", "width_m", "thickness_m", "density_kg_m3"):
             if _finite(getattr(self, name), name) <= 0:
                 raise ValueError(f"{name} must be positive")
-        if type(self.count_1) is not int or self.count_1 < 0:
-            raise ValueError("count_1 must be a nonnegative integer")
-        _finite(self.count_1, "count_1")
+        if type(self.quantity_1) is not int or self.quantity_1 < 0:
+            raise ValueError("quantity_1 must be a nonnegative integer")
 
 
 @dataclass(frozen=True)
@@ -91,12 +92,20 @@ class MassItem:
 
 @dataclass(frozen=True)
 class MassTotals:
-    """Aggregate mass [kg] and first mass moments [kg m] about one datum."""
+    """Aggregate mass [kg] and first mass moments [kg m] about one datum.
+
+    Aggregation retains constituent items for delegation of the centre to
+    ``floating_wind.fowt_flexible_body.combine_mass_properties``. Explicitly
+    constructed totals are adapted to an equivalent point mass instead.
+    """
 
     mass_kg: float
     first_moment_x_kg_m: float
     first_moment_y_kg_m: float
     first_moment_z_kg_m: float
+    _items: tuple[MassItem, ...] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def __post_init__(self) -> None:
         if _finite(self.mass_kg, "mass_kg") < 0:
@@ -122,9 +131,9 @@ def plate_mass_kg(plate: RectangularPlate) -> float:
 
     Source context: ISO 19901-5; clause not stated in source.
     """
-    if plate.count_1 == 0:
+    if plate.quantity_1 == 0:
         return 0.0
-    mass = plate.length_m * plate.width_m * plate_areal_mass_kg_m2(plate) * plate.count_1
+    mass = plate.length_m * plate.width_m * plate_areal_mass_kg_m2(plate) * plate.quantity_1
     return _finite(mass, "mass_kg")
 
 
@@ -145,11 +154,14 @@ def combine_mass_items(items: Iterable[MassItem], *, mass_factor_1: float) -> Ma
 
     ``items`` must share a datum; select a category before calling if required.
     A uniform factor scales both mass and moments. Empty input yields zeros.
+    ``floating_wind.fowt_flexible_body.combine_mass_properties`` is the
+    canonical centre aggregation; a uniform factor leaves that centre unchanged.
     Source context: ISO 19901-5; clause not stated in source.
     """
     factor = _finite(mass_factor_1, "mass_factor_1")
     if factor <= 0:
         raise ValueError("mass_factor_1 must be positive")
+    items = tuple(items)
     records = [(p.mass_kg, *first_mass_moments_kg_m(p)) for p in items]
     try:
         mass = fsum(p[0] for p in records) * factor
@@ -158,18 +170,35 @@ def combine_mass_items(items: Iterable[MassItem], *, mass_factor_1: float) -> Ma
         mz = fsum(p[3] for p in records) * factor
     except OverflowError as exc:
         raise ValueError("aggregate mass and moments must be finite") from exc
-    return MassTotals(mass, mx, my, mz)
+    totals = MassTotals(mass, mx, my, mz)
+    object.__setattr__(totals, "_items", items)
+    return totals
 
 
 def centre_of_gravity_m(totals: MassTotals) -> tuple[float, float, float]:
-    """Return each first mass moment / total mass [m]; reject zero mass.
+    """Delegate the centre [m] to ``combine_mass_properties``; reject zero mass.
 
+    Constituent items are passed through when available. Explicit moment totals
+    are converted to one equivalent point mass at moment / mass [m]. Imports
+    remain lazy so importing this module does not load floating wind or scipy.
     Source context: ISO 19901-5; clause not stated in source.
     """
     if totals.mass_kg <= 0:
         raise ValueError("centre of gravity requires positive mass")
-    return (
-        _finite(totals.first_moment_x_kg_m / totals.mass_kg, "centre_x_m"),
-        _finite(totals.first_moment_y_kg_m / totals.mass_kg, "centre_y_m"),
-        _finite(totals.first_moment_z_kg_m / totals.mass_kg, "centre_z_m"),
-    )
+    import numpy as np
+
+    from digitalmodel.floating_wind.fowt_flexible_body import combine_mass_properties
+
+    items = totals._items
+    if items is None:
+        items = (MassItem(
+            totals.mass_kg,
+            totals.first_moment_x_kg_m / totals.mass_kg,
+            totals.first_moment_y_kg_m / totals.mass_kg,
+            totals.first_moment_z_kg_m / totals.mass_kg,
+        ),)
+    _, centre, _ = combine_mass_properties([
+        (item.mass_kg, (item.x_m, item.y_m, item.z_m), np.zeros((3, 3)))
+        for item in items
+    ])
+    return tuple(_finite(value, f"centre_{axis}_m") for axis, value in zip("xyz", centre))
