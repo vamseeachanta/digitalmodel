@@ -1,9 +1,9 @@
 """Effective hose geometry, reference-property transfer and hydrostatic sizing.
 
 These methods use SI throughout: lengths in m, linear masses in kg/m, total
-masses in kg, density in kg/m³, forces in N
-and rotational rigidities in N·m². Records are frozen; empirical inputs have no
-defaults. Existing PipeSection geometry supplies annular area and second moment.
+masses in kg, density in kg/m³, forces in N and rotational rigidities in N·m².
+Records are frozen; empirical inputs have no defaults. Existing PipeSection
+geometry supplies annular area and second moment.
 
 The equivalent buoyancy diameter preserves volume, using a length-weighted mean
 of squared diameters. It does not establish an equivalent drag diameter. Property
@@ -254,13 +254,11 @@ def equivalent_annular_bore_m(inputs: ImmersedComponent) -> float:
         denominator = _positive_result(inputs.fluid_density_kg_m3 * math.pi * inputs.length_m)
         bore_squared = outer_squared - 4 * displaced_mass / denominator
         _positive_result(bore_squared)
-        # In exact arithmetic; rounding can still erase the displacement.
-        # defensive: unreachable for positive displaced mass
+        # Unreachable in exact arithmetic for positive displaced mass; floating-point rounding can reach it.
         if bore_squared >= outer_squared:
             raise ValueError("displacement cannot be resolved within outer diameter")
         bore = _positive_result(math.sqrt(bore_squared))
-        # In exact arithmetic; the square root can round to the outer diameter.
-        # defensive: unreachable for positive displaced mass
+        # Unreachable in exact arithmetic; the square root can round up to the outer diameter.
         if bore >= inputs.outer_diameter_m:
             raise ValueError("bore cannot be resolved below outer diameter")
         return bore

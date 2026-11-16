@@ -33,7 +33,7 @@ def test_equivalent_diameter_subdivision_and_bounds():
     diameter = h.equivalent_buoyancy_diameter_m(original)
     assert 0.3 < diameter < 0.8
     assert h.equivalent_buoyancy_diameter_m(divided) == pytest.approx(diameter)
-    assert h.equivalent_buoyancy_diameter_m((h.HoseSegment(7.0, 0.8),)) == 0.8
+    assert h.equivalent_buoyancy_diameter_m((h.HoseSegment(7.0, 0.8),)) == pytest.approx(0.8, rel=1e-15)
 
 
 def test_reference_property_homothetic_scaling_and_basis():
