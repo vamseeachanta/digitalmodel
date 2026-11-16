@@ -21,56 +21,51 @@ calculated here. Reference copies and charts introduce no additional method.
 
 from decimal import Decimal, localcontext
 from fractions import Fraction
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
 
 import pytest
 from pint import DimensionalityError
 from pydantic import ValidationError
 
+from digitalmodel.orcaflex.code_check_engine import APIRP2SKInput, LoadCondition
 from digitalmodel.units import Q_
 
 
-@pytest.fixture(scope="module")
-def engine():
-    """Load the unchanged calculation leaf without optional package imports."""
-    path = (
-        Path(__file__).resolve().parents[2]
-        / "src/digitalmodel/orcaflex/code_check_engine.py"
-    )
-    spec = spec_from_file_location("allowable_load_engine", path)
-    module = module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+# divisor as stated in a legacy engineering workbook citing API RP 2SK; clause not stated in source
+SOURCE_STATED_DIVISOR = 1.67
 
 
 @pytest.mark.parametrize("breaking_force_kn", [3600.0, 7200.0, 14400.0])
 @pytest.mark.parametrize("condition", ["operating", "extreme"])
 def test_allowable_force_matches_independent_decimal_division(
-    engine, breaking_force_kn, condition
+    breaking_force_kn, condition
 ):
-    data = engine.APIRP2SKInput(mbl_kN=breaking_force_kn, condition=condition)
-    factor = data.required_safety_factor()
-    assert factor > 1.0
+    data = APIRP2SKInput(mbl_kN=breaking_force_kn, condition=condition)
+    assert data.required_safety_factor() == SOURCE_STATED_DIVISOR
     with localcontext() as context:
         context.prec = 40
-        expected_kn = float(Decimal(str(breaking_force_kn)) / Decimal(str(factor)))
+        expected_kn = float(Decimal(str(breaking_force_kn)) / Decimal("1.67"))
     assert data.max_allowable_tension() == pytest.approx(expected_kn, rel=1e-12)
 
 
+def test_allowable_force_matches_literal_reference_value():
+    assert APIRP2SKInput(
+        mbl_kN=3600.0, condition="extreme"
+    ).max_allowable_tension() == pytest.approx(2155.688622754491, rel=1e-12)
+
+
 @pytest.mark.parametrize("condition", ["operating", "extreme"])
-def test_allowable_force_scales_linearly_and_recovers_breaking_force(engine, condition):
-    base = engine.APIRP2SKInput(mbl_kN=3600.0, condition=condition)
-    scaled = engine.APIRP2SKInput(mbl_kN=10800.0, condition=condition)
+def test_allowable_force_scales_linearly_and_recovers_breaking_force(condition):
+    base = APIRP2SKInput(mbl_kN=3600.0, condition=condition)
+    scaled = APIRP2SKInput(mbl_kN=10800.0, condition=condition)
     allowable_kn = base.max_allowable_tension()
     assert scaled.max_allowable_tension() == pytest.approx(3.0 * allowable_kn)
     assert allowable_kn * base.required_safety_factor() == pytest.approx(3600.0)
 
 
-def test_allowable_force_is_invariant_under_boundary_unit_conversion(engine):
+def test_allowable_force_is_invariant_under_boundary_unit_conversion():
     breaking_force_n = 3_600_000.0  # illustrative example
     breaking_force_kn = Q_(breaking_force_n, "N").to("kN").magnitude
-    data = engine.APIRP2SKInput(mbl_kN=breaking_force_kn, condition="extreme")
+    data = APIRP2SKInput(mbl_kN=breaking_force_kn, condition=LoadCondition.EXTREME)
     allowable_n = Q_(data.max_allowable_tension(), "kN").to("N").magnitude
     assert allowable_n * data.required_safety_factor() == pytest.approx(breaking_force_n)
 
@@ -87,14 +82,23 @@ def test_existing_length_converter_matches_exact_length_identity():
 
 
 @pytest.mark.parametrize("breaking_force_kn", [0.0, -3600.0, float("nan"), "invalid"])
-def test_existing_input_model_rejects_invalid_breaking_force(engine, breaking_force_kn):
+def test_existing_input_model_rejects_invalid_breaking_force(breaking_force_kn):
     with pytest.raises(ValidationError):
-        engine.APIRP2SKInput(mbl_kN=breaking_force_kn, condition="extreme")
+        APIRP2SKInput(mbl_kN=breaking_force_kn, condition="extreme")
 
 
-def test_existing_input_model_rejects_unknown_condition(engine):
+@pytest.mark.xfail(
+    strict=True,
+    reason="existing model accepts non-finite breaking force; see open issue",
+)
+def test_existing_input_model_rejects_infinite_breaking_force():
     with pytest.raises(ValidationError):
-        engine.APIRP2SKInput(mbl_kN=3600.0, condition="unknown")
+        APIRP2SKInput(mbl_kN=float("inf"), condition="extreme")
+
+
+def test_existing_input_model_rejects_unknown_condition():
+    with pytest.raises(ValidationError):
+        APIRP2SKInput(mbl_kN=3600.0, condition="unknown")
 
 
 def test_existing_unit_converter_rejects_incompatible_dimensions():
