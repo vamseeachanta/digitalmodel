@@ -7,7 +7,7 @@ not engineering acceptance. No file generation or licensed solver is invoked.
 
 The legacy calculator does not establish positive finite geometry, a valid
 displacement, or physically applicable coefficients. These checks characterize
-its existing arithmetic and supplied-inertia/lookup validation; they do not
+its existing arithmetic and lookup-domain validation; they do not
 add or imply geometry validation.
 """
 
