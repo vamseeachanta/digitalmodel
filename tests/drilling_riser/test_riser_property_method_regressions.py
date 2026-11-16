@@ -38,7 +38,7 @@ from digitalmodel.units import Q_
 
 
 def test_annulus_section_properties_match_radius_identities():
-    # Illustrative example: thick annulus and an independently supplied load.
+    # Illustrative example: thick annulus with chosen modulus and Poisson ratio.
     outer_radius_m, inner_radius_m = 0.4, 0.2
     elastic_modulus_pa, poisson_ratio = 180e9, 0.25
     geometry = tube_section(
@@ -109,7 +109,8 @@ def test_diameter_inverse_area_identity(diameter_m):
 
 
 def test_tension_chain_accumulates_weight_and_signed_uplift():
-    # effective_tension is T - W*f; here f=1.0 and W is a signed per-component force, used as plain subtraction outside the documented whole-string meaning.
+    # effective_tension is T - W*f; here f=1.0 and W is a signed per-component
+    # force, i.e. plain subtraction outside the documented whole-string meaning.
     # Illustrative example: no undocumented gravity conversion is required.
     service_forces_kn = (125.0, -40.0, 75.0)
     tension_kn = 800.0
@@ -122,7 +123,17 @@ def test_tension_chain_accumulates_weight_and_signed_uplift():
     assert effective_tension(20.0, 80.0, 1.0) == pytest.approx(-60.0)
 
 
-@pytest.mark.parametrize('od_m,wall_m', [(0.0, 0.1), (-0.8, 0.1), (0.8, 0.0), (0.8, -0.1), (0.8, 0.4), (0.8, 0.5)])
+@pytest.mark.parametrize(
+    'od_m,wall_m',
+    [
+        (0.0, 0.1),
+        (-0.8, 0.1),
+        (0.8, 0.0),
+        (0.8, -0.1),
+        (0.8, 0.4),
+        (0.8, 0.5),
+    ],
+)
 def test_existing_tube_boundary_rejects_impossible_geometry(od_m, wall_m):
     with pytest.raises(ValueError, match='invalid tube'):
         tube_section(od_m=od_m, wall_m=wall_m, youngs_modulus_pa=180e9)
