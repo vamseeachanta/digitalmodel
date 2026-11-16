@@ -5,6 +5,15 @@ from math import pi, sqrt
 
 import pytest
 
+from digitalmodel.drilling_riser.section import cross_sectional_area, moment_of_inertia
+from digitalmodel.hydrostatics.fluid_column import ft_to_m
+from digitalmodel.installation.pipelay.integrity import displaced_weight_per_length
+from digitalmodel.subsea.flexible_pipes.cross_section import (
+    GRAVITY,
+    FlexiblePipeSection,
+    Layer,
+    LayerType,
+)
 from digitalmodel.subsea.hose_properties import (
     AnnularGeometry,
     BendRadiusInput,
@@ -12,6 +21,7 @@ from digitalmodel.subsea.hose_properties import (
     FloatBuoyancyInput,
     HoseReferenceProperties,
     SubmergedHoseInput,
+    _annular_power,
     compute_float_mass,
     compute_submerged_hose_mass,
     equivalent_buoyancy_diameter_m,
@@ -85,6 +95,25 @@ def test_identity_and_different_bore_scaling():
     )
 
 
+def test_scaling_ratios_match_existing_section_properties():
+    reference = reference_properties()
+    result = scale_hose_properties(reference, AnnularGeometry(0.5, 0.3))
+    assert result.axial_empty_n / reference.axial_empty_n == pytest.approx(
+        cross_sectional_area(0.5, 0.3) / cross_sectional_area(0.8, 0.4),
+        rel=1e-12,
+    )
+    assert result.bending_empty_n_m2 / reference.bending_empty_n_m2 == pytest.approx(
+        moment_of_inertia(0.5, 0.3) / moment_of_inertia(0.8, 0.4),
+        rel=1e-12,
+    )
+
+
+@pytest.mark.parametrize("power", [0, 3, 6])
+def test_unsupported_annular_powers_are_rejected(power):
+    with pytest.raises(ValueError):
+        _annular_power(AnnularGeometry(0.4, 0.2), power)
+
+
 def test_submerged_hose_mass_by_volume_balance():
     inputs = SubmergedHoseInput(
         length_m=8.0,
@@ -100,7 +129,35 @@ def test_submerged_hose_mass_by_volume_balance():
     assert result.internal_fluid_mass_kg == pytest.approx(fluid)
     assert result.displaced_fluid_mass_kg == pytest.approx(displacement)
     assert result.submerged_mass_kg == pytest.approx(120 + fluid - displacement)
+    assert result.submerged_mass_kg == pytest.approx(120 - 256 * pi)
     assert result.submerged_mass_kg < 0  # Buoyant mass-equivalent is signed.
+
+
+def test_submerged_hose_mass_matches_existing_flexible_pipe_section():
+    section = FlexiblePipeSection([
+        Layer(
+            layer_type=LayerType.PRESSURE_SHEATH,
+            inner_diameter=0.2,
+            thickness=0.1,
+            density=15 / (pi * (0.2**2 - 0.1**2)),
+        )
+    ])
+    result = compute_submerged_hose_mass(
+        SubmergedHoseInput(8, 120, AnnularGeometry(0.4, 0.2), 800, 1000)
+    )
+    assert section.dry_mass_per_length() == pytest.approx(15)
+    assert result.submerged_mass_kg / 8 * GRAVITY == pytest.approx(
+        section.submerged_weight_per_length(800, 1000)
+    )
+
+
+def test_displaced_hose_mass_matches_existing_pipelay_displacement():
+    result = compute_submerged_hose_mass(
+        SubmergedHoseInput(8, 120, AnnularGeometry(0.4, 0.2), 800, 1000)
+    )
+    assert result.displaced_fluid_mass_kg / 8 * 9.80665 == pytest.approx(
+        displaced_weight_per_length(0.4, 1000)
+    )
 
 
 def test_zero_density_and_neutral_buoyancy_limits():
@@ -129,6 +186,11 @@ def test_exact_boundary_unit_definitions():
     # 1250 millimetres are exactly 1.25 metres. No supplier dimensions are used.
     assert feet_to_metres(1250.0) == 381.0
     assert millimetres_to_metres(1250.0) == 1.25
+
+
+@pytest.mark.parametrize("length_ft", [0.0, 1.0, 1250.0])
+def test_feet_conversion_matches_existing_converter(length_ft):
+    assert feet_to_metres(length_ft) == ft_to_m(length_ft)
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), True, "2"])

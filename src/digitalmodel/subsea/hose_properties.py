@@ -1,6 +1,6 @@
 """Equivalent hose geometry, reference-property scaling and buoyancy masses.
 
-Method reconstructed from a legacy engineering workbook. Inputs and outputs
+Method reconstructed from a legacy hose-property calculation. Inputs and outputs
 are SI: lengths/diameters in m, masses in kg, density in kg/m^3, axial
 stiffness/strength in N, and bending/torsional stiffness in N m^2.
 ``feet_to_metres`` uses the exact international foot definition, 0.3048 m;
@@ -46,9 +46,12 @@ Limits and Input gaps:
 from __future__ import annotations
 
 from dataclasses import dataclass, fields
-from math import fsum, isfinite, pi, sqrt
+from math import fsum, isfinite, sqrt
 from numbers import Real
 from typing import Sequence
+
+from digitalmodel.cad.units import METRES_PER_UNIT
+from digitalmodel.installation.pipelay.integrity import displaced_weight_per_length
 
 
 def _finite(value: float, name: str) -> None:
@@ -184,13 +187,13 @@ class FloatMass:
 def feet_to_metres(length_ft: float) -> float:
     """Convert a nonnegative length using exactly 0.3048 m per foot."""
     _nonnegative(length_ft, "length_ft")
-    return length_ft * 0.3048
+    return length_ft * METRES_PER_UNIT["ft"]
 
 
 def millimetres_to_metres(diameter_mm: float) -> float:
     """Convert a nonnegative diameter using exactly 1000 mm per metre."""
     _nonnegative(diameter_mm, "diameter_mm")
-    return diameter_mm / 1000.0
+    return diameter_mm * METRES_PER_UNIT["mm"]
 
 
 def total_hose_length_m(segments: Sequence[DiameterSegment]) -> float:
@@ -213,6 +216,8 @@ def equivalent_buoyancy_diameter_m(segments: Sequence[DiameterSegment]) -> float
 
 
 def _annular_power(geometry: AnnularGeometry, power: int) -> float:
+    if power not in (2, 4):
+        raise ValueError("power must be 2 or 4")
     outer, inner = geometry.outer_diameter_m, geometry.inner_diameter_m
     # Factoring avoids subtracting nearly equal squared/fourth-power terms.
     area_term = (outer - inner) * (outer + inner)
@@ -251,16 +256,15 @@ def minimum_bend_radius_m(inputs: BendRadiusInput) -> float:
 
 
 def compute_submerged_hose_mass(inputs: SubmergedHoseInput) -> SubmergedHoseMass:
-    """Compute dry linear mass, rho*pi*D^2*L/4 masses, and their signed balance."""
+    """Adapt circular displacement to contents/external masses and their balance."""
     geometry = inputs.geometry
-    fluid = (
-        pi / 4 * geometry.inner_diameter_m**2
-        * inputs.internal_density_kg_m3 * inputs.length_m
-    )
-    displaced = (
-        pi / 4 * geometry.outer_diameter_m**2
-        * inputs.external_density_kg_m3 * inputs.length_m
-    )
+    # A unit gravity factor returns mass per length for either fluid envelope.
+    fluid = displaced_weight_per_length(
+        geometry.inner_diameter_m, inputs.internal_density_kg_m3, gravity=1.0
+    ) * inputs.length_m
+    displaced = displaced_weight_per_length(
+        geometry.outer_diameter_m, inputs.external_density_kg_m3, gravity=1.0
+    ) * inputs.length_m
     result = SubmergedHoseMass(
         dry_mass_per_length_kg_m=inputs.dry_mass_kg / inputs.length_m,
         internal_fluid_mass_kg=fluid,
