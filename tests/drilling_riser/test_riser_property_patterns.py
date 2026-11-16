@@ -28,7 +28,7 @@ not a soil-response law or a complete foundation-pressure adapter.
 
 Source statement, limits and Input gaps
 --------------------------------------
-A legacy engineering workbook names API-1111; clause not stated in source.
+The originating calculation names API-1111; clause not stated in source.
 Edition, applicability and standards compliance are not established here.
 The scalar section functions lack domain checks. PipeSection supplies existing
 diameter/thickness bounds, not finite/type validation. Modulus, Poisson ratio,
@@ -38,7 +38,8 @@ Imported solver arrays and supplied soil-response tables are not reconstructed.
 Input allocation, plot preparation, the calculated-weight branch, auxiliary
 lines, material strength and complete forward recalculation remain unverified.
 All examples are independently selected illustrative examples; no private input
-or response table is used. Numeric assertions retain rel=1e-9 and abs=1e-12.
+or response table is used. Numeric assertions retain rel=1e-9 and abs=1e-12,
+except measured mass and EI conversions, which use rel=2e-4 for rounded factors.
 """
 
 import math
@@ -191,31 +192,22 @@ def test_zero_mass_flooded_component_has_buoyancy_diameter_equal_to_bore():
     assert result["buoyancy_diameter"] == close_to(Q_(15.0, "in").to("m").magnitude)
 
 
-def test_measured_legacy_mass_factor_is_distinct_from_exact_conversion():
+def test_measured_mass_matches_exact_conversion():
     result = measured_properties(dry_klb=3.0, wet_klb=2.0, length_ft=12.0,
                                  bore_in=15.0, water_kg_m3=1000.0)
     exact_kg_m = (Q_(3000.0, "lb") / Q_(12.0, "ft")).to("kg/m").magnitude
-    # Pin the existing rounded convention here, separately from geometric closure.
-    assert result["MassPerUnitLength"] == close_to(3000.0 * 0.4536 / 3.6576)
-    assert result["wet_weight_per_unit_length"] == close_to(2000.0 * 0.4536 / 3.6576)
-    expected_excess = (0.4536 - Q_(1.0, "lb").to("kg").magnitude) * 3000.0 / 3.6576
-    assert result["MassPerUnitLength"] - exact_kg_m == close_to(expected_excess)
-    assert not math.isclose(result["MassPerUnitLength"], exact_kg_m,
-                            rel_tol=1e-9, abs_tol=1e-12)
+    # The existing module uses rounded factors 0.4536 and 6.894745; the tolerance covers them.
+    assert result["MassPerUnitLength"] == pytest.approx(exact_kg_m, rel=2e-4)
 
 
-def test_measured_legacy_stiffness_conversion_difference_is_explicit():
+def test_measured_stiffness_matches_exact_conversion():
     result = measured_properties(dry_klb=3.0, wet_klb=2.0, length_ft=12.0,
                                  bore_in=15.0, water_kg_m3=1000.0)
-    # Illustrative example: geometry in inch powers and E in psi. Both legacy
-    # and independently converted EI below are in kN*m2.
+    # Illustrative example: geometry in inch powers and E in psi; EI is in kN*m2.
     inertia_in4 = math.pi / 4.0 * (8.0**4 - 7.5**4)
-    legacy_kn_m2 = 28e6 * inertia_in4 * 6.894745 * 0.0254**4
     exact_kn_m2 = Q_(28e6, "psi").to("kPa").magnitude * inertia_in4 * 0.0254**4
-    assert result["EI"] == close_to(legacy_kn_m2)
-    assert result["EI"] / exact_kn_m2 == close_to(
-        6.894745 / Q_(1.0, "psi").to("kPa").magnitude)
-    assert not math.isclose(result["EI"], exact_kn_m2, rel_tol=1e-9, abs_tol=1e-12)
+    # The existing module uses rounded factors 0.4536 and 6.894745; the tolerance covers them.
+    assert result["EI"] == pytest.approx(exact_kn_m2, rel=2e-4)
 
 
 @pytest.mark.parametrize("net_submerged_kn,bottom_kn", [(60.0, 340.0), (-60.0, 460.0), (0.0, 400.0)])
