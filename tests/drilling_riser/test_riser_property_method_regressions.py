@@ -37,7 +37,7 @@ from digitalmodel.drilling_riser.stackup import effective_tension
 from digitalmodel.units import Q_
 
 
-def test_annulus_stiffness_and_tension_use_independent_radius_identities():
+def test_annulus_section_properties_match_radius_identities():
     # Illustrative example: thick annulus and an independently supplied load.
     outer_radius_m, inner_radius_m = 0.4, 0.2
     elastic_modulus_pa, poisson_ratio = 180e9, 0.25
@@ -62,7 +62,6 @@ def test_annulus_stiffness_and_tension_use_independent_radius_identities():
     assert actual.torsional_stiffness == pytest.approx(0.864e9 * math.pi, rel=1e-9)
     assert geometry['ea_n'] == pytest.approx(elastic_modulus_pa * area_m2, rel=1e-9)
     assert geometry['ei_nm2'] == pytest.approx(elastic_modulus_pa * inertia_m4, rel=1e-9)
-    assert effective_tension(800.0, 125.0, 1.0) == pytest.approx(675.0)
 
 
 def test_length_scaling_preserves_area_and_stiffness_powers():
@@ -110,12 +109,14 @@ def test_diameter_inverse_area_identity(diameter_m):
 
 
 def test_tension_chain_accumulates_weight_and_signed_uplift():
+    # effective_tension is T - W*f; here f=1.0 and W is a signed per-component force, used as plain subtraction outside the documented whole-string meaning.
     # Illustrative example: no undocumented gravity conversion is required.
     service_forces_kn = (125.0, -40.0, 75.0)
     tension_kn = 800.0
     for force_kn in service_forces_kn:
         tension_kn = effective_tension(tension_kn, force_kn, 1.0)
     assert tension_kn == pytest.approx(640.0)
+    assert effective_tension(800.0, 125.0, 1.0) == pytest.approx(675.0)
     assert effective_tension(800.0, 125.0, 0.0) == pytest.approx(800.0)
     assert effective_tension(800.0, 0.0, 1.0) == pytest.approx(800.0)
     assert effective_tension(20.0, 80.0, 1.0) == pytest.approx(-60.0)
