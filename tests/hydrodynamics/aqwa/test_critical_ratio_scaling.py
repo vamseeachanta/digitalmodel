@@ -1,54 +1,25 @@
 """Illustrative example checks of the existing critical-ratio scaling method.
 
 Expected coefficients follow independent critical-coefficient balances. The
-original method AST is executed without importing solver/plotting dependencies;
-this narrow unit test does not establish that the workflow package imports.
+tests import the existing method and converters through their package paths.
 """
 
-import ast
-from functools import partial
-import importlib.util
 import math
-from pathlib import Path
 
 import pytest
 
-
-ROOT = Path(__file__).resolve().parents[3]
-HYDRO = ROOT / "src/digitalmodel/hydrodynamics"
-
-
-def _load_ratio_method():
-    """Execute the original method body, without a substitute implementation."""
-    path = HYDRO / "aqwa/aqwa_analysis_raos.py"
-    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    owner = next(node for node in tree.body
-                 if isinstance(node, ast.ClassDef) and node.name == "AqwaRAOs")
-    method = next(node for node in owner.body
-                  if isinstance(node, ast.FunctionDef)
-                  and node.name == "get_additional_damping")
-    selected = ast.Module(body=[method], type_ignores=[])
-    namespace = {"math": math}
-    exec(compile(selected, str(path), "exec"), namespace)
-    return partial(namespace[method.name], None)
-
-
-def _load_converters():
-    path = HYDRO / "diffraction/diffraction_units.py"
-    spec = importlib.util.spec_from_file_location("_critical_ratio_units", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+from digitalmodel.hydrodynamics.aqwa.aqwa_analysis_raos import AqwaRAOs
+from digitalmodel.hydrodynamics.diffraction import diffraction_units as units_module
 
 
 @pytest.fixture
 def addition():
-    return _load_ratio_method()
+    return AqwaRAOs().get_additional_damping
 
 
 @pytest.fixture
 def units():
-    return _load_converters()
+    return units_module
 
 
 @pytest.mark.parametrize("current_percent,target_percent,coefficient_nm_s_rad", [
@@ -131,6 +102,9 @@ def test_per_degree_coefficient_preserves_torque(units, addition):
     """Illustrative example: equal torque for equal physical angular speed."""
     coefficient_nm_s_rad = addition(4.0, 4800.0, 12.0, percent_unit="percent")
     coefficient_nm_s_deg = units.degrees_to_radians(coefficient_nm_s_rad)
+    assert coefficient_nm_s_deg == pytest.approx(9600.0 * math.pi / 180.0, rel=1e-12)
+    # Hand calculation: 167.5516 N m s/deg, rounded to four decimal places.
+    assert coefficient_nm_s_deg == pytest.approx(167.5516, rel=0.0, abs=5e-5)
     angular_rate_deg_s = 6.0
     angular_rate_rad_s = angular_rate_deg_s * math.pi / 180.0
     assert coefficient_nm_s_deg * angular_rate_deg_s == pytest.approx(
