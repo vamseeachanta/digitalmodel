@@ -1,6 +1,6 @@
 """Explicit rigid-pile resistance components in m, kN, kPa and kN/m.
 
-Method recovered from a legacy engineering workbook: sand lateral resistance
+Method recovered from a legacy engineering calculation: sand lateral resistance
 is min((C1*z+C2*D)*sigma', C3*D*sigma'); shaft friction uses supplied curves or
 the existing beta method. Discrete nodal forces define moments about a load
 and an explicitly supplied pivot. Axial components expose full-base/annulus
@@ -16,12 +16,12 @@ particular revision is established by reusing their algebra.
 Input gaps: C1/C2/C3, shaft-friction knots/limits, bearing factors and their
 upstream citations are caller responsibilities; no source tables are included.
 The pivot-selection rule is unresolved. Supplied forces require independent
-soil-profile integration and quadrature weights. The recurrence retains an
-initial half-depth centroid and zero-resultant convention; its exposed residuals
-can be nonzero. It is a saved-method component, not an equilibrium solver.
-Open-end bearing has a legacy switch discontinuity and can exceed full-base
-bearing immediately below that switch. Negative suction differential denotes a
-self-weight surplus, not a qualified installation design.
+soil-profile integration and quadrature weights. Public centroids and bending
+moments follow statics; separate legacy fields retain the initial half-depth
+centroid convention. Exposed residuals can be nonzero; the component is not an
+equilibrium solver. Open-end bearing is capped at full-base bearing; a separate
+legacy field retains the discontinuous switch. Negative suction differential
+denotes a self-weight surplus, not a qualified installation design.
 
 Left out: automatic pivot/plug selection, layered-profile/control-flow assembly,
 calibration fits, stress interactions, plotting, and installation qualifications
@@ -131,7 +131,8 @@ def capped_sand_friction(effective_stress_kpa: float, interface_angle_deg: float
     API RP 2A, clause not stated in source. The existing beta-method API
     subtracts five degrees internally; adding those five here adapts an explicit
     interface angle without implementing a second beta method. No soil-angle
-    reduction, coefficient, or stress limit is inferred.
+    reduction, coefficient, or stress limit is inferred. The caller qualifies
+    delta (interface_angle_deg) for the soil and interface conditions.
     """
     for value, name in ((effective_stress_kpa, 'effective_stress_kpa'),
                         (interface_angle_deg, 'interface_angle_deg'),
@@ -170,6 +171,8 @@ class RigidPileResponse:
     bending_moment_kn_m: tuple[float, ...]
     force_residual_kn: float
     moment_residual_kn_m: float
+    legacy_centroid_depth_m: tuple[float | None, ...]
+    legacy_bending_moment_kn_m: tuple[float, ...]
 
 
 def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float,
@@ -178,14 +181,18 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
 
     Depth is positive down from seabed. H=sum(F*abs(z-pivot))/(pivot-load).
     Forward moments sum F*(z-load); reverse moments sum backwards, reset at
-    exactly zero forward moment. A negative reverse-minus-forward moment gives
-    a reversed reaction. Such flags need not be sorted. The pivot must be a
-    supplied node strictly below the load and at/below the pile top.
+    zero forward moment within an absolute tolerance of 1e-12 kN m. A negative
+    reverse-minus-forward moment gives a reversed reaction. Such flags need
+    not be sorted. The pivot must be a supplied node within an absolute
+    tolerance of 1e-12 m, strictly below the load and at/below the pile top.
 
-    The first centroid is its node depth. The second is half its node depth
-    when shear is nonzero. Later centroids use the signed-resultant recurrence.
-    A zero signed resultant has no centroid (None); its centroid moment term
-    is zero, retaining the legacy convention rather than inventing a location.
+    Centroids are sum(signed F*z)/sum(signed F) through each node. Shear is
+    sum(signed F) minus H below the load. Static bending moments are
+    sum(signed F*(z_i-z)) minus H*max(z_i-load, 0). A zero signed resultant
+    has no centroid (None), but its force couple remains in the static moment.
+    The legacy_centroid_depth_m and legacy_bending_moment_kn_m fields reproduce
+    a source convention, including a half-depth second centroid and zero
+    centroid moment at zero shear/resultant; they are not static moments.
     Force residual is sum(signed F)-H; moment residual is sum(signed F*(z-load)).
     These residuals are diagnostics, not an acceptance check or a solved balance.
     API RP 2A, clause not stated in source.
@@ -197,7 +204,8 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
     z = tuple(node.depth_m for node in nodes)
     if len(z) < 2 or any(b <= a for a, b in zip(z, z[1:])):
         raise ValueError('at least two strictly increasing nodes are required')
-    if pivot not in z or pivot <= load or pivot < top:
+    if (not any(math.isclose(pivot, depth, rel_tol=0., abs_tol=1e-12) for depth in z)
+            or pivot <= load or pivot < top):
         raise ValueError('pivot must be on the grid, at/below top and below load')
     force = tuple(node.element_force_kn if node.depth_m >= top else 0. for node in nodes)
     if sum(force) <= 0:
@@ -209,36 +217,46 @@ def rigid_pile_response(nodes: tuple[ResistanceNode, ...], *, top_depth_m: float
         forward.append(total)
     reverse, total = [0.]*len(z), 0.
     for i in range(len(z)-1, -1, -1):
-        total = total + increments[i] if forward[i] != 0 else 0.
+        total = (total + increments[i]
+                 if not math.isclose(forward[i], 0., rel_tol=0., abs_tol=1e-12) else 0.)
         reverse[i] = total
     flags = tuple(int(b-a < 0) for a, b in zip(forward, reverse))
     capacity = sum(f*abs(pivot-depth) for f, depth in zip(force, z))/(pivot-load)
     signed = tuple(-f if flag else f for f, flag in zip(force, flags))
     cumulative, centroids, shear, bending = [], [], [], []
-    total = 0.
+    legacy_centroids, legacy_bending = [], []
+    total, first_moment = 0., 0.
     for i, (f, depth) in enumerate(zip(signed, z)):
         previous = total
         total += f
+        first_moment += f*depth
         applied = capacity if depth > load else 0.
         s = total-applied
+        centroid = first_moment/total if total != 0 else None
+        moment = depth*total-first_moment-applied*max(depth-load, 0.)
         if total == 0:
-            centroid = None
+            legacy_centroid = None
         elif i == 0:
-            centroid = depth
+            legacy_centroid = depth
         elif i == 1:
-            centroid = depth/2 if s != 0 else 0.
+            legacy_centroid = depth/2 if s != 0 else 0.
         else:
-            prior_centroid = centroids[-1] if centroids[-1] is not None else 0.
-            centroid = (f*depth + previous*prior_centroid)/total
-        moment = (depth-centroid)*total if centroid is not None and s != 0 else 0.
-        moment -= applied*(depth-load)
+            prior_centroid = legacy_centroids[-1] if legacy_centroids[-1] is not None else 0.
+            legacy_centroid = (f*depth + previous*prior_centroid)/total
+        legacy_moment = ((depth-legacy_centroid)*total
+                         if legacy_centroid is not None and s != 0 else 0.)
+        legacy_moment -= applied*(depth-load)
         cumulative.append(total)
         centroids.append(centroid)
         shear.append(s)
         bending.append(moment)
+        legacy_centroids.append(legacy_centroid)
+        legacy_bending.append(legacy_moment)
     return RigidPileResponse(capacity, tuple(forward), tuple(reverse), flags,
                              tuple(cumulative), tuple(centroids), tuple(shear), tuple(bending),
-                             sum(signed)-capacity, sum(f*(depth-load) for f, depth in zip(signed, z)))
+                             sum(signed)-capacity, sum(f*(depth-load) for f, depth in zip(signed, z)),
+                             legacy_centroid_depth_m=tuple(legacy_centroids),
+                             legacy_bending_moment_kn_m=tuple(legacy_bending))
 
 
 @dataclass(frozen=True)
@@ -282,6 +300,7 @@ class AxialComponents:
     uplift_kn: float
     installation_resistance_kn: float
     suction_differential_kpa: float
+    legacy_open_end_bearing_kn: float
 
 
 def axial_components(section: PileSection, inputs: AxialInputs) -> AxialComponents:
@@ -290,11 +309,13 @@ def axial_components(section: PileSection, inputs: AxialInputs) -> AxialComponen
     Internal friction scales external friction by inner/outer circumference plus
     caller-supplied additional internal perimeter. Full bearing uses the outer
     disk; annulus bearing uses steel annulus plus bulkhead area. Open bearing
-    is internal friction + annulus bearing when internal friction < full bearing,
-    otherwise full bearing. This legacy branch is discontinuous and may exceed
-    full bearing; no cap is silently applied. Compression subtracts submerged
-    pile weight to reproduce the legacy load convention. Suction uses the full
-    inner disk area, not the steel annulus. Component outputs do not qualify
+    is min(internal friction + annulus bearing, full bearing). The separate
+    legacy_open_end_bearing_kn field retains the discontinuous source convention:
+    internal friction + annulus bearing when internal friction < full bearing,
+    otherwise full bearing. Open compression uses the capped bearing value.
+    Compression subtracts submerged pile weight to reproduce the legacy load
+    convention. Suction uses the full inner disk area, not the steel annulus.
+    Component outputs do not qualify
     automatic plugged/unplugged design. API RP 2A, clause not stated in source;
     caller bearing factors may refer to table 6.4.3-1 API RP 2A.
     """
@@ -304,10 +325,12 @@ def axial_components(section: PileSection, inputs: AxialInputs) -> AxialComponen
         + section.internal_extra_perimeter_m/(math.pi*section.diameter_m))
     full = inputs.full_base_bearing_kpa*(geometry.inner_area+geometry.cross_sectional_area)
     annulus = inputs.annulus_bearing_kpa*(geometry.cross_sectional_area+section.bulkhead_area_m2)
-    open_bearing = internal+annulus if internal < full else full
+    open_bearing = min(internal+annulus, full)
+    legacy_open_bearing = internal+annulus if internal < full else full
     installation = inputs.outer_friction_kn+internal+annulus
     return AxialComponents(internal, full, annulus, open_bearing,
                             inputs.outer_friction_kn+full-inputs.pile_submerged_weight_kn,
                             inputs.outer_friction_kn+open_bearing-inputs.pile_submerged_weight_kn,
                             inputs.outer_friction_kn+inputs.pile_submerged_weight_kn+min(inputs.plug_weight_kn, internal),
-                            installation, (installation-inputs.pile_submerged_weight_kn)/geometry.inner_area)
+                            installation, (installation-inputs.pile_submerged_weight_kn)/geometry.inner_area,
+                            legacy_open_end_bearing_kn=legacy_open_bearing)
