@@ -82,6 +82,8 @@ does not establish an alternative governing method.
 
 ## Known discrepancies and limits
 
+- `BucklingCoefficients.get_transverse_coefficient` documents its argument as l/b; callers and these tests pass b/l.
+
 Strict expected-failure tests expose existing behavior without changing it:
 
 - The transverse method multiplies its internal column reduction into the whole

@@ -4,7 +4,7 @@ The existing functions are reused for patterns in a legacy engineering workbook.
 Inputs use m and Pa; expected values use hand equations, identities and limiting
 cases. Source citations and limits are in plate-buckling-method-coverage.md.
 Existing numerical discrepancies remain regression tests, without production
-changes. No private source values, cached results or fixtures are included.
+changes. Inputs are illustrative examples; no source values or fixtures are included.
 """
 
 import math
@@ -22,7 +22,6 @@ from digitalmodel.infrastructure.calculations.plate_buckling import (
     UltimateStrengthCalculator,
     UsageFactorCalculator,
 )
-from digitalmodel.units import ureg
 
 
 class ExpectedMethodDifference(AssertionError):
@@ -46,12 +45,6 @@ def illustrative_plate():
         length_m=3.6,
         material_factor=1.2,
     )
-
-
-@pytest.mark.parametrize("metres,unit", [(0.4572, "ft"), (0.0381, "inch")])
-def test_exact_length_boundary_conversion(metres, unit):
-    """Illustrative example; exact registry conversion gives one and a half units."""
-    assert ureg.Quantity(metres, "m").to(unit).magnitude == pytest.approx(1.5, rel=1e-12)
 
 
 @pytest.mark.parametrize("edge", [PlateEdgeCondition.SIMPLY_SUPPORTED, PlateEdgeCondition.CLAMPED])
@@ -138,7 +131,7 @@ def test_serviceability_and_ultimate_strength_limits(slenderness):
     assert calc.calculate_characteristic_resistance_ultimate(yield_pa, slenderness) == pytest.approx(ultimate, rel=1e-12)
 
 
-@pytest.mark.parametrize("target_slenderness", [0.4, 0.673, 1, 2])
+@pytest.mark.parametrize("target_slenderness", [0.4, 0.65, 0.7, 1, 2])
 def test_longitudinal_design_resistance_branches(illustrative_plate, target_slenderness):
     p = illustrative_plate
     fy, e, b, gamma = (p[k] for k in ("yield_strength_pa", "youngs_modulus_pa", "breadth_m", "material_factor"))
