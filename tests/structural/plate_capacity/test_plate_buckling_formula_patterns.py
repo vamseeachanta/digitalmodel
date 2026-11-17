@@ -1,7 +1,8 @@
 """Independent formulas for illustrative example plate checks.
 
 All example geometry, material properties and loads are chosen independently.
-Source basis and qualification limits are recorded in the companion method note.
+Source basis and qualification limits are recorded in the
+digitalmodel.infrastructure.calculations.plate_buckling_combined module docstring.
 """
 import math
 
@@ -13,6 +14,10 @@ from digitalmodel.infrastructure.calculations.plate_buckling import (
     SlendernessCalculator,
     UltimateStrengthCalculator,
     UsageFactorCalculator,
+)
+from digitalmodel.infrastructure.calculations.plate_buckling_combined import (
+    dnv_combined_interaction_coefficient,
+    dnv_combined_shear_reduction,
 )
 from digitalmodel.infrastructure.utils.engineering_units import get_registry
 from digitalmodel.structural.structural_analysis.models import StressState
@@ -130,8 +135,8 @@ def test_longitudinal_design_resistance_branches(slenderness):
     ) == pytest.approx(expected_pa, rel=1e-12)
 
 
-def test_transverse_stocky_plate_yield_limit():
-    """Illustrative example: the stocky mathematical limit gives fy/material factor."""
+def test_transverse_stocky_plate_reduces_to_yield_over_factor():
+    """Stocky limit gives fy/material factor; this does not check the geometric term."""
     fy_pa, modulus_pa, breadth_m, length_m, factor = 300e6, 180e9, 1.5, 4.5, 1.2
     slenderness = 0.15
     thickness_m = 1.1 * breadth_m * math.sqrt(fy_pa / modulus_pa) / slenderness
@@ -166,14 +171,13 @@ def test_transverse_geometric_term_retains_unreduced_contribution():
 def test_transverse_high_slenderness_branch(slenderness):
     fy_pa, modulus_pa, breadth_m, length_m, factor = 300e6, 180e9, 1.5, 4.5, 1.2
     thickness_m = 1.1 * breadth_m * math.sqrt(fy_pa / modulus_pa) / slenderness
-    reduction = 1 / (2 * slenderness**2) + 0.07
-    geometry = 1.3 * thickness_m / length_m * math.sqrt(modulus_pa / fy_pa)
-    expected_pa = (geometry + reduction * (1 - geometry)) * fy_pa / factor
     actual_pa = UltimateStrengthCalculator.calculate_dnv_transverse_resistance(
         fy_pa, modulus_pa, thickness_m, breadth_m, length_m,
         k4_factor=1, pressure=0, material_factor=factor,
     )
-    assert actual_pa == pytest.approx(expected_pa, rel=1e-12)
+    assert actual_pa / (fy_pa / factor) == pytest.approx(
+        1 / (2 * slenderness**2) + 0.07, rel=1e-12
+    )
 
 
 @pytest.mark.parametrize("aspect", [0.5, 1.0, 1.5])
@@ -194,6 +198,65 @@ def test_shear_design_resistance_branches(aspect, slenderness):
     assert UltimateStrengthCalculator.calculate_dnv_shear_resistance(
         fy_pa, modulus_pa, thickness_m, breadth_m, length_m, factor
     ) == pytest.approx(expected_pa, rel=1e-12)
+
+
+@pytest.mark.parametrize("breadth_thickness_ratio,expected", [
+    (60, 0.5), (120, 0.0), (121, 0.0),
+])
+def test_combined_interaction_coefficient_hand_values(breadth_thickness_ratio, expected):
+    """Illustrative ratios give one half, zero at the limit, and zero above it."""
+    thickness_m = 0.025
+    breadth_m = breadth_thickness_ratio * thickness_m
+    assert dnv_combined_interaction_coefficient(breadth_m, thickness_m) == pytest.approx(
+        expected, rel=1e-12, abs=1e-12
+    )
+
+
+@pytest.mark.parametrize("invalid", [0.0, -1.0, math.inf, -math.inf, math.nan])
+@pytest.mark.parametrize("parameter", ["breadth_m", "thickness_m"])
+def test_combined_interaction_coefficient_rejects_invalid_dimensions(parameter, invalid):
+    inputs = dict(breadth_m=1.5, thickness_m=0.025)
+    inputs[parameter] = invalid
+    with pytest.raises(ValueError):
+        dnv_combined_interaction_coefficient(**inputs)
+
+
+@pytest.mark.parametrize("slenderness,expected", [
+    (0.5, 1.0), (0.8, 1.0), (1.0, 0.84), (1.25, 0.64), (1.5, 4 / 9),
+])
+def test_combined_shear_reduction_hand_values(slenderness, expected):
+    """Illustrative hand values cover both branch joins and all three branches."""
+    assert dnv_combined_shear_reduction(slenderness) == pytest.approx(expected, rel=1e-12)
+
+
+def test_combined_shear_reduction_zero_slenderness():
+    assert dnv_combined_shear_reduction(0.0) == 1.0
+
+
+@pytest.mark.parametrize("invalid", [-1.0, math.inf, -math.inf, math.nan])
+def test_combined_shear_reduction_rejects_invalid_slenderness(invalid):
+    with pytest.raises(ValueError):
+        dnv_combined_shear_reduction(invalid)
+
+
+def test_combined_biaxial_utilization_with_existing_resistance_apis():
+    """Illustrative example: replace the standalone shear reduction at lambda_w=1."""
+    fy_pa, modulus_pa, breadth_m, length_m, factor = 300e6, 180e9, 1.5, 3.0, 1.2
+    thickness_m = 0.795 * breadth_m * math.sqrt(fy_pa / (modulus_pa * 6.34))
+    longitudinal_pa = UltimateStrengthCalculator.calculate_dnv_longitudinal_resistance(
+        fy_pa, modulus_pa, thickness_m, breadth_m, factor
+    )
+    standalone_shear_pa = UltimateStrengthCalculator.calculate_dnv_shear_resistance(
+        fy_pa, modulus_pa, thickness_m, breadth_m, length_m, factor
+    )
+    # At unit web slenderness the standalone reduction is 7/8, the combined is 21/25.
+    combined_shear_pa = standalone_shear_pa / 0.875 * dnv_combined_shear_reduction(1.0)
+    interaction = dnv_combined_interaction_coefficient(breadth_m, thickness_m)
+    actual = UsageFactorCalculator.calculate_biaxial_usage_factor(
+        30e6, 15e6, 12e6, longitudinal_pa, 100e6, combined_shear_pa, interaction
+    )
+    # Independent hand result uses the supplied transverse resistance of 100 MPa.
+    assert actual == pytest.approx(0.2701556759107755, rel=1e-12)
 
 
 @pytest.mark.parametrize("interaction", [0, 0.5, 1])

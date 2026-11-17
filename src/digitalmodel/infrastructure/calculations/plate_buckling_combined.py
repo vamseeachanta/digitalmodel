@@ -1,4 +1,4 @@
-# Plate buckling calculation reuse
+"""Plate buckling calculation reuse.
 
 The existing `plate_buckling` module evaluates elastic plate buckling,
 reduced and equivalent slenderness, characteristic serviceability and ultimate
@@ -24,7 +24,7 @@ The following references are recorded exactly as stated in a legacy engineering
 workbook. They identify the source's stated basis; the standard originals and
 edition-specific applicability have not been independently verified here.
 
-| Existing API | Computation | Source reference |
+| API | Computation | Source reference |
 |---|---|---|
 | `BucklingCoefficients` | Coefficients as functions of breadth/length and edge condition | DNV 30.1, Table 3.1, a/ Non uniform compression; DNV 30.1, Table 3.1, e/ Non uniform compression; DNV 30.1, Table 3.1, d/ Pure shear.; DNV 30.1, Table 3.2, Fig 8 Non uniform compression; DNV 30.1, Table 3.2, Fig 10 Non uniform compression; DNV 30.1, Table 3.2, Fig 3 Pure shear. |
 | `ElasticBucklingCalculator` | `k*pi^2*E/(12*(1-nu^2))*(t/b)^2` | DNV 30.1, Section 3.3.6 |
@@ -35,9 +35,11 @@ edition-specific applicability have not been independently verified here.
 | `UltimateStrengthCalculator.calculate_dnv_longitudinal_resistance` | Plate slenderness, piecewise reduction and material factor | RP C-201, Section 6.2 |
 | `UltimateStrengthCalculator.calculate_dnv_transverse_resistance` | Column slenderness, geometric and pressure effects; differences described below | RP C-201, Section 6.3 |
 | `UltimateStrengthCalculator.calculate_dnv_shear_resistance` | Aspect-dependent shear coefficient and piecewise web reduction | RP C-201, Section 6.4 |
+| `dnv_combined_interaction_coefficient` | `1-b/(120*t)` for `b/t <= 120`, zero otherwise | RP C-201, Section 6.5 |
+| `dnv_combined_shear_reduction` | Unity through web slenderness 0.8, linear reduction through 1.25, inverse square thereafter | RP C-201, Section 6.5 |
 | `UsageFactorCalculator.calculate_biaxial_usage_factor` | Square root of the quadratic normalized-stress interaction, with caller-supplied interaction factor and resistances | RP C-201, Section 6.5 |
 
-Table 1. Existing APIs and the source's stated calculation basis.
+Table 1. APIs and the source's stated calculation basis.
 
 ## Limits and input gaps
 
@@ -59,6 +61,8 @@ Poisson-ratio bounds and positive characteristic yield resistance. It is not
 complete validation of all design-resistance inputs or nonfinite numbers.
 Callers must qualify finite inputs, geometry, material factors, signs and the
 applicable standard before using results in an engineering decision.
+The combined-check helpers in this module reject nonfinite inputs, nonpositive
+dimensions and negative web slenderness.
 
 ## Recorded differences and remaining work
 
@@ -73,8 +77,13 @@ combined-shear reduction, and substitutes longitudinal stress into transverse
 terms in the combined check. The source contains additional piecewise
 combined-shear reduction expressions; legacy script fragments print branches
 without selecting them into the final resistance. Those fragments are not a
-qualified callable implementation. The generic interaction API can combine
-independently supplied resistances, but does not establish those resistances.
+qualified callable implementation. The helpers in this module provide the
+selected combined-shear reduction and the interaction coefficient, including
+zero clipping above breadth/thickness 120. The existing standalone shear API
+retains its different reduction branches; the combined reduction applies to
+`fy/(sqrt(3)*material_factor)`, rather than multiplying an already reduced
+standalone resistance. The generic interaction API combines independently
+supplied resistances and the interaction coefficient.
 
 Exact unit conversion can differ from approximate source multipliers. A square
 aspect ratio also reaches an omitted false branch in the source's nested shear
@@ -86,5 +95,28 @@ the existing API or a comparison tolerance silently.
 Complete source-cell equivalence is not established. Imported-data preparation,
 stress aggregation, geometry extraction, charting, VBA import routines, source
 error caches, and the method differences above remain outside a qualified
-end-to-end conversion. No parallel implementation is added. The program's
-second-provider review is required before publication.
+end-to-end calculation.
+"""
+
+import math
+
+
+def dnv_combined_interaction_coefficient(breadth_m: float, thickness_m: float) -> float:
+    """RP C-201, Section 6.5 (as stated in a legacy engineering workbook; not verified against the standard)"""
+    if not math.isfinite(breadth_m) or breadth_m <= 0:
+        raise ValueError("breadth_m must be positive and finite")
+    if not math.isfinite(thickness_m) or thickness_m <= 0:
+        raise ValueError("thickness_m must be positive and finite")
+    ratio = breadth_m / thickness_m
+    return 0.0 if ratio > 120 else 1.0 - ratio / 120
+
+
+def dnv_combined_shear_reduction(web_slenderness: float) -> float:
+    """RP C-201, Section 6.5 (as stated in a legacy engineering workbook; not verified against the standard)"""
+    if not math.isfinite(web_slenderness) or web_slenderness < 0:
+        raise ValueError("web_slenderness must be nonnegative and finite")
+    if web_slenderness > 1.25:
+        return (1.0 / web_slenderness) ** 2
+    if web_slenderness > 0.8:
+        return 1.0 - 0.8 * (web_slenderness - 0.8)
+    return 1.0
