@@ -2,6 +2,7 @@
 from dataclasses import FrozenInstanceError, replace
 import math
 
+import numpy
 import pytest
 
 from digitalmodel.structural.stress.pipe_wall_stress import (
@@ -17,7 +18,7 @@ from digitalmodel.drilling_riser.postprocess.pressure import burst_pressure_mpa
 def example(**changes):
     """Illustrative example: SI geometry and independently selected stresses."""
     values = dict(outer_radius_m=0.25, inner_radius_m=0.20,
-                  pressure_radius_m=0.15, net_pressure_pa=8e6,
+                  pressure_radius_m=0.18, net_pressure_pa=8e6,
                   axial_force_stress_pa=2e6, bending_outer_stress_pa=5e6,
                   torsion_outer_stress_pa=3e6, lateral_shear_stress_pa=1e6)
     return PipeWallStressInput(**(values | changes))
@@ -31,7 +32,7 @@ def test_pressure_boundary_conditions_and_independent_axial_bore():
     assert inner.radial_pa == pytest.approx(-inp.net_pressure_pa)
     assert outer.radial_pa == pytest.approx(0, abs=1e-8)
     # Force equilibrium: pressure end force / annular metal area.
-    expected_axial = 8e6 * math.pi * 0.15**2 / (math.pi * (0.25**2 - 0.20**2))
+    expected_axial = 8e6 * math.pi * 0.18**2 / (math.pi * (0.25**2 - 0.20**2))
     assert inner.axial_pressure_pa == pytest.approx(expected_axial)
     assert outer.axial_pressure_pa == pytest.approx(expected_axial)
     assert inner.hoop_pa == pytest.approx(8e6 * (0.25**2 + 0.20**2) /
@@ -53,7 +54,7 @@ def test_combined_stress_against_expanded_hand_formula(fraction):
     den = 0.25**2 - 0.20**2
     radial = 8e6 * 0.20**2 / den * (1 - 0.25**2 / r**2)
     hoop = 8e6 * 0.20**2 / den * (1 + 0.25**2 / r**2)
-    pressure_axial = 8e6 * 0.15**2 / den
+    pressure_axial = 8e6 * 0.18**2 / den
     bending = 5e6 * r / 0.25
     torsion = 3e6 * r / 0.25
     assert point.radius_m == pytest.approx(r)
@@ -125,6 +126,12 @@ def test_nonfinite_or_nonnumeric_input(field, value):
         example(**{field: value})
 
 
+@pytest.mark.parametrize('value', [numpy.int64(8_000_000), numpy.float32(8e6)])
+def test_numpy_real_pressure_input(value):
+    inp = example(net_pressure_pa=value)
+    assert inp.net_pressure_pa == 8e6
+
+
 @pytest.mark.parametrize('value', [-0.01, 1.01, float('nan'), True, '0'])
 def test_invalid_fraction(value):
     with pytest.raises(ValueError):
@@ -185,6 +192,15 @@ def test_pure_shear_identity(field):
     point = pipe_wall_stress_at_fraction(inp, 1)
     assert point.von_mises_plus_pa == pytest.approx(math.sqrt(3)*4e6)
     assert point.normal_differences_plus_pa == (0, 0, 0)
+
+
+def test_aligned_shears_are_not_summed():
+    inp = example(net_pressure_pa=0, axial_force_stress_pa=0,
+                  bending_outer_stress_pa=0, torsion_outer_stress_pa=4e6,
+                  lateral_shear_stress_pa=4e6)
+    point = pipe_wall_stress_at_fraction(inp, 1)
+    assert point.von_mises_plus_pa == pytest.approx(math.sqrt(3*(4e6**2 + 4e6**2)))
+    assert point.von_mises_plus_pa != pytest.approx(math.sqrt(3)*8e6)
 
 
 def test_pressure_boundary_with_adjacent_float_radii():

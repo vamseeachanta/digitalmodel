@@ -1,6 +1,6 @@
 """Through-wall pipe stress for a stipulated net-pressure reference model.
 
-A legacy engineering workbook labels the thick-wall method ``API 6A/17D``;
+The source method labels the thick-wall equations ``API 6A/17D``;
 clause not stated in source. It also labels comparison blocks ``ASME Pipeline
 Codes (B31.4/B31.8)`` and ``API RP 1111``; clause not stated in source for each.
 No edition or code qualification is established by these labels.
@@ -9,7 +9,9 @@ Inputs are radii (m), net pressure (Pa), and independently calculated mechanical
 stress components (Pa). Use existing PipeGeometry/PipeStressAnalyzer for section
 properties, force/area and outer-fibre bending stress. For a circular annulus,
 torsional outer stress is the existing bending response to half the torque
-because polar inertia is twice the bending inertia. Lateral shear is force/area.
+because polar inertia is twice the bending inertia. Lateral shear input is the
+section-average force/area used by the source method; the thin-tube peak at the
+neutral axis is about twice this value.
 Convert units before constructing inputs through the existing boundary helpers;
 this module accepts SI only and supplies no unit-conversion constants.
 
@@ -30,8 +32,9 @@ thrust. Pressure radius may differ from strength radius or be zero to suppress
 only pressure thrust. This is the stipulated net-pressure model, without any
 claim of equivalence to a general absolute-pressure stress tensor. Absolute
 internal/external pressure end loading, end restraint and open/closed-end
-conditions require a separate model. Torsion and lateral shear occupy different
-tensor planes; their actual orientation must be established for an application.
+conditions require a separate model. The source method treats torsion and lateral
+shear as independent shear components. Their actual orientation must be
+established for an application.
 The arithmetic average is neither integration nor code stress linearization.
 
 Code editions/clauses, material properties, hydrostatic gradient, wall-loss and
@@ -43,13 +46,14 @@ Elastic stress only: no plasticity, collapse, propagation or fatigue assessment.
 """
 from dataclasses import dataclass, fields
 import math
+import numbers
 from typing import Iterable
 
 from .vm_stress import calculate_vm_stress
 
 
 def _finite(name: str, value: float) -> None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if not (isinstance(value, numbers.Real) and not isinstance(value, bool)):
         raise ValueError(f'{name} must be a finite number')
     try:
         valid = math.isfinite(value)
@@ -97,7 +101,10 @@ class PressureFactors:
 class WallStress:
     """Signed components at one radius, or their arithmetic component mean.
 
-    Two shear terms occupy separate tensor planes and contribute separately.
+    Torsional and lateral shear are combined as two independent shear components,
+    reproducing the source method's convention. In a circular tube both act as
+    tau_theta_z and add algebraically where they coincide; independent combination
+    can understate equivalent stress.
     """
     radius_m: float
     radial_pa: float
