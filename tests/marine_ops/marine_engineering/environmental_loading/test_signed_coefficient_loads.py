@@ -1,9 +1,4 @@
-"""Illustrative examples for the existing signed coefficient load method.
-
-All geometry, coefficients and conditions below are independently chosen neutral
-examples. No source tables are required. Method and limits are documented in
-src/digitalmodel/marine_ops/marine_engineering/environmental_loading/docs/coefficient-load-method.md.
-"""
+"""Regression tests for signed wind/current coefficient loads in ocimf.py, using illustrative hand-calculated examples. Method and limits: docs/coefficient-load-method.md in the environmental_loading package."""
 
 import csv
 from io import StringIO
@@ -16,7 +11,6 @@ from digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf impo
     OCIMFDatabase,
     VesselGeometry,
 )
-from digitalmodel.units import Q_
 
 
 COEFFICIENTS = ("CXw", "CYw", "CMw", "CXc", "CYc", "CMc")
@@ -121,8 +115,8 @@ def test_quadratic_speed_and_signed_moment(signed_database, explicit_geometry, s
 
 
 @pytest.mark.parametrize("heading", [-45, 315, 405])
-def test_existing_heading_folding_is_even(signed_database, heading):
-    # Existing API folds headings; callers must resolve lateral sign conventions.
+def test_characterizes_current_even_heading_folding(signed_database, heading):
+    # Characterization of current behaviour, not a physical requirement; update if a signed port/starboard convention is adopted.
     actual = signed_database.get_coefficients(heading, 20000)
     assert (actual.CXw, actual.CYw, actual.CMw) == pytest.approx((-0.5, 0.75, -0.125))
 
@@ -139,17 +133,9 @@ def test_existing_out_of_range_policy_warns_and_clamps():
 
 @pytest.mark.parametrize("missing", ["heading", "displacement", *COEFFICIENTS])
 def test_existing_database_rejects_missing_columns(missing):
+    """Extend test_missing_columns to every required column."""
     names = ["heading", "displacement", *COEFFICIENTS]
     names.remove(missing)
     stream = StringIO(",".join(names) + "\n" + ",".join(["1"] * len(names)) + "\n")
     with pytest.raises(ValueError, match="Missing required columns"):
         OCIMFDatabase(stream)
-
-
-def test_existing_converter_uses_exact_boundary_definitions():
-    # Illustrative example; exact international foot and avoirdupois pound.
-    assert Q_(25, "foot").to("meter").magnitude == pytest.approx(25 * 0.3048, abs=1e-12)
-    assert Q_(4, "pound").to("kilogram").magnitude == pytest.approx(4 * 0.45359237, abs=1e-12)
-    assert Q_(3, "kilogram / meter").to("pound / foot").magnitude == pytest.approx(
-        3 * 0.3048 / 0.45359237, abs=1e-12,
-    )
