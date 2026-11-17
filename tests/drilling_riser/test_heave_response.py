@@ -12,6 +12,7 @@ import pytest
 from digitalmodel.asset_integrity.air_gap import AirGapBasis, Elevation, calculate_air_gap
 from digitalmodel.common.units import length_in_metres
 from digitalmodel.drilling_riser import heave_response as response
+from digitalmodel.solvers.openfoam.validation import wave_tank
 
 
 def test_wave_range_and_amplitude_have_distinct_meanings():
@@ -89,6 +90,24 @@ def test_moving_deck_clearance_delegates_to_existing_air_gap():
     assert equality.meets_required_clearance
 
 
+def test_moving_deck_clearance_includes_downward_heave():
+    data = response.DeckClearanceInput(
+        32.0, 16.0, 18.0, 0.25, 11.0, 0.8, "illustrative datum", -1,
+    )
+    # Deck 32 - downward response 2.25 - still water 16 - crest 11.
+    assert response.moving_deck_clearance(data).clearance_m == pytest.approx(2.75)
+
+
+@pytest.mark.parametrize("bad", [0, 2, -2, 0.5, True, False, "1", None])
+def test_moving_deck_clearance_rejects_invalid_heave_direction(bad):
+    data = response.DeckClearanceInput(
+        32.0, 16.0, 18.0, 0.25, 11.0, 0.8, "illustrative datum",
+        heave_direction=bad,
+    )
+    with pytest.raises(ValueError):
+        response.moving_deck_clearance(data)
+
+
 def test_existing_clearance_and_length_conversion_neutral_regressions():
     basis = AirGapBasis(Elevation(20.0, "illustrative datum"), Elevation(5.0, "illustrative datum"), 8.0, 2.0)
     assert calculate_air_gap(basis, 0.0).clearance_m == 7.0
@@ -102,6 +121,13 @@ def test_existing_clearance_and_length_conversion_neutral_regressions():
 def test_wavelength_keeps_unsourced_coefficient_explicit():
     # Illustrative coefficient, not a standard-derived or site value.
     assert response.period_squared_wavelength_m(response.WavelengthInput(8.0, 1.5)) == 96.0
+
+
+def test_period_squared_wavelength_agrees_with_deep_water_dispersion():
+    data = response.WavelengthInput(8.0, 9.81 / (2.0 * pi))
+    assert response.period_squared_wavelength_m(data) == pytest.approx(
+        wave_tank.wavelength(8.0, 1000.0), rel=1e-3,
+    )
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -1.0, True, "2", None])

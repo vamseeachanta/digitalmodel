@@ -5,7 +5,7 @@ Ratios and spring counts are dimensionless. Convert boundary quantities with
 ``digitalmodel.common.units.length_in_metres`` or ``digitalmodel.units.ureg``;
 rounded source conversion multipliers are not engineering constants here.
 
-Method extracted from a legacy engineering workbook:
+Method:
 - wave range = supplied height * height multiplier * heave RAO; amplitude is
   half the range. Height multipliers apply only to the wave term.
 - stroke demand adds upward and downward excursions and supplied allowances;
@@ -31,7 +31,7 @@ amplification, wave-period coefficient, stop settings, allowances, datum and
 required clearance all require caller qualification; none is supplied by default.
 
 Limits: linear, constant waterplane, identical parallel springs, unchanged
-modal mass and prescribed upward heave at the selected wave condition. Phase,
+modal mass and prescribed heave direction at the selected wave condition. Phase,
 pitch/roll, inertia changes, damping, resonance, nonlinear hydrodynamics and
 axial load limits are not calculated. An air-gap comparison evaluates only the
 supplied criterion. Environmental tables, stress-displacement tables, fatigue
@@ -225,6 +225,7 @@ def buoyancy_stretch(data: BuoyancyStretchInput) -> BuoyancyStretchResult:
     ))
     force = _number(stiffness * dz, "buoyancy_force_n")
     total = _number(spring * count, "total_spring_stiffness_n_m", positive=True)
+    # Deliberate adapter: L=1 m and EA=K*1 m map F*L/EA to F/K.
     stretch = calculate_elongation(force, 1.0, total)
     values = (force, stretch, stretch * factor, force * factor / count)
     for value in values:
@@ -243,17 +244,24 @@ class DeckClearanceInput:
     crest_height_m: float
     required_clearance_m: float
     datum: str
+    heave_direction: int = 1
 
 
 def moving_deck_clearance(data: DeckClearanceInput) -> AirGapResult:
-    """Return deck + RAO*H/2 - still water - crest and its supplied-limit margin."""
+    """Return deck + direction*RAO*H/2 - still water - crest and its limit margin.
+
+    Minimum clearance requires the caller to choose the governing heave direction.
+    """
+    if (isinstance(data.heave_direction, bool) or not isinstance(data.heave_direction, int)
+            or data.heave_direction not in (-1, 1)):
+        raise ValueError("heave_direction must be +1 or -1")
     deck = _number(data.deck_elevation_m, "deck_elevation_m", signed=True)
     water = _number(data.still_water_elevation_m, "still_water_elevation_m", signed=True)
     heave = wave_heave_amplitude_m(WaveHeaveInput(
         data.wave_height_m, data.heave_rao_ratio, 1.0,
     ))
     return calculate_air_gap(AirGapBasis(
-        Elevation(deck + heave, data.datum), Elevation(water, data.datum),
+        Elevation(deck + data.heave_direction * heave, data.datum), Elevation(water, data.datum),
         data.crest_height_m, data.required_clearance_m,
     ), 0.0)
 
@@ -267,7 +275,12 @@ class WavelengthInput:
 
 
 def period_squared_wavelength_m(data: WavelengthInput) -> float:
-    """Evaluate the supplied period-squared approximation; no depth correction."""
+    """Evaluate the supplied period-squared approximation; no depth correction.
+
+    For deep water c = g/(2·pi); prefer
+    ``digitalmodel.solvers.openfoam.validation.wave_tank.wavelength(period, depth)``
+    when depth is known.
+    """
     period = _number(data.period_s, "period_s", positive=True)
     coefficient = _number(data.coefficient_m_s2, "coefficient_m_s2", positive=True)
     try:
