@@ -14,8 +14,8 @@ Method:
   stiffness changes period by T/T0 = sqrt(K0/(K0 + Ka)), at fixed effective mass.
 - buoyancy force = stiffness * immersion change; elastic displacement = F/K;
   supplied dynamic amplification scales displacement and load per spring.
-- moving-deck clearance adds upward heave to deck elevation and delegates
-  clearance arithmetic and its supplied minimum criterion to ``air_gap``.
+- moving-deck clearance adds heave_direction (+1 up, -1 down) * RAO * H/2 to deck
+  elevation and delegates clearance arithmetic and its supplied minimum criterion to ``air_gap``.
 
 Existing hydrostatic stiffness/period and catenary elongation functions are
 reused. These calls perform algebra only and do not run a simulation program.
@@ -31,7 +31,7 @@ amplification, wave-period coefficient, stop settings, allowances, datum and
 required clearance all require caller qualification; none is supplied by default.
 
 Limits: linear, constant waterplane, identical parallel springs, unchanged
-modal mass and prescribed heave direction at the selected wave condition. Phase,
+modal mass and caller-selected heave direction at the selected wave condition. Phase,
 pitch/roll, inertia changes, damping, resonance, nonlinear hydrodynamics and
 axial load limits are not calculated. An air-gap comparison evaluates only the
 supplied criterion. Environmental tables, stress-displacement tables, fatigue

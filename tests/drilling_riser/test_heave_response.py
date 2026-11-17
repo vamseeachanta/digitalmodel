@@ -81,7 +81,7 @@ def test_buoyancy_load_and_elastic_stretch_use_parallel_springs():
 def test_moving_deck_clearance_delegates_to_existing_air_gap():
     data = response.DeckClearanceInput(32.0, 16.0, 18.0, 0.25, 11.0, 0.8, "illustrative datum")
     result = response.moving_deck_clearance(data)
-    # Deck 32 - draft 16 + upward response 18/2/4 - crest 11 = 7.25 m.
+    # Deck 32 + upward response 18*0.25/2 - still water 16 - crest 11 = 7.25 m.
     assert result.clearance_m == pytest.approx(7.25)
     assert result.margin_m == pytest.approx(6.45)
     assert result.meets_required_clearance
