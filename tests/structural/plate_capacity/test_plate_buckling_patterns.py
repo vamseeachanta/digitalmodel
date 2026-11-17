@@ -10,6 +10,9 @@ from math import pi, sqrt
 import pytest
 
 from digitalmodel.common.units import length_in_metres
+from digitalmodel.structural.plate_capacity.classical_elastic_buckling import (
+    rectangular_plate_elastic_buckling_stress,
+)
 from digitalmodel.structural.plate_capacity.elastic_buckling import (
     square_plate_elastic_buckling_stress,
 )
@@ -62,6 +65,15 @@ def test_square_and_long_plate_share_rigidity_normalization(material):
     ) == pytest.approx(expected)
 
 
+def test_existing_rectangular_integer_mode_minimum():
+    """Illustrative example: E in MPa, lengths in m; a/b=2 gives k=4 at m=2."""
+    expected = 4 * pi**2 * 200000 / (12 * (1 - 0.25**2)) * (0.016 / 0.8)**2
+    assert rectangular_plate_elastic_buckling_stress(
+        youngs_modulus=200000.0, poisson_ratio=0.25,
+        thickness=0.016, length=2 * 0.8, width=0.8,
+    ) == pytest.approx(expected, rel=1e-13)
+
+
 @pytest.mark.parametrize(
     ("elastic_stress", "expected"),
     [(60.0, 60.0), (150.0, 150.0), (300.0, 225.0), (750.0, 270.0)],
@@ -81,7 +93,7 @@ def test_existing_shear_coefficient_branches(aspect):
 
 
 @pytest.mark.parametrize("slenderness", [0.4, 0.7, 1.0, 1.5])
-def test_existing_transverse_middle_branch(material, slenderness):
+def test_existing_quadratic_reduction_root_identity(material, slenderness):
     """Quadratic-root identity in the middle range; no large-lambda extension."""
     imperfection = 0.21 * (slenderness - 0.2)
     s = 1 + imperfection + slenderness**2
@@ -163,7 +175,7 @@ def test_existing_length_boundary_converter():
         length_in_metres(5.0, "unspecified")
 
 
-@pytest.mark.xfail(strict=True, reason="Existing combined-load API ignores sigma_y; retained pending method review")
+@pytest.mark.xfail(strict=True, reason="Existing combined-load API ignores sigma_y; tracked for method review")
 def test_transverse_only_loading_requires_nonzero_usage(material):
     result = PlateBucklingAnalyzer(material).check_plate_buckling(
         PlateGeometry(2400.0, 800.0, 16.0), 0.0, sigma_y=12.0,
@@ -171,7 +183,7 @@ def test_transverse_only_loading_requires_nonzero_usage(material):
     assert result.utilization > 0
 
 
-@pytest.mark.xfail(strict=True, reason="Existing combined-load API accepts a zero material factor")
+@pytest.mark.xfail(strict=True, reason="Existing combined-load API accepts a zero material factor; tracked for method review")
 def test_combined_api_requires_positive_material_factor(material):
     with pytest.raises(ValueError):
         PlateBucklingAnalyzer(material).check_plate_buckling(

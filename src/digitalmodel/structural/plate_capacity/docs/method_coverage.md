@@ -1,6 +1,6 @@
 # Plate buckling method coverage
 
-A legacy engineering workbook contains longitudinal, transverse, shear and
+A legacy engineering calculation contains longitudinal, transverse, shear and
 combined plate checks under two distinct methods. Existing implementations are
 retained; this note does not establish their equivalence or design qualification.
 
@@ -22,7 +22,7 @@ The source states these references:
   transverse, shear and biaxial-with-shear resistance respectively.
 
 These are source-stated locators, without independent verification of editions
-or normative text. Several cells state only `RP C-201`: **clause not stated in
+or normative text. Several entries state only `RP C-201`: **clause not stated in
 source**. No missing locator or edition is inferred.
 
 | Calculation | Existing implementation | Limits |
@@ -34,7 +34,7 @@ source**. No missing locator or edition is inferred.
 | Shear coefficient | `structural_analysis.girder_web_frame.web_shear_buckling_coefficient` | Coefficient only; not an ultimate shear capacity |
 | Quadratic reduction root | `perry_robertson.perry_robertson_strength_ratio` | Explicit dimensionless imperfection; only the algebraic middle branch is shared |
 | Combined compression/shear check | `structural_analysis.buckling.PlateBucklingAnalyzer.check_plate_buckling` | Johnson-Ostenfeld correction and linear/quadratic usage; transverse stress is currently ignored |
-| Serviceability/ultimate and directional resistance formulas | `plateBucklingCal_G.py` and related scripts | Parameter-module imports, printed branch selections and reused globals prevent treatment as a validated callable API |
+| Serviceability/ultimate and directional resistance formulas | `plateBucklingCal_G.py` and related scripts | Parameter-module imports, printed branch selections and reused globals prevent treatment as a validated callable API; uses π ≈ 3.14159 and rounds longitudinal reduced slenderness to two decimals, so results differ from closed-form values |
 
 Table 1. Existing method coverage and restrictions.
 
