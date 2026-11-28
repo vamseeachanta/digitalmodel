@@ -531,8 +531,11 @@ def test_polyester_displacement_for_eight_strand_reference(routed_polyester, tmp
 
 def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path):
     # Capture from the merge-base generator, including its 140 mm displacement OD.
-    fixture = Path(__file__).resolve().parents[1] / "goldens/typed/mixed_mooring_base.yml"
-    expected = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+    golden = Path(__file__).resolve().parents[1] / "goldens/typed/mixed_mooring_base"
+    expected = {
+        path.relative_to(golden).as_posix(): yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in sorted(golden.rglob("*.yml"))
+    }
     types = expected["includes/20_generic_objects.yml"]["LineTypes"]
     wire = next(lt for lt in types if lt["Name"] == "wire_76mm")
     polyester = next(lt for lt in types if lt["Name"] == "polyester_140mm")
