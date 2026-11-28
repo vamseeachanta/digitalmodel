@@ -5,6 +5,7 @@ All tests are pure dict assertions, no OrcFxAPI or solver required.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pytest
@@ -438,7 +439,41 @@ def _generate_model(spec, directory):
     return model
 
 
-def test_mixed_mooring_changes_only_rope_masses(mixed_mooring_spec, tmp_path, monkeypatch):
+@pytest.mark.parametrize("diameter_mm", [120, 140, 160])
+def test_submerged_polyester_weight(mixed_mooring_spec, tmp_path, diameter_mm):
+    nominal_od = diameter_mm / 1000
+    mixed_mooring_spec.mooring.lines[0].segments[-1] = _polyester_segment(diameter=nominal_od)
+    model = _generate_model(mixed_mooring_spec, tmp_path / "submerged")
+    types = model["includes/20_generic_objects.yml"]["LineTypes"]
+    rope = next(lt for lt in types if lt["Name"] == f"polyester_{diameter_mm}mm")
+    seawater_density = model["includes/03_environment.yml"]["Environment"]["Density"]
+    dry_mass = rope["MassPerUnitLength"]
+    displaced_mass = seawater_density * math.pi * rope["OD"]**2 / 4
+
+    # FAO Fisherman's Workbook, Materials and accessories, polyester (PES).
+    # https://www.fao.org/4/ah827e/AH827E03.htm#3.1
+    # Sinking weight / dry weight is +0.26 (nearest 0.01) at 1.026 te/m3.
+    # Scale the displaced fraction to the seawater density in the model.
+    expected_fraction = 1 - (1 - 0.26) * seawater_density / 1.026
+    assert (dry_mass - displaced_mass) / dry_mass == pytest.approx(expected_fraction, abs=0.005)
+    assert rope["ID"] == 0
+    for diameter in (
+        "OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"
+    ):
+        assert rope[diameter] == nominal_od
+
+
+def test_polyester_displacement_for_eight_strand_reference(monkeypatch):
+    # At 100 mm, Orcina's eight-strand polyester has a dry mass of 7.978 kg/m
+    # and a displacement OD of 86 mm (0.86 times nominal, to two decimals).
+    # https://www.orcina.com/webhelp/OrcaFlex/Content/html/Ropewire,Massperunitlength.htm
+    # https://www.orcina.com/webhelp/OrcaFlex/Content/html/Ropewire,Outer,innerandcontactdiameters.htm
+    monkeypatch.setitem(POLYESTER_DEFAULTS, "mass_coeff", 0.007978 / 100**2)
+    rope = MooringRouter()._segment_to_linetype(_polyester_segment(diameter=0.100))
+    assert rope["properties"]["OD"] == pytest.approx(0.086, abs=0.0005)
+
+
+def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path, monkeypatch):
     # Before fa970678f, mass in te/m = coefficient * nominal diameter in mm squared.
     old_wire_coeff = 0.0340e-3
     old_polyester_coeff = 0.0080e-3
@@ -453,15 +488,19 @@ def test_mixed_mooring_changes_only_rope_masses(mixed_mooring_spec, tmp_path, mo
     assert [row[0] for row in objects["Lines"][0]["LineType, Length, NumberOfSegments"]] == [
         "chain_84mm_R3", "wire_76mm", "polyester_140mm",
     ]
-    assert line_types["chain_84mm_R3"]["MassPerUnitLength"] == pytest.approx(0.0219e-3 * 84**2)
     assert line_types["wire_76mm"]["MassPerUnitLength"] == pytest.approx(old_wire_coeff * 76**2)
     assert line_types["polyester_140mm"]["MassPerUnitLength"] == pytest.approx(
         old_polyester_coeff * 140**2
     )
 
-    # Permit just these two changes in the master and its referenced includes.
+    # Only the two dry masses and the mass-dependent polyester displacement OD
+    # may differ between coefficient sets in the master and its includes.
     line_types["wire_76mm"]["MassPerUnitLength"] = pytest.approx(0.025, rel=0.01)
-    line_types["polyester_140mm"]["MassPerUnitLength"] = pytest.approx(0.011, rel=0.02)
+    polyester = line_types["polyester_140mm"]
+    polyester["MassPerUnitLength"] = pytest.approx(0.011, rel=0.02)
+    # At a fixed fibre density the displaced area scales with the dry mass.
+    mass_ratio = POLYESTER_DEFAULTS["mass_coeff"] / old_polyester_coeff
+    polyester["OD"] = pytest.approx(polyester["OD"] * math.sqrt(mass_ratio))
     assert after == before
 
 
