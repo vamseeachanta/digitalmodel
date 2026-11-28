@@ -23,8 +23,6 @@ from digitalmodel.solvers.orcaflex.modular_generator.schema.mooring import (
 )
 from digitalmodel.solvers.orcaflex.modular_generator.routers.mooring_router import (
     CHAIN_DATABASE,
-    POLYESTER_DEFAULTS,
-    WIRE_ROPE_DEFAULTS,
     MooringRouter,
 )
 
@@ -463,45 +461,92 @@ def test_submerged_polyester_weight(mixed_mooring_spec, tmp_path, diameter_mm):
         assert rope[diameter] == nominal_od
 
 
-def test_polyester_displacement_for_eight_strand_reference(monkeypatch):
+@pytest.fixture
+def routed_polyester(mixed_mooring_spec):
+    mixed_mooring_spec.mooring.lines[0].segments[-1] = _polyester_segment(diameter=0.100)
+    generic = MooringRouter().route(mixed_mooring_spec.mooring)
+    spec = ProjectInputSpec(
+        metadata=mixed_mooring_spec.metadata,
+        environment=mixed_mooring_spec.environment,
+        equipment=mixed_mooring_spec.equipment,
+        generic=generic,
+    )
+    rope = next(lt for lt in spec.generic.line_types if lt.name == "polyester_100mm")
+    return spec, rope
+
+
+@pytest.mark.parametrize("typed", [True, False], ids=["typed", "properties"])
+def test_polyester_mass_override_requires_displacement_od(routed_polyester, tmp_path, typed):
+    spec, rope = routed_polyester
+    if typed:
+        rope.mass_per_length = 0.007978
+    else:
+        rope.properties["MassPerUnitLength"] = 0.007978
+    with pytest.raises(ValueError, match="polyester_100mm.*displacement OD"):
+        _generate_model(spec, tmp_path / "unpaired")
+
+
+@pytest.mark.parametrize("od", [0.0, -0.086, float("nan"), ""])
+def test_unusable_polyester_od_cannot_confirm_a_mass_override(routed_polyester, tmp_path, od):
+    spec, rope = routed_polyester
+    rope.mass_per_length = 0.007978
+    rope.outer_diameter = od
+    with pytest.raises(ValueError, match="polyester_100mm.*displacement OD"):
+        _generate_model(spec, tmp_path / "invalid_od")
+
+
+def test_explicit_confirmation_of_routed_diameter(routed_polyester, tmp_path):
+    spec, rope = routed_polyester
+    rope.mass_per_length = 0.007978
+    rope.outer_diameter = rope.properties["OD"]
+    model = _generate_model(spec, tmp_path / "confirmed")
+    types = model["includes/20_generic_objects.yml"]["LineTypes"]
+    emitted = next(lt for lt in types if lt["Name"] == rope.name)
+    assert emitted["OD"] == rope.outer_diameter
+    assert emitted["MassPerUnitLength"] == 0.007978
+
+
+@pytest.mark.parametrize("typed", [True, False], ids=["typed", "properties"])
+def test_polyester_displacement_for_eight_strand_reference(routed_polyester, tmp_path, typed):
     # At 100 mm, Orcina's eight-strand polyester has a dry mass of 7.978 kg/m
     # and a displacement OD of 86 mm (0.86 times nominal, to two decimals).
     # https://www.orcina.com/webhelp/OrcaFlex/Content/html/Ropewire,Massperunitlength.htm
     # https://www.orcina.com/webhelp/OrcaFlex/Content/html/Ropewire,Outer,innerandcontactdiameters.htm
-    monkeypatch.setitem(POLYESTER_DEFAULTS, "mass_coeff", 0.007978 / 100**2)
-    rope = MooringRouter()._segment_to_linetype(_polyester_segment(diameter=0.100))
-    assert rope["properties"]["OD"] == pytest.approx(0.086, abs=0.0005)
+    spec, rope = routed_polyester
+    if typed:
+        rope.mass_per_length = 0.007978
+        rope.outer_diameter = 0.086
+    else:
+        rope.properties.update(MassPerUnitLength=0.007978, OD=0.086)
+    model = _generate_model(spec, tmp_path / "eight_strand")
+    types = model["includes/20_generic_objects.yml"]["LineTypes"]
+    emitted = next(lt for lt in types if lt["Name"] == rope.name)
+    assert emitted["MassPerUnitLength"] == 0.007978
+    assert emitted["OD"] == 0.086
+    assert emitted["OuterContactDiameter"] == 0.100
+    density = model["includes/03_environment.yml"]["Environment"]["Density"]
+    displaced_mass = density * math.pi * emitted["OD"]**2 / 4
+    assert 1000 * (emitted["MassPerUnitLength"] - displaced_mass) == pytest.approx(2.1, abs=0.1)
 
 
-def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path, monkeypatch):
-    # Before fa970678f, mass in te/m = coefficient * nominal diameter in mm squared.
-    old_wire_coeff = 0.0340e-3
-    old_polyester_coeff = 0.0080e-3
-    with monkeypatch.context() as patch:
-        patch.setitem(WIRE_ROPE_DEFAULTS, "mass_coeff", old_wire_coeff)
-        patch.setitem(POLYESTER_DEFAULTS, "mass_coeff", old_polyester_coeff)
-        before = _generate_model(mixed_mooring_spec, tmp_path / "before")
-    after = _generate_model(mixed_mooring_spec, tmp_path / "after")
-
-    objects = before["includes/20_generic_objects.yml"]
-    line_types = {lt["Name"]: lt for lt in objects["LineTypes"]}
-    assert [row[0] for row in objects["Lines"][0]["LineType, Length, NumberOfSegments"]] == [
-        "chain_84mm_R3", "wire_76mm", "polyester_140mm",
-    ]
-    assert line_types["wire_76mm"]["MassPerUnitLength"] == pytest.approx(old_wire_coeff * 76**2)
-    assert line_types["polyester_140mm"]["MassPerUnitLength"] == pytest.approx(
-        old_polyester_coeff * 140**2
-    )
-
-    # Only the two dry masses and the mass-dependent polyester displacement OD
-    # may differ between coefficient sets in the master and its includes.
-    line_types["wire_76mm"]["MassPerUnitLength"] = pytest.approx(0.025, rel=0.01)
-    polyester = line_types["polyester_140mm"]
+def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path):
+    # Capture from the merge-base generator, including its 140 mm displacement OD.
+    fixture = Path(__file__).resolve().parents[1] / "goldens/typed/mixed_mooring_base.yml"
+    expected = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+    types = expected["includes/20_generic_objects.yml"]["LineTypes"]
+    wire = next(lt for lt in types if lt["Name"] == "wire_76mm")
+    polyester = next(lt for lt in types if lt["Name"] == "polyester_140mm")
+    wire["MassPerUnitLength"] = pytest.approx(0.025, rel=0.01)
     polyester["MassPerUnitLength"] = pytest.approx(0.011, rel=0.02)
-    # At a fixed fibre density the displaced area scales with the dry mass.
-    mass_ratio = POLYESTER_DEFAULTS["mass_coeff"] / old_polyester_coeff
-    polyester["OD"] = pytest.approx(polyester["OD"] * math.sqrt(mass_ratio))
-    assert after == before
+    # 10.878 kg/m divided by 1380 kg/m3 gives 0.007883 m2 of fibre,
+    # equivalent to a circular displacement diameter of 100.2 mm.
+    polyester["OD"] = pytest.approx(0.1002, abs=0.00005)
+    for key in (
+        "OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"
+    ):
+        polyester[key] = 0.140
+
+    assert _generate_model(mixed_mooring_spec, tmp_path / "mixed") == expected
 
 
 def test_explicit_line_type_mass_overrides_computed_mass(mixed_mooring_spec, tmp_path):

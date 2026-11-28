@@ -250,7 +250,12 @@ class MooringRouter(BaseRouter):
         }
 
     def _polyester_linetype(self, seg: MooringSegment) -> dict[str, Any]:
-        """Build LineType for polyester rope segment."""
+        """Build a free-flooding polyester line type.
+
+        When changing construction in the routed generic spec, override
+        ``mass_per_length`` and ``outer_diameter`` together. The latter is
+        the displacement diameter for that construction.
+        """
         d_mm = seg.diameter * 1000
         mbl = seg.breaking_load if seg.breaking_load else 0
         mass = POLYESTER_DEFAULTS["mass_coeff"] * d_mm ** 2
@@ -265,6 +270,7 @@ class MooringRouter(BaseRouter):
 
         return {
             "name": name,
+            "routed_mass_and_od": [mass, displacement_od],
             "properties": {
                 "Category": "General",
                 "OD": displacement_od,
