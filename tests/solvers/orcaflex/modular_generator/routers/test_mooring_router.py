@@ -536,6 +536,9 @@ def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path):
     types = expected["includes/20_generic_objects.yml"]["LineTypes"]
     wire = next(lt for lt in types if lt["Name"] == "wire_76mm")
     polyester = next(lt for lt in types if lt["Name"] == "polyester_140mm")
+    chain = next(lt for lt in types if lt["Name"] == "chain_84mm_R3")
+    # Chain mass is unchanged by the rope fix; pin it independently of the golden capture.
+    assert chain["MassPerUnitLength"] == pytest.approx(0.0219e-3 * 84**2)
     wire["MassPerUnitLength"] = pytest.approx(0.025, rel=0.01)
     polyester["MassPerUnitLength"] = pytest.approx(0.011, rel=0.02)
     # 10.878 kg/m divided by 1380 kg/m3 gives 0.007883 m2 of fibre,
