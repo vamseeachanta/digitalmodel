@@ -86,6 +86,17 @@ def test_fit_gev_rejects_sample_outside_fitted_support(eva, monkeypatch):
         eva.fit_gev([0, 1, 3])
 
 
+def test_fit_gev_rejects_outside_when_endpoint_quotient_overflows(eva, monkeypatch):
+    monkeypatch.setattr(eva.genextreme, "fit", lambda data: (0.5, -1.5e308, 1e308))
+    with pytest.raises(ValueError, match="fitted GEV support"):
+        eva.fit_gev([0.0, 1.0, 1e308])
+
+
+def test_fit_gev_accepts_inside_when_endpoint_quotient_overflows(eva, monkeypatch):
+    monkeypatch.setattr(eva.genextreme, "fit", lambda data: (0.5, -1.5e308, 1e308))
+    assert eva.fit_gev([-1e308, 0.0, 1e307]).n == 3
+
+
 def test_fit_gev_gumbel_sample_has_near_zero_shape(eva):
     data = gumbel_r.rvs(loc=5, scale=1, size=5000,
                         random_state=np.random.default_rng(211))

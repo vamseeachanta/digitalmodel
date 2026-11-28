@@ -34,6 +34,7 @@ the contour. These calculations do not qualify a site's design conditions.
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from fractions import Fraction
 
 import numpy as np
 from scipy.stats import genextreme, kstest, norm
@@ -100,8 +101,9 @@ def fit_gev(annual_maxima: Sequence[float] | np.ndarray) -> GEVFit:
     _scalar(scale, "fitted scale", positive=True)
     _scalar(c, "fitted shape")
     if c != 0:
-        endpoint = loc + scale / c
-        if (c > 0 and data.max() > endpoint) or (c < 0 and data.min() < endpoint):
+        # c * (x - loc) peaks at the maximum for c > 0 and the minimum for c < 0.
+        x = data.max() if c > 0 else data.min()
+        if Fraction(c) * (Fraction(x) - Fraction(loc)) > Fraction(scale):
             raise ValueError("annual maxima lie outside the fitted GEV support")
     ks = kstest(data, "genextreme", args=(c, loc, scale)).statistic
     return GEVFit(float(loc), float(scale), float(-c), int(data.size), float(ks))
