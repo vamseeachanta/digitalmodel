@@ -9,6 +9,7 @@ import os
 import shutil
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,11 @@ GIT_BINDINGS = (
 )
 
 
+def _checkout_git_path(name, env):
+    raw = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "--git-path", name], env=env)
+    return (ROOT / os.fsdecode(raw.strip())).resolve()
+
+
 def _checkout_metadata(env):
     """Read only the caller metadata used by the disposable fixtures."""
     def git(*args):
@@ -35,16 +41,13 @@ def _checkout_metadata(env):
                     head_ref),
     }
     for name in ("HEAD", "index", "config", "config.worktree"):
-        path = Path(os.fsdecode(git("rev-parse", "--git-path", name)))
-        if not path.is_absolute():
-            path = ROOT / path
+        path = _checkout_git_path(name, env)
         # An absent optional worktree config must remain absent as well.
         metadata[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
     return metadata
 
 
-@pytest.mark.parametrize("inherited", ["true", "input", "false"])
-def test_fixture_git_settings_ignore_inherited_parameters(tmp_path, inherited):
+def _run_fixture_child(tmp_path, inherited, *, expected_index=None):
     """Exercise real Git in children without changing caller state."""
     parent_env = dict(os.environ)
     child_env = parent_env.copy()
@@ -69,6 +72,8 @@ def test_fixture_git_settings_ignore_inherited_parameters(tmp_path, inherited):
         retention + "test_workflow_local_merge_without_pull_ref",
     ]
     try:
+        if expected_index is not None:
+            assert _checkout_git_path("index", child_env) == expected_index
         result = subprocess.run(
             [sys.executable, "-m", "pytest", *selected, "-q", "-rA",
              "-p", "no:cacheprovider", "--basetemp=" + str(child_root / "pytest")],
@@ -85,6 +90,25 @@ def test_fixture_git_settings_ignore_inherited_parameters(tmp_path, inherited):
             snapshot_env.pop(name, None)
         assert _checkout_metadata(snapshot_env) == before
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("inherited", ["true", "input", "false"])
+def test_fixture_git_settings_ignore_inherited_parameters(tmp_path, inherited):
+    _run_fixture_child(tmp_path, inherited)
+
+
+def test_fixture_child_ignores_parent_index(tmp_path, monkeypatch):
+    clean_env = {key: value for key, value in os.environ.items() if key not in GIT_BINDINGS}
+    expected_index = _checkout_git_path("index", clean_env)
+    sentinel = tmp_path / "parent.index"
+    sentinel.write_bytes(b"disposable parent index\n")
+    original = sentinel.read_bytes()
+    monkeypatch.setenv("GIT_INDEX_FILE", str(sentinel))
+    assert _checkout_git_path("index", os.environ) == sentinel.resolve() != expected_index
+    try:
+        _run_fixture_child(tmp_path, "input", expected_index=expected_index)
+    finally:
+        assert sentinel.read_bytes() == original
 
 
 @pytest.mark.parametrize("detached", [False, True])
@@ -152,7 +176,7 @@ def test_fixture_child_disables_bytecode(tmp_path, monkeypatch, bytecode_setting
         return run(args, **kwargs)
 
     monkeypatch.setattr(subprocess, "run", checked_run)
-    test_fixture_git_settings_ignore_inherited_parameters(tmp_path, "input")
+    _run_fixture_child(tmp_path, "input")
 
 
 def test_independent_raw_fingerprint_vector():
@@ -433,6 +457,26 @@ def artifact_checkout(inventory, tmp_path, tmp_path_factory, monkeypatch, reques
     return row, tmp_path
 
 
+@contextmanager
+def _assert_checkout_preserved(root, *, damaged):
+    """Compare raw fixture files and the shared caller metadata across one call."""
+    def file_digests():
+        return {
+            path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in root.rglob("*")
+            if path.relative_to(root).as_posix() not in damaged and path.is_file()
+        }
+
+    env = {key: value for key, value in os.environ.items() if key not in GIT_BINDINGS}
+    before_files = file_digests()
+    before_metadata = _checkout_metadata(env)
+    try:
+        yield
+    finally:
+        assert _checkout_metadata(env) == before_metadata
+        assert file_digests() == before_files
+
+
 @pytest.mark.parametrize("damage", ["crlf", "changed", "missing", "symlink"])
 def test_git_verifies_committed_artifacts_and_reports_checkout_drift(artifact_checkout, damage):
     row, root = artifact_checkout
@@ -454,7 +498,8 @@ def test_git_verifies_committed_artifacts_and_reports_checkout_drift(artifact_ch
             path.rename(retained)
             if damage == "symlink":
                 path.symlink_to(retained)
-    result = history.verify_git(row, root)
+    with _assert_checkout_preserved(root, damaged=changed):
+        result = history.verify_git(row, root)
     assert result["status"] == row["status"]
     assert result["working_tree_drift"] == sorted(changed)
     assert subprocess.check_output(
@@ -464,7 +509,8 @@ def test_git_verifies_committed_artifacts_and_reports_checkout_drift(artifact_ch
 
 def test_git_reports_no_drift_for_exact_checkout(artifact_checkout):
     row, root = artifact_checkout
-    result = history.verify_git(row, root)
+    with _assert_checkout_preserved(root, damaged=()):
+        result = history.verify_git(row, root)
     assert result["status"] == row["status"]
     assert result["working_tree_drift"] == []
 
@@ -487,7 +533,10 @@ def test_git_distinguishes_autocrlf_conversion_from_content_edits(
     if edited:
         path = root / row["manifest"]
         path.write_bytes(path.read_bytes() + b"# changed\r\n")
-    result = history.verify_git(row, root)
+    # The converted checkout bytes are the baseline, including their CRLF endings.
+    damaged = [row["manifest"]] if edited else []
+    with _assert_checkout_preserved(root, damaged=damaged):
+        result = history.verify_git(row, root)
     assert result["status"] == row["status"]
     assert result["working_tree_drift"] == ([row["manifest"]] if edited else [])
     assert subprocess.check_output(
@@ -567,7 +616,8 @@ def test_cli_exits_nonzero_on_checkout_content_drift(
         return verify(record, root, retained_ref=retained_ref)
 
     monkeypatch.setattr(history, "verify_git", verify_checkout)
-    assert history.main(["--index", str(index)]) == 1
+    with _assert_checkout_preserved(root, damaged=[row["manifest"]]):
+        assert history.main(["--index", str(index)]) == 1
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == row["status"]
     assert result["working_tree_drift"] == [row["manifest"]]
