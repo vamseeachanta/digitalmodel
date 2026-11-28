@@ -99,6 +99,10 @@ def fit_gev(annual_maxima: Sequence[float] | np.ndarray) -> GEVFit:
     _scalar(loc, "fitted location")
     _scalar(scale, "fitted scale", positive=True)
     _scalar(c, "fitted shape")
+    if c != 0:
+        endpoint = loc + scale / c
+        if (c > 0 and data.max() > endpoint) or (c < 0 and data.min() < endpoint):
+            raise ValueError("annual maxima lie outside the fitted GEV support")
     ks = kstest(data, "genextreme", args=(c, loc, scale)).statistic
     return GEVFit(float(loc), float(scale), float(-c), int(data.size), float(ks))
 
@@ -107,10 +111,11 @@ def gev_return_level(fit: GEVFit, return_period_years: float) -> float:
     """Annual quantile with exceedance probability 1/T; exact Gumbel limit (S1)."""
     period = _period(return_period_years)
     log_y = math.log(-math.log1p(-1 / period))
-    if fit.xi == 0:
-        return fit.loc - fit.scale * log_y
     try:
-        level = fit.loc + fit.scale * math.expm1(-fit.xi * log_y) / fit.xi
+        if fit.xi == 0:
+            level = fit.loc - fit.scale * log_y
+        else:
+            level = fit.loc + fit.scale * math.expm1(-fit.xi * log_y) / fit.xi
     except OverflowError as exc:
         raise ValueError("return level must be finite") from exc
     return _scalar(level, "return level")
@@ -118,7 +123,7 @@ def gev_return_level(fit: GEVFit, return_period_years: float) -> float:
 
 def iform_beta(return_period_years: float, sea_state_hours: float = 3.0) -> float:
     """Normal-space radius for T years of independent sea states (S3 Table 1)."""
-    period = _period(return_period_years)
+    period = _scalar(return_period_years, "return period", positive=True)
     hours = _scalar(sea_state_hours, "sea state hours", positive=True)
     alpha = (hours / (365.25 * 24)) / period
     if not 0 < alpha <= 0.5:
@@ -156,7 +161,8 @@ def iform_contour_hs_tp(
         hs = location + scale * (-norm.logsf(u1)) ** (1 / shape)
         mu = a[0] + a[1] * hs ** a[2]
         sigma = b[0] + b[1] * np.exp(b[2] * hs)
-    _finite_array(hs, "contour Hs")
+    if not np.isfinite(hs).all() or np.any(hs < 0):
+        raise ValueError("contour Hs must be finite and nonnegative")
     _finite_array(mu, "conditional log-period mean")
     if not np.isfinite(sigma).all() or np.any(sigma <= 0):
         raise ValueError("conditional log-period standard deviation must be finite and positive")

@@ -59,6 +59,12 @@ def test_gev_return_level_gumbel_limit(eva):
         gumbel_r.isf(1e-20, loc=5, scale=1), rel=1e-12)
 
 
+def test_gev_return_level_rejects_gumbel_overflow(eva):
+    fit = eva.GEVFit(loc=0, scale=1e308, xi=0, n=3, ks_statistic=0)
+    with pytest.raises(ValueError, match="return level"):
+        eva.gev_return_level(fit, 100)
+
+
 def test_fit_gev_recovers_parameters(eva):
     data = genextreme.rvs(-0.1, loc=5, scale=1, size=5000,
                          random_state=np.random.default_rng(211))
@@ -74,6 +80,12 @@ def test_fit_gev_recovers_parameters(eva):
         fit.xi = 0
 
 
+def test_fit_gev_rejects_sample_outside_fitted_support(eva, monkeypatch):
+    monkeypatch.setattr(eva.genextreme, "fit", lambda data: (0.5, 0, 1))
+    with pytest.raises(ValueError, match="fitted GEV support"):
+        eva.fit_gev([0, 1, 3])
+
+
 def test_fit_gev_gumbel_sample_has_near_zero_shape(eva):
     data = gumbel_r.rvs(loc=5, scale=1, size=5000,
                         random_state=np.random.default_rng(211))
@@ -86,12 +98,22 @@ def test_fit_gev_shape_sign_convention(eva):
     assert eva.fit_gev(data).xi > 0
 
 
+def test_iform_beta_one_year(eva):
+    assert eva.iform_beta(1) == norm.isf(1 / 2922)
+
+
 def test_iform_beta_hand_value_and_monotonic(eva):
     assert eva.iform_beta(100) == pytest.approx(BETA, abs=1e-9)
     assert eva.iform_beta(10) < eva.iform_beta(100) < eva.iform_beta(10000)
     assert eva.iform_beta(1e20) == pytest.approx(
         norm.isf(3 / (1e20 * 365.25 * 24)), rel=1e-12)
     assert eva.iform_beta(100, sea_state_hours=1) > eva.iform_beta(100)
+
+
+def test_iform_contour_rejects_negative_hs(eva):
+    with pytest.raises(ValueError, match="contour Hs"):
+        _contour(eva, beta=1, hs_weibull=(1, 1, -1),
+                 tp_lognormal=((1, 0, 1), (1, 0, 0)))
 
 
 def test_iform_contour_hand_points(eva):
@@ -115,6 +137,12 @@ def test_iform_contour_inverse_transform(eva):
     u2 = norm.ppf(lognorm.cdf(tp, sigma, scale=np.exp(mu)))
     np.testing.assert_allclose(u1, BETA * np.cos(theta), atol=1e-8, rtol=0)
     np.testing.assert_allclose(u2, BETA * np.sin(theta), atol=1e-8, rtol=0)
+
+
+def test_iform_contour_default_points_and_closure(eva):
+    hs, tp = eva.iform_contour_hs_tp(BETA, HS_WEIBULL, TP_LOGNORMAL)
+    assert hs.shape == tp.shape == (73,)
+    assert hs[0] == hs[-1] and tp[0] == tp[-1]
 
 
 def test_iform_contour_geometry(eva):
@@ -158,7 +186,7 @@ def test_invalid_inputs(eva, case):
             args[key] = value
             eva.gev_return_level(eva.GEVFit(**args), 100)
         elif case in {"beta_period", "zero_hours", "nan_hours"}:
-            period, hours = {"beta_period": (1, 3), "zero_hours": (100, 0),
+            period, hours = {"beta_period": (0, 3), "zero_hours": (100, 0),
                              "nan_hours": (100, np.nan)}[case]
             eva.iform_beta(period, hours)
         else:
