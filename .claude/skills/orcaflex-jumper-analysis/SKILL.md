@@ -193,6 +193,9 @@ warnings; repair missing input data rather than suppressing validation.
 
 Expected answer: `named_model/master.yml`, and each case's `spec.yml`,
 `modular/master.yml`, `modular/inputs/parameters.yml`, includes and `model.yml`.
+For these Dean stream cases, the generator writes regular-wave H (m) as `hs`
+and T (s) as `tp` in `parameters.yml`. Use `Environment.WaveTrains` to
+interpret these aliases.
 The generated cases retain water depth 1996 m, regular wave period 8 s and
 `JumperLine`; their regular wave heights are 2 m and 1.5 m respectively.
 Source: the input fields cited above. Total stages are 10 + 10 + 1 = 21 s,
@@ -215,11 +218,8 @@ Sources for converter behaviour are
 `src/digitalmodel/solvers/orcaflex/modular_generator/__init__.py` and
 `src/digitalmodel/solvers/orcaflex/modular_generator/builders/environment_builder.py`.
 
-Before publishing new text, use `scripts/legal/check_protected_identifiers.py`
-with `scripts/legal/protected-surface-v1.json` and an authenticated rule file
-provided through `--rules`. The scanner enumerates tracked files: new files must
-be included in the reviewed index by the publishing process. An absent rule
-file or an UNAUTHENTICATED report does not establish identifier clearance.
+Before release, verify the final outgoing report or bundle under the owner-approved
+procedure in the workspace-hub standard `docs/standards/FINAL_REPORT_VERIFICATION.md`.
 Retain only sanitized source references; do not recover original provenance.
 
 Conversion-fidelity qualification remains separate (#2014). Native solver

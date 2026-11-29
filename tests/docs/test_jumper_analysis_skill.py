@@ -22,7 +22,8 @@ LIBRARY = ROOT / "docs/domains/orcaflex/jumper"
 
 def load(path):
     """Read source fields without the conversion code under test."""
-    return yaml.load(path.read_bytes(), Loader=yaml.CSafeLoader)
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    return yaml.load(path.read_bytes(), Loader=loader)
 
 
 def test_skill_metadata_and_sources():
