@@ -541,6 +541,12 @@ modules:
       orcaflex/universal:
         agent_pack: src/digitalmodel/solvers/orcaflex/universal/docs/agent-pack.md
         qa_family: MR
+      orcaflex/post_process:
+        agent_pack: src/digitalmodel/solvers/orcaflex/post_process/docs/agent-pack.md
+        qa_family: MR
+      orcaflex/post_results:
+        agent_pack: src/digitalmodel/solvers/orcaflex/post_results/docs/agent-pack.md
+        qa_family: MR
       orcaflex/results_analysis:
         agent_pack: src/digitalmodel/solvers/orcaflex/results_analysis/docs/agent-pack.md
         qa_family: MR

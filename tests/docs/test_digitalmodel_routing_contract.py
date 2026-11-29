@@ -239,8 +239,8 @@ def test_registry_preserves_solver_submodule_routes() -> None:
     """Expect the manually enumerated routes in the registry at d34bda5cf18d.
 
     Independent inventory: blender_automation, calculix, gmsh_meshing, ghs,
-    mystran, openfoam, orcaflex, seven orcaflex child packages, orcawave and
-    top_level make sixteen routes.
+    mystran, openfoam, orcaflex, nine orcaflex child packages, orcawave and
+    top_level make eighteen routes.
     Paths and QA families are transcribed from docs/registry/module-routing.yaml
     at that revision; these are routing metadata, not engineering limits.
     For intentional changes, re-enumerate routes by hand from the registry, not loader output.
@@ -258,6 +258,8 @@ def test_registry_preserves_solver_submodule_routes() -> None:
         "orcaflex/modular_generator": "MR",
         "orcaflex/modular_input_validation": "MR",
         "orcaflex/mooring_analysis": "MR",
+        "orcaflex/post_process": "MR",
+        "orcaflex/post_results": "MR",
         "orcaflex/results_analysis": "MR",
         "orcaflex/universal": "MR",
         "orcawave": "DF",
