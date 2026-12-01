@@ -184,7 +184,7 @@ domains_active: 7
 
 ### In Progress
 
-- Vessel hull classification and fleet expansion (WRK-135)
+- Vessel hull classification and fleet expansion
 - Manufacturing automation (equipment design repository -- AI-powered CAD/CAM)
 - Stock analysis platform (assethold -- Dash UI, institutional tracking)
 - Knowledge indexing (business administration repository Phase 1)
@@ -221,14 +221,14 @@ domains_active: 7
 - **Skills**: 157 across engineering, CAD, workflows, meta
 - **Tests**: 1,971+ test files, 80% coverage target, 7 CI workflows
 - **CLI**: 16 commands (orcaflex-universal, diffraction, aqwa, mooring-analysis, etc.)
-- **Recent**: WRK-134 WAMIT validation (11/12 pass), modular generator enhancements, wind turbine templates
+- **Recent**: WAMIT validation (11/12 pass), modular generator enhancements, wind turbine templates
 
 ### worldenergydata (DATA, Maturity 4)
 - **Tech**: Python 3.11+, pandas, numpy, scipy, Plotly, scrapy, selenium, SQLAlchemy, FastAPI
 - **Skills**: 38 (BSEE, metocean, economic analysis, vessel fleet, web scraper)
 - **Tests**: Comprehensive with hypothesis property testing
 - **CLI**: `worldenergydata` unified orchestrator
-- **Recent**: WRK-135 vessel hull models, WRK-120 BSEE parallel refresh, drilling rig fleet (2,187 rigs)
+- **Recent**: vessel hull models, BSEE parallel refresh, drilling rig fleet (2,187 rigs)
 
 ### pdf-large-reader (INFRA, Maturity 4)
 - **Tech**: Python 3.8+, PyMuPDF, Pillow, Claude AI fallback
