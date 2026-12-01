@@ -55,8 +55,10 @@ def test_exists_claim_is_limited_to_the_cited_revision_and_path():
         "refs/heads/codex/implmap-work", "refs/pull/2545/head",
     ]
     assert evidence.read_evidence(ROOT, revision, path)
-    # Archived main contains the identical blob at this unlisted commit.
-    with pytest.raises(ValueError, match="No frozen evidence"):
+    # Archived main contains the identical blob at this unlisted commit. A clone
+    # that fetched tags may hold the commit (tags point into pre-reset history),
+    # so it is refused either as unlisted or as off main; both are refusals.
+    with pytest.raises(ValueError, match="No frozen evidence|Unavailable evidence on main"):
         evidence.read_evidence(ROOT, "38d3f79a2efc4796e95ef932f8e224873b7398a8", path)
     with pytest.raises(ValueError, match="No frozen evidence"):
         evidence.read_evidence(ROOT, revision, "README.md")
