@@ -508,27 +508,32 @@ def test_zone_split_updates_section_count_and_rejects_indexed_overrides(single_r
         generated_mapping(upgraded, tmp_path / "indexed")
 
 
-def test_zone_split_rejects_separate_section_table(single_riser, tmp_path):
+@pytest.mark.parametrize(("table", "rows"), [
+    ("ExpansionFactor, ClashCheck", [[1.0, "Yes"], [1.1, "No"]]),
+    ("ReactsToWake, WakeModel", [["Yes", "Huse"], ["No", None]]),
+])
+def test_zone_split_rejects_separate_section_table(single_riser, tmp_path, table, rows):
     upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
     props = upgraded["generic"]["lines"][0]["properties"]
-    props["ExpansionFactor, ClashCheck"] = [[1.0, "Yes"], [1.1, "No"]]
+    props[table] = rows
     upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
         "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
     }
-    with pytest.raises(ValueError, match="ExpansionFactor"):
+    with pytest.raises(ValueError, match=table):
         generated_mapping(upgraded, tmp_path / "table")
-    del props["ExpansionFactor, ClashCheck"]
+    del props[table]
     props["ExpansionFactor[2]"] = 1.2
     with pytest.raises(ValueError, match="ExpansionFactor"):
         generated_mapping(upgraded, tmp_path / "override")
 
 
-def test_zone_split_preserves_independent_end_override(single_riser, tmp_path):
+@pytest.mark.parametrize("override", ["ConnectionReleaseStage[2]", "ConnectionPayoutRate[2]"])
+def test_zone_split_preserves_independent_end_override(single_riser, tmp_path, override):
     props = single_riser["generic"]["lines"][0]["properties"]
     props[CONNECTIONS.replace(", ConnectionReleaseStage", "")] = [
         row[:7] + row[8:] for row in props.pop(CONNECTIONS)
     ]
-    props["ConnectionReleaseStage[2]"] = 3
+    props[override] = 3
     upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
     upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
         "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
@@ -536,4 +541,4 @@ def test_zone_split_preserves_independent_end_override(single_riser, tmp_path):
     objects = generated_mapping(upgraded, tmp_path / "split")["includes/20_generic_objects.yml"]
     line = objects["Lines"][0]
     assert len(line[SECTIONS]) == 4
-    assert line["ConnectionReleaseStage[2]"] == 3
+    assert line[override] == 3

@@ -76,15 +76,6 @@ _END_FIELDS = {
     "gamma": "ConnectionGamma",
 }
 _POSITION_COLUMNS = ("ConnectionX", "ConnectionY", "ConnectionZ")
-_END_COLUMNS = {
-    "Connection", *_POSITION_COLUMNS, *_END_FIELDS.values(), "ConnectionReleaseStage",
-    "ConnectionzRelativeTo", "ConnectionEndOffset", "ConnectionxBendingStiffness",
-    "ConnectionyBendingStiffness", "ConnectionTwistingStiffness", "ConnectionDamping",
-}
-_EXTRA_SECTION_COLUMNS = {
-    "ExpansionFactor", "ClashCheck", "NumberOfSegments", "Weighting", "DisturbanceVessel",
-    "PreBendBendAngle", "PreBendBendAxisDirection", "PreBendCurvaturex", "PreBendCurvaturey",
-}
 
 
 def _table(properties: dict, required: set[str]) -> tuple[str, list[str], list]:
@@ -303,37 +294,31 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         target_column=columns.index("TargetSegmentLength"),
         count_column=columns.index("NumberOfSegments") if "NumberOfSegments" in columns else None,
     )
+    connection_key, end_columns, end_rows = _connection_table(props)
     if len(split_rows) != len(rows):
-        section_columns = set(columns) | _EXTRA_SECTION_COLUMNS
-        other_columns = _END_COLUMNS.copy()
-        for table in props:
-            if table == section_key or "[" in table:
+        for key, value in props.items():
+            if key in (section_key, connection_key):
                 continue
-            fields = {column.strip() for column in table.split(",")}
-            if fields & section_columns:
-                raise ValueError(f"Cannot remap section data {table} after a section split")
-            if "," in table:
-                other_columns.update(fields)
-        for key in props:
+            if "," in key and isinstance(value, list) and len(value) == len(rows):
+                raise ValueError(f"Cannot remap section data {key} after a section split")
             name, bracket, index = key.partition("[")
-            if bracket and index.endswith("]") and (name in section_columns or name not in other_columns):
+            if bracket and index.endswith("]") and not (name.startswith("Connection") or name in end_columns):
                 raise ValueError(f"Cannot remap indexed line property {key} after a section split")
         if "NumberOfSections" in props:
             props["NumberOfSections"] = len(split_rows)
     props[section_key] = split_rows
-    _, columns, rows = _connection_table(props)
-    if len(rows) != 2:
+    if len(end_rows) != 2:
         raise ValueError("Riser fallback requires exactly two end connections")
-    for row, end in zip(rows, (typed_line.end_a, typed_line.end_b), strict=True):
+    for row, end in zip(end_rows, (typed_line.end_a, typed_line.end_b), strict=True):
         name = {"anchor": "Anchored", "fixed": "Fixed", "free": "Free"}.get(
             end.type.value, end.name
         )
-        row[columns.index("Connection")] = name
+        row[end_columns.index("Connection")] = name
         for column, value in zip(_POSITION_COLUMNS, end.position, strict=True):
-            row[columns.index(column)] = value
+            row[end_columns.index(column)] = value
         for field, native in _END_FIELDS.items():
-            if native in columns[:len(row)]:
-                row[columns.index(native)] = getattr(end, field)
+            if native in end_columns[:len(row)]:
+                row[end_columns.index(native)] = getattr(end, field)
             elif getattr(end, field) != EndConnection.model_fields[field].default:
                 raise ValueError(f"Cannot render riser connection angle without a table cell: {native}")
     return GenericModel.model_validate(generic)
