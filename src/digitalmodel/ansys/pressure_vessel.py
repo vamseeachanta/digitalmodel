@@ -213,10 +213,13 @@ class ASMEThicknessCalc:
     ) -> float:
         """Calculate Maximum Allowable Working Pressure (MAWP) per UG-27.
 
-        Inverse of UG-27 thickness formula:
+        The inherited UG-27(c)(1) cylindrical-shell equation has no specified
+        edition. Solving for pressure gives
+
             MAWP = S * E * t_corr / (R + 0.6 * t_corr)
 
-        Both modes deduct the allowance from the wall thickness.
+        In both modes, t_corr is the supplied wall thickness minus the
+        allowance. By default, R is the supplied inner radius before loss.
 
         Parameters
         ----------
@@ -231,9 +234,9 @@ class ASMEThicknessCalc:
         corrosion_allowance_mm : float
             Corrosion allowance in mm.
         corroded_radius : bool, optional
-            If true, the entire allowance represents uniform internal loss at
-            constant outside radius, so the inner radius grows by the allowance.
-            The default uses the supplied inner radius.
+            If true, the model assumes uniform internal loss at constant outside
+            radius. R then equals the supplied inner radius plus the entire
+            corrosion allowance.
 
         Returns
         -------
