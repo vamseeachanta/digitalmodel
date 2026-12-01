@@ -8,6 +8,7 @@ This guarantees round-trip fidelity between monolithic and modular models.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from pydantic import BaseModel, Field
@@ -48,10 +49,35 @@ class GenericLineType(GenericObject):
     mass_per_length: float | str | None = Field(
         default=None, description="Mass per length (te/m) or data name ref"
     )
+    routed_mass_and_od: tuple[float, float] | None = Field(
+        default=None,
+        description="Original polyester dry mass (te/m) and displacement OD (m) from routing",
+    )
     bending_stiffness: float | str | list | None = Field(
         default=None, description="EI (kN.m2) or data name ref"
     )
     axial_stiffness: float | str | None = Field(default=None, description="EA (kN) or data name ref")
+
+    def validate_displacement_override(self, properties: dict[str, Any]) -> None:
+        """Check the final mass and OD after typed fields override native properties."""
+        if self.routed_mass_and_od is None:
+            return
+        routed_mass, routed_od = self.routed_mass_and_od
+        if properties.get("MassPerUnitLength") == routed_mass:
+            return
+
+        od = properties.get("OD")
+        if isinstance(od, str):
+            valid_od = bool(od.strip())  # A named data reference is also supported.
+        else:
+            valid_od = type(od) in (float, int) and math.isfinite(od) and od > 0
+        # A typed OD can explicitly confirm the original displacement.
+        if valid_od and (self.outer_diameter is not None or od != routed_od):
+            return
+        raise ValueError(
+            f"{self.name}: changing polyester dry mass requires a paired "
+            "displacement OD (outer_diameter) for that construction"
+        )
 
 
 class GenericVesselType(GenericObject):
