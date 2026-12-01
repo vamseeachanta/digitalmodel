@@ -11,22 +11,22 @@
 
 `#457` delivered the code path: `default_dimension_template_path()`, `load_dimension_template()`, `validate_vessel_entry()`, `merge_template_into_registry()`, and the registry-merge normalization in `src/digitalmodel/naval_architecture/ship_dimensions.py` (204 lines, 9 public functions). Regression tests cover default loading, alias handling, merge normalization.
 
-`data/ship_dimensions_template.yaml` (111 lines) carries 10 hull entries (BB-42, BB-35, CV-60, plus 7 more) but **none have `entry_status: verified`** (audit: `grep -c "entry_status: verified" data/ship_dimensions_template.yaml` → 0). The original WRK-1380 mission targets 110 SNAME ship plans with prioritization BB/CV/CA → DD → auxiliaries, with at least 5 cross-referenced against Jane's.
+`data/ship_dimensions_template.yaml` (111 lines) carries 10 hull entries (BB-42, BB-35, CV-60, plus 7 more) but **none have `entry_status: verified`** (audit: `grep -c "entry_status: verified" data/ship_dimensions_template.yaml` → 0). The original ship-plan curation mission targets 110 SNAME ship plans with prioritization BB/CV/CA → DD → auxiliaries, with at least 5 cross-referenced against Jane's.
 
-The blocker call-out is correct: until #461 confirms the canonical template artifact source (`generate-ship-dimension-template.py` per WRK-1339 Child E), this issue can't safely commit data — the schema may shift if the upstream generator does.
+The blocker call-out is correct: until #461 confirms the canonical template artifact source (`generate-ship-dimension-template.py` per the template-generation subtask), this issue can't safely commit data — the schema may shift if the upstream generator does.
 
 ## Plan
 
 1. **Wait on #461 unblock.** Do not edit `data/ship_dimensions_template.yaml` until #461 lands a decision: either the canonical generator is recovered (and may regenerate the template, in which case existing 10 entries must be re-validated) or replaced explicitly. Track #461's status. If #461 closes with "the existing `data/ship_dimensions_template.yaml` IS the canonical artifact," skip the regeneration step and proceed.
 
-2. **Confirm priority queue tooling.** Per the WRK-1380 Final Plan in #457's body, two scripts are slated:
+2. **Confirm priority queue tooling.** Per the final plan in #457's body, two scripts are slated:
    - `scripts/ship-dimensions/build-priority-queue.py` — orders extraction work BB/CV/CA → DD → auxiliaries
    - `scripts/ship-dimensions/validate-phase1.py` — deterministic Phase 1 thresholds (≥30 complete, all capital ships, ≥5 verified)
    These may not exist yet — `find scripts/ship-dimensions -type f`. If absent, this issue's PR includes them.
 
 3. **Build extraction queue.** Run (or write then run) `scripts/ship-dimensions/build-priority-queue.py` against `data/ship_dimensions_template.yaml` to emit `data/ship_dimensions_extraction_queue.yaml` ordered by class priority. The queue is committed alongside data updates so reviewers see extraction order.
 
-4. **Populate dimensions.** For each vessel in the queue, open the corresponding ship-plan PDF (location: `${CLIENT_PROJECT_ROOT}/sname-ship-plans/` or per #461's resolved path), read off LOA / beam / draft / depth / displacement / speed, write into the YAML under the existing schema. **Do not invent missing values** — leave blank (per #457's WRK-1380 Final Plan: "leaving unknown fields blank rather than inventing values"). Add `source: "USNA ship plan: <pdf-name>"` per entry.
+4. **Populate dimensions.** For each vessel in the queue, open the corresponding ship-plan PDF (location: `${CLIENT_PROJECT_ROOT}/sname-ship-plans/` or per #461's resolved path), read off LOA / beam / draft / depth / displacement / speed, write into the YAML under the existing schema. **Do not invent missing values** — leave blank (per #457's final plan: "leaving unknown fields blank rather than inventing values"). Add `source: "USNA ship plan: <pdf-name>"` per entry.
 
 5. **Cross-reference against Jane's.** For ≥ 5 vessels, look up the entry in Jane's Fighting Ships 2009-2010 (manifest path resolved via #461). When dimensions match within published tolerance, set `entry_status: verified` and add `verification_source: "Jane's Fighting Ships 2009-2010, p. <n>"`.
 

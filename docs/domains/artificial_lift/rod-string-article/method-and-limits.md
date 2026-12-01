@@ -10,7 +10,7 @@ Purpose:
 ## Key conclusion
 
 - The march is stable up to 6,380 samples a stroke on this well's 200-point grid; the example card has 187.
-- Above the limit the pump card grows without bound and the library raises no flag; the check that refuses such a card is in review, not merged.
+- Above the limit the pump card grows without bound. The library at a26efaa4 raised no flag; since 22 Nov 2026 (pull request 4162, merged) the solver refuses such a card: `max_stable_intervals` gives the limit and the march raises an error above it.
 
 ## Method
 
@@ -38,7 +38,7 @@ Table 1. Pump card against card sampling; a Courant number above 1 breaks the co
 
 ## Open items in the library
 
-- The Python march has no sampling check (digitalmodel issue 4159); the fix is in review in pull request 4162, not merged.
+- Sampling check (digitalmodel issue 4159, closed): pull request 4162 merged on 22 Nov 2026, and the solver now refuses a card sampled above the limit (`max_stable_intervals` in `marine_ops/artificial_lift/dynacard/everitt_jennings/solver.py`).
 - Deviation and rod-on-tubing friction are off by default (issue 1894); this well's survey is vertical, so they do not change it.
 - Damping is not calibrated against a measured pump card (pull request 3964, limits), and a viscosity at or below 1 cP is replaced by 10 cP in the damping estimate (issue 4176).
 - The rod-string functions used for the hand checks have value tests in this change; issue 3355 asks for tests of the rest of `rod_string.py` and `kinematics.py`.

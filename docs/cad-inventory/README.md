@@ -1,7 +1,7 @@
 # CAD/CAM File Inventory — ace share (`${ACE_DATA_ROOT}`)
 
 **Epic:** [#1004](https://github.com/vamseeachanta/digitalmodel/issues/1004) · **Issue:** [#1005](https://github.com/vamseeachanta/digitalmodel/issues/1005) (1/5)
-**Host:** ace-linux-1 · **Scanned path:** native local disk `${ACE_DATA_ROOT}` (no network share) · **Scan date:** 2026-06-24
+**Host:** Linux workstation · **Scanned path:** native local disk `${ACE_DATA_ROOT}` (no network share) · **Scan date:** 2026-06-24
 
 This folder holds the discovery output for the CAD/CAM automation initiative. This file (`README.md`) is the
 aggregate inventory; the per-file manifest is `cad-file-manifest-deidentified.csv.gz`.
@@ -17,7 +17,7 @@ Restore it from the repository root with `python scripts/data/fetch.py blobs/sha
 > **Privacy — this repo is PUBLIC.** The committed manifest is **de-identified**: the raw `path` column (which
 > embeds a personal name and client/field linkage) is replaced by `path_sha1`, and the two external-company top
 > folders are relabelled (`epc-partner`, `eng-partner`). All aggregate columns are intact. The **full raw-path
-> manifest is retained only in the private ace-linux-1 context**, not committed. `build-manifest.py` produces the
+> manifest is retained only in the private Linux workstation context**, not committed. `build-manifest.py` produces the
 > raw manifest; `deidentify-manifest.py` produces the committed one.
 
 ---
@@ -26,7 +26,7 @@ Restore it from the repository root with `python scripts/data/fetch.py blobs/sha
 
 - **525,152 CAD/CAM-related files, ~5.4 TB**, found by an unbounded `find` over `${ACE_DATA_ROOT}`.
 - **One folder dominates everything.** A single raw flush-drive dump —
-  `docs/disciplines/knowledge_skills/projects/ri/00_inbox/` — holds **416,283 files (79%)**: almost the entire
+  the unclassified CAD inbox — holds **416,283 files (79%)**: almost the entire
   Autodesk-Inventor population (133k `.ipt` + 51k `.iam`) and the bulk of AutoCAD (227k `.dwg`). It is an
   *un-curated inbox*, not an active model tree — treat its counts as a backlog, not as 416k hand-built models.
 - **OrcaFlex is the heaviest real engineering asset by volume:** 10,204 `.sim` files ≈ **5.2 TB** — the largest
@@ -122,7 +122,7 @@ Removed by dedup: **8,735** archived duplicates + **1,115** dependency files = *
 
 | Top folder under `${ACE_DATA_ROOT}` | Files | Size | Note |
 |---|--:|--:|---|
-| `docs` | 473,552 | 2.0 TB | **79% is the `ri/00_inbox` flush-drive dump** (416,283 files) |
+| `docs` | 473,552 | 2.0 TB | **79% is the unclassified CAD inbox flush-drive dump** (416,283 files) |
 | `digitalmodel` | 37,422 | 19.7 GB | the repo itself — mostly `.dat`/test fixtures + benchmark models |
 | `client project repository.preexisting-…` | 4,522 | 59.1 GB | archived twin of `client project repository` → deduped |
 | `<project-archive>.preexisting-…` | 3,230 | 3.4 TB | archived twin of `<project-archive>` (OrcaFlex-heavy) → deduped |
@@ -141,7 +141,7 @@ Removed by dedup: **8,735** archived duplicates + **1,115** dependency files = *
 | `O&G-Standards` | 31 | 5.7 GB | |
 | `eng-partner` `<licensed-codes-root>` `MoorDyn` `MoorPy` `openfast` `capytaine` `gmsh` … | <50 each | — | sim tools / minor |
 
-## Aggregate 4 — "signal" set, **excluding** the `ri/00_inbox` dump
+## Aggregate 4 — "signal" set, **excluding** the unclassified CAD inbox dump
 
 This is the curated engineering CAD that actually warrants automation analysis (deps + archived dups dropped,
 416k-file inbox excluded): **99,019 files.**
@@ -170,7 +170,7 @@ This is the curated engineering CAD that actually warrants automation analysis (
 
 1. **The automatable native-CAD surface is SolidWorks + AutoCAD + Inventor**, not CAM. There is no existing
    toolpath/NC corpus to mine — Phase-3 (shop-floor/CAM) automation would start from zero data here.
-2. **The `ri/00_inbox` dump is itself an automation target**: 416k unsorted Inventor/AutoCAD files = a sorting,
+2. **The unclassified CAD inbox dump is itself an automation target**: 416k unsorted Inventor/AutoCAD files = a sorting,
    de-duplication, BOM-extraction and naming-normalization problem before it is a modeling problem.
 3. **OrcaFlex (Python-scriptable) is the lowest-friction automation win** — large file base + a documented public
    API + already-present in-house `digitalmodel` tooling.
