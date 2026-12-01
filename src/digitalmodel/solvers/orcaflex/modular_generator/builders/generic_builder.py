@@ -20,6 +20,7 @@ from ..schema.generic import (
     FIELD_TO_SECTION,
     SINGLETON_SECTIONS,
     TYPED_FIELD_MAP,
+    GenericLineType,
     GenericObject,
     GenericVariableData,
 )
@@ -390,6 +391,9 @@ class GenericModelBuilder(BaseBuilder):
                         obj.name,
                     )
                 merged[ofx_key] = value
+
+        if isinstance(obj, GenericLineType):
+            obj.validate_displacement_override(merged)
 
         # Strip dormant mode-dependent properties that cause
         # "Change not allowed" errors across all object types.
