@@ -194,7 +194,7 @@ def quantile_ci(x_sorted, prob, z=1.959964):
 
 def write_csv(name, header, rows):
     OUT.mkdir(exist_ok=True)
-    with open(OUT / name, "w", newline="") as f:
+    with open(OUT / name, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(header)
         w.writerows(rows)

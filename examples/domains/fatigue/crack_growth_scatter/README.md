@@ -156,7 +156,7 @@ The exponent m is changed with C held at its value in m/cycle with DeltaK in MPa
 
     uv run --with numpy==2.2.6 --with scipy==1.15.3 --with pandas==2.2.3 --with matplotlib==3.10.3 python crack_growth_scatter.py
 
-The published run used Python 3.11.15 and the `crack_growth.py` of digitalmodel commit 510db8275. The run evaluates 405,000 welds; it took 1093 s on 30 worker processes. To run against a copy of the module outside an installed package, set `FCG_MODULE_PATH` as the script header says.
+The published run used Python 3.11.15 and the `crack_growth.py` of digitalmodel commit 510db8275. The run evaluates 405,000 welds; it took 1024 s on 30 worker processes. To run against a copy of the module outside an installed package, set `FCG_MODULE_PATH` as the script header says.
 
 ## Files
 
