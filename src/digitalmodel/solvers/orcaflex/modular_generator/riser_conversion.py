@@ -76,6 +76,15 @@ _END_FIELDS = {
     "gamma": "ConnectionGamma",
 }
 _POSITION_COLUMNS = ("ConnectionX", "ConnectionY", "ConnectionZ")
+_END_COLUMNS = {
+    "Connection", *_POSITION_COLUMNS, *_END_FIELDS.values(), "ConnectionReleaseStage",
+    "ConnectionzRelativeTo", "ConnectionEndOffset", "ConnectionxBendingStiffness",
+    "ConnectionyBendingStiffness", "ConnectionTwistingStiffness", "ConnectionDamping",
+}
+_EXTRA_SECTION_COLUMNS = {
+    "ExpansionFactor", "ClashCheck", "NumberOfSegments", "Weighting", "DisturbanceVessel",
+    "PreBendBendAngle", "PreBendBendAxisDirection", "PreBendCurvaturex", "PreBendCurvaturey",
+}
 
 
 def _table(properties: dict, required: set[str]) -> tuple[str, list[str], list]:
@@ -295,13 +304,19 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
         count_column=columns.index("NumberOfSegments") if "NumberOfSegments" in columns else None,
     )
     if len(split_rows) != len(rows):
-        other_columns = {
-            column.strip() for table in props if table != section_key and "," in table and "[" not in table
-            for column in table.split(",")
-        } - set(columns)
+        section_columns = set(columns) | _EXTRA_SECTION_COLUMNS
+        other_columns = _END_COLUMNS.copy()
+        for table in props:
+            if table == section_key or "[" in table:
+                continue
+            fields = {column.strip() for column in table.split(",")}
+            if fields & section_columns:
+                raise ValueError(f"Cannot remap section data {table} after a section split")
+            if "," in table:
+                other_columns.update(fields)
         for key in props:
             name, bracket, index = key.partition("[")
-            if bracket and index.endswith("]") and name not in other_columns:
+            if bracket and index.endswith("]") and (name in section_columns or name not in other_columns):
                 raise ValueError(f"Cannot remap indexed line property {key} after a section split")
         if "NumberOfSections" in props:
             props["NumberOfSections"] = len(split_rows)

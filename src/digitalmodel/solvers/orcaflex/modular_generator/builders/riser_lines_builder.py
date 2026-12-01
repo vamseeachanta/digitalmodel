@@ -7,6 +7,7 @@ This builder generates Lines with riser configuration including:
 - Clump attachments for discrete buoyancy/weights
 """
 
+from itertools import accumulate, pairwise
 from typing import Any
 
 from .base import BaseBuilder
@@ -180,18 +181,21 @@ class RiserLinesBuilder(BaseBuilder):
         """
         if zone is None:
             return segment_data
-        tol = 1e-9
-        start, end = zone.start_arc_length, zone.end_arc_length
+        boundaries = list(accumulate((row[length_column] for row in segment_data), initial=0.0))
+
+        def snap(endpoint: float) -> float:
+            nearest = min(boundaries, key=lambda boundary: abs(boundary - endpoint))
+            return nearest if abs(nearest - endpoint) <= 1e-9 else endpoint
+
+        start, end = snap(zone.start_arc_length), snap(zone.end_arc_length)
+        if start == end:
+            raise ValueError("Both buoyancy_zone endpoints snap to the same section boundary")
         result: list[list] = []
-        s0 = 0.0
-        for row in segment_data:
+        for row, (s0, s1) in zip(segment_data, pairwise(boundaries), strict=True):
             line_type, length = row[line_type_column], row[length_column]
-            s1 = s0 + length
-            if any(s - tol <= start <= end <= s + tol for s in (s0, s1)):
-                raise ValueError("Both buoyancy_zone endpoints snap to the same section boundary")
-            cuts = [s0] + [c for c in (start, end) if s0 + tol < c < s1 - tol] + [s1]
+            cuts = [s0] + [c for c in (start, end) if s0 < c < s1] + [s1]
             for a, b in zip(cuts, cuts[1:]):
-                inside = a >= start - tol and b <= end + tol
+                inside = a >= start and b <= end
                 piece = length if len(cuts) == 2 else b - a
                 entry = row.copy()
                 entry[line_type_column] = zone.line_type if inside else line_type
@@ -200,7 +204,6 @@ class RiserLinesBuilder(BaseBuilder):
                     if row[count_column] is not None:
                         entry[count_column] = max(1, round(piece / row[target_column]))
                 result.append(entry)
-            s0 = s1
         return result
 
     def _build_connection_data(self, riser_line) -> dict[str, list]:

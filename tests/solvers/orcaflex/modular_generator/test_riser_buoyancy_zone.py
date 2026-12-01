@@ -83,6 +83,14 @@ def test_zone_snapped_to_same_boundary_is_rejected(example):
         _table(_zone(example, 50.0, 50.0000000005))
 
 
+def test_zone_spanning_distinct_close_boundaries(example):
+    length = 5e-10
+    example["riser"]["lines"][0]["sections"][1]["length"] = length
+    assert _table(_zone(example, 50, 50 + length)) == [
+        [BARE, 50, 4], [FLOATS, length, 1], [BARE, 20, 4],
+    ]
+
+
 def test_no_zone_leaves_table_unchanged(example):
     data = copy.deepcopy(example)
     del data["riser"]["lines"][0]["buoyancy_zone"]
