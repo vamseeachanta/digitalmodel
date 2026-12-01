@@ -248,6 +248,22 @@ class ASMEThicknessCalc:
         ValueError
             If corroded thickness is zero or negative, or if internal loss is
             requested with a negative or nonfinite corrosion allowance.
+
+        Examples
+        --------
+        A synthetic 25 mm wall with a 3 mm allowance has 22 mm remaining in
+        both modes. The default uses the initial inner radius of 1000 mm.
+        Uniform internal loss increases it to 1003 mm at a fixed outside
+        radius of 1025 mm.
+
+        >>> calc = ASMEThicknessCalc()
+        >>> shell = dict(wall_thickness_mm=25, inner_radius_mm=1000,
+        ...              allowable_stress_mpa=138, joint_efficiency=0.85,
+        ...              corrosion_allowance_mm=3)
+        >>> f"{calc.calculate_mawp(**shell):.4f} MPa"
+        '2.5470 MPa'
+        >>> f"{calc.calculate_mawp(**shell, corroded_radius=True):.4f} MPa"
+        '2.5395 MPa'
         """
         R = inner_radius_mm
         if corroded_radius:
