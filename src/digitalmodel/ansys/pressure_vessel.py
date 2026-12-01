@@ -216,22 +216,24 @@ class ASMEThicknessCalc:
         Inverse of UG-27 thickness formula:
             MAWP = S * E * t_corr / (R + 0.6 * t_corr)
 
-        With ``corroded_radius=True``, the corrosion allowance is added to the
-        inner radius to model internal wall loss. The default preserves the
-        earlier result using the uncorroded inner radius.
+        Both modes deduct the allowance from the wall thickness.
 
         Parameters
         ----------
         wall_thickness_mm : float
             Actual wall thickness in mm.
         inner_radius_mm : float
-            Inner radius in mm.
+            Inner radius in mm measured before the modelled loss.
         allowable_stress_mpa : float
             Allowable stress at design temperature.
         joint_efficiency : float
             Weld joint efficiency.
         corrosion_allowance_mm : float
             Corrosion allowance in mm.
+        corroded_radius : bool, optional
+            If true, the entire allowance represents uniform internal loss at
+            constant outside radius, so the inner radius grows by the allowance.
+            The default uses the supplied inner radius.
 
         Returns
         -------
@@ -241,8 +243,14 @@ class ASMEThicknessCalc:
         Raises
         ------
         ValueError
-            If corroded thickness is zero or negative.
+            If corroded thickness is zero or negative, or if internal loss is
+            requested with a negative or nonfinite corrosion allowance.
         """
+        R = inner_radius_mm
+        if corroded_radius:
+            if not math.isfinite(corrosion_allowance_mm) or corrosion_allowance_mm < 0:
+                raise ValueError("internal corrosion allowance must be finite and nonnegative")
+            R += corrosion_allowance_mm
         t_corr = wall_thickness_mm - corrosion_allowance_mm
         if t_corr <= 0:
             raise ValueError(
@@ -251,9 +259,6 @@ class ASMEThicknessCalc:
             )
         S = allowable_stress_mpa
         E = joint_efficiency
-        R = inner_radius_mm
-        if corroded_radius:
-            R += corrosion_allowance_mm
         return (S * E * t_corr) / (R + 0.6 * t_corr)
 
     def check_nozzle_reinforcement(
