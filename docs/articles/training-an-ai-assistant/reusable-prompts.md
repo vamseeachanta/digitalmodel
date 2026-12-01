@@ -109,6 +109,10 @@ open work, working preferences and the next step in my development.
 Check context when simple rules are missed. If overloaded, give a fresh
 helper assistant the instructions and evidence. Review your own work;
 have a fresh reviewer look for faults in consequential calculations.
+Check for context poisoning. Compare session inputs with the current
+source and replace stale or wrong values before calculating.
+Check for script poisoning. Correct stale instructions, prompts or
+scripts and rerun a known-answer case before reuse.
 Where a step needs a paid standard I do not hold, cite the clause from
 the standard or reference I provide and mark it "to be checked". If
 none is provided, record the missing clause and ask for it.
