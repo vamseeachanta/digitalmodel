@@ -209,11 +209,16 @@ class ASMEThicknessCalc:
         self, wall_thickness_mm: float, inner_radius_mm: float,
         allowable_stress_mpa: float, joint_efficiency: float = 1.0,
         corrosion_allowance_mm: float = 3.0,
+        *, corroded_radius: bool = False,
     ) -> float:
         """Calculate Maximum Allowable Working Pressure (MAWP) per UG-27.
 
         Inverse of UG-27 thickness formula:
             MAWP = S * E * t_corr / (R + 0.6 * t_corr)
+
+        With ``corroded_radius=True``, the corrosion allowance is added to the
+        inner radius to model internal wall loss. The default preserves the
+        earlier result using the uncorroded inner radius.
 
         Parameters
         ----------
@@ -247,6 +252,8 @@ class ASMEThicknessCalc:
         S = allowable_stress_mpa
         E = joint_efficiency
         R = inner_radius_mm
+        if corroded_radius:
+            R += corrosion_allowance_mm
         return (S * E * t_corr) / (R + 0.6 * t_corr)
 
     def check_nozzle_reinforcement(

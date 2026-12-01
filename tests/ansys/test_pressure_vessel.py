@@ -136,6 +136,18 @@ class TestMAWP:
         )
         assert mawp == pytest.approx(10.03, rel=0.01)
 
+    def test_mawp_with_corroded_radius(self):
+        inputs = dict(wall_thickness_mm=25.0, inner_radius_mm=1000.0,
+                      allowable_stress_mpa=138.0, joint_efficiency=0.85,
+                      corrosion_allowance_mm=3.0)
+        calc = _calc()
+        default = calc.calculate_mawp(**inputs)
+        assert default == 2.546979865771812
+
+        corroded = calc.calculate_mawp(**inputs, corroded_radius=True)
+        assert corroded == 138.0 * 0.85 * 22.0 / (1003.0 + 0.6 * 22.0)
+        assert corroded < default
+
     def test_mawp_increases_with_thickness(self):
         mawp1 = _calc().calculate_mawp(
             wall_thickness_mm=30.0, inner_radius_mm=750.0,
