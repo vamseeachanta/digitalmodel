@@ -1,11 +1,11 @@
 # Project → Domain / Client Map of CAD-bearing Folders
 
 **Epic:** [#1004](https://github.com/vamseeachanta/digitalmodel/issues/1004) · **Issue:** [#1007](https://github.com/vamseeachanta/digitalmodel/issues/1007) (3/5) · depends on the inventory ([#1005](https://github.com/vamseeachanta/digitalmodel/issues/1005))
-**Source:** `cad-file-manifest.csv.gz` + folder-structure probes on ace-linux-1
+**Source:** `cad-file-manifest.csv.gz` + folder-structure probes on the Linux workstation
 
 > **Privacy note — this repository is PUBLIC.** Client / operator / field identities and any personal names are
 > **de-identified** here (coded `O`, `E1`, `V`, etc.). The code → real-identity key is kept **only** in the private
-> ace-linux-1 context (not committed). Internal ACE project numbers that do not, on their own, reveal an end client
+> source context (not committed). Neutral project codes and aggregate inventory figures
 > are retained for traceability.
 
 ---
@@ -24,7 +24,7 @@
 
 | Code | Folder (abstracted) | Domain | Client | Files | CAD character | Canonical? |
 |---|---|---|---|--:|---|---|
-| **PA** | `…/knowledge_skills/projects/ri/00_inbox/` | Risers / subsea equipment **drawings** | Internal — a single ex-staff member's **personal hard-drive & flush-drive backups** consolidated into one inbox | **416,283** | Inventor + AutoCAD; massively duplicated, un-sorted ("Backup Old Hard drive", "256G-flushdrive", "2tb", "Risers DWGs", "Load King Drawings") | ⚠️ **Quarantine/backlog** — *not* a model source; treat as a data-hygiene problem |
+| **PA** | unclassified CAD inbox | Risers / subsea equipment **drawings** | Internal — a single ex-staff member's **personal hard-drive & flush-drive backups** consolidated into one inbox | **416,283** | Inventor + AutoCAD; massively duplicated, un-sorted ("disk backup collection", "removable backup collection", "storage backup collection", "riser drawing collection", "equipment drawing collection") | ⚠️ **Quarantine/backlog** — *not* a model source; treat as a data-hygiene problem |
 | **CR** | `digitalmodel/docs/domain/subsea-risers/riser-eng-job/` | Subsea **risers** (equipment models) | Internal engineering library | **36,787** (≈28.8k SolidWorks) | The single richest **curated SolidWorks** pile on the share | ⚠️ **Loose working dir** — present in the repo checkout but **NOT git-tracked**; canonical-_ish_ but uncommitted |
 
 These two folders are ~86% of all matches. **Everything below is the genuinely curated, project-scoped CAD** —
@@ -38,15 +38,15 @@ Ranked by curated-CAD density × reuse potential.
 
 | Rank | Code | Project (abstracted) | Domain | Client (de-id) | CAD/analysis character | Files | Canonical? |
 |--:|---|---|---|---|---|--:|---|
-| 1 | **P1** | `…/misc/projects/2100_*_slor_design` | Subsea risers — **SLOR** (single-line offset riser) design | Deepwater operator (de-id) | Heavy SolidWorks part/assembly modeling | ~26,120 | ✅ live |
-| 2 | **P2** | `…/drilling/projects/3824_*_containment_riser_analysis` | Drilling / **containment-riser** analysis | Major operator (de-id) | Mixed CAD + OrcaFlex; large drawing set | ~9,251 | ✅ live |
+| 1 | **P1** | SLOR design project | Subsea risers — **SLOR** (single-line offset riser) design | Deepwater operator (de-id) | Heavy SolidWorks part/assembly modeling | ~26,120 | ✅ live |
+| 2 | **P2** | containment-riser project | Drilling / **containment-riser** analysis | Major operator (de-id) | Mixed CAD + OrcaFlex; large drawing set | ~9,251 | ✅ live |
 | 3 | **F** | a private tensioner-program family (tensioner-cart FE, airgap, support, animation) | **Drilling-riser tensioner** equipment & FE | Private deepwater **appraisal program** (de-id) | SolidWorks equipment + FE; the epic's tensioner assemblies | ~1,100 | ✅ live (private) |
-| 4 | **L1** | `<project-archive>/B15xx` (LNG terminal) | **LNG terminal / structural** (Ansys FEA) | LNG terminal owner (de-id) | SolidWorks + FEA; structural fabrication | ~480 (+3,230 archived twin) | ✅ live (`<project-archive>`); 🗄️ dedup `.preexisting` |
-| 5 | **O** | `…/drilling/projects/{31057,31098,...}` | Drilling-riser & subsea-structure analysis | Several international operators (de-id) | Per-job riser analysis; some CAD | ~1,400 | ✅ live |
-| 6 | **S1** | `${DRILLING_REPO_ROOT}/0122_ct_drilling/reference/design` | **Coiled-tubing drilling** design | CT-drilling client (de-id) | ~700 SolidWorks design refs | 225 live (+481 archived) | ✅ live (`drilling engineering repository`); 🗄️ dedup `.preexisting` |
+| 4 | **L1** | terminal project in the private archive (LNG terminal) | **LNG terminal / structural** (Ansys FEA) | LNG terminal owner (de-id) | SolidWorks + FEA; structural fabrication | ~480 (+3,230 archived twin) | ✅ live (`<project-archive>`); 🗄️ dedup `.preexisting` |
+| 5 | **O** | drilling project family | Drilling-riser & subsea-structure analysis | Several international operators (de-id) | Per-job riser analysis; some CAD | ~1,400 | ✅ live |
+| 6 | **S1** | coiled-tubing design project in the coiled-tubing project archive | **Coiled-tubing drilling** design | CT-drilling client (de-id) | ~700 SolidWorks design refs | 225 live (+481 archived) | ✅ live (`drilling engineering repository`); 🗄️ dedup `.preexisting` |
 | 7 | **E1** | `epc-partner/‹field›` | Deepwater field development (EPC support) | EPC contractor / deepwater dev (de-id) | OrcaFlex-dominant (`general/engg`, modular YAML) | 317 (archive only) | ⚠️ `.preexisting` only — **kept as canonical** (no live twin) |
 | 8 | **V** | `${FIELD_PROJECT_ROOT}/s7/{…}` | **VIV / riser-fatigue** (Shear7) | Multiple operators (de-id, 4+ fields) | Analysis-dense (Shear7), little native CAD | 424 (archive only) | ⚠️ `.preexisting` only — **kept** (no live twin) |
-| 9 | **D1** | `eng-partner/models/‹field›`, `62092_sesa` | Deepwater riser/field analysis | Partner engineering firm (de-id) | OrcaFlex + Abaqus models | 18 live (+502 archived) | ✅ live (`eng-partner`); 🗄️ dedup `.preexisting` |
+| 9 | **D1** | `eng-partner/models/‹field›`, riser analysis project | Deepwater riser/field analysis | Partner engineering firm (de-id) | OrcaFlex + Abaqus models | 18 live (+502 archived) | ✅ live (`eng-partner`); 🗄️ dedup `.preexisting` |
 | 10 | — | `${CLIENT_PROJECT_ROOT}/energy_*` | Mixed: pipeline-installation, intervention riser, VIV | Several consulting clients | OrcaFlex + some SolidWorks (`riser-sys-a/quotes`) | 815 live (+4,522 archived) | ✅ live; 🗄️ dedup `.preexisting` |
 
 ---
