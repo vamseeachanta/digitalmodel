@@ -67,6 +67,19 @@ def test_other_domain_combinations_still_rejected(example, template, key):
         ProjectInputSpec(**data)
 
 
+def test_mooring_generic_and_fowt_rejected(example):
+    # The FOWT router replaces the generic model, which would drop the
+    # mooring legs and their host objects without an error.
+    fowt = yaml.safe_load(
+        (REPO / "docs/domains/orcaflex/examples/fowt/oc4-deepcwind/spec.yml")
+        .read_text(encoding="utf-8")
+    )
+    data = copy.deepcopy(example)
+    data["fowt"] = fowt["fowt"]
+    with pytest.raises(ValidationError, match="multiple model types"):
+        ProjectInputSpec(**data)
+
+
 def test_mooring_and_riser_without_generic_rejected(example):
     data = copy.deepcopy(example)
     del data["generic"]

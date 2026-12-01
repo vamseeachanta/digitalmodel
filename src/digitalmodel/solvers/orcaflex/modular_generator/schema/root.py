@@ -118,7 +118,7 @@ class ProjectInputSpec(BaseModel):
         # the mooring router merges its lines into that generic model.
         mooring_with_hosts = (
             self.mooring is not None and self.generic is not None
-            and self.pipeline is None and self.riser is None
+            and self.pipeline is None and self.riser is None and self.fowt is None
         )
         if model_types_defined > 1 and not (riser_with_fallback or mooring_with_hosts):
             defined = []
