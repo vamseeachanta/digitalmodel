@@ -281,11 +281,31 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     for row, section in zip(rows, typed_line.sections, strict=True):
         for field, native in _SECTION_FIELDS.items():
             row[columns.index(native)] = getattr(section, field)
-    props[section_key] = RiserLinesBuilder._apply_buoyancy_zone(
+    if typed_line.buoyancy_zone is not None:
+        units = fallback.general_properties
+        system = units.get("UnitsSystem", "SI")
+        length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
+        if system not in ("SI", "User") or length_unit != "m":
+            raise ValueError("An explicit buoyancy_zone requires fallback lengths in metres")
+    split_rows = RiserLinesBuilder._apply_buoyancy_zone(
         rows, typed_line.buoyancy_zone,
         line_type_column=columns.index("LineType"),
         length_column=columns.index("Length"),
+        target_column=columns.index("TargetSegmentLength"),
+        count_column=columns.index("NumberOfSegments") if "NumberOfSegments" in columns else None,
     )
+    if len(split_rows) != len(rows):
+        other_columns = {
+            column.strip() for table in props if table != section_key and "," in table and "[" not in table
+            for column in table.split(",")
+        } - set(columns)
+        for key in props:
+            name, bracket, index = key.partition("[")
+            if bracket and index.endswith("]") and name not in other_columns:
+                raise ValueError(f"Cannot remap indexed line property {key} after a section split")
+        if "NumberOfSections" in props:
+            props["NumberOfSections"] = len(split_rows)
+    props[section_key] = split_rows
     _, columns, rows = _connection_table(props)
     if len(rows) != 2:
         raise ValueError("Riser fallback requires exactly two end connections")

@@ -457,8 +457,8 @@ def test_buoyancy_zone_reaches_fallback_yaml(single_riser, tmp_path, layout):
     original = deepcopy(upgraded)
     objects = generated_mapping(upgraded, tmp_path / "zone")["includes/20_generic_objects.yml"]
     expected = [
-        [bare, 30, 2, 60], [buoyant, 30, 2, 60],
-        [bare, 60, 2, 60], [bare, 45, 1.5, 30],
+        [bare, 30, 2, 15], [buoyant, 30, 2, 15],
+        [bare, 60, 2, 30], [bare, 45, 1.5, 30],
     ]
     if layout == "reordered":
         expected = [[row[0], row[3], row[2], row[1]] for row in expected]
@@ -474,3 +474,35 @@ def test_buoyancy_zone_reaches_fallback_yaml(single_riser, tmp_path, layout):
     assert line["UnmappedSetting"] == props["UnmappedSetting"]
     assert line[CONNECTIONS] == props[CONNECTIONS]
     assert upgraded == original
+
+
+@pytest.mark.parametrize("units", [
+    {"UnitsSystem": "User", "LengthUnits": "ft"}, {"UnitsSystem": "User"},
+])
+def test_explicit_zone_requires_metre_units(single_riser, tmp_path, units):
+    single_riser["generic"]["general_properties"].update(units)
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    objects_key = "includes/20_generic_objects.yml"
+    plain = generated_mapping(upgraded, tmp_path / "plain")[objects_key]
+    assert plain["Lines"][0][SECTIONS] == single_riser["generic"]["lines"][0]["properties"][SECTIONS]
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
+    }
+    with pytest.raises(ValueError, match="metres"):
+        generated_mapping(upgraded, tmp_path / "zone")
+
+
+def test_zone_split_updates_section_count_and_rejects_indexed_overrides(single_riser, tmp_path):
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    props = upgraded["generic"]["lines"][0]["properties"]
+    props["NumberOfSections"] = 2
+    props["ConnectionX[2]"] = 150
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
+    }
+    objects = generated_mapping(upgraded, tmp_path / "split")["includes/20_generic_objects.yml"]
+    assert objects["Lines"][0]["NumberOfSections"] == 4
+    assert objects["Lines"][0]["ConnectionX[2]"] == 150
+    props["Length[2]"] = 45
+    with pytest.raises(ValueError, match=r"Length\[2\]"):
+        generated_mapping(upgraded, tmp_path / "indexed")

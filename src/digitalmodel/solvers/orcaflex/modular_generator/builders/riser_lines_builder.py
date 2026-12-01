@@ -164,7 +164,7 @@ class RiserLinesBuilder(BaseBuilder):
     @staticmethod
     def _apply_buoyancy_zone(
         segment_data: list[list], zone, *, line_type_column: int = 0,
-        length_column: int = 1,
+        length_column: int = 1, target_column: int = 2, count_column: int | None = None,
     ) -> list[list]:
         """Split the section table at the zone ends and assign the zone type.
 
@@ -187,6 +187,8 @@ class RiserLinesBuilder(BaseBuilder):
         for row in segment_data:
             line_type, length = row[line_type_column], row[length_column]
             s1 = s0 + length
+            if any(s - tol <= start <= end <= s + tol for s in (s0, s1)):
+                raise ValueError("Both buoyancy_zone endpoints snap to the same section boundary")
             cuts = [s0] + [c for c in (start, end) if s0 + tol < c < s1 - tol] + [s1]
             for a, b in zip(cuts, cuts[1:]):
                 inside = a >= start - tol and b <= end + tol
@@ -194,6 +196,9 @@ class RiserLinesBuilder(BaseBuilder):
                 entry = row.copy()
                 entry[line_type_column] = zone.line_type if inside else line_type
                 entry[length_column] = piece
+                if len(cuts) > 2 and count_column is not None and count_column < len(row):
+                    if row[count_column] is not None:
+                        entry[count_column] = max(1, round(piece / row[target_column]))
                 result.append(entry)
             s0 = s1
         return result

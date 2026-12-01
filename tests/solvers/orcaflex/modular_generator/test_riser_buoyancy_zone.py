@@ -78,6 +78,11 @@ def test_zone_on_section_boundaries_does_not_create_empty_pieces(example):
     assert rows == [[BARE, 50, 4], [FLOATS, 120, 1], [BARE, 20, 4]]
 
 
+def test_zone_snapped_to_same_boundary_is_rejected(example):
+    with pytest.raises(ValueError, match="same section boundary"):
+        _table(_zone(example, 50.0, 50.0000000005))
+
+
 def test_no_zone_leaves_table_unchanged(example):
     data = copy.deepcopy(example)
     del data["riser"]["lines"][0]["buoyancy_zone"]
