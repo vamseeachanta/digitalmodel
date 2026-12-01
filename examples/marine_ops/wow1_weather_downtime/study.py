@@ -117,6 +117,9 @@ def sensitivity(hs, activities, starts, monthly, base_p80, percentages):
 
 def study(raw_dir):
     config = yaml.safe_load((HERE / "campaign.yaml").read_text(encoding="utf-8"))
+    for field in ("handover_hours", "additional_contingency_hours"):
+        if config[field] != 0:
+            raise ValueError(f"{field} must be zero for this replay")
     activities = [Activity(**row) for row in config["activities"]]
     hs, sources = load_record(raw_dir)
     starts = hs.index[::24]

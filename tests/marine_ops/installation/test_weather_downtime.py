@@ -23,6 +23,12 @@ def test_window_equality_missing_stamp_and_missing_value_break_run():
     assert find_persistence_window(hs, hs.index[-1], 2, 1) is None
 
 
+def test_unsigned_duration_cannot_complete_with_only_one_workable_hour():
+    hs = hours([0.5, 1.0])
+    campaign = HourlyCampaign(hs, [Activity("lift", np.uint8(2), 1.0)])
+    assert campaign.simulate(hs.index[0]) is None
+
+
 def test_sequence_and_month_rollover():
     hs = hours([0, 2, 0, 0, 0, 2, 0], "2024-01-31 21:00")
     plan = HourlyCampaign(hs, [Activity("lift", 2, 1), Activity("hookup", 2, 1, True)])

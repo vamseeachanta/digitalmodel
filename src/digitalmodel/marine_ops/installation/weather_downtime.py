@@ -22,6 +22,7 @@ class Activity:
             raise ValueError("activity name is required")
         if isinstance(self.hours, bool) or not isinstance(self.hours, Integral) or self.hours < 1:
             raise ValueError("hours must be a positive integer")
+        object.__setattr__(self, "hours", int(self.hours))
         if (isinstance(self.hs_limit_m, bool) or not isinstance(self.hs_limit_m, Real)
                 or not np.isfinite(self.hs_limit_m) or self.hs_limit_m <= 0):
             raise ValueError("hs_limit_m must be finite and positive")
