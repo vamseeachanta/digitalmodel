@@ -91,3 +91,9 @@ store instead. The shared workspace provides an implementation example at `${ACE
 
 - [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html):
   public API inventory, synthetic pressure boundaries, buoyancy ratio and limits.
+
+## Module analyses
+
+- [Parachute module analysis](reports/modules/parachute/index.html): existing
+  methods, synthetic drag and elastic cantilever arithmetic, independent checks
+  and explicit `NOT_EVALUATED` qualification limits.
