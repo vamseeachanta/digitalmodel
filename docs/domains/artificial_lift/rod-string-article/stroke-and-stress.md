@@ -92,7 +92,7 @@ Table 4. Goodman check at the top of each taper, on the article's stresses and t
 
 ## Sensitivity
 
-Each input is changed by ±1 % and ±5 %, one at a time, all rod sections together; a diameter change keeps the rod's density by scaling its weight with its area. The factor is the percent change of the result divided by the percent change of the input, from the central difference. The article quotes the +1 % cases: rod diameter, maximum pump load −3.2 %; load-cell gain, +2.6 %.
+Each input is changed by ±1 % and ±5 %, one at a time, all rod sections together; a diameter change keeps the rod's density by scaling its weight with its area. The factor is the percent change of the result divided by the percent change of the input, from the central difference. The article quotes the +1 % cases: rod diameter, maximum pump load −3.1 %; load-cell gain, +2.6 %.
 
 | Input | Step | Pump stroke | Static stretch | Maximum pump load | Fillage | Peak stress, top of 3/4 in rods | Damping share |
 | --- | --- | --- | --- | --- | --- | --- | --- |
