@@ -67,7 +67,7 @@ for name, got, certified in zip(names, values, targets):
 4. Standard deviations of the fitted parameters are their standard
    errors, based on residual variance SSE/(n-2). Report all five fitted
    statistics to 15 significant digits and compare with the certified
-   values to at least 6 significant digits. This is our pass criterion.
+   values to at least 6 significant digits. This is the pass criterion.
    Record a pass or failure for each statistic on your dashboard.
 5. To check the chart counts separately, use the public source tree:
    https://github.com/vamseeachanta/digitalmodel/tree/63584454b62aa05fd5680c9148e950609389c1c2/src
@@ -82,7 +82,7 @@ Check: 36 observations; intercept -0.262323073774029; slope
 1.00211681802045; SD intercept 0.232818234301152; SD slope
 0.000429796848199937; residual SD 0.884796396144373. All five agree
 to at least 6 significant digits. Chart file counts: 31, 7, 20, 3, 27,
-in the substring order above; chart placements remain our estimate.
+in the substring order above; chart placements remain an estimate.
 ```
 
 ## Adapt it to your project
