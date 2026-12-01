@@ -5,8 +5,14 @@ All tests are pure dict assertions, no OrcFxAPI or solver required.
 
 from __future__ import annotations
 
-import pytest
+import math
+from pathlib import Path
 
+import pytest
+import yaml
+
+from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
 from digitalmodel.solvers.orcaflex.modular_generator.schema.mooring import (
     ChainGrade,
     MooringEndpoint,
@@ -355,3 +361,213 @@ class TestMooringRouter:
         gm = GenericModel(**gm_input)
         assert len(gm.line_types) == 2  # chain + wire
         assert len(gm.lines) == 1
+
+
+# ---------------------------------------------------------------------------
+# Rope mass per unit length against the curated library components (#3981)
+# ---------------------------------------------------------------------------
+
+_LIBRARY_LINE_TYPES = (
+    Path(__file__).resolve().parents[5] / "docs/domains/orcaflex/library/line_types"
+)
+
+
+@pytest.mark.parametrize(
+    ("seg_type", "library_file", "diameter", "library_mass", "relative_tolerance"),
+    [
+        (MooringSegmentType.WIRE_ROPE, "wire_rope_64mm.yml", 0.064, 0.018, 0.01),
+        (MooringSegmentType.WIRE_ROPE, "wire_rope_76mm.yml", 0.076, 0.025, 0.01),
+        (MooringSegmentType.WIRE_ROPE, "wire_rope_84mm.yml", 0.084, 0.031, 0.01),
+        (MooringSegmentType.POLYESTER, "polyester_rope_120mm.yml", 0.120, 0.008, 0.02),
+        (MooringSegmentType.POLYESTER, "polyester_rope_140mm.yml", 0.140, 0.011, 0.02),
+        (MooringSegmentType.POLYESTER, "polyester_rope_160mm.yml", 0.160, 0.014, 0.02),
+    ],
+)
+def test_rope_mass_matches_curated_library_component(
+    seg_type, library_file, diameter, library_mass, relative_tolerance
+):
+    """Library mass agreement within 1 % for wire rope and 2 % for polyester.
+
+    Regression: the wire and polyester coefficients gave 0.196 te/m for 76 mm
+    wire (library 0.025 te/m) and 0.115 te/m for 120 mm polyester (library
+    0.008 te/m). The pinned masses in te/m come from the library YAMLs
+    cited in the router diff of fa970678f.
+    """
+    library = yaml.safe_load((_LIBRARY_LINE_TYPES / library_file).read_text(encoding="utf-8"))
+    assert library["MassPerUnitLength"] == library_mass
+    seg = MooringSegment(type=seg_type, diameter=diameter, length=100)
+    lt = MooringRouter()._segment_to_linetype(seg)
+    assert lt["properties"]["MassPerUnitLength"] == pytest.approx(
+        library_mass, rel=relative_tolerance
+    )
+
+
+@pytest.fixture
+def mixed_mooring_spec():
+    line = MooringLine(
+        name="ML1",
+        segments=[_chain_segment(), _wire_segment(diameter=0.076), _polyester_segment()],
+        anchor=_anchor(),
+        fairlead=_fairlead(),
+    )
+    return ProjectInputSpec(
+        metadata={
+            "name": "mixed", "description": "Mixed mooring line",
+            "structure": "mooring", "operation": "inplace",
+        },
+        environment={"water": {"depth": 100}, "seabed": {"stiffness": {"normal": 100}}},
+        equipment={"vessel": {
+            "name": "FPSO",
+            "properties": {
+                "loa": 100, "beam": 20, "draft": 6, "gmt": 2,
+                "cog": [0, 0, 0], "gyration_radii": [8, 25, 25],
+            },
+        }},
+        mooring=MooringSystem(lines=[line]),
+    )
+
+
+def _generate_model(spec, directory):
+    ModularModelGenerator.from_spec(spec).generate(directory)
+    master = yaml.safe_load((directory / "master.yml").read_text(encoding="utf-8"))
+    model = {"master.yml": master}
+    for entry in master:
+        path = entry["includefile"]
+        model[path] = yaml.safe_load((directory / path).read_text(encoding="utf-8"))
+    return model
+
+
+@pytest.mark.parametrize("diameter_mm", [120, 140, 160])
+def test_submerged_polyester_weight(mixed_mooring_spec, tmp_path, diameter_mm):
+    nominal_od = diameter_mm / 1000
+    mixed_mooring_spec.mooring.lines[0].segments[-1] = _polyester_segment(diameter=nominal_od)
+    model = _generate_model(mixed_mooring_spec, tmp_path / "submerged")
+    types = model["includes/20_generic_objects.yml"]["LineTypes"]
+    rope = next(lt for lt in types if lt["Name"] == f"polyester_{diameter_mm}mm")
+    seawater_density = model["includes/03_environment.yml"]["Environment"]["Density"]
+    dry_mass = rope["MassPerUnitLength"]
+    displaced_mass = seawater_density * math.pi * rope["OD"]**2 / 4
+
+    # FAO Fisherman's Workbook, Materials and accessories, polyester (PES).
+    # https://www.fao.org/4/ah827e/AH827E03.htm#3.1
+    # Sinking weight / dry weight is +0.26 (nearest 0.01) at 1.026 te/m3.
+    # Scale the displaced fraction to the seawater density in the model.
+    expected_fraction = 1 - (1 - 0.26) * seawater_density / 1.026
+    assert (dry_mass - displaced_mass) / dry_mass == pytest.approx(expected_fraction, abs=0.005)
+    assert rope["ID"] == 0
+    for diameter in (
+        "OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"
+    ):
+        assert rope[diameter] == nominal_od
+
+
+@pytest.fixture
+def routed_polyester(mixed_mooring_spec):
+    mixed_mooring_spec.mooring.lines[0].segments[-1] = _polyester_segment(diameter=0.100)
+    generic = MooringRouter().route(mixed_mooring_spec.mooring)
+    spec = ProjectInputSpec(
+        metadata=mixed_mooring_spec.metadata,
+        environment=mixed_mooring_spec.environment,
+        equipment=mixed_mooring_spec.equipment,
+        generic=generic,
+    )
+    rope = next(lt for lt in spec.generic.line_types if lt.name == "polyester_100mm")
+    return spec, rope
+
+
+@pytest.mark.parametrize("typed", [True, False], ids=["typed", "properties"])
+def test_polyester_mass_override_requires_displacement_od(routed_polyester, tmp_path, typed):
+    spec, rope = routed_polyester
+    if typed:
+        rope.mass_per_length = 0.007978
+    else:
+        rope.properties["MassPerUnitLength"] = 0.007978
+    with pytest.raises(ValueError, match="polyester_100mm.*displacement OD"):
+        _generate_model(spec, tmp_path / "unpaired")
+
+
+@pytest.mark.parametrize("od", [0.0, -0.086, float("nan"), ""])
+def test_unusable_polyester_od_cannot_confirm_a_mass_override(routed_polyester, tmp_path, od):
+    spec, rope = routed_polyester
+    rope.mass_per_length = 0.007978
+    rope.outer_diameter = od
+    with pytest.raises(ValueError, match="polyester_100mm.*displacement OD"):
+        _generate_model(spec, tmp_path / "invalid_od")
+
+
+def test_explicit_confirmation_of_routed_diameter(routed_polyester, tmp_path):
+    spec, rope = routed_polyester
+    rope.mass_per_length = 0.007978
+    rope.outer_diameter = rope.properties["OD"]
+    model = _generate_model(spec, tmp_path / "confirmed")
+    types = model["includes/20_generic_objects.yml"]["LineTypes"]
+    emitted = next(lt for lt in types if lt["Name"] == rope.name)
+    assert emitted["OD"] == rope.outer_diameter
+    assert emitted["MassPerUnitLength"] == 0.007978
+
+
+@pytest.mark.parametrize("typed", [True, False], ids=["typed", "properties"])
+def test_polyester_displacement_for_eight_strand_reference(routed_polyester, tmp_path, typed):
+    # At 100 mm, Orcina's eight-strand polyester has a dry mass of 7.978 kg/m
+    # and a displacement OD of 86 mm (0.86 times nominal, to two decimals).
+    # https://www.orcina.com/webhelp/OrcaFlex/Content/html/Ropewire,Massperunitlength.htm
+    # https://www.orcina.com/webhelp/OrcaFlex/Content/html/Ropewire,Outer,innerandcontactdiameters.htm
+    spec, rope = routed_polyester
+    if typed:
+        rope.mass_per_length = 0.007978
+        rope.outer_diameter = 0.086
+    else:
+        rope.properties.update(MassPerUnitLength=0.007978, OD=0.086)
+    model = _generate_model(spec, tmp_path / "eight_strand")
+    types = model["includes/20_generic_objects.yml"]["LineTypes"]
+    emitted = next(lt for lt in types if lt["Name"] == rope.name)
+    assert emitted["MassPerUnitLength"] == 0.007978
+    assert emitted["OD"] == 0.086
+    assert emitted["OuterContactDiameter"] == 0.100
+    density = model["includes/03_environment.yml"]["Environment"]["Density"]
+    displaced_mass = density * math.pi * emitted["OD"]**2 / 4
+    assert 1000 * (emitted["MassPerUnitLength"] - displaced_mass) == pytest.approx(2.1, abs=0.1)
+
+
+def test_mixed_mooring_mass_coefficient_changes(mixed_mooring_spec, tmp_path):
+    # Capture from the merge-base generator, including its 140 mm displacement OD.
+    golden = Path(__file__).resolve().parents[1] / "goldens/typed/mixed_mooring_base"
+    expected = {
+        path.relative_to(golden).as_posix(): yaml.safe_load(path.read_text(encoding="utf-8"))
+        for path in sorted(golden.rglob("*.yml"))
+    }
+    types = expected["includes/20_generic_objects.yml"]["LineTypes"]
+    wire = next(lt for lt in types if lt["Name"] == "wire_76mm")
+    polyester = next(lt for lt in types if lt["Name"] == "polyester_140mm")
+    chain = next(lt for lt in types if lt["Name"] == "chain_84mm_R3")
+    # Chain mass is unchanged by the rope fix; pin it independently of the golden capture.
+    assert chain["MassPerUnitLength"] == pytest.approx(0.0219e-3 * 84**2)
+    wire["MassPerUnitLength"] = pytest.approx(0.025, rel=0.01)
+    polyester["MassPerUnitLength"] = pytest.approx(0.011, rel=0.02)
+    # 10.878 kg/m divided by 1380 kg/m3 gives 0.007883 m2 of fibre,
+    # equivalent to a circular displacement diameter of 100.2 mm.
+    polyester["OD"] = pytest.approx(0.1002, abs=0.00005)
+    for key in (
+        "OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"
+    ):
+        polyester[key] = 0.140
+
+    assert _generate_model(mixed_mooring_spec, tmp_path / "mixed") == expected
+
+
+def test_explicit_line_type_mass_overrides_computed_mass(mixed_mooring_spec, tmp_path):
+    # MooringSegment supplies the computed property. GenericLineType exposes
+    # the explicit mass_per_length input when a user customizes a routed model.
+    generic = MooringRouter().route(mixed_mooring_spec.mooring)
+    wire = next(lt for lt in generic["line_types"] if lt["name"] == "wire_76mm")
+    assert wire["properties"]["MassPerUnitLength"] == pytest.approx(0.025, rel=0.01)
+    wire["mass_per_length"] = 0.040
+    spec = ProjectInputSpec(
+        metadata=mixed_mooring_spec.metadata,
+        environment=mixed_mooring_spec.environment,
+        equipment=mixed_mooring_spec.equipment,
+        generic=generic,
+    )
+    model = _generate_model(spec, tmp_path / "override")
+    emitted = model["includes/20_generic_objects.yml"]["LineTypes"]
+    assert next(lt for lt in emitted if lt["Name"] == "wire_76mm")["MassPerUnitLength"] == 0.040

@@ -1,0 +1,26 @@
+VesselTypes:
+- Name: FPSO Type
+  Length: 100.0
+  Symmetry: xz plane
+  Draughts:
+  - Name: Draught1
+    Mass: 8610.0
+    MomentOfInertiaTensorX, MomentOfInertiaTensorY, MomentOfInertiaTensorZ:
+    - - 551040.0
+      - 0
+      - 0
+    - - 0
+      - 5381250.0
+      - 0
+    - - 0
+      - 0
+      - 5381250.0
+    CentreOfMass:
+    - 0
+    - 0
+    - 0
+    DisplacementRAOs:
+      RAOOrigin:
+      - 0
+      - 0
+      - 0
