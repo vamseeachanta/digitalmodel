@@ -1,0 +1,14 @@
+# Representative bid illustration. No vessel, lift or site approval is implied.
+basis: ASSUMED
+activities:
+  - {name: transit, hours: 18, hs_limit_m: 2.5, interruptible: false}
+  - {name: lift, hours: 12, hs_limit_m: 1.5, interruptible: false}
+  - {name: set down, hours: 6, hs_limit_m: 1.0, interruptible: false}
+  - {name: hook up, hours: 24, hs_limit_m: 2.0, interruptible: true}
+start_grid: Daily at 00:00 UTC, equal weight per calendar date
+hourly_hs: Maximum of valid WVHT reports within each UTC clock hour
+workable: Strictly below the limit; missing hours unavailable
+handover_hours: 0
+additional_contingency_hours: 0
+sensitivity_percent: [-5, -1, 1, 5]
+window_sensitivity: Vary one continuous activity duration at a time; round up to whole hours
