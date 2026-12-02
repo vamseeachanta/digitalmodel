@@ -49,6 +49,21 @@ def test_equation_7_2_transition(fr, cap):
 
 
 @pytest.mark.parametrize(
+    ("speed", "cap"),
+    [
+        (math.nextafter(8.502, -math.inf), 2.4),
+        (8.502, 2.4),
+        (math.nextafter(8.502, math.inf), 3.0),
+    ],
+)
+def test_equation_7_2_transition_with_rounded_froude(speed, cap):
+    # Eq. 7.2: 8.502 / sqrt(9.81 * 11.513125) = 0.8 in decimal arithmetic.
+    result = screen(water_depth_m=11.513125, current_velocity_ms=speed)
+    assert result.uncapped_scour_depth_m > 3.0
+    assert result.scour_depth_m == cap
+
+
+@pytest.mark.parametrize(
     ("bed", "medium", "expected_k3"),
     [
         ("clear_water", None, 1.1),
@@ -113,6 +128,19 @@ def test_wide_pier_screening_boundary():
 
 
 @pytest.mark.parametrize(
+    "depth", [math.nextafter(1.2, -math.inf), 1.2, math.nextafter(1.2, math.inf)]
+)
+def test_wide_pier_boundary_with_rounded_depth_ratio(depth):
+    inputs = dict(pile_diameter_m=1.5, water_depth_m=depth, current_velocity_ms=1.0)
+    # Section 7.4 requires y1/a strictly below 0.8, not equal to it.
+    if depth < 1.2:
+        with pytest.raises(ValueError, match="7.4"):
+            screen(**inputs)
+    else:
+        assert screen(**inputs).status == "SCREENING"
+
+
+@pytest.mark.parametrize(
     "changes",
     [
         {"water_depth_m": 1e308},  # g*y1 overflows in the Froude number.
@@ -127,6 +155,9 @@ def test_unrepresentable_intermediates_raise(changes):
 
 def test_similar_flow_scales_depth_but_preserves_ratio():
     result = screen()
+    # Independent Eq. 7.1 evaluation: 2*1.1*1**0.65*2**0.35
+    # * (0.5/sqrt(9.81*2))**0.43 gives 1.0975 m to four decimals.
+    assert result.scour_depth_m == pytest.approx(1.0975, abs=0.00005)
     scaled = screen(pile_diameter_m=4.0, water_depth_m=8.0, current_velocity_ms=1.0)
     assert scaled.scour_depth_m == pytest.approx(4 * result.scour_depth_m)
     assert scaled.scour_to_diameter_ratio == pytest.approx(

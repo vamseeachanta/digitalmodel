@@ -380,7 +380,7 @@ def monopile_scour_depth_hec18(
     Select the bed condition from Table 7.3, p. 7.5: clear_water, plane_bed,
     antidune, small_dunes, medium_dunes or large_dunes. For medium_dunes
     supply medium_dune_k3 in [1.1, 1.2]. The caller classifies the bed.
-    The basic method excludes debris, pressure flow, pile groups and exposed
+    The basic method excludes debris, ice, pressure flow, pile groups and exposed
     footings. With positive subcritical flow and y1/a < 0.8, a wide-pier
     correction may apply (section 7.4, p. 7.10). This interface cannot
     resolve that case without bed grain size and raises ValueError.
@@ -410,19 +410,25 @@ def monopile_scour_depth_hec18(
         k3 = _HEC18_FIXED_K3[bed_condition]
 
     validate_citation(HEC18_CITATION, repo_root=Path(__file__).parent / "basis")
-    froude = current_velocity_ms / math.sqrt(9.81 * water_depth_m)
+    gravity_wave_speed = math.sqrt(9.81 * water_depth_m)
+    froude = current_velocity_ms / gravity_wave_speed
     ratio = uncapped_depth = 0.0
     if current_velocity_ms > 0.0:
         _positive("Froude number", froude)
         relative_depth = water_depth_m / pile_diameter_m
         _positive("upstream depth to diameter ratio", relative_depth)
-        if froude < 1.0 and relative_depth < 0.8:
+        # Compare dimensions before division can round a boundary quotient.
+        if (
+            current_velocity_ms < gravity_wave_speed
+            and 5.0 * water_depth_m < 4.0 * pile_diameter_m
+        ):
             raise ValueError("Shallow subcritical flow requires a section 7.4 wide-pier check")
         # Eq. 7.3 with K1 = K2 = 1, followed by the Eq. 7.2 upper bound.
         uncapped_ratio = 2.0 * k3 * relative_depth**0.35 * froude**0.43
         uncapped_depth = uncapped_ratio * pile_diameter_m
         _positive("uncapped scour depth", uncapped_depth)
-        ratio = min(uncapped_ratio, 2.4 if froude <= 0.8 else 3.0)
+        cap = 2.4 if current_velocity_ms <= 0.8 * gravity_wave_speed else 3.0
+        ratio = min(uncapped_ratio, cap)
     return Hec18ScourResult(
         scour_depth_m=ratio * pile_diameter_m,
         scour_to_diameter_ratio=ratio,
