@@ -59,6 +59,7 @@ MEMBERS = {
         ("geotechnical/scour.py", "critical_sediment_motion"),
         ("geotechnical/scour.py", "pipeline_scour_depth"),
         ("geotechnical/scour.py", "monopile_scour_depth"),
+        ("geotechnical/scour.py", "monopile_scour_depth_hec18"),
         ("geotechnical/scour.py", "rock_armour_thickness"),
         ("geotechnical/cfg_workflows.py", "ScourWorkflow.router"),
     ),
@@ -108,8 +109,8 @@ def test_supplement_has_current_evidence_and_bounded_claims(document, family_id)
 
 
 def test_scour_lookup_worked_example(document):
-    """Hand count from scour.py and cfg_workflows.py: four calculations
-    plus one configuration delegate gives five callable members. Result
+    """Hand count from scour.py and cfg_workflows.py: five calculations
+    plus one configuration delegate gives six callable members. Result
     records are data models and do not add independent calculations.
     """
     family = next(f for f in document["families"] if f["id"] == "scour")
@@ -119,9 +120,22 @@ def test_scour_lookup_worked_example(document):
                  if e["relation"] == "delegate"}
     assert calculations == {
         "critical_sediment_motion", "pipeline_scour_depth",
-        "monopile_scour_depth", "rock_armour_thickness",
+        "monopile_scour_depth", "monopile_scour_depth_hec18", "rock_armour_thickness",
     }
     assert delegates == {"ScourWorkflow.router"}
+
+
+def test_scour_scoped_reconciliation_matches_live_source(document):
+    """Candidate rows and counts are derived together from the bounded sources."""
+    family = copy.deepcopy(next(f for f in document["families"] if f["id"] == "scour"))
+    original = copy.deepcopy(family)
+    candidates = [r for r in document["rejected_candidates"] if "scour" in r["families"]]
+    scoped = {"families": [family], "rejected_candidates": copy.deepcopy(candidates)}
+    texts = {p: (ROOT / p).read_text() for p in family["inventory_scope"]["source_paths"]}
+    GENERATOR.reconcile(scoped, texts, GENERATOR.Sources(ROOT))
+    assert family["reconciliation"] == original["reconciliation"]
+    assert family["search_audit"] == original["search_audit"]
+    assert scoped["rejected_candidates"] == candidates
 
 
 def test_related_defects_have_inspection_evidence(document):
