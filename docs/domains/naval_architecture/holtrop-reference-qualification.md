@@ -3,8 +3,9 @@
 The legacy fixture is now loaded by tests and by the diagnostic command. All
 three enabled rows and every declared output receive `NOT_EVALUATED` for
 engineering accuracy. The expected numbers have no traced primary worked
-example; matching them would not establish accuracy. The resistance equations
-and approximate targets remain unchanged pending source qualification.
+example; matching them would not establish accuracy. The approximate targets
+remain unchanged. The c12 and entrance-angle terms now follow the 1982-attributed public transcription; primary equations and a
+complete formulation qualification remain unavailable.
 
 ## Revision history
 
@@ -13,6 +14,7 @@ and approximate targets remain unchanged pending source qualification.
 | 1 | 2026-10-20 | Account for unqualified fixture targets and expose every resistance component so missing evidence cannot be interpreted as agreement. |
 | 2 | 2026-10-25 | Expose disabled rows, define reporting flags and portable digest semantics, and identify unresolved equation defects beside the predictions. |
 | 3 | 2026-10-27 | Honor disabled rows throughout the command and report unavailable comparisons without reading disabled inputs. |
+| 4 | 2026-12-02 | Date the superseded predictions and add independently calculated arithmetic expectations without enforcing unsourced fixture bands. |
 
 ## Scope and source access
 
@@ -26,8 +28,8 @@ This implements three bounded parts of issue [#2020](https://github.com/vamseeac
    independent component accounting.
 
 The issue acceptance criteria remain open. Reporting `NOT_EVALUATED` does not
-satisfy the required assertion of `ct_approx` within `ct_tolerance_pct`, correct
-the reported coefficient defects, or provide a qualified published example.
+qualify `ct_approx` or `ct_tolerance_pct`, establish the primary-source basis of
+the coefficient corrections, or provide a qualified published example.
 
 A maintainer decision permitting this partial diagnostic scope has not been
 identified in the issue discussion. The [approved plan record](https://github.com/vamseeachanta/digitalmodel/issues/2020#issuecomment-5303408217)
@@ -42,7 +44,11 @@ The [institutional publication page](https://www.marin.nl/en/publications/an-app
 returned HTTP 200 on 2026-10-20, but the download block required access. No paper
 or equations were obtained. Two candidate institutional addresses for
 *A statistical re-analysis of resistance and propulsion data* (1984) returned
-HTTP 404. Neither paper has been used to select or correct numerical coefficients.
+HTTP 404. Neither primary paper was inspected. The later coefficient
+corrections use
+the pinned public transcription recorded in the
+[value-example source map](../ship-design/naval-architecture-value-examples.md),
+which also records the remaining edition-verification gap.
 
 The diagnostic normalization uses the definitions in EN400, *Principles of Ship
 Performance*, Summer 2020, Chapter 7, also cited by the repository's resistance
@@ -83,14 +89,17 @@ artifacts as reference data.
 | Appendages | none | none |
 
 The method computes the wetted area and each resistance component, then divides
-by the same `qS`. The following are **current diagnostic predictions**, rounded
-for display; they are not independent expected values or qualified performance.
+by the same `qS`. The following are **superseded baseline predictions**,
+retained from revision 3
+(2026-10-27), before the coefficient corrections. They are rounded for display
+and are not independent expected values or qualified performance.
 
-These predictions retain two equation defects reported on
+These baseline predictions retain two equation defects reported on
 [#2020](https://github.com/vamseeachanta/digitalmodel/issues/2020): the `c12`
 branch for `T/L > 0.05` in the form factor, and the `100*CB/L` term in the
-half angle of entrance used by wave resistance. Neither is corrected here;
-the table's RT, effective power and CT include their effects.
+half angle of entrance used by wave resistance. Both are corrected in the
+present code using the public transcription;
+the baseline table's RT, effective power and CT still include the old effects.
 
 | Output | Fine form | Full form |
 | --- | --- | --- |
@@ -107,11 +116,54 @@ the table's RT, effective power and CT include their effects.
 
 Percentage difference uses the fixture target as denominator. It is a measure
 of disagreement with that target, not predictive error against an experiment.
-At common `Fn = 0.20`, using length-specific speeds, the diagnostic gives CT ×
+At common `Fn = 0.20`, using length-specific speeds, the baseline diagnostic
+gave CT ×
 1000 of 2.5 and 3.2, a separation of 29.8 % relative to the fine form. That
 comparison demonstrates that the code responds to geometry and operating
 point; it establishes neither a required ordering nor a predictive accuracy
 limit. Published applicability ranges have not been qualified.
+
+## Corrected arithmetic expectations
+
+Independent substitution was performed with 60-digit decimal arithmetic,
+using the input table above and the implemented equations, without importing
+application functions or reading the fixture output targets. Both cases have
+`T/L > 0.05`, `B/L` in the middle `c7` branch, `L/B < 12` and `L³/volume < 512`.
+Thus `c12=(T/L)^0.2228446`, `c7=B/L`, `c15=-1.69385`, and
+`lambda=1.446*CP-0.03*L/B`. The source map distinguishes the inspected
+1982-attributed transcription from the unverified revision-dependent terms.
+
+For these zero-appendage, zero-bulb and zero-transom cases, the reduction is:
+
+- `CF=0.075/(log10(V*L/nu)-2)^2`;
+- `K=0.93+c12*(B/LR)^0.92497*(0.95-CP)^(-0.521448)*(1-CP+0.0225*LCB)^0.6906`;
+- `CA=0.006*(L+100)^(-0.16)-0.00205`, since `c4=0.04`;
+- `m4=-1.69385*0.4*exp(-0.034*Fn^(-3.29))`;
+- `CW=c1*g*volume*exp(m1*Fn^(-0.9)+m4*cos(lambda*Fn^(-2)))/(S*V²/2)`;
+- `CT=CF*K+CW+CA`.
+
+`LR`, `S`, `iE`, `c1` and `m1` are substituted from their scalar expressions;
+all constants are the fixture constants. Decimal powers use `exp(a*ln(x))`;
+cosine is evaluated by its Taylor series through 100 terms. The intermediate
+form factors are 1.116355212015 and 1.315555234055; entrance angles are
+8.491429144923° and 38.272184943805°. These are arithmetic checkpoints,
+not measured values.
+
+| Condition | Fine CT | Full CT | Full relative to fine (%) |
+| --- | --- | --- | --- |
+| V = 7.72 m/s | 0.002661940280 | 0.002657135454 | -0.2 |
+| Fn = 0.20 | 0.002499295008 | 0.003179959431 | +27.2 |
+
+Table 2. Corrected implementation arithmetic; empirical accuracy NOT_EVALUATED.
+
+Each CT literal is rounded to 12 decimal places. The absolute test tolerance
+is half the last decimal, `5e-13`, with relative tolerance zero. It expresses
+rounding only. Separate assertions for each hull and condition detect reversal
+of either coefficient correction; no minimum percentage gap or unsigned
+ordering test is imposed. Percentage differences remain diagnostic outputs.
+The unsourced CT and form-factor bands are reported as `NOT_EVALUATED`, even
+when a calculated value falls inside or exactly matches them. Numerical accuracy
+acceptance awaits a sourced worked example and its rounding-derived tolerance.
 
 ## Independent arithmetic test
 
@@ -151,8 +203,8 @@ with newlines normalized to LF, so equivalent LF and CRLF checkouts share a
 digest. The `source_sha256_basis` field records this basis; these hashes identify
 normalized text rather than the exact bytes of a checkout.
 
-Coefficient corrections, a formulation-by-formulation source map, published
-worked-example expectations and rounding-derived tolerances remain later work.
+Primary-source confirmation of the formulation map, published worked-example
+expectations and their rounding-derived tolerances remain later work.
 They require accessible primary equations and examples. The existing approximate
 CT targets, form-factor band and tolerance must then be re-sourced rather than
 used to tune the model. This change does not resolve those accuracy defects or

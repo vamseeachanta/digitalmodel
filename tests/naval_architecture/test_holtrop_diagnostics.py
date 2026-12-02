@@ -22,55 +22,32 @@ def fixture():
     return yaml.safe_load(FIXTURE.read_text())
 
 
-@pytest.mark.parametrize("case_id", ["series60_cb060", "tanker_cb080"])
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Legacy Ct and tolerance have no traced published worked example",
-)
-def test_fixture_ct_tolerance(fixture, case_id):
-    case = next(row for row in fixture["test_cases"] if row["id"] == case_id)
-    if not case["use_as_test"]:
-        pytest.skip("disabled fixture row")
-    expected = case["outputs"]
-    ct = diagnostics.diagnose(case)["ct"]
-    assert ct == pytest.approx(
-        expected["ct_approx"], rel=expected["ct_tolerance_pct"] / 100
-    )
-
-
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError,
-    reason="Legacy form-factor bounds have no traced published worked example",
-)
-def test_fixture_form_factor_band(fixture):
-    row = next(row for row in diagnostics.assess_fixture(fixture)
-               if row["id"] == "form_factor_validation")
-    if row.get("status") == "DISABLED":
-        pytest.skip("disabled fixture row")
-    checks = row["checks"]
-    low, high = checks["k1_plus_1_min"], checks["k1_plus_1_max"]
-    assert low["reference"] <= low["computed"] <= high["reference"]
-
-
 @pytest.mark.parametrize(
-    "fn, minimum_gap", [(None, 0.001), (0.20, 0.10)],
-    ids=["fixed-speed", "matched-froude"],
+    "case_id, fn, expected_ct",
+    [
+        ("series60_cb060", None, 0.002661940280),
+        ("tanker_cb080", None, 0.002657135454),
+        ("series60_cb060", 0.20, 0.002499295008),
+        ("tanker_cb080", 0.20, 0.003179959431),
+    ],
 )
-def test_hulls_have_distinct_ct(fixture, fn, minimum_gap):
-    cases = {row["id"]: row for row in fixture["test_cases"]}
+def test_hull_ct_arithmetic(fixture, case_id, fn, expected_ct):
+    """Independent Decimal substitution of the implemented equations.
 
-    def ct(case):
-        if not case["use_as_test"]:
-            pytest.skip("comparison requires both resistance rows")
-        speed = None
-        if fn is not None:
-            speed = fn * math.sqrt(fixture["constants"]["g"] * case["inputs"]["lwl"])
-        return diagnostics.diagnose(case, speed)["ct"]
-
-    fine, full = ct(cases["series60_cb060"]), ct(cases["tanker_cb080"])
-    assert math.isfinite(fine) and math.isfinite(full)
-    # Pair-specific sensitivity checks at 7.72 m/s and at equal Froude number.
-    assert abs(full / fine - 1) > minimum_gap
+    The derivation and intermediate terms are recorded in the reference
+    qualification document. CT = CF*(1+k1) + CW + CA; optional terms are zero.
+    Expected CT is rounded to 12 decimal places, so half a final decimal
+    (5e-13 absolute, no relative allowance) is the rounding bound. These
+    literals test arithmetic, not agreement with a published worked hull.
+    """
+    case = next(row for row in fixture["test_cases"] if row["id"] == case_id)
+    assert case["use_as_test"], "arithmetic regression requires its input row"
+    speed = None
+    if fn is not None:
+        speed = fn * math.sqrt(fixture["constants"]["g"] * case["inputs"]["lwl"])
+    assert diagnostics.diagnose(case, speed)["ct"] == pytest.approx(
+        expected_ct, rel=0, abs=5e-13
+    )
 
 
 def test_every_enabled_row_and_output_is_reported(fixture):
@@ -88,13 +65,23 @@ def test_every_enabled_row_and_output_is_reported(fixture):
             assert check["reference"] is not None
 
 
-def test_matching_number_cannot_qualify_an_unsourced_reference(fixture):
-    """A coincidental match is not evidence of a published worked example."""
-    row = fixture["test_cases"][0]
-    row["outputs"]["ct_approx"] = diagnostics.diagnose(row)["ct"]
-    check = diagnostics.assess_fixture(fixture)[0]["checks"]["ct_approx"]
-    assert check["status"] == "NOT_EVALUATED"
-    assert check["computed"] == check["reference"]
+@pytest.mark.parametrize(
+    "case_id", ["series60_cb060", "tanker_cb080", "form_factor_validation"]
+)
+def test_matching_number_cannot_qualify_an_unsourced_reference(fixture, case_id):
+    """Matching either legacy CT or form-factor bounds cannot qualify it."""
+    case = next(row for row in fixture["test_cases"] if row["id"] == case_id)
+    record = next(row for row in diagnostics.assess_fixture(fixture)
+                  if row["id"] == case_id)
+    for key, check in record["checks"].items():
+        if check["computed"] is not None:
+            case["outputs"][key] = check["computed"]
+    matched = next(row for row in diagnostics.assess_fixture(fixture)
+                   if row["id"] == case_id)
+    for check in matched["checks"].values():
+        assert check["status"] == "NOT_EVALUATED"
+        if check["computed"] is not None:
+            assert check["computed"] == check["reference"]
 
 
 @pytest.mark.parametrize("key", ["ct_approx", "ct_tolerance_pct", "froude_number"])

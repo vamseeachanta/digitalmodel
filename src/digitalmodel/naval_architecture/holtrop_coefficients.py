@@ -1,10 +1,12 @@
-# ABOUTME: Holtrop-Mennen (1984) regression coefficients for resistance prediction
+# ABOUTME: Holtrop-Mennen regression coefficients for resistance prediction
 # ABOUTME: Intermediate coefficients c1-c16, m1, m4, lambda used by holtrop_mennen.py
 """
-Holtrop-Mennen (1984) regression coefficients.
+Holtrop-Mennen regression coefficients with term-specific source limits.
 
-Separated from the main module to keep files under 200 lines.
-All coefficients follow the 1984 revision paper notation.
+The c12 and entrance-angle terms implement the public transcription attributed
+to Holtrop & Mennen (1982), pp. 166 and 167 respectively. Primary equations
+were not accessible; equivalence to the 1984 revision is not established.
+The source map is in docs/domains/ship-design/naval-architecture-value-examples.md.
 """
 
 import math
@@ -21,10 +23,15 @@ def length_of_run(lwl: float, cp: float, lcb_pct: float) -> float:
 
 
 def coeff_c12(t_over_l: float) -> float:
-    """Stern shape coefficient c12 = f(T/L)."""
+    """Draft-ratio coefficient c12; 1982 transcription, p. 166.
+
+    Primary equation and 1984 equivalence remain unverified; see the source map.
+    """
     if t_over_l < 0.02:
         return 0.479948
     elif t_over_l > 0.05:
+        # Holtrop & Mennen (1982), p. 166, c12 upper branch;
+        # H82 pinned transcription lines 149-150, not primary-paper inspection.
         return t_over_l ** 0.2228446
     else:
         return 48.20 * (t_over_l - 0.02) ** 2.078 + 0.479948
@@ -49,7 +56,11 @@ def half_angle_of_entrance(
     lwl: float, beam: float, cwp: float,
     cp: float, lcb_pct: float, lr: float, cb: float, *, draft: float,
 ) -> float:
-    """Half angle of entrance iE (degrees). Holtrop & Mennen (1982), p. 167."""
+    """Entrance half-angle iE (degrees); 1982 transcription, p. 167.
+
+    H82 lines 176-183 use displacement volume, L*B*T*Cb, in 100*volume/L**3.
+    Primary equation and 1984 equivalence remain unverified; see the source map.
+    """
     volume = lwl * beam * draft * cb
     return 1.0 + 89.0 * math.exp(
         -(lwl / beam) ** 0.80856
@@ -65,7 +76,7 @@ def coeff_c1(
     cb: float, cwp: float, cp: float,
     lcb_pct: float, lr: float,
 ) -> float:
-    """Wave resistance coefficient c1. Holtrop 1984 Eq. 1."""
+    """Wave coefficient c1; H82 transcription, p. 167, lines 225-226."""
     _c7 = coeff_c7(beam / lwl)
     ie = half_angle_of_entrance(
         lwl, beam, cwp, cp, lcb_pct, lr, cb, draft=draft,
