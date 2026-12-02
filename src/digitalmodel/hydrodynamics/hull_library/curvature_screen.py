@@ -28,6 +28,8 @@ from __future__ import annotations
 
 import importlib
 import importlib.util
+import inspect
+import logging
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -317,6 +319,38 @@ def _fields_from_result(result: Any, tri: Any) -> CurvatureFields | None:
     )
 
 
+def _worker_keyword(parameters):
+    for name in ("workers", "parallel_workers", "parallel"):
+        if name in parameters:
+            return name
+    return None
+
+
+def _assess(hullprod, path, *, lref, workers, **config_options):
+    """Preserve the backend defaults unless a worker count is requested."""
+    options = {}
+    if workers is not None:
+        parameters = inspect.signature(hullprod.assess).parameters
+        keyword = _worker_keyword(parameters)
+        if keyword:
+            options[keyword] = workers
+        elif "config" in parameters:
+            from hullprod.types import ProducibilityConfig
+
+            keyword = _worker_keyword(inspect.signature(ProducibilityConfig).parameters)
+            if keyword:
+                config_options[keyword] = workers
+        if keyword is None:
+            logging.getLogger(__name__).warning(
+                "HullProd has no worker-count option. Ignoring workers=%s.", workers
+            )
+    if config_options:
+        from hullprod.types import ProducibilityConfig
+
+        options["config"] = ProducibilityConfig(**config_options)
+    return hullprod.assess(path, lref=lref, **options)
+
+
 def screen_trimesh(
     tri: Any,
     *,
@@ -324,6 +358,7 @@ def screen_trimesh(
     hull_type: HullType | str | None = None,
     keep_fields: bool = True,
     workdir: str | Path | None = None,
+    workers: int | None = None,
 ) -> CurvatureScreenResult:
     """Run HullProd on an in-memory ``trimesh.Trimesh`` and return the signature."""
     hullprod = require_hullprod()
@@ -332,7 +367,7 @@ def screen_trimesh(
         # OBJ keeps vertex order, so per-vertex fields map back onto ``tri.vertices``.
         path = Path(tmp) / "hull.obj"
         tri.export(path)
-        result = hullprod.assess(path, lref=lref)
+        result = _assess(hullprod, path, lref=lref, workers=workers)
 
     sig = result.signature
     md = dict(result.metadata)
@@ -407,6 +442,7 @@ def screen_panel_mesh(
     expand_symmetry: bool = True,
     quad_split: str = "shortest",
     workdir: str | Path | None = None,
+    workers: int | None = None,
 ) -> CurvatureScreenResult:
     """Screen a ``PanelMesh`` (quads or triangles, optional symmetry) with HullProd.
 
@@ -418,12 +454,18 @@ def screen_panel_mesh(
         expand_symmetry: Mirror the mesh across its ``symmetry_plane`` first.
         quad_split: Shortest 3-D diagonal (default), alternate, or legacy fixed.
         workdir: Directory for the temporary OBJ handed to HullProd.
+        workers: Optional HullProd worker count. None keeps the backend default.
     """
     tri = panel_mesh_to_trimesh(
         mesh, expand_symmetry=expand_symmetry, quad_split=quad_split
     )
     return screen_trimesh(
-        tri, lref=lref, hull_type=hull_type, keep_fields=keep_fields, workdir=workdir
+        tri,
+        lref=lref,
+        hull_type=hull_type,
+        keep_fields=keep_fields,
+        workdir=workdir,
+        workers=workers,
     )
 
 
@@ -433,6 +475,7 @@ def screen_step(
     lref: float,
     hull_type: HullType | str | None = None,
     workdir: str | Path | None = None,
+    workers: int | None = None,
 ) -> CurvatureScreenResult:
     """Screen STEP/IGES using an explicit reference length in metres.
 
@@ -445,13 +488,17 @@ def screen_step(
     if path.suffix.lower() not in {".step", ".stp", ".iges", ".igs"}:
         raise ValueError("screen_step requires a STEP or IGES file")
     hullprod = require_hullprod()
-    from hullprod.types import ProducibilityConfig
-
     from .hull_surface_brep import _step_settings
 
-    config = ProducibilityConfig(brep_cache=False, brep_display_mesh=False)
     with _step_settings("M"):
-        result = hullprod.assess(path, lref=float(lref) * 1000.0, config=config)
+        result = _assess(
+            hullprod,
+            path,
+            lref=float(lref) * 1000.0,
+            workers=workers,
+            brep_cache=False,
+            brep_display_mesh=False,
+        )
     md = dict(result.metadata)
     signature = _brep_signature(result, hullprod, path, lref, hull_type)
     provenance = {k: v for k, v in md.items() if not isinstance(v, np.ndarray)}
