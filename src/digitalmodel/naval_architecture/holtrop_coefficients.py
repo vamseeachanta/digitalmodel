@@ -25,7 +25,7 @@ def coeff_c12(t_over_l: float) -> float:
     if t_over_l < 0.02:
         return 0.479948
     elif t_over_l > 0.05:
-        return 0.479948
+        return t_over_l ** 0.2228446
     else:
         return 48.20 * (t_over_l - 0.02) ** 2.078 + 0.479948
 
@@ -47,15 +47,16 @@ def coeff_c7(b_over_l: float) -> float:
 
 def half_angle_of_entrance(
     lwl: float, beam: float, cwp: float,
-    cp: float, lcb_pct: float, lr: float, cb: float,
+    cp: float, lcb_pct: float, lr: float, cb: float, *, draft: float,
 ) -> float:
-    """Half angle of entrance iE (degrees). Holtrop 1984 Eq. 2."""
+    """Half angle of entrance iE (degrees). Holtrop & Mennen (1982), p. 167."""
+    volume = lwl * beam * draft * cb
     return 1.0 + 89.0 * math.exp(
         -(lwl / beam) ** 0.80856
         * (1.0 - cwp) ** 0.30484
         * (1.0 - cp - 0.0225 * lcb_pct) ** 0.6367
         * (lr / beam) ** 0.34574
-        * (100.0 * cb / lwl) ** 0.16302
+        * (100.0 * volume / lwl ** 3) ** 0.16302
     )
 
 
@@ -67,7 +68,7 @@ def coeff_c1(
     """Wave resistance coefficient c1. Holtrop 1984 Eq. 1."""
     _c7 = coeff_c7(beam / lwl)
     ie = half_angle_of_entrance(
-        lwl, beam, cwp, cp, lcb_pct, lr, cb,
+        lwl, beam, cwp, cp, lcb_pct, lr, cb, draft=draft,
     )
     return (
         2223105.0 * _c7 ** 3.78613
