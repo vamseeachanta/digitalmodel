@@ -27153,41 +27153,41 @@ families:
   implementations:
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: critical_sediment_motion
-    line: 83
+    line: 121
     kind: function
     what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict
       scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
-    body_sha256: 23615bab66828529b10f25e57b748aaebd525392b2a8071f91601b51dcb10470
+    file_sha256: 19181930e69794f7e31803eff564401a6f60b79eef1082e870cdf4bfb65dcbbb
+    body_sha256: 702cdd248f525cfe31e98e757b72c2348a8c11d67a01852582cc56c99b6ce3b0
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: pipeline_scour_depth
-    line: 218
+    line: 256
     kind: function
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
-    body_sha256: 9428fbcc7de4c1df9c59ebf9065ddd06ae2cf79c091c7d4b4786338765c80aa2
+    file_sha256: 19181930e69794f7e31803eff564401a6f60b79eef1082e870cdf4bfb65dcbbb
+    body_sha256: 8fe588242afd3c65cde3426a57a9c31e457473e5b71f19b977e2a2f1ed50b645
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth
-    line: 282
+    line: 320
     kind: function
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
-    body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
+    file_sha256: 19181930e69794f7e31803eff564401a6f60b79eef1082e870cdf4bfb65dcbbb
+    body_sha256: 41518104142b8571e57e165a52c52ec462976c097a7ba8993d293685c0693e4e
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: rock_armour_thickness
-    line: 318
+    line: 437
     kind: function
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
-    body_sha256: 2fdd2faace4d0846a10a42bbc7f8a8f42b8d50c6557d387bbdf530fb570d5fc4
+    file_sha256: 19181930e69794f7e31803eff564401a6f60b79eef1082e870cdf4bfb65dcbbb
+    body_sha256: 3030f559a6e98650ad35c1f8c9c0e5c0790b3d69437d0b9406ec0ede6bb43644
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
     line: 180
