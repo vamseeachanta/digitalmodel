@@ -150,6 +150,17 @@ def test_winch_applies_specified_tension_in_statics_and_each_stage(example, tmp_
         assert "WinchControl" not in winch and "Tension" not in winch
 
 
+def test_winch_rows_follow_general_property_stage_override(example, tmp_path):
+    # Simulation keeps its default two stages; the generic override has three.
+    example["generic"]["general_properties"] = {"StageDuration": [5, 10, 15]}
+    includes = _generate(example, tmp_path / "out")
+    objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
+    assert objects["General"]["StageDuration"] == [5, 10, 15]
+    for winch in objects["Winches"]:
+        # One statics row plus one row per stage in the effective StageDuration.
+        assert winch["StageMode, StageValue"] == [["Specified tension", 500]] * 4
+
+
 @pytest.mark.parametrize(
     ("section", "collection"),
     [("buoys_6d", "6DBuoys"), ("buoys_3d", "3DBuoys")],

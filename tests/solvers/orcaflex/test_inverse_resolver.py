@@ -6,6 +6,7 @@ ProjectInputSpec + AssumptionLedger, generatable by ModularModelGenerator.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import pytest
@@ -88,6 +89,43 @@ def test_pretension_applied_when_supplied() -> None:
         expected = [f + 0.01 * (a - f) for f, a in zip(line.fairlead.position, line.anchor.position)]
         assert line.line_end_position == pytest.approx(expected)
         assert recorded[f"mooring.lines[{i}].line_end_position"] == line.line_end_position
+
+
+def _host_inputs(position: list[float], heading: float) -> MooringResolverInputs:
+    vessel = {"name": "vessel_1", "initial_position": position,
+              "properties": {"InitialHeading": heading}}
+    return MooringResolverInputs(
+        water_depth=100.0, num_lines=4, fairlead_radius=20.0, anchor_radius=1020.0,
+        pretension=500.0, partial_spec={"generic": {"vessels": [vessel]}},
+    )
+
+
+def _global_fairlead(local: list[float], position: list[float], heading: float) -> list[float]:
+    c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+    x, y, z = local
+    return [position[0] + c * x - s * y, position[1] + s * x + c * y, position[2] + z]
+
+
+def test_free_end_interpolates_from_global_fairlead_on_rotated_host() -> None:
+    position, heading = [5.0, -3.0, 0.0], 90.0
+    spec, _ = resolve(Outcome.MOORING_STRENGTH, _host_inputs(position, heading))
+    for line in spec.mooring.lines:
+        fairlead = _global_fairlead(line.fairlead.position, position, heading)
+        expected = [f + 0.01 * (a - f) for f, a in zip(fairlead, line.anchor.position)]
+        assert line.line_end_position == pytest.approx(expected)
+
+
+def test_free_end_is_separated_from_translated_host_fairlead() -> None:
+    # Fairlead radius 20 m, anchor radius 1,020 m, depth 100 m, host at [10, 0, -1] m:
+    # the local-frame chord previously placed End B on the global fairlead.
+    position = [10.0, 0.0, -1.0]
+    spec, _ = resolve(Outcome.MOORING_STRENGTH, _host_inputs(position, 0.0))
+    for line in spec.mooring.lines:
+        fairlead = _global_fairlead(line.fairlead.position, position, 0.0)
+        chord = math.dist(fairlead, line.anchor.position)
+        wire = math.dist(fairlead, line.line_end_position)
+        assert wire == pytest.approx(0.01 * chord)
+        assert wire > 9.0
 
 
 def test_partial_spec_mooring_is_used_verbatim() -> None:

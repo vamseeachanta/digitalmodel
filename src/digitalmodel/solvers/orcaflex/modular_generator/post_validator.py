@@ -435,10 +435,12 @@ class PostGenerationValidator:
             for name in defined.get(section, {})
         }
         defined_lines = {_object_name_key(n) for n in defined.get("Lines", {})}
-        defined_targets = {
+        # Winch connection objects: hosts, constraints, turbines and line points.
+        # Winches, shapes, links and other non-connectable objects are excluded.
+        defined_targets = defined_lines | {
             _object_name_key(name)
-            for section, names in defined.items() if not section.endswith("Types")
-            for name in names
+            for section in ("Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines")
+            for name in defined.get(section, {})
         }
 
         for file_name, data in files.items():
