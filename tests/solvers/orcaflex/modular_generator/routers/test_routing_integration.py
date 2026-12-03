@@ -105,13 +105,16 @@ class TestMooringRouterIntegration:
                         vessel="Vessel1",
                     ),
                     pretension=500.0,
+                    line_end_position=[15, 0, -10],
                 ),
             ]
         )
         result = MooringRouter().route(ms)
         assert "winches" in result
         assert len(result["winches"]) == 1
-        assert result["winches"][0]["properties"]["Tension"] == 500.0
+        props = result["winches"][0]["properties"]
+        assert props["WinchControlType"] == "By stage"
+        assert props["StageMode, StageValue"] == [["Specified tension", 500.0]] * 3
 
     def test_chain_deduplication(self):
         """Same chain type used in two segments should produce one LineType."""

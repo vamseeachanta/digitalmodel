@@ -17,6 +17,7 @@ from ..schema.mooring import (
     MooringSystem,
 )
 from .base_router import BaseRouter
+from ..schema.simulation import Simulation
 
 # Citation limitations: docs/domains/orcaflex/generator-standards.md
 # Inventory entries: chain-defaults and chain-breaking-load (NOT_EVALUATED).
@@ -116,11 +117,12 @@ class MooringRouter(BaseRouter):
     Line types are deduplicated by (segment_type, diameter, grade) tuple.
     """
 
-    def route(self, spec: MooringSystem) -> dict[str, Any]:
+    def route(self, spec: MooringSystem, *, stage_count: int | None = None) -> dict[str, Any]:
         """Convert MooringSystem to GenericModel-compatible dict.
 
         Args:
             spec: MooringSystem specification.
+            stage_count: Number of dynamic stages. Defaults to the simulation schema.
 
         Returns:
             Dict with line_types, lines, and optionally winches keys.
@@ -144,7 +146,9 @@ class MooringRouter(BaseRouter):
 
             # Pretension winch if specified
             if ml.pretension is not None:
-                winch = self._build_winch(ml)
+                if stage_count is None:
+                    stage_count = len(Simulation().stages)
+                winch = self._build_winch(ml, stage_count)
                 winches.append(winch)
 
         result: dict[str, Any] = {
@@ -317,6 +321,12 @@ class MooringRouter(BaseRouter):
         # End A = anchor, End B = fairlead
         end_a_conn = self._endpoint_connection(ml.anchor)
         end_b_conn = self._endpoint_connection(ml.fairlead)
+        end_b = ml.fairlead.position
+        if ml.pretension is not None:
+            if ml.line_end_position is None:
+                raise ValueError(f"{ml.name}: pretension winch requires global line_end_position")
+            end_b_conn = "Free"
+            end_b = ml.line_end_position
 
         properties: dict[str, Any] = {
             "EndAConnection": end_a_conn,
@@ -324,19 +334,13 @@ class MooringRouter(BaseRouter):
             "EndAX": ml.anchor.position[0],
             "EndAY": ml.anchor.position[1],
             "EndAZ": ml.anchor.position[2],
-            "EndBX": ml.fairlead.position[0],
-            "EndBY": ml.fairlead.position[1],
-            "EndBZ": ml.fairlead.position[2],
+            "EndBX": end_b[0],
+            "EndBY": end_b[1],
+            "EndBZ": end_b[2],
             "NumberOfSections": len(section_data),
             "LineType, Length, NumberOfSegments": section_data,
             "StaticsStep1": "Catenary",
         }
-
-        # Lines cannot connect to winch objects in OrcaFlex; the fairlead
-        # connection stays on the vessel and the pretension winch (if any)
-        # spans vessel -> line End B (see _build_winch).
-        if ml.fairlead.vessel:
-            properties["EndBConnection"] = ml.fairlead.vessel
 
         if ml.lay_azimuth is not None:
             properties["LayAzimuth"] = ml.lay_azimuth
@@ -356,31 +360,24 @@ class MooringRouter(BaseRouter):
             "properties": properties,
         }
 
-    def _build_winch(self, ml: MooringLine) -> dict[str, Any]:
-        """Build a pretension winch for a mooring line.
+    def _build_winch(self, ml: MooringLine, stage_count: int) -> dict[str, Any]:
+        """Apply the target tension between the vessel fairlead and free End B.
 
-        OrcaFlex winch topology for mooring pretension (same list-form
-        connection as the proven S-lay tensioner in
-        ``builders/winch_builder.py``):
-        - Winch spans two connection points: the vessel (at the fairlead
-          position) and the mooring line at End B
-        - Winch controls tension via "Specified tension" mode
-
-        Args:
-            ml: MooringLine with pretension specified.
-
-        Returns:
-            Dict with 'name' and 'properties' for GenericWinch.
+        Native table format: docs/domains/orcaflex/examples/yml/D02/D02 Pull in analysis.yml.
+        The first control row is for statics; each dynamic stage has a further row.
         """
-        vessel = ml.fairlead.vessel or "Fixed"
         return {
             "name": f"Winch_{ml.name}",
             "properties": {
-                "Connection": [vessel, ml.name],
-                "ConnectionPoint": [list(ml.fairlead.position), [0, 0, 0]],
-                "ConnectionzRelativeTo": [None, "End B"],
-                "WinchControl": "Specified tension",
-                "Tension": ml.pretension,
+                "WinchType": "Simple",
+                "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo": [
+                    [ml.fairlead.vessel, *ml.fairlead.position],
+                    [ml.name, 0, 0, 0, "End B"],
+                ],
+                "WinchControlType": "By stage",
+                "StageMode, StageValue": [
+                    ["Specified tension", ml.pretension] for _ in range(stage_count + 1)
+                ],
             },
         }
 

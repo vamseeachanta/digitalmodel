@@ -127,6 +127,10 @@ class MooringLine(BaseModel):
     segments: list[MooringSegment] = Field(..., min_length=1, description="Segments (anchor to fairlead)")
     anchor: MooringEndpoint = Field(..., description="Anchor endpoint")
     fairlead: MooringEndpoint = Field(..., description="Fairlead endpoint")
+    line_end_position: list[float] | None = Field(
+        default=None, min_length=3, max_length=3,
+        description="Initial global XYZ (m) of free End B when generating a pretension winch",
+    )
     pretension: float | None = Field(default=None, gt=0, description="Target pretension (kN)")
     lay_azimuth: float | None = Field(default=None, ge=0, lt=360, description="Lay azimuth (deg)")
     attachments: list[MooringAttachment] = Field(

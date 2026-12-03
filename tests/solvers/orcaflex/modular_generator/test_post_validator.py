@@ -329,6 +329,33 @@ class TestWinchReferences:
         ]
         assert winch_errors == []
 
+    def test_native_winch_cannot_connect_to_itself(
+        self, validator: PostGenerationValidator
+    ):
+        # A winch is not a connection object; the legacy host check rejected it.
+        files = {
+            "06_vessels.yml": {"Vessels": [{"Name": "Barge1"}]},
+            "07_lines.yml": {"Lines": [{"Name": "Leg1"}]},
+            "11_winches.yml": {
+                "Winches": [
+                    {
+                        "Name": "Winch1",
+                        "Connection, ConnectionX, ConnectionY, ConnectionZ, "
+                        "ConnectionzRelativeTo": [
+                            ["Winch1", 20, 0, 0],
+                            ["Leg1", 0, 0, 0, "End B"],
+                        ],
+                    },
+                ],
+            },
+        }
+        warnings = validator.validate_data(files)
+        errors = [
+            w for w in warnings
+            if w.level == "error" and "connection target 'Winch1'" in w.message
+        ]
+        assert len(errors) == 1
+
 
 class TestDuplicateNames:
     """Tests for duplicate object name detection."""
