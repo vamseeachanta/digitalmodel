@@ -163,17 +163,22 @@ def test_free_end_uses_6d_buoy_initial_attitude_yaw() -> None:
     assert line_1.line_end_position[1] == pytest.approx(0.0, abs=1e-9)
 
 
-def test_free_end_falls_back_to_properties_initial_position() -> None:
-    # Typed initial_position omitted; the builder emits properties.InitialPosition.
-    position = [10.0, 0.0, -1.0]
-    vessel = {"name": "vessel_1", "properties": {"InitialPosition": position}}
-    spec, _ = resolve(Outcome.MOORING_STRENGTH, _mooring_inputs({"vessels": [vessel]}))
-    for line in spec.mooring.lines:
-        fairlead = _global_fairlead(line.fairlead.position, position, 0.0)
-        chord = math.dist(fairlead, line.anchor.position)
-        wire = math.dist(fairlead, line.line_end_position)
-        assert wire == pytest.approx(0.01 * chord)
-        assert wire > 9.0
+@pytest.mark.parametrize("as_model", [False, True], ids=["dict", "model"])
+@pytest.mark.parametrize(
+    ("typed_fields", "expected_end_b"),
+    [
+        pytest.param({}, [39.9, 0.0, -1.99], id="omitted"),
+        pytest.param({"initial_position": None}, [30.0, 0.0, -1.0], id="explicit-null"),
+    ],
+)
+def test_free_end_initial_position_precedence(as_model, typed_fields, expected_end_b) -> None:
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.generic import GenericModel
+
+    vessel = {"name": "vessel_1", "properties": {"InitialPosition": [10, 0, -1]}, **typed_fields}
+    generic = {"vessels": [vessel]}
+    inputs = _mooring_inputs(GenericModel(**generic) if as_model else generic)
+    spec, _ = resolve(Outcome.MOORING_STRENGTH, inputs)
+    assert spec.mooring.lines[0].line_end_position == pytest.approx(expected_end_b)
 
 
 def test_partial_spec_mooring_is_used_verbatim() -> None:

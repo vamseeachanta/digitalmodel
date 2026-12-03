@@ -488,14 +488,15 @@ def _resolve_mooring(
 def _as_mapping(value: Any) -> dict[str, Any]:
     """Return a dict for either a pydantic model (e.g. GenericModel) or a mapping."""
     if hasattr(value, "model_dump"):
-        return value.model_dump()
+        return value.model_dump(exclude_unset=True)
     return value or {}
 
 
 def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
     """Initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
 
-    Position: typed ``initial_position``, then ``properties.InitialPosition``, then origin.
+    Position uses ``properties.InitialPosition`` only when ``initial_position`` is omitted.
+    A null position resolves to the origin.
     Heading: vessel ``InitialHeading``; 6D buoy ``InitialAttitude[2]``; 3D buoy none.
     """
     generic = _as_mapping(data.get("generic"))
@@ -506,7 +507,7 @@ def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
                 continue
             props = host.get("properties") or {}
             position = (
-                host.get("initial_position") or props.get("InitialPosition") or [0.0, 0.0, 0.0]
+                host.get("initial_position", props.get("InitialPosition")) or [0.0, 0.0, 0.0]
             )
             heading = 0.0
             if section == "vessels":
