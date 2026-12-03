@@ -8,7 +8,7 @@
   "report": "cases/S06/report.html",
   "route": "DNV_RP_F103",
   "source_class": "synthetic_repository_regression",
-  "source_revision": "bf638ed1",
+  "source_revision": "fdbc1c88496ed715e204ae64cb3d781bbb5dfd32",
   "title": "Bracelet pipeline",
   "use_status": "client-use-with-eor-check",
   "verification": {
