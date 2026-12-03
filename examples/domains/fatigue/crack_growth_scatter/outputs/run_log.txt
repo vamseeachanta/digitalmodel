@@ -1,0 +1,19 @@
+script: crack_growth_scatter.py
+python: 3.11.15
+numpy: 2.2.6
+scipy: 1.15.3
+pandas: 2.2.3
+matplotlib: 3.10.3
+crack growth module: crack_growth.py sha256 1832e72e9ad3dcbcf93dcb903c05448b24ed57febac99f1c4b3853dade1ae477
+crack growth module source: digitalmodel commit 510db8275, src/digitalmodel/fatigue/crack_growth.py
+import route: FCG_MODULE_PATH copy
+seed: 20261201
+Monte Carlo samples: 50000
+sensitivity samples per run: 10000 (1000 for the scale-only inputs)
+script sha256: ea0e7ba260af3a1fb0b3a0a928431d1f66347c964377ebe8500704a908f5a8d3
+closed-form tolerances (fixed before the first run): CF-1 1.0e-03, CF-2 5.0e-03
+CF-1 relative difference: 1.596e-05
+CF-2 largest relative difference: 3.052e-04
+worker processes: 30 (results do not depend on the count: all random numbers are drawn in the parent process)
+platform: Linux x86_64
+wall time, s: 1024

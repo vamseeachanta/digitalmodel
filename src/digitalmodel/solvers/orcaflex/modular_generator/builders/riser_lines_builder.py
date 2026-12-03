@@ -7,6 +7,7 @@ This builder generates Lines with riser configuration including:
 - Clump attachments for discrete buoyancy/weights
 """
 
+from itertools import accumulate, pairwise
 from typing import Any
 
 from .base import BaseBuilder
@@ -68,8 +69,10 @@ class RiserLinesBuilder(BaseBuilder):
         Returns:
             Dictionary representing an OrcaFlex Line definition.
         """
-        # Build segment table entries
-        segment_data = self._build_segment_data(riser_line.sections)
+        # Build segment table entries, with the buoyancy zone (if any) applied
+        segment_data = self._apply_buoyancy_zone(
+            self._build_segment_data(riser_line.sections), riser_line.buoyancy_zone
+        )
 
         # Build connection data
         connection_data = self._build_connection_data(riser_line)
@@ -158,6 +161,50 @@ class RiserLinesBuilder(BaseBuilder):
             segment_data.append(entry)
 
         return segment_data
+
+    @staticmethod
+    def _apply_buoyancy_zone(
+        segment_data: list[list], zone, *, line_type_column: int = 0,
+        length_column: int = 1, target_column: int = 2, count_column: int | None = None,
+    ) -> list[list]:
+        """Split the section table at the zone ends and assign the zone type.
+
+        Arc lengths are measured from End A. Each piece keeps the target
+        segment length of the section it came from; pieces fully inside the
+        zone take the zone's (buoyant) line type. Cuts that coincide with a
+        section boundary create no zero-length piece. Total length is unchanged.
+
+        Cuts within 1e-9 m of a section boundary use that boundary. Distinct
+        interior cuts retain their positive floating-point difference without
+        decimal rounding, even when their separation is less than 1e-9 m.
+        Unmapped cells and row widths are copied from the parent section.
+        """
+        if zone is None:
+            return segment_data
+        boundaries = list(accumulate((row[length_column] for row in segment_data), initial=0.0))
+
+        def snap(endpoint: float) -> float:
+            nearest = min(boundaries, key=lambda boundary: abs(boundary - endpoint))
+            return nearest if abs(nearest - endpoint) <= 1e-9 else endpoint
+
+        start, end = snap(zone.start_arc_length), snap(zone.end_arc_length)
+        if start == end:
+            raise ValueError("Both buoyancy_zone endpoints snap to the same section boundary")
+        result: list[list] = []
+        for row, (s0, s1) in zip(segment_data, pairwise(boundaries), strict=True):
+            line_type, length = row[line_type_column], row[length_column]
+            cuts = [s0] + [c for c in (start, end) if s0 < c < s1] + [s1]
+            for a, b in zip(cuts, cuts[1:]):
+                inside = a >= start and b <= end
+                piece = length if len(cuts) == 2 else b - a
+                entry = row.copy()
+                entry[line_type_column] = zone.line_type if inside else line_type
+                entry[length_column] = piece
+                if len(cuts) > 2 and count_column is not None and count_column < len(row):
+                    if row[count_column] is not None:
+                        entry[count_column] = max(1, round(piece / row[target_column]))
+                result.append(entry)
+        return result
 
     def _build_connection_data(self, riser_line) -> dict[str, list]:
         """Build connection specification data for End A and End B.

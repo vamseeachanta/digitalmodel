@@ -1,0 +1,4 @@
+row,basis,total_life_years,detectable_life_years,interval_years,earlier_than_median_basis_years,earlier_than_median_basis_pct,welds_with_detectable_life_below_interval_pct,welds_with_detectable_life_below_interval_count
+D01,B50,75.7170,13.9962,6.9981,0.0000,0.00,15.404,7702
+D02,B10,21.1512,5.8718,2.9359,4.0622,58.05,0.968,484
+D03,B1,7.9245,2.9581,1.4791,5.5190,78.86,0.048,24

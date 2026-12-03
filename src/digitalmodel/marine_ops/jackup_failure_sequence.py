@@ -217,17 +217,25 @@ def screen_jackup(*, profile: LayeredProfile, spudcan: Spudcan,
                   tip_depths_m: Sequence[float], inputs: JackupInputs,
                   phase: str, hull_state: str, air_gap_m: float,
                   preload_pattern: str = 'all_legs',
+                  heading_deg: float = 180.0,
                   load_factors: Sequence[float] | None = None) -> JackupFailureScreen:
     """Build the first example of generic callback-based failure ranking.
 
     Gravity remains at factor zero. Preload adds ballast linearly; storm holds
     gravity fixed. Environmental resultants and wave crest scale linearly with
     factor (a synthetic action path, not a scaled sea-state return period).
-    Heading is adverse to the first leg. In water, evaluate both signs of the
+    Heading is the horizontal force direction counterclockwise from +x.
+    The default pushes toward the two-leg edge at -x. Projected areas,
+    the scalar member bending envelope and the illustrative first-leg
+    plunge geometry are fixed. In water, evaluate both signs of the
     vertical swell proxy for maximum compression and minimum restoring weight.
     All-leg and single-leg preload are independent, explicit assumptions.
     """
     _check_state(hull_state, air_gap_m)
+    finite('heading', heading_deg, minimum=-math.inf)
+    heading = heading_deg % 360
+    direction_x = math.cos(math.radians(heading))
+    direction_y = 0.0 if heading == 180 else math.sin(math.radians(heading))
     if phase not in ('preload', 'storm') or preload_pattern not in ('all_legs', 'single_leg'):
         raise ValueError('unknown phase or preload pattern')
     p, wet = inputs, hull_state == 'in_water'
@@ -263,12 +271,16 @@ def screen_jackup(*, profile: LayeredProfile, spudcan: Spudcan,
                           and preload_pattern == 'single_leg' else 0.0)
         vertical = weight + swell_sign*factor*hull_vertical
         finite('effective weight on path', vertical, strict=True)
-        my = gravity_moment-factor*moment
+        my = gravity_moment + factor*moment*direction_x
+        mx = -factor*moment*direction_y
         state = screen_three_leg_unit(
-            vertical_load_kn=vertical, supports_m=supports, moment_x_knm=0, moment_y_knm=my,
+            vertical_load_kn=vertical, supports_m=supports, moment_x_knm=mx, moment_y_knm=my,
             horizontal_force_kn=factor*horizontal, preload_per_leg_kn=p.holding_capacity_per_leg_kn,
             sliding_resistance_kn=p.sliding_coefficient*vertical)
-        return state, vertical, my
+        # Outward edge normals at 180, 60 and 300 degrees. The normal
+        # moments are compared to V*R/2, the restoring moment at each edge.
+        edge_moment = max(0.0, -my, (my + math.sqrt(3)*mx)/2, (my - math.sqrt(3)*mx)/2)
+        return state, vertical, edge_moment
 
     def compression(factor):
         return max(path(factor)[0].reactions_kn)
@@ -315,8 +327,8 @@ def screen_jackup(*, profile: LayeredProfile, spudcan: Spudcan,
         'min(A Fy, pi² E I/Le²); two braces share panel shear; end restraint assumed')
     add('leg_hull_holding', holding, lambda f: p.holding_capacity_per_leg_kn,
         'Assumed per-leg pinion or fixation equivalent holding limit; no equipment qualification')
-    add('overturning', lambda f: abs(path(f, -1)[2]),
-        lambda f: path(f, -1)[1]*radius*(1 if path(f, -1)[2] >= 0 else 0.5),
+    add('overturning', lambda f: path(f, -1)[2],
+        lambda f: path(f, -1)[1]*radius/2,
         'Rigid support polygon, directional first zero reaction; no soil moment credit')
     add('sliding', lambda f: f*horizontal,
         lambda f: p.sliding_coefficient*path(f, -1)[1],

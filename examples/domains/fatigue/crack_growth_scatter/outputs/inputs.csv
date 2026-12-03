@@ -1,0 +1,26 @@
+row,item,value,unit,status
+I01,Outside diameter,273.1,mm,standard pipe size NPS 10
+I02,Wall thickness,25.4,mm,ASSUMED
+I03,Critical crack depth (half the wall),12.7,mm,ASSUMED
+I04,"Paris A, mean curve (mm/cycle, N/mm^3/2)",5.37e-14,-,BS 7910:2019 value as quoted by TWI; ASSUMED until confirmed
+I05,Paris m,3.42,-,BS 7910:2019 value as quoted by TWI; ASSUMED until confirmed
+I06,"Paris C, median (m/cycle, MPa sqrt(m))",7.243931e-12,-,converted from I04 and I05
+I07,Standard deviation of log10 C,0.2528,-,ASSUMED
+I08,Threshold DeltaK credited,0.0,MPa sqrt(m),none credited
+I09,Geometry factor Y (constant),1.12,-,module 'surface' option; ASSUMED constant
+I10,"Equivalent stress range, median",15.0,MPa,ASSUMED
+I11,Stress range coefficient of variation,0.1,-,ASSUMED
+I12,Stress cycles per year,5.000e+06,1/year,ASSUMED
+I13,POD curve X0,0.4,mm,ASSUMED
+I14,POD curve b,1.43,-,ASSUMED
+I15,"Initial flaw depth, lower bound",0.1,mm,ASSUMED
+I16,"Initial flaw depth, upper bound",3.0,mm,ASSUMED
+I17,"Initial flaw depth, median of the truncated curve",0.4400,mm,derived from I13 to I16
+I18,Detectable depth in service,3.0,mm,ASSUMED
+I19,Safety factor on the detectable life,2.0,-,default of inspection_interval()
+I20,Monte Carlo samples,50000,-,set for this study
+I21,Random seed,20261201,-,set for this study
+I22,Samples of each sensitivity run,10000,-,set for this study
+I25,Samples of a sensitivity run for an input that scales every life by one factor,1000,-,set for this study
+I23,POD at the lower bound,0.1211,-,derived
+I24,POD at the upper bound,0.9469,-,derived

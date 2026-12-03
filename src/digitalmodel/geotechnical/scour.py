@@ -2,8 +2,10 @@
 # ABOUTME: Pipeline scour, monopile scour, and rock armour scour protection.
 """Guarded scour screening with explicit sediment-motion and armour criteria.
 
-Nonzero scour depths are NOT_EVALUATED until a qualified depth model is
-available. A current motion threshold alone does not predict local scour.
+The legacy pipeline and monopile functions leave nonzero scour depths
+NOT_EVALUATED. A current motion threshold alone does not predict local scour.
+monopile_scour_depth_hec18 screens maximum local depth around an isolated
+circular pier using the riverine FHWA HEC-18 method (2012), section 7.2.
 Critical current uses FHWA-RD-03-052 (2005), chapter 5, equation 3 (SI).
 The existing Shields stress helper cites USACE HEC-RAS v6.4.1 (2023).
 DNV-RP-F107 concerns accidental pipeline protection; it is not claimed as
@@ -14,6 +16,10 @@ licensed calculation clauses have not been verified here.
 
 from dataclasses import dataclass, field
 import math
+from numbers import Real
+from pathlib import Path
+
+from digitalmodel.citations.schema import Citation, validate_citation
 
 STANDARD = "NOT_ESTABLISHED"
 # Public research report, not a design standard or a compliance assertion.
@@ -53,6 +59,38 @@ class MonopileScourResult:
     critical_velocity_ms: float | None = None
     sediment_motion_status: str = "NOT_EVALUATED"
     sources: list[str] = field(default_factory=list)
+
+
+HEC18_CITATION = Citation(
+    code_id="FHWA-HIF-12-003",
+    publisher="FHWA",
+    revision="2012-04",
+    section="Ch. 7, Eqs. 7.1-7.3 (p. 7.3), Eq. 7.4 and Tables 7.1-7.3 (pp. 7.4-7.5)",
+    wiki_path="wikis/fhwa-hif-12-003.md",
+    source_sibling="generic",
+)
+
+# HEC-18 Table 7.3, p. 7.5. The medium dune row gives a range.
+_HEC18_FIXED_K3 = {
+    "clear_water": 1.1,
+    "plane_bed": 1.1,
+    "antidune": 1.1,
+    "small_dunes": 1.1,
+    "large_dunes": 1.3,
+}
+
+
+@dataclass(frozen=True)
+class Hec18ScourResult:
+    """Maximum local pier scour for the input current, including its equation basis."""
+
+    scour_depth_m: float
+    scour_to_diameter_ratio: float
+    uncapped_scour_depth_m: float
+    froude_number: float
+    k3: float
+    status: str
+    citations: tuple[Citation, ...]
 
 
 @dataclass
@@ -291,7 +329,8 @@ def monopile_scour_depth(
 
     Water depth and sediment size enter the sourced mean-current threshold.
     Being below that threshold does not exclude local clear-water scour.
-    A qualified pile depth model is required before returning a nonzero depth.
+    Use monopile_scour_depth_hec18 for a separate steady-current depth screen
+    when the upstream hydraulics and applicable bed condition are known.
     """
     _positive("pile_diameter_m", pile_diameter_m)
     _positive("water_depth_m", water_depth_m)
@@ -312,6 +351,92 @@ def monopile_scour_depth(
         critical_velocity_ms=critical,
         sediment_motion_status=motion,
         sources=[CURRENT_SOURCE] if critical is not None else [],
+    )
+
+
+def monopile_scour_depth_hec18(
+    *,
+    pile_diameter_m: float,
+    current_velocity_ms: float,
+    water_depth_m: float,
+    bed_condition: str,
+    medium_dune_k3: float | None = None,
+) -> Hec18ScourResult:
+    """Screen maximum local scour at a single vertical circular pier on an alluvial sand bed.
+
+    HEC-18 (FHWA-HIF-12-003, April 2012) is a riverine bridge-pier method.
+    For marine monopiles under waves and tide this is a screening value only.
+    Use the mean steady approach speed (m/s) and flow depth (m) directly
+    upstream of the pier. Supply its diameter in metres. The returned depth
+    is in metres below the approach bed. Zero current describes the imposed
+    forcing only and says nothing about an existing scour hole.
+
+    Section 7.2, p. 7.3, Eq. 7.1 in the equivalent form of Eq. 7.3:
+    ys/a = 2 K1 K2 K3 (y1/a)**0.35 Fr1**0.43, Fr1 = V1/sqrt(9.81*y1).
+    Eq. 7.2 caps ys/a at 2.4 for Fr1 <= 0.8 and 3.0 for Fr1 > 0.8.
+    For a circular cylinder K1 = 1 and the flow sees no skew, K2 = 1
+    (Tables 7.1 and 7.2 and Eq. 7.4, p. 7.4).
+
+    Select the bed condition from Table 7.3, p. 7.5: clear_water, plane_bed,
+    antidune, small_dunes, medium_dunes or large_dunes. For medium_dunes
+    supply medium_dune_k3 in [1.1, 1.2]. The caller classifies the bed.
+    The basic method excludes debris, ice, pressure flow, pile groups and exposed
+    footings. With positive subcritical flow and y1/a < 0.8, a wide-pier
+    correction may apply (section 7.4, p. 7.10). This interface cannot
+    resolve that case without bed grain size and raises ValueError.
+    """
+    for name, value in (
+        ("pile_diameter_m", pile_diameter_m),
+        ("water_depth_m", water_depth_m),
+        ("current_velocity_ms", current_velocity_ms),
+    ):
+        if isinstance(value, bool) or not isinstance(value, Real):
+            raise TypeError(f"{name} must be a real number in the indicated SI unit")
+    _positive("pile_diameter_m", pile_diameter_m)
+    _positive("water_depth_m", water_depth_m)
+    _velocity("current_velocity_ms", current_velocity_ms)
+
+    if not isinstance(bed_condition, str):
+        raise TypeError("bed_condition must be a Table 7.3 condition name")
+    if bed_condition == "medium_dunes":
+        if not isinstance(medium_dune_k3, Real) or not 1.1 <= medium_dune_k3 <= 1.2:
+            raise ValueError("medium_dune_k3 must be in [1.1, 1.2] for medium_dunes")
+        k3 = float(medium_dune_k3)
+    else:
+        if bed_condition not in _HEC18_FIXED_K3:
+            raise ValueError("bed_condition must identify a supported Table 7.3 bed condition")
+        if medium_dune_k3 is not None:
+            raise ValueError("medium_dune_k3 applies only to medium_dunes")
+        k3 = _HEC18_FIXED_K3[bed_condition]
+
+    validate_citation(HEC18_CITATION, repo_root=Path(__file__).parent / "basis")
+    gravity_wave_speed = math.sqrt(9.81 * water_depth_m)
+    froude = current_velocity_ms / gravity_wave_speed
+    ratio = uncapped_depth = 0.0
+    if current_velocity_ms > 0.0:
+        _positive("Froude number", froude)
+        relative_depth = water_depth_m / pile_diameter_m
+        _positive("upstream depth to diameter ratio", relative_depth)
+        # Compare dimensions before division can round a boundary quotient.
+        if (
+            current_velocity_ms < gravity_wave_speed
+            and 5.0 * water_depth_m < 4.0 * pile_diameter_m
+        ):
+            raise ValueError("Shallow subcritical flow requires a section 7.4 wide-pier check")
+        # Eq. 7.3 with K1 = K2 = 1, followed by the Eq. 7.2 upper bound.
+        uncapped_ratio = 2.0 * k3 * relative_depth**0.35 * froude**0.43
+        uncapped_depth = uncapped_ratio * pile_diameter_m
+        _positive("uncapped scour depth", uncapped_depth)
+        cap = 2.4 if current_velocity_ms <= 0.8 * gravity_wave_speed else 3.0
+        ratio = min(uncapped_ratio, cap)
+    return Hec18ScourResult(
+        scour_depth_m=ratio * pile_diameter_m,
+        scour_to_diameter_ratio=ratio,
+        uncapped_scour_depth_m=uncapped_depth,
+        froude_number=froude,
+        k3=k3,
+        status="SCREENING" if current_velocity_ms else "NO_FLOW",
+        citations=(HEC18_CITATION,),
     )
 
 

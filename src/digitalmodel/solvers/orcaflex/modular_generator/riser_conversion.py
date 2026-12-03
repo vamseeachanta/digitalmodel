@@ -14,6 +14,7 @@ from __future__ import annotations
 from copy import deepcopy
 from typing import Any
 
+from .builders.riser_lines_builder import RiserLinesBuilder
 from .schema.generic import GenericModel, TYPED_FIELD_MAP
 from .schema.riser import EndConnection, Riser
 
@@ -244,7 +245,8 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
 
     Native tables supply layout and unmapped values only. Section counts and
     line-type identities must remain compatible with the retained templates.
-    The supplied validated objects are not mutated.
+    Buoyancy splits copy each template row, retaining unmapped cells and column
+    order. The supplied validated objects are not mutated.
     """
     generic = deepcopy(fallback.model_dump(exclude_unset=True))
     lines = generic.get("lines") or []
@@ -273,25 +275,50 @@ def render_riser(riser: Riser, fallback: GenericModel) -> GenericModel:
     typed_line = riser.lines[0]
     line["name"] = typed_line.name
     props = line["properties"]
-    _, columns, rows = _table(props, set(_SECTION_FIELDS.values()))
+    section_key, columns, rows = _table(props, set(_SECTION_FIELDS.values()))
     if len(rows) != len(typed_line.sections):
         raise ValueError("Riser section count must match the generic fallback")
     for row, section in zip(rows, typed_line.sections, strict=True):
         for field, native in _SECTION_FIELDS.items():
             row[columns.index(native)] = getattr(section, field)
-    _, columns, rows = _connection_table(props)
-    if len(rows) != 2:
+    if typed_line.buoyancy_zone is not None:
+        units = fallback.general_properties
+        system = units.get("UnitsSystem", "SI")
+        length_unit = units.get("LengthUnits", "m" if system == "SI" else None)
+        if system not in ("SI", "User") or length_unit != "m":
+            raise ValueError("An explicit buoyancy_zone requires fallback lengths in metres")
+    split_rows = RiserLinesBuilder._apply_buoyancy_zone(
+        rows, typed_line.buoyancy_zone,
+        line_type_column=columns.index("LineType"),
+        length_column=columns.index("Length"),
+        target_column=columns.index("TargetSegmentLength"),
+        count_column=columns.index("NumberOfSegments") if "NumberOfSegments" in columns else None,
+    )
+    connection_key, end_columns, end_rows = _connection_table(props)
+    if len(split_rows) != len(rows):
+        for key, value in props.items():
+            if key in (section_key, connection_key):
+                continue
+            if "," in key and isinstance(value, list) and len(value) == len(rows):
+                raise ValueError(f"Cannot remap section data {key} after a section split")
+            name, bracket, index = key.partition("[")
+            if bracket and index.endswith("]") and not (name.startswith("Connection") or name in end_columns):
+                raise ValueError(f"Cannot remap indexed line property {key} after a section split")
+        if "NumberOfSections" in props:
+            props["NumberOfSections"] = len(split_rows)
+    props[section_key] = split_rows
+    if len(end_rows) != 2:
         raise ValueError("Riser fallback requires exactly two end connections")
-    for row, end in zip(rows, (typed_line.end_a, typed_line.end_b), strict=True):
+    for row, end in zip(end_rows, (typed_line.end_a, typed_line.end_b), strict=True):
         name = {"anchor": "Anchored", "fixed": "Fixed", "free": "Free"}.get(
             end.type.value, end.name
         )
-        row[columns.index("Connection")] = name
+        row[end_columns.index("Connection")] = name
         for column, value in zip(_POSITION_COLUMNS, end.position, strict=True):
-            row[columns.index(column)] = value
+            row[end_columns.index(column)] = value
         for field, native in _END_FIELDS.items():
-            if native in columns[:len(row)]:
-                row[columns.index(native)] = getattr(end, field)
+            if native in end_columns[:len(row)]:
+                row[end_columns.index(native)] = getattr(end, field)
             elif getattr(end, field) != EndConnection.model_fields[field].default:
                 raise ValueError(f"Cannot render riser connection angle without a table cell: {native}")
     return GenericModel.model_validate(generic)

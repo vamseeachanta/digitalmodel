@@ -1379,6 +1379,7 @@ docs = [
     { name = "sphinx-rtd-theme" },
 ]
 drawings = [
+    { name = "defusedxml" },
     { name = "ezdxf" },
 ]
 fowt = [
@@ -1494,6 +1495,7 @@ requires-dist = [
     { name = "coverage", marker = "extra == 'test'", specifier = "==7.3.2" },
     { name = "dash", marker = "extra == 'viz'", specifier = ">=3.1.0,<4.0.0" },
     { name = "deepdiff", specifier = ">=6.7.0,<9.0.0" },
+    { name = "defusedxml", marker = "extra == 'drawings'", specifier = ">=0.7.1,<1" },
     { name = "earthengine-api", marker = "extra == 'gis-imagery'", specifier = ">=0.1.370,<1.0.0" },
     { name = "ezdxf", marker = "extra == 'drawings'", specifier = ">=1.3,<2" },
     { name = "ezdxf", marker = "extra == 'test'", specifier = ">=1.3,<2" },
@@ -2585,19 +2587,20 @@ wheels = [
 
 [[package]]
 name = "hullprod"
-version = "1.0.1"
+version = "1.1.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "cadquery-ocp" },
     { name = "matplotlib" },
+    { name = "networkx" },
     { name = "numpy" },
     { name = "pandas" },
     { name = "scipy" },
     { name = "trimesh" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/62/ce/75480e6cf3781fe3de50f6136e4bd9876ab3f5f45ed97e0f1c90bce21dff/hullprod-1.0.1.tar.gz", hash = "sha256:af8e6d8da1bf3247f1c92e06c01279ae0cb007662c0761dce99181831f24f00e", size = 127189, upload-time = "2026-09-03T21:17:44.328Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/21/e3/8655465f2d7aec65e858a4f1e8eeb05c989a70d9c69e0bf7e9ef51db4a00/hullprod-1.1.0.tar.gz", hash = "sha256:64224d082ee0c1a9dbeb01cdbb93a2e6d06462935e48832f89bbcc4142ef83bb", size = 135809, upload-time = "2026-12-01T11:04:23.757Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/c3/0a/0f579c4a37ea4df9f04dc6a29c20f71f511aa2d62d615c436d65a9c5835d/hullprod-1.0.1-py3-none-any.whl", hash = "sha256:e6d65560792ff5e6b7bfd73ce494a7627ac1c9dcfe21a2e53c491fa1be695421", size = 103639, upload-time = "2026-09-03T21:17:43.007Z" },
+    { url = "https://files.pythonhosted.org/packages/33/6b/22ca9893affded8e0de1ecd610b4fa4f1f44d120b5d8d067159146f2ad91/hullprod-1.1.0-py3-none-any.whl", hash = "sha256:7005e527d6c0442678856cba4e531885eabb28a63ba95685fd584a4e2dab6b2f", size = 110838, upload-time = "2026-12-01T11:04:22.285Z" },
 ]
 
 [[package]]

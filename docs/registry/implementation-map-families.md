@@ -11,6 +11,7 @@ Membership establishes neither numerical correctness nor design suitability.
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-10-23 | Six source inventories and lookup examples were added so reviews can cite existing methods and their limits. |
+| 2 | 2026-12-02 | The HEC-18 calculation was added to the scour lookup, and its source evidence and unresolved candidates were refreshed. |
 
 ## Scope and method
 
@@ -18,6 +19,8 @@ The earlier repository-wide snapshot retains its revision, searches, groups and
 classifications. Each new family's `inventory_scope` records the revision and
 exact `source_paths` inspected for this supplement. Source inspection follows
 the issue's domain terms; the listed files define the coverage boundary.
+The scour scope records the base revision and identifies working-tree amendments
+explicitly in `basis`; its per-entry digests identify the inspected source bytes.
 
 For each member, the map records its repository-relative path, exact qualified
 symbol, definition line, file digest and normalized AST-body digest. These are
@@ -48,9 +51,9 @@ A full regeneration can rebuild groups across all families.
 | `design-waves` | 5 | Prescribed regular-wave data, input builders, a surface-elevation evaluator and linear dispersion. Conditioned design waves, crest selection and breaking limits are NOT_EVALUATED. |
 | `sloshing` | 8 | Analytical modal periods, equivalent geometry and resonance screening. Empirical constants, tolerances, nonlinear impact and CFD qualification are NOT_EVALUATED. |
 | `geotechnics` | 22 | Piles, anchors, mudmat bearing, liquefaction and configuration routes; a slope-analysis delegate is identified. Soil parameters, empirical factors and compliance are NOT_EVALUATED. |
-| `scour` | 5 | Sediment-motion threshold conversion, pipeline and monopile screens, armour thickness and a configuration delegate. Legacy curve attribution and design suitability are NOT_EVALUATED. |
+| `scour` | 6 | Sediment-motion threshold conversion, pipeline and monopile screens, the HEC-18 circular-pier screen, armour thickness and a configuration delegate. Marine HEC-18 use is limited to steady-current screening. Legacy curve attribution and design suitability are NOT_EVALUATED. |
 
-The inventory adds 59 members; 27 additional matching names require classification
+The inventory adds 60 members; 28 additional matching names require classification
 within the bounded source lists. These counts follow explicit member and
 candidate rows, without extrapolating to other repository folders.
 
@@ -60,7 +63,7 @@ candidate rows, without extrapolating to other repository folders.
 wave or calibration values are supplied because this example locates methods.
 
 **Method:** read `families`, select the exact `id`, then separate rows by
-`relation`. The independent hand count comes from the four public calculation
+`relation`. The independent hand count comes from the five public calculation
 definitions in [scour.py](../../src/digitalmodel/geotechnical/scour.py) and the
 single `ScourWorkflow.router` definition in
 [cfg_workflows.py](../../src/digitalmodel/geotechnical/cfg_workflows.py).
@@ -82,8 +85,9 @@ print(delegates)
 ```
 
 **Answer:** `critical_sediment_motion`, `monopile_scour_depth`,
-`pipeline_scour_depth`, `rock_armour_thickness`; delegate `ScourWorkflow.router`.
-Four calculations plus one delegate gives five callable members. The threshold
+`monopile_scour_depth_hec18`, `pipeline_scour_depth`, `rock_armour_thickness`;
+delegate `ScourWorkflow.router`.
+Five calculations plus one delegate gives six callable members. The threshold
 converter does not predict scour depth; the delegate does not add an independent
 calculation. Result records do not increase that count.
 

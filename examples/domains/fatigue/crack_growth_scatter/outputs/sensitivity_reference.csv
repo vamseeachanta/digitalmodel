@@ -1,0 +1,7 @@
+row,output,value_years_10000_welds,value_years_1000_welds
+R01,median_life,75.3405,80.7931
+R02,B10_life,21.1943,21.4212
+R03,B1_life,7.9586,8.1120
+R04,median_interval,6.9846,7.0377
+R05,B10_interval,2.8992,2.9303
+R06,B1_interval,1.4723,1.5024
