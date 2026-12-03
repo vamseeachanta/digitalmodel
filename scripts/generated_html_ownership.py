@@ -98,6 +98,11 @@ DISCOVERY_FALSE_POSITIVES = {
     "scripts/check_generated_html.py": (
         "executes registered generators; it does not emit a docs/api HTML page"
     ),
+    "scripts/ci/detect_touched_domains.py": (
+        "maps changed paths to CI test domains; it names "
+        "docs/api/hydro/short-horizon-motion-forecast.html only as a routing "
+        "key and does not write docs/api HTML"
+    ),
     "scripts/consolidate_docs.py": (
         "moves legacy docs content into docs/domains; it does not generate docs/api HTML"
     ),
