@@ -382,8 +382,9 @@ def test_pipeline_f103_bracelet_design() -> None:
     # I_cm = 1526.343 * 0.075 * 0.045 = 5.1514 A, I_cf = 1526.343 * 0.075 * 0.060 = 6.8685 A.
     # Table 6-3 Al at ambient: 2000 Ah/kg, -1.05 V; [6.4.2] u = 0.80; [6.7.11] E_c = -0.80 V
     # -> driving voltage 0.25 V. M = 5.1514 * 30 * 8760 / (2000 * 0.80) = 846.12 kg -> 34 x 25 kg.
-    # Bracelet 0.2 m x 0.04 m: A_a = pi (0.3239 + 0.08) 0.2 = 0.2538 m2, R = 0.315 * 0.30 / sqrt(A_a)
-    # = 0.18759 ohm, I_a = 0.25 / 0.18759 = 1.3327 A -> N_final = ceil(6.8685 / 1.3327) = 6.
+    # Bracelet 0.2 m long: final exposed area = inner face (B401 (2010) Cl. 7.9.6),
+    # A_a = pi * 0.3239 * 0.2 = 0.20351 m2, R = 0.315 * 0.30 / sqrt(A_a) = 0.20948 ohm,
+    # I_a = 0.25 / 0.20948 = 1.1934 A -> N_final = ceil(6.8685 / 1.1934) = 6.
     # Spacing 1500 / 34 = 44.118 m <= 2 PL; Eq. 14 PL = sqrt(0.15 * 0.0159 * 0.308 /
     # (0.2e-6 * 0.3239 * 0.060 * 0.075)) = 1587.4 m.
     results = _run("pipeline")["results"]
@@ -410,7 +411,9 @@ def test_pipeline_f103_bracelet_design() -> None:
     assert anodes["anode_count_by_mass"] == 34
     assert anodes["anode_count_by_final_current"] == 6
     assert anodes["utilization_factor"] == pytest.approx(0.80)
-    assert anodes["anode_resistance_ohm"] == pytest.approx(0.18759, abs=1e-4)
+    assert anodes["bracelet_exposed_area_m2"] == pytest.approx(0.20351, abs=1e-5)
+    assert anodes["anode_resistance_ohm"] == pytest.approx(0.20948, abs=1e-5)
+    assert anodes["anode_current_output_A"] == pytest.approx(1.1934, abs=1e-4)
     spacing = results["anode_spacing_m"]
     assert spacing["spacing_m"] == pytest.approx(1500.0 / 34.0, abs=1e-3)
     assert spacing["spacing_ok"] is True
@@ -529,6 +532,53 @@ def test_pipeline_f103_spacing_failure_reports_fail() -> None:
     assert results["attenuation_analysis"]["protected_length_m"] == pytest.approx(10780.9, abs=0.5)
     assert results["attenuation_analysis"]["protection_adequate"] is False
     assert results["status"]["result"] == STATUS_FAIL
+
+
+def test_pipeline_f103_bracelet_final_area_is_inner_face_b401_7_9_6() -> None:
+    """Regression: DNV-RP-B401 (2010) Clause 7.9.6 bracelet final exposed area.
+
+    "The final exposed area shall be assumed to be equivalent to the initial
+    area facing the surface to be protected": the inner face pi * D * L, not
+    the outer cylinder pi * (D + 2 t) * L. Article case from the pipeline
+    fixture (D 0.3239 m, t 0.04 m, L 0.2 m) with its own resistivity and
+    driving voltage. Before the fix: A 0.25378 m2, R 0.18759 ohm, I_a 1.3327 A.
+    """
+    cfg = _load("pipeline")
+    pipe = cfg["inputs"]["pipeline"]
+    anode = cfg["inputs"]["anode"]
+    D, t, L = pipe["outer_diameter_m"], anode["thickness_m"], anode["length_m"]
+    assert (D, t, L) == (0.3239, 0.04, 0.2)
+    results = run_cathodic_protection(cfg)["results"]
+    anodes = results["anode_requirements"]
+    # The fixture's environment is empty, so the case runs on the F103 default
+    # seawater resistivity; the driving voltage is the case's own table value.
+    from digitalmodel.cathodic_protection.dnv_rp_f103 import (
+        DEFAULT_SEAWATER_RESISTIVITY_OHM_M,
+    )
+
+    rho = cfg["inputs"]["environment"].get(
+        "seawater_resistivity_ohm_m", DEFAULT_SEAWATER_RESISTIVITY_OHM_M
+    )
+    assert rho == pytest.approx(0.30)
+    dV = anodes["driving_voltage_V"]
+    assert dV == pytest.approx(0.25)
+
+    area = math.pi * D * L
+    assert area == pytest.approx(0.20351, abs=1e-5)
+    assert anodes["bracelet_exposed_area_m2"] == pytest.approx(area, abs=1e-6)
+    outer = math.pi * (D + 2.0 * t) * L
+    assert outer == pytest.approx(0.25378, abs=1e-5)
+    assert anodes["bracelet_exposed_area_m2"] != pytest.approx(outer, abs=1e-3)
+
+    R = 0.315 * rho / math.sqrt(area)
+    assert R == pytest.approx(0.20948, abs=1e-5)
+    assert anodes["anode_resistance_ohm"] == pytest.approx(R, abs=1e-6)
+    assert anodes["anode_current_output_A"] == pytest.approx(dV / R, abs=1e-4)
+    assert anodes["anode_current_output_A"] == pytest.approx(1.1934, abs=1e-4)
+    assert anodes["anode_count_by_final_current"] == 6
+    assert anodes["anode_count_by_mass"] == 34
+    assert anodes["anode_count"] == 34
+    assert results["status"]["governing_case"] == "mass"
 
 
 def test_pipeline_f103_requires_bracelet_dimensions() -> None:
