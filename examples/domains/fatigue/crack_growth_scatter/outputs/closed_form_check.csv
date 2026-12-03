@@ -1,0 +1,5 @@
+row,check,code,closed_form,relative_difference,tolerance,result
+C01,"CF-1 base case life, cycles (paris_law_life against closed form)",3.885255e+08,3.885193e+08,1.596e-05,1.0e-03,PASS
+C02,CF-2 largest relative difference over 50000 Monte Carlo lives,,,3.052e-04,5.0e-03,PASS
+C03,"CF-3 smallest signed difference over the Monte Carlo lives (code minus closed form, relative)",,,2.986e-07,,observation
+C04,"Base case: total life from inspection_interval(), cycles",3.885255e+08,3.885193e+08,1.596e-05,1.0e-03,PASS

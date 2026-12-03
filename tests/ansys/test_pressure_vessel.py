@@ -136,6 +136,42 @@ class TestMAWP:
         )
         assert mawp == pytest.approx(10.03, rel=0.01)
 
+    def test_mawp_with_corroded_radius(self):
+        """Hand check with synthetic inputs and the inherited UG-27(c)(1) inverse.
+
+        The calculate_mawp docstring gives the equation (edition unspecified).
+        Net wall = 25 - 3 = 22 mm. Numerator = 138 × 0.85 × 22 = 2580.6 MPa·mm.
+        The default denominator is 1000 + 0.6 × 22 = 1013.2 mm. Internal loss
+        adds 3 mm to the radius, giving 1016.2 mm and 2.5395 MPa rounded.
+        """
+        inputs = dict(wall_thickness_mm=25.0, inner_radius_mm=1000.0,
+                      allowable_stress_mpa=138.0, joint_efficiency=0.85,
+                      corrosion_allowance_mm=3.0)
+        calc = _calc()
+        default = calc.calculate_mawp(**inputs)
+        assert default == 2.546979865771812  # Exact legacy result.
+
+        corroded = calc.calculate_mawp(**inputs, corroded_radius=True)
+        # Half a unit in the last decimal place of the hand result, in MPa.
+        assert corroded == pytest.approx(2.5395, abs=0.00005)
+        assert corroded < default
+
+    def test_mawp_modes_agree_at_zero_loss(self):
+        calc = _calc()
+        inputs = dict(wall_thickness_mm=25.0, inner_radius_mm=1000.0,
+                      allowable_stress_mpa=138.0, corrosion_allowance_mm=0.0)
+        default = calc.calculate_mawp(**inputs)
+        assert calc.calculate_mawp(**inputs, corroded_radius=True) == default
+
+    @pytest.mark.parametrize("loss_mm", [-3.0, float("nan"), float("inf"), float("-inf")])
+    def test_mawp_rejects_invalid_internal_loss(self, loss_mm):
+        with pytest.raises(ValueError, match="corrosion allowance"):
+            _calc().calculate_mawp(
+                wall_thickness_mm=25.0, inner_radius_mm=1000.0,
+                allowable_stress_mpa=138.0,
+                corrosion_allowance_mm=loss_mm, corroded_radius=True,
+            )
+
     def test_mawp_increases_with_thickness(self):
         mawp1 = _calc().calculate_mawp(
             wall_thickness_mm=30.0, inner_radius_mm=750.0,

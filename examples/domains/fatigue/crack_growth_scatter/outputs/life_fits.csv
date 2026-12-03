@@ -1,0 +1,4 @@
+row,level,probability,sample_years,sample_ci95_low_years,sample_ci95_high_years,lognormal_years,lognormal_vs_sample_pct,weibull_years,weibull_vs_sample_pct,weibull_vs_lognormal_pct
+F01,B50,0.5,75.7170,74.8944,76.5253,73.7379,-2.61,84.3507,11.40,14.39
+F02,B10,0.1,21.1512,20.8260,21.4674,21.9134,3.60,15.1481,-28.38,-30.87
+F03,B1,0.01,7.9245,7.7068,8.1492,8.1486,2.83,1.7791,-77.55,-78.17

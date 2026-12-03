@@ -1,0 +1,13 @@
+heading_deg,elevated_mode,elevated_factor,elevated_punch_factor,elevated_chord_factor,in_water_mode,in_water_factor
+0,Punch-through,0.959,0.959,1.567,Sliding,0.807
+30,Punch-through,1.107,1.107,1.622,Overturning,0.738
+60,Chord yield,1.792,1.918,1.792,Overturning,0.661
+90,Punch-through,1.107,1.107,1.622,Overturning,0.738
+120,Punch-through,0.959,0.959,1.567,Sliding,0.807
+150,Punch-through,1.107,1.107,1.622,Overturning,0.738
+180,Chord yield,1.792,1.918,1.792,Overturning,0.661
+210,Punch-through,1.107,1.107,1.622,Overturning,0.738
+240,Punch-through,0.959,0.959,1.567,Sliding,0.807
+270,Punch-through,1.107,1.107,1.622,Overturning,0.738
+300,Chord yield,1.792,1.918,1.792,Overturning,0.661
+330,Punch-through,1.107,1.107,1.622,Overturning,0.738

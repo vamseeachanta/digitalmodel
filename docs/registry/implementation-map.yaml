@@ -27139,54 +27139,65 @@ families:
   - search: constants_or_keys
     pattern: shields_parameter|scour_depth_m|critical_shear|burial_depth_m
   inventory_scope:
-    revision: 6bce35df678258e116260895c4d230d9fabf661d
+    revision: b3443b6003de0692884a6e36178dcba55edd6b26
     source_paths:
     - src/digitalmodel/geotechnical/cfg_workflows.py
     - src/digitalmodel/geotechnical/scour.py
     method_note: docs/registry/implementation-map-families.md
-    basis: Supplemental curated source inspection; the earlier repository-wide snapshot is retained.
+    basis: Supplemental source inspection at the recorded base revision with working-tree amendments;
+      per-entry digests identify the inspected source bytes. The earlier repository-wide snapshot is retained.
   coverage: partial
   limitations:
-  - The incipient-motion threshold is not a scour-depth predictor. Legacy scour curves and protection coefficients
-    are NOT_EVALUATED; their source attribution and suitability require separate qualification. The configuration
-    route does not establish design acceptance.
+  - The incipient-motion threshold is not a scour-depth predictor. Legacy scour curves and protection
+    coefficients are NOT_EVALUATED; their source attribution and suitability require separate qualification.
+    The configuration route does not establish design acceptance.
   implementations:
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: critical_sediment_motion
-    line: 83
+    line: 121
     kind: function
-    what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not predict
-      scour.
+    what: Converts explicit noncohesive thresholds into shear and friction-velocity thresholds; does not
+      predict scour.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
+    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
     body_sha256: 23615bab66828529b10f25e57b748aaebd525392b2a8071f91601b51dcb10470
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: pipeline_scour_depth
-    line: 218
+    line: 256
     kind: function
     what: Evaluates the existing pipeline equilibrium-scour screen with burial adjustment.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
+    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
     body_sha256: 9428fbcc7de4c1df9c59ebf9065ddd06ae2cf79c091c7d4b4786338765c80aa2
   - path: src/digitalmodel/geotechnical/scour.py
     symbol: monopile_scour_depth
-    line: 282
+    line: 320
     kind: function
     what: Evaluates the existing monopile equilibrium-scour screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
+    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
     body_sha256: f6664d99cbb93559738abcfafd0a61f26ee7991b0aaf38882c460a32586621ae
   - path: src/digitalmodel/geotechnical/scour.py
+    symbol: monopile_scour_depth_hec18
+    line: 357
+    kind: function
+    what: Screens maximum local scour at a single circular pier using HEC-18; marine use is limited to
+      steady-current screening.
+    relation: independent
+    module: geotechnical/scour.py
+    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
+    body_sha256: a0d679251ff184ae8331326472b4ee3fcc7a5659123236957374cd58124b4ff5
+  - path: src/digitalmodel/geotechnical/scour.py
     symbol: rock_armour_thickness
-    line: 318
+    line: 443
     kind: function
     what: Evaluates the existing simplified rock-armour thickness screen.
     relation: independent
     module: geotechnical/scour.py
-    file_sha256: 74caee6b60e625127a22c4d915d632b5df4c7b0163c32d72c1b62daaf1f449c7
+    file_sha256: 55dbd66dad507831524fc87587a90aabe77db23c12e02f455ed0903940278414
     body_sha256: 2fdd2faace4d0846a10a42bbc7f8a8f42b8d50c6557d387bbdf530fb570d5fc4
   - path: src/digitalmodel/geotechnical/cfg_workflows.py
     symbol: ScourWorkflow.router
@@ -27206,10 +27217,10 @@ families:
   - search: constants_or_keys
     matching_files: 1
   reconciliation:
-    matched_definitions: 7
-    unresolved_definitions: 3
-  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish semantic
-    completeness.
+    matched_definitions: 9
+    unresolved_definitions: 4
+  coverage_reason: Only the listed source paths were inspected; name reconciliation does not establish
+    semantic completeness.
 byte_identical_groups:
 - id: file-001
   sha256: 62095d6e678265a526f70da009a8909b60d9e8fed8d790d3e091f7b5f32656f3
@@ -54554,26 +54565,34 @@ rejected_candidates:
     implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/cfg_workflows.py
   symbol: ScourWorkflow
-  line: 176
+  line: 177
   families:
   - scour
   disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
+    from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/scour.py
   symbol: PipelineScourResult
-  line: 27
+  line: 33
   families:
   - scour
   disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
+    from implementation counts pending inspection.
 - path: src/digitalmodel/geotechnical/scour.py
   symbol: MonopileScourResult
-  line: 38
+  line: 49
   families:
   - scour
   disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from
-    implementation counts pending inspection.
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
+    from implementation counts pending inspection.
+- path: src/digitalmodel/geotechnical/scour.py
+  symbol: Hec18ScourResult
+  line: 83
+  families:
+  - scour
+  disposition: needs_review
+  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded
+    from implementation counts pending inspection.
 notes: ['Built by search with git ls-files, grep and ast; no solver was executed.', 'Function and class body digests use ast.dump without location attributes after removal of docstrings; names, defaults and decorators remain part of the digest.', 'A family can include examples, test helpers, model-section builders and explicit delegates; these relations are not independent numerical validation.', 'not_checked is an unresolved defect assessment, including delegates and non-AQWA readers; issue state does not establish whether a code path is affected.', Python table modules without a defining class are script entries; table contents and licensed strength values are not reproduced., Python module table entries use a null symbol with table_name because their defining assignment is not a function or class., Fresh main-signal search hits in prose and single-case input data are not implementations; rejected_candidates records the named or executable candidates retained after syntax inspection.]

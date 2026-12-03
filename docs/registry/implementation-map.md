@@ -10,6 +10,7 @@ The map lists implementations of method families for module knowledge packs. Its
 | 2 | 2026-10-16 | Regeneration and drift diagnostics were added; missing methods, caller relationships and fixture status were corrected. |
 | 3 | 2026-10-16 | Source coordinates and counts were refreshed after source updates; the removed lid fallback, contradictory rejections and visible drift diagnostics were corrected. |
 | 4 | 2026-10-23 | Six supplemental engineering families were added with bounded source lists, member roles and explicit qualification limits. |
+| 5 | 2026-12-02 | The scour lookup and summary counts were refreshed to include the HEC-18 circular-pier calculation. |
 
 Tracked files were enumerated with `git ls-files`. Independent searches used algorithm signals, vocabulary and characteristic constants or keys. Python bodies were checked with `ast`; non-Python tables were checked at their data lines. Binary files, files over one MiB, lock files and generated output folders were excluded as recorded in `searched`.
 
@@ -31,7 +32,7 @@ Tracked files were enumerated with `git ls-files`. Independent searches used alg
 
 The original snapshot has 13 families and 2348 entries; 2228 entries lie outside the first module recorded for each family. Seed verification: 19 confirmed, 1 different, 1 absent and 2 moved. Search found 1959 entries outside the original seed paths.
 
-Six [supplemental engineering families](implementation-map-families.md) add 59 members, bringing the map to 19 families and 2407 entries. Their per-family `inventory_scope` records the source revision and exact files inspected; the original snapshot revision, search counts and groups above are retained. All six additions have partial coverage and explicit engineering limits. Their 27 unresolved name matches are excluded from implementation counts.
+Six [supplemental engineering families](implementation-map-families.md) identify 60 members. The current map contains 19 families and 2402 entries. Their per-family `inventory_scope` records the source revision and exact files inspected, with working-tree amendments identified explicitly in the scour scope's `basis`; the original snapshot revision, search counts and groups above are retained as historical figures. All six additions have partial coverage and explicit engineering limits. Their 28 unresolved name matches are excluded from implementation counts.
 
 | Supplemental family id | Members | Scope |
 | --- | ---: | --- |
@@ -40,7 +41,7 @@ Six [supplemental engineering families](implementation-map-families.md) add 59 m
 | `design-waves` | 5 | Prescribed regular-wave representations and input builders |
 | `sloshing` | 8 | Analytical periods and resonance screening |
 | `geotechnics` | 22 | Foundations, soil-response screens and delegates |
-| `scour` | 5 | Thresholds, scour and protection screens, and configuration routing |
+| `scour` | 6 | Thresholds, scour and protection screens including HEC-18, and configuration routing |
 
 Byte-identical file groups:
 - `file-001`: `scripts/python/digitalmodel/legacy/analyze_marine_excel.py`, `src/digitalmodel/marine_ops/marine_analysis/analysis/excel_analyzer.py`.

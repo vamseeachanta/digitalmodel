@@ -9,6 +9,8 @@ tests skip when the optional extra is not installed.
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import create_autospec
 
 import numpy as np
 import pytest
@@ -25,6 +27,7 @@ from digitalmodel.hydrodynamics.hull_library.curvature_screen import (
     saddle_warning_threshold,
     screen_panel_mesh,
     screen_profile,
+    screen_step,
     screen_trimesh,
 )
 from digitalmodel.hydrodynamics.hull_library.mesh_generator import (
@@ -37,6 +40,99 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import HullType
 needs_hullprod = pytest.mark.skipif(
     not hullprod_available(), reason="optional hullprod extra not installed"
 )
+
+
+@pytest.fixture
+def stub_assessment(monkeypatch):
+    from digitalmodel.hydrodynamics.hull_library import curvature_screen
+
+    result = SimpleNamespace(
+        signature=dict(
+            I_D=4,
+            I_D_plus=4,
+            I_D_minus=0,
+            a_C=dict(flat=0, single=0, elliptic=1, saddle=0),
+        ),
+        metadata={"developability_valid_area_fraction": 1},
+    )
+
+    def install(assess):
+        spy = create_autospec(assess, return_value=result)
+        monkeypatch.setattr(
+            curvature_screen, "require_hullprod", lambda: SimpleNamespace(assess=spy)
+        )
+        return spy
+
+    return install
+
+
+def test_workers_default_and_forwarding(stub_assessment, tmp_path):
+    assess = stub_assessment(lambda path, *, lref, workers=1: None)
+    tri = SimpleNamespace(export=Path.touch, faces=[], vertices=[], metadata={})
+    default = screen_trimesh(tri, lref=2, workdir=tmp_path)
+    explicit = screen_trimesh(tri, lref=2, workdir=tmp_path, workers=None)
+    assert default.signature == explicit.signature
+    screen_trimesh(tri, lref=2, workdir=tmp_path, workers=2)
+    assert [call.kwargs for call in assess.call_args_list] == [
+        {"lref": 2},
+        {"lref": 2},
+        {"lref": 2, "workers": 2},
+    ]
+
+
+def test_old_assess_ignores_workers(stub_assessment, caplog, tmp_path):
+    assess = stub_assessment(lambda path, *, lref: None)
+    tri = SimpleNamespace(export=Path.touch, faces=[], vertices=[], metadata={})
+    result = screen_trimesh(tri, lref=2, workers=2, workdir=tmp_path)
+    assert result.signature.I_D == 4
+    assert assess.call_args.kwargs == {"lref": 2}
+    assert "workers=2" in caplog.text
+
+
+def test_panel_mesh_forwards_workers(stub_assessment, tmp_path):
+    pytest.importorskip("trimesh")
+    assess = stub_assessment(lambda path, *, lref, parallel=1: None)
+    mesh, _ = _wigley_quads(nx=2, nz=2)
+    screen_panel_mesh(mesh, lref=100, workers=3, workdir=tmp_path)
+    assert assess.call_args.kwargs == {"lref": 100, "parallel": 3}
+
+
+def test_step_forwards_workers_and_retains_brep_settings(monkeypatch, stub_assessment):
+    import sys
+    from contextlib import nullcontext
+    from dataclasses import dataclass
+
+    from digitalmodel.hydrodynamics.hull_library import hull_surface_brep
+
+    @dataclass
+    class Config:
+        brep_cache: bool
+        brep_display_mesh: bool
+        parallel_workers: int = 1
+
+    monkeypatch.setitem(
+        sys.modules, "hullprod.types", SimpleNamespace(ProducibilityConfig=Config)
+    )
+    monkeypatch.setattr(hull_surface_brep, "_step_settings", lambda unit: nullcontext())
+    assess = stub_assessment(lambda path, *, lref, config: None)
+    path = Path("example.iges")
+    screen_step(path, lref=2, workers=3)
+    assess.assert_called_once_with(path, lref=2000, config=Config(False, False, 3))
+
+
+@needs_hullprod
+def test_serial_and_two_worker_mesh_signatures_agree(tmp_path, caplog):
+    from importlib.metadata import version
+    from packaging.version import Version
+
+    sphere = pytest.importorskip("trimesh").creation.icosphere(subdivisions=2)
+    serial = screen_trimesh(sphere, lref=2, workdir=tmp_path)
+    parallel = screen_trimesh(sphere, lref=2, workdir=tmp_path, workers=2)
+    assert parallel.signature.as_vector() == pytest.approx(
+        serial.signature.as_vector(), rel=1e-8, abs=1e-12
+    )
+    if Version(version("hullprod")) >= Version("1.1"):
+        assert "workers=2" not in caplog.text
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,2558 @@
+{
+  "source_id": "noaa-ndbc",
+  "station": "42055",
+  "annual_sources": [
+    {
+      "year": 2010,
+      "file": "42055h2010.txt.gz",
+      "sha256": "e29d634b78b1e95fbbd780f4cf6e22270ab79545a72f8654565ee6635859956f",
+      "calendar_hours": 8760,
+      "valid_hours": 5174
+    },
+    {
+      "year": 2011,
+      "file": "42055h2011.txt.gz",
+      "sha256": "cf38806dbb544939b0ec034b7eeb7ba5c2469bbfc495f4f3e75cac7d5ba2ed87",
+      "calendar_hours": 8760,
+      "valid_hours": 8424
+    },
+    {
+      "year": 2012,
+      "file": "42055h2012.txt.gz",
+      "sha256": "eb65b389505f0759c903e06c47cce01db825535f5cff0ae35464448837ea0de5",
+      "calendar_hours": 8784,
+      "valid_hours": 8350
+    },
+    {
+      "year": 2013,
+      "file": "42055h2013.txt.gz",
+      "sha256": "70fa18c5ce470ca7807f9f8b4826e2d042d848240112b6b17d1d0ce64cea672d",
+      "calendar_hours": 8760,
+      "valid_hours": 7363
+    },
+    {
+      "year": 2014,
+      "file": "42055h2014.txt.gz",
+      "sha256": "62a934f1c7f06d954c7e6a6cb00d8a01927886e33c7aca2e6c8985f24743a55d",
+      "calendar_hours": 8760,
+      "valid_hours": 8305
+    },
+    {
+      "year": 2015,
+      "file": "42055h2015.txt.gz",
+      "sha256": "d69da4cf1af06578ab884baeb7a665c43f4a1bce516c042fa78c77ab54ca87c3",
+      "calendar_hours": 8760,
+      "valid_hours": 8739
+    },
+    {
+      "year": 2016,
+      "file": "42055h2016.txt.gz",
+      "sha256": "00ef5c9fe7bc8203ec073327c9b85aeb4c9bb76971f97aeec87d613c9caf74a9",
+      "calendar_hours": 8784,
+      "valid_hours": 8745
+    },
+    {
+      "year": 2017,
+      "file": "42055h2017.txt.gz",
+      "sha256": "6b8d27323a34e2c23e76aaf4da8ea84d1d95c3976544983331e82c3e415fe841",
+      "calendar_hours": 8760,
+      "valid_hours": 8691
+    },
+    {
+      "year": 2018,
+      "file": "42055h2018.txt.gz",
+      "sha256": "b5fd5c51d2e85c48e88481c621a165cfe57f19c2a381c55617599adfee9a53a7",
+      "calendar_hours": 8760,
+      "valid_hours": 8697
+    },
+    {
+      "year": 2019,
+      "file": "42055h2019.txt.gz",
+      "sha256": "79d1180269ed57c44bd5600f7a45a150585d84b2eb846f3122b4db88c726c79e",
+      "calendar_hours": 8760,
+      "valid_hours": 8636
+    },
+    {
+      "year": 2020,
+      "file": "42055h2020.txt.gz",
+      "sha256": "39d63883b6c2b67286ab3c3081757c1aae07dd1ef33719d5a29cb24251299395",
+      "calendar_hours": 8784,
+      "valid_hours": 8602
+    },
+    {
+      "year": 2021,
+      "file": "42055h2021.txt.gz",
+      "sha256": "0d6bd9715f7d5ef524d8e68a7ee4ad26740c130d0649580ea85754fa82a3f60d",
+      "calendar_hours": 8760,
+      "valid_hours": 8579
+    },
+    {
+      "year": 2022,
+      "file": "42055h2022.txt.gz",
+      "sha256": "b2490c57a75c3e3f98ccee4c17c3de9998806534aa8e2ab4a2e7c5299389bd59",
+      "calendar_hours": 8760,
+      "valid_hours": 8655
+    },
+    {
+      "year": 2023,
+      "file": "42055h2023.txt.gz",
+      "sha256": "698b435ed2344674b22b6aaffc45973df51a0097a63ce8c3f2783371720594b6",
+      "calendar_hours": 8760,
+      "valid_hours": 8716
+    },
+    {
+      "year": 2024,
+      "file": "42055h2024.txt.gz",
+      "sha256": "b135614f3620eef42a6bcca317b6c84433abee6e0d2bc4d2b84d53ebe529d760",
+      "calendar_hours": 8784,
+      "valid_hours": 8772
+    },
+    {
+      "year": 2025,
+      "file": "42055h2025.txt.gz",
+      "sha256": "7d6a15144cc32d631face85f3368ad82f1d86e49d593fcbb642dda23d3077241",
+      "calendar_hours": 8760,
+      "valid_hours": 8748
+    }
+  ],
+  "assumptions": {
+    "basis": "ASSUMED",
+    "activities": [
+      {
+        "name": "transit",
+        "hours": 18,
+        "hs_limit_m": 2.5,
+        "interruptible": false
+      },
+      {
+        "name": "lift",
+        "hours": 12,
+        "hs_limit_m": 1.5,
+        "interruptible": false
+      },
+      {
+        "name": "set down",
+        "hours": 6,
+        "hs_limit_m": 1.0,
+        "interruptible": false
+      },
+      {
+        "name": "hook up",
+        "hours": 24,
+        "hs_limit_m": 2.0,
+        "interruptible": true
+      }
+    ],
+    "start_grid": "Daily at 00:00 UTC, equal weight per calendar date",
+    "hourly_hs": "Maximum of valid WVHT reports within each UTC clock hour",
+    "workable": "Strictly below the limit; missing hours unavailable",
+    "handover_hours": 0,
+    "additional_contingency_hours": 0,
+    "sensitivity_percent": [
+      -5,
+      -1,
+      1,
+      5
+    ],
+    "window_sensitivity": "Vary one continuous activity duration at a time; round up to whole hours"
+  },
+  "productive_hours": 60,
+  "start_month": {
+    "1": {
+      "attempted": 496,
+      "completed": 496,
+      "p50_days": 3.5416666666666665,
+      "p80_days": 11.083333333333334,
+      "p90_days": 17.895833333333332,
+      "mean_days": 13.08114919354839,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 77.67137096774194,
+          "lift": 49.672379032258064,
+          "set down": 22.589045698924732,
+          "hook up": 68.3719758064516
+        },
+        "estimated_wait_days": 2.041521053876949
+      },
+      "mean_minus_simple_days": 11.039628139671441,
+      "p80_minus_simple_days": 9.041812279456385
+    },
+    "2": {
+      "attempted": 452,
+      "completed": 452,
+      "p50_days": 4.0,
+      "p80_days": 11.150000000000004,
+      "p90_days": 33.900000000000034,
+      "mean_days": 12.544339970501474,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 82.65117994100297,
+          "lift": 59.32890855457227,
+          "set down": 23.46976401179941,
+          "hook up": 75.63606194690266
+        },
+        "estimated_wait_days": 1.6375085118561872
+      },
+      "mean_minus_simple_days": 10.906831458645286,
+      "p80_minus_simple_days": 9.512491488143816
+    },
+    "3": {
+      "attempted": 496,
+      "completed": 496,
+      "p50_days": 4.3125,
+      "p80_days": 14.041666666666666,
+      "p90_days": 24.208333333333336,
+      "mean_days": 10.832241263440858,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 82.56888440860216,
+          "lift": 53.654233870967744,
+          "set down": 21.99260752688172,
+          "hook up": 75.06720430107526
+        },
+        "estimated_wait_days": 1.809110660107267
+      },
+      "mean_minus_simple_days": 9.023130603333591,
+      "p80_minus_simple_days": 12.232556006559399
+    },
+    "4": {
+      "attempted": 480,
+      "completed": 480,
+      "p50_days": 3.6875,
+      "p80_days": 11.75,
+      "p90_days": 20.39583333333334,
+      "mean_days": 7.970225694444446,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 87.7170138888889,
+          "lift": 58.31597222222222,
+          "set down": 22.039930555555557,
+          "hook up": 79.453125
+        },
+        "estimated_wait_days": 1.6053288822411342
+      },
+      "mean_minus_simple_days": 6.364896812203312,
+      "p80_minus_simple_days": 10.144671117758866
+    },
+    "5": {
+      "attempted": 496,
+      "completed": 496,
+      "p50_days": 2.520833333333333,
+      "p80_days": 7.875,
+      "p90_days": 12.604166666666666,
+      "mean_days": 4.540994623655914,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 91.32224462365592,
+          "lift": 65.9274193548387,
+          "set down": 29.964717741935484,
+          "hook up": 87.37399193548386
+        },
+        "estimated_wait_days": 1.058497264677923
+      },
+      "mean_minus_simple_days": 3.482497358977991,
+      "p80_minus_simple_days": 6.816502735322077
+    },
+    "6": {
+      "attempted": 480,
+      "completed": 480,
+      "p50_days": 0.9166666666666666,
+      "p80_days": 4.89166666666667,
+      "p90_days": 7.7125,
+      "mean_days": 2.733506944444444,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 95.95486111111111,
+          "lift": 78.45486111111111,
+          "set down": 44.270833333333336,
+          "hook up": 92.86458333333333
+        },
+        "estimated_wait_days": 0.5604693274888249
+      },
+      "mean_minus_simple_days": 2.1730376169556194,
+      "p80_minus_simple_days": 4.331197339177845
+    },
+    "7": {
+      "attempted": 496,
+      "completed": 496,
+      "p50_days": 0.125,
+      "p80_days": 1.625,
+      "p90_days": 2.729166666666667,
+      "mean_days": 0.9271673387096774,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 97.81586021505376,
+          "lift": 91.62466397849462,
+          "set down": 64.66733870967742,
+          "hook up": 96.53897849462365
+        },
+        "estimated_wait_days": 0.2348963630782833
+      },
+      "mean_minus_simple_days": 0.6922709756313941,
+      "p80_minus_simple_days": 1.3901036369217168
+    },
+    "8": {
+      "attempted": 496,
+      "completed": 496,
+      "p50_days": 0.041666666666666664,
+      "p80_days": 1.625,
+      "p90_days": 2.8958333333333335,
+      "mean_days": 0.9090221774193549,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 95.48891129032258,
+          "lift": 91.49025537634408,
+          "set down": 72.21942204301075,
+          "hook up": 94.74966397849462
+        },
+        "estimated_wait_days": 0.2335177834138643
+      },
+      "mean_minus_simple_days": 0.6755043940054906,
+      "p80_minus_simple_days": 1.3914822165861356
+    },
+    "9": {
+      "attempted": 480,
+      "completed": 480,
+      "p50_days": 0.08333333333333333,
+      "p80_days": 2.125,
+      "p90_days": 3.6875000000000044,
+      "mean_days": 1.2625868055555558,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 96.74479166666667,
+          "lift": 87.41319444444444,
+          "set down": 68.28125,
+          "hook up": 94.07118055555556
+        },
+        "estimated_wait_days": 0.27638910491383767
+      },
+      "mean_minus_simple_days": 0.9861977006417182,
+      "p80_minus_simple_days": 1.8486108950861624
+    },
+    "10": {
+      "attempted": 496,
+      "completed": 496,
+      "p50_days": 1.3333333333333333,
+      "p80_days": 4.875,
+      "p90_days": 7.104166666666666,
+      "mean_days": 2.5894657258064515,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 91.02822580645162,
+          "lift": 71.55577956989248,
+          "set down": 44.77486559139785,
+          "hook up": 84.87903225806451
+        },
+        "estimated_wait_days": 0.7591720787207389
+      },
+      "mean_minus_simple_days": 1.8302936470857127,
+      "p80_minus_simple_days": 4.115827921279261
+    },
+    "11": {
+      "attempted": 480,
+      "completed": 480,
+      "p50_days": 2.0416666666666665,
+      "p80_days": 5.5,
+      "p90_days": 8.462500000000002,
+      "mean_days": 3.245746527777778,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 88.03819444444444,
+          "lift": 64.75694444444443,
+          "set down": 32.369791666666664,
+          "hook up": 80.23437500000001
+        },
+        "estimated_wait_days": 1.1426945484162856
+      },
+      "mean_minus_simple_days": 2.103051979361492,
+      "p80_minus_simple_days": 4.357305451583715
+    },
+    "12": {
+      "attempted": 496,
+      "completed": 491,
+      "p50_days": 2.0416666666666665,
+      "p80_days": 5.416666666666667,
+      "p90_days": 9.791666666666666,
+      "mean_days": 4.366853360488799,
+      "simple": {
+        "percent_calendar_hours_below": {
+          "transit": 87.0295698924731,
+          "lift": 64.82694892473117,
+          "set down": 31.955645161290324,
+          "hook up": 79.61189516129032
+        },
+        "estimated_wait_days": 1.1714883249615475
+      },
+      "mean_minus_simple_days": 3.195365035527251,
+      "p80_minus_simple_days": 4.245178341705119
+    }
+  },
+  "best_p80_months": [
+    7,
+    8
+  ],
+  "worst_p80_months": [
+    3
+  ],
+  "pooled": {
+    "attempted": 5844,
+    "completed": 5839,
+    "mean_wait_days": 5.381821944396871,
+    "p80_days": 6.208333333333333,
+    "simple": {
+      "percent_calendar_hours_below": {
+        "transit": 89.52558179329226,
+        "lift": 69.80307437827972,
+        "set down": 39.986168149669176,
+        "hook up": 84.1062057951175
+      },
+      "estimated_wait_days": 0.8682393056159766
+    },
+    "mean_minus_simple_days": 4.513582638780894
+  },
+  "pareto": [
+    {
+      "activity": "transit",
+      "wait_hours": 366748,
+      "share_pct": 48.628257978458926
+    },
+    {
+      "activity": "set down",
+      "wait_hours": 268756,
+      "share_pct": 35.63519392405332
+    },
+    {
+      "activity": "lift",
+      "wait_hours": 99669,
+      "share_pct": 13.215422700205652
+    },
+    {
+      "activity": "hook up",
+      "wait_hours": 19014,
+      "share_pct": 2.5211253972821064
+    }
+  ],
+  "without_2010_starts": {
+    "start_month": {
+      "1": {
+        "attempted": 465,
+        "completed": 465,
+        "p50_days": 3.125,
+        "p80_days": 8.841666666666669,
+        "p90_days": 13.208333333333334,
+        "mean_days": 5.039336917562725
+      },
+      "2": {
+        "attempted": 424,
+        "completed": 424,
+        "p50_days": 3.5625,
+        "p80_days": 8.375,
+        "p90_days": 15.466666666666663,
+        "mean_days": 6.491057389937106
+      },
+      "3": {
+        "attempted": 465,
+        "completed": 465,
+        "p50_days": 3.8333333333333335,
+        "p80_days": 11.450000000000006,
+        "p90_days": 17.33333333333334,
+        "mean_days": 6.573835125448029
+      },
+      "4": {
+        "attempted": 450,
+        "completed": 450,
+        "p50_days": 3.2916666666666665,
+        "p80_days": 9.458333333333334,
+        "p90_days": 14.458333333333334,
+        "mean_days": 5.554351851851851
+      },
+      "5": {
+        "attempted": 465,
+        "completed": 465,
+        "p50_days": 2.25,
+        "p80_days": 6.8833333333333355,
+        "p90_days": 10.375000000000009,
+        "mean_days": 3.9264336917562725
+      },
+      "6": {
+        "attempted": 450,
+        "completed": 450,
+        "p50_days": 1.0208333333333335,
+        "p80_days": 4.966666666666669,
+        "p90_days": 7.975000000000003,
+        "mean_days": 2.796666666666667
+      },
+      "7": {
+        "attempted": 465,
+        "completed": 465,
+        "p50_days": 0.08333333333333333,
+        "p80_days": 1.5916666666666686,
+        "p90_days": 2.7333333333333343,
+        "mean_days": 0.9230286738351255
+      },
+      "8": {
+        "attempted": 465,
+        "completed": 465,
+        "p50_days": 0.041666666666666664,
+        "p80_days": 1.6666666666666667,
+        "p90_days": 3.025000000000001,
+        "mean_days": 0.9406810035842295
+      },
+      "9": {
+        "attempted": 450,
+        "completed": 450,
+        "p50_days": 0.041666666666666664,
+        "p80_days": 1.925000000000002,
+        "p90_days": 3.6291666666666678,
+        "mean_days": 1.2358333333333333
+      },
+      "10": {
+        "attempted": 465,
+        "completed": 465,
+        "p50_days": 1.375,
+        "p80_days": 5.091666666666669,
+        "p90_days": 7.341666666666669,
+        "mean_days": 2.696236559139785
+      },
+      "11": {
+        "attempted": 450,
+        "completed": 450,
+        "p50_days": 2.0416666666666665,
+        "p80_days": 5.458333333333333,
+        "p90_days": 8.304166666666669,
+        "mean_days": 3.2255555555555557
+      },
+      "12": {
+        "attempted": 465,
+        "completed": 460,
+        "p50_days": 2.0416666666666665,
+        "p80_days": 5.4250000000000025,
+        "p90_days": 12.100000000000023,
+        "mean_days": 4.472373188405797
+      }
+    },
+    "pareto": [
+      {
+        "activity": "set down",
+        "wait_hours": 262513,
+        "share_pct": 54.906057772953254
+      },
+      {
+        "activity": "transit",
+        "wait_hours": 99013,
+        "share_pct": 20.70912106552217
+      },
+      {
+        "activity": "lift",
+        "wait_hours": 97881,
+        "share_pct": 20.472356953272552
+      },
+      {
+        "activity": "hook up",
+        "wait_hours": 18706,
+        "share_pct": 3.912464208252024
+      }
+    ],
+    "mean_wait_days": 3.6392720131530876,
+    "simple": {
+      "percent_calendar_hours_below": {
+        "transit": 91.73130741619516,
+        "lift": 71.32080063271887,
+        "set down": 40.707702135426175,
+        "hook up": 86.14786761574497
+      },
+      "estimated_wait_days": 0.7935922477734046
+    },
+    "mean_minus_simple_days": 2.845679765379683
+  },
+  "sensitivity": [
+    {
+      "activity": "transit",
+      "field": "hs_limit_m",
+      "change_pct": -5,
+      "effective_value": 2.375,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.458333333333333,
+          "completed": 491,
+          "delta_days": 0.041666666666666075
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hs_limit_m",
+      "change_pct": -1,
+      "effective_value": 2.475,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hs_limit_m",
+      "change_pct": 1,
+      "effective_value": 2.525,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hs_limit_m",
+      "change_pct": 5,
+      "effective_value": 2.625,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hours",
+      "change_pct": -5,
+      "effective_value": 18,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hours",
+      "change_pct": -1,
+      "effective_value": 18,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hours",
+      "change_pct": 1,
+      "effective_value": 19,
+      "completed": 5839,
+      "p80_days": 6.308333333333356,
+      "delta_p80_days": 0.10000000000002274,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.041666666666666,
+          "completed": 496,
+          "delta_days": -0.04166666666666785
+        },
+        "2": {
+          "p80_days": 11.233333333333334,
+          "completed": 452,
+          "delta_days": 0.08333333333333037
+        },
+        "3": {
+          "p80_days": 14.0,
+          "completed": 496,
+          "delta_days": -0.041666666666666075
+        },
+        "4": {
+          "p80_days": 11.708333333333334,
+          "completed": 480,
+          "delta_days": -0.041666666666666075
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 5.14166666666667,
+          "completed": 480,
+          "delta_days": 0.25
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.7083333333333333,
+          "completed": 496,
+          "delta_days": 0.08333333333333326
+        },
+        "9": {
+          "p80_days": 2.0833333333333335,
+          "completed": 480,
+          "delta_days": -0.04166666666666652
+        },
+        "10": {
+          "p80_days": 5.041666666666667,
+          "completed": 496,
+          "delta_days": 0.16666666666666696
+        },
+        "11": {
+          "p80_days": 5.633333333333344,
+          "completed": 480,
+          "delta_days": 0.1333333333333444
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "transit",
+      "field": "hours",
+      "change_pct": 5,
+      "effective_value": 19,
+      "completed": 5839,
+      "p80_days": 6.308333333333356,
+      "delta_p80_days": 0.10000000000002274,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.041666666666666,
+          "completed": 496,
+          "delta_days": -0.04166666666666785
+        },
+        "2": {
+          "p80_days": 11.233333333333334,
+          "completed": 452,
+          "delta_days": 0.08333333333333037
+        },
+        "3": {
+          "p80_days": 14.0,
+          "completed": 496,
+          "delta_days": -0.041666666666666075
+        },
+        "4": {
+          "p80_days": 11.708333333333334,
+          "completed": 480,
+          "delta_days": -0.041666666666666075
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 5.14166666666667,
+          "completed": 480,
+          "delta_days": 0.25
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.7083333333333333,
+          "completed": 496,
+          "delta_days": 0.08333333333333326
+        },
+        "9": {
+          "p80_days": 2.0833333333333335,
+          "completed": 480,
+          "delta_days": -0.04166666666666652
+        },
+        "10": {
+          "p80_days": 5.041666666666667,
+          "completed": 496,
+          "delta_days": 0.16666666666666696
+        },
+        "11": {
+          "p80_days": 5.633333333333344,
+          "completed": 480,
+          "delta_days": 0.1333333333333444
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hs_limit_m",
+      "change_pct": -5,
+      "effective_value": 1.425,
+      "completed": 5839,
+      "p80_days": 6.291666666666667,
+      "delta_p80_days": 0.08333333333333393,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.916666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666696
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.133333333333335,
+          "completed": 480,
+          "delta_days": 0.00833333333333508
+        },
+        "10": {
+          "p80_days": 4.916666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666696
+        },
+        "11": {
+          "p80_days": 5.5500000000000025,
+          "completed": 480,
+          "delta_days": 0.05000000000000249
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hs_limit_m",
+      "change_pct": -1,
+      "effective_value": 1.485,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.916666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666696
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hs_limit_m",
+      "change_pct": 1,
+      "effective_value": 1.515,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hs_limit_m",
+      "change_pct": 5,
+      "effective_value": 1.575,
+      "completed": 5839,
+      "p80_days": 6.166666666666667,
+      "delta_p80_days": -0.041666666666666075,
+      "by_start_month": {
+        "1": {
+          "p80_days": 10.625,
+          "completed": 496,
+          "delta_days": -0.4583333333333339
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.616666666666674,
+          "completed": 480,
+          "delta_days": -0.13333333333332575
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.76666666666667,
+          "completed": 480,
+          "delta_days": -0.125
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hours",
+      "change_pct": -5,
+      "effective_value": 12,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hours",
+      "change_pct": -1,
+      "effective_value": 12,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hours",
+      "change_pct": 1,
+      "effective_value": 13,
+      "completed": 5839,
+      "p80_days": 6.333333333333333,
+      "delta_p80_days": 0.125,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.041666666666666,
+          "completed": 496,
+          "delta_days": -0.04166666666666785
+        },
+        "2": {
+          "p80_days": 11.233333333333334,
+          "completed": 452,
+          "delta_days": 0.08333333333333037
+        },
+        "3": {
+          "p80_days": 14.0,
+          "completed": 496,
+          "delta_days": -0.041666666666666075
+        },
+        "4": {
+          "p80_days": 12.441666666666672,
+          "completed": 480,
+          "delta_days": 0.6916666666666718
+        },
+        "5": {
+          "p80_days": 7.833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666696
+        },
+        "6": {
+          "p80_days": 5.1750000000000025,
+          "completed": 480,
+          "delta_days": 0.2833333333333323
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 5.041666666666667,
+          "completed": 496,
+          "delta_days": 0.16666666666666696
+        },
+        "11": {
+          "p80_days": 5.633333333333344,
+          "completed": 480,
+          "delta_days": 0.1333333333333444
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "lift",
+      "field": "hours",
+      "change_pct": 5,
+      "effective_value": 13,
+      "completed": 5839,
+      "p80_days": 6.333333333333333,
+      "delta_p80_days": 0.125,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.041666666666666,
+          "completed": 496,
+          "delta_days": -0.04166666666666785
+        },
+        "2": {
+          "p80_days": 11.233333333333334,
+          "completed": 452,
+          "delta_days": 0.08333333333333037
+        },
+        "3": {
+          "p80_days": 14.0,
+          "completed": 496,
+          "delta_days": -0.041666666666666075
+        },
+        "4": {
+          "p80_days": 12.441666666666672,
+          "completed": 480,
+          "delta_days": 0.6916666666666718
+        },
+        "5": {
+          "p80_days": 7.833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666696
+        },
+        "6": {
+          "p80_days": 5.1750000000000025,
+          "completed": 480,
+          "delta_days": 0.2833333333333323
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 5.041666666666667,
+          "completed": 496,
+          "delta_days": 0.16666666666666696
+        },
+        "11": {
+          "p80_days": 5.633333333333344,
+          "completed": 480,
+          "delta_days": 0.1333333333333444
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hs_limit_m",
+      "change_pct": -5,
+      "effective_value": 0.95,
+      "completed": 5839,
+      "p80_days": 7.291666666666667,
+      "delta_p80_days": 1.083333333333334,
+      "by_start_month": {
+        "1": {
+          "p80_days": 12.666666666666666,
+          "completed": 496,
+          "delta_days": 1.5833333333333321
+        },
+        "2": {
+          "p80_days": 12.958333333333334,
+          "completed": 452,
+          "delta_days": 1.80833333333333
+        },
+        "3": {
+          "p80_days": 16.0,
+          "completed": 496,
+          "delta_days": 1.958333333333334
+        },
+        "4": {
+          "p80_days": 12.3,
+          "completed": 480,
+          "delta_days": 0.5500000000000007
+        },
+        "5": {
+          "p80_days": 9.125,
+          "completed": 496,
+          "delta_days": 1.25
+        },
+        "6": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.6083333333333298
+        },
+        "7": {
+          "p80_days": 1.8333333333333333,
+          "completed": 496,
+          "delta_days": 0.20833333333333326
+        },
+        "8": {
+          "p80_days": 1.8333333333333333,
+          "completed": 496,
+          "delta_days": 0.20833333333333326
+        },
+        "9": {
+          "p80_days": 2.5500000000000016,
+          "completed": 480,
+          "delta_days": 0.4250000000000016
+        },
+        "10": {
+          "p80_days": 5.875,
+          "completed": 496,
+          "delta_days": 1.0
+        },
+        "11": {
+          "p80_days": 6.333333333333333,
+          "completed": 480,
+          "delta_days": 0.833333333333333
+        },
+        "12": {
+          "p80_days": 7.041666666666667,
+          "completed": 491,
+          "delta_days": 1.625
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hs_limit_m",
+      "change_pct": -1,
+      "effective_value": 0.99,
+      "completed": 5839,
+      "p80_days": 6.416666666666667,
+      "delta_p80_days": 0.20833333333333393,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.275,
+          "completed": 452,
+          "delta_days": 0.12499999999999645
+        },
+        "3": {
+          "p80_days": 15.208333333333334,
+          "completed": 496,
+          "delta_days": 1.1666666666666679
+        },
+        "4": {
+          "p80_days": 11.85833333333334,
+          "completed": 480,
+          "delta_days": 0.10833333333333961
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 5.058333333333337,
+          "completed": 480,
+          "delta_days": 0.16666666666666696
+        },
+        "7": {
+          "p80_days": 1.6666666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666674
+        },
+        "8": {
+          "p80_days": 1.6666666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666674
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.958333333333333,
+          "completed": 496,
+          "delta_days": 0.08333333333333304
+        },
+        "11": {
+          "p80_days": 5.650000000000006,
+          "completed": 480,
+          "delta_days": 0.15000000000000568
+        },
+        "12": {
+          "p80_days": 6.0,
+          "completed": 491,
+          "delta_days": 0.583333333333333
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hs_limit_m",
+      "change_pct": 1,
+      "effective_value": 1.01,
+      "completed": 5839,
+      "p80_days": 6.041666666666667,
+      "delta_p80_days": -0.16666666666666607,
+      "by_start_month": {
+        "1": {
+          "p80_days": 10.833333333333334,
+          "completed": 496,
+          "delta_days": -0.25
+        },
+        "2": {
+          "p80_days": 9.708333333333336,
+          "completed": 452,
+          "delta_days": -1.4416666666666682
+        },
+        "3": {
+          "p80_days": 14.0,
+          "completed": 496,
+          "delta_days": -0.041666666666666075
+        },
+        "4": {
+          "p80_days": 10.75,
+          "completed": 480,
+          "delta_days": -1.0
+        },
+        "5": {
+          "p80_days": 7.833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666696
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.5833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666674
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.0500000000000016,
+          "completed": 480,
+          "delta_days": -0.0749999999999984
+        },
+        "10": {
+          "p80_days": 4.833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666696
+        },
+        "11": {
+          "p80_days": 5.3833333333333355,
+          "completed": 480,
+          "delta_days": -0.11666666666666448
+        },
+        "12": {
+          "p80_days": 5.333333333333333,
+          "completed": 491,
+          "delta_days": -0.08333333333333393
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hs_limit_m",
+      "change_pct": 5,
+      "effective_value": 1.05,
+      "completed": 5839,
+      "p80_days": 5.458333333333333,
+      "delta_p80_days": -0.75,
+      "by_start_month": {
+        "1": {
+          "p80_days": 9.833333333333334,
+          "completed": 496,
+          "delta_days": -1.25
+        },
+        "2": {
+          "p80_days": 8.0,
+          "completed": 452,
+          "delta_days": -3.150000000000004
+        },
+        "3": {
+          "p80_days": 10.958333333333334,
+          "completed": 496,
+          "delta_days": -3.083333333333332
+        },
+        "4": {
+          "p80_days": 10.466666666666669,
+          "completed": 480,
+          "delta_days": -1.2833333333333314
+        },
+        "5": {
+          "p80_days": 6.75,
+          "completed": 496,
+          "delta_days": -1.125
+        },
+        "6": {
+          "p80_days": 4.51666666666667,
+          "completed": 480,
+          "delta_days": -0.375
+        },
+        "7": {
+          "p80_days": 1.4583333333333333,
+          "completed": 496,
+          "delta_days": -0.16666666666666674
+        },
+        "8": {
+          "p80_days": 1.4583333333333333,
+          "completed": 496,
+          "delta_days": -0.16666666666666674
+        },
+        "9": {
+          "p80_days": 1.9333333333333371,
+          "completed": 480,
+          "delta_days": -0.19166666666666288
+        },
+        "10": {
+          "p80_days": 4.291666666666667,
+          "completed": 496,
+          "delta_days": -0.583333333333333
+        },
+        "11": {
+          "p80_days": 5.225000000000003,
+          "completed": 480,
+          "delta_days": -0.2749999999999968
+        },
+        "12": {
+          "p80_days": 5.083333333333333,
+          "completed": 491,
+          "delta_days": -0.3333333333333339
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hours",
+      "change_pct": -5,
+      "effective_value": 6,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hours",
+      "change_pct": -1,
+      "effective_value": 6,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hours",
+      "change_pct": 1,
+      "effective_value": 7,
+      "completed": 5839,
+      "p80_days": 6.625,
+      "delta_p80_days": 0.41666666666666696,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.208333333333334,
+          "completed": 496,
+          "delta_days": 0.125
+        },
+        "2": {
+          "p80_days": 12.375,
+          "completed": 452,
+          "delta_days": 1.224999999999996
+        },
+        "3": {
+          "p80_days": 15.25,
+          "completed": 496,
+          "delta_days": 1.208333333333334
+        },
+        "4": {
+          "p80_days": 11.933333333333357,
+          "completed": 480,
+          "delta_days": 0.18333333333335666
+        },
+        "5": {
+          "p80_days": 8.583333333333334,
+          "completed": 496,
+          "delta_days": 0.7083333333333339
+        },
+        "6": {
+          "p80_days": 5.5500000000000025,
+          "completed": 480,
+          "delta_days": 0.6583333333333323
+        },
+        "7": {
+          "p80_days": 1.6666666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666674
+        },
+        "8": {
+          "p80_days": 1.7916666666666667,
+          "completed": 496,
+          "delta_days": 0.16666666666666674
+        },
+        "9": {
+          "p80_days": 2.133333333333335,
+          "completed": 480,
+          "delta_days": 0.00833333333333508
+        },
+        "10": {
+          "p80_days": 5.625,
+          "completed": 496,
+          "delta_days": 0.75
+        },
+        "11": {
+          "p80_days": 5.916666666666667,
+          "completed": 480,
+          "delta_days": 0.41666666666666696
+        },
+        "12": {
+          "p80_days": 5.833333333333333,
+          "completed": 491,
+          "delta_days": 0.4166666666666661
+        }
+      }
+    },
+    {
+      "activity": "set down",
+      "field": "hours",
+      "change_pct": 5,
+      "effective_value": 7,
+      "completed": 5839,
+      "p80_days": 6.625,
+      "delta_p80_days": 0.41666666666666696,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.208333333333334,
+          "completed": 496,
+          "delta_days": 0.125
+        },
+        "2": {
+          "p80_days": 12.375,
+          "completed": 452,
+          "delta_days": 1.224999999999996
+        },
+        "3": {
+          "p80_days": 15.25,
+          "completed": 496,
+          "delta_days": 1.208333333333334
+        },
+        "4": {
+          "p80_days": 11.933333333333357,
+          "completed": 480,
+          "delta_days": 0.18333333333335666
+        },
+        "5": {
+          "p80_days": 8.583333333333334,
+          "completed": 496,
+          "delta_days": 0.7083333333333339
+        },
+        "6": {
+          "p80_days": 5.5500000000000025,
+          "completed": 480,
+          "delta_days": 0.6583333333333323
+        },
+        "7": {
+          "p80_days": 1.6666666666666667,
+          "completed": 496,
+          "delta_days": 0.04166666666666674
+        },
+        "8": {
+          "p80_days": 1.7916666666666667,
+          "completed": 496,
+          "delta_days": 0.16666666666666674
+        },
+        "9": {
+          "p80_days": 2.133333333333335,
+          "completed": 480,
+          "delta_days": 0.00833333333333508
+        },
+        "10": {
+          "p80_days": 5.625,
+          "completed": 496,
+          "delta_days": 0.75
+        },
+        "11": {
+          "p80_days": 5.916666666666667,
+          "completed": 480,
+          "delta_days": 0.41666666666666696
+        },
+        "12": {
+          "p80_days": 5.833333333333333,
+          "completed": 491,
+          "delta_days": 0.4166666666666661
+        }
+      }
+    },
+    {
+      "activity": "hook up",
+      "field": "hs_limit_m",
+      "change_pct": -5,
+      "effective_value": 1.9,
+      "completed": 5839,
+      "p80_days": 6.25,
+      "delta_p80_days": 0.04166666666666696,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.083333333333334,
+          "completed": 496,
+          "delta_days": 0.04166666666666785
+        },
+        "4": {
+          "p80_days": 11.758333333333335,
+          "completed": 480,
+          "delta_days": 0.008333333333334636
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.958333333333333,
+          "completed": 496,
+          "delta_days": 0.08333333333333304
+        },
+        "11": {
+          "p80_days": 5.6333333333333355,
+          "completed": 480,
+          "delta_days": 0.13333333333333552
+        },
+        "12": {
+          "p80_days": 5.541666666666667,
+          "completed": 491,
+          "delta_days": 0.125
+        }
+      }
+    },
+    {
+      "activity": "hook up",
+      "field": "hs_limit_m",
+      "change_pct": -1,
+      "effective_value": 1.98,
+      "completed": 5839,
+      "p80_days": 6.208333333333333,
+      "delta_p80_days": 0.0,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.758333333333335,
+          "completed": 480,
+          "delta_days": 0.008333333333334636
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "11": {
+          "p80_days": 5.591666666666669,
+          "completed": 480,
+          "delta_days": 0.09166666666666856
+        },
+        "12": {
+          "p80_days": 5.458333333333333,
+          "completed": 491,
+          "delta_days": 0.041666666666666075
+        }
+      }
+    },
+    {
+      "activity": "hook up",
+      "field": "hs_limit_m",
+      "change_pct": 1,
+      "effective_value": 2.02,
+      "completed": 5839,
+      "p80_days": 6.183333333333356,
+      "delta_p80_days": -0.024999999999977263,
+      "by_start_month": {
+        "1": {
+          "p80_days": 11.083333333333334,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.75,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.125,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "10": {
+          "p80_days": 4.833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666696
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    },
+    {
+      "activity": "hook up",
+      "field": "hs_limit_m",
+      "change_pct": 5,
+      "effective_value": 2.1,
+      "completed": 5839,
+      "p80_days": 6.166666666666667,
+      "delta_p80_days": -0.041666666666666075,
+      "by_start_month": {
+        "1": {
+          "p80_days": 10.875,
+          "completed": 496,
+          "delta_days": -0.20833333333333393
+        },
+        "2": {
+          "p80_days": 11.150000000000004,
+          "completed": 452,
+          "delta_days": 0.0
+        },
+        "3": {
+          "p80_days": 14.041666666666666,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "4": {
+          "p80_days": 11.683333333333337,
+          "completed": 480,
+          "delta_days": -0.06666666666666288
+        },
+        "5": {
+          "p80_days": 7.875,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "6": {
+          "p80_days": 4.89166666666667,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "7": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "8": {
+          "p80_days": 1.625,
+          "completed": 496,
+          "delta_days": 0.0
+        },
+        "9": {
+          "p80_days": 2.058333333333337,
+          "completed": 480,
+          "delta_days": -0.06666666666666288
+        },
+        "10": {
+          "p80_days": 4.833333333333333,
+          "completed": 496,
+          "delta_days": -0.04166666666666696
+        },
+        "11": {
+          "p80_days": 5.5,
+          "completed": 480,
+          "delta_days": 0.0
+        },
+        "12": {
+          "p80_days": 5.416666666666667,
+          "completed": 491,
+          "delta_days": 0.0
+        }
+      }
+    }
+  ]
+}
