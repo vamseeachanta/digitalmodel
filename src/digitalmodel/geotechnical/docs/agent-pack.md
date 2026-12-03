@@ -14,17 +14,25 @@
 
 ## Current scour qualification
 
-The current scour API replaces the former unqualified depth curves with explicit
-`NOT_EVALUATED` results. The pre-change scour entries in the dated audit tables
-below are historical observations, superseded by this section. No measured scour
-validation is established. See [the screening analysis and worked example](../../../../docs/domains/geotechnical-scour-screening.html).
+The workflow and legacy functions report sediment-motion diagnostics. A separate
+Python function screens maximum local depth for a single circular pier. The dated
+audit tables below describe earlier implementations. Field validation remains
+open. See [the legacy screening analysis](../../../../docs/domains/geotechnical-scour-screening.html).
 
 - `critical_current_velocity` uses FHWA-RD-03-052 (2005), chapter 5, equation 3
   in SI. Grain diameter and water depth affect the threshold; a qualified
   critical Shields parameter is required. `critical_sediment_motion` remains
   a separate USACE stress/shear-velocity conversion.
-- Pipeline and monopile nonzero depths are `None`, with status and missing-basis
-  reasons. Zero-flow results are distinguished from missing calculations.
+- `pipeline_scour_depth` and `monopile_scour_depth` return `NOT_EVALUATED` and
+  `None` depth for nonzero forcing. Zero forcing returns `NO_FLOW` and zero.
+  A current below the motion threshold can still produce local clear-water scour.
+- `monopile_scour_depth_hec18` accepts diameter and upstream depth in m,
+  mean approach speed in m/s, and the observed bed condition. Positive current
+  returns `SCREENING`, with capped and uncapped depths in m. HEC-18 chapter 7
+  covers steady riverine flow in alluvial sand. Marine use under waves and
+  tide is screening only. The printed example gives 9.9 ft before the cap and
+  9.6 ft after it (section 7.10.1, p. 7.28).
+  [Equation, factors and limits](../basis/wikis/fhwa-hif-12-003.md)
 - Armour compares its dimensionless velocity number with a supplied upper limit;
   gravity, limit and nominal layer count have no defaults. A passing comparison
   does not qualify the full protection design.
@@ -38,7 +46,7 @@ validation is established. See [the screening analysis and worked example](../..
 
 ## 1. Purpose and scope
 
-The package computes axial pile resistance in clay and sand, drag-anchor holding, suction-caisson resistance, pipeline and monopile sediment-motion screening and supplied-limit armour comparison (depth NOT_EVALUATED), shallow-foundation bearing/sliding resistance and liquefaction-triggering screening. [src/digitalmodel/geotechnical/piles.py:L107-L302] [src/digitalmodel/geotechnical/anchors.py:L61-L163] [src/digitalmodel/geotechnical/scour.py] [src/digitalmodel/geotechnical/mudmat.py:L96-L226] [src/digitalmodel/geotechnical/liquefaction.py:L101-L156]
+The package computes axial pile resistance in clay and sand, drag-anchor holding, suction-caisson resistance, pipeline and monopile sediment-motion screening and supplied-limit armour comparison plus an opt-in HEC-18 circular-pier depth screen, shallow-foundation bearing/sliding resistance and liquefaction-triggering screening. [src/digitalmodel/geotechnical/piles.py:L107-L302] [src/digitalmodel/geotechnical/anchors.py:L61-L163] [src/digitalmodel/geotechnical/scour.py] [src/digitalmodel/geotechnical/mudmat.py:L96-L226] [src/digitalmodel/geotechnical/liquefaction.py:L101-L156]
 
 The database loader preserves printed source records, qualifiers, units and explicit reasons for unavailable numeric conversions; it does not select soil properties for a design. [src/digitalmodel/geotechnical/database.py:L69-L121] [src/digitalmodel/geotechnical/database.py:L154-L171]
 

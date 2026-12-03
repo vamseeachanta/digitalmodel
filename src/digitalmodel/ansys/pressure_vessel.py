@@ -209,24 +209,34 @@ class ASMEThicknessCalc:
         self, wall_thickness_mm: float, inner_radius_mm: float,
         allowable_stress_mpa: float, joint_efficiency: float = 1.0,
         corrosion_allowance_mm: float = 3.0,
+        *, corroded_radius: bool = False,
     ) -> float:
         """Calculate Maximum Allowable Working Pressure (MAWP) per UG-27.
 
-        Inverse of UG-27 thickness formula:
+        The inherited UG-27(c)(1) cylindrical-shell equation has no specified
+        edition. Solving for pressure gives
+
             MAWP = S * E * t_corr / (R + 0.6 * t_corr)
+
+        In both modes, t_corr is the supplied wall thickness minus the
+        allowance. By default, R is the supplied inner radius before loss.
 
         Parameters
         ----------
         wall_thickness_mm : float
             Actual wall thickness in mm.
         inner_radius_mm : float
-            Inner radius in mm.
+            Inner radius in mm measured before the modelled loss.
         allowable_stress_mpa : float
             Allowable stress at design temperature.
         joint_efficiency : float
             Weld joint efficiency.
         corrosion_allowance_mm : float
             Corrosion allowance in mm.
+        corroded_radius : bool, optional
+            If true, the model assumes uniform internal loss at constant outside
+            radius. R then equals the supplied inner radius plus the entire
+            corrosion allowance.
 
         Returns
         -------
@@ -236,8 +246,30 @@ class ASMEThicknessCalc:
         Raises
         ------
         ValueError
-            If corroded thickness is zero or negative.
+            If corroded thickness is zero or negative, or if internal loss is
+            requested with a negative or nonfinite corrosion allowance.
+
+        Examples
+        --------
+        A synthetic 25 mm wall with a 3 mm allowance has 22 mm remaining in
+        both modes. The default uses the initial inner radius of 1000 mm.
+        Uniform internal loss increases it to 1003 mm at a fixed outside
+        radius of 1025 mm.
+
+        >>> calc = ASMEThicknessCalc()
+        >>> shell = dict(wall_thickness_mm=25, inner_radius_mm=1000,
+        ...              allowable_stress_mpa=138, joint_efficiency=0.85,
+        ...              corrosion_allowance_mm=3)
+        >>> f"{calc.calculate_mawp(**shell):.4f} MPa"
+        '2.5470 MPa'
+        >>> f"{calc.calculate_mawp(**shell, corroded_radius=True):.4f} MPa"
+        '2.5395 MPa'
         """
+        R = inner_radius_mm
+        if corroded_radius:
+            if not math.isfinite(corrosion_allowance_mm) or corrosion_allowance_mm < 0:
+                raise ValueError("internal corrosion allowance must be finite and nonnegative")
+            R += corrosion_allowance_mm
         t_corr = wall_thickness_mm - corrosion_allowance_mm
         if t_corr <= 0:
             raise ValueError(
@@ -246,7 +278,6 @@ class ASMEThicknessCalc:
             )
         S = allowable_stress_mpa
         E = joint_efficiency
-        R = inner_radius_mm
         return (S * E * t_corr) / (R + 0.6 * t_corr)
 
     def check_nozzle_reinforcement(

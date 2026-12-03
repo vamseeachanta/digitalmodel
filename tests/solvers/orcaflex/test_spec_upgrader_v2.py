@@ -430,3 +430,115 @@ def test_typed_buoys_are_rejected_on_fallback_route(single_riser, tmp_path):
     with pytest.raises(ValueError, match="buoys"):
         generated_mapping(upgraded, tmp_path / "out")
     assert upgraded == original
+
+
+@pytest.mark.parametrize("layout", ["original", "reordered", "short_row"])
+def test_buoyancy_zone_reaches_fallback_yaml(single_riser, tmp_path, layout):
+    """Split native rows while retaining their extra cells and column layout."""
+    bare, buoyant = "Flexible Riser", "Synthetic Buoyant"
+    extra_type = deepcopy(single_riser["generic"]["line_types"][0])
+    extra_type["name"] = buoyant
+    single_riser["generic"]["line_types"].append(extra_type)
+    props = single_riser["generic"]["lines"][0]["properties"]
+    key = SECTIONS
+    if layout == "reordered":
+        rows = props.pop(key)
+        key = "LineType, NumberOfSegments, TargetSegmentLength, Length"
+        props[key] = [[row[0], row[3], row[2], row[1]] for row in rows]
+    elif layout == "short_row":
+        props[key][1].pop()
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    typed_type = deepcopy(upgraded["riser"]["line_types"][0])
+    typed_type["name"] = buoyant
+    upgraded["riser"]["line_types"].append(typed_type)
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 30, "end_arc_length": 60, "line_type": buoyant,
+    }
+    original = deepcopy(upgraded)
+    objects = generated_mapping(upgraded, tmp_path / "zone")["includes/20_generic_objects.yml"]
+    expected = [
+        [bare, 30, 2, 15], [buoyant, 30, 2, 15],
+        [bare, 60, 2, 30], [bare, 45, 1.5, 30],
+    ]
+    if layout == "reordered":
+        expected = [[row[0], row[3], row[2], row[1]] for row in expected]
+    elif layout == "short_row":
+        expected[-1].pop()
+    line = objects["Lines"][0]
+    assert line[key] == expected
+    columns = key.split(", ")
+    rows = line[key]
+    assert sum(row[columns.index("Length")] for row in rows) == 165
+    assert sum(row[columns.index("Length")] for row in rows
+               if row[columns.index("LineType")] == buoyant) == 30
+    assert line["UnmappedSetting"] == props["UnmappedSetting"]
+    assert line[CONNECTIONS] == props[CONNECTIONS]
+    assert upgraded == original
+
+
+@pytest.mark.parametrize("units", [
+    {"UnitsSystem": "User", "LengthUnits": "ft"}, {"UnitsSystem": "User"},
+])
+def test_explicit_zone_requires_metre_units(single_riser, tmp_path, units):
+    single_riser["generic"]["general_properties"].update(units)
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    objects_key = "includes/20_generic_objects.yml"
+    plain = generated_mapping(upgraded, tmp_path / "plain")[objects_key]
+    assert plain["Lines"][0][SECTIONS] == single_riser["generic"]["lines"][0]["properties"][SECTIONS]
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
+    }
+    with pytest.raises(ValueError, match="metres"):
+        generated_mapping(upgraded, tmp_path / "zone")
+
+
+def test_zone_split_updates_section_count_and_rejects_indexed_overrides(single_riser, tmp_path):
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    props = upgraded["generic"]["lines"][0]["properties"]
+    props["NumberOfSections"] = 2
+    props["ConnectionX[2]"] = 150
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
+    }
+    objects = generated_mapping(upgraded, tmp_path / "split")["includes/20_generic_objects.yml"]
+    assert objects["Lines"][0]["NumberOfSections"] == 4
+    assert objects["Lines"][0]["ConnectionX[2]"] == 150
+    props["Length[2]"] = 45
+    with pytest.raises(ValueError, match=r"Length\[2\]"):
+        generated_mapping(upgraded, tmp_path / "indexed")
+
+
+@pytest.mark.parametrize(("table", "rows"), [
+    ("ExpansionFactor, ClashCheck", [[1.0, "Yes"], [1.1, "No"]]),
+    ("ReactsToWake, WakeModel", [["Yes", "Huse"], ["No", None]]),
+])
+def test_zone_split_rejects_separate_section_table(single_riser, tmp_path, table, rows):
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    props = upgraded["generic"]["lines"][0]["properties"]
+    props[table] = rows
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
+    }
+    with pytest.raises(ValueError, match=table):
+        generated_mapping(upgraded, tmp_path / "table")
+    del props[table]
+    props["ExpansionFactor[2]"] = 1.2
+    with pytest.raises(ValueError, match="ExpansionFactor"):
+        generated_mapping(upgraded, tmp_path / "override")
+
+
+@pytest.mark.parametrize("override", ["ConnectionReleaseStage[2]", "ConnectionPayoutRate[2]"])
+def test_zone_split_preserves_independent_end_override(single_riser, tmp_path, override):
+    props = single_riser["generic"]["lines"][0]["properties"]
+    props[CONNECTIONS.replace(", ConnectionReleaseStage", "")] = [
+        row[:7] + row[8:] for row in props.pop(CONNECTIONS)
+    ]
+    props[override] = 3
+    upgraded = upgrade_spec(single_riser, DetectedModelType.RISER)
+    upgraded["riser"]["lines"][0]["buoyancy_zone"] = {
+        "start_arc_length": 10, "end_arc_length": 20, "line_type": "Flexible Riser",
+    }
+    objects = generated_mapping(upgraded, tmp_path / "split")["includes/20_generic_objects.yml"]
+    line = objects["Lines"][0]
+    assert len(line[SECTIONS]) == 4
+    assert line[override] == 3

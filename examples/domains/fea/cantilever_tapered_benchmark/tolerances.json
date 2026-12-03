@@ -1,0 +1,15 @@
+{
+  "fixed_utc": "2026-11-23 (written before the first CalculiX solid run; time and sha256 in progress.md)",
+  "comparator": "closed form, Euler-Bernoulli, unit-load integration of M/EI (class closed-form)",
+  "a_priori_expectation": "Solid model is slightly more flexible than Euler-Bernoulli beam theory because it carries shear deformation; Timoshenko estimate for the uniform tube 0.35 % (kappa 0.53). Fully fixed base nodes and the rigid tip face stiffen slightly. Expected |difference| below 0.5 %.",
+  "tolerances": {
+    "T1_uniform_tip_deflection_rel": 0.010,
+    "T2_uniform_first_frequency_rel": 0.010,
+    "T3_tapered_tip_deflection_rel": 0.010,
+    "T4_outer_fibre_bending_stress_rel_at_quarter_half_three_quarter_length": 0.020,
+    "T5_equilibrium_force_rel": 1e-5,
+    "T5_equilibrium_base_moment_rel": 1e-4,
+    "T6_mesh_change_last_two_meshes_tip_deflection_rel": 0.001
+  },
+  "rule": "Tolerances are not changed after the run. A result outside its tolerance is reported as outside, with the gap."
+}

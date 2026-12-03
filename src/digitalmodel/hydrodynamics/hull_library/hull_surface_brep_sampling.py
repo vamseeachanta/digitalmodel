@@ -7,25 +7,32 @@ import numpy as np
 from .mesh_generator import _shape_preserving_interp
 
 
-def reference_section(profile, x, z):
-    """Evaluate the existing between-offset reference, including endpoint fills."""
+def station_sections(profile, elevations, *, linear=False):
+    """Return station x and half-breadths at baseline elevations, in metres."""
     stations = sorted(profile.stations, key=lambda station: station.x_position)
     values = []
     for station in stations:
         offsets = np.asarray(sorted(station.waterline_offsets))
-        values.append(
-            _shape_preserving_interp(
-                offsets[:, 0],
-                offsets[:, 1],
-                np.asarray(z) + profile.draft,
-                (offsets[0, 1], offsets[-1, 1]),
-            )
-        )
+        z, y = offsets.T
+        if linear:
+            if not np.isfinite(offsets).all() or np.any(np.diff(z) == 0):
+                raise ValueError(
+                    "deck slices require finite offsets and distinct station elevations"
+                )
+            values.append(np.interp(elevations, z, y))
+        else:
+            values.append(_shape_preserving_interp(z, y, elevations, (y[0], y[-1])))
     station_x = np.array([station.x_position for station in stations])
+    return station_x, np.asarray(values)
+
+
+def reference_section(profile, x, z):
+    """Evaluate the existing between-offset reference, including endpoint fills."""
+    station_x, values = station_sections(profile, np.asarray(z) + profile.draft)
     return np.maximum(
         [
             _shape_preserving_interp(station_x, column, [x], (0, 0))[0]
-            for column in np.asarray(values).T
+            for column in values.T
         ],
         0,
     )

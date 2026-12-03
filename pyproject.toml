@@ -305,6 +305,7 @@ exclude = ["tests*", "docs*"]
 digitalmodel = [
     "py.typed",
     "process_piping/basis/wikis/*.md",
+    "geotechnical/basis/wikis/fhwa-hif-12-003.md",
     "riser_study/*.schema.json",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-sp-811.md",
     "base_configs/**/*.yml",

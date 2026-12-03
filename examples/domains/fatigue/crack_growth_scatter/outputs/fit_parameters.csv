@@ -1,0 +1,21 @@
+row,item,value,unit
+P01,Lognormal: mean of ln(life in years),4.30052,-
+P02,Lognormal: standard deviation of ln(life),0.94683,-
+P03,Weibull shape,1.09711,-
+P04,Weibull scale,117.8077,years
+P05,"Kolmogorov-Smirnov distance, lognormal",0.01136,-
+P06,"Kolmogorov-Smirnov distance, Weibull",0.05013,-
+P07,"Log-likelihood, lognormal",-283241.2,-
+P08,"Log-likelihood, Weibull",-286093.7,-
+P09,Sample mean life,113.2550,years
+P10,Sample shortest life,1.6908,years
+P11,Sample longest life,3117.6782,years
+P12,Ratio of median life to B1 life (sample),9.555,-
+P13,Ratio of median life to B10 life (sample),3.580,-
+P14,"Base case total life (median inputs), inspection_interval()",77.7051,years
+P15,Base case detectable life (median inputs),14.0358,years
+P16,Base case inspection interval (median inputs),7.0179,years
+P17,Base case total life (median inputs),3.885255e+08,cycles
+P18,"Median life, sample",3.785849e+08,cycles
+P19,"B10 life, sample",1.057561e+08,cycles
+P20,"B1 life, sample",3.962266e+07,cycles
