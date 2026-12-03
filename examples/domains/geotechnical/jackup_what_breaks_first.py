@@ -55,13 +55,15 @@ def soil_cases() -> list[dict]:
     return result
 
 
-def evaluate(case: dict, p: JackupInputs, phase: str, pattern: str, state: str, gap: float):
+def evaluate(case: dict, p: JackupInputs, phase: str, pattern: str, state: str, gap: float,
+             *, heading_deg: float = 180.0):
     """Run the same pure screen for a selected soil, load path and hull elevation."""
     return screen_jackup(
         profile=LayeredProfile(tuple(SoilLayer(**layer) for layer in case['layers']),
                                case['sand_method'], case['spread_ratio']),
         spudcan=Spudcan(**case['spudcan']), tip_depths_m=case['tip_interval_m'],
-        inputs=p, phase=phase, hull_state=state, air_gap_m=gap, preload_pattern=pattern)
+        inputs=p, phase=phase, hull_state=state, air_gap_m=gap, preload_pattern=pattern,
+        heading_deg=heading_deg)
 
 
 def intact_governing(screen) -> tuple[str, ...]:

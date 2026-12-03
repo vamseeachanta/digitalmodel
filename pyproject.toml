@@ -127,7 +127,7 @@ fowt = [
     "shapely==2.1.2",
     "matplotlib==3.10.9",
 ]
-drawings = ["ezdxf>=1.3,<2"]
+drawings = ["ezdxf>=1.3,<2", "defusedxml>=0.7.1,<1"]
 cad = [
     # Optional CAD readers for client geometry ingestion (#2023).
     #
@@ -305,6 +305,7 @@ exclude = ["tests*", "docs*"]
 digitalmodel = [
     "py.typed",
     "process_piping/basis/wikis/*.md",
+    "geotechnical/basis/wikis/fhwa-hif-12-003.md",
     "riser_study/*.schema.json",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-sp-811.md",
     "base_configs/**/*.yml",

@@ -186,6 +186,31 @@ def test_air_gap_and_overturning_use_independent_static_hand_calculations():
     assert trace(waved, 'air_gap').first_failure_factor == pytest.approx(3)
 
 
+@pytest.mark.parametrize('heading_deg', range(0, 360, 30))
+def test_heading_rotates_support_reactions_and_checks_every_edge(heading_deg):
+    # An equilateral tripod has sum(x^2) = sum(y^2) = 3 R^2/2.
+    # Equilibrium then gives Ri = W/3 + (2 M / 3R) cos(heading - leg angle).
+    p = replace(JackupInputs(), storm_hs_m=0, storm_current_m_s=0)
+    wind = 0.5 * 1.225 * 1.2 * 1800 * 40**2 / 1000
+    moment = wind * 70
+    delta = [2 * moment / 60 * math.cos(math.radians(heading_deg - leg))
+             for leg in (0, 120, 240)]
+    result = run(inputs=p, heading_deg=heading_deg, load_factors=[0, 1, 8])
+    assert result.reactions_at_one_kn == pytest.approx([12000 + d for d in delta])
+    onset = 12000 / -min(delta)
+    assert trace(result, 'overturning').first_failure_factor == pytest.approx(onset)
+    # Same scalar leg shear and bending envelope for every heading; axial load varies.
+    chord_force = (12000 + max(delta)) / 3 + 2 * moment / (3 * 3 * 8)
+    yield_limit = math.pi / 4 * (0.6**2 - 0.55**2) * 355e3
+    assert trace(result, 'chord_buckling').utilizations[1] == pytest.approx(chord_force / yield_limit)
+
+
+@pytest.mark.parametrize('heading_deg', [True, float('nan'), float('inf'), '180'])
+def test_invalid_heading_rejected(heading_deg):
+    with pytest.raises(ValueError, match='heading'):
+        run(heading_deg=heading_deg)
+
+
 def test_wet_hull_swell_jacking_and_ballast_are_screened():
     p = JackupInputs()
     result = run(hull_state='in_water', air_gap_m=0, load_factors=[0, 1, 2, 2.5])
