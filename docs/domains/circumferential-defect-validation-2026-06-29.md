@@ -1,7 +1,7 @@
 # Circumferential / combined-loading metal-loss FFS — validation
 
 **Module:** `src/digitalmodel/asset_integrity/circumferential_defect.py`
-**Tests:** `tests/asset_integrity/test_circumferential_defect.py` (17 tests, all green)
+**Tests:** `tests/asset_integrity/test_circumferential_defect.py`
 **Issue:** digitalmodel #1094 extension
 **Date:** 2026-06-29
 
@@ -12,30 +12,26 @@ DNV-RP-F101 single-defect primitive rather than duplicating it.
 
 ## What is implemented vs. stubbed
 
-**Qualification correction (2026-10-06, issue 2287):** historical labels
-"fully verified" and "verified" below describe the supplied arithmetic
-goldens. They do not establish exact 2021 Part 5 validation. The implemented
-square-root-of-polynomial Folias differs from existing legacy fixture Mt
-anchors, which match its squared value. Normative form, complete level-specific
-applicability and width/load acceptance are unresolved. Use
-[the source audit](asset-integrity/uniform-loss-source-audit-2026-10-06.md)
-before consuming these results as screening acceptance; no numerical formula
-change is made by this correction.
+The direct cylinder polynomial agrees with all 21 rounded cylinder factors in
+`tests/asset_integrity/test_data/API579.yml` from lambda 0 to 10. The repository
+worked case at lambda 2 and Rt 0.75 also gives the recorded RSF of 0.887.
+Edition-specific source verification, level-specific applicability and
+width/load acceptance remain open in [the source audit](asset-integrity/uniform-loss-source-audit-2026-10-06.md).
 
 | # | Method | Status | Golden |
 |---|--------|--------|--------|
-| 1 | API 579-1 Part 5 longitudinal LTA RSF | **Implemented (fully verified)** | RSF = 0.8907 |
+| 1 | API 579-1 Part 5 longitudinal LTA RSF | Repository arithmetic regression | RSF = 0.8178 |
 | 2 | API 579-1 Part 5 circumferential extent — net-section membrane RSF | **Implemented (verified)** | RSF_circ = 0.9001 |
 | 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1) | **STUB / NotImplemented** | see below |
 
 ---
 
-## 1. API 579-1/ASME FFS-1 Part 5 longitudinal LTA — RSF (FULLY VERIFIED)
+## 1. API 579-1/ASME FFS-1 Part 5 longitudinal LTA RSF
 
 Level-1/Level-2 cylindrical-shell metal-loss screen.
 
 - Shell parameter: `lambda = 1.285 * s / sqrt(D * Tc)`
-- Folias factor (Part 5 **cylinder**, longitudinal): `M_t = sqrt( sum_{i=0..10} a_i * lambda^i )`, valid `lambda <= 20`.
+- The cylinder factor is `M_t = sum_{i=0..10} a_i * lambda^i` for `0 <= lambda <= 20`.
 - Remaining-thickness ratio: `Rt = (tmm - FCA) / Tc`
 - **RSF = Rt / (1 - (1/M_t)*(1 - Rt))**
 - Accept if `RSF >= RSF_a` (default 0.90); else reduce MAWP: `MAWP_r = MAWP * RSF/RSF_a`.
@@ -56,18 +52,18 @@ a9 = -1.5631e-8
 a10 = 1.4656e-10
 ```
 
-Source: API 579-1/ASME FFS-1 Part 5 cylinder (longitudinal flaw) Mt polynomial.
-Independently reproduced the supplied golden to 4 decimals.
+The coefficients are those implemented in `part5_folias_mt`. The negative
+linear term produces a small dip near lambda 0.025.
 
 ### Golden (D=39 in, Tc=0.5, s=6, tmm=0.30, FCA=0 → Rt=0.60)
 
 | Quantity | Value |
 |----------|-------|
 | lambda | 1.746 |
-| M_t | 1.2255 |
+| M_t | 1.5019 |
 | Rt | 0.60 |
-| **RSF** | **0.8907** → FAIL (< 0.90) |
-| MAWP_r factor (RSF/0.90) | 0.9897 |
+| **RSF** | **0.8178** < 0.90 (rerate) |
+| MAWP_r factor (RSF/0.90) | 0.9087 |
 
 ---
 

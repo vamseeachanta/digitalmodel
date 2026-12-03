@@ -63,7 +63,7 @@ from digitalmodel.codes import API_579, DNV_RP_F101
 
 # ---------------------------------------------------------------------------
 # API 579-1/ASME FFS-1 Part 5 — cylinder (longitudinal) Folias factor M_t.
-# Table 5.2 polynomial: M_t = sqrt( sum_{i=0..10} a_i * lambda^i ), lambda <= 20.
+# Cylinder polynomial: M_t = sum_{i=0..10} a_i * lambda^i, 0 <= lambda <= 20.
 # Coefficients per API 579-1/ASME FFS-1 Part 5 (longitudinal flaw, cylinder).
 # ---------------------------------------------------------------------------
 _PART5_MT_COEFFS = (
@@ -128,8 +128,8 @@ class NetSectionCircumferentialResult:
 def part5_folias_mt(lam: float) -> float:
     """API 579-1 Part 5 cylinder (longitudinal) Folias factor ``M_t``.
 
-    ``M_t = sqrt( sum_i a_i * lambda^i )`` for the Part 5 cylinder polynomial,
-    valid for ``lambda <= 20`` (raises outside that range).
+    The cylinder polynomial gives ``M_t = sum_i a_i * lambda^i`` directly
+    over the fitted range ``0 <= lambda <= 20``.
     """
     if lam < 0:
         raise ValueError(f"shell parameter lambda={lam} must be >= 0.")
@@ -142,7 +142,7 @@ def part5_folias_mt(lam: float) -> float:
     poly = sum(c * lam**i for i, c in enumerate(_PART5_MT_COEFFS))
     if poly <= 0:
         raise ValueError(f"non-physical M_t polynomial value {poly} at lambda={lam}.")
-    return math.sqrt(poly)
+    return poly
 
 
 def part5_shell_parameter(D: float, Tc: float, s: float) -> float:

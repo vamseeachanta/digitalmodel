@@ -15,17 +15,17 @@ from digitalmodel.asset_integrity.dnv_rp_f101 import dnv_f101_single_defect
 
 
 # ===========================================================================
-# 1) API 579-1 Part 5 longitudinal LTA RSF — fully verified golden
+# 1) Part 5 longitudinal LTA regression, checked against repository fixtures.
 #    D=39, Tc=0.5, s=6, tmm=0.30 (Rt=0.60)
-#    -> lambda=1.746, M_t=1.2255, RSF=0.8907 (FAIL), MAWP_r = MAWP * 0.9897
+#    The former extra square root gave RSF=0.890724 and MAWP_r=989.69 psi.
 # ===========================================================================
 def test_part5_longitudinal_rsf_golden():
     res = api579_part5_longitudinal_rsf(D=39.0, Tc=0.5, s=6.0, tmm=0.30)
     assert res.shell_parameter == pytest.approx(1.746, abs=5e-4)
-    assert res.folias_Mt == pytest.approx(1.2255, abs=5e-4)
+    assert res.folias_Mt == pytest.approx(1.501909, abs=5e-7)
     assert res.Rt == pytest.approx(0.60, rel=1e-12)
-    assert res.rsf == pytest.approx(0.8907, abs=5e-4)
-    assert res.acceptable is False  # 0.8907 < 0.90
+    assert res.rsf == pytest.approx(0.817804, abs=5e-7)
+    assert res.acceptable is False
     assert res.method == "API579-Part5-longitudinal"
 
 
@@ -33,8 +33,7 @@ def test_part5_longitudinal_mawp_reduction_golden():
     res = api579_part5_longitudinal_rsf(
         D=39.0, Tc=0.5, s=6.0, tmm=0.30, MAWP_psi=1000.0
     )
-    # MAWP_r = MAWP * RSF/RSF_a = 1000 * 0.8907/0.90 = 989.7
-    assert res.mawp_reduced_psi == pytest.approx(0.9897 * 1000.0, abs=0.5)
+    assert res.mawp_reduced_psi == pytest.approx(908.67, abs=0.005)
     assert res.mawp_reduced_psi == pytest.approx(
         res.mawp_psi * res.rsf / 0.90, rel=1e-12
     )
@@ -47,16 +46,41 @@ def test_part5_shell_parameter_golden():
 
 
 def test_part5_folias_mt_unit_at_zero():
-    # lambda=0 -> M_t = sqrt(a0) = sqrt(1.0010) ~ 1.0005 (flat plate limit).
-    assert part5_folias_mt(0.0) == pytest.approx(math.sqrt(1.0010), rel=1e-12)
+    assert part5_folias_mt(0.0) == pytest.approx(1.0010, rel=1e-12)
 
 
-def test_part5_folias_mt_monotonic_increasing():
-    prev = part5_folias_mt(0.0)
-    for lam in (0.5, 1.0, 2.0, 4.0, 8.0, 15.0):
-        cur = part5_folias_mt(lam)
-        assert cur > prev
-        prev = cur
+def test_part5_folias_mt_cylinder_lookup():
+    # Rounded cylinder knots in test_data/API579.yml (dimensionless).
+    for lam, mt in [(0.5, 1.056), (1, 1.199), (2, 1.618), (5, 3.091), (10, 5.497)]:
+        assert part5_folias_mt(lam) == pytest.approx(mt, abs=0.0005)
+
+
+def test_part5_folias_mt_tracks_closed_form():
+    # Magnitude check only. At lambda=5 the two forms differ by 14.27%.
+    for step in range(5, 51):
+        lam = step / 10
+        reference = math.sqrt(1 + 0.48 * lam**2)
+        assert part5_folias_mt(lam) == pytest.approx(reference, rel=0.15)
+
+
+def test_part5_folias_mt_trend_through_validity_limit():
+    # The negative linear coefficient causes a small dip near lambda=0.025.
+    low = part5_folias_mt(0.025)
+    assert low == pytest.approx(1.00082544, abs=5e-9)
+    assert low < part5_folias_mt(0.0) < part5_folias_mt(0.05)
+    values = [part5_folias_mt(step / 40) for step in range(1, 801)]
+    assert all(a < b for a, b in zip(values, values[1:]))
+    assert values[-1] == pytest.approx(24.0275, abs=1e-6)
+
+
+def test_part5_longitudinal_rsf_matches_worked_lta():
+    # api579_lta.yaml has lambda=2, Rt=0.75. The old RSF of 0.933456 passed.
+    res = api579_part5_longitudinal_rsf(
+        D=16, Tc=1, s=8 / 1.285, tmm=0.75, MAWP_psi=2539
+    )
+    assert res.rsf == pytest.approx(0.887, abs=0.0005)
+    assert res.acceptable is False
+    assert res.mawp_reduced_psi == pytest.approx(2502.47, abs=0.005)
 
 
 def test_part5_rsf_accepts_shallow_flaw():
@@ -74,6 +98,8 @@ def test_part5_rt_uses_fca():
 
 
 def test_part5_lambda_validity_limit():
+    with pytest.raises(ValueError):
+        part5_folias_mt(-0.0001)
     with pytest.raises(ValueError):
         part5_folias_mt(20.0001)
     # A flaw long enough to exceed lambda=20 should raise on RSF as well.
