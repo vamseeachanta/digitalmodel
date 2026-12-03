@@ -128,6 +128,54 @@ def test_free_end_is_separated_from_translated_host_fairlead() -> None:
         assert wire > 9.0
 
 
+def _mooring_inputs(generic: object) -> MooringResolverInputs:
+    return MooringResolverInputs(
+        water_depth=100.0, num_lines=4, fairlead_radius=20.0, anchor_radius=1020.0,
+        pretension=500.0, partial_spec={"generic": generic},
+    )
+
+
+def test_free_end_accepts_generic_model_object() -> None:
+    # A GenericModel object (not a dict) as partial_spec["generic"] resolved at the base.
+    from digitalmodel.solvers.orcaflex.modular_generator.schema.generic import (
+        GenericModel,
+        GenericVessel,
+    )
+
+    position = [10.0, 0.0, -1.0]
+    generic = GenericModel(vessels=[GenericVessel(name="vessel_1", initial_position=position)])
+    spec, _ = resolve(Outcome.MOORING_STRENGTH, _mooring_inputs(generic))
+    for line in spec.mooring.lines:
+        fairlead = _global_fairlead(line.fairlead.position, position, 0.0)
+        chord = math.dist(fairlead, line.anchor.position)
+        assert math.dist(fairlead, line.line_end_position) == pytest.approx(0.01 * chord)
+
+
+def test_free_end_uses_6d_buoy_initial_attitude_yaw() -> None:
+    # 6D buoy at x = 40 m with yaw 180 deg: the fairlead at local x = 20 m lies at
+    # global x = 20 m, so End B is at 20 + 0.01 * (1020 - 20) = 30 m.
+    buoy = {"name": "vessel_1", "initial_position": [40.0, 0.0, 0.0],
+            "properties": {"InitialAttitude": [0.0, 0.0, 180.0]}}
+    spec, _ = resolve(Outcome.MOORING_STRENGTH, _mooring_inputs({"buoys_6d": [buoy]}))
+    line_1 = spec.mooring.lines[0]
+    assert line_1.fairlead.position[:2] == pytest.approx([20.0, 0.0])
+    assert line_1.line_end_position[0] == pytest.approx(30.0)
+    assert line_1.line_end_position[1] == pytest.approx(0.0, abs=1e-9)
+
+
+def test_free_end_falls_back_to_properties_initial_position() -> None:
+    # Typed initial_position omitted; the builder emits properties.InitialPosition.
+    position = [10.0, 0.0, -1.0]
+    vessel = {"name": "vessel_1", "properties": {"InitialPosition": position}}
+    spec, _ = resolve(Outcome.MOORING_STRENGTH, _mooring_inputs({"vessels": [vessel]}))
+    for line in spec.mooring.lines:
+        fairlead = _global_fairlead(line.fairlead.position, position, 0.0)
+        chord = math.dist(fairlead, line.anchor.position)
+        wire = math.dist(fairlead, line.line_end_position)
+        assert wire == pytest.approx(0.01 * chord)
+        assert wire > 9.0
+
+
 def test_partial_spec_mooring_is_used_verbatim() -> None:
     partial = {
         "mooring": {

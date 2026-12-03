@@ -485,15 +485,36 @@ def _resolve_mooring(
     data["mooring"] = {"lines": lines}
 
 
+def _as_mapping(value: Any) -> dict[str, Any]:
+    """Return a dict for either a pydantic model (e.g. GenericModel) or a mapping."""
+    if hasattr(value, "model_dump"):
+        return value.model_dump()
+    return value or {}
+
+
 def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
-    """Initial [x, y, z] and heading (deg) of a named generic host in partial_spec."""
-    generic = data.get("generic") or {}
+    """Initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
+
+    Position: typed ``initial_position``, then ``properties.InitialPosition``, then origin.
+    Heading: vessel ``InitialHeading``; 6D buoy ``InitialAttitude[2]``; 3D buoy none.
+    """
+    generic = _as_mapping(data.get("generic"))
     for section in ("vessels", "buoys_6d", "buoys_3d"):
         for host in generic.get(section) or []:
-            if str(host.get("name", "")).casefold() == name.casefold():
-                position = host.get("initial_position") or [0.0, 0.0, 0.0]
-                heading = (host.get("properties") or {}).get("InitialHeading") or 0.0
-                return [float(v) for v in position], float(heading)
+            host = _as_mapping(host)
+            if str(host.get("name", "")).casefold() != name.casefold():
+                continue
+            props = host.get("properties") or {}
+            position = (
+                host.get("initial_position") or props.get("InitialPosition") or [0.0, 0.0, 0.0]
+            )
+            heading = 0.0
+            if section == "vessels":
+                heading = props.get("InitialHeading") or 0.0
+            elif section == "buoys_6d":
+                attitude = props.get("InitialAttitude") or [0.0, 0.0, 0.0]
+                heading = attitude[2] if len(attitude) > 2 else 0.0
+            return [float(v) for v in position], float(heading)
     return [0.0, 0.0, 0.0], 0.0
 
 
