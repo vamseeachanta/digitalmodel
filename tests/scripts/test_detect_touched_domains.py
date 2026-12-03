@@ -253,6 +253,13 @@ def test_full_mode_outputs_all_domains(tmp_path: Path) -> None:
     }
 
 
+def test_capabilities_matrix_uses_playwright_supported_runner() -> None:
+    detector = load_detector_module()
+    domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
+    entries = detector.matrix_for(domains)["include"]
+    assert {"domain": "capabilities", "runner": "ubuntu-24.04"} in entries
+
+
 def test_touched_mode_outputs_single_domain(tmp_path: Path) -> None:
     domains_file = tmp_path / "DOMAINS.md"
     write_domains(domains_file)

@@ -460,9 +460,9 @@ const el=id=>document.getElementById(id);
      Each trace shall have at least 100 CSS px; the motion trace gets more space.
      The chosen 420 px budget and 30/40/30 split give 420 x 0.30 = 126 px,
      420 x 0.40 = 168 px, and 420 - 126 - 168 = 126 px, each above 100 px.
-   - Desktop fitting is retained. Fresh-load baseline 05067ed1 at 1440 x 900,
-     headless Chromium, light theme, scale 1 and network fonts blocked: each
-     trace is 864 px wide; wave/motion/governing heights are 100/133/99 px.
+   - On a fresh load at 1440 x 900 in headless Chromium with light theme,
+     scale 1 and network fonts blocked, each trace is 864 CSS px wide.
+     Wave, motion and governing trace heights are 100, 133 and 99 CSS px.
    Desktop chrome height is measured after render() establishes canvas heights. */
 function sizePanels(){
   const traces=[el("cvWave"),el("cvMotion"),el("cvGov")];
