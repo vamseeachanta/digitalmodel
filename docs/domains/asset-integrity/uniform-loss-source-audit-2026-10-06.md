@@ -9,7 +9,8 @@ Specification: [four-size plan](../../plans/2026-10-06-issue-2287-uniform-local-
 The corrected longitudinal helper returns the direct polynomial, shown in the
 "square of returned Mt" column of Table 4. All 21 repository cylinder knots
 through lambda 10 agree within their 0.0005 rounding tolerance. Edition-specific
-qualification remains open. The [longitudinal validation record](../circumferential-defect-validation-2026-06-29.md)
+qualification remains open. The cutoff at lambda 20 is an implementation
+choice; results for 10 < lambda <= 20 are unqualified. The [longitudinal validation record](../circumferential-defect-validation-2026-06-29.md)
 gives the current RSF and rerating example.
 
 The requested minimum acceptable wall versus axial length and circumferential

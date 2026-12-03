@@ -16,10 +16,14 @@ Three methods are provided:
 
    (``s`` axial flaw length, ``D`` inside diameter, ``Tc`` corroded wall away
    from the LTA) and the Part 5 *cylinder* Folias bulging factor ``M_t`` from
-   the 10th-order polynomial of Table 5.2 (valid ``lambda <= 20``), the
-   remaining-thickness ratio ``Rt = (t - FCA)/Tc`` gives
+   the implemented 10th-order polynomial, checked against repository lookup
+   values through ``lambda = 10``, the remaining-thickness ratio ``Rt = (t - FCA)/Tc`` gives
 
        RSF = Rt / (1 - (1/M_t)*(1 - Rt))
+
+   The implementation cutoff is ``lambda = 20``; ``10 < lambda <= 20`` is
+   an unqualified implementation range. Edition-specific source verification
+   remains open; these results establish repository arithmetic only.
 
    The flaw is acceptable if ``RSF >= RSF_a`` (default 0.90); otherwise the
    MAWP is reduced to ``MAWP_r = MAWP * RSF/RSF_a`` (Part 5 para. 5.4.2.2).
@@ -63,8 +67,9 @@ from digitalmodel.codes import API_579, DNV_RP_F101
 
 # ---------------------------------------------------------------------------
 # API 579-1/ASME FFS-1 Part 5 — cylinder (longitudinal) Folias factor M_t.
-# Cylinder polynomial: M_t = sum_{i=0..10} a_i * lambda^i, 0 <= lambda <= 20.
-# Coefficients per API 579-1/ASME FFS-1 Part 5 (longitudinal flaw, cylinder).
+# Cylinder polynomial: M_t = sum_{i=0..10} a_i * lambda^i.
+# Repository lookup checks cover 0 <= lambda <= 10; source qualification is open.
+# The implementation permits an unqualified upper interval through lambda=20.
 # ---------------------------------------------------------------------------
 _PART5_MT_COEFFS = (
     1.0010,  # a0
@@ -82,7 +87,7 @@ _PART5_MT_COEFFS = (
 
 # Part 5 shell-parameter coefficient: lambda = 1.285 * s / sqrt(D*Tc).
 _PART5_LAMBDA_COEFF = 1.285
-# Validity limit on the Part 5 shell parameter for the M_t polynomial.
+# Implementation cutoff, not an edition-qualified Part 5 validity limit.
 _PART5_LAMBDA_MAX = 20.0
 # Default allowable Remaining Strength Factor (API 579-1 Part 2, RSF_a).
 _DEFAULT_RSF_A = 0.90
@@ -93,7 +98,7 @@ _DEFAULT_RSF_A = 0.90
 # ---------------------------------------------------------------------------
 @dataclass
 class Part5LongitudinalRSFResult:
-    """API 579-1 Part 5 longitudinal LTA remaining-strength result."""
+    """Longitudinal LTA arithmetic; results above lambda 10 are unqualified."""
 
     method: str  # "API579-Part5-longitudinal"
     rsf: float  # Remaining Strength Factor
@@ -129,15 +134,17 @@ def part5_folias_mt(lam: float) -> float:
     """API 579-1 Part 5 cylinder (longitudinal) Folias factor ``M_t``.
 
     The cylinder polynomial gives ``M_t = sum_i a_i * lambda^i`` directly
-    over the fitted range ``0 <= lambda <= 20``.
+    for ``0 <= lambda <= 20`` (the implementation cutoff). Repository lookup
+    agreement covers only ``0 <= lambda <= 10``; ``10 < lambda <= 20`` is an
+    unqualified implementation range. Edition-specific qualification is open.
+    The endpoint test verifies arithmetic, not a sourced validity limit.
     """
     if lam < 0:
         raise ValueError(f"shell parameter lambda={lam} must be >= 0.")
     if lam > _PART5_LAMBDA_MAX:
         raise ValueError(
-            f"lambda={lam:.3f} exceeds the Part 5 M_t polynomial validity "
-            f"limit {_PART5_LAMBDA_MAX:.0f}; flaw is beyond the Level-1/2 "
-            "cylinder screen."
+            f"lambda={lam:.3f} exceeds the M_t polynomial implementation "
+            f"cutoff {_PART5_LAMBDA_MAX:.0f}; source qualification is open."
         )
     poly = sum(c * lam**i for i, c in enumerate(_PART5_MT_COEFFS))
     if poly <= 0:
@@ -180,6 +187,8 @@ def api579_part5_longitudinal_rsf(
     Returns:
         :class:`Part5LongitudinalRSFResult` with ``RSF``, ``M_t``, ``lambda``,
         ``Rt``, the accept/reject flag and (on failure) the reduced MAWP.
+        Results with ``10 < lambda <= 20`` are unqualified;
+        ``within_lambda_limit`` records only the implementation cutoff.
     """
     if Tc <= 0 or D <= 0:
         raise ValueError(f"Invalid geometry: D={D}, Tc={Tc} (need both > 0).")

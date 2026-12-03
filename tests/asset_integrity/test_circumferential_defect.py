@@ -1,8 +1,10 @@
 # ABOUTME: Tests for circumferential / combined-loading metal-loss FFS — API 579-1
 # ABOUTME: Part 5 longitudinal RSF + circumferential net-section golden values; DNV combined-loading stub.
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.asset_integrity.circumferential_defect import (
     api579_part5_circumferential_netsection,
@@ -49,21 +51,35 @@ def test_part5_folias_mt_unit_at_zero():
     assert part5_folias_mt(0.0) == pytest.approx(1.0010, rel=1e-12)
 
 
-def test_part5_folias_mt_cylinder_lookup():
-    # Rounded cylinder knots in test_data/API579.yml (dimensionless).
-    for lam, mt in [(0.5, 1.056), (1, 1.199), (2, 1.618), (5, 3.091), (10, 5.497)]:
-        assert part5_folias_mt(lam) == pytest.approx(mt, abs=0.0005)
+def _cylinder_lookup_knots():
+    table = yaml.safe_load(
+        (Path(__file__).parent / "test_data/API579.yml").read_text(encoding="utf-8")
+    )["API579Parameters"]["FoliasFactor"]
+    return list(zip(table["FlawParameter"], table["Mt"]["Cylindrical"], strict=True))
+
+
+@pytest.mark.parametrize("lam, mt", _cylinder_lookup_knots())
+def test_part5_folias_mt_cylinder_lookup(lam, mt):
+    # All rounded repository cylinder knots; half the last decimal is allowed.
+    assert part5_folias_mt(lam) == pytest.approx(mt, abs=0.0005)
 
 
 def test_part5_folias_mt_tracks_closed_form():
-    # Magnitude check only. At lambda=5 the two forms differ by 14.27%.
+    """Diagnostic magnitude band, not source validation.
+
+    The approximation sqrt(1 + 0.48 * lambda**2) differs by up to 14.3%
+    (rounded upward) over the sampled interval; 15% is a diagnostic envelope.
+    It is not an engineering accuracy tolerance or a source-qualified factor.
+    """
     for step in range(5, 51):
         lam = step / 10
         reference = math.sqrt(1 + 0.48 * lam**2)
         assert part5_folias_mt(lam) == pytest.approx(reference, rel=0.15)
 
 
-def test_part5_folias_mt_trend_through_validity_limit():
+def test_part5_folias_mt_trend_through_implementation_cutoff():
+    # Independent decimal sums are recorded in the validation note.
+    # This trend and endpoint check does not qualify the upper interval.
     # The negative linear coefficient causes a small dip near lambda=0.025.
     low = part5_folias_mt(0.025)
     assert low == pytest.approx(1.00082544, abs=5e-9)
@@ -80,7 +96,26 @@ def test_part5_longitudinal_rsf_matches_worked_lta():
     )
     assert res.rsf == pytest.approx(0.887, abs=0.0005)
     assert res.acceptable is False
+    # Full polynomial precision; rounded fixture Mt gives 2502.50 psi instead.
     assert res.mawp_reduced_psi == pytest.approx(2502.47, abs=0.005)
+
+
+def test_worked_lta_fixture_retains_unrounded_rsf_for_pressure():
+    fixture = yaml.safe_load(
+        (Path(__file__).parents[1] / "fixtures/test_vectors/structural/api579_lta.yaml")
+        .read_text(encoding="utf-8")
+    )
+    (case,) = [
+        case for case in fixture["worked_examples"]
+        if case["description"].startswith("LML MAWPr with Folias factor")
+    ]
+    inputs, outputs = case["inputs"], case["outputs"]
+    # The fixture uses rounded table Mt, not the full polynomial.
+    rsf = inputs["Rt"] / (1 - (1 - inputs["Rt"]) / outputs["Mt"])
+    assert outputs["RSF"] == pytest.approx(rsf, abs=0.0005)
+    assert outputs["MAWPr"] == pytest.approx(
+        inputs["MAWP"] * rsf / inputs["RSFa"], abs=0.005
+    )
 
 
 def test_part5_rsf_accepts_shallow_flaw():

@@ -158,7 +158,9 @@ worked_examples:
     outputs:
       Mt: 1.618
       RSF: 0.887
-      MAWPr: 2499.8
+      # Retain full RSF = Rt / (1 - (1 - Rt) / Mt) when reducing MAWP.
+      # Mt is the rounded table factor; RSF above is display precision only.
+      MAWPr: 2502.50
     use_as_test: true
   - description: "Remaining life with historical rate below floor — floor rate used"
     inputs:
