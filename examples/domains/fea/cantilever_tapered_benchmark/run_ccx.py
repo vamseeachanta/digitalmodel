@@ -84,14 +84,14 @@ def build(case, mesh, freq=False):
     tag = f"{case}_{mesh}" + ("_freq" if freq else "")
     d = os.path.join(RUNS, tag)
     os.makedirs(d, exist_ok=True)
-    open(os.path.join(d, "job.inp"), "w").write("\n".join(lines) + "\n")
+    open(os.path.join(d, "job.inp"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     coords = {v: None for v in base}
     return d, dict(n_elements=e, n_nodes=c, base=base, stations=sta, ref=ref, NJ=NJ)
 
 
 def node_xyz(inp):
     xyz, on = {}, False
-    for ln in open(inp):
+    for ln in open(inp, encoding="utf-8"):
         if ln.startswith("*"):
             on = ln.upper().startswith("*NODE") and not ln.upper().startswith("*NODE PRINT") and not ln.upper().startswith("*NODE FILE")
             continue
@@ -106,12 +106,12 @@ def run(d):
     t0 = time.time()
     r = subprocess.run(["ccx", "-i", "job"], cwd=d, env=env, capture_output=True, text=True)
     dt = time.time() - t0
-    open(os.path.join(d, "ccx.log"), "w").write(r.stdout + r.stderr)
+    open(os.path.join(d, "ccx.log"), "w", encoding="utf-8").write(r.stdout + r.stderr)
     return r.returncode, dt
 
 
 def parse_static(d, info):
-    dat = open(os.path.join(d, "job.dat")).read().splitlines()
+    dat = open(os.path.join(d, "job.dat"), encoding="utf-8").read().splitlines()
     rf, uref, mode = {}, None, None
     for ln in dat:
         s = ln.strip()
@@ -133,7 +133,7 @@ def parse_static(d, info):
     # nodal stresses from frd
     want = {n for ids in info["stations"].values() for n in ids}
     S = {}
-    frd = open(os.path.join(d, "job.frd")).read().splitlines()
+    frd = open(os.path.join(d, "job.frd"), encoding="utf-8").read().splitlines()
     on = False
     for ln in frd:
         if ln.startswith(" -4  STRESS"):
@@ -150,7 +150,7 @@ def parse_static(d, info):
 
 
 def parse_freq(d):
-    dat = open(os.path.join(d, "job.dat")).read().splitlines()
+    dat = open(os.path.join(d, "job.dat"), encoding="utf-8").read().splitlines()
     f, on = [], False
     for ln in dat:
         if "E I G E N V A L U E   O U T P U T" in ln:
@@ -170,7 +170,7 @@ def ccx_version():
 
 
 if __name__ == "__main__":
-    tol = json.load(open(os.path.join(HERE, "tolerances.json")))["tolerances"]
+    tol = json.load(open(os.path.join(HERE, "tolerances.json"), encoding="utf-8"))["tolerances"]
     out = dict(config=dict(solver=ccx_version(), package="calculix-ccx 2.21-1 (Debian)", command="ccx -i job",
                            threads=THREADS, element="C3D20R (20-node hexahedron, reduced integration)",
                            platform=f"{platform.system()} {platform.machine()}", python=platform.python_version(),
@@ -203,5 +203,5 @@ if __name__ == "__main__":
         print("freq", mesh, rc, round(dt, 1), rec.get("freqs_hz", [])[:3], flush=True)
     out["config"]["started_utc"] = started
     out["config"]["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    json.dump(out, open(os.path.join(WD, "results.json"), "w"), indent=1)
+    json.dump(out, open(os.path.join(WD, "results.json"), "w", encoding="utf-8"), indent=1)
     print("wrote results.json")

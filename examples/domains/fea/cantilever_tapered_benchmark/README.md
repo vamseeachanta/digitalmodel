@@ -54,8 +54,10 @@ The same values are written in `run_ccx.py` and repeated in `results.json` under
 | `results.json` | Every run of 23 Nov 2026: run configuration, solver outputs and closed-form values. |
 | `OUTPUTS-MANIFEST.csv` | Path, size in bytes and SHA-256 of every solver file not stored here (see below). |
 
-The files are the ones used for the article's runs, copied without edits. The docstring of `run_ccx.py`
-mentions a `results.csv`; the script writes `results.json` only.
+The files are the ones used for the article's runs. The one edit since: the eight file calls in
+`run_ccx.py` name `encoding="utf-8"` for this repository's text check; behaviour is unchanged for these
+ASCII files. The runs used the earlier text (SHA-256 `129f992badf1565754ea1b1a2526022727588c52539f43536702d4755243be11`).
+The docstring of `run_ccx.py` mentions a `results.csv`; the script writes `results.json` only.
 
 ## How to rerun
 
