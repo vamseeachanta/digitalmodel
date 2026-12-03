@@ -41,11 +41,40 @@ def test_mooring_with_generic_host_is_accepted(example):
     assert [v.name for v in spec.generic.vessels] == ["FPSO"]
 
 
+def test_host_merge_preserves_omitted_and_explicit_null_fields(example, tmp_path):
+    example["generic"]["buoys_3d"] = [
+        {"name": "PropertyMass", "properties": {"Mass": 12}},
+        {"name": "ExplicitNull", "properties": {"Mass": 12}, "mass": None},
+    ]
+    includes = _generate(example, tmp_path / "out")
+    objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
+    masses = {buoy["Name"]: buoy["Mass"] for buoy in objects["3DBuoys"]}
+    assert masses == {"PropertyMass": 12, "ExplicitNull": None}
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+def test_repeat_generation_from_original_host(example, tmp_path, method):
+    generator = ModularModelGenerator.from_spec(ProjectInputSpec(**example))
+    generate = getattr(generator, method)
+    first, second = tmp_path / "first", tmp_path / "second"
+    generate(first)
+    generate(second)
+    include = Path("includes/20_generic_objects.yml")
+    assert (first / include).read_bytes() == (second / include).read_bytes()
+
+
 def test_mooring_without_host_still_fails_post_validation(example, tmp_path):
     data = copy.deepcopy(example)
     del data["generic"]
     with pytest.raises(Exception, match="FPSO"):
         _generate(data, tmp_path / "out")
+
+
+def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
+    for leg in example["mooring"]["lines"]:
+        leg["fairlead"]["vessel"] = "chain_76mm_R4"
+    with pytest.raises(ValueError, match="chain_76mm_R4"):
+        _generate(example, tmp_path / "out")
 
 
 TEMPLATES = REPO / "docs/domains/orcaflex/library/templates"
@@ -94,13 +123,31 @@ def test_example_generates_host_vessel_lines_and_winches(example, tmp_path):
     assert [v["Name"] for v in objects["Vessels"]] == ["FPSO"]
     lines = {line["Name"]: line for line in objects["Lines"]}
     assert sorted(lines) == ["Leg1", "Leg2", "Leg3", "Leg4"]
-    for line in lines.values():
-        assert line["EndAConnection"] == "Fixed"
-        assert line["EndBConnection"] == "FPSO"
-        assert line["EndAZ"] == -200
     winches = {w["Name"]: w for w in objects["Winches"]}
     assert sorted(winches) == ["Winch_Leg1", "Winch_Leg2", "Winch_Leg3", "Winch_Leg4"]
-    assert all(w["Connection"][0] == "FPSO" and w["Tension"] == 500 for w in winches.values())
+    for leg in example["mooring"]["lines"]:
+        line = lines[leg["name"]]
+        assert line["EndAConnection"] == "Fixed" and line["EndAZ"] == -200
+        assert line["EndBConnection"] == "Free"
+        end_b = [line["EndB" + axis] for axis in "XYZ"]
+        assert end_b == leg["line_end_position"]
+        host, end = winches["Winch_" + leg["name"]][
+            "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
+        ]
+        assert host == ["FPSO", *leg["fairlead"]["position"]]
+        assert end == [line["Name"], 0, 0, 0, "End B"]
+        # The example host starts at the global origin with zero heading.
+        assert math.dist(host[1:], end_b) == pytest.approx(10.0, abs=0.01)
+
+
+def test_winch_applies_specified_tension_in_statics_and_each_stage(example, tmp_path):
+    example["simulation"] = {"stages": [5, 10, 15]}
+    includes = _generate(example, tmp_path / "out")
+    objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
+    for winch in objects["Winches"]:
+        assert winch["WinchControlType"] == "By stage"
+        assert winch["StageMode, StageValue"] == [["Specified tension", 500]] * 4
+        assert "WinchControl" not in winch and "Tension" not in winch
 
 
 @pytest.mark.parametrize(
@@ -119,9 +166,10 @@ def test_pretensioned_mooring_generates_with_buoy_host(
     objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
     assert [buoy["Name"] for buoy in objects[collection]] == ["BuoyHost"]
     assert len(objects["Lines"]) == len(objects["Winches"]) == 4
-    assert all(line["EndBConnection"] == "buoyhost" for line in objects["Lines"])
+    assert all(line["EndBConnection"] == "Free" for line in objects["Lines"])
     assert all(
-        winch["Connection"][0] == "buoyhost" and winch["Tension"] == 500
+        winch["Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"][0][0]
+        == "buoyhost"
         for winch in objects["Winches"]
     )
 
@@ -139,7 +187,7 @@ def test_example_anchor_radius_matches_hand_catenary(example):
         mass = 21.9 * diameter**2  # Orcina Chain table: studlink, te/m.
         displaced = example["environment"]["water"]["density"] * math.pi * diameter**2
         weight = (mass - displaced) * 9.80665  # kN/m; assumed OD = 2d.
-        fx, fy, fz = line["fairlead"]["position"]
+        fx, fy, fz = line["line_end_position"]
         ax, ay, az = line["anchor"]["position"]
         height = fz - az
         assert height == pytest.approx(190.0)
@@ -153,6 +201,26 @@ def test_example_anchor_radius_matches_hand_catenary(example):
         assert grounded == pytest.approx(521.2, abs=0.1)
         assert span == pytest.approx(832.9, abs=0.1)
         assert math.hypot(ax - fx, ay - fy) == pytest.approx(span, abs=0.5)
+        # Resolve the wire force at free End B into catenary H and w*s.
+        hx, hy, hz = line["fairlead"]["position"]
+        wire = math.dist([hx, hy, hz], [fx, fy, fz])
+        force_per_m = line["pretension"] / wire
+        radius = math.hypot(ax - fx, ay - fy)
+        assert (hx - fx) * force_per_m == pytest.approx(horizontal_tension * (fx - ax) / radius, abs=0.1)
+        assert (hy - fy) * force_per_m == pytest.approx(horizontal_tension * (fy - ay) / radius, abs=0.1)
+        assert (hz - fz) * force_per_m == pytest.approx(weight * suspended, abs=0.1)
+
+
+def _drag_diameters(line_type):
+    return tuple(
+        line_type[key] if line_type.get(key) is not None else line_type["OD"]
+        for key in ("NormalDragLiftDiameter", "AxialDragLiftDiameter")
+    )
+
+
+def test_explicit_drag_diameters_override_od_in_hand_check():
+    line_type = {"OD": 0.152, "NormalDragLiftDiameter": 0.076, "AxialDragLiftDiameter": 0.024}
+    assert _drag_diameters(line_type) == (0.076, 0.024)
 
 
 def test_example_property_basis_is_independent_of_serialization(example, tmp_path):
@@ -176,8 +244,9 @@ def test_example_property_basis_is_independent_of_serialization(example, tmp_pat
     assert lt["OD"] != pytest.approx(1.8 * d)  # Public studless equivalent OD.
     assert lt["MassPerUnitLength"] != pytest.approx(19.9 * d**2)  # Studless.
     assert lt["Cd"] == [2.4, None, 0.008]
-    assert lt.get("NormalDragDiameter", lt["OD"]) != pytest.approx(d)
-    assert lt.get("AxialDragDiameter", lt["OD"]) != pytest.approx(d / math.pi)
+    normal_diameter, axial_diameter = _drag_diameters(lt)
+    assert normal_diameter != pytest.approx(d)
+    assert axial_diameter != pytest.approx(d / math.pi)
 
 
 def test_example_matches_golden(example, tmp_path):

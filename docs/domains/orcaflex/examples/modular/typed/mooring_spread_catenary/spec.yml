@@ -39,13 +39,16 @@
 #   displaced 1.025 x pi x 0.152^2 / 4 te/m; w = (m - displaced) g,
 #   using assumed seawater density 1.025 te/m3 and g = 9.80665 m/s2.
 #   Submerged w = 1.058 kN/m under these retained assumptions.
-#   h = 190 m (fairlead z -10 m, seabed z -200 m), top tension T = 500 kN:
+#   h = 190 m (free chain End B z -10 m, seabed z -200 m), top tension T = 500 kN:
 #   H = T - w h = 299.0 kN; a = H / w = 282.6 m; suspended s = sqrt(h^2 + 2 h a)
 #   = 378.8 m; suspended span x = a asinh(s / a) = 311.6 m; grounded 900 - s
-#   = 521.2 m; fairlead-to-anchor horizontal distance 832.9 m, placed radially
-#   along each fairlead azimuth from the vessel origin. Lay azimuth is left to
-#   the generator default: its reference end (anchor = End A here) is not
-#   established offline. EndA/EndB load semantics require a licensed run.
+#   = 521.2 m. Chain End B to anchor horizontal distance is 832.9 m.
+#   The wire from End B to the vessel fairlead follows the initial chain tangent.
+#   For a 10 m wire, H/T gives a 5.980 m horizontal lead radially inboard and
+#   w s/T gives an 8.015 m rise. The host starts at the global origin, heading 0.
+#   Native winch tables follow docs/domains/orcaflex/examples/yml/D02/D02 Pull in analysis.yml.
+#   The hand check verifies initial wire direction and the 500 kN target.
+#   Equilibrium tension and final geometry require a licensed statics run.
 #
 # Generate:
 #   python -m digitalmodel.solvers.orcaflex.modular_generator generate \
@@ -74,25 +77,29 @@ mooring:
       segments:
         - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
       anchor: {type: anchor, position: [848.0, 212.0, -200]}
-      fairlead: {type: fairlead, position: [40, 10, -10], vessel: "FPSO"}
+      fairlead: {type: fairlead, position: [34.2, 8.55, -1.985], vessel: "FPSO"}
+      line_end_position: [40, 10, -10]
       pretension: 500
     - name: "Leg2"
       segments:
         - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
       anchor: {type: anchor, position: [-848.0, 212.0, -200]}
-      fairlead: {type: fairlead, position: [-40, 10, -10], vessel: "FPSO"}
+      fairlead: {type: fairlead, position: [-34.2, 8.55, -1.985], vessel: "FPSO"}
+      line_end_position: [-40, 10, -10]
       pretension: 500
     - name: "Leg3"
       segments:
         - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
       anchor: {type: anchor, position: [-848.0, -212.0, -200]}
-      fairlead: {type: fairlead, position: [-40, -10, -10], vessel: "FPSO"}
+      fairlead: {type: fairlead, position: [-34.2, -8.55, -1.985], vessel: "FPSO"}
+      line_end_position: [-40, -10, -10]
       pretension: 500
     - name: "Leg4"
       segments:
         - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
       anchor: {type: anchor, position: [848.0, -212.0, -200]}
-      fairlead: {type: fairlead, position: [40, -10, -10], vessel: "FPSO"}
+      fairlead: {type: fairlead, position: [34.2, -8.55, -1.985], vessel: "FPSO"}
+      line_end_position: [40, -10, -10]
       pretension: 500
 
 generic:

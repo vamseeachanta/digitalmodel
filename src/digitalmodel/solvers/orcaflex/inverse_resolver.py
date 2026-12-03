@@ -467,6 +467,17 @@ def _resolve_mooring(
         }
         if inputs.pretension is not None:
             line["pretension"] = inputs.pretension
+            # Seed free End B on the resolver's origin-centred radial layout.
+            fairlead = line["fairlead"]["position"]
+            anchor = line["anchor"]["position"]
+            line["line_end_position"] = [f + 0.01 * (a - f) for f, a in zip(fairlead, anchor)]
+            ledger.record(
+                f"mooring.lines[{i}].line_end_position", line["line_end_position"],
+                AssumptionSource.ASSUMED_DEFAULT,
+                "Initial free end 1% along the fairlead-to-anchor chord, assuming the host "
+                "starts at the global origin with zero orientation. Confirm against wire geometry.",
+                Confidence.LOW,
+            )
         lines.append(line)
 
     data["mooring"] = {"lines": lines}

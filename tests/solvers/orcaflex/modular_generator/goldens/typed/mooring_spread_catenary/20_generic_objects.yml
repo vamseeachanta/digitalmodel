@@ -39,11 +39,10 @@ Vessels:
   - 0.0
   - 0.0
   - 0.0
-  Length: ~
 Lines:
 - Name: Leg1
   EndAConnection: Fixed
-  EndBConnection: FPSO
+  EndBConnection: Free
   EndAX: 848.0
   EndAY: 212.0
   EndAZ: -200.0
@@ -58,7 +57,7 @@ Lines:
   StaticsStep1: Catenary
 - Name: Leg2
   EndAConnection: Fixed
-  EndBConnection: FPSO
+  EndBConnection: Free
   EndAX: -848.0
   EndAY: 212.0
   EndAZ: -200.0
@@ -73,7 +72,7 @@ Lines:
   StaticsStep1: Catenary
 - Name: Leg3
   EndAConnection: Fixed
-  EndBConnection: FPSO
+  EndBConnection: Free
   EndAX: -848.0
   EndAY: -212.0
   EndAZ: -200.0
@@ -88,7 +87,7 @@ Lines:
   StaticsStep1: Catenary
 - Name: Leg4
   EndAConnection: Fixed
-  EndBConnection: FPSO
+  EndBConnection: Free
   EndAX: 848.0
   EndAY: -212.0
   EndAZ: -200.0
@@ -103,66 +102,82 @@ Lines:
   StaticsStep1: Catenary
 Winches:
 - Name: Winch_Leg1
-  Connection:
-  - FPSO
-  - Leg1
-  ConnectionPoint:
-  - - 40.0
-    - 10.0
-    - -10.0
-  - - 0
+  WinchType: Simple
+  Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
+  - - FPSO
+    - 34.2
+    - 8.55
+    - -1.985
+  - - Leg1
     - 0
     - 0
-  ConnectionzRelativeTo:
-  - ~
-  - End B
-  WinchControl: Specified tension
-  Tension: 500.0
+    - 0
+    - End B
+  WinchControlType: By stage
+  StageMode, StageValue:
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
 - Name: Winch_Leg2
-  Connection:
-  - FPSO
-  - Leg2
-  ConnectionPoint:
-  - - -40.0
-    - 10.0
-    - -10.0
-  - - 0
+  WinchType: Simple
+  Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
+  - - FPSO
+    - -34.2
+    - 8.55
+    - -1.985
+  - - Leg2
     - 0
     - 0
-  ConnectionzRelativeTo:
-  - ~
-  - End B
-  WinchControl: Specified tension
-  Tension: 500.0
+    - 0
+    - End B
+  WinchControlType: By stage
+  StageMode, StageValue:
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
 - Name: Winch_Leg3
-  Connection:
-  - FPSO
-  - Leg3
-  ConnectionPoint:
-  - - -40.0
-    - -10.0
-    - -10.0
-  - - 0
+  WinchType: Simple
+  Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
+  - - FPSO
+    - -34.2
+    - -8.55
+    - -1.985
+  - - Leg3
     - 0
     - 0
-  ConnectionzRelativeTo:
-  - ~
-  - End B
-  WinchControl: Specified tension
-  Tension: 500.0
+    - 0
+    - End B
+  WinchControlType: By stage
+  StageMode, StageValue:
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
 - Name: Winch_Leg4
-  Connection:
-  - FPSO
-  - Leg4
-  ConnectionPoint:
-  - - 40.0
-    - -10.0
-    - -10.0
-  - - 0
+  WinchType: Simple
+  Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo:
+  - - FPSO
+    - 34.2
+    - -8.55
+    - -1.985
+  - - Leg4
     - 0
     - 0
-  ConnectionzRelativeTo:
-  - ~
-  - End B
-  WinchControl: Specified tension
-  Tension: 500.0
+    - 0
+    - End B
+  WinchControlType: By stage
+  StageMode, StageValue:
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0
+  - - Specified tension
+    - 500.0

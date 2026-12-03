@@ -137,6 +137,7 @@ class ModularModelGenerator:
         """Load and validate the specification used to generate model inputs."""
         self.spec_file = Path(spec_file)
         self.spec = self._load_and_validate_spec()
+        self._host_generic = self.spec.generic
 
     @classmethod
     def from_spec(cls, spec: ProjectInputSpec) -> "ModularModelGenerator":
@@ -151,6 +152,7 @@ class ModularModelGenerator:
         instance = cls.__new__(cls)
         instance.spec_file = None
         instance.spec = spec
+        instance._host_generic = spec.generic
         return instance
 
     def _run_routers(self) -> None:
@@ -180,7 +182,9 @@ class ModularModelGenerator:
 
         # Route mooring system
         if hasattr(self.spec, 'mooring') and self.spec.mooring is not None:
-            mooring_result = MooringRouter().route(self.spec.mooring)
+            mooring_result = MooringRouter().route(
+                self.spec.mooring, stage_count=len(self.spec.simulation.stages)
+            )
             router_outputs.append(mooring_result)
 
         # Route vessel from equipment (if standalone vessel model)
@@ -199,14 +203,14 @@ class ModularModelGenerator:
                 else:
                     merged[key] = value
 
-        if self.spec.generic is None:
+        if self._host_generic is None:
             # Create new generic model from router output
             self.spec = self.spec.model_copy(
                 update={"generic": GenericModel(**merged)}
             )
         else:
-            # Merge into existing generic model
-            existing = self.spec.generic.model_dump()
+            # Start each run from the supplied host, preserving explicit nulls.
+            existing = self._host_generic.model_dump(exclude_unset=True)
             for key, value in merged.items():
                 if key in existing and isinstance(existing[key], list):
                     existing[key].extend(value)

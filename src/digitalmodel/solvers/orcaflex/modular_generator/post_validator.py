@@ -419,10 +419,7 @@ class PostGenerationValidator:
         files: dict[str, Any],
         defined: dict[str, dict[str, str]],
     ) -> list[ValidationWarning]:
-        """Check that Winch hosts reference existing vessels or buoys.
-
-        Winch ``Connection`` fields list [host_name, line_name].  This
-        method verifies both targets exist.
+        """Check native winch connection points and legacy host/line pairs.
 
         Args:
             files: Loaded YAML files.
@@ -438,6 +435,11 @@ class PostGenerationValidator:
             for name in defined.get(section, {})
         }
         defined_lines = {_object_name_key(n) for n in defined.get("Lines", {})}
+        defined_targets = {
+            _object_name_key(name)
+            for section, names in defined.items() if not section.endswith("Types")
+            for name in names
+        }
 
         for file_name, data in files.items():
             winches = data.get("Winches")
@@ -447,6 +449,26 @@ class PostGenerationValidator:
                 if not isinstance(winch_obj, dict):
                     continue
                 winch_name = winch_obj.get("Name", "<unknown>")
+                points = winch_obj.get(
+                    "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo", []
+                )
+                for point in points if isinstance(points, list) else []:
+                    # Native winches can run through multiple hosts or line points
+                    # in either order. Only line points specify an arc-length origin.
+                    if not isinstance(point, list) or not point:
+                        continue
+                    target = point[0]
+                    if str(target) in _BUILTIN_CONNECTIONS:
+                        continue
+                    targets = defined_targets
+                    if len(point) == 5 and point[4] in ("End A", "End B"):
+                        targets = defined_lines
+                    if _object_name_key(target) not in targets:
+                        warnings.append(ValidationWarning(
+                            level="error", category="reference", file=file_name,
+                            object_name=winch_name,
+                            message=f"Winch '{winch_name}' has no matching connection target '{target}'",
+                        ))
                 connection = winch_obj.get("Connection")
                 if not isinstance(connection, list):
                     continue

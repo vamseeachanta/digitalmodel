@@ -79,10 +79,15 @@ def test_anchor_radius_scales_with_water_depth() -> None:
 
 
 def test_pretension_applied_when_supplied() -> None:
-    spec, _ = resolve(
+    spec, ledger = resolve(
         Outcome.MOORING_STRENGTH, MooringResolverInputs(pretension=1200.0)
     )
     assert all(line.pretension == 1200.0 for line in spec.mooring.lines)
+    recorded = {row.field: row.value for row in ledger.rows()}
+    for i, line in enumerate(spec.mooring.lines):
+        expected = [f + 0.01 * (a - f) for f, a in zip(line.fairlead.position, line.anchor.position)]
+        assert line.line_end_position == pytest.approx(expected)
+        assert recorded[f"mooring.lines[{i}].line_end_position"] == line.line_end_position
 
 
 def test_partial_spec_mooring_is_used_verbatim() -> None:

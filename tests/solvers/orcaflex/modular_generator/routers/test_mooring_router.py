@@ -92,6 +92,7 @@ def _simple_mooring_line(name: str = "ML1", pretension: float | None = None) -> 
         anchor=_anchor(),
         fairlead=_fairlead(),
         pretension=pretension,
+        line_end_position=[5, 0, -15] if pretension is not None else None,
     )
 
 
@@ -281,14 +282,7 @@ class TestMooringRouter:
         assert line["properties"]["EndBConnection"] == "FPSO"
 
     def test_pretension_creates_winch(self, router):
-        """Line with pretension -> winch spans vessel and line End B.
-
-        Previously this test pinned the invalid topology (line End B
-        connected to the winch object, winch with a scalar Connection);
-        OrcaFlex lines cannot connect to winches and winches need >= 2
-        connection points (see builders/winch_builder.py for the proven
-        list form).
-        """
+        """A loaded wire spans the vessel lead and a separate, free line end."""
         system = MooringSystem(lines=[_simple_mooring_line(pretension=1500)])
         result = router.route(system)
 
@@ -296,18 +290,19 @@ class TestMooringRouter:
         assert len(result["winches"]) == 1
         winch = result["winches"][0]
         assert winch["name"] == "Winch_ML1"
-        assert winch["properties"]["Tension"] == 1500
-        assert winch["properties"]["WinchControl"] == "Specified tension"
-        # Winch spans two connection points: vessel and line End B
-        assert winch["properties"]["Connection"] == ["FPSO", "ML1"]
-        assert winch["properties"]["ConnectionPoint"] == [[10, 0, -10], [0, 0, 0]]
-        assert winch["properties"]["ConnectionzRelativeTo"] == [None, "End B"]
-        # Line End B stays on the vessel fairlead (never on the winch object)
         line = result["lines"][0]
-        assert line["properties"]["EndBConnection"] == "FPSO"
-        assert line["properties"]["EndBX"] == 10
-        assert line["properties"]["EndBY"] == 0
-        assert line["properties"]["EndBZ"] == -10
+        assert line["properties"]["EndBConnection"] == "Free"
+        assert [line["properties"]["EndB" + axis] for axis in "XYZ"] == [5, 0, -15]
+        points = winch["properties"][
+            "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo"
+        ]
+        assert points == [["FPSO", 10, 0, -10], ["ML1", 0, 0, 0, "End B"]]
+
+    def test_winch_generation_requires_initial_free_end_geometry(self, router):
+        line = _simple_mooring_line(pretension=1500)
+        line = line.model_copy(update={"line_end_position": None})
+        with pytest.raises(ValueError, match="ML1.*line_end_position"):
+            router.route(MooringSystem(lines=[line]))
 
     def test_pretension_line_never_references_winch_object(self, router):
         """Regression: no generated line may use a winch name as a connection."""
