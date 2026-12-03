@@ -119,6 +119,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # at all -- the gap that let #1637 sit red for 15 days.
     ("docs/capability-map/", ("capabilities",)),
     ("scripts/capabilities/", ("capabilities",)),
+    ("docs/api/hydro/short-horizon-motion-forecast.html", ("capabilities",)),
     ("tests/benchmarks/test_cp_benchmarks.py", ("cathodic-protection",)),
     (
         "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",
@@ -179,7 +180,9 @@ def parse_domains(domains_file: Path) -> list[Domain]:
         roots = tuple(normalize_root(root) for root in ROOT_RE.findall(cells[1]))
         if domain.lower() == "domain" or not roots:
             continue
-        domains.append(Domain(name=domain, roots=roots))
+        # The capabilities gate installs Chromium with Playwright 1.58.
+        runner = "ubuntu-24.04" if domain == "capabilities" else "ubuntu-latest"
+        domains.append(Domain(name=domain, roots=roots, runner=runner))
 
     if not domains:
         raise ValueError(
