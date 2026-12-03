@@ -4,15 +4,18 @@
 
 The value tests add independent arithmetic examples for resistance coefficients,
 box-hull loading and lumped hull-girder geometry. Inputs are synthetic; the tests
-do not qualify resistance fixtures or an operational loading condition. Strict
-expected failures retain disagreements with the source calculations. Production
-calculations are unchanged.
+do not qualify resistance fixtures or an operational loading condition. The
+remaining strict
+expected failure records the c15 interpolation disagreement. The c12 and
+entrance-angle corrections now pass their scalar arithmetic examples; no
+resistance accuracy qualification follows from those corrections.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | 1 | 2026-10-22 | Add scalar and box-hull examples to distinguish arithmetic coverage from source and model limits. |
+| 2 | 2026-12-02 | Identify the implemented coefficient editions and remaining primary-source gap; retire the corrected upper-branch expected-failure note. |
 
 ## Sources and qualification
 
@@ -46,6 +49,30 @@ text cited by the module was not obtained. Nonzero wall-sided GZ values and GZ
 areas are NOT_EVALUATED; tests cover the zero limit, sign reflection and a
 positive-heel monotonicity invariant. No source edition is inferred.
 
+## Term-specific formulation map
+
+The institutional 1982 page was re-opened on 2026-12-02 (HTTP 200); the
+publication download still requires sign-in. The candidate 1984 institutional
+locator again returned HTTP 404. H82 was re-opened on that date (HTTP 200),
+and its decoded source digest matches the H82 digest above. No primary-paper
+equation was obtained during this check. The
+[1982 DOI](https://doi.org/10.3233/ISP-1982-2933501) resolved to the publisher
+but returned HTTP 403 on the same date; no authenticated access was attempted.
+
+| Implemented term | Primary publication and reported equation locator | Inspected evidence | Edition disposition |
+| --- | --- | --- | --- |
+| `c12`, including its upper-branch exponent | Holtrop and Mennen, *An approximate power prediction method*, International Shipbuilding Progress 29 (1982), pp. 166–170; p. 166, form-factor definitions, piecewise `c12` | H82 lines 146–159; exponent defined at lines 149–150 | Implements the 1982-attributed transcription; primary locator not independently inspected; 1984 equivalence NOT_EVALUATED |
+| Entrance half-angle `iE`, including displacement volume | Same 1982 publication; p. 167, replacement entrance-angle regression | H82 lines 176–183 | Implements the 1982-attributed transcription with volume `L*B*T*Cb`; primary locator not independently inspected; 1984 equivalence NOT_EVALUATED |
+| `c1` using `iE` | Same 1982 publication; p. 167, wave-resistance definitions | H82 lines 225–226 | 1982-attributed arithmetic; the former 1984 equation-number attribution was unsupported |
+| Total-resistance diagnostic | Existing engine, including its wave `m4` expression; method reference: Holtrop, *A statistical re-analysis of resistance and propulsion data* (1984) | Repository implementation only for the revision-dependent wave expression | Mixed implementation arithmetic, not a verified complete 1982 or 1984 formulation |
+
+Table 1. Source attribution is limited to the evidence actually inspected.
+
+The page locators are reported by the transcription, not primary-source
+verification. Obtaining the primary equations and checking revision continuity
+for both corrected terms remains open under issue #2020. A 1984 label on the
+calling engine does not establish the edition of every term it calls.
+
 ## Resistance coefficient examples
 
 The scalar inputs are independent of the fixture questioned in issue #2020.
@@ -55,13 +82,13 @@ The tests do not load the total-resistance fixture or its expected coefficients.
 | --- | --- |
 | `length_of_run` | Centred and shifted buoyancy centre; substitute the prescribed inputs into H82's length-of-run expression |
 | `coeff_c7` | One hand point in each of the narrow, intermediate and broad beam/length regimes |
-| `coeff_c12` | One point below, inside and above the transition interval; upper regime retained as an expected failure |
+| `coeff_c12` | One point below, inside and above the transition interval; upper regime now passes the independently calculated power-law value |
 | `coeff_c13` | Three supplied stern coefficients, using the linear expression in H82 |
 | `coeff_c2`, `coeff_c3` | Zero-bulb limit plus one finite exponential and one finite bulb-area calculation; bulb height is explicitly zero |
 | `coeff_c4`, `coeff_c5` | Draft-ratio cap, no-transom limit and one finite transom-area point |
 | `coeff_c15`, `coeff_c16` | Interior points in every source regime; c15 interpolation retained as an expected failure |
 | `lambda_wave`, `exponent_m1` | Both length/beam regimes, the transition itself and one exponent calculation |
-| `half_angle_of_entrance`, `coeff_c1` | A synthetic geometry where the current regression agrees with H82 and a second geometry that exposes the missing displacement-volume dependence |
+| `half_angle_of_entrance`, `coeff_c1` | Two drafts of one synthetic geometry check displacement-volume dependence against H82 |
 
 Each test docstring gives the source expression, substituted terms and expected
 literal. Decimal expectations are stored independently of the application.

@@ -56,15 +56,7 @@ def test_coeff_c7_regime_values(ratio, expected):
         (0.01, 0.479948),
         (0.02, 0.479948),
         (0.03, 0.483313480187652),
-        pytest.param(
-            0.08,
-            0.569586289571160,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="c12 upper regime returns a constant",
-            ),
-        ),
+        (0.08, 0.569586289571160),
     ],
 )
 def test_coeff_c12_regime_values(ratio, expected):
@@ -74,7 +66,6 @@ def test_coeff_c12_regime_values(ratio, expected):
     At .02 the middle branch adds zero, giving .479948.
     At .03: 48.2*.01^2.078+.479948=.483313480187652.
     At .08: exp(.2228446*ln(.08))=.569586289571160.
-    The upper branch is a strict expected failure; no code is changed.
     """
     assert hc.coeff_c12(ratio) == pytest.approx(expected, rel=1e-9)
 
@@ -184,21 +175,9 @@ def test_lambda_wave_regime_values(length, expected):
 
 
 @pytest.mark.parametrize(
-    "angle",
-    [
-        pytest.param(22.41184830687802, id="physical-draft-5"),
-        pytest.param(
-            27.09188726102078,
-            id="physical-draft-2",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="entrance regression uses Cb/L instead of V/L^3",
-            ),
-        ),
-    ],
+    "draft, angle", [(5.0, 22.41184830687802), (2.0, 27.09188726102078)]
 )
-def test_half_angle_of_entrance_value(angle):
+def test_half_angle_of_entrance_value(draft, angle):
     """H82 p.167: iE=1+89 exp[-(L/B)^.80856 (1-Cwp)^.30484
     (1-Cp-.0225 lcb)^.6367 (LR/B)^.34574 (100 V/L^3)^.16302].
 
@@ -206,10 +185,9 @@ def test_half_angle_of_entrance_value(angle):
     The five factors reduce to 5^.80856, .2^.30484, .4^.6367,
     2^.34574, and .5^.16302 (T=5) or .2^.16302 (T=2).
     Substitution gives the two independent angle literals above.
-    The API cannot receive draft, so it cannot distinguish these geometries.
     """
     assert hc.half_angle_of_entrance(
-        100.0, 20.0, 0.8, 0.6, 0.0, 40.0, 0.5
+        100.0, 20.0, 0.8, 0.6, 0.0, 40.0, 0.5, draft=draft
     ) == pytest.approx(angle, rel=1e-9)
 
 
@@ -217,15 +195,7 @@ def test_half_angle_of_entrance_value(angle):
     "draft, expected",
     [
         (5.0, 3.414422313533587),
-        pytest.param(
-            2.0,
-            1.401418547579026,
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="c1 inherits entrance regression discrepancy",
-            ),
-        ),
+        (2.0, 1.401418547579026),
     ],
 )
 def test_coeff_c1_values(draft, expected):
