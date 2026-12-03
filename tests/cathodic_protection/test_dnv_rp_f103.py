@@ -60,10 +60,12 @@ class TestReviewAppendixA3:
     I_cf = 10 175.6 * 0.050 * 0.0175 = 8.9037 A.
     M = 6.9957 * 25 * 8760 / (2000 * 0.80) = 957.54 kg (review: 957.7 kg
     from the rounded 6.996 A); 40 kg bracelets -> ceil(23.94) = 24 anodes.
-    Bracelet 0.30 m long, 0.04 m thick: A_a = pi * (0.3239 + 0.08) * 0.30
-    = 0.38067 m2; R_a = 0.315 * 0.30 / sqrt(0.38067) = 0.15316 ohm;
-    I_a = 0.25 / 0.15316 = 1.6322 A; N_final = ceil(8.9037 / 1.6322) = 6.
-    N = max(24, 6) = 24, governing 'mass'; spacing 10 000 / 24 = 416.7 m.
+    Bracelet 0.30 m long: final exposed area = inner face against the pipe
+    (DNV-RP-B401 (2010) Clause 7.9.6), A_a = pi * 0.3239 * 0.30 = 0.30527 m2;
+    R_a = 0.315 * 0.30 / sqrt(0.30527) = 0.17104 ohm; I_a = 0.25 / 0.17104
+    = 1.4617 A; N_final = ceil(8.9037 / 1.4617) = 7. (The outer cylinder
+    pi * (0.3239 + 0.08) * 0.30 = 0.38067 m2 gave 0.15316 ohm, 1.6322 A, 6.)
+    N = max(24, 7) = 24, governing 'mass'; spacing 10 000 / 24 = 416.7 m.
     PL (Eq. 14, f_cf = 0.0175, rho_me = 2.0e-7, delta_E_me = 0.15 V):
     sqrt(0.15 * 0.0127 * 0.3112 / (2e-7 * 0.3239 * 0.0175 * 0.050))
     = sqrt(5.9283e-4 / 5.6683e-11) = sqrt(1.04588e7) = 3234.0 m;
@@ -85,10 +87,10 @@ class TestReviewAppendixA3:
         assert result.driving_voltage_V == pytest.approx(0.25)
         assert result.total_net_mass_kg == pytest.approx(957.54, abs=0.05)
         assert result.number_of_anodes_mass == 24
-        assert result.bracelet_exposed_area_m2 == pytest.approx(0.38067, abs=1e-4)
-        assert result.anode_resistance_ohm == pytest.approx(0.15316, abs=1e-4)
-        assert result.anode_current_output_A == pytest.approx(1.6322, abs=1e-3)
-        assert result.number_of_anodes_final == 6
+        assert result.bracelet_exposed_area_m2 == pytest.approx(0.30527, abs=1e-5)
+        assert result.anode_resistance_ohm == pytest.approx(0.17104, abs=1e-5)
+        assert result.anode_current_output_A == pytest.approx(1.4617, abs=1e-4)
+        assert result.number_of_anodes_final == 7
         assert result.number_of_anodes == 24
         assert result.governing_case == "mass"
         assert result.anode_spacing_m == pytest.approx(416.67, abs=0.01)
@@ -218,6 +220,23 @@ class TestBuriedAndGeometry:
         )
         assert result.bracelet_exposed_area_m2 == 0.5
         assert result.anode_resistance_ohm == pytest.approx(0.315 * 0.30 / math.sqrt(0.5))
+
+    def test_final_exposed_area_is_inner_face_b401_7_9_6(self):
+        """B401 (2010) Cl. 7.9.6: final area = initial area facing the pipe, pi D L.
+
+        Article case (D 0.3239 m, t 0.04 m, L 0.2 m, rho 0.30 ohm-m, 0.25 V):
+        A 0.20351 m2 (outer cylinder gave 0.25378), R 0.20948 ohm (0.18759),
+        I_a 1.1934 A (1.3327). Thickness does not change the area.
+        """
+        inp = _a3_input(bracelet_length_m=0.2)
+        result = design_bracelet_cp(inp, edition="2019")
+        assert inp.bracelet_area_m2 == pytest.approx(math.pi * 0.3239 * 0.2, rel=1e-12)
+        assert result.bracelet_exposed_area_m2 == pytest.approx(0.20351, abs=1e-5)
+        assert result.anode_resistance_ohm == pytest.approx(0.20948, abs=1e-5)
+        assert result.driving_voltage_V == pytest.approx(0.25)
+        assert result.anode_current_output_A == pytest.approx(1.1934, abs=1e-4)
+        thick = _a3_input(bracelet_length_m=0.2, bracelet_thickness_m=0.08)
+        assert thick.bracelet_area_m2 == inp.bracelet_area_m2
 
     def test_bracelet_area_required(self):
         with pytest.raises(ValueError, match="bracelet"):

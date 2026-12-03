@@ -609,7 +609,8 @@ class TestAPI579GMLAssessment:
                 = 0.3438 / 0.4438 = 0.7748
         Rt(0.75) < RtFloor(0.7748) => reduced MAWP path
         RSF = 0.75 / (1 - 0.25/1.618) = 0.75/0.8455 = 0.8870
-        RSF(0.887) < RSFa(0.9) => MAWPr = 2539 * 0.887 / 0.9 = 2499.8
+        RSF < RSFa(0.9): retain unrounded RSF in 2539 * RSF / 0.9.
+        Rounded table Mt gives MAWPr = 2502.50 psi; polynomial gives 2502.47 psi.
         """
         folias_table = {
             "FlawParameter": [0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0],
@@ -634,7 +635,8 @@ class TestAPI579GMLAssessment:
         rsf = 0.75 / (1 - (1 - 0.75) / mt)
         assert result["RSF"] == pytest.approx(rsf, rel=1e-3)
         expected_mawpr = 2539.0 * rsf / 0.9
-        assert result["MAWPr"] == pytest.approx(expected_mawpr, rel=1e-2)
+        assert result["MAWPr"] == pytest.approx(expected_mawpr, abs=0.005)
+        assert result["MAWPr"] == pytest.approx(2502.50, abs=0.005)
 
     def test_folias_factor_interpolation_between_table_values(self):
         """Folias factor at lambda=1.25 via linear interpolation.

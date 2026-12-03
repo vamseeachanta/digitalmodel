@@ -19,7 +19,9 @@ and ``"2019"`` via :func:`~digitalmodel.cathodic_protection._edition.normalize_f
    Table 6-3 by anode surface temperature for 2019);
 6. anode count ``N = max(N_mass, N_final)`` where the final current-output
    check uses the bracelet resistance ``R_a = 0.315 rho / sqrt(A)`` (B401
-   Table 10-7) and the design driving voltage of the same anode table;
+   Table 10-7) with the final exposed area ``A = pi * D * L_a``, the inner
+   face against the pipe (B401 (2010) Clause 7.9.6), and the design driving
+   voltage of the same anode table;
 7. anode spacing ``L / N`` checked against twice the protected length of
    Eq. 14 (Sec. 5.6.7), so that every point on the pipe lies within one
    protected length of an anode.
@@ -164,12 +166,20 @@ class BraceletDesignInput(BaseModel):
     bracelet_thickness_m: float | None = Field(
         default=None,
         gt=0,
-        description="Bracelet radial thickness [m]; sets the exposed area",
+        description=(
+            "Bracelet radial thickness [m]; required when no exposed area is "
+            "given (input contract unchanged) but not used in the area: the "
+            "final exposed area is the inner face pi * D * L_a "
+            "(B401 (2010) Clause 7.9.6)"
+        ),
     )
     bracelet_exposed_area_m2: float | None = Field(
         default=None,
         gt=0,
-        description="Exposed surface area of one bracelet [m2] (overrides thickness)",
+        description=(
+            "Final exposed surface area of one bracelet [m2]; overrides the "
+            "default inner-face area pi * D * L_a"
+        ),
     )
     delta_E_me_V: float = Field(
         default=DEFAULT_METALLIC_VOLTAGE_DROP_V,
@@ -221,15 +231,19 @@ class BraceletDesignInput(BaseModel):
 
     @property
     def bracelet_area_m2(self) -> float:
-        """Exposed area of one bracelet: given, else ``pi (D + 2 t) L_a``."""
+        """Final exposed area of one bracelet: given, else ``pi D L_a``.
+
+        DNV-RP-B401 (2010) Clause 7.9.6: for bracelet anodes "the final
+        exposed area shall be assumed to be equivalent to the initial area
+        facing the surface to be protected", i.e. the inner face of the
+        bracelet against the pipe, ``pi * D * L_a`` with ``D`` the pipe outer
+        diameter and ``L_a`` the bracelet length. The bracelet thickness does
+        not enter this area. The outer cylinder ``pi (D + 2 t) L_a`` is not
+        used: the F103 design has no initial current-output check.
+        """
         if self.bracelet_exposed_area_m2 is not None:
             return self.bracelet_exposed_area_m2
-        assert self.bracelet_thickness_m is not None  # enforced by the validator
-        return (
-            math.pi
-            * (self.outer_diameter_m + 2.0 * self.bracelet_thickness_m)
-            * self.bracelet_length_m
-        )
+        return math.pi * self.outer_diameter_m * self.bracelet_length_m
 
 
 class BraceletDesignResult(BaseModel):
@@ -260,7 +274,9 @@ class BraceletDesignResult(BaseModel):
     anode_spacing_m: float = Field(..., description="Anode spacing L / N [m]")
     protected_length_m: float = Field(..., description="Protected length, Eq. 14 [m]")
     spacing_ok: bool = Field(..., description="Spacing <= 2 * protected length")
-    bracelet_exposed_area_m2: float = Field(..., description="Exposed area of one bracelet")
+    bracelet_exposed_area_m2: float = Field(
+        ..., description="Final exposed area of one bracelet, B401 (2010) Clause 7.9.6 [m2]"
+    )
     anode_resistance_ohm: float = Field(..., description="0.315 rho / sqrt(A) [ohm]")
     anode_current_output_A: float = Field(..., description="Output of one bracelet [A]")
     current_output_ok: bool = Field(..., description="N * I_a >= I_cf")

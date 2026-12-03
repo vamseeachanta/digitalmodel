@@ -2,7 +2,7 @@
 
 Validates that generated model components are internally consistent:
 - Lines reference existing vessels and line types
-- Winches reference valid vessel names
+- Winches reference valid vessel or buoy hosts and lines
 - Equipment (stinger/tensioner) is positioned coherently with vessel
 - No duplicate object names across builders
 - No OrcaFlex collection key is written in list style by more than one
@@ -419,10 +419,7 @@ class PostGenerationValidator:
         files: dict[str, Any],
         defined: dict[str, dict[str, str]],
     ) -> list[ValidationWarning]:
-        """Check that Winch vessel names reference existing Vessels.
-
-        Winch ``Connection`` fields list [vessel_name, line_name].  This
-        method verifies both targets exist.
+        """Check native winch connection points and legacy host/line pairs.
 
         Args:
             files: Loaded YAML files.
@@ -432,8 +429,19 @@ class PostGenerationValidator:
             List of validation warnings for invalid winch references.
         """
         warnings: list[ValidationWarning] = []
-        defined_vessels = {_object_name_key(n) for n in defined.get("Vessels", {})}
+        defined_hosts = {
+            _object_name_key(name)
+            for section in ("Vessels", "6DBuoys", "3DBuoys")
+            for name in defined.get(section, {})
+        }
         defined_lines = {_object_name_key(n) for n in defined.get("Lines", {})}
+        # Winch connection objects: hosts, constraints, turbines and line points.
+        # Winches, shapes, links and other non-connectable objects are excluded.
+        defined_targets = defined_lines | {
+            _object_name_key(name)
+            for section in ("Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines")
+            for name in defined.get(section, {})
+        }
 
         for file_name, data in files.items():
             winches = data.get("Winches")
@@ -443,20 +451,40 @@ class PostGenerationValidator:
                 if not isinstance(winch_obj, dict):
                     continue
                 winch_name = winch_obj.get("Name", "<unknown>")
+                points = winch_obj.get(
+                    "Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionzRelativeTo", []
+                )
+                for point in points if isinstance(points, list) else []:
+                    # Native winches can run through multiple hosts or line points
+                    # in either order. Only line points specify an arc-length origin.
+                    if not isinstance(point, list) or not point:
+                        continue
+                    target = point[0]
+                    if str(target) in _BUILTIN_CONNECTIONS:
+                        continue
+                    targets = defined_targets
+                    if len(point) == 5 and point[4] in ("End A", "End B"):
+                        targets = defined_lines
+                    if _object_name_key(target) not in targets:
+                        warnings.append(ValidationWarning(
+                            level="error", category="reference", file=file_name,
+                            object_name=winch_name,
+                            message=f"Winch '{winch_name}' has no matching connection target '{target}'",
+                        ))
                 connection = winch_obj.get("Connection")
                 if not isinstance(connection, list):
                     continue
-                # Connection is typically [vessel_name, line_name]
+                # Connection is typically [host_name, line_name]
                 if len(connection) >= 1 and connection[0]:
-                    vessel_ref = connection[0]
-                    if _object_name_key(vessel_ref) not in defined_vessels:
+                    host_ref = connection[0]
+                    if _object_name_key(host_ref) not in defined_hosts:
                         warnings.append(
                             ValidationWarning(
                                 level="error",
                                 category="reference",
                                 message=(
                                     f"Winch '{winch_name}' references "
-                                    f"vessel '{vessel_ref}' which is "
+                                    f"vessel or buoy '{host_ref}' which is "
                                     f"not defined"
                                 ),
                                 file=file_name,

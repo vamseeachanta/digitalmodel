@@ -28,6 +28,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/detect_touched_domain
         ("src/digitalmodel/infrastructure/utils/pipe_friction.py", {"asset-integrity", "field-development"}),
         ("docs/registry/module-routing.yaml", {"asset-integrity", "contracts", "workflows", "subsea"}),
         ("docs/maps/example.md", {"contracts"}),
+        ("docs/api/hydro/short-horizon-motion-forecast.html", {"capabilities"}),
         ("src/digitalmodel/solvers/orcaflex/docs/agent-pack.md",
          {"contracts", "orcaflex-solver"}),
         ("src/digitalmodel/cathodic_protection/docs/agent-pack.md",
@@ -250,6 +251,13 @@ def test_full_mode_outputs_all_domains(tmp_path: Path) -> None:
             {"domain": "workflows", "runner": "ubuntu-latest"},
         ]
     }
+
+
+def test_capabilities_matrix_uses_playwright_supported_runner() -> None:
+    detector = load_detector_module()
+    domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
+    entries = detector.matrix_for(domains)["include"]
+    assert {"domain": "capabilities", "runner": "ubuntu-24.04"} in entries
 
 
 def test_touched_mode_outputs_single_domain(tmp_path: Path) -> None:

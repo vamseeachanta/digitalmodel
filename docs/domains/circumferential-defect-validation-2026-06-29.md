@@ -1,7 +1,7 @@
 # Circumferential / combined-loading metal-loss FFS — validation
 
 **Module:** `src/digitalmodel/asset_integrity/circumferential_defect.py`
-**Tests:** `tests/asset_integrity/test_circumferential_defect.py` (17 tests, all green)
+**Tests:** `tests/asset_integrity/test_circumferential_defect.py`
 **Issue:** digitalmodel #1094 extension
 **Date:** 2026-06-29
 
@@ -10,32 +10,38 @@ This module extends the existing corroded-pipe / longitudinal-LTA FFS work
 *circumferentially* extensive or axially-loaded metal-loss flaw. It imports the
 DNV-RP-F101 single-defect primitive rather than duplicating it.
 
+## Revision history
+
+| Revision | Date | Change and reason |
+|---|---|---|
+| 1 | 2026-12-03 | The upper implementation interval is marked unqualified; table and polynomial pressure precision are distinguished to make the arithmetic reproducible. |
+
 ## What is implemented vs. stubbed
 
-**Qualification correction (2026-10-06, issue 2287):** historical labels
-"fully verified" and "verified" below describe the supplied arithmetic
-goldens. They do not establish exact 2021 Part 5 validation. The implemented
-square-root-of-polynomial Folias differs from existing legacy fixture Mt
-anchors, which match its squared value. Normative form, complete level-specific
-applicability and width/load acceptance are unresolved. Use
-[the source audit](asset-integrity/uniform-loss-source-audit-2026-10-06.md)
-before consuming these results as screening acceptance; no numerical formula
-change is made by this correction.
+The direct cylinder polynomial agrees with all 21 rounded cylinder factors in
+`tests/asset_integrity/test_data/API579.yml` from lambda 0 to 10. The repository
+worked case at lambda 2 and Rt 0.75 also gives the recorded RSF of 0.887.
+The cutoff at lambda 20 is an implementation choice; 10 < lambda <= 20 is an
+unqualified implementation range, with no repository reference above 10.
+Edition-specific source verification, level-specific applicability and
+width/load acceptance remain open in [the source audit](asset-integrity/uniform-loss-source-audit-2026-10-06.md).
 
 | # | Method | Status | Golden |
 |---|--------|--------|--------|
-| 1 | API 579-1 Part 5 longitudinal LTA RSF | **Implemented (fully verified)** | RSF = 0.8907 |
+| 1 | API 579-1 Part 5 longitudinal LTA RSF | Repository arithmetic regression | RSF = 0.8178 |
 | 2 | API 579-1 Part 5 circumferential extent — net-section membrane RSF | **Implemented (verified)** | RSF_circ = 0.9001 |
 | 3 | DNV-RP-F101 Sec. 3.7.4 combined loading (H1) | **STUB / NotImplemented** | see below |
 
 ---
 
-## 1. API 579-1/ASME FFS-1 Part 5 longitudinal LTA — RSF (FULLY VERIFIED)
+## 1. API 579-1/ASME FFS-1 Part 5 longitudinal LTA RSF
 
 Level-1/Level-2 cylindrical-shell metal-loss screen.
 
 - Shell parameter: `lambda = 1.285 * s / sqrt(D * Tc)`
-- Folias factor (Part 5 **cylinder**, longitudinal): `M_t = sqrt( sum_{i=0..10} a_i * lambda^i )`, valid `lambda <= 20`.
+- The cylinder factor is `M_t = sum_{i=0..10} a_i * lambda^i`; the implementation
+  permits `0 <= lambda <= 20`, but repository lookup agreement ends at 10.
+  Results for `10 < lambda <= 20` are unqualified.
 - Remaining-thickness ratio: `Rt = (tmm - FCA) / Tc`
 - **RSF = Rt / (1 - (1/M_t)*(1 - Rt))**
 - Accept if `RSF >= RSF_a` (default 0.90); else reduce MAWP: `MAWP_r = MAWP * RSF/RSF_a`.
@@ -56,18 +62,39 @@ a9 = -1.5631e-8
 a10 = 1.4656e-10
 ```
 
-Source: API 579-1/ASME FFS-1 Part 5 cylinder (longitudinal flaw) Mt polynomial.
-Independently reproduced the supplied golden to 4 decimals.
+The coefficients are those implemented in `part5_folias_mt`. The negative
+linear term produces a small dip near lambda 0.025. Neither the coefficient
+attribution nor the cutoff is an edition-specific source qualification.
+Independent decimal summation of the stored coefficients gives 1.00082544
+at lambda 0.025 and 24.0275 at lambda 20; these off-table assertions check
+arithmetic only. They do not extend the repository lookup reference range.
+
+The closed-form comparison `sqrt(1 + 0.48 * lambda^2)` is a diagnostic
+approximation, not a validation reference. The 15% relative band is selected
+to cover its magnitude difference from the implemented polynomial on the
+sampled interval 0.5 to 5.0 (maximum 14.3%, rounded upward). It establishes
+neither an accuracy tolerance nor edition-specific agreement.
+
+### Worked-case pressure precision
+
+The fixture `tests/fixtures/test_vectors/structural/api579_lta.yaml` retains the
+rounded table factor. Its pressure is calculated from
+`RSF = 0.75 / (1 - 0.25 / 1.618)` and
+`MAWPr = 2539 * RSF / 0.9`, without rounding RSF before multiplication.
+The fixture pressure is 2,502.50 psi. The full polynomial instead gives
+2,502.47 psi; its pressure assertion allows 0.005 psi, while the fixture
+assertion separately allows 0.005 psi against the rounded-table calculation.
+The stored fixture RSF of 0.887 is a three-decimal display value only.
 
 ### Golden (D=39 in, Tc=0.5, s=6, tmm=0.30, FCA=0 → Rt=0.60)
 
 | Quantity | Value |
 |----------|-------|
 | lambda | 1.746 |
-| M_t | 1.2255 |
+| M_t | 1.5019 |
 | Rt | 0.60 |
-| **RSF** | **0.8907** → FAIL (< 0.90) |
-| MAWP_r factor (RSF/0.90) | 0.9897 |
+| **RSF** | **0.8178** < 0.90 (rerate) |
+| MAWP_r factor (RSF/0.90) | 0.9087 |
 
 ---
 

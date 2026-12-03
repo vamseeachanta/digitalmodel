@@ -434,6 +434,7 @@ def _resolve_mooring(
             impact=2,
         )
 
+    host_position, host_heading = _host_pose(data, vessel)
     lines = []
     for i in range(num_lines):
         azimuth = math.radians(i * 360.0 / num_lines)
@@ -467,9 +468,61 @@ def _resolve_mooring(
         }
         if inputs.pretension is not None:
             line["pretension"] = inputs.pretension
+            # Fairleads are host-local; anchors and free End B are global.
+            fairlead = _to_global(line["fairlead"]["position"], host_position, host_heading)
+            anchor = line["anchor"]["position"]
+            line["line_end_position"] = [f + 0.01 * (a - f) for f, a in zip(fairlead, anchor)]
+            ledger.record(
+                f"mooring.lines[{i}].line_end_position", line["line_end_position"],
+                AssumptionSource.ASSUMED_DEFAULT,
+                "Initial free end 1% along the global fairlead-to-anchor chord, using the "
+                "generic host's initial position and heading (origin and zero heading if "
+                "absent); trim and heel are not applied. Confirm against wire geometry.",
+                Confidence.LOW,
+            )
         lines.append(line)
 
     data["mooring"] = {"lines": lines}
+
+
+def _as_mapping(value: Any) -> dict[str, Any]:
+    """Return a dict for either a pydantic model (e.g. GenericModel) or a mapping."""
+    if hasattr(value, "model_dump"):
+        return value.model_dump()
+    return value or {}
+
+
+def _host_pose(data: dict[str, Any], name: str) -> tuple[list[float], float]:
+    """Initial [x, y, z] and heading (deg) of a named generic host in partial_spec.
+
+    Position: typed ``initial_position``, then ``properties.InitialPosition``, then origin.
+    Heading: vessel ``InitialHeading``; 6D buoy ``InitialAttitude[2]``; 3D buoy none.
+    """
+    generic = _as_mapping(data.get("generic"))
+    for section in ("vessels", "buoys_6d", "buoys_3d"):
+        for host in generic.get(section) or []:
+            host = _as_mapping(host)
+            if str(host.get("name", "")).casefold() != name.casefold():
+                continue
+            props = host.get("properties") or {}
+            position = (
+                host.get("initial_position") or props.get("InitialPosition") or [0.0, 0.0, 0.0]
+            )
+            heading = 0.0
+            if section == "vessels":
+                heading = props.get("InitialHeading") or 0.0
+            elif section == "buoys_6d":
+                attitude = props.get("InitialAttitude") or [0.0, 0.0, 0.0]
+                heading = attitude[2] if len(attitude) > 2 else 0.0
+            return [float(v) for v in position], float(heading)
+    return [0.0, 0.0, 0.0], 0.0
+
+
+def _to_global(local: list[float], position: list[float], heading: float) -> list[float]:
+    """Rotate a host-local point by heading about z, then translate by position."""
+    c, s = math.cos(math.radians(heading)), math.sin(math.radians(heading))
+    x, y, z = local
+    return [position[0] + c * x - s * y, position[1] + s * x + c * y, position[2] + z]
 
 
 def _resolve_riser(
