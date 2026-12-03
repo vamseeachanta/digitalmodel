@@ -69,7 +69,13 @@ def test_committed_anchor_atlas_matches_scalar_basis():
 
 
 def test_committed_anchor_atlas_has_reconstructable_provenance():
-    """The active regenerated atlas retains its source and artifact digests."""
+    """The active regenerated atlas retains its source and artifact digests.
+
+    This intentionally brittle check binds the complete registry bytes, even
+    though only the anchor row contributes to the content fingerprint. Any
+    registry edit before merge requires refreshing this record's registry digest
+    from the merge-time tree while retaining first-matching-artifact-publication.
+    """
     from digitalmodel.parametric import historical_provenance as history
     from digitalmodel.parametric.atlas import Atlas
 

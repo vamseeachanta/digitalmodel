@@ -3237,7 +3237,7 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "51d26a3e33399c384960fa0ae68ccc688bebcb2bd190f52d973ed933dcbe8503",
+        "docs/registry/workflows.yaml": "961613176c17cfecbe21a86c15a4c7bc9c5fef81e06b495e92aaeb1f9d9d28e9",
         "src/digitalmodel/parametric/refresh.py": "7ef51cf7f729c4081cb3c1f3e486c958b2422eb7c116f0d5c735aaa4162a0c93",
         "src/digitalmodel/parametric/generate.py": "5b0447c62beaffcdbd936816f49f062357232a8b1f8cdbaf101a20563fc69028",
         "examples/workflows/anchor-capacity/input.yml": "3b395a57b22dfe2ee3d6413aa17c8f9a4ed7f5f5b44d81b8444fa6b612447af0",
