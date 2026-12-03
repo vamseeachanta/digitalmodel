@@ -119,6 +119,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # at all -- the gap that let #1637 sit red for 15 days.
     ("docs/capability-map/", ("capabilities",)),
     ("scripts/capabilities/", ("capabilities",)),
+    ("docs/api/hydro/short-horizon-motion-forecast.html", ("capabilities",)),
     ("tests/benchmarks/test_cp_benchmarks.py", ("cathodic-protection",)),
     (
         "tests/marine_ops/marine_engineering/test_cathodic_protection_dnv.py",

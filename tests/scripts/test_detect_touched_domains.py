@@ -28,6 +28,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/detect_touched_domain
         ("src/digitalmodel/infrastructure/utils/pipe_friction.py", {"asset-integrity", "field-development"}),
         ("docs/registry/module-routing.yaml", {"asset-integrity", "contracts", "workflows", "subsea"}),
         ("docs/maps/example.md", {"contracts"}),
+        ("docs/api/hydro/short-horizon-motion-forecast.html", {"capabilities"}),
         ("src/digitalmodel/solvers/orcaflex/docs/agent-pack.md",
          {"contracts", "orcaflex-solver"}),
         ("src/digitalmodel/cathodic_protection/docs/agent-pack.md",

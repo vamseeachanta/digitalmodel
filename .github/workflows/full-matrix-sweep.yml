@@ -167,6 +167,26 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
+      - name: Install Chromium for capability layout tests
+        if: matrix.domain == 'capabilities'
+        env:
+          DOMAIN_GATE_COMMAND: ${{ steps.gate.outputs.command }}
+        run: |
+          python - <<'PY'
+          import os
+          import shlex
+          import subprocess
+
+          command = shlex.split(os.environ["DOMAIN_GATE_COMMAND"])
+          test_index = command.index("pytest")
+          if command[test_index - 2:test_index] != ["python", "-m"]:
+              raise ValueError("Expected a python -m pytest domain command")
+          subprocess.run(
+              command[:test_index] + ["playwright", "install", "--with-deps", "chromium"],
+              check=True,
+          )
+          PY
+
       - name: Select trusted register
         if: matrix.domain == 'orcaflex'
         env:
@@ -182,8 +202,7 @@ jobs:
           if [ "${{ matrix.domain }}" = "orcaflex" ]; then
             uv run --no-sources --with pyyaml==6.0.2 python scripts/ci/run_shard.py --register "$RUNNER_TEMP/flaky-register.yml" --mode report --shard ${{ matrix.domain }} --junit reports/junit-${{ matrix.domain }}.xml --max-retry-ids 20 -- ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
           else
-            # Chromium layout tests run in quality-gates-by-domain.yml with browser provisioning.
-            ${{ steps.gate.outputs.command }} -m "not browser_layout" --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
+            ${{ steps.gate.outputs.command }} --junitxml=reports/junit-${{ matrix.domain }}.xml -o junit_family=xunit2
           fi
           code=$?
           echo "code=$code" >> "$GITHUB_OUTPUT"

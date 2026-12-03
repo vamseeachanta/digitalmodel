@@ -72,24 +72,14 @@ def test_capabilities_ci_installs_matching_chromium(monkeypatch, request):
                  test_resize_switches_between_mobile_and_desktop_sizing):
         assert "browser_layout" in [marker.name for marker in test.pytestmark]
 
-    # Every other workflow that selects these tests must exclude browser layout.
-    for filename, step_id, expression in (
-        ("full-matrix-sweep.yml", "domain-gate", "not browser_layout"),
-        ("publish.yml", None, "not solver and not slow and not browser_layout"),
-    ):
-        caller = yaml.safe_load(
-            (root / ".github/workflows" / filename).read_text(encoding="utf-8")
-        )
-        run = next(step["run"] for job in caller["jobs"].values()
-                   for step in job.get("steps", [])
-                   if (step.get("id") == step_id if step_id
-                       else step.get("name") == "Run tests"))
-        if step_id:
-            # Select the capabilities branch of the shared domain invocation.
-            run = next(line.strip() for line in run.splitlines()
-                       if line.strip().startswith("${{ steps.gate.outputs.command }}"))
-        args = shlex.split(run)
-        assert args[args.index("-m") + 1] == expression, filename
+    # The publish workflow runs without a browser.
+    publish = yaml.safe_load(
+        (root / ".github/workflows/publish.yml").read_text(encoding="utf-8")
+    )
+    run = next(step["run"] for job in publish["jobs"].values()
+               for step in job.get("steps", []) if step.get("name") == "Run tests")
+    args = shlex.split(run)
+    assert args[args.index("-m") + 1] == "not solver and not slow and not browser_layout"
     domain_run = steps[run_index]["run"]
     assert "-m " not in domain_run, "Provisioned layout tests must remain enabled"
 
