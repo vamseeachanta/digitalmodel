@@ -110,7 +110,7 @@ mesh, M4. On the coarsest mesh, M1, the stress at three quarters of the length i
 | Member | Compared against | Class |
 |---|---|---|
 | Uniform tube | Textbook closed forms: tip deflection PL³/(3EI); first natural frequency (β₁L)²/(2π) · √(EI/(mL⁴)) with β₁L = 1.875104, m the mass per metre (R. D. Blevins, Formulas for Natural Frequency and Mode Shape, 1979, clamped-free uniform beam; table and page not confirmed) | closed-form |
-| Tapered tubes | A closed form derived for this study: Euler-Bernoulli beam theory, tip deflection by unit-load integration of M/EI with I varying along the length (derivation in the docstring of `closed_form.py`), and the outer-fibre stress M(x) · (D(x)/2) / I(x) | closed-form, derived here, not a published solution |
+| Tapered tubes | A closed form derived for this study: Euler-Bernoulli beam theory, tip deflection by unit-load integration of M/EI with `I` varying along the length (derivation in the docstring of `closed_form.py`), and the outer-fibre stress M(x) · (D(x)/2) / I(x) | closed-form, derived here, not a published solution |
 | All three members | Equilibrium: the summed base reactions against the applied load and its moment | conservation |
 
 The tapered closed form is not taken from a published source. Its algebra is checked by `closed_form.py` against
