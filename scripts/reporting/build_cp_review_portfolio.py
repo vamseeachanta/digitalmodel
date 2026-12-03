@@ -272,12 +272,12 @@ def build_case(case: tuple[str, str, str], destination: Path,
     write_report(spec, folder, "report", pdf="off")
     page = render_review(spec, case_id)
     (folder / "report.html").write_text(page, encoding="utf-8", newline="\n")
-    seed = comment_seed(page, case_id, "00")
+    seed = comment_seed(page, case_id, spec.document.revision)
     validate_comments(page, seed)
     write_json(folder / "report.comments.json", seed)
     write_json(folder / "results.json", routed["results"])
     write_json(folder / "source-citations.json", source_citations)
-    write_changes(folder)
+    write_changes(folder, document=register[case_id])
     (folder / "input.yml").write_text(yaml.safe_dump(original, sort_keys=False), encoding="utf-8", newline="\n")
     for child in children:
         resolve_pointer(routed["inputs"], child["input_pointer"])
@@ -295,7 +295,23 @@ def build_case(case: tuple[str, str, str], destination: Path,
     return row
 
 
-def write_changes(folder: Path) -> None:
+def write_changes(folder: Path, *, document: dict[str, Any] | None = None) -> None:
+    if folder.name == "S06" and document and document["revision"] != "00":
+        revision = document["revision_history"][-1]
+        (folder / "CHANGES.html").write_text(
+            '<!doctype html><html lang="en"><meta charset="utf-8">'
+            '<title>Bracelet pipeline analysis changes</title>'
+            '<h1>Bracelet pipeline cathodic protection analysis changes</h1>'
+            f'<p>Revision {html.escape(str(revision["rev"]))}: '
+            f'{html.escape(str(revision["description"]))}</p>'
+            '<p>The final pipe-facing area corrects the bracelet resistance and '
+            'individual current output. The total is calculated before rounding. '
+            'Mass governs at 34 bracelets, delivering 40.6 A against 6.9 A '
+            'required. The design basis identifies effective seawater resistivity '
+            'and the area and resistance references.</p>'
+            '<p>The original draft revision is retained. Engineering acceptance '
+            'remains pending.</p></html>\n', encoding="utf-8")
+        return
     (folder / "CHANGES.html").write_text(
         '<!doctype html><html lang="en"><meta charset="utf-8"><title>Report changes</title>'
         '<h1>Portfolio presentation changes</h1><p>Existing solver results retained. '

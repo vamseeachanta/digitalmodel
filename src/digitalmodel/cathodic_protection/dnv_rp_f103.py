@@ -33,6 +33,7 @@ every table value used is returned with its citation (issue #2211).
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any, Final
 
 from pydantic import BaseModel, Field, model_validator
@@ -47,6 +48,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     AMBIENT_ANODE_TEMPERATURE_C,
     AnodeEnvironment,
     AnodeMaterial,
+    anode_resistance_citation,
     citation_label,
 )
 from digitalmodel.cathodic_protection.f103_tables import (
@@ -432,6 +434,19 @@ def design_bracelet_cp(
     total_mass = kernel.anode_mass(I_cm, inp.design_life_years, eps.value, u.value)
     n_mass = kernel.anode_count(total_mass, inp.bracelet_net_mass_kg)
 
+    # The owned October 2010 page uses frontmatter revision "2011".
+    # Keep its identity while stating the engineering edition in the clause.
+    resistance_basis = anode_resistance_citation("2010")
+    basis_title = "DNV-RP-B401, Cathodic Protection, October 2010"
+    if inp.bracelet_exposed_area_m2 is None:
+        citations.append(citation_label(replace(
+            resistance_basis,
+            section=f"Clause 7.9.6 ({basis_title}; bracelet final exposed area)",
+        )))
+    citations.append(citation_label(replace(
+        resistance_basis,
+        section=f"Table 10-7 ({basis_title}; anode resistance)",
+    )))
     anode_area = inp.bracelet_area_m2
     R_a = kernel.short_flush_or_bracelet(inp.seawater_resistivity_ohm_m, anode_area)
     I_a = kernel.anode_current_output(delta_E.value, R_a)

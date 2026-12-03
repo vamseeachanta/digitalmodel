@@ -110,11 +110,11 @@
     "approved_by": "Pending",
     "checked_by": "Pending",
     "client": "Internal module review - no client issuance",
-    "date": "2026-10-03",
+    "date": "2026-12-03",
     "number": "R2281-CP-006-00",
     "prepared_by": "Automated regression report",
     "project": "Digitalmodel CP regression portfolio",
-    "revision": "00",
+    "revision": "01",
     "revision_history": [
       {
         "approved": "Pending",
@@ -122,6 +122,13 @@
         "date": "2026-10-03",
         "description": "Internal review draft",
         "rev": "00"
+      },
+      {
+        "approved": "Pending",
+        "checked": "Pending",
+        "date": "2026-12-03",
+        "description": "Internal draft: correct final pipe-facing area, resistance and current; identify the calculation basis and retain total current before rounding.",
+        "rev": "01"
       }
     ],
     "title": "CP module review: Bracelet pipeline"

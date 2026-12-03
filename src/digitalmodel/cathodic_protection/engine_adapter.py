@@ -907,10 +907,13 @@ def _f103_input(
 
     if "seawater_resistivity_ohm_m" in environment:
         rho = float(environment["seawater_resistivity_ohm_m"])
+        rho_source = "inputs.environment.seawater_resistivity_ohm_m"
     elif "seawater_resistivity_ohm_cm" in environment:
         rho = float(environment["seawater_resistivity_ohm_cm"]) / _OHM_CM_PER_OHM_M
+        rho_source = "inputs.environment.seawater_resistivity_ohm_cm (converted to ohm.m)"
     else:
         rho = DEFAULT_SEAWATER_RESISTIVITY_OHM_M
+        rho_source = "Assumed, based on previous experience"
 
     fjc = _f103_field_joint_coating(
         pipeline.get("field_joint_coating"), pipeline.get("field_joint_infill"), edition
@@ -961,6 +964,7 @@ def _f103_input(
         "coating_type": coating_name,
         "burial_condition": exposure_name,
         "material": material_name,
+        "seawater_resistivity_source": rho_source,
     }
     return inp, edition, names
 
@@ -1026,6 +1030,11 @@ def _f103_results(
             "bracelet_exposed_area_m2": round(res.bracelet_exposed_area_m2, 6),
             "anode_resistance_ohm": round(res.anode_resistance_ohm, 6),
             "anode_current_output_A": round(res.anode_current_output_A, 4),
+            "total_current_output_A": round(
+                res.number_of_anodes * res.anode_current_output_A, 4
+            ),
+            "seawater_resistivity_ohm_m": inp.seawater_resistivity_ohm_m,
+            "seawater_resistivity_source": names["seawater_resistivity_source"],
         },
         "anode_spacing_m": {
             "spacing_m": round(res.anode_spacing_m, 3),

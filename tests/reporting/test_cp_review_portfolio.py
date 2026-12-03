@@ -99,3 +99,27 @@ def test_b401_2021_citation_uses_matching_edition_page_only() -> None:
     assert canonical_citations([older]) == [older]
     year_label = {**record, "revision": "2021"}
     assert canonical_citations([year_label])[0]["revision"] == "2021-05"
+
+
+def test_pipeline_revision_and_change_note_preserve_original(tmp_path):
+    import json
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts/reporting"))
+    from build_cp_review_portfolio import write_changes
+    register = json.loads((ROOT / "docs/domains/cathodic_protection/reports/document-register.json").read_text())
+    document = register["S06"]
+    assert document["revision"] == "01"
+    assert document["revision_history"][0] == {
+        "approved": "Pending", "checked": "Pending", "date": "2026-10-03",
+        "description": "Internal review draft", "rev": "00",
+    }
+    assert document["revision_history"][-1]["rev"] == "01"
+    folder = tmp_path / "S06"
+    folder.mkdir()
+    write_changes(folder, document=document)
+    page = (folder / "CHANGES.html").read_text()
+    assert document["revision_history"][-1]["description"] in page
+    assert "Existing solver results retained" not in page
+    assert "final pipe-facing area" in page
+    assert "34 bracelets" in page
+    assert "40.6 A" in page

@@ -120,6 +120,8 @@ class TestReviewAppendixA3:
             "dnv-rp-b401 2011 Table 10-8",
             "dnv-rp-b401 2011 Table 10-6",
             "dnv-rp-b401 2011 Table 10-6 with Sec. 5.4.1 (design protective potential)",
+            "dnv-rp-b401 2011 Clause 7.9.6 (DNV-RP-B401, Cathodic Protection, October 2010; bracelet final exposed area)",
+            "dnv-rp-b401 2011 Table 10-7 (DNV-RP-B401, Cathodic Protection, October 2010; anode resistance)",
         ]
         assert result.edition_used == "2010"
         assert result.standard == "DNV-RP-F103 (October 2010)"

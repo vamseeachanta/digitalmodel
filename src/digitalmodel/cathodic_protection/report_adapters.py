@@ -792,7 +792,6 @@ def _f103_sections(
     spacing = _mapping(results.get("anode_spacing_m"))
     atten = _mapping(results.get("attenuation_analysis"))
     status = _mapping(results.get("status"))
-    environment = _mapping(inputs.get("environment"))
 
     design_rows: list[Row] = [
         ["Standard", results.get("standard", ""), "-"],
@@ -816,8 +815,13 @@ def _f103_sections(
         ["Steel resistivity", geom.get("steel_resistivity_ohm_m", ""), "ohm.m"],
         [
             "Seawater resistivity",
-            environment.get("seawater_resistivity_ohm_m", "default"),
+            req.get("seawater_resistivity_ohm_m", "Not established in stored results"),
             "ohm.m",
+        ],
+        [
+            "Seawater resistivity source",
+            req.get("seawater_resistivity_source", "Not established in stored results"),
+            "-",
         ],
         ["Anode material", req.get("anode_material", ""), "-"],
         ["Bracelet net mass", req.get("individual_anode_mass_kg", ""), "kg"],
@@ -950,7 +954,7 @@ def _f103_sections(
                 ),
             ),
             TableBlock(
-                title="Anode resistance and current output (fresh bracelet)",
+                title="Anode resistance and current output (final bracelet condition)",
                 columns=["Item", "Value", "Unit"],
                 rows=[
                     ["Driving voltage", req.get("driving_voltage_V", ""), "V"],
@@ -962,11 +966,7 @@ def _f103_sections(
                     ["Output per anode", req.get("anode_current_output_A", ""), "A"],
                     [
                         "Total output (N anodes)",
-                        round(
-                            float(req.get("anode_current_output_A", 0.0))
-                            * float(n_total),
-                            4,
-                        ),
+                        req.get("total_current_output_A", "Not established in stored results"),
                         "A",
                     ],
                     [

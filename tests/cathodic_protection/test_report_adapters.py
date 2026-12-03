@@ -416,13 +416,14 @@ def test_pipeline_f103_spec_passes_with_spacing_check() -> None:
     ]
     assert status[1].label.startswith("Anode spacing")
     # F103 default edition 2019 (test_engine_adapter.test_pipeline_f103_bracelet_design derives
-    # these): spacing 1500 / 34 = 44.118 m vs 2 PL = 2 x 1587.424 m. The anode values come from
-    # F103 (2019) Table 6-3 itself, so no DNV-RP-B401 table is cited (2010 deferred to B401).
+    # these): spacing 1500 / 34 = 44.118 m vs 2 PL = 2 x 1587.424 m.
+    # The area and resistance basis also cites the October 2010 B401 page.
     assert "44.118 m vs 3174.847 m" in status[1].detail
     assert [(s.code_id, s.edition) for s in spec.standards] == [
         ("DNVGL-RP-F103", "September 2019, amended May 2021"),
+        ("DNV-RP-B401", "2011"),
     ]
-    assert {c["code_id"] for c in spec.citations} == {"dnv-rp-f103"}
+    assert {c["code_id"] for c in spec.citations} == {"dnv-rp-f103", "dnv-rp-b401"}
     tables = _tables(spec)
     counts = dict(row[:2] for row in tables["Anode mass, count and spacing"].rows)
     assert counts["Bracelets by mass (N_mass)"] == 34
@@ -432,6 +433,63 @@ def test_pipeline_f103_spec_passes_with_spacing_check() -> None:
     fj = tables["Coating breakdown factors"].rows[1]
     assert fj[:2] == ["Field joints", "none"]
 
+
+
+def test_pipeline_final_bracelet_caption_and_values() -> None:
+    cfg = _run("pipeline")
+    table = _tables(anode_design_report(cfg))[
+        "Anode resistance and current output (final bracelet condition)"
+    ]
+    rows = {row[0]: row[1] for row in table.rows}
+    import math
+    area = math.pi * 0.3239 * 0.2
+    resistance = 0.315 * 0.3 / math.sqrt(area)
+    assert rows["Anode resistance R_a"] == round(resistance, 6)
+    assert rows["Output per anode"] == round(0.25 / resistance, 4)
+
+
+@pytest.mark.parametrize("environment,effective,source", [
+    ({}, 0.3, "Assumed, based on previous experience"),
+    ({"seawater_resistivity_ohm_m": 0.4}, 0.4,
+     "inputs.environment.seawater_resistivity_ohm_m"),
+    ({"seawater_resistivity_ohm_cm": 40.0}, 0.4,
+     "inputs.environment.seawater_resistivity_ohm_cm (converted to ohm.m)"),
+])
+def test_pipeline_effective_resistivity_basis(environment, effective, source) -> None:
+    cfg = yaml.safe_load((INPUT_DIR / "pipeline.yml").read_text(encoding="utf-8"))
+    cfg["inputs"]["environment"] = environment
+    run_cathodic_protection(cfg)
+    rows = {row[0]: row[1:] for row in
+            _tables(anode_design_report(cfg))["Design data"].rows}
+    assert rows["Seawater resistivity"] == [effective, "ohm.m"]
+    assert rows["Seawater resistivity source"] == [source, "-"]
+    assert cfg["results"]["anode_requirements"]["seawater_resistivity_ohm_m"] == effective
+
+
+def test_pipeline_area_and_resistance_citations() -> None:
+    cfg = _run("pipeline")
+    citations = anode_design_report(cfg).citations
+    b401 = [c for c in citations if c["code_id"] == "dnv-rp-b401"]
+    assert {c["revision"] for c in b401} == {"2011"}
+    assert any("Clause 7.9.6" in c["section"] for c in b401)
+    assert any("Table 10-7" in c["section"] for c in b401)
+    assert all("October 2010" in c["section"] for c in b401)
+    assert all("Cathodic Protection" in c["section"] for c in b401)
+
+
+@pytest.mark.parametrize("utilisation", [0.8, 0.4])
+def test_pipeline_total_output_precedes_rounding(utilisation) -> None:
+    import math
+    cfg = yaml.safe_load((INPUT_DIR / "pipeline.yml").read_text(encoding="utf-8"))
+    cfg["inputs"]["anode"]["utilization_factor"] = utilisation
+    run_cathodic_protection(cfg)
+    req = cfg["results"]["anode_requirements"]
+    resistance = 0.315 * 0.3 / math.sqrt(math.pi * 0.3239 * 0.2)
+    expected = round(req["anode_count"] * 0.25 / resistance, 4)
+    assert req["total_current_output_A"] == expected
+    table = next(t for title, t in _tables(anode_design_report(cfg)).items()
+                 if title.startswith("Anode resistance and current output"))
+    assert dict(row[:2] for row in table.rows)["Total output (N anodes)"] == expected
 
 def test_pipeline_f103_design_basis_shows_field_joint_system_and_infill() -> None:
     # Issue #2256: 2019 FBE field joints (3A) with 4E(2) moulded PU infill.
