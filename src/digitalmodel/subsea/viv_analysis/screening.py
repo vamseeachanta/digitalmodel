@@ -100,6 +100,11 @@ class VIVScreening:
               zero at either edge and negative outside.
             - status: "safe", "marginal", or "lock-in"
         """
+        # Python integers preserve uint64 precision and allow negative margins.
+        reduced_velocity, vr_min, vr_max = (
+            int(value) if isinstance(value, np.integer) else value
+            for value in (reduced_velocity, vr_min, vr_max)
+        )
         validate_lock_in_inputs(reduced_velocity, vr_min, vr_max)
         margin = min(reduced_velocity - vr_min, vr_max - reduced_velocity)
         in_range = bool(margin >= 0)

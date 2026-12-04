@@ -371,6 +371,14 @@ class TestVIVScreening:
     def test_signed_lock_in_margin(self, viv_screening, velocity, expected):
         assert viv_screening.check_lock_in(velocity) == expected
 
+    @pytest.mark.parametrize("offset", [0, 2**63])
+    @pytest.mark.parametrize("velocity", [2, 10])
+    def test_unsigned_lock_in_margin(self, viv_screening, velocity, offset):
+        result = viv_screening.check_lock_in(
+            np.uint64(offset + velocity), np.uint64(offset + 4), np.uint64(offset + 8)
+        )
+        assert result == (False, -2, "safe")
+
     @pytest.mark.parametrize("lower_bound", [4.0, 0.5])
     def test_no_current_excitation(self, viv_screening, basic_riser, lower_bound):
         result = viv_screening.screen_member(basic_riser, 0.0, vr_min=lower_bound)
