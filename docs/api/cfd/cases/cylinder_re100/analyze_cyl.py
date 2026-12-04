@@ -17,16 +17,20 @@ path = cf[0]
 
 # Locate column labels among the leading comments.
 names = []
-coefficients = {"cd", "cl", "cs", "cm", "cmroll", "cmpitch", "cmyaw"}
+coefficients = {"cd", "cl", "cs", "cm", "cmroll", "cmpitch", "cmyaw", "cx", "cy", "cz"}
 for raw in path.read_text().splitlines():
     raw = raw.strip()
     if raw.startswith("#"):
         fields = raw.lstrip("#").lower().split()
-        labels = {field.partition("(")[0] for field in fields}
+        # A header is a line made only of column labels; prose comments are not.
+        labels = [
+            base for base, _, suffix in (field.partition("(") for field in fields)
+            if suffix in ("", "f)", "r)")
+        ]
         if (
-            (fields and fields[0] in ("t", "time"))
-            or {"cd", "cl"} <= labels
-            or (labels & coefficients and (labels & {"t", "time"} or labels <= coefficients))
+            len(labels) == len(fields)
+            and set(labels) <= coefficients | {"t", "time", "re"}
+            and set(labels) & coefficients
         ):
             names = fields
     elif raw:

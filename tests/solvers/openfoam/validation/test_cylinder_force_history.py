@@ -139,3 +139,17 @@ def test_insufficient_window_rejected(tmp_path, monkeypatch, times):
     rows = [(t, 1.35, 0.2) for t in times]
     with pytest.raises(ValueError, match="insufficient force history"):
         analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
+
+
+def test_labelled_header_without_lift_rejected(tmp_path, monkeypatch):
+    rows = [(t, 1.35, 100, 0.03) for t in range(120, 161)]
+    with pytest.raises(ValueError, match="header"):
+        analyze(tmp_path, monkeypatch, "# Cd Re Cm\n", rows)
+
+
+@pytest.mark.parametrize("comment", ["# Cd and Cl\n", "# Time in seconds\n"])
+def test_classic_history_with_prose_comment(tmp_path, monkeypatch, comment):
+    rows = [(t, 0.03, 1.35, 0.2 * (-1) ** t) for t in range(161)]
+    result = analyze(tmp_path, monkeypatch, comment, rows)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["cl_amp"] == pytest.approx(0.2)
