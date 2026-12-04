@@ -49,9 +49,24 @@ def test_sweep_full_cross_product():
     )
     assert len(results) == 144
     for r in results:
-        assert r["rect_rating_A"] > 0
+        if r["cable_area_mm2"] is None:
+            assert r["status"] == "NO_FIT"
+            assert r["rect_rating_A"] is None
+        else:
+            assert r["rect_rating_A"] > 0
         assert r["number_of_anodes"] >= 1
         assert r["bed_resistance_ohm"] > 0
+
+
+def test_sweep_continues_after_cable_no_fit():
+    results = demo.run_parametric_sweep()
+    rejected = results[2]
+    assert (rejected["total_current_A"], rejected["cable_length_m"]) == (30, 300)
+    assert rejected["status"] == "NO_FIT"
+    assert rejected["cable_area_mm2"] is None
+    assert rejected["rect_rating_V"] is None
+    assert results[4]["cable_length_m"] == 50
+    assert results[4]["rect_rating_V"] > 0
 
 
 def test_run_demo_end_to_end_writes_report(tmp_path):

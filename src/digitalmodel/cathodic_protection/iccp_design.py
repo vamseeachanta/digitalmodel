@@ -843,6 +843,10 @@ def anode_bed_design(
     )
 
 
+class CableNoFitError(ValueError):
+    """No listed cable size meets the specified voltage-drop limit."""
+
+
 def cable_sizing(
     current_A: float,
     cable_length_m: float,
@@ -872,7 +876,7 @@ def cable_sizing(
 
     Raises
     ------
-    ValueError
+    CableNoFitError
         If no listed cable size meets the allowable voltage drop.
     """
     # Temperature correction for copper
@@ -883,19 +887,18 @@ def cable_sizing(
 
     # Standard cable sizes [mm²]
     standard_sizes = [2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0]
-    # An exact catalog match can round one floating-point step above the listed area.
-    selected_size = next(
-        (s for s in standard_sizes if min_area_mm2 <= math.nextafter(s, math.inf)),
-        None,
-    )
-    if selected_size is None:
-        raise ValueError(
+    for selected_size in standard_sizes:
+        actual_resistance = rho * 2.0 * cable_length_m / selected_size
+        actual_voltage_drop = current_A * actual_resistance
+        if actual_voltage_drop <= max_voltage_drop_V or math.isclose(
+            actual_voltage_drop, max_voltage_drop_V, rel_tol=1e-15
+        ):
+            break
+    else:
+        raise CableNoFitError(
             f"No listed cable size meets the {max_voltage_drop_V:g} V drop limit "
             f"(required {min_area_mm2:g} mm², largest {standard_sizes[-1]:g} mm²)"
         )
-
-    actual_resistance = rho * 2.0 * cable_length_m / selected_size
-    actual_voltage_drop = current_A * actual_resistance
 
     return {
         "min_area_mm2": round(min_area_mm2, 2),
