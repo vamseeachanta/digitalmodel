@@ -222,7 +222,12 @@ class ModularModelGenerator:
                 key for key, value in host
                 if isinstance(value, (list, dict)) and value
             )
-            existing = host.model_dump(exclude_unset=True)
+            # Keep nested models so in-place properties edits and unset/null
+            # distinctions survive; copy lists before appending routed objects.
+            existing = {
+                key: list(value) if isinstance(value, list) else value
+                for key, value in host if key in host.model_fields_set
+            }
             for key, value in merged.items():
                 if key in existing and isinstance(existing[key], list):
                     existing[key].extend(value)
