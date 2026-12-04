@@ -290,7 +290,7 @@ class HullCatalog:
         omega, s_wave = self._generate_spectrum(sea_state)
 
         # 2. Find nearest heading direction index in RAO data
-        dir_idx = int(np.argmin(np.abs(rao_data.directions - sea_state.heading)))
+        dir_idx = int(np.argmin(rao_data.direction_distances(sea_state.heading)))
 
         significant_values: dict[str, float] = {}
 
@@ -361,14 +361,15 @@ class HullCatalog:
         dz = point[2] - cog[2]
 
         # 3. Heading index
-        dir_idx = int(np.argmin(np.abs(rao_data.directions - sea_state.heading)))
+        dir_idx = int(np.argmin(rao_data.direction_distances(sea_state.heading)))
 
-        # Extract and interpolate all 6 DOF RAOs to spectrum frequencies
-        rao_interp = np.zeros((len(omega), 6))
+        # Interpolate complex transfers so relative phase survives the rigid-body sum.
+        phases = np.deg2rad(rao_data.phases[:, dir_idx, :])
+        transfers = rao_data.amplitudes[:, dir_idx, :] * np.exp(1j * phases)
+        rao_interp = np.empty((len(omega), 6), dtype=complex)
         for dof_idx in range(6):
-            rao_amp = rao_data.amplitudes[:, dir_idx, dof_idx]
             rao_interp[:, dof_idx] = self._interpolate_rao(
-                rao_data.frequencies, rao_amp, omega
+                rao_data.frequencies, transfers[:, dof_idx], omega
             )
 
         # Name aliases for clarity
@@ -403,7 +404,7 @@ class HullCatalog:
             ("lateral", acc_rao_y),
             ("vertical", acc_rao_z),
         ]:
-            s_acc = acc_rao**2 * s_wave
+            s_acc = np.abs(acc_rao)**2 * s_wave
             m0 = _trapz(s_acc, omega)
             a_sig = 2.0 * np.sqrt(max(m0, 0.0))
             results[label] = float(a_sig)

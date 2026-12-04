@@ -12,7 +12,8 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import (
     HullStation,
     HullType,
 )
-from digitalmodel.hydrodynamics.models import RAOData
+from digitalmodel.hydrodynamics.interpolator import CoefficientsInterpolator
+from digitalmodel.hydrodynamics.models import MatrixDOF, RAOData
 
 
 def _profile(name: str = "synthetic_box") -> HullProfile:
@@ -124,3 +125,63 @@ def test_generate_spectrum_rejects_unknown_type():
             _rao_with_direction_bias(),
         )
 
+
+def test_get_rao_wraps_heading():
+    rao = _rao_with_direction_bias()
+    rao.phases[:, 0, 2] = 35.0
+    assert rao.get_rao(0.5, 719.0, MatrixDOF.HEAVE) == (0.5, 35.0)
+
+
+def test_fixed_direction_interpolator_wraps_heading():
+    rao = _rao_with_direction_bias()
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    amplitudes, _ = interp.interpolate_rao_1d(np.array([0.55]), 359.0, MatrixDOF.HEAVE)
+    assert amplitudes[0] == pytest.approx(0.5)
+
+
+def test_direction_extraction_wraps_tolerance():
+    interp = CoefficientsInterpolator()
+    interp.load_raos(_rao_with_direction_bias())
+    assert interp.extract_rao_at_direction(359.0, tolerance=1.0)["direction_deg"] == 0.0
+    with pytest.raises(ValueError, match="No direction within tolerance"):
+        interp.extract_rao_at_direction(359.0, tolerance=0.5)
+
+
+@pytest.mark.parametrize("method", ["compute_motions", "compute_accelerations"])
+def test_catalog_wraps_heading(method):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    rao = _rao_with_direction_bias()
+
+    def heave_response(heading):
+        sea = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=heading)
+        if method == "compute_motions":
+            return cat.compute_motions("synthetic_box", sea, rao).significant_values["heave_sig"]
+        return cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))["vertical"]
+
+    at_zero = heave_response(0.0)
+    assert at_zero > 0
+    assert heave_response(359.0) == pytest.approx(at_zero)
+
+
+@pytest.mark.parametrize(
+    "pitch_phases, expected",
+    [([180.0, 180.0], 4.0), ([90.0, 180.0], np.sqrt(10.0))],
+)
+def test_point_acceleration_combines_complex_raos(monkeypatch, pitch_phases, expected):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0)
+    omega = np.array([0.5, 1.0, 1.5])
+    # Unit integrated wave variance, all at 1 rad/s under trapezoidal quadrature.
+    monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.array([0.0, 2.0, 0.0])))
+    amps = np.zeros((2, 1, 6))
+    amps[:, 0, [2, 4]] = 1.0
+    phases = np.zeros_like(amps)
+    phases[:, 0, 4] = pitch_phases
+    rao = RAOData(omega[[0, 2]], np.array([0.0]), amps, phases)
+
+    vertical = cat.compute_accelerations("synthetic_box", sea, rao, point=(1, 0, 0))["vertical"]
+    # At the midpoint pitch is -1 or (-1+i)/2. Significant acceleration is 2|1-pitch|.
+    assert vertical == pytest.approx(expected)
