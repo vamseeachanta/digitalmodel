@@ -883,8 +883,9 @@ def cable_sizing(
 
     # Standard cable sizes [mm²]
     standard_sizes = [2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0]
+    # An exact catalog match can round one floating-point step above the listed area.
     selected_size = next(
-        (s for s in standard_sizes if s >= min_area_mm2),
+        (s for s in standard_sizes if min_area_mm2 <= math.nextafter(s, math.inf)),
         None,
     )
     if selected_size is None:
