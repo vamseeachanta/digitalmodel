@@ -18,6 +18,8 @@ def _extract_year_from_code(specification_code):
 def _resolve_pressure_value(value):
     if value is None:
         raise ValueError("A pressure value is required")
+    if isinstance(value, bool):
+        raise ValueError("A Boolean pressure is invalid")
     if isinstance(value, dict):
         if value.get("fluid_density") is None or value.get("fluid_column") is None:
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
@@ -142,7 +144,7 @@ class DNVWallThickness:
         p_external = _resolve_pressure_value(design["ExternalPressure"][self.pipe_flag])
         min_internal = design.get("MinimumInternalPressure", 0.0)
         if isinstance(min_internal, dict):
-            min_internal = min_internal[self.pipe_flag]
+            min_internal = min_internal.get(self.pipe_flag, 0.0)
         min_internal = _resolve_pressure_value(min_internal)
         return p_internal, p_external, min_internal
 

@@ -356,6 +356,13 @@ class TestDNVWallThicknessPressures:
 
 class TestDNVWallThicknessBurst:
 
+    def test_burst_with_minimum_internal_pressure_only_for_inner_pipe(self):
+        cfg = _make_dnv_cfg()
+        cfg["Design"][0]["MinimumInternalPressure"] = {"Inner_Pipe": 500.0}
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        assert dnv.get_burst_minimum_thickness() == pytest.approx(0.704, abs=0.0005)
+        assert dnv._get_pressures()[2] == 0.0
+
     def test_burst_pressure_containment_allowable_positive_thickness(self):
         cfg = _make_dnv_cfg(od=12.75, smys=65000.0, smus=77000.0)
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
@@ -1155,7 +1162,7 @@ class TestCollapsePropagationAPIRP1111:
         assert t_min == pytest.approx(0.615307 if pressure_psi else 0.0)
         assert forward == pytest.approx(pressure_psi)
 
-    @pytest.mark.parametrize("external", [None, -1, {"fluid_density": 0.1}])
+    @pytest.mark.parametrize("external", [None, -1, {"fluid_density": 0.1}, False, True])
     def test_propagation_rejects_invalid_external_pressure(self, external):
         cfg = _make_api_rp_1111_cfg(p_external=external)
         cfg["Design"][0]["Load Condition"]["Outer_Pipe"] = "collapse_propagation"
