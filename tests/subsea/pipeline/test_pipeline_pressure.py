@@ -381,7 +381,7 @@ class TestDnvPressureContainmentCheck:
         D = 0.3239
         t_nom = 0.01905
         p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=x65)
-        p_b_allowable = p_b / GAMMA_INC
+        p_b_allowable = p_b * ALPHA_U / (GAMMA_M * GAMMA_SC["normal"])
         result = dnv_pressure_containment_check(
             p_li=p_b_allowable, D=D, t_nom=t_nom, mat=x65, safety_class="normal"
         )
@@ -394,7 +394,9 @@ class TestDnvPressureContainmentCheck:
         assert "p_b" in result
         assert "p_b_allowable" in result
         assert result["p_b"] > 0.0
-        assert result["p_b_allowable"] == pytest.approx(result["p_b"] / GAMMA_INC, rel=1e-6)
+        assert result["p_b_allowable"] == pytest.approx(
+            result["p_b"] * ALPHA_U / (GAMMA_M * GAMMA_SC["normal"]), rel=1e-6
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -699,11 +701,49 @@ class TestCrossCodeConsistency:
             p_d=p_d, p_e=p_e, D=D, mat=x65, safety_class="normal",
             t_corr=0.003, fab_tol_pct=12.5,
         )
+        # Check the same net incidental load the sizing used: (p_d - p_e) * gamma_inc.
         result = dnv_pressure_containment_check(
-            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal",
+            p_li=(p_d - p_e) * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal",
             t_fab_neg=12.5, t_corr=0.003,
         )
-        assert result["pass"] is True
+        assert result["utilization"] == pytest.approx(1.0, rel=1e-9)
+
+    def test_public_containment_check_matches_workflow_factors(self, x65):
+        """Re-review P1: one pipe, one verdict from both containment entry points.
+
+        Normal class, X65, OD 323.9 mm, wall 12.000 mm, CA 1.000 mm, 12.5 %
+        fabrication tolerance, p_li = 22 MPa. t1 = 12 * 0.875 - 1 = 9.5 mm,
+        p_b = 2 * 9.5 / 323.9 * 448 = 26.280 MPa. With gamma_m * gamma_SC / alpha_U
+        = 1.15 * 1.138 / 0.96 the allowable is 19.278 MPa, so 22 MPa fails.
+        """
+        D, t_nom, p_li = 0.3239, 0.012, 22.0
+        kwargs = dict(t_fab_neg=12.5, t_corr=0.001)
+        p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=x65, **kwargs)
+        factor = GAMMA_M * GAMMA_SC["normal"] / ALPHA_U
+
+        public = dnv_pressure_containment_check(
+            p_li=p_li, D=D, t_nom=t_nom, mat=x65, safety_class="normal", **kwargs
+        )
+        assert public["p_b_allowable"] == pytest.approx(p_b / factor, rel=1e-12)
+        assert public["p_b_allowable"] == pytest.approx(19.278, abs=0.0005)
+        assert public["pass"] is False
+
+        # Workflow-sized pipe for the same incidental pressure, checked by both paths.
+        cfg = {"pipeline": {
+            "outer_diameter_m": D, "design_pressure_MPa": 20.0, "depth_m": 0.0,
+            "material": "X65", "safety_class": "normal",
+            "corrosion_allowance_m": 0.001, "fab_tol_pct": 12.5,
+        }}
+        flow = WallThicknessSizingWorkflow(cfg).run()
+        flow_check = flow["dnv_pressure_containment"]
+        public_at_t_min = dnv_pressure_containment_check(
+            p_li=20.0 * GAMMA_INC, D=D, t_nom=flow["t_min_m"], mat=x65,
+            safety_class="normal", **kwargs,
+        )
+        assert public_at_t_min["p_b_allowable"] == pytest.approx(
+            flow_check["p_b_allowable"], rel=1e-12
+        )
+        assert public_at_t_min["pass"] is flow_check["pass"] is True
 
 
 # ---------------------------------------------------------------------------

@@ -153,6 +153,15 @@ def _validate_safety_class(safety_class: str) -> None:
         )
 
 
+def _containment_resistance_factor(safety_class: str) -> float:
+    """Resistance divisor for p_li <= p_b(t1) * alpha_U / (gamma_m * gamma_SC).
+
+    Single source for the sizing inverse, the public check and the workflow.
+    """
+    _validate_safety_class(safety_class)
+    return GAMMA_M * GAMMA_SC[safety_class] / ALPHA_U
+
+
 def _nominal_wall(t_bare: float, t_corr: float, fab_tol_pct: float) -> float:
     return (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
 
@@ -256,9 +265,13 @@ def dnv_pressure_containment_check(
 ) -> dict[str, object]:
     """Check local incidental pressure against allowable burst resistance.
 
-    Condition (DNV-ST-F101 Section 5.4.2.1)::
+    Condition (DNV-ST-F101 Section 5, pressure containment)::
 
-        p_li <= p_b(t1) / gamma_inc
+        p_li <= p_b(t1) * alpha_U / (gamma_m * gamma_SC)
+
+    ``p_li`` already carries gamma_inc (p_li = gamma_inc * p_d); it is not
+    applied again on the resistance side. Same factors as
+    :func:`dnv_wall_thickness` and the sizing workflow.
 
     Args:
         p_li:          Local incidental pressure [MPa].
@@ -274,12 +287,12 @@ def dnv_pressure_containment_check(
         - ``pass`` (bool): True when criterion is satisfied.
         - ``utilization`` (float): p_li / p_b_allowable.
         - ``p_b`` (float): Burst resistance [MPa].
-        - ``p_b_allowable`` (float): p_b / gamma_inc [MPa].
+        - ``p_b_allowable`` (float): p_b * alpha_U / (gamma_m * gamma_SC) [MPa].
     """
-    _validate_safety_class(safety_class)
+    resistance_factor = _containment_resistance_factor(safety_class)
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    return _containment_result(p_li, p_b, GAMMA_INC)
+    return _containment_result(p_li, p_b, resistance_factor)
 
 
 def _containment_result(p_li: float, p_b: float, resistance_factor: float) -> dict[str, object]:
