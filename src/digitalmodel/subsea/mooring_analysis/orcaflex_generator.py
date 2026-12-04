@@ -4,6 +4,7 @@ ABOUTME: OrcaFlex model generator for mooring systems, creating YAML configurati
 for lines, line types, anchors, and vessel connections.
 """
 
+from math import isfinite
 from typing import Dict, List, Set
 import yaml
 from pathlib import Path
@@ -41,6 +42,8 @@ class OrcaFlexModelGenerator:
         Returns:
             Line type name string
         """
+        if not isfinite(seg.diameter) or seg.diameter <= 0:
+            raise ValueError("diameter must be finite and positive")
         return f"{seg.line_type.value}_{int(seg.diameter)}mm"
 
     def generate_line_type(self, seg: MooringLineProperties) -> Dict:
@@ -54,6 +57,11 @@ class OrcaFlexModelGenerator:
             Dictionary with OrcaFlex line type parameters
         """
         import numpy as np
+
+        type_name = self._get_line_type_name(seg)
+        for field in ("weight_water", "ea", "mbl"):
+            if not isfinite(getattr(seg, field)):
+                raise ValueError(f"{field} must be finite")
 
         # Convert units for OrcaFlex (SI units)
         od_m = seg.diameter / 1000.0  # mm to m
@@ -71,19 +79,22 @@ class OrcaFlexModelGenerator:
             displaced_mass = 1025 * np.pi * (od_m / 2)**2
             mass_air = seg.weight_water + displaced_mass
 
+        if not isfinite(mass_air) or mass_air <= 0:
+            raise ValueError("dry mass per unit length must be finite and positive")
+
         return {
-            'Name': self._get_line_type_name(seg),
+            'Name': type_name,
             'Category': seg.line_type.value.capitalize(),
             'OD': round(od_m, 4),
             # OrcaFlex SI units system is m, te, kN (see library_generator.py).
             'MassPerUnitLength': round(mass_air / 1000.0, 6),  # kg/m to te/m
-            'EA': round(seg.ea, 1),  # kN
+            'EA': seg.ea,  # kN
             'EI': 0.0,  # Flexible line (no bending stiffness)
             'NormalDragCoefficient': seg.drag_coeff,
             'AxialDragCoefficient': 0.1,
             'NormalAddedMassCoefficient': 1.0,
             'AxialAddedMassCoefficient': 0.0,
-            'MBL': round(seg.mbl, 1),  # kN
+            'MBL': seg.mbl,  # kN
         }
 
     def generate_line_data(self, line: MooringLine) -> Dict:
@@ -188,6 +199,8 @@ class OrcaFlexModelGenerator:
         lines = [self.generate_line_data(line) for line in self.system.lines]
 
         # Build complete model
+        environment = self.generate_environment_data()
+        environment['Density'] = environment['WaterDensity']
         model = {
             'General': {
                 'UnitsSystem': 'SI',
@@ -197,7 +210,7 @@ class OrcaFlexModelGenerator:
                     {'Simulation': 3600.0}  # 1 hour simulation
                 ]
             },
-            'Environment': self.generate_environment_data(),
+            'Environment': environment,
             'Vessel': self.generate_vessel_data(),
             'LineTypes': line_types,
             'Lines': lines,

@@ -6,8 +6,10 @@ The R4/84 record carries MBL 9800 kN, EA 850000 kN and wet mass 145 kg/m.
 """
 
 from dataclasses import replace
+import math
 
 import pytest
+import yaml
 
 from digitalmodel.subsea.mooring_analysis.models import (
     CHAIN_R4_84MM,
@@ -20,7 +22,7 @@ from digitalmodel.subsea.mooring_analysis.models import (
 from digitalmodel.subsea.mooring_analysis.orcaflex_generator import OrcaFlexModelGenerator
 
 
-def _model():
+def _generator():
     seg = replace(CHAIN_R4_84MM, length=400.0)
     vessel = VesselParticulars(
         vessel_type="fpso", length=250.0, beam=42.0, draft=16.0,
@@ -34,16 +36,18 @@ def _model():
         pretension=500.0,
     )
     system = MooringSystem(MooringType.SPREAD, 100.0, [line], vessel)
-    return seg, OrcaFlexModelGenerator(system).generate_model_dict()
+    return seg, OrcaFlexModelGenerator(system)
 
 
 def test_item24_units_system_is_orcaflex_si():
-    _, model = _model()
+    _, generator = _generator()
+    model = generator.generate_model_dict()
     assert model["General"]["UnitsSystem"] == "SI"
 
 
 def test_item24_all_fields_in_te_kn_m_together():
-    seg, model = _model()
+    seg, generator = _generator()
+    model = generator.generate_model_dict()
     (line_type,) = model["LineTypes"]
     env = model["Environment"]
 
@@ -51,13 +55,46 @@ def test_item24_all_fields_in_te_kn_m_together():
     assert line_type["EA"] == pytest.approx(seg.ea)  # 850000 kN
     assert line_type["MBL"] == pytest.approx(seg.mbl)  # 9800 kN
 
-    # Mass in te/m: dry mass is at least the 145 kg/m wet mass, i.e. >= 0.145 te/m,
-    # and a steel chain of this size is well under 1 te/m.
-    assert seg.weight_water / 1000.0 <= line_type["MassPerUnitLength"] < 1.0
+    # Hand value for item 24: (145 + 1025*pi*0.084**2/4)/1000, in te/m.
+    assert line_type["MassPerUnitLength"] == pytest.approx(0.150680, abs=0.0000005)
+    wet_mass = line_type["MassPerUnitLength"] * 1000 - 1025 * math.pi * (line_type["OD"] / 2)**2
+    assert wet_mass == pytest.approx(seg.weight_water, abs=0.0005)
 
     # Density in te/m^3: seawater.
     assert env["WaterDensity"] == pytest.approx(1.025)
 
     # Lengths in m.
-    assert line_type["OD"] == pytest.approx(seg.diameter / 1000.0)
+    assert math.isfinite(line_type["OD"]) and line_type["OD"] > 0
     assert env["WaterDepth"] == pytest.approx(100.0)
+
+
+def test_line_type_preserves_force_precision():
+    seg, generator = _generator()
+    line_type = generator.generate_line_type(replace(seg, ea=850000.024, mbl=9800.034))
+    assert (line_type["EA"], line_type["MBL"]) == (850000.024, 9800.034)
+
+
+def test_model_yaml_has_native_density(tmp_path):
+    _, generator = _generator()
+    path = tmp_path / "model.yml"
+    generator.generate_model_yml(str(path))
+    assert yaml.safe_load(path.read_text())["Environment"]["Density"] == 1.025
+
+
+@pytest.mark.parametrize(
+    "field, value, message",
+    [
+        pytest.param("weight_water", -1025 * (math.pi * (0.084 / 2)**2), "dry mass", id="zero-dry-mass"),
+        pytest.param("weight_water", -10.0, "dry mass", id="negative-dry-mass"),
+        pytest.param("diameter", 0.0, "diameter", id="zero-diameter"),
+        pytest.param("diameter", -84.0, "diameter", id="negative-diameter"),
+        pytest.param("diameter", math.nan, "diameter", id="nan-diameter"),
+        pytest.param("weight_water", math.nan, "weight_water", id="nan-weight-water"),
+        pytest.param("ea", math.nan, "ea", id="nan-ea"),
+        pytest.param("mbl", math.nan, "mbl", id="nan-mbl"),
+    ],
+)
+def test_line_type_rejects_invalid_input(field, value, message):
+    seg, generator = _generator()
+    with pytest.raises(ValueError, match=message):
+        generator.generate_line_type(replace(seg, **{field: value}))
