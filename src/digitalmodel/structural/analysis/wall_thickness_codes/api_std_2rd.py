@@ -161,7 +161,7 @@ class ApiStd2rdStrategy:
         )
         return utilisation, details
 
-    def _check_combined(self, geometry, material, loads):
+    def _check_combined(self, geometry, material, loads, *, f_d=None):
         """Combined moment-tension-pressure utilisation (API STD 2RD Method 1).
 
         Method 1 is the linear (conservative) moment-tension interaction.
@@ -185,6 +185,10 @@ class ApiStd2rdStrategy:
         form is dimensionless so it is unit-system independent. Validated by
         the cross-check unit test against that legacy analyzer.
         """
+        for field in ("internal_pressure", "external_pressure", "effective_tension"):
+            if not math.isfinite(getattr(loads, field)):
+                raise ValueError(f"{field} must be finite")
+
         D = geometry.outer_diameter
         t = geometry.wall_thickness
         smys = material.smys
@@ -202,7 +206,8 @@ class ApiStd2rdStrategy:
             _, _, p_capacity = self._collapse_pressures(geometry, material)
         pressure_ratio = p_net / p_capacity if p_capacity > 0 else 0.0
 
-        f_d = self.COMBINED_DESIGN_FACTOR
+        if f_d is None:
+            f_d = self.COMBINED_DESIGN_FACTOR
         # Factor the difference of squares to retain the pressure margin
         # even when the rounded pressure ratio equals the design factor.
         pressure_margin = f_d * p_capacity - abs(p_net)
