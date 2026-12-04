@@ -16,7 +16,7 @@ from digitalmodel.installation.jumper_installation.calculations import (
     run_parametric_sweep,
     status_from_utils,
 )
-from digitalmodel.installation.jumper_installation.metrology import check_metrology
+from digitalmodel.installation.jumper_installation.metrology import _reject_boolean, check_metrology
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -225,7 +225,7 @@ def _float(settings: dict[str, Any], name: str) -> float:
     value = settings.get(name)
     if value is None:
         raise ValueError(f"jumper_installation {name} is required")
-    value = float(value)
+    value = float(_reject_boolean(value))
     if not math.isfinite(value):
         raise ValueError(f"jumper_installation {name} must be finite")
     return value

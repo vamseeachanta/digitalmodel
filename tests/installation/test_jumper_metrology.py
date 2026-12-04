@@ -3,13 +3,14 @@
 import json
 import math
 from pathlib import Path
+from statistics import NormalDist
 
+import numpy as np
 import pytest
 import yaml
 from pydantic import ValidationError
 
 from digitalmodel.installation.jumper_installation import workflow
-from digitalmodel.installation.jumper_installation.calculations import TIE_IN_TOLERANCE_MM
 from digitalmodel.installation.jumper_installation.metrology import check_metrology
 
 
@@ -22,8 +23,10 @@ def survey():
     hubs = [pose(0, 0, 0), pose(6, 0, 1)]
     for hub in hubs:
         hub.update(sigma_position_m=[0, 0, 0], sigma_heading_deg=0,
-                   sigma_inclination_deg=0, angular_tolerance_deg=2)
-    return dict(shape="inverted-U", crown_z_m=5, hubs=hubs, samples=32, seed=41)
+                   sigma_inclination_deg=0, angular_tolerance_deg=2,
+                   position_tolerance_mm=50, position_tolerance_basis="Synthetic connector test limit")
+    return dict(shape="inverted-U", crown_z_m=5, pipe_od_m=0.3, clearance_margin_m=0.1,
+                hubs=hubs, samples=32, seed=41)
 
 
 def test_u_tilted_survey_and_unequal_legs(survey):
@@ -53,7 +56,8 @@ def test_shop_boundary_and_independent_end_rotation(survey):
     result = check_metrology(survey)
     a, b = result["connectors"]
     assert result["geometry"]["basis"] == "shop_end_poses"
-    assert a["position_tolerance_mm"] == TIE_IN_TOLERANCE_MM
+    assert a["position_tolerance_mm"] == 50
+    assert a["position_tolerance_basis"] == "Synthetic connector test limit"
     assert a["position_error_mm"] == pytest.approx(50)
     assert a["axis_error_deg"] == 0
     assert a["exceeds"] is False
@@ -80,10 +84,17 @@ def test_seeded_union_against_one_sigma_normal_tail(survey):
     result = check_metrology(survey)
     risk = result["monte_carlo"]
     p = math.erfc(1 / math.sqrt(2))
-    for count, probability in zip(risk["connector_exceedances"], risk["connector_probabilities"]):
+    expected = [p, p, 1 - (1 - p)**2]
+    probabilities = [*risk["connector_probabilities"], risk["either_probability"]]
+    counts = [*risk["connector_exceedances"], risk["either_exceedances"]]
+    # Binomial normal approximation; 99.9% simultaneous confidence using
+    # Bonferroni across three two-sided comparisons (two tails and union).
+    alpha = 0.001
+    z = NormalDist().inv_cdf(1 - alpha / (2 * len(expected)))
+    for count, probability, analytical in zip(counts, probabilities, expected):
         assert probability == count / survey["samples"]
-        assert probability == pytest.approx(p, abs=0.012)
-    assert risk["either_probability"] == pytest.approx(1 - (1 - p)**2, abs=0.012)
+        standard_error = math.sqrt(analytical * (1 - analytical) / survey["samples"])
+        assert abs(probability - analytical) <= z * standard_error
     assert risk == check_metrology(survey)["monte_carlo"]
     survey["seed"] += 1
     assert risk["connector_exceedances"] != check_metrology(survey)["monte_carlo"]["connector_exceedances"]
@@ -117,18 +128,19 @@ def test_invalid_geometry_or_sampling(survey, update):
 def test_rejects_intersecting_m(survey, headings, tilt, crown, drop):
     survey.update(shape="M", crown_z_m=crown, trough_drop_m=drop,
                   shop_ends=[pose(0, 0, 0, headings[0], tilt), pose(6, 0, 0, headings[1], tilt)])
-    with pytest.raises(ValueError, match="intersect|overlap"):
+    with pytest.raises(ValueError, match="clearance|overlap"):
         check_metrology(survey)
 
 
 @pytest.mark.parametrize(("east", "north"), [(0, 0), (500000, 6000000)])
-def test_rejects_diagonal_m_crossing_at_either_origin(survey, east, north):
+@pytest.mark.parametrize("scale", [1, 1.1, 1.2])
+def test_rejects_diagonal_m_crossing_at_either_origin(survey, east, north, scale):
     heading = math.degrees(math.atan2(-3, -4))
     tilt = math.degrees(math.atan2(9, 5))
     survey.update(shape="M", trough_drop_m=4)
-    for hub, dx, dy in zip(survey["hubs"], (0, 3), (0, 4)):
+    for hub, dx, dy in zip(survey["hubs"], (0, 3 * scale), (0, 4 * scale)):
         hub.update(pose(east + dx, north + dy, 0, heading, tilt))
-    with pytest.raises(ValueError, match="Nonadjacent jumper centreline segments intersect"):
+    with pytest.raises(ValueError, match="Nonadjacent jumper centreline clearance"):
         check_metrology(survey)
 
 
@@ -148,6 +160,7 @@ def test_m_vertices_reported_in_survey_frame(survey):
     ("sigma_heading_deg", "false"), ("sigma_inclination_deg", "false"),
     ("angular_tolerance_deg", "true"), ("position_tolerance_mm", "true"),
     ("crown_z_m", "true"), ("trough_drop_m", "true"),
+    ("pipe_od_m", "true"), ("clearance_margin_m", "false"),
 ])
 def test_rejects_yaml_boolean_measurements(survey, field, value):
     survey.update(shape="M", trough_drop_m=1)
@@ -177,7 +190,8 @@ def test_workflow_readback(survey, tmp_path, enabled):
     settings["output_dir"] = str(tmp_path)
     if enabled:
         survey["shop_ends"] = [pose(0, 0.025, 0), pose(6, 0, 1)]
-        settings["constants"]["tie_in_tolerance_mm"] = 20
+        settings["constants"]["tie_in_tolerance_mm"] = 50
+        survey["hubs"][0]["position_tolerance_mm"] = 20
         settings["metrology"] = survey
     summary = workflow.router(cfg)["jumper_installation"]["summary"]
     saved = json.loads(next(tmp_path.glob("*summary.json")).read_text())["summary"]
@@ -189,3 +203,126 @@ def test_workflow_readback(survey, tmp_path, enabled):
         assert connector["exceeds"]
     else:
         assert "metrology" not in summary
+
+
+@pytest.mark.parametrize(("east", "north"), [(0, 0), (500000, 6000000)])
+@pytest.mark.parametrize(("heading_delta", "reject"), [(0.05, True), (5, False)])
+def test_skew_m_pipe_clearance(survey, east, north, heading_delta, reject):
+    # A small heading change separates crossing centrelines by about 6 mm.
+    heading = math.degrees(math.atan2(-6, -8))
+    tilt = math.degrees(math.atan2(11, 5))
+    survey.update(shape="M", trough_drop_m=4)
+    survey["hubs"][0].update(pose(east, north, 0, heading, tilt))
+    survey["hubs"][1].update(pose(east + 6, north + 8, 0, heading + heading_delta, tilt))
+    if reject:
+        with pytest.raises(ValueError, match="Nonadjacent jumper centreline"):
+            check_metrology(survey)
+    else:
+        geometry = check_metrology(survey)["geometry"]
+        # The larger rotation leaves over 0.4 m between every nonadjacent pair.
+        assert geometry["minimum_nonadjacent_distance_m"] > 0.4
+
+
+@pytest.mark.parametrize("constant", [20, 50, True])
+def test_requires_connector_limit_instead_of_load_allowance(survey, constant):
+    from types import SimpleNamespace
+
+    survey["hubs"][0].pop("position_tolerance_mm", None)
+    with pytest.raises(ValidationError, match="position_tolerance_mm"):
+        check_metrology(survey, config=SimpleNamespace(tie_in_tolerance_mm=constant))
+
+
+@pytest.mark.parametrize("basis", [None, "", "   "])
+def test_requires_connector_limit_basis(survey, basis):
+    survey["hubs"][0]["position_tolerance_mm"] = 50
+    if basis is not None:
+        survey["hubs"][0]["position_tolerance_basis"] = basis
+    else:
+        survey["hubs"][0].pop("position_tolerance_basis", None)
+    with pytest.raises(ValidationError, match="position_tolerance_basis"):
+        check_metrology(survey)
+
+
+@pytest.mark.parametrize("field", ["angular_tolerance_deg", "position_tolerance_mm"])
+@pytest.mark.parametrize("value", [np.bool_(True), np.bool_(False)])
+def test_rejects_numpy_boolean_limits(survey, field, value):
+    survey["hubs"][0][field] = value
+    with pytest.raises(ValidationError, match="boolean"):
+        check_metrology(survey)
+
+
+@pytest.mark.parametrize("value", [True, np.bool_(True), False, np.bool_(False)])
+def test_workflow_rejects_boolean_load_limit(value):
+    root = Path(__file__).resolve().parents[2]
+    cfg = yaml.safe_load((root / "examples/workflows/jumper-installation/input.yml").read_text())
+    cfg["jumper_installation"]["constants"]["tie_in_tolerance_mm"] = value
+    with pytest.raises(ValueError, match="boolean"):
+        workflow._workflow_config(cfg["jumper_installation"])
+
+
+@pytest.mark.parametrize(("a", "b", "expected"), [
+    ([[0, 0, 0], [2, 0, 0]], [[1, -1, 0], [1, 1, 0]], 0),
+    ([[0, 0, 0], [2, 0, 0]], [[1, -1, 0.25], [1, 1, 0.25]], 0.25),
+    ([[0, 0, 0], [2, 0, 0]], [[3, 1, 0], [3, 2, 0]], math.sqrt(2)),
+    ([[0, 0, 0], [2, 0, 0]], [[0, 0.5, 0], [2, 0.5, 0]], 0.5),
+    ([[0, 0, 0], [2, 0, 0]], [[1, 0, 0], [3, 0, 0]], 0),
+    ([[0, 0, 0], [2, 0, 0]], [[3, 0, 0], [4, 0, 0]], 1),
+    ([[0, 0, 0], [2, 0, 0]], [[2, 0, 0], [2, 1, 0]], 0),
+    ([[0, 0, 0], [2, 0, 0]], [[0, 0.5, 0], [2, 0.5 + 1e-12, 0]], 0.5),
+])
+def test_finite_segment_distance_independent_geometry(a, b, expected):
+    from digitalmodel.installation.jumper_installation.metrology import _segment_distance
+
+    a, b = np.array(a, dtype=float), np.array(b, dtype=float)
+    assert _segment_distance(a[0], a[1], b[0], b[1]) == pytest.approx(expected, abs=1e-12)
+    assert _segment_distance(b[1], b[0], a[1], a[0]) == pytest.approx(expected, abs=1e-12)
+
+
+@pytest.mark.parametrize(("gap", "reject"), [(0.599999, True), (0.6, True), (0.600001, False)])
+@pytest.mark.parametrize(("east", "north"), [(0, 0), (500000, 6000000)])
+def test_physical_clearance_boundary_and_resolvable_near_miss(survey, gap, reject, east, north):
+    survey.update(pipe_od_m=0.5, clearance_margin_m=0.1)
+    survey["hubs"][0].update(pose(east, north, 0))
+    survey["hubs"][1].update(pose(east + gap, north, 0))
+    if reject:
+        with pytest.raises(ValueError, match="Nonadjacent jumper centreline"):
+            check_metrology(survey)
+    else:
+        geometry = check_metrology(survey)["geometry"]
+        assert geometry["required_clearance_m"] == pytest.approx(0.6)
+        assert geometry["minimum_nonadjacent_distance_m"] == pytest.approx(gap)
+
+
+@pytest.mark.parametrize("constant", [20, 50])
+def test_explicit_connector_limit_is_independent_of_load_allowance(survey, constant):
+    from types import SimpleNamespace
+
+    survey["hubs"][0]["position_tolerance_mm"] = 20
+    survey["shop_ends"] = [pose(0, 0.025, 0), pose(6, 0, 1)]
+    result = check_metrology(survey, config=SimpleNamespace(tie_in_tolerance_mm=constant))
+    assert result["nominal_fit_status"] == "fail"
+    assert result["connectors"][0]["position_tolerance_mm"] == 20
+    assert result["connectors"][0]["position_error_mm"] == 25
+
+
+@pytest.mark.parametrize("field", ["pipe_od_m", "clearance_margin_m"])
+def test_requires_explicit_clearance_inputs(survey, field):
+    del survey[field]
+    with pytest.raises(ValidationError, match=field):
+        check_metrology(survey)
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("pipe_od_m", 0), ("pipe_od_m", -0.3), ("clearance_margin_m", -0.1),
+    ("pipe_od_m", float("inf")), ("clearance_margin_m", float("nan")),
+])
+def test_rejects_invalid_clearance_inputs(survey, field, value):
+    survey[field] = value
+    with pytest.raises(ValidationError, match=field):
+        check_metrology(survey)
+
+
+@pytest.mark.parametrize("margin", [0, 0.0])
+def test_numeric_zero_clearance_margin_remains_valid(survey, margin):
+    survey["clearance_margin_m"] = margin
+    assert check_metrology(survey)["geometry"]["required_clearance_m"] == 0.3

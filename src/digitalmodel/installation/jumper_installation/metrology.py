@@ -6,13 +6,11 @@ Inputs and shape conventions are illustrated in the jumper-installation example.
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
-
-from .calculations import TIE_IN_TOLERANCE_MM, _cfg
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstraints
 
 
 def _reject_boolean(value):
-    if isinstance(value, bool):
+    if isinstance(value, (bool, np.bool_)):
         raise ValueError("A measurement cannot be a boolean")
     return value
 
@@ -20,6 +18,7 @@ def _reject_boolean(value):
 Measurement = Annotated[float, BeforeValidator(_reject_boolean)]
 NonNegative = Annotated[Measurement, Field(ge=0)]
 Positive = Annotated[Measurement, Field(gt=0)]
+Basis = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
 class _Input(BaseModel):
@@ -40,7 +39,8 @@ class _Hub(_Pose):
     sigma_heading_deg: NonNegative
     sigma_inclination_deg: NonNegative
     angular_tolerance_deg: Annotated[Positive, Field(le=180)]
-    position_tolerance_mm: Positive | None = None
+    position_tolerance_mm: Positive
+    position_tolerance_basis: Basis
 
 
 class _Metrology(_Input):
@@ -48,6 +48,8 @@ class _Metrology(_Input):
     shop_ends: tuple[_Pose, _Pose] | None = None
     shape: Literal["M", "inverted-U"]
     crown_z_m: Measurement
+    pipe_od_m: Positive
+    clearance_margin_m: NonNegative
     trough_drop_m: Positive | None = None
     samples: Annotated[int, Field(strict=True, gt=0)] = 10000
     seed: Annotated[int, Field(strict=True, ge=0)] = 0
@@ -66,30 +68,41 @@ def _angle_deg(a, b):
                                  np.sum(a * b, axis=-1)))
 
 
-def _check_intersections(vertices, directions, lengths, bends):
-    """Resolve p + s*u = q + t*v for nonadjacent finite centreline segments."""
+def _segment_distance(p0, p1, q0, q1):
+    """Minimum distance between two finite, nonzero segments in 3D."""
+    u, v = p1 - p0, q1 - q0
+    a, b = np.linalg.norm(u), np.linalg.norm(v)
+    u, v = u / a, v / b
+
+    def point_distance(point, start, direction, length):
+        along = np.clip((point - start) @ direction, 0, length)
+        return np.linalg.norm(point - (start + along * direction))
+
+    # A constrained minimum is interior to both segments or on an endpoint.
+    distance = min(point_distance(p0, q0, v, b), point_distance(p1, q0, v, b),
+                   point_distance(q0, p0, u, a), point_distance(q1, p0, u, a))
+    lines = np.column_stack((u, -v))
+    st, _, rank, _ = np.linalg.lstsq(lines, q0 - p0, rcond=None)
+    if rank == 2 and 0 <= st[0] <= a and 0 <= st[1] <= b:
+        distance = min(distance, np.linalg.norm(lines @ st - (q0 - p0)))
+    return float(distance)
+
+
+def _check_clearance(vertices, bends, required, roundoff):
+    """Require nonadjacent centreline separation above diameter plus margin."""
     if np.any(bends >= np.nextafter(180.0, 0.0)):
         raise ValueError("Adjacent segments overlap at a reversing bend")
-    roundoff = 16 * np.finfo(float).eps * max(lengths)
-    for i, u in enumerate(directions):
-        for j in range(i + 2, len(directions)):
-            delta = vertices[j] - vertices[i]
-            lines = np.column_stack((u, -directions[j]))
-            st, _, rank, _ = np.linalg.lstsq(lines, delta, rcond=None)
-            if np.linalg.norm(lines @ st - delta) > roundoff:
-                continue
-            if rank == 1:
-                # Collinear segments intersect when their projected intervals overlap.
-                lo, hi = sorted((delta @ u, (vertices[j + 1] - vertices[i]) @ u))
-                intersects = lo <= lengths[i] + roundoff and hi >= -roundoff
-            else:
-                intersects = np.all(st >= -roundoff) and np.all(st <= lengths[[i, j]] + roundoff)
-            if intersects:
-                raise ValueError("Nonadjacent jumper centreline segments intersect")
+    minimum = min(
+        _segment_distance(vertices[i], vertices[i + 1], vertices[j], vertices[j + 1])
+        for i in range(len(vertices) - 1) for j in range(i + 2, len(vertices) - 1)
+    )
+    if minimum <= required + roundoff:
+        raise ValueError("Nonadjacent jumper centreline clearance does not exceed diameter plus margin")
+    return minimum
 
 
 def _geometry(spec, ends, axes):
-    # Construct the centreline at end A to keep survey-grid roundoff out of the crossing test.
+    # Local construction limits cancellation; the clearance bound also covers input spacing.
     origin = ends[0, :3]
     feet = ends[:, :3] - origin
     rise = spec.crown_z_m - ends[:, 2]
@@ -117,12 +130,25 @@ def _geometry(spec, ends, axes):
         raise ValueError("Centreline segments must have finite, nonzero lengths")
     directions = segments / lengths[:, None]
     bends = _angle_deg(directions[:-1], directions[1:])
-    _check_intersections(vertices, directions, lengths, bends)
+    required = spec.pipe_od_m + spec.clearance_margin_m
+    if not np.isfinite(required):
+        raise ValueError("Required clearance must be finite")
+    # Survey coordinates have already been rounded before subtraction. Allow
+    # one ULP per input and amplify elevation error by the leg projection.
+    spacing = np.linalg.norm(np.spacing(np.max(np.abs(ends[:, :3]), axis=0)))
+    spacing += abs(np.spacing(spec.crown_z_m)) + abs(np.spacing(spec.trough_drop_m or 0))
+    roundoff = 4 * spacing / np.min(axes[:, 2]) + 64 * np.finfo(float).eps * max(lengths)
+    minimum = _check_clearance(vertices, bends, required, roundoff)
     survey_vertices = np.asarray(vertices) + origin
     survey_vertices[[0, -1]] = ends[:, :3]
     return {
         "basis": "survey_target" if spec.shop_ends is None else "shop_end_poses",
         "shape": spec.shape,
+        "pipe_od_m": spec.pipe_od_m,
+        "clearance_margin_m": spec.clearance_margin_m,
+        "required_clearance_m": required,
+        "minimum_nonadjacent_distance_m": minimum,
+        "clearance_roundoff_m": float(roundoff),
         "vertices_m": survey_vertices.tolist(),
         "horizontal_span_m": float(np.linalg.norm(baseline)),
         "leg_lengths_m": legs.tolist(),
@@ -142,19 +168,15 @@ def check_metrology(settings: dict, config=None) -> dict:
 
     Each connector exceeds its limits when either position or angular error
     exceeds its tolerance. The joint event is counted once per paired draw.
+    The optional config argument is retained for callers; load-screen settings
+    do not supply connector acceptance limits.
     """
     spec = _Metrology.model_validate(settings)
     hubs = np.array([hub.coordinates() for hub in spec.hubs])
     ends = np.array([end.coordinates() for end in (spec.shop_ends or spec.hubs)])
     end_axes = _axes(ends)
     geometry = _geometry(spec, ends, end_axes)
-    default_mm = _cfg(config, "tie_in_tolerance_mm", TIE_IN_TOLERANCE_MM)
-    limits_mm = np.array([
-        default_mm if hub.position_tolerance_mm is None else hub.position_tolerance_mm
-        for hub in spec.hubs
-    ])
-    if not np.all(np.isfinite(limits_mm) & (limits_mm > 0)):
-        raise ValueError("Position tolerances must be positive and finite")
+    limits_mm = np.array([hub.position_tolerance_mm for hub in spec.hubs])
     limits_deg = np.array([hub.angular_tolerance_deg for hub in spec.hubs])
     # Resolve ties at the representable precision of the installed datum and axes.
     xyz_spacing = np.spacing(np.maximum(np.abs(ends[:, :3]), np.abs(hubs[:, :3])))
@@ -167,6 +189,7 @@ def check_metrology(settings: dict, config=None) -> dict:
             "position_error_mm": float(distances[i]),
             "axis_error_deg": float(angles[i]),
             "position_tolerance_mm": float(limits_mm[i]),
+            "position_tolerance_basis": spec.hubs[i].position_tolerance_basis,
             "angular_tolerance_deg": float(limits_deg[i]),
             "exceeds": bool(distances[i] > cutoff_mm[i] or angles[i] > cutoff_deg[i]),
         }
