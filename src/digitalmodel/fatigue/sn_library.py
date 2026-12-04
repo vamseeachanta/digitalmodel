@@ -416,7 +416,9 @@ def _build_api_curves() -> List[SNCurveRecord]:
 def _build_bs7608_curves() -> List[SNCurveRecord]:
     """BS 7608:2014 — 10 classes × 2 environments = 20 curves.
 
-    Table 1 (in air), Table 2 (marine corrosion).
+    W1 and S1 in air use the mean-minus-two-SD design values from
+    BS 7608:2014+A1:2015, clause 16.2, Table 18, as reported by
+    Im and Choung (2021), section 4.3, Eq. (9), Table 9.
     Classes: B, C, D, E, F, F2, G, G2, W1, S1.
     """
     ND = 1e7
@@ -429,8 +431,9 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
         "F2": {"m1": 3.0, "log_a1": 11.63, "m2": 5.0, "log_a2": 14.72},
         "G":  {"m1": 3.0, "log_a1": 11.39, "m2": 5.0, "log_a2": 14.32},
         "G2": {"m1": 3.0, "log_a1": 11.20, "m2": 5.0, "log_a2": 14.00},
-        "W1": {"m1": 3.0, "log_a1": 11.08, "m2": 5.0, "log_a2": 13.81},
-        "S1": {"m1": 3.0, "log_a1": 12.18, "m2": 5.0, "log_a2": 15.63},
+        # Match both branches at ND: log_a2 = 7 + (m2 / m1) * (log_a1 - 7).
+        "W1": {"m1": 3.0, "log_a1": 10.9699, "m2": 5.0, "log_a2": 13.6165},
+        "S1": {"m1": 5.0, "log_a1": 16.3010, "m2": 5.0, "log_a2": 16.3010},
     }
     out: List[SNCurveRecord] = []
     for cls, p in raw.items():
@@ -445,7 +448,8 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
             m2=p["m2"], log_a2=p["log_a2"],
             n_transition=ND,
             endurance_limit=round(sd, 2),
-            note=f"BS 7608 Table 1, Class {cls}",
+            note=(f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
+                  if cls in {"W1", "S1"} else f"BS 7608 Table 1, Class {cls}"),
         ))
         # Marine corrosion — single slope, reduced intercept by ~0.3
         out.append(SNCurveRecord(

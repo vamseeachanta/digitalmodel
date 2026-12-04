@@ -22,8 +22,8 @@ from digitalmodel.fatigue.sn_library import get_library_curve
         ("F2", 3.0, 11.6344),
         ("G", 3.0, 11.3940),
         ("G2", 3.0, 11.2014),
-        pytest.param("W1", 3.0, 10.9699, marks=pytest.mark.xfail(strict=True, reason="library W1 log a1 11.08 differs from the design value; issue #4250")),
-        pytest.param("S1", 5.0, 16.3010, marks=pytest.mark.xfail(strict=True, reason="library S1 carries class D values; issue #4250")),
+        ("W1", 3.0, 10.9699),
+        ("S1", 5.0, 16.3010),
     ],
 )
 def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
@@ -35,7 +35,7 @@ def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
 
 # Second branch (m2 = 5) must meet the first branch at N = 1e7 cycles.
 # Im and Choung (2021), Table 11, gives class C log a2 = 16.4654.
-@pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2"])
+@pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2", "W1", "S1"])
 def test_bs7608_branches_meet_at_1e7_cycles(curve_class):
     curve = get_library_curve(f"BS7608:{curve_class}:air")
     knee_from_first = (curve.log_a1 - 7.0) / curve.m1
