@@ -1,6 +1,7 @@
 # Packaged base config for the `mooring_mbl` engine basename (workspace-hub#3285).
 # Minimal skeleton -- the durable fixture supplies `mooring_mbl_design` (design,
-# max_tension_kn, condition, repo_root for DNV-OS-E301 citation resolution).
+# max_tension_kn, condition, repo_root for the ABS dynamic line factor citation
+# in the Guide for Position Mooring Systems, April 2022, Section 3/7.7, Table 3).
 basename: mooring_mbl
 
 default:
