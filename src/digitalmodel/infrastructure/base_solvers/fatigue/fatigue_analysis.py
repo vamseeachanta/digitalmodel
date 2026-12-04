@@ -142,14 +142,23 @@ class FatigueAnalysis:
         """Calculate cycles to failure for a given stress range using S-N curve.
 
         Args:
-            fatigue_curve: Dictionary with 'a1' and 'm1' S-N curve parameters.
-            s: Stress range value.
+            fatigue_curve: S-N curve parameters from a CSV row or a single
+                power law with 'a1' and 'm1'. Slopes are used as magnitudes.
+            s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
             float: Number of cycles to failure (N).
         """
-        N = fatigue_curve["a1"] * s ** fatigue_curve["m1"]
-        return N
+        if (
+            fatigue_curve.get("# of Slopes") == 2
+            and s < fatigue_curve["Transfer Stress 1 (Mpa)"]
+        ):
+            a = 10.0 ** fatigue_curve["Log a2~"]
+            m = fatigue_curve["m2"]
+        else:
+            a = fatigue_curve["a1"]
+            m = fatigue_curve["m1"]
+        return a * float(s) ** -abs(m)
 
     def get_fatigue_curve(self, cfg):
         """Retrieve the specified fatigue curve from the fatigue data.
