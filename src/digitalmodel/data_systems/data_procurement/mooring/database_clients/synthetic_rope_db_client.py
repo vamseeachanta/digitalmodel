@@ -197,7 +197,9 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         # Effective modulus (nonlinear, load-dependent)
         # Simplified: calculate at 50% MBL
         elongation_50 = props['elongation_50'] / 100  # Convert to fraction
-        effective_modulus_50 = (0.5 * mbl * 1000) / (elongation_50 * 1)  # kN (simplified)
+        # Secant EA = T / strain at T = 0.5*MBL; MBL in kN gives EA in kN.
+        # Conversion to N happens once, at the OrcaFlex export.
+        effective_modulus_50 = (0.5 * mbl) / elongation_50  # kN
 
         # Axial stiffness EA at 50% MBL (kN)
         # This is approximate; real stiffness is highly nonlinear

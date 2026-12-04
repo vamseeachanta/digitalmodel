@@ -173,8 +173,10 @@ class ChainDatabaseClient(BaseAPIClient):
         link_length = diameter * 6.35
         link_width = diameter * 3.18
 
-        # Determine stud type
-        stud_type = "studless" if grade.endswith('S') else "studlink"
+        # Grade and stud construction are separate attributes: the trailing
+        # "S" in R3S/R4S is part of the grade, not a studless marker. The
+        # construction is unknown until the caller supplies it (get_chain).
+        stud_type = "unspecified"
 
         return {
             # Identification
@@ -245,13 +247,19 @@ class ChainDatabaseClient(BaseAPIClient):
 
         return diameters
 
-    def get_chain(self, grade: str, diameter: float) -> Dict[str, Any]:
+    STUD_TYPES = ("studless", "studlink")
+
+    def get_chain(self, grade: str, diameter: float,
+                  stud_type: str = None) -> Dict[str, Any]:
         """
         Get specific chain by grade and diameter.
 
         Args:
             grade: Chain grade (R3, R3S, R4, R4S, R5, R6)
             diameter: Chain diameter in mm
+            stud_type: Link construction, "studless" or "studlink", given
+                independently of grade. When omitted the construction is
+                reported as "unspecified".
 
         Returns:
             Chain specification dict
@@ -266,11 +274,17 @@ class ChainDatabaseClient(BaseAPIClient):
         if grade not in self.GRADE_FACTORS:
             raise ValueError(f"Unknown chain grade: {grade}. "
                            f"Available: {list(self.GRADE_FACTORS.keys())}")
+        if stud_type is not None and stud_type not in self.STUD_TYPES:
+            raise ValueError(f"Unknown stud type: {stud_type}. "
+                             f"Available: {list(self.STUD_TYPES)}")
 
         # Find exact diameter match
         for chain in self.chain_database:
             if chain['grade'] == grade and chain['diameter'] == diameter:
-                return chain.copy()
+                result = chain.copy()
+                if stud_type is not None:
+                    result['stud_type'] = stud_type
+                return result
 
         # If not found, check if diameter is close to standard
         closest_diameter = min(self.STANDARD_DIAMETERS,
@@ -278,7 +292,7 @@ class ChainDatabaseClient(BaseAPIClient):
 
         if abs(closest_diameter - diameter) <= 2:  # Within 2mm tolerance
             logger.warning(f"Exact diameter {diameter}mm not found, using closest: {closest_diameter}mm")
-            return self.get_chain(grade, closest_diameter)
+            return self.get_chain(grade, closest_diameter, stud_type=stud_type)
 
         raise ValueError(f"Diameter {diameter}mm not in standard sizes. "
                         f"Closest: {closest_diameter}mm")
