@@ -683,13 +683,11 @@ class Mooring:
     
     def calculate_mooring_stiffness_3d(self, target_pre_tension_df, cfg=None, file_meta_data=None):
         """
-        Calculate 3D mooring system stiffness matrix from pretension analysis data.
-        
-        This method calculates the full 3x3 stiffness matrix considering:
-        - Individual line axial stiffness (EA/L)
-        - Direction cosines based on force components
-        - Stiffness contributions in X, Y, Z directions
-        - Cross-coupling terms (K_xy, K_xz, K_yz)
+        Calculate the axial contribution to the 3D mooring stiffness matrix.
+
+        Each line contributes k n nᵀ at fixed direction n. The matrix and
+        period estimates omit the geometric stiffness due to changing direction.
+        Missing vertical force signs leave sign-dependent couplings unknown (NaN).
         
         Args:
             target_pre_tension_df: DataFrame containing mooring line data with columns:
@@ -742,82 +740,69 @@ class Mooring:
         # Get force components and tension
         df['Fx'] = df['end_Gx_force']
         df['Fy'] = df['end_Gy_force'] 
-        df['Fz'] = df.get('end_Gz_force', 0)  # Default to 0 if not present
+        df['Fz'] = df.get('end_Gz_force', np.nan)
         df['T'] = df['current_tension']
-        
-        # For lines with no Z-force data, calculate it from total tension
-        # Using T² = Fx² + Fy² + Fz²
-        for idx in df.index:
-            if pd.isna(df.at[idx, 'Fz']) or df.at[idx, 'Fz'] == 0:
-                T = df.at[idx, 'T']
-                Fx = df.at[idx, 'Fx']
-                Fy = df.at[idx, 'Fy']
-                Fz_squared = T**2 - Fx**2 - Fy**2
-                if Fz_squared > 0:
-                    df.at[idx, 'Fz'] = np.sqrt(Fz_squared)
-                else:
-                    df.at[idx, 'Fz'] = 0
+
+        # T² fixes Fz². Only a zero magnitude also fixes the signed component.
+        residual = df['T']**2 - df['Fx']**2 - df['Fy']**2
+        df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
+        unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
         # Calculate direction cosines (normalized force components)
         # Small angle assumption: line orientation doesn't change significantly
         df['cos_x'] = df['Fx'] / df['T']
         df['cos_y'] = df['Fy'] / df['T']
         df['cos_z'] = df['Fz'] / df['T']
+        cos_z_squared = (df['cos_z']**2).where(
+            df['Fz'].notna(), residual.where(residual >= 0) / df['T']**2
+        )
         
-        # Calculate stiffness contributions considering directionality
-        # For surge (X): Lines can pull in +X or -X, so we need signed contributions
-        # k_x = k_axial * cos²(θ_x) but with sign based on force direction
-        # Positive Fx means line resists +X motion (contributes positive stiffness)
-        # Negative Fx means line resists -X motion (contributes negative stiffness to +X)
-        
-        # Calculate directional stiffness contributions
-        # For lines pulling in +X direction (Fx > 0): positive stiffness contribution
-        # For lines pulling in -X direction (Fx < 0): negative stiffness contribution
-        df['k_x_signed'] = df['k_axial'] * df['cos_x'] * abs(df['cos_x'])  # Preserves sign of cos_x
-        df['k_x'] = df['k_axial'] * (df['cos_x'] ** 2)  # Magnitude only (for reference)
-        
-        # For sway (Y): All lines typically contribute to restoring force in same direction
+        # Both line orientations resist surge. The signed column groups lines
+        # by pull direction for plotting their directional imbalance.
+        df['k_x'] = df['k_axial'] * (df['cos_x'] ** 2)
+        df['k_x_signed'] = df['k_axial'] * df['cos_x'] * abs(df['cos_x'])
         df['k_y'] = df['k_axial'] * (df['cos_y'] ** 2)
-        
-        # For heave (Z): Standard calculation
-        df['k_z'] = df['k_axial'] * (df['cos_z'] ** 2)
+        df['k_z'] = df['k_axial'] * cos_z_squared
         
         # Calculate cross-coupling terms
         df['k_xy'] = df['k_axial'] * df['cos_x'] * df['cos_y']
         df['k_xz'] = df['k_axial'] * df['cos_x'] * df['cos_z']
         df['k_yz'] = df['k_axial'] * df['cos_y'] * df['cos_z']
+        # A known zero horizontal projection eliminates coupling for either sign.
+        df.loc[df['cos_x'].eq(0) & unknown_vertical_sign, 'k_xz'] = 0.0
+        df.loc[df['cos_y'].eq(0) & unknown_vertical_sign, 'k_yz'] = 0.0
         
-        # Calculate separate surge stiffness for +X and -X directions
-        # Lines with Fx > 0 contribute to +X stiffness
-        # Lines with Fx < 0 contribute to -X stiffness
+        # Group the axial contributions by the sign of the reference pull.
         df['k_x_positive'] = df.apply(lambda row: row['k_x'] if row['Fx'] > 0 else 0, axis=1)
         df['k_x_negative'] = df.apply(lambda row: row['k_x'] if row['Fx'] < 0 else 0, axis=1)
         
-        # Calculate total system stiffness
-        # For surge: Net stiffness considering directional contributions
-        K_xx_positive = df['k_x_positive'].sum()  # Stiffness resisting +X motion
-        K_xx_negative = df['k_x_negative'].sum()  # Stiffness resisting -X motion
-        K_xx_total = df['k_x'].sum()  # Total magnitude (traditional calculation)
-        K_xx_net = K_xx_positive - K_xx_negative  # Net directional stiffness
+        K_xx_positive = df['k_x_positive'].sum()
+        K_xx_negative = df['k_x_negative'].sum()
+        K_xx_total = df['k_x'].sum()
         
         K_yy_total = df['k_y'].sum()
-        K_zz_total = df['k_z'].sum()
+        K_zz_total = df['k_z'].sum(skipna=False)
         K_xy_total = df['k_xy'].sum()
-        K_xz_total = df['k_xz'].sum()
-        K_yz_total = df['k_yz'].sum()
+        K_xz_total = df['k_xz'].sum(skipna=False)
+        K_yz_total = df['k_yz'].sum(skipna=False)
         
         # Estimate natural periods (assuming typical LNGC mass ~10000 tonnes)
         M_vessel = 10000  # tonnes
         T_surge = 2 * np.pi * np.sqrt(M_vessel / K_xx_total) if K_xx_total > 0 else np.inf
         T_sway = 2 * np.pi * np.sqrt(M_vessel / K_yy_total) if K_yy_total > 0 else np.inf
-        T_heave = 2 * np.pi * np.sqrt(M_vessel / K_zz_total) if K_zz_total > 0 else np.inf
+        if pd.isna(K_zz_total):
+            T_heave = np.nan
+        else:
+            T_heave = 2 * np.pi * np.sqrt(M_vessel / K_zz_total) if K_zz_total > 0 else np.inf
         
         # Create summary dictionary with directional stiffness information
         summary_dict = {
-            'K_xx_total': K_xx_total,  # Total magnitude
+            'stiffness_basis': 'axial contribution only',
+            'K_xx_total': K_xx_total,
             'K_xx_positive': K_xx_positive,  # Lines pulling in +X
             'K_xx_negative': K_xx_negative,  # Lines pulling in -X
-            'K_xx_net': K_xx_net,  # Net directional stiffness
+            'K_xx_net': K_xx_positive - K_xx_negative,
+            'K_xx_net_basis': 'directional imbalance (+X minus -X)',
             'K_yy_total': K_yy_total,
             'K_zz_total': K_zz_total,
             'K_xy_total': K_xy_total,
@@ -833,14 +818,14 @@ class Mooring:
                             'k_y', 'k_z', 'k_xy', 'k_xz', 'k_yz', 
                             'cos_x', 'cos_y', 'cos_z', 'Fx', 'Fy', 'Fz']
         stiffness_df = df[stiffness_columns].copy()
+        stiffness_df['stiffness_basis'] = summary_dict['stiffness_basis']
         
         # Log results with directional information
-        logger.info(f"3D Mooring Stiffness Matrix Calculated:")
+        logger.info("3D mooring stiffness: axial contribution only")
         logger.info(f"  Surge Stiffness Analysis:")
         logger.info(f"    K_xx_total = {K_xx_total:.2f} kN/m (Total magnitude)")
         logger.info(f"    K_xx_positive (+X lines) = {K_xx_positive:.2f} kN/m")
         logger.info(f"    K_xx_negative (-X lines) = {K_xx_negative:.2f} kN/m")
-        logger.info(f"    K_xx_net (directional) = {K_xx_net:.2f} kN/m")
         logger.info(f"  K_yy = {K_yy_total:.2f} kN/m (Sway)")
         logger.info(f"  K_zz = {K_zz_total:.2f} kN/m (Heave)")
         logger.info(f"  K_xy = {K_xy_total:.2f} kN/m (Surge-Sway coupling)")
