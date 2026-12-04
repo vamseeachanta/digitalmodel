@@ -46,7 +46,7 @@ except ImportError:
     interpolate = DummyModule()
     signal = DummyModule()
 
-from .sn_curves import PowerLawSNCurve, SNCurveBase
+from .sn_curves import BilinearSNCurve, PowerLawSNCurve, SNCurveBase
 from .damage_accumulation import LinearDamageAccumulation
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -198,10 +198,11 @@ def _equivalent_range(curve, rate, damage):
         return 0.0, True
     life = rate / damage
     stress = curve.get_stress_range(life)
+    if isinstance(curve, BilinearSNCurve) or (
+            isinstance(curve, PowerLawSNCurve) and curve.m2 is not None):
+        # Discontinuous branches can leave a gap in attainable lives.
+        return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
     if isinstance(curve, PowerLawSNCurve):
-        if curve.m2 is not None:
-            # Discontinuous branches can leave a gap in attainable lives.
-            return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
         if damage < rate / curve.cutoff_cycles:
             return stress, False
     limit = getattr(curve, 'fatigue_limit', 0)

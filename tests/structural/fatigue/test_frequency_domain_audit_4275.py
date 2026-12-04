@@ -13,7 +13,7 @@ from digitalmodel.structural.fatigue.frequency_domain import (
     TovoBenasciuttiMethod,
     compare_frequency_methods,
 )
-from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
+from digitalmodel.structural.fatigue.sn_curves import BilinearSNCurve, PowerLawSNCurve
 
 
 @pytest.fixture
@@ -243,5 +243,13 @@ def test_two_slope_gap_has_no_equivalent_range():
     curve = power_law(A2=32, m2=5, knee_cycles=1)
     result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 0.04, 0], curve)
     # At the 1 MPa knee the life jumps from above 32 cycles to 1 cycle.
+    assert 1 < result.expected_cycles_per_second / result.damage_rate < 32
+    assert math.isnan(result.equivalent_stress)
+
+
+def test_bilinear_gap_has_no_equivalent_range():
+    # Same knee as test_two_slope_gap_has_no_equivalent_range, as a BilinearSNCurve.
+    curve = BilinearSNCurve("synthetic", A1=1, m1=3, A2=32, m2=5, transition_cycles=1)
+    result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 0.04, 0], curve)
     assert 1 < result.expected_cycles_per_second / result.damage_rate < 32
     assert math.isnan(result.equivalent_stress)
