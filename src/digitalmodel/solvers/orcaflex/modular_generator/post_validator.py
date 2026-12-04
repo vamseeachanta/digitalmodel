@@ -398,17 +398,22 @@ class PostGenerationValidator:
                                     "End A" if row_idx == 0 else "End B", row[0]
                                 ))
                 for end_label, target in connections:
-                    # Containers, including empty ones, are malformed targets.
-                    if not isinstance(target, (list, dict)) and not target:
-                        continue
-                    # Numeric targets are OrcaFlex arc-length or node references.
-                    if isinstance(target, (int, float)):
-                        continue
                     self_connection = (
-                        isinstance(target, str)
+                        isinstance(target, (str, int, float))
                         and target not in _BUILTIN_CONNECTIONS
                         and _object_name_key(target) == _object_name_key(line_name)
                     )
+                    # Compare names first: zero and other numbers may name this line.
+                    # Containers, including empty ones, are malformed targets.
+                    if (
+                        not self_connection
+                        and not isinstance(target, (list, dict))
+                        and not target
+                    ):
+                        continue
+                    # Unrelated numeric targets retain their reference handling.
+                    if not self_connection and isinstance(target, (int, float)):
+                        continue
                     if (
                         not isinstance(target, str)
                         or self_connection

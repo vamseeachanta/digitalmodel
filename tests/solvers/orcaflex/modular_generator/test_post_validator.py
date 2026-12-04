@@ -501,27 +501,38 @@ class TestConnectionTargets:
     @pytest.mark.parametrize(("key", "end"), [
         ("EndAConnection", "End A"), ("EndBConnection", "End B"),
     ])
-    @pytest.mark.parametrize("target", ["Leg1", "lEG1"])
+    @pytest.mark.parametrize(("line_name", "target"), [
+        ("Leg1", "Leg1"), ("Leg1", "lEG1"),
+        ("7", "7"), ("7", 7), (7, "7"), (7, 7),
+        ("0", "0"), ("0", 0), (0, "0"), (0, 0),
+        ("1.5", "1.5"), ("1.5", 1.5),
+    ])
     @pytest.mark.parametrize("tabular", [False, True])
-    def test_line_connection_rejects_self(self, validator, key, end, target, tabular):
+    def test_line_connection_rejects_self(self, validator, key, end, line_name, target, tabular):
+        connection = {key: target}
+        if tabular:
+            rows = [["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0]]
+            rows[0 if key == "EndAConnection" else 1][0] = target
+            connection = {"Connection, ConnectionX, ConnectionY, ConnectionZ": rows}
+        files = {"objects.yml": {"Lines": [{"Name": line_name, **connection}]}}
+        assert validator.validate_data(files) == [ValidationWarning(
+            level="error",
+            category="reference",
+            message=f"Line '{line_name}' {end} cannot connect to itself via '{target}'",
+            file="objects.yml",
+            object_name=line_name,
+        )]
+
+    @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
+    @pytest.mark.parametrize("target", ["Fixed", "Free", "Anchored", "(none)", "None", 0, 1, 1.5, None, ""])
+    @pytest.mark.parametrize("tabular", [False, True])
+    def test_line_connection_preserves_special_targets(self, validator, key, target, tabular):
         connection = {key: target}
         if tabular:
             rows = [["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0]]
             rows[0 if key == "EndAConnection" else 1][0] = target
             connection = {"Connection, ConnectionX, ConnectionY, ConnectionZ": rows}
         files = {"objects.yml": {"Lines": [{"Name": "Leg1", **connection}]}}
-        assert validator.validate_data(files) == [ValidationWarning(
-            level="error",
-            category="reference",
-            message=f"Line 'Leg1' {end} cannot connect to itself via '{target}'",
-            file="objects.yml",
-            object_name="Leg1",
-        )]
-
-    @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
-    @pytest.mark.parametrize("target", ["Fixed", "Free", "Anchored", "(none)", "None", 1, 1.5, None, ""])
-    def test_scalar_line_connection_preserves_special_targets(self, validator, key, target):
-        files = {"objects.yml": {"Lines": [{"Name": "Leg1", key: target}]}}
         assert validator.validate_data(files) == []
 
     @pytest.mark.parametrize(
