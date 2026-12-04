@@ -190,6 +190,15 @@ class TestRunSweepMonotonicity:
 # ---------------------------------------------------------------------------
 
 class TestRunSweepValidation:
+    @pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+    @pytest.mark.parametrize("thicknesses, reference", [
+        ([None, 50.0], 25.0), ([0.0], 0.0), ([-1.0], -1.0),
+    ])
+    def test_each_case_requires_positive_wall_thickness(self, calculate, thicknesses, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [150_000]})
+        with pytest.raises(ValueError, match="(?i)thickness"):
+            calculate(histogram, [1.0], [("DNV", "D")], thicknesses, [1.0], reference)
+
     @pytest.mark.parametrize("actual, reference", [
         (np.nan, 25.0), (np.inf, 25.0), (-np.inf, 25.0),
         (25.0, np.nan), (25.0, np.inf), (np.inf, np.inf),
