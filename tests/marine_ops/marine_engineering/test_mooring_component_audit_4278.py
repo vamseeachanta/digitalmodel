@@ -198,7 +198,10 @@ def test_item63_baseline_span_uses_component_weight(monkeypatch):
     assert seen and all(w == pytest.approx(chain.weight_force_water, rel=1e-12) for w in seen)
 
 
-@pytest.mark.parametrize("target", [212_065.85, None], ids=["review-target", "scan-boundary"])
+@pytest.mark.parametrize(
+    "target", [212_065.85, 335_950.0, None],
+    ids=["review-target", "above-90-percent", "scan-boundary"],
+)
 def test_baseline_span_achieves_pretension(target):
     chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUDLESS)
     workflow = FPSOMooringFullWorkflow()
@@ -213,6 +216,36 @@ def test_baseline_span_achieves_pretension(target):
         target = horizontal_tension(0.8 * 0.98 * math.sqrt(length**2 - depth**2))
     span = workflow._baseline_span(chain, depth, length, target)
     assert horizontal_tension(span) == pytest.approx(target, rel=0, abs=0.01)
+
+
+@pytest.fixture
+def linear_bounds():
+    chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUDLESS)
+
+    def solve_line(solver, length, span, depth, weight, chain):
+        return {"horizontal_tension_N": span}
+
+    def bounds(target):
+        return baseline_bounds(None, solve_line, chain, 100, 500, target, 100)
+
+    return bounds
+
+
+def test_baseline_bounds_ordered_above_90_percent(linear_bounds):
+    low, high = linear_bounds(92.0)
+    assert low <= high
+    assert low <= 92.0 <= high
+
+
+@pytest.mark.parametrize("target", [10.0, 20.0, 90.0, 100.0])
+def test_baseline_bounds_exact_scan_point(linear_bounds, target):
+    assert linear_bounds(target) == (target, target)
+
+
+@pytest.mark.parametrize("target", [math.nextafter(10.0, 0.0), math.nextafter(100.0, math.inf)])
+def test_baseline_bounds_outside_search_range(linear_bounds, target):
+    with pytest.raises(ValueError, match="pretension"):
+        linear_bounds(target)
 
 
 @pytest.mark.parametrize("invalid", [0, -1, math.nan, math.inf])

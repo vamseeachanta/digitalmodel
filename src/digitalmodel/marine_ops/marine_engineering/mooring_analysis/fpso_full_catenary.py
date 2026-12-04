@@ -29,19 +29,16 @@ def baseline_bounds(
     if line_length <= water_depth:
         raise ValueError("line_length must exceed water_depth for a positive span")
 
-    low = max_span * 0.1
-    high = max_span * 0.8
-    for fraction in np.linspace(0.2, 0.9, 15):
+    low = None
+    for fraction in (0.1, *np.linspace(0.2, 0.9, 15), 0.95, 1.0):
         span = max_span * float(fraction)
-        try:
-            tension = solve_line(
-                solver, line_length, span, water_depth, weight, chain
-            )
-        except ValueError:
-            break
-        if tension["horizontal_tension_N"] < pretension:
-            low = span
-        else:
-            high = span
-            break
-    return low, high
+        tension = solve_line(solver, line_length, span, water_depth, weight, chain)
+        horizontal = tension["horizontal_tension_N"]
+        if horizontal == pretension:
+            return span, span
+        if horizontal > pretension:
+            if low is None:
+                raise ValueError("pretension below tension at minimum search span")
+            return low, span
+        low = span
+    raise ValueError("pretension above tension at maximum search span")
