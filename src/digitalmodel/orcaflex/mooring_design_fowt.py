@@ -42,12 +42,12 @@ axial pay-in/out would relieve some curvature.
 
 Assumptions / limitations
 --------------------------
-* Single circular-arc idealisation of the suspended span. This bounds the true
-  minimum bend radius of a smooth catenary/lazy-wave profile from below (the
-  sag-bend of a real catenary is locally tighter than the chord-average arc near
-  hang-off, but the arc model captures the *dominant* span-shortening effect of
-  watch-circle excursion). For final design use a dynamic FE/lumped-mass solver;
-  this is a preliminary feasibility screen.
+* Single circular-arc idealisation of the suspended span. This is NOT a bound
+  on the minimum bend radius of a catenary or lazy-wave profile: a catenary's
+  local radius at its sag-bend can be smaller than the chord-matched arc radius
+  (#4278 item 56). The arc model only captures the span-shortening effect of
+  watch-circle excursion. An MBR decision needs a local-curvature solution;
+  this is a preliminary screen only.
 * Hang-off elevation ``h`` and touchdown point are fixed; only the horizontal
   span varies with platform offset. Vertical heave is not superposed (add it to
   ``h`` envelope if required).
@@ -227,6 +227,13 @@ class WatchCircleConstraint(BaseModel):
             # which is the tightest physically meaningful arc. Fail-closed.
             x_min = 0.0
         chord = math.hypot(c.hang_off_elevation, x_min)
+        if chord > c.suspended_length:
+            # An inextensible arc satisfies chord <= arc length; a longer chord
+            # is not a straight cable but an impossible geometry.
+            raise ValueError(
+                f"Governing chord {chord:.3f} m exceeds suspended length "
+                f"{c.suspended_length:.3f} m; the cable cannot span this geometry"
+            )
 
         governing_radius = _arc_radius_from_chord(c.suspended_length, chord)
         margin = governing_radius - c.mbr_limit_m
