@@ -42,6 +42,23 @@ def test_integer_grid_preserves_density(spectrum, parameters):
     np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=0)
 
 
+@pytest.mark.parametrize(
+    ("spectrum", "parameters"),
+    [
+        (pierson_moskowitz, (4, 2 * math.pi)),
+        (issc_spectrum, (4, 2 * math.pi)),
+        (ochi_hubble, (4, 2 * math.pi, 1, 2, math.pi, 1)),
+    ],
+)
+def test_masked_grid_excludes_density_bin(spectrum, parameters):
+    omega = np.ma.array([0.5, 1.0, 2.0], mask=[False, True, False])
+    density = spectrum(omega, *parameters)
+    np.testing.assert_array_equal(np.ma.getmaskarray(density), omega.mask)
+    np.testing.assert_allclose(
+        density.compressed(), spectrum(omega.compressed(), *parameters)
+    )
+
+
 class TestPiersonMoskowitz:
     """Test Pierson-Moskowitz spectrum."""
 
@@ -178,6 +195,16 @@ class TestSpectralMoments:
     def test_bandwidth_allows_roundoff_at_line_limit(self):
         moments = SpectralMoments(m0=1, m1=1, m2=np.nextafter(1.0, 2.0), m3=1, m4=1)
         assert spectral_periods(moments)["epsilon"] == 0
+
+    def test_float32_spectral_line_periods(self):
+        omega = np.array([0.1, 0.2, 0.3], dtype=np.float32)
+        density = np.array([0, 1, 0], dtype=np.float32)
+        periods = spectral_periods(compute_spectral_moments(omega, density))
+        line_period = 2 * math.pi / float(omega[1])
+        np.testing.assert_allclose(
+            [periods["Tz"], periods["T01"]], line_period, rtol=1e-14
+        )
+        assert 0 <= periods["epsilon"] <= 2 * np.sqrt(np.finfo(float).eps)
 
     def test_bandwidth_rejects_inconsistent_moments(self):
         moments = SpectralMoments(m0=1, m1=1, m2=2, m3=1, m4=1)
