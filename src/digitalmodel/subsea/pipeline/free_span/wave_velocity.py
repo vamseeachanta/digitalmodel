@@ -229,15 +229,11 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     ndarray
         Velocity transfer function G(ω) [1/s].
     """
-    kh = k * depth
-    kz = k * z_pipe
-
-    # Clip to avoid overflow
-    kh_clipped = np.minimum(kh, 50.0)
-    kz_clipped = np.minimum(kz, 50.0)
-
+    # Scale both hyperbolic functions by 2*exp(-kh) before taking their ratio.
+    # expm1 retains precision in the shallow-water denominator.
     with np.errstate(divide="ignore", invalid="ignore"):
-        G = omega * np.cosh(kz_clipped) / np.sinh(kh_clipped)
+        numerator = np.exp(k * (z_pipe - depth)) + np.exp(-k * (z_pipe + depth))
+        G = omega * numerator / -np.expm1(-2 * k * depth)
 
     G = np.nan_to_num(G, nan=0.0, posinf=0.0, neginf=0.0)
     return G

@@ -93,6 +93,20 @@ def test_velocity_transfer_hand_hyperbolic_ratio():
     assert actual[0] == pytest.approx(1.9190347513, abs=1e-10)
 
 
+@pytest.mark.parametrize(
+    "k,elevation,expected",
+    [
+        (0.1, 0.25, math.cosh(0.025) / math.sinh(100)),
+        (0.1, 500.0, math.cosh(50) / math.sinh(100)),
+        # At kh=1000, coth-like corrections to the deep-water limit round away.
+        (1.0, 999.0, math.exp(-1)),
+    ],
+)
+def test_velocity_transfer_in_deep_water(k, elevation, expected):
+    actual = velocity_transfer(np.array([1.0]), np.array([k]), 1000.0, elevation)
+    assert actual[0] == pytest.approx(expected, rel=1e-12, abs=0)
+
+
 def test_rectangular_spectrum_exact_moments():
     """S=2 on [1,3]: m0=2*(3-1)=4; m2=2*(27-1)/3=52/3.
 
