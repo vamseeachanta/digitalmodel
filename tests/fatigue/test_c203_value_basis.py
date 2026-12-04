@@ -5,6 +5,7 @@ import pytest
 import yaml
 
 from digitalmodel.fatigue.fatigue_reporting import (
+    FatigueCheckLocation,
     FatigueReport,
     generate_report,
     report_to_dict,
@@ -20,6 +21,19 @@ ROOT = Path(__file__).resolve().parents[2]
 def test_report_names_verified_edition(report):
     assert "October 2011" in report_to_markdown(report)
     assert "October 2011" in report_to_dict(report)["standard"]
+
+
+@pytest.mark.parametrize("constructor", [FatigueReport, generate_report])
+@pytest.mark.parametrize(
+    "curves", [("Project-specific",), ("DNV D air", "Project-specific")],
+    ids=["custom", "mixed"],
+)
+def test_report_preserves_explicit_standard(constructor, curves):
+    standard = "DNV-RP-C203 (2021)"
+    locations = [FatigueCheckLocation(location_id=curve, sn_curve=curve) for curve in curves]
+    report = constructor(locations=locations, standard=standard)
+    assert report_to_dict(report)["standard"] == standard
+    assert "October 2011" not in report_to_markdown(report)
 
 
 def test_touchdown_names_verified_edition():

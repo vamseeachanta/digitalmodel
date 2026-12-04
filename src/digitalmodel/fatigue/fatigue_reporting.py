@@ -23,7 +23,7 @@ import html
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
@@ -79,7 +79,9 @@ class FatigueCheckLocation(BaseModel):
     notes: str = ""
 
 
-_DEFAULT_STANDARD = "DNV-RP-C203 (2021)"
+_DEFAULT_STANDARD = (
+    "DNV-RP-C203 (2021), S-N library values verified against the October 2011 edition"
+)
 
 
 class FatigueReport(BaseModel):
@@ -100,16 +102,9 @@ class FatigueReport(BaseModel):
     structure: str = ""
     analyst: str = ""
     date: str = ""
-    standard: str = Field(default=_DEFAULT_STANDARD, validate_default=True)
+    standard: str = _DEFAULT_STANDARD
     locations: List[FatigueCheckLocation] = Field(default_factory=list)
     summary: dict = Field(default_factory=dict)
-
-    @field_validator("standard")
-    @classmethod
-    def _qualify_default_standard(cls, standard: str) -> str:
-        if standard == _DEFAULT_STANDARD:
-            return f"{standard}, S-N library values verified against the October 2011 edition"
-        return standard
 
 
 # ---------------------------------------------------------------------------
