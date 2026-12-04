@@ -21,14 +21,17 @@ def config(source, label=""):
     }
 
 
-def test_workflow_sentinel_disables_second_branch():
-    curve = fa.FatigueAnalysis().get_fatigue_curve(
-        config(EXAMPLE, "DnV 2005 C2 Seawater CP")
-    )
-    assert curve["# of Slopes"] == 1
-    assert curve["m1"] == 3
-    for field in ("m2", "Log a2~", "Transfer Cycles 1", "Transfer Stress 1 (Mpa)"):
-        assert pd.isna(curve[field])
+@pytest.mark.parametrize("source,year", [(EXAMPLE, 2005), (ARCHIVE, 2011)])
+def test_c2_cp_second_branch_matches_knee_and_fatigue_limit(source, year):
+    label = f"DnV {year} C2 Seawater CP"
+    curve = fa.FatigueAnalysis().get_fatigue_curve(config(source, label))
+    assert (curve["# of Slopes"], curve["m1"], curve["m2"]) == (2, 3, 5)
+    a2 = 10 ** curve["Log a2~"]
+    knee_stress = curve["Transfer Stress 1 (Mpa)"]
+    assert curve["Transfer Cycles 1"] == 1e6
+    assert curve["a1"] / knee_stress ** curve["m1"] == pytest.approx(1e6, abs=1)
+    assert a2 / knee_stress ** curve["m2"] == pytest.approx(1e6, abs=1)
+    assert a2 / 58.48 ** curve["m2"] == pytest.approx(1e7, rel=1e-4)
 
 
 @pytest.mark.parametrize(
@@ -52,6 +55,30 @@ def read_rows(monkeypatch, *rows):
     data = StringIO(pd.DataFrame(rows).to_csv(index=False))
     monkeypatch.setattr(fa.wwy, "get_library_filename", lambda _: data)
     return fa.FatigueAnalysis().get_fatigue_curve_data(config("test.csv"))
+
+
+@pytest.mark.parametrize("slope", [3, -3])
+def test_minimal_single_slope_schema_is_preserved(monkeypatch, slope):
+    row = {"Curve Label": "simple", "# of Slopes": 1, "a1": 1e12, "m1": slope}
+    assert read_rows(monkeypatch, row).to_dict("records") == [row]
+
+
+def test_partial_class_c_header_returns_completed_record(monkeypatch):
+    row = {
+        "Curve Label": "DnV 2011 C In Air",
+        "Code": "DnV",
+        "Year": 2011,
+        "Curve": "C",
+        "Environment": "In Air",
+        "# of Slopes": 2,
+    }
+    curve = read_rows(monkeypatch, row).iloc[0]
+    assert (curve["# of Slopes"], curve["m2"], curve["Log a2~"]) == (2, 5, 16.320)
+    assert (curve["m1"], curve["Log a1~"]) == (3, 12.592)
+    assert curve["a1"] == pytest.approx(10**12.592, rel=1e-12)
+    assert curve["Transfer Cycles 1"] == 1e7
+    assert curve["Transfer Stress 1 (Mpa)"] == pytest.approx(73.1, abs=0.02)
+    assert curve["Reference"] == "DNV-RP-C203 October 2011, Table 2-1"
 
 
 CONTINUOUS = {
@@ -78,6 +105,7 @@ CONTINUOUS = {
         ({"m2": "unknown"}, "m2"),
         ({"# of Slopes": 2.5}, "# of Slopes"),
         ({"Log a2~": 1e14}, "knee"),
+        ({"Log a2~": 1e14, "m2": 100000}, "knee"),
         ({"Transfer Cycles 1": 2e6}, "knee"),
         ({"Transfer Stress 1 (Mpa)": 90}, "knee"),
         ({"# of Slopes": 3, "m2": 100000, "m3": 5}, "m2"),
