@@ -94,6 +94,13 @@ CONTINUOUS = {
 }
 
 
+def test_signed_single_slope_is_preserved_in_mixed_csv(monkeypatch):
+    simple = {"Curve Label": "simple", "# of Slopes": 1, "a1": 1e12, "m1": -3}
+    curves = read_rows(monkeypatch, simple, CONTINUOUS)
+    assert list(curves["Curve Label"]) == ["simple", "continuous"]
+    assert tuple(curves.loc[0, ["# of Slopes", "a1", "m1"]]) == (1, 1e12, -3)
+
+
 @pytest.mark.parametrize(
     "changes,reason",
     [

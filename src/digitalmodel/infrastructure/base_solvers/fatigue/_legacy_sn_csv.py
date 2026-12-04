@@ -63,7 +63,7 @@ def _normalize(row):
         row["m2"] = math.log10(float(row["m2"]))
     row["# of Slopes"] = count
     row["a1"] = _positive(row, "a1")
-    if count == 1 and "Log a1~" not in row and "Log a2~" not in row:
+    if count == 1 and pd.isna(row.get("Log a1~")) and pd.isna(row.get("Log a2~")):
         # A simple power-law CSV may use a signed exponent.
         slope = float(row.get("m1", math.nan))
         if not math.isfinite(slope) or slope == 0:
