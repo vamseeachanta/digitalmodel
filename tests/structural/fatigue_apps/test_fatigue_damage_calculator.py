@@ -1,3 +1,8 @@
+from dataclasses import asdict
+from types import SimpleNamespace
+from unittest.mock import patch
+
+import numpy as np
 import pytest
 
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
@@ -8,14 +13,97 @@ from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
 
 @pytest.mark.parametrize(
     ("stress_range", "expected_cycles"),
-    [(25.0, 32_000_000), (50.0, 1_000_000), (100.0, 125_000)],
+    [(25.0, 3_200_000), (50.0, 100_000), (100.0, 125_000)],
 )
 def test_bilinear_cycle_threshold(stress_range, expected_cycles):
     # At SCF 2 the effective stresses are 50, 100 and 200 MPa.
-    # Both power laws meet at 100 MPa and one million cycles.
+    # Distinct branch values at equality expose a change from >= to >.
     curve = SNCurveParameters(
         name="Synthetic", log_a1=12.0, m1=3.0,
-        log_a2=16.0, m2=5.0, threshold=1e6,
+        log_a2=15.0, m2=5.0, threshold=1e6,
     )
     calculator = FatigueDamageCalculator(curve, scf=2.0)
     assert calculator.cycles_to_failure(stress_range) == pytest.approx(expected_cycles)
+
+
+def assert_abs_knee(life, a, c, nq, sq):
+    # Both printed intercepts and the nominal knee are independently rounded.
+    nominal_stress = (a / nq) ** (1 / 3)
+    intersection = (c / a) ** 0.5
+    for stress, coefficient, slope in ((sq / 2, c, 5), (sq * 2, a, 3)):
+        expected = coefficient / stress**slope
+        assert life(stress) == pytest.approx(expected, rel=1e-6)
+        assert life(stress) * (stress / sq)**slope == pytest.approx(nq, rel=0.01)
+    for knee in (nominal_stress, intersection):
+        below, at, above = (life(knee * factor) for factor in (1 - 1e-7, 1, 1 + 1e-7))
+        assert below > at > above
+        assert at == pytest.approx(nq, rel=0.01)
+        assert below == pytest.approx(above, rel=2e-6)
+
+
+@pytest.mark.parametrize(("key", "a", "c", "nq", "sq"), [
+    ("ABS_E_AIR", 1.04e12, 2.30e15, 1.0e7, 47.0),
+    ("ABS_F_AIR", 6.30e11, 9.97e14, 1.0e7, 39.8),
+    ("ABS_E_CP", 4.16e11, 2.30e15, 1.01e6, 74.4),
+    ("ABS_F_CP", 2.52e11, 9.97e14, 1.01e6, 62.9),
+])
+def test_abs_preset_in_mpa(key, a, c, nq, sq):
+    curve = FatigueDamageCalculator.CURVES[key]
+    assert curve.stress_units == "MPa"
+    assert curve.threshold == nq
+    assert_abs_knee(FatigueDamageCalculator(curve).cycles_to_failure, a, c, nq, sq)
+
+
+@pytest.mark.parametrize("preset", ["legacy", "integrated", "integrated_with_naming"])
+def test_abs_e_air_consumers(preset, tmp_path, monkeypatch):
+    from digitalmodel.structural.fatigue_apps.fatigue_damage import SNCurve
+    from digitalmodel.structural.fatigue_apps.integrated_processor import IntegratedFatigueProcessor
+    from digitalmodel.structural.fatigue_apps.integrated_processor_with_naming import (
+        IntegratedFatigueProcessorWithNaming,
+    )
+
+    monkeypatch.chdir(tmp_path)
+    handler = SimpleNamespace(configurations={})
+    if preset == "legacy":
+        life = SNCurve().calculate_cycles_to_failure
+    elif preset == "integrated":
+        life = IntegratedFatigueProcessor(handler).fatigue_calculator.cycles_to_failure
+    else:
+        processor = IntegratedFatigueProcessorWithNaming(handler, str(tmp_path))
+        life = processor.fatigue_calculator.cycles_to_failure
+    assert_abs_knee(life, 1.04e12, 2.30e15, 1e7, 47.0)
+
+
+def test_sn_plot_matches_calculator_on_both_branches(tmp_path):
+    from matplotlib import pyplot as plt
+    from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+    calculator = FatigueDamageCalculator()
+    stresses = np.array([25, 200])
+    figure = FatigueVisualizer(tmp_path).plot_sn_curve(asdict(calculator.sn_curve), stresses)
+    try:
+        axes = figure.axes[0]
+        line = axes.lines[0]
+        expected = [calculator.cycles_to_failure(s) for s in line.get_ydata()]
+        np.testing.assert_allclose(line.get_xdata(), expected)
+        points = axes.collections[0].get_offsets()
+        expected_points = [calculator.cycles_to_failure(float(s)) for s in stresses]
+        np.testing.assert_allclose(points[:, 0], expected_points)
+        np.testing.assert_array_equal(points[:, 1], stresses)
+    finally:
+        plt.close(figure)
+
+
+def test_visualization_driver_uses_abs_e_air(tmp_path):
+    from digitalmodel.structural.fatigue_apps import visualizer
+
+    (tmp_path / "fatigue_analysis_results.csv").write_text("max_stress_range\n200\n")
+    (tmp_path / "analysis_summary.json").write_text("{}")
+    with patch.object(visualizer, "FatigueVisualizer", autospec=True) as visualizer_type:
+        visualizer.generate_all_visualizations(str(tmp_path), str(tmp_path))
+    plot = visualizer_type.return_value.plot_sn_curve
+    plot.assert_called_once()
+    parameters, stresses = plot.call_args.args
+    assert list(stresses) == [200]
+    calculator = FatigueDamageCalculator(SNCurveParameters(**parameters))
+    assert_abs_knee(calculator.cycles_to_failure, 1.04e12, 2.30e15, 1e7, 47.0)

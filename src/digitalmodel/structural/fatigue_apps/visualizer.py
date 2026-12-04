@@ -14,6 +14,12 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple, Any
 import json
 import logging
+from dataclasses import asdict
+
+from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
+    FatigueDamageCalculator,
+    SNCurveParameters,
+)
 
 # Set style for professional plots
 plt.style.use('seaborn-v0_8-darkgrid')
@@ -58,20 +64,15 @@ class FatigueVisualizer:
         # Generate S-N curve
         stress_values = np.logspace(1, 3, 100)  # 10 to 1000 MPa
         
-        # Calculate cycles to failure
-        if 'threshold' in sn_curve_params and sn_curve_params['threshold']:
-            # Bi-linear S-N curve
-            cycles = []
-            for s in stress_values:
-                if s <= sn_curve_params['threshold']:
-                    n = 10**sn_curve_params['log_a2'] * (s ** -sn_curve_params['m2'])
-                else:
-                    n = 10**sn_curve_params['log_a1'] * (s ** -sn_curve_params['m1'])
-                cycles.append(n)
-            cycles = np.array(cycles)
-        else:
-            # Single slope S-N curve
-            cycles = 10**sn_curve_params['log_a1'] * (stress_values ** -sn_curve_params['m1'])
+        curve = SNCurveParameters(
+            name=sn_curve_params.get('name', 'S-N Curve'),
+            log_a1=sn_curve_params['log_a1'], m1=sn_curve_params['m1'],
+            log_a2=sn_curve_params.get('log_a2'), m2=sn_curve_params.get('m2'),
+            threshold=sn_curve_params.get('threshold'),
+            stress_units=sn_curve_params.get('stress_units', 'MPa'),
+        )
+        calculator = FatigueDamageCalculator(curve)
+        cycles = [calculator.cycles_to_failure(s) for s in stress_values]
         
         # Plot S-N curve
         ax.loglog(cycles, stress_values, 'b-', linewidth=2, 
@@ -80,23 +81,14 @@ class FatigueVisualizer:
         # Overlay data points if provided
         if stress_ranges is not None and len(stress_ranges) > 0:
             # Calculate corresponding cycles for data points
-            data_cycles = []
-            for s in stress_ranges:
-                if 'threshold' in sn_curve_params and sn_curve_params['threshold']:
-                    if s <= sn_curve_params['threshold']:
-                        n = 10**sn_curve_params['log_a2'] * (s ** -sn_curve_params['m2'])
-                    else:
-                        n = 10**sn_curve_params['log_a1'] * (s ** -sn_curve_params['m1'])
-                else:
-                    n = 10**sn_curve_params['log_a1'] * (s ** -sn_curve_params['m1'])
-                data_cycles.append(n)
+            data_cycles = [calculator.cycles_to_failure(s) for s in stress_ranges]
             
             ax.scatter(data_cycles, stress_ranges, c='red', alpha=0.5, 
                       s=30, label='Analysis Points')
         
         # Formatting
         ax.set_xlabel('Number of Cycles to Failure (N)', fontsize=12)
-        ax.set_ylabel('Stress Range (MPa)', fontsize=12)
+        ax.set_ylabel(f'Stress Range ({curve.stress_units})', fontsize=12)
         ax.set_title('S-N Fatigue Curve', fontsize=14, fontweight='bold')
         ax.grid(True, which="both", ls="-", alpha=0.2)
         ax.legend(loc='upper right')
@@ -540,14 +532,7 @@ def generate_all_visualizations(results_path: str = "output",
         logger.info("Generating visualizations...")
         
         # 1. S-N Curve
-        sn_params = {
-            'name': 'ABS E in Air',
-            'log_a1': 12.018,
-            'm1': 3.0,
-            'log_a2': 11.170,
-            'm2': 5.0,
-            'threshold': 1e6
-        }
+        sn_params = asdict(FatigueDamageCalculator.CURVES['ABS_E_AIR'])
         
         stress_ranges = results_df['max_stress_range'].values if 'max_stress_range' in results_df.columns else None
         visualizer.plot_sn_curve(sn_params, stress_ranges)

@@ -17,6 +17,9 @@ import pandas as pd
 from typing import Dict, Optional, Tuple, List
 from dataclasses import dataclass
 import logging
+from math import log10
+
+from digitalmodel.citations.schema import Citation
 
 logger = logging.getLogger(__name__)
 
@@ -43,31 +46,54 @@ class SNCurveParameters:
         return 10 ** self.log_a2 if self.log_a2 is not None else self.a1
 
 
+def _abs_curve(name, a, c, nq):
+    """ABS Guide, June 2020, Tables 1 and 2. Stress range in MPa."""
+    return SNCurveParameters(name, log10(a), 3.0, log10(c), 5.0, nq, "MPa")
+
+
+_ABS_CURVES = {
+    'ABS_E_AIR': _abs_curve("ABS E in Air", 1.04e12, 2.30e15, 1e7),
+    'ABS_F_AIR': _abs_curve("ABS F in Air", 6.30e11, 9.97e14, 1e7),
+    'ABS_E_CP': _abs_curve("ABS E in Seawater with CP", 4.16e11, 2.30e15, 1.01e6),
+    'ABS_F_CP': _abs_curve("ABS F in Seawater with CP", 2.52e11, 9.97e14, 1.01e6),
+}
+
+# The printed A, C and NQ are rounded independently. Switch at the intersection
+# of the two printed laws to avoid a small life reversal at the nominal NQ.
+# Key by parameters so dictionary callers and copies use the same transition.
+_ABS_JOIN_CYCLES = {}
+for _curve in _ABS_CURVES.values():
+    _join_stress = (_curve.a2 / _curve.a1) ** (1 / (_curve.m2 - _curve.m1))
+    _key = (_curve.log_a1, _curve.m1, _curve.log_a2, _curve.m2, _curve.threshold)
+    _ABS_JOIN_CYCLES[_key] = _curve.a1 / _join_stress ** _curve.m1
+
+
+def _segment_threshold(log_a1, m1, log_a2, m2, threshold):
+    return _ABS_JOIN_CYCLES.get((log_a1, m1, log_a2, m2, threshold), threshold)
+
+
 class FatigueDamageCalculator:
     """
     Calculates fatigue damage using S-N curves and Miner's rule
     """
     
-    # Predefined S-N curves
+    CURVE_CITATIONS = {
+        key: Citation(
+            code_id="abs-gui-115-fatigue-offshore", publisher="American Bureau of Shipping",
+            revision="June 2020", section=section,
+            wiki_path="wikis/engineering-standards/wiki/standards/abs-gui-115-fatigue-offshore.md",
+            source_sibling="generic",
+        )
+        for key, section in (
+            ("ABS_E_AIR", "Table 1, p. 25, class E"),
+            ("ABS_F_AIR", "Table 1, p. 25, class F"),
+            ("ABS_E_CP", "Table 2, p. 26, class E"),
+            ("ABS_F_CP", "Table 2, p. 26, class F"),
+        )
+    }
+
     CURVES = {
-        'ABS_E_AIR': SNCurveParameters(
-            name="ABS E in Air",
-            log_a1=12.018,  # log(1.04e12)
-            m1=3.0,
-            log_a2=11.170,   # log(1.48e11)
-            m2=5.0,
-            threshold=1e6,
-            stress_units="MPa"
-        ),
-        'ABS_F_AIR': SNCurveParameters(
-            name="ABS F in Air",
-            log_a1=11.610,
-            m1=3.0,
-            log_a2=10.970,
-            m2=5.0,
-            threshold=1e6,
-            stress_units="MPa"
-        ),
+        **_ABS_CURVES,
         'DNV_D_AIR': SNCurveParameters(
             name="DNV D in Air",
             log_a1=12.164,
@@ -118,8 +144,12 @@ class FatigueDamageCalculator:
         
         curve = self.sn_curve
         n_failure = curve.a1 * (stress ** -curve.m1)
-        if curve.threshold and curve.m2 and n_failure >= curve.threshold:
-            return curve.a2 * (stress ** -curve.m2)
+        if curve.threshold and curve.m2:
+            knee = _segment_threshold(
+                curve.log_a1, curve.m1, curve.log_a2, curve.m2, curve.threshold,
+            )
+            if n_failure >= knee:
+                return curve.a2 * (stress ** -curve.m2)
 
         return n_failure
     
