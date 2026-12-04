@@ -34,16 +34,32 @@ def profile(x, damage):
     return pd.DataFrame({"x/L": x, "elevation_above_mudline": x, "Damage (1/year)": damage})
 
 
-def test_mode_table(analysis, tmp_path):
+@pytest.mark.parametrize("heading", ["mode no. frequency", "freq no.  frequency"])
+def test_mode_table(analysis, tmp_path, heading):
     analysis.cfg["Shear7_sets"] = analysis.cfg["Shear7_sets"][:1]
     (tmp_path / "A.out").write_text(
-        "mode no. frequency\nunits\n-------\n"
+        f"{heading}\nunits\n-------\n"
         "3 1 2 3 4 0.5 0.25\n7 2 3 4 5 1 1\n\n"
         "No. of potentially excited modes: 2\n"
     )
     analysis.get_viv_modes_excited()
     summary = pd.read_csv(tmp_path / "test_viv_modes_excited_summary.csv")
     assert summary[["dominant_mode", "min_mode", "max_mode"]].values.tolist() == [[7, 3, 7]]
+
+
+def test_reported_mode_bounds_after_cutoff(analysis, tmp_path):
+    analysis.cfg["Shear7_sets"] = analysis.cfg["Shear7_sets"][:1]
+    (tmp_path / "A.out").write_text(
+        "mode no. frequency\nunits\n-------\n"
+        "1 1 1 1 1 0.1 0.01\n2 2 2 2 2 1 1\n3 3 3 3 3 0.1 0.01\n\n"
+        "No. of potentially excited modes: 3\n"
+        "the number of modes above cutoff is: 1\n"
+        "Nmmin=  2     Nmmax=  2\n"
+    )
+    analysis.get_viv_modes_excited()
+    summary = pd.read_csv(tmp_path / "test_viv_modes_excited_summary.csv")
+    assert summary[["dominant_mode", "min_mode", "max_mode"]].values.tolist() == [[2, 2, 2]]
+    assert analysis.viv_modes_excited_df_array[0]["Mode Number"].tolist() == [1, 2, 3]
 
 
 def test_mode_parse_failure(analysis, tmp_path):
@@ -95,7 +111,13 @@ def test_one_hz_histogram(analysis, tmp_path):
     histogram_setup(analysis)
     (tmp_path / "A.out").write_text("5. Fundamental natural frequency is 1(Hz)\n")
     result = analysis.get_yearly_histogram_object_from_viv_run(0)
-    assert result.iloc[:, 1].tolist() == [31_557_600, 0, 0]
+    # RMS 0.5 gives sinusoidal range sqrt(2), with two half cycles per second.
+    label = analysis.histogram_labels[0]
+    assert result[label].tolist() == [0, 63_115_200, 0]
+    analysis.viv_cummulative_histograms = result
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], label: [0, 2, 0]})
+    analysis.get_combined_histograms()
+    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0]
 
 
 def test_mismatched_grids(analysis):
@@ -130,14 +152,16 @@ def test_empty_profile(analysis, empty_index):
         pytest.fail(f"missing 50% run produced {analysis.total_viv_fatigue.total_damage.tolist()}")
 
 
-@pytest.mark.parametrize("amplitude, counts", [
-    (0, [1, 0, 0]), (0.5, [1, 0, 0]), (1, [0, 1, 0]), (2, [0, 1, 0]), (2.1, None),
+@pytest.mark.parametrize("stress_range, counts", [
+    (0, [2, 0, 0]), (0.5, [2, 0, 0]), (1, [0, 2, 0]), (2, [0, 0, 2]),
+    (2.5, [0, 0, 2]), (3, [0, 0, 2]), (3.1, None),
 ])
-def test_histogram_edges(analysis, amplitude, counts):
+def test_histogram_edges(analysis, stress_range, counts):
+    histogram_setup(analysis)
     analysis.shear7_bins = [0, 1, 2]
-    analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [1000 * amplitude / sqrt(2)]})]
+    analysis.viv_plt_df_array[0]["RMS Stress"] = 1000 * stress_range / (2 * sqrt(2))
     if counts is None:
-        with pytest.raises(ValueError, match="2.1"):
+        with pytest.raises(ValueError, match="outside histogram bins"):
             analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
     else:
         assert analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0) == counts
@@ -157,6 +181,17 @@ def test_combined_bins(analysis):
         assert analysis.combined_histograms.to_dict("list") == {
             "bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [4, 7, 10],
         }
+
+
+@pytest.mark.parametrize("extra_in", ["wave", "viv"])
+def test_mismatched_components(analysis, extra_in):
+    wave = pd.DataFrame({"bins": [0, 1], "A": [1, 2]})
+    viv = wave.copy()
+    (wave if extra_in == "wave" else viv)["B"] = [3, 4]
+    analysis.wave_cummulative_histograms = wave
+    analysis.viv_cummulative_histograms = viv
+    with pytest.raises(ValueError, match="components.*B"):
+        analysis.get_combined_histograms()
 
 
 def test_mismatched_bins(analysis):

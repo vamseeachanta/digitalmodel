@@ -46,21 +46,6 @@ class VIVFatigueAnalysisComponents:
         self.viv_modes_excited_df_array = []
         columns = ["io", "dominant_mode", "min_mode", "max_mode"]
         self.viv_modes_excited_summary = pd.DataFrame(columns=columns)
-        start_line_keyword_text = "mode no. frequency"
-        end_line_keyword_text = "No. of potentially excited modes"
-        cfg_temp_start_line = {
-            "io": None,
-            "line": {
-                "key_words": [start_line_keyword_text],
-                "transform": {"scale": 1, "shift": 3},
-            },
-        }
-        cfg_temp_end_line = {
-            "io": None,
-            "line": {
-                "key_words": [end_line_keyword_text],
-            },
-        }
         for file_index in range(0, len(self.cfg["Shear7_sets"])):
             SheetNames.append(str(file_index))
             io = (
@@ -70,15 +55,14 @@ class VIVFatigueAnalysisComponents:
                 + "out"
             )
             print("Reading file {}".format(io))
-            cfg_temp_start_line.update({"io": io})
-            cfg_temp_end_line.update({"io": io})
-
             try:
-                file_df = self._read_mode_table(read_data, cfg_temp_start_line, cfg_temp_end_line)
+                lines = read_data.from_ascii_file_get_lines_as_string_arrays({"io": io})
+                file_df = self._read_mode_table(read_data, io, lines)
                 if not file_df.empty:
                     dominant_mode = file_df.loc[file_df["Power Ratio"] == 1, "Mode Number"].iloc[0]
+                    min_mode, max_mode = self._excited_mode_bounds(lines, file_df)
                     self.viv_modes_excited_summary.loc[len(self.viv_modes_excited_summary)] = [
-                        io, dominant_mode, file_df["Mode Number"].min(), file_df["Mode Number"].max(),
+                        io, dominant_mode, min_mode, max_mode,
                     ]
             except (OSError, IndexError, KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"Could not read SHEAR7 mode table in {io}: {exc}") from exc
@@ -105,21 +89,23 @@ class VIVFatigueAnalysisComponents:
             self.viv_modes_excited_summary.to_csv(file_name)
 
     @staticmethod
-    def _read_mode_table(read_data, start_cfg, end_cfg):
-        starts = read_data.from_ascii_file_get_line_number_containing_keywords(start_cfg)
-        footer = read_data.from_ascii_file_get_line_number_containing_keywords(end_cfg)[0]
-        table_end = footer - 2
-        if not starts or starts[0] > table_end:
-            marker = read_data.from_ascii_file_get_lines_as_string_arrays(
-                {"io": end_cfg["io"], "start_line": footer, "end_line": footer}
-            )[0]
+    def _read_mode_table(read_data, io, lines):
+        footer = next((i for i, line in enumerate(lines) if "No. of potentially excited modes" in line), None)
+        if footer is None:
+            raise ValueError("missing mode table footer")
+        header = next((i for i, line in enumerate(lines[:footer])
+                       if re.match(r"\s*(?:mode|freq)\s+no\.\s+frequency\b", line, re.I)), None)
+        # The ASCII reader uses one-based, inclusive line numbers.
+        table_end = footer - 1
+        if header is None or header + 4 > table_end:
+            marker = lines[footer]
             if re.search(r"No\. of potentially excited modes\s*[:=]?\s*0\s*$", marker):
                 return pd.DataFrame()
             raise ValueError("missing mode table rows")
 
         return read_data.from_ascii_file_get_structured_data_delimited_white_space({
-            "io": start_cfg["io"],
-            "start_line": starts[0],
+            "io": io,
+            "start_line": header + 4,
             "end_line": table_end,
             "DataFrame": True,
             "delimiter": "space",
@@ -128,6 +114,17 @@ class VIVFatigueAnalysisComponents:
                 "Modal Power", "Power Ratio", "Power Ratio to exponent",
             ],
         }).apply(pd.to_numeric)
+
+    @staticmethod
+    def _excited_mode_bounds(lines, file_df):
+        bounds = {}
+        for line in lines:
+            for name, value in re.findall(r"\b(Nmmin|Nmmax)\s*=\s*(\d+)\b", line, re.I):
+                bounds[name.lower()] = int(value)
+        if bounds:
+            return bounds["nmmin"], bounds["nmmax"]
+        # Preserve the legacy summary for output without reported cutoff bounds.
+        return file_df["Mode Number"].min(), file_df["Mode Number"].max()
 
     def read_shear7_viv_plt_files(self):
         read_data = ReadData()
@@ -656,16 +653,16 @@ class VIVFatigueAnalysisComponents:
         xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
         fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
         rms_stress = np.interp(x, xp, fp) / 1000
-        stress_half_cycle = 2 ** (0.5) * rms_stress
-        if len(self.shear7_bins) < 2:
+        # A sinusoidal period supplies two rainflow half cycles at the peak-to-peak range.
+        stress_range = 2 * np.sqrt(2) * rms_stress
+        edges = [*self.shear7_bins, self.cfg["histogram"]["shear7"]["range"][1]]
+        if len(edges) < 2:
             raise ValueError("A stress histogram requires at least two bin edges")
-        if not self.shear7_bins[0] <= stress_half_cycle <= self.shear7_bins[-1]:
-            raise ValueError(f"Stress amplitude {stress_half_cycle} outside histogram bins")
+        if not edges[0] <= stress_range <= edges[-1]:
+            raise ValueError(f"Stress range {stress_range} outside histogram bins")
 
-        # numpy includes the final edge in the last interval. The exported
-        # histogram also has a row for that edge, with no interval above it.
-        counts, _ = np.histogram([stress_half_cycle], bins=self.shear7_bins)
-        return [*counts.tolist(), 0]
+        counts, _ = np.histogram([stress_range, stress_range], bins=edges)
+        return counts.tolist()
 
     def get_viv_fundamental_natural_frequency(self, file_index):
         read_data = ReadData()
@@ -695,6 +692,9 @@ class VIVFatigueAnalysisComponents:
         viv = self.viv_cummulative_histograms
         if not np.array_equal(wave["bins"], viv["bins"]):
             raise ValueError("Wave and VIV histogram bins differ")
+        unmatched = wave.columns.symmetric_difference(viv.columns)
+        if len(unmatched):
+            raise ValueError(f"Wave and VIV histogram components differ: {unmatched.tolist()}")
         combined = wave.copy()
         for label in wave.columns.drop("bins"):
             combined[label] = wave[label] + viv[label].to_numpy()
