@@ -76,15 +76,46 @@ def test_anode_spacing_calculation():
     assert result.anode_spacing_m <= 2000.0
 
 
-def test_anode_spacing_clamp_to_minimum():
-    """Very high current demand should respect minimum spacing."""
+@pytest.mark.parametrize(
+    "length, demand, output, min_pitch, count",
+    [(10000.0, 100.0, 0.5, 50.0, 200), (700.0, 4.2, 0.6, 100.0, 7)],
+)
+def test_anode_spacing_at_minimum_supplies_demand(length, demand, output, min_pitch, count):
     result = anode_spacing(
-        pipeline_length_m=10000.0,
-        current_demand_A=100.0,
-        anode_current_output_A=0.5,
-        min_spacing_m=50.0,
+        pipeline_length_m=length,
+        current_demand_A=demand,
+        anode_current_output_A=output,
+        min_spacing_m=min_pitch,
     )
-    assert result.anode_spacing_m >= 50.0
+    assert result.anode_spacing_m == min_pitch
+    assert result.number_of_anodes == count
+    assert result.number_of_anodes * output >= demand
+
+
+@pytest.mark.parametrize(
+    "length, demand, min_pitch, max_pitch",
+    [
+        (1000.0, 100.0, 100.0, 2000.0),  # Current requires 10 m pitch.
+        (250.0, 1.0, 90.0, 100.0),  # Maximum pitch requires 3 anodes at 83.33 m.
+    ],
+)
+def test_anode_spacing_rejects_infeasible_minimum(length, demand, min_pitch, max_pitch):
+    with pytest.raises(ValueError, match="minimum spacing"):
+        anode_spacing(length, demand, 1.0, min_pitch, max_pitch)
+
+
+def test_anode_spacing_reports_installed_pitch_when_maximum_governs():
+    result = anode_spacing(250.0, 1.0, 1.0, min_spacing_m=80.0, max_spacing_m=100.0)
+    assert result.number_of_anodes == 3
+    assert result.anode_spacing_m == pytest.approx(250.0 / 3)
+    assert 80.0 <= result.anode_spacing_m <= 100.0
+    assert result.number_of_anodes * 1.0 >= 1.0
+
+
+@pytest.mark.parametrize("output", [0.0, -1.0])
+def test_anode_spacing_rejects_nonpositive_output_for_positive_demand(output):
+    with pytest.raises(ValueError, match="output"):
+        anode_spacing(1000.0, 10.0, output)
 
 
 def test_holiday_detection_voltage_fbe_order_of_magnitude():

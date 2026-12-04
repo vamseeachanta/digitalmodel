@@ -181,6 +181,11 @@ def anode_spacing(
     -------
     AnodeSpacingResult
         Spacing, count, and current per anode.
+
+    Raises
+    ------
+    ValueError
+        If positive demand cannot be met within the specified spacing limits.
     """
     if current_demand_A <= 0:
         return AnodeSpacingResult(
@@ -189,12 +194,28 @@ def anode_spacing(
             current_per_anode_A=0.0,
         )
 
-    n_anodes = max(1, math.ceil(current_demand_A / anode_current_output_A))
-    spacing = pipeline_length_m / n_anodes
+    if anode_current_output_A <= 0:
+        raise ValueError("Anode output must be positive for positive current demand")
+    if max_spacing_m <= 0:
+        raise ValueError("Maximum spacing must be positive")
 
-    # Clamp to min/max
-    spacing = max(min_spacing_m, min(spacing, max_spacing_m))
-    n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
+    # Test the whole count directly: 4.2 / 0.6 rounds above 7, but 7 * 0.6 meets 4.2 A.
+    n_anodes = max(
+        1,
+        math.floor(current_demand_A / anode_current_output_A),
+        math.floor(pipeline_length_m / max_spacing_m),
+    )
+    if (
+        n_anodes * anode_current_output_A < current_demand_A
+        or pipeline_length_m / n_anodes > max_spacing_m
+    ):
+        n_anodes += 1
+    spacing = pipeline_length_m / n_anodes
+    if spacing < min_spacing_m:
+        raise ValueError(
+            f"{n_anodes} required anodes give {spacing:g} m pitch, "
+            f"below the minimum spacing of {min_spacing_m:g} m"
+        )
     current_per_anode = current_demand_A / n_anodes
 
     return AnodeSpacingResult(
@@ -376,9 +397,16 @@ def calculate_anode_spacing(
     -------
     tuple[float, int]
         (anode_spacing_m, number_of_anodes)
+
+    Raises
+    ------
+    ValueError
+        If positive current demand is supplied with nonpositive anode output.
     """
-    if total_current_demand_A <= 0 or anode_output_A <= 0:
+    if total_current_demand_A <= 0:
         return (max_spacing_m, 1)
+    if anode_output_A <= 0:
+        raise ValueError("Anode output must be positive for positive current demand")
 
     n_anodes = max(1, math.ceil(total_current_demand_A / anode_output_A))
     spacing = pipeline_length_m / n_anodes
