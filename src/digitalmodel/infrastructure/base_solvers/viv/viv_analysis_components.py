@@ -62,11 +62,16 @@ class VIVAnalysisComponents():
             for ModeNumber in range(1, NoOfModes + 1):
                 mode_rows = df[df['Mode Number'] == ModeNumber]
                 # Equal magnitudes select the first node in the modal file.
-                peak_index = mode_rows['Mode Curvature'].abs().idxmax()
-                peak_curvature = mode_rows.loc[peak_index, 'Mode Curvature']
+                curvatures = mode_rows['Mode Curvature'].dropna()
+                if curvatures.empty:
+                    peak_curvature = peak_node = math.nan
+                else:
+                    peak_index = curvatures.abs().idxmax()
+                    peak_curvature = curvatures.loc[peak_index]
+                    peak_node = mode_rows.loc[peak_index, 'Node Number']
                 ModeCurvature.append(abs(peak_curvature))
                 signed_curvatures.append(peak_curvature)
-                curvature_nodes.append(mode_rows.loc[peak_index, 'Node Number'])
+                curvature_nodes.append(peak_node)
                 ModeShape.append(df[df['Mode Number'] == ModeNumber]['Mode Shape'].max())
                 ModeSlope.append(df[df['Mode Number'] == ModeNumber]['Mode Slope'].max())
                 ModeUnknown.append(df[df['Mode Number'] == ModeNumber]['Mode Unknown'].max())
@@ -171,12 +176,56 @@ class VIVAnalysisComponents():
     def _plot_current_distribution(self, reference_depth, distribution):
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
 
+        plots = self.cfg.current_data["plot"][distribution]
+        datasets = self.cfg.current_data["from_xlsx"]
+        if not plots or not datasets:
+            return
+
         non_exceedance = distribution == "non_exceedance"
         axis_label = (
             "Non-exceedance probability P(U <= u)"
             if non_exceedance else "Inclusive exceedance probability P(U >= u)"
         )
-        for plot_settings in self.cfg.current_data["plot"][distribution]:
+        # Check all datasets before replacing any depth-independent output.
+        curves = []
+        for index, dataset in enumerate(datasets):
+            unavailable = f"Unavailable reference depth {reference_depth} for current data {index}"
+            if index >= len(self.current_data) or self.current_data[index].empty:
+                raise ValueError(unavailable)
+            current_data = self.current_data[index]
+            reference_currents = current_data[current_data.depth == reference_depth].copy()
+            if reference_currents.empty:
+                raise ValueError(unavailable)
+            profiles = reference_currents.current_profile_id
+            if (
+                profiles.isna().any()
+                or not profiles.is_unique
+                or not current_data.current_profile_id.isin(profiles).all()
+            ):
+                raise ValueError(
+                    f"Expected each profile exactly once at reference depth {reference_depth} "
+                    f"for current data {index}"
+                )
+            if reference_currents.probability.isnull().any():
+                print(
+                    f"No {distribution} plot due to missing probabilities "
+                    "for some current profiles"
+                )
+                continue
+            reference_currents.sort_values(
+                by="current_speed", ascending=non_exceedance, inplace=True
+            )
+            # Include the full probability of every tie at the threshold speed.
+            cumulative = (
+                reference_currents.groupby("current_speed")["probability"]
+                .sum().sort_index(ascending=non_exceedance).cumsum()
+            )
+            reference_currents[distribution] = reference_currents.current_speed.map(cumulative)
+            curves.append((index, dataset["label"], reference_currents))
+
+        if not curves:
+            return
+        for plot_settings in plots:
             plt_settings = plot_settings.copy()
             # Existing configs use the opposite column and a percent label.
             # The columns hold probabilities, without percent scaling.
@@ -187,53 +236,19 @@ class VIVAnalysisComponents():
                 + "_" + plt_settings["file_suffix"] + ".png"
             )
             viz = Visualization()
-            plotted = False
-            for current_data_index in range(len(self.cfg.current_data["from_xlsx"])):
-                current_data = self.current_data[current_data_index]
-                reference_currents = current_data[
-                    current_data.depth == reference_depth
-                ].copy()
-                if reference_currents.empty:
-                    raise ValueError(
-                        f"Unavailable reference depth {reference_depth} "
-                        f"for current data {current_data_index}"
-                    )
-                if reference_currents.probability.isnull().any():
-                    print(
-                        f"No {distribution} plot due to missing probabilities "
-                        "for some current profiles"
-                    )
-                    continue
-                reference_currents.sort_values(
-                    by="current_speed", ascending=non_exceedance, inplace=True
-                )
-                if current_data.current_profile_id.nunique() > len(reference_currents):
-                    print("All current profiles may not be captured at this reference depth")
-                # Sum tied speeds before accumulating, so every row at a
-                # threshold includes the complete probability mass there.
-                cumulative = (
-                    reference_currents.groupby("current_speed")["probability"]
-                    .sum().sort_index(ascending=non_exceedance).cumsum()
-                )
-                reference_currents[distribution] = reference_currents.current_speed.map(
-                    cumulative
-                )
+            for current_data_index, label, reference_currents in curves:
                 reference_currents.to_csv(
                     self.cfg["Analysis"]["result_folder"]
                     + self.cfg["Analysis"]["file_name"]
                     + "_" + distribution + "_" + str(current_data_index) + ".csv"
                 )
-                plt_settings["label"] = [
-                    self.cfg.current_data["from_xlsx"][current_data_index]["label"]
-                ]
+                plt_settings["label"] = [label]
                 viz.from_df_columns(reference_currents, plt_settings)
-                plotted = True
 
-            if plotted:
-                viz.add_title_and_axis_labels()
-                viz.add_legend()
-                print(f"Saving {plt_settings['file_suffix']} plot...")
-                viz.save_and_close()
+            viz.add_title_and_axis_labels()
+            viz.add_legend()
+            print(f"Saving {plt_settings['file_suffix']} plot...")
+            viz.save_and_close()
 
     def plot_current_profiles(self):
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization

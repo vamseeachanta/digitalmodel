@@ -2,8 +2,7 @@
 
 from copy import deepcopy
 import importlib
-import sys
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 
 import matplotlib
 import pandas as pd
@@ -52,16 +51,9 @@ def current_case(component_class, tmp_path, monkeypatch):
         def save_and_close(self):
             saved.append(True)
 
-    common = ModuleType("common")
-    common.__path__ = []
-    monkeypatch.setitem(sys.modules, "common", common)
-    for name in (
-        "common.visualizations",
-        "digitalmodel.infrastructure.utils.visualization.visualizations",
-    ):
-        module = ModuleType(name)
-        module.Visualization = Visualization
-        monkeypatch.setitem(sys.modules, name, module)
+    from digitalmodel.infrastructure.utils.visualization import visualizations
+
+    monkeypatch.setattr(visualizations, "Visualization", Visualization)
 
     settings = {
         kind: [{
@@ -149,6 +141,102 @@ def test_current_unavailable_reference_depth(current_case, kind):
     assert case.plotted == []
     assert case.saved == []
     assert not list(case.output.glob("*.csv"))
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+@pytest.mark.parametrize("ids", [
+    ["a"], ["a", "a"], ["a", "b", "b"], ["a", None],
+], ids=["missing", "duplicate-replaces-missing", "extra-duplicate", "unknown-id"])
+def test_current_requires_one_row_per_profile(current_case, kind, ids):
+    case = current_case
+    profiles = ["a", "b", *ids]
+    case.component.current_data = [pd.DataFrame({
+        "depth": [0, 0] + [10] * len(ids),
+        "current_speed": range(len(profiles)),
+        "current_profile_id": profiles,
+        "probability": [.4 if profile == "b" else .6 for profile in profiles],
+    })]
+    with pytest.raises(ValueError, match="profile.*reference depth 10"):
+        getattr(case.component, "plot_current_" + kind)(reference_depth=10)
+    assert not list(case.output.glob("*.csv"))
+    assert not case.plotted and not case.saved
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+@pytest.mark.parametrize("invalid", ["absent-depth", "incomplete", "empty", "unloaded"])
+def test_current_invalid_second_dataset_preserves_outputs(current_case, kind, invalid):
+    case = current_case
+    case.component.cfg.current_data["from_xlsx"].append({"label": "second"})
+    data = case.component.current_data[0]
+    if invalid == "absent-depth":
+        case.component.current_data.append(data[data.depth == 0])
+    elif invalid == "incomplete":
+        case.component.current_data.append(data.iloc[:-1])
+    elif invalid == "empty":
+        case.component.current_data.append(pd.DataFrame())
+    prior = {
+        case.output / f"current_{kind}_0.csv": b"first csv",
+        case.output / f"current_{kind}_1.csv": b"second csv",
+        case.output / f"current_{kind}.png": b"prior plot",
+    }
+    for path, content in prior.items():
+        path.write_bytes(content)
+    with pytest.raises(ValueError, match="reference depth 10.*current data 1"):
+        getattr(case.component, "plot_current_" + kind)(reference_depth=10)
+    assert {path: path.read_bytes() for path in prior} == prior
+    assert not case.plotted and not case.saved
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+@pytest.mark.parametrize("empty", ["datasets", "plot-settings", "missing-probabilities"])
+def test_current_no_distribution_to_plot(current_case, kind, empty):
+    case = current_case
+    if empty == "datasets":
+        case.component.cfg.current_data["from_xlsx"].clear()
+        case.component.current_data.clear()
+    elif empty == "plot-settings":
+        case.component.cfg.current_data["plot"][kind].clear()
+        case.component.current_data.clear()
+    else:
+        case.component.current_data[0].loc[19, "probability"] = float("nan")
+    getattr(case.component, "plot_current_" + kind)()
+    assert not case.plotted and not case.saved
+    assert not list(case.output.glob("*.csv"))
+
+
+@pytest.mark.parametrize("empty_range", [True, False], ids=["unmatched", "all-nan"])
+def test_modal_unavailable_peak_retains_frequency(component_class, tmp_path, empty_range):
+    modal_file = tmp_path / "modes.txt"
+    curvature = "2" if empty_range else "NaN"
+    modal_file.write_text(
+        "1 3\n1 6.283185307179586\n" +
+        "".join(f"1 {node} 4 5 {curvature} 6\n" for node in range(3)),
+        encoding="utf-8",
+    )
+    modal_set = {"io": str(modal_file), "label": "synthetic"}
+    if empty_range:
+        modal_set["x_by_L_range"] = [0, .5]
+    component = component_class(Config(
+        modal_sets=[modal_set],
+        model_state_information={"from_dict": {"model_length": 10., "model_start": 0.}},
+    ))
+    component.modal_analysis()
+    summary = component.ModesSummarydfArray[0]
+    assert summary["Mode Number"].tolist() == [1]
+    assert summary["Frequency"].tolist() == pytest.approx([1.])
+    assert summary[["Mode Curvature", "Mode Curvature Signed",
+                    "Mode Curvature Node Number"]].isna().all().all()
+    if empty_range:
+        assert component.ModalSolutiondfArray[0].empty
+    else:
+        assert summary["Mode Shape"].tolist() == [4.]
+
+
+def test_modal_empty_sets(component_class):
+    component = component_class(Config(modal_sets=[]))
+    component.modal_analysis()
+    assert component.ModesSummarydfArray == []
+    assert component.ModalSolutiondfArray == []
 
 
 def test_modal_peak_curvature_sign_invariance(component_class, tmp_path):
