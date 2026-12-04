@@ -143,9 +143,14 @@ class MooringRouter(BaseRouter):
                     # A shared name must mean identical exported properties.
                     first = next(x for x in line_types if x["name"] == lt["name"])
                     if first != lt:
+                        previous = first["properties"]
+                        differences = ", ".join(
+                            f"{key} ({previous[key]} vs {value})"
+                            for key, value in lt["properties"].items() if previous[key] != value
+                        )
                         raise ValueError(
                             f"Line type name {lt['name']!r} is shared by segments "
-                            f"with different properties; rename one segment type"
+                            f"with different properties: {differences}"
                         )
 
             # Build multi-section line

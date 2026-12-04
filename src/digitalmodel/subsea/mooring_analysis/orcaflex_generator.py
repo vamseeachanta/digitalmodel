@@ -4,6 +4,8 @@ ABOUTME: OrcaFlex model generator for mooring systems, creating YAML configurati
 for lines, line types, anchors, and vessel connections.
 """
 
+from math import isfinite, pi, sqrt
+from numbers import Real
 from typing import Dict, List
 import yaml
 from pathlib import Path
@@ -48,14 +50,19 @@ class OrcaFlexModelGenerator:
         line_types: Dict[str, Dict] = {}
         for line in self.system.lines:
             for seg in line.segments:
-                type_name = self._get_line_type_name(seg)
                 line_type = self.generate_line_type(seg)
+                type_name = line_type["Name"]
                 if type_name not in line_types:
                     line_types[type_name] = line_type
                 elif line_types[type_name] != line_type:
+                    first = line_types[type_name]
+                    differences = ", ".join(
+                        f"{key} ({first[key]} vs {value})"
+                        for key, value in line_type.items() if first[key] != value
+                    )
                     raise ValueError(
                         f"Line type name {type_name!r} is shared by segments "
-                        f"with different properties; rename one segment type"
+                        f"with different properties: {differences}"
                     )
         return list(line_types.values())
 
@@ -69,14 +76,19 @@ class OrcaFlexModelGenerator:
         Returns:
             Dictionary with OrcaFlex line type parameters
         """
-        import numpy as np
-
-        # Convert units for OrcaFlex (SI units)
+        if not isinstance(seg.diameter, Real) or not isfinite(seg.diameter):
+            raise ValueError("diameter must be finite")
         od_m = seg.diameter / 1000.0  # mm to m
+        nominal_od = round(od_m, 4)
+        if nominal_od <= 0:
+            raise ValueError("diameter must be positive at the exported precision")
+        if not isinstance(seg.weight_water, Real) or not isfinite(seg.weight_water):
+            raise ValueError("weight_water must be finite")
 
         # Mass per unit length in air (kg/m)
         # For chain: weight_water + displaced water weight
         # For synthetic: weight_water is negative (buoyant)
+        geometry = {"OD": nominal_od}
         if seg.line_type == LineType.CHAIN:
             # Solid steel links: Archimedes gives m_wet = m_dry * (1 - rho_w / rho_s),
             # so m_dry = m_wet / (1 - rho_w / rho_s). A single nominal-diameter
@@ -84,15 +96,25 @@ class OrcaFlexModelGenerator:
             rho_steel = 7850.0  # kg/m^3, chain steel
             rho_water = 1025.0  # kg/m^3, seawater (as in generate_environment_data)
             mass_air = seg.weight_water / (1.0 - rho_water / rho_steel)
+            if not isfinite(mass_air) or round(mass_air, 2) <= 0:
+                raise ValueError("weight_water must yield a finite, positive exported chain mass")
+            # The displaced area equals the volume of steel per metre of chain.
+            geometry = {
+                "OD": 2 * sqrt(mass_air / rho_steel / pi),
+                "OuterContactDiameter": nominal_od,
+                "NormalDragLiftDiameter": nominal_od,
+                "AxialDragLiftDiameter": nominal_od,
+                "StressOD": nominal_od,
+            }
         else:
             # For wire/polyester, weight_water accounts for buoyancy
-            displaced_mass = 1025 * np.pi * (od_m / 2)**2
+            displaced_mass = 1025 * pi * (od_m / 2)**2
             mass_air = seg.weight_water + displaced_mass
 
         return {
             'Name': self._get_line_type_name(seg),
             'Category': seg.line_type.value.capitalize(),
-            'OD': round(od_m, 4),
+            **geometry,
             'MassPerUnitLength': round(mass_air, 2),
             'EA': round(seg.ea * 1000, 0),  # kN to N
             'EI': 0.0,  # Flexible line (no bending stiffness)

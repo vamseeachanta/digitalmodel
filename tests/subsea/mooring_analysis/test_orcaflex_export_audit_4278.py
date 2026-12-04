@@ -6,12 +6,18 @@ for identical exported properties.
 """
 
 from dataclasses import replace
+from math import pi
+from sys import float_info
 
 import pytest
+import yaml
 
 from digitalmodel.subsea.mooring_analysis.models import (
     CHAIN_R3_84MM,
+    CHAIN_R3_102MM,
     CHAIN_R4_84MM,
+    POLYESTER_140MM,
+    WIRE_76MM,
     AnchorProperties,
     MooringLine,
     MooringSystem,
@@ -58,10 +64,49 @@ def test_item25_chain_dry_mass_from_archimedes():
     assert line_type["MassPerUnitLength"] == pytest.approx(round(expected, 2))
 
 
-def test_item25_dry_mass_reproduces_wet_mass():
-    seg = replace(CHAIN_R3_84MM, length=400.0)
-    m_dry = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)["MassPerUnitLength"]
-    assert m_dry * (1.0 - RHO_WATER / RHO_STEEL) == pytest.approx(145.0, abs=0.01)
+@pytest.mark.parametrize("seg", [CHAIN_R3_84MM, CHAIN_R3_102MM])
+def test_item25_dry_mass_reproduces_wet_mass(seg, tmp_path):
+    path = tmp_path / "model.yml"
+    OrcaFlexModelGenerator(_system(seg)).generate_model_yml(str(path))
+    model = yaml.safe_load(path.read_text())
+    line_type = model["LineTypes"][0]
+    displaced = model["Environment"]["WaterDensity"] * pi * line_type["OD"]**2 / 4
+    assert line_type["MassPerUnitLength"] - displaced == pytest.approx(seg.weight_water, abs=0.005)
+    for key in ("OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"):
+        assert line_type[key] == seg.diameter / 1000
+
+
+@pytest.mark.parametrize("field", ["weight_water", "diameter"])
+@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), "", None])
+def test_chain_invalid_mass_or_diameter(field, value):
+    seg = replace(CHAIN_R3_84MM, **{field: value})
+    with pytest.raises(ValueError, match=field):
+        OrcaFlexModelGenerator(_system(seg)).generate_model_dict()
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("weight_water", float_info.max), ("weight_water", 0.001), ("diameter", 0.049),
+])
+def test_chain_rejects_unrepresentable_export(field, value):
+    seg = replace(CHAIN_R3_84MM, **{field: value})
+    with pytest.raises(ValueError, match=field):
+        OrcaFlexModelGenerator(_system(seg)).generate_model_dict()
+
+
+def test_small_positive_chain_at_export_precision():
+    seg = replace(CHAIN_R3_84MM, diameter=0.051, weight_water=0.005)
+    line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
+    assert line_type["MassPerUnitLength"] == 0.01
+    assert line_type["OuterContactDiameter"] == 0.0001
+    assert 0 < line_type["OD"] < 0.001
+
+
+@pytest.mark.parametrize("seg", [WIRE_76MM, POLYESTER_140MM, replace(WIRE_76MM, weight_water=0)])
+def test_nonchain_nominal_displacement(seg):
+    line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
+    assert line_type["OD"] == seg.diameter / 1000
+    displaced = RHO_WATER * pi * line_type["OD"]**2 / 4
+    assert line_type["MassPerUnitLength"] - displaced == pytest.approx(seg.weight_water, abs=0.005)
 
 
 # ---------------------------------------------------------------------------
@@ -72,13 +117,22 @@ def test_item25_dry_mass_reproduces_wet_mass():
 def test_item26_generator_rejects_name_collision_with_unequal_mbl(tmp_path):
     # R3/84 and R4/84 share the name "chain_84mm" but MBL 8500 vs 9800 kN.
     gen = OrcaFlexModelGenerator(_system(CHAIN_R3_84MM, CHAIN_R4_84MM))
-    with pytest.raises(ValueError, match="shared by segments with different properties"):
+    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*8500000.*9800000"):
         gen.generate_model_yml(str(tmp_path / "model.yml"))
 
 
 def test_item26_generator_identical_segments_still_share_one_type(tmp_path):
     gen = OrcaFlexModelGenerator(_system(CHAIN_R3_84MM, CHAIN_R3_84MM))
-    gen.generate_model_yml(str(tmp_path / "model.yml"))
+    path = tmp_path / "model.yml"
+    gen.generate_model_yml(str(path))
+    model = yaml.safe_load(path.read_text())
+    assert len(model["LineTypes"]) == 1
+    name = model["LineTypes"][0]["Name"]
+    assert [line["LineType"] for line in model["Lines"]] == [[name], [name]]
+
+
+def test_empty_generator_has_no_line_types():
+    assert OrcaFlexModelGenerator(_system()).generate_model_dict()["LineTypes"] == []
 
 
 def _leg(name, ea):
@@ -93,7 +147,7 @@ def _leg(name, ea):
 
 def test_item26_router_rejects_name_collision_with_unequal_ea():
     system = ModularMooringSystem(lines=[_leg("A", 300000.0), _leg("B", 600000.0)])
-    with pytest.raises(ValueError, match="shared by segments with different properties"):
+    with pytest.raises(ValueError, match=r"chain_84mm_R4.*EA.*300000.*600000"):
         MooringRouter().route(system)
 
 
@@ -102,3 +156,14 @@ def test_item26_router_identical_segments_still_share_one_type():
         ModularMooringSystem(lines=[_leg("A", 300000.0), _leg("B", 300000.0)])
     )
     assert len(out["line_types"]) == 1
+
+
+@pytest.mark.parametrize("ea", [0, -1, float("nan"), ""])
+def test_router_rejects_invalid_ea_at_input(ea):
+    with pytest.raises(ValueError, match="axial_stiffness"):
+        ModularMooringSystem(lines=[_leg("A", ea)])
+
+
+def test_router_rejects_empty_lines_at_input():
+    with pytest.raises(ValueError, match="lines"):
+        ModularMooringSystem(lines=[])
