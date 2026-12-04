@@ -8,6 +8,11 @@ combination (item 22), the check's own pass flag and demand/resistance pair
 """
 
 import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -15,6 +20,8 @@ from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101 import RigidPipe a
 
 OD = 12.0  # in
 WALL = 0.5  # in
+KIP_TO_KN = 4.4482216152605
+KIP_IN_TO_KNM = KIP_TO_KN * 0.0254
 
 
 def make_pipe(**load_pressure):
@@ -61,6 +68,36 @@ def test_default_configuration_loads_from_any_working_directory():
     assert pipe.Parameters.other.safetyClass["high"] == pytest.approx(1.26)
 
 
+def test_default_constructor_from_built_wheel(tmp_path):
+    root = Path(__file__).resolve().parents[3]
+    project = tmp_path / "project"
+    shutil.copytree(root / "src", project / "src", ignore=shutil.ignore_patterns(
+        "__pycache__", "*.egg-info"
+    ))
+    for name in ("pyproject.toml", "README.md", "LICENSE", "MANIFEST.in"):
+        shutil.copy2(root / name, project / name)
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    subprocess.run(
+        [sys.executable, "-B", "-c",
+         "from setuptools import setup; setup(script_args=['bdist_wheel'])"],
+        cwd=project, check=True, creationflags=flags,
+    )
+    wheel, = (project / "dist").glob("*.whl")
+    installed = tmp_path / "installed"
+    with ZipFile(wheel) as archive:
+        archive.extractall(installed)
+    # Isolate imports from both the checkout and any editable installation.
+    subprocess.run(
+        [sys.executable, "-I", "-B", "-c",
+         "import sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
+         "from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101 import RigidPipe; "
+         "assert Path(RigidPipe.__file__).is_relative_to(sys.argv[1]); "
+         "assert RigidPipe.DNVOSF101Pipe(12, 0.5).Parameters.defaults.alphah == 0.92",
+         str(installed)],
+        cwd=tmp_path, check=True, creationflags=flags,
+    )
+
+
 # Item 21 -----------------------------------------------------------------------
 
 
@@ -103,9 +140,10 @@ def test_reversing_bending_direction_does_not_change_the_load_controlled_result(
     )
 
 
-def test_moment_and_tension_are_taken_from_the_same_load_combination():
-    pipe = make_pipe()
-    moment = {"functional": 200.0, "environmental": 100.0}
+@pytest.mark.parametrize("environmental_moment", [100.0, -600.0])
+def test_moment_and_tension_are_taken_from_the_same_load_combination(environmental_moment):
+    pipe = make_pipe(internal=0.0, external=0.0)
+    moment = {"functional": 200.0, "environmental": environmental_moment}
     tension = {"functional": -300.0, "environmental": 500.0}
     set_loads(pipe, moment=moment, tension=tension)
     load_controlled(pipe)
@@ -128,8 +166,92 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination():
     # otherwise the test cannot detect a mixed pair.
     assert (first[0] > second[0]) != (first[1] > second[1])
 
-    governing = (pipe.Msd, pipe.Ssd)
-    assert governing == pytest.approx(first) or governing == pytest.approx(second)
+    # Cold 12-in pipe, high safety class, ULS and zero differential pressure.
+    beta = (60 - OD / WALL) / 90
+    alpha_c = 1 - beta + beta * 73.92 / 65
+    mp = 65 * (OD - WALL)**2 * WALL * KIP_IN_TO_KNM
+    sp = 65 * math.pi * (OD - WALL) * WALL * KIP_TO_KN
+
+    def interaction(pair):
+        m, s = pair
+        return (1.15 * 1.26 * abs(m) / (alpha_c * mp)
+                + (1.15 * 1.26 * s / (alpha_c * sp))**2)**2
+
+    assert interaction(first) != pytest.approx(interaction(second))
+    expected = first if interaction(first) > interaction(second) else second
+    assert (pipe.Msd, pipe.Ssd) == pytest.approx(expected)
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(
+        1 - interaction(expected)
+    )
+
+
+@pytest.mark.parametrize("moment_ratio, tension_ratio", [(0.8, 0), (-0.8, 0), (0, 0.2), (0, 0)])
+@pytest.mark.parametrize("metric_loads", [True, False])
+def test_load_interaction_at_zero_pressure(moment_ratio, tension_ratio, metric_loads):
+    pipe = make_pipe(internal=0, external=0)
+    alpha_c = 0.6 + 0.4 * 73.92 / 65
+    moment = moment_ratio * alpha_c * 65 * 11.5**2 * WALL
+    tension = tension_ratio * alpha_c * 65 * math.pi * 11.5 * WALL
+    if metric_loads:
+        moment *= KIP_IN_TO_KNM
+        tension *= KIP_TO_KN
+    else:
+        pipe.Parameters.defaults.units = {"loadBendingMoment": "kip-in", "loadEffectiveTension": "kip"}
+    set_loads(pipe, moment={"functional": moment / 1.2}, tension={"functional": tension / 1.2})
+    interaction = (1.15 * 1.26 * abs(moment_ratio) + (1.15 * 1.26 * tension_ratio)**2)**2
+    assert load_controlled(pipe) == pytest.approx(1 - interaction)
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is (interaction <= 1)
+
+
+@pytest.mark.parametrize("key", ["loadBendingMoment", "loadEffectiveTension"])
+def test_unknown_load_unit_cannot_enter_interaction(key):
+    pipe = make_pipe()
+    pipe.Parameters.defaults.units = {"loadBendingMoment": "kNm", "loadEffectiveTension": "kN"}
+    pipe.Parameters.defaults.units[key] = "unknown"
+    with pytest.raises(ValueError, match=key):
+        load_controlled(pipe)
+
+
+@pytest.mark.parametrize("ratio", [0.0, 0.8])
+def test_zero_mechanical_load_at_external_overpressure(ratio):
+    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe.collapse(WALL, "Seamless")
+    pipe.Parameters.loadPressure.external = 0.5 + ratio * pipe.collapsePressure
+    set_loads(pipe, moment={}, tension={}, strain={})
+    pressure_term = 1.15 * 1.26 * ratio
+    assert load_controlled(pipe) == pytest.approx(1 - pressure_term**2)
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is (pressure_term**2 <= 1)
+
+
+@pytest.mark.parametrize("ratio, strain", [(0, 0), (0.8, 0), (0.2, 0.001)])
+def test_external_displacement_interaction(ratio, strain):
+    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe.collapse(WALL, "Seamless")
+    pipe.Parameters.loadPressure.external = 0.5 + ratio * pipe.collapsePressure
+    set_loads(pipe, strain={"functional": strain})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+    ec = 0.78 * (WALL / OD - 0.01) * 0.92**-1.5 * 0.60
+    interaction = (1.2 * strain * 3.3 / ec)**0.8 + 1.15 * 1.26 * ratio
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        interaction - 1
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is (interaction <= 1)
+
+
+@pytest.mark.parametrize("pressure, strain", [(0, 0), (1, 0.001)])
+def test_internal_pressure_terms_with_zero_moment(pressure, strain):
+    pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
+    pb = 2 * WALL / (OD - WALL) * 65 * 2 / math.sqrt(3)
+    # Existing low-pressure alpha_p branch with beta=0.4. These are
+    # configuration regressions, independent of the two review benchmarks.
+    alpha_c = 0.6 + 0.4 * 73.92 / 65
+    assert load_controlled(pipe) == pytest.approx(1 - (0.6 * pressure / (alpha_c * pb))**2)
+    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+    ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        1.2 * strain / ec - 1
+    )
 
 
 # Item 23 -----------------------------------------------------------------------

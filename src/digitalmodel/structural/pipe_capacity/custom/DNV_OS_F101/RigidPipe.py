@@ -21,6 +21,19 @@ configuration_manager = ConfigurationManager(
     os.path.join(os.path.dirname(os.path.abspath(__file__)), "DNV-OS-F101.ini")
 )
 
+# The legacy section calculation uses inches and ksi (kip/in^2).
+# NIST SP 811: 1 lbf = 4.4482216152605 N and 1 in = 0.0254 m.
+_KIP_TO_KN = 4.4482216152605
+_MOMENT_UNITS_PER_KIP_IN = {"kip-in": 1.0, "kNm": _KIP_TO_KN * 0.0254}
+_FORCE_UNITS_PER_KIP = {"kip": 1.0, "kN": _KIP_TO_KN}
+
+
+def _capacity_scale(units, key, scales):
+    unit = units.get(key)
+    if unit not in scales:
+        raise ValueError(f"Unsupported {key} unit {unit!r}; expected one of {tuple(scales)}")
+    return scales[unit]
+
 
 class RigidPipe:
     thicknessFabricationTolerance = None
@@ -452,6 +465,14 @@ class DNVOSF101Pipe(RigidPipe):
         self.plasticTensionCapacity = plasticTensionCapacity
         self.plasticMomentCapacity = plasticMomentCapacity
 
+        # Retain native public capacities and the configured units of Msd/Ssd.
+        # Convert each resistance once, including for the axial applicability check.
+        units = self.Parameters.defaults.units
+        if isinstance(units, str):
+            units = ast.literal_eval(units)
+        plasticMomentCapacity *= _capacity_scale(units, "loadBendingMoment", _MOMENT_UNITS_PER_KIP_IN)
+        plasticTensionCapacity *= _capacity_scale(units, "loadEffectiveTension", _FORCE_UNITS_PER_KIP)
+
         beta = (60 - self.dOverTRatio) / 90
         alphaC = (1 - beta) + beta * (
             self.Parameters.materialProperties.tensileStrength
@@ -462,7 +483,7 @@ class DNVOSF101Pipe(RigidPipe):
             alphaP = 1 - 3 * beta * (1 - overPressureRatio)
         loadFactor = (
             self.Parameters.other.safetyClass[safetyClass]
-            / self.Parameters.materialResistanceFactors[limitState]
+            * self.Parameters.materialResistanceFactors[limitState]
         )
 
         if pInternal >= pExternal:
@@ -598,15 +619,16 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             ec = 0.78 * (self.tOverDRatio - 0.01) * alphah**-1.5 * alphagw
             logging.critical("External Overpressure")
+            pressureTerm = (
+                pExternal - self.Parameters.loadPressure.minimumInternal
+            ) / self.collapsePressure
+            pressureTerm *= (
+                self.Parameters.other.safetyClass[safetyClass]
+                * self.Parameters.materialResistanceFactors[limitState]
+            )
             LHS = (
                 esd / ec * self.Parameters.resistanceFactors.gammae[safetyClass]
-            ) ** 0.8 + (
-                pExternal - self.Parameters.loadPressure.minimumInternal
-            ) / self.collapsePressure * self.Parameters.other.safetyClass[
-                safetyClass
-            ] / self.Parameters.materialResistanceFactors[
-                limitState
-            ]
+            ) ** 0.8 + pressureTerm
             RHS = 1
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
                 LHS - RHS
