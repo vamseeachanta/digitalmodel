@@ -726,6 +726,55 @@ def test_suspended_anchor_components(bed_angle):
         h * math.cos(angle) + vertical * math.sin(angle),
         vertical * math.cos(angle) - h * math.sin(angle),
     ))
+    assert anchor_pull(table, h) == pytest.approx((vertical, 0))
+    assert qinter_table(table, table.u[-1]) == pytest.approx((0, vertical / 1000))
+
+
+@pytest.mark.parametrize("bed_angle", [0, 5])
+def test_anchor_pull_uses_current_components(bed_angle):
+    table = build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 10, 1, 1000, 2),
+        water_depth_ft=80, bottom_slope_deg=bed_angle,
+    ))
+    table.p[-1] = 2500
+    table.ha[-1] = 3000
+    angle = math.radians(bed_angle)
+    vertical = 3000 * math.sin(angle) + 2500 * math.cos(angle)
+    assert anchor_pull(table, table.h[-1]) == pytest.approx((vertical, 0))
+    assert qinter_table(table, table.u[-1]) == pytest.approx((0, vertical / 1000))
+
+
+@pytest.mark.parametrize("bed_angle,row", [(5, 10), (25, 10), (25, 11)])
+def test_grounded_anchor_transition(bed_angle, row):
+    table = build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 10, 1, 1000, 2),
+        water_depth_ft=80, bottom_slope_deg=bed_angle,
+    ))
+    angle = math.radians(bed_angle)
+    h = 2000 * (row / 49)**2
+    c = h / 10
+    # Solve the free-span geometry independently of the table's grounded length.
+    depth = 80 - 100 * math.sin(angle)
+    a = depth + c / math.cos(angle)
+    b = c * math.tan(angle)
+    suspended = (math.sin(angle) * a - b
+                 + math.sqrt((b - a * math.sin(angle))**2
+                             - math.cos(angle)**2 * (c*c + b*b - a*a))) / math.cos(angle)**2
+    grounded = 100 - suspended
+    tangent = h / math.cos(angle)
+    residual = max(0, tangent - 10 * grounded * math.sin(angle))
+    vertical = residual * math.sin(angle)
+    loaded = min(grounded, tangent / (10 * math.sin(angle)))
+    extension = (tangent * loaded - 10 * math.sin(angle) * loaded**2 / 2)
+    extension *= math.cos(angle) / 1_000_000
+    extension += h * suspended / 1_000_000
+    xspan = c * (math.asinh(suspended / c + math.tan(angle))
+                 - math.asinh(math.tan(angle))) + grounded * math.cos(angle)
+    assert table.z[row] == pytest.approx(grounded)
+    assert table.ha[row] == pytest.approx(residual)
+    assert table.u[row] == pytest.approx(xspan + extension)
+    assert anchor_pull(table, h) == pytest.approx((vertical, grounded))
+    assert qinter_table(table, table.u[row]) == pytest.approx((grounded, vertical / 1000))
 
 
 def _pile_table():
@@ -801,14 +850,40 @@ def test_excursion_past_table_endpoint(lookup):
         lookup(table, distance)
 
 
-def test_restoring_force_at_rotated_table_endpoint():
+@pytest.mark.parametrize("x,y,bearing", [(0, 0, 45), (200, 50, 30), (300, -50, 25)])
+def test_restoring_force_at_rotated_table_endpoint(x, y, bearing):
     table = _stiff_line_table()
-    line = DynmoorLine(1, 0, 0, 45, 0)
+    line = DynmoorLine(1, x, y, bearing, 0)
     anchor = anchor_position(line, table.u[-1])
+    distance = math.hypot(anchor[0] - x, anchor[1] - y)
+    assert interp_table(table, distance) == pytest.approx((table.h[-1], table.t[-1]))
+    assert qinter_table(table, distance) == pytest.approx(qinter_table(table, table.u[-1]))
     result = restoring_force([line], [table], [anchor], 0, 0, 0)
     assert result.horizontal_tensions_lb == [10_000]
     with pytest.raises(ValueError, match="excursion"):
         restoring_force([line], [table], [anchor], -1e-8, 0, 0)
+
+
+def test_zero_span_retains_tension_for_ranking():
+    table = _stiff_line_table()
+    result = restoring_force([DynmoorLine(1, 0, 0, 0, 0)], [table], [(0, 0)], 0, 0, 0)
+    assert (result.surge_lb, result.sway_lb, result.yaw_lb_ft) == (0, 0, 0)
+    assert result.horizontal_tensions_lb == [0]
+    assert result.total_tensions_lb == [80]
+    assert result.max_tension_line == 1
+
+
+@pytest.mark.parametrize("lookup", [interp_table, qinter_table])
+def test_lookup_uses_coordinate_roundoff(lookup):
+    table = _stiff_line_table()
+    line = DynmoorLine(1, 1_000_000, 1_000_000, 25, 0)
+    anchor = anchor_position(line, table.u[-1])
+    distance = math.hypot(anchor[0] - line.fairlead_x_ft, anchor[1] - line.fairlead_y_ft)
+    coordinates = (*anchor, line.fairlead_x_ft, line.fairlead_y_ft)
+    assert lookup(table, distance, coordinates_ft=coordinates) == pytest.approx(
+        lookup(table, table.u[-1]))
+    with pytest.raises(ValueError, match="excursion"):
+        lookup(table, distance + 1e-8, coordinates_ft=coordinates)
 
 
 def test_excursion_endpoints_and_slack():
@@ -823,9 +898,15 @@ def test_excursion_endpoints_and_slack():
 
 @pytest.mark.parametrize("slot", [0, 1, 2])
 def test_minimum_nonzero_breaking_strength(slot):
+    segments = [DynmoorSegment(length_ft=100, breaking_strength_kips=750)] * 3
+    segments[slot] = DynmoorSegment(length_ft=100, breaking_strength_kips=500)
+    assert DynmoorLineType(*segments).brkm_kips == 500
+
+
+@pytest.mark.parametrize("slot", [0, 1, 2])
+def test_inactive_zero_strength_slots(slot):
     segments = [DynmoorSegment()] * 3
     segments[slot] = DynmoorSegment(length_ft=100, breaking_strength_kips=500)
-    segments[(slot + 1) % 3] = DynmoorSegment(length_ft=100, breaking_strength_kips=750)
     assert DynmoorLineType(*segments).brkm_kips == 500
 
 

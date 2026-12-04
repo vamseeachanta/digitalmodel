@@ -93,13 +93,14 @@ def test_router_static_outputs(tmp_path):
     assert float(offsets[1]["restoring_surge_kips"]) < 0.0
 
 
-def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path):
+@pytest.mark.parametrize("bed_angle", [5, 25])
+def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path, bed_angle):
     cfg = _base_config(tmp_path)
     settings = cfg["dynmoor_mooring"]
     settings["offsets"] = []
     settings["lines"] = [dict(settings["lines"][0], pretension_percent=50)]
     lt = settings["line_types"][0]
-    lt.update(vertical_distance_anchor_to_fairlead_ft=80, bottom_slope_deg=5,
+    lt.update(vertical_distance_anchor_to_fairlead_ft=80, bottom_slope_deg=bed_angle,
               bottom_friction_percent=0)
     lt["segments"][0].update(material="none", length_ft=100, weight_air_lb_ft=10,
                              area_in2=1, modulus_ksi=1000, breaking_strength_kips=2)
@@ -108,19 +109,50 @@ def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path):
 
     # Fully suspended: vertical fairlead force less the line's submerged weight.
     row = rows[-1]
-    h = float(row["horizontal_tension_kips"])
-    t = float(row["total_tension_kips"])
-    vertical = math.sqrt(t**2 - h**2) - 100 * 10 / 1000
+    h, weight, length, rise = 2000, 10, 100, 80
+    vertical = rise * math.sqrt((h / math.sqrt(length**2 - rise**2))**2
+                                + (weight / 2)**2) - weight * length / 2
+    vertical /= 1000
     assert float(row["vertical_anchor_pull_kips"]) == pytest.approx(vertical)
 
     # In contact: the grounded line carries tension along the frictionless bed.
-    row = rows[10]
-    angle = math.radians(5)
-    grounded = 100 - float(row["suspended_length_ft"])
-    tangent = (float(row["horizontal_tension_kips"]) / math.cos(angle)
-               - grounded * 10 / 1000 * math.sin(angle))
+    row_index = 11
+    row = rows[row_index]
+    angle = math.radians(bed_angle)
+    h = 2000 * (row_index / 49)**2
+    # Tangency and vertical equilibrium determine free span from the inputs.
+    def height_error(free_span):
+        return (math.hypot(h / weight, free_span + h / weight * math.tan(angle))
+                - h / weight / math.cos(angle)
+                + (length - free_span) * math.sin(angle) - rise)
+
+    lower, upper = 0, length
+    for _ in range(60):
+        middle = (lower + upper) / 2
+        if height_error(middle) > 0:
+            upper = middle
+        else:
+            lower = middle
+    grounded = length - (lower + upper) / 2
+    tangent = (h / math.cos(angle) - grounded * weight * math.sin(angle)) / 1000
     assert grounded > 0 and tangent > 0
     assert float(row["vertical_anchor_pull_kips"]) == pytest.approx(tangent * math.sin(angle))
+
+
+def test_export_uses_current_anchor_components(tmp_path, monkeypatch):
+    from digitalmodel.dynmoor_mooring import workflow
+
+    build = workflow.build_line_table
+
+    def updated_table(line_type):
+        table = build(line_type)
+        table.p[-1] = 2500
+        return table
+
+    monkeypatch.setattr(workflow, "build_line_table", updated_table)
+    router(_base_config(tmp_path))
+    rows = _read_csv(tmp_path / "results" / "dynmoor_mooring_dynmoor_line_tables.csv")
+    assert float(rows[-1]["vertical_anchor_pull_kips"]) == 2.5
 
 
 def test_router_passing_ship(tmp_path):

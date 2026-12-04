@@ -306,6 +306,16 @@ class LineTable:
     p: list[float]  # VFA: vertical pull on anchor, lb
     model: str = ""  # catinb | fulcat | catnry
     total_length_ft: float = 0.0  # S1+S2+S3 (for suspended-length reports)
+    bottom_slope_deg: float = 0.0
+
+    @property
+    def vertical_anchor_pull_lb(self) -> list[float]:
+        """Resolve current bed components into global vertical, without caching."""
+        if self.model != "catinb":
+            return self.p.copy()
+        angle = math.radians(self.bottom_slope_deg)
+        return [tangent * math.sin(angle) + normal * math.cos(angle)
+                for tangent, normal in zip(self.ha, self.p)]
 
 
 # ---------------------------------------------------------------------------
@@ -420,7 +430,8 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
     z[0] = (s1 - za) / (1.0 - ss)
     u[0] = z[0] * cc
     t[0] = w * (za - z[0] * ss)
-    return LineTable(h, t, u, ha, z, p, model="catinb", total_length_ft=s1)
+    return LineTable(h, t, u, ha, z, p, model="catinb", total_length_ft=s1,
+                     bottom_slope_deg=lt.bottom_slope_deg)
 
 
 def _stretc(h, s1, w, z, ea, fact, cc):
@@ -430,13 +441,14 @@ def _stretc(h, s1, w, z, ea, fact, cc):
     anchor pull (lb). ``z`` is the grounded length, ``fact`` combines the
     bottom slope and friction.
     """
-    if h > fact * w * z:
-        ht = 2.0 * h / cc - fact * w * z
+    tangent = h / cc
+    if tangent > fact * w * z:
+        ht = 2.0 * tangent - fact * w * z
         ueb = ht * z / (2.0 * ea) * cc
-        ha = h / cc - fact * w * z
+        ha = tangent - fact * w * z
     else:
-        z0 = h / (fact * w)
-        ueb = h * z0 / (2.0 * ea) * cc
+        z0 = tangent / (fact * w)
+        ueb = tangent * z0 / (2.0 * ea) * cc
         ha = 0.0
     z2 = s1 - z
     ue1 = h * z2 / ea
@@ -707,23 +719,36 @@ def build_line_table(line_type: DynmoorLineType) -> LineTable:
 # ---------------------------------------------------------------------------
 
 
-def _check_excursion(table: LineTable, distance_ft: float) -> None:
-    # Projecting the endpoint into coordinates and back can round up one ULP.
-    if not 0.0 <= distance_ft <= math.nextafter(table.u[-1], math.inf):
+def _check_excursion(
+    table: LineTable, distance_ft: float, coordinates_ft: Sequence[float] = (),
+) -> float:
+    # Span-scale placement, subtraction and norm rounding can exceed one ULP.
+    # Translated coordinates require their own absolute precision as well.
+    if any(not math.isfinite(value) for value in coordinates_ft):
+        raise ValueError("excursion coordinates must be finite")
+    endpoint = table.u[-1]
+    roundoff = 4 * math.ulp(endpoint)
+    roundoff += sum(math.ulp(value) for value in coordinates_ft)
+    if not math.isfinite(distance_ft) or not 0.0 <= distance_ft <= endpoint + roundoff:
         raise ValueError(
             f"excursion {distance_ft} ft outside the supported range [0, {table.u[-1]}] ft"
         )
+    return min(distance_ft, endpoint)
 
 
-def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
+def interp_table(
+    table: LineTable, distance_ft: float, *, coordinates_ft: Sequence[float] = (),
+) -> tuple[float, float]:
     """Subroutine INTERP: (horizontal tension, total tension) in lb at a
     fairlead-anchor horizontal distance.
 
     Quadratic through rows i-2..i once i >= 5 (1-based); linear below;
     row-1 values at/below the table foot. Raises ValueError outside the
-    supported excursion range.
+    supported excursion range. ``coordinates_ft`` may contain the anchor and
+    fairlead coordinates used to reconstruct the span; their float precision
+    bounds endpoint roundoff for translated geometry.
     """
-    _check_excursion(table, distance_ft)
+    distance_ft = _check_excursion(table, distance_ft, coordinates_ft)
     n = N_TABLE
     idx = None
     for i in range(n):
@@ -758,6 +783,7 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
 def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     """Subroutine ANPULL: (vertical anchor pull lb, grounded length ft)
     at a given horizontal fairlead tension."""
+    vertical = table.vertical_anchor_pull_lb
     n = N_TABLE
     k = None
     for i in range(n):
@@ -770,7 +796,7 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     if k1 == 1:
         dh = table.h[1] - table.h[0]
         dz = table.z[1] - table.z[0]
-        return 0.0, table.z[0] + dz * (horizontal_lb - table.h[0]) / dh
+        return vertical[0], table.z[0] + dz * (horizontal_lb - table.h[0]) / dh
     if k1 == 2:
         k = 2  # legacy K=3 (1-based)
     f = horizontal_lb
@@ -779,9 +805,9 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
         table.h[k - 2],
         table.h[k - 1],
         table.h[k],
-        table.p[k - 2],
-        table.p[k - 1],
-        table.p[k],
+        vertical[k - 2],
+        vertical[k - 1],
+        vertical[k],
     )
     s = _qintrp(
         f,
@@ -795,13 +821,16 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     return v, s
 
 
-def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
+def qinter_table(
+    table: LineTable, distance_ft: float, *, coordinates_ft: Sequence[float] = (),
+) -> tuple[float, float]:
     """Subroutine QINTER: (grounded length ft, vertical anchor pull kips)
     at a fairlead-anchor horizontal distance. Uses the same excursion
-    range and slack row as interp_table."""
-    _check_excursion(table, distance_ft)
+    range, coordinate roundoff bound and slack row as interp_table."""
+    distance_ft = _check_excursion(table, distance_ft, coordinates_ft)
+    vertical = table.vertical_anchor_pull_lb
     if distance_ft <= table.u[0]:
-        return table.z[0], table.p[0] / 1000.0
+        return table.z[0], vertical[0] / 1000.0
     n = N_TABLE
     idx = None
     for i in range(1, n):
@@ -809,7 +838,7 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
             idx = i
             break
     if idx is None:
-        return table.z[-1], table.p[-1] / 1000.0
+        return table.z[-1], vertical[-1] / 1000.0
     i1 = idx + 1
     if i1 == 2:
         idx = 2
@@ -829,7 +858,7 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
         / ((table.u[idx] - table.u[idx - 2]) * (table.u[idx] - table.u[idx - 1]))
     )
     xlb = a1 * table.z[idx - 2] + a2 * table.z[idx - 1] + a3 * table.z[idx]
-    va = (a1 * table.p[idx - 2] + a2 * table.p[idx - 1] + a3 * table.p[idx]) / 1000.0
+    va = (a1 * vertical[idx - 2] + a2 * vertical[idx - 1] + a3 * vertical[idx]) / 1000.0
     return xlb, va
 
 
@@ -954,9 +983,12 @@ def restoring_force(
         yc = sway_ft + line.fairlead_x_ft * s + line.fairlead_y_ft * c
         xan, yan = anchors[i]
         hd = math.sqrt((xan - xc) ** 2 + (yan - yc) ** 2)
-        hff, tnn = interp_table(tables[line.line_type - 1], hd)
+        hff, tnn = interp_table(tables[line.line_type - 1], hd,
+                                coordinates_ft=(xan, yan, xc, yc))
         hf.append(hff)
         tt.append(tnn)
+        if hd == 0.0:
+            continue  # Retain total tension for ranking without a force direction.
         fx = (xan - xc) * hff / hd
         fy = (yan - yc) * hff / hd
         cmz = fy * (line.fairlead_x_ft * c - line.fairlead_y_ft * s) - fx * (
