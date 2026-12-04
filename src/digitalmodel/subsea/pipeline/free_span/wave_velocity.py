@@ -230,7 +230,8 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
         Velocity transfer function G(ω) [1/s].
     """
     asarray = np.ma.asarray if np.ma.isMaskedArray(k) else np.asarray
-    k = asarray(k, dtype=np.result_type(k, 1.0))
+    # Keep exponential operands at least float64 without narrowing wider types.
+    k = asarray(k, dtype=np.result_type(k, np.float64))
     # Promote lengths before their sum and difference to avoid integer wraparound.
     z_pipe = z_pipe * 1.0
     depth = depth * 1.0

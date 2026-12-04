@@ -107,6 +107,26 @@ def test_velocity_transfer_in_deep_water(k, elevation, expected):
     assert actual[0] == pytest.approx(expected, rel=1e-12, abs=0)
 
 
+@pytest.mark.parametrize("dtype", [np.float16, np.float32, np.float64, np.longdouble])
+@pytest.mark.parametrize("masked", [False, True], ids=["array", "masked"])
+def test_velocity_transfer_mixed_precision(dtype, masked):
+    """At unit frequency, the bed transfer is 1/sinh(kh); kh=18.
+
+    Source: Coastal Dynamics (2021), Appendix A, Table A.2 horizontal velocity.
+    Relative 1e-12 allows rounding, with no absolute tolerance for underflow.
+    """
+    k = np.array([1, 2], dtype=dtype)
+    if masked:
+        k = np.ma.array(k, mask=[False, True])
+    actual = velocity_transfer(np.ones(2, dtype=np.float64), k, 18.0, 0.0)
+    assert actual.dtype == np.result_type(dtype, np.float64)
+    expected = 1 / np.sinh(np.array([18, 36], dtype=np.longdouble))
+    if masked:
+        np.testing.assert_array_equal(np.ma.getmaskarray(actual), k.mask)
+        actual, expected = actual.compressed(), expected[:1]
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=0)
+
+
 def test_velocity_transfer_at_seabed_with_unsigned_wave_number():
     k = np.array([1], dtype=np.uint8)
     actual = velocity_transfer(np.array([1.0]), k, depth=1.0, z_pipe=0.0)
@@ -135,6 +155,14 @@ def test_wave_velocity_with_unsigned_lengths(depth, elevation):
     expected = compute_wave_velocity(1.0, 8.0, float(depth), float(elevation))
     actual = compute_wave_velocity(1.0, 8.0, np.uint8(depth), np.uint8(elevation))
     assert actual.Uw_ms == pytest.approx(expected.Uw_ms, rel=1e-12)
+    # Coastal Dynamics (2021), Appendix A, Table A.2, at unit frequency:
+    # bed G=1/sinh(kh); surface G=1/tanh(kh), independent of the calculator.
+    k = 0.1
+    analytical = (1 / math.sinh(k * depth) if elevation == 0
+                  else 1 / math.tanh(k * depth))
+    transfer = velocity_transfer(np.array([1.0]), np.array([k]),
+                                 np.uint8(depth), np.uint8(elevation))
+    assert transfer[0] == pytest.approx(analytical, rel=1e-12, abs=0)
 
 
 def test_rectangular_spectrum_exact_moments():

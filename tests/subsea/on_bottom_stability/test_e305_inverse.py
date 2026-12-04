@@ -12,7 +12,7 @@ from tests.subsea.on_bottom_stability.test_e305_parity import case
 
 @pytest.mark.parametrize(
     "pipe_density,neutral_thickness,upper_m",
-    [(1024, 0.0, 0.5), (256, 0.25, 0.25), (256, 0.25, 0.5)],
+    [(896, 0.0, 0.5), (512, 0.25, 0.25), (512, 0.25, 0.5)],
     ids=["neutral-lower", "neutral-upper", "neutral-midpoint"],
 )
 def test_zero_demand_inverse_requires_positive_weight(pipe_density, neutral_thickness, upper_m):
@@ -20,8 +20,9 @@ def test_zero_demand_inverse_requires_positive_weight(pipe_density, neutral_thic
         Pipe, evaluate_case, inverse_concrete_thickness, weight_build_up,
     )
 
-    pipe = Pipe(0.5, 0.125, 0, pipe_density, 0, 0, 0, 1280, 0, 0, 0,
-                0, 0, 0, pipe_density, 0, 1024)
+    # Synthetic area-weighted density at 0.25 m: (512 + 3*1024)/4 = 896.
+    pipe = Pipe(0.5, 0.125, 0, pipe_density, 0, 0, 0, 1024, 0, 0, 0,
+                0, 0, 0, pipe_density, 0, 896)
     wave = case(cd=0, cm=0, cl=0)
     cases = (wave, replace(wave, role="extreme_current"))
 
