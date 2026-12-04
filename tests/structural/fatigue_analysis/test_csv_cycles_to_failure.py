@@ -1,4 +1,6 @@
+import csv
 from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 import pytest
 import yaml
@@ -54,6 +56,60 @@ def test_bp_four_slope_curve(stress_mpa, cycles):
     solver = FatigueAnalysis()
     curve = load_curve(solver, CATALOG, "BP 2008 B Seawater CP")
     assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
+
+
+@pytest.mark.parametrize(
+    ("knee", "cycles", "lower_stress_law", "higher_stress_law"),
+    [
+        (63, 1_007_810.532, (9.88e14, 5), (2.52e11, 3)),
+        (40, 10_000_000, (6.33e11, 3), (9.88e14, 5)),
+        (18, 100_000_000, (1.90e14, 5), (6.33e11, 3)),
+    ],
+)
+def test_bp_f_knee(knee, cycles, lower_stress_law, higher_stress_law):
+    solver = FatigueAnalysis()
+    curve = load_curve(solver, CATALOG, "BP 2008 F Seawater CP")
+    offsets = (-0.5, -0.01, -1e-8, 0, 1e-8, 0.01, 0.5)
+    lives = [solver.get_cycles_to_failure(curve, knee + offset) for offset in offsets]
+
+    assert lives[3] == cycles
+    assert all(left > right for left, right in zip(lives, lives[1:]))
+    assert lives[2] == pytest.approx(cycles, rel=1e-8)
+    assert lives[4] == pytest.approx(cycles, rel=1e-8)
+    for stress, life, (a, m) in (
+        (knee - 0.5, lives[0], lower_stress_law),
+        (knee + 0.5, lives[-1], higher_stress_law),
+    ):
+        assert life == pytest.approx(a / stress**m, rel=1e-12)
+
+
+@pytest.mark.parametrize("count_field", ["blank", "omitted"])
+def test_bp_f_missing_first_transfer_cycles(request, count_field):
+    solver = FatigueAnalysis()
+    label = "BP 2008 F Seawater CP"
+    row = load_curve(solver, CATALOG, label)
+    if count_field == "blank":
+        row["Transfer Cycles 1"] = ""
+    else:
+        del row["Transfer Cycles 1"]
+    with NamedTemporaryFile("w", suffix=".csv", newline="", encoding="utf-8", delete=False) as stream:
+        path = Path(stream.name)
+        request.addfinalizer(path.unlink)
+        writer = csv.DictWriter(stream, fieldnames=row)
+        writer.writeheader()
+        writer.writerow(row)
+
+    cfg = solver.get_default_sn_cfg()
+    cfg["fatigue_data"]["io"] = str(path)
+    cfg["inputs"]["fatigue_curve"] = label
+    cfg["inputs"]["SN"] = [{"s": 63.1, "n_cycles": 500_000}]
+    damage = solver.router(cfg)["fatigue_analysis"]["damage"]
+    assert damage == pytest.approx(500_000 / (2.52e11 / 63.1**3), rel=1e-12)
+
+    curve = solver.get_fatigue_curve(cfg)
+    assert solver.get_cycles_to_failure(curve, 63) == pytest.approx(
+        2.52e11 / 63**3, rel=1e-12
+    )
 
 
 def test_second_branch_below_knee():
