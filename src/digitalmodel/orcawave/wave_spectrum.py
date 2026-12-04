@@ -145,9 +145,14 @@ def spectral_periods(moments: SpectralMoments) -> Dict[str, float]:
     m0, m1, m2, m4 = moments.m0, moments.m1, moments.m2, moments.m4
     if min(m0, m1, m2, m4) <= 0:
         raise ValueError("Spectral periods require positive moments")
-    tz = 2.0 * np.pi * np.sqrt(m0 / max(m2, 1e-30))
-    t01 = 2.0 * np.pi * m0 / max(m1, 1e-30)
-    eps = np.sqrt(1.0 - m2**2 / max(m0 * m4, 1e-30))
+    tz = 2.0 * np.pi * np.sqrt(m0 / m2)
+    t01 = 2.0 * np.pi * (m0 / m1)
+    # Cancel the common energy scale before multiplying. A spectral line
+    # can put the dimensionless ratio just above one through roundoff.
+    ratio = (m2 / m0) * (m2 / m4)
+    if ratio > 1.0 + 4 * np.finfo(float).eps:
+        raise ValueError("Spectral moments require m2 squared <= m0 times m4")
+    eps = np.sqrt(max(0.0, 1.0 - ratio))
     return {"Tz": float(tz), "T01": float(t01), "epsilon": float(eps)}
 
 
@@ -174,6 +179,7 @@ def pierson_moskowitz(
     Returns:
         Spectral density array.
     """
+    omega = np.asarray(omega, dtype=float)
     omega_p = 2.0 * np.pi / tp
     s = np.zeros_like(omega)
     mask = omega > 0
@@ -272,6 +278,7 @@ def issc_spectrum(
     Returns:
         Spectral density array.
     """
+    omega = np.asarray(omega, dtype=float)
     omega_z = 2.0 * np.pi / tz
     s = np.zeros_like(omega)
     mask = omega > 0
@@ -314,6 +321,8 @@ def ochi_hubble(
         Total spectral density (sum of both components).
     """
     from scipy.special import gamma as gamma_func
+
+    omega = np.asarray(omega, dtype=float)
 
     def _component(hs: float, tp: float, lam: float) -> np.ndarray:
         omega_p = 2.0 * np.pi / tp
