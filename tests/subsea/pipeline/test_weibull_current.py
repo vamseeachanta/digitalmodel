@@ -84,6 +84,29 @@ def test_intermediate_interpolation_reproduces_unordered_observations():
     assert extrapolate_current(probs, speeds, probs) == pytest.approx(speeds)
 
 
+@pytest.mark.parametrize("target,expected", [(0.1, 5.0), (0.4, 4.0)])
+def test_observed_speed_with_repeated_probability(target, expected):
+    probs = [0.95, 0.8, 0.4, 0.4, 0.1, 0.05, 0.01]
+    assert extrapolate_current(probs, range(1, 8), target) == expected
+
+
+def test_interpolation_uses_max_speed_at_repeated_probability():
+    probs = [0.95, 0.8, 0.4, 0.4, 0.1, 0.05, 0.01]
+    # Removing the lower speed at P=0.4 leaves the same interpolation knots.
+    expected = extrapolate_current(
+        [0.95, 0.8, 0.4, 0.1, 0.05, 0.01], [1, 2, 4, 5, 6, 7], 0.2
+    )
+    assert extrapolate_current(probs, range(1, 8), 0.2) == pytest.approx(expected)
+
+
+def test_log_probability_pchip_at_off_knot_midpoint():
+    probs = [2**-x for x in range(1, 6)]
+    # In x = -log2(P), the slopes at 2 and 3 are 0 and 1.5.
+    # The cubic midpoint is (2 + 3)/2 + (0 - 1.5)/8 = 37/16 m/s.
+    actual = extrapolate_current(probs, [1, 2, 3, 6, 8], 2**-2.5)
+    assert actual == pytest.approx(37 / 16)
+
+
 def test_three_observations_join_the_two_weibull_tails():
     # With x = -log2(P), the lower tail is U=x and the upper tail U=x**2/2.
     actual = extrapolate_current(

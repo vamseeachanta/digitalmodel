@@ -139,6 +139,9 @@ def extrapolate_current(
     - Lower tail (beyond min current): Weibull extrapolation from 2 lowest points
     - Intermediate: PCHIP monotonic interpolation in log-probability space
 
+    An exact match returns the observed speed. If a probability occurs more
+    than once, its highest speed is used for exact matches and as its PCHIP knot.
+
     Parameters
     ----------
     exceedance_probs
@@ -214,17 +217,25 @@ def extrapolate_current(
                   if i != idx_min]
     _, p_min2 = min(remaining2, key=lambda x: x[0])
 
+    observed = {}
+    for speed, prob in valid:
+        observed[prob] = max(speed, observed.get(prob, speed))
+
     # Two or three observations are fully covered by the two Weibull tails.
     interp = None
-    if len(speeds) > 3 and any(p_max2 < p < p_min2 for p in targets):
-        interior = sorted(zip(probs, speeds))[1:-1]
+    if len(speeds) > 3 and any(
+        p_max2 < p < p_min2 and p not in observed for p in targets
+    ):
+        interior = sorted(p for p in observed if p_max2 <= p <= p_min2)
         interp = PchipInterpolator(
-            [math.log(p) for p, _ in interior], [u for _, u in interior]
+            [math.log(p) for p in interior], [observed[p] for p in interior]
         )
 
     results = []
     for p_target in targets:
-        if p_target <= p_max2:
+        if p_target in observed:
+            u = float(observed[p_target])
+        elif p_target <= p_max2:
             # Upper tail: extrapolate using Weibull from highest 2 points
             u = u_max * (math.log(p_target) / math.log(p_max)) ** (
                 1.0 / fit.k_upper
