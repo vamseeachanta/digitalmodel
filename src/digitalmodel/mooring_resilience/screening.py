@@ -17,7 +17,9 @@ traffic-light:
 4. **Fatigue margin** -- closed-form DNV chain T-N life vs design life
    (screening proxy; the ``mooring_fatigue`` atlas is the higher-fidelity path).
 
-Safety factors follow API RP 2SK (ASD): intact 1.67, one-line damaged 1.25;
+Line factors use ABS April 2022 Section 3/7.7, Table 3, DEC quasi-static:
+intact 2.00, one broken line at new equilibrium 1.43. The atlas uses static
+equilibrium, and the damaged tension remains a redistribution screening proxy;
 foundation 1.5 per DNV-OS-E301 practice. All factors are exposed on
 :class:`ResilienceFactors`.
 
@@ -59,8 +61,8 @@ class Metocean:
 
 @dataclass(frozen=True)
 class ResilienceFactors:
-    fos_intact: float = 1.67       # API RP 2SK ASD, intact
-    fos_damaged: float = 1.25      # API RP 2SK ASD, one-line damaged
+    fos_intact: float = 2.00       # ABS DEC quasi-static, intact
+    fos_damaged: float = 1.43      # ABS DEC quasi-static, damaged new equilibrium
     fos_foundation: float = 1.5    # geotechnical SF (DNV-OS-E301 practice)
     redistribution: float = 1.30   # damaged/intact peak-tension ratio (spread)
     design_life_years: float = 25.0
@@ -189,7 +191,7 @@ _CITATION_WARNED = False
 
 def safety_factor_citations(repo_root: Optional[Path] = None) -> dict:
     """Return ``{"intact", "damaged", "foundation"}`` CitedValues for the mooring
-    safety factors, sourced from the existing DNV-OS-E301 registry.
+    safety factors: ABS quasi-static line factors and DNV anchor screening.
 
     The values match :class:`ResilienceFactors` (``fos_intact`` / ``fos_damaged``
     / ``fos_foundation``). In standalone mode (no resolvable wiki page) it degrades
@@ -216,7 +218,7 @@ def safety_factor_citations(repo_root: Optional[Path] = None) -> dict:
     except CitationResolutionError as exc:
         if not _CITATION_WARNED:
             warnings.warn(
-                "DNV-OS-E301 mooring citations unavailable (standalone mode): "
+                "ABS/DNV mooring citations unavailable (standalone mode): "
                 f"{exc}. Configure LLM_WIKI_PATH to enable calc citations.",
                 RuntimeWarning, stacklevel=2,
             )

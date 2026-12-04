@@ -133,6 +133,8 @@ def _write_e301_fixture(tmp_path):
     page.parent.mkdir(parents=True)
     page.write_text(
         "---\ncode_id: DNV-OS-E301\npublisher: DNV\nrevision: 2021-07\n---\n# E301\n")
+    (page.parent / "abs-position-mooring.md").write_text(
+        "---\ncode_id: ABS-POSITION-MOORING\npublisher: ABS\nrevision: 2022-04\n---\n# ABS\n")
     return tmp_path
 
 
@@ -140,10 +142,13 @@ def test_safety_factor_citations_resolve_and_match_factors(tmp_path):
     from digitalmodel.mooring_resilience import safety_factor_citations
     cites = safety_factor_citations(repo_root=_write_e301_fixture(tmp_path))
     f = ResilienceFactors()
-    assert cites["intact"].value == f.fos_intact == 1.67
-    assert cites["damaged"].value == f.fos_damaged == 1.25
+    assert cites["intact"].value == f.fos_intact == 2.00
+    assert cites["damaged"].value == f.fos_damaged == 1.43
     assert cites["foundation"].value == f.fos_foundation == 1.5
-    assert cites["intact"].citation.code_id == "DNV-OS-E301"
+    for condition in ("intact", "damaged"):
+        assert cites[condition].citation.code_id == "ABS-POSITION-MOORING"
+        assert cites[condition].citation.revision == "2022-04"
+        assert "quasi-static" in cites[condition].citation.section
     assert cites["foundation"].citation.code_id == "DNV-OS-E301"
 
 

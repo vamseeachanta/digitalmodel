@@ -872,7 +872,7 @@ def engine(
 
         cfg_base = VIVParametricScreeningWorkflow().router(cfg_base)
     elif basename == "mooring_mbl":
-        # workspace-hub#3285: DNV-OS-E301 mooring MBL pilot (#2685). NEW basename --
+        # workspace-hub#3285: ABS DEC dynamic mooring MBL pilot. NEW basename --
         # the reserved "mooring" arm (subsea/mooring_analysis/ redirect) is untouched.
         from digitalmodel.orcaflex.mooring_workflow import MooringMBLWorkflow
 
