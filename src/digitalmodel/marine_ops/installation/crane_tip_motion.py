@@ -5,12 +5,12 @@ vessel RAOs at the centre of gravity using a geometric transfer function.
 
 For small-angle rotations, the crane tip displacement is:
 
-    x_tip = x_cog + R x r
+    x_tip = x_cog + theta x r
 
-where R is the rotation matrix and r is the position vector from CoG to
+where theta is the small rotation vector and r is the position vector from CoG to
 crane tip. In the frequency domain this becomes:
 
-    RAO_tip_heave(w) = RAO_heave(w) - y*RAO_roll(w) + x*RAO_pitch(w)
+    RAO_tip_heave(w) = RAO_heave(w) + y*RAO_roll(w) - x*RAO_pitch(w)
     RAO_tip_surge(w) = RAO_surge(w) + z*RAO_pitch(w) - y*RAO_yaw(w)
     RAO_tip_sway(w)  = RAO_sway(w)  - z*RAO_roll(w)  + x*RAO_yaw(w)
 
@@ -92,10 +92,10 @@ def crane_tip_raos(
     yaw_c = yaw_amp_rad * np.exp(1j * np.deg2rad(rao["yaw"]["phase"]))
 
     # Geometric transfer: CoG -> crane tip
-    # heave_tip = heave - y*roll + x*pitch
+    # heave_tip = heave + y*roll - x*pitch
     # surge_tip = surge + z*pitch - y*yaw
     # sway_tip  = sway  - z*roll  + x*yaw
-    heave_tip_c = heave_c - y * roll_c + x * pitch_c
+    heave_tip_c = heave_c + y * roll_c - x * pitch_c
     surge_tip_c = surge_c + z * pitch_c - y * yaw_c
     sway_tip_c = sway_c - z * roll_c + x * yaw_c
 
@@ -144,10 +144,7 @@ def crane_tip_significant_motion(
     float
         Significant single-amplitude motion [m].
     """
-    wp = 2 * np.pi / tp_s  # Peak frequency rad/s
-
-    # JONSWAP / PM spectrum
-    S = _jonswap_spectrum(frequencies, hs_m, wp, gamma if spectrum_type == "jonswap" else 1.0)
+    S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
 
     # Response spectrum
     m0 = _trapezoid(tip_rao_amplitude**2 * S, frequencies)
@@ -166,10 +163,20 @@ def crane_tip_significant_velocity(
 
     v_sig = 2 * sqrt(m2) where m2 = integral of w^2 * RAO^2 * S(w) dw.
     """
-    wp = 2 * np.pi / tp_s
-    S = _jonswap_spectrum(frequencies, hs_m, wp, gamma if spectrum_type == "jonswap" else 1.0)
+    S = _wave_spectrum(frequencies, hs_m, tp_s, spectrum_type, gamma)
     m2 = _trapezoid(frequencies**2 * tip_rao_amplitude**2 * S, frequencies)
     return 2.0 * np.sqrt(m2)
+
+
+def _wave_spectrum(
+    frequencies: np.ndarray, hs_m: float, tp_s: float, spectrum_type: str, gamma: float
+) -> np.ndarray:
+    name = spectrum_type.lower()
+    if name == "pm":
+        gamma = 1.0
+    elif name != "jonswap":
+        raise ValueError(f"Unknown spectrum type {spectrum_type!r}. Expected 'jonswap' or 'pm'.")
+    return _jonswap_spectrum(frequencies, hs_m, 2 * np.pi / tp_s, gamma)
 
 
 def _jonswap_spectrum(
