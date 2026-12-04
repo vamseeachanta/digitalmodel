@@ -102,6 +102,12 @@ def test_anode_spacing_accepts_decimal_equality(length, demand, output, min_pitc
     assert result.anode_spacing_m == min_pitch
 
 
+def test_anode_spacing_accepts_exact_decimal_maximum():
+    result = anode_spacing(500.1, 1.0, 1.0, min_spacing_m=100.0, max_spacing_m=100.02)
+    assert result.number_of_anodes == 5
+    assert result.anode_spacing_m == 100.02
+
+
 def test_anode_spacing_rejects_nan_minimum():
     with pytest.raises(ValueError, match="minimum spacing"):
         anode_spacing(1000.0, 1.0, 1.0, min_spacing_m=math.nan)
