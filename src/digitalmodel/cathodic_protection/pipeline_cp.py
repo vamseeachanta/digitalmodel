@@ -18,7 +18,6 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
-from fractions import Fraction
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -30,6 +29,7 @@ from digitalmodel.cathodic_protection.reference_electrodes import (
 )
 
 _MA_PER_A: float = 1000.0
+_SPACING_REL_TOL = 1e-12
 
 
 class PipelineEnvironment(str, Enum):
@@ -153,9 +153,12 @@ def pipeline_current_demand(
     )
 
 
-def _spacing_value(value: float) -> Fraction | float:
-    """Compare finite design inputs as exact decimals, preserving unbounded limits."""
-    return Fraction(str(value)) if math.isfinite(value) else value
+def _required_anodes(ratio: float) -> int:
+    """Round up, treating a ratio within roundoff of a whole count as equal."""
+    nearest = round(ratio)
+    if math.isclose(ratio, nearest, rel_tol=_SPACING_REL_TOL):
+        return nearest
+    return math.ceil(ratio)
 
 
 def anode_spacing(
@@ -191,8 +194,15 @@ def anode_spacing(
     Raises
     ------
     ValueError
-        If positive demand cannot be met within the specified spacing limits.
+        If the minimum spacing exceeds the maximum, or if positive demand
+        is specified for a nonpositive pipeline length
+        or cannot be met within the specified spacing limits.
     """
+    min_spacing_m = float(min_spacing_m)
+    max_spacing_m = float(max_spacing_m)
+    if min_spacing_m > max_spacing_m:
+        raise ValueError("min_spacing_m must be less than or equal to max_spacing_m")
+
     if current_demand_A <= 0:
         return AnodeSpacingResult(
             anode_spacing_m=max_spacing_m,
@@ -206,16 +216,21 @@ def anode_spacing(
         raise ValueError("Maximum spacing must be positive")
     if math.isnan(min_spacing_m):
         raise ValueError("The minimum spacing cannot be NaN")
+    if pipeline_length_m <= 0:
+        raise ValueError("Pipeline length must be positive")
 
-    current_count = math.ceil(
-        _spacing_value(current_demand_A) / _spacing_value(anode_current_output_A)
+    pipeline_length_m = float(pipeline_length_m)
+    current_demand_A = float(current_demand_A)
+    anode_current_output_A = float(anode_current_output_A)
+    n_anodes = max(
+        1,
+        _required_anodes(current_demand_A / anode_current_output_A),
+        _required_anodes(pipeline_length_m / max_spacing_m),
     )
-    n_anodes = max(1, current_count, math.floor(pipeline_length_m / max_spacing_m))
-    length = _spacing_value(pipeline_length_m)
-    if length > n_anodes * _spacing_value(max_spacing_m):
-        n_anodes += 1
     spacing = min(pipeline_length_m / n_anodes, max_spacing_m)
-    if length < n_anodes * _spacing_value(min_spacing_m):
+    if n_anodes >= 2 and spacing < min_spacing_m and not math.isclose(
+        spacing, min_spacing_m, rel_tol=_SPACING_REL_TOL
+    ):
         raise ValueError(
             f"{n_anodes} required anodes give {spacing:g} m pitch, "
             f"below the minimum spacing of {min_spacing_m:g} m"
