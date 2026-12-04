@@ -1331,7 +1331,7 @@ workflows:
       kind: files                       # results.json {meta,screening,input,beam,modes,citations} + cases.csv
   - id: mooring-design-mbl              # NEW basename `mooring_mbl` -- reserved `mooring` arm untouched
     basename: mooring_mbl
-    title: DNV-OS-E301 mooring MBL safety-factor check (calc-citation pilot #2685)
+    title: ABS dynamic mooring MBL safety-factor check (calc-citation pilot #2685)
     input: examples/workflows/mooring-design-mbl/input.yml
     outputs:
       - examples/workflows/mooring-design-mbl/results/input.yml      # save_cfg dump carrying cfg["mooring_mbl"]

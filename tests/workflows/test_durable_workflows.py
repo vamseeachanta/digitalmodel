@@ -1770,7 +1770,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert set(payload["meta"]["grades"]) == {"Grade A", "AH36"}
     elif workflow["id"] == "mooring-design-mbl":
         # workflow-API adoption row (workspace-hub#3285): NEW `mooring_mbl` basename
-        # (the reserved `mooring` arm is untouched). DNV-OS-E301 SF + citation sidecar.
+        # (the reserved `mooring` arm is untouched). ABS dynamic SF + citation sidecar.
         result = cfg["mooring_mbl"]
         assert result["condition"] == "intact"
         assert result["safety_factor"] == pytest.approx(1.67)
@@ -1781,8 +1781,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             )
         citations = result["citations"]
         assert len(citations) == 1
-        assert citations[0]["code_id"] == "DNV-OS-E301"
-        assert citations[0]["publisher"] == "DNV"
+        assert citations[0]["code_id"] == "ABS-POSITION-MOORING"
+        assert citations[0]["publisher"] == "ABS"
     elif workflow["id"] in FIELD_DEV_PRODUCTION_WORKFLOWS:
         assert_field_dev_production_workflow(workflow["id"], cfg)
     elif workflow["id"] == "viv-parametric-screening":
