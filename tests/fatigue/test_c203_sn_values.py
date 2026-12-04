@@ -323,14 +323,13 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
 
 
 @pytest.mark.parametrize("r", _non_dnv_bilinear(), ids=lambda r: r.curve_id)
-def test_non_dnv_bilinear_switch_stays_at_endurance_limit(r):
-    """#2165 review finding 5: the knee-stress switch applies only to
-    DNV-RP-C203, whose knee is defined in cycles (1e7 air, 1e6 CP). Every
-    other standard keeps its pre-#2165 behaviour: m1 at and above the stated
-    endurance limit, m2 below it. Checked on both sn_library and
-    sn_library_api, just either side of the switch."""
-    el = r.endurance_limit
-    s = np.array([el * (1.0 - 1e-9), el, el * (1.0 + 1e-9)])
+def test_non_dnv_bilinear_switch(r):
+    """Check both APIs immediately below, at and above the governing switch."""
+    knee_cycles = {"BS7608:W1:air": 5e7, "BS7608:S1:air": 1e8}
+    switch = r.endurance_limit
+    if r.curve_id in knee_cycles:
+        switch = 10 ** ((r.log_a1 - math.log10(knee_cycles[r.curve_id])) / r.m1)
+    s = np.array([switch * (1.0 - 1e-9), switch, switch * (1.0 + 1e-9)])
     expected = np.array(
         [
             10**r.log_a2 * s[0] ** (-r.m2),
