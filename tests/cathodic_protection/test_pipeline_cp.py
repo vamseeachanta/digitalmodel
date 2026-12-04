@@ -147,6 +147,12 @@ def test_anode_spacing_on_short_line_with_one_anode():
     assert result.current_per_anode_A == pytest.approx(0.1)
 
 
+@pytest.mark.parametrize("length", [0.0, -1.0])
+def test_anode_spacing_rejects_nonpositive_length(length):
+    with pytest.raises(ValueError, match="length must be positive"):
+        anode_spacing(length, 0.1, 0.5)
+
+
 @pytest.mark.parametrize("output", [0.0, -1.0])
 def test_anode_spacing_rejects_nonpositive_output_for_positive_demand(output):
     with pytest.raises(ValueError, match="output"):

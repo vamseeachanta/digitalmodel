@@ -191,7 +191,8 @@ def anode_spacing(
     Raises
     ------
     ValueError
-        If positive demand cannot be met within the specified spacing limits.
+        If positive demand is specified for a nonpositive pipeline length
+        or cannot be met within the specified spacing limits.
     """
     if current_demand_A <= 0:
         return AnodeSpacingResult(
@@ -206,6 +207,8 @@ def anode_spacing(
         raise ValueError("Maximum spacing must be positive")
     if math.isnan(min_spacing_m):
         raise ValueError("The minimum spacing cannot be NaN")
+    if pipeline_length_m <= 0:
+        raise ValueError("Pipeline length must be positive")
 
     current_count = math.ceil(
         _spacing_value(current_demand_A) / _spacing_value(anode_current_output_A)
