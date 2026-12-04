@@ -187,7 +187,13 @@ def test_parametric_fatigue_legacy_grid_golden():
     damage = _spectral_fatigue_annual_damage(
         {"Hs": 3.5, "Tp": 10.0}, gamma=3.3, stress_gain_MPa_per_m=18.0,
         sn_slope=3.0, sn_intercept=12.164)
-    assert damage == pytest.approx(0.0467936825806, rel=1e-9)
+    # SF4275: the former golden value encoded Hz moments and epsilon in Dirlik.
+    # Integrate 18**2 * omega**j * S_omega d(omega) on the unchanged legacy grid:
+    # (m0,m1,m2,m4)=(248.0625,183.0083663141948,147.429988716799,137.30375808666574).
+    # test_benasciutti_tovo.py:42-53, Eqs. (8),(9), give alpha2=0.7988478340731355
+    # and E[range**3]=89861.62879421869. Hence annual damage is
+    # sqrt(m4/m2)/(2*pi)*E[range**3]/10**12.164*(365.25*24*3600).
+    assert damage == pytest.approx(0.2985703525198934, rel=1e-9)
 
 
 def test_rao_spectral_fatigue_legacy_grid_golden():
@@ -199,7 +205,14 @@ def test_rao_spectral_fatigue_legacy_grid_golden():
         {"type": "jonswap", "Hs": 3.5, "Tp": 6.0, "gamma": 3.3}, "synthetic")
     damage = dirlik_damage(compute_spectral_moments(np.array(freq), np.array(psd)),
                            sn_slope=3.0, sn_intercept=12.164, duration=1.0)
-    assert damage.damage_per_year == pytest.approx(0.0222508383231, rel=1e-9)
+    # SF4275: preserve the RAO interpolation and grid, correct the moment/Dirlik basis.
+    # Integrating H(omega/(2*pi))**2 * omega**j * S_omega d(omega) gives
+    # (m0,m1,m2,m4)=(13.964139085537449,13.873019555794667,
+    #               14.009644724731682,15.019159133779167).
+    # test_benasciutti_tovo.py:42-53, Eqs. (8),(9), give alpha2=0.9673802791264104
+    # and E[range**3]=1496.5597454359308; multiply by sqrt(m4/m2)/(2*pi),
+    # divide by 10**12.164 and multiply by 365.25*24*3600 for annual damage.
+    assert damage.damage_per_year == pytest.approx(0.0053349137986636284, rel=1e-9)
 
 
 def test_catalog_legacy_grid_golden(monkeypatch):
