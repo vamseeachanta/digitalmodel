@@ -106,21 +106,28 @@ def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path):
     router(cfg)
     rows = _read_csv(tmp_path / "results" / "dynmoor_mooring_dynmoor_line_tables.csv")
 
-    # Fully suspended: vertical fairlead force less the line's submerged weight.
-    row = rows[-1]
-    h = float(row["horizontal_tension_kips"])
-    t = float(row["total_tension_kips"])
-    vertical = math.sqrt(t**2 - h**2) - 100 * 10 / 1000
-    assert float(row["vertical_anchor_pull_kips"]) == pytest.approx(vertical)
+    # Independent free-span equilibrium at the prescribed final row load.
+    length, depth, weight = 100.0, 80.0, 10.0
+    horizontal = 2_000.0
+    vertical = weight / 2 * (
+        depth * math.sqrt(1 + 4 * horizontal**2 / (weight**2 * (length**2 - depth**2)))
+        - length
+    )
+    assert float(rows[-1]["vertical_anchor_pull_kips"]) == pytest.approx(vertical / 1000)
 
-    # In contact: the grounded line carries tension along the frictionless bed.
-    row = rows[10]
+    # Independent touchdown geometry at prescribed row 11 horizontal load.
+    horizontal = 2_000 * (10 / 49)**2
     angle = math.radians(5)
-    grounded = 100 - float(row["suspended_length_ft"])
-    tangent = (float(row["horizontal_tension_kips"]) / math.cos(angle)
-               - grounded * 10 / 1000 * math.sin(angle))
+    rise = depth - length * math.sin(angle)
+    hanging = (rise * math.sin(angle) + math.sqrt(
+        rise**2 + 2 * rise * horizontal / weight * math.cos(angle)
+    )) / math.cos(angle)**2
+    grounded = length - hanging
+    tangent = horizontal / math.cos(angle) - grounded * weight * math.sin(angle)
     assert grounded > 0 and tangent > 0
-    assert float(row["vertical_anchor_pull_kips"]) == pytest.approx(tangent * math.sin(angle))
+    assert float(rows[10]["vertical_anchor_pull_kips"]) == pytest.approx(
+        tangent * math.sin(angle) / 1000
+    )
 
 
 def test_router_passing_ship(tmp_path):

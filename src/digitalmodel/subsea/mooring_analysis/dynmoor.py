@@ -295,7 +295,8 @@ class LineTable:
     All lists have ``N_TABLE`` entries; index 0 is the slack row. Units:
     lb and ft. For CATINB on a sloped bed, ``ha`` and ``p`` are resolved
     along the bed and normal to it, respectively. For FULCAT, negative
-    ``p`` denotes downward pull on the pile.
+    ``p`` denotes downward pull on the pile. ``vertical_anchor_pull_lb``
+    stores the global vertical projection used by lookups and exports.
     """
 
     h: list[float]  # HC: horizontal tension at fairlead, lb
@@ -306,6 +307,19 @@ class LineTable:
     p: list[float]  # VFA: vertical pull on anchor, lb
     model: str = ""  # catinb | fulcat | catnry
     total_length_ft: float = 0.0  # S1+S2+S3 (for suspended-length reports)
+    bottom_slope_deg: float = 0.0
+    vertical_anchor_pull_lb: list[float] = field(init=False)
+
+    def __post_init__(self):
+        """Resolve each anchor reaction into global vertical once per row."""
+        if self.model == "catinb":
+            angle = math.radians(self.bottom_slope_deg)
+            self.vertical_anchor_pull_lb = [
+                tangent * math.sin(angle) + normal * math.cos(angle)
+                for tangent, normal in zip(self.ha, self.p)
+            ]
+        else:
+            self.vertical_anchor_pull_lb = self.p.copy()
 
 
 # ---------------------------------------------------------------------------
@@ -420,7 +434,10 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
     z[0] = (s1 - za) / (1.0 - ss)
     u[0] = z[0] * cc
     t[0] = w * (za - z[0] * ss)
-    return LineTable(h, t, u, ha, z, p, model="catinb", total_length_ft=s1)
+    return LineTable(
+        h, t, u, ha, z, p, model="catinb", total_length_ft=s1,
+        bottom_slope_deg=lt.bottom_slope_deg,
+    )
 
 
 def _stretc(h, s1, w, z, ea, fact, cc):
@@ -708,7 +725,7 @@ def build_line_table(line_type: DynmoorLineType) -> LineTable:
 
 
 def _check_excursion(table: LineTable, distance_ft: float) -> None:
-    # Projecting the endpoint into coordinates and back can round up one ULP.
+    # Scalar lookups admit one arithmetic rounding step at the endpoint.
     if not 0.0 <= distance_ft <= math.nextafter(table.u[-1], math.inf):
         raise ValueError(
             f"excursion {distance_ft} ft outside the supported range [0, {table.u[-1]}] ft"
@@ -756,7 +773,7 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
 
 
 def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
-    """Subroutine ANPULL: (vertical anchor pull lb, grounded length ft)
+    """Subroutine ANPULL: (global vertical anchor pull lb, grounded length ft)
     at a given horizontal fairlead tension."""
     n = N_TABLE
     k = None
@@ -779,9 +796,9 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
         table.h[k - 2],
         table.h[k - 1],
         table.h[k],
-        table.p[k - 2],
-        table.p[k - 1],
-        table.p[k],
+        table.vertical_anchor_pull_lb[k - 2],
+        table.vertical_anchor_pull_lb[k - 1],
+        table.vertical_anchor_pull_lb[k],
     )
     s = _qintrp(
         f,
@@ -796,12 +813,12 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
 
 
 def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
-    """Subroutine QINTER: (grounded length ft, vertical anchor pull kips)
+    """Subroutine QINTER: (grounded length ft, global vertical anchor pull kips)
     at a fairlead-anchor horizontal distance. Uses the same excursion
     range and slack row as interp_table."""
     _check_excursion(table, distance_ft)
     if distance_ft <= table.u[0]:
-        return table.z[0], table.p[0] / 1000.0
+        return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0
     n = N_TABLE
     idx = None
     for i in range(1, n):
@@ -809,7 +826,7 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
             idx = i
             break
     if idx is None:
-        return table.z[-1], table.p[-1] / 1000.0
+        return table.z[-1], table.vertical_anchor_pull_lb[-1] / 1000.0
     i1 = idx + 1
     if i1 == 2:
         idx = 2
@@ -829,7 +846,8 @@ def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
         / ((table.u[idx] - table.u[idx - 2]) * (table.u[idx] - table.u[idx - 1]))
     )
     xlb = a1 * table.z[idx - 2] + a2 * table.z[idx - 1] + a3 * table.z[idx]
-    va = (a1 * table.p[idx - 2] + a2 * table.p[idx - 1] + a3 * table.p[idx]) / 1000.0
+    vertical = table.vertical_anchor_pull_lb
+    va = (a1 * vertical[idx - 2] + a2 * vertical[idx - 1] + a3 * vertical[idx]) / 1000.0
     return xlb, va
 
 
@@ -954,9 +972,20 @@ def restoring_force(
         yc = sway_ft + line.fairlead_x_ft * s + line.fairlead_y_ft * c
         xan, yan = anchors[i]
         hd = math.sqrt((xan - xc) ** 2 + (yan - yc) ** 2)
-        hff, tnn = interp_table(tables[line.line_type - 1], hd)
+        table = tables[line.line_type - 1]
+        # Coordinate placement, subtraction and norm evaluation each round.
+        # Bound their absolute error using the actual coordinate precision;
+        # a tolerance based only on the span misses translated endpoints.
+        if math.isfinite(hd) and hd > table.u[-1]:
+            roundoff = sum(math.ulp(v) for v in (xan, yan, xc, yc))
+            roundoff += 2 * math.ulp(hd) + math.ulp(table.u[-1])
+            if hd - table.u[-1] <= roundoff:
+                hd = table.u[-1]
+        hff, tnn = interp_table(table, hd)
         hf.append(hff)
         tt.append(tnn)
+        if hd == 0.0:
+            continue  # No horizontal direction; retain total tension for ranking.
         fx = (xan - xc) * hff / hd
         fy = (yan - yc) * hff / hd
         cmz = fy * (line.fairlead_x_ft * c - line.fairlead_y_ft * s) - fx * (

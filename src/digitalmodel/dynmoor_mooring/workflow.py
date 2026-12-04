@@ -121,12 +121,8 @@ def router(cfg: dict) -> dict:
     anchors = [(sol.anchor_x_ft, sol.anchor_y_ft) for sol in solutions]
 
     table_rows = []
-    for type_no, (lt, table) in enumerate(zip(line_types, tables), start=1):
-        bed_angle = math.radians(lt.bottom_slope_deg) if table.model == "catinb" else 0.0
+    for type_no, table in enumerate(tables, start=1):
         for row in range(len(table.h)):
-            vertical_pull = table.p[row]
-            if bed_angle:
-                vertical_pull = table.ha[row] * math.sin(bed_angle) + table.p[row] * math.cos(bed_angle)
             table_rows.append(
                 {
                     "line_type": type_no,
@@ -136,7 +132,7 @@ def router(cfg: dict) -> dict:
                     "horizontal_tension_kips": table.h[row] / 1000.0,
                     "total_tension_kips": table.t[row] / 1000.0,
                     "suspended_length_ft": table.total_length_ft - table.z[row],
-                    "vertical_anchor_pull_kips": vertical_pull / 1000.0,
+                    "vertical_anchor_pull_kips": table.vertical_anchor_pull_lb[row] / 1000.0,
                 }
             )
 
