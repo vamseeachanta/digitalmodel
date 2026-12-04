@@ -81,7 +81,12 @@ def test_dispersion_refuses_exhausted_iteration_budget(iterations):
         solve_dispersion(np.array([math.sqrt(G / 10.0)]), 10.0, max_iter=iterations)
 
 
-def test_velocity_transfer_hand_hyperbolic_ratio():
+@pytest.mark.parametrize(
+    "depth,elevation",
+    [(10.0, 5.0), (np.uint16(10), np.uint16(5))],
+    ids=["float-geometry", "unsigned-geometry"],
+)
+def test_velocity_transfer_hand_hyperbolic_ratio(depth, elevation):
     """Synthetic omega=2,k=.1,h=10,z'=5: G=2*cosh(.5)/sinh(1).
 
     exp(.5)=1.6487212707; exp(-.5)=.6065306597 -> cosh(.5)=1.1276259652.
@@ -89,7 +94,7 @@ def test_velocity_transfer_hand_hyperbolic_ratio():
     G=1.9190347513 /s. Absolute 1e-10 covers the displayed hand rounding.
     Source: Coastal Dynamics (2021), Appendix A, Table A.2 horizontal velocity.
     """
-    actual = velocity_transfer(np.array([2.0]), np.array([0.1]), 10.0, 5.0)
+    actual = velocity_transfer(np.array([2.0]), np.array([0.1]), depth, elevation)
     assert actual[0] == pytest.approx(1.9190347513, abs=1e-10)
 
 
@@ -106,7 +111,8 @@ def test_velocity_transfer_preserves_depth_attenuation(depth, elevation, ratio):
     # k = 1/m. At 1000 m the deep-water ratio differs from exp(-1)
     # by a relative correction of order exp(-1998), below float precision.
     omega = math.sqrt(G)
-    actual = velocity_transfer(np.array([omega]), np.array([1.0]), depth, elevation)
+    with np.errstate(under="raise"):
+        actual = velocity_transfer(np.array([omega]), np.array([1.0]), depth, elevation)
     assert actual[0] == pytest.approx(omega * ratio, rel=1e-12, abs=0.0)
 
 

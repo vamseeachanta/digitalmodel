@@ -232,7 +232,10 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     # Scale cosh(kz) and sinh(kh) by 2*exp(-kh) before taking their ratio.
     # expm1 retains the denominator's precision in shallow water.
     k = np.asarray(k, dtype=float)
-    with np.errstate(divide="ignore", invalid="ignore"):
+    depth = float(depth)
+    z_pipe = float(z_pipe)
+    # Negligible decaying terms may round to zero even when G is representable.
+    with np.errstate(divide="ignore", invalid="ignore", under="ignore"):
         numerator = np.exp(k * (z_pipe - depth)) + np.exp(-k * (z_pipe + depth))
         denominator = -np.expm1(-2.0 * k * depth)
         G = omega * numerator / denominator
