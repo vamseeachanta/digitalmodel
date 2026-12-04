@@ -230,7 +230,8 @@ class AIWindFarmDesigner:
         """Comprehensive wake effect analysis using Jensen wake model"""
         
         # Simplified wake analysis for demonstration
-        total_gross_aep = len(turbines) * 5.0 * 8760 * 0.45  # MW * hours/year * capacity factor
+        hours_per_year = 8760
+        total_gross_aep = len(turbines) * 5.0 * hours_per_year * 0.45  # MWh/year
         
         # Calculate wake losses based on layout
         wake_losses = 0.0
@@ -253,9 +254,9 @@ class AIWindFarmDesigner:
             'wake_loss_percent': average_wake_loss * 100,
             'net_aep_gwh': net_aep / 1000,
             'capacity_factor_net': 0.45 * (1 - average_wake_loss),
-            'power_density': (net_aep / 1000) / (
+            'power_density': (net_aep / hours_per_year) / (
                 params['site_dimensions']['length'] * params['site_dimensions']['width'] / 1e6
-            )  # GWh/year per km²
+            )  # Mean net MW/km²
         }
     
     def _find_upstream_turbines(self, target_turbine: WindTurbine, all_turbines: List[WindTurbine], wind_direction: float) -> List[WindTurbine]:
@@ -266,15 +267,13 @@ class AIWindFarmDesigner:
             if turbine.id == target_turbine.id:
                 continue
                 
-            # Calculate relative position
-            dx = target_turbine.x - turbine.x
-            dy = target_turbine.y - turbine.y
-            
-            # Check if turbine is upstream (simple geometric check)
-            angle_to_turbine = math.atan2(dy, dx) * 180 / math.pi
-            angle_diff = abs(angle_to_turbine - wind_direction)
-            
-            if angle_diff < 30 and math.sqrt(dx**2 + dy**2) < 1000:  # Within 30° and 1km
+            # Both bearings point toward the source, clockwise from north.
+            east = turbine.x - target_turbine.x
+            north = turbine.y - target_turbine.y
+            source_bearing = math.degrees(math.atan2(east, north))
+            angle_diff = (source_bearing - wind_direction + 180) % 360 - 180
+
+            if abs(angle_diff) < 30 and 0 < math.hypot(east, north) < 1000:
                 upstream.append(turbine)
         
         return upstream
