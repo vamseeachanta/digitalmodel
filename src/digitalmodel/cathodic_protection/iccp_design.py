@@ -356,9 +356,8 @@ class RectifierSizingResult(BaseModel):
         default=1,
         ge=1,
         description=(
-            "Number of largest-standard units needed: ceil(required / largest) "
-            "for whichever of voltage or current exceeds the range (the larger "
-            "of the two if both do), 1 otherwise"
+            "Total compatible units: units in series per string for voltage "
+            "times parallel strings for current"
         ),
     )
 
@@ -374,8 +373,7 @@ def rectifier_sizing(
     Then applies safety factor and rounds up to standard ratings. If the
     required voltage or current exceeds the largest standard rating the
     result is flagged (``exceeds_standard_range``) with ``units_required``
-    set to the number of largest-standard units, instead of silently
-    capping at the largest size (issue #2209).
+    calculated assuming the selected units support series and parallel operation.
 
     Parameters
     ----------
@@ -413,10 +411,9 @@ def rectifier_sizing(
         standard_currents[-1],
     )
 
-    # Never cap silently: report how many largest-standard units are needed.
-    voltage_units = math.ceil(v_dc / standard_voltages[-1])
-    current_units = math.ceil(input_params.total_current_A / standard_currents[-1])
-    units_required = max(1, voltage_units, current_units)
+    units_per_string = max(1, math.ceil(v_dc / rec_voltage))
+    parallel_strings = max(1, math.ceil(input_params.total_current_A / rec_current))
+    units_required = units_per_string * parallel_strings
     exceeds = units_required > 1
 
     return RectifierSizingResult(
@@ -872,6 +869,11 @@ def cable_sizing(
     -------
     dict[str, float]
         Cable sizing results including area, resistance, and voltage drop.
+
+    Raises
+    ------
+    ValueError
+        If no listed cable size meets the allowable voltage drop.
     """
     # Temperature correction for copper
     rho = COPPER_RESISTIVITY * (1.0 + 0.00393 * (temperature_c - 20.0))
@@ -883,8 +885,13 @@ def cable_sizing(
     standard_sizes = [2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0]
     selected_size = next(
         (s for s in standard_sizes if s >= min_area_mm2),
-        standard_sizes[-1],
+        None,
     )
+    if selected_size is None:
+        raise ValueError(
+            f"No listed cable size meets the {max_voltage_drop_V:g} V drop limit "
+            f"(required {min_area_mm2:g} mm², largest {standard_sizes[-1]:g} mm²)"
+        )
 
     actual_resistance = rho * 2.0 * cable_length_m / selected_size
     actual_voltage_drop = current_A * actual_resistance

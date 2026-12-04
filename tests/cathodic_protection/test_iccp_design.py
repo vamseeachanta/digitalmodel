@@ -66,9 +66,8 @@ def test_rectifier_sizing_higher_current():
 def test_rectifier_sizing_flags_exceeding_standard_range():
     """300 A into a 5 ohm bed: V = (300*(5+1+0) + 2) * 1.25 = 2252.5 V.
 
-    Largest standard unit is 120 V / 200 A, so the voltage needs
-    ceil(2252.5 / 120) = 19 units (current alone would need 2). The old
-    code silently reported 120 V / 200 A (issue #2209).
+    Each 200 A string needs 19 units in series to reach 2252.5 V.
+    Two parallel strings are required to supply 300 A.
     """
     input_params = RectifierSizingInput(
         total_current_A=300.0,
@@ -82,11 +81,38 @@ def test_rectifier_sizing_flags_exceeding_standard_range():
 
     assert result.dc_voltage_V == pytest.approx(2252.5, rel=1e-6)
     assert result.exceeds_standard_range is True
-    assert result.units_required >= 19
-    assert result.units_required == 19
+    assert result.units_required == 38
     # Per-unit ratings stay at the largest standard size.
     assert result.recommended_rating_V == 120.0
     assert result.recommended_rating_A == 200.0
+
+
+@pytest.mark.parametrize(
+    "current_A, resistance_ohm, voltage_V, units",
+    [
+        (200, 0.48, 120, 1),
+        (200, 0.96, 240, 2),
+        (400, 0.24, 120, 2),
+        (400, 0.48, 240, 4),
+    ],
+)
+def test_rectifier_at_multiples_of_unit_ratings(
+    current_A, resistance_ohm, voltage_V, units,
+):
+    inputs = RectifierSizingInput(
+        total_current_A=current_A,
+        ground_bed_resistance_ohm=resistance_ohm,
+        structure_coating_resistance_ohm=0,
+        back_emf_V=0,
+        safety_factor=1.25,
+    )
+    result = rectifier_sizing(inputs)
+    assert result.dc_voltage_V == voltage_V
+    assert result.units_required == units
+    assert result.exceeds_standard_range == (units > 1)
+    assert result.power_W == voltage_V * current_A
+    unit_power_W = result.recommended_rating_V * result.recommended_rating_A
+    assert result.units_required * unit_power_W >= result.power_W
 
 
 # ---- Anode ground-bed resistance (issue #2247) --------------------------------
@@ -404,6 +430,18 @@ def test_cable_sizing_standard():
     assert result["voltage_drop_V"] <= 2.0
     # For 10 A, 500 m: min area = 0.0175 * 10 * 1000 / 2 = 87.5 mm²
     assert result["selected_area_mm2"] >= 87.5
+
+
+def test_cable_sizing_at_largest_listed_size():
+    result = cable_sizing(current_A=60, cable_length_m=100, max_voltage_drop_V=1.75)
+    assert result["selected_area_mm2"] == 120
+    assert result["voltage_drop_V"] == 1.75
+
+
+def test_cable_sizing_rejects_drop_beyond_largest_listed_size():
+    # At 20 C and 2 V allowable drop, the round trip needs 175 mm².
+    with pytest.raises(ValueError, match="No listed cable size"):
+        cable_sizing(current_A=100, cable_length_m=100, max_voltage_drop_V=2)
 
 
 def test_cable_sizing_temperature_correction():
