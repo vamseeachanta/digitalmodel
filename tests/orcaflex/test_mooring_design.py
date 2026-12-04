@@ -113,6 +113,15 @@ class TestMooringLineDesign:
 class TestSpreadMooring:
     """Tests for spread mooring layout."""
 
+    def test_unknown_material_prevents_layout(self):
+        design = MooringLineDesign(
+            water_depth=100.0,
+            segments=[MooringLineSegment(material_key="unknown", length=1000.0)],
+        )
+        config = SpreadMooringConfig(line_design=design)
+        with pytest.raises(ValueError, match="Material 'unknown' not found"):
+            config.generate_layout()
+
     def test_layout_line_count(self):
         """Layout should generate correct number of lines."""
         config = SpreadMooringConfig(num_lines=12, num_groups=4)
@@ -137,6 +146,20 @@ class TestSpreadMooring:
 
 class TestTurretMooring:
     """Tests for turret mooring layout."""
+
+    @pytest.mark.parametrize("length, radius", [(100.0, 0.0), (125.0, 75.0)])
+    def test_taut_anchor_radius(self, length, radius):
+        config = TurretMooringConfig(water_depth=100.0, line_length=length)
+        layout = config.generate_layout()
+        for line in layout:
+            assert line["anchor_radius"] == radius
+            distance = math.hypot(line["anchor_x"], line["anchor_y"])
+            assert distance == pytest.approx(radius, abs=0.1)
+
+    def test_line_shorter_than_depth_prevents_layout(self):
+        config = TurretMooringConfig(water_depth=100.0, line_length=99.0)
+        with pytest.raises(ValueError, match="line length.*water depth"):
+            config.generate_layout()
 
     def test_turret_layout_count(self):
         """Turret layout should have correct number of lines."""
