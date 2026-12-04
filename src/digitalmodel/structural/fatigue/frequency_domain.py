@@ -200,8 +200,16 @@ def _equivalent_range(curve, rate, damage):
     stress = curve.get_stress_range(life)
     if isinstance(curve, BilinearSNCurve) or (
             isinstance(curve, PowerLawSNCurve) and curve.m2 is not None):
-        # Discontinuous branches can leave a gap in attainable lives.
-        return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
+        if isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12):
+            return stress, True
+        # At an overlapping bilinear knee the other branch may attain the target.
+        if isinstance(curve, BilinearSNCurve):
+            if life <= curve.transition_cycles:
+                stress = (curve.A2 / life) ** (1 / curve.m2)
+            else:
+                stress = (curve.A1 / life) ** (1 / curve.m1)
+            return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
+        return stress, False
     if isinstance(curve, PowerLawSNCurve):
         if damage < rate / curve.cutoff_cycles:
             return stress, False

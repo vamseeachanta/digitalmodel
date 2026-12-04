@@ -253,3 +253,13 @@ def test_bilinear_gap_has_no_equivalent_range():
     result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 0.04, 0], curve)
     assert 1 < result.expected_cycles_per_second / result.damage_rate < 32
     assert math.isnan(result.equivalent_stress)
+
+
+def test_bilinear_overlap_has_attainable_equivalent_range():
+    curve = BilinearSNCurve("synthetic", A1=1, m1=3, A2=1/32, m2=5, transition_cycles=1)
+    result = TovoBenasciuttiMethod().calculate_damage_rate([0, 1, 2], [0, 0.0625, 0], curve)
+    target = result.expected_cycles_per_second / result.damage_rate
+    assert target == 1
+    assert result.parameters["equivalent_stress_attainable"] is True
+    assert result.equivalent_stress == 0.5
+    assert curve.get_allowable_cycles(result.equivalent_stress) == target
