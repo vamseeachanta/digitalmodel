@@ -43,7 +43,7 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 # ---------------------------------------------------------------------------
 
 class SpectralMoments(BaseModel):
-    """Spectral moments of a stress PSD.
+    """Angular-frequency moments of a stress PSD, m_n = integral omega**n S_f df.
 
     Attributes
     ----------
@@ -131,16 +131,19 @@ def compute_spectral_moments(
     Returns
     -------
     SpectralMoments
+        Angular-frequency moments: m_n = integral (2*pi*f)**n S_f df.
+        The density and integration axis remain per Hz and Hz, respectively.
     """
     f = np.asarray(frequency, dtype=float)
     S = np.asarray(psd, dtype=float)
     if len(f) != len(S):
         raise ValueError("frequency and psd must have equal length")
 
+    omega = 2.0 * math.pi * f
     m0 = float(_trapezoid(S, f))
-    m1 = float(_trapezoid(S * f, f))
-    m2 = float(_trapezoid(S * f ** 2, f))
-    m4 = float(_trapezoid(S * f ** 4, f))
+    m1 = float(_trapezoid(S * omega, f))
+    m2 = float(_trapezoid(S * omega ** 2, f))
+    m4 = float(_trapezoid(S * omega ** 4, f))
 
     return SpectralMoments(m0=m0, m1=m1, m2=m2, m4=m4)
 
@@ -187,8 +190,8 @@ def narrow_band_damage(
 
     damage_rate = nu0 * E_Sm / A
 
-    # Equivalent stress range
-    s_eq = (E_Sm) ** (1.0 / m) if E_Sm > 0 else 0.0
+    # N(range)=A/range**m: match unrounded damage at the reported peak rate.
+    s_eq = (A * damage_rate / moments.nu_p) ** (1.0 / m) if damage_rate > 0 else 0.0
 
     return SpectralFatigueResult(
         damage_rate=damage_rate,
@@ -242,7 +245,9 @@ def wirsching_light_damage(
     lam = a_m + (1.0 - a_m) * (1.0 - eps) ** b_m
 
     damage_rate = nb.damage_rate * lam
-    s_eq = nb.equivalent_stress_range * lam ** (1.0 / m) if lam > 0 else 0.0
+    # Apply the same peak-rate definition without scaling a rounded NB range.
+    A = 10.0 ** sn_intercept
+    s_eq = (A * damage_rate / moments.nu_p) ** (1.0 / m) if damage_rate > 0 else 0.0
 
     return SpectralFatigueResult(
         damage_rate=damage_rate,
@@ -290,20 +295,7 @@ def dirlik_damage(
 
     xm = m1 / m0 * math.sqrt(m2 / m4)
     eps = moments.bandwidth_parameter
-
-    # Dirlik parameters
-    D1 = 2.0 * (xm - eps ** 2) / (1.0 + eps ** 2)
-    R = (eps - xm - D1 ** 2) / max(1.0 - eps - D1 + D1 ** 2, 1e-12)
-    D2 = (1.0 - eps - D1 + D1 ** 2) / max(1.0 - R, 1e-12)
-    D3 = 1.0 - D1 - D2
-    Q = 1.25 * (eps - D3 - D2 * R) / max(D1, 1e-12)
-
-    # Ensure physical parameters
-    D1 = max(D1, 0.0)
-    D2 = max(D2, 0.0)
-    D3 = max(D3, 0.0)
-    Q = max(Q, 1e-12)
-    R = max(R, 1e-12)
+    alpha2 = moments.irregularity_factor
 
     sqrt_m0 = math.sqrt(m0)
 
@@ -312,8 +304,25 @@ def dirlik_damage(
     gamma_m = special.gamma(1.0 + m_sn)
     gamma_m2 = special.gamma(1.0 + m_sn / 2.0)
 
-    E_Zm = (D1 * Q ** m_sn * gamma_m
-            + (math.sqrt(2.0)) ** m_sn * gamma_m2 * (D2 * abs(R) ** m_sn + D3))
+    # A spectral line has alpha2=xm=1. Eq. (8) is singular there, while
+    # Eq. (9) tends to the Rayleigh moment used by narrow_band_damage.
+    # gamma_4 (also used by BT2 below) covers arithmetic roundoff at unity.
+    unit_roundoff = math.ulp(1.0) / 2.0
+    roundoff = 4.0 * unit_roundoff / (1.0 - 4.0 * unit_roundoff)
+    if abs(alpha2 - 1.0) <= roundoff and abs(xm - 1.0) <= roundoff:
+        E_Zm = math.sqrt(2.0) ** m_sn * gamma_m2
+    else:
+        # Metals (2021), Eqs. (8), (9), transcribed with independent anchors
+        # in tests/fatigue/test_benasciutti_tovo.py:32-53. Use alpha2, not eps.
+        D1 = 2.0 * (xm - alpha2 ** 2) / (1.0 + alpha2 ** 2)
+        R = (alpha2 - xm - D1 ** 2) / (1.0 - alpha2 - D1 + D1 ** 2)
+        D2 = (1.0 - alpha2 - D1 + D1 ** 2) / (1.0 - R)
+        D3 = 1.0 - D1 - D2
+        # Substitute D3 and D2*(1-R): the numerator is D1**2.
+        # Q=1.25*D1 also covers a zero exponential weight without 0/0.
+        Q = 1.25 * D1
+        E_Zm = (D1 * Q ** m_sn * gamma_m
+                + math.sqrt(2.0) ** m_sn * gamma_m2 * (D2 * abs(R) ** m_sn + D3))
 
     E_Sm = E_Zm * (2.0 * sqrt_m0) ** m_sn
 
