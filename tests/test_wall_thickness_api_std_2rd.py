@@ -77,7 +77,17 @@ def test_collapse_utilisation_reasonable(strategy, geometry, material, loads, fa
     assert details["f_c"] == 0.60
 
 
-@pytest.mark.parametrize("internal, external", [(60e6, 0.0), (0.0, 60e6)])
+def test_combined_external_pressure_with_tension(strategy, factors):
+    geometry = PipeGeometry(outer_diameter=0.5, wall_thickness=0.020)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    loads = DesignLoads(external_pressure=12e6, effective_tension=8.82e6)
+    results = strategy.run_checks(geometry, material, loads, factors)
+
+    assert results["collapse"][0] < 1.0
+    assert results["combined"][0] == pytest.approx(1.085, abs=0.0005)
+
+
+@pytest.mark.parametrize("internal, external", [(60e6, 0.0), (0.0, 60e6), (0.0, 25e6)])
 def test_combined_pressure_alone_exceeds_domain(strategy, factors, internal, external):
     geometry = PipeGeometry(outer_diameter=0.5, wall_thickness=0.020)
     material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
