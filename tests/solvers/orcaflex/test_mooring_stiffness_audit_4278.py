@@ -339,6 +339,13 @@ def test_force_precision_from_legacy_frame_attrs(line_stiffness):
     assert result["summary"]["K_xx_total"] == pytest.approx(100 * (1.4142 / 5) ** 2)
 
 
+def test_conflicting_rounding_bounds_name_precision_field(line_stiffness):
+    frame = pd.DataFrame([line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)])
+    frame.attrs["force_rounding_decimals"] = 3
+    with pytest.raises(ValueError, match="force_rounding_decimals"):
+        line_stiffness(frame)
+
+
 def test_rounded_horizontal_force_requires_vertical_component(line_stiffness):
     frame = pd.DataFrame([line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)])
     result = line_stiffness(frame)
@@ -353,6 +360,41 @@ def test_rounded_horizontal_force_cannot_fit_tension(line_stiffness):
     assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
     for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
         assert pd.isna(result["summary"][f"K_{term}_total"])
+
+
+def test_float32_resolved_vertical_component(line_stiffness):
+    fx = np.float32(0.9999993)
+    frame = pd.DataFrame([line(fx, np.float32(0), np.float32(1))])
+    result = line_stiffness(frame)
+    k_zz = 100 * (1 - float(fx)**2)
+    assert result["summary"]["K_zz_total"] == pytest.approx(k_zz)
+    assert result["summary"]["T_heave"] == pytest.approx(2 * np.pi * np.sqrt(10000 / k_zz))
+    assert pd.isna(result["stiffness_df"].at[0, "Fz"])
+
+
+@pytest.mark.parametrize(("fx", "fy"), [(1.0001, 0.0), (0.0, -1.0001)])
+def test_rounded_component_exceeds_tension_by_one_unit(line_stiffness, fx, fy):
+    frame = pd.DataFrame([line(fx, fy, 1.0, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert pd.isna(result["stiffness_df"].at[0, "Fz"])
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
+
+
+def test_unsigned_inconsistent_projection_has_unknown_heave(line_stiffness):
+    frame = pd.DataFrame([line(np.uint16(6), np.uint16(0), np.uint16(5))])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert pd.isna(result["summary"]["K_zz_total"])
+    assert pd.isna(result["summary"]["T_heave"])
+
+
+@pytest.mark.parametrize("dtype", [np.int16, np.uint16])
+def test_integer_squares_preserve_valid_heave(line_stiffness, dtype):
+    frame = pd.DataFrame([line(dtype(300), dtype(0), dtype(500))])
+    result = line_stiffness(frame)
+    assert result["summary"]["K_zz_total"] == pytest.approx(64)
 
 
 @pytest.mark.parametrize("length", [0.0, -1.0])
