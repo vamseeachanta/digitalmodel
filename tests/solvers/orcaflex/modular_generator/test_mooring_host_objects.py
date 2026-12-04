@@ -79,11 +79,25 @@ def test_mooring_without_host_still_fails_post_validation(example, tmp_path):
         _generate(data, tmp_path / "out")
 
 
-def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
+@pytest.mark.parametrize("pretensioned", [True, False])
+def test_mooring_cannot_attach_to_a_line_type(example, tmp_path, pretensioned):
     for leg in example["mooring"]["lines"]:
         leg["fairlead"]["vessel"] = "chain_76mm_R4"
-    with pytest.raises(ValueError, match="chain_76mm_R4"):
-        _generate(example, tmp_path / "out")
+        if not pretensioned:
+            leg.pop("pretension")
+    output = tmp_path / "out"
+    with pytest.raises(ModelValidationError) as error:
+        _generate(example, output)
+    findings = [finding for finding in error.value.findings if finding.level == "error"]
+    assert {finding.object_name for finding in findings} == {
+        ("Winch_" if pretensioned else "") + leg["name"]
+        for leg in example["mooring"]["lines"]
+    }
+    assert len(findings) == 4
+    assert all("chain_76mm_R4" in finding.message for finding in findings)
+    if not pretensioned:
+        assert all("End B" in finding.message for finding in findings)
+    assert not output.exists()
 
 
 TEMPLATES = REPO / "docs/domains/orcaflex/library/templates"
@@ -168,6 +182,39 @@ def test_winch_rows_follow_general_property_stage_override(example, tmp_path):
     for winch in objects["Winches"]:
         # One statics row plus one row per stage in the effective StageDuration.
         assert winch["StageMode, StageValue"] == [["Specified tension", 500]] * 4
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize("initial_override", [False, True])
+def test_repeat_winch_rows_follow_current_host_stages(
+    example, tmp_path, method, initial_override
+):
+    example["simulation"] = {"stages": [5, 10]}
+    host_data = example["generic"]
+    host_data["general_properties"] = (
+        {"StageDuration": [5, 10]} if initial_override else {}
+    )
+    spec = ProjectInputSpec(**example)
+    generator = ModularModelGenerator.from_spec(spec)
+    host_stages = spec.generic.general_properties
+    for run, stages in (("first", [5, 10]), ("second", [5, 10, 15]), ("third", [20])):
+        if run != "first":
+            host_stages["StageDuration"] = list(stages)
+        output = tmp_path / run
+        getattr(generator, method)(output)
+        fresh = ModularModelGenerator.from_spec(spec)
+        fresh_output = tmp_path / (run + "_fresh")
+        getattr(fresh, method)(fresh_output)
+        include = "includes/20_generic_objects.yml"
+        objects = yaml.safe_load((output / include).read_text(encoding="utf-8"))
+        fresh_objects = yaml.safe_load((fresh_output / include).read_text(encoding="utf-8"))
+        if run != "first" or initial_override:
+            assert objects["General"]["StageDuration"] == stages
+        assert objects == fresh_objects
+        for winch in objects["Winches"]:
+            assert winch["StageMode, StageValue"] == [
+                ["Specified tension", 500]
+            ] * (len(stages) + 1)
 
 
 @pytest.mark.parametrize(

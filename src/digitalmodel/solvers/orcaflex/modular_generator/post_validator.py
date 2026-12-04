@@ -343,11 +343,11 @@ class PostGenerationValidator:
         files: dict[str, Any],
         defined: dict[str, dict[str, str]],
     ) -> list[ValidationWarning]:
-        """Check that Line connections reference existing Vessels.
+        """Check that line endpoints reference connectable instances.
 
-        Inspects scalar and tabular End A / End B connections and checks
-        that any vessel-like connection target exists in the Vessels or
-        6DBuoys sections (or is a built-in keyword).
+        Scalar and tabular End A / End B connections may reference vessels,
+        buoys, constraints, turbines or lines, or use built-in keywords.
+        Type definitions and other non-connectable objects are excluded.
 
         Args:
             files: Loaded YAML files.
@@ -357,12 +357,11 @@ class PostGenerationValidator:
             List of validation warnings for missing vessel references.
         """
         warnings: list[ValidationWarning] = []
-        # All valid connection targets: any named object from any section.
-        # OrcaFlex Lines can connect to Vessels, Buoys, Constraints,
-        # Shapes, Links, FlexJoints, other Lines, etc.
-        valid_targets: set[str] = set()
-        for section_names in defined.values():
-            valid_targets.update(_object_name_key(n) for n in section_names)
+        valid_targets = {
+            _object_name_key(name)
+            for section in ("Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines", "Lines")
+            for name in defined.get(section, {})
+        }
 
         for file_name, data in files.items():
             lines = data.get("Lines")
@@ -394,10 +393,27 @@ class PostGenerationValidator:
                                     "End A" if row_idx == 0 else "End B", row[0]
                                 ))
                 for end_label, target in connections:
-                    if not target:
+                    if target is None:
                         continue
                     # Numeric targets are OrcaFlex arc-length or node references.
                     if isinstance(target, (int, float)):
+                        continue
+                    if not isinstance(target, str):
+                        warnings.append(
+                            ValidationWarning(
+                                level="error",
+                                category="reference",
+                                message=(
+                                    f"Line '{line_name}' {end_label} has invalid "
+                                    f"connection type '{type(target).__name__}'; "
+                                    f"expected a name or numeric reference"
+                                ),
+                                file=file_name,
+                                object_name=line_name,
+                            )
+                        )
+                        continue
+                    if not target:
                         continue
                     if (
                         target not in _BUILTIN_CONNECTIONS

@@ -185,8 +185,8 @@ class ModularModelGenerator:
             # The generic General override is emitted after simulation.stages,
             # so its StageDuration is the effective stage list.
             stages = self.spec.simulation.stages
-            if self.spec.generic is not None:
-                stages = self.spec.generic.general_properties.get("StageDuration") or stages
+            if self._host_generic is not None:
+                stages = self._host_generic.general_properties.get("StageDuration") or stages
             mooring_result = MooringRouter().route(
                 self.spec.mooring, stage_count=len(stages)
             )

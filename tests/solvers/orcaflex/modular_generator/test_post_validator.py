@@ -424,16 +424,46 @@ class TestConnectionTargets:
         )]
 
     @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
-    @pytest.mark.parametrize("section", ["Vessels", "6DBuoys", "3DBuoys", "Constraints"])
+    @pytest.mark.parametrize("section", ["Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines", "Lines"])
     def test_scalar_line_connection_resolves_named_target(self, validator, key, section):
+        objects = {section: [{"Name": "Host"}]}
+        objects.setdefault("Lines", []).append({"Name": "Leg1", key: "host"})
+        assert validator.validate_data({"objects.yml": objects}) == []
+
+    @pytest.mark.parametrize(("key", "end"), [("EndAConnection", "End A"), ("EndBConnection", "End B")])
+    @pytest.mark.parametrize("section", [
+        "LineTypes", "VesselTypes", "ClumpTypes", "WingTypes", "StiffenerTypes",
+        "SupportTypes", "MorisonElementTypes", "FlexJointTypes", "DragChainTypes",
+        "Shapes", "Winches", "Links",
+    ])
+    def test_scalar_line_connection_rejects_nonconnectable_target(self, validator, key, end, section):
         files = {"objects.yml": {
-            section: [{"Name": "Host"}],
-            "Lines": [{"Name": "Leg1", key: "host"}],
+            section: [{"Name": "NotAHost"}],
+            "Lines": [{"Name": "Leg1", key: "notahost"}],
         }}
-        assert validator.validate_data(files) == []
+        errors = [finding for finding in validator.validate_data(files) if finding.level == "error"]
+        assert len(errors) == 1
+        assert errors[0].category == "reference"
+        assert errors[0].object_name == "Leg1"
+        assert end in errors[0].message and "notahost" in errors[0].message
+
+    @pytest.mark.parametrize(("key", "end"), [("EndAConnection", "End A"), ("EndBConnection", "End B")])
+    @pytest.mark.parametrize("target", [["Host"], {"host": "Host"}, [], {}])
+    def test_scalar_line_connection_reports_malformed_target(self, validator, key, end, target):
+        files = {"objects.yml": {"Lines": [{"Name": "Leg1", key: target}]}}
+        assert validator.validate_data(files) == [ValidationWarning(
+            level="error",
+            category="reference",
+            message=(
+                f"Line 'Leg1' {end} has invalid connection type "
+                f"'{type(target).__name__}'; expected a name or numeric reference"
+            ),
+            file="objects.yml",
+            object_name="Leg1",
+        )]
 
     @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
-    @pytest.mark.parametrize("target", ["Fixed", "Free", "Anchored", "(none)", "None", 1, 1.5, None, ""])
+    @pytest.mark.parametrize("target", ["Fixed", "Free", "Anchored", "(none)", "None", 0, 0.0, 1, 1.5, None, ""])
     def test_scalar_line_connection_preserves_special_targets(self, validator, key, target):
         files = {"objects.yml": {"Lines": [{"Name": "Leg1", key: target}]}}
         assert validator.validate_data(files) == []

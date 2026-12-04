@@ -147,7 +147,11 @@ DEFAULT_PIPELINE_CORROSION_DENSITY = 1.3  # te/m3
 
 
 class MooringResolverInputs(BaseModel):
-    """Sparse inputs accepted by the mooring inverse resolver."""
+    """Sparse inputs accepted by the mooring inverse resolver.
+
+    For model generation, provide the named fairlead vessel or buoy through
+    ``partial_spec["generic"]``. Resolution does not create host objects.
+    """
 
     name: Optional[str] = None
     water_depth: Optional[float] = Field(default=None, gt=0)
