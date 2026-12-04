@@ -198,13 +198,24 @@ where:
 S-N Curve: log(N) = log(a) - m × log(Δσ / σ_ref)
 ```
 
-**Available S-N Curves** (DNV-RP-C203):
-- **DNV-B1**: Welded connections (m=4.0, log(a)=15.117)
-- **DNV-C, C1, C2**: Various welded details (m=3.0-3.5)
-- **DNV-D**: Tubular joints (m=3.0, log(a)=14.885)
-- **DNV-E, F, F1, F3**: Lower strength curves
-- **DNV-G**: Ground welds
-- **DNV-W1, W2, W3**: Offshore wind applications
+**Available S-N Curves** (DNV-RP-C203, October 2011, Table 2-1). The first-branch parameters below apply in air with stress range in MPa. W1, W2 and W3 are fatigue detail classes. B2 is included for reference only because the VIV calculator omits it.
+
+| Detail class | m1 | log10(a1) |
+| --- | ---: | ---: |
+| DNV-B1 | 4 | 15.117 |
+| DNV-B2 | 4 | 14.885 |
+| DNV-C  | 3 | 12.592 |
+| DNV-C1 | 3 | 12.449 |
+| DNV-C2 | 3 | 12.301 |
+| DNV-D  | 3 | 12.164 |
+| DNV-E  | 3 | 12.010 |
+| DNV-F  | 3 | 11.855 |
+| DNV-F1 | 3 | 11.699 |
+| DNV-F3 | 3 | 11.546 |
+| DNV-G  | 3 | 11.398 |
+| DNV-W1 | 3 | 11.261 |
+| DNV-W2 | 3 | 11.107 |
+| DNV-W3 | 3 | 10.970 |
 
 **Fatigue Life**:
 ```
