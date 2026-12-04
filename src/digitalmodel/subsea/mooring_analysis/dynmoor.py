@@ -708,7 +708,8 @@ def build_line_table(line_type: DynmoorLineType) -> LineTable:
 
 
 def _check_excursion(table: LineTable, distance_ft: float) -> None:
-    if not 0.0 <= distance_ft <= table.u[-1]:
+    # Projecting the endpoint into coordinates and back can round up one ULP.
+    if not 0.0 <= distance_ft <= math.nextafter(table.u[-1], math.inf):
         raise ValueError(
             f"excursion {distance_ft} ft outside the supported range [0, {table.u[-1]}] ft"
         )

@@ -53,6 +53,7 @@ from digitalmodel.subsea.mooring_analysis.dynmoor import (
     WindArea,
     _sub,
     anchor_holding_power,
+    anchor_position,
     anchor_pull,
     build_line_table,
     build_wind_model,
@@ -800,6 +801,16 @@ def test_excursion_past_table_endpoint(lookup):
         lookup(table, distance)
 
 
+def test_restoring_force_at_rotated_table_endpoint():
+    table = _stiff_line_table()
+    line = DynmoorLine(1, 0, 0, 45, 0)
+    anchor = anchor_position(line, table.u[-1])
+    result = restoring_force([line], [table], [anchor], 0, 0, 0)
+    assert result.horizontal_tensions_lb == [10_000]
+    with pytest.raises(ValueError, match="excursion"):
+        restoring_force([line], [table], [anchor], -1e-8, 0, 0)
+
+
 def test_excursion_endpoints_and_slack():
     table = _stiff_line_table()
     tension = _suspended_fairlead_tension(10000, 100, 80, 1)
@@ -814,6 +825,7 @@ def test_excursion_endpoints_and_slack():
 def test_minimum_nonzero_breaking_strength(slot):
     segments = [DynmoorSegment()] * 3
     segments[slot] = DynmoorSegment(length_ft=100, breaking_strength_kips=500)
+    segments[(slot + 1) % 3] = DynmoorSegment(length_ft=100, breaking_strength_kips=750)
     assert DynmoorLineType(*segments).brkm_kips == 500
 
 

@@ -1,6 +1,7 @@
 """Workflow-level tests for the ``dynmoor_mooring`` routed basename."""
 
 import csv
+import math
 from pathlib import Path
 
 import pytest
@@ -90,6 +91,36 @@ def test_router_static_outputs(tmp_path):
     assert float(offsets[0]["restoring_surge_kips"]) == pytest.approx(0.0, abs=1e-6)
     # positive surge offset -> negative (restoring) surge force
     assert float(offsets[1]["restoring_surge_kips"]) < 0.0
+
+
+def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path):
+    cfg = _base_config(tmp_path)
+    settings = cfg["dynmoor_mooring"]
+    settings["offsets"] = []
+    settings["lines"] = [dict(settings["lines"][0], pretension_percent=50)]
+    lt = settings["line_types"][0]
+    lt.update(vertical_distance_anchor_to_fairlead_ft=80, bottom_slope_deg=5,
+              bottom_friction_percent=0)
+    lt["segments"][0].update(material="none", length_ft=100, weight_air_lb_ft=10,
+                             area_in2=1, modulus_ksi=1000, breaking_strength_kips=2)
+    router(cfg)
+    rows = _read_csv(tmp_path / "results" / "dynmoor_mooring_dynmoor_line_tables.csv")
+
+    # Fully suspended: vertical fairlead force less the line's submerged weight.
+    row = rows[-1]
+    h = float(row["horizontal_tension_kips"])
+    t = float(row["total_tension_kips"])
+    vertical = math.sqrt(t**2 - h**2) - 100 * 10 / 1000
+    assert float(row["vertical_anchor_pull_kips"]) == pytest.approx(vertical)
+
+    # In contact: the grounded line carries tension along the frictionless bed.
+    row = rows[10]
+    angle = math.radians(5)
+    grounded = 100 - float(row["suspended_length_ft"])
+    tangent = (float(row["horizontal_tension_kips"]) / math.cos(angle)
+               - grounded * 10 / 1000 * math.sin(angle))
+    assert grounded > 0 and tangent > 0
+    assert float(row["vertical_anchor_pull_kips"]) == pytest.approx(tangent * math.sin(angle))
 
 
 def test_router_passing_ship(tmp_path):
