@@ -127,15 +127,7 @@ class Mooring:
     def mooring_pre_tension_analysis(self, cfg, group, file_meta_data, var_data_dict):
         output_dict = {}
         target_pre_tension_df = self.get_target_pretension(cfg, group)
-        columns = [
-            "ObjectName",
-            "Effective tension",
-            "Arc length",
-            "End GX force",
-            "End GY force",
-            "End GZ force",  # Added Z-force for 3D stiffness calculation
-        ]
-        current_var_df = var_data_dict["StaticResult"]["Line"][columns]
+        current_var_df = var_data_dict["StaticResult"]["Line"]
 
         new_arc_length = []
         target_pre_tension_df["current_tension"] = None
@@ -158,9 +150,9 @@ class Mooring:
             target_pre_tension_df.at[index, "end_Gy_force"] = current_var_df_filtered[
                 "End GY force"
             ].values[0]
-            target_pre_tension_df.at[index, "end_Gz_force"] = current_var_df_filtered[
-                "End GZ force"
-            ].values[0]
+            target_pre_tension_df.at[index, "end_Gz_force"] = current_var_df_filtered.iloc[0].get(
+                "End GZ force", np.nan
+            )
 
             line_length = self.evaluate_line_length_current(arc_length, line_length)
 
@@ -197,9 +189,11 @@ class Mooring:
             cfg, file_meta_data, target_pre_tension_df
         )
 
+        decimals = 4
         target_pre_tension_df = target_pre_tension_df.apply(
             pd.to_numeric, errors="ignore"
-        ).round(4)
+        ).round(decimals)
+        target_pre_tension_df.attrs["force_rounding_decimals"] = decimals
         
         # Calculate 3D mooring stiffness matrix
         stiffness_results = self.calculate_mooring_stiffness_3d(
@@ -688,6 +682,8 @@ class Mooring:
         Each line contributes k n nᵀ at fixed direction n. The matrix and
         period estimates omit the geometric stiffness due to changing direction.
         Missing vertical force signs leave sign-dependent couplings unknown (NaN).
+        A measured force vector inconsistent with tension is retained and flagged.
+        Its direction and projected stiffness are unknown.
         
         Args:
             target_pre_tension_df: DataFrame containing mooring line data with columns:
@@ -744,7 +740,23 @@ class Mooring:
         df['T'] = df['current_tension']
 
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
-        residual = df['T']**2 - df['Fx']**2 - df['Fy']**2
+        epsilon = np.finfo(float).eps
+        for dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes:
+            if pd.api.types.is_float_dtype(dtype):
+                epsilon = max(epsilon, np.finfo(dtype.type).eps)
+        tension_squared = df['T']**2
+        horizontal_squared = df['Fx']**2 + df['Fy']**2
+        residual = tension_squared - df['Fx']**2 - df['Fy']**2
+        roundoff = 4 * epsilon * (tension_squared + horizontal_squared)
+        residual = residual.mask(residual.abs() <= roundoff, 0.0)
+        # A rounded three-component vector has norm error at most sqrt(3)
+        # half-units in its last decimal place; the tension adds one half-unit.
+        force_norm = (horizontal_squared + df['Fz']**2) ** 0.5
+        tolerance = 4 * epsilon * (force_norm + df['T'].abs())
+        if 'force_rounding_decimals' in df.attrs:
+            half_unit = 0.5 * 10.0**(-df.attrs['force_rounding_decimals'])
+            tolerance += (1 + np.sqrt(3)) * half_unit
+        inconsistent = (force_norm - df['T']).abs() > tolerance
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
@@ -753,6 +765,7 @@ class Mooring:
         df['cos_x'] = df['Fx'] / df['T']
         df['cos_y'] = df['Fy'] / df['T']
         df['cos_z'] = df['Fz'] / df['T']
+        df.loc[inconsistent, ['cos_x', 'cos_y', 'cos_z']] = np.nan
         cos_z_squared = (df['cos_z']**2).where(
             df['Fz'].notna(), residual.where(residual >= 0) / df['T']**2
         )
@@ -776,24 +789,30 @@ class Mooring:
         df['k_x_positive'] = df.apply(lambda row: row['k_x'] if row['Fx'] > 0 else 0, axis=1)
         df['k_x_negative'] = df.apply(lambda row: row['k_x'] if row['Fx'] < 0 else 0, axis=1)
         
-        K_xx_positive = df['k_x_positive'].sum()
-        K_xx_negative = df['k_x_negative'].sum()
-        K_xx_total = df['k_x'].sum()
+        # Preserve existing sums for other inputs, but never drop a line whose
+        # measured direction failed the force balance.
+        skip_missing = not inconsistent.any()
+        K_xx_positive = df['k_x_positive'].sum(skipna=skip_missing)
+        K_xx_negative = df['k_x_negative'].sum(skipna=skip_missing)
+        K_xx_total = df['k_x'].sum(skipna=skip_missing)
         
-        K_yy_total = df['k_y'].sum()
+        K_yy_total = df['k_y'].sum(skipna=skip_missing)
         K_zz_total = df['k_z'].sum(skipna=False)
-        K_xy_total = df['k_xy'].sum()
+        K_xy_total = df['k_xy'].sum(skipna=skip_missing)
         K_xz_total = df['k_xz'].sum(skipna=False)
         K_yz_total = df['k_yz'].sum(skipna=False)
         
         # Estimate natural periods (assuming typical LNGC mass ~10000 tonnes)
         M_vessel = 10000  # tonnes
-        T_surge = 2 * np.pi * np.sqrt(M_vessel / K_xx_total) if K_xx_total > 0 else np.inf
-        T_sway = 2 * np.pi * np.sqrt(M_vessel / K_yy_total) if K_yy_total > 0 else np.inf
-        if pd.isna(K_zz_total):
-            T_heave = np.nan
-        else:
-            T_heave = 2 * np.pi * np.sqrt(M_vessel / K_zz_total) if K_zz_total > 0 else np.inf
+
+        def period(stiffness):
+            if pd.isna(stiffness):
+                return np.nan
+            return 2 * np.pi * np.sqrt(M_vessel / stiffness) if stiffness > 0 else np.inf
+
+        T_surge = period(K_xx_total)
+        T_sway = period(K_yy_total)
+        T_heave = period(K_zz_total)
         
         # Create summary dictionary with directional stiffness information
         summary_dict = {
@@ -818,6 +837,7 @@ class Mooring:
                             'k_y', 'k_z', 'k_xy', 'k_xz', 'k_yz', 
                             'cos_x', 'cos_y', 'cos_z', 'Fx', 'Fy', 'Fz']
         stiffness_df = df[stiffness_columns].copy()
+        stiffness_df['inconsistent_force_projection'] = inconsistent
         stiffness_df['stiffness_basis'] = summary_dict['stiffness_basis']
         
         # Log results with directional information

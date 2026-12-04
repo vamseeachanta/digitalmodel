@@ -25,7 +25,7 @@ from digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods import (
 
 
 @pytest.fixture(scope="module")
-def line_stiffness():
+def mooring():
     # Isolate the solver/file I/O imports. The DataFrame calculation runs in full.
     dependencies = (
         "assetutilities.common.file_management",
@@ -36,7 +36,11 @@ def line_stiffness():
         "digitalmodel.solvers.orcaflex.visualization",
     )
     with patch.dict(sys.modules, {name: MagicMock() for name in dependencies}):
-        mooring = run_module("digitalmodel.solvers.orcaflex.mooring")["Mooring"]()
+        return run_module("digitalmodel.solvers.orcaflex.mooring")["Mooring"]()
+
+
+@pytest.fixture(scope="module")
+def line_stiffness(mooring):
     return mooring.calculate_mooring_stiffness_3d
 
 
@@ -85,10 +89,74 @@ def test_missing_vertical_sign_preserves_known_terms(line_stiffness, dtype):
 
 
 def test_measured_zero_vertical_force_is_preserved(line_stiffness):
-    row = line(3.0, 0.0, 5.0, end_Gz_force=0.0)
+    row = line(3.0, 4.0, 5.0, end_Gz_force=0.0)
     result = line_stiffness(pd.DataFrame([row]))
     assert result["stiffness_df"].at[0, "Fz"] == 0.0
     assert result["summary"]["K_xz_total"] == 0.0
+    assert sum(result["summary"][f"K_{axis}{axis}_total"] for axis in "xyz") == pytest.approx(100)
+
+
+def test_inconsistent_measured_force_flags_line_and_totals(line_stiffness):
+    rows = [line(3.0, 0.0, 5.0, end_Gz_force=0.0),
+            line(3.0, 4.0, 5.0, end_Gz_force=0.0)]
+    result = line_stiffness(pd.DataFrame(rows))
+    detail = result["stiffness_df"]
+    assert detail.at[0, "Fz"] == 0.0
+    assert detail.loc[0, ["k_x", "k_y", "k_z", "k_xy", "k_xz", "k_yz"]].isna().all()
+    assert detail["inconsistent_force_projection"].tolist() == [True, False]
+    assert detail.at[1, "k_x"] == pytest.approx(36)
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
+    for mode in ("surge", "sway", "heave"):
+        assert pd.isna(result["summary"][f"T_{mode}"])
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-9])
+def test_horizontal_force_roundoff_with_missing_vertical(line_stiffness, scale):
+    row = line(0.3 * scale, 0.4 * scale, 0.5 * scale)
+    tilted = line(0.3 * scale, 0.0, 0.5 * scale)
+    for dtype in (np.float64, np.float32):
+        frame = pd.DataFrame([row, tilted]).astype(
+            dict.fromkeys(["current_tension", "end_Gx_force", "end_Gy_force"], dtype)
+        )
+        detail = line_stiffness(frame)["stiffness_df"]
+        assert detail.at[0, "Fz"] == 0.0
+        for term in ("k_z", "k_xz", "k_yz"):
+            assert detail.at[0, term] == 0.0
+        assert detail.at[0, "k_x"] == pytest.approx(36)
+        assert pd.isna(detail.at[1, "Fz"])
+        assert detail.at[1, "k_z"] == pytest.approx(64)
+
+
+@pytest.mark.filterwarnings("ignore:errors='ignore' is deprecated:FutureWarning")
+def test_pretension_accepts_missing_vertical_static_column(mooring, monkeypatch, tmp_path):
+    target = pd.DataFrame([dict(ObjectName="line", line_length=[100.0], line_EA=[10000.0],
+                                target_tension=5.0, calculated_length=100.0, tolerance=1.0,
+                                section_to_be_modified=0)])
+    monkeypatch.setattr(mooring, "get_target_pretension", lambda cfg, group: target.copy(deep=True))
+    monkeypatch.setattr(mooring, "prepare_includefile_for_all_lines", lambda *args: None)
+    static = pd.DataFrame([{"ObjectName": "line", "Effective tension": 5.0,
+                            "Arc length": 100.0, "End GX force": 3.0, "End GY force": 0.0}])
+    result = mooring.mooring_pre_tension_analysis(
+        {"Analysis": {"result_folder": tmp_path}}, {"target_pretension": {"tolerance": 1.0}},
+        {"yml": "line.yml"}, {"StaticResult": {"Line": static}},
+    )
+    summary = result["stiffness_analysis"]["summary"]
+    assert pd.isna(result["target_pre_tension_df"].at[0, "end_Gz_force"])
+    assert pd.isna(summary["K_xz_total"])
+    assert summary["K_zz_total"] == pytest.approx(64)
+    assert summary["K_yz_total"] == 0.0
+
+    # The entry point rounds forces to four decimals before projecting.
+    static["End GX force"] = np.sqrt(2)
+    static["End GY force"] = np.sqrt(3)
+    static["End GZ force"] = np.sqrt(20)
+    rounded = mooring.mooring_pre_tension_analysis(
+        {"Analysis": {"result_folder": tmp_path}}, {"target_pretension": {"tolerance": 1.0}},
+        {"yml": "line.yml"}, {"StaticResult": {"Line": static}},
+    )["stiffness_analysis"]
+    assert not rounded["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert rounded["summary"]["K_xx_total"] == pytest.approx(100 * (round(np.sqrt(2), 4) / 5)**2)
 
 
 def test_inconsistent_force_magnitude_leaves_heave_unknown(line_stiffness):

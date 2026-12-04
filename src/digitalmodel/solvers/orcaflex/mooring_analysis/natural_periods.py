@@ -9,6 +9,7 @@ import numpy as np
 from typing import Dict, Optional, Tuple, List
 from dataclasses import dataclass
 from loguru import logger
+from scipy.linalg import eigh
 
 
 @dataclass
@@ -209,31 +210,42 @@ class NaturalPeriodAnalyzer:
         """
         # Solve generalized eigenvalue problem: K*x = omega^2*M*x
         try:
-            eigenvalues, eigenvectors = np.linalg.eig(
-                np.linalg.inv(self.mass_matrix) @ self.stiffness_matrix
-            )
-            
-            if np.any(np.iscomplex(eigenvalues)):
-                raise ValueError("Complex eigenvalues have no real squared frequency")
-            eigenvalues = eigenvalues.real
+            stiffness, mass = self.stiffness_matrix, self.mass_matrix
+            if (
+                np.array_equal(stiffness, stiffness.T.conj())
+                and np.isfinite(stiffness).all()
+                and np.isfinite(mass).all()
+                and np.all(mass.diagonal() > 0)
+            ):
+                eigenvalues, eigenvectors = eigh(stiffness, mass)
+                # Compare physical mode shapes at the same Euclidean norm.
+                eigenvectors /= np.linalg.norm(eigenvectors, axis=0)
+                spectral_scale = np.max(np.abs(eigenvalues))
+                tol = eigenvalues.size * np.finfo(eigenvalues.dtype).eps * spectral_scale
+                eigenvalues[abs(eigenvalues) <= tol] = 0.0
+            else:
+                # Preserve the general solve for inputs outside the symmetric
+                # stiffness, positive mass case.
+                eigenvalues, eigenvectors = np.linalg.eig(np.linalg.inv(mass) @ stiffness)
+                if np.any(np.iscomplex(eigenvalues)):
+                    raise ValueError("Complex eigenvalues have no real squared frequency")
+                eigenvalues = eigenvalues.real
             unstable = eigenvalues < 0
             unstable_eigenvalues = tuple(eigenvalues[unstable])
             natural_frequencies = np.full_like(eigenvalues, np.nan)
             np.sqrt(eigenvalues, out=natural_frequencies, where=~unstable)
 
-            # The oscillation band does not exclude unstable modes.
-            if frequency_range:
-                min_freq, max_freq = frequency_range
-                min_omega = 2 * np.pi * min_freq
-                max_omega = 2 * np.pi * max_freq
-                mask = unstable | ((natural_frequencies >= min_omega) & (natural_frequencies <= max_omega))
-                natural_frequencies = natural_frequencies[mask]
-                eigenvectors = eigenvectors[:, mask]
-            
             # Sort by frequency
             idx = np.argsort(natural_frequencies)
             natural_frequencies = natural_frequencies[idx]
             eigenvectors = eigenvectors[:, idx]
+
+            # Keep all mode shapes for DOF assignment. An out-of-band mode
+            # reports an infinite period, while an instability retains its NaN.
+            if frequency_range:
+                min_omega, max_omega = 2 * np.pi * np.asarray(frequency_range)
+                in_band = (natural_frequencies >= min_omega) & (natural_frequencies <= max_omega)
+                natural_frequencies[~in_band & ~np.isnan(natural_frequencies)] = 0.0
             
             # Map modes to DOF based on eigenvector dominance
             periods = self._map_modes_to_dof(natural_frequencies, eigenvectors)
@@ -272,13 +284,16 @@ class NaturalPeriodAnalyzer:
                         max_participation = participation
                         selected_mode = j
             
-            if selected_mode is not None and np.isnan(frequencies[selected_mode]):
+            if selected_mode is None:
+                periods[dof] = float('inf')
+                continue
+
+            assigned_modes.add(selected_mode)
+            if np.isnan(frequencies[selected_mode]):
                 periods[dof] = float('nan')
-                assigned_modes.add(selected_mode)
-            elif selected_mode is not None and frequencies[selected_mode] > 0:
+            elif frequencies[selected_mode] > 0:
                 period = 2 * np.pi / frequencies[selected_mode]
                 periods[dof] = period
-                assigned_modes.add(selected_mode)
             else:
                 periods[dof] = float('inf')
                 
