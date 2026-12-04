@@ -32,6 +32,12 @@ _BUILTIN_CONNECTIONS = frozenset({
     "None",
 })
 
+# Named parents shared by line ends and winch connection points. Lines can
+# also be targets, but a line cannot connect an end to itself.
+_CONNECTABLE_PARENT_SECTIONS = (
+    "Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines",
+)
+
 # OrcaFlex section names that define named objects.
 _OBJECT_SECTIONS = (
     "LineTypes",
@@ -343,26 +349,24 @@ class PostGenerationValidator:
         files: dict[str, Any],
         defined: dict[str, dict[str, str]],
     ) -> list[ValidationWarning]:
-        """Check that Line connections reference existing Vessels.
+        """Check that Line connections reference existing connection targets.
 
         Inspects scalar and tabular End A / End B connections and checks
-        that any vessel-like connection target exists in the Vessels or
-        6DBuoys sections (or is a built-in keyword).
+        that each target is a connectable object (or a built-in keyword).
 
         Args:
             files: Loaded YAML files.
             defined: Object registry.
 
         Returns:
-            List of validation warnings for missing vessel references.
+            List of validation warnings for invalid line-end parents.
         """
         warnings: list[ValidationWarning] = []
-        # All valid connection targets: any named object from any section.
-        # OrcaFlex Lines can connect to Vessels, Buoys, Constraints,
-        # Shapes, Links, FlexJoints, other Lines, etc.
-        valid_targets: set[str] = set()
-        for section_names in defined.values():
-            valid_targets.update(_object_name_key(n) for n in section_names)
+        valid_targets = {
+            _object_name_key(name)
+            for section in (*_CONNECTABLE_PARENT_SECTIONS, "Lines")
+            for name in defined.get(section, {})
+        }
 
         for file_name, data in files.items():
             lines = data.get("Lines")
@@ -394,24 +398,43 @@ class PostGenerationValidator:
                                     "End A" if row_idx == 0 else "End B", row[0]
                                 ))
                 for end_label, target in connections:
-                    if not target:
+                    self_connection = (
+                        isinstance(target, (str, int, float))
+                        and target not in _BUILTIN_CONNECTIONS
+                        and _object_name_key(target) == _object_name_key(line_name)
+                    )
+                    # Compare names first: zero and other numbers may name this line.
+                    # Containers, including empty ones, are malformed targets.
+                    if (
+                        not self_connection
+                        and not isinstance(target, (list, dict))
+                        and not target
+                    ):
                         continue
-                    # Numeric targets are OrcaFlex arc-length or node references.
-                    if isinstance(target, (int, float)):
+                    # Unrelated numeric targets retain their reference handling.
+                    if not self_connection and isinstance(target, (int, float)):
                         continue
                     if (
-                        target not in _BUILTIN_CONNECTIONS
-                        and _object_name_key(target) not in valid_targets
+                        not isinstance(target, str)
+                        or self_connection
+                        or (
+                            target not in _BUILTIN_CONNECTIONS
+                            and _object_name_key(target) not in valid_targets
+                        )
                     ):
                         warnings.append(
                             ValidationWarning(
                                 level="error",
                                 category="reference",
                                 message=(
+                                    f"Line '{line_name}' {end_label} cannot "
+                                    f"connect to itself via '{target}'"
+                                    if self_connection else
                                     f"Line '{line_name}' {end_label} "
                                     f"references '{target}' which "
-                                    f"is not a defined Vessel, "
-                                    f"Buoy, or built-in connection"
+                                    f"is not a defined Vessel, 6D Buoy, 3D Buoy, "
+                                    f"Constraint, Turbine, other Line, "
+                                    f"or built-in connection"
                                 ),
                                 file=file_name,
                                 object_name=line_name,
@@ -445,7 +468,7 @@ class PostGenerationValidator:
         # Winches, shapes, links and other non-connectable objects are excluded.
         defined_targets = defined_lines | {
             _object_name_key(name)
-            for section in ("Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines")
+            for section in _CONNECTABLE_PARENT_SECTIONS
             for name in defined.get(section, {})
         }
 
