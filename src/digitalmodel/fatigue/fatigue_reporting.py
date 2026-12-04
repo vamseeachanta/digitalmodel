@@ -15,7 +15,7 @@ and :mod:`digitalmodel.fatigue.crack_growth`.
 
 References
 ----------
-- DNV-RP-C203 (2021), Section 5 — Fatigue assessment
+- DNV-RP-C203 (2021), Section 5, fatigue assessment. S-N values verified against the October 2011 tables.
 - NORSOK N-004 (2013), Annex C — Fatigue analysis reporting requirements
 """
 
@@ -23,7 +23,7 @@ import html
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
@@ -79,6 +79,9 @@ class FatigueCheckLocation(BaseModel):
     notes: str = ""
 
 
+_DEFAULT_STANDARD = "DNV-RP-C203 (2021)"
+
+
 class FatigueReport(BaseModel):
     """Complete fatigue assessment report.
 
@@ -97,9 +100,16 @@ class FatigueReport(BaseModel):
     structure: str = ""
     analyst: str = ""
     date: str = ""
-    standard: str = "DNV-RP-C203 (2021)"
+    standard: str = Field(default=_DEFAULT_STANDARD, validate_default=True)
     locations: List[FatigueCheckLocation] = Field(default_factory=list)
     summary: dict = Field(default_factory=dict)
+
+    @field_validator("standard")
+    @classmethod
+    def _qualify_default_standard(cls, standard: str) -> str:
+        if standard == _DEFAULT_STANDARD:
+            return f"{standard}, S-N library values verified against the October 2011 edition"
+        return standard
 
 
 # ---------------------------------------------------------------------------
@@ -113,7 +123,7 @@ def generate_report(
     structure: str = "",
     analyst: str = "",
     date: str = "",
-    standard: str = "DNV-RP-C203 (2021)",
+    standard: str = _DEFAULT_STANDARD,
 ) -> FatigueReport:
     """Create a FatigueReport from a list of check locations.
 

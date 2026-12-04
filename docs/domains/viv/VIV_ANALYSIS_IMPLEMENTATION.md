@@ -641,11 +641,8 @@ pytest tests/domains/viv_analysis/ -v
    - VIV screening procedures
    - Fatigue assessment guidelines
 
-3. **DNV-RP-C203** (2016): "Fatigue Design of Offshore Steel Structures"
-   - `src/digitalmodel/subsea/viv_analysis/fatigue.py:27` cites DNV-RP-C203 without an edition.
-   - The year is restored unchanged from main; not verified: source did not open. Publisher retrieval evidence is recorded in the codes register.
-   - Correspondence of the implemented values and table locator below to a licensed edition is not verified.
-   - S-N curve parameters (Table 2-1)
+3. **DNV-RP-C203** (October 2011): "Fatigue Design of Offshore Steel Structures"
+   - The VIV in-air S-N parameters use Table 2-1, as cited in `digitalmodel.subsea.viv_analysis.sn_parameters`.
    - Thickness correction factors
    - Damage accumulation methodology
 

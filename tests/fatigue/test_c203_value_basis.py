@@ -1,0 +1,55 @@
+"""Edition labels for the S-N values verified against DNV-RP-C203."""
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.fatigue.fatigue_reporting import (
+    FatigueReport,
+    generate_report,
+    report_to_dict,
+    report_to_markdown,
+)
+from digitalmodel.parametric.refresh import STANDARDS
+from digitalmodel.riser_fatigue import TouchdownFatigueResult
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.mark.parametrize("report", [FatigueReport(), generate_report([])])
+def test_report_names_verified_edition(report):
+    assert "October 2011" in report_to_markdown(report)
+    assert "October 2011" in report_to_dict(report)["standard"]
+
+
+def test_touchdown_names_verified_edition():
+    assert "October 2011" in TouchdownFatigueResult().standard
+
+
+@pytest.mark.parametrize("workflow", ["mooring_fatigue", "spectral_fatigue", "riser_fatigue"])
+def test_atlas_c203_value_basis(workflow):
+    assert {"id": "DNV-RP-C203", "edition": "2011-10"} in STANDARDS[workflow]
+
+
+def test_structural_fatigue_manifest_edition():
+    manifest = ROOT / "src/digitalmodel/structural/fatigue/manifest.yaml"
+    standard = yaml.safe_load(manifest.read_text(encoding="utf-8"))["primary_standard"]
+    assert standard["id"] == "DNV-RP-C203"
+    assert standard["edition"] == "2011-10"
+
+
+@pytest.mark.parametrize("name", [
+    "fatigue-scr-touchdown", "fatigue-pipeline-girth-weld", "spectral-fatigue-dnv-rp-c203",
+])
+def test_example_names_verified_edition(name):
+    example = ROOT / "examples/reporting" / f"{name}.yaml"
+    report = yaml.safe_load(example.read_text(encoding="utf-8"))
+    assert "October 2011" in report["methodology"]["standard"]
+
+
+@pytest.mark.parametrize(("document", "label"), [
+    ("src/digitalmodel/structural/fatigue/sn_curves.py", "DNV-RP-C203 (October 2011) T rows"),
+    ("docs/domains/viv/VIV_ANALYSIS_IMPLEMENTATION.md", "**DNV-RP-C203** (October 2011)"),
+])
+def test_documented_curve_basis(document, label):
+    assert label in (ROOT / document).read_text(encoding="utf-8")

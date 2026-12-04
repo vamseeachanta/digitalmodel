@@ -36,7 +36,7 @@ DEFAULT_ATLAS_ROOT = REPO_ROOT / "atlases"
 # Cited standard editions per basename — the documentary source of the curves
 # / formulae an atlas encodes. Bumping an edition invalidates the atlas.
 STANDARDS: dict[str, list[dict[str, str]]] = {
-    "mooring_fatigue": [{"id": "DNV-RP-C203", "edition": "2021-09"}],
+    "mooring_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"}],
     "synthetic_rope_mooring_fatigue": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
     "code_check": [{"id": "API-RP-2RD", "edition": "2013"}],
     "rao_tabulation": [],
@@ -46,7 +46,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "lifting_lug": [{"id": "AISC-360-ASD", "edition": "2016"}],
     "pile_capacity": [{"id": "API-RP-2GEO", "edition": "2011"}],
     "anchor_capacity": [{"id": "DNV-RP-E303", "edition": "2005"}],
-    "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2021-09"},
+    "spectral_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"},
                          {"id": "DNV-RP-C205", "edition": "2021-09"}],
     "fpso_mooring_full": [{"id": "DNV-OS-E301", "edition": "2018-07"}],
     "viv_analysis": [{"id": "DNV-RP-F105", "edition": "2017-06"},
@@ -57,7 +57,7 @@ STANDARDS: dict[str, list[dict[str, str]]] = {
     "inspection_planning": [{"id": "API-510", "edition": "2014"},
                             {"id": "API-570", "edition": "2016"},
                             {"id": "API-653", "edition": "2014"}],
-    "riser_fatigue": [{"id": "DNV-RP-C203", "edition": "2021-09"}],
+    "riser_fatigue": [{"id": "DNV-RP-C203", "edition": "2011-10"}],
 }
 
 # Response-relevant source files per basename: the code whose change would

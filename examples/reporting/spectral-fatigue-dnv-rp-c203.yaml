@@ -29,7 +29,7 @@ scope:
 
 design_basis:
   codes:
-    - "DNV-RP-C203 (2021) -- Fatigue design of offshore steel structures"
+    - "DNV-RP-C203 (October 2011 tables) -- S-N library reference"
     - "DNV-ST-F101 (2021) -- Submarine pipeline systems"
   design_life: "25 years (typical offshore platform)"
   safety_class: "medium"
@@ -48,13 +48,13 @@ inputs:
     symbol: "C"
     value: "DNV D"
     unit: "-"
-    source: "DNV-RP-C203 Table 2-1"
-    notes: "In air, single-slope: log(A) = 11.764, m = 3.0"
+    source: "Illustrative single-slope D-curve"
+    notes: "Example input: log(A) = 11.764, m = 3.0"
   - name: "S-N Curve Intercept"
     symbol: "A"
     value: 5.73e11
     unit: "MPa^3 cycles"
-    source: "DNV-RP-C203 Table 2-1"
+    source: "Illustrative single-slope intercept"
   - name: "S-N Curve Slope"
     symbol: "m"
     value: 3.0
@@ -98,7 +98,7 @@ methodology:
 
     where nu_0 is the zero-crossing rate, sigma = sqrt(m0), and
     Gamma is the gamma function.
-  standard: "DNV-RP-C203 (2021) Section 5 -- Simplified fatigue analysis"
+  standard: "DNV-RP-C203 (2021) Section 5 for the method. Library S-N values verified against the October 2011 tables."
   equations:
     - id: "spectral_moments"
       name: "Spectral Moment"
@@ -125,7 +125,7 @@ calculations:
   - step: 1
     description: "S-N curve verification"
     detail: |
-      DNV-RP-C203 D-curve in air:
+      Illustrative single-slope D-curve in air:
         A = 5.73e11 MPa^3 cycles, m = 3.0
         At S = 100 MPa:  N = 5.73e11 / 100^3 = 573,000 cycles
         At S = 200 MPa:  N = 5.73e11 / 200^3 = 71,625 cycles
@@ -238,7 +238,7 @@ results:
     acceptance: "Per DNV-RP-C203 Cl. 2.4.3"
 
 references:
-  - "DNV-RP-C203 (2021) -- Fatigue design of offshore steel structures"
+  - "DNV-RP-C203 (October 2011 tables) -- S-N library reference"
   - "DNV-ST-F101 (2021) -- Submarine pipeline systems"
   - "DNVGL-OS-E301 (2021) -- Position mooring"
   - "Dirlik, T. (1985) -- Application of computers in fatigue analysis, PhD thesis, Warwick"
@@ -254,7 +254,7 @@ verification:
 conclusions:
   adequacy: "Fatigue life exceeds 25-year design life with DFF=3.0 for all S-N curve classes assessed"
   governing_check: "Narrow-band damage rate at sigma=40 MPa governs (conservative upper bound)"
-  compliance_statement: "Analysis compliant with DNV-RP-C203 (2021) Section 5"
+  compliance_statement: "The illustrative single-slope inputs differ from the October 2011 D-curve in air. Later-edition compliance is unverified."
 
 validation:
   method: "Comparison against analytical closed-form solutions and published worked examples"

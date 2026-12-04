@@ -17,7 +17,7 @@ inputs:
     symbol: "C"
     value: "DNV D"
     unit: "-"
-    source: "DNV-RP-C203 Table 2-1"
+    source: "DNV-RP-C203 (October 2011), Table 2-2"
     notes: "Seawater with cathodic protection"
   - name: "Stress Concentration Factor"
     symbol: "SCF"
@@ -56,7 +56,7 @@ methodology:
     distribution fitted to long-term hydrodynamic analysis. The S-N curve
     is selected per DNV-RP-C203 for seawater with cathodic protection.
     Stress ranges are multiplied by the SCF before entering the S-N lookup.
-  standard: "DNV-RP-C203 (2021)"
+  standard: "DNV-RP-C203 (October 2011 tables)"
   equations:
     - id: 1
       name: "S-N Curve"
@@ -132,7 +132,7 @@ assumptions:
   - "Mean stress effects are neglected (conservative)"
 
 references:
-  - "DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures"
+  - "DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures"
   - "DNV-OS-F101 (2021) — Submarine Pipeline Systems"
   - "BS 7608:2014 — Fatigue Design and Assessment of Steel Structures"
 
