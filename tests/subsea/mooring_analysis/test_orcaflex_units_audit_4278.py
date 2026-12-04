@@ -55,8 +55,9 @@ def test_item24_all_fields_in_te_kn_m_together():
     assert line_type["EA"] == pytest.approx(seg.ea)  # 850000 kN
     assert line_type["MBL"] == pytest.approx(seg.mbl)  # 9800 kN
 
-    # Hand value for item 24: (145 + 1025*pi*0.084**2/4)/1000, in te/m.
-    assert line_type["MassPerUnitLength"] == pytest.approx(0.150680, abs=0.0000005)
+    # Hand value for item 24 on the #4338 dry-mass basis (Archimedes for solid
+    # steel links): 145 / (1 - 1025/7850) / 1000 = 0.166777 te/m.
+    assert line_type["MassPerUnitLength"] == pytest.approx(0.166777, abs=0.0000005)
     wet_mass = line_type["MassPerUnitLength"] * 1000 - 1025 * math.pi * (line_type["OD"] / 2)**2
     assert wet_mass == pytest.approx(seg.weight_water, abs=0.0005)
 
@@ -84,8 +85,8 @@ def test_model_yaml_has_native_density(tmp_path):
 @pytest.mark.parametrize(
     "field, value, message",
     [
-        pytest.param("weight_water", -1025 * (math.pi * (0.084 / 2)**2), "dry mass", id="zero-dry-mass"),
-        pytest.param("weight_water", -10.0, "dry mass", id="negative-dry-mass"),
+        pytest.param("weight_water", 0.0, "dry mass|chain mass", id="zero-dry-mass"),
+        pytest.param("weight_water", -10.0, "dry mass|chain mass", id="negative-dry-mass"),
         pytest.param("diameter", 0.0, "diameter", id="zero-diameter"),
         pytest.param("diameter", -84.0, "diameter", id="negative-diameter"),
         pytest.param("diameter", math.nan, "diameter", id="nan-diameter"),
