@@ -22,7 +22,7 @@ References
 from __future__ import annotations
 
 import math
-from decimal import Decimal
+from fractions import Fraction
 from numbers import Real
 
 from pydantic import BaseModel, Field, field_serializer
@@ -183,17 +183,23 @@ def calculate_remaining_life(
     )
 
     # Use the larger of calculated consumption and measured loss
-    actual_loss = original - anode_status.current_mass_kg
+    measured = anode_status.current_mass_kg
+    actual_loss = original - measured
+    usable_mass = original * u_f
+    measured_depleted = actual_loss >= usable_mass
+    if math.isfinite(original) and math.isfinite(measured):
+        # Compare the reported decimal masses at the reserve boundary exactly.
+        reserve = Fraction(str(original)) * (1 - Fraction(str(u_f)))
+        measured_depleted = Fraction(str(measured)) <= reserve
+    is_depleted = mass_consumed >= usable_mass or measured_depleted
     mass_consumed = min(max(mass_consumed, actual_loss), original)
 
     remaining = max(0.0, original - mass_consumed)
-    usable_mass = original * u_f
     usable_remaining = max(0.0, usable_mass - mass_consumed)
 
     depletion_pct = min((mass_consumed / original) * 100.0, 100.0)
 
     # Remaining life until the usable mass is exhausted
-    is_depleted = mass_consumed >= usable_mass
     if is_depleted:
         remaining_life = 0.0
     elif anode_status.mean_current_A > 0:
@@ -289,9 +295,8 @@ def generate_depletion_profile(
     else:
         eol_year = math.inf
 
-    # Decimal step multiples keep a nominal grid point such as 3 * 0.3
-    # from becoming a second sample just before a 0.9-year endpoint.
-    step = Decimal(str(float(time_step_years)))
+    # Exact multiples of the decimal step are independent of caller precision.
+    step = Fraction(str(float(time_step_years)))
     design_life_years = float(design_life_years)
     t = 0.0
     while True:
@@ -306,7 +311,7 @@ def generate_depletion_profile(
 
         if t == design_life_years:
             break
-        t = min(float(len(years) * step), design_life_years)
+        t = float(min(len(years) * step, design_life_years))
 
     return DepletionProfile(
         years=years,

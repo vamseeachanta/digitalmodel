@@ -1,5 +1,8 @@
 """Input-domain and numerical compatibility checks for depletion profiles."""
 
+from decimal import localcontext
+from math import inf, nextafter
+
 import numpy as np
 import pytest
 
@@ -98,6 +101,31 @@ def test_zero_current_remaining_life_follows_measured_reserve(current_mass, exha
     result = depletion.calculate_remaining_life(status)
     assert result.is_depleted is exhausted
     assert result.remaining_life_years == life
+
+
+@pytest.mark.parametrize(
+    ("measured_mass", "exhausted"),
+    [(2.4, True), (nextafter(2.4, inf), False)],
+)
+def test_decimal_reserve_controls_zero_current_inspection(measured_mass, exhausted):
+    status = depletion.AnodeStatus(
+        anode_id="test", original_mass_kg=12, current_mass_kg=measured_mass,
+        elapsed_years=1, mean_current_A=0, utilization_factor=0.8,
+    )
+    result = depletion.calculate_remaining_life(status)
+    inspection = depletion.recommend_inspection_interval(result, 10, 1)
+    assert result.is_depleted is exhausted
+    assert result.remaining_life_years == (0.0 if exhausted else inf)
+    assert inspection.next_inspection_years == (0.0 if exhausted else 1.0)
+
+
+def test_profile_grid_is_independent_of_decimal_precision():
+    with localcontext() as context:
+        context.prec = 2
+        profile = depletion.generate_depletion_profile(
+            **{**VALID_INPUTS, "design_life_years": 1.02, "time_step_years": 0.01}
+        )
+    assert profile.years == [tick / 100 for tick in range(103)]
 
 
 @pytest.mark.parametrize(
