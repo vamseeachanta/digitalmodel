@@ -410,11 +410,46 @@ class TestMooringDesigner:
 
         results = designer.analyze_damaged_condition(load_case)
 
-        assert len(results) == 3  # 3 remaining lines
+        assert [result.line_id for result in results] == ["ML2", "ML3", "ML4"]
         for result in results:
             assert result.max_tension > 0
             # Damaged condition has lower SF requirement
             assert result.details['condition'] == 'damaged'
+
+    @pytest.mark.parametrize("matches", [0, 2])
+    def test_damaged_case_requires_one_matching_line(self, simple_system, environment, matches):
+        for line in simple_system.lines[:matches]:
+            line.line_id = "failed"
+        case = DesignLoadCase(
+            "damage", ConditionType.DAMAGED, environment, damaged_line_id="failed"
+        )
+
+        with pytest.raises(ValueError, match="failed.*exactly one"):
+            MooringDesigner(simple_system).analyze_all_conditions([case])
+
+    def test_transient_uses_selected_factor_at_same_demand(self, simple_system, environment, monkeypatch):
+        designer = MooringDesigner(simple_system)
+        for line in simple_system.lines:
+            line.segments = [replace(line.segments[0], mbl=150.0)]
+        monkeypatch.setattr(
+            designer, "analyze_line_tension", lambda line, offset, factor: 50.0 * factor
+        )
+        cases = [
+            DesignLoadCase(condition.value, condition, environment)
+            for condition in (ConditionType.INTACT, ConditionType.TRANSIENT)
+        ]
+
+        results = designer.analyze_all_conditions(cases, dynamic_factor=2.0)
+
+        for case in cases:
+            rows = [result for result in results if result.load_case == case.name]
+            assert [row.line_id for row in rows] == [line.line_id for line in simple_system.lines]
+            for row in rows:
+                assert row.details["condition"] == case.condition.value
+                assert row.details["dynamic_factor"] == 2.0
+                assert row.max_tension == 100.0
+                assert row.min_mbl_required == pytest.approx(100.0 * case.safety_factor_required)
+                assert row.passes is (case.condition == ConditionType.TRANSIENT)
 
     def test_safety_factors(self, simple_system):
         """Test safety factor requirements"""

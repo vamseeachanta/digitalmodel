@@ -231,10 +231,19 @@ class MooringDesigner:
         Returns:
             List of design results per line
         """
-        results = []
-        sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
+        return self._analyze_all_lines(load_case, vessel_offset, dynamic_factor, ConditionType.INTACT)
 
-        logger.info(f"Analyzing intact condition: {load_case.name}")
+    def _analyze_all_lines(
+        self,
+        load_case: DesignLoadCase,
+        vessel_offset: Tuple[float, float, float],
+        dynamic_factor: float,
+        condition: ConditionType,
+    ) -> List[MooringDesignResult]:
+        results = []
+        sf_required = self.SAFETY_FACTORS[condition]['dynamic']
+
+        logger.info(f"Analyzing {condition.value} condition: {load_case.name}")
 
         for line in self.system.lines:
             # Calculate line tension
@@ -269,7 +278,7 @@ class MooringDesigner:
                 utilization=utilization,
                 passes=passes,
                 details={
-                    'condition': 'intact',
+                    'condition': condition.value,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -310,6 +319,8 @@ class MooringDesigner:
             line for line in self.system.lines
             if line.line_id != load_case.damaged_line_id
         ]
+        if len(self.system.lines) - len(remaining_lines) != 1:
+            raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
 
         if not remaining_lines:
             logger.error("No remaining lines after damage")
@@ -370,7 +381,7 @@ class MooringDesigner:
         dynamic_factor: float = 1.5
     ) -> List[MooringDesignResult]:
         """
-        Analyze all load cases (intact and damaged).
+        Analyze intact, damaged and transient load cases.
 
         Args:
             load_cases: List of design load cases
@@ -395,13 +406,15 @@ class MooringDesigner:
                     vessel_offset,
                     dynamic_factor
                 )
-            else:  # TRANSIENT
-                # Use intact analysis with lower SF
-                results = self.analyze_intact_condition(
+            elif load_case.condition == ConditionType.TRANSIENT:
+                results = self._analyze_all_lines(
                     load_case,
                     vessel_offset,
-                    dynamic_factor * 0.8  # Reduced DAF for transient
+                    dynamic_factor,
+                    ConditionType.TRANSIENT,
                 )
+            else:
+                raise ValueError(f"Unsupported load condition: {load_case.condition!r}")
 
             all_results.extend(results)
 
