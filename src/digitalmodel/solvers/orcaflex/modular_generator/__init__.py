@@ -17,6 +17,7 @@ from ..yaml_utils import _represent_none
 
 from .input_manifest import write_input_manifest
 from .schema import ProjectInputSpec
+from .schema._overrides import _mark_edited_ancestors
 from .builders.base import BaseBuilder
 from .builders.context import BuilderContext
 from .builders.registry import BuilderRegistry
@@ -215,19 +216,11 @@ class ModularModelGenerator:
             )
         else:
             # Start each run from the supplied host, preserving explicit nulls.
-            host = self._host_generic.model_copy()
-            # In-place additions leave default collections outside fields_set.
-            # Mark populated containers on the copy; retain nested unset fields.
-            host.model_fields_set.update(
-                key for key, value in host
-                if isinstance(value, (list, dict)) and value
-            )
-            # Keep nested models so in-place properties edits and unset/null
-            # distinctions survive; copy lists before appending routed objects.
-            existing = {
-                key: list(value) if isinstance(value, list) else value
-                for key, value in host if key in host.model_fields_set
-            }
+            host = self._host_generic.model_copy(deep=True)
+            # Retain in-place edits without making unset defaults explicit.
+            # Dump to data so GenericModel revalidates edited host fields.
+            _mark_edited_ancestors(host)
+            existing = host.model_dump(exclude_unset=True)
             for key, value in merged.items():
                 if key in existing and isinstance(existing[key], list):
                     existing[key].extend(value)
