@@ -277,6 +277,14 @@ class TestDnvWallThickness:
         )
         assert t_with_ext < t_no_ext
 
+    @pytest.mark.parametrize("t_corr", [0.0, 0.004])
+    def test_external_overpressure_needs_no_burst_wall(self, x65, t_corr):
+        # With zero mill tolerance, only the corrosion allowance remains.
+        result = dnv_wall_thickness(
+            p_d=2.0, p_e=10.0, D=0.5, mat=x65, t_corr=t_corr, fab_tol_pct=0.0,
+        )
+        assert result == pytest.approx(t_corr)
+
     def test_invalid_safety_class_raises(self, x65):
         with pytest.raises(ValueError):
             dnv_wall_thickness(
@@ -977,10 +985,25 @@ class TestWallThicknessSizingWorkflow:
         assert "governing_mode" in result
         assert "t_min_collapse_m" in result
 
-    def test_workflow_sized_pipe_passes_containment(self, sizing_config):
-        workflow = WallThicknessSizingWorkflow(sizing_config)
-        result = workflow.run()
-        assert result["dnv_pressure_containment"]["pass"] is True
+    @pytest.mark.parametrize(
+        "depth, tolerance, passes", [(500.0, 12.5, False), (50.0, 8.0, True)],
+    )
+    def test_workflow_checks_selected_wall_with_allowances(
+        self, sizing_config, depth, tolerance, passes,
+    ):
+        cfg = sizing_config["pipeline"]
+        cfg.update(outer_diameter_m=0.5, depth_m=depth, corrosion_allowance_m=0.004,
+                   fab_tol_pct=tolerance)
+        result = WallThicknessSizingWorkflow(sizing_config).run()
+        expected = dnv_pressure_containment_check(
+            p_li=cfg["design_pressure_MPa"] * GAMMA_INC, D=cfg["outer_diameter_m"],
+            t_nom=result["t_min_m"], mat=MATERIAL_LIBRARY[cfg["material"]],
+            safety_class=cfg["safety_class"], t_fab_neg=tolerance,
+            t_corr=cfg["corrosion_allowance_m"],
+        )
+        reported = result["dnv_pressure_containment"]
+        assert reported["utilization"] == pytest.approx(expected["utilization"])
+        assert reported["pass"] is passes
 
     def test_workflow_resolves_material_from_library(self, sizing_config):
         workflow = WallThicknessSizingWorkflow(sizing_config)

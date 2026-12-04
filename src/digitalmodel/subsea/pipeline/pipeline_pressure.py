@@ -171,7 +171,7 @@ def dnv_wall_thickness(
     Derived from the limit state check p_d <= p_b / (gamma_inc * gamma_m * gamma_SC)
     where p_b = 2 * (t/D) * SMYS_T * alpha_U::
 
-        t_nom_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC
+        t_nom_bare = max(p_d - p_e, 0) * D * gamma_inc * gamma_m * gamma_SC
                      / (2 * SMYS * alpha_U)
         t_min      = t_nom_bare / (1 - fab_tol_pct/100) + t_corr
 
@@ -195,7 +195,7 @@ def dnv_wall_thickness(
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC[safety_class]
 
-    numerator = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc
+    numerator = max(p_d - p_e, 0.0) * D * GAMMA_INC * GAMMA_M * gsc
     t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
     # Account for fabrication tolerance and corrosion allowance
     t_min = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
