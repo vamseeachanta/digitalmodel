@@ -215,3 +215,33 @@ def test_dirlik_at_cycle_cap(rectangle):
     assert math.isfinite(result.equivalent_stress)
     target = result.expected_cycles_per_second / curve.get_allowable_cycles(result.equivalent_stress)
     assert result.damage_rate == pytest.approx(target, rel=1e-12, abs=0)
+
+
+def test_dirlik_near_line_with_capped_curve():
+    curve = PowerLawSNCurve("capped", A=1e12, m=3)
+    result = DirlikMethod().calculate_damage_rate([0, 1, 2], [0, 1, 1e-14], curve)
+    # At unit variance the Rayleigh tail above the cap transition is negligible.
+    assert result.damage_rate == pytest.approx(1 / curve.cutoff_cycles, rel=1e-12, abs=0)
+
+
+def test_capped_narrow_band_equivalent_range_reproduces_damage():
+    curve = PowerLawSNCurve("capped", A=1e12, m=3)
+    result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 1000, 0], curve)
+    reproduced = result.expected_cycles_per_second / curve.get_allowable_cycles(result.equivalent_stress)
+    assert reproduced == pytest.approx(result.damage_rate, rel=1e-12, abs=0)
+
+
+def test_dirlik_counts_peaks_with_finite_cap(rectangle):
+    curve = PowerLawSNCurve("capped", A=1, m=3)
+    result = DirlikMethod().calculate_damage_rate(*rectangle, curve)
+    assert result.expected_cycles_per_second == pytest.approx(PEAK_RATE, rel=1e-7)
+    # The cap adds at most PEAK_RATE / 1e7 to the Eq. (9) damage above.
+    assert result.damage_rate == pytest.approx(4.3274607691640465, rel=1e-7)
+
+
+def test_two_slope_gap_has_no_equivalent_range():
+    curve = power_law(A2=32, m2=5, knee_cycles=1)
+    result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 0.04, 0], curve)
+    # At the 1 MPa knee the life jumps from above 32 cycles to 1 cycle.
+    assert 1 < result.expected_cycles_per_second / result.damage_rate < 32
+    assert math.isnan(result.equivalent_stress)

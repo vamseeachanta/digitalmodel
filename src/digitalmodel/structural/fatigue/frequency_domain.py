@@ -18,7 +18,7 @@ Author: Digital Model Team
 Version: 2.0.0
 """
 
-from math import gamma
+from math import gamma, isclose
 
 import numpy as np
 import pandas as pd
@@ -187,7 +187,7 @@ def _unrestricted_power_law(curve):
 
 
 def _capped_single_slope(curve):
-    """Curve family with historical structural rate and display conventions."""
+    """Single-slope curve with a finite maximum life at every positive range."""
     return (isinstance(curve, PowerLawSNCurve) and curve.m2 is None
             and curve.fatigue_limit == 0 and np.isfinite(curve.cutoff_cycles))
 
@@ -199,8 +199,9 @@ def _equivalent_range(curve, rate, damage):
     life = rate / damage
     stress = curve.get_stress_range(life)
     if isinstance(curve, PowerLawSNCurve):
-        if curve.m2 is not None:  # fatigue_limit is informational for this law
-            return stress, True
+        if curve.m2 is not None:
+            # Discontinuous branches can leave a gap in attainable lives.
+            return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
         if damage < rate / curve.cutoff_cycles:
             return stress, False
     limit = getattr(curve, 'fatigue_limit', 0)
@@ -228,6 +229,8 @@ def _range_damage(curve, scale, *, exponential=False):
     points = [stress / (scale + stress) for stress in breaks if stress and stress > 0]
 
     def integrand(t):
+        if t == 1.0:  # Rounded endpoint at infinite range; both density tails vanish.
+            return 0.0
         x = t / (1 - t)
         density = np.exp(-x) if exponential else x * np.exp(-x ** 2 / 2)
         if density == 0:
@@ -267,10 +270,10 @@ class NarrowBandMethod(FrequencyDomainBase):
                        if zero_crossing_rate > 0 else 0.0)
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
-        # Preserve the historical 2-RMS display for the capped single-slope API.
-        if damage_rate > 0 and not _capped_single_slope(sn_curve):
+        if damage_rate > 0:
             stress_range, attainable = _equivalent_range(sn_curve, zero_crossing_rate, damage_rate)
-            if not attainable:
+            # A capped single slope has no gap. Quadrature can round just below its floor.
+            if not attainable and not _capped_single_slope(sn_curve):
                 stress_range = np.nan
 
         return FrequencyDomainResult(
@@ -325,24 +328,20 @@ class DirlikMethod(FrequencyDomainBase):
             if D2 != 0 and R1 != 0:
                 mean_damage += D2 * _range_damage(sn_curve, scale * abs(R1))
             mean_damage += D3 * _range_damage(sn_curve, scale)
-        # Capped curves without an endurance limit retain the historical count:
-        # the cycle cap imposes a damage floor on every positive range.
-        reference_rate = peak_rate
         damage_rate = peak_rate * mean_damage
         if _capped_single_slope(sn_curve):
-            reference_rate = nu
             # A normalized mixture cannot fall below this curve's damage floor,
             # even if the quadrature at the plateau rounds down by one ulp.
-            damage_rate = max(nu * mean_damage, nu / sn_curve.cutoff_cycles)
+            damage_rate = max(damage_rate, peak_rate / sn_curve.cutoff_cycles)
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
-        equivalent_stress, attainable = _equivalent_range(sn_curve, reference_rate, damage_rate)
+        equivalent_stress, attainable = _equivalent_range(sn_curve, peak_rate, damage_rate)
         if not attainable:
             equivalent_stress = np.nan
 
         return FrequencyDomainResult(
             method=self.name,
             damage_rate=damage_rate,
-            expected_cycles_per_second=reference_rate,
+            expected_cycles_per_second=peak_rate,
             fatigue_life=fatigue_life,
             equivalent_stress=equivalent_stress,
             spectral_moments=moments,
