@@ -379,6 +379,14 @@ class TestVIVScreening:
         result = viv_screening.check_lock_in(2**53 + 1, 4.0, float(2**53))
         assert result == (False, -1, "safe")
 
+    def test_fractional_longdouble_with_large_float_edge(self, viv_screening):
+        result = viv_screening.check_lock_in(np.longdouble(6.5), 4, float(2**64))
+        assert result == (True, 2.5, "lock-in")
+
+    def test_longdouble_lower_bound_preserves_exact_upper_margin(self, viv_screening):
+        result = viv_screening.check_lock_in(2**65 + 1, np.longdouble(0.5), float(2**65))
+        assert result == (False, -1, "safe")
+
     @pytest.mark.parametrize("offset", [0, 2**63])
     @pytest.mark.parametrize("velocity", [2, 10])
     def test_unsigned_lock_in_margin(self, viv_screening, velocity, offset):
