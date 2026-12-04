@@ -190,6 +190,15 @@ class TestRunSweepMonotonicity:
 # ---------------------------------------------------------------------------
 
 class TestRunSweepValidation:
+    @pytest.mark.parametrize("actual, reference", [
+        (np.nan, 25.0), (np.inf, 25.0), (-np.inf, 25.0),
+        (25.0, np.nan), (25.0, np.inf), (np.inf, np.inf),
+    ])
+    def test_nonfinite_thickness_rejected_before_damage(self, actual, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [1_000_000]})
+        with pytest.raises(ValueError, match="finite"):
+            run_sweep(histogram, [1.0], [("DNV", "D")], [actual], [1.0], reference)
+
     def test_missing_range_raises(self):
         bad = pd.DataFrame({"count": [100.0]})
         with pytest.raises(ValueError, match="range"):

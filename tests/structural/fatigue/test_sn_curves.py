@@ -561,6 +561,29 @@ class TestWalkerCorrection:
 
 
 class TestThicknessCorrection:
+    @pytest.mark.parametrize("environment", ["air", "seawater_cp", "free_corrosion"])
+    def test_c203_factory_uses_reference_floor(self, environment):
+        curve = StandardSNCurves.get_dnv_c203_curve("D", environment)
+        corrected = ThicknessCorrection.apply_thickness_effect(curve, 10.0)
+        assert corrected.get_allowable_cycles(200.0) == pytest.approx(
+            curve.get_allowable_cycles(200.0)
+        )
+        if environment == "air":
+            standard = StandardSNCurves.get_curve("DNV", "D")
+            assert corrected.get_allowable_cycles(200.0) == pytest.approx(
+                ThicknessCorrection.apply_thickness_effect(standard, 10.0)
+                .get_allowable_cycles(200.0)
+            )
+
+    @pytest.mark.parametrize("detail, k", [("B1", 0.0), ("D", 0.20)])
+    def test_direct_correction_defaults_to_class_exponent(self, detail, k):
+        curve = StandardSNCurves.get_curve("DNV", detail)
+        corrected = ThicknessCorrection.apply_thickness_effect(curve, 50.0)
+        life = curve.get_allowable_cycles(200.0)
+        assert corrected.get_allowable_cycles(200.0) == pytest.approx(
+            life / (50.0 / 25.0) ** (k * curve.m)
+        )
+
     def test_reference_thickness_no_change(self, dnv_d_curve):
         """At reference thickness (25 mm), correction factor = 1."""
         corrected = ThicknessCorrection.apply_thickness_effect(
