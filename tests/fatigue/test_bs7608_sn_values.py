@@ -31,3 +31,13 @@ def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
     assert curve.m1 == m
     # Preserve existing coarse precision (B differs by 0.0055); reject means.
     assert curve.log_a1 == pytest.approx(design_log_a1, rel=0, abs=0.006)
+
+
+# Second branch (m2 = 5) must meet the first branch at N = 1e7 cycles.
+# Im and Choung (2021), Table 11, gives class C log a2 = 16.4654.
+@pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2"])
+def test_bs7608_branches_meet_at_1e7_cycles(curve_class):
+    curve = get_library_curve(f"BS7608:{curve_class}:air")
+    knee_from_first = (curve.log_a1 - 7.0) / curve.m1
+    knee_from_second = (curve.log_a2 - 7.0) / curve.m2
+    assert knee_from_second == pytest.approx(knee_from_first, rel=0, abs=0.005)
