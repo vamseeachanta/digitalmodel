@@ -27,6 +27,15 @@ from .validation import (
 logger = logging.getLogger(__name__)
 
 
+def _lock_in_pair(left, right):
+    # NumPy 1.x cannot promote an arbitrary Python int alongside a longdouble.
+    if isinstance(left, np.longdouble) and isinstance(right, int):
+        return left, np.longdouble(right)
+    if isinstance(right, np.longdouble) and isinstance(left, int):
+        return np.longdouble(left), right
+    return left, right
+
+
 class VIVScreening:
     """
     VIV susceptibility screening per design codes.
@@ -100,14 +109,26 @@ class VIVScreening:
               zero at either edge and negative outside.
             - status: "safe", "marginal", or "lock-in"
         """
-        # Python integers preserve uint64 precision and allow negative margins.
-        reduced_velocity, vr_min, vr_max = (
-            int(value) if isinstance(value, np.integer) else value
-            for value in (reduced_velocity, vr_min, vr_max)
-        )
-        validate_lock_in_inputs(reduced_velocity, vr_min, vr_max)
-        margin = min(reduced_velocity - vr_min, vr_max - reduced_velocity)
-        in_range = bool(margin >= 0)
+        values = (reduced_velocity, vr_min, vr_max)
+        if any(isinstance(value, np.timedelta64) for value in values):
+            raise TypeError("Lock-in inputs must be dimensionless")
+        if any(isinstance(value, (int, np.integer)) for value in values):
+            # Use integer arithmetic for whole values to avoid uint wraparound
+            # and rounding a large integer to an adjacent floating-point edge.
+            reduced_velocity, vr_min, vr_max = (
+                int(value) if isinstance(value, np.integer) or (
+                    isinstance(value, (float, np.floating)) and value.is_integer()
+                ) else value
+                for value in values
+            )
+        validate_lock_in_inputs(reduced_velocity, *_lock_in_pair(vr_min, vr_max))
+        velocity_at_min, lower = _lock_in_pair(reduced_velocity, vr_min)
+        upper, velocity_at_max = _lock_in_pair(vr_max, reduced_velocity)
+        lower_margin = velocity_at_min - lower
+        upper_margin = upper - velocity_at_max
+        left, right = _lock_in_pair(lower_margin, upper_margin)
+        margin = lower_margin if left <= right else upper_margin
+        in_range = bool(lower <= velocity_at_min and velocity_at_max <= upper)
 
         if in_range:
             status = "lock-in"
