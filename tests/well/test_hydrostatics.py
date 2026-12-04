@@ -4,6 +4,8 @@ import math
 
 import pytest
 
+from digitalmodel.well import hydrostatics
+from digitalmodel.citations import CitationResolutionError
 from digitalmodel.well.hydrostatics import (
     PA_PER_PSI,
     FluidLayer,
@@ -81,10 +83,11 @@ def test_equal_heads_give_equal_readings_in_both_states():
 def test_balance_sign_and_inclusive_absolute_tolerance():
     tube = UTube([FluidLayer(1000, 100)], [FluidLayer(1010, 100)])
     # The heavier return column needs 9806.65 Pa less surface pressure.
-    expected = tube.return_pressure_pa(12000)
-    assert expected == pytest.approx(2193.35)
-    assert tube.lines_agree(12000, expected + 2, tolerance_pa=2)
-    assert not tube.lines_agree(12000, expected - 3, tolerance_pa=2)
+    assert tube.return_pressure_pa(12000) == pytest.approx(2193.35)
+    equal_heads = UTube([FluidLayer(1000, 100)], [FluidLayer(1000, 100)])
+    assert equal_heads.lines_agree(12000, 12000, tolerance_pa=2)
+    assert equal_heads.lines_agree(12000, 12002, tolerance_pa=2)
+    assert not equal_heads.lines_agree(12000, 12003, tolerance_pa=2)
 
 
 @pytest.mark.parametrize(
@@ -113,3 +116,119 @@ def test_invalid_gauge_comparison(dp, kill, tol):
 def test_same_layer_iterator_for_both_lines():
     layers = iter(displaced_stack())
     assert UTube(layers, layers).return_pressure_pa(0) == 0
+
+
+@pytest.mark.parametrize("initial_psi", [0, -14.7])
+def test_infeasible_absolute_endpoint_is_rejected(initial_psi):
+    # The heavier return column needs a -40 psi sound gauge at zero bleed.
+    tube = UTube(
+        [FluidLayer.from_oilfield(9, 770)], [FluidLayer.from_oilfield(10, 770)]
+    )
+    with pytest.raises(ValueError, match="absolute pressure"):
+        tube.negative_pressure_test(
+            formation_pressure_pa=500 * PA_PER_PSI,
+            initial_drill_pipe_pa=initial_psi * PA_PER_PSI,
+            reference_absolute_pa=14.7 * PA_PER_PSI,
+        )
+
+
+def test_feasible_subatmospheric_endpoints_and_reference():
+    tube = UTube(
+        [FluidLayer.from_oilfield(9.75, 770)],
+        [FluidLayer.from_oilfield(10, 770)],
+    )
+    result = tube.negative_pressure_test(
+        formation_pressure_pa=395 * PA_PER_PSI,
+        reference_absolute_pa=14.7 * PA_PER_PSI,
+    )
+    assert result.sound.kill_line_pa / PA_PER_PSI == pytest.approx(-10)
+    assert result.leaking.kill_line_pa / PA_PER_PSI == pytest.approx(-5)
+    assert result.pressure_buildup_pa / PA_PER_PSI == pytest.approx(5)
+    # The same gauge endpoints are infeasible with only 8 psi absolute reference.
+    with pytest.raises(ValueError, match="absolute pressure"):
+        tube.negative_pressure_test(
+            formation_pressure_pa=395 * PA_PER_PSI,
+            reference_absolute_pa=8 * PA_PER_PSI,
+        )
+
+
+def test_default_reference_rejects_impossible_endpoint():
+    tube = UTube(
+        [FluidLayer.from_oilfield(9, 770)], [FluidLayer.from_oilfield(10, 770)]
+    )
+    with pytest.raises(ValueError, match="absolute pressure"):
+        tube.negative_pressure_test(formation_pressure_pa=500 * PA_PER_PSI)
+
+
+@pytest.mark.parametrize("reference", [0, -1, math.nan, math.inf])
+def test_invalid_absolute_reference(reference):
+    with pytest.raises(ValueError, match="reference_absolute_pa"):
+        UTube([], []).negative_pressure_test(
+            formation_pressure_pa=1, reference_absolute_pa=reference
+        )
+
+
+def test_zero_absolute_endpoint_is_rejected():
+    with pytest.raises(ValueError, match="absolute pressure"):
+        UTube([], []).negative_pressure_test(
+            formation_pressure_pa=10,
+            initial_drill_pipe_pa=-100,
+            reference_absolute_pa=100,
+        )
+
+
+@pytest.mark.parametrize("scale", [1e-6, 1, 1e6])
+@pytest.mark.parametrize("excess_psi", [-1, 0, 1e-6])
+def test_nonempty_column_underbalance_roundoff(scale, excess_psi):
+    tube = UTube(
+        [FluidLayer.from_oilfield(10, 770 * scale)],
+        [FluidLayer.from_oilfield(10, 770 * scale)],
+    )
+    formation = (400 + excess_psi) * scale * PA_PER_PSI
+    if excess_psi <= 0:
+        with pytest.raises(ValueError, match="underbalance"):
+            tube.negative_pressure_test(formation_pressure_pa=formation)
+    else:
+        result = tube.negative_pressure_test(formation_pressure_pa=formation)
+        assert result.pressure_buildup_pa == pytest.approx(
+            excess_psi * scale * PA_PER_PSI, rel=1e-6
+        )
+
+
+def test_unit_conversion_citation_sidecar():
+    sidecar = hydrostatics.unit_conversion_sidecar()
+    assert set(sidecar) == {
+        "STANDARD_GRAVITY_M_S2", "KG_PER_LB", "FT_TO_M", "M_PER_INCH",
+        "CUBIC_INCHES_PER_US_GALLON", "KG_M3_PER_PPG", "PA_PER_PSI",
+    }
+    for name, cited in sidecar.items():
+        assert cited.value == getattr(hydrostatics, name)
+        assert cited.units
+        assert cited.citation.code_id == "NIST-SP-811"
+        assert cited.citation.publisher == "NIST"
+        assert cited.citation.revision == "2008"
+        assert cited.citation.source_sibling == "generic"
+        assert "Handbook 44" in cited.citation.note
+    result = UTube([], []).negative_pressure_test(formation_pressure_pa=1)
+    assert result.citations == (sidecar["PA_PER_PSI"].citation,)
+
+
+@pytest.mark.parametrize("operation", ["field", "stack", "prediction"])
+@pytest.mark.parametrize("defect", ["missing", "mismatch"])
+def test_unit_citation_fails_closed(tmp_path, monkeypatch, operation, defect):
+    tube = UTube([], [])
+    citation_path = tmp_path / "wikis/engineering-standards/wiki/standards/nist-sp-811.md"
+    if defect == "mismatch":
+        citation_path.parent.mkdir(parents=True)
+        citation_path.write_text(
+            '---\ncode_id: NIST-SP-811\npublisher: NIST\nrevision: "invalid"\n---\n',
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(hydrostatics, "PACKAGED_CITATION_ROOT", tmp_path)
+    with pytest.raises(CitationResolutionError, match="NIST-SP-811"):
+        if operation == "field":
+            FluidLayer.from_oilfield(10, 770)
+        elif operation == "stack":
+            stack_pressure_pa([FluidLayer(1000, 100)])
+        else:
+            tube.negative_pressure_test(formation_pressure_pa=1)

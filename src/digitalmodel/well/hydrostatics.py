@@ -14,16 +14,69 @@ connected, liquid-filled lines, fixed interfaces and hydrostatic equilibrium.
 from collections.abc import Iterable
 from dataclasses import dataclass
 from math import fsum, isfinite
+from pathlib import Path
+from sys import float_info
 
+from digitalmodel.citations import Citation, CitedValue, validate_citation
 from digitalmodel.hydrostatics.fluid_column import FT_TO_M, hydrostatic_pressure
 
 
+# NIST SP 811 (2008), Appendix B.8: international foot/inch, notes 22
+# (avoirdupois pound) and 23 (pound-force at exact standard gravity).
+# https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication811e2008.pdf
 STANDARD_GRAVITY_M_S2 = 9.80665
 KG_PER_LB = 0.45359237
 M_PER_INCH = FT_TO_M / 12
+# NIST Handbook 44 (2026), Appendix C, section 3, Units of Liquid Volume:
+# https://www.nist.gov/system/files/documents/2025/12/30/appc-26-HB44-20251222.pdf
 CUBIC_INCHES_PER_US_GALLON = 231
+# lb/US gal -> kg/m3; lbf/in2 -> Pa. These follow the exact definitions,
+# rather than the rounded gallon and psi factors in SP 811's tables.
 KG_M3_PER_PPG = KG_PER_LB / (CUBIC_INCHES_PER_US_GALLON * M_PER_INCH**3)
 PA_PER_PSI = KG_PER_LB * STANDARD_GRAVITY_M_S2 / M_PER_INCH**2
+
+
+# Reuse the existing packaged NIST reference without requiring a wiki overlay.
+PACKAGED_CITATION_ROOT = Path(__file__).resolve().parents[1] / "drilling_riser"
+
+
+def unit_conversion_sidecar() -> dict[str, CitedValue]:
+    """Return conversion values with a validated Citation outside numeric payloads.
+
+    SP 811 supplies the exact mass, length and gravity definitions. Its gallon
+    entry is rounded; the exact 231 cubic inch US liquid gallon is supplied by
+    NIST Handbook 44 (2026), Appendix C, section 3, Units of Liquid Volume.
+    """
+    citation = Citation(
+        code_id="NIST-SP-811",
+        publisher="NIST",
+        revision="2008",
+        section="Appendix B.8 (foot, inch, US gallon, atmosphere; notes 22 and 23)",
+        wiki_path="wikis/engineering-standards/wiki/standards/nist-sp-811.md",
+        source_sibling="generic",
+        note=(
+            "Exact US liquid gallon: NIST Handbook 44 (2026), Appendix C, "
+            "section 3, Units of Liquid Volume; "
+            "https://www.nist.gov/system/files/documents/2025/12/30/"
+            "appc-26-HB44-20251222.pdf. "
+            "kg/m3 per ppg = kg/lb / (231 * (m/inch)**3); "
+            "Pa/psi = kg/lb * standard gravity / (m/inch)**2."
+        ),
+    )
+    validate_citation(citation, repo_root=PACKAGED_CITATION_ROOT)
+    definitions = {
+        "STANDARD_GRAVITY_M_S2": (STANDARD_GRAVITY_M_S2, "m/s2"),
+        "KG_PER_LB": (KG_PER_LB, "kg/lb"),
+        "FT_TO_M": (FT_TO_M, "m/ft"),
+        "M_PER_INCH": (M_PER_INCH, "m/inch"),
+        "CUBIC_INCHES_PER_US_GALLON": (CUBIC_INCHES_PER_US_GALLON, "inch3/US gal"),
+        "KG_M3_PER_PPG": (KG_M3_PER_PPG, "(kg/m3)/(lb/US gal)"),
+        "PA_PER_PSI": (PA_PER_PSI, "Pa/psi"),
+    }
+    return {
+        name: CitedValue(value, citation, units)
+        for name, (value, units) in definitions.items()
+    }
 
 
 def _finite(value: float, name: str) -> float:
@@ -50,11 +103,13 @@ class FluidLayer:
         cls, density_ppg: float, vertical_length_ft: float
     ) -> "FluidLayer":
         """Construct a layer from lb/US gal and true vertical feet."""
+        unit_conversion_sidecar()
         return cls(density_ppg * KG_M3_PER_PPG, vertical_length_ft * FT_TO_M)
 
 
 def stack_pressure_pa(layers: Iterable[FluidLayer]) -> float:
     """Return the pressure rise in Pa from top to bottom at standard gravity."""
+    unit_conversion_sidecar()
     head = fsum(
         hydrostatic_pressure(
             layer.density_kg_m3, layer.vertical_length_m, STANDARD_GRAVITY_M_S2
@@ -79,6 +134,7 @@ class NegativePressureTest:
     sound: LinePressures
     leaking: LinePressures
     pressure_buildup_pa: float
+    citations: tuple[Citation, ...]
 
 
 class UTube:
@@ -119,7 +175,11 @@ class UTube:
         return abs(_finite(return_line_pa, "return_line_pa") - expected) <= tolerance_pa
 
     def negative_pressure_test(
-        self, *, formation_pressure_pa: float, initial_drill_pipe_pa: float = 0.0
+        self,
+        *,
+        formation_pressure_pa: float,
+        initial_drill_pipe_pa: float = 0.0,
+        reference_absolute_pa: float = 101325.0,
     ) -> NegativePressureTest:
         """Predict sound and fully equilibrated leaking endpoints after shut-in.
 
@@ -129,20 +189,45 @@ class UTube:
         equals the constant formation pressure. Each gauge therefore rises by
         formation_pressure_pa - (initial_drill_pipe_pa + drill_head_pa).
 
-        Positive initial underbalance is required. Agreement between the lines
-        is possible at both endpoints. Time to equilibrate and flow-back volume
+        Positive initial underbalance must exceed a roundoff allowance of
+        16 machine epsilons times the largest magnitude of the pressure operands
+        (formation gauge, initial drill gauge or drill head). This numerical
+        allowance is not a measurement tolerance.
+
+        reference_absolute_pa is the absolute pressure at zero gauge for both
+        lines and the formation. The default is one standard atmosphere
+        (NIST SP 811, Appendix B.8); supply the actual reference when known.
+        Both endpoint pairs must have strictly positive absolute pressure.
+        Negative gauge readings can therefore be feasible. Positive absolute
+        pressure alone does not establish a liquid phase: vapor pressure and
+        fluid temperature are not supplied. Agreement between the lines is
+        possible at both endpoints. Time to equilibrate and flow-back volume
         require additional physics.
         """
-        sound = LinePressures(
-            initial_drill_pipe_pa, self.return_pressure_pa(initial_drill_pipe_pa)
-        )
+        citations = (unit_conversion_sidecar()["PA_PER_PSI"].citation,)
+        reference = _finite(reference_absolute_pa, "reference_absolute_pa")
+        if reference <= 0:
+            raise ValueError("reference_absolute_pa must be positive")
+        initial = _finite(initial_drill_pipe_pa, "initial_drill_pipe_pa")
+        sound = LinePressures(initial, self.return_pressure_pa(initial))
         formation = _finite(formation_pressure_pa, "formation_pressure_pa")
-        rise = fsum((formation, -self._drill_head_pa, -initial_drill_pipe_pa))
-        if rise <= 0:
+        rise = fsum((formation, -self._drill_head_pa, -initial))
+        roundoff_pa = 16 * float_info.epsilon * max(
+            abs(formation), self._drill_head_pa, abs(initial)
+        )
+        if rise <= roundoff_pa:
             raise ValueError(
-                "a negative pressure test requires positive initial underbalance"
+                "a negative pressure test requires positive initial underbalance "
+                "greater than the roundoff allowance"
             )
         leaking = LinePressures(
             formation - self._drill_head_pa, formation - self._return_head_pa
         )
-        return NegativePressureTest(sound, leaking, rise)
+        for label, endpoint in (("sound", sound), ("leaking", leaking)):
+            for gauge in (endpoint.drill_pipe_pa, endpoint.kill_line_pa):
+                if _finite(gauge, "endpoint gauge pressure") <= -reference:
+                    raise ValueError(
+                        f"{label} endpoint requires positive absolute pressure; "
+                        "the full liquid column is infeasible"
+                    )
+        return NegativePressureTest(sound, leaking, rise, citations)
