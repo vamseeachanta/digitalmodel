@@ -203,6 +203,51 @@ class TestSF4275Regressions:
         result = dirlik_damage(moments, slope, 0)
         assert result.damage_rate == pytest.approx(expected, rel=1e-12)
 
+    def test_dirlik_roundoff_negative_weight_fractional_slope(self):
+        # Eq. (8): m0=2, alpha2=1/sqrt(2), xm=1/2, D1=0,
+        # R=1/sqrt(2), D2=1, D3=0. Eq. (9) reduces to the
+        # unit-variance Rayleigh range moment at a peak rate of 1 Hz.
+        moments = compute_spectral_moments([0, 1, 2], [2, 1, 0])
+        slope = 3.5
+        expected = (2 * math.sqrt(2))**slope * math.gamma(1 + slope / 2)
+        result = dirlik_damage(moments, slope, 0)
+        assert math.isfinite(result.damage_rate)
+        assert result.damage_rate == pytest.approx(expected, rel=1e-12)
+        assert result.equivalent_stress_range == round(expected**(1 / slope), 3)
+
+    def test_dirlik_negative_weight_beyond_roundoff_is_rejected(self):
+        # Eq. (8): alpha2=1/sqrt(2), xm=0.45, D1=-1/15.
+        # These inconsistent moments must not reach a fractional power of Q.
+        moments = SpectralMoments(m0=2, m1=0.9, m2=1, m4=1)
+        with pytest.raises(ValueError, match="Dirlik D1.*negative.*roundoff"):
+            dirlik_damage(moments, 3.5, 0)
+
+    def test_dirlik_near_line_rounded_unit_r_matches_rayleigh(self):
+        # The review input falls outside the alpha2=xm=1 guard, but the
+        # Eq. (8) R ratio rounds to unity and makes D2 singular.
+        moments = compute_spectral_moments([0.1, 0.2, 0.3], [1e-14, 1, 0])
+        result = dirlik_damage(moments, 3, 0)
+        expected = narrow_band_damage(moments, 3, 0)
+        assert result.method == "Dirlik (1985)"
+        assert result.damage_rate == pytest.approx(expected.damage_rate, rel=1e-12)
+        assert result.equivalent_stress_range == expected.equivalent_stress_range
+
+    @pytest.mark.parametrize("psd_epsilon", [
+        1e-14, 2e-14, 3e-14, 1e-13, 1e-12, 1e-11, 1e-10,
+        1e-9, 1e-8, 1e-7, 1e-6,
+    ])
+    def test_dirlik_near_line_continuity(self, psd_epsilon):
+        moments = compute_spectral_moments(
+            [0.1, 0.2, 0.3], [psd_epsilon, 1, 0],
+        )
+        result = dirlik_damage(moments, 3, 0)
+        expected = narrow_band_damage(moments, 3, 0)
+        ratio = result.damage_rate / expected.damage_rate
+        assert math.isfinite(ratio)
+        # Perturbations of at most 1e-6 in the PSD must converge to the
+        # same Rayleigh limit on both sides of the roundoff guard.
+        assert abs(ratio - 1) <= max(psd_epsilon, 1e-12)
+
     @pytest.mark.parametrize("method", [narrow_band_damage, wirsching_light_damage])
     @pytest.mark.parametrize("variance", [1.0, 1e-4])
     def test_equivalent_range_at_reported_peak_rate(self, method, variance):

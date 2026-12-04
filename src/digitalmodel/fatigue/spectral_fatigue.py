@@ -315,14 +315,42 @@ def dirlik_damage(
         # Metals (2021), Eqs. (8), (9), transcribed with independent anchors
         # in tests/fatigue/test_benasciutti_tovo.py:32-53. Use alpha2, not eps.
         D1 = 2.0 * (xm - alpha2 ** 2) / (1.0 + alpha2 ** 2)
-        R = (alpha2 - xm - D1 ** 2) / (1.0 - alpha2 - D1 + D1 ** 2)
-        D2 = (1.0 - alpha2 - D1 + D1 ** 2) / (1.0 - R)
-        D3 = 1.0 - D1 - D2
-        # Substitute D3 and D2*(1-R): the numerator is D1**2.
-        # Q=1.25*D1 also covers a zero exponential weight without 0/0.
-        Q = 1.25 * D1
-        E_Zm = (D1 * Q ** m_sn * gamma_m
-                + math.sqrt(2.0) ** m_sn * gamma_m2 * (D2 * abs(R) ** m_sn + D3))
+        # Extend gamma_4 to gamma_12: squaring a ratio with four rounded
+        # operations uses at most nine, then subtraction, denominator addition
+        # and division use three more. Propagate this relative bound through
+        # the subtraction as an absolute bound, scaled by 2/(1+alpha2**2).
+        # Only roundoff-sized negative weights represent the D1=Q=0 limit;
+        # larger negatives invalidate the exponential PDF and fractional Q**m.
+        gamma_12 = 12.0 * unit_roundoff / (1.0 - 12.0 * unit_roundoff)
+        d1_roundoff = (2.0 * gamma_12 * (abs(xm) + alpha2 ** 2)
+                      / (1.0 + alpha2 ** 2))
+        if D1 < -d1_roundoff:
+            raise ValueError("Dirlik D1 is negative beyond roundoff tolerance")
+        D1 = max(D1, 0.0)
+
+        r_denominator = 1.0 - alpha2 - D1 + D1 ** 2
+        # Eq. (8) loses its mixture parametrisation at a spectral line.
+        # gamma_4 times the sum of term magnitudes bounds cancellation in
+        # this four-term denominator. Treat an unresolved denominator as the
+        # R=1 Rayleigh limit before dividing, including near-line PSDs whose
+        # alpha2 and xm fall outside the unity guard above.
+        r_roundoff = roundoff * (1.0 + abs(alpha2) + abs(D1) + D1 ** 2)
+        if abs(r_denominator) <= r_roundoff:
+            R = 1.0
+        else:
+            R = (alpha2 - xm - D1 ** 2) / r_denominator
+        # The second Eq. (8) denominator can also round to zero: approach
+        # R=1 from either side within gamma_4 and use the same Eq. (9) limit.
+        if abs(1.0 - R) <= roundoff * max(1.0, abs(R)):
+            E_Zm = math.sqrt(2.0) ** m_sn * gamma_m2
+        else:
+            D2 = r_denominator / (1.0 - R)
+            D3 = 1.0 - D1 - D2
+            # Substitute D3 and D2*(1-R): the numerator is D1**2.
+            # Q=1.25*D1 also covers a zero exponential weight without 0/0.
+            Q = 1.25 * D1
+            E_Zm = (D1 * Q ** m_sn * gamma_m
+                    + math.sqrt(2.0) ** m_sn * gamma_m2 * (D2 * abs(R) ** m_sn + D3))
 
     E_Sm = E_Zm * (2.0 * sqrt_m0) ** m_sn
 
