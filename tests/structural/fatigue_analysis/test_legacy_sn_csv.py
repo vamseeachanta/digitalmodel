@@ -166,3 +166,87 @@ def test_missing_legacy_branch_count_cannot_bypass_validation(monkeypatch):
     del partial["# of Slopes"]
     with pytest.raises(ValueError, match="# of Slopes"):
         read_rows(monkeypatch, partial)
+
+
+def test_signed_single_slope_with_populated_branch_is_excluded(monkeypatch):
+    row = {
+        "Curve Label": "contradictory",
+        "# of Slopes": 1,
+        "a1": 1e12,
+        "m1": -3,
+        "m2": 100000,
+        "Transfer Cycles 1": 1e6,
+    }
+    curves = read_rows(monkeypatch, row, CONTINUOUS)
+    assert list(curves["Curve Label"]) == ["continuous"]
+
+
+def test_explicit_titanium_cannot_inherit_class_c_steel_data(monkeypatch):
+    titanium = {
+        "Code": "DnV",
+        "Year": 2011,
+        "Curve": "C",
+        "Material": "Titanium",
+        "Environment": "In Air",
+        "# of Slopes": 2,
+        "Curve Label": "missing data",
+    }
+    supplied = {**CONTINUOUS, **titanium, "Curve Label": "supplied data"}
+    curves = read_rows(monkeypatch, titanium, supplied)
+    assert list(curves["Curve Label"]) == ["supplied data"]
+    assert tuple(curves.loc[0, ["a1", "Log a2~"]]) == (1e12, 16)
+
+
+def test_transfer_cycles_identify_legacy_csv_without_intercept_header(monkeypatch):
+    row = {"Curve Label": "partial", "m1": 3, "m2": 100000, "Transfer Cycles 1": 1e6}
+    with pytest.raises(ValueError, match="# of Slopes"):
+        read_rows(monkeypatch, row)
+
+
+def test_predictions_must_agree_with_each_other_at_knee(monkeypatch):
+    def offset_branches(label, offset):
+        return {
+            **CONTINUOUS,
+            "Curve Label": label,
+            "a1": 10 ** (12 + offset),
+            "Log a1~": 12 + offset,
+            "Log a2~": 10 ** (16 - offset),
+        }
+
+    curves = read_rows(
+        monkeypatch, offset_branches("outside", 0.0009), offset_branches("inside", 0.0004)
+    )
+    assert list(curves["Curve Label"]) == ["inside"]
+
+
+def test_archive_dnv_2011_references_cover_only_established_classes():
+    from digitalmodel.fatigue.c203_sn_tables import CLASSES
+
+    curves = fa.FatigueAnalysis().get_fatigue_curve_data(config(ARCHIVE))
+    dnv = curves[(curves["Code"] == "DnV") & (curves["Year"] == 2011)]
+    for environment, table in (
+        ("In Air", "2-1"), ("Seawater CP", "2-2"), ("Free Corrosion", "2-3")
+    ):
+        group = dnv[dnv["Environment"] == environment]
+        assert set(group["Curve"]) == set(CLASSES)
+        assert set(group["Reference"]) == {f"DNV-RP-C203 October 2011, Table {table}"}
+
+
+def test_archive_classless_curve_requires_a_reference():
+    curves = fa.FatigueAnalysis().get_fatigue_curve_data(config(ARCHIVE))
+    labels = set(curves["Curve Label"])
+    assert "DnV 2001  No Info" not in labels
+    assert {"Marintek 1998  No Info", "Marintek 2002  No Info"} <= labels
+
+
+def test_conflicting_reference_requires_matching_table_values(monkeypatch):
+    row = {
+        **CONTINUOUS,
+        "Code": "DnV",
+        "Year": 2011,
+        "Material": "Carbon Steel",
+        "Curve": "C2",
+        "Environment": "Seawater CP",
+        "Reference": "API-RP-2A-LRFD",
+    }
+    assert read_rows(monkeypatch, row).empty
