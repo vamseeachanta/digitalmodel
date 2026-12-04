@@ -1501,7 +1501,9 @@ class CathodicProtection:
 
         # Calculate design current density
         # i_design = base_current × coating_breakdown_factor × operating_factor
-        design_current_density = base_i * coating_breakdown_factor * op_factor
+        design_current_density = float(
+            base_i * Decimal(str(coating_breakdown_factor)) * Decimal(str(op_factor))
+        )
 
         # Store results
         if "current_density" not in cfg["results"]:

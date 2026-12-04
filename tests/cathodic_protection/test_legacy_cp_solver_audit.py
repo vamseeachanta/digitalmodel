@@ -267,6 +267,21 @@ def test_standalone_low_speed_coated_final_demand():
     assert check["final_current_required_A"] == pytest.approx(0.86625)
 
 
+def test_standalone_coated_exact_final_capacity():
+    solver = CathodicProtection()
+    cfg = standalone_cfg()
+    cfg["inputs"]["coating"] = {"type": "moderate", "quality": "excellent"}
+    cfg["inputs"]["vessel"] = {"operating_condition": "static"}
+    cfg["inputs"]["hull"] = {"protected_area_m2": 100}
+    cfg["inputs"]["anode"]["max_current_output"] = 5
+    solver.get_anodes_required(cfg)
+    demand = solver.get_required_current_density(cfg)
+    check = solver.anode_final_check(cfg, measured_potential_V=-0.90)
+    # 50 mA/m2 at 50% final breakdown over 100 m2 requires 2.5 A.
+    assert demand["final_current_A"] == check["total_final_current_capacity_A"] == 2.5
+    assert check["current_check"] == check["overall_check"] == "PASS"
+
+
 @pytest.mark.parametrize("phase,max_output", [("initial", 1.0021), ("final", 2.0042)])
 def test_standalone_calculated_exact_capacity(phase, max_output):
     solver = CathodicProtection()
