@@ -64,7 +64,7 @@
     ]
   },
   "matrix_provenance": "Website Parameter Matrix; ship-shaped category uses a generic label; numerical sea-state inputs are not stated.",
-  "module_commit": "d445edd1a7b4273dd100f4582cd2434eb081465d",
+  "module_commit": "399627c7ad557fc74283e06e4e1276b0ee57705e",
   "not_reproduced": [
     {
       "quantity": "PASS, MARGIN, FAIL distributions and pass-rate percentages",
@@ -110,7 +110,7 @@
   "observed_at_utc": "2026-10-14T10:43:02.740756+00:00",
   "owner_repo": "digitalmodel",
   "readiness": "partial; synthetic static lines with held empirical data; no environmental acceptance",
-  "revision": "R4",
+  "revision": "R5",
   "run_record_url": "README.md",
   "schema_version": 1,
   "solver_module": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
@@ -120,9 +120,9 @@
     "src/digitalmodel/data/marine_engineering/mooring_components/sources/moorpy_coefficients.json": "dc9ec64bafdaa0015847572e40f37e47cf804cead2f72c973b3857f1fb297cad",
     "src/digitalmodel/data/marine_engineering/mooring_components/wire_properties.csv": "d9f6e963f22d5ecdcd1aa1ba9177fc2e4b5799cb778cd550cc03d2970a99271e",
     "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "5a0e89d7f4b07f70bb78fd90ed9dc621fae49c7e079c6b43ed81045ab4b5c969",
-    "src/digitalmodel/orcaflex/mooring_design.py": "8c17eb4ff346dcdbda9b5a15584e35ce8d3e7548f29e15ef447125cad19c9c13",
+    "src/digitalmodel/orcaflex/mooring_design.py": "95c6900fc76dafbd8e1eddef198d0fc549ac304d8d79680cf337bb13c2975103",
     "tests/marine_ops/marine_engineering/catenary/test_simplified.py": "6cf7d94d490c7111228fb1086af6580b4a5121e5f6614e09d35b64fc7aa5f786",
-    "tests/orcaflex/test_mooring_design.py": "44478677d506537c2410459a9746288880c0edbf0ebfa20cb733bf527f6648ca"
+    "tests/orcaflex/test_mooring_design.py": "ab805768c6ce0537ba21e5a4bbcdce3ba6f4552a5726f4e68bda2e2139e6e27f"
   },
   "standards_references": [
     {

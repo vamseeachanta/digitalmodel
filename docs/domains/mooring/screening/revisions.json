@@ -19,6 +19,11 @@
       "change": "The factor issuer is corrected to ABS. Quasi-static factors 2.00/1.43 replace dynamic factors 1.67/1.25 in the mooring_resilience static-equilibrium screen. This separate static-line record applies no standard factors; its source pins and citation prose are refreshed, and its outputs are regenerated. Static results and acceptance criteria remain unchanged.",
       "date": "2026-12-03",
       "revision": "R4"
+    },
+    {
+      "change": "The source pins now include the spread and turret anchor radius correction and its regression tests. The five static line solutions use a separate force-based solver and retain the same geometry and tensions.",
+      "date": "2026-12-04",
+      "revision": "R5"
     }
   ]
 }
