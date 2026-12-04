@@ -50,7 +50,7 @@ inputs:
     value: "DNV D"
     unit: "-"
     source: "Illustrative single-slope D-curve"
-    notes: "Example input: log(A) = 11.764, m = 3.0"
+    notes: "Example input: log10(A) = 11.75815, m = 3.0"
   - name: "S-N Curve Intercept"
     symbol: "A"
     value: 5.73e11

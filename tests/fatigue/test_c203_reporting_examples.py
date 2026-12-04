@@ -1,4 +1,6 @@
 """Check the plotted C203 curves and the basis for illustrative seawater factors."""
+import math
+import re
 from pathlib import Path
 
 import pytest
@@ -43,3 +45,43 @@ def test_spectral_seawater_factors_are_example_assumptions():
         for name in ("SW+CP reduction factor", "SW free-corrosion factor"):
             assert "illustrative" in factors[name][field].lower()
             assert "DNV" not in factors[name][field]
+
+
+def test_pipeline_damage_and_life_match_published_histogram():
+    report = read_report("fatigue-pipeline-girth-weld")
+    inputs = {row["symbol"]: row["value"] for row in report["inputs"]}
+    outputs = {row["symbol"]: row for row in report["outputs"]}
+    histogram = next(chart for chart in report["charts"] if chart["id"] == "stress_histogram")
+    counts = {stress: float(count) for stress, count in histogram["datasets"][0]["data"]}
+    curve = get_library_curve("DNV-RP-C203:D:seawater_cp")
+    endurance = {stress: curve.cycles(stress * inputs["SCF"]) for stress in counts}
+    damage = sum(count / endurance[stress] for stress, count in counts.items())
+    assert outputs["D"]["value"] == pytest.approx(damage, abs=0.0005)
+
+    factored = outputs["D_{factored}"]
+    assert factored["value"] == pytest.approx(damage * inputs["DFF"], abs=0.005)
+    assert factored["value"] > factored["limit"]
+    assert factored["pass_fail"] == "fail"
+    life = outputs["T_{calc}"]
+    assert life["value"] == pytest.approx(inputs["T_d"] / damage, abs=0.005)
+    assert life["value"] < outputs["T_{req}"]["value"] == inputs["T_d"] * inputs["DFF"]
+    assert life["pass_fail"] == "fail"
+
+    table = next(table for table in report["data_tables"] if table["id"] == "damage_contributors")
+    rows = table["rows"]
+    assert sorted(row[0] for row in rows) == sorted(counts)
+    cumulative = 0.0
+    for stress, count, allowable, fraction, running_total in rows:
+        assert float(count) == counts[stress]
+        assert float(allowable) == pytest.approx(endurance[stress], abs=0.5)
+        increment = counts[stress] / endurance[stress]
+        cumulative += increment
+        assert fraction == pytest.approx(increment, abs=0.0000005)
+        assert running_total == pytest.approx(cumulative, abs=0.0000005)
+
+
+def test_spectral_log_intercept_matches_calculation_input():
+    inputs = {row["symbol"]: row for row in read_report("spectral-fatigue-dnv-rp-c203")["inputs"]}
+    match = re.search(r"log(?:10)?\(A\) = ([\d.]+)", inputs["C"]["notes"])
+    assert match is not None
+    assert float(match[1]) == pytest.approx(math.log10(float(inputs["A"]["value"])), abs=0.000005)
