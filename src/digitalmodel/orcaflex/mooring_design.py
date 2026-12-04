@@ -13,7 +13,7 @@ Does NOT require OrcFxAPI — all calculations are analytical/numerical.
 
 References:
     - API RP 2SK: Design and Analysis of Stationkeeping Systems
-    - DNV-OS-E301: Position Mooring
+    - ABS Guide for Position Mooring Systems (April 2022), Section 3/7.7, Table 3
     - Faltinsen (1990): Sea Loads on Ships and Offshore Structures, Ch. 6
 """
 
@@ -366,10 +366,10 @@ class MooringLineDesign(BaseModel):
         1500.0, gt=0.0, description="Target pretension at fairlead (kN)"
     )
     safety_factor_intact: float = Field(
-        1.67, gt=1.0, description="FoS for intact condition (API RP 2SK)"
+        1.67, gt=1.0, description="ABS DEC dynamic FoS, intact"
     )
     safety_factor_damaged: float = Field(
-        1.25, gt=1.0, description="FoS for damaged condition"
+        1.25, gt=1.0, description="ABS DEC dynamic FoS, one broken line at new equilibrium"
     )
     max_offset_pct: float = Field(
         8.0, gt=0.0, description="Max vessel offset as % of water depth"
@@ -429,7 +429,7 @@ class MooringLineDesign(BaseModel):
         *,
         repo_root_override: Optional[Path] = None,
     ) -> Tuple[float, Optional[Citation]]:
-        """Return (safety_factor, citation_or_None) for DNV-OS-E301 pilot (#2685).
+        """Return (safety_factor, citation_or_None) for ABS DEC dynamic analysis.
 
         Honors user override on self.safety_factor_intact / _damaged: if user's
         value differs from the field default, returns user value with the
@@ -440,11 +440,11 @@ class MooringLineDesign(BaseModel):
         """
         if condition == "intact":
             field_default = _INTACT_FIELD_DEFAULT
-            registry_key = MooringCondition.INTACT_QUASI_STATIC
+            registry_key = MooringCondition.INTACT_DYNAMIC
             user_value = self.safety_factor_intact
         elif condition == "damaged":
             field_default = _DAMAGED_FIELD_DEFAULT
-            registry_key = MooringCondition.DAMAGED_QUASI_STATIC
+            registry_key = MooringCondition.DAMAGED_DYNAMIC
             user_value = self.safety_factor_damaged
         else:
             raise ValueError(
@@ -458,7 +458,7 @@ class MooringLineDesign(BaseModel):
             key = ("standalone_no_citation", condition)
             if key not in _REPO_ROOT_RESOLUTION_CACHE:
                 warnings.warn(
-                    "digitalmodel standalone mode: DNV-OS-E301 citation unavailable "
+                    "digitalmodel standalone mode: ABS mooring citation unavailable "
                     "(no knowledge/wikis/ tree found; set DIGITALMODEL_REPO_ROOT to "
                     f"enable). Calc proceeds with SF={user_value}.",
                     RuntimeWarning,
@@ -486,7 +486,7 @@ class MooringLineDesign(BaseModel):
     def get_intact_safety_factor(
         self, *, repo_root: Optional[Path] = None
     ) -> CitedValue:
-        """Return DNV-OS-E301 intact-condition SF as a CitedValue (#2685).
+        """Return the ABS DEC dynamic intact-line factor as a CitedValue.
 
         Honors `safety_factor_intact` field override. Raises CitationResolutionError
         in standalone mode (no knowledge/wikis/ tree) — use
@@ -497,8 +497,8 @@ class MooringLineDesign(BaseModel):
         )
         if citation is None:
             raise CitationResolutionError(
-                code_id="DNV-OS-E301",
-                wiki_path="wikis/engineering/wiki/standards/dnv-os-e301.md",
+                code_id="ABS-POSITION-MOORING",
+                wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
                 reason=(
                     "standalone_no_citation: set DIGITALMODEL_REPO_ROOT or use "
                     "check_mbl_with_safety_factor() which degrades gracefully"
@@ -509,14 +509,14 @@ class MooringLineDesign(BaseModel):
     def get_damaged_safety_factor(
         self, *, repo_root: Optional[Path] = None
     ) -> CitedValue:
-        """Return DNV-OS-E301 damaged-condition SF as a CitedValue (#2685)."""
+        """Return the ABS DEC dynamic factor for one broken line at new equilibrium."""
         value, citation = self._resolve_sf_for_condition(
             "damaged", repo_root_override=repo_root
         )
         if citation is None:
             raise CitationResolutionError(
-                code_id="DNV-OS-E301",
-                wiki_path="wikis/engineering/wiki/standards/dnv-os-e301.md",
+                code_id="ABS-POSITION-MOORING",
+                wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
                 reason=(
                     "standalone_no_citation: set DIGITALMODEL_REPO_ROOT or use "
                     "check_mbl_with_safety_factor() which degrades gracefully"
@@ -531,7 +531,13 @@ class MooringLineDesign(BaseModel):
         condition: str = "intact",
         repo_root: Optional[Path] = None,
     ) -> Dict:
-        """Apply DNV-OS-E301 SF to MBL utilisation; emit citation sidecar (#2685).
+        """Apply the ABS DEC dynamic line factor and emit a citation sidecar.
+
+        max_tension_kn must be the dynamic DEC maximum line tension. The damaged
+        case is one broken line at new equilibrium, not the failure transient.
+        Quasi-static input requires the separate ABS quasi-static registry factors.
+        Defaults use the mobile/permanent mooring rows; material-specific
+        fibre-rope criteria in Table 3 require separate checking.
 
         SEMANTIC DIFFERENCE FROM check_mbl():
           check_mbl():                       utilisation = max_tension / mbl
@@ -540,7 +546,7 @@ class MooringLineDesign(BaseModel):
         A caller migrating from check_mbl() WILL see utilisation multiplied by
         1.67 (intact) or 1.25 (damaged). Loads at 0.60 utilisation under the
         legacy method land at ~1.002 (FAIL) under this one. Intentional per
-        DNV-OS-E301 Section 2.2.3; callers MUST recalibrate utilisation
+        ABS April 2022 Section 3/7.7, Table 3; callers must recalibrate utilisation
         thresholds before adopting.
         """
         if condition not in ("intact", "damaged"):

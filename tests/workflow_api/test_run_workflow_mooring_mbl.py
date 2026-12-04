@@ -18,13 +18,13 @@ def test_run_workflow_mooring_mbl_citation_preserved():
     value = env.result["value"]
     assert value["condition"] == "intact"
     assert value["safety_factor"] == pytest.approx(1.67)
-    # DNV-OS-E301 citation sidecar preserved on the payload ...
+    # ABS-POSITION-MOORING citation sidecar preserved on the payload ...
     citations = value["citations"]
     assert len(citations) == 1
-    assert citations[0]["code_id"] == "DNV-OS-E301"
+    assert citations[0]["code_id"] == "ABS-POSITION-MOORING"
     # ... and lifted into provenance.standard_revisions
     revs = env.provenance["standard_revisions"]
-    assert any(r["code_id"] == "DNV-OS-E301" for r in revs)
+    assert any(r["code_id"] == "ABS-POSITION-MOORING" for r in revs)
 
 
 def test_mooring_mbl_golden():
