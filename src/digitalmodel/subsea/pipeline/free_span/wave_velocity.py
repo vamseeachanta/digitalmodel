@@ -232,12 +232,10 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     kh = k * depth
     kz = k * z_pipe
 
-    # Clip to avoid overflow
-    kh_clipped = np.minimum(kh, 50.0)
-    kz_clipped = np.minimum(kz, 50.0)
-
+    # Scale both hyperbolic functions by exp(-kh) to retain depth attenuation.
     with np.errstate(divide="ignore", invalid="ignore"):
-        G = omega * np.cosh(kz_clipped) / np.sinh(kh_clipped)
+        attenuation = np.exp(k * (z_pipe - depth))
+        G = omega * attenuation * (1.0 + np.exp(-2.0 * kz)) / -np.expm1(-2.0 * kh)
 
     G = np.nan_to_num(G, nan=0.0, posinf=0.0, neginf=0.0)
     return G

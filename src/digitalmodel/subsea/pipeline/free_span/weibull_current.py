@@ -204,7 +204,7 @@ def extrapolate_current(
 
     remaining = [(s, p) for i, (s, p) in enumerate(zip(speeds, probs))
                  if i != idx_max]
-    u_max2, p_max2 = max(remaining, key=lambda x: x[0])
+    _, p_max2 = max(remaining, key=lambda x: x[0])
 
     idx_min = int(np.argmin(speeds))
     u_min = speeds[idx_min]
@@ -212,17 +212,15 @@ def extrapolate_current(
 
     remaining2 = [(s, p) for i, (s, p) in enumerate(zip(speeds, probs))
                   if i != idx_min]
-    u_min2, p_min2 = min(remaining2, key=lambda x: x[0])
+    _, p_min2 = min(remaining2, key=lambda x: x[0])
 
-    # Build PCHIP interpolator for intermediate range
-    # Use log(prob) as x-axis for monotonicity
-    if len(speeds) > 2:
+    # Two or three observations are fully covered by the two Weibull tails.
+    interp = None
+    if len(speeds) > 3:
+        interior = sorted(zip(probs, speeds))[1:-1]
         interp = PchipInterpolator(
-            [math.log(p_max2), math.log(p_min2)],
-            [u_max2, u_min2],
+            [math.log(p) for p, _ in interior], [u for _, u in interior]
         )
-    else:
-        interp = None
 
     results = []
     for p_target in targets:
@@ -231,21 +229,13 @@ def extrapolate_current(
             u = u_max * (math.log(p_target) / math.log(p_max)) ** (
                 1.0 / fit.k_upper
             )
-        elif p_target >= p_min2:
+        elif interp is not None and p_target < p_min2:
+            u = float(interp(math.log(p_target)))
+        else:
             # Lower tail: extrapolate using Weibull from lowest 2 points
             u = u_min * (math.log(p_target) / math.log(p_min)) ** (
                 1.0 / fit.k_lower
             )
-        else:
-            # Intermediate: PCHIP interpolation
-            if interp is not None:
-                u = float(interp(math.log(p_target)))
-            else:
-                # Only 2 points, linear interp in log space
-                u = u_max2 + (u_min2 - u_max2) * (
-                    (math.log(p_target) - math.log(p_max2))
-                    / (math.log(p_min2) - math.log(p_max2))
-                )
         results.append(u)
 
     if scalar_input:

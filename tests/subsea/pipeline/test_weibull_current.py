@@ -70,6 +70,20 @@ def test_vector_targets_match_two_independent_hand_values(known_weibull_pairs):
     )
 
 
+def test_intermediate_interpolation_reproduces_unordered_observations():
+    probs = [0.3, 0.01, 0.8, 0.1, 0.5]
+    speeds = [3.0, 5.0, 1.0, 4.0, 2.0]
+    assert extrapolate_current(probs, speeds, probs) == pytest.approx(speeds)
+
+
+def test_three_observations_join_the_two_weibull_tails():
+    # With x = -log2(P), the lower tail is U=x and the upper tail U=x**2/2.
+    actual = extrapolate_current(
+        [0.5, 0.25, 0.0625], [1.0, 2.0, 8.0], [0.125, 0.25, 0.75]
+    )
+    assert actual == pytest.approx([4.5, 2.0, -math.log2(0.75)])
+
+
 @pytest.mark.parametrize(
     "probs,speeds", [([], []), ([0.5], [1.0]), ([0.5, 0.0], [1.0, 2.0])]
 )
