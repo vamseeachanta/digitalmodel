@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 from digitalmodel.installation.jumper_installation import workflow
 from digitalmodel.installation.jumper_installation.calculations import TIE_IN_TOLERANCE_MM
@@ -117,6 +118,42 @@ def test_rejects_intersecting_m(survey, headings, tilt, crown, drop):
     survey.update(shape="M", crown_z_m=crown, trough_drop_m=drop,
                   shop_ends=[pose(0, 0, 0, headings[0], tilt), pose(6, 0, 0, headings[1], tilt)])
     with pytest.raises(ValueError, match="intersect|overlap"):
+        check_metrology(survey)
+
+
+@pytest.mark.parametrize(("east", "north"), [(0, 0), (500000, 6000000)])
+def test_rejects_diagonal_m_crossing_at_either_origin(survey, east, north):
+    heading = math.degrees(math.atan2(-3, -4))
+    tilt = math.degrees(math.atan2(9, 5))
+    survey.update(shape="M", trough_drop_m=4)
+    for hub, dx, dy in zip(survey["hubs"], (0, 3), (0, 4)):
+        hub.update(pose(east + dx, north + dy, 0, heading, tilt))
+    with pytest.raises(ValueError, match="Nonadjacent jumper centreline segments intersect"):
+        check_metrology(survey)
+
+
+def test_m_vertices_reported_in_survey_frame(survey):
+    survey.update(shape="M", crown_z_m=105, trough_drop_m=4)
+    survey["hubs"][0].update(pose(500000, 6000000, 100))
+    survey["hubs"][1].update(pose(500006, 6000000, 101))
+    assert check_metrology(survey)["geometry"]["vertices_m"] == [
+        [500000, 6000000, 100], [500000, 6000000, 105], [500003, 6000000, 101],
+        [500006, 6000000, 105], [500006, 6000000, 101],
+    ]
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("position_m", "[0, false, 0]"), ("heading_deg", "true"),
+    ("inclination_deg", "false"), ("sigma_position_m", "[0, 0, false]"),
+    ("sigma_heading_deg", "false"), ("sigma_inclination_deg", "false"),
+    ("angular_tolerance_deg", "true"), ("position_tolerance_mm", "true"),
+    ("crown_z_m", "true"), ("trough_drop_m", "true"),
+])
+def test_rejects_yaml_boolean_measurements(survey, field, value):
+    survey.update(shape="M", trough_drop_m=1)
+    target = survey if field in survey else survey["hubs"][0]
+    target[field] = yaml.safe_load(value)
+    with pytest.raises(ValidationError, match=field):
         check_metrology(survey)
 
 

@@ -6,13 +6,20 @@ Inputs and shape conventions are illustrated in the jumper-installation example.
 from typing import Annotated, Literal
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from .calculations import TIE_IN_TOLERANCE_MM, _cfg
 
 
-NonNegative = Annotated[float, Field(ge=0)]
-Positive = Annotated[float, Field(gt=0)]
+def _reject_boolean(value):
+    if isinstance(value, bool):
+        raise ValueError("A measurement cannot be a boolean")
+    return value
+
+
+Measurement = Annotated[float, BeforeValidator(_reject_boolean)]
+NonNegative = Annotated[Measurement, Field(ge=0)]
+Positive = Annotated[Measurement, Field(gt=0)]
 
 
 class _Input(BaseModel):
@@ -20,9 +27,9 @@ class _Input(BaseModel):
 
 
 class _Pose(_Input):
-    position_m: tuple[float, float, float]
-    heading_deg: float
-    inclination_deg: Annotated[float, Field(ge=0, le=180)]
+    position_m: tuple[Measurement, Measurement, Measurement]
+    heading_deg: Measurement
+    inclination_deg: Annotated[Measurement, Field(ge=0, le=180)]
 
     def coordinates(self):
         return (*self.position_m, self.heading_deg, self.inclination_deg)
@@ -40,7 +47,7 @@ class _Metrology(_Input):
     hubs: tuple[_Hub, _Hub]
     shop_ends: tuple[_Pose, _Pose] | None = None
     shape: Literal["M", "inverted-U"]
-    crown_z_m: float
+    crown_z_m: Measurement
     trough_drop_m: Positive | None = None
     samples: Annotated[int, Field(strict=True, gt=0)] = 10000
     seed: Annotated[int, Field(strict=True, ge=0)] = 0
@@ -82,13 +89,15 @@ def _check_intersections(vertices, directions, lengths, bends):
 
 
 def _geometry(spec, ends, axes):
-    feet = ends[:, :3]
-    rise = spec.crown_z_m - feet[:, 2]
+    # Construct the centreline at end A to keep survey-grid roundoff out of the crossing test.
+    origin = ends[0, :3]
+    feet = ends[:, :3] - origin
+    rise = spec.crown_z_m - ends[:, 2]
     if np.any(rise <= 0) or np.any(ends[:, 4] >= 90):
         raise ValueError("Both end rays must rise to the crown above the connectors")
     legs = rise / axes[:, 2]
     shoulders = feet + legs[:, None] * axes
-    baseline = feet[1, :2] - feet[0, :2]
+    baseline = feet[1, :2]
     if np.dot(shoulders[1, :2] - shoulders[0, :2], baseline) <= 0:
         raise ValueError("End and shoulder spans must be nonzero and in A to B order")
 
@@ -97,7 +106,7 @@ def _geometry(spec, ends, axes):
         if spec.trough_drop_m is None:
             raise ValueError("An M shape requires trough_drop_m")
         trough = shoulders.mean(axis=0)
-        trough[2] = spec.crown_z_m - spec.trough_drop_m
+        trough[2] = rise[0] - spec.trough_drop_m
         vertices.append(trough)
     elif spec.trough_drop_m is not None:
         raise ValueError("trough_drop_m applies only to the M shape")
@@ -109,10 +118,12 @@ def _geometry(spec, ends, axes):
     directions = segments / lengths[:, None]
     bends = _angle_deg(directions[:-1], directions[1:])
     _check_intersections(vertices, directions, lengths, bends)
+    survey_vertices = np.asarray(vertices) + origin
+    survey_vertices[[0, -1]] = ends[:, :3]
     return {
         "basis": "survey_target" if spec.shop_ends is None else "shop_end_poses",
         "shape": spec.shape,
-        "vertices_m": np.asarray(vertices).tolist(),
+        "vertices_m": survey_vertices.tolist(),
         "horizontal_span_m": float(np.linalg.norm(baseline)),
         "leg_lengths_m": legs.tolist(),
         "segment_lengths_m": lengths.tolist(),
