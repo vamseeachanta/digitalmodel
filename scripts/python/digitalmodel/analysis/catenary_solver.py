@@ -18,7 +18,7 @@ def arc_length(x1, x2, a, x0, y0):
     def integrand(x):
         return np.sqrt(1 + np.sinh((x - x0) / a)**2)
     
-    return a * quad(integrand, x1, x2)[0]
+    return abs(quad(integrand, x1, x2)[0])
 
 def objective_function(params, x1, y1, x2, y2, slope1, slope2, target_length):
     """
