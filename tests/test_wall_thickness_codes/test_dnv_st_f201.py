@@ -70,17 +70,17 @@ class TestF201WorkedExample:
     """Worked example, hand-verified.
 
     Geometry: OD = 0.27305 m, WT = 0.0214 m, CA = 0.001 m, fab tol = 0.125
-        t1 = (0.0214 - 0.001) * (1 - 0.125) = 0.017850 m
+        t1 = 0.0214 * (1 - 0.125) - 0.001 = 0.017725 m
     Material X65: SMYS = 448 MPa, SMTS = 531 MPa, alpha_U = 0.96
         f_y = 448 * 0.96 = 430.08 MPa
         f_u = 531 * 0.96 = 509.76 MPa ; f_u/1.15 = 443.27 MPa
         f_cb = min(f_y, f_u/1.15) = 430.08 MPa
     Burst resistance:
-        p_b = (2*t1/(D-t1)) * (2/sqrt(3)) * f_cb = 69.471 MPa
+        p_b = (2*t1/(D-t1)) * (2/sqrt(3)) * f_cb = 68.951 MPa
     LRFD factors: gamma_m = 1.15, gamma_SC(normal) = 1.138, gamma_dyn = 1.0
-        p_b_design = 69.471 / (1.15 * 1.138) = 53.084 MPa
+        p_b_design = 68.951 / (1.15 * 1.138) = 52.687 MPa
     Demand at p_li = 20 MPa, p_e = 2 MPa: p_net = 18 MPa
-        utilisation = 1.0 * 18 / 53.084 = 0.3391
+        utilisation = 1.0 * 18 / 52.687 = 0.3416
     """
 
     def test_burst_resistance_hand_calc(self):
@@ -91,18 +91,18 @@ class TestF201WorkedExample:
             DesignFactors(safety_class=SafetyClass.MEDIUM),
         )
 
-        t1 = (0.0214 - 0.001) * (1 - 0.125)
+        t1 = 0.0214 * (1 - 0.125) - 0.001
         D = 0.27305
         f_cb = min(448e6 * 0.96, 531e6 * 0.96 / 1.15)
         exp_pb = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
         exp_pbd = exp_pb / (1.15 * 1.138)
 
-        assert d["t1"] == pytest.approx(0.017850, rel=1e-6)
+        assert d["t1"] == pytest.approx(0.017725, rel=1e-6)
         assert d["f_cb"] == pytest.approx(f_cb, rel=1e-9)
         assert d["p_b"] == pytest.approx(exp_pb, rel=1e-9)
         assert d["p_b_design"] == pytest.approx(exp_pbd, rel=1e-9)
         # hand-verified utilisation
-        assert util == pytest.approx(0.3391, abs=1e-4)
+        assert util == pytest.approx(0.3416, abs=1e-4)
 
     def test_within_limit_pipe_passes(self):
         analyzer = WallThicknessAnalyzer(

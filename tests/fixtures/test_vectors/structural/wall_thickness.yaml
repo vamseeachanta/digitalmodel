@@ -9,7 +9,7 @@ equations:
     latex: "p_b = \\frac{2 t_1}{D - t_1} \\cdot \\frac{2}{\\sqrt{3}} \\cdot f_{cb}"
     description: "DNV burst pressure capacity for pressure containment check"
   - name: "DNV t1 Corroded Fabrication-Toleranced Thickness"
-    latex: "t_1 = (WT - corr) \\cdot (1 - f_{tol})"
+    latex: "t_1 = WT \\cdot (1 - f_{tol}) - corr"
     description: "Effective wall thickness after corrosion and fabrication tolerance deductions"
   - name: "DNV f_cb Characteristic Burst Strength"
     latex: "f_{cb} = \\min(0.96 \\cdot SMYS, \\; 0.96 \\cdot SMTS / \\alpha_U)"
@@ -54,7 +54,7 @@ outputs:
   - name: "DNV t1"
     symbol: "t1"
     unit: "m"
-    test_expected: 0.017885
+    test_expected: 0.017760
     tolerance: 0.000001
   - name: "DNV f_cb"
     symbol: "f_cb"
@@ -71,9 +71,9 @@ worked_examples:
       SMYS: 448.0e6
       SMTS: 531.0e6
     outputs:
-      t1: 0.017885
+      t1: 0.017760
       f_cb: 430.08e6
-      p_b_approx_MPa: 69.63
+      p_b_approx_MPa: 69.097
     use_as_test: true
   - description: "DNV-ST-F101 pressure containment — 12.75in OD, X65, utilisation check"
     inputs:
@@ -88,7 +88,7 @@ worked_examples:
       gamma_m: 1.15
       gamma_inc: 1.0
     outputs:
-      t1: 0.01580625
+      t1: 0.01566875
       utilisation_range_min: 0.45
       utilisation_range_max: 0.60
     use_as_test: true
@@ -171,7 +171,7 @@ worked_examples:
       wall_thickness: 0.02
       corrosion_allowance: 0.001
     outputs:
-      t1: 0.0166250
+      t1: 0.0165000
       t2: 0.019
       inner_diameter: 0.26
       d_over_t: 15.0
