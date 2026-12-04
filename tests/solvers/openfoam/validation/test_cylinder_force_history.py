@@ -27,6 +27,7 @@ def analyze(case, monkeypatch, header, rows):
         ("# Cd Cl Re\n", ("cd", "cl", "re")),
         ("# Time Cl Cd\n", ("cl", "cd")),
         ("# Time Cd Cl AoA\n", ("cd", "cl", "aux")),
+        ("# Cd AoA Cl\n", ("cd", "aux", "cl")),
         ("# t aux CL other cD\n", ("aux", "cl", "aux", "cd")),
         ("# Cl Cd aux\n# Cd and Cl\n", ("cl", "cd", "aux")),
         ("# Time Cd aux aux Cl\n", ("cd", "aux", "aux", "cl")),
@@ -67,6 +68,12 @@ def test_time_header_without_drag_or_lift_rejected(tmp_path, monkeypatch):
     rows = [(t, 1.35, 0.2, 0.0) for t in range(101)]
     with pytest.raises(ValueError, match="header"):
         analyze(tmp_path, monkeypatch, "# Time Cx Cy Cz\n", rows)
+
+
+def test_dimensional_forces_rejected(tmp_path, monkeypatch):
+    rows = [(t, 1, 7, 4 * (-1) ** t) for t in range(120, 161)]
+    with pytest.raises(ValueError, match="header"):
+        analyze(tmp_path, monkeypatch, "# Time Fx Fy Fz\n", rows)
 
 
 def test_constant_lift_reports_drag_without_shedding(tmp_path, monkeypatch):
@@ -159,6 +166,13 @@ def test_labelled_header_without_lift_rejected(tmp_path, monkeypatch):
 def test_classic_history_with_prose_comment(tmp_path, monkeypatch, comment):
     rows = [(t, 0.03, 1.35, 0.2 * (-1) ** t) for t in range(161)]
     result = analyze(tmp_path, monkeypatch, comment, rows)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["cl_amp"] == pytest.approx(0.2)
+
+
+def test_full_width_prose_keeps_classic_columns(tmp_path, monkeypatch):
+    rows = [(t, 0.03, 1.35, 0.2 * (-1) ** t, 0.7, 5, 0) for t in range(161)]
+    result = analyze(tmp_path, monkeypatch, "# Time in seconds for Cd and Cl\n", rows)
     assert result["mean_cd"] == pytest.approx(1.35)
     assert result["cl_amp"] == pytest.approx(0.2)
 
