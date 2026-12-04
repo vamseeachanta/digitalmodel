@@ -371,6 +371,14 @@ class TestVIVScreening:
     def test_signed_lock_in_margin(self, viv_screening, velocity, expected):
         assert viv_screening.check_lock_in(velocity) == expected
 
+    def test_lock_in_rejects_timedelta(self, viv_screening):
+        with pytest.raises(TypeError):
+            viv_screening.check_lock_in(np.timedelta64(10, "ns"))
+
+    def test_integer_velocity_above_float_band_edge(self, viv_screening):
+        result = viv_screening.check_lock_in(2**53 + 1, 4.0, float(2**53))
+        assert result == (False, -1, "safe")
+
     @pytest.mark.parametrize("offset", [0, 2**63])
     @pytest.mark.parametrize("velocity", [2, 10])
     def test_unsigned_lock_in_margin(self, viv_screening, velocity, offset):
