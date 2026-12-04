@@ -116,19 +116,11 @@ class FatigueDamageCalculator:
         # Apply stress concentration factor
         stress = stress_range * self.scf
         
-        # Use appropriate S-N curve segment
-        if self.sn_curve.threshold and self.sn_curve.m2:
-            # Bi-linear S-N curve
-            if stress <= self.sn_curve.threshold:
-                # High cycle regime
-                n_failure = self.sn_curve.a2 * (stress ** -self.sn_curve.m2)
-            else:
-                # Low cycle regime
-                n_failure = self.sn_curve.a1 * (stress ** -self.sn_curve.m1)
-        else:
-            # Single slope S-N curve
-            n_failure = self.sn_curve.a1 * (stress ** -self.sn_curve.m1)
-        
+        curve = self.sn_curve
+        n_failure = curve.a1 * (stress ** -curve.m1)
+        if curve.threshold and curve.m2 and n_failure >= curve.threshold:
+            return curve.a2 * (stress ** -curve.m2)
+
         return n_failure
     
     def calculate_damage(self, stress_ranges: np.ndarray, 
