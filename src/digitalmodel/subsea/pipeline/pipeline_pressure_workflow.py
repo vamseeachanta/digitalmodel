@@ -325,7 +325,7 @@ class WallThicknessSizingWorkflow:
 
         dnv_cont = dnv_pressure_containment_check(
             p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=mat,
-            safety_class=safety_class,
+            safety_class=safety_class, t_fab_neg=fab_tol, t_corr=t_corr,
         )
         api_collapse_result = api_external_collapse_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS

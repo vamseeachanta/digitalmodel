@@ -173,7 +173,7 @@ def dnv_wall_thickness(
 
         t_nom_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC
                      / (2 * SMYS * alpha_U)
-        t_min      = t_nom_bare / (1 - fab_tol_pct/100) + t_corr
+        t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
@@ -198,7 +198,7 @@ def dnv_wall_thickness(
     numerator = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc
     t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
     # Account for fabrication tolerance and corrosion allowance
-    t_min = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
+    t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
     return t_min
 
 

@@ -284,7 +284,7 @@ class TestDnvWallThickness:
             )
 
     def test_combined_allowances_formula(self, x65):
-        """With corrosion and fabrication: t_req = t_bare + t_corr + fab_fraction * t_bare."""
+        """Deducting nominal-wall tolerance and corrosion must recover the bare requirement."""
         p_d, p_e, D = 15.0, 1.0, 0.508
         t_corr = 0.003
         fab_tol_pct = 12.5
@@ -297,9 +297,8 @@ class TestDnvWallThickness:
             p_d=p_d, p_e=p_e, D=D, mat=x65,
             safety_class="normal", t_corr=t_corr, fab_tol_pct=fab_tol_pct,
         )
-        # t_min_nominal = t_bare / (1 - fab_tol_pct/100) + t_corr
-        expected = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
-        assert result == pytest.approx(expected, rel=1e-5)
+        effective_wall = result * (1.0 - fab_tol_pct / 100.0) - t_corr
+        assert effective_wall == pytest.approx(t_bare)
 
 
 # ---------------------------------------------------------------------------
@@ -700,9 +699,9 @@ class TestCrossCodeConsistency:
             p_d=p_d, p_e=p_e, D=D, mat=x65, safety_class="normal",
             t_corr=0.003, fab_tol_pct=12.5,
         )
-        # Use the nominal (designed) wall thickness to verify it passes
         result = dnv_pressure_containment_check(
-            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal"
+            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal",
+            t_fab_neg=12.5, t_corr=0.003,
         )
         assert result["pass"] is True
 
@@ -977,10 +976,19 @@ class TestWallThicknessSizingWorkflow:
         assert "governing_mode" in result
         assert "t_min_collapse_m" in result
 
-    def test_workflow_sized_pipe_passes_containment(self, sizing_config):
-        workflow = WallThicknessSizingWorkflow(sizing_config)
-        result = workflow.run()
-        assert result["dnv_pressure_containment"]["pass"] is True
+    @pytest.mark.parametrize("depth", [0.0, 500.0])
+    def test_workflow_containment_uses_effective_wall(self, sizing_config, x65, depth):
+        cfg = sizing_config["pipeline"]
+        cfg.update(depth_m=depth, corrosion_allowance_m=0.003, fab_tol_pct=10.0)
+        result = WallThicknessSizingWorkflow(sizing_config).run()
+        check = result["dnv_pressure_containment"]
+
+        effective_wall = 0.90 * result["t_min_m"] - 0.003
+        burst = 2 * effective_wall * x65.SMYS / cfg["outer_diameter_m"]
+        utilization = cfg["design_pressure_MPa"] * GAMMA_INC / (burst / GAMMA_INC)
+        assert check["p_b"] == pytest.approx(burst)
+        assert check["utilization"] == pytest.approx(utilization)
+        assert check["pass"] is (utilization <= 1.0)
 
     def test_workflow_resolves_material_from_library(self, sizing_config):
         workflow = WallThicknessSizingWorkflow(sizing_config)
