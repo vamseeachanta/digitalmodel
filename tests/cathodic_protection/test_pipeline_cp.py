@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection import dnv_rp_f106
@@ -144,7 +145,38 @@ def test_anode_spacing_when_current_demand_governs():
 def test_anode_spacing_on_short_line_with_one_anode():
     result = anode_spacing(50.0, 0.1, 0.5)
     assert result.number_of_anodes == 1
+    assert result.anode_spacing_m == 100.0
     assert result.current_per_anode_A == pytest.approx(0.1)
+
+
+@pytest.mark.parametrize("demand", [0.1, 0.0])
+def test_anode_spacing_rejects_conflicting_bounds(demand):
+    with pytest.raises(ValueError, match="min_spacing_m.*max_spacing_m"):
+        anode_spacing(50.0, demand, 0.5, max_spacing_m=75.0)
+
+
+@pytest.mark.parametrize(
+    "length, demand",
+    [
+        (300.0, 0.1 + 0.2),  # Current at three anodes' capacity.
+        (math.nextafter(300.0, math.inf), 0.1),  # Maximum pitch sets count.
+        (math.nextafter(300.0, 0.0), 0.3),  # Current sets count at minimum pitch.
+    ],
+)
+def test_anode_spacing_accepts_roundoff_at_sizing_boundaries(length, demand):
+    result = anode_spacing(length, demand, 0.1, min_spacing_m=100.0, max_spacing_m=100.0)
+    assert result.number_of_anodes == 3
+    assert result.anode_spacing_m == 100.0
+
+
+@pytest.mark.parametrize("integer_type", [np.uint8, np.int8])
+def test_anode_spacing_promotes_integer_inputs_before_division(integer_type):
+    # Both inputs fit their dtypes, but the count exceeds the float16 range.
+    max_pitch = np.float16(1 / 1024)
+    with np.errstate(over="raise"):
+        result = anode_spacing(integer_type(64), 1.0, 1.0, 0.0, max_pitch)
+    assert result.number_of_anodes == 65536
+    assert result.anode_spacing_m == max_pitch
 
 
 @pytest.mark.parametrize("length", [0.0, -1.0])
