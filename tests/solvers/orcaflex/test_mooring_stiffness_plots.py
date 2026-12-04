@@ -74,3 +74,19 @@ def test_force_figure_with_missing_vertical_component(tmp_path):
         assert np.isnan(summary.patches[-1].get_height())
     finally:
         plt.close(fig)
+
+
+@pytest.mark.parametrize("panel", ["_plot_line_stiffness", "_plot_x_stiffness_components"])
+def test_x_stiffness_net_is_unknown_with_unknown_line(tmp_path, panel):
+    # Finding 5: a NaN contribution makes the signed X sums unknown, not 0.0.
+    data = pd.DataFrame({"ObjectName": ["Line1", "Line2", "Line3"],
+                         "k_x_signed": [36., -36., np.nan], "k_y": [0., 0., 0.]})
+    fig, ax = plt.subplots()
+    try:
+        getattr(MooringVisualization(tmp_path), panel)(ax, data)
+        text = next(t.get_text() for t in ax.texts if "net" in t.get_text().lower())
+        net = next(line for line in text.splitlines() if "net" in line.lower())
+        assert "unknown" in net.lower()
+        assert "0.0" not in net
+    finally:
+        plt.close(fig)

@@ -193,7 +193,8 @@ class Mooring:
         target_pre_tension_df = target_pre_tension_df.apply(
             pd.to_numeric, errors="ignore"
         ).round(decimals)
-        target_pre_tension_df.attrs["force_rounding_decimals"] = decimals
+        # A column, unlike DataFrame.attrs, survives the CSV written below.
+        target_pre_tension_df["force_rounding_decimals"] = decimals
         
         # Calculate 3D mooring stiffness matrix
         stiffness_results = self.calculate_mooring_stiffness_3d(
@@ -741,22 +742,49 @@ class Mooring:
 
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
         epsilon = np.finfo(float).eps
-        for dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes:
+        for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
             if pd.api.types.is_float_dtype(dtype):
                 epsilon = max(epsilon, np.finfo(dtype.type).eps)
-        tension_squared = df['T']**2
+            elif pd.api.types.is_integer_dtype(dtype):
+                df[column] = df[column].astype(float)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
-        residual = tension_squared - df['Fx']**2 - df['Fy']**2
-        roundoff = 4 * epsilon * (tension_squared + horizontal_squared)
-        residual = residual.mask(residual.abs() <= roundoff, 0.0)
-        # A rounded three-component vector has norm error at most sqrt(3)
-        # half-units in its last decimal place; the tension adds one half-unit.
-        force_norm = (horizontal_squared + df['Fz']**2) ** 0.5
-        tolerance = 4 * epsilon * (force_norm + df['T'].abs())
-        if 'force_rounding_decimals' in df.attrs:
-            half_unit = 0.5 * 10.0**(-df.attrs['force_rounding_decimals'])
-            tolerance += (1 + np.sqrt(3)) * half_unit
-        inconsistent = (force_norm - df['T']).abs() > tolerance
+        # With Fz absent, the horizontal norm is a lower bound on |F|.
+        force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
+        roundoff = 4 * epsilon * (force_norm + df['T'].abs())
+        precision_key = 'force_rounding_decimals'
+        decimals = pd.Series(df.get(precision_key, df.attrs.get(precision_key)), index=df.index)
+        decimals = pd.to_numeric(decimals, errors='coerce').astype(float)
+        if precision_key in df and precision_key in df.attrs:
+            legacy = pd.to_numeric(pd.Series(df.attrs[precision_key], index=df.index), errors='coerce')
+            if (decimals.notna() & legacy.notna() & decimals.ne(legacy)).any():
+                raise ValueError("Conflicting force_rounding_decimals in column and DataFrame.attrs")
+        half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
+
+        # Bound the horizontal norm over both rounded component intervals.
+        x = pd.to_numeric(df['Fx']).abs()
+        y = pd.to_numeric(df['Fy']).abs()
+        horizontal_min = np.hypot((x - half_unit).clip(lower=0), (y - half_unit).clip(lower=0))
+        horizontal_max = np.hypot(x + half_unit, y + half_unit)
+        tension_min = df['T'] - half_unit - roundoff
+        tension_max = df['T'] + half_unit + roundoff
+        # Rounding to a common precision preserves |Fx| <= T and |Fy| <= T.
+        exceeds_tension = horizontal_min.gt(tension_max) | (
+            half_unit.gt(0) & np.maximum(x, y).gt(df['T'])
+        )
+        residual = df['T']**2 - horizontal_squared
+        squared_roundoff = 4 * epsilon * (df['T']**2 + horizontal_squared)
+        unrounded = half_unit.eq(0)
+        exceeds_tension |= unrounded & residual.lt(-squared_roundoff)
+        can_be_horizontal = (horizontal_min.le(tension_max) & horizontal_max.ge(tension_min)).where(
+            ~unrounded, residual.abs().le(squared_roundoff)
+        )
+
+        # Retain the three-component norm tolerance for measured vertical forces.
+        tolerance = roundoff + (1 + np.sqrt(3)) * half_unit
+        inconsistent = (force_norm - df['T']).abs().gt(tolerance).where(
+            df['Fz'].notna(), exceeds_tension
+        )
+        residual = residual.mask(can_be_horizontal, 0.0).mask(inconsistent)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         

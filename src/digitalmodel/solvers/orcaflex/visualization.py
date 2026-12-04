@@ -31,6 +31,18 @@ def _symmetric_stiffness_limits(ax, values, padding):
     return limit
 
 
+def _signed_sums(values):
+    """Sum +X and -X contributions; an unknown line could be either, so both are NaN."""
+    values = np.asarray(values, dtype=float)
+    if np.isnan(values).any():
+        return np.nan, np.nan
+    return np.sum(values[values > 0]), np.sum(values[values < 0])
+
+
+def _kn_per_m(value):
+    return "unknown" if pd.isna(value) else f"{value:.1f} kN/m"
+
+
 class MooringVisualization:
     """Visualization class for mooring analysis results."""
     
@@ -782,14 +794,13 @@ class MooringVisualization:
                            fontsize=6, rotation=90 if abs(height) > 50 else 0)
         
         # Calculate and display summary statistics
-        kx_positive = np.sum(k_x_signed[k_x_signed > 0])
-        kx_negative = np.sum(k_x_signed[k_x_signed < 0])
+        kx_positive, kx_negative = _signed_sums(k_x_signed)
         ky_total = np.sum(k_y)
         
-        summary_text = f"Kx(+): {kx_positive:.1f} kN/m\n"
-        summary_text += f"Kx(-): {abs(kx_negative):.1f} kN/m\n"
-        summary_text += f"Kx(net): {kx_positive + kx_negative:.1f} kN/m\n"
-        summary_text += f"Ky(total): {ky_total:.1f} kN/m"
+        summary_text = f"Kx(+): {_kn_per_m(kx_positive)}\n"
+        summary_text += f"Kx(-): {_kn_per_m(abs(kx_negative))}\n"
+        summary_text += f"Kx(net): {_kn_per_m(kx_positive + kx_negative)}\n"
+        summary_text += f"Ky(total): {_kn_per_m(ky_total)}"
         
         ax.text(0.02, 0.98, summary_text, transform=ax.transAxes,
                fontsize=8, verticalalignment='top',
@@ -1003,13 +1014,12 @@ class MooringVisualization:
                        fontsize=7, rotation=90 if abs(stiff) > 50 else 0)
         
         # Add summary text
-        kx_positive = np.sum(k_x_signed[k_x_signed > 0])
-        kx_negative = np.sum(k_x_signed[k_x_signed < 0])
+        kx_positive, kx_negative = _signed_sums(k_x_signed)
         kx_net = kx_positive + kx_negative
         
-        summary_text = f"Sum(+X): {kx_positive:.1f} kN/m\n"
-        summary_text += f"Sum(-X): {kx_negative:.1f} kN/m\n"
-        summary_text += f"Net: {kx_net:.1f} kN/m"
+        summary_text = f"Sum(+X): {_kn_per_m(kx_positive)}\n"
+        summary_text += f"Sum(-X): {_kn_per_m(kx_negative)}\n"
+        summary_text += f"Net: {_kn_per_m(kx_net)}"
         
         ax.text(0.02, 0.98, summary_text, transform=ax.transAxes,
                fontsize=8, verticalalignment='top',

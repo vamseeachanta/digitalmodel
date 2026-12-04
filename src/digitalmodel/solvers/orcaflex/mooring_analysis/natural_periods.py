@@ -218,11 +218,19 @@ class NaturalPeriodAnalyzer:
                 and np.all(mass.diagonal() > 0)
             ):
                 eigenvalues, eigenvectors = eigh(stiffness, mass)
+                # Zero a mode only when its own residual cannot exclude zero.
+                # For M-normalised v, some true eigenvalue lies within
+                # ||K v - lambda M v||_(M^-1) of lambda; the second term bounds
+                # the rounding of that residual. A global ||K|| tolerance
+                # would erase a small exact mode beside a much stiffer one.
+                eps = eigenvalues.size * np.finfo(eigenvalues.dtype).eps
+                bound = np.abs(stiffness @ eigenvectors - mass @ eigenvectors * eigenvalues)
+                bound += eps * (np.abs(stiffness) @ np.abs(eigenvectors)
+                                + np.abs(mass) @ np.abs(eigenvectors) * np.abs(eigenvalues))
+                tol = np.sqrt(np.einsum('ij,ij->j', bound, np.linalg.solve(mass, bound)))
+                eigenvalues[abs(eigenvalues) <= tol] = 0.0
                 # Compare physical mode shapes at the same Euclidean norm.
                 eigenvectors /= np.linalg.norm(eigenvectors, axis=0)
-                spectral_scale = np.max(np.abs(eigenvalues))
-                tol = eigenvalues.size * np.finfo(eigenvalues.dtype).eps * spectral_scale
-                eigenvalues[abs(eigenvalues) <= tol] = 0.0
             else:
                 # Preserve the general solve for inputs outside the symmetric
                 # stiffness, positive mass case.

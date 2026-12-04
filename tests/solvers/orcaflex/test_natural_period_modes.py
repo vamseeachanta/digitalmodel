@@ -36,3 +36,11 @@ def test_filtered_sway_instability_keeps_its_dof(scale):
     assert np.isposinf(result.surge)
     expected = scale * np.linalg.eigvalsh(stiffness[:2, :2])[0]
     np.testing.assert_allclose(result.unstable_eigenvalues, [expected], atol=0)
+
+
+def test_small_unstable_mode_survives_stiff_neighbour():
+    # Finding 1: -1e-8 is exact for a diagonal input, not round-off of the 1e8 mode.
+    # The fixture mass matrix is 1000 I, so M^-1 K = diag(-1e-8, 1e8, 1, 2, 3, 4).
+    result = periods(1000.0 * np.diag([-1e-8, 1e8, 1.0, 2.0, 3.0, 4.0]))
+    assert np.isnan(result.surge)
+    np.testing.assert_allclose(result.unstable_eigenvalues, [-1e-8], rtol=1e-12)
