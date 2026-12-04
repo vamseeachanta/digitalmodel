@@ -74,6 +74,12 @@ def test_f103_endpoint_design_potential(source_V, adequate):
     assert check["protection_adequate"] is adequate
 
 
+@pytest.mark.parametrize("source_V,reach_m", [(-0.801, 2.476), (-0.80, 0.0), (-0.75, 0.0)])
+def test_f103_potential_limited_reach(source_V, reach_m):
+    result = pipeline_result(length_m=10, environment={"anode_potential_V": source_V})
+    assert result["attenuation_analysis"]["protection_reach_m"] == reach_m
+
+
 @pytest.mark.parametrize(
     "positions,distance", [([0, 100, 900, 1000], 400), ([450, 500, 750], 450), ([], None)]
 )
@@ -244,4 +250,31 @@ def test_standalone_exact_capacity(phase, capacity):
     cfg = standalone_cfg()
     cfg["results"]["current_demand"] = {"required": {f"{phase}_current_A": capacity}}
     check = getattr(CathodicProtection(), f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
+    assert check["current_check"] == check["overall_check"] == "PASS"
+
+
+def test_standalone_low_speed_coated_final_demand():
+    solver = CathodicProtection()
+    cfg = standalone_cfg()
+    cfg["inputs"]["vessel"] = {"operating_condition": "low_speed"}
+    cfg["inputs"]["hull"] = {"protected_area_m2": 55}
+    cfg["inputs"]["anode"]["max_current_output"] = 1.732
+    solver.get_anodes_required(cfg)
+    solver.get_required_current_density(cfg)
+    check = solver.anode_final_check(cfg, measured_potential_V=-0.90)
+    assert check["total_final_current_capacity_A"] == 0.866
+    assert check["current_check"] == check["overall_check"] == "FAIL"
+    assert check["final_current_required_A"] == pytest.approx(0.86625)
+
+
+@pytest.mark.parametrize("phase,max_output", [("initial", 1.0021), ("final", 2.0042)])
+def test_standalone_calculated_exact_capacity(phase, max_output):
+    solver = CathodicProtection()
+    cfg = standalone_cfg()
+    cfg["inputs"]["coating"] = {"type": "bare", "quality": "excellent"}
+    cfg["inputs"]["hull"] = {"protected_area_m2": 10.021}
+    cfg["inputs"]["anode"]["max_current_output"] = max_output
+    solver.get_anodes_required(cfg)
+    solver.get_required_current_density(cfg)
+    check = getattr(solver, f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
     assert check["current_check"] == check["overall_check"] == "PASS"

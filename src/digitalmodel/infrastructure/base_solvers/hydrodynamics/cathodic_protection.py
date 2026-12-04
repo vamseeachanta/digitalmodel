@@ -1,4 +1,5 @@
 from dataclasses import asdict
+from decimal import Decimal
 import math
 from pathlib import Path
 from typing import Any
@@ -742,11 +743,15 @@ class CathodicProtection:
             and far_potential_V <= design_potential_V
         )
 
-        # Calculate effective protection reach from each anode
-        # Distance where potential decays to protection threshold (70%)
-        if attenuation_length_m > 0:
-            # Solve: 0.70 = e^(-reach/La) → reach = -La × ln(0.70)
-            protection_reach_m = -attenuation_length_m * math.log(protection_threshold)
+        # Invert the decay law at the stricter of the two endpoint limits.
+        if attenuation_length_m > 0 and anode_potential_V <= design_potential_V:
+            minimum_decay = protection_threshold
+            if free_corrosion_potential_V > design_potential_V:
+                required_decay = (free_corrosion_potential_V - design_potential_V) / (
+                    free_corrosion_potential_V - anode_potential_V
+                )
+                minimum_decay = max(minimum_decay, required_decay)
+            protection_reach_m = attenuation_length_m * math.log(1.0 / minimum_decay)
         else:
             protection_reach_m = 0.0
 
@@ -1503,7 +1508,7 @@ class CathodicProtection:
             cfg["results"]["current_density"] = {}
 
         cfg["results"]["current_density"]["design"] = {
-            "design_current_density_mA_per_m2": round(design_current_density, 2),
+            "design_current_density_mA_per_m2": design_current_density,
             "base_current_density_mA_per_m2": base_i,
             "coating_type": coating_type,
             "coating_quality": coating_quality,
@@ -1592,18 +1597,13 @@ class CathodicProtection:
         # The design_current_density already includes coating breakdown factor (mean)
         # So we need to adjust for initial and final values
 
-        # For initial current: use initial breakdown factor
-        initial_current_A = (design_current_density * protected_area / 1000) * (
-            initial_breakdown_factor / mean_breakdown_factor
-        )
-
-        # For mean current: design current density already uses mean breakdown
-        mean_current_A = design_current_density * protected_area / 1000
-
-        # For final current: use final breakdown factor
-        final_current_A = (design_current_density * protected_area / 1000) * (
-            final_breakdown_factor / mean_breakdown_factor
-        )
+        # Carry the decimal inputs through unit conversion and phase scaling so
+        # intermediate float rounding cannot turn exact capacity into a deficit.
+        mean_demand = Decimal(str(design_current_density)) * Decimal(str(protected_area)) / 1000
+        mean_factor = Decimal(str(mean_breakdown_factor))
+        initial_current_A = float(mean_demand * Decimal(str(initial_breakdown_factor)) / mean_factor)
+        mean_current_A = float(mean_demand)
+        final_current_A = float(mean_demand * Decimal(str(final_breakdown_factor)) / mean_factor)
 
         # Store results
         if "current_demand" not in cfg["results"]:
