@@ -531,7 +531,8 @@ class TestOrcaFlexModelGenerator:
 
         assert 'WaterDepth' in env_data
         assert env_data['WaterDepth'] == 80.0
-        assert env_data['WaterDensity'] == 1025.0
+        # te/m^3: OrcaFlex SI units are m, te, kN; 1025.0 was the old mixed-unit value (#4278 item 24).
+        assert env_data['WaterDensity'] == 1.025
 
     def test_generate_model_dict(self, simple_system):
         """Test complete model dictionary generation"""

@@ -75,14 +75,15 @@ class OrcaFlexModelGenerator:
             'Name': self._get_line_type_name(seg),
             'Category': seg.line_type.value.capitalize(),
             'OD': round(od_m, 4),
-            'MassPerUnitLength': round(mass_air, 2),
-            'EA': round(seg.ea * 1000, 0),  # kN to N
+            # OrcaFlex SI units system is m, te, kN (see library_generator.py).
+            'MassPerUnitLength': round(mass_air / 1000.0, 6),  # kg/m to te/m
+            'EA': round(seg.ea, 1),  # kN
             'EI': 0.0,  # Flexible line (no bending stiffness)
             'NormalDragCoefficient': seg.drag_coeff,
             'AxialDragCoefficient': 0.1,
             'NormalAddedMassCoefficient': 1.0,
             'AxialAddedMassCoefficient': 0.0,
-            'MBL': round(seg.mbl * 1000, 0),  # kN to N
+            'MBL': round(seg.mbl, 1),  # kN
         }
 
     def generate_line_data(self, line: MooringLine) -> Dict:
@@ -154,7 +155,7 @@ class OrcaFlexModelGenerator:
         """
         return {
             'WaterDepth': round(self.system.water_depth, 2),
-            'WaterDensity': 1025.0,
+            'WaterDensity': 1.025,  # te/m^3 (OrcaFlex SI: m, te, kN)
             'KinematicViscosity': 1.19e-6,
             'SeabedModel': 'Flat',
             'SeabedOriginX': 0.0,
