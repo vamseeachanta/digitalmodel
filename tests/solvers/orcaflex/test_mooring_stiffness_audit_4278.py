@@ -281,3 +281,52 @@ def test_off_diagonal_coupling_exposes_unstable_mode():
     assert np.nanmax([result.surge, result.sway]) == pytest.approx(
         2 * np.pi / np.sqrt(3)
     )
+
+
+def run_pretension(mooring, monkeypatch, tmp_path, forces):
+    target = pd.DataFrame([dict(ObjectName="line", line_length=[100.0], line_EA=[10000.0],
+                                target_tension=forces["Effective tension"],
+                                calculated_length=100.0, tolerance=1.0,
+                                section_to_be_modified=0)])
+    monkeypatch.setattr(mooring, "get_target_pretension",
+                        lambda cfg, group: target.copy(deep=True))
+    monkeypatch.setattr(mooring, "prepare_includefile_for_all_lines", lambda *args: None)
+    static = pd.DataFrame([dict(ObjectName="line", **{"Arc length": 100.0}, **forces)])
+    return mooring.mooring_pre_tension_analysis(
+        {"Analysis": {"result_folder": tmp_path}}, {"target_pretension": {"tolerance": 1.0}},
+        {"yml": "line.yml"}, {"StaticResult": {"Line": static}},
+    )
+
+
+@pytest.mark.filterwarnings("ignore:errors='ignore' is deprecated:FutureWarning")
+def test_rounded_pretension_survives_csv_round_trip(mooring, monkeypatch, tmp_path):
+    # Finding 2: the rounding precision must not live only in DataFrame.attrs.
+    result = run_pretension(mooring, monkeypatch, tmp_path, {
+        "Effective tension": 5.0, "End GX force": np.sqrt(2),
+        "End GY force": np.sqrt(3), "End GZ force": np.sqrt(20)})
+    expected = 100 * (round(np.sqrt(2), 4) / 5) ** 2
+    assert result["stiffness_analysis"]["summary"]["K_xx_total"] == pytest.approx(expected)
+    path = tmp_path / "target.csv"
+    result["target_pre_tension_df"].to_csv(path, index=False)
+    reloaded = mooring.calculate_mooring_stiffness_3d(pd.read_csv(path))
+    assert not reloaded["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert reloaded["summary"]["K_xx_total"] == pytest.approx(expected)
+
+
+@pytest.mark.filterwarnings("ignore:errors='ignore' is deprecated:FutureWarning")
+def test_rounded_horizontal_line_without_vertical_has_zero_vertical_terms(
+        mooring, monkeypatch, tmp_path):
+    # Finding 3: a horizontal 1 kN line along (3, 2), Fz omitted, rounded before projection.
+    direction = np.array([3.0, 2.0]) / np.sqrt(13.0)
+    result = run_pretension(mooring, monkeypatch, tmp_path, {
+        "Effective tension": 1.0, "End GX force": direction[0], "End GY force": direction[1]})
+    summary = result["stiffness_analysis"]["summary"]
+    for term in ("zz", "xz", "yz"):
+        assert summary[f"K_{term}_total"] == 0.0
+
+
+def test_horizontal_force_above_tension_is_flagged_without_vertical(line_stiffness):
+    # Finding 4: |F_h| = 6 kN exceeds T = 5 kN with Fz absent.
+    result = line_stiffness(pd.DataFrame([line(6.0, 0.0, 5.0)]))
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert pd.isna(result["summary"]["K_xx_total"])

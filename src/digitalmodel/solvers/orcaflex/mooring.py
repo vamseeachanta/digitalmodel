@@ -193,7 +193,8 @@ class Mooring:
         target_pre_tension_df = target_pre_tension_df.apply(
             pd.to_numeric, errors="ignore"
         ).round(decimals)
-        target_pre_tension_df.attrs["force_rounding_decimals"] = decimals
+        # A column, unlike DataFrame.attrs, survives the CSV written below.
+        target_pre_tension_df["force_rounding_decimals"] = decimals
         
         # Calculate 3D mooring stiffness matrix
         stiffness_results = self.calculate_mooring_stiffness_3d(
@@ -744,19 +745,19 @@ class Mooring:
         for dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes:
             if pd.api.types.is_float_dtype(dtype):
                 epsilon = max(epsilon, np.finfo(dtype.type).eps)
-        tension_squared = df['T']**2
         horizontal_squared = df['Fx']**2 + df['Fy']**2
-        residual = tension_squared - df['Fx']**2 - df['Fy']**2
-        roundoff = 4 * epsilon * (tension_squared + horizontal_squared)
-        residual = residual.mask(residual.abs() <= roundoff, 0.0)
+        # With Fz absent, the horizontal norm is a lower bound on |F|.
+        force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
         # A rounded three-component vector has norm error at most sqrt(3)
         # half-units in its last decimal place; the tension adds one half-unit.
-        force_norm = (horizontal_squared + df['Fz']**2) ** 0.5
         tolerance = 4 * epsilon * (force_norm + df['T'].abs())
-        if 'force_rounding_decimals' in df.attrs:
-            half_unit = 0.5 * 10.0**(-df.attrs['force_rounding_decimals'])
+        if 'force_rounding_decimals' in df:
+            decimals = pd.to_numeric(df['force_rounding_decimals'], errors='coerce')
+            half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
             tolerance += (1 + np.sqrt(3)) * half_unit
-        inconsistent = (force_norm - df['T']).abs() > tolerance
+        excess = force_norm - df['T']
+        inconsistent = excess.abs().gt(tolerance).where(df['Fz'].notna(), excess.gt(tolerance))
+        residual = (df['T']**2 - horizontal_squared).mask(excess.abs() <= tolerance, 0.0)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
