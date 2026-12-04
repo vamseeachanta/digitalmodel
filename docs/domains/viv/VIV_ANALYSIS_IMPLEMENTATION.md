@@ -198,31 +198,33 @@ where:
 S-N Curve: log(N) = log(a) - m × log(Δσ / σ_ref)
 ```
 
-**Available S-N Curves** (DNV-RP-C203, October 2011, Table 2-1). The first-branch parameters below apply in air with stress range in MPa. W1, W2 and W3 are fatigue detail classes. B2 is included for reference only because the VIV calculator omits it.
+**Available S-N Curves**. Reference: DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, October 2011, section 2.4, S-N curves, Table 2-1; consult the cited edition for coefficients. The following in-air classes apply to plated details with the appropriate detail classification and stress basis; tubular joints require the separate T-curve route and its hot-spot stress basis. W1, W2 and W3 are fatigue detail classes. B2 is included in the library for reference because the VIV calculator omits it. Registry membership does not establish that a curve is qualified for a particular detail.
 
-| Detail class | m1 | log10(a1) |
-| --- | ---: | ---: |
-| DNV-B1 | 4 | 15.117 |
-| DNV-B2 | 4 | 14.885 |
-| DNV-C  | 3 | 12.592 |
-| DNV-C1 | 3 | 12.449 |
-| DNV-C2 | 3 | 12.301 |
-| DNV-D  | 3 | 12.164 |
-| DNV-E  | 3 | 12.010 |
-| DNV-F  | 3 | 11.855 |
-| DNV-F1 | 3 | 11.699 |
-| DNV-F3 | 3 | 11.546 |
-| DNV-G  | 3 | 11.398 |
-| DNV-W1 | 3 | 11.261 |
-| DNV-W2 | 3 | 11.107 |
-| DNV-W3 | 3 | 10.970 |
+| Detail class | Library registry ID |
+| --- | --- |
+| DNV-B1 | `DNV-RP-C203:B1:air` |
+| DNV-B2 | `DNV-RP-C203:B2:air` |
+| DNV-C | `DNV-RP-C203:C:air` |
+| DNV-C1 | `DNV-RP-C203:C1:air` |
+| DNV-C2 | `DNV-RP-C203:C2:air` |
+| DNV-D | `DNV-RP-C203:D:air` |
+| DNV-E | `DNV-RP-C203:E:air` |
+| DNV-F | `DNV-RP-C203:F:air` |
+| DNV-F1 | `DNV-RP-C203:F1:air` |
+| DNV-F3 | `DNV-RP-C203:F3:air` |
+| DNV-G | `DNV-RP-C203:G:air` |
+| DNV-W1 | `DNV-RP-C203:W1:air` |
+| DNV-W2 | `DNV-RP-C203:W2:air` |
+| DNV-W3 | `DNV-RP-C203:W3:air` |
+
+Table 1. In-air detail classes and library identifiers; the calculator uses its shorter class names.
 
 **Fatigue Life**:
 ```
 Life (years) = D_target × N_allow / (f × seconds_per_year)
 ```
 
-**Validation Example**:
+**Illustrative Example**: an assumed plated welded detail assigned class D is considered on the member. No detail drawing or weld classification is supplied, so the class selection is an assumption and the example does not qualify a tubular joint. The calculator accepts `DNV-D`; the library ID is `DNV-RP-C203:D:air`.
 ```python
 fatigue_calc = VIVFatigueCalculator()
 result = fatigue_calc.analyze_viv_fatigue(
@@ -652,11 +654,10 @@ pytest tests/domains/viv_analysis/ -v
    - VIV screening procedures
    - Fatigue assessment guidelines
 
-3. **DNV-RP-C203** (2016): "Fatigue Design of Offshore Steel Structures"
+3. **DNV-RP-C203** (October 2011): "Fatigue Design of Offshore Steel Structures"
    - `src/digitalmodel/subsea/viv_analysis/fatigue.py:27` cites DNV-RP-C203 without an edition.
-   - The year is restored unchanged from main; not verified: source did not open. Publisher retrieval evidence is recorded in the codes register.
-   - Correspondence of the implemented values and table locator below to a licensed edition is not verified.
-   - S-N curve parameters (Table 2-1)
+   - The edition above is the citation used for the class list; correspondence of implemented parameters to that edition is not independently verified.
+   - Section 2.4, S-N curves, Table 2-1: consult the edition for coefficients.
    - Thickness correction factors
    - Damage accumulation methodology
 

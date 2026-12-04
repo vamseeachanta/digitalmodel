@@ -1,6 +1,7 @@
 """Regression checks for the S-N demo plots and VIV weld-class guide."""
 
 import json
+import re
 from pathlib import Path
 
 import numpy as np
@@ -36,11 +37,21 @@ def test_class_d_comparison(run_plot):
     assert [trace.name for trace in traces] == ["DNV-RP-C203:D:air", "BS7608:D:air"]
 
 
+def test_environment_plot_includes_all_three_environments(run_plot):
+    traces = run_plot("edadadb9")["fig_env"].data
+    assert [(trace.name, trace.meta) for trace in traces] == [
+        ("Air", "DNV-RP-C203:D:air"),
+        ("Seawater with CP", "DNV-RP-C203:D:seawater_cp"),
+        ("Free Corrosion", "DNV-RP-C203:D:free_corrosion"),
+    ]
+
+
 def test_explorer_plots_both_families(run_plot):
     traces = run_plot("09d3b5af")["fig_all"].data
     expected = [
         *(f"DNV-RP-C203 {cls}" for cls in ("B1", "C", "D", "E", "F", "F3", "W3")),
-        *(f"BS7608 {cls}" for cls in ("C", "D", "E", "F", "F2", "G", "W1")),
+        *(f"BS7608 {cls}" for cls in ("C", "D", "E", "F", "F2", "G")),
+        "BS7608 W1 (unverified)",
     ]
     assert [trace.name for trace in traces] == expected
 
@@ -60,12 +71,41 @@ def test_plot_detects_missing_traces(run_plot, monkeypatch, cell_id):
         run_plot(cell_id)
 
 
-def test_viv_air_table_matches_c203():
+def test_viv_air_class_list_matches_c203():
     guide = (DOCS / "domains/viv/VIV_ANALYSIS_IMPLEMENTATION.md").read_text(encoding="utf-8")
     section = guide.split("**Available S-N Curves**", 1)[1].split("**Fatigue Life**", 1)[0]
-    assert "DNV-RP-C203, October 2011, Table 2-1" in section
+    assert "DNV-RP-C203" in section
+    assert "Fatigue Design of Offshore Steel Structures" in section
+    assert "October 2011" in section
+    assert "section 2.4, S-N curves, Table 2-1" in section
+    assert "consult the cited edition for coefficients" in section
     rows = [line.strip("|").split("|") for line in section.splitlines() if line.startswith("| DNV-")]
-    assert {name.strip(): (float(m1), float(log_a1)) for name, m1, log_a1 in rows} == {
-        f"DNV-{cls}": (row.m1, row.log_a1_air) for cls, row in BILINEAR.items()
-    }
+    classes = ("B1", "B2", "C", "C1", "C2", "D", "E", "F", "F1", "F3", "G", "W1", "W2", "W3")
+    assert [[field.strip() for field in row] for row in rows] == [
+        [f"DNV-{cls}", f"`DNV-RP-C203:{cls}:air`"] for cls in classes
+    ]
+    assert set(classes) == set(BILINEAR)
+    for cls in classes:
+        assert api.get_curve(f"DNV-RP-C203:{cls}:air").weld_class == cls
+    assert not re.search(r"\|\s*(?:m1|log10\(a1\))\s*\|", section)
     assert "offshore wind" not in section.lower()
+
+
+def test_viv_guide_states_detail_scope_and_edition():
+    guide = (DOCS / "domains/viv/VIV_ANALYSIS_IMPLEMENTATION.md").read_text(encoding="utf-8")
+    section = guide.split("### 4. VIV Fatigue Analysis", 1)[1].split("## Standards Compliance", 1)[0]
+    assert "plated details" in section
+    assert "tubular joints require the separate T-curve route" in section
+    assert "assumed plated welded detail" in section
+    reference = guide.split('3. **DNV-RP-C203**', 1)[1].split('4. **API RP 2A**', 1)[0]
+    assert "(October 2011)" in reference
+    assert "2016" not in reference
+    assert "not independently verified" in reference
+
+
+def test_notebook_states_library_limits():
+    cells = json.loads(NOTEBOOK.read_text(encoding="utf-8"))["cells"]
+    sources = {cell["id"]: "".join(cell["source"]) for cell in cells}
+    assert "library transition count" in sources["b949e12b"]
+    assert "not a qualified design curve" in sources["09d3b5af"]
+    assert all(cell.get("execution_count") is None and not cell.get("outputs") for cell in cells)
