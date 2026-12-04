@@ -263,6 +263,8 @@ class BilinearSNCurve(SNCurveBase):
 
         # Calculate transition stress for continuity
         self.transition_stress = (A1 / transition_cycles) ** (1/m1)
+        if fatigue_limit > self.transition_stress:
+            raise ValueError("fatigue_limit must not exceed transition_stress")
 
         # Verify continuity
         stress_check = (A2 / transition_cycles) ** (1/m2)

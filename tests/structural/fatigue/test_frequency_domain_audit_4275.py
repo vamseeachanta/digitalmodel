@@ -11,9 +11,10 @@ from digitalmodel.structural.fatigue.frequency_domain import (
     NarrowBandMethod,
     SingleMomentMethod,
     TovoBenasciuttiMethod,
+    _equivalent_range,
     compare_frequency_methods,
 )
-from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
+from digitalmodel.structural.fatigue.sn_curves import BilinearSNCurve, PowerLawSNCurve
 
 
 @pytest.fixture
@@ -245,3 +246,54 @@ def test_two_slope_gap_has_no_equivalent_range():
     # At the 1 MPa knee the life jumps from above 32 cycles to 1 cycle.
     assert 1 < result.expected_cycles_per_second / result.damage_rate < 32
     assert math.isnan(result.equivalent_stress)
+
+
+def test_bilinear_gap_has_no_equivalent_range():
+    # Same knee as test_two_slope_gap_has_no_equivalent_range, as a BilinearSNCurve.
+    curve = BilinearSNCurve("synthetic", A1=1, m1=3, A2=32, m2=5, transition_cycles=1)
+    result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 0.04, 0], curve)
+    assert 1 < result.expected_cycles_per_second / result.damage_rate < 32
+    assert math.isnan(result.equivalent_stress)
+
+
+def test_bilinear_overlap_has_attainable_equivalent_range():
+    curve = BilinearSNCurve("synthetic", A1=1, m1=3, A2=1/32, m2=5, transition_cycles=1)
+    result = TovoBenasciuttiMethod().calculate_damage_rate([0, 1, 2], [0, 0.0625, 0], curve)
+    target = result.expected_cycles_per_second / result.damage_rate
+    assert target == 1
+    assert result.parameters["equivalent_stress_attainable"] is True
+    assert result.equivalent_stress == 0.5
+    assert curve.get_allowable_cycles(result.equivalent_stress) == target
+
+
+def test_tovo_attains_bilinear_knee():
+    curve = BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5, transition_cycles=1)
+    result = TovoBenasciuttiMethod().calculate_damage_rate([0, 1, 2], [0, 256, 0], curve)
+    target = result.expected_cycles_per_second / result.damage_rate
+    assert target == 2
+    assert result.parameters["equivalent_stress_attainable"] is True
+    assert result.equivalent_stress == 32
+    assert curve.get_allowable_cycles(result.equivalent_stress) == target
+
+
+def test_bilinear_knee_accepts_life_within_relative_tolerance():
+    curve = BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5, transition_cycles=1)
+    target = 2 * (1 - 5e-13)
+    stress, attainable = _equivalent_range(curve, rate=target, damage=1)
+    assert attainable
+    assert stress == 32
+    assert math.isclose(curve.get_allowable_cycles(stress), target, rel_tol=1e-12)
+
+
+@pytest.mark.parametrize("dtype", [np.int8, np.uint8])
+def test_integer_spectrum_preserves_integrated_variance(dtype):
+    hz = np.array([0, 16, 32], dtype=dtype)
+    psd = np.array([0, 16, 0], dtype=dtype)
+    result = NarrowBandMethod().calculate_damage_rate(hz, psd, power_law())
+    assert result.spectral_moments.m0 == 256
+
+
+def test_bilinear_rejects_fatigue_limit_above_transition_stress():
+    with pytest.raises(ValueError, match="fatigue_limit.*transition_stress"):
+        BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5,
+                        transition_cycles=1, fatigue_limit=33)

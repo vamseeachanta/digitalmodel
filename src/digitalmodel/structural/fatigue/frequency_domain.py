@@ -46,7 +46,7 @@ except ImportError:
     interpolate = DummyModule()
     signal = DummyModule()
 
-from .sn_curves import PowerLawSNCurve, SNCurveBase
+from .sn_curves import BilinearSNCurve, PowerLawSNCurve, SNCurveBase
 from .damage_accumulation import LinearDamageAccumulation
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -122,9 +122,13 @@ class FrequencyDomainBase(ABC):
         SpectralMoments
             Calculated spectral moments
         """
-        # Ensure positive frequency
         freq = np.asarray(frequency)
         psd_vals = np.asarray(psd)
+        # Trapezoid differences and sums otherwise use the input integer dtype.
+        if np.issubdtype(freq.dtype, np.integer):
+            freq = freq.astype(float)
+        if np.issubdtype(psd_vals.dtype, np.integer):
+            psd_vals = psd_vals.astype(float)
 
         # Calculate moments using integration
         moments = {}
@@ -198,10 +202,24 @@ def _equivalent_range(curve, rate, damage):
         return 0.0, True
     life = rate / damage
     stress = curve.get_stress_range(life)
+    if isinstance(curve, BilinearSNCurve) or (
+            isinstance(curve, PowerLawSNCurve) and curve.m2 is not None):
+        if isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12):
+            return stress, True
+        # At an overlapping bilinear knee the other branch may attain the target.
+        if isinstance(curve, BilinearSNCurve):
+            if life <= curve.transition_cycles:
+                stress = (curve.A2 / life) ** (1 / curve.m2)
+            else:
+                stress = (curve.A1 / life) ** (1 / curve.m1)
+            if isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12):
+                return stress, True
+            # An inverse can round across the knee onto the other branch.
+            knee = curve.transition_stress
+            if isclose(curve.get_allowable_cycles(knee), life, rel_tol=1e-12):
+                return knee, True
+        return stress, False
     if isinstance(curve, PowerLawSNCurve):
-        if curve.m2 is not None:
-            # Discontinuous branches can leave a gap in attainable lives.
-            return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
         if damage < rate / curve.cutoff_cycles:
             return stress, False
     limit = getattr(curve, 'fatigue_limit', 0)
