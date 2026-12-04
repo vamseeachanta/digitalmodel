@@ -147,6 +147,8 @@ class ChainDatabaseClient(BaseAPIClient):
             Complete chain specification dict
         """
         grade_factor = self.GRADE_FACTORS[grade]
+        if not np.isfinite(diameter) or diameter <= 0:
+            raise ValueError("Chain diameter must be finite and positive")
         diameter_m = diameter / 1000  # Convert to meters
 
         # Calculate mechanical properties
@@ -203,7 +205,7 @@ class ChainDatabaseClient(BaseAPIClient):
 
             # Material
             'material': {
-                'steel_grade': grade.replace('S', ''),
+                'steel_grade': grade,
                 'carbon_content_max': 0.30,  # %
                 'tensile_strength': 690 if 'R4' in grade else 580,  # MPa
             },
