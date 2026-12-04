@@ -113,6 +113,30 @@ def test_velocity_transfer_at_seabed_with_unsigned_wave_number():
     assert actual[0] == pytest.approx(1 / math.sinh(1), rel=1e-12)
 
 
+def test_velocity_transfer_preserves_wave_number_mask():
+    k = np.ma.array([1, 2], mask=[False, True])
+    actual = velocity_transfer(np.ones(2), k, depth=1.0, z_pipe=0.0)
+    np.testing.assert_array_equal(np.ma.getmaskarray(actual), k.mask)
+    assert actual[0] == pytest.approx(1 / math.sinh(1), rel=1e-12)
+
+
+def test_velocity_transfer_matrix_wave_numbers_at_seabed():
+    omega = np.array([1.0, 2.0])
+    k = np.array([[0.1, 0.2], [0.3, 0.4]])
+    actual = velocity_transfer(omega, k.view(np.matrix), depth=10.0, z_pipe=0.0)
+    expected = omega / np.sinh(10.0 * k)
+    np.testing.assert_allclose(np.asarray(actual), expected, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize(
+    "depth,elevation", [(10, 0), (150, 150)], ids=["difference", "sum"]
+)
+def test_wave_velocity_with_unsigned_lengths(depth, elevation):
+    expected = compute_wave_velocity(1.0, 8.0, float(depth), float(elevation))
+    actual = compute_wave_velocity(1.0, 8.0, np.uint8(depth), np.uint8(elevation))
+    assert actual.Uw_ms == pytest.approx(expected.Uw_ms, rel=1e-12)
+
+
 def test_rectangular_spectrum_exact_moments():
     """S=2 on [1,3]: m0=2*(3-1)=4; m2=2*(27-1)/3=52/3.
 
