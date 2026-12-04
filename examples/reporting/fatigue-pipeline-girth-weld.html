@@ -117,7 +117,7 @@ details[open] summary{margin-bottom:8px;}
       <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
         <div class="meta-chip"><strong>Reviewer</strong>Independent Reviewer</div>
         <div class="meta-chip"><strong>Project</strong>Generic Pipeline Fatigue</div>
-      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (2021)</div>
+      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (October 2011 tables)</div>
     </div>
   </div>
 </div>
@@ -133,7 +133,7 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$C$</td>
         <td>DNV D</td>
         <td>-</td>
-        <td>DNV-RP-C203 Table 2-1</td>
+        <td>DNV-RP-C203 (October 2011), Table 2-2</td>
       </tr>
       <tr>
         <td><strong>Stress Concentration Factor</strong></td>
@@ -188,7 +188,7 @@ linear damage accumulation. Stress ranges are derived from a Weibull
 distribution fitted to long-term hydrodynamic analysis. The S-N curve
 is selected per DNV-RP-C203 for seawater with cathodic protection.
 Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
-  <p><strong>Standard:</strong> DNV-RP-C203 (2021)</p>
+  <p><strong>Standard:</strong> DNV-RP-C203 (October 2011 tables)</p>
   <div class="equation-block">
     <div class="equation-name">Equation 1: S-N Curve</div>
     <div class="katex-display">$$\log N = \log \bar{a} - m \log \Delta\sigma$$</div>
@@ -310,7 +310,7 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
   <details open>
     <summary>References</summary>
     <ol>
-    <li>DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures</li>
+    <li>DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures</li>
     <li>DNV-OS-F101 (2021) — Submarine Pipeline Systems</li>
     <li>BS 7608:2014 — Fatigue Design and Assessment of Steel Structures</li>
     </ol>
@@ -345,7 +345,7 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV D Curve","data":[{"x": 10, "y": "1.58e9"}, {"x": 20, "y": "1.97e8"}, {"x": 50, "y": "1.26e7"}, {"x": 100, "y": "1.58e6"}, {"x": 200, "y": "1.97e5"}, {"x": 500, "y": "1.26e4"}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"Applied Stress Ranges","data":[{"x": 30, "y": "5.0e7"}, {"x": 50, "y": "1.0e7"}, {"x": 80, "y": "2.5e6"}, {"x": 120, "y": "8.0e5"}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
+new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV D Curve","data":[{"x": 10, "y": 40364539297}, {"x": 20, "y": 1261391853}, {"x": 50, "y": 12916653}, {"x": 83.432131, "y": 1000000}, {"x": 100, "y": 580764}, {"x": 200, "y": 72596}, {"x": 500, "y": 4646}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"Applied Stress Ranges","data":[{"x": 30, "y": "5.0e7"}, {"x": 50, "y": "1.0e7"}, {"x": 80, "y": "2.5e6"}, {"x": 120, "y": "8.0e5"}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
 new Chart(document.getElementById("chart-stress_histogram"), {"type":"bar","data":{"labels":[10, 20, 30, 40, 50, 60, 70, 80, 90, 100],"datasets":[{"label":"Cycle Count","data":["5.0e7", "2.5e7", "1.2e7", "5.0e6", "2.0e6", "8.0e5", "3.0e5", "1.0e5", "3.0e4", "8.0e3"],"backgroundColor":"#0f766ecc","borderColor":"#0f766e","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"Stress Range Bin"}},"y":{"title":{"display":true,"text":"Number of Cycles"}}}}}});
 });
 </script>

@@ -151,9 +151,6 @@ class BinResult:
     damage: float
 
 
-_TOUCHDOWN_STANDARD = "DNV-RP-C203 (2021) + DNV-OS-F201 (DFF)"
-
-
 @dataclass
 class TouchdownFatigueResult:
     """Result of a touchdown-zone fatigue assessment."""
@@ -166,17 +163,13 @@ class TouchdownFatigueResult:
     allowable_damage: float = 0.0        # 1 / DFF
     usage_factor: float = 0.0            # design_life_damage / allowable_damage
     pass_fail: str = "FAIL"
-    standard: str = _TOUCHDOWN_STANDARD
+    standard: str = "DNV-RP-C203 (October 2011 tables) + DNV-OS-F201 (DFF)"
     sn_class: str = ""
     environment: str = ""
     thickness_exponent: float = 0.0  # k applied (class default or override)
     scf: float = 1.0
     dff: float = 10.0
     design_life_years: float = 25.0
-
-    def __post_init__(self) -> None:
-        if self.standard == _TOUCHDOWN_STANDARD:
-            self.standard = "DNV-RP-C203 (October 2011 tables) + DNV-OS-F201 (DFF)"
 
 
 def assess_touchdown_fatigue(

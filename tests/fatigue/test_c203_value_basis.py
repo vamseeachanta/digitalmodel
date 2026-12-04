@@ -26,6 +26,11 @@ def test_touchdown_names_verified_edition():
     assert "October 2011" in TouchdownFatigueResult().standard
 
 
+def test_touchdown_preserves_recorded_standard():
+    recorded = "DNV-RP-C203 (2021) + DNV-OS-F201 (DFF)"
+    assert TouchdownFatigueResult(standard=recorded).standard == recorded
+
+
 @pytest.mark.parametrize("workflow", ["mooring_fatigue", "spectral_fatigue", "riser_fatigue"])
 def test_atlas_c203_value_basis(workflow):
     assert {"id": "DNV-RP-C203", "edition": "2011-10"} in STANDARDS[workflow]
