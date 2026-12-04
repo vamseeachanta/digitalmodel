@@ -229,7 +229,10 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     ndarray
         Velocity transfer function G(ω) [1/s].
     """
-    k = np.asarray(k, dtype=np.result_type(k, 1.0))
+    k = np.asanyarray(k, dtype=np.result_type(k, 1.0))
+    # Promote lengths before their sum and difference to avoid integer wraparound.
+    z_pipe = z_pipe * 1.0
+    depth = depth * 1.0
     # Scale both hyperbolic functions by 2*exp(-kh) before taking their ratio.
     # expm1 retains precision in the shallow-water denominator.
     with np.errstate(divide="ignore", invalid="ignore"):
