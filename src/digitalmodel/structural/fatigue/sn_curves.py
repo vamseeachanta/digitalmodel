@@ -1071,15 +1071,15 @@ def plot_sn_curve(curve: SNCurveBase,
 
 # Convenience functions for common use cases
 def _apply_standard_thickness(
-    curve: PowerLawSNCurve, thickness: Optional[float], reference_thickness: float,
+    curve: PowerLawSNCurve, thickness: float, reference_thickness: float,
 ) -> PowerLawSNCurve:
     """Use the Table 2-1 exponent for DNV non-tubular welded details."""
-    if thickness is None:
-        return curve
+    if thickness is None or not np.isfinite(thickness) or thickness <= 0:
+        raise ValueError("Wall thickness must be finite and positive")
     if np.isfinite(reference_thickness):
         if thickness == reference_thickness:
             return curve
-        if curve._dnv_thickness_exponent is not None and 0 < thickness < reference_thickness:
+        if curve._dnv_thickness_exponent is not None and thickness < reference_thickness:
             return curve
     return ThicknessCorrection.apply_thickness_effect(curve, thickness, reference_thickness)
 
@@ -1094,7 +1094,8 @@ def get_dnv_curve(curve_class: str,
     Table 2-1 and applies only above the 25 mm reference thickness (#2165).
     """
     curve = StandardSNCurves.get_curve('DNV', curve_class)
-
+    if thickness is None:
+        return curve
     return _apply_standard_thickness(curve, thickness, _c203.T_REF_WELDED_MM)
 
 
