@@ -23,7 +23,11 @@ for raw in path.read_text().splitlines():
     if raw.startswith("#"):
         fields = raw.lstrip("#").lower().split()
         labels = {field.partition("(")[0] for field in fields}
-        if labels & coefficients and (labels & {"t", "time"} or labels <= coefficients):
+        if (
+            (fields and fields[0] in ("t", "time"))
+            or {"cd", "cl"} <= labels
+            or (labels & coefficients and (labels & {"t", "time"} or labels <= coefficients))
+        ):
             names = fields
     elif raw:
         break

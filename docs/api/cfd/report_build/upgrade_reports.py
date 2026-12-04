@@ -249,8 +249,7 @@ force_chart = plot_div("cy-force", [
      "line": {"color": RED, "width": 1.2},
      "hovertemplate": "t=%{x:.1f}s<br>Cl=%{y:.3f}<extra></extra>"},
 ], {
-    "title": {"text": f"Force-coefficient history — onset, growth and saturation of shedding "
-                      f"(mean Cd = {cyl['mean_cd']:.3f}, St = {st_label})"},
+    "title": {"text": f"Force-coefficient history (mean Cd = {cyl['mean_cd']:.3f}, St = {st_label})"},
     "xaxis": {"title": {"text": "t (s)"}, "gridcolor": "#eef1f5"},
     "yaxis": {"title": {"text": "coefficient"}, "gridcolor": "#eef1f5"},
     "legend": {"x": 0.02, "y": 0.98},

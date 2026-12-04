@@ -24,6 +24,7 @@ def analyze(case, monkeypatch, header, rows):
     "header,columns",
     [
         ("# Cd Cl\n", ("cd", "cl")),
+        ("# Cd Cl Re\n", ("cd", "cl", "re")),
         ("# Time Cl Cd\n", ("cl", "cd")),
         ("", ("cm", "cd", "cl")),
     ],
@@ -31,7 +32,7 @@ def analyze(case, monkeypatch, header, rows):
 def test_force_columns(tmp_path, monkeypatch, header, columns):
     rows = []
     for t in range(120, 161):
-        values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03}
+        values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03, "re": 100}
         rows.append((t, *(values[name] for name in columns)))
     result = analyze(tmp_path, monkeypatch, header, rows)
     assert result["mean_cd"] == pytest.approx(1.35)
@@ -56,6 +57,12 @@ def test_component_only_header_rejected(tmp_path, monkeypatch):
     rows = [(t, 0.80, 0.55, (-1) ** t, 0.0) for t in range(101)]
     with pytest.raises(ValueError, match="header"):
         analyze(tmp_path, monkeypatch, "# Time Cd(f) Cd(r) Cl(f) Cl(r)\n", rows)
+
+
+def test_time_header_without_drag_or_lift_rejected(tmp_path, monkeypatch):
+    rows = [(t, 1.35, 0.2, 0.0) for t in range(101)]
+    with pytest.raises(ValueError, match="header"):
+        analyze(tmp_path, monkeypatch, "# Time Cx Cy Cz\n", rows)
 
 
 def test_constant_lift_reports_drag_without_shedding(tmp_path, monkeypatch):
@@ -104,7 +111,8 @@ def test_constant_lift_report_title_shows_unavailable_strouhal(tmp_path, monkeyp
 
     monkeypatch.setattr(house, "plot_div", capture_chart)
     monkeypatch.setattr(sys, "argv", [str(script), str(tmp_path), str(tmp_path)])
-    with pytest.raises(CylinderChartRendered, match=r"mean Cd = 1\.350, St = n/a\)"):
+    title = r"Force-coefficient history \(mean Cd = 1\.350, St = n/a\)"
+    with pytest.raises(CylinderChartRendered, match=title):
         runpy.run_path(str(script), run_name="__main__")
 
 
