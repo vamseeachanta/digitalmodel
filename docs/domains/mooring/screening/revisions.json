@@ -24,6 +24,11 @@
       "change": "The source pins now include the spread and turret anchor radius correction and its regression tests. The five static line solutions use a separate force-based solver and retain the same geometry and tensions.",
       "date": "2026-12-04",
       "revision": "R5"
+    },
+    {
+      "change": "The layout tests now require complete anchor counts, exact zero coordinates at equal line length and depth, and independently calculated spread radii. The test digest and dependent record are refreshed; the five static line solutions and acceptance criteria remain unchanged.",
+      "date": "2026-12-04",
+      "revision": "R6"
     }
   ]
 }

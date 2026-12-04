@@ -110,7 +110,7 @@
   "observed_at_utc": "2026-10-14T10:43:02.740756+00:00",
   "owner_repo": "digitalmodel",
   "readiness": "partial; synthetic static lines with held empirical data; no environmental acceptance",
-  "revision": "R5",
+  "revision": "R6",
   "run_record_url": "README.md",
   "schema_version": 1,
   "solver_module": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
@@ -122,8 +122,9 @@
     "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "5a0e89d7f4b07f70bb78fd90ed9dc621fae49c7e079c6b43ed81045ab4b5c969",
     "src/digitalmodel/orcaflex/mooring_design.py": "95c6900fc76dafbd8e1eddef198d0fc549ac304d8d79680cf337bb13c2975103",
     "tests/marine_ops/marine_engineering/catenary/test_simplified.py": "6cf7d94d490c7111228fb1086af6580b4a5121e5f6614e09d35b64fc7aa5f786",
-    "tests/orcaflex/test_mooring_design.py": "ab805768c6ce0537ba21e5a4bbcdce3ba6f4552a5726f4e68bda2e2139e6e27f"
+    "tests/orcaflex/test_mooring_design.py": "b007b6505264071cdef72581cccf3a3475ba7fcc1ea252102405efac8d0244b7"
   },
+  "source_files_note": "The module commit identifies the unchanged computation source. Source digests also bind the updated layout regression tests retained with this record.",
   "standards_references": [
     {
       "clause": "Section 3/7.7, Table 3 (DEC mooring line factors; repository locator, not independently qualified)",

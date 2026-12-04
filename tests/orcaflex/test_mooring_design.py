@@ -143,6 +143,32 @@ class TestSpreadMooring:
         for line in layout:
             assert line["anchor_radius"] > 0
 
+    def test_anchor_radius_matches_hand_calculated_catenary(self, monkeypatch):
+        """Four anchors follow the independent grounded-catenary reach."""
+        material_key = "R4_84mm_chain"
+        material = MOORING_MATERIAL_LIBRARY[material_key].model_copy(
+            update={"submerged_weight": 1000.0}
+        )
+        monkeypatch.setitem(MOORING_MATERIAL_LIBRARY, material_key, material)
+        design = MooringLineDesign(
+            water_depth=100.0,
+            fairlead_depth=0.0,
+            target_pretension=200.0,
+            segments=[MooringLineSegment(material_key=material_key, length=300.0)],
+        )
+        config = SpreadMooringConfig(
+            num_lines=4, num_groups=4, water_depth=100.0, line_design=design
+        )
+        # H = T - w*h = 100 kN; a = H/w = 100 m.
+        expected_radius = 300.0 - 100.0 * math.sqrt(3.0) + 100.0 * math.acosh(2.0)
+        layout = config.generate_layout()
+        assert len(layout) == config.num_lines
+        for line in layout:
+            # The estimator and each coordinate are rounded to two decimals.
+            assert line["anchor_radius"] == pytest.approx(expected_radius, abs=0.01)
+            distance = math.hypot(line["anchor_x"], line["anchor_y"])
+            assert distance == pytest.approx(expected_radius, abs=0.01)
+
 
 class TestTurretMooring:
     """Tests for turret mooring layout."""
@@ -151,8 +177,12 @@ class TestTurretMooring:
     def test_taut_anchor_radius(self, length, radius):
         config = TurretMooringConfig(water_depth=100.0, line_length=length)
         layout = config.generate_layout()
+        assert len(layout) == config.num_lines
         for line in layout:
             assert line["anchor_radius"] == radius
+            if radius == 0.0:
+                assert line["anchor_x"] == 0.0
+                assert line["anchor_y"] == 0.0
             distance = math.hypot(line["anchor_x"], line["anchor_y"])
             assert distance == pytest.approx(radius, abs=0.1)
 
