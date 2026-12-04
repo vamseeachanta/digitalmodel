@@ -81,6 +81,11 @@ def reliability_index(pf: float) -> float:
     return float(norm.ppf(1.0 - pf))
 
 
+def _require_single_slope(sn_curve: SNCurveBase) -> None:
+    if getattr(sn_curve, "m2", None) is not None:
+        raise ValueError("Fatigue reliability methods require a single-slope S-N curve")
+
+
 def failure_probability(
     sn_curve: SNCurveBase,
     stress_range: float,
@@ -115,6 +120,7 @@ def failure_probability(
     dict
         Keys: pf, beta, safety_margin_mean, safety_margin_std.
     """
+    _require_single_slope(sn_curve)
     A = sn_curve.A
     m = sn_curve.m
 
@@ -209,6 +215,7 @@ def sensitivity_analysis(
         ``first_order``: dict with keys ``stress`` and ``sn``.
         ``n_evaluations``: total number of model evaluations.
     """
+    _require_single_slope(sn_curve)
     rng = np.random.default_rng(seed)
     k = 2  # number of input variables
 
@@ -315,6 +322,7 @@ def monte_carlo_fatigue(
         samples : np.ndarray — array of fatigue life values (length n_samples)
         percentiles : dict — p5, p25, p50, p75, p95 of fatigue life
     """
+    _require_single_slope(sn_curve)
     rng = np.random.default_rng(seed)
     A = sn_curve.A
     m = sn_curve.m
