@@ -28,6 +28,11 @@ BLUE, RED, GREEN, GOLD, INK = "#1f6feb", "#d1242f", "#1a7f37", "#9a6700", "#1a23
 r4 = lambda xs: [round(float(v), 5) for v in xs]
 
 
+def display(value, spec, suffix=""):
+    """Render a missing shedding estimate without implying a numeric result."""
+    return "unavailable" if value is None else format(value, spec) + suffix
+
+
 def upgrade(name: str, img_repl: dict, usecase: str, extra_after: dict | None = None,
             drop_texts: list | None = None):
     """Rewrite report `name`: img index -> replacement html; use-case panel
@@ -249,7 +254,7 @@ force_chart = plot_div("cy-force", [
      "hovertemplate": "t=%{x:.1f}s<br>Cl=%{y:.3f}<extra></extra>"},
 ], {
     "title": {"text": f"Force-coefficient history — onset, growth and saturation of shedding "
-                      f"(mean Cd = {cyl['mean_cd']:.3f}, St = {cyl['strouhal']:.4f})"},
+                      f"(mean Cd = {cyl['mean_cd']:.3f}, St = {display(cyl['strouhal'], '.4f')})"},
     "xaxis": {"title": {"text": "t (s)"}, "gridcolor": "#eef1f5"},
     "yaxis": {"title": {"text": "coefficient"}, "gridcolor": "#eef1f5"},
     "legend": {"x": 0.02, "y": 0.98},

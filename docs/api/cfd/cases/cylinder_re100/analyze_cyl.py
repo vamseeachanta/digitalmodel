@@ -15,12 +15,18 @@ if not cf:
     cf = sorted(CASE.glob("postProcessing/forceCoeffs/*/forceCoeffs*.dat"))
 path = cf[0]
 
-# Parse header to locate columns (last comment line lists column names).
+# Locate a column-label comment; descriptive comments are not headers.
 header = []
 for raw in path.read_text().splitlines():
     raw = raw.strip()
     if raw.startswith("#"):
-        header = raw.lstrip("#").split() or header
+        tokens = raw.lstrip("#").split()
+        if any(
+            token.lower() in ("t", "time", "cm", "cd", "cl")
+            or token.lower().startswith(("cm(", "cd(", "cl("))
+            for token in tokens
+        ):
+            header = tokens
     elif raw:
         break
 rows = np.loadtxt(path, comments="#", ndmin=2)
@@ -51,6 +57,8 @@ if names:
         raise ValueError("force history header must identify time, Cd and Cl unambiguously")
     cd, cl = rows[:, col("Cd")], rows[:, col("Cl")]
 else:
+    if rows.shape[1] < 4:
+        raise ValueError("classic force history requires at least four columns: t Cm Cd Cl")
     cd, cl = rows[:, 2], rows[:, 3]  # classic forceCoeffs.dat order: t Cm Cd Cl
 
 # Developed window: the saturated limit cycle (shedding saturates ~t=120 here).
@@ -59,7 +67,7 @@ last_quarter = t[0] + 0.75 * (t[-1] - t[0])
 t0 = max(115.0, last_quarter)
 window_basis = "developed"
 m = t >= t0
-if np.count_nonzero(m) < 2:
+if len(np.unique(t[m])) < 2:
     t0 = last_quarter
     window_basis = "last_quarter_fallback"
     m = t >= t0
@@ -67,7 +75,8 @@ tw, cdw, clw = t[m], cd[m], cl[m]
 if len(tw) < 2 or tw[-1] <= tw[0]:
     raise ValueError("insufficient force history: sampling window needs two distinct times")
 
-mean_cd = float(np.mean(cdw))
+# Time-weighted mean for variable solver steps; the window is not period-aligned.
+mean_cd = float(np.trapz(cdw, tw) / (tw[-1] - tw[0]))
 cd_amp = float((cdw.max() - cdw.min()) / 2)
 cl_amp = float((clw.max() - clw.min()) / 2)
 
