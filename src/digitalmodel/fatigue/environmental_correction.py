@@ -28,6 +28,8 @@ from typing import Optional, Union
 import numpy as np
 from pydantic import BaseModel, Field
 
+from . import c203_sn_tables as c203
+
 
 # ---------------------------------------------------------------------------
 # Pydantic models
@@ -211,7 +213,7 @@ def environment_correction(
         # DNV-RP-C203 (2021) Table 2-4: free corrosion (Table 2-3 in 2011)
         # Single slope, no endurance limit
         life_f = 0.33  # roughly factor 3 on life vs CP, factor 10 vs air
-        log_a_adj = -0.4
+        log_a_adj = -0.4  # Class-independent estimate. Curve conversion uses Table 2-3.
         el_factor = 0.0  # no endurance limit
         slope_chg = True
         desc = "Seawater free corrosion (single slope, no endurance limit)"
@@ -259,7 +261,9 @@ def apply_environment_to_sn(
     Parameters
     ----------
     log_a : float
-        log10(a) intercept of the S-N curve.
+        log10(a) intercept of the S-N curve. For free corrosion, the
+        intercept and slope must identify a DNV-RP-C203 (October 2011)
+        Table 2-1 air segment so its class can be looked up in Table 2-3.
     m : float
         Slope of the S-N curve.
     endurance_limit : float or None
@@ -273,7 +277,17 @@ def apply_environment_to_sn(
     """
     result = environment_correction(inp)
 
-    new_log_a = log_a + result.log_a_adjustment
+    if inp.environment.lower() == "free_corrosion":
+        for curve_class, air in c203.BILINEAR.items():
+            if ((m == air.m1 and math.isclose(log_a, air.log_a1_air))
+                    or (m == air.m2 and math.isclose(log_a, air.log_a2))):
+                new_log_a = c203.FREE_CORROSION[curve_class].log_a
+                m = c203.M_FREE_CORROSION
+                break
+        else:
+            raise ValueError("Free-corrosion conversion requires a Table 2-1 air intercept and slope")
+    else:
+        new_log_a = log_a + result.log_a_adjustment
 
     if endurance_limit is not None:
         new_el = endurance_limit * result.endurance_limit_factor

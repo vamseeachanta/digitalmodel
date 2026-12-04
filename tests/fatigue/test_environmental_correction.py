@@ -106,11 +106,20 @@ class TestApplyToSN:
         assert abs(result["log_a"] - 12.164) < 0.001
         assert result["endurance_limit"] == 52.63
 
-    def test_free_corrosion_removes_limit(self):
+    @pytest.mark.parametrize(("log_a", "m", "limit", "expected_log_a"), [
+        (15.117, 4.0, 106.97, 12.436),  # B1
+        (17.146, 5.0, 106.97, 12.436),  # B1 below the air knee
+        (12.164, 3.0, 52.63, 11.687),   # D
+    ])
+    def test_free_corrosion_table_2_3(self, log_a, m, limit, expected_log_a):
         inp = EnvironmentInput(environment="free_corrosion")
-        result = apply_environment_to_sn(12.164, 3.0, 52.63, inp)
+        result = apply_environment_to_sn(log_a, m, limit, inp)
+        assert (result["log_a"], result["m"]) == (expected_log_a, 3.0)
         assert result["endurance_limit"] is None
-        assert result["log_a"] < 12.164
+
+    def test_free_corrosion_requires_a_tabulated_air_curve(self):
+        with pytest.raises(ValueError, match="Table 2-1"):
+            apply_environment_to_sn(15.117, 3.0, None, EnvironmentInput(environment="free_corrosion"))
 
     def test_seawater_cp_reduces_intercept(self):
         inp = EnvironmentInput(environment="seawater_cp")

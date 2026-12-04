@@ -148,6 +148,22 @@ def test_structural_thickness_correction_uses_the_class_k():
     assert b1.A == pytest.approx(10**15.117, rel=1e-12)
 
 
+@pytest.mark.parametrize(("cls", "thickness", "factor"), [
+    ("B1", 50.0, 1.0),
+    ("D", 50.0, 2.0**0.20),
+    ("D", 10.0, 1.0),
+])
+def test_engine_uses_welded_detail_thickness(cls, thickness, factor):
+    from digitalmodel.structural.fatigue.analysis import FatigueAnalysisConfig, FatigueAnalysisEngine
+    from digitalmodel.structural.fatigue.sn_curves import get_dnv_curve
+
+    config = FatigueAnalysisConfig(sn_curve_class=cls, thickness=thickness)
+    curve = FatigueAnalysisEngine(config).sn_curve
+    base = get_dnv_curve(cls)
+    assert curve.A == pytest.approx(base.A / factor**base.m)
+    assert curve.A2 == pytest.approx(base.A2 / factor**base.m2)
+
+
 def test_structural_no_thickness_credit_below_t_ref():
     """DNV-RP-C203 thickness correction applies only above t_ref (25 mm), as
     in fatigue.damage.thickness_correction; 20 mm keeps the 25 mm curve."""

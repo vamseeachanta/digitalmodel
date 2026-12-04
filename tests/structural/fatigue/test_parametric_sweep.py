@@ -206,6 +206,34 @@ class TestRunSweepValidation:
 # ---------------------------------------------------------------------------
 
 class TestThicknessCorrection:
+    def test_api_thin_section_keeps_its_existing_correction(self):
+        from digitalmodel.structural.fatigue.sn_curves import get_api_curve
+
+        histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
+        curve = get_api_curve("X")
+        stress = 200.0 * (10.0 / 25.0)**0.25
+        expected_damage = 10000.0 / curve.get_allowable_cycles(stress)
+        sweep = run_sweep(histogram, [1.0], [("API", "X")], [10.0], [1.0])
+        assert sweep.iloc[0]["damage"] == pytest.approx(expected_damage)
+
+    @pytest.mark.parametrize(("cls", "log_a", "m", "k"), [
+        ("B1", 15.117, 4.0, 0.0),
+        ("D", 12.164, 3.0, 0.20),
+    ])
+    @pytest.mark.parametrize("reference", [25.0, 32.0])
+    def test_welded_detail_damage_and_sensitivity(self, cls, log_a, m, k, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
+        thicknesses = [10.0, reference, 50.0]
+        args = (histogram, [1.0], [("DNV", cls)], thicknesses, [1.0])
+        base_damage = 10000.0 * 200.0**m / 10**log_a
+        thick_damage = base_damage * (50.0 / reference)**(k * m)
+
+        sweep = run_sweep(*args, reference_thickness_mm=reference).sort_values("thickness_mm")
+        sensitivity = compute_sensitivity(*args, reference_thickness_mm=reference).set_index("parameter")
+        assert sweep["damage"].tolist() == pytest.approx([base_damage, base_damage, thick_damage])
+        row = sensitivity.loc["Thickness (mm)"]
+        assert [row["min_damage"], row["max_damage"]] == pytest.approx([base_damage, thick_damage])
+
     def test_reference_thickness_matches_no_correction(self, simple_histogram):
         """t=25mm should give identical damage to an uncorrected curve."""
         df_ref = run_sweep(simple_histogram, [1.0], [("DNV", "D")], [25.0], [1.0])

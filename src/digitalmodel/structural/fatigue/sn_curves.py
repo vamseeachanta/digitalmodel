@@ -93,6 +93,9 @@ class PowerLawSNCurve(SNCurveBase):
     This is the most common form for high-cycle fatigue analysis.
     """
 
+    # Set by the DNV in-air factory for non-tubular details (Table 2-1).
+    _dnv_thickness_exponent: Optional[float] = None
+
     def __init__(
         self,
         name: str,
@@ -655,7 +658,7 @@ class StandardSNCurves:
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
 
-        return PowerLawSNCurve(
+        curve = PowerLawSNCurve(
             name=name,
             A=params['A'],
             m=params['m'],
@@ -666,6 +669,9 @@ class StandardSNCurves:
             m2=params.get("m2"),
             knee_cycles=params.get("knee_cycles"),
         )
+        if standard == "DNV":
+            curve._dnv_thickness_exponent = _c203.BILINEAR[curve_class].k
+        return curve
 
     @classmethod
     def get_multislope_curve(cls,
@@ -888,6 +894,8 @@ class ThicknessCorrection:
 
         # Thickness correction factor
         thickness_factor = (actual_thickness / reference_thickness) ** thickness_exponent
+        if base_curve._dnv_thickness_exponent is not None:
+            thickness_factor = max(thickness_factor, 1.0)
 
         # Apply to fatigue strength coefficient
         corrected_A = base_curve.A / (thickness_factor ** base_curve.m)
@@ -905,7 +913,7 @@ class ThicknessCorrection:
                 knee_cycles=base_curve.knee_cycles,
             )
 
-        return PowerLawSNCurve(
+        corrected = PowerLawSNCurve(
             name=corrected_name,
             A=corrected_A,
             m=base_curve.m,
@@ -914,6 +922,8 @@ class ThicknessCorrection:
             material=base_curve.material,
             **second,
         )
+        corrected._dnv_thickness_exponent = base_curve._dnv_thickness_exponent
+        return corrected
 
 
 class SNDataFitting:
@@ -1044,6 +1054,21 @@ def plot_sn_curve(curve: SNCurveBase,
 
 
 # Convenience functions for common use cases
+def _apply_standard_thickness(
+    curve: PowerLawSNCurve, thickness: Optional[float], reference_thickness: float,
+) -> PowerLawSNCurve:
+    """Use the Table 2-1 exponent for DNV non-tubular welded details."""
+    if thickness is None or thickness == reference_thickness:
+        return curve
+    if curve._dnv_thickness_exponent is not None:
+        if 0 < thickness < reference_thickness:
+            return curve
+        return ThicknessCorrection.apply_thickness_effect(
+            curve, thickness, reference_thickness, curve._dnv_thickness_exponent
+        )
+    return ThicknessCorrection.apply_thickness_effect(curve, thickness, reference_thickness)
+
+
 def get_dnv_curve(curve_class: str,
                   thickness: Optional[float] = None) -> PowerLawSNCurve:
     """Get a DNV-RP-C203 in-air curve with optional thickness correction.
@@ -1055,15 +1080,7 @@ def get_dnv_curve(curve_class: str,
     """
     curve = StandardSNCurves.get_curve('DNV', curve_class)
 
-    if thickness and thickness > _c203.T_REF_WELDED_MM:
-        curve = ThicknessCorrection.apply_thickness_effect(
-            curve,
-            thickness,
-            reference_thickness=_c203.T_REF_WELDED_MM,
-            thickness_exponent=_c203.BILINEAR[curve_class].k,
-        )
-
-    return curve
+    return _apply_standard_thickness(curve, thickness, _c203.T_REF_WELDED_MM)
 
 
 def get_api_curve(curve_class: str) -> PowerLawSNCurve:

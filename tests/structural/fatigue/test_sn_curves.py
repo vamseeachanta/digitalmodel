@@ -581,24 +581,22 @@ class TestThicknessCorrection:
         N_corrected = corrected.get_allowable_cycles(80.0)
         assert N_corrected < N_base
 
-    def test_thinner_section_increases_strength(self, dnv_d_curve):
-        """Thinner than reference should increase allowable cycles (no correction below ref)."""
+    def test_thinner_section_retains_reference_life(self, dnv_d_curve):
+        """The welded detail receives no thickness credit below 25 mm."""
         corrected = ThicknessCorrection.apply_thickness_effect(
             dnv_d_curve, actual_thickness=10.0
         )
         N_base = dnv_d_curve.get_allowable_cycles(80.0)
         N_corrected = corrected.get_allowable_cycles(80.0)
-        assert N_corrected > N_base
+        assert N_corrected == pytest.approx(N_base)
 
     def test_thickness_correction_factor_50mm(self, dnv_d_curve):
-        """Verify the correction factor calculation for 50mm thickness."""
+        """The D detail uses the Table 2-1 exponent at 50 mm."""
         t_actual = 50.0
         t_ref = 25.0
-        k = 0.25
-        factor = (t_actual / t_ref) ** k  # = 2^0.25 ~ 1.1892
-        corrected = ThicknessCorrection.apply_thickness_effect(
-            dnv_d_curve, actual_thickness=t_actual
-        )
+        k = 0.20
+        factor = (t_actual / t_ref) ** k
+        corrected = get_dnv_curve("D", thickness=t_actual)
         expected_A = dnv_d_curve.A / (factor ** dnv_d_curve.m)
         assert corrected.A == pytest.approx(expected_A, rel=1e-6)
 
@@ -634,7 +632,7 @@ class TestThicknessCorrection:
         t_actual = 50.0
         factor = (t_actual / 25.0) ** 0.25
         corrected = ThicknessCorrection.apply_thickness_effect(
-            dnv_d_curve, actual_thickness=t_actual
+            dnv_d_curve, actual_thickness=t_actual, thickness_exponent=0.25
         )
         expected_fl = dnv_d_curve.fatigue_limit / factor
         assert corrected.fatigue_limit == pytest.approx(expected_fl, rel=1e-6)
