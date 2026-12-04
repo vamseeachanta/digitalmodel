@@ -77,6 +77,32 @@ def test_collapse_utilisation_reasonable(strategy, geometry, material, loads, fa
     assert details["f_c"] == 0.60
 
 
+@pytest.mark.parametrize("internal, external", [(60e6, 0.0), (0.0, 60e6)])
+def test_combined_pressure_alone_exceeds_domain(strategy, factors, internal, external):
+    geometry = PipeGeometry(outer_diameter=0.5, wall_thickness=0.020)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    loads = DesignLoads(internal_pressure=internal, external_pressure=external)
+    utilisation, details = strategy.run_checks(geometry, material, loads, factors)["combined"]
+
+    assert abs(details["pressure_ratio"]) > details["f_d"]
+    assert details["f_d_corrected"] == 0.0
+    assert utilisation == details["utilisation"] == math.inf
+
+
+def test_combined_pressure_limit(strategy, geometry, material, factors):
+    results = strategy.run_checks(geometry, material, DesignLoads(), factors)
+    pressure_limit = results["burst"][1]["p_b_design"]
+
+    def combined(pressure, tension=0.0):
+        loads = DesignLoads(internal_pressure=pressure, effective_tension=tension)
+        return strategy.run_checks(geometry, material, loads, factors)["combined"][0]
+
+    assert math.isfinite(combined(math.nextafter(pressure_limit, 0.0), tension=1.0))
+    assert combined(pressure_limit) <= 1.0
+    assert combined(pressure_limit, tension=1.0) == math.inf
+    assert combined(math.nextafter(pressure_limit, math.inf)) == math.inf
+
+
 def test_plastic_moment_thin_wall(strategy, geometry, material):
     """API STD 2RD uses thin-wall plastic moment: M_p = (4/pi) * M_y."""
     D = geometry.outer_diameter

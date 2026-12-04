@@ -173,6 +173,9 @@ class ApiStd2rdStrategy:
             M_y           = (pi/4) * SMYS * (D - t)^2 * t
             utilisation   = (|T|/T_y + |M|/M_y) / F_d_corr
 
+        Pressure outside the interaction domain gives infinite utilisation.
+        At the pressure limit, only zero mechanical demand can pass.
+
         This matches the legacy ``APISTD2RDAnalyzer`` Method 1 utilisation
         (``calculate_method1_limits`` + ``calculate_utilization``); the ratio
         form is dimensionless so it is unit-system independent. Validated by
@@ -193,14 +196,19 @@ class ApiStd2rdStrategy:
         pressure_ratio = p_net / p_b if p_b > 0 else 0.0
 
         f_d = self.COMBINED_DESIGN_FACTOR
-        arg = f_d**2 - pressure_ratio**2
-        f_d_corr = math.sqrt(arg) if arg > 0 else 0.0
+        # Factor the difference of squares to retain the pressure margin
+        # even when the rounded pressure ratio equals the design factor.
+        pressure_margin = f_d * p_b - abs(p_net)
+        remaining_factor = pressure_margin / p_b if p_b > 0 else f_d
+        f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))
 
         tension_term = abs(loads.effective_tension) / T_y if T_y > 0 else 0.0
         moment_term = abs(loads.bending_moment) / M_y if M_y > 0 else 0.0
         demand = tension_term + moment_term
 
-        if f_d_corr <= 0:
+        if pressure_margin < 0:
+            utilisation = float("inf")
+        elif f_d_corr <= 0:
             utilisation = float("inf") if demand > 0 else 0.0
         else:
             utilisation = demand / f_d_corr
