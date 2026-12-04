@@ -1,0 +1,199 @@
+"""Regression cases for the legacy cathodic protection solver, audit 4276."""
+
+import math
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.infrastructure.base_solvers.hydrodynamics.cathodic_protection import (
+    CathodicProtection,
+)
+
+
+def pipeline_result(**pipeline):
+    cfg = {
+        "citation_repo_root": Path(__file__).resolve().parents[1] / "citations" / "fixtures",
+        "inputs": {
+            "calculation_type": "DNV_RP_F103_2010",
+            "anode": {"material": "aluminium"},
+            "pipeline": pipeline,
+        },
+    }
+    return CathodicProtection().router(cfg)["results"]
+
+
+@pytest.mark.parametrize(
+    "field,token,canonical,section,quantity,expected",
+    [
+        ("coating_type", "3LPE ", "3LPE", "coating_breakdown_factors", "mean_factor",
+         0.001 + 0.5 * 0.00003 * 25),
+        ("coating_type", " 3lPe ", "3LPE", "coating_breakdown_factors", "mean_factor",
+         0.001 + 0.5 * 0.00003 * 25),
+        ("burial_condition", "buried ", "buried", "current_densities_mA_m2", "mean_current_density_A_m2",
+         0.020),
+        ("burial_condition", " BuRiEd ", "buried", "current_densities_mA_m2", "mean_current_density_A_m2",
+         0.020),
+    ],
+)
+def test_f103_table_token(field, token, canonical, section, quantity, expected):
+    result = pipeline_result(**{field: token})
+    assert result[section][quantity] == pytest.approx(expected)
+    assert result[section][field] == canonical
+
+
+def test_f103_density_units():
+    result = pipeline_result(burial_condition="non_buried", internal_fluid_temperature_C=20)
+    old = result["current_densities_mA_m2"]
+    assert old["mean_current_density_A_m2"] == 50 / 1000
+    assert result["current_densities_A_m2"] == old
+
+
+def attenuation_length():
+    # Default geometry D = 0.5 m, d = 0.47 m, t = 0.015 m.
+    return math.sqrt(0.5 * 0.015 / (4 * 1.7e-7 * math.log(0.5 / 0.47)))
+
+
+def test_f103_single_anode_endpoint():
+    result = pipeline_result(length_m=1000, coating_type="3LPE")
+    assert result["anode_spacing_m"]["positions_m"] == [0]
+    check = result["attenuation_analysis"]
+    assert check["attenuation_length_m"] == pytest.approx(attenuation_length(), abs=0.0005)
+    assert check["potential_decay_factor"] == pytest.approx(
+        math.exp(-1000 / attenuation_length()), abs=0.0000005
+    )
+    assert check["protection_adequate"] is False
+
+
+@pytest.mark.parametrize(
+    "positions,distance", [([0, 100, 900, 1000], 400), ([450, 500, 750], 450), ([], None)]
+)
+def test_f103_worst_gap(positions, distance):
+    solver = CathodicProtection()
+    check = solver._dnv_attenuation(
+        {}, solver._dnv_pipeline_geometry({"pipeline": {"length_m": 1000}}),
+        {"mean_current_density_A_m2": 0.02}, {"final_factor": 1},
+        {"positions_m": positions, "spacing_m": 100, "anode_count": len(positions)},
+    )
+    decay = math.exp(-distance / attenuation_length()) if positions else 0
+    assert check["potential_decay_factor"] == pytest.approx(decay, abs=0.0000005)
+    assert check["protection_adequate"] is False
+
+
+def ship_cfg(life=25):
+    # 100 m² at 10 mA/m² with zero deterioration gives 1 A in each phase.
+    return {"inputs": {
+        "calculation_type": "ABS_gn_ships_2018_legacy",
+        "design_life": life,
+        "structure": {
+            "steel_total_area": 100, "area_coverage": 100,
+            "coating_initial_breakdown_factor": 0, "coating_yearly_breakdown_factor": 0,
+        },
+        "design_current": {"coated_steel_mA_m2": 10, "uncoated_steel_mA_m2": 200},
+        "anode": {
+            "material": "aluminium", "anode_Utilisation_factor": 0.85,
+            "physical_properties": {"net_weight": 300},
+            "geometry": {"type": "long_flush", "length_m": 1, "width_m": 1},
+            "protection_potential": 0.8, "closed_circuit_anode_potential": -1.0,
+        },
+        "environment": {"temperature": 20, "seawater": {"resistivity": {"input": 0.2}}},
+    }}
+
+
+def ship_result(cfg):
+    CathodicProtection().ABS_gn_ships_2018(cfg)
+    return cfg["cathodic_protection"]
+
+
+def test_ship_bare_area_all_phases():
+    cfg = ship_cfg()
+    cfg["inputs"]["structure"]["area_coverage"] = 0
+    totals = ship_result(cfg)["current_demand_A"]["totals"]
+    assert totals == {"initial": 20, "mean": 20, "final": 20}
+
+
+def test_ship_mass_uses_selected_life():
+    for life in (25, 1):
+        result = ship_result(ship_cfg(life))
+        assert result["design_life"] == life
+        mass = result["anode_requirements"]["total_mass_kg"]
+        assert mass == pytest.approx(life * 8760 / (2000 * 0.85), abs=0.0000005)
+
+
+@pytest.mark.parametrize("mass_per_anode", [300, 128.82352])
+def test_ship_installed_count_and_output(mass_per_anode):
+    cfg = ship_cfg()
+    cfg["inputs"]["anode"]["physical_properties"]["net_weight"] = mass_per_anode
+    with pytest.warns(DeprecationWarning):
+        result = CathodicProtection().router(cfg)["results"]
+    ratio = 25 * 8760 / (2000 * 0.85 * mass_per_anode)
+    installed = math.ceil(ratio)
+    output = result["anode_performance"]["current_output_A"]
+    # Per anode: 0.2 V / (0.2 ohm m / (1 m + 1 m)) = 2 A.
+    assert output["initial_total"] == output["final_total"] == 2 * installed
+    req = result["anode_requirements"]
+    assert req["anode_count"] == req["installed_anode_count"] == installed
+    assert req["anode_count_raw"] == pytest.approx(ratio)
+
+
+def standalone_cfg():
+    # One anode, 4 A initially and 4 * (1 - 0.5) = 2 A finally.
+    cfg = {"inputs": {"anode": {
+        "material": "aluminium", "single_anode_weight": 300,
+        "max_current_output": 4, "utilization_factor": 0.5,
+    }, "current_demand": {"mean_current": 1}}}
+    return CathodicProtection().get_anodes_required(cfg)
+
+
+@pytest.mark.parametrize("phase,margin_key,expected", [
+    ("initial", "current_margin_A", 2), ("final", "final_current_margin_A", -1),
+])
+def test_standalone_phase_margin(phase, margin_key, expected):
+    cfg = standalone_cfg()
+    # Result shape produced by get_required_current_density.
+    cfg["results"]["current_demand"] = {"required": {
+        "initial_current_A": 2, "mean_current_A": 1, "final_current_A": 3,
+    }}
+    check = getattr(CathodicProtection(), f"anode_{phase}_check")(cfg)
+    assert check[margin_key] == expected
+    assert check["current_check"] == ("PASS" if expected > 0 else "FAIL")
+    assert check["overall_check"] == ("NOT_EVALUATED" if expected > 0 else "FAIL")
+
+
+@pytest.mark.parametrize("phase,margin_key,util_key", [
+    ("initial", "current_margin_A", "current_utilization_percent"),
+    ("final", "final_current_margin_A", "final_utilization_percent"),
+])
+def test_standalone_missing_phase(phase, margin_key, util_key):
+    check = getattr(CathodicProtection(), f"anode_{phase}_check")(standalone_cfg())
+    assert check["current_check"] == "NOT_EVALUATED"
+    assert check[margin_key] is None
+    assert check[util_key] is None
+
+
+@pytest.mark.parametrize("phase", ["initial", "final"])
+def test_standalone_missing_potential(phase):
+    cfg = standalone_cfg()
+    cfg["results"]["current_demand"] = {"required": {f"{phase}_current_A": 1}}
+    check = getattr(CathodicProtection(), f"anode_{phase}_check")(cfg)
+    assert check["potential_check"] == "NOT_EVALUATED"
+    assert check["overall_check"] == "NOT_EVALUATED"
+
+
+@pytest.mark.parametrize("phase,potential,verdict", [
+    ("initial", -0.7, "FAIL"), ("final", -0.9, "PASS"), ("final", -1.2, "FAIL"),
+])
+def test_standalone_measured_potential(phase, potential, verdict):
+    cfg = standalone_cfg()
+    cfg["results"]["current_demand"] = {"required": {f"{phase}_current_A": 1}}
+    check = getattr(CathodicProtection(), f"anode_{phase}_check")(cfg, measured_potential_V=potential)
+    assert check["potential_check"] == check["overall_check"] == verdict
+
+
+def test_standalone_missing_phase_with_zero_anodes():
+    cfg = standalone_cfg()
+    cfg["inputs"]["current_demand"]["mean_current"] = 0
+    solver = CathodicProtection()
+    solver.get_anodes_required(cfg)
+    check = solver.anode_final_check(cfg)
+    assert check["current_check"] == "NOT_EVALUATED"
+    assert check["mass_consumption_efficiency_percent"] is None
