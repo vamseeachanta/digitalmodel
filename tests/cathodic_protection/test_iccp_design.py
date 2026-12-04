@@ -432,7 +432,9 @@ def test_cable_sizing_standard():
     assert result["selected_area_mm2"] >= 87.5
 
 
-@pytest.mark.parametrize("current_A, length_m, limit_V", [(60, 100, 1.75), (100, 120, 3.5)])
+@pytest.mark.parametrize(
+    "current_A, length_m, limit_V", [(60, 100, 1.75), (100, 120, 3.5), (36, 100, 1.05)]
+)
 def test_cable_sizing_at_largest_listed_size(current_A, length_m, limit_V):
     result = cable_sizing(current_A=current_A, cable_length_m=length_m, max_voltage_drop_V=limit_V)
     assert result["selected_area_mm2"] == 120

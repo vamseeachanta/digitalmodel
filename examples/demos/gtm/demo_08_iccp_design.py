@@ -56,6 +56,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from digitalmodel.cathodic_protection.iccp_design import (
     AnodeBedType,
     AnodeMaterial,
+    CableNoFitError,
     IccpEnvironment,
     RectifierSizingInput,
     anode_bed_design,
@@ -186,12 +187,52 @@ def run_single_case(
         anode_spacing_m=anode["anode_spacing_m"],
     )
 
-    # 2) Cable sizing (cross-section + cable resistance for V-drop).
-    cable = cable_sizing(
-        current_A=total_current_A,
-        cable_length_m=cable_length_m,
-        max_voltage_drop_V=MAX_VOLTAGE_DROP_V,
+    # Anode life is provisional literature data behind experimental=True
+    # (#2209, #2247); the demo reports it as unavailable rather than passing
+    # an unverified number.
+    life_ok = (
+        bed.estimated_life_years is not None
+        and bed.estimated_life_years >= DESIGN_LIFE_YEARS
     )
+
+    case = {
+        "structure_id": structure["id"],
+        "structure": structure["name"],
+        "surface_area_m2": structure["surface_area_m2"],
+        "current_density_id": current_density["id"],
+        "current_density_label": current_density["label"],
+        "j_a_per_m2": current_density["j_a_per_m2"],
+        "anode_id": anode["id"],
+        "anode_label": anode["label"],
+        "anode_material": anode["material"].value,
+        "bed_type": anode["bed_type"].value,
+        "cable_length_m": cable_length_m,
+        "total_current_A": round(total_current_A, 2),
+        # Anode bed
+        "number_of_anodes": bed.number_of_anodes,
+        "bed_resistance_ohm": bed.bed_resistance_ohm,
+        "anode_life_years": bed.estimated_life_years,
+        "life_ok": life_ok,
+    }
+
+    # 2) Cable sizing (cross-section + cable resistance for V-drop).
+    try:
+        cable = cable_sizing(
+            current_A=total_current_A,
+            cable_length_m=cable_length_m,
+            max_voltage_drop_V=MAX_VOLTAGE_DROP_V,
+        )
+    except CableNoFitError as exc:
+        return {
+            **case,
+            **dict.fromkeys((
+                "cable_area_mm2", "cable_resistance_ohm", "cable_voltage_drop_V",
+                "rect_dc_voltage_V", "rect_dc_current_A", "rect_power_W",
+                "rect_rating_V", "rect_rating_A", "rating_utilisation",
+            )),
+            "status": "NO_FIT",
+            "reason": str(exc),
+        }
 
     # 3) Rectifier sizing (DC output V/A, power, recommended TR rating).
     rect = rectifier_sizing(
@@ -218,32 +259,8 @@ def run_single_case(
     else:
         status = "OK"
 
-    # Anode life is provisional literature data behind experimental=True
-    # (#2209, #2247); the demo reports it as unavailable rather than passing
-    # an unverified number.
-    life_ok = (
-        bed.estimated_life_years is not None
-        and bed.estimated_life_years >= DESIGN_LIFE_YEARS
-    )
-
     return {
-        "structure_id": structure["id"],
-        "structure": structure["name"],
-        "surface_area_m2": structure["surface_area_m2"],
-        "current_density_id": current_density["id"],
-        "current_density_label": current_density["label"],
-        "j_a_per_m2": current_density["j_a_per_m2"],
-        "anode_id": anode["id"],
-        "anode_label": anode["label"],
-        "anode_material": anode["material"].value,
-        "bed_type": anode["bed_type"].value,
-        "cable_length_m": cable_length_m,
-        "total_current_A": round(total_current_A, 2),
-        # Anode bed
-        "number_of_anodes": bed.number_of_anodes,
-        "bed_resistance_ohm": bed.bed_resistance_ohm,
-        "anode_life_years": bed.estimated_life_years,
-        "life_ok": life_ok,
+        **case,
         # Cable
         "cable_area_mm2": cable["selected_area_mm2"],
         "cable_resistance_ohm": cable["cable_resistance_ohm"],
@@ -262,6 +279,12 @@ def run_single_case(
 # ---------------------------------------------------------------------------
 # Parametric sweep
 # ---------------------------------------------------------------------------
+
+def _tr_rating(case: Dict[str, Any]) -> str:
+    if case["rect_rating_V"] is None:
+        return "n/a"
+    return f"{case['rect_rating_V']:.0f}V / {case['rect_rating_A']:.0f}A"
+
 
 def run_parametric_sweep() -> List[Dict[str, Any]]:
     """Run the full cross-product sweep over the parametric axes."""
@@ -289,7 +312,7 @@ def run_parametric_sweep() -> List[Dict[str, Any]]:
                         print(f"  Case {case_num:3d}/{total} | "
                               f"{r['structure']:>18s} | {r['anode_label']:>16s} | "
                               f"I={r['total_current_A']:>7.1f}A | "
-                              f"TR {r['rect_rating_V']:.0f}V/{r['rect_rating_A']:.0f}A | "
+                              f"TR {_tr_rating(r)} | "
                               f"{r['status']}")
     print(f"\n  Sweep complete: {len(results)} cases")
     return results
@@ -315,7 +338,7 @@ def build_summary_df(results: List[Dict[str, Any]]) -> pd.DataFrame:
             "Life (yr)": r["anode_life_years"],
             "Cable (mm2)": r["cable_area_mm2"],
             "DC V": r["rect_dc_voltage_V"],
-            "TR Rating": f"{r['rect_rating_V']:.0f}V / {r['rect_rating_A']:.0f}A",
+            "TR Rating": _tr_rating(r),
             "Power (W)": r["rect_power_W"],
             "Status": r["status"],
         })
@@ -337,7 +360,7 @@ def build_headline_df(results: List[Dict[str, Any]]) -> pd.DataFrame:
                 "Anodes": r["number_of_anodes"],
                 "Bed R (ohm)": r["bed_resistance_ohm"],
                 "DC V": r["rect_dc_voltage_V"],
-                "TR Rating": f"{r['rect_rating_V']:.0f}V / {r['rect_rating_A']:.0f}A",
+                "TR Rating": _tr_rating(r),
                 "Power (W)": r["rect_power_W"],
                 "Status": r["status"],
             })
@@ -555,7 +578,7 @@ def build_report(
         <li><strong>MARGINAL:</strong> demand fits but with little headroom
         (utilisation in [{RATING_MARGINAL:g}, 1.0])</li>
         <li><strong>NO_FIT:</strong> demand exceeds the largest standard TR
-        rating (utilisation &gt; 1.0) &mdash; split into multiple units</li>
+        rating (utilisation &gt; 1.0), or no listed cable meets the voltage-drop limit</li>
     </ul>
     """
     report.add_methodology(methodology_html)
@@ -623,8 +646,8 @@ def build_report(
         "default 2 V back-EMF; rounded up to standard TR voltage/current ratings",
         "Seawater resistivity 0.25-0.30 ohm-m (warm marine immersion); soil_resistivity argument "
         "of anode_bed_design carries the seawater resistivity for the immersed beds modelled here",
-        "Standard TR ratings capped at 120 V / 200 A (module's standard-size list); NO_FIT cases "
-        "indicate the demand should be split across multiple rectifier units",
+        "Standard TR ratings capped at 120 V / 200 A (module's standard-size list); demand "
+        "above the largest standard TR rating should be split across multiple rectifier units",
         "Screening-level sizing: no detailed anode placement, current distribution / attenuation "
         "modelling, reference-electrode layout, or AC-supply / transformer thermal design",
     ])
