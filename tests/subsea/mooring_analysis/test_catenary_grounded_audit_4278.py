@@ -124,3 +124,23 @@ def test_edge_slack_reach_touches_down():
 def test_edge_reach_must_be_finite_nonnegative(X):
     with pytest.raises(ValueError, match="Horizontal distance"):
         CatenaryAnalyzer(water_depth=100.0).check_touchdown(_line(200.0), X)
+
+
+# Item 5: a grounded solution whose suspended arc exceeds the line is rejected.
+def test_item5_suspended_arc_longer_than_line_rejected():
+    # a = 150 m, z = 100 m: s = sqrt(100 * 400) = 200 m > L = 150 m.
+    w = 1000.0 * G / 1000.0
+    with pytest.raises(ValueError, match="exceeds the available line length"):
+        CatenaryAnalyzer(water_depth=100.0).solve_catenary(
+            _line(150.0), horizontal_tension=150.0 * w
+        )
+
+
+def test_item5_suspended_arc_equal_to_line_is_admissible():
+    # s = 200 m = L: lift-off boundary, no grounded length.
+    w = 1000.0 * G / 1000.0
+    res = CatenaryAnalyzer(water_depth=100.0).solve_catenary(
+        _line(200.0), horizontal_tension=150.0 * w
+    )
+    assert res.arc_length == pytest.approx(200.0, rel=1e-12)
+    assert res.grounded_length == pytest.approx(0.0, abs=1e-9)

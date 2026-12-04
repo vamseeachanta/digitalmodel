@@ -106,6 +106,15 @@ class CatenaryAnalyzer:
         s = np.sqrt(z * (z + 2 * a))
         x = a * np.arccosh(1 + z / a)
 
+        # The grounded model needs the suspended arc to fit on the line; a
+        # longer arc means the line lifts off the anchor (#4278 item 5).
+        if s > line.length * (1 + 1e-12):
+            raise ValueError(
+                f"Suspended arc length {s:.3f} m exceeds the available line length "
+                f"{line.length:.3f} m; the line lifts off and the grounded catenary "
+                "model does not apply"
+            )
+
         # Tension at fairlead (top of catenary)
         # T = sqrt(H² + (w*s)²)
         T_fairlead = np.sqrt(H**2 + (w * s)**2)
