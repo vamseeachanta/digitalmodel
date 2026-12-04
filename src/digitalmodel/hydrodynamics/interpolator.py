@@ -198,13 +198,15 @@ class CoefficientsInterpolator:
             amplitudes_interp[:, :, dof.value] = amp
             phases_interp[:, :, dof.value] = phase
 
-        return RAOData(
+        result = RAOData(
             frequencies=target_frequencies,
             directions=target_directions,
             amplitudes=amplitudes_interp,
             phases=phases_interp,
             vessel_name=self.rao_data.vessel_name
         )
+        result.rotation_unit = self.rao_data.rotation_unit
+        return result
 
     def frequency_interpolation(
         self,

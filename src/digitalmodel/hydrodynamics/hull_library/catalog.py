@@ -342,7 +342,9 @@ class HullCatalog:
         Args:
             hull_id: Registered hull identifier.
             sea_state: Environmental sea state definition.
-            rao_data: RAO data for the vessel.
+            rao_data: Vessel RAOs. Declared deg/m rotations are converted to
+                rad/m for the lever arm. Unlabelled rotations retain their
+                existing rad/m interpretation.
             point: (x, y, z) coordinates of the point of interest.
             cog: (x, y, z) coordinates of the centre of gravity.
 
@@ -366,6 +368,8 @@ class HullCatalog:
         # Interpolate complex transfers so relative phase survives the rigid-body sum.
         phases = np.deg2rad(rao_data.phases[:, dir_idx, :])
         transfers = rao_data.amplitudes[:, dir_idx, :] * np.exp(1j * phases)
+        if rao_data.rotation_unit == "deg/m":
+            transfers[:, 3:] *= np.deg2rad(1.0)
         rao_interp = np.empty((len(omega), 6), dtype=complex)
         for dof_idx in range(6):
             rao_interp[:, dof_idx] = self._interpolate_rao(
@@ -453,6 +457,9 @@ class HullCatalog:
 
         Uses linear interpolation with zero fill outside the RAO range.
         """
+        if len(rao_frequencies) == 1:
+            on_sample = np.equal(target_frequencies, rao_frequencies[0])
+            return np.where(on_sample, rao_amplitudes[0], 0.0)
         interp_fn = interp1d(
             rao_frequencies,
             rao_amplitudes,

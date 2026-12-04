@@ -12,6 +12,7 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import (
     HullStation,
     HullType,
 )
+from digitalmodel.hydrodynamics.hull_library.rao_database import RAODatabaseEntry
 from digitalmodel.hydrodynamics.interpolator import CoefficientsInterpolator
 from digitalmodel.hydrodynamics.models import MatrixDOF, RAOData
 
@@ -169,7 +170,8 @@ def test_catalog_wraps_heading(method):
     "pitch_phases, expected",
     [([180.0, 180.0], 4.0), ([90.0, 180.0], np.sqrt(10.0))],
 )
-def test_point_acceleration_combines_complex_raos(monkeypatch, pitch_phases, expected):
+@pytest.mark.parametrize("rotation_unit", [None, "deg/m"])
+def test_point_acceleration_combines_complex_raos(monkeypatch, pitch_phases, expected, rotation_unit):
     cat = HullCatalog()
     cat.register_hull(_profile())
     sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0)
@@ -178,10 +180,29 @@ def test_point_acceleration_combines_complex_raos(monkeypatch, pitch_phases, exp
     monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.array([0.0, 2.0, 0.0])))
     amps = np.zeros((2, 1, 6))
     amps[:, 0, [2, 4]] = 1.0
+    if rotation_unit == "deg/m":
+        amps[:, 0, 4] = np.rad2deg(1.0)
     phases = np.zeros_like(amps)
     phases[:, 0, 4] = pitch_phases
     rao = RAOData(omega[[0, 2]], np.array([0.0]), amps, phases)
+    if rotation_unit:
+        rao = RAODatabaseEntry("pilot", {}, rao, {"rotation_unit": rotation_unit}).rao_data
 
     vertical = cat.compute_accelerations("synthetic_box", sea, rao, point=(1, 0, 0))["vertical"]
     # At the midpoint pitch is -1 or (-1+i)/2. Significant acceleration is 2|1-pitch|.
     assert vertical == pytest.approx(expected)
+
+
+def test_point_acceleration_single_frequency(monkeypatch):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0)
+    omega = np.array([0.5, 1.0, 1.5])
+    # Nonzero wave energy on either side also tests zero fill.
+    monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.full(3, 2.0)))
+    amps = np.zeros((1, 1, 6))
+    amps[0, 0, 2] = 1.0
+    rao = RAOData(np.array([1.0]), np.array([0.0]), amps, np.full_like(amps, 90.0))
+
+    result = cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))
+    assert result == pytest.approx({"vertical": 2.0, "lateral": 0.0, "longitudinal": 0.0})
