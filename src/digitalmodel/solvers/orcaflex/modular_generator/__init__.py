@@ -215,7 +215,14 @@ class ModularModelGenerator:
             )
         else:
             # Start each run from the supplied host, preserving explicit nulls.
-            existing = self._host_generic.model_dump(exclude_unset=True)
+            host = self._host_generic.model_copy()
+            # In-place additions leave default collections outside fields_set.
+            # Mark populated containers on the copy; retain nested unset fields.
+            host.model_fields_set.update(
+                key for key, value in host
+                if isinstance(value, (list, dict)) and value
+            )
+            existing = host.model_dump(exclude_unset=True)
             for key, value in merged.items():
                 if key in existing and isinstance(existing[key], list):
                     existing[key].extend(value)
