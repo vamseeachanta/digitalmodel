@@ -107,6 +107,12 @@ def test_velocity_transfer_in_deep_water(k, elevation, expected):
     assert actual[0] == pytest.approx(expected, rel=1e-12, abs=0)
 
 
+def test_velocity_transfer_at_seabed_with_unsigned_wave_number():
+    k = np.array([1], dtype=np.uint8)
+    actual = velocity_transfer(np.array([1.0]), k, depth=1.0, z_pipe=0.0)
+    assert actual[0] == pytest.approx(1 / math.sinh(1), rel=1e-12)
+
+
 def test_rectangular_spectrum_exact_moments():
     """S=2 on [1,3]: m0=2*(3-1)=4; m2=2*(27-1)/3=52/3.
 
