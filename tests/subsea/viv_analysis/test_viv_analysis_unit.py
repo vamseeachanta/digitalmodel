@@ -357,35 +357,29 @@ class TestVIVScreening:
 
         assert abs(V_r - expected) < 1e-9
 
-    def test_lock_in_detection_in_range(self, viv_screening):
-        """Test lock-in detection when V_r is in lock-in range"""
-        V_r = 6.0  # In lock-in range [4, 8]
+    @pytest.mark.parametrize("velocity, expected", [
+        (2.0, (False, -2.0, "safe")),
+        (3.0, (False, -1.0, "safe")),
+        (3.5, (False, -0.5, "marginal")),
+        (4.0, (True, 0.0, "lock-in")),
+        (6.0, (True, 2.0, "lock-in")),
+        (8.0, (True, 0.0, "lock-in")),
+        (8.5, (False, -0.5, "marginal")),
+        (9.0, (False, -1.0, "safe")),
+        (10.0, (False, -2.0, "safe")),
+    ])
+    def test_signed_lock_in_margin(self, viv_screening, velocity, expected):
+        assert viv_screening.check_lock_in(velocity) == expected
 
-        in_lock_in, margin, status = viv_screening.check_lock_in(V_r)
+    @pytest.mark.parametrize("lower_bound", [4.0, 0.5])
+    def test_no_current_excitation(self, viv_screening, basic_riser, lower_bound):
+        result = viv_screening.screen_member(basic_riser, 0.0, vr_min=lower_bound)
 
-        assert in_lock_in is True
-        assert status == "lock-in"
-        assert margin > 0
-
-    def test_lock_in_detection_safe(self, viv_screening):
-        """Test when V_r is safely below lock-in range"""
-        V_r = 2.0  # Well below 4.0
-
-        in_lock_in, margin, status = viv_screening.check_lock_in(V_r)
-
-        assert in_lock_in is False
-        assert status == "safe"
-        assert margin == pytest.approx(4.0 - 2.0)
-
-    def test_lock_in_detection_marginal(self, viv_screening):
-        """Test marginal case near lock-in boundary"""
-        V_r = 3.5  # Just below 4.0
-
-        in_lock_in, margin, status = viv_screening.check_lock_in(V_r)
-
-        assert in_lock_in is False
-        assert status == "marginal"
-        assert margin < 1.0
+        assert result.safety_factor == float("inf")
+        assert result.lock_in_status == "safe"
+        assert not result.is_susceptible
+        assert "no current" in result.recommendation.lower()
+        assert result.details["lock_in_margin"] == -lower_bound
 
     def test_safety_factor_in_lock_in(self, viv_screening):
         """Test safety factor calculation in lock-in"""

@@ -214,6 +214,18 @@ class TestScreeningCommand:
         assert isinstance(data['is_susceptible'], bool)
         assert data['safety_factor'] > 0
 
+    def test_zero_current_json(self, runner, tmp_path):
+        output = tmp_path / "screen.json"
+        result = runner.invoke(cli, [
+            "screening", "--length", "50", "--diameter", "0.5",
+            "--thickness", "0.025", "--current", "0", "--output", str(output),
+        ])
+
+        assert result.exit_code == 0
+        data = json.loads(output.read_text())
+        assert data["safety_factor"] is None
+        assert "no current" in data["recommendation"].lower()
+
     def test_screening_low_current(self, runner):
         """Test screening with low current velocity"""
         result = runner.invoke(cli, [

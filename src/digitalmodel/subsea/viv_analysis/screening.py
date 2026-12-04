@@ -96,36 +96,20 @@ class VIVScreening:
         Returns:
             Tuple of (is_lock_in, margin, status)
             - is_lock_in: True if in lock-in range
-            - margin: Distance from lock-in range (positive = inside)
+            - margin: Signed distance to the nearest edge, positive inside,
+              zero at either edge and negative outside.
             - status: "safe", "marginal", or "lock-in"
         """
         validate_lock_in_inputs(reduced_velocity, vr_min, vr_max)
-        # Check if in lock-in range
-        in_range = bool(vr_min <= reduced_velocity <= vr_max)
+        margin = min(reduced_velocity - vr_min, vr_max - reduced_velocity)
+        in_range = bool(margin >= 0)
 
         if in_range:
-            # Inside lock-in range
-            # Margin = minimum distance to boundaries
-            margin_lower = reduced_velocity - vr_min
-            margin_upper = vr_max - reduced_velocity
-            margin = min(margin_lower, margin_upper)
             status = "lock-in"
-
-        elif reduced_velocity < vr_min:
-            # Below lock-in range
-            margin = vr_min - reduced_velocity
-            if margin < 1.0:
-                status = "marginal"  # Close to lock-in
-            else:
-                status = "safe"
-
-        else:  # reduced_velocity > vr_max
-            # Above lock-in range
-            margin = reduced_velocity - vr_max  # Positive but above range
-            if margin < 1.0:
-                status = "marginal"
-            else:
-                status = "safe"
+        elif reduced_velocity > 0 and margin > -1.0:
+            status = "marginal"
+        else:
+            status = "safe"
 
         return in_range, margin, status
 
@@ -140,6 +124,7 @@ class VIVScreening:
 
         Below the lock-in band, SF = V_r_min / V_r. Above the band,
         SF = V_r / V_r_max. Inside the band, SF is at or below 1.0.
+        At zero reduced velocity the below-band ratio is unbounded.
 
         Args:
             reduced_velocity: Reduced velocity
@@ -151,7 +136,7 @@ class VIVScreening:
         """
         validate_lock_in_inputs(reduced_velocity, vr_min, vr_max)
         if reduced_velocity == 0:
-            return 0.0
+            return float("inf")
 
         if reduced_velocity < vr_min:
             return vr_min / reduced_velocity
@@ -219,7 +204,9 @@ class VIVScreening:
         is_susceptible = bool(is_lock_in or status == "marginal")
 
         # Recommendation
-        if status == "lock-in":
+        if current_velocity == 0:
+            recommendation = "No current-induced VIV excitation"
+        elif status == "lock-in":
             recommendation = "VIV suppression REQUIRED - in lock-in range"
         elif status == "marginal":
             recommendation = "VIV suppression RECOMMENDED - near lock-in"
