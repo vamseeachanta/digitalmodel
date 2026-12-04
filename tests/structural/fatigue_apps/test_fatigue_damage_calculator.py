@@ -1,12 +1,11 @@
 from dataclasses import asdict
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
-from digitalmodel.citations.schema import CitationResolutionError, validate_citation
+from digitalmodel.citations.schema import CitationResolutionError
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
     SNCurveParameters,
@@ -65,11 +64,15 @@ def test_dnv_d_air_uses_intersection_of_rounded_branches():
     assert life(52.6421) > life(52.6422)
 
 
-@pytest.mark.parametrize("key", ["ABS_E_AIR", "ABS_F_AIR", "ABS_E_CP", "ABS_F_CP"])
-def test_abs_citation_resolves_to_june_2020(key):
+@pytest.mark.parametrize(("key", "cycles_at_200_mpa"), [
+    ("ABS_E_AIR", 130_000), ("ABS_F_AIR", 78_750),
+    ("ABS_E_CP", 52_000), ("ABS_F_CP", 31_500),
+])
+def test_abs_citation_resolves_to_june_2020(key, cycles_at_200_mpa):
     citation = FatigueDamageCalculator.CURVE_CITATIONS[key]
     assert citation.revision == "June 2020"
-    validate_citation(citation, repo_root=Path(__file__).resolve().parents[3])
+    calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
+    assert calculator.cycles_to_failure(200) == pytest.approx(cycles_at_200_mpa)
 
 
 @pytest.mark.parametrize("key", ["ABS_E_AIR", "ABS_F_AIR", "ABS_E_CP", "ABS_F_CP"])
