@@ -110,8 +110,7 @@ class SNCurveRecord(BaseModel):
         states it. For DNV-RP-C203 this is the tabulated fatigue limit at
         1e7 cycles, which for seawater with CP lies on the second segment,
         below the 1e6-cycle knee. ``None`` for curves with no fatigue limit.
-        For DNV-RP-C203 the slope change in :meth:`cycles` is at
-        :attr:`knee_stress`, not here; other standards switch here (#2165).
+        DNV-RP-C203 and BS 7608 Class C in air switch at :attr:`knee_stress`.
     thickness_ref : float
         Reference thickness for thickness correction (mm).
     thickness_exponent : float
@@ -151,6 +150,7 @@ class SNCurveRecord(BaseModel):
         ``None`` for a single-slope curve. See :func:`_switch_stress`."""
         return _switch_stress(
             self.standard,
+            self.curve_id,
             self.log_a1,
             self.m1,
             self.m2,
@@ -168,9 +168,8 @@ class SNCurveRecord(BaseModel):
             if S >= S_s:  N = 10^(log_a1) · S^(-m1)
             else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
 
-        ``S_s`` is the knee stress for DNV-RP-C203 and the stated endurance
-        limit for every other standard (#2165). For single-slope curves, one
-        slope is used throughout.
+        DNV-RP-C203 and BS 7608 Class C in air switch at the knee stress.
+        Other bilinear curves switch at the stated endurance limit.
         """
         return _bilinear_cycles(
             stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress
@@ -199,6 +198,7 @@ _KNEE_SWITCH_STANDARDS = frozenset({"DNV-RP-C203"})
 
 def _switch_stress(
     standard: str,
+    curve_id: str,
     log_a1: float,
     m1: float,
     m2: Optional[float],
@@ -208,8 +208,8 @@ def _switch_stress(
 ) -> Optional[float]:
     """Stress at which a bilinear curve changes segment, or ``None``.
 
-    DNV-RP-C203 switches at the knee stress from :attr:`n_transition`. Every
-    other standard keeps its pre-#2165 rule: switch at the stated endurance
+    DNV-RP-C203 and BS 7608 Class C in air switch at the knee stress from
+    :attr:`n_transition`. Other records switch at the stated endurance
     limit, and use a single slope when none is stated. For those standards the
     stored endurance limit is rounded and log a1 is rounded to 3 decimals, so
     a knee-stress switch would move the switch point by up to 0.036 MPa
@@ -217,7 +217,7 @@ def _switch_stress(
     """
     if m2 is None or log_a2 is None:
         return None
-    if standard in _KNEE_SWITCH_STANDARDS:
+    if standard in _KNEE_SWITCH_STANDARDS or curve_id == "BS7608:C:air":
         return _knee_stress(log_a1, m1, m2, log_a2, n_knee)
     return endurance_limit
 
@@ -416,13 +416,14 @@ def _build_api_curves() -> List[SNCurveRecord]:
 def _build_bs7608_curves() -> List[SNCurveRecord]:
     """BS 7608:2014 — 10 classes × 2 environments = 20 curves.
 
-    Table 1 (in air), Table 2 (marine corrosion).
+    In-air Class C uses clause 16.2, Table 18 of the amended edition.
+    Other records retain their original table labels.
     Classes: B, C, D, E, F, F2, G, G2, W1, S1.
     """
     ND = 1e7
     raw = {
         "B":  {"m1": 4.0, "log_a1": 15.00, "m2": 5.0, "log_a2": 17.01},
-        "C":  {"m1": 3.5, "log_a1": 13.6262, "m2": 5.0, "log_a2": 16.4654},
+        "C":  {"m1": 3.5, "log_a1": 13.6262, "m2": 5.5},
         "D":  {"m1": 3.0, "log_a1": 12.18, "m2": 5.0, "log_a2": 15.63},
         "E":  {"m1": 3.0, "log_a1": 12.02, "m2": 5.0, "log_a2": 15.37},
         "F":  {"m1": 3.0, "log_a1": 11.80, "m2": 5.0, "log_a2": 15.00},
@@ -435,17 +436,26 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
     out: List[SNCurveRecord] = []
     for cls, p in raw.items():
         sd = _sd(p["log_a1"], p["m1"], ND)
+        if cls == "C":
+            # Clause 16.4: continue from the variable-amplitude knee.
+            n_transition = 5e7
+            log_knee = (p["log_a1"] - math.log10(n_transition)) / p["m1"]
+            log_a2 = math.log10(n_transition) + p["m2"] * log_knee
+        else:
+            n_transition, log_a2 = ND, p["log_a2"]
         out.append(SNCurveRecord(
             curve_id=f"BS7608:{cls}:air",
             standard="BS 7608",
-            standard_edition="2014",
+            standard_edition="2014+A1:2015" if cls == "C" else "2014",
             curve_class=cls,
             environment="air",
             m1=p["m1"], log_a1=p["log_a1"],
-            m2=p["m2"], log_a2=p["log_a2"],
-            n_transition=ND,
+            m2=p["m2"], log_a2=log_a2,
+            n_transition=n_transition,
             endurance_limit=round(sd, 2),
-            note=f"BS 7608 Table 1, Class {cls}",
+            note=("BS 7608:2014+A1:2015, clause 16.2, Table 18, Class C; "
+                  "clause 16.4, variable-amplitude loading"
+                  if cls == "C" else f"BS 7608 Table 1, Class {cls}"),
         ))
         # Marine corrosion — single slope, reduced intercept by ~0.3
         out.append(SNCurveRecord(

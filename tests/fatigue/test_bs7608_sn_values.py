@@ -1,8 +1,11 @@
 """BS 7608 in-air design intercepts and slopes (stress range in MPa)."""
 
+import math
+
 import pytest
 
 from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
 
 
 # BS 7608:2014+A1:2015, clause 16.2, Table 18: mean minus two SD.
@@ -33,11 +36,23 @@ def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
     assert curve.log_a1 == pytest.approx(design_log_a1, rel=0, abs=0.006)
 
 
-# Second branch (m2 = 5) must meet the first branch at N = 1e7 cycles.
-# Im and Choung (2021), Table 11, gives class C log a2 = 16.4654.
 @pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2"])
-def test_bs7608_branches_meet_at_1e7_cycles(curve_class):
+def test_bs7608_branches_meet_at_design_knee(curve_class):
     curve = get_library_curve(f"BS7608:{curve_class}:air")
-    knee_from_first = (curve.log_a1 - 7.0) / curve.m1
-    knee_from_second = (curve.log_a2 - 7.0) / curve.m2
+    # BS 7608:2014+A1:2015, clause 16.4 for Class C in air.
+    n_knee = 5e7 if curve_class == "C" else 1e7
+    assert curve.n_transition == n_knee
+    assert curve.m2 == (5.5 if curve_class == "C" else 5.0)
+    knee_from_first = (curve.log_a1 - math.log10(n_knee)) / curve.m1
+    knee_from_second = (curve.log_a2 - math.log10(n_knee)) / curve.m2
     assert knee_from_second == pytest.approx(knee_from_first, rel=0, abs=0.005)
+
+
+def test_class_c_variable_amplitude_knee_in_both_library_apis():
+    record = get_library_curve("BS7608:C:air")
+    assert record.endurance_limit == 78.20
+    assert record.switch_stress == pytest.approx(49.3735420411, rel=1e-10)
+    stresses = [40.0, 60.0]
+    lives = pytest.approx([159169047.232, 25273804.6094], rel=1e-10)
+    assert record.cycles(stresses) == lives
+    assert calculate_endurance(get_curve(record.curve_id), stresses) == lives
