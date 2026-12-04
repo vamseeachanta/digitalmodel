@@ -18,6 +18,8 @@ Author: Digital Model Team
 Version: 2.0.0
 """
 
+from math import gamma
+
 import numpy as np
 import pandas as pd
 from typing import Dict, Optional, Union, Tuple, List, Literal, Callable
@@ -44,7 +46,7 @@ except ImportError:
     interpolate = DummyModule()
     signal = DummyModule()
 
-from .sn_curves import SNCurveBase
+from .sn_curves import PowerLawSNCurve, SNCurveBase
 from .damage_accumulation import LinearDamageAccumulation
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -68,7 +70,7 @@ class SpectralMoments:
     m4: float  # 4th moment
     lambda1: float  # m1/m0 (central frequency)
     lambda2: float  # m2/m0 (rms frequency)
-    nu: float  # Irregularity factor
+    nu: float  # Rice irregularity, zero-crossing rate / peak rate
     alpha: float  # Bandwidth parameter
     q: float  # Bandwidth parameter (Vanmarcke)
 
@@ -145,24 +147,25 @@ class FrequencyDomainBase(ABC):
         lambda1 = m1 / m0  # Central frequency
         lambda2 = np.sqrt(m2 / m0)  # RMS frequency
 
-        # Irregularity factor (Rice)
-        if m2 > 0:
-            nu = np.sqrt(m0 * m2) / m1 if m1 > 0 else 0
-        else:
-            nu = 0
-
         # Bandwidth parameters
         if m2 > 0 and m4 > 0:
-            alpha = (m2 / np.sqrt(m0 * m4))  # Wirsching-Light
-            q = np.sqrt((m1 ** 2) / (m0 * m2))  # Vanmarcke
+            alpha = m2 / np.sqrt(m0) / np.sqrt(m4)
+            q = m1 / np.sqrt(m0) / np.sqrt(m2)
+            # Four-operation roundoff bound, benasciutti-tovo-correction.md:49-59.
+            u = np.finfo(float).eps / 2
+            gamma4 = 4 * u / (1 - 4 * u)
+            if abs(1 - alpha) <= gamma4 and abs(1 - q) <= gamma4:
+                alpha = q = 1.0
+            irregularity = min(alpha, 1.0)
         else:
             alpha = 1.0
             q = 1.0
+            irregularity = 0.0
 
         return SpectralMoments(
             m0=float(m0), m1=float(m1), m2=float(m2), m4=float(m4),
             lambda1=float(lambda1), lambda2=float(lambda2),
-            nu=float(nu), alpha=float(alpha), q=float(q)
+            nu=float(irregularity), alpha=float(alpha), q=float(q)
         )
 
     def _calculate_zero_crossing_rate(self, moments: SpectralMoments) -> float:
@@ -176,6 +179,63 @@ class FrequencyDomainBase(ABC):
         if moments.m0 <= 0 or moments.m4 <= 0:
             return 0.0
         return (1 / (2 * np.pi)) * np.sqrt(moments.m4 / moments.m2)
+
+
+def _unrestricted_power_law(curve):
+    return (isinstance(curve, PowerLawSNCurve) and curve.m2 is None
+            and curve.fatigue_limit == 0 and curve.cutoff_cycles == np.inf)
+
+
+def _capped_single_slope(curve):
+    """Curve family with historical structural rate and display conventions."""
+    return (isinstance(curve, PowerLawSNCurve) and curve.m2 is None
+            and curve.fatigue_limit == 0 and np.isfinite(curve.cutoff_cycles))
+
+
+def _equivalent_range(curve, rate, damage):
+    """Return the inverse-curve range and whether its target life is attainable."""
+    if damage == 0:
+        return 0.0, True
+    life = rate / damage
+    stress = curve.get_stress_range(life)
+    if isinstance(curve, PowerLawSNCurve):
+        if curve.m2 is not None:  # fatigue_limit is informational for this law
+            return stress, True
+        if damage < rate / curve.cutoff_cycles:
+            return stress, False
+    limit = getattr(curve, 'fatigue_limit', 0)
+    return stress, not (limit and stress <= limit)
+
+
+def _range_damage(curve, scale, *, exponential=False):
+    """Mean reciprocal life of one exponential or Rayleigh range component.
+
+    Metals 11 (2021), 1333, Eqs. (5), (9), range moments transcribed in
+    tests/fatigue/test_benasciutti_tovo.py, lines 45-53 and 63-67.
+    """
+    if _unrestricted_power_law(curve):
+        m = curve.m
+        moment = gamma(1 + m) if exponential else 2 ** (m / 2) * gamma(1 + m / 2)
+        return scale ** m * moment / curve.A
+
+    # Integrate in the normalized range x. Map [0, infinity) to [0, 1)
+    # so quadrature can split exactly at an endurance limit or slope change.
+    breaks = [getattr(curve, key, None) for key in
+              ('fatigue_limit', 'knee_stress', 'transition_stress')]
+    breaks.extend(getattr(curve, 'transition_stresses', ()))
+    if isinstance(curve, PowerLawSNCurve) and curve.m2 is None and np.isfinite(curve.cutoff_cycles):
+        breaks.append((curve.A / curve.cutoff_cycles) ** (1 / curve.m))
+    points = [stress / (scale + stress) for stress in breaks if stress and stress > 0]
+
+    def integrand(t):
+        x = t / (1 - t)
+        density = np.exp(-x) if exponential else x * np.exp(-x ** 2 / 2)
+        if density == 0:
+            return 0.0
+        cycles = curve.get_allowable_cycles(scale * x)
+        return density / ((1 - t) ** 2 * cycles) if cycles > 0 else 0.0
+
+    return integrate.quad(integrand, 0, 1, points=points, epsabs=0)[0]
 
 
 class NarrowBandMethod(FrequencyDomainBase):
@@ -202,19 +262,16 @@ class NarrowBandMethod(FrequencyDomainBase):
         # RMS stress
         sigma_rms = np.sqrt(moments.m0)
 
-        # For narrow-band, all cycles have range = 2 * sigma_rms
         stress_range = 2 * sigma_rms
+        damage_rate = (zero_crossing_rate * _range_damage(sn_curve, stress_range)
+                       if zero_crossing_rate > 0 else 0.0)
+        fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
-        # Get allowable cycles from S-N curve
-        N_allowable = sn_curve.get_allowable_cycles(stress_range)
-
-        # Damage rate (damage per second)
-        if np.isfinite(N_allowable) and N_allowable > 0:
-            damage_rate = zero_crossing_rate / N_allowable
-            fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
-        else:
-            damage_rate = 0.0
-            fatigue_life = np.inf
+        # Preserve the historical 2-RMS display for the capped single-slope API.
+        if damage_rate > 0 and not _capped_single_slope(sn_curve):
+            stress_range, attainable = _equivalent_range(sn_curve, zero_crossing_rate, damage_rate)
+            if not attainable:
+                stress_range = np.nan
 
         return FrequencyDomainResult(
             method=self.name,
@@ -245,127 +302,54 @@ class DirlikMethod(FrequencyDomainBase):
         """Calculate damage rate using Dirlik method"""
         moments = self._calculate_spectral_moments(frequency, psd)
 
-        # Dirlik parameters
         nu = self._calculate_zero_crossing_rate(moments)
-        np_rate = self._calculate_peak_rate(moments)
+        peak_rate = self._calculate_peak_rate(moments)
+        scale = 2 * np.sqrt(moments.m0)
+        alpha2 = moments.nu
+        # Eq. (8), tests/fatigue/test_benasciutti_tovo.py:43-48.
+        # The line limit has only the unit-scale Rayleigh component.
+        D1, D2, D3, R1, Q = 0.0, 0.0, 1.0, 1.0, 0.0
+        if peak_rate > 0 and alpha2 < 1:
+            D1 = 2 * alpha2 * (moments.q - alpha2) / (1 + alpha2 ** 2)
+            denominator = 1 - alpha2 - D1 + D1 ** 2
+            R1 = (alpha2 * (1 - moments.q) - D1 ** 2) / denominator
+            D2 = denominator / (1 - R1)
+            D3 = 1 - D1 - D2
+            # Substituting D3 and D2*(1-R1) in Eq. (8) cancels D1.
+            Q = 1.25 * D1
 
-        gamma = np_rate / nu if nu > 0 else 1.0
-        q = moments.q
-
-        # Dirlik coefficients - need careful handling of edge cases
-        xm = moments.m1 / moments.m0 * np.sqrt(moments.m2 / moments.m4) if moments.m4 > 0 else 0.0
-        D1 = 2 * (xm - q ** 2) / (1 + q ** 2)
-        D1 = max(0.0, min(1.0, D1))  # Clamp to valid range
-
-        # R calculation with safety for division
-        denominator = 1 - D1 - q + D1 * q
-        if abs(denominator) > 1e-10:
-            R1 = (q - D1 - q * D1) / denominator
-        else:
-            R1 = 0.25  # Default value when denominator is too small
-
-        R1 = max(0.01, min(1.0, R1))  # Clamp R to valid range to avoid numerical issues
-
-        D2_denom = 1 - R1
-        if abs(D2_denom) > 1e-10:
-            D2 = (1 - D1 - R1) / D2_denom
-        else:
-            D2 = 0.0
-
-        D2 = max(0.0, D2)
-        D3 = max(0.0, 1 - D1 - D2)
-
-        # RMS stress
-        sigma = np.sqrt(moments.m0)
-
-        # Numerical integration parameters
-        s_max = 8.0  # Maximum stress range (in units of sigma)
-        n_points = 1000
-        s_normalized = np.linspace(0, s_max, n_points)
-        ds = s_normalized[1] - s_normalized[0]
-
-        # Dirlik probability density function
-        def dirlik_pdf(s):
-            """Dirlik PDF for normalized stress range"""
-            if hasattr(s, '__len__'):
-                pdf = np.zeros_like(s)
-                mask = s > 0
-                s_pos = s[mask]
-            else:
-                if s <= 0:
-                    return 0.0
-                s_pos = s
-                pdf = None
-
-            # Three components of Dirlik formula
+        mean_damage = 0.0
+        if peak_rate > 0:
             if D1 > 0:
-                term1 = (D1 / (2 * R1)) * np.exp(-s_pos / (2 * R1))
-            else:
-                term1 = 0
-
-            term2 = (D2 * s_pos / (2 ** 1.5)) * np.exp(-s_pos ** 2 / 8)
-
-            if D3 > 0:
-                term3 = D3 * s_pos * np.exp(-s_pos ** 2 / 2)
-            else:
-                term3 = 0
-
-            result = term1 + term2 + term3
-
-            if pdf is not None:
-                pdf[mask] = result
-                return pdf
-            else:
-                return result
-
-        # Calculate PDF values
-        pdf_values = dirlik_pdf(s_normalized)
-
-        # Calculate damage rate by integration
-        damage_rate = 0.0
-        for i, s_norm in enumerate(s_normalized):
-            if s_norm <= 0 or pdf_values[i] <= 0:
-                continue
-
-            # Actual stress range
-            stress_range = s_norm * sigma
-
-            # Get allowable cycles
-            N_allowable = sn_curve.get_allowable_cycles(stress_range)
-
-            if np.isfinite(N_allowable) and N_allowable > 0:
-                # Damage contribution
-                damage_rate += nu * pdf_values[i] * ds / N_allowable
-
+                mean_damage += D1 * _range_damage(sn_curve, scale * Q, exponential=True)
+            if D2 != 0 and R1 != 0:
+                mean_damage += D2 * _range_damage(sn_curve, scale * abs(R1))
+            mean_damage += D3 * _range_damage(sn_curve, scale)
+        # Capped curves without an endurance limit retain the historical count:
+        # the cycle cap imposes a damage floor on every positive range.
+        reference_rate = peak_rate
+        damage_rate = peak_rate * mean_damage
+        if _capped_single_slope(sn_curve):
+            reference_rate = nu
+            # A normalized mixture cannot fall below this curve's damage floor,
+            # even if the quadrature at the plateau rounds down by one ulp.
+            damage_rate = max(nu * mean_damage, nu / sn_curve.cutoff_cycles)
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
-
-        # Calculate equivalent stress for reference
-        if hasattr(sn_curve, 'm'):
-            m = sn_curve.m
-        else:
-            m = 3.0  # Default slope
-
-        # Equivalent stress using moment method
-        moment_ratio = _trapezoid(
-            pdf_values * (s_normalized ** m), s_normalized
-        ) * ds
-
-        # Calculate equivalent stress with safety check for non-positive values
-        if moment_ratio > 0 and nu > 0:
-            equivalent_stress = sigma * (moment_ratio * nu) ** (1 / m)
-        else:
-            equivalent_stress = 2 * sigma  # Default to narrow-band approximation
+        equivalent_stress, attainable = _equivalent_range(sn_curve, reference_rate, damage_rate)
+        if not attainable:
+            equivalent_stress = np.nan
 
         return FrequencyDomainResult(
             method=self.name,
             damage_rate=damage_rate,
-            expected_cycles_per_second=nu,
+            expected_cycles_per_second=reference_rate,
             fatigue_life=fatigue_life,
             equivalent_stress=equivalent_stress,
             spectral_moments=moments,
             parameters={
                 'D1': D1, 'D2': D2, 'D3': D3, 'R1': R1,
-                'gamma': gamma, 'q': q
+                'gamma': peak_rate / nu if nu > 0 else 1.0, 'q': moments.q,
+                'Q': Q, 'peak_rate': peak_rate
             }
         )
 
@@ -374,7 +358,7 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
     """
     Tovo-Benasciutti method for frequency domain fatigue
 
-    Weighted combination of narrow-band and Wirsching-Light corrections.
+    BT2 for unrestricted single-slope curves; legacy blend for other curves.
     """
 
     def __init__(self):
@@ -387,6 +371,32 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
         """Calculate damage rate using Tovo-Benasciutti method"""
         moments = self._calculate_spectral_moments(frequency, psd)
 
+        if _unrestricted_power_law(sn_curve):
+            # Metals Eqs. (2), (11), (13): see benasciutti-tovo-correction.md.
+            if not (np.isfinite(sn_curve.m) and sn_curve.m >= 1
+                    and np.isfinite(sn_curve.A) and sn_curve.A > 0):
+                raise ValueError("BT2 needs a finite slope >= 1 and a positive finite intercept")
+            alpha1, alpha2 = moments.q, moments.nu
+            peak_rate = self._calculate_peak_rate(moments)
+            nu = self._calculate_zero_crossing_rate(moments)
+            damage_nb = nu * _range_damage(sn_curve, 2 * np.sqrt(moments.m0))
+            # At the line limit the correction is one for any weight.
+            w = 1.0
+            if nu > 0 and alpha2 < 1:
+                ratio = (alpha1 - alpha2) / (1 - alpha2)
+                w = ratio * (1.112 * (1 - alpha1) * np.exp(2.11 * alpha2) + ratio)
+            correction = w + (1 - w) * alpha2 ** (sn_curve.m - 1)
+            damage = correction * damage_nb
+            return FrequencyDomainResult(
+                method=self.name, damage_rate=damage, expected_cycles_per_second=peak_rate,
+                fatigue_life=1 / damage if damage > 0 else np.inf,
+                equivalent_stress=sn_curve.get_stress_range(peak_rate / damage) if damage > 0 else 0.0,
+                spectral_moments=moments,
+                parameters={'weighting_factor': w, 'correction_factor': correction,
+                            'narrowband_damage': damage_nb, 'model': 'BT2'},
+            )
+
+        # Compatibility path for curves outside the qualified BT2 single-slope law.
         # Get S-N curve slope
         if hasattr(sn_curve, 'm'):
             m = sn_curve.m
@@ -395,14 +405,12 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
 
         # Spectral parameters
         alpha1 = moments.lambda1 / np.sqrt(moments.m0 * moments.m2) if moments.m2 > 0 else 1.0
-        alpha2 = moments.lambda2 / np.sqrt(moments.m2) if moments.m2 > 0 else 1.0
 
         # Bandwidth parameter
         alpha075 = (moments.m1 ** 2) / (moments.m0 * moments.m2) if moments.m2 > 0 else 1.0
 
         # Expected rates
         nu = self._calculate_zero_crossing_rate(moments)
-        np_rate = self._calculate_peak_rate(moments)
 
         # RMS stress
         sigma = np.sqrt(moments.m0)
@@ -440,17 +448,11 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
 
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
-        # Equivalent stress
-        if damage_rate > 0:
-            equivalent_cycles_per_sec = nu
-            # Solve for equivalent stress: damage_rate = nu / N_eq
-            if hasattr(sn_curve, 'A'):
-                A = sn_curve.A
-                equivalent_stress = (A * nu / damage_rate) ** (1 / m)
-            else:
-                equivalent_stress = stress_range_nb
-        else:
-            equivalent_stress = 0.0
+        equivalent_stress, attainable = _equivalent_range(sn_curve, nu, damage_rate)
+        # Capped single-slope callers expect a positive display range even when
+        # the legacy blend implies a life greater than the curve's cycle cap.
+        if not attainable and not _capped_single_slope(sn_curve):
+            equivalent_stress = np.nan
 
         return FrequencyDomainResult(
             method=self.name,
@@ -461,6 +463,8 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
             spectral_moments=moments,
             parameters={
                 'weighting_factor': w,
+                'model': 'legacy Wirsching-Light blend',
+                'equivalent_stress_attainable': attainable,
                 'alpha075': alpha075,
                 'correction_factor': correction_wl,
                 'narrowband_damage': damage_rate_nb,
@@ -484,36 +488,18 @@ class SingleMomentMethod(FrequencyDomainBase):
                              psd: PSDArray,
                              sn_curve: SNCurveBase) -> FrequencyDomainResult:
         """Calculate damage rate using single moment method"""
-        moments = self._calculate_spectral_moments(frequency, psd, max_moment=2)
-
-        # Expected zero crossing rate
+        if not _unrestricted_power_law(sn_curve):
+            # Preserve the public exception for curves outside the analytical law.
+            raise KeyError("m4: Single-Moment requires an uncapped single-slope curve "
+                           "without a fatigue limit")
+        # The result carries full spectral diagnostics; damage uses only m0 and m2.
+        moments = self._calculate_spectral_moments(frequency, psd)
         nu = self._calculate_zero_crossing_rate(moments)
-
-        # RMS stress
-        sigma = np.sqrt(moments.m0)
-
-        # Get S-N curve parameters
-        if hasattr(sn_curve, 'm'):
-            m = sn_curve.m
-        else:
-            m = 3.0
-
-        # Single moment approximation for damage rate
-        # Based on Rayleigh distribution assumption
-        stress_range_factor = 2 * sigma * (2 * np.log(2)) ** (1 / 2)
-
-        # Calculate damage rate using gamma function approximation
-        from scipy.special import gamma
-
-        gamma_factor = gamma(1 + m / 2)
-        effective_stress = stress_range_factor * (gamma_factor ** (1 / m))
-
-        N_allowable = sn_curve.get_allowable_cycles(effective_stress)
-
-        if np.isfinite(N_allowable) and N_allowable > 0:
-            damage_rate = nu * gamma_factor / N_allowable
-        else:
-            damage_rate = 0.0
+        stress_range_factor = 2 * np.sqrt(2 * moments.m0)
+        gamma_factor = gamma(1 + sn_curve.m / 2)
+        mean_range_m = stress_range_factor ** sn_curve.m * gamma_factor
+        effective_stress = mean_range_m ** (1 / sn_curve.m)
+        damage_rate = nu * mean_range_m / sn_curve.A
 
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
@@ -699,7 +685,8 @@ def compare_frequency_methods(frequency: FrequencyArray,
     Returns
     -------
     pd.DataFrame
-        Comparison of methods
+        Successful result rows. The errors attribute in DataFrame.attrs maps
+        each unsuccessful method name to its exception type and message.
     """
     methods = [
         NarrowBandMethod(),
@@ -709,6 +696,7 @@ def compare_frequency_methods(frequency: FrequencyArray,
     ]
 
     results = []
+    errors = {}
 
     for method in methods:
         try:
@@ -721,9 +709,12 @@ def compare_frequency_methods(frequency: FrequencyArray,
                 'cycles_per_second': result.expected_cycles_per_second
             })
         except Exception as e:
+            errors[method.name] = f"{type(e).__name__}: {e}"
             logger.error(f"Error in {method.name}: {e}")
 
-    return pd.DataFrame(results)
+    comparison = pd.DataFrame(results)
+    comparison.attrs["errors"] = errors
+    return comparison
 
 
 if __name__ == "__main__":
