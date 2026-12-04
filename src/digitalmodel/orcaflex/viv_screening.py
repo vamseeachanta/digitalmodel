@@ -76,6 +76,9 @@ def strouhal_number(reynolds: float) -> float:
 # VIV screening input/output
 # ---------------------------------------------------------------------------
 
+CF_RESPONSE_VR_RANGE = (4.0, 8.0)
+
+
 class VIVScreeningInput(BaseModel):
     """Input for VIV screening assessment.
 
@@ -89,7 +92,7 @@ class VIVScreeningInput(BaseModel):
                                description="Mass ratio m* = (m + m_a) / (rho * pi/4 * D^2)")
     damping_ratio: float = Field(0.01, ge=0.0, description="Structural damping ratio zeta")
     lock_in_vr_range: Tuple[float, float] = Field(
-        (4.0, 8.0),
+        CF_RESPONSE_VR_RANGE,
         description="Reduced velocity range for cross-flow lock-in",
     )
 
@@ -345,7 +348,8 @@ def estimate_response_amplitude(
     Reference: DNV-RP-C205 Figure 9-3.
     """
     # Check if in lock-in range (cross-flow: 4-8)
-    if reduced_velocity < 4.0 or reduced_velocity > 8.0:
+    lower, upper = CF_RESPONSE_VR_RANGE
+    if reduced_velocity < lower or reduced_velocity > upper:
         return 0.0
 
     # Peak A/D vs Ks (simplified exponential decay)
@@ -355,8 +359,8 @@ def estimate_response_amplitude(
         a_d_peak = 1.0 * math.exp(-0.15 * stability_parameter)
 
     # Parabolic shape within lock-in range
-    vr_center = 6.0
-    vr_width = 2.0
+    vr_center = (lower + upper) / 2.0
+    vr_width = (upper - lower) / 2.0
     shape = max(0, 1.0 - ((reduced_velocity - vr_center) / vr_width) ** 2)
 
     return round(a_d_peak * shape, 4)
