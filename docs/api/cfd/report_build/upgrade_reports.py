@@ -240,6 +240,7 @@ ci = {n.lower(): i for i, n in enumerate(header)}
 t, cdh, clh = rows[:, 0], rows[:, ci["cd"]], rows[:, ci["cl"]]
 dec = max(1, len(t) // 2400)
 cyl = json.loads((SP / "cyl/cyl_results/results.json").read_text())
+st_label = "n/a" if cyl["strouhal"] is None else f"{cyl['strouhal']:.4f}"
 force_chart = plot_div("cy-force", [
     {"x": r4(t[::dec]), "y": r4(cdh[::dec]), "mode": "lines", "name": "Cd (drag)",
      "line": {"color": BLUE, "width": 1.5},
@@ -249,7 +250,7 @@ force_chart = plot_div("cy-force", [
      "hovertemplate": "t=%{x:.1f}s<br>Cl=%{y:.3f}<extra></extra>"},
 ], {
     "title": {"text": f"Force-coefficient history — onset, growth and saturation of shedding "
-                      f"(mean Cd = {cyl['mean_cd']:.3f}, St = {cyl['strouhal']:.4f})"},
+                      f"(mean Cd = {cyl['mean_cd']:.3f}, St = {st_label})"},
     "xaxis": {"title": {"text": "t (s)"}, "gridcolor": "#eef1f5"},
     "yaxis": {"title": {"text": "coefficient"}, "gridcolor": "#eef1f5"},
     "legend": {"x": 0.02, "y": 0.98},

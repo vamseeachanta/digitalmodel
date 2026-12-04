@@ -39,6 +39,13 @@ def test_force_columns(tmp_path, monkeypatch, header, columns):
     assert result["window_start"] == 150
 
 
+def test_classic_history_with_descriptive_comment(tmp_path, monkeypatch):
+    rows = [(t, 0.03, 1.35, 0.2 * (-1) ** t) for t in range(161)]
+    result = analyze(tmp_path, monkeypatch, "# Force coefficients\n", rows)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["cl_amp"] == pytest.approx(0.2)
+
+
 def test_ambiguous_named_header_rejected(tmp_path, monkeypatch):
     rows = [(t, 1.35, (-1) ** t) for t in range(120, 161)]
     with pytest.raises(ValueError, match="header"):
@@ -59,6 +66,46 @@ def test_constant_lift_reports_drag_without_shedding(tmp_path, monkeypatch):
     assert result["n_periods_sampled"] == 0
     for key in ("period", "shedding_freq", "strouhal", "fft_strouhal", "st_err_pct"):
         assert result[key] is None
+
+
+def test_constant_lift_report_title_shows_unavailable_strouhal(tmp_path, monkeypatch):
+    rows = [(t, 1.35, 0.2) for t in range(161)]
+    analyze(tmp_path / "cyl", monkeypatch, "# Time Cd Cl\n", rows)
+
+    # The report script processes three other cases before the cylinder.
+    reports = tmp_path / "docs/api/cfd"
+    reports.mkdir(parents=True)
+    for name, path, data in [
+        ("flat-plate-blasius", "fp/validation_results", {"cf": [], "profiles": []}),
+        ("turbulent-flat-plate", "tfp/tflat_results",
+         {"cf": [], "profile_yplus": [], "profile_uplus": [], "profile_re_x": 0}),
+        ("naca0012-airfoil", "naca/naca_results",
+         {"slope_per_deg": 0, "built_in_incidence_deg": 0}),
+    ]:
+        (reports / f"{name}-verification.html").write_text("<h2>Case</h2><h2>Results</h2>")
+        (tmp_path / path).mkdir(parents=True)
+        (tmp_path / path / "results.json").write_text(json.dumps(data))
+    (tmp_path / "naca/polar.csv").write_text("alpha,cl,cd\n0,0,0\n1,0,0\n")
+
+    script = SCRIPT.parents[2] / "report_build/upgrade_reports.py"
+    monkeypatch.syspath_prepend(str(script.parent))
+    import house
+
+    class CylinderChartRendered(Exception):
+        pass
+
+    plot_div = house.plot_div
+
+    def capture_chart(div_id, *args, **kwargs):
+        html = plot_div(div_id, *args, **kwargs)
+        if div_id == "cy-force":
+            raise CylinderChartRendered(html)  # stop before the mesh animation
+        return html
+
+    monkeypatch.setattr(house, "plot_div", capture_chart)
+    monkeypatch.setattr(sys, "argv", [str(script), str(tmp_path), str(tmp_path)])
+    with pytest.raises(CylinderChartRendered, match=r"mean Cd = 1\.350, St = n/a\)"):
+        runpy.run_path(str(script), run_name="__main__")
 
 
 def test_one_upcrossing_keeps_fft_without_period_estimate(tmp_path, monkeypatch):

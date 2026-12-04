@@ -15,19 +15,22 @@ if not cf:
     cf = sorted(CASE.glob("postProcessing/forceCoeffs/*/forceCoeffs*.dat"))
 path = cf[0]
 
-# Parse header to locate columns (last comment line lists column names).
-header = []
+# Locate column labels among the leading comments.
+names = []
+coefficients = {"cd", "cl", "cs", "cm", "cmroll", "cmpitch", "cmyaw"}
 for raw in path.read_text().splitlines():
     raw = raw.strip()
     if raw.startswith("#"):
-        header = raw.lstrip("#").split() or header
+        fields = raw.lstrip("#").lower().split()
+        labels = {field.partition("(")[0] for field in fields}
+        if labels & coefficients and (labels & {"t", "time"} or labels <= coefficients):
+            names = fields
     elif raw:
         break
 rows = np.loadtxt(path, comments="#", ndmin=2)
 if len(rows) < 2:
     raise ValueError("insufficient force history: at least two time samples required")
 t = rows[:, 0]
-names = [name.lower() for name in header]
 
 
 def col(name):
