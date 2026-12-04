@@ -10,13 +10,14 @@ from digitalmodel.infrastructure.base_solvers.hydrodynamics.cathodic_protection 
 )
 
 
-def pipeline_result(**pipeline):
+def pipeline_result(*, environment=None, **pipeline):
     cfg = {
         "citation_repo_root": Path(__file__).resolve().parents[1] / "citations" / "fixtures",
         "inputs": {
             "calculation_type": "DNV_RP_F103_2010",
             "anode": {"material": "aluminium"},
             "pipeline": pipeline,
+            "environment": environment or {},
         },
     }
     return CathodicProtection().router(cfg)["results"]
@@ -64,6 +65,15 @@ def test_f103_single_anode_endpoint():
     assert check["protection_adequate"] is False
 
 
+@pytest.mark.parametrize("source_V,adequate", [(-0.75, False), (-0.801, False), (-0.81, True)])
+def test_f103_endpoint_design_potential(source_V, adequate):
+    result = pipeline_result(length_m=10, environment={"anode_potential_V": source_V})
+    check = result["attenuation_analysis"]
+    assert check["potential_decay_factor"] == pytest.approx(0.976593)
+    # The retained polarization from -0.630 V must reach -0.80 V at the far end.
+    assert check["protection_adequate"] is adequate
+
+
 @pytest.mark.parametrize(
     "positions,distance", [([0, 100, 900, 1000], 400), ([450, 500, 750], 450), ([], None)]
 )
@@ -104,11 +114,26 @@ def ship_result(cfg):
     return cfg["cathodic_protection"]
 
 
-def test_ship_bare_area_all_phases():
+@pytest.mark.parametrize("coverage,expected", [(0, (20, 20, 20)), (25, (15.25, 15.37875, 15.5))])
+def test_ship_bare_area_all_phases(coverage, expected):
     cfg = ship_cfg()
-    cfg["inputs"]["structure"]["area_coverage"] = 0
-    totals = ship_result(cfg)["current_demand_A"]["totals"]
-    assert totals == {"initial": 20, "mean": 20, "final": 20}
+    cfg["inputs"]["structure"] = {"steel_total_area": 100, "area_coverage": coverage}
+    demand = ship_result(cfg)["current_demand_A"]
+    assert demand["totals"] == dict(zip(("initial", "mean", "final"), expected))
+    assert demand["disbonding"] == {"mean": 0, "final": 0}
+
+
+@pytest.mark.parametrize("source_V,density", [(-0.60, 10), (-0.80, 0)])
+def test_ship_nonpositive_driving_voltage(source_V, density):
+    cfg = ship_cfg()
+    cfg["inputs"]["anode"]["closed_circuit_anode_potential"] = source_V
+    cfg["inputs"]["design_current"]["coated_steel_mA_m2"] = density
+    with pytest.warns(DeprecationWarning):
+        result = CathodicProtection().router(cfg)["results"]
+    assert result["status"]["result"] == "FAIL"
+    perf = result["anode_performance"]
+    assert perf["checks"] == {"initial_meets_demand": False, "final_meets_demand": False}
+    assert all(value == 0 for value in perf["current_output_A"].values())
 
 
 def test_ship_mass_uses_selected_life():
@@ -197,3 +222,26 @@ def test_standalone_missing_phase_with_zero_anodes():
     check = solver.anode_final_check(cfg)
     assert check["current_check"] == "NOT_EVALUATED"
     assert check["mass_consumption_efficiency_percent"] is None
+
+
+@pytest.mark.parametrize("phase,max_output", [("initial", 1.0002), ("final", 2.0004)])
+def test_standalone_submilliamps_shortfall(phase, max_output):
+    solver = CathodicProtection()
+    cfg = standalone_cfg()
+    cfg["inputs"]["anode"]["max_current_output"] = max_output
+    cfg["inputs"]["coating"] = {"type": "bare", "quality": "excellent"}
+    cfg["inputs"]["hull"] = {"protected_area_m2": 10.004}
+    solver.get_anodes_required(cfg)
+    demand = solver.get_required_current_density(cfg)
+    assert demand[f"{phase}_current_A"] == pytest.approx(1.0004)
+    check = getattr(solver, f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
+    assert check["potential_check"] == "PASS"
+    assert check["current_check"] == check["overall_check"] == "FAIL"
+
+
+@pytest.mark.parametrize("phase,capacity", [("initial", 4), ("final", 2)])
+def test_standalone_exact_capacity(phase, capacity):
+    cfg = standalone_cfg()
+    cfg["results"]["current_demand"] = {"required": {f"{phase}_current_A": capacity}}
+    check = getattr(CathodicProtection(), f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
+    assert check["current_check"] == check["overall_check"] == "PASS"
