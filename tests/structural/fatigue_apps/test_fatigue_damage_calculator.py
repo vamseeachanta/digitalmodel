@@ -1,10 +1,12 @@
 from dataclasses import asdict
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
+from digitalmodel.citations.schema import CitationResolutionError, validate_citation
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator,
     SNCurveParameters,
@@ -54,6 +56,37 @@ def test_abs_preset_in_mpa(key, a, c, nq, sq):
     assert_abs_knee(FatigueDamageCalculator(curve).cycles_to_failure, a, c, nq, sq)
 
 
+def test_dnv_d_air_uses_intersection_of_rounded_branches():
+    life = FatigueDamageCalculator(FatigueDamageCalculator.CURVES["DNV_D_AIR"]).cycles_to_failure
+    intersection = 10 ** ((15.606 - 12.164) / (5 - 3))
+    below, above = intersection * 0.99999, intersection * 1.00001
+    assert life(below) == pytest.approx(10**15.606 / below**5, rel=1e-10)
+    assert life(above) == pytest.approx(10**12.164 / above**3, rel=1e-10)
+    assert life(52.6421) > life(52.6422)
+
+
+@pytest.mark.parametrize("key", ["ABS_E_AIR", "ABS_F_AIR", "ABS_E_CP", "ABS_F_CP"])
+def test_abs_citation_resolves_to_june_2020(key):
+    citation = FatigueDamageCalculator.CURVE_CITATIONS[key]
+    assert citation.revision == "June 2020"
+    validate_citation(citation, repo_root=Path(__file__).resolve().parents[3])
+
+
+@pytest.mark.parametrize("key", ["ABS_E_AIR", "ABS_F_AIR", "ABS_E_CP", "ABS_F_CP"])
+def test_abs_life_rejects_stale_revision(key, tmp_path, monkeypatch):
+    citation = FatigueDamageCalculator.CURVE_CITATIONS[key]
+    page = tmp_path / citation.wiki_path
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        f"---\ncode_id: {citation.code_id}\npublisher: {citation.publisher}\n"
+        "revision: February 2014\n---\n", encoding="utf-8",
+    )
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+    calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
+    with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
+        calculator.cycles_to_failure(200)
+
+
 @pytest.mark.parametrize("preset", ["legacy", "integrated", "integrated_with_naming"])
 def test_abs_e_air_consumers(preset, tmp_path, monkeypatch):
     from digitalmodel.structural.fatigue_apps.fatigue_damage import SNCurve
@@ -92,6 +125,16 @@ def test_sn_plot_matches_calculator_on_both_branches(tmp_path):
         np.testing.assert_array_equal(points[:, 1], stresses)
     finally:
         plt.close(figure)
+
+
+@pytest.mark.parametrize("missing", ["log_a2", "m2"])
+def test_sn_plot_requires_both_second_branch_parameters(missing, tmp_path):
+    from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+    params = dict(log_a1=12, m1=3, log_a2=15, m2=5, threshold=1e6)
+    del params[missing]
+    with pytest.raises(KeyError, match=missing):
+        FatigueVisualizer(tmp_path).plot_sn_curve(params, np.array([25]))
 
 
 def test_visualization_driver_uses_abs_e_air(tmp_path):

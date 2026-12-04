@@ -19,7 +19,7 @@ from dataclasses import dataclass
 import logging
 from math import log10
 
-from digitalmodel.citations.schema import Citation
+from digitalmodel.citations.schema import Citation, validate_citation
 
 logger = logging.getLogger(__name__)
 
@@ -51,25 +51,40 @@ def _abs_curve(name, a, c, nq):
     return SNCurveParameters(name, log10(a), 3.0, log10(c), 5.0, nq, "MPa")
 
 
-_ABS_CURVES = {
+_BILINEAR_CURVES = {
     'ABS_E_AIR': _abs_curve("ABS E in Air", 1.04e12, 2.30e15, 1e7),
     'ABS_F_AIR': _abs_curve("ABS F in Air", 6.30e11, 9.97e14, 1e7),
     'ABS_E_CP': _abs_curve("ABS E in Seawater with CP", 4.16e11, 2.30e15, 1.01e6),
     'ABS_F_CP': _abs_curve("ABS F in Seawater with CP", 2.52e11, 9.97e14, 1.01e6),
+    'DNV_D_AIR': SNCurveParameters(
+        name="DNV D in Air",
+        log_a1=12.164,
+        m1=3.0,
+        log_a2=15.606,
+        m2=5.0,
+        threshold=1e7,
+        stress_units="MPa"
+    ),
 }
 
 # The printed A, C and NQ are rounded independently. Switch at the intersection
 # of the two printed laws to avoid a small life reversal at the nominal NQ.
 # Key by parameters so dictionary callers and copies use the same transition.
-_ABS_JOIN_CYCLES = {}
-for _curve in _ABS_CURVES.values():
+_PRESET_JOINS = {}
+for _preset, _curve in _BILINEAR_CURVES.items():
     _join_stress = (_curve.a2 / _curve.a1) ** (1 / (_curve.m2 - _curve.m1))
     _key = (_curve.log_a1, _curve.m1, _curve.log_a2, _curve.m2, _curve.threshold)
-    _ABS_JOIN_CYCLES[_key] = _curve.a1 / _join_stress ** _curve.m1
+    _PRESET_JOINS[_key] = (_preset, _curve.a1 / _join_stress ** _curve.m1)
 
 
 def _segment_threshold(log_a1, m1, log_a2, m2, threshold):
-    return _ABS_JOIN_CYCLES.get((log_a1, m1, log_a2, m2, threshold), threshold)
+    join = _PRESET_JOINS.get((log_a1, m1, log_a2, m2, threshold))
+    if join is None:
+        return threshold
+    preset, join_cycles = join
+    if preset in FatigueDamageCalculator.CURVE_CITATIONS:
+        validate_citation(FatigueDamageCalculator.CURVE_CITATIONS[preset])
+    return join_cycles
 
 
 class FatigueDamageCalculator:
@@ -81,7 +96,7 @@ class FatigueDamageCalculator:
         key: Citation(
             code_id="abs-gui-115-fatigue-offshore", publisher="American Bureau of Shipping",
             revision="June 2020", section=section,
-            wiki_path="wikis/engineering-standards/wiki/standards/abs-gui-115-fatigue-offshore.md",
+            wiki_path="wikis/engineering-standards/wiki/standards/abs-gui-115-fatigue-offshore-2020.md",
             source_sibling="generic",
         )
         for key, section in (
@@ -93,16 +108,7 @@ class FatigueDamageCalculator:
     }
 
     CURVES = {
-        **_ABS_CURVES,
-        'DNV_D_AIR': SNCurveParameters(
-            name="DNV D in Air",
-            log_a1=12.164,
-            m1=3.0,
-            log_a2=15.606,
-            m2=5.0,
-            threshold=1e7,
-            stress_units="MPa"
-        ),
+        **_BILINEAR_CURVES,
         'DNV_C_SEAWATER': SNCurveParameters(
             name="DNV C in Seawater with CP",
             log_a1=11.972,
