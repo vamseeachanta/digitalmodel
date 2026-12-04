@@ -14,6 +14,9 @@ cf = sorted(CASE.glob("postProcessing/forceCoeffs/*/coefficient*.dat"))
 if not cf:
     cf = sorted(CASE.glob("postProcessing/forceCoeffs/*/forceCoeffs*.dat"))
 path = cf[0]
+rows = np.loadtxt(path, comments="#", ndmin=2)
+if len(rows) < 2:
+    raise ValueError("insufficient force history: at least two time samples required")
 
 # Locate column labels among the leading comments.
 names = []
@@ -22,22 +25,25 @@ for raw in path.read_text().splitlines():
     raw = raw.strip()
     if raw.startswith("#"):
         fields = raw.lstrip("#").lower().split()
-        # A header is a line made only of column labels; prose comments are not.
         labels = [
-            base for base, _, suffix in (field.partition("(") for field in fields)
-            if suffix in ("", "f)", "r)")
+            base if suffix in ("", "f)", "r)") else None
+            for base, _, suffix in (field.partition("(") for field in fields)
         ]
-        if (
-            len(labels) == len(fields)
-            and set(labels) <= coefficients | {"t", "time", "re"}
-            and set(labels) & coefficients
-        ):
+        if coefficients.isdisjoint(labels):
+            continue
+        # For mixed headers, an explicit Time and a force label anchor the
+        # columns. Without Time, require a force-label pair and the implied width.
+        if fields[0] in ("t", "time"):
+            mixed_header = labels[1] in coefficients or len(fields) == rows.shape[1]
+        else:
+            mixed_header = (
+                len(fields) >= 2 and coefficients.issuperset(labels[:2])
+                and len(fields) + 1 == rows.shape[1]
+            )
+        if set(labels) <= coefficients | {"t", "time", "re"} or mixed_header:
             names = fields
     elif raw:
         break
-rows = np.loadtxt(path, comments="#", ndmin=2)
-if len(rows) < 2:
-    raise ValueError("insufficient force history: at least two time samples required")
 t = rows[:, 0]
 
 
@@ -62,6 +68,8 @@ if names:
         raise ValueError("force history header must identify time, Cd and Cl unambiguously")
     cd, cl = rows[:, col("Cd")], rows[:, col("Cl")]
 else:
+    if rows.shape[1] < 4:
+        raise ValueError("classic force history requires columns t Cm Cd Cl")
     cd, cl = rows[:, 2], rows[:, 3]  # classic forceCoeffs.dat order: t Cm Cd Cl
 
 # Developed window: the saturated limit cycle (shedding saturates ~t=120 here).

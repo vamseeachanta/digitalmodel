@@ -26,13 +26,17 @@ def analyze(case, monkeypatch, header, rows):
         ("# Cd Cl\n", ("cd", "cl")),
         ("# Cd Cl Re\n", ("cd", "cl", "re")),
         ("# Time Cl Cd\n", ("cl", "cd")),
+        ("# Time Cd Cl AoA\n", ("cd", "cl", "aux")),
+        ("# t aux CL other cD\n", ("aux", "cl", "aux", "cd")),
+        ("# Cl Cd aux\n# Cd and Cl\n", ("cl", "cd", "aux")),
+        ("# Time Cd aux aux Cl\n", ("cd", "aux", "aux", "cl")),
         ("", ("cm", "cd", "cl")),
     ],
 )
 def test_force_columns(tmp_path, monkeypatch, header, columns):
     rows = []
     for t in range(120, 161):
-        values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03, "re": 100}
+        values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03, "re": 100, "aux": 5}
         rows.append((t, *(values[name] for name in columns)))
     result = analyze(tmp_path, monkeypatch, header, rows)
     assert result["mean_cd"] == pytest.approx(1.35)
@@ -147,9 +151,39 @@ def test_labelled_header_without_lift_rejected(tmp_path, monkeypatch):
         analyze(tmp_path, monkeypatch, "# Cd Re Cm\n", rows)
 
 
-@pytest.mark.parametrize("comment", ["# Cd and Cl\n", "# Time in seconds\n"])
+@pytest.mark.parametrize("comment", [
+    "# Cd and Cl\n",
+    "# Time in seconds\n",
+    "# Time in seconds for Cd and Cl\n",
+])
 def test_classic_history_with_prose_comment(tmp_path, monkeypatch, comment):
     rows = [(t, 0.03, 1.35, 0.2 * (-1) ** t) for t in range(161)]
     result = analyze(tmp_path, monkeypatch, comment, rows)
     assert result["mean_cd"] == pytest.approx(1.35)
     assert result["cl_amp"] == pytest.approx(0.2)
+
+
+@pytest.mark.parametrize("header", [
+    "# Time Cd Cd Cl aux",
+    "# Time Cl Cd Cl aux",
+    "# Time Cd Cl t aux",
+    "# Time Cd aux other Re",  # no lift
+    "# Time Cl aux other Re",  # no drag
+    "# Time Cd Cl aux other extra",  # header wider than the rows
+])
+def test_invalid_extended_header(tmp_path, monkeypatch, header):
+    rows = [(t, 0.03, 1.35, (-1) ** t, 5) for t in range(120, 161)]
+    with pytest.raises(ValueError, match="header"):
+        analyze(tmp_path, monkeypatch, header + "\n", rows)
+
+
+def test_classic_history_missing_lift_column(tmp_path, monkeypatch):
+    rows = [(t, 0.03, 1.35) for t in range(120, 161)]
+    with pytest.raises(ValueError, match="classic force history"):
+        analyze(tmp_path, monkeypatch, "", rows)
+
+
+@pytest.mark.parametrize("header", ["", "# Time Cd Cl aux\n"])
+def test_empty_history(tmp_path, monkeypatch, header):
+    with pytest.raises(ValueError, match="at least two time samples"):
+        analyze(tmp_path, monkeypatch, header, [])
