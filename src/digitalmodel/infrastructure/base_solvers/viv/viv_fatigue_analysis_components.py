@@ -60,7 +60,7 @@ class VIVFatigueAnalysisComponents:
                 file_df = self._read_mode_table(read_data, io, lines)
                 if not file_df.empty:
                     dominant_mode = file_df.loc[file_df["Power Ratio"] == 1, "Mode Number"].iloc[0]
-                    min_mode, max_mode = self._excited_mode_bounds(lines, file_df)
+                    min_mode, max_mode = self._excited_mode_bounds(lines)
                     self.viv_modes_excited_summary.loc[len(self.viv_modes_excited_summary)] = [
                         io, dominant_mode, min_mode, max_mode,
                     ]
@@ -116,15 +116,12 @@ class VIVFatigueAnalysisComponents:
         }).apply(pd.to_numeric)
 
     @staticmethod
-    def _excited_mode_bounds(lines, file_df):
+    def _excited_mode_bounds(lines):
         bounds = {}
         for line in lines:
             for name, value in re.findall(r"\b(Nmmin|Nmmax)\s*=\s*(\d+)\b", line, re.I):
                 bounds[name.lower()] = int(value)
-        if bounds:
-            return bounds["nmmin"], bounds["nmmax"]
-        # Preserve the legacy summary for output without reported cutoff bounds.
-        return file_df["Mode Number"].min(), file_df["Mode Number"].max()
+        return bounds.get("nmmin"), bounds.get("nmmax")
 
     def read_shear7_viv_plt_files(self):
         read_data = ReadData()
@@ -658,6 +655,8 @@ class VIVFatigueAnalysisComponents:
         edges = [*self.shear7_bins, self.cfg["histogram"]["shear7"]["range"][1]]
         if len(edges) < 2:
             raise ValueError("A stress histogram requires at least two bin edges")
+        if stress_range == 0:
+            return [0] * len(self.shear7_bins)
         if not edges[0] <= stress_range <= edges[-1]:
             raise ValueError(f"Stress range {stress_range} outside histogram bins")
 
@@ -695,6 +694,14 @@ class VIVFatigueAnalysisComponents:
         unmatched = wave.columns.symmetric_difference(viv.columns)
         if len(unmatched):
             raise ValueError(f"Wave and VIV histogram components differ: {unmatched.tolist()}")
+        # The cumulative sheets contain only bin starts. Use each source's declared range.
+        try:
+            wave_upper = self.cfg["histogram"]["wave"]["range"][1]
+            viv_upper = self.cfg["histogram"]["shear7"]["range"][1]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ValueError("Wave and VIV histogram bins require a declared upper edge") from exc
+        if wave_upper is None or viv_upper is None or wave_upper != viv_upper:
+            raise ValueError(f"Wave and VIV histogram bins have incompatible upper edges: {wave_upper}, {viv_upper}")
         combined = wave.copy()
         for label in wave.columns.drop("bins"):
             combined[label] = wave[label] + viv[label].to_numpy()

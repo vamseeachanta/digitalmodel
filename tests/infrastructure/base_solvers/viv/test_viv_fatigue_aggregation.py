@@ -44,7 +44,9 @@ def test_mode_table(analysis, tmp_path, heading):
     )
     analysis.get_viv_modes_excited()
     summary = pd.read_csv(tmp_path / "test_viv_modes_excited_summary.csv")
-    assert summary[["dominant_mode", "min_mode", "max_mode"]].values.tolist() == [[7, 3, 7]]
+    assert summary["dominant_mode"].tolist() == [7]
+    assert summary[["min_mode", "max_mode"]].isna().all().all()
+    assert analysis.viv_modes_excited_df_array[0]["Mode Number"].tolist() == [3, 7]
 
 
 def test_reported_mode_bounds_after_cutoff(analysis, tmp_path):
@@ -115,6 +117,7 @@ def test_one_hz_histogram(analysis, tmp_path):
     label = analysis.histogram_labels[0]
     assert result[label].tolist() == [0, 63_115_200, 0]
     analysis.viv_cummulative_histograms = result
+    analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
     analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], label: [0, 2, 0]})
     analysis.get_combined_histograms()
     assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0]
@@ -153,7 +156,7 @@ def test_empty_profile(analysis, empty_index):
 
 
 @pytest.mark.parametrize("stress_range, counts", [
-    (0, [2, 0, 0]), (0.5, [2, 0, 0]), (1, [0, 2, 0]), (2, [0, 0, 2]),
+    (0, [0, 0, 0]), (0.5, [2, 0, 0]), (1, [0, 2, 0]), (2, [0, 0, 2]),
     (2.5, [0, 0, 2]), (3, [0, 0, 2]), (3.1, None),
 ])
 def test_histogram_edges(analysis, stress_range, counts):
@@ -168,6 +171,7 @@ def test_histogram_edges(analysis, stress_range, counts):
 
 
 def test_combined_bins(analysis):
+    analysis.cfg["histogram"] = {"wave": {"range": [0, 3000]}, "shear7": {"range": [0, 3000]}}
     analysis.wave_cummulative_histograms = pd.DataFrame(
         {"bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [1, 2, 3]}
     )
@@ -198,6 +202,16 @@ def test_mismatched_bins(analysis):
     analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1], "pipe": [1, 2]})
     analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 2], "pipe": [1, 2]})
     with pytest.raises(ValueError, match="bins"):
+        analysis.get_combined_histograms()
+
+
+@pytest.mark.parametrize("wave_settings", [{"range": [0, 30]}, {}], ids=["mismatch", "missing"])
+def test_combined_bins_require_matching_upper_edge(analysis, wave_settings):
+    analysis.cfg["histogram"] = {"wave": wave_settings, "shear7": {"range": [0, 25]}}
+    counts = pd.DataFrame({"bins": [0, 10, 20], "pipe": [0, 0, 1]})
+    analysis.wave_cummulative_histograms = counts
+    analysis.viv_cummulative_histograms = counts.copy()
+    with pytest.raises(ValueError, match="upper edge"):
         analysis.get_combined_histograms()
 
 
