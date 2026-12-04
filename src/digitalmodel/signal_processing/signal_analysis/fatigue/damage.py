@@ -228,6 +228,11 @@ class FatigueDamageCalculator:
             
             N = A * (stress_range ** (-m))
             
+        elif curve_type == 'bilinear' and sn_curve.get('curve_id') == 'BS7608:C:air':
+            from digitalmodel.fatigue.sn_library import get_library_curve
+
+            N = get_library_curve(sn_curve['curve_id']).cycles(stress_range)
+
         elif curve_type == 'bilinear':
             # Two-slope S-N curve
             A1 = sn_curve.get('A1', 1e12)

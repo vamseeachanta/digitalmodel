@@ -214,6 +214,13 @@ class PowerLawSNCurve(SNCurveBase):
         return float(S[0]) if scalar_input else S
 
 
+class _BSClassCInAir(PowerLawSNCurve):
+    @property
+    def knee_stress(self) -> float:
+        """The BS library record switches at its stated endurance stress."""
+        return self.fatigue_limit
+
+
 class BilinearSNCurve(SNCurveBase):
     """
     Two-slope S-N curve for low and high cycle fatigue
@@ -364,7 +371,6 @@ class StandardSNCurves:
     # BS 7608 Curves
     BS_CURVES = {
         'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': {'A': 1.0e12, 'm': 3.0, 'fatigue_limit': 63.0},
         'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
         'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
         'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
@@ -494,7 +500,8 @@ class StandardSNCurves:
             if 'API' in standards and 'curves' in standards['API']:
                 cls.API_CURVES = standards['API']['curves']
             if 'BS' in standards and 'curves' in standards['BS']:
-                cls.BS_CURVES = standards['BS']['curves']
+                # Older YAML files contain an undated numeric Class C entry.
+                cls.BS_CURVES = {**standards['BS']['curves'], 'C': cls.BS_CURVES['C']}
             if 'AWS' in standards and 'curves' in standards['AWS']:
                 cls.AWS_CURVES = standards['AWS']['curves']
             if 'DNV' in standards and 'multislope' in standards['DNV']:
@@ -654,8 +661,9 @@ class StandardSNCurves:
 
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
+        curve_type = _BSClassCInAir if (standard, curve_class) == ("BS", "C") else PowerLawSNCurve
 
-        return PowerLawSNCurve(
+        return curve_type(
             name=name,
             A=params['A'],
             m=params['m'],
@@ -1080,6 +1088,7 @@ def get_bs_curve(curve_class: str) -> PowerLawSNCurve:
 # every class above is defined, because digitalmodel.fatigue imports this module
 # back (a top-of-module import is circular).
 from digitalmodel.fatigue import c203_sn_tables as _c203  # noqa: E402
+from digitalmodel.fatigue.sn_library import get_library_curve  # noqa: E402
 
 
 def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
@@ -1100,6 +1109,13 @@ def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
 
 
 StandardSNCurves.DNV_CURVES = _dnv_curves_from_c203()
+
+_bs_c = get_library_curve("BS7608:C:air")
+StandardSNCurves.BS_CURVES["C"] = {
+    "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
+    "A": 10**_bs_c.log_a1, "m": _bs_c.m1, "fatigue_limit": _bs_c.endurance_limit,
+    "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2, "knee_cycles": _bs_c.n_transition,
+}
 
 
 if __name__ == "__main__":

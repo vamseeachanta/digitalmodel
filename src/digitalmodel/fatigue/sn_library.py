@@ -416,7 +416,8 @@ def _build_api_curves() -> List[SNCurveRecord]:
 def _build_bs7608_curves() -> List[SNCurveRecord]:
     """BS 7608:2014 — 10 classes × 2 environments = 20 curves.
 
-    Table 1 (in air), Table 2 (marine corrosion).
+    In-air Class C uses clause 16.2, Table 18 of the amended edition.
+    Other records retain their original table labels.
     Classes: B, C, D, E, F, F2, G, G2, W1, S1.
     """
     ND = 1e7
@@ -438,14 +439,15 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
         out.append(SNCurveRecord(
             curve_id=f"BS7608:{cls}:air",
             standard="BS 7608",
-            standard_edition="2014",
+            standard_edition="2014+A1:2015" if cls == "C" else "2014",
             curve_class=cls,
             environment="air",
             m1=p["m1"], log_a1=p["log_a1"],
             m2=p["m2"], log_a2=p["log_a2"],
             n_transition=ND,
             endurance_limit=round(sd, 2),
-            note=f"BS 7608 Table 1, Class {cls}",
+            note=("BS 7608:2014+A1:2015, clause 16.2, Table 18, Class C"
+                  if cls == "C" else f"BS 7608 Table 1, Class {cls}"),
         ))
         # Marine corrosion — single slope, reduced intercept by ~0.3
         out.append(SNCurveRecord(

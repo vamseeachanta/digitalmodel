@@ -10,8 +10,10 @@ from typing import Dict, Optional, Union, Tuple
 import logging
 
 from digitalmodel.fatigue import c203_sn_tables as _c203
+from digitalmodel.fatigue.sn_library import get_library_curve
 
 logger = logging.getLogger(__name__)
+_bs_c = get_library_curve("BS7608:C:air")
 
 
 class SNCurve:
@@ -55,7 +57,14 @@ class SNCurve:
     # BS 7608 curves
     BS_CURVES = {
         'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': {'A': 1.0e12, 'm': 3.0, 'fatigue_limit': 63.0},
+        'C': {
+            "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
+            "A": 10**_bs_c.log_a1, "m": _bs_c.m1,
+            "A1": 10**_bs_c.log_a1, "m1": _bs_c.m1,
+            "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2,
+            "N_transition": _bs_c.n_transition, "fatigue_limit": _bs_c.endurance_limit,
+            "a2_mode": "tabulated", "cutoff": False,
+        },
         'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
         'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
         'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
@@ -122,7 +131,7 @@ class SNCurve:
         elif standard.upper() == 'BS':
             if curve_class in self.BS_CURVES:
                 self.params.update(self.BS_CURVES[curve_class])
-                self.curve_type = 'power_law'
+                self.curve_type = 'bilinear' if curve_class == 'C' else 'power_law'
             else:
                 raise ValueError(f"Unknown BS curve class: {curve_class}")
         else:
@@ -200,6 +209,9 @@ class SNCurve:
         np.ndarray
             Allowable cycles
         """
+        if self.params.get('curve_id') == _bs_c.curve_id:
+            return np.asarray(_bs_c.cycles(S))
+
         A = self.params.get('A', 1e12)
         m = self.params.get('m', 3.0)
         fatigue_limit = self.params.get('fatigue_limit', 0)
