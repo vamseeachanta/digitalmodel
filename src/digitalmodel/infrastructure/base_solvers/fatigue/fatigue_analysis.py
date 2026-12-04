@@ -166,7 +166,10 @@ class FatigueAnalysis:
                 fatigue_curve.get("Curve Label") == "BP 2008 F Seawater CP"
                 and abs(stress - knee) < 0.5
             ):
-                cycles = float(fatigue_curve[f"Transfer Cycles {branch}"])
+                if branch == 1 and pd.isna(fatigue_curve.get("Transfer Cycles 1")):
+                    cycles = fatigue_curve["a1"] * knee ** -abs(fatigue_curve["m1"])
+                else:
+                    cycles = float(fatigue_curve[f"Transfer Cycles {branch}"])
                 if stress == knee:
                     return cycles
                 edge = knee + (0.5 if stress > knee else -0.5)
