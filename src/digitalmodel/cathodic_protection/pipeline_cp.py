@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
+from fractions import Fraction
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -152,6 +153,11 @@ def pipeline_current_demand(
     )
 
 
+def _spacing_value(value: float) -> Fraction | float:
+    """Compare finite design inputs as exact decimals, preserving unbounded limits."""
+    return Fraction(str(value)) if math.isfinite(value) else value
+
+
 def anode_spacing(
     pipeline_length_m: float,
     current_demand_A: float,
@@ -198,20 +204,17 @@ def anode_spacing(
         raise ValueError("Anode output must be positive for positive current demand")
     if max_spacing_m <= 0:
         raise ValueError("Maximum spacing must be positive")
+    if math.isnan(min_spacing_m):
+        raise ValueError("The minimum spacing cannot be NaN")
 
-    # Test the whole count directly: 4.2 / 0.6 rounds above 7, but 7 * 0.6 meets 4.2 A.
-    n_anodes = max(
-        1,
-        math.floor(current_demand_A / anode_current_output_A),
-        math.floor(pipeline_length_m / max_spacing_m),
+    current_count = math.ceil(
+        _spacing_value(current_demand_A) / _spacing_value(anode_current_output_A)
     )
-    if (
-        n_anodes * anode_current_output_A < current_demand_A
-        or pipeline_length_m / n_anodes > max_spacing_m
-    ):
+    n_anodes = max(1, current_count, math.floor(pipeline_length_m / max_spacing_m))
+    if pipeline_length_m / n_anodes > max_spacing_m:
         n_anodes += 1
     spacing = pipeline_length_m / n_anodes
-    if spacing < min_spacing_m:
+    if _spacing_value(pipeline_length_m) < n_anodes * _spacing_value(min_spacing_m):
         raise ValueError(
             f"{n_anodes} required anodes give {spacing:g} m pitch, "
             f"below the minimum spacing of {min_spacing_m:g} m"
@@ -219,7 +222,7 @@ def anode_spacing(
     current_per_anode = current_demand_A / n_anodes
 
     return AnodeSpacingResult(
-        anode_spacing_m=spacing,
+        anode_spacing_m=max(spacing, min_spacing_m),
         number_of_anodes=n_anodes,
         current_per_anode_A=current_per_anode,
     )

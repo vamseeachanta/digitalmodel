@@ -93,6 +93,21 @@ def test_anode_spacing_at_minimum_supplies_demand(length, demand, output, min_pi
 
 
 @pytest.mark.parametrize(
+    "length, demand, output, min_pitch",
+    [(300.0, 0.9, 0.3, 100.0), (301.2, 3.0, 1.0, 100.4)],
+)
+def test_anode_spacing_accepts_decimal_equality(length, demand, output, min_pitch):
+    result = anode_spacing(length, demand, output, min_pitch)
+    assert result.number_of_anodes == 3
+    assert result.anode_spacing_m == min_pitch
+
+
+def test_anode_spacing_rejects_nan_minimum():
+    with pytest.raises(ValueError, match="minimum spacing"):
+        anode_spacing(1000.0, 1.0, 1.0, min_spacing_m=math.nan)
+
+
+@pytest.mark.parametrize(
     "length, demand, min_pitch, max_pitch",
     [
         (1000.0, 100.0, 100.0, 2000.0),  # Current requires 10 m pitch.
