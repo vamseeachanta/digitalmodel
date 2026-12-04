@@ -185,11 +185,11 @@ def dnv_wall_thickness(
 ) -> float:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    Derived from the limit state check p_d <= p_b / (gamma_inc * gamma_m * gamma_SC)
-    where p_b = 2 * (t/D) * SMYS_T * alpha_U::
+    Derived from p_net <= p_b * alpha_U / (gamma_m * gamma_SC)::
 
-        t_nom_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC
-                     / (2 * SMYS * alpha_U)
+        p_net      = gamma_inc * p_d - p_e
+        t_nom_bare = p_net * D * gamma_m * gamma_SC
+                     / (2 * min(SMYS, 0.9 * SMTS) * alpha_U)
         t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
@@ -209,11 +209,16 @@ def dnv_wall_thickness(
     Raises:
         ValueError: If safety_class is invalid.
     """
-    _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
-    numerator = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc
-    t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
-    return _nominal_wall(t_bare, t_corr, fab_tol_pct)
+    resistance_factor = _containment_resistance_factor(safety_class)
+    p_net = GAMMA_INC * p_d - p_e
+    t_bare = p_net * resistance_factor * D / (2.0 * _burst_strength(mat))
+    t_nom = _nominal_wall(t_bare, t_corr, fab_tol_pct)
+
+    # The algebraic inverse can round below the strict forward limit.
+    if D > 0 and t_corr >= 0 and 0 <= fab_tol_pct < 100 and 0 < p_net < math.inf:
+        while dnv_burst_resistance(D, t_nom, mat, fab_tol_pct, t_corr) / resistance_factor < p_net:
+            t_nom = math.nextafter(t_nom, math.inf)
+    return t_nom
 
 
 # ---------------------------------------------------------------------------
@@ -269,12 +274,11 @@ def dnv_pressure_containment_check(
 
         p_li <= p_b(t1) * alpha_U / (gamma_m * gamma_SC)
 
-    ``p_li`` already carries gamma_inc (p_li = gamma_inc * p_d); it is not
-    applied again on the resistance side. Same factors as
-    :func:`dnv_wall_thickness` and the sizing workflow.
+    Apply gamma_inc to the internal design pressure before subtracting any
+    credited external pressure, as in :func:`dnv_wall_thickness`.
 
     Args:
-        p_li:          Local incidental pressure [MPa].
+        p_li:          Local incidental pressure [MPa], less any credited external pressure.
         D:             Nominal outside diameter [m].
         t_nom:         Nominal wall thickness [m].
         mat:           Pipeline material.

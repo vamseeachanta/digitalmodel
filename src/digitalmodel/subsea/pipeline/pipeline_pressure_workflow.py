@@ -26,10 +26,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     _E_STEEL,
     _NU_STEEL,
-    _burst_strength,
-    _containment_resistance_factor,
-    _nominal_wall,
-    dnv_burst_resistance,
+    dnv_burst_resistance as dnv_burst_resistance,
     dnv_pressure_containment_check as dnv_pressure_containment_check,
     dnv_wall_thickness as dnv_wall_thickness,
     api_water_pressure,
@@ -317,17 +314,10 @@ class WallThicknessSizingWorkflow:
 
         # Burst uses the full incidental pressure. Depth supplies the collapse load.
         p_li = p_d * GAMMA_INC
-        resistance_factor = _containment_resistance_factor(safety_class)
-        t_bare = p_li * resistance_factor * D / (2.0 * _burst_strength(mat))
-        t_min_dnv = _nominal_wall(t_bare, t_corr, fab_tol)
-
-        def burst_pressure(t_nom: float) -> float:
-            return dnv_burst_resistance(D, t_nom, mat, t_fab_neg=fab_tol, t_corr=t_corr)
-
-        # The algebraic inverse can round below the strict forward limit.
-        if D > 0 and t_corr >= 0 and 0 <= fab_tol < 100 and 0 < p_li < math.inf:
-            while burst_pressure(t_min_dnv) / resistance_factor < p_li:
-                t_min_dnv = math.nextafter(t_min_dnv, math.inf)
+        t_min_dnv = dnv_wall_thickness(
+            p_d=p_d, p_e=0.0, D=D, mat=mat, safety_class=safety_class,
+            t_corr=t_corr, fab_tol_pct=fab_tol,
+        )
         t_min_collapse = _min_wt_for_api_collapse(
             D=D, p_water=p_water, SMYS=mat.SMYS,
         )

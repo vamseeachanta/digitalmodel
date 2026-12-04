@@ -163,13 +163,15 @@ class TestPipeGeometry:
         assert geom.OD == pytest.approx(0.3239)
         assert geom.WT == pytest.approx(0.01905)
 
-    def test_od_must_be_positive(self):
+    @pytest.mark.parametrize("od", [0.0, -0.3239])
+    def test_od_must_be_positive(self, od):
         with pytest.raises(ValueError, match="OD"):
-            PipeGeometry(OD=0.0, WT=0.01905)
+            PipeGeometry(OD=od, WT=0.01905)
 
-    def test_wt_must_be_positive(self):
+    @pytest.mark.parametrize("wt", [0.0, -0.01905])
+    def test_wt_must_be_positive(self, wt):
         with pytest.raises(ValueError, match="WT"):
-            PipeGeometry(OD=0.3239, WT=0.0)
+            PipeGeometry(OD=0.3239, WT=wt)
 
     def test_wt_less_than_od_over_2(self):
         """WT cannot equal or exceed the pipe radius."""
@@ -209,8 +211,8 @@ class TestPipeMaterial:
 class TestDnvWallThickness:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    t_min = (p_d - p_e) * D / (2 * SMYS * gamma_SC * gamma_m * alpha_U)
-    plus corrosion allowance and fabrication tolerance.
+    Sizing accounts for incidental differential pressure, governing burst strength,
+    corrosion allowance and fabrication tolerance.
     """
 
     def test_returns_positive_thickness(self, x65):
@@ -222,7 +224,7 @@ class TestDnvWallThickness:
     def test_formula_no_allowances(self, x65):
         """Bare formula without corrosion or fabrication tolerance.
 
-        t_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC / (2 * SMYS * alpha_U)
+        For X65 at zero external pressure, yield strength governs.
         """
         p_d = 20.0
         p_e = 0.0
@@ -230,7 +232,7 @@ class TestDnvWallThickness:
         SMYS = x65.SMYS
         gsc = GAMMA_SC["normal"]
 
-        expected = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc / (2.0 * SMYS * ALPHA_U)
+        expected = (GAMMA_INC * p_d - p_e) * D * GAMMA_M * gsc / (2.0 * SMYS * ALPHA_U)
         result = dnv_wall_thickness(
             p_d=p_d, p_e=p_e, D=D, mat=x65, safety_class="normal",
             t_corr=0.0, fab_tol_pct=0.0,
@@ -694,19 +696,35 @@ class TestCrossCodeConsistency:
     def test_wall_thickness_sizing_produces_passing_check(self, x65):
         """A pipe sized by dnv_wall_thickness should pass dnv_pressure_containment_check."""
         D = 0.3239
-        p_d = 18.0
-        p_e = 1.0
+        p_d = 12.0
 
         t_min = dnv_wall_thickness(
-            p_d=p_d, p_e=p_e, D=D, mat=x65, safety_class="normal",
-            t_corr=0.003, fab_tol_pct=12.5,
+            p_d=p_d, p_e=0.0, D=D, mat=x65, safety_class="normal",
         )
-        # Check the same net incidental load the sizing used: (p_d - p_e) * gamma_inc.
         result = dnv_pressure_containment_check(
-            p_li=(p_d - p_e) * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal",
-            t_fab_neg=12.5, t_corr=0.003,
+            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=x65, safety_class="normal",
+            t_fab_neg=12.5, t_corr=0.001,
         )
         assert result["utilization"] == pytest.approx(1.0, rel=1e-9)
+        assert result["pass"] is True
+
+    def test_sized_wall_when_tensile_strength_governs(self):
+        mat = PipeMaterial(name="test", SMYS=450.0, SMTS=490.0)
+        wall = dnv_wall_thickness(p_d=20.0, p_e=0.0, D=0.3239, mat=mat)
+        check = dnv_pressure_containment_check(
+            p_li=22.0, D=0.3239, t_nom=wall, mat=mat, t_fab_neg=12.5, t_corr=0.001,
+        )
+        assert check["p_b_allowable"] == pytest.approx(22.0)
+        assert check["pass"] is True
+
+    def test_sized_wall_at_nonzero_external_pressure(self, x65):
+        wall = dnv_wall_thickness(p_d=18.0, p_e=1.0, D=0.3239, mat=x65)
+        # DNV-ST-F101 Eq. 5.7: 1.1 * 18 MPa internal minus 1 MPa external.
+        check = dnv_pressure_containment_check(
+            p_li=18.8, D=0.3239, t_nom=wall, mat=x65, t_fab_neg=12.5, t_corr=0.001,
+        )
+        assert check["p_b_allowable"] == pytest.approx(18.8)
+        assert check["pass"] is True
 
     def test_public_containment_check_matches_workflow_factors(self, x65):
         """Re-review P1: one pipe, one verdict from both containment entry points.
