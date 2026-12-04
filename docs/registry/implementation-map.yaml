@@ -26678,7 +26678,7 @@ families:
     what: Fits a two-parameter current-speed Weibull from exceedance ordinates.
     relation: independent
     module: subsea/pipeline/free_span/weibull_current.py
-    file_sha256: cefe4243f898afcdd3a1b7bf5f23af01c2130aaca48d91dfb333ee1a7aac8e64
+    file_sha256: ccc6178c6f693e217cc2d0f01b4454400f06b8d13b0dfba724b1d1c9c9e24046
     body_sha256: 153f5fc3d33bae997f646e30ecb708be81b3e6d32414728d4759e37f12d81e01
   - path: src/digitalmodel/subsea/pipeline/free_span/weibull_current.py
     symbol: extrapolate_current
@@ -26687,8 +26687,8 @@ families:
     what: Extrapolates current speed from reference return-period values.
     relation: independent
     module: subsea/pipeline/free_span/weibull_current.py
-    file_sha256: cefe4243f898afcdd3a1b7bf5f23af01c2130aaca48d91dfb333ee1a7aac8e64
-    body_sha256: c1462200f474d4dd78cdfedb64117246710ecf5001ba0daf1311fffa5ad1ec15
+    file_sha256: ccc6178c6f693e217cc2d0f01b4454400f06b8d13b0dfba724b1d1c9c9e24046
+    body_sha256: a1f073e23e91be1f3fc04ae312ce6674323df78b03e12cfafe58f153a02b17bb
   identical_groups: []
   search_audit:
   - search: algorithm

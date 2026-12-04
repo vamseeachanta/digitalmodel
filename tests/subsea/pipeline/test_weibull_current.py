@@ -70,6 +70,14 @@ def test_vector_targets_match_two_independent_hand_values(known_weibull_pairs):
     )
 
 
+def test_upper_tail_with_repeated_interior_exceedance():
+    # The empty bin at 3 to 4 m/s does not enter the fit to 5 and 6 m/s.
+    actual = extrapolate_current(
+        [0.9, 0.7, 0.4, 0.4, 0.1, 0.02], [1, 2, 3, 4, 5, 6], 0.01
+    )
+    assert actual == pytest.approx(6.346304, abs=5e-7)
+
+
 def test_intermediate_interpolation_reproduces_unordered_observations():
     probs = [0.3, 0.01, 0.8, 0.1, 0.5]
     speeds = [3.0, 5.0, 1.0, 4.0, 2.0]

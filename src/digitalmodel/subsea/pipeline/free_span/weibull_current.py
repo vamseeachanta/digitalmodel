@@ -216,7 +216,7 @@ def extrapolate_current(
 
     # Two or three observations are fully covered by the two Weibull tails.
     interp = None
-    if len(speeds) > 3:
+    if len(speeds) > 3 and any(p_max2 < p < p_min2 for p in targets):
         interior = sorted(zip(probs, speeds))[1:-1]
         interp = PchipInterpolator(
             [math.log(p) for p, _ in interior], [u for _, u in interior]
