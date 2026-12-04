@@ -9,6 +9,8 @@ import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
 
+from .curves import resolve_bilinear_parameters
+
 logger = logging.getLogger(__name__)
 
 
@@ -52,8 +54,13 @@ class FatigueDamageCalculator:
             Damage results including total damage and life fraction
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
-        if not cycles_df.empty and cycles_df['range'].isna().any():
-            raise ValueError("A counted cycle is missing its stress range")
+        if not cycles_df.empty:
+            ranges = pd.to_numeric(cycles_df['range'], errors='coerce')
+            if ranges.isna().any():
+                raise ValueError("A counted cycle has a missing or invalid stress range")
+            cycles_df = cycles_df.assign(range=ranges)
+        if sn_curve.get('type') == 'bilinear':
+            sn_curve = resolve_bilinear_parameters(sn_curve)
         
         # Apply mean stress correction if specified
         if mean_stress_correction:

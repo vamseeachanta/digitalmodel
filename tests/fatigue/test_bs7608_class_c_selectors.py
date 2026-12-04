@@ -7,6 +7,9 @@ import pytest
 from digitalmodel.fatigue.sn_library import get_library_curve
 from digitalmodel.signal_processing.signal_analysis.fatigue.curves import SNCurve
 from digitalmodel.signal_processing.signal_analysis.fatigue.damage import FatigueDamageCalculator
+from digitalmodel.structural.fatigue.fatigue_reliability import (
+    failure_probability, monte_carlo_fatigue, sensitivity_analysis,
+)
 from digitalmodel.structural.fatigue.sn_curves import StandardSNCurves, get_bs_curve
 
 
@@ -39,11 +42,40 @@ def test_signal_damage_uses_design_curve_at_branch_switch():
     assert damage["total_damage"] == pytest.approx(4.58492872066e-8, rel=1e-10, abs=0)
 
 
-def test_counted_cycle_with_missing_range_rejected():
+@pytest.mark.parametrize("missing", [np.nan, "NaN"], ids=["numeric", "text"])
+def test_counted_cycle_with_missing_range_rejected(missing):
     curve = SNCurve("standard", standard="BS", **{"class": "C"})
-    cycles = pd.DataFrame({"range": [np.nan], "count": [1.0]})
+    cycles = pd.DataFrame({"range": [missing], "count": [1.0]})
     with pytest.raises(ValueError, match="stress range"):
         FatigueDamageCalculator().calculate_damage(cycles, curve.get_curve_parameters())
+
+
+@pytest.mark.parametrize("method", [failure_probability, monte_carlo_fatigue, sensitivity_analysis])
+def test_single_slope_reliability_rejects_bilinear_curve(method):
+    with pytest.raises(ValueError, match="single.slope"):
+        method(get_bs_curve("C"), 40.0, 125e6, cov_stress=0.0, cov_sn=0.0)
+
+
+@pytest.mark.parametrize(("counts", "expected"), [
+    (np.nan, np.nan),
+    ([2233909.82821, np.nan, 159169047.232], [120.0, np.nan, 40.0]),
+], ids=["scalar", "mixed"])
+def test_signal_inverse_propagates_missing_counts(counts, expected):
+    curve = SNCurve("standard", standard="BS", **{"class": "C"})
+    np.testing.assert_allclose(curve.get_stress_range(counts), expected, rtol=1e-10)
+
+
+@pytest.mark.parametrize("consumer", ["curve", "damage"])
+def test_conflicting_class_c_intercepts_rejected(consumer):
+    params = SNCurve("standard", standard="BS", **{"class": "C"}).get_curve_parameters()
+    for key in ("A", "A1", "A2"):
+        params[key] /= 2
+    with pytest.raises(ValueError, match="BS7608:C:air"):
+        if consumer == "curve":
+            SNCurve("bilinear", **params)
+        else:
+            cycles = pd.DataFrame({"range": [120.0], "count": [1.0]})
+            FatigueDamageCalculator().calculate_damage(cycles, params)
 
 
 @pytest.mark.parametrize("entry", [
@@ -70,4 +102,4 @@ def test_legacy_yaml_cannot_restore_undated_class_c(monkeypatch, tmp_path):
     monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
     monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
     actual = get_bs_curve("C").get_allowable_cycles(40.0)
-    assert actual == pytest.approx(get_library_curve("BS7608:C:air").cycles(40.0))
+    assert actual == pytest.approx(159169047.232, rel=1e-10)

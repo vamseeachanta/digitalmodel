@@ -14,6 +14,24 @@ from digitalmodel.fatigue.sn_library import get_library_curve
 
 logger = logging.getLogger(__name__)
 _bs_c = get_library_curve("BS7608:C:air")
+_BS_C_PARAMS = {
+    "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
+    "A": 10**_bs_c.log_a1, "m": _bs_c.m1,
+    "A1": 10**_bs_c.log_a1, "m1": _bs_c.m1,
+    "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2,
+    "N_transition": _bs_c.n_transition, "fatigue_limit": _bs_c.endurance_limit,
+    "a2_mode": "tabulated", "cutoff": False,
+}
+
+
+def resolve_bilinear_parameters(params: Dict) -> Dict:
+    """Bind a Class C catalogue reference to its published parameters."""
+    if params.get("curve_id") != _bs_c.curve_id:
+        return params
+    for key, value in _BS_C_PARAMS.items():
+        if key in params and params[key] != value:
+            raise ValueError(f"{key} conflicts with {_bs_c.curve_id}")
+    return {**params, **_BS_C_PARAMS}
 
 
 class SNCurve:
@@ -57,14 +75,7 @@ class SNCurve:
     # BS 7608 curves
     BS_CURVES = {
         'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': {
-            "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
-            "A": 10**_bs_c.log_a1, "m": _bs_c.m1,
-            "A1": 10**_bs_c.log_a1, "m1": _bs_c.m1,
-            "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2,
-            "N_transition": _bs_c.n_transition, "fatigue_limit": _bs_c.endurance_limit,
-            "a2_mode": "tabulated", "cutoff": False,
-        },
+        'C': _BS_C_PARAMS.copy(),
         'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
         'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
         'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
@@ -108,6 +119,8 @@ class SNCurve:
         # Load standard curve if specified
         if curve_type == 'standard':
             self._load_standard_curve()
+        elif curve_type == 'bilinear':
+            self.params = resolve_bilinear_parameters(params)
 
     def _load_standard_curve(self):
         """Load parameters for standard curve"""
@@ -318,7 +331,7 @@ class SNCurve:
 
             S_transition = (A / N_transition) ** (1 / m)
 
-            S = np.zeros_like(n_cycles, dtype=float)
+            S = np.full_like(n_cycles, np.nan, dtype=float)
 
             # Low cycle regime
             low_cycle = n_cycles <= N_transition
