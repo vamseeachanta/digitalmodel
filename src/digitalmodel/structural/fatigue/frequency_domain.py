@@ -122,9 +122,13 @@ class FrequencyDomainBase(ABC):
         SpectralMoments
             Calculated spectral moments
         """
-        # Ensure positive frequency
         freq = np.asarray(frequency)
         psd_vals = np.asarray(psd)
+        # Trapezoid differences and sums otherwise use the input integer dtype.
+        if np.issubdtype(freq.dtype, np.integer):
+            freq = freq.astype(float)
+        if np.issubdtype(psd_vals.dtype, np.integer):
+            psd_vals = psd_vals.astype(float)
 
         # Calculate moments using integration
         moments = {}
@@ -208,7 +212,12 @@ def _equivalent_range(curve, rate, damage):
                 stress = (curve.A2 / life) ** (1 / curve.m2)
             else:
                 stress = (curve.A1 / life) ** (1 / curve.m1)
-            return stress, isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12)
+            if isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12):
+                return stress, True
+            # An inverse can round across the knee onto the other branch.
+            knee = curve.transition_stress
+            if isclose(curve.get_allowable_cycles(knee), life, rel_tol=1e-12):
+                return knee, True
         return stress, False
     if isinstance(curve, PowerLawSNCurve):
         if damage < rate / curve.cutoff_cycles:
