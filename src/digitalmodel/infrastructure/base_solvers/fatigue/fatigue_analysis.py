@@ -146,43 +146,39 @@ class FatigueAnalysis:
         Args:
             fatigue_curve: S-N curve parameters from a CSV row or a single
                 power law with 'a1' and 'm1'. Slopes are used as magnitudes.
+                Multi-slope rows require the legacy 1 MPa checkpoint.
             s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
             float: Number of cycles to failure (N).
+
+        Raises:
+            ValueError: A multi-slope row lacks the legacy intercept checkpoint.
         """
         stress = float(s)
-        branch = 1
-        knees = ("Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)", "CAFL (Mpa)")
+        a = fatigue_curve["a1"]
+        m = abs(fatigue_curve["m1"])
         slope_count = fatigue_curve.get("# of Slopes", 1)
-        for knee_column in knees:
-            if branch >= slope_count:
-                break
-            knee = float(fatigue_curve[knee_column])
-            if stress >= knee:
-                if branch > 1 and stress == knee:
-                    # Later branch coefficients are rounded in the catalog.
-                    return float(fatigue_curve[f"Transfer Cycles {branch}"])
-                break
-            branch += 1
-
-        if branch == 1:
-            a = fatigue_curve["a1"]
-            m = fatigue_curve["m1"]
-        else:
-            a = fatigue_curve[f"Log a{branch}~"]
-            m = fatigue_curve[f"m{branch}"]
-            # In the legacy export the 1 MPa checkpoint identifies linear
-            # intercepts under the "Log a" headers. Only m2 stores 10**slope.
-            if (
+        if slope_count > 1:
+            if not (
                 fatigue_curve.get("Low Stress Range(Mpa)") == 1
                 and fatigue_curve.get("N - Low Stress Range") == fatigue_curve["Log a2~"]
             ):
-                if branch == 2:
-                    m = log10(m)
-            else:
-                a = 10.0 ** a
-        return a * stress ** -abs(m)
+                raise ValueError("Unsupported multi-slope intercept convention: missing legacy checkpoint")
+
+            for branch in range(2, int(slope_count) + 1):
+                # The checkpoint identifies linear intercepts under "Log a".
+                # Only the second slope is exported as 10**slope.
+                next_a = float(fatigue_curve[f"Log a{branch}~"])
+                next_m = float(fatigue_curve[f"m{branch}"])
+                next_m = abs(log10(next_m)) if branch == 2 else abs(next_m)
+                # Rounded coefficients need not meet at the tabulated knee.
+                # Switching at their intersection keeps life continuous.
+                intersection = (a / next_a) ** (1 / (m - next_m))
+                if stress >= intersection:
+                    break
+                a, m = next_a, next_m
+        return a * stress ** -m
 
     def get_fatigue_curve(self, cfg):
         """Retrieve the specified fatigue curve from the fatigue data.
