@@ -32,6 +32,12 @@ _BUILTIN_CONNECTIONS = frozenset({
     "None",
 })
 
+# Named parents shared by line ends and winch connection points. Lines can
+# also be targets, but a line cannot connect an end to itself.
+_CONNECTABLE_PARENT_SECTIONS = (
+    "Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines",
+)
+
 # OrcaFlex section names that define named objects.
 _OBJECT_SECTIONS = (
     "LineTypes",
@@ -353,15 +359,12 @@ class PostGenerationValidator:
             defined: Object registry.
 
         Returns:
-            List of validation warnings for missing vessel references.
+            List of validation warnings for invalid line-end parents.
         """
         warnings: list[ValidationWarning] = []
         valid_targets = {
             _object_name_key(name)
-            for section in (
-                "Vessels", "6DBuoys", "3DBuoys", "Lines", "Shapes",
-                "Constraints", "Links", "Winches",
-            )
+            for section in (*_CONNECTABLE_PARENT_SECTIONS, "Lines")
             for name in defined.get(section, {})
         }
 
@@ -395,13 +398,20 @@ class PostGenerationValidator:
                                     "End A" if row_idx == 0 else "End B", row[0]
                                 ))
                 for end_label, target in connections:
-                    if not target:
+                    # Containers, including empty ones, are malformed targets.
+                    if not isinstance(target, (list, dict)) and not target:
                         continue
                     # Numeric targets are OrcaFlex arc-length or node references.
                     if isinstance(target, (int, float)):
                         continue
+                    self_connection = (
+                        isinstance(target, str)
+                        and target not in _BUILTIN_CONNECTIONS
+                        and _object_name_key(target) == _object_name_key(line_name)
+                    )
                     if (
                         not isinstance(target, str)
+                        or self_connection
                         or (
                             target not in _BUILTIN_CONNECTIONS
                             and _object_name_key(target) not in valid_targets
@@ -412,10 +422,14 @@ class PostGenerationValidator:
                                 level="error",
                                 category="reference",
                                 message=(
+                                    f"Line '{line_name}' {end_label} cannot "
+                                    f"connect to itself via '{target}'"
+                                    if self_connection else
                                     f"Line '{line_name}' {end_label} "
                                     f"references '{target}' which "
-                                    f"is not a defined Vessel, "
-                                    f"Buoy, or built-in connection"
+                                    f"is not a defined Vessel, 6D Buoy, 3D Buoy, "
+                                    f"Constraint, Turbine, other Line, "
+                                    f"or built-in connection"
                                 ),
                                 file=file_name,
                                 object_name=line_name,
@@ -449,7 +463,7 @@ class PostGenerationValidator:
         # Winches, shapes, links and other non-connectable objects are excluded.
         defined_targets = defined_lines | {
             _object_name_key(name)
-            for section in ("Vessels", "6DBuoys", "3DBuoys", "Constraints", "Turbines")
+            for section in _CONNECTABLE_PARENT_SECTIONS
             for name in defined.get(section, {})
         }
 
