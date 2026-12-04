@@ -195,8 +195,11 @@ class BraceletDesignInput(BaseModel):
             raise ValueError(
                 "give either field_joint_area_fraction or field_joint_count, not both"
             )
-        if self.field_joint_count and self.field_joint_length_m is None:
-            raise ValueError("field_joint_length_m is required with field_joint_count")
+        if self.field_joint_count:
+            if self.field_joint_length_m is None:
+                raise ValueError("field_joint_length_m is required with field_joint_count")
+            if self.field_joint_count * self.field_joint_length_m >= self.length_m:
+                raise ValueError("total field-joint length must be less than pipeline length")
         if self.bracelet_thickness_m is None and self.bracelet_exposed_area_m2 is None:
             raise ValueError(
                 "give bracelet_thickness_m or bracelet_exposed_area_m2 for the "
@@ -215,9 +218,7 @@ class BraceletDesignInput(BaseModel):
         if self.field_joint_area_fraction is not None:
             return self.field_joint_area_fraction
         if self.field_joint_count and self.field_joint_length_m is not None:
-            return min(
-                self.field_joint_count * self.field_joint_length_m / self.length_m, 1.0
-            )
+            return self.field_joint_count * self.field_joint_length_m / self.length_m
         return 0.0
 
     @property

@@ -187,6 +187,11 @@ class TestFieldJoints:
         with pytest.raises(ValueError, match="field_joint_length_m"):
             _a3_input(field_joint_count=100)
 
+    @pytest.mark.parametrize("count", [10, 11])
+    def test_joints_must_leave_some_linepipe(self, count):
+        with pytest.raises(ValueError, match="total field-joint length"):
+            _a3_input(length_m=100.0, field_joint_count=count, field_joint_length_m=10.0)
+
     def test_fraction_and_count_exclusive(self):
         with pytest.raises(ValueError, match="not both"):
             _a3_input(field_joint_area_fraction=0.02, field_joint_count=10, field_joint_length_m=0.3)
