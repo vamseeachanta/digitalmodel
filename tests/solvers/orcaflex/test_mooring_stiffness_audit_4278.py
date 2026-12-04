@@ -306,9 +306,9 @@ def test_rounded_pretension_survives_csv_round_trip(mooring, monkeypatch, tmp_pa
         "End GY force": np.sqrt(3), "End GZ force": np.sqrt(20)})
     expected = 100 * (round(np.sqrt(2), 4) / 5) ** 2
     assert result["stiffness_analysis"]["summary"]["K_xx_total"] == pytest.approx(expected)
-    path = tmp_path / "target.csv"
-    result["target_pre_tension_df"].to_csv(path, index=False)
-    reloaded = mooring.calculate_mooring_stiffness_3d(pd.read_csv(path))
+    reloaded = mooring.calculate_mooring_stiffness_3d(
+        pd.read_csv(tmp_path / "line_pretension_analysis.csv")
+    )
     assert not reloaded["stiffness_df"].at[0, "inconsistent_force_projection"]
     assert reloaded["summary"]["K_xx_total"] == pytest.approx(expected)
 
@@ -330,3 +330,34 @@ def test_horizontal_force_above_tension_is_flagged_without_vertical(line_stiffne
     result = line_stiffness(pd.DataFrame([line(6.0, 0.0, 5.0)]))
     assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
     assert pd.isna(result["summary"]["K_xx_total"])
+
+
+def test_force_precision_from_legacy_frame_attrs(line_stiffness):
+    frame = pd.DataFrame([line(1.4142, 1.7321, 5.0, end_Gz_force=4.4721)])
+    frame.attrs["force_rounding_decimals"] = 4
+    result = line_stiffness(frame)
+    assert result["summary"]["K_xx_total"] == pytest.approx(100 * (1.4142 / 5) ** 2)
+
+
+def test_rounded_horizontal_force_requires_vertical_component(line_stiffness):
+    frame = pd.DataFrame([line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["summary"]["K_zz_total"] == pytest.approx(0.025596)
+    assert np.isfinite(result["summary"]["T_heave"])
+    assert pd.isna(result["stiffness_df"].at[0, "Fz"])
+
+
+def test_rounded_horizontal_force_cannot_fit_tension(line_stiffness):
+    frame = pd.DataFrame([line(1.0001, 0.0080, 1.0, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
+
+
+@pytest.mark.parametrize("length", [0.0, -1.0])
+def test_nonpositive_line_length_has_no_axial_stiffness(line_stiffness, length):
+    row = line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)
+    row["line_length"] = length
+    detail = line_stiffness(pd.DataFrame([row]))["stiffness_df"]
+    assert pd.isna(detail.at[0, "k_axial"])

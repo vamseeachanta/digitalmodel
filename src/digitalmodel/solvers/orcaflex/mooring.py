@@ -748,16 +748,27 @@ class Mooring:
         horizontal_squared = df['Fx']**2 + df['Fy']**2
         # With Fz absent, the horizontal norm is a lower bound on |F|.
         force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
-        # A rounded three-component vector has norm error at most sqrt(3)
-        # half-units in its last decimal place; the tension adds one half-unit.
-        tolerance = 4 * epsilon * (force_norm + df['T'].abs())
-        if 'force_rounding_decimals' in df:
-            decimals = pd.to_numeric(df['force_rounding_decimals'], errors='coerce')
-            half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
-            tolerance += (1 + np.sqrt(3)) * half_unit
-        excess = force_norm - df['T']
-        inconsistent = excess.abs().gt(tolerance).where(df['Fz'].notna(), excess.gt(tolerance))
-        residual = (df['T']**2 - horizontal_squared).mask(excess.abs() <= tolerance, 0.0)
+        roundoff = 4 * epsilon * (force_norm + df['T'].abs())
+        precision_key = 'force_rounding_decimals'
+        decimals = pd.Series(df.get(precision_key, df.attrs.get(precision_key)), index=df.index)
+        decimals = pd.to_numeric(decimals, errors='coerce').astype(float)
+        half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
+
+        # Bound the horizontal norm over both rounded component intervals.
+        x = pd.to_numeric(df['Fx']).abs()
+        y = pd.to_numeric(df['Fy']).abs()
+        horizontal_min = np.hypot((x - half_unit).clip(lower=0), (y - half_unit).clip(lower=0))
+        horizontal_max = np.hypot(x + half_unit, y + half_unit)
+        tension_min = df['T'] - half_unit - roundoff
+        tension_max = df['T'] + half_unit + roundoff
+        can_be_horizontal = horizontal_min.le(tension_max) & horizontal_max.ge(tension_min)
+
+        # Retain the three-component norm tolerance for measured vertical forces.
+        tolerance = roundoff + (1 + np.sqrt(3)) * half_unit
+        inconsistent = (force_norm - df['T']).abs().gt(tolerance).where(
+            df['Fz'].notna(), horizontal_min.gt(tension_max)
+        )
+        residual = (df['T']**2 - horizontal_squared).mask(can_be_horizontal, 0.0)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
