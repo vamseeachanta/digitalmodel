@@ -56,6 +56,31 @@ def test_bp_four_slope_curve(stress_mpa, cycles):
     assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
 
 
+@pytest.mark.parametrize(
+    ("knee", "cycles", "lower_stress_law", "higher_stress_law"),
+    [
+        (63, 1_007_810.532, (9.88e14, 5), (2.52e11, 3)),
+        (40, 10_000_000, (6.33e11, 3), (9.88e14, 5)),
+        (18, 100_000_000, (1.90e14, 5), (6.33e11, 3)),
+    ],
+)
+def test_bp_f_knee(knee, cycles, lower_stress_law, higher_stress_law):
+    solver = FatigueAnalysis()
+    curve = load_curve(solver, CATALOG, "BP 2008 F Seawater CP")
+    offsets = (-0.5, -0.01, -1e-8, 0, 1e-8, 0.01, 0.5)
+    lives = [solver.get_cycles_to_failure(curve, knee + offset) for offset in offsets]
+
+    assert lives[3] == cycles
+    assert all(left > right for left, right in zip(lives, lives[1:]))
+    assert lives[2] == pytest.approx(cycles, rel=1e-8)
+    assert lives[4] == pytest.approx(cycles, rel=1e-8)
+    for stress, life, (a, m) in (
+        (knee - 0.5, lives[0], lower_stress_law),
+        (knee + 0.5, lives[-1], higher_stress_law),
+    ):
+        assert life == pytest.approx(a / stress**m, rel=1e-12)
+
+
 def test_second_branch_below_knee():
     # Synthetic branches meet at 100 MPa and 1,000,000 cycles.
     curve = {

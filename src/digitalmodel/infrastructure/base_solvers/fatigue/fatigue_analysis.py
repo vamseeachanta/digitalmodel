@@ -155,10 +155,22 @@ class FatigueAnalysis:
         branch = 1
         knees = ("Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)", "CAFL (Mpa)")
         slope_count = fatigue_curve.get("# of Slopes", 1)
+        join = None
         for knee_column in knees:
             if branch >= slope_count:
                 break
             knee = float(fatigue_curve[knee_column])
+            # BP F lists whole-MPa knees. Join the tabulated life to the
+            # branch law at the edge of that stress's rounding interval.
+            if (
+                fatigue_curve.get("Curve Label") == "BP 2008 F Seawater CP"
+                and abs(stress - knee) < 0.5
+            ):
+                cycles = float(fatigue_curve[f"Transfer Cycles {branch}"])
+                if stress == knee:
+                    return cycles
+                edge = knee + (0.5 if stress > knee else -0.5)
+                join = (knee, cycles, edge)
             if stress >= knee:
                 if branch > 1 and stress == knee:
                     # Later branch coefficients are rounded in the catalog.
@@ -182,6 +194,11 @@ class FatigueAnalysis:
                     m = log10(m)
             else:
                 a = 10.0 ** a
+        if join is not None:
+            knee, cycles, edge = join
+            fraction = log10(stress / knee) / log10(edge / knee)
+            edge_cycles = a * edge ** -abs(m)
+            return cycles * (edge_cycles / cycles) ** fraction
         return a * stress ** -abs(m)
 
     def get_fatigue_curve(self, cfg):
