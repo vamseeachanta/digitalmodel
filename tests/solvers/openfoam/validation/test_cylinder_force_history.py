@@ -45,6 +45,31 @@ def test_ambiguous_named_header_rejected(tmp_path, monkeypatch):
         analyze(tmp_path, monkeypatch, "# Time Cd Cl Cm\n", rows)
 
 
+def test_component_only_header_rejected(tmp_path, monkeypatch):
+    rows = [(t, 0.80, 0.55, (-1) ** t, 0.0) for t in range(101)]
+    with pytest.raises(ValueError, match="header"):
+        analyze(tmp_path, monkeypatch, "# Time Cd(f) Cd(r) Cl(f) Cl(r)\n", rows)
+
+
+def test_constant_lift_reports_drag_without_shedding(tmp_path, monkeypatch):
+    rows = [(t, 1.35 if t >= 75 else 3, 0.2) for t in range(101)]
+    result = analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
+    json.dumps(result, allow_nan=False)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["n_periods_sampled"] == 0
+    for key in ("period", "shedding_freq", "strouhal", "fft_strouhal", "st_err_pct"):
+        assert result[key] is None
+
+
+def test_one_upcrossing_keeps_fft_without_period_estimate(tmp_path, monkeypatch):
+    rows = [(t, 1.35, t - 87.5) for t in range(101)]
+    result = analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
+    assert result["n_periods_sampled"] == 0
+    assert result["fft_strouhal"] > 0
+    for key in ("period", "shedding_freq", "strouhal", "st_err_pct"):
+        assert result[key] is None
+
+
 def test_short_record_uses_labeled_last_quarter(tmp_path, monkeypatch):
     rows = [(t, 1.35 if t >= 75 else 3, (-1) ** t) for t in range(101)]
     result = analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)

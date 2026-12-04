@@ -19,6 +19,7 @@
 /requirements-*.txt
 
 # Prevent temporary files in root
+/FIX-NOTE.md
 /atlases/.refresh-*/
 /tmp*
 /temp*

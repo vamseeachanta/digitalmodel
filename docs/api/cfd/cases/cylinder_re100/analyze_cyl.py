@@ -18,9 +18,10 @@ path = cf[0]
 # Parse header to locate columns (last comment line lists column names).
 header = []
 for raw in path.read_text().splitlines():
+    raw = raw.strip()
     if raw.startswith("#"):
-        header = raw.lstrip("#").split()
-    elif raw.strip():
+        header = raw.lstrip("#").split() or header
+    elif raw:
         break
 rows = np.loadtxt(path, comments="#", ndmin=2)
 if len(rows) < 2:
@@ -34,7 +35,11 @@ def col(name):
     return names.index(key) if key in names else None
 
 
-if "cd" in names or "cl" in names:
+def display(value, spec, suffix=""):
+    return "unavailable" if value is None else format(value, spec) + suffix
+
+
+if names:
     if names[0] not in ("t", "time"):
         names.insert(0, "time")
     if (
@@ -75,17 +80,21 @@ up = np.where((clc[:-1] < 0) & (clc[1:] >= 0))[0]
 tcross = np.array(
     [tw[i] - clc[i] * (tw[i + 1] - tw[i]) / (clc[i + 1] - clc[i]) for i in up]
 )
-period = float(np.mean(np.diff(tcross))) if len(tcross) >= 2 else float("nan")
-fpeak = 1.0 / period
-strouhal = fpeak * D / U
-n_periods = len(tcross) - 1
+n_periods = max(0, len(tcross) - 1)
+period = fpeak = strouhal = None
+if n_periods:
+    period = float(np.mean(np.diff(tcross)))
+    fpeak = 1.0 / period
+    strouhal = fpeak * D / U
 
 # FFT cross-check
-tu = np.linspace(tw[0], tw[-1], 8192)
-clu = np.interp(tu, tw, clc)
-freq = np.fft.rfftfreq(len(tu), d=(tu[1] - tu[0]))
-amp = np.abs(np.fft.rfft(clu * np.hanning(len(clu))))
-fft_st = float(freq[1 + np.argmax(amp[1:])]) * D / U
+fft_st = None
+if clw.min() != clw.max():
+    tu = np.linspace(tw[0], tw[-1], 8192)
+    clu = np.interp(tu, tw, clc)
+    freq = np.fft.rfftfreq(len(tu), d=(tu[1] - tu[0]))
+    amp = np.abs(np.fft.rfft(clu * np.hanning(len(clu))))
+    fft_st = float(freq[1 + np.argmax(amp[1:])]) * D / U
 
 res = {
     "t_start": float(t[0]), "t_end": float(t[-1]), "n_samples": int(len(t)),
@@ -96,9 +105,9 @@ res = {
     "ref_cd": 1.35, "ref_cd_range": [1.33, 1.37],
     "ref_strouhal": 0.164, "ref_strouhal_range": [0.160, 0.167],
     "cd_err_pct": 100 * (mean_cd - 1.35) / 1.35,
-    "st_err_pct": 100 * (strouhal - 0.164) / 0.164,
+    "st_err_pct": 100 * (strouhal - 0.164) / 0.164 if strouhal is not None else None,
 }
-(OUT / "results.json").write_text(json.dumps(res, indent=2))
+(OUT / "results.json").write_text(json.dumps(res, indent=2, allow_nan=False))
 
 # time-history figure
 import matplotlib
@@ -112,10 +121,11 @@ ax[0].set_ylabel("Cd"); ax[0].legend(fontsize=8); ax[0].grid(alpha=0.3)
 ax[1].plot(t, cl, lw=0.8, color="#0b6e99")
 ax[1].axvspan(t0, t[-1], color="#0b6e99", alpha=0.08)
 ax[1].set_ylabel("Cl"); ax[1].set_xlabel("time"); ax[1].grid(alpha=0.3)
-ax[0].set_title(f"Cylinder Re=100: mean Cd={mean_cd:.3f}, St={strouhal:.3f}")
+ax[0].set_title(f"Cylinder Re=100: mean Cd={mean_cd:.3f}, St={display(strouhal, '.3f')}")
 fig.tight_layout(); fig.savefig(OUT / "force_history.png", dpi=130); plt.close(fig)
 
 print(f"mean_cd={mean_cd:.3f} (ref 1.33-1.37, err {res['cd_err_pct']:+.1f}%)")
-print(f"strouhal={strouhal:.4f} (zero-cross, {n_periods} periods) (ref 0.164, err {res['st_err_pct']:+.1f}%)")
-print(f"  FFT cross-check St={fft_st:.4f}  period={period:.3f}")
+print(f"strouhal={display(strouhal, '.4f')} (zero-cross, {n_periods} periods) "
+      f"(ref 0.164, err {display(res['st_err_pct'], '+.1f', '%')})")
+print(f"  FFT cross-check St={display(fft_st, '.4f')}  period={display(period, '.3f')}")
 print(f"cl_amp={cl_amp:.3f}  cd_amp={cd_amp:.4f}  window={window_basis} t={t0:.1f}-{t[-1]:.1f}  n={len(t)}")
