@@ -76,6 +76,8 @@ def strouhal_number(reynolds: float) -> float:
 # VIV screening input/output
 # ---------------------------------------------------------------------------
 
+# Existing response-model interval, inherited from revision 4b107b60's
+# estimate_response_amplitude; these endpoints are not a verified standard limit.
 CF_RESPONSE_VR_RANGE = (4.0, 8.0)
 
 
