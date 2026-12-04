@@ -1,4 +1,5 @@
 import os
+import re
 import statistics
 import logging
 import pandas as pd
@@ -38,6 +39,7 @@ class VIVFatigueAnalysisComponents:
         self.tabulate_overall_viv_results()
 
     def get_viv_modes_excited(self):
+        read_data = ReadData()
         save_data = SaveData()
 
         SheetNames = []
@@ -57,7 +59,6 @@ class VIVFatigueAnalysisComponents:
             "io": None,
             "line": {
                 "key_words": [end_line_keyword_text],
-                "transform": {"scale": 1, "shift": -2},
             },
         }
         for file_index in range(0, len(self.cfg["Shear7_sets"])):
@@ -72,53 +73,15 @@ class VIVFatigueAnalysisComponents:
             cfg_temp_start_line.update({"io": io})
             cfg_temp_end_line.update({"io": io})
 
-            file_df = pd.DataFrame()
             try:
-                start_line = (
-                    read_data.from_ascii_file_get_line_number_containing_keywords(
-                        cfg_temp_start_line
-                    )
-                )
-                end_line = (
-                    read_data.from_ascii_file_get_line_number_containing_keywords(
-                        cfg_temp_end_line
-                    )
-                )
-                cfg_temp = {
-                    "io": io,
-                    "start_line": start_line,
-                    "end_line": end_line,
-                    "DataFrame": True,
-                    "delimiter": "space",
-                    "columns": [
-                        "Mode Number",
-                        "Frequency",
-                        "Modal Force",
-                        "Modal Damping",
-                        "Modal Power",
-                        "Power Ratio",
-                        "Power Ratio to exponent",
-                    ],
-                }
-                file_df = (
-                    read_data.from_ascii_file_get_structured_data_delimited_white_space(
-                        cfg_temp
-                    )
-                )
-                dominant_mode = file_df[file_df["Power Ratio"] == 1][
-                    "Mode Number"
-                ].iloc[0]
-                summary_row = [
-                    io,
-                    dominant_mode,
-                    file_df["Mode Number"].min(),
-                    file_df["Mode Number"].max(),
-                ]
-                self.viv_modes_excited_summary.loc[
-                    len(self.viv_modes_excited_summary)
-                ] = summary_row
-            except:
-                print("No excited modes obtained for file {}".format(io))
+                file_df = self._read_mode_table(read_data, cfg_temp_start_line, cfg_temp_end_line)
+                if not file_df.empty:
+                    dominant_mode = file_df.loc[file_df["Power Ratio"] == 1, "Mode Number"].iloc[0]
+                    self.viv_modes_excited_summary.loc[len(self.viv_modes_excited_summary)] = [
+                        io, dominant_mode, file_df["Mode Number"].min(), file_df["Mode Number"].max(),
+                    ]
+            except (OSError, IndexError, KeyError, TypeError, ValueError) as exc:
+                raise ValueError(f"Could not read SHEAR7 mode table in {io}: {exc}") from exc
 
             self.viv_modes_excited_df_array.append(file_df)
 
@@ -140,6 +103,31 @@ class VIVFatigueAnalysisComponents:
                 + "viv_modes_excited_summary.csv"
             )
             self.viv_modes_excited_summary.to_csv(file_name)
+
+    @staticmethod
+    def _read_mode_table(read_data, start_cfg, end_cfg):
+        starts = read_data.from_ascii_file_get_line_number_containing_keywords(start_cfg)
+        footer = read_data.from_ascii_file_get_line_number_containing_keywords(end_cfg)[0]
+        table_end = footer - 2
+        if not starts or starts[0] > table_end:
+            marker = read_data.from_ascii_file_get_lines_as_string_arrays(
+                {"io": end_cfg["io"], "start_line": footer, "end_line": footer}
+            )[0]
+            if re.search(r"No\. of potentially excited modes\s*[:=]?\s*0\s*$", marker):
+                return pd.DataFrame()
+            raise ValueError("missing mode table rows")
+
+        return read_data.from_ascii_file_get_structured_data_delimited_white_space({
+            "io": start_cfg["io"],
+            "start_line": starts[0],
+            "end_line": table_end,
+            "DataFrame": True,
+            "delimiter": "space",
+            "columns": [
+                "Mode Number", "Frequency", "Modal Force", "Modal Damping",
+                "Modal Power", "Power Ratio", "Power Ratio to exponent",
+            ],
+        }).apply(pd.to_numeric)
 
     def read_shear7_viv_plt_files(self):
         read_data = ReadData()
@@ -175,27 +163,25 @@ class VIVFatigueAnalysisComponents:
 
     def get_total_viv_fatigue(self):
         self.total_viv_fatigue = pd.DataFrame()
-        self.total_viv_fatigue["x/L"] = self.viv_plt_df_array[-1]["x/L"]
-        self.total_viv_fatigue["total_damage"] = self.viv_plt_df_array[-1]["x/L"] * 0
-        for file_index in range(0, len(self.viv_plt_df_array)):
-            if not self.viv_plt_df_array[file_index].empty:
-                probability_of_occurrence = (
-                    self.cfg["Shear7_sets"][file_index]["probability"] / 100
-                )
-                self.viv_plt_df_array[file_index]["current_profile_damage_per_year"] = (
-                    self.viv_plt_df_array[file_index]["Damage (1/year)"]
-                    * probability_of_occurrence
-                )
-                self.total_viv_fatigue["total_damage"] = (
-                    self.total_viv_fatigue["total_damage"]
-                    + self.viv_plt_df_array[file_index][
-                        "current_profile_damage_per_year"
-                    ]
-                )
+        if not self.viv_plt_df_array:
+            raise ValueError("Incomplete VIV aggregate: no SHEAR7 results")
+        for file_index, profile in enumerate(self.viv_plt_df_array):
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            if profile.empty:
+                raise ValueError(f"Incomplete VIV aggregate: empty SHEAR7 result in {source}")
+            if file_index == 0:
+                grid = profile["x/L"].to_numpy()
+            if not np.array_equal(grid, profile["x/L"].to_numpy()):
+                raise ValueError(f"Incompatible x/L grid in {source}")
 
-        self.total_viv_fatigue = self.add_riser_length_to_shear7_result(
-            self.total_viv_fatigue
-        )
+        total = pd.DataFrame({"x/L": grid, "total_damage": 0.0})
+        for file_index, profile in enumerate(self.viv_plt_df_array):
+            probability = self.cfg["Shear7_sets"][file_index]["probability"] / 100
+            weighted_damage = profile["Damage (1/year)"] * probability
+            profile["current_profile_damage_per_year"] = weighted_damage
+            total["total_damage"] += weighted_damage.to_numpy()
+
+        self.total_viv_fatigue = self.add_riser_length_to_shear7_result(total)
 
     def tabulate_viv_results(self):
         save_data = SaveData()
@@ -218,6 +204,16 @@ class VIVFatigueAnalysisComponents:
             for table_index in range(0, len(self.cfg.viv_tables["length"])):
                 SheetNames.append(self.cfg.viv_tables["length"][table_index]["label"])
                 df = pd.DataFrame(columns=columns)
+                section = self.cfg.viv_tables["length"][table_index]
+                # Each component owns both endpoints for its independent maximum.
+                total = self.total_viv_fatigue
+                in_section = total["elevation_above_mudline"].between(section["start"], section["end"])
+                section_damage = total["total_damage"].where(in_section)
+                total_damage = section_damage.max()
+                governing_node = None
+                if pd.notna(total_damage) and total_damage != 0:
+                    # For tied maxima use the first node in solver grid order.
+                    governing_node = section_damage.argmax()
                 for file_index in range(0, len(self.viv_plt_df_array)):
                     label = self.cfg["Shear7_sets"][file_index]["label"]
                     probability = (
@@ -228,49 +224,17 @@ class VIVFatigueAnalysisComponents:
                     else:
                         duration = 20
                     if not self.viv_plt_df_array[file_index].empty:
-                        max_damage_rate = self.viv_plt_df_array[file_index][
-                            "Damage (1/year)"
-                        ][
-                            (
-                                self.viv_plt_df_array[file_index][
-                                    "elevation_above_mudline"
-                                ]
-                                > self.cfg.viv_tables["length"][table_index]["start"]
-                            )
-                            & (
-                                self.viv_plt_df_array[file_index][
-                                    "elevation_above_mudline"
-                                ]
-                                < self.cfg.viv_tables["length"][table_index]["end"]
-                            )
-                        ].max()
-                        max_damage_per_year = self.viv_plt_df_array[file_index][
-                            "current_profile_damage_per_year"
-                        ][
-                            (
-                                self.viv_plt_df_array[file_index][
-                                    "elevation_above_mudline"
-                                ]
-                                > self.cfg.viv_tables["length"][table_index]["start"]
-                            )
-                            & (
-                                self.viv_plt_df_array[file_index][
-                                    "elevation_above_mudline"
-                                ]
-                                < self.cfg.viv_tables["length"][table_index]["end"]
-                            )
-                        ].max()
-                        total_damage = self.total_viv_fatigue["total_damage"][
-                            (
-                                self.total_viv_fatigue["elevation_above_mudline"]
-                                > self.cfg.viv_tables["length"][table_index]["start"]
-                            )
-                            & (
-                                self.total_viv_fatigue["elevation_above_mudline"]
-                                < self.cfg.viv_tables["length"][table_index]["end"]
-                            )
-                        ].max()
-                        percent_damage = max_damage_per_year / total_damage * 100
+                        profile = self.viv_plt_df_array[file_index]
+                        in_section = profile["elevation_above_mudline"].between(
+                            section["start"], section["end"]
+                        )
+                        max_damage_rate = profile.loc[in_section, "Damage (1/year)"].max()
+                        weighted_damage = profile["current_profile_damage_per_year"]
+                        max_damage_per_year = weighted_damage[in_section].max()
+                        percent_damage = np.nan
+                        if governing_node is not None:
+                            contribution = weighted_damage.iloc[governing_node]
+                            percent_damage = contribution / total_damage * 100
                         event_damage = max_damage_rate * duration
                         event_damage_with_fos = (
                             event_damage
@@ -327,15 +291,11 @@ class VIVFatigueAnalysisComponents:
             for table_index in range(0, len(self.cfg.viv_tables["length"])):
                 label = self.cfg.viv_tables["length"][table_index]["label"]
                 if not self.total_viv_fatigue.empty:
-                    total_damage = self.total_viv_fatigue["total_damage"][
-                        (
-                            self.total_viv_fatigue["elevation_above_mudline"]
-                            > self.cfg.viv_tables["length"][table_index]["start"]
-                        )
-                        & (
-                            self.total_viv_fatigue["elevation_above_mudline"]
-                            < self.cfg.viv_tables["length"][table_index]["end"]
-                        )
+                    section = self.cfg.viv_tables["length"][table_index]
+                    total_damage = self.total_viv_fatigue.loc[
+                        self.total_viv_fatigue["elevation_above_mudline"].between(
+                            section["start"], section["end"]
+                        ), "total_damage"
                     ].max()
                     row_array = [label, total_damage]
                 else:
@@ -637,10 +597,7 @@ class VIVFatigueAnalysisComponents:
             )
         )
         histogram_file = pd.DataFrame(self.shear7_bins, columns=["bins"])
-        try:
-            natural_frequency = self.get_viv_fundamental_natural_frequency(file_index)
-        except:
-            natural_frequency = 0.00001
+        natural_frequency = self.get_viv_fundamental_natural_frequency(file_index)
         natural_time_period = 1 / natural_frequency
         self.histogram_labels = []
         for line_item_index in range(0, len(self.riser_stack_up_properties)):
@@ -693,58 +650,40 @@ class VIVFatigueAnalysisComponents:
         self, file_index, shear7_x_by_L
     ):
         x = shear7_x_by_L
-        if not self.viv_plt_df_array[file_index].empty:
-            xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
-            fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
-            rms_stress = np.interp(x, xp, fp) / 1000
-            stress_half_cycle = 2 ** (0.5) * rms_stress
+        if self.viv_plt_df_array[file_index].empty:
+            return [0] * len(self.shear7_bins)
 
-            histogram_object = []
-            for i in range(0, len(self.shear7_bins)):
-                if (stress_half_cycle > self.shear7_bins[i]) and (
-                    stress_half_cycle < self.shear7_bins[i + 1]
-                ):
-                    histogram_object.append(1)
-                else:
-                    histogram_object.append(0)
-        else:
-            histogram_object = []
-            for i in range(0, len(self.shear7_bins)):
-                histogram_object.append(0)
+        xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
+        fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
+        rms_stress = np.interp(x, xp, fp) / 1000
+        stress_half_cycle = 2 ** (0.5) * rms_stress
+        if len(self.shear7_bins) < 2:
+            raise ValueError("A stress histogram requires at least two bin edges")
+        if not self.shear7_bins[0] <= stress_half_cycle <= self.shear7_bins[-1]:
+            raise ValueError(f"Stress amplitude {stress_half_cycle} outside histogram bins")
 
-        return histogram_object
+        # numpy includes the final edge in the last interval. The exported
+        # histogram also has a row for that edge, with no interval above it.
+        counts, _ = np.histogram([stress_half_cycle], bins=self.shear7_bins)
+        return [*counts.tolist(), 0]
 
     def get_viv_fundamental_natural_frequency(self, file_index):
         read_data = ReadData()
-        cfg_temp = self.cfg["histogram"]["shear7"]["fundamental_natural_frequency"][
-            "from_ascii"
-        ].copy()
-        io = (
-            self.cfg["Shear7_sets"][file_index]["io"][
-                0 : len(self.cfg["Shear7_sets"][file_index]["io"]) - 3
-            ]
-            + "out"
-        )
-        cfg_temp.update({"io": io})
-        # key_words = self.cfg['histogram']['shear7']['fundamental_natural_frequency']['from_ascii']['line']['key_words']
-        # cfg_temp.update({'io': io, 'key_words': key_words})
-        keyword_line_number = (
-            read_data.from_ascii_file_get_line_number_containing_keywords(cfg_temp)
-        )
-        cfg_temp.update({"start_line": keyword_line_number, "end_line": None})
-        natural_frequency_text = read_data.from_ascii_file_get_value(cfg_temp)
-
-        # 2nd stage delimiter operation
-        from_string = FromString()
-        cfg_temp = {
-            "text": natural_frequency_text,
-            "delimiter": "(",
-            "column": 1,
-            "data_type": "float",
-        }
-        natural_frequency = from_string.get_value_by_delimiter(cfg_temp)
-
-        return natural_frequency
+        io = self.cfg["Shear7_sets"][file_index]["io"][:-3] + "out"
+        try:
+            cfg = self.cfg["histogram"]["shear7"]["fundamental_natural_frequency"]["from_ascii"]
+            source = {**cfg, "io": io}
+            line = read_data.from_ascii_file_get_line_number_containing_keywords(source)[0]
+            text = read_data.from_ascii_file_get_lines_as_string_arrays(
+                {**source, "start_line": line, "end_line": line}
+            )[0]
+            token = FromString().get_value_by_delimiter({**cfg["filter"], "text": text})
+            frequency = float(str(token).split("(")[0])
+            if not np.isfinite(frequency) or frequency <= 0:
+                raise ValueError(f"expected a finite positive frequency, got {frequency}")
+        except (OSError, IndexError, KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"Could not read SHEAR7 frequency in {io}: {exc}") from exc
+        return frequency
 
     def get_wave_cummulative_histograms(self):
         read_data = ReadData()
@@ -752,16 +691,14 @@ class VIVFatigueAnalysisComponents:
         self.wave_cummulative_histograms = read_data.from_xlsx(cfg_temp)
 
     def get_combined_histograms(self):
-        self.combined_histograms = pd.DataFrame(
-            columns=self.wave_cummulative_histograms.columns
-        )
-        self.combined_histograms["bins"] = self.wave_cummulative_histograms["bins"]
-        for label_index in range(0, len(self.wave_cummulative_histograms.columns)):
-            label = self.wave_cummulative_histograms.columns[label_index]
-            self.combined_histograms[label] = (
-                self.wave_cummulative_histograms[label]
-                + self.viv_cummulative_histograms[label]
-            )
+        wave = self.wave_cummulative_histograms
+        viv = self.viv_cummulative_histograms
+        if not np.array_equal(wave["bins"], viv["bins"]):
+            raise ValueError("Wave and VIV histogram bins differ")
+        combined = wave.copy()
+        for label in wave.columns.drop("bins"):
+            combined[label] = wave[label] + viv[label].to_numpy()
+        self.combined_histograms = combined
 
     def save_combined_histograms(self):
         from digitalmodel.infrastructure.utils.data import SaveData
@@ -892,8 +829,9 @@ class VIVFatigueAnalysisComponents:
                 damage_along_component = self.combined_fatigue[
                     "total_combined_fatigue_damage"
                 ][
-                    (self.combined_fatigue["elevation_above_mudline"] > component_start)
-                    & (self.combined_fatigue["elevation_above_mudline"] < component_end)
+                    self.combined_fatigue["elevation_above_mudline"].between(
+                        component_start, component_end
+                    )
                 ]
                 maximum_damage = damage_along_component.max()
                 maximum_damage_index = damage_along_component.idxmax()
