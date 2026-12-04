@@ -139,6 +139,14 @@ class MooringRouter(BaseRouter):
                 if lt["name"] not in seen_lt_names:
                     line_types.append(lt)
                     seen_lt_names.add(lt["name"])
+                else:
+                    # A shared name must mean identical exported properties.
+                    first = next(x for x in line_types if x["name"] == lt["name"])
+                    if first != lt:
+                        raise ValueError(
+                            f"Line type name {lt['name']!r} is shared by segments "
+                            f"with different properties; rename one segment type"
+                        )
 
             # Build multi-section line
             line = self._build_line(ml)
