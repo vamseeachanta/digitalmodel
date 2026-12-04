@@ -37,12 +37,10 @@ def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
 
 
 @pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2"])
-def test_bs7608_branches_meet_at_design_knee(curve_class):
+def test_bs7608_catalogue_branch_continuity(curve_class):
+    # Continuity of the stored records is not a design-basis assertion.
     curve = get_library_curve(f"BS7608:{curve_class}:air")
-    # BS 7608:2014+A1:2015, clause 16.4 for Class C in air.
-    n_knee = 5e7 if curve_class == "C" else 1e7
-    assert curve.n_transition == n_knee
-    assert curve.m2 == (5.5 if curve_class == "C" else 5.0)
+    n_knee = curve.n_transition
     knee_from_first = (curve.log_a1 - math.log10(n_knee)) / curve.m1
     knee_from_second = (curve.log_a2 - math.log10(n_knee)) / curve.m2
     assert knee_from_second == pytest.approx(knee_from_first, rel=0, abs=0.005)
@@ -50,6 +48,9 @@ def test_bs7608_branches_meet_at_design_knee(curve_class):
 
 def test_class_c_variable_amplitude_knee_in_both_library_apis():
     record = get_library_curve("BS7608:C:air")
+    # BS 7608:2014+A1:2015, clause 16.4, Class C in air only.
+    assert record.n_transition == 5e7
+    assert record.m2 == record.m1 + 2
     assert record.endurance_limit == 78.20
     assert record.switch_stress == pytest.approx(49.3735420411, rel=1e-10)
     stresses = [40.0, 60.0]

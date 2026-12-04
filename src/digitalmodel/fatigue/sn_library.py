@@ -52,10 +52,13 @@ References
 
 import math
 from enum import Enum
+from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
+
+from digitalmodel.citations.schema import Citation, validate_citation
 
 from . import c203_sn_tables as c203
 from .c203_editions import (
@@ -69,6 +72,8 @@ from .c203_editions import (
 # ---------------------------------------------------------------------------
 # Pydantic models
 # ---------------------------------------------------------------------------
+
+BS7608_BASIS_ROOT = Path(__file__).parent / "basis"
 
 class Environment(str, Enum):
     """Fatigue environment categories."""
@@ -135,6 +140,22 @@ class SNCurveRecord(BaseModel):
     note: str = ""
 
     # Convenience helpers ------------------------------------------------
+
+    def get_citations(self) -> tuple[Citation, ...]:
+        """Return validated Class C reference metadata, not clause qualification."""
+        if self.curve_id != "BS7608:C:air":
+            return ()
+        citation = Citation(
+            code_id="BS-7608",
+            publisher="BSI",
+            revision=self.standard_edition,
+            section="Clause 16.2, Table 18; clause 16.4, variable-amplitude loading",
+            wiki_path="wikis/bs-7608.md",
+            source_sibling="generic",
+            note=self.note,
+        )
+        validate_citation(citation, repo_root=BS7608_BASIS_ROOT)
+        return (citation,)
 
     @property
     def knee_stress(self) -> Optional[float]:

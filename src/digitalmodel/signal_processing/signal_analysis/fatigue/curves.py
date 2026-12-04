@@ -108,6 +108,29 @@ class SNCurve:
         # Load standard curve if specified
         if curve_type == 'standard':
             self._load_standard_curve()
+        self._resolve_class_c_parameters()
+
+    def _resolve_class_c_parameters(self):
+        """Keep named Class C coefficients consistent at every consumer."""
+        if self.params.get("curve_id") != _bs_c.curve_id:
+            return
+        if self.curve_type != "bilinear":
+            raise ValueError("BS7608:C:air requires a bilinear curve")
+        expected = self.BS_CURVES["C"]
+        for key, value in expected.items():
+            if key not in self.params:
+                continue
+            supplied = self.params[key]
+            if isinstance(value, (float, int)) and not isinstance(value, bool):
+                try:
+                    matches = np.isclose(float(supplied), value, rtol=1e-12, atol=0)
+                except (TypeError, ValueError, OverflowError):
+                    matches = False
+            else:
+                matches = supplied == value
+            if not matches:
+                raise ValueError(f"Conflicting parameter {key!r} for BS7608:C:air")
+        self.params = {**self.params, **expected}
 
     def _load_standard_curve(self):
         """Load parameters for standard curve"""
@@ -153,6 +176,7 @@ class SNCurve:
         float or array
             Allowable number of cycles
         """
+        self._resolve_class_c_parameters()
         stress_range = np.asarray(stress_range)
 
         if self.curve_type == 'power_law':
@@ -210,6 +234,7 @@ class SNCurve:
             Allowable cycles
         """
         if self.params.get('curve_id') == _bs_c.curve_id:
+            self._resolve_class_c_parameters()
             return np.asarray(_bs_c.cycles(S))
 
         A = self.params.get('A', 1e12)
@@ -303,7 +328,8 @@ class SNCurve:
         float or array
             Stress range in MPa
         """
-        n_cycles = np.asarray(n_cycles)
+        self._resolve_class_c_parameters()
+        n_cycles = np.asarray(n_cycles, dtype=float)
 
         if self.curve_type == 'power_law':
             A = self.params.get('A', 1e12)
@@ -318,7 +344,7 @@ class SNCurve:
 
             S_transition = (A / N_transition) ** (1 / m)
 
-            S = np.zeros_like(n_cycles, dtype=float)
+            S = np.full_like(n_cycles, np.nan, dtype=float)
 
             # Low cycle regime
             low_cycle = n_cycles <= N_transition
