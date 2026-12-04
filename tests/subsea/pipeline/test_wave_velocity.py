@@ -120,6 +120,14 @@ def test_velocity_transfer_preserves_wave_number_mask():
     assert actual[0] == pytest.approx(1 / math.sinh(1), rel=1e-12)
 
 
+def test_velocity_transfer_matrix_wave_numbers_at_seabed():
+    omega = np.array([1.0, 2.0])
+    k = np.array([[0.1, 0.2], [0.3, 0.4]])
+    actual = velocity_transfer(omega, k.view(np.matrix), depth=10.0, z_pipe=0.0)
+    expected = omega / np.sinh(10.0 * k)
+    np.testing.assert_allclose(np.asarray(actual), expected, rtol=1e-12, atol=0)
+
+
 @pytest.mark.parametrize(
     "depth,elevation", [(10, 0), (150, 150)], ids=["difference", "sum"]
 )
