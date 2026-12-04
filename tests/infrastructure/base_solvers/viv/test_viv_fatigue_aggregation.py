@@ -4,6 +4,7 @@ from math import sqrt
 
 import pandas as pd
 import pytest
+import yaml
 
 from digitalmodel.infrastructure.base_solvers.viv.viv_fatigue_analysis_components import (
     SaveData,
@@ -187,6 +188,22 @@ def test_combined_bins(analysis):
         }
 
 
+def test_shipped_combined_histogram_config(analysis, pytestconfig):
+    config_dir = pytestconfig.rootpath / "config" / "fatigue_analysis"
+    config_file = config_dir / "fatigue_analysis_py_combined_histograms_1.yml"
+    histogram = yaml.safe_load(config_file.read_text(encoding="utf-8"))["histogram"]
+    analysis.cfg["histogram"] = histogram
+    shear7 = histogram["shear7"]
+    bins = range(*shear7["range"], shear7["bins"])
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": bins, "pipe": 1})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": bins, "pipe": bins})
+
+    analysis.get_combined_histograms()
+
+    assert analysis.combined_histograms["bins"].tolist() == list(bins)
+    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins]
+
+
 @pytest.mark.parametrize("extra_in", ["wave", "viv"])
 def test_mismatched_components(analysis, extra_in):
     wave = pd.DataFrame({"bins": [0, 1], "A": [1, 2]})
@@ -199,9 +216,10 @@ def test_mismatched_components(analysis, extra_in):
 
 
 def test_mismatched_bins(analysis):
+    analysis.cfg["histogram"] = {"wave": {"range": [0, 3]}, "shear7": {"range": [0, 3]}}
     analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1], "pipe": [1, 2]})
     analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 2], "pipe": [1, 2]})
-    with pytest.raises(ValueError, match="bins"):
+    with pytest.raises(ValueError, match="bins differ"):
         analysis.get_combined_histograms()
 
 
