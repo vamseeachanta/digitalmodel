@@ -153,6 +153,14 @@ def _validate_safety_class(safety_class: str) -> None:
         )
 
 
+def _nominal_wall(t_bare: float, t_corr: float, fab_tol_pct: float) -> float:
+    return (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
+
+
+def _burst_strength(mat: PipeMaterial, temp_derating: float = 0.0) -> float:
+    return min(mat.SMYS - temp_derating, 0.9 * (mat.SMTS - temp_derating))
+
+
 # ---------------------------------------------------------------------------
 # DNV-ST-F101: wall thickness sizing
 # ---------------------------------------------------------------------------
@@ -194,12 +202,9 @@ def dnv_wall_thickness(
     """
     _validate_safety_class(safety_class)
     gsc = GAMMA_SC[safety_class]
-
     numerator = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc
     t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
-    # Account for fabrication tolerance and corrosion allowance
-    t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
-    return t_min
+    return _nominal_wall(t_bare, t_corr, fab_tol_pct)
 
 
 # ---------------------------------------------------------------------------
@@ -233,12 +238,8 @@ def dnv_burst_resistance(
     Returns:
         Burst resistance p_b [MPa].
     """
-    smys_derating = mat.SMYS - temp_derating
-    smts_derating = mat.SMTS - temp_derating
-    smys_t = min(smys_derating, 0.9 * smts_derating)
-
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    return 2.0 * (t1 / D) * smys_t
+    return 2.0 * (t1 / D) * _burst_strength(mat, temp_derating)
 
 
 # ---------------------------------------------------------------------------
@@ -278,7 +279,11 @@ def dnv_pressure_containment_check(
     _validate_safety_class(safety_class)
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    p_b_allowable = p_b / GAMMA_INC
+    return _containment_result(p_li, p_b, GAMMA_INC)
+
+
+def _containment_result(p_li: float, p_b: float, resistance_factor: float) -> dict[str, object]:
+    p_b_allowable = p_b / resistance_factor
     utilization = p_li / p_b_allowable if p_b_allowable > 0.0 else float("inf")
 
     return {

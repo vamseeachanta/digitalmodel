@@ -985,10 +985,30 @@ class TestWallThicknessSizingWorkflow:
 
         effective_wall = 0.90 * result["t_min_m"] - 0.003
         burst = 2 * effective_wall * x65.SMYS / cfg["outer_diameter_m"]
-        utilization = cfg["design_pressure_MPa"] * GAMMA_INC / (burst / GAMMA_INC)
         assert check["p_b"] == pytest.approx(burst)
-        assert check["utilization"] == pytest.approx(utilization)
-        assert check["pass"] is (utilization <= 1.0)
+        assert check["p_b_allowable"] >= 22.0
+        assert check["utilization"] <= 1.0
+        assert check["pass"] is True
+
+    @pytest.mark.parametrize("safety_class, design_mpa, incidental_mpa, nominal_mm", [
+        ("normal", 20.0, 22.0, 13.533289),
+        ("low", 25.0, 27.5, 15.378788),
+    ])
+    def test_burst_minimum_resists_full_incidental_pressure(
+        self, sizing_config, safety_class, design_mpa, incidental_mpa, nominal_mm
+    ):
+        # Hand sizing in mm: (p_inc * 323.9 * 1.15 * gamma_SC / (2 * 448 * 0.96)
+        # + 1 mm corrosion) / 0.875, rounded to six decimal places.
+        sizing_config["pipeline"].update(
+            safety_class=safety_class, design_pressure_MPa=design_mpa
+        )
+        result = WallThicknessSizingWorkflow(sizing_config).run()
+        assert result["governing_mode"] == "burst"
+        assert 1000 * result["t_min_m"] == pytest.approx(nominal_mm, abs=0.000001)
+        check = result["dnv_pressure_containment"]
+        assert check["p_b_allowable"] == pytest.approx(incidental_mpa)
+        assert check["utilization"] == pytest.approx(1.0)
+        assert check["pass"] is True
 
     def test_workflow_resolves_material_from_library(self, sizing_config):
         workflow = WallThicknessSizingWorkflow(sizing_config)
