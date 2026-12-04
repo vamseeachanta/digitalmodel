@@ -1,9 +1,9 @@
 # Third party imports
-import pandas as pd
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
 from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
+from ._legacy_sn_csv import load_curve_data
 
 wwy = WorkingWithYAML()
 tsa = TimeSeriesAnalysis()
@@ -164,6 +164,8 @@ class FatigueAnalysis:
         fatigue_curve_df = fatigue_curve_data[
             fatigue_curve_data["Curve Label"] == cfg["inputs"]["fatigue_curve"]
         ]
+        if fatigue_curve_df.empty:
+            raise ValueError(f"No usable S-N curve for {cfg['inputs']['fatigue_curve']!r}")
         fatigue_curve = fatigue_curve_df.to_dict("records")[0]
 
         return fatigue_curve
@@ -185,9 +187,7 @@ class FatigueAnalysis:
         library_cfg = {"filename": fatigue_data_file, "library_name": library_name}
 
         fatigue_data_file = wwy.get_library_filename(library_cfg)
-        fatigue_curve_data = pd.read_csv(fatigue_data_file)
-
-        return fatigue_curve_data
+        return load_curve_data(fatigue_data_file)
 
     def get_default_sn_cfg(self):
         """Get default configuration for S-N based fatigue analysis.
