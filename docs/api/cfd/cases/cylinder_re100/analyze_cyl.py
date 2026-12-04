@@ -22,27 +22,45 @@ for raw in path.read_text().splitlines():
         header = raw.lstrip("#").split()
     elif raw.strip():
         break
-rows = np.loadtxt(path, comments="#")
-# Column index: header may or may not include 'Time' as col 0. Build name->idx.
-names = header
-def col(name):
-    for i, n in enumerate(names):
-        if n.lower() == name.lower():
-            return i
-    return None
-
+rows = np.loadtxt(path, comments="#", ndmin=2)
+if len(rows) < 2:
+    raise ValueError("insufficient force history: at least two time samples required")
 t = rows[:, 0]
-ci_cd, ci_cl = col("Cd"), col("Cl")
-if ci_cd is None:  # fallback to classic forceCoeffs.dat order: t Cm Cd Cl
-    cd, cl = rows[:, 2], rows[:, 3]
+names = [name.lower() for name in header]
+
+
+def col(name):
+    key = name.lower()
+    return names.index(key) if key in names else None
+
+
+if "cd" in names or "cl" in names:
+    if names[0] not in ("t", "time"):
+        names.insert(0, "time")
+    if (
+        len(names) != rows.shape[1]
+        or names.count("cd") != 1
+        or names.count("cl") != 1
+        or any(name in ("t", "time") for name in names[1:])
+    ):
+        raise ValueError("force history header must identify time, Cd and Cl unambiguously")
+    cd, cl = rows[:, col("Cd")], rows[:, col("Cl")]
 else:
-    cd, cl = rows[:, ci_cd], rows[:, ci_cl]
+    cd, cl = rows[:, 2], rows[:, 3]  # classic forceCoeffs.dat order: t Cm Cd Cl
 
 # Developed window: the saturated limit cycle (shedding saturates ~t=120 here).
 # Use a fixed start past saturation, falling back to last 25% for short records.
-t0 = max(115.0, t[0] + 0.75 * (t[-1] - t[0]))
+last_quarter = t[0] + 0.75 * (t[-1] - t[0])
+t0 = max(115.0, last_quarter)
+window_basis = "developed"
 m = t >= t0
+if np.count_nonzero(m) < 2:
+    t0 = last_quarter
+    window_basis = "last_quarter_fallback"
+    m = t >= t0
 tw, cdw, clw = t[m], cd[m], cl[m]
+if len(tw) < 2 or tw[-1] <= tw[0]:
+    raise ValueError("insufficient force history: sampling window needs two distinct times")
 
 mean_cd = float(np.mean(cdw))
 cd_amp = float((cdw.max() - cdw.min()) / 2)
@@ -71,7 +89,7 @@ fft_st = float(freq[1 + np.argmax(amp[1:])]) * D / U
 
 res = {
     "t_start": float(t[0]), "t_end": float(t[-1]), "n_samples": int(len(t)),
-    "window_start": float(t0),
+    "window_start": float(t0), "window_basis": window_basis,
     "mean_cd": mean_cd, "cd_amp": cd_amp, "cl_amp": cl_amp,
     "strouhal": strouhal, "shedding_freq": fpeak, "period": period,
     "n_periods_sampled": int(n_periods), "fft_strouhal": fft_st,
@@ -100,4 +118,4 @@ fig.tight_layout(); fig.savefig(OUT / "force_history.png", dpi=130); plt.close(f
 print(f"mean_cd={mean_cd:.3f} (ref 1.33-1.37, err {res['cd_err_pct']:+.1f}%)")
 print(f"strouhal={strouhal:.4f} (zero-cross, {n_periods} periods) (ref 0.164, err {res['st_err_pct']:+.1f}%)")
 print(f"  FFT cross-check St={fft_st:.4f}  period={period:.3f}")
-print(f"cl_amp={cl_amp:.3f}  cd_amp={cd_amp:.4f}  window t={t0:.1f}-{t[-1]:.1f}  n={len(t)}")
+print(f"cl_amp={cl_amp:.3f}  cd_amp={cd_amp:.4f}  window={window_basis} t={t0:.1f}-{t[-1]:.1f}  n={len(t)}")

@@ -1,0 +1,61 @@
+"""Exercise the Re=100 case postprocessor with synthetic force histories."""
+
+import json
+from pathlib import Path
+import runpy
+import sys
+
+import pytest
+
+
+SCRIPT = Path(__file__).resolve().parents[4] / "docs/api/cfd/cases/cylinder_re100/analyze_cyl.py"
+
+
+def analyze(case, monkeypatch, header, rows):
+    history = case / "postProcessing/forceCoeffs/0/coefficient.dat"
+    history.parent.mkdir(parents=True)
+    history.write_text(header + "".join(" ".join(map(str, row)) + "\n" for row in rows))
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(case)])
+    runpy.run_path(str(SCRIPT), run_name="__main__")
+    return json.loads((case / "cyl_results/results.json").read_text())
+
+
+@pytest.mark.parametrize(
+    "header,columns",
+    [
+        ("# Cd Cl\n", ("cd", "cl")),
+        ("# Time Cl Cd\n", ("cl", "cd")),
+        ("", ("cm", "cd", "cl")),
+    ],
+)
+def test_force_columns(tmp_path, monkeypatch, header, columns):
+    rows = []
+    for t in range(120, 161):
+        values = {"cd": 1.35, "cl": 0.2 * (-1) ** t, "cm": 0.03}
+        rows.append((t, *(values[name] for name in columns)))
+    result = analyze(tmp_path, monkeypatch, header, rows)
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["cl_amp"] == pytest.approx(0.2)
+    assert result["window_start"] == 150
+
+
+def test_ambiguous_named_header_rejected(tmp_path, monkeypatch):
+    rows = [(t, 1.35, (-1) ** t) for t in range(120, 161)]
+    with pytest.raises(ValueError, match="header"):
+        analyze(tmp_path, monkeypatch, "# Time Cd Cl Cm\n", rows)
+
+
+def test_short_record_uses_labeled_last_quarter(tmp_path, monkeypatch):
+    rows = [(t, 1.35 if t >= 75 else 3, (-1) ** t) for t in range(101)]
+    result = analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
+    assert result["window_start"] == 75
+    assert result["window_basis"] == "last_quarter_fallback"
+    assert result["mean_cd"] == pytest.approx(1.35)
+    assert result["strouhal"] == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("times", [[100], [0, 100], [115, 115]])
+def test_insufficient_window_rejected(tmp_path, monkeypatch, times):
+    rows = [(t, 1.35, 0.2) for t in times]
+    with pytest.raises(ValueError, match="insufficient force history"):
+        analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
