@@ -5,9 +5,12 @@ catenary.py): s^2 = z^2 + 2az, x = a*acosh(1 + z/a), T_top = H + w*z, and the
 grounded reach X = L - s + x. Oracles are evaluated in the test.
 """
 
+from dataclasses import replace
+from decimal import Decimal, localcontext
 from math import acosh, sqrt
 
 import pytest
+from scipy.optimize import brentq
 
 from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer
 from digitalmodel.subsea.mooring_analysis.models import LineType, MooringLineProperties
@@ -144,3 +147,91 @@ def test_item5_suspended_arc_equal_to_line_is_admissible():
     )
     assert res.arc_length == pytest.approx(200.0, rel=1e-12)
     assert res.grounded_length == pytest.approx(0.0, abs=1e-9)
+
+
+def test_vertical_stiffness_at_fixed_reach():
+    z, L, w = 100.0, 500.0, G
+    analyzer = CatenaryAnalyzer(water_depth=z)
+    line = _line(L)
+    res = analyzer.solve_catenary(line, horizontal_tension=100.0 * w)
+
+    def reach(a, height):
+        return L - sqrt(height * (height + 2 * a)) + a * acosh(1 + height / a)
+
+    fixed_reach = reach(100.0, z)
+
+    def vertical_force(height):
+        # Bracket the new equilibrium between a vertical line and lift-off.
+        a_liftoff = (L**2 - height**2) / (2 * height)
+        a = brentq(lambda a: reach(a, height) - fixed_reach, 1e-6, a_liftoff)
+        return w * sqrt(height * (height + 2 * a))
+
+    dz = 1e-3
+    expected = (vertical_force(z + dz) - vertical_force(z - dz)) / (2 * dz)
+    stiffness = analyzer.calculate_stiffness(line, res)
+    assert stiffness.vertical_stiffness == pytest.approx(expected, rel=1e-8)
+
+
+@pytest.mark.parametrize("z", [0.01, 999.9, 1000.0, 1000.1],
+                         ids=["small-rise", "below-crossover", "crossover", "above-crossover"])
+def test_horizontal_stiffness_small_ratio(z):
+    a = 1e6
+    analyzer = CatenaryAnalyzer(water_depth=z)
+    line = _line(sqrt(z * (z + 2 * a)) + 58.58, weight_water=1000.0 / G)
+    line.ea = 1e5
+    res = analyzer.solve_catenary(line, horizontal_tension=a)  # w = 1 kN/m
+
+    # Evaluate the exact denominator at high precision, independently of the series.
+    with localcontext() as ctx:
+        ctx.prec = 60
+        r = Decimal(str(z)) / Decimal(str(a))
+        s_over_a = (r * (2 + r)).sqrt()
+        denom = (1 + r + s_over_a).ln() - 2 * r / s_over_a
+        expected_geom = float(1 / denom)
+    stiffness = analyzer.calculate_stiffness(line, res)
+    assert stiffness.geometric_stiffness == pytest.approx(expected_geom, rel=2e-10)
+    expected_horizontal = 1 / (1 / expected_geom + res.arc_length / line.ea)
+    assert stiffness.horizontal_stiffness == pytest.approx(expected_horizontal, rel=2e-10)
+
+
+def test_inverse_target_above_liftoff_rejected():
+    analyzer = CatenaryAnalyzer(water_depth=10.0)
+    line = _line(20.0, weight_water=1000.0 / G)
+    with pytest.raises(ValueError, match="exceeds the available line length"):
+        analyzer.solve_for_horizontal_tension(line, target_fairlead_tension=50.0)
+
+
+def test_inverse_target_at_liftoff_admissible():
+    analyzer = CatenaryAnalyzer(water_depth=10.0)
+    line = _line(20.0, weight_water=1000.0 / G)
+    res = analyzer.solve_for_horizontal_tension(line, target_fairlead_tension=25.0)
+    assert res.horizontal_tension == pytest.approx(15.0)
+    assert res.arc_length == pytest.approx(line.length)
+    assert res.grounded_length == pytest.approx(0.0)
+
+
+@pytest.mark.parametrize("weight", [0.0, -1000.0])
+def test_touchdown_nonpositive_weight_rejected(weight):
+    with pytest.raises(ValueError, match="positive submerged weight"):
+        CatenaryAnalyzer(100.0).check_touchdown(_line(200.0, weight), 150.0)
+
+
+@pytest.mark.parametrize("weight", [0.0, -1000.0])
+def test_stiffness_nonpositive_weight_rejected(weight):
+    analyzer = CatenaryAnalyzer(100.0)
+    line = _line(500.0)
+    res = analyzer.solve_catenary(line, horizontal_tension=100.0 * G)
+    with pytest.raises(ValueError, match="positive submerged weight"):
+        analyzer.calculate_stiffness(replace(line, weight_water=weight), res)
+
+
+@pytest.mark.parametrize("field", ["weight_water", "ea", "horizontal_tension", "vertical_height",
+                                   "arc_length", "catenary_parameter", "fairlead_angle"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf")])
+def test_nonfinite_stiffness_input_rejected(field, value):
+    analyzer = CatenaryAnalyzer(100.0)
+    line = _line(500.0)
+    res = analyzer.solve_catenary(line, horizontal_tension=100.0 * G)
+    setattr(line if field in ("weight_water", "ea") else res, field, value)
+    with pytest.raises(ValueError, match="finite"):
+        analyzer.calculate_stiffness(line, res)

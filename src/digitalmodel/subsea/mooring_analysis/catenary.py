@@ -235,18 +235,33 @@ class CatenaryAnalyzer:
         a = catenary_result.catenary_parameter
         s = catenary_result.arc_length
         z = catenary_result.vertical_height
+        _check_line(line)
+        _check_height(z)
+        if w <= 0:
+            raise ValueError("Touchdown catenary requires positive submerged weight")
+        if not np.all(np.isfinite([H, a, s, line.ea, catenary_result.fairlead_angle])):
+            raise ValueError("Catenary stiffness inputs must be finite")
+        if a <= 0 or s <= 0:
+            raise ValueError("Catenary parameter and suspended arc length must be positive")
 
         # Geometric stiffness (due to catenary shape change). At fixed rise z
         # and total length L the grounded reach is X = L - s + a*acosh(1 + z/a)
         # with s = sqrt(z*(z + 2a)) and a = H/w, so
         #   dH/dX = w / [acosh(1 + z/a) - 2z/s]
         # (the same grounded reach equation as marine_ops/fowt_quasi_static/mooring.py).
-        denom = np.arccosh(1 + z / a) - 2 * z / s if s > 0 else 0.0
-        k_geom = w / denom if denom > 0 else 0.0
+        r = z / a
+        if r <= 1e-3:
+            # D(0) = 0 and D'(r) = sqrt(r)/(2+r)^(3/2). Integrating its
+            # expansion avoids subtracting two nearly equal terms of order sqrt(r).
+            denom = r * np.sqrt(r / 2) / 3 * (1 - 9 * r / 20 + 45 * r**2 / 224)
+        else:
+            # acosh(1+r) = 2 asinh(sqrt(r/2)) without rounding 1+r.
+            denom = 2 * np.arcsinh(np.sqrt(r / 2)) - 2 * z / s
+        k_geom = w / denom
 
         # Elastic stiffness (due to material stretch)
         # k_elastic = EA / s
-        k_elastic = line.ea / s if s > 0 else 0.0
+        k_elastic = line.ea / s
 
         # Combined horizontal stiffness (series combination)
         # 1/k_total = 1/k_geom + 1/k_elastic
@@ -257,13 +272,9 @@ class CatenaryAnalyzer:
         else:
             k_horizontal = 0.0
 
-        # Vertical stiffness (simplified)
-        # For catenary: k_vertical ≈ k_horizontal * tan²(θ)
-        if catenary_result.fairlead_angle > 0:
-            tan_angle = np.tan(np.radians(catenary_result.fairlead_angle))
-            k_vertical = k_horizontal * tan_angle**2
-        else:
-            k_vertical = 0.0
+        # At fixed reach, X_z = -z/s and X_a = denom give da/dz = z/(s*denom).
+        # Differentiate V = w*s using s_z = (z+a)/s and s_a = z/s.
+        k_vertical = w * ((z + a) / s) + k_geom * (z / s)**2
 
         return StiffnessResult(
             horizontal_stiffness=k_horizontal,
@@ -296,6 +307,8 @@ class CatenaryAnalyzer:
         # smaller reach leaves grounded length, so the line touches down.
         _check_line(line)
         _check_height(z)
+        if w <= 0:
+            raise ValueError("Touchdown catenary requires positive submerged weight")
         if not np.isfinite(horizontal_distance) or horizontal_distance < 0:
             raise ValueError("Horizontal distance must be finite and nonnegative")
         L = line.length
@@ -305,7 +318,7 @@ class CatenaryAnalyzer:
                 "no grounded configuration exists"
             )
         a_critical = (L**2 - z**2) / (2 * z)
-        H_liftoff = a_critical * abs(w)
+        H_liftoff = a_critical * w
         H_min = H_liftoff  # historical key; this is the lift-off threshold
         x_max = a_critical * np.arccosh(1 + z / a_critical)
 
