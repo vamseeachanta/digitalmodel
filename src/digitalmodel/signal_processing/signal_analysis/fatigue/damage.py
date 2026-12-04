@@ -55,8 +55,9 @@ class FatigueDamageCalculator:
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
         if not cycles_df.empty:
+            missing_range = cycles_df['range'].isna().any()
             ranges = pd.to_numeric(cycles_df['range'], errors='coerce')
-            if ranges.isna().any():
+            if missing_range or ranges.isna().any():
                 raise ValueError("A counted cycle has a missing or invalid stress range")
             cycles_df = cycles_df.assign(range=ranges)
         if sn_curve.get('type') == 'bilinear':

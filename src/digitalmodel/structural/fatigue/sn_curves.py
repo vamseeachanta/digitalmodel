@@ -29,6 +29,8 @@ import logging
 from pathlib import Path
 import json
 
+from digitalmodel.citations import Citation, validate_citation
+
 try:
     import yaml
     _YAML_AVAILABLE = True
@@ -92,6 +94,8 @@ class PowerLawSNCurve(SNCurveBase):
 
     This is the most common form for high-cycle fatigue analysis.
     """
+
+    citations: tuple[Citation, ...] = ()
 
     def __init__(
         self,
@@ -660,7 +664,7 @@ class StandardSNCurves:
 
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
-        return PowerLawSNCurve(
+        curve = PowerLawSNCurve(
             name=name,
             A=params['A'],
             m=params['m'],
@@ -671,6 +675,10 @@ class StandardSNCurves:
             m2=params.get("m2"),
             knee_cycles=params.get("knee_cycles"),
         )
+        if standard == "BS" and curve_class == "C":
+            validate_citation(_BS_C_CITATION, repo_root=_CITATION_ROOT)
+            curve.citations = (_BS_C_CITATION,)
+        return curve
 
     @classmethod
     def get_multislope_curve(cls,
@@ -1108,6 +1116,12 @@ def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
 StandardSNCurves.DNV_CURVES = _dnv_curves_from_c203()
 
 _bs_c = get_library_curve("BS7608:C:air")
+_CITATION_ROOT = Path(__file__).parent
+_BS_C_CITATION = Citation(
+    code_id="bs-7608", publisher="BSI", revision=_bs_c.standard_edition,
+    section=_bs_c.note, wiki_path="wikis/bs-7608-2014-a1-2015.md",
+    source_sibling="generic",
+)
 _BS_C_PARAMS = {
     "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
     "A": 10**_bs_c.log_a1, "m": _bs_c.m1, "fatigue_limit": _bs_c.endurance_limit,
