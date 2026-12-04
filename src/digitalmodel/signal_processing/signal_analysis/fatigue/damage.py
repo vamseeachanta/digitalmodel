@@ -52,6 +52,8 @@ class FatigueDamageCalculator:
             Damage results including total damage and life fraction
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
+        if not cycles_df.empty and cycles_df['range'].isna().any():
+            raise ValueError("A counted cycle is missing its stress range")
         
         # Apply mean stress correction if specified
         if mean_stress_correction:

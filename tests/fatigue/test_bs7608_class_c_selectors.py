@@ -18,27 +18,49 @@ def test_class_c_design_source():
 
 @pytest.mark.parametrize("selector", ["structural", "signal"])
 def test_class_c_design_life_and_inverse(selector):
-    record = get_library_curve("BS7608:C:air")
     curve = (
         get_bs_curve("C") if selector == "structural"
         else SNCurve("standard", standard="BS", **{"class": "C"})
     )
-    # The library switches at the stated (rounded) endurance stress.
-    switch = record.switch_stress
-    stresses = np.array([40.0, np.nextafter(switch, 0), switch, 120.0])
-    np.testing.assert_allclose(curve.get_allowable_cycles(stresses), record.cycles(stresses),
-                               rtol=1e-12)
-    np.testing.assert_allclose(curve.get_stress_range(record.cycles([40, 120])), [40, 120])
-    assert curve.get_allowable_cycles(120) == pytest.approx(record.cycles(120), rel=1e-12)
+    # Table 18: N = 10^13.6262 / S^3.5. Clause 16.4: continue from the
+    # 50 million cycle knee with N = 50e6 * (49.3735420411 / S)^5.5.
+    stresses = [40.0, 49.3735420411, 60.0, 120.0]
+    lives = [159169047.232, 50000000.0, 25273804.6094, 2233909.82821]
+    np.testing.assert_allclose(curve.get_allowable_cycles(stresses), lives, rtol=1e-10)
+    np.testing.assert_allclose(curve.get_stress_range(lives), stresses, rtol=1e-10)
+    assert curve.get_allowable_cycles(60) == pytest.approx(lives[2], rel=1e-10)
 
 
 def test_signal_damage_uses_design_curve_at_branch_switch():
-    record = get_library_curve("BS7608:C:air")
     curve = SNCurve("standard", standard="BS", **{"class": "C"})
-    stresses = [40.0, record.switch_stress, 120.0]
-    cycles = pd.DataFrame({"range": stresses, "count": 1.0})
+    cycles = pd.DataFrame({"range": [40.0, 60.0], "count": 1.0})
     damage = FatigueDamageCalculator().calculate_damage(cycles, curve.get_curve_parameters())
-    assert damage["total_damage"] == pytest.approx(sum(1 / record.cycles(stresses)), rel=1e-12)
+    # One cycle in each bin: 1/159169047.232 + 1/25273804.6094.
+    assert damage["total_damage"] == pytest.approx(4.58492872066e-8, rel=1e-10, abs=0)
+
+
+def test_counted_cycle_with_missing_range_rejected():
+    curve = SNCurve("standard", standard="BS", **{"class": "C"})
+    cycles = pd.DataFrame({"range": [np.nan], "count": [1.0]})
+    with pytest.raises(ValueError, match="stress range"):
+        FatigueDamageCalculator().calculate_damage(cycles, curve.get_curve_parameters())
+
+
+@pytest.mark.parametrize("entry", [
+    "{curve_id: missing}",
+    "{curve_id: 'BS7608:D:air'}",
+    "{curve_id: null, A: 1, m: 3, fatigue_limit: 63}",
+    "{A: invalid, m: 3, fatigue_limit: 63}",
+    "{}",
+])
+def test_invalid_yaml_class_c_entry_rejected(monkeypatch, tmp_path, entry):
+    data = tmp_path / "sn_curves.yaml"
+    data.write_text(f"standards:\n  BS:\n    curves:\n      C: {entry}\n")
+    monkeypatch.setattr(StandardSNCurves, "_find_sn_data_file", lambda: data)
+    monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
+    monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
+    with pytest.raises(ValueError, match="BS.*C"):
+        get_bs_curve("C")
 
 
 def test_legacy_yaml_cannot_restore_undated_class_c(monkeypatch, tmp_path):

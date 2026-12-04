@@ -214,13 +214,6 @@ class PowerLawSNCurve(SNCurveBase):
         return float(S[0]) if scalar_input else S
 
 
-class _BSClassCInAir(PowerLawSNCurve):
-    @property
-    def knee_stress(self) -> float:
-        """The BS library record switches at its stated endurance stress."""
-        return self.fatigue_limit
-
-
 class BilinearSNCurve(SNCurveBase):
     """
     Two-slope S-N curve for low and high cycle fatigue
@@ -492,6 +485,13 @@ class StandardSNCurves:
                 "StandardSNCurves.register_custom_curve(), and select it with "
                 "get_curve('CUSTOM', <name>)."
             )
+        bs_curves = standards.get("BS", {}).get("curves", {})
+        if "C" in bs_curves:
+            entry = bs_curves["C"]
+            if entry != {"curve_id": _bs_c.curve_id} and not _legacy_bs_class_c(entry):
+                raise ValueError(f"BS Class C requires curve_id {_bs_c.curve_id!r} "
+                                 "or the legacy numeric A, m and fatigue_limit fields")
+            bs_curves = {**bs_curves, "C": _BS_C_PARAMS.copy()}
         # User curves under their own names; a malformed entry raises.
         custom_block = standards.get("CUSTOM") or {}
         for curve_name, params in (custom_block.get("curves") or {}).items():
@@ -500,8 +500,7 @@ class StandardSNCurves:
             if 'API' in standards and 'curves' in standards['API']:
                 cls.API_CURVES = standards['API']['curves']
             if 'BS' in standards and 'curves' in standards['BS']:
-                # Older YAML files contain an undated numeric Class C entry.
-                cls.BS_CURVES = {**standards['BS']['curves'], 'C': cls.BS_CURVES['C']}
+                cls.BS_CURVES = bs_curves
             if 'AWS' in standards and 'curves' in standards['AWS']:
                 cls.AWS_CURVES = standards['AWS']['curves']
             if 'DNV' in standards and 'multislope' in standards['DNV']:
@@ -661,9 +660,7 @@ class StandardSNCurves:
 
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
-        curve_type = _BSClassCInAir if (standard, curve_class) == ("BS", "C") else PowerLawSNCurve
-
-        return curve_type(
+        return PowerLawSNCurve(
             name=name,
             A=params['A'],
             m=params['m'],
@@ -1111,11 +1108,23 @@ def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
 StandardSNCurves.DNV_CURVES = _dnv_curves_from_c203()
 
 _bs_c = get_library_curve("BS7608:C:air")
-StandardSNCurves.BS_CURVES["C"] = {
+_BS_C_PARAMS = {
     "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
     "A": 10**_bs_c.log_a1, "m": _bs_c.m1, "fatigue_limit": _bs_c.endurance_limit,
     "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2, "knee_cycles": _bs_c.n_transition,
 }
+StandardSNCurves.BS_CURVES["C"] = _BS_C_PARAMS.copy()
+
+
+def _legacy_bs_class_c(entry) -> bool:
+    if not isinstance(entry, dict) or entry.keys() != {"A", "m", "fatigue_limit"}:
+        return False
+    # PyYAML reads some scientific notation (e.g. 1.0e12) as a string.
+    try:
+        return all(type(v) in (int, float, str) and np.isfinite(float(v))
+                   for v in entry.values())
+    except (ValueError, OverflowError):
+        return False
 
 
 if __name__ == "__main__":
