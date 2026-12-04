@@ -129,13 +129,22 @@ class MooringLine(BaseModel):
     fairlead: MooringEndpoint = Field(..., description="Fairlead endpoint")
     line_end_position: list[float] | None = Field(
         default=None, min_length=3, max_length=3,
-        description="Initial global XYZ (m) of free End B when generating a pretension winch",
+        description="Initial global XYZ (m) of free End B; required when pretension is set",
     )
     pretension: float | None = Field(default=None, gt=0, description="Target pretension (kN)")
     lay_azimuth: float | None = Field(default=None, ge=0, lt=360, description="Lay azimuth (deg)")
     attachments: list[MooringAttachment] = Field(
         default_factory=list, description="Clump weights and buoys along the line"
     )
+
+    @model_validator(mode="after")
+    def validate_pretension_position(self) -> "MooringLine":
+        """Pretension winches require a global position for free End B."""
+        if self.pretension is not None and self.line_end_position is None:
+            raise ValueError(
+                f"Line '{self.name}': pretension requires global line_end_position"
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_endpoints(self) -> "MooringLine":

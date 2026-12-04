@@ -17,8 +17,17 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from digitalmodel.solvers.orcaflex.modular_generator import ModularModelGenerator
+from digitalmodel.solvers.orcaflex.modular_generator import (
+    ModelValidationError,
+    ModularModelGenerator,
+)
 from digitalmodel.solvers.orcaflex.modular_generator.schema import ProjectInputSpec
+from digitalmodel.solvers.orcaflex.modular_generator.schema.generic import (
+    GenericBuoy3D,
+    GenericBuoy6D,
+    GenericModel,
+    GenericVessel,
+)
 
 REPO = Path(__file__).resolve().parents[4]
 EXAMPLE = REPO / "docs/domains/orcaflex/examples/modular/typed/mooring_spread_catenary/spec.yml"
@@ -50,6 +59,19 @@ def test_host_merge_preserves_omitted_and_explicit_null_fields(example, tmp_path
     objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
     masses = {buoy["Name"]: buoy["Mass"] for buoy in objects["3DBuoys"]}
     assert masses == {"PropertyMass": 12, "ExplicitNull": None}
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+def test_invalid_in_place_host_position_raises_validation_error(
+    example, tmp_path, method
+):
+    spec = ProjectInputSpec(**example)
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.generic.vessels[0].initial_position[0] = "invalid"
+    output = tmp_path / "out"
+    with pytest.raises(ValidationError, match="initial_position"):
+        getattr(generator, method)(output)
+    assert not output.exists()
 
 
 @pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
@@ -183,6 +205,120 @@ def test_pretensioned_mooring_generates_with_buoy_host(
         == "buoyhost"
         for winch in objects["Winches"]
     )
+
+
+@pytest.mark.parametrize(
+    ("section", "collection"),
+    [("buoys_6d", "6DBuoys"), ("buoys_3d", "3DBuoys")],
+)
+def test_direct_mooring_declares_buoy_before_lines(
+    example, tmp_path, section, collection
+):
+    example["generic"] = {section: [{"name": "BuoyHost", "connection": "Free"}]}
+    for leg in example["mooring"]["lines"]:
+        leg.pop("pretension")
+        leg["fairlead"]["vessel"] = "BuoyHost"
+    includes = _generate(example, tmp_path / "out")
+    objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
+    assert list(objects).index(collection) < list(objects).index("Lines")
+    assert "Winches" not in objects
+    for line, leg in zip(objects["Lines"], example["mooring"]["lines"]):
+        assert line["EndBConnection"] == "BuoyHost"
+        assert [line["EndB" + axis] for axis in "XYZ"] == leg["fairlead"]["position"]
+
+
+def test_direct_mooring_missing_host_fails_post_validation(example, tmp_path):
+    del example["generic"]
+    for leg in example["mooring"]["lines"]:
+        leg.pop("pretension")
+    output = tmp_path / "out"
+    with pytest.raises(ModelValidationError) as error:
+        _generate(example, output)
+    findings = [finding for finding in error.value.findings if finding.level == "error"]
+    assert len(findings) == 4
+    assert all("End B" in finding.message and "FPSO" in finding.message for finding in findings)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize(
+    ("field", "section", "object_type"),
+    [
+        ("vessels", "Vessels", GenericVessel),
+        ("buoys_6d", "6DBuoys", GenericBuoy6D),
+        ("buoys_3d", "3DBuoys", GenericBuoy3D),
+    ],
+)
+def test_in_place_host_collection_additions_survive_from_spec(
+    example, tmp_path, field, section, object_type
+):
+    spec = ProjectInputSpec(**example)
+    spec.generic = GenericModel()
+    # Appending does not mark the collection as explicitly set in Pydantic.
+    getattr(spec.generic, field).append(object_type(name="FPSO", connection="Free"))
+    assert field not in spec.generic.model_fields_set
+    generator = ModularModelGenerator.from_spec(spec)
+    for run in ("first", "second"):
+        output = tmp_path / run
+        generator.generate(output)
+        objects = yaml.safe_load(
+            (output / "includes/20_generic_objects.yml").read_text(encoding="utf-8")
+        )
+        assert objects[section] == [{"Name": "FPSO", "Connection": "Free"}]
+        assert len(objects["Lines"]) == len(objects["Winches"]) == 4
+    assert field not in spec.generic.model_fields_set
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize(
+    ("field", "section", "object_type"),
+    [
+        ("vessels", "Vessels", GenericVessel),
+        ("buoys_6d", "6DBuoys", GenericBuoy6D),
+        ("buoys_3d", "3DBuoys", GenericBuoy3D),
+    ],
+)
+def test_in_place_host_properties_survive_from_spec(
+    example, tmp_path, method, field, section, object_type
+):
+    spec = ProjectInputSpec(**example)
+    spec.generic = GenericModel()
+    host = object_type(name="FPSO", connection="Free")
+    getattr(spec.generic, field).append(host)
+    generator = ModularModelGenerator.from_spec(spec)
+    for run, position in (("first", [1, 2, 3]), ("second", [4, 5, 6])):
+        host.properties["InitialPosition"] = position
+        original = spec.model_dump()
+        output = tmp_path / run
+        getattr(generator, method)(output)
+        objects = yaml.safe_load(
+            (output / "includes/20_generic_objects.yml").read_text(encoding="utf-8")
+        )
+        assert objects[section] == [
+            {"Name": "FPSO", "Connection": "Free", "InitialPosition": position}
+        ]
+        assert len(objects["Lines"]) == len(objects["Winches"]) == 4
+        assert spec.model_dump() == original
+        assert field not in spec.generic.model_fields_set
+        assert "properties" not in host.model_fields_set
+
+
+@pytest.mark.parametrize("position", ["omitted", None])
+def test_pretension_requires_line_end_position_at_input_boundary(example, position):
+    leg = example["mooring"]["lines"][0]
+    if position == "omitted":
+        leg.pop("line_end_position")
+    else:
+        leg["line_end_position"] = position
+    with pytest.raises(ValidationError, match="Leg1.*pretension.*line_end_position"):
+        ProjectInputSpec(**example)
+
+
+def test_direct_mooring_does_not_require_line_end_position(example):
+    for leg in example["mooring"]["lines"]:
+        leg.pop("pretension")
+        leg.pop("line_end_position")
+    spec = ProjectInputSpec(**example)
+    assert all(leg.line_end_position is None for leg in spec.mooring.lines)
 
 
 def test_example_anchor_radius_matches_hand_catenary(example):

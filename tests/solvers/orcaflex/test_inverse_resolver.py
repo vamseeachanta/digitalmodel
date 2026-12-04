@@ -210,7 +210,13 @@ def test_partial_spec_mooring_is_used_verbatim() -> None:
 
 
 def test_generates_orcaflex_model_yaml(tmp_path: Path) -> None:
-    spec, _ = resolve(Outcome.MOORING_STRENGTH)
+    # Typed moorings reference hosts; the caller supplies their definitions.
+    spec, _ = resolve(
+        Outcome.MOORING_STRENGTH,
+        MooringResolverInputs(
+            partial_spec={"generic": {"vessels": [{"name": "vessel_1"}]}}
+        ),
+    )
     out = tmp_path / "model"
     ModularModelGenerator.from_spec(spec).generate(out)
     assert (out / "master.yml").exists()

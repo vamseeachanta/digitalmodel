@@ -17,6 +17,7 @@ from ..yaml_utils import _represent_none
 
 from .input_manifest import write_input_manifest
 from .schema import ProjectInputSpec
+from .schema._overrides import _mark_edited_ancestors
 from .builders.base import BaseBuilder
 from .builders.context import BuilderContext
 from .builders.registry import BuilderRegistry
@@ -215,7 +216,11 @@ class ModularModelGenerator:
             )
         else:
             # Start each run from the supplied host, preserving explicit nulls.
-            existing = self._host_generic.model_dump(exclude_unset=True)
+            host = self._host_generic.model_copy(deep=True)
+            # Retain in-place edits without making unset defaults explicit.
+            # Dump to data so GenericModel revalidates edited host fields.
+            _mark_edited_ancestors(host)
+            existing = host.model_dump(exclude_unset=True)
             for key, value in merged.items():
                 if key in existing and isinstance(existing[key], list):
                     existing[key].extend(value)
