@@ -90,6 +90,9 @@ def screen_riser_cases(
     Returns:
         Per-case results sorted by max utilisation, descending (governing first).
     """
+    if not cases:
+        raise ValueError("At least one load case is required for screening")
+    geometry.validate_remaining_wall()
     if factors is None:
         factors = DesignFactors()
 
@@ -104,6 +107,10 @@ def screen_riser_cases(
         checks = {name: util for name, (util, _det) in raw.items()}
         details = {name: det for name, (_util, det) in raw.items()}
 
+        for name, util in checks.items():
+            # Positive infinity is the reported failure for an unbounded demand.
+            if math.isnan(util) or util == -math.inf:
+                raise ValueError(f"{case.name}: invalid {name} utilisation {util}")
         max_util = max(checks.values()) if checks else 0.0
         governing = max(checks, key=checks.get) if checks else None
         status = "PASS" if max_util <= 1.0 else "FAIL"
@@ -140,18 +147,8 @@ def run_riser_screening(cfg: dict) -> dict:
     g = rs["geometry"]
     m = rs["material"]
 
-    geometry = PipeGeometry(
-        outer_diameter=g["outer_diameter"],
-        wall_thickness=g["wall_thickness"],
-        corrosion_allowance=g.get("corrosion_allowance", 0.0),
-    )
-    material = PipeMaterial(
-        grade=m.get("grade", "unspecified"),
-        smys=m["smys"],
-        smts=m["smts"],
-        youngs_modulus=m.get("youngs_modulus", 207e9),
-        poissons_ratio=m.get("poissons_ratio", 0.3),
-    )
+    geometry = PipeGeometry(**g)
+    material = PipeMaterial.from_config(m)
     cases = [
         RiserLoadCase(
             name=c["name"],
@@ -292,6 +289,8 @@ def build_calc_note(
     label: str,
 ) -> str:
     """Build a Markdown calc note: per-case utilisation table + ranking."""
+    if not results:
+        raise ValueError("The screening note requires at least one case result")
     od_mm = geometry.outer_diameter * 1000
     wt_mm = geometry.wall_thickness * 1000
     ca_mm = geometry.corrosion_allowance * 1000
