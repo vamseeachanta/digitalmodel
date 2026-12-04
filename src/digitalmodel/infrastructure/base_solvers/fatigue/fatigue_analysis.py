@@ -1,3 +1,5 @@
+from math import log10
+
 # Third party imports
 import pandas as pd
 from assetutilities.common.yml_utilities import WorkingWithYAML
@@ -149,16 +151,38 @@ class FatigueAnalysis:
         Returns:
             float: Number of cycles to failure (N).
         """
-        if (
-            fatigue_curve.get("# of Slopes") == 2
-            and s < fatigue_curve["Transfer Stress 1 (Mpa)"]
-        ):
-            a = 10.0 ** fatigue_curve["Log a2~"]
-            m = fatigue_curve["m2"]
-        else:
+        stress = float(s)
+        branch = 1
+        knees = ("Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)", "CAFL (Mpa)")
+        slope_count = fatigue_curve.get("# of Slopes", 1)
+        for knee_column in knees:
+            if branch >= slope_count:
+                break
+            knee = float(fatigue_curve[knee_column])
+            if stress >= knee:
+                if branch > 1 and stress == knee:
+                    # Later branch coefficients are rounded in the catalog.
+                    return float(fatigue_curve[f"Transfer Cycles {branch}"])
+                break
+            branch += 1
+
+        if branch == 1:
             a = fatigue_curve["a1"]
             m = fatigue_curve["m1"]
-        return a * float(s) ** -abs(m)
+        else:
+            a = fatigue_curve[f"Log a{branch}~"]
+            m = fatigue_curve[f"m{branch}"]
+            # In the legacy export the 1 MPa checkpoint identifies linear
+            # intercepts under the "Log a" headers. Only m2 stores 10**slope.
+            if (
+                fatigue_curve.get("Low Stress Range(Mpa)") == 1
+                and fatigue_curve.get("N - Low Stress Range") == fatigue_curve["Log a2~"]
+            ):
+                if branch == 2:
+                    m = log10(m)
+            else:
+                a = 10.0 ** a
+        return a * stress ** -abs(m)
 
     def get_fatigue_curve(self, cfg):
         """Retrieve the specified fatigue curve from the fatigue data.

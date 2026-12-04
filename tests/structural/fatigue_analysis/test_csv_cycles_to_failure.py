@@ -1,25 +1,58 @@
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis import (
     FatigueAnalysis,
 )
 
 
+ROOT = Path(__file__).resolve().parents[3]
+WORKFLOW = ROOT / "examples/workflows/fatigue-analysis"
+CATALOG = ROOT / "docs/domains/legacy/sn_curves/Cal/fatigue_data.csv"
+
+
+def load_curve(solver, path, label="DnV 2005 C2 Seawater CP"):
+    cfg = solver.get_default_sn_cfg()
+    cfg["fatigue_data"]["io"] = str(path)
+    cfg["inputs"]["fatigue_curve"] = label
+    return solver.get_fatigue_curve(cfg)
+
+
+@pytest.mark.parametrize(
+    "path", [WORKFLOW / "fatigue_curves.csv", CATALOG], ids=["workflow", "catalog"]
+)
 @pytest.mark.parametrize(
     ("stress_mpa", "cycles"),
-    [(120.0, 460_740.162), (92.68298234, 1_000_000)],
+    [(120.0, 460_740.162), (92.68298234, 1_000_000), (80.0, 2_087_133.789)],
 )
-def test_c2_first_branch_at_and_above_knee(stress_mpa, cycles):
+def test_c2_cycles(path, stress_mpa, cycles):
     solver = FatigueAnalysis()
-    cfg = solver.get_default_sn_cfg()
-    cfg["fatigue_data"]["io"] = str(
-        Path(__file__).resolve().parents[3]
-        / "examples/workflows/fatigue-analysis/fatigue_curves.csv"
-    )
-    curve = solver.get_fatigue_curve(cfg)
+    curve = load_curve(solver, path)
+    assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
 
+
+def test_workflow_damage():
+    cfg = yaml.safe_load((WORKFLOW / "input.yml").read_text())
+    cfg["fatigue_data"]["io"] = str(ROOT / cfg["fatigue_data"]["io"])
+    damage = FatigueAnalysis().router(cfg)["fatigue_analysis"]["damage"]
+    expected = 500_000 / 460_740.162 + 2_000_000 / 2_087_133.789 + 5_000_000 / 37_062_751.274
+    assert damage == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("stress_mpa", "cycles"),
+    [
+        (120, 1.02e21 / 120**7),
+        (100, 10_000_000),
+        (80, 1e15 / 80**4),
+        (40, 3.08e18 / 40**6),
+    ],
+)
+def test_bp_four_slope_curve(stress_mpa, cycles):
+    solver = FatigueAnalysis()
+    curve = load_curve(solver, CATALOG, "BP 2008 B Seawater CP")
     assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
 
 
