@@ -451,3 +451,51 @@ def test_one_unit_excess_still_flagged_at_large_tension(line_stiffness):
     frame = pd.DataFrame([line(2000.0009, 0.0, 2000.0008, force_rounding_decimals=4)])
     summary = line_stiffness(frame)["summary"]
     assert pd.isna(summary["K_xx_total"])
+
+
+def assert_flagged_with_unknown_totals(result, row=0):
+    assert result["stiffness_df"].at[row, "inconsistent_force_projection"]
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
+
+
+@pytest.mark.parametrize("fz", [1.0001, -1.0001])
+def test_measured_vertical_component_above_tension_is_flagged(line_stiffness, fz):
+    # Review of e8b0401f (P2): K_zz_total was 100.020001 kN/m for a 100 kN/m line.
+    frame = pd.DataFrame([line(0.0, 0.0, 1.0, end_Gz_force=fz, force_rounding_decimals=4)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+def test_float32_measured_vertical_within_tension_passes(line_stiffness):
+    frame = pd.DataFrame([line(0.0, 0.0, 2000.0008, end_Gz_force=np.float32(2000.0008),
+                               force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert result["summary"]["K_zz_total"] == pytest.approx(100)
+    for term in ("xx", "yy", "xy", "xz", "yz"):
+        assert result["summary"][f"K_{term}_total"] == 0.0
+
+
+@pytest.mark.parametrize("tension", [0.0, np.nan, np.inf, -np.inf, -5.0])
+@pytest.mark.parametrize("fx", [0.0, 3.0])
+def test_nonpositive_or_nonfinite_tension_is_flagged(line_stiffness, tension, fx):
+    # Review of e8b0401f (P3): infinite T with finite Fx and omitted Fz added zero.
+    rows = [line(3.0, 0.0, 5.0, end_Gz_force=-4.0), line(fx, 0.0, tension)]
+    result = line_stiffness(pd.DataFrame(rows))
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert_flagged_with_unknown_totals(result, row=1)
+
+
+@pytest.mark.parametrize("vertical", [{}, {"end_Gz_force": 0.0}])
+def test_float32_one_unit_excess_beyond_storage_spacing_is_flagged(line_stiffness, vertical):
+    # Review of e8b0401f (P3): float32 2000.0010 is stored as 2000.0009765625;
+    # its half-spacing (2**-14) cannot bring it to the 2000.0008 kN tension.
+    frame = pd.DataFrame([line(np.float32(2000.0010), 0.0, 2000.0008,
+                               force_rounding_decimals=4, **vertical)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+def test_float32_measured_vertical_beyond_storage_spacing_is_flagged(line_stiffness):
+    frame = pd.DataFrame([line(0.0, 0.0, 2000.0008, end_Gz_force=np.float32(2000.0010),
+                               force_rounding_decimals=4)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))

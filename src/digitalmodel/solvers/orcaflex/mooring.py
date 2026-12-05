@@ -742,13 +742,13 @@ class Mooring:
 
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
         epsilon = np.finfo(float).eps
-        # Storage precision of each column before the float64 cast.
-        column_eps = {}
+        # Storage dtype of each column before the float64 cast.
+        column_dtype = {}
         for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
-            column_eps[column] = np.finfo(float).eps
+            column_dtype[column] = np.float64
             if pd.api.types.is_float_dtype(dtype):
-                column_eps[column] = float(np.finfo(dtype.type).eps)
-                epsilon = max(epsilon, column_eps[column])
+                column_dtype[column] = dtype.type
+                epsilon = max(epsilon, float(np.finfo(dtype.type).eps))
             if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
                 df[column] = df[column].astype(float)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
@@ -769,14 +769,25 @@ class Mooring:
         tension_max = df['T'] + half_unit + roundoff
         # Rounding to a common precision preserves |Fx| <= T and |Fy| <= T.
         scale = 10.0**decimals
-        # Remove each column's storage error (at most eps*|v|) in the direction
-        # that favours consistency, so float32 storage of a valid reading is
-        # not mistaken for a one-unit excess.
+        # Remove each column's storage error (at most half the gap to the
+        # adjacent value of its stored dtype) in the direction that favours
+        # consistency, so float32 storage of a valid reading is not mistaken
+        # for a one-unit excess.
+        def storage_error(column, values, toward):
+            stored = values.to_numpy(dtype=column_dtype[column], na_value=np.nan)
+            # An infinite value keeps no allowance.
+            stored = np.nan_to_num(stored, nan=np.nan, posinf=0.0, neginf=0.0)
+            gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
+            return pd.Series(gap / 2, index=values.index)
+
+        z = pd.to_numeric(df['Fz']).abs()
         component = np.maximum(
-            x * (1 - column_eps['Fx']), y * (1 - column_eps['Fy'])
+            np.maximum(x - storage_error('Fx', x, 0), y - storage_error('Fy', y, 0)),
+            (z - storage_error('Fz', z, 0)).fillna(0.0),
         )
         tension_stored = pd.to_numeric(df['T'])
-        rounded_tension = (tension_stored * (1 + column_eps['T']) * scale).round()
+        rounded_tension = ((tension_stored + storage_error('T', tension_stored, np.inf))
+                           * scale).round()
         component_exceeds_tension = (component * scale).round().gt(rounded_tension)
         exceeds_tension = horizontal_min.gt(tension_max)
         residual = df['T']**2 - horizontal_squared
@@ -792,6 +803,8 @@ class Mooring:
         inconsistent = (force_norm - df['T']).abs().gt(tolerance).where(
             df['Fz'].notna(), exceeds_tension
         ) | component_exceeds_tension
+        # A direction needs a positive, finite tension.
+        inconsistent |= ~(tension_stored.gt(0) & np.isfinite(tension_stored))
         residual = residual.mask(can_be_horizontal, 0.0).mask(inconsistent)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
