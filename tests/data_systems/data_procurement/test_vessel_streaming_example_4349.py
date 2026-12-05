@@ -2,7 +2,7 @@
 
 The example used a fixed 20 m draft for whatever type the live vessel mapped to. A drillship
 row lists drafts 10, 12 and 14 m; at 20 m its GM is -2.413 m, so the writer refused the roll
-placeholder (#4491). The draft is now the example's 20 m capped at the row's deepest design draft.
+placeholder (#4491). The draft is now the row's deepest design draft, max(drafts).
 """
 
 import importlib.util
@@ -79,10 +79,13 @@ def test_drill_type_vessel_gets_a_computed_roll_period(run_example):
     assert vessel["NaturalRollPeriod"] == pytest.approx(20.838380805365915, rel=1e-9)
 
 
-def test_vlcc_fallback_path_is_unchanged(run_example):
-    # Live API unavailable: the generic VLCC at 20 m, GM 2.999418 m, roll 25.5293 s (#4463).
+def test_vlcc_fallback_at_its_deepest_design_draft(run_example):
+    # Live API unavailable: the generic VLCC at max(drafts) = 22 m (hand check: Cb 0.817737,
+    # Cwp 0.877737, KB 11.501289, BM 15.582539, KG 24.4, GM 2.683827 m;
+    # roll 2 pi * 0.38 * 58 / sqrt(9.81 * 2.683827) = 26.9886 s; heave 2 pi sqrt(22 / 4.905) = 13.3067 s).
     summaries = run_example(None)
     vessel = summaries[-1]["Vessel"]
-    assert vessel["Draft"] == 20.0
-    assert vessel["GM"] == pytest.approx(2.9994175474760176, rel=1e-9)
-    assert vessel["NaturalRollPeriod"] == pytest.approx(25.52927554964293, rel=1e-9)
+    assert vessel["Draft"] == 22.0
+    assert vessel["GM"] == pytest.approx(2.683827478018692, rel=1e-9)
+    assert vessel["NaturalRollPeriod"] == pytest.approx(26.988556541119845, rel=1e-9)
+    assert vessel["NaturalHeavePeriod"] == pytest.approx(13.306740968701808, rel=1e-9)

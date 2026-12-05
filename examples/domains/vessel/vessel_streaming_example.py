@@ -261,10 +261,11 @@ def example_complete_workflow():
     except Exception as e:
         print(f"  Using generic {vessel_type} (API query failed: {e})")
 
-    # Operating draft: 20 m, capped at the generic row's deepest design draft. A drillship
-    # row lists 10-14 m and has negative GM at 20 m; VLCC, FPSO and Semi-sub stay at 20 m.
+    # Operating draft: the generic row's deepest design draft, max(drafts), the same basis
+    # as operating_draft in the vessel client. A fixed 20 m put a drillship (drafts 10-14 m)
+    # at negative GM; max(drafts) keeps GM positive on every row.
     vessel_particulars = rao_client.get_vessel_particulars(vessel_type)
-    draft = min(20.0, max(vessel_particulars['drafts']))
+    draft = max(vessel_particulars['drafts'])
 
     if vessel is None:
         # Use generic vessel
