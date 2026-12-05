@@ -34,13 +34,21 @@ def solve_catenary(x1, y1, x2, y2, *, sag=None):
     def span_error(a):
         return distances(a).sum() - span if a > 0 else -span
 
-    upper = span
+    upper = float(span)
     while span_error(upper) < 0:
         upper *= 2
     a = brentq(span_error, 0, upper, xtol=np.finfo(float).tiny)
     x0 = x1 + distances(a)[0]
-    if not np.allclose(catenary([x1, x2], a, x0, 0), rises):
+    if not np.allclose(catenary([x1, x2], a, x0, 0), rises, rtol=1e-8, atol=0):
         raise ValueError("Solved catenary misses a support")
+    # Scale endpoint tolerance to the geometry, rather than the elevation datum.
+    tolerance = 1e-8 * max(span, float(rises.max()))
+    endpoints = catenary([x1, x2], a, x0, vertex_y)
+    achieved_sag = lower_y - catenary(x0, a, x0, vertex_y)
+    if (not np.all(np.isfinite(endpoints))
+            or np.any(np.abs(endpoints - [y1, y2]) > tolerance)
+            or not np.isclose(achieved_sag, sag, rtol=1e-8, atol=0)):
+        raise ValueError("Requested supports and sag are not representable")
     return a, x0, vertex_y
 
 

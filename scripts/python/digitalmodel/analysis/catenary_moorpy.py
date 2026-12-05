@@ -1,4 +1,4 @@
-## NOT WORKING: unvalidated MoorPy example
+## Unvalidated MoorPy example
 
 class CatenaryCalculator:
     def __init__(self, end1, end2, length, weight_per_unit_length, bending_stiffness, *, axial_rigidity):
@@ -23,11 +23,14 @@ class CatenaryCalculator:
     def calculate(self):
         """
         Calculate the tensions and other properties using the MoorPy catenary function.
+
+        CB=0 places end 1 on the seabed; end 2 must be at or above that elevation.
         
         Returns:
-        - result: dict -> Contains tensions, stiffness matrices, and other properties.
+        - result: tuple -> End forces and a dictionary of stiffness and other properties.
         """
-        from moorpy.helpers import CatenaryError, dsolve2
+        from moorpy.Catenary import catenary
+        from moorpy.helpers import CatenaryError
 
         # Calculate horizontal and vertical distances
         XF = self.x2 - self.x1
@@ -35,7 +38,7 @@ class CatenaryCalculator:
         
         try:
             # Call the MoorPy catenary function
-            result = dsolve2.catenary(
+            result = catenary(
                 XF=XF,
                 ZF=ZF,
                 L=self.length,
@@ -57,11 +60,14 @@ class CatenaryCalculator:
 
 if __name__ == "__main__":
     end1 = (0, 0)
-    end2 = (100, -50)
+    # Constructed geometry: end 1 at the seabed, end 2 above it (z positive up).
+    end2 = (100, 50)
     length = 120
     weight_per_unit_length = 10
-    bending_stiffness = 1e6
-    axial_rigidity = 2e8  # N, example input
+    # Input basis: #4278 item 50, E = 200 GPa, A = 0.001 m^2, I = 5e-6 m^4.
+    # MoorPy uses EA; EI is retained separately and is not used by this solver.
+    bending_stiffness = 1e6  # EI [N*m^2]
+    axial_rigidity = 2e8  # EA [N]
 
     catenary = CatenaryCalculator(
         end1, end2, length, weight_per_unit_length, bending_stiffness,
