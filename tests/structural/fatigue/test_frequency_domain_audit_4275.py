@@ -10,6 +10,7 @@ from digitalmodel.structural.fatigue.frequency_domain import (
     DirlikMethod,
     NarrowBandMethod,
     SingleMomentMethod,
+    SpectralMoments,
     TovoBenasciuttiMethod,
     _equivalent_range,
     compare_frequency_methods,
@@ -75,6 +76,42 @@ def test_dirlik_fatigue_limit_tail(rectangle):
     expected = PEAK_RATE * quad(damage, 3, math.inf)[0]
     result = DirlikMethod().calculate_damage_rate(*rectangle, power_law(fatigue_limit=3))
     assert result.damage_rate == pytest.approx(expected, rel=1e-7)
+
+
+def test_dirlik_roundoff_weight_above_fatigue_limit():
+    hz = np.array([0, 1, 2]) / (2 * math.pi)
+    psd = 2 * math.pi * np.array([48, 1, 0])
+    # A negative damage rate can also warn during equivalent-range inversion.
+    with np.errstate(invalid="ignore"):
+        result = DirlikMethod().calculate_damage_rate(hz, psd, power_law(fatigue_limit=20))
+    assert result.damage_rate > 0
+    # The surviving Rayleigh tail gives 8**1.5 * Gamma(5/2, 50) / (2*pi).
+    assert result.damage_rate == pytest.approx(2.530162967249509e-19, rel=1e-10, abs=0)
+    assert math.isfinite(result.fatigue_life)
+    assert result.parameters["D3"] == 0
+    assert result.parameters["D2"] == 1
+
+
+def test_dirlik_preserves_signed_weight_outside_roundoff(monkeypatch):
+    # The two-sided numerical fixture (-1, 0, 1 rad/s) gives m0=4, m1=0, m2=m4=1.
+    # Negative frequencies are rejected at input, and on one-sided grids D1 is
+    # non-negative to roundoff, so the same moments are supplied directly:
+    # lambda1 = 0, lambda2 = sqrt(m2/m0) = 0.5, alpha = m2/sqrt(m0*m4) = 0.5, q = 0.
+    hz = np.array([-1, 0, 1]) / (2 * math.pi)
+    psd = 2 * math.pi * np.array([1, 3, 1])
+    curve = PowerLawSNCurve("synthetic", A=1, m=1, cutoff_cycles=math.inf)
+    with pytest.raises(ValueError, match="frequency"):
+        DirlikMethod().calculate_damage_rate(hz, psd, curve)
+    moments = SpectralMoments(m0=4.0, m1=0.0, m2=1.0, m4=1.0, lambda1=0.0,
+                              lambda2=0.5, nu=0.5, alpha=0.5, q=0.0)
+    monkeypatch.setattr(DirlikMethod, "_calculate_spectral_moments",
+                        lambda self, frequency, psd: moments)
+    result = DirlikMethod().calculate_damage_rate(np.array([0.0, 1.0]), np.ones(2), curve)
+    # The existing signed-weight behavior skips negative D1 and integrates D3.
+    assert result.parameters["D1"] == pytest.approx(-0.4)
+    assert result.parameters["D3"] == pytest.approx(-289 / 1800)
+    assert sum(result.parameters[k] for k in ("D1", "D2", "D3")) == pytest.approx(1)
+    assert result.damage_rate == pytest.approx(0.27128075067297414, rel=1e-12)
 
 
 def test_narrow_band_rayleigh_damage(rectangle):
@@ -388,3 +425,14 @@ def test_spectral_moments_zero_psd_retains_logged_disposition(caplog):
     assert moments.m0 == 1e-10
     assert "Zero or negative variance in PSD" in caplog.text
     assert NarrowBandMethod()._calculate_zero_crossing_rate(moments) == 0
+def test_bilinear_nominal_knee_accepts_fatigue_limit():
+    curve = BilinearSNCurve("synthetic", A1=1e12, m1=3, A2=1e16, m2=5,
+                            transition_cycles=1e6, fatigue_limit=100)
+    assert math.isinf(curve.get_allowable_cycles(100))
+    assert curve.get_allowable_cycles(125) == pytest.approx(512000, rel=1e-12)
+
+
+def test_bilinear_nominal_knee_rejects_higher_fatigue_limit():
+    with pytest.raises(ValueError, match="fatigue_limit.*transition_stress"):
+        BilinearSNCurve("synthetic", A1=1e12, m1=3, A2=1e16, m2=5,
+                        transition_cycles=1e6, fatigue_limit=101)
