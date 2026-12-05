@@ -10,7 +10,7 @@ import pandas as pd
 import numpy as np
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, replace
 import logging
 from datetime import datetime
 
@@ -189,14 +189,7 @@ class IntegratedFatigueProcessor:
         self.stress_converter = TensionToStressConverter("input/tension_range_to_stress_range_function.csv")
         
         # Initialize fatigue calculator with ABS E in Air curve
-        self.sn_curve = SNCurveParameters(
-            name="ABS E in Air",
-            log_a1=12.018,
-            m1=3.0,
-            log_a2=11.170,
-            m2=5.0,
-            threshold=1e6
-        )
+        self.sn_curve = replace(FatigueDamageCalculator.CURVES['ABS_E_AIR'])
         self.fatigue_calculator = FatigueDamageCalculator(
             sn_curve=self.sn_curve,
             scf=1.0,

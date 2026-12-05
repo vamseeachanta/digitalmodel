@@ -31,6 +31,11 @@ from datetime import datetime
 import yaml
 import json
 
+from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
+    FatigueDamageCalculator as CurveCalculator,
+    _segment_threshold,
+)
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
@@ -63,14 +68,15 @@ class SNCurve:
             Dictionary of S-N curve parameters
         """
         # Standard S-N curve parameters
+        abs_e = CurveCalculator.CURVES["ABS_E_AIR"]
         sn_curves = {
             "ABS_E_in_air": {
-                "log_a1": 12.018,
-                "m1": 3.0,
-                "log_a2": 16.000,
-                "m2": 5.0,
-                "threshold_cycles": 1e6,
-                "endurance_limit": 52.0,  # MPa
+                "log_a1": abs_e.log_a1,
+                "m1": abs_e.m1,
+                "log_a2": abs_e.log_a2,
+                "m2": abs_e.m2,
+                "threshold_cycles": abs_e.threshold,
+                "endurance_limit": 0.0,  # Table 1 continues below the knee with slope 5.
                 "description": "ABS E curve in air"
             },
             "DNV_C_in_air": {
@@ -135,7 +141,11 @@ class SNCurve:
             return float('inf')
         
         # Calculate threshold stress
-        N_threshold = self.parameters['threshold_cycles']
+        N_threshold = _segment_threshold(
+            self.parameters['log_a1'], self.parameters['m1'],
+            self.parameters.get('log_a2'), self.parameters.get('m2'),
+            self.parameters['threshold_cycles'],
+        )
         S_threshold = 10 ** ((self.parameters['log_a1'] - np.log10(N_threshold)) / self.parameters['m1'])
         
         # Bi-linear S-N curve
