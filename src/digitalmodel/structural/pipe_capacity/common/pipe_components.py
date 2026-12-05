@@ -10,6 +10,21 @@ from digitalmodel.structural.pipe_capacity.custom.PipeSizing import PipeSizing
 # Reader imports
 
 
+def _apply_grade_properties(pipe_material, grade_properties, synthesized):
+    """Merge grade-table properties into a pipe's material block.
+
+    A grade found in the material table overrides the pipe block, as before.
+    A grade absent from the table receives placeholder properties; those only
+    fill keys the pipe block does not already define, so explicitly supplied
+    strengths are not replaced by an unrelated default grade (#4277 item 25).
+    """
+    if not synthesized:
+        pipe_material.update(grade_properties)
+        return
+    for key, value in grade_properties.items():
+        pipe_material.setdefault(key, value)
+
+
 class PipeComponents:
     def __init__(self):
         pass
@@ -67,7 +82,10 @@ class PipeComponents:
             if "Grades" not in cfg["Material"][material]:
                 cfg["Material"][material]["Grades"] = {}
                 
-            if material_grade not in cfg["Material"][material]["Grades"]:
+            grade_synthesized = (
+                material_grade not in cfg["Material"][material]["Grades"]
+            )
+            if grade_synthesized:
                 cfg["Material"][material]["Grades"][material_grade] = {
                     "YieldStrength": 35000,  # psi default for ASTM A106 Grade C
                     "TensileStrength": 70000,
@@ -78,8 +96,10 @@ class PipeComponents:
                 }
             
             cfg[pipe_flag]["Material"].update(cfg["Material"][material])
-            cfg[pipe_flag]["Material"].update(
-                cfg["Material"][material]["Grades"][material_grade]
+            _apply_grade_properties(
+                cfg[pipe_flag]["Material"],
+                cfg["Material"][material]["Grades"][material_grade],
+                grade_synthesized,
             )
             
             # Add default Manufacturing section if not present
@@ -112,7 +132,10 @@ class PipeComponents:
             if "Grades" not in cfg["Material"][material]:
                 cfg["Material"][material]["Grades"] = {}
                 
-            if material_grade not in cfg["Material"][material]["Grades"]:
+            grade_synthesized = (
+                material_grade not in cfg["Material"][material]["Grades"]
+            )
+            if grade_synthesized:
                 cfg["Material"][material]["Grades"][material_grade] = {
                     "YieldStrength": 35000,  # psi default for ASTM A106 Grade C
                     "TensileStrength": 70000,
@@ -123,8 +146,10 @@ class PipeComponents:
                 }
             
             cfg[pipe_flag]["Material"].update(cfg["Material"][material])
-            cfg[pipe_flag]["Material"].update(
-                cfg["Material"][material]["Grades"][material_grade]
+            _apply_grade_properties(
+                cfg[pipe_flag]["Material"],
+                cfg["Material"][material]["Grades"][material_grade],
+                grade_synthesized,
             )
             
             # Add default Manufacturing section if not present

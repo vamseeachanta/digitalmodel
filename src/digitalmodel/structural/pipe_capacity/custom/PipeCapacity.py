@@ -242,6 +242,20 @@ class DNVWallThickness:
         D = self._get_nominal_od()
         t_min = max(1e-6, 0.001 * D)
         t_max = 0.45 * D
+        # The bisection returns t_max, so t_max must itself satisfy the
+        # forward check (#4277 item 5).
+        pc_upper = self._collapse_pressure(t_max)
+        if pc_upper is None:
+            raise ValueError(
+                "Collapse sizing requires a positive elastic modulus and yield "
+                "strength; the collapse pressure cannot be evaluated"
+            )
+        if pc_upper < target:
+            raise ValueError(
+                f"No wall up to 0.45*D = {t_max:g} meets the factored collapse "
+                f"demand {target:g}; characteristic collapse pressure there is "
+                f"{pc_upper:g}"
+            )
         for _ in range(60):
             t_mid = 0.5 * (t_min + t_max)
             pc = self._collapse_pressure(t_mid)
@@ -578,9 +592,11 @@ class PipeCapacity:
     def evaluate_burst_pressure_API_RP_1111(
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
+        # The branch follows the D/t of the wall being assessed (#4277 item 31).
         d_over_t = (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / self.cfg[pipe_flag]["Geometry"]["Design_WT"]
+            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] / thickness
+            if thickness > 0
+            else math.inf
         )
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag

@@ -248,8 +248,19 @@ class TestReportEditionDisplay:
             edition=2015,
         )
 
-        assert "4th Edition" in html
+        # Issuer catalogue: API RP 1111, 5th Ed, Sept 2015 (#4277 item 9).
+        assert "5th Edition" in html
+        assert "4th Edition" not in html
         assert "2015" in html
+
+    def test_api_rp_1111_2015_strategy_reports_fifth_edition(self):
+        from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import (
+            ApiRp1111Strategy,
+        )
+
+        info = ApiRp1111Strategy(edition=2015).edition_info
+        assert info.edition_label == "5th Edition"
+        assert info.edition_year == 2015
 
     def test_mt_report_without_edition_still_works(self):
         from digitalmodel.structural.analysis.wall_thickness_mt_report import (
