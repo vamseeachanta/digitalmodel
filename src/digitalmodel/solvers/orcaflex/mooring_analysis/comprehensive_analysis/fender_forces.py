@@ -27,6 +27,11 @@ class FenderForcesAnalyzer:
         """
         self.warning_utilization = non_negative("warning_utilization", warning_utilization)
         self.critical_utilization = non_negative("critical_utilization", critical_utilization)
+        if not self.warning_utilization < self.critical_utilization:
+            raise ValueError(
+                f"warning_utilization {self.warning_utilization} must be below "
+                f"critical_utilization {self.critical_utilization}"
+            )
     
     def parse_fender_csv(self, file: Path) -> FenderForceData:
         """Parse fender forces CSV file.

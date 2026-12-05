@@ -159,3 +159,19 @@ def test_quantity_scales_before_float_conversion():
 ])
 def test_numpy_magnitudes_convert_in_float64(value, unit, expected):
     assert quantity("length", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# Pint's unit parser drops a comment and some trailing tokens, so "m# / s"
+# parses as metre alone. The whole declared unit must parse (#4394 P2).
+@pytest.mark.parametrize("unit", ["m# / s", "m # / s", "m / s # x", "m / s,", "m\\ s", "m 's'"])
+def test_unit_must_parse_whole(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (1, "m / s", 1.0), (Q_(1, "km/h"), "m / s", 1 / 3.6), (Q_(2, "kN*m"), "N * m", 2000.0),
+    (Q_(1, "1/cm**2"), "m**-2", 1e4), (Q_(1, "m^2"), "(m*m)", 1.0), (Q_(1, "Hz"), "1/s", 1.0),
+])
+def test_whole_unit_expressions_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)

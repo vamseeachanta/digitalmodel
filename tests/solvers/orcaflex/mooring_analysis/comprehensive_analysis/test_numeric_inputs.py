@@ -21,6 +21,18 @@ def test_constructor_rejects_invalid_threshold(analyzer, name, value, error):
         analyzer(**{name: value})
 
 
+@pytest.mark.parametrize(("warning", "critical"), [(0.95, 0.95), (0.96, 0.95), (1.2, 0.0)])
+def test_fender_warning_must_be_below_critical(warning, critical):
+    # Each threshold alone is a valid non-negative utilization (#4394 P2).
+    with pytest.raises(ValueError, match="warning_utilization .* below critical_utilization"):
+        FenderForcesAnalyzer(warning_utilization=warning, critical_utilization=critical)
+
+
+def test_fender_ordered_thresholds_are_kept():
+    analyzer = FenderForcesAnalyzer(warning_utilization=0.0, critical_utilization=1e-9)
+    assert (analyzer.warning_utilization, analyzer.critical_utilization) == (0.0, 1e-9)
+
+
 def test_pretension_keeps_convergence_decision(tmp_path, sample_pretension_dataframe):
     path = tmp_path / "pretension.csv"
     sample_pretension_dataframe.to_csv(path, index=False)

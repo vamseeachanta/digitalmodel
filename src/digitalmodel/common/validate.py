@@ -78,6 +78,34 @@ def in_range(
     return number
 
 
+_UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
+_UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
+
+
+def _whole_unit_expression(unit: str) -> bool:
+    """True when every token of ``unit`` is a name, number or unit operator.
+
+    Pint tokenizes a unit string with Python's tokenizer and discards a comment
+    and some stray tokens, so a partial parse is not reported. A string with a
+    comment, string literal, separator or other token fails here instead.
+    """
+    import io
+    import tokenize
+
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(unit).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return False
+    for token in tokens:
+        kind = tokenize.tok_name[token.type]
+        if kind in ("NAME", "NUMBER") or kind in _UNIT_LAYOUT_TOKENS:
+            continue
+        if kind == "OP" and token.string in _UNIT_OPERATORS:
+            continue
+        return False
+    return True
+
+
 def quantity(name: str, value: object, unit: str) -> float:
     """Return a finite magnitude in the named unit from the shared Pint registry.
 
@@ -93,6 +121,9 @@ def quantity(name: str, value: object, unit: str) -> float:
         raise TypeError(f"{name} unit must be a string, got {_describe(unit)}")
     if not unit.strip():
         raise ValueError(f"{name} requires an explicit unit, got {unit!r}")
+    if not _whole_unit_expression(unit):
+        # Pint's parser drops comments and some trailing tokens: "m# / s" is metre.
+        raise ValueError(f"{name} requires a whole unit expression, got {unit!r}")
     try:
         target = ureg.Unit(unit)
     except Exception as exc:
