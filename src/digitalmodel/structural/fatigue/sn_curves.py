@@ -918,7 +918,7 @@ class ThicknessCorrection:
                 knee_cycles=base_curve.knee_cycles,
             )
 
-        return PowerLawSNCurve(
+        corrected_curve = PowerLawSNCurve(
             name=corrected_name,
             A=corrected_A,
             m=base_curve.m,
@@ -927,6 +927,8 @@ class ThicknessCorrection:
             material=base_curve.material,
             **second,
         )
+        corrected_curve.citations = base_curve.citations
+        return corrected_curve
 
 
 class SNDataFitting:

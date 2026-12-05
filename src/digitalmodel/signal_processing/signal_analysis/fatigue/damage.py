@@ -4,6 +4,8 @@ Fatigue damage calculation module
 Implements various fatigue damage accumulation methods and S-N curve models.
 """
 
+from datetime import date, timedelta
+
 import numpy as np
 import pandas as pd
 from typing import Union, Dict, Optional, Tuple
@@ -55,11 +57,21 @@ class FatigueDamageCalculator:
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
         if not cycles_df.empty:
-            missing_range = cycles_df['range'].isna().any()
+            original_ranges = cycles_df['range']
+            if (
+                pd.api.types.is_datetime64_any_dtype(original_ranges.dtype)
+                or pd.api.types.is_timedelta64_dtype(original_ranges.dtype)
+                or any(isinstance(value, (date, timedelta, np.datetime64, np.timedelta64))
+                       for value in original_ranges)
+            ):
+                raise ValueError("A counted cycle has a datetime or timedelta stress range")
+            missing_range = original_ranges.isna().any()
             ranges = pd.to_numeric(cycles_df['range'], errors='coerce')
             if missing_range or ranges.isna().any():
                 raise ValueError("A counted cycle has a missing or invalid stress range")
             cycles_df = cycles_df.assign(range=ranges)
+        if sn_curve.get('curve_id') == 'BS7608:C:air' and sn_curve.get('type') != 'bilinear':
+            raise ValueError("BS7608:C:air requires a bilinear curve type")
         if sn_curve.get('type') == 'bilinear':
             sn_curve = resolve_bilinear_parameters(sn_curve)
         
