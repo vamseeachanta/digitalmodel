@@ -81,14 +81,40 @@ def test_item20_unresolved_giganewton_load(three_lines):
         )
 
 
-def test_item21_example_requires_chain_record(tmp_path):
-    example = Path(__file__).resolve().parents[3] / "examples/workflows/fpso-mooring-full/input.yml"
-    cfg = yaml.safe_load(example.read_text())
+EXAMPLE = Path(__file__).resolve().parents[3] / "examples/workflows/fpso-mooring-full/input.yml"
+
+
+def _example_cfg(tmp_path):
+    cfg = yaml.safe_load(EXAMPLE.read_text())
     summary, tensions = tmp_path / "summary.json", tmp_path / "tensions.csv"
     cfg["output"] = {"summary_json": str(summary), "line_tensions_csv": str(tensions)}
+    return cfg, summary, tensions
+
+
+def test_item21_example_requires_chain_record(tmp_path):
+    # Without an explicit screening basis the lookup needs a database record.
+    cfg, summary, tensions = _example_cfg(tmp_path)
+    cfg["mooring"].pop("chain_source", None)
     with pytest.raises(ValueError, match="Chain database is empty"):
         FPSOMooringFullWorkflow().router(cfg)
     assert not summary.exists() and not tensions.exists()
+
+
+def test_item21_example_empirical_screening_is_reported(tmp_path):
+    # Desk ruling: the shipped example names its empirical screening basis.
+    cfg, summary, tensions = _example_cfg(tmp_path)
+    assert cfg["mooring"]["chain_source"] == "empirical_screening"
+    result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
+    assert result["chain_source"] == "empirical screening, certification not specified"
+    assert result["chain"]["certification"] == "not specified"
+    assert summary.exists() and tensions.exists()
+
+
+def test_item21_unknown_chain_source_rejected(tmp_path):
+    cfg, _, _ = _example_cfg(tmp_path)
+    cfg["mooring"]["chain_source"] = "catalogue"
+    with pytest.raises(ValueError, match="chain_source"):
+        FPSOMooringFullWorkflow().router(cfg)
 
 
 def test_item21_formula_chain_has_no_claim_of_certification():

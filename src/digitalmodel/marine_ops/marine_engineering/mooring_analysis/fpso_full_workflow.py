@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from io import StringIO
 from typing import Any
 import numpy as np
@@ -20,7 +20,12 @@ from digitalmodel.marine_ops.marine_engineering.mooring_analysis import (
     CatenaryInput,
     CatenarySolver,
 )
-from .component_database import ChainProperties, ComponentDatabase
+from .component_database import (
+    ChainGrade,
+    ChainProperties,
+    ComponentDatabase,
+    LinkType,
+)
 from .fpso_full_catenary import baseline_bounds
 from .fpso_full_output import (
     configured_result_folder,
@@ -166,11 +171,33 @@ class FPSOMooringFullWorkflow:
             "coefficients": asdict(steady.coefficients),
         }
 
+    EMPIRICAL_SCREENING = "empirical screening, certification not specified"
+
     def _chain_properties(self, mooring: dict) -> ChainProperties:
         diameter = float(mooring["chain_diameter"])
         grade = str(mooring.get("chain_grade", "R4"))
         link_type = str(mooring.get("chain_link_type", "Studless"))
-        return ComponentDatabase().get_chain(diameter, grade, link_type)
+        source = mooring.get("chain_source")
+        if source is None:
+            return ComponentDatabase().get_chain(diameter, grade, link_type)
+        if source != "empirical_screening":
+            raise ValueError(
+                f"Unknown chain_source {source!r}; omit it for a database record "
+                "or set 'empirical_screening'"
+            )
+        # #4278 item 21: the formula chain only when the input names this basis.
+        if link_type.lower() == "studless":
+            link = LinkType.STUDLESS
+        elif link_type.lower() in ("stud", "stud link", "studlink", "stud_link"):
+            link = LinkType.STUD_LINK
+        else:
+            raise ValueError(f"Unknown chain_link_type {link_type!r}")
+        try:
+            chain_grade = ChainGrade[grade.upper()]
+        except KeyError as exc:
+            raise ValueError(f"Unknown chain_grade {grade!r}") from exc
+        chain = ChainProperties.from_excel_formula(diameter, chain_grade, link)
+        return replace(chain, certification="not specified", notes=self.EMPIRICAL_SCREENING)
 
     def _line_model(self, vessel: dict, mooring: dict, chain: ChainProperties) -> dict:
         water_depth = float(mooring["water_depth"])
@@ -374,6 +401,11 @@ class FPSOMooringFullWorkflow:
             "static_equilibrium": equilibrium,
             "line_tensions": line_tensions,
             "chain": asdict(chain),
+            "chain_source": (
+                self.EMPIRICAL_SCREENING
+                if cfg["mooring"].get("chain_source") == "empirical_screening"
+                else "component database"
+            ),
             "summary": {
                 "n_lines": len(line_tensions),
                 "pretension_N": float(cfg["mooring"]["pretension"]),

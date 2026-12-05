@@ -191,7 +191,10 @@ def test_item63_baseline_span_uses_component_weight(monkeypatch):
 
     def fake_solve(solver, length, span, depth, weight, ch):
         seen.append(weight)
-        return {"horizontal_tension_N": 0.0}
+        # Desk ruling (#4278 item 18): the tension rises through the 1 MN target
+        # inside the (1, 2) m bracket, so the sizing meets it (a constant 0 N
+        # never does and is now rejected).
+        return {"horizontal_tension_N": 2.0e6 * (span - 1.0)}
 
     monkeypatch.setattr(wf, "_solve_line", fake_solve)
     wf._baseline_span(chain, 100.0, 500.0, 1.0e6)
