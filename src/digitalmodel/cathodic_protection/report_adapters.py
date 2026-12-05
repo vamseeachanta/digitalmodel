@@ -2150,7 +2150,11 @@ def build_assessment_spec(
             life_blocks.append(
                 FigureBlock(
                     title="Remaining anode mass vs years in service",
-                    caption=f"Usable mass exhausted at {depletion.end_of_life_year:g} years.",
+                    caption=(
+                        "Usable mass has no finite exhaustion time."
+                        if depletion.end_of_life_year == math.inf
+                        else f"Usable mass exhausted at {depletion.end_of_life_year:g} years."
+                    ),
                     figure_id=FIG_REMAINING_MASS,
                     plotly=figure_from_columns(
                         "line",

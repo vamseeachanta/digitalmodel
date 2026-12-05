@@ -1,5 +1,8 @@
 """Input-domain and numerical compatibility checks for depletion profiles."""
 
+from decimal import localcontext
+from math import inf, nextafter
+
 import numpy as np
 import pytest
 
@@ -76,13 +79,72 @@ def test_ten_year_profile_matches_independent_charge_budget():
     assert profile.end_of_life_year == round(900.0 / consumed_per_year, 2)
 
 
-def test_zero_current_preserves_mass_and_projection_end_of_life():
+def test_zero_current_preserves_mass_without_a_finite_end_of_life():
     profile = depletion.generate_depletion_profile(**{**VALID_INPUTS, "mean_current_A": 0.0})
     assert profile.years == list(range(11))
     assert profile.remaining_mass_kg == [1000.0] * 11
     assert profile.usable_mass_kg == [900.0] * 11
     assert profile.depletion_percentage == [0.0] * 11
-    assert profile.end_of_life_year == 10.0
+    assert profile.end_of_life_year == float("inf")
+    assert depletion.DepletionProfile.model_validate_json(profile.model_dump_json()) == profile
+
+
+@pytest.mark.parametrize(
+    ("current_mass", "exhausted", "life"),
+    [(21.0, False, float("inf")), (20.0, True, 0.0), (19.0, True, 0.0)],
+)
+def test_zero_current_remaining_life_follows_measured_reserve(current_mass, exhausted, life):
+    status = depletion.AnodeStatus(
+        anode_id="test", original_mass_kg=100, current_mass_kg=current_mass,
+        elapsed_years=1, mean_current_A=0, utilization_factor=0.8,
+    )
+    result = depletion.calculate_remaining_life(status)
+    assert result.is_depleted is exhausted
+    assert result.remaining_life_years == life
+
+
+@pytest.mark.parametrize(
+    ("measured_mass", "exhausted"),
+    [(2.4, True), (nextafter(2.4, inf), False)],
+)
+def test_decimal_reserve_controls_zero_current_inspection(measured_mass, exhausted):
+    status = depletion.AnodeStatus(
+        anode_id="test", original_mass_kg=12, current_mass_kg=measured_mass,
+        elapsed_years=1, mean_current_A=0, utilization_factor=0.8,
+    )
+    result = depletion.calculate_remaining_life(status)
+    inspection = depletion.recommend_inspection_interval(result, 10, 1)
+    assert result.is_depleted is exhausted
+    assert result.remaining_life_years == (0.0 if exhausted else inf)
+    assert inspection.next_inspection_years == (0.0 if exhausted else 1.0)
+
+
+def test_profile_grid_is_independent_of_decimal_precision():
+    with localcontext() as context:
+        context.prec = 2
+        profile = depletion.generate_depletion_profile(
+            **{**VALID_INPUTS, "design_life_years": 1.02, "time_step_years": 0.01}
+        )
+    assert profile.years == [tick / 100 for tick in range(103)]
+
+
+@pytest.mark.parametrize(
+    ("duration", "step", "years"),
+    [
+        (1.6, 1.0, [0.0, 1.0, 1.6]),
+        (1.234, 1.0, [0.0, 1.0, 1.234]),
+        (0.01, 0.004, [0.0, 0.004, 0.008, 0.01]),
+        (0.9, 0.3, [0.0, 0.3, 0.6, 0.9]),
+    ],
+)
+def test_profile_samples_mass_at_requested_times(duration, step, years):
+    profile = depletion.generate_depletion_profile(
+        **{**VALID_INPUTS, "design_life_years": duration, "time_step_years": step}
+    )
+    assert profile.years == years
+    assert profile.remaining_mass_kg == [round(1000.0 - 4.38 * t, 2) for t in years]
+    assert profile.usable_mass_kg == [round(900.0 - 4.38 * t, 2) for t in years]
+    assert profile.depletion_percentage == [round(4.38 * t / 1000 * 100, 1) for t in years]
 
 
 def test_zero_duration_retains_initial_sample():

@@ -198,6 +198,20 @@ def test_coating_life_estimate_paint_i():
     assert result.time_to_threshold_years == pytest.approx(4.0, abs=1e-9)
 
 
+@pytest.mark.parametrize(
+    ("category", "threshold"),
+    [
+        (CoatingCategory.FBE, 0.020),
+        (CoatingCategory.FBE, 0.030),
+        (CoatingCategory.NONE, 1.0),
+    ],
+)
+def test_coating_life_when_threshold_met_at_installation(category, threshold):
+    result = coating_life_estimate(category, threshold_factor=threshold, f103_edition="2019")
+
+    assert (result.time_to_threshold_years, result.estimated_life_years) == (0.0, 0.0)
+
+
 def test_bare_surface_area_increases_with_time():
     """Effective bare area should increase over time."""
     area_5yr = effective_bare_area_coated(
