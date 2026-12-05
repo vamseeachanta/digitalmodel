@@ -100,6 +100,12 @@ class MaterialProperties:
             data["temperature_derating"] = 1
             return data
 
+        raise ValueError(
+            f"no temperature de-rating route for Code {data['Code']!r}; routed codes are "
+            "'Other' and codes containing 'ASME', 'API STD 2RD-2013', 'API RP 1111-2009', "
+            "'API RP 16Q', 'API TR 5C3' or '30 CFR Part 250'"
+        )
+
     def get_material_properties(self, pipe_flag):
         pass
         # material = self.cfg[pipe_flag]['Material']['Material']
