@@ -1,0 +1,96 @@
+"""FPSO audit cases for inverse pretension, horizontal balance and chain lookup."""
+
+import math
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from digitalmodel.marine_ops.marine_engineering.mooring_analysis.component_database import (
+    ChainGrade, ChainProperties, LinkType,
+)
+from digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_workflow import (
+    FPSOMooringFullWorkflow,
+)
+
+
+@pytest.fixture
+def chain():
+    # Audit line properties. The placeholder MBL in kN is unused by force balance.
+    return SimpleNamespace(weight_force_water=98.1, stiffness=1e6, mbl=1.0)
+
+
+def test_item18_unreachable_pretension(chain):
+    with pytest.raises(ValueError, match="pretension"):
+        FPSOMooringFullWorkflow()._baseline_span(chain, 100, 200, 10e6)
+
+
+def test_item18_bracket_without_target_rejected(chain, monkeypatch):
+    workflow = FPSOMooringFullWorkflow()
+
+    def discontinuous_tension(solver, length, span, depth, weight, source):
+        return {"horizontal_tension_N": 500.0 if span < 100.0 else 1500.0}
+
+    monkeypatch.setattr(workflow, "_solve_line", discontinuous_tension)
+    with pytest.raises(ValueError, match="pretension"):
+        workflow._baseline_span(chain, 100, 200, 1000)
+
+
+def test_item18_nonfinite_bracket_endpoint_rejected(chain, monkeypatch):
+    workflow = FPSOMooringFullWorkflow()
+
+    def missing_lower_tension(solver, length, span, depth, weight, source):
+        return {"horizontal_tension_N": math.nan if span < 100.0 else 1500.0}
+
+    monkeypatch.setattr(workflow, "_solve_line", missing_lower_tension)
+    with pytest.raises(ValueError, match="pretension"):
+        workflow._baseline_span(chain, 100, 200, 1000)
+
+
+@pytest.fixture
+def three_lines(chain):
+    return FPSOMooringFullWorkflow()._line_model(
+        {"loa": 30.0},
+        {"n_lines": 3, "line_length": 200.0, "water_depth": 100.0, "pretension": 1000.0},
+        chain,
+    )
+
+
+def test_item19_oblique_load_balances_both_components(three_lines):
+    heading = math.radians(20)
+    fx, fy = 1000 * math.cos(heading), 1000 * math.sin(heading)
+    equilibrium, lines = FPSOMooringFullWorkflow()._static_equilibrium(
+        {"total_heading_deg": 20, "total_force_N": 1000}, three_lines
+    )
+    # Sum the returned line loads towards each anchor at the reported offset.
+    for line in lines:
+        angle = math.radians(line["heading_deg"])
+        dx = three_lines["baseline_span"] * math.cos(angle) - equilibrium["offset_x_m"]
+        dy = three_lines["baseline_span"] * math.sin(angle) - equilibrium["offset_y_m"]
+        span = math.hypot(dx, dy)
+        fx += line["horizontal_tension_N"] * dx / span
+        fy += line["horizontal_tension_N"] * dy / span
+    assert (fx, fy) == pytest.approx((0, 0), abs=0.01)
+
+
+def test_item20_unresolved_giganewton_load(three_lines):
+    with pytest.raises(ValueError, match="(?i)equilibrium"):
+        FPSOMooringFullWorkflow()._static_equilibrium(
+            {"total_heading_deg": 20, "total_force_N": 1e9}, three_lines
+        )
+
+
+def test_item21_example_requires_chain_record(tmp_path):
+    example = Path(__file__).resolve().parents[3] / "examples/workflows/fpso-mooring-full/input.yml"
+    cfg = yaml.safe_load(example.read_text())
+    summary, tensions = tmp_path / "summary.json", tmp_path / "tensions.csv"
+    cfg["output"] = {"summary_json": str(summary), "line_tensions_csv": str(tensions)}
+    with pytest.raises(ValueError, match="Chain database is empty"):
+        FPSOMooringFullWorkflow().router(cfg)
+    assert not summary.exists() and not tensions.exists()
+
+
+def test_item21_formula_chain_has_no_claim_of_certification():
+    chain = ChainProperties.from_excel_formula(120, ChainGrade.R4, LinkType.STUDLESS)
+    assert chain.certification == "not specified"

@@ -34,6 +34,8 @@ def baseline_bounds(
         span = max_span * float(fraction)
         tension = solve_line(solver, line_length, span, water_depth, weight, chain)
         horizontal = tension["horizontal_tension_N"]
+        if not isfinite(horizontal):
+            raise ValueError("nonfinite line tension in pretension bracket")
         if horizontal == pretension:
             return span, span
         if horizontal > pretension:

@@ -6,6 +6,7 @@ from dataclasses import asdict
 from io import StringIO
 from typing import Any
 import numpy as np
+from scipy.optimize import least_squares
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
@@ -19,7 +20,7 @@ from digitalmodel.marine_ops.marine_engineering.mooring_analysis import (
     CatenaryInput,
     CatenarySolver,
 )
-from .component_database import ChainGrade, ChainProperties, ComponentDatabase, LinkType
+from .component_database import ChainProperties, ComponentDatabase
 from .fpso_full_catenary import baseline_bounds
 from .fpso_full_output import (
     configured_result_folder,
@@ -169,19 +170,7 @@ class FPSOMooringFullWorkflow:
         diameter = float(mooring["chain_diameter"])
         grade = str(mooring.get("chain_grade", "R4"))
         link_type = str(mooring.get("chain_link_type", "Studless"))
-        try:
-            return ComponentDatabase().get_chain(diameter, grade, link_type)
-        except (FileNotFoundError, ValueError):
-            chain_link = (
-                LinkType.STUDLESS
-                if link_type.lower() == "studless"
-                else LinkType.STUD_LINK
-            )
-            return ChainProperties.from_excel_formula(
-                diameter,
-                ChainGrade[grade.upper()],
-                chain_link,
-            )
+        return ComponentDatabase().get_chain(diameter, grade, link_type)
 
     def _line_model(self, vessel: dict, mooring: dict, chain: ChainProperties) -> dict:
         water_depth = float(mooring["water_depth"])
@@ -231,61 +220,50 @@ class FPSOMooringFullWorkflow:
                 low = mid
             else:
                 high = mid
-        return 0.5 * (low + high)
+        span = 0.5 * (low + high)
+        achieved = self._solve_line(
+            solver, line_length, span, water_depth, weight, chain
+        )["horizontal_tension_N"]
+        if not math.isclose(achieved, pretension, rel_tol=0.0, abs_tol=0.01):
+            raise ValueError(f"pretension target {pretension} N unmet at {achieved} N")
+        return span
 
     def _static_equilibrium(
         self, forces: dict, line_model: dict
     ) -> tuple[dict, list[dict]]:
         force_mag = float(forces["total_force_N"])
         direction = math.radians(float(forces["total_heading_deg"]))
-        unit = np.array([math.cos(direction), math.sin(direction)])
-        high = self._equilibrium_bracket(force_mag, unit, line_model)
-        low = 0.0
-        for _ in range(50):
-            mid = 0.5 * (low + high)
-            balance = self._restoring_projection(mid, unit, line_model) + force_mag
-            if balance > 0.0:
-                low = mid
-            else:
-                high = mid
-        offset = 0.5 * (low + high)
-        lines = self._line_tensions(offset * unit, line_model)
-        restoring = self._restoring_force(offset * unit, line_model, lines)
+        applied = force_mag * np.array([math.cos(direction), math.sin(direction)])
+
+        def force_residual(offset: np.ndarray) -> np.ndarray:
+            try:
+                lines = self._line_tensions(offset, line_model)
+            except ValueError:
+                # The trust-region solver rejects a nonfinite trial and reduces its step.
+                return np.full(2, np.nan)
+            return applied + self._restoring_force(offset, line_model, lines)
+
+        try:
+            solution = least_squares(force_residual, np.zeros(2), method="trf")
+        except ValueError as exc:
+            raise ValueError(f"Unresolved static equilibrium: {exc}") from exc
+
+        offset = solution.x
+        lines = self._line_tensions(offset, line_model)
+        restoring = self._restoring_force(offset, line_model, lines)
+        residual = applied + restoring
+        if not np.all(np.abs(residual) <= 0.01):
+            raise ValueError(f"Unresolved static equilibrium: force residual {residual} N")
         equilibrium = {
-            "offset_m": offset,
-            "offset_x_m": offset * float(unit[0]),
-            "offset_y_m": offset * float(unit[1]),
+            "offset_m": float(np.linalg.norm(offset)),
+            "offset_x_m": float(offset[0]),
+            "offset_y_m": float(offset[1]),
             "restoring_fx_N": float(restoring[0]),
             "restoring_fy_N": float(restoring[1]),
+            "residual_fx_N": float(residual[0]),
+            "residual_fy_N": float(residual[1]),
         }
         return equilibrium, lines
-
-    def _equilibrium_bracket(
-        self,
-        force_mag: float,
-        unit: np.ndarray,
-        line_model: dict,
-    ) -> float:
-        high = 1.0
-        for _ in range(12):
-            balance = self._restoring_projection(high, unit, line_model) + force_mag
-            if balance <= 0.0:
-                return high
-            high *= 2.0
-        return high
-
-    def _restoring_projection(
-        self,
-        offset: float,
-        unit: np.ndarray,
-        line_model: dict,
-    ) -> float:
-        try:
-            lines = self._line_tensions(offset * unit, line_model)
-        except ValueError:
-            return float("-inf")
-        restoring = self._restoring_force(offset * unit, line_model, lines)
-        return float(np.dot(restoring, unit))
 
     def _line_tensions(self, offset: np.ndarray, line_model: dict) -> list[dict]:
         solver = CatenarySolver()
