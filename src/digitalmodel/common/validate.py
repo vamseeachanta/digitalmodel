@@ -106,11 +106,17 @@ def quantity(name: str, value: object, unit: str) -> float:
     # Check the magnitude's type and finiteness, but scale the original value:
     # converting to float first loses magnitudes such as Decimal("1e-324") km.
     magnitude = finite(name, value.magnitude)
+    # NumPy scalars and 0-d arrays convert in their own dtype under NumPy 2
+    # (NEP 50): float16(100) km overflows in m. Convert those in float64;
+    # keep exact Python types (int, Fraction, Decimal) on the exact path.
+    import numpy as np
+
+    source = magnitude if isinstance(value.magnitude, (np.generic, np.ndarray)) else value.magnitude
     try:
         if ureg.get_base_units(value.units)[1] != ureg.get_base_units(target)[1]:
             raise ValueError("different base units")
         try:
-            converted = Q_(value.magnitude, value.units).to(target).magnitude
+            converted = Q_(source, value.units).to(target).magnitude
         except TypeError:
             # Exact magnitude types that do not mix with offset units.
             converted = Q_(magnitude, value.units).to(target).magnitude

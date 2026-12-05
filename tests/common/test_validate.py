@@ -143,3 +143,19 @@ def test_quantity_scales_before_float_conversion():
     value = Q_(Decimal("1e-324"), "km")
     assert quantity("length", value, "m") == float(Decimal("1e-321"))
     assert quantity("length", value, "m") > 0.0
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    # float16 holds 100 exactly, but 100000 overflows its range (max 65504).
+    (Q_(np.float16(100), "km"), "m", 100000.0),
+    # 20 + 273.15 in float16 rounds to 293.25.
+    (Q_(np.float16(20), "degC"), "K", 293.15),
+    # 0.3048 in float16 rounds to 0.3046875.
+    (Q_(np.float16(1), "ft"), "m", 0.3048),
+    # 1e39 overflows float32 (max about 3.4e38).
+    (Q_(np.float32(1e36), "km"), "m", float(np.float32(1e36)) * 1000),
+    (Q_(np.array(np.float16(100)), "km"), "m", 100000.0),
+    (Q_(20, "degC"), "K", 293.15),
+])
+def test_numpy_magnitudes_convert_in_float64(value, unit, expected):
+    assert quantity("length", value, unit) == pytest.approx(expected, rel=1e-12)
