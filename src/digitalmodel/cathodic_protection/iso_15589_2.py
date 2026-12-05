@@ -28,7 +28,9 @@ PROTECTION_POTENTIAL_MAX: float = -1.100  # V — avoid H2 embrittlement
 # ---------------------------------------------------------------------------
 # Al-Zn-In anode properties (§8.4, Table 3)
 # ---------------------------------------------------------------------------
-ANODE_OC_POTENTIAL_ALZNI: float = -1.050  # V vs Ag/AgCl
+ANODE_CC_POTENTIAL_ALZNI: float = -1.050  # V vs Ag/AgCl, closed-circuit (operating)
+# Former name; the value is the closed-circuit potential, not open-circuit.
+ANODE_OC_POTENTIAL_ALZNI: float = ANODE_CC_POTENTIAL_ALZNI
 ANODE_CAPACITY_ALZNI: float = 2000.0  # A-h/kg
 ANODE_UTILIZATION_FACTOR: float = 0.90  # u_f (§8.5)
 
@@ -155,7 +157,7 @@ def anode_resistance(rho: float, L_a: float, r_a: float) -> float:
 
 def anode_output_current(
     R_a: float,
-    E_anode_V: float = ANODE_OC_POTENTIAL_ALZNI,
+    E_anode_V: float = ANODE_CC_POTENTIAL_ALZNI,
     E_struct_V: float = PROTECTION_POTENTIAL_AGAGCL,
 ) -> float:
     """Anode output current (§8.4).
@@ -167,7 +169,8 @@ def anode_output_current(
     R_a : float
         Anode-to-electrolyte resistance [ohm].
     E_anode_V : float
-        Anode open-circuit potential [V vs Ag/AgCl].
+        Anode closed-circuit (operating) potential [V vs Ag/AgCl]. An
+        open-circuit value overstates the driving voltage and the current.
     E_struct_V : float
         Structure design protection potential [V vs Ag/AgCl].
 
