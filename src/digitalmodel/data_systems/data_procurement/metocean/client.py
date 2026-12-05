@@ -137,7 +137,15 @@ class MetoceanClient:
         # ERA5
         if 'ERA5' in apis and self._provider_enabled(apis, 'ERA5', False):
             api_config = self._provider_settings(apis, 'ERA5')
-            auth_config = api_config.get('authentication', {})
+            # A null `authentication:` is treated like an omitted one (no key, no client).
+            auth_config = api_config.get('authentication')
+            if auth_config is None:
+                auth_config = {}
+            elif not isinstance(auth_config, dict):
+                raise ValueError(
+                    "apis.ERA5.authentication must be a mapping or empty, "
+                    f"got {auth_config!r}"
+                )
 
             if auth_config.get('key'):
                 self.clients['ERA5'] = ERA5Client(
