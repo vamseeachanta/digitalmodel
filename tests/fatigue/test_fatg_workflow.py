@@ -148,6 +148,42 @@ def test_router_rejects_bad_inputs(tmp_path):
         router(missing_dff)
 
 
+@pytest.mark.parametrize(
+    ("rao", "match"),
+    [
+        (
+            {"omega_rad_per_s": OMEGA},
+            r"rao\.omega_rad_per_s and rao\.stress_per_wave_height must both be lists",
+        ),
+        (
+            {"omega_rad_per_s": OMEGA[:-1], "stress_per_wave_height": RAO},
+            r"rao\.omega_rad_per_s and rao\.stress_per_wave_height must be equal-length",
+        ),
+        (
+            {
+                "omega_rad_per_s": [OMEGA[1], OMEGA[0], *OMEGA[2:]],
+                "stress_per_wave_height": RAO,
+            },
+            r"rao\.omega_rad_per_s must be strictly increasing",
+        ),
+        (
+            {
+                "omega_rad_per_s": [0.0, *OMEGA[1:]],
+                "stress_per_wave_height": RAO,
+            },
+            r"rao\.omega_rad_per_s must be positive",
+        ),
+        (
+            {"omega_rad_per_s": OMEGA, "stress_per_wave_height": [-1.0, *RAO[1:]]},
+            r"rao\.stress_per_wave_height ordinates must be non-negative",
+        ),
+    ],
+)
+def test_router_rao_errors_name_config_keys(tmp_path, rao, match):
+    with pytest.raises(ValueError, match=match):
+        router(_cfg(tmp_path, rao=rao))
+
+
 def test_engine_registers_basename():
     """The engine dispatch table includes basename fatg_spectral_fatigue.
 
