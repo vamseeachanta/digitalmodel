@@ -4,6 +4,10 @@ import logging
 import math
 
 from digitalmodel.units import Q_
+from digitalmodel.structural.pipe_capacity.api_tr_5c3 import (
+    collapse_pressure as _api_tr_5c3_collapse,
+    smys_from_cfg as _api_tr_5c3_smys,
+)
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
 
 
@@ -932,13 +936,15 @@ class API_TR_5C3:
         self.P_i = self.loads["InternalPressure"][pipe_flag]
 
     def get_collapse_pressure(self, t=None):
-        if t == None:
+        """Minimum collapse pressure (psi) by D/t regime, API TR 5C3 clause 8.4.
+
+        Sets ``collapse_regime`` to yield, plastic, transition or elastic.
+        """
+        if t is None:
             t = self.t
-
-        d_over_t = self.D_o / t
-        Pe = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-
-        return Pe
+        result = _api_tr_5c3_collapse(self.D_o / t, _api_tr_5c3_smys(self.cfg, self.pipe_flag))
+        self.collapse_regime = result.regime
+        return result.pressure
 
     def get_collapse_minimum_thickness(self, external_pressure=None):
         import numpy as np

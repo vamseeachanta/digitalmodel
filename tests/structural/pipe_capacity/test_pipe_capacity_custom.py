@@ -1285,7 +1285,8 @@ class TestAPIRP16Q:
 
 class TestAPITR5C3:
 
-    def _make_5c3_cfg(self, od=13.375, id_=12.415, wt=0.48, p_ext=5000.0, p_int=0.0):
+    def _make_5c3_cfg(self, od=13.375, id_=12.415, wt=0.48, p_ext=5000.0, p_int=0.0,
+                      smys=80000.0):
         pipe_flag = "Outer_Pipe"
         cfg = {
             pipe_flag: {
@@ -1294,6 +1295,7 @@ class TestAPITR5C3:
                     "Nominal_ID": id_,
                     "Design_WT": wt,
                 },
+                "Material": {"SMYS": smys},
             },
             "Design": [
                 {
@@ -1328,9 +1330,9 @@ class TestAPITR5C3:
         cfg = self._make_5c3_cfg(od=13.375, wt=0.48)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
         pe = api.get_collapse_pressure()
-        d_over_t = 13.375 / 0.48
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert pe == pytest.approx(expected)
+        # D/t 27.86 at 80 ksi is transition collapse, Equation (39) (#4634).
+        assert api.collapse_regime == "transition"
+        assert pe == pytest.approx(2262.844189, rel=1e-6)
 
     def test_collapse_pressure_with_custom_thickness(self):
         try:
@@ -1341,9 +1343,9 @@ class TestAPITR5C3:
         cfg = self._make_5c3_cfg(od=13.375, wt=0.48)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
         pe = api.get_collapse_pressure(t=0.6)
-        d_over_t = 13.375 / 0.6
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert pe == pytest.approx(expected)
+        # D/t 22.29 at 80 ksi is plastic collapse, Equation (37) (#4634).
+        assert api.collapse_regime == "plastic"
+        assert pe == pytest.approx(3727.385798, rel=1e-6)
 
 
 # ---------------------------------------------------------------------------

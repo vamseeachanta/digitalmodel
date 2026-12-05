@@ -1090,17 +1090,17 @@ class TestAPITR5C3:
         cfg = make_api_tr_5c3_cfg()
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
         Pe = api.get_collapse_pressure()
-        d_over_t = 10.75 / 0.5
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert abs(Pe - expected) < 0.01
+        # D/t 21.5 at 65 ksi is plastic collapse, Equation (37) (#4634).
+        assert api.collapse_regime == "plastic"
+        assert Pe == pytest.approx(3783.645122, rel=1e-6)
 
     def test_collapse_pressure_with_custom_thickness(self):
         cfg = make_api_tr_5c3_cfg()
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
         Pe = api.get_collapse_pressure(t=0.75)
-        d_over_t = 10.75 / 0.75
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert abs(Pe - expected) < 0.01
+        # D/t 14.33 at 65 ksi is plastic collapse, Equation (37) (#4634).
+        assert api.collapse_regime == "plastic"
+        assert Pe == pytest.approx(8350.301522, rel=1e-6)
 
     def test_collapse_pressure_increases_with_thickness(self):
         cfg = make_api_tr_5c3_cfg()
@@ -1577,13 +1577,13 @@ class TestEngineeringConsistency:
         assert abs(ratio - expected_ratio) < 0.01
 
     def test_api_tr_5c3_collapse_pressure_formula_check(self):
-        """Verify API TR 5C3 uses elastic collapse formula: 46.95e6 / (D/t * (D/t-1)^2)."""
+        """API TR 5C3 selects the collapse regime by D/t (#4634), not elastic alone."""
         cfg = make_api_tr_5c3_cfg(nominal_od=9.625, design_wt=0.545)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
         Pe = api.get_collapse_pressure()
-        d_over_t = 9.625 / 0.545
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert abs(Pe - expected) < 0.01
+        # D/t 17.66 at 65 ksi is plastic collapse, Equation (37).
+        assert api.collapse_regime == "plastic"
+        assert Pe == pytest.approx(5769.251047, rel=1e-6)
 
 
 # ---------------------------------------------------------------------------
