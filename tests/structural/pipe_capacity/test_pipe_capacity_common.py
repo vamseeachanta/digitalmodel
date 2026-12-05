@@ -828,14 +828,19 @@ class TestAPISTD2RDCollapsePressure:
 
 
 class TestAPISTD2RDCollapseMinThickness:
-    def test_returns_placeholder(self):
-        """Current implementation returns 100 (TODO marker)."""
-        cfg = make_api_std_2rd_cfg(load_condition="external_pressure")
+    def test_recovers_wall_from_collapse_allowance(self):
+        cfg = make_api_std_2rd_cfg(load_condition="external_pressure", nominal_od=12, fd=0.7)
+        cfg["Material"]["Carbon Steel"]["E"] = 30e6
         pc = PipeCapacity(cfg)
+        pressure = pc.evaluate_collapse_pressure_API_STD_2RD(
+            "Outer_Pipe", "API STD 2RD-2013", 0, 0.5
+        )
+        assert pressure == pytest.approx(2505.73, abs=0.005)
+        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = pressure
         min_t = pc.evaluate_collapse_minimum_thickness_API_STD_2RD(
             "Outer_Pipe", "API STD 2RD-2013", 0
         )
-        assert min_t == 100  # Placeholder per source TODO
+        assert min_t == pytest.approx(0.5, abs=1e-9)
 
 
 # ---------------------------------------------------------------------------
@@ -1043,7 +1048,10 @@ class TestExternalPressureCodeDispatch:
             0, "Outer_Pipe", "API STD 2RD-2013", 0.5
         )
         assert pressure > 0
-        assert min_t == 100  # Placeholder
+        recovered = pc.evaluate_collapse_pressure_API_STD_2RD(
+            "Outer_Pipe", "API STD 2RD-2013", 0, min_t
+        )
+        assert recovered == pytest.approx(cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"])
 
 
 class TestCollapsePropagationCodeDispatch:
