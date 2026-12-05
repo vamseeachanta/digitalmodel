@@ -45,6 +45,7 @@ from digitalmodel.fatigue.fatg import (
     FATG_SN_CURVES,
     FatgSeaState,
     fatg_annual_damage,
+    validate_occurrence,
     validate_occurrences,
 )
 
@@ -93,6 +94,7 @@ def router(cfg: dict) -> dict:
         "sn_log10_a": log10_a if log10_a is not None else FATG_SN_CURVES[sn_curve],
         "sn_slope": slope,
         "annual_damage": result.annual_damage,
+        "occurrence_fraction_total": math.fsum(state.occurrence for state in sea_states),
         "fatigue_life_years": fatigue_life_years,
         "life_used_percent_1yr": result.life_used_percent_1yr,
         "life_used_percent_10yr": result.life_used_percent_10yr,
@@ -182,7 +184,7 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
 
 
 def _occurrence_fraction(item: dict[str, Any], label: str, n_states: int) -> float:
-    """Fraction of the year in one sea state (#4349, same rules as #4420).
+    """Fraction of the year in one sea state under the FATG exposure cap.
 
     An omitted fraction means a full year and is allowed only for a single
     sea state; a multi-state table needs every fraction stated.
@@ -192,16 +194,7 @@ def _occurrence_fraction(item: dict[str, Any], label: str, n_states: int) -> flo
         if n_states == 1:
             return 1.0
         raise ValueError(f"{name} is required when there is more than one sea state")
-    value = item["occurrence_fraction"]
-    if value is None or isinstance(value, bool):
-        raise ValueError(f"{name} must be a finite fraction in [0, 1]; got {value!r}")
-    try:
-        value = float(value)
-    except (TypeError, ValueError) as exc:
-        raise ValueError(f"{name} must be a finite fraction in [0, 1]; got {value!r}") from exc
-    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
-        raise ValueError(f"{name} must be a finite fraction in [0, 1]; got {value!r}")
-    return value
+    return validate_occurrence(item["occurrence_fraction"], name)
 
 
 def _positive_float(
