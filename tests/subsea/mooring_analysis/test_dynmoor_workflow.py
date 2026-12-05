@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.dynmoor_mooring import workflow
 from digitalmodel.dynmoor_mooring.workflow import router
 
 
@@ -128,6 +129,20 @@ def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path):
     assert float(rows[10]["vertical_anchor_pull_kips"]) == pytest.approx(
         tangent * math.sin(angle) / 1000
     )
+
+
+def test_exported_vertical_pull_after_row_edit(tmp_path, monkeypatch):
+    build_table = workflow.build_line_table
+
+    def build_updated_table(line_type):
+        table = build_table(line_type)
+        table.p[-1] = 2500.0
+        return table
+
+    monkeypatch.setattr(workflow, "build_line_table", build_updated_table)
+    router(_base_config(tmp_path))
+    rows = _read_csv(tmp_path / "results" / "dynmoor_mooring_dynmoor_line_tables.csv")
+    assert float(rows[-1]["vertical_anchor_pull_kips"]) == pytest.approx(2.5)
 
 
 def test_router_passing_ship(tmp_path):

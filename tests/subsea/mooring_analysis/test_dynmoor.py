@@ -51,6 +51,7 @@ from digitalmodel.subsea.mooring_analysis.dynmoor import (
     Fender,
     NonlinearSpring,
     WindArea,
+    _stretc,
     _sub,
     anchor_holding_power,
     anchor_position,
@@ -812,13 +813,35 @@ def test_restoring_force_at_rotated_table_endpoint(x, y, bearing):
         restoring_force([line], [table], [anchor], -1e-8, 0, 0)
 
 
-@pytest.mark.parametrize("row", [10, 49], ids=["grounded", "suspended"])
-def test_sloped_bed_vertical_anchor_lookups(row):
+@pytest.mark.parametrize("lookup", [interp_table, qinter_table])
+@pytest.mark.parametrize("x, y, bearing", [(300, -50, 25), (200, 50, 30)])
+def test_lookup_at_rotated_table_endpoint(lookup, x, y, bearing):
+    table = _stiff_line_table()
+    anchor = anchor_position(DynmoorLine(1, x, y, bearing, 0), table.u[-1])
+    span = table.span_from_coordinates((x, y), anchor)
+    assert lookup(table, span) == lookup(table, table.u[-1])
+    with pytest.raises(ValueError, match="excursion"):
+        lookup(table, table.span_from_coordinates((x - 1e-8, y), anchor))
+
+
+def test_vertical_pull_after_row_edit():
+    table = build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 10, 1, 1000, 2), water_depth_ft=80,
+    ))
+    table.p[-1] = 2500.0
+    vertical_lb, _ = anchor_pull(table, table.h[-1])
+    _, vertical_kips = qinter_table(table, table.u[-1])
+    assert (vertical_lb, vertical_kips) == pytest.approx((2500, 2.5))
+
+
+@pytest.mark.parametrize(("row", "bed_angle"), [(10, 5), (49, 5), (11, 25)],
+                         ids=["grounded", "suspended", "grounded-cutoff"])
+def test_sloped_bed_vertical_anchor_lookups(row, bed_angle):
     length, depth, weight, strength = 100.0, 80.0, 10.0, 2_000.0
-    angle = math.radians(5)
+    angle = math.radians(bed_angle)
     table = build_line_table(DynmoorLineType(
         DynmoorSegment("none", length, weight, 1, 1000, strength / 1000),
-        water_depth_ft=depth, bottom_slope_deg=5,
+        water_depth_ft=depth, bottom_slope_deg=bed_angle,
     ))
     horizontal = strength * (row / 49)**2
     if row == 49:
@@ -844,6 +867,21 @@ def test_sloped_bed_vertical_anchor_lookups(row):
         assert table.p[row] == 0
     assert anchor_pull(table, horizontal) == pytest.approx((vertical, grounded))
     assert qinter_table(table, table.u[row]) == pytest.approx((grounded, vertical / 1000))
+
+
+def test_partially_loaded_grounded_stretch_on_slope():
+    angle = math.radians(25)
+    cosine, sine = math.cos(angle), math.sin(angle)
+    length, grounded, weight, horizontal, ea = 100, 25, 10, 80, 1_000_000
+    tangent = horizontal / cosine
+    loaded_length = tangent / (weight * sine)
+    assert loaded_length < grounded
+    # Triangular bed tension gives elongation along the slope; project onto x.
+    ground_extension = tangent * loaded_length / (2 * ea) * cosine
+    free_extension = horizontal * (length - grounded) / ea
+    assert _stretc(horizontal, length, weight, grounded, ea, sine, cosine) == pytest.approx(
+        (ground_extension + free_extension, 0)
+    )
 
 
 def test_restoring_force_at_zero_span_retains_total_tension():
