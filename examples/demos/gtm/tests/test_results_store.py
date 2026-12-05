@@ -92,7 +92,7 @@ def test_json_results_resolved_input_contract(baseline_run):
     """Support, coefficient and exposed OD are required alongside the original inputs."""
     for case in baseline_run["results"]:
         assert set(case.keys()) == set(demo.FROZEN_RESULT_KEYS)
-    assert len(demo.FROZEN_RESULT_KEYS) == 18
+    assert len(demo.FROZEN_RESULT_KEYS) == 19
 
 
 def test_baseline_axis_values_are_module_defaults(baseline_run):

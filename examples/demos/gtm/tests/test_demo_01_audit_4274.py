@@ -148,6 +148,77 @@ def test_onset_boundaries_and_no_current_still_validate_geometry():
         demo.calc_max_allowable_span_status(0, 0.01, 0)
 
 
+def _below_range_inputs():
+    return dict(od_m=0.0213, wt_m=0.0028, coating_thickness_m=0,
+                v_current=3.0, e_over_d=1.0)
+
+
+def test_below_range_numeric_wrapper_and_case_disposition():
+    args = _below_range_inputs()
+    mass, inertia = _mass_and_inertia(0.0213, 0.0028, 0)
+    # Sine mode at L=1 m: f=(pi/2)*sqrt(EI/m)/L^2; V_R=U/(f*D).
+    frequency = math.pi / 2 * math.sqrt(207e9 * inertia / mass)
+    reduced_velocity = 3 / (frequency * 0.0213)
+    assert reduced_velocity == pytest.approx(3.13, abs=0.005)
+    assert reduced_velocity > 3
+    assert math.sqrt(3 / reduced_velocity) < 1  # Physical onset lies below the search.
+    assert demo.calc_natural_frequency(0.0213, 0.0028, 1,
+                                      coating_thickness_m=0) == pytest.approx(frequency)
+    disposition = demo.calc_max_allowable_span_status(**args)
+    assert disposition["status"] == "cf_onset_below_range"
+    assert disposition["span_m"] == 0.0
+    assert demo.calc_max_allowable_span(**args) == 0.0
+    row = _case(span_m=1, **args)
+    assert row["max_allowable_span_m"] == 0.0
+    assert row["max_allowable_span_status"] == "cf_onset_below_range"
+    assert row["v_r"] == round(reduced_velocity, 3)
+    zero = _case(span_m=1, **(args | {"v_current": 0}))
+    assert zero["max_allowable_span_m"] is None
+    assert zero["max_allowable_span_status"] == "no_current"
+
+
+@pytest.mark.parametrize("row_index", [0, 1], ids=["pipeline", "jumper"])
+def test_chart3_marks_below_range_separately_from_no_current(monkeypatch, row_index):
+    _, pipes = demo.load_pipe_catalog()
+    _, jumper = demo.load_jumper_catalog()
+    pipe = demo.get_pipe_by_size(pipes, "8in")
+    pipe["od_m"] = jumper["od_m"] = 0.0213
+    pipe["wall_thicknesses"] = [{"wt_m": 0.0028}]
+    jumper["wt_m"] = 0.0028
+    pipe["anti_corrosion_coating"]["thickness_m"] = 0
+    jumper["anti_corrosion_coating"]["thickness_m"] = 0
+    monkeypatch.setattr(demo, "PIPELINE_SIZES", ["8in"])
+    monkeypatch.setattr(demo, "CURRENT_VELOCITIES_MS", [0, 3])
+    trace = demo.build_chart_3_max_span_heatmap(pipes, jumper).data[0]
+    assert math.isnan(trace.z[row_index][0])
+    assert trace.text[row_index][0] == "n/a"
+    assert trace.z[row_index][1] == 0.0
+    assert trace.text[row_index][1] == "<1 m (CF onset below range)"
+
+
+def test_lookup_marks_below_range_after_store_round_trip(tmp_path, capsys):
+    import results_store as rs
+    config = load_sweep_config(Path(demo.__file__).parent / "inputs/demo_01_freespan.yml")
+    rows = [_case(span_m=1, **(_below_range_inputs() | {"v_current": current}))
+            | {"case_id": f"EDGE-{index}", "schedule": "test"}
+            for index, current in enumerate((0, 3))]
+    frame = pd.DataFrame(rows)
+    frame["content_density_kg_m3"] = 800.0
+    frame["wt_selection"] = "thinnest"
+    run_dir = rs.write_run("edge", config, frame, demo.build_summary_stats(frame), tmp_path)
+    # The numeric marker survives CSV and the existing SQLite schema.
+    stored = pd.read_csv(run_dir / "cases.csv")
+    assert stored.loc[1, "max_allowable_span_m"] == 0.0
+    assert demo.lookup_main(["--base-dir", str(tmp_path), "--run-id", "edge",
+                             "--current", "3"]) == 0
+    output = capsys.readouterr().out
+    assert "EDGE-1" in output
+    assert "<1 m (CF onset below range)" in output
+    assert demo.lookup_main(["--base-dir", str(tmp_path), "--run-id", "edge",
+                             "--current", "0"]) == 0
+    assert "CF onset below range" not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("argument", ["pipe_type", "nominal_size"])
 @pytest.mark.parametrize("value", ["", [], 0, -1, float("nan"), float("inf"), None])
 def test_case_rejects_empty_labels(argument, value):
@@ -197,6 +268,16 @@ def test_legacy_and_empty_caches_require_recompute(tmp_path):
         path.write_text(json.dumps({"cases": cases}))
         with pytest.raises(ValueError, match="results_path.*recompute"):
             demo.load_cached_results(path)
+
+
+def test_cache_without_max_span_disposition_requires_recompute(tmp_path):
+    # Earlier caches have resolved support but lose the below-range disposition.
+    row = _case(**_below_range_inputs())
+    row.pop("max_allowable_span_status", None)
+    path = tmp_path / "missing_disposition.json"
+    path.write_text(json.dumps({"cases": [row]}))
+    with pytest.raises(ValueError, match="results_path.*recompute"):
+        demo.load_cached_results(path)
 
 
 @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), "", [], None])

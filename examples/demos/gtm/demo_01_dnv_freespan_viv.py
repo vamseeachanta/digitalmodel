@@ -131,7 +131,7 @@ FROZEN_RESULT_KEYS = frozenset({
     "pipe_type", "nominal_size", "od_m", "wt_m", "span_m", "v_current_ms",
     "e_over_d", "f_n_hz", "v_r", "a_over_d", "status", "max_allowable_span_m",
     "m_eff_kg_per_m", "case_id", "schedule",
-    "od_exposed_m", "boundary_condition", "c_n",
+    "od_exposed_m", "boundary_condition", "c_n", "max_allowable_span_status",
 })
 
 # Default run identifier for the committed Baseline Run (the reference seed for the Store).
@@ -492,7 +492,8 @@ def calc_max_allowable_span_status(
     Distinguishes the following dispositions instead of saturating at a search bound:
 
     - ``v_current == 0`` -> ``span_m=None``, status ``no_current``.
-    - onset below 1 m -> ``span_m=None``, status ``cf_onset_below_range``.
+    - onset below 1 m -> ``span_m=0.0``, status ``cf_onset_below_range``.
+      Zero is a below-range marker, not a calculated physical onset length.
     - onset never reached within ``[1, l_hi]`` (even at ``L=l_hi`` the reduced velocity
       stays below the target) -> ``span_m=None``, status ``no_cf_onset_in_range``.
       Previously this branch returned ``≈ l_hi`` (500.0), indistinguishable from a
@@ -536,7 +537,7 @@ def calc_max_allowable_span_status(
 
     if calc_reduced_velocity(v_current, f_lower, od_exposed) > v_r_target:
         return {
-            "span_m": None,
+            "span_m": 0.0,
             "status": MAX_SPAN_STATUS_BELOW_RANGE,
             "search_ceiling_m": l_hi,
         }
@@ -579,8 +580,9 @@ def calc_max_allowable_span(
     """Find max span length before cross-flow VIV onset (#653).
 
     Thin numeric wrapper over :func:`calc_max_allowable_span_status`. Returns the max
-    allowable span in metres for a genuine onset, or ``None`` when there is no onset in
-    range (no current, or onset never reached within ``[1, l_hi]``). ``None`` replaces
+    allowable span in metres for a bracketed onset, ``0.0`` as a marker when onset
+    lies below 1 m, or ``None`` for no current or onset above ``l_hi``. The zero
+    marker does not represent a calculated physical onset length. ``None`` replaces
     the previous silent ``500.0`` saturation so a clipped/no-onset artifact is no longer
     indistinguishable from a genuine ~500 m limit.
     """
@@ -592,6 +594,15 @@ def calc_max_allowable_span(
         c_n=c_n,
         l_hi=l_hi,
     )["span_m"]
+
+
+def _max_span_label(span_m: Optional[float]) -> str:
+    """Display the numeric below-range marker separately from no-onset results."""
+    if span_m is None:
+        return "n/a"
+    if span_m == 0:
+        return "<1 m (CF onset below range)"
+    return f"{span_m:.1f} m"
 
 
 # ---------------------------------------------------------------------------
@@ -630,14 +641,15 @@ def run_single_case(
     od_exposed = od_m + 2 * coating_thickness_m
     v_r = calc_reduced_velocity(v_current, f_n, od_exposed)
     status, a_over_d = screen_viv(v_r, e_over_d)
-    max_span = calc_max_allowable_span(
+    max_span_result = calc_max_allowable_span_status(
         od_m, wt_m, v_current,
         e_over_d=e_over_d,
         content_density=content_density,
         coating_thickness_m=coating_thickness_m,
         c_n=c_n,
     )
-    # #653: no onset in range (or no current) => None sentinel, not a fake 500 m.
+    max_span = max_span_result["span_m"]
+    # Preserve the below-range marker and its disposition through export/cache.
     max_span_out = None if max_span is None else round(max_span, 1)
 
     # Effective mass for reference
@@ -663,6 +675,7 @@ def run_single_case(
         "a_over_d": round(a_over_d, 4),
         "status": status,
         "max_allowable_span_m": max_span_out,
+        "max_allowable_span_status": max_span_result["status"],
         "m_eff_kg_per_m": round(masses["m_eff"], 2),
     }
 
@@ -1021,9 +1034,9 @@ def build_chart_3_max_span_heatmap(
             max_span = calc_max_allowable_span(
                 od_m, wt_m, v_curr, e_over_d, CONTENT_DENSITY, coating_t,
             )
-            # #653: no onset in range => NaN cell + "n/a" label, not a fake 500 m.
+            # Below-range onset is a zero-coloured cell with an explicit <1 m label.
             z[row_i, col_j] = np.nan if max_span is None else max_span
-            text_matrix[row_i][col_j] = "n/a" if max_span is None else f"{max_span:.1f} m"
+            text_matrix[row_i][col_j] = _max_span_label(max_span)
 
     # Jumper row
     row_j = len(PIPELINE_SIZES)
@@ -1034,9 +1047,9 @@ def build_chart_3_max_span_heatmap(
         max_span = calc_max_allowable_span(
             od_j, wt_j, v_curr, e_over_d, CONTENT_DENSITY, coat_j,
         )
-        # #653: no onset in range => NaN cell + "n/a" label, not a fake 500 m.
+        # Keep jumper and pipeline dispositions identical.
         z[row_j, col_j] = np.nan if max_span is None else max_span
-        text_matrix[row_j][col_j] = "n/a" if max_span is None else f"{max_span:.1f} m"
+        text_matrix[row_j][col_j] = _max_span_label(max_span)
 
     fig = go.Figure(data=go.Heatmap(
         z=z,
@@ -1478,12 +1491,14 @@ def save_results_json(
 
 
 def load_cached_results(results_path: Path) -> Tuple[List[Dict], pd.DataFrame]:
-    """Load resolved results; legacy or empty caches require recomputation."""
+    """Load resolved results with span dispositions; older caches require recomputation."""
     try:
         with open(results_path, "r") as f:
             data = json.load(f)
         cases = data["cases"]
         _resolved_case_supports(cases)
+        if any("max_allowable_span_status" not in row for row in cases):
+            raise ValueError("missing max_allowable_span_status")
     except (KeyError, TypeError, ValueError) as exc:
         raise ValueError("results_path cache lacks resolved inputs; recompute with --force") from exc
     df = pd.DataFrame(cases)
@@ -1644,6 +1659,10 @@ def lookup_main(argv: List[str]) -> int:
     # Clean fixed-width table.
     widths = [len(c) for c in _LOOKUP_DISPLAY_COLS]
     str_rows = [[("" if v is None else str(v)) for v in row] for row in rows]
+    span_column = _LOOKUP_DISPLAY_COLS.index("max_allowable_span_m")
+    for raw, formatted in zip(rows, str_rows):
+        if raw[span_column] == 0:
+            formatted[span_column] = _max_span_label(0.0)
     for r in str_rows:
         for i, cell in enumerate(r):
             widths[i] = max(widths[i], len(cell))
