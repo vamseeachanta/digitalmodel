@@ -3,7 +3,7 @@
 import re
 from decimal import Decimal
 from fractions import Fraction
-from math import isfinite
+from math import copysign, isfinite, isnan
 from numbers import Real
 
 import numpy as np
@@ -213,6 +213,8 @@ def quantity(name: str, value: object, unit: str) -> float:
             # product rounded again to binary64 can move by 1 ulp or overflow.
             factor = Q_(1, value.units).to(target).magnitude
             converted = Fraction(*scalar.as_integer_ratio()) * Fraction(factor)
+            if not converted:  # a Fraction has no negative zero
+                converted = copysign(0.0, float(scalar) * factor)
         else:
             try:
                 converted = Q_(source, value.units).to(target).magnitude
@@ -226,5 +228,9 @@ def quantity(name: str, value: object, unit: str) -> float:
     except (pint.PintError, ValueError) as exc:
         raise ValueError(f"{name} requires units convertible to {unit!r}, got {_describe(value)}") from exc
     if not isfinite(number):
+        if isnan(number) or not scalar:
+            # A finite input overflows only to an infinity, and never from zero:
+            # a domain error, such as the logarithm of a nonpositive power.
+            raise ValueError(f"{name} must be finite, got {_describe(converted)}")
         raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
     return number

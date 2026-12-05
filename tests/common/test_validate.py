@@ -229,6 +229,24 @@ def test_extended_precision_magnitude_is_rounded_once(magnitude, unit, expected)
     assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
 
 
+# The exact scaling of a wide float keeps the sign of zero: a Fraction has no
+# negative zero (#4517 delta review P2).
+@pytest.mark.parametrize(("magnitude", "unit", "expected"), [
+    (-0.0, "m", "-0x0.0p+0"), (-0.0, "km", "-0x0.0p+0"), (0.0, "km", "0x0.0p+0"),
+], ids=["negative-m", "negative-km", "positive-km"])
+def test_extended_precision_zero_keeps_its_sign(magnitude, unit, expected):
+    assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
+
+
+# A logarithm of a nonpositive power is not a float-range error: the message
+# names the non-finite result (#4517 delta review P3).
+@pytest.mark.filterwarnings("ignore:.*encountered in log:RuntimeWarning")
+@pytest.mark.parametrize(("magnitude", "result"), [(-1.0, "nan"), (0.0, "-inf")], ids=["negative", "zero"])
+def test_logarithm_domain_error_names_the_result(magnitude, result):
+    with pytest.raises(ValueError, match=f"^power must be finite, got {result}$"):
+        quantity("power", Q_(magnitude, "W"), "dBm")
+
+
 # Arithmetic overflow of a finite input is a magnitude error that names the
 # input, not a unit error or a message about the converted value (#4517
 # review P3).
