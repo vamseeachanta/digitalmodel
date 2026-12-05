@@ -23,7 +23,7 @@ import html
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
@@ -79,9 +79,7 @@ class FatigueCheckLocation(BaseModel):
     notes: str = ""
 
 
-_DEFAULT_STANDARD = (
-    "DNV-RP-C203 (2021), S-N library values verified against the October 2011 edition"
-)
+_DEFAULT_STANDARD = "DNV-RP-C203 (October 2011) S-N tables"
 
 
 class FatigueReport(BaseModel):
@@ -106,6 +104,23 @@ class FatigueReport(BaseModel):
     locations: List[FatigueCheckLocation] = Field(default_factory=list)
     summary: dict = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def qualify_default_standard(self) -> "FatigueReport":
+        """Attach the library basis only to identified C203 library curves."""
+        if "standard" not in self.model_fields_set and self.locations:
+            from .sn_library import get_catalog
+
+            curve_ids = {
+                curve.curve_id for curve in get_catalog().curves
+                if curve.standard == "DNV-RP-C203"
+            }
+            if all(location.sn_curve in curve_ids for location in self.locations):
+                self.standard = (
+                    _DEFAULT_STANDARD
+                    + ", S-N library values verified against the October 2011 edition"
+                )
+        return self
+
 
 # ---------------------------------------------------------------------------
 # Report generation
@@ -118,7 +133,7 @@ def generate_report(
     structure: str = "",
     analyst: str = "",
     date: str = "",
-    standard: str = _DEFAULT_STANDARD,
+    standard: Optional[str] = None,
 ) -> FatigueReport:
     """Create a FatigueReport from a list of check locations.
 
@@ -156,7 +171,7 @@ def generate_report(
         structure=structure,
         analyst=analyst,
         date=date,
-        standard=standard,
+        **({"standard": standard} if standard is not None else {}),
         locations=locations,
         summary=summary,
     )

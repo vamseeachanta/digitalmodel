@@ -411,3 +411,9 @@ def test_report_sources_include_the_deterministic_power_module():
     """PR 3803 review round 3: the report's allowable cycles come from
     fatigue._deterministic, so its digest must be part of the page record."""
     assert "src/digitalmodel/fatigue/_deterministic.py" in generator().SOURCE_PATHS
+
+
+def test_limitations_identify_current_value_basis(built):
+    _, _, html = built
+    assert "assessment metadata names the 2021 edition" not in html
+    assert "assessment metadata and shared numeric tables identify the October 2011" in html

@@ -1,8 +1,13 @@
 {
   "report": "Riser fatigue module analysis",
-  "revision": "A",
-  "date": "2026-10-22",
+  "revision": "B",
+  "date": "2026-12-05",
   "changes": [
+    {
+      "section": "S-N value basis",
+      "change": "Assessment metadata and limitations identify October 2011 as the value basis.",
+      "reason": "The report is regenerated after the assessment edition label changes."
+    },
     {
       "section": "Supplied-response fatigue screening",
       "change": "Wave and vortex-induced vibration damage, the governing location, and the fatigue-factor criterion are presented for the public synthetic example.",
