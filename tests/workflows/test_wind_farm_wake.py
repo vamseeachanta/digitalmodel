@@ -219,12 +219,119 @@ def test_optimization_revalidates_stored_layout(monkeypatch):
 
 def test_demo_displays_calculated_heuristic_results(monkeypatch, capsys):
     monkeypatch.setattr(wind_farm.time, "sleep", lambda seconds: None)
+    optimization_results = []
+    optimize_layout = wind_farm.AIWindFarmDesigner.optimize_layout
+
+    def record_optimization(designer, target):
+        optimization = optimize_layout(designer, target)
+        optimization_results.append(optimization)
+        return optimization
+
+    monkeypatch.setattr(wind_farm.AIWindFarmDesigner, "optimize_layout", record_optimization)
     result = wind_farm.demonstrate_ai_native_wind_farm_design()
     output = capsys.readouterr().out
     assert MODEL in output
     assert "Wake Loss Reduction: 0%" in output
     assert "22%" not in output
     assert result["aep_optimization_value"] == 0
+    # 86 turbines with one upstream neighbour x 0.05 / 100 turbines = 4.3%.
+    # The other 14 turbines have no upstream neighbour, also after x scaling.
+    assert len(optimization_results) == 1
+    assert optimization_results[0]["baseline_wake_loss_percent"] == pytest.approx(4.3)
+    assert optimization_results[0]["new_wake_loss_percent"] == pytest.approx(4.3)
+
+
+@pytest.fixture(params=["improved", "worsened", "no_improvement"])
+def demo_case(request, monkeypatch):
+    monkeypatch.setattr(wind_farm.time, "sleep", lambda seconds: None)
+    params = wind_farm.AIWindFarmDesigner()._parse_wind_farm_requirements("")
+    if request.param == "improved":
+        # sqrt(700**2 + 700**2) < 1000 < sqrt(800**2 + 700**2).
+        layout = [turbine("SW", 0, 0), turbine("NE", 700, 700)]
+        baseline_loss, candidate_loss = 0.05 / 2, 0
+    elif request.param == "worsened":
+        params["wind_conditions"]["primary_direction"] = 60
+        layout = [turbine("target", 0, 0), turbine("source", 450, 850)]
+        baseline_loss, candidate_loss = 0, 0.05 / 2
+    else:
+        layout = [turbine("alone", 0, 0)]
+        baseline_loss = candidate_loss = 0
+    monkeypatch.setattr(
+        wind_farm.AIWindFarmDesigner, "_optimize_turbine_layout", lambda self, params: layout
+    )
+    monkeypatch.setattr(
+        wind_farm.AIWindFarmDesigner, "_parse_wind_farm_requirements", lambda self, description: params
+    )
+    return layout, baseline_loss, candidate_loss
+
+
+def test_demo_values_energy_gain_in_mwh(demo_case, capsys):
+    layout, baseline_loss, candidate_loss = demo_case
+    # The demonstration assumes identical 5 MW turbines and gross CF = 0.45.
+    gross_gwh = len(layout) * 5 * 8760 * 0.45 / 1000
+    expected_gain = gross_gwh * (baseline_loss - candidate_loss)
+    # $65/MWh is the stated demonstration price, not an external standard.
+    expected_value = expected_gain * 1000 * 65
+
+    result = wind_farm.demonstrate_ai_native_wind_farm_design()
+    output = capsys.readouterr().out
+
+    assert result["aep_optimization_value"] == pytest.approx(expected_value)
+    assert f"AEP Optimization Value: ${expected_value:,.0f}/year" in output
+    assert f"25-Year AEP Value: ${expected_value * 25:,.0f}" in output
+    expected_time_value = (200 - 4) * 150 * 8
+    assert result["total_value_created"] == pytest.approx(expected_value + expected_time_value)
+
+
+def test_demo_formats_signed_energy_change(demo_case, capsys):
+    layout, baseline_loss, candidate_loss = demo_case
+    expected_gain = len(layout) * 5 * 8760 * 0.45 / 1000 * (baseline_loss - candidate_loss)
+
+    wind_farm.demonstrate_ai_native_wind_farm_design()
+    output = capsys.readouterr().out
+
+    assert f"AEP Optimization: {expected_gain:+g} GWh/year" in output
+    assert "AEP Optimization: +-" not in output
+
+
+def test_demo_achievements_use_computed_baseline(demo_case, capsys):
+    layout, baseline_loss, _ = demo_case
+    expected_cf = 0.45 * (1 - baseline_loss)
+    expected_capacity_mw = len(layout) * 5
+
+    wind_farm.demonstrate_ai_native_wind_farm_design()
+    output = capsys.readouterr().out
+
+    assert (
+        f"{len(layout)}-turbine baseline layout with {baseline_loss * 100:.1f}% wake loss "
+        "under the demonstration heuristic"
+    ) in output
+    assert (
+        f"{expected_cf:.1%} net capacity factor with {expected_capacity_mw:g} MW total capacity"
+    ) in output
+    assert "Optimal 100-turbine layout" not in output
+    assert "45% capacity factor achieved" not in output
+
+
+def test_demo_default_achievements_use_net_capacity_factor(monkeypatch, capsys):
+    monkeypatch.setattr(wind_farm.time, "sleep", lambda seconds: None)
+    expected_loss = 86 * 0.05 / 100
+    expected_cf = 0.45 * (1 - expected_loss)
+
+    wind_farm.demonstrate_ai_native_wind_farm_design()
+    output = capsys.readouterr().out
+
+    assert f"{expected_cf:.1%} net capacity factor with 500 MW total capacity" in output
+    assert "100-turbine baseline layout with 4.3% wake loss" in output
+
+
+def test_demo_rejects_empty_layout_before_reporting(monkeypatch):
+    monkeypatch.setattr(wind_farm.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(
+        wind_farm.AIWindFarmDesigner, "_optimize_turbine_layout", lambda self, params: []
+    )
+    with pytest.raises(ValueError, match="turbines"):
+        wind_farm.demonstrate_ai_native_wind_farm_design()
 
 
 @pytest.mark.parametrize("params", [{}, {"site_dimensions": {}}, {"site_dimensions": {"length": 1, "width": 1}, "wind_conditions": {}}])

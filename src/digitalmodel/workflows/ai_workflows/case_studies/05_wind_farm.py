@@ -577,10 +577,10 @@ def demonstrate_ai_native_wind_farm_design():
     print(f"   Traditional Design Time: {traditional_time} hours")
     print(f"   AI-Assisted Design Time: {ai_time} hours")
     print(f"   Time Savings: {efficiency_gain:.1f}%")
-    print(f"   AEP Optimization: +{optimization['aep_increase_gwh']} GWh/year")
+    print(f"   AEP Optimization: {optimization['aep_increase_gwh']:+g} GWh/year")
     
     # Value proposition
-    aep_value = optimization['aep_increase_gwh'] * 65  # $65/MWh * 1000 MWh/GWh
+    aep_value = optimization['aep_increase_gwh'] * 65 * 1000  # $65/MWh * 1000 MWh/GWh
     time_savings_value = (traditional_time - ai_time) * 150 * 8  # 8 engineers at $150/hr
     total_value_created = aep_value + time_savings_value
     
@@ -592,11 +592,14 @@ def demonstrate_ai_native_wind_farm_design():
     print(f"   ROI on AI Implementation: {(total_value_created / 200000):.0f}x")
     
     print("\n🎯 KEY ACHIEVEMENTS:")
-    print("   • Optimal 100-turbine layout with minimal wake interactions")
+    print(f"   • {len(design_result['layout'])}-turbine baseline layout with "
+          f"{wake['wake_loss_percent']:.1f}% wake loss under the demonstration heuristic")
     print(f"   • {optimization['wake_loss_reduction']} wake loss reduction under the demonstration heuristic")
     print("   • Integrated electrical system design with minimal losses")
     print("   • Comprehensive installation plan with weather windows")
-    print("   • 45% capacity factor achieved with 500MW total capacity")
+    total_capacity_mw = sum(turbine.power_rating for turbine in design_result['layout'])
+    print(f"   • {wake['capacity_factor_net']:.1%} net capacity factor "
+          f"with {total_capacity_mw:g} MW total capacity")
     
     return {
         'case_study': 'Offshore Wind Farm Design',
