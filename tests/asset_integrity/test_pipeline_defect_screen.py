@@ -3,7 +3,11 @@
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
-from tests.example_snapshot import example_snapshot
+from tests.example_snapshot import (
+    case_output_path,
+    example_snapshot,
+    preserved_root_handlers,
+)
 
 
 @pytest.fixture
@@ -299,9 +303,14 @@ def test_committed_examples_offline(filename, tmp_path):
         example, tmp_path / example.name, ignore=shutil.ignore_patterns("results", "logs")
     )
     before = example_snapshot(example)
-    cfg = engine(inputfile=str(workdir / filename))
+    with preserved_root_handlers():
+        cfg = engine(inputfile=str(workdir / filename))
     assert example_snapshot(example) == before
     result = cfg["pipeline_defect_screen"]
-    report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
+    for key in ("analysis_root_folder", "result_folder", "log_folder"):
+        case_output_path(cfg["Analysis"][key], workdir, workdir)
+    report = case_output_path(
+        result["report_file"], Path(cfg["Analysis"]["result_folder"]), workdir,
+    )
     assert report.exists()
     assert result["inputs"]["data_origin"].startswith("synthetic")

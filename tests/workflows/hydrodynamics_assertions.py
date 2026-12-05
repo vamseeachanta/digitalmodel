@@ -4,6 +4,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from tests.example_snapshot import case_output_path
+
 
 def assert_hydrodynamics_workflow(workflow_id: str, cfg: dict, case_dir: Path) -> None:
     if workflow_id == "hydro-coefficients":
@@ -19,11 +21,7 @@ def assert_hydrodynamics_workflow(workflow_id: str, cfg: dict, case_dir: Path) -
 
 
 def _read_case_csv(reported: str, writer_root: Path, case_dir: Path) -> pd.DataFrame:
-    path = (writer_root / reported).resolve()
-    assert path.is_relative_to(case_dir.resolve()), (
-        f"{path} outside the case directory {case_dir}"
-    )
-    return pd.read_csv(path)
+    return pd.read_csv(case_output_path(reported, writer_root, case_dir))
 
 
 def _assert_hydro_coefficients(cfg: dict, case_dir: Path) -> None:
