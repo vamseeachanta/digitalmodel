@@ -61,6 +61,68 @@ def _added_mass_coefficient(e_over_D: float) -> float:
 _TWO_PI = 2.0 * math.pi
 
 
+def _validate_finite(name: str, value: float, *, minimum: float | None = None,
+                     strictly_positive: bool = False) -> None:
+    """Reject invalid scalar inputs with the caller's argument name."""
+    try:
+        valid = math.isfinite(value)
+        if strictly_positive:
+            valid = valid and value > 0.0
+        elif minimum is not None:
+            valid = valid and value >= minimum
+    except (TypeError, ValueError):
+        valid = False
+    if not valid:
+        bound = " and strictly positive" if strictly_positive else (
+            f" and >= {minimum}" if minimum is not None else ""
+        )
+        raise ValueError(f"{name} must be finite{bound}")
+
+
+def _validate_span_input(inp: PipeSpanInput) -> None:
+    """Validate quantities consumed by frequency, onset and Level-1 checks."""
+    if not isinstance(inp, PipeSpanInput):
+        raise ValueError("inp must be a PipeSpanInput")
+    for name in ("od_m", "wt_m", "span_length_m", "e_modulus_pa",
+                 "steel_density_kgm3", "water_density_kgm3", "gamma_k",
+                 "gamma_on_IL", "gamma_on_CF"):
+        _validate_finite(name, getattr(inp, name), strictly_positive=True)
+    if 2.0 * inp.wt_m >= inp.od_m:
+        raise ValueError("wt_m must be less than od_m / 2")
+    for name in ("content_density_kgm3", "current_velocity_ms", "seabed_gap_m",
+                 "sag_m", "structural_damping", "hydrodynamic_damping"):
+        _validate_finite(name, getattr(inp, name), minimum=0.0)
+    if inp.wave_velocity_ms is not None:
+        _validate_finite("wave_velocity_ms", inp.wave_velocity_ms, minimum=0.0)
+    _validate_finite("effective_axial_force_N", inp.effective_axial_force_N)
+    if not isinstance(inp.bc, BoundaryConditionF105):
+        raise ValueError("bc must be a BoundaryConditionF105")
+
+
+def _fixed_pinned_buckling_root() -> float:
+    """First nonzero root of sin(q)-q*cos(q)=0 from Euler end conditions.
+
+    EI*y''''+P*y''=0 with y(0)=y'(0)=y(L)=y''(L)=0 gives tan(q)=q.
+    The first nonzero root lies between pi and 3*pi/2. No tabulated
+    effective-length coefficient is used.
+    """
+    lo, hi = math.pi, 1.5 * math.pi
+    for _ in range(60):
+        mid = (lo + hi) / 2.0
+        if math.sin(mid) - mid * math.cos(mid) > 0.0:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2.0
+
+
+_EULER_FACTORS = {
+    BoundaryConditionF105.PINNED_PINNED: math.pi**2,
+    BoundaryConditionF105.FIXED_FIXED: 4.0 * math.pi**2,
+    BoundaryConditionF105.FIXED_PINNED: _fixed_pinned_buckling_root()**2,
+}
+
+
 class SpanNaturalFrequency:
     """Calculates in-line and cross-flow natural frequencies per F105 Sec 6.8.
 
@@ -71,6 +133,7 @@ class SpanNaturalFrequency:
     """
 
     def __init__(self, inp: PipeSpanInput) -> None:
+        _validate_span_input(inp)
         self._inp = inp
         self._id_m = inp.od_m - 2.0 * inp.wt_m
         self._EI = self._bending_stiffness()
@@ -105,6 +168,25 @@ class SpanNaturalFrequency:
     # Core formula
     # ------------------------------------------------------------------
 
+    @property
+    def critical_compressive_load_N(self) -> float:
+        """Positive Euler compressive load [N] for the selected supports."""
+        return _EULER_FACTORS[self._inp.bc] * self._EI / self._inp.span_length_m**2
+
+    @property
+    def is_axially_stable(self) -> bool:
+        """Whether axial force remains above the compressive Euler limit."""
+        return self._inp.effective_axial_force_N > -self.critical_compressive_load_N
+
+    def require_axial_stability(self) -> None:
+        """Reject instability before a caller uses frequency as a divisor."""
+        if not self.is_axially_stable:
+            raise ValueError(
+                f"effective_axial_force_N={self._inp.effective_axial_force_N} N "
+                f"reaches or exceeds the axial stability limit for {self._inp.bc.value}; "
+                f"critical_compressive_load_N={self.critical_compressive_load_N} N"
+            )
+
     def _fn(self, ce: float) -> float:
         """f_n [Hz] for a given Ce sag-correction factor.
 
@@ -112,14 +194,18 @@ class SpanNaturalFrequency:
             f_n = C1/(2π L²) × √(EI/m_e) × √(1 + Se/Pcr) × √(1 + Ce(δ/D)²)
 
         Se = effective axial force (positive = tension, raises fn)
-        Pcr = π² × EI / L²   (Euler buckling load for first mode)
+        Pcr = k_bc × EI / L², with k_bc from Euler end conditions.
+        The multiplicative axial correction remains an approximation for
+        fixed and mixed supports. At and beyond Pcr, the legacy zero-frequency
+        clamp is retained; is_axially_stable exposes the loss of stability.
         """
+        _validate_finite("ce", ce, minimum=0.0)
         inp = self._inp
         C1 = _C1[inp.bc]
         sag_ratio = inp.sag_m / inp.od_m
         sag_factor = math.sqrt(max(0.0, 1.0 + ce * sag_ratio**2))
         # Axial force correction — F105 Eq 6.8-1 term √(1 + Se/Pcr)
-        Pcr = math.pi**2 * self._EI / inp.span_length_m**2  # Euler critical load
+        Pcr = self.critical_compressive_load_N
         axial_factor = math.sqrt(max(0.0, 1.0 + inp.effective_axial_force_N / Pcr))
         base_freq = (C1 / (_TWO_PI * inp.span_length_m**2)) * math.sqrt(
             self._EI / self._m_e

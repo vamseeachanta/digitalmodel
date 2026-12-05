@@ -23,6 +23,7 @@ from __future__ import annotations
 import math
 
 from .models import OnsetScreeningResult, PipeSpanInput
+from .span_natural_frequency import SpanNaturalFrequency, _validate_finite, _validate_span_input
 
 
 class SpanOnsetScreening:
@@ -43,6 +44,11 @@ class SpanOnsetScreening:
         fn_CF: float,
         m_e: float,
     ) -> None:
+        _validate_span_input(inp)
+        SpanNaturalFrequency(inp).require_axial_stability()
+        _validate_finite("fn_IL", fn_IL, strictly_positive=True)
+        _validate_finite("fn_CF", fn_CF, strictly_positive=True)
+        _validate_finite("m_e", m_e, strictly_positive=True)
         self._inp = inp
         self._fn_IL = fn_IL
         self._fn_CF = fn_CF
@@ -109,6 +115,8 @@ class SpanOnsetScreening:
 
     def _reduced_velocity(self, fn: float) -> float:
         """Ur = (Uc + Uw) / (fn × D)."""
+        SpanNaturalFrequency(self._inp).require_axial_stability()
+        _validate_finite("fn", fn, strictly_positive=True)
         wave_v = self._inp.wave_velocity_ms
         total_v = self._inp.current_velocity_ms + (0.0 if wave_v is None else wave_v)
         return total_v / (fn * self._inp.od_m)

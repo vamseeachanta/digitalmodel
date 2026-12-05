@@ -88,8 +88,8 @@ def run_free_span(cfg: dict) -> dict:
     result = FreespanVIVFatigue(
         inp,
         submerged_weight_N_m=free_span.get("submerged_weight_N_m", 850.0),
-        alpha=free_span.get("alpha", 1.0),
-        KC=free_span.get("KC", 30.0),
+        alpha=free_span.get("alpha"),
+        KC=free_span.get("KC"),
     ).assess()
 
     free_span["result"] = asdict(result)

@@ -4,9 +4,10 @@ DNV RP F105 Section 4.2 Level 1 — Allowable free span length.
 Two complementary Level-1 checks are applied; the controlling (smaller) limit governs:
 
 1. Static deflection criterion (F105 Sec 4.2 simplified):
-       δ_static = W_sub × L⁴ / (384 × EI)   [pinned-pinned, uniform load]
+       δ_static = c_bc × W_sub × L⁴ / EI   [uniform load]
+       c_PP = 5/384; c_FF = 1/384; c_FP from the integrated beam polynomial
        δ_allow  = 0.0225 × D                  [DNV static limit]
-       → L_max_static = (384 × EI × 0.0225 × D / W_sub)^0.25
+       → L_max_static = (EI × 0.0225 × D / (c_bc × W_sub))^0.25
 
 2. Natural frequency / onset criterion (Uc must not exceed IL onset velocity):
        fn_min = Uc / (Vr_onset_IL × D)        [minimum fn to avoid IL onset]
@@ -20,6 +21,7 @@ from __future__ import annotations
 import math
 
 from .models import BoundaryConditionF105, PipeSpanInput
+from .span_natural_frequency import _validate_finite, _validate_span_input
 
 # C1 factors — same as span_natural_frequency
 _C1 = {
@@ -35,6 +37,20 @@ _DELTA_FACTOR: float = 0.0225
 _VR_ONSET_IL_DEFAULT: float = 1.0  # conservative; no Ks correction
 
 _TWO_PI = 2.0 * math.pi
+
+# Integrating EI*y''''=w with fixed-pinned ends gives
+# y*EI/(w*L^4) = t^4/24 - 5*t^3/48 + t^2/16, t=x/L.
+# Its interior maximum is at t=(15-sqrt(33))/16, not at midspan.
+_FP_MAX_LOCATION = (15.0 - math.sqrt(33.0)) / 16.0
+_STATIC_COEFFICIENT = {
+    BoundaryConditionF105.PINNED_PINNED: 5.0 / 384.0,
+    BoundaryConditionF105.FIXED_FIXED: 1.0 / 384.0,
+    BoundaryConditionF105.FIXED_PINNED: (
+        _FP_MAX_LOCATION**4 / 24.0
+        - 5.0 * _FP_MAX_LOCATION**3 / 48.0
+        + _FP_MAX_LOCATION**2 / 16.0
+    ),
+}
 
 
 class SpanAllowableLength:
@@ -55,10 +71,14 @@ class SpanAllowableLength:
         m_e: float | None = None,
         EI: float | None = None,
     ) -> None:
+        _validate_span_input(inp)
+        _validate_finite("submerged_weight_N_m", submerged_weight_N_m, minimum=0.0)
         self._inp = inp
         self._W_sub = submerged_weight_N_m
         self._EI = EI if EI is not None else self._compute_EI()
         self._m_e = m_e if m_e is not None else self._compute_m_e()
+        _validate_finite("EI", self._EI, strictly_positive=True)
+        _validate_finite("m_e", self._m_e, strictly_positive=True)
 
     # ------------------------------------------------------------------
     # Fallback geometry helpers (used when EI/m_e not supplied)
@@ -90,9 +110,10 @@ class SpanAllowableLength:
     def _L_max_static(self) -> float:
         """Level-1 span limit from static deflection criterion [m]."""
         delta_allow = _DELTA_FACTOR * self._inp.od_m
-        # pinned-pinned: δ = W L⁴ / (384 EI)  → L = (384 EI δ / W)^0.25
-        numerator = 384.0 * self._EI * delta_allow
-        return (numerator / self._W_sub) ** 0.25
+        if self._W_sub == 0.0:
+            return math.inf  # No static load, hence no static deflection bound.
+        coefficient = _STATIC_COEFFICIENT[self._inp.bc]
+        return (self._EI * delta_allow / (coefficient * self._W_sub)) ** 0.25
 
     def _L_max_freq(self) -> float:
         """Level-1 span limit from IL onset natural frequency criterion [m].
