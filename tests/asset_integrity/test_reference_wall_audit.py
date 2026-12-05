@@ -96,15 +96,15 @@ def test_equivalent_lta_helper_does_not_establish_background(reference_case):
     assert result["applicability"].ok
 
 
-def test_pitting_convenience_fca_does_not_reach_level2(reference_case):
-    """Unadjusted LTA wall remains 0.440 even with the constructed FCA."""
+def test_pitting_convenience_fca_reaches_level2(reference_case):
+    """The 0.040 in allowance reduces the 0.440 in pit wall to 0.400 in."""
     grid, _, fca, _, _ = reference_case
     result = assess_pitting(
         grid, nominal_od_in=OD, nominal_wt_in=NOMINAL,
         t_min_in=REQUIRED, rsf_a=RSFA, fca_in=fca,
     )
     assert result["level1"]["fca_in"] == fca
-    assert result["level2"]["equivalent_lta"]["effective_thickness_in"] == PIT
+    assert result["level2"]["equivalent_lta"]["effective_thickness_in"] == PIT - fca
     assert result["level2"]["verdict"] == "ACCEPT"
     assert result["level2"]["applicability"].ok
 
@@ -129,13 +129,15 @@ def test_coordinator_numeric_verdict_is_not_reference_qualification(
     assert result.t_min_in == REQUIRED
     assert result.level1["verdict"] == "FAIL_LEVEL_1"
     assert result.level2["verdict"] == "ACCEPT"
-    assert result.rsf >= PIT / REQUIRED > RSFA
+    l2_wall = PIT - fca if assessment_type == "PITTING" else PIT
+    assert result.rsf >= l2_wall / REQUIRED
+    assert result.rsf >= RSFA
     assert result.applicability.ok
     # The existing Level 1 minimum-wall failure already forces repair;
     # an all-clear applicability record still does not qualify the reference.
     assert result.verdict == "REPAIR"
     assert not result.passes
-    assert result.level2["t_mm_in"] == PIT
+    assert result.level2["t_mm_in"] == l2_wall
 
 
 def test_dedicated_workflow_gates_reference_independently_of_rsf(reference_case):
