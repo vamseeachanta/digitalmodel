@@ -538,7 +538,11 @@ class TestOrcaWaveRunnerDetectExecutable:
         config = RunConfig()
         runner = OrcaWaveRunner(config)
         with patch.dict("os.environ", {}, clear=True):
-            with patch("shutil.which", return_value="/usr/local/bin/orcawave"):
+            with patch("shutil.which", return_value="/usr/local/bin/orcawave"), patch(
+                "digitalmodel.hydrodynamics.diffraction.orcawave_runner._COMBINED_INSTALL_ROOTS",
+                [],
+                create=True,
+            ):
                 detected = runner._detect_executable()
                 assert detected == Path("/usr/local/bin/orcawave")
 
@@ -546,9 +550,39 @@ class TestOrcaWaveRunnerDetectExecutable:
         config = RunConfig()
         runner = OrcaWaveRunner(config)
         with patch.dict("os.environ", {}, clear=True):
-            with patch("shutil.which", return_value=None):
+            with patch("shutil.which", return_value=None), patch(
+                "digitalmodel.hydrodynamics.diffraction.orcawave_runner._STANDARD_PATHS",
+                [],
+            ), patch(
+                "digitalmodel.hydrodynamics.diffraction.orcawave_runner._COMBINED_INSTALL_ROOTS",
+                [],
+                create=True,
+            ):
                 detected = runner._detect_executable()
                 assert detected is None
+
+    def test_combined_orcaflex_folder_found(self, tmp_path):
+        """#4181: OrcaFlex 11.x ships OrcaWave inside <root>/<version>/."""
+        root = tmp_path / "Orcina" / "OrcaFlex"
+        for version in ("11.5", "11.6", "9.10"):
+            (root / version).mkdir(parents=True)
+            (root / version / "OrcaWave.exe").touch()
+        (root / "11.6" / "OrcaWave64.exe").touch()
+        (root / "11.5" / "OrcaWave64.exe").touch()
+        runner = OrcaWaveRunner(RunConfig())
+        with patch.dict("os.environ", {}, clear=True), patch(
+            "shutil.which", return_value=None
+        ), patch(
+            "digitalmodel.hydrodynamics.diffraction.orcawave_runner._STANDARD_PATHS",
+            [],
+        ), patch(
+            "digitalmodel.hydrodynamics.diffraction.orcawave_runner._COMBINED_INSTALL_ROOTS",
+            [root],
+            create=True,
+        ):
+            assert runner._detect_executable() == root / "11.6" / "OrcaWave64.exe"
+            (root / "11.6" / "OrcaWave64.exe").unlink()
+            assert runner._detect_executable() == root / "11.6" / "OrcaWave.exe"
 
 
 # ---------------------------------------------------------------------------
