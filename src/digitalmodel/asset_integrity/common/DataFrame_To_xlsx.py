@@ -59,10 +59,12 @@ def DataFrameArray_To_xlsx_openpyxl(dfArray, data):
     #     writer.wb = wb
     # except:
     print("Opening new workbook")
-    writer = pd.ExcelWriter(data['FileName'], engine = 'openpyxl')
-
-    for dfIndex in range(0, len(dfArray)):
-        dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
+    # The output file is opened here, not by pandas, so a failed sheet write
+    # closes it without saving: the file is left empty, never a partial workbook.
+    with open(data['FileName'], 'wb') as handle:
+        writer = pd.ExcelWriter(handle, engine='openpyxl')
+        for dfIndex in range(0, len(dfArray)):
+            dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
         # property cell.border should be used instead of cell.style.border
         # if data['thin_border']:
         #     ws = wb.active
@@ -75,8 +77,7 @@ def DataFrameArray_To_xlsx_openpyxl(dfArray, data):
         #     rows = len(dfArray[dfIndex])+1
         #     columns = len(dfArray[dfIndex].columns)+1
         #     ws.cell(row=rows, column=columns).border = thin_border
-
-    writer.close()  # public API; replaces pandas' private _save()
+        writer.close()  # saves the workbook; reached only after every sheet is written
 
 if __name__ == '__main__':
     import numpy as np
