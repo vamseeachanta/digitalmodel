@@ -7,7 +7,7 @@ grounded reach X = L - s + x. Oracles are evaluated in the test.
 
 from dataclasses import replace
 from decimal import Decimal, localcontext
-from math import acosh, sqrt
+from math import acosh, log, sqrt
 
 import pytest
 from scipy.optimize import brentq
@@ -28,14 +28,21 @@ def _line(length, weight_water=1000.0):
 
 # Item 4: lift-off boundary in closed form.
 def test_item4_liftoff_boundary_closed_form():
+    # Hand values, L = 200 m, z = 100 m, w = 9.81 kN/m: at lift-off s = L, so
+    # 200^2 = 100^2 + 2*a*100 gives a = 150 m and H = 150 * 9.81 = 1471.5 kN;
+    # x = 150*acosh(5/3) = 150*ln(5/3 + 4/3) = 150*ln(3) = 164.792 m.
     L, z = 200.0, 100.0
-    w = 1000.0 * G / 1000.0
-    a = (L**2 - z**2) / (2 * z)  # 150 m
-    x_crit = a * acosh(1 + z / a)  # 164.792 m
-    check = CatenaryAnalyzer(water_depth=z).check_touchdown(_line(L), 150.0)
-    assert check["max_horizontal_reach"] == pytest.approx(x_crit, rel=1e-9)
-    assert check["liftoff_horizontal_tension"] == pytest.approx(a * w, rel=1e-9)
+    analyzer = CatenaryAnalyzer(water_depth=z)
+    line = _line(L)
+    check = analyzer.check_touchdown(line, 150.0)
+    assert check["liftoff_horizontal_tension"] == pytest.approx(1471.5, rel=1e-12)
+    assert check["max_horizontal_reach"] == pytest.approx(150.0 * log(3.0), rel=1e-12)
     assert check["has_touchdown"] is True  # X = 150 m < 164.792 m
+    # Independent cross-check: the forward solve at the reported lift-off H
+    # must hang exactly the whole line and reach exactly the reported x_max.
+    res = analyzer.solve_catenary(line, check["liftoff_horizontal_tension"])
+    assert res.arc_length == pytest.approx(L, rel=1e-12)
+    assert res.horizontal_distance == pytest.approx(check["max_horizontal_reach"], rel=1e-12)
 
 
 def test_item4_reach_beyond_liftoff_has_no_touchdown():
@@ -109,12 +116,20 @@ def test_edge_nan_target_tension_rejected():
         )
 
 
-@pytest.mark.parametrize("length", [0.0, 50.0, 100.0])
+@pytest.mark.parametrize("length", [50.0, 100.0])
 def test_edge_line_not_longer_than_span_has_no_grounded_configuration(length):
-    # A line no longer than the vertical span (or of unspecified zero length)
-    # cannot lie on the seabed, so the touchdown boundary does not exist.
+    # A line no longer than the vertical span cannot lie on the seabed, so
+    # the touchdown boundary does not exist.
     with pytest.raises(ValueError, match="does not exceed the vertical span"):
         CatenaryAnalyzer(water_depth=100.0).check_touchdown(_line(length), 10.0)
+
+
+def test_edge_unspecified_zero_length_touchdown_rejected():
+    # Library records use length 0 for an unspecified length (#4340 review P2);
+    # the error must say so, not report a 0 m line shorter than the span.
+    with pytest.raises(ValueError, match=r"unspecified \(0\).*without a line length") as err:
+        CatenaryAnalyzer(water_depth=100.0).check_touchdown(_line(0.0), 10.0)
+    assert "vertical span" not in str(err.value)
 
 
 def test_edge_slack_reach_touches_down():

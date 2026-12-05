@@ -152,21 +152,22 @@ class CatenaryAnalyzer:
         """
         Solve for horizontal tension given target fairlead tension.
 
-        Uses iterative Newton-Raphson method to find H that produces
-        the desired fairlead tension.
+        In the grounded model T_top = H + w*z exactly, so H is found in
+        closed form (no iteration).
 
         Args:
             line: Mooring line properties
             target_fairlead_tension: Desired tension at fairlead (kN)
             vertical_height: Vertical span (m). If None, uses water_depth.
-            max_iterations: Maximum iterations for convergence
-            tolerance: Convergence tolerance (kN)
+            max_iterations: Unused; kept for call compatibility
+            tolerance: Unused; kept for call compatibility
 
         Returns:
-            CatenaryResult with converged solution
+            CatenaryResult for the solved horizontal tension
 
         Raises:
-            RuntimeError: If solution doesn't converge
+            ValueError: If the target does not exceed w*z, the line weight is
+                not positive, or the solved arc exceeds the line length
         """
         z = vertical_height if vertical_height is not None else self.water_depth
         if not np.isfinite(target_fairlead_tension):
@@ -187,30 +188,7 @@ class CatenaryAnalyzer:
                 f"exceed the suspended weight w*z = {w * z:.3f} kN; no positive "
                 "horizontal tension exists in the grounded model"
             )
-        H = 0.8 * target_fairlead_tension
-
-        for iteration in range(max_iterations):
-            # Calculate fairlead tension with current H
-            result = self.solve_catenary(line, H, z)
-            T_current = result.fairlead_tension
-
-            # Check convergence
-            error = T_current - target_fairlead_tension
-            if abs(error) < tolerance:
-                logger.debug(f"Converged in {iteration + 1} iterations")
-                return result
-
-            # Section 19.3 cited in solve_catenary: s²=z²+2Hz/w gives
-            # T²=H²+(ws)²=(H+wz)². At fixed z and w, dT/dH=1.
-            H -= error
-
-            # Ensure H stays positive
-            H = max(0.1, H)
-
-        raise RuntimeError(
-            f"Failed to converge after {max_iterations} iterations. "
-            f"Last error: {error:.2f} kN"
-        )
+        raise ValueError("Touchdown catenary requires positive submerged weight")
 
     def calculate_stiffness(
         self,
@@ -228,7 +206,8 @@ class CatenaryAnalyzer:
             catenary_result: Result from solve_catenary
 
         Returns:
-            StiffnessResult with stiffness components
+            StiffnessResult with stiffness components. vertical_stiffness is
+            geometric only (inextensible line, no elastic term).
         """
         H = catenary_result.horizontal_tension
         w = line.weight_water * self.g / 1000.0
@@ -272,6 +251,8 @@ class CatenaryAnalyzer:
         else:
             k_horizontal = 0.0
 
+        # Vertical stiffness is geometric only: no elastic (EA) term is
+        # included, unlike k_horizontal above.
         # At fixed reach, X_z = -z/s and X_a = denom give da/dz = z/(s*denom).
         # Differentiate V = w*s using s_z = (z+a)/s and s_a = z/s.
         k_vertical = w * ((z + a) / s) + k_geom * (z / s)**2
@@ -312,6 +293,11 @@ class CatenaryAnalyzer:
         if not np.isfinite(horizontal_distance) or horizontal_distance < 0:
             raise ValueError("Horizontal distance must be finite and nonnegative")
         L = line.length
+        if L == 0:
+            raise ValueError(
+                "Line length is unspecified (0); touchdown cannot be checked "
+                "without a line length"
+            )
         if L <= z:
             raise ValueError(
                 f"Line length {L:.3f} m does not exceed the vertical span {z:.3f} m; "
