@@ -1,6 +1,7 @@
 """Tests for pipeline cathodic protection design."""
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -149,21 +150,26 @@ def test_anode_spacing_on_short_line_with_one_anode():
     assert result.current_per_anode_A == pytest.approx(0.1)
 
 
-@pytest.mark.parametrize("demand", [0.1, 0.0])
+@pytest.mark.parametrize("demand", [0.1])
 def test_anode_spacing_rejects_conflicting_bounds(demand):
     with pytest.raises(ValueError, match="min_spacing_m.*max_spacing_m"):
         anode_spacing(50.0, demand, 0.5, max_spacing_m=75.0)
 
 
 @pytest.mark.parametrize(
-    "length, demand",
+    "length, demand, rejects",
     [
-        (300.0, 0.1 + 0.2),  # Current at three anodes' capacity.
-        (math.nextafter(300.0, math.inf), 0.1),  # Maximum pitch sets count.
-        (math.nextafter(300.0, 0.0), 0.3),  # Current sets count at minimum pitch.
+        (300.0, 0.1 + 0.2, True),  # Supplied demand exceeds decimal capacity.
+        (math.nextafter(300.0, math.inf), 0.1, True),  # Length exceeds coverage.
+        (math.nextafter(300.0, 0.0), 0.3, False),  # Pre-existing minimum tolerance.
     ],
 )
-def test_anode_spacing_accepts_roundoff_at_sizing_boundaries(length, demand):
+def test_anode_spacing_accepts_roundoff_at_sizing_boundaries(length, demand, rejects):
+    if rejects:
+        assert Decimal(str(demand)) > 3 * Decimal("0.1") or Decimal(str(length)) > 3 * Decimal("100")
+        with pytest.raises(ValueError, match="minimum spacing"):
+            anode_spacing(length, demand, 0.1, min_spacing_m=100.0, max_spacing_m=100.0)
+        return
     result = anode_spacing(length, demand, 0.1, min_spacing_m=100.0, max_spacing_m=100.0)
     assert result.number_of_anodes == 3
     assert result.anode_spacing_m == 100.0
@@ -189,6 +195,73 @@ def test_anode_spacing_rejects_nonpositive_length(length):
 def test_anode_spacing_rejects_nonpositive_output_for_positive_demand(output):
     with pytest.raises(ValueError, match="output"):
         anode_spacing(1000.0, 10.0, output)
+
+
+def test_anode_spacing_preserves_genuine_current_shortfall():
+    demand, output = 3.000000000002, 1.0
+    result = anode_spacing(900.0, demand, output)
+    expected_count = math.ceil(Decimal(str(demand)) / Decimal(str(output)))
+    assert result.number_of_anodes == expected_count == 4
+    assert result.number_of_anodes * output >= demand
+    assert result.current_per_anode_A <= output
+
+
+def test_anode_spacing_preserves_genuine_maximum_pitch_shortfall():
+    length, maximum = 300.0000000002, 100.0
+    result = anode_spacing(length, 1.0, 1.0, 0.0, maximum)
+    expected_count = math.ceil(Decimal(str(length)) / Decimal(str(maximum)))
+    assert result.number_of_anodes == expected_count == 4
+    assert result.number_of_anodes * Decimal(str(maximum)) >= Decimal(str(length))
+    assert result.anode_spacing_m == length / expected_count
+
+
+def test_anode_spacing_decimal_current_stays_within_rating():
+    demand, output = 2.1, 0.7
+    result = anode_spacing(900.0, demand, output)
+    assert result.number_of_anodes == 3
+    expected_current = Decimal(str(demand)) / result.number_of_anodes
+    assert Decimal(str(result.current_per_anode_A)) == expected_current
+    assert result.current_per_anode_A <= output
+    assert result.number_of_anodes * Decimal(str(output)) == Decimal(str(demand))
+
+
+@pytest.mark.parametrize("demand", [0.0, -1.0])
+def test_anode_spacing_no_demand_precedes_conflicting_bounds(demand):
+    result = anode_spacing(50.0, demand, 0.5, 100.0, 75.0)
+    assert result.number_of_anodes == 1
+    assert result.anode_spacing_m == 75.0
+    assert result.current_per_anode_A == 0.0
+
+
+@pytest.mark.parametrize("field", [
+    "pipeline_length_m", "current_demand_A", "anode_current_output_A",
+    "min_spacing_m", "max_spacing_m",
+])
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, "", None, []])
+def test_anode_spacing_rejects_nonfinite_and_empty_scalars(field, value):
+    kwargs = dict(pipeline_length_m=900.0, current_demand_A=2.0,
+                  anode_current_output_A=1.0, min_spacing_m=0.0, max_spacing_m=2000.0)
+    kwargs[field] = value
+    with pytest.raises(ValueError, match=field):
+        anode_spacing(**kwargs)
+
+
+@pytest.mark.parametrize("minimum", [0.0, -1.0])
+def test_anode_spacing_nonpositive_minimum_is_inactive(minimum):
+    result = anode_spacing(900.0, 2.0, 1.0, minimum)
+    assert result.number_of_anodes == 2
+    assert result.anode_spacing_m == 900.0 / 2
+
+
+@pytest.mark.parametrize("maximum", [0.0, -1.0])
+def test_anode_spacing_rejects_nonpositive_maximum(maximum):
+    with pytest.raises(ValueError, match="Maximum spacing"):
+        anode_spacing(900.0, 1.0, 1.0, -2.0, maximum)
+
+
+def test_anode_spacing_rejects_overflowed_sizing_ratio():
+    with pytest.raises(ValueError, match="sizing ratio"):
+        anode_spacing(900.0, 1e308, 1e-308, 0.0)
 
 
 def test_holiday_detection_voltage_fbe_order_of_magnitude():
