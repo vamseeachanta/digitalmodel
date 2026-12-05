@@ -118,6 +118,17 @@ def test_quantity_errors_identify_the_boundary(value, unit, error):
         quantity("boundary", value, unit)
 
 
+def test_quantity_accepts_a_1000_character_unit():
+    assert quantity("length", 2, "m".ljust(1000)) == 2.0
+
+
+def test_quantity_rejects_a_1001_character_unit_before_parsing(monkeypatch):
+    monkeypatch.setattr("digitalmodel.common.validate._whole_unit_expression", pytest.fail)
+    with pytest.raises(ValueError) as error:
+        quantity("span", 2, "m".ljust(1001))
+    assert str(error.value) == "span unit string is longer than 1000 characters"
+
+
 def test_interval_flags_are_boolean():
     with pytest.raises(TypeError, match="offset.*low_inclusive"):
         in_range("offset", 0, 0, 1, low_inclusive="false")

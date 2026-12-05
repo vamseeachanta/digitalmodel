@@ -108,6 +108,8 @@ _GLUED_AREA_VOLUME_KEYWORD = re.compile(
 )
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
 _UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
+# Bound the input to Pint's quadratic string preprocessor.
+_MAX_UNIT_LENGTH = 1000
 
 
 def _whole_unit_expression(unit: str) -> bool:
@@ -164,12 +166,15 @@ def quantity(name: str, value: object, unit: str) -> float:
     converted to that unit. Keep angular and cyclic frequency conversions explicit:
     Pint treats radians as dimensionless, so a dimensionality check alone loses 2*pi.
     """
+    if not isinstance(unit, str):
+        raise TypeError(f"{name} unit must be a string, got {_describe(unit)}")
+    if len(unit) > _MAX_UNIT_LENGTH:
+        raise ValueError(f"{name} unit string is longer than {_MAX_UNIT_LENGTH} characters")
+
     import pint
 
     from digitalmodel.units import Q_, ureg
 
-    if not isinstance(unit, str):
-        raise TypeError(f"{name} unit must be a string, got {_describe(unit)}")
     if not unit.strip():
         raise ValueError(f"{name} requires an explicit unit, got {unit!r}")
     if not _whole_unit_expression(unit):
