@@ -338,8 +338,10 @@ jobs:
     # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
     # work root outside every Git checkout.
     # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
-    # which is present on the X64 runners, so they go to X64.
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
+    # which is present on the X64 runners, so they go to X64. marine-engineering and subsea go to
+    # X64 too: capytaine has no aarch64 wheel (a source build needs Fortran) and the aarch64 numeric
+    # stack does not reproduce their byte-identical and moorpy results (#4588).
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized' || matrix.domain == 'marine-engineering' || matrix.domain == 'subsea') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
