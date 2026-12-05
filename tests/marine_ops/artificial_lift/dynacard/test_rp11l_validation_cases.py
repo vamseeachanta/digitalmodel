@@ -2,11 +2,13 @@
 
 Section 3, cases 1 to 3. Source SHA-256 prefix 8473929399353235.
 
-The public path accepts Fc and string weight, but has no tapered Er input.
-Its spring rate uses the single top (largest) rod diameter for the full length.
+analyse() takes the tapered string through rod_sections (series Er from the
+section lengths) or a tabulated string Er with the string weight. Takacs
+passes its sections; API and Gipson pass their printed Table 4.1 Er.
 Published net stroke uses chart stroke less tubing stretch (Fo / kt). The path
-has no tubing-stretch term. It subtracts rod stretch from surface stroke and
-leaves overtravel at its default because the RP 11L examples do not supply it.
+has no chart Sp/S and no tubing-stretch term. It subtracts rod stretch from
+surface stroke and leaves overtravel at its default because the RP 11L
+examples do not supply it.
 """
 
 from pathlib import Path
@@ -41,7 +43,9 @@ GIPSON_STROKE = (
 )
 # API and Takacs Sp and PD fall inside their Tier B bands with static rod
 # stretch alone. The RP 11L method (chart Sp/S and tubing stretch) is still
-# absent; their pass reflects partial cancellation, as the Gipson miss shows.
+# absent: the stroke-method gap and the tapered spring rate offset each other,
+# so these passes do not validate the stroke method. The Gipson miss, where
+# the offset does not occur, shows the gap.
 KNOWN_MISSES = {
     API: {},
     TAKACS: {
@@ -51,6 +55,11 @@ KNOWN_MISSES = {
     },
     GIPSON: {"Sp_in": GIPSON_STROKE, "PD_bpd": f"displacement follows stroke: {GIPSON_STROKE}"},
 }
+
+# API and Gipson pass the printed Table 4.1 Er into analyse(), so the Er
+# comparison only confirms the input reaches the result. It is an input check,
+# not a validation of the elastic constant. Takacs computes Er from sections.
+INPUT_CHECKS = {API: {"Er_in_per_lb_ft"}, GIPSON: {"Er_in_per_lb_ft"}}
 
 # References computed from other printed values rather than printed themselves.
 DERIVED = {
@@ -161,7 +170,8 @@ def numeric_cases():
     for case in CASES:
         extra = ("No_spm", "No_prime_spm", "kr_lb_per_in") if case["case_id"] == TAKACS else ()
         for quantity in common + extra:
-            yield pytest.param(case, quantity, id=f"{case['case_id']}-{quantity}")
+            suffix = "-input-check" if quantity in INPUT_CHECKS.get(case["case_id"], ()) else ""
+            yield pytest.param(case, quantity, id=f"{case['case_id']}-{quantity}{suffix}")
 
 
 @pytest.mark.parametrize("case,quantity", numeric_cases())
@@ -214,6 +224,20 @@ def test_rp11l_chart_outputs(case, request):
     request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason))
     missing = [key for key, value in actual.items() if value is None]
     assert not missing, f"Missing RP 11L design outputs: {missing}"
-    rel = case["tolerances"]["tier_a_rel"]
     for key, value in actual.items():
-        assert value == pytest.approx(values[key], rel=rel), key
+        assert value == pytest.approx(values[key], rel=chart_output_tolerance(case, key)), key
+
+
+def chart_output_tolerance(case, key):
+    """Chart-read outputs carry the Tier B band; CBE is chart-independent (Tier A)."""
+    if key == "CBE_lb":
+        return case["tolerances"]["tier_a_rel"]
+    return case["tolerances"]["tier_b_rel"][key]
+
+
+def test_chart_output_tolerance_bands():
+    for case in CASES:
+        tolerances = case["tolerances"]
+        assert chart_output_tolerance(case, "CBE_lb") == tolerances["tier_a_rel"]
+        for key in ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp"):
+            assert chart_output_tolerance(case, key) == tolerances["tier_b_rel"][key]

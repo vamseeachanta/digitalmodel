@@ -229,7 +229,8 @@ def analyse_rod_string(
             pairs. Their lengths must total length_ft within 0.1 ft.
         rod_elastic_constant_in_per_lb_ft: Whole-string Er tabulated for the
             API rod number in RP 11L Table 4.1. Supply this value when section
-            lengths are unavailable. It is used directly without computing Er.
+            lengths are unavailable. It is used directly without computing Er
+            and requires weight_lb_per_ft from the same table row.
 
     Raises:
         ValueError: For conflicting stiffness inputs, invalid sections or Er,
@@ -253,6 +254,11 @@ def analyse_rod_string(
         for diameter, length in rod_sections:
             if not (0 < diameter < math.inf and 0 < length < math.inf):
                 raise ValueError("section diameter and length must be finite and positive")
+        if not math.isclose(rod_sections[0][0], diameter_in, rel_tol=1e-6):
+            raise ValueError(
+                f"top diameter_in {diameter_in} differs from the first section "
+                f"diameter {rod_sections[0][0]}"
+            )
         section_length = math.fsum(length for _, length in rod_sections)
         if not length_ft - 0.1 <= section_length <= length_ft + 0.1:
             raise ValueError("section lengths must sum to the total rod length within 0.1 ft")
@@ -277,6 +283,13 @@ def analyse_rod_string(
             weight_air = weight_lb_per_ft * length_ft
     else:
         if weight_lb_per_ft is None:
+            if rod_elastic_constant_in_per_lb_ft is not None:
+                # A tabulated Er describes a whole (usually tapered) string;
+                # the top-rod weight would misstate the string weight.
+                raise ValueError(
+                    "rod_elastic_constant_in_per_lb_ft requires weight_lb_per_ft, "
+                    "the tabulated average weight for the same rod number"
+                )
             weight_lb_per_ft = _api_weight_lb_per_ft(diameter_in)
         weight_air = weight_lb_per_ft * length_ft
         if rod_elastic_constant_in_per_lb_ft is None:
