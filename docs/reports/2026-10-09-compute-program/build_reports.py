@@ -102,6 +102,11 @@ def line_chart(xs, series, xlabel, ylabel, fmt="{:.3g}", ymin=0.0) -> str:
 V = ROOT / "scratch" / "verif"
 
 
+def display(value, spec, suffix=""):
+    """Render a missing shedding estimate without implying a numeric result."""
+    return "unavailable" if value is None else format(value, spec) + suffix
+
+
 def load(rel):
     hits = glob.glob(str(V / rel))
     return json.loads(Path(hits[0]).read_text()) if hits else None
@@ -114,7 +119,7 @@ fb = load("floating_body_decay/*/results.json")
 rows = []
 if cyl:
     rows += [["Cylinder, Re = 100", "Mean drag coefficient", "1.33 to 1.37 (Williamson 1996)", "1.344", f"{cyl['mean_cd']:.3f}", f"{cyl['cd_err_pct']:+.1f} % against 1.35"],
-             ["", "Strouhal number", "0.164", "0.1655", f"{cyl['strouhal']:.4f}", f"{cyl['st_err_pct']:+.1f} %"]]
+             ["", "Strouhal number", "0.164", "0.1655", display(cyl["strouhal"], ".4f"), display(cyl["st_err_pct"], "+.1f", " %")]]
 if flat:
     rows += [["Laminar flat plate", "Skin friction against Blasius, mean error", "0.664 / sqrt(Re_x)", "4.6 %", f"{flat['cf_mean_abs_err_pct']:.1f} %", f"max {flat['cf_max_abs_err_pct']:.1f} %"]]
 if tflat:
