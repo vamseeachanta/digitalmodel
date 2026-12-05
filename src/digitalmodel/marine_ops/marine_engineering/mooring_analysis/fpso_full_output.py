@@ -76,6 +76,8 @@ def print_self_check(cfg: dict, result: dict) -> None:
         f"{summary['max_line_tension_MN']:.3f} MN "
         f"({summary['max_tension_line']})"
     )
+    if summary.get("verdict"):
+        print(f"  verdict: {summary['verdict']}")
 
 
 def json_safe(value: Any) -> Any:
