@@ -3,6 +3,7 @@
 # Standard library imports
 import math
 import os
+from numbers import Real
 
 # Third party imports
 import pandas as pd
@@ -163,41 +164,51 @@ class VIVTubularMembers:
         natural_frequencies_df,
         span_length,
     ):
-        free_free_empty = []
-        for mode_number in list(range(1, 4)):
-            frequency = (
-                (1 / (2 * math.pi))
-                * (22.373 / span_length**2)
-                * ((E * I) / (mass_without_internal_fluid / g_inch_per_second_squared))
-                ** 0.5
-            )
-            free_free_empty.append(frequency)
-        natural_frequencies_df.loc[len(natural_frequencies_df)] = [
-            span_length / 12,
-            "free_free",
-            "empty",
-            free_free_empty[0],
-            free_free_empty[1],
-            free_free_empty[2],
-        ]
+        for name, value in (
+            ("E", E), ("I", I),
+            ("mass_without_internal_fluid", mass_without_internal_fluid),
+            ("mass_with_internal_fluid", mass_with_internal_fluid),
+            ("span_length", span_length),
+        ):
+            if (not isinstance(value, Real) or isinstance(value, bool)
+                    or not math.isfinite(value) or value <= 0):
+                raise ValueError(f"{name} must be finite and positive")
 
-        free_free_flooded = []
-        for mode_number in list(range(1, 4)):
-            frequency = (
-                (1 / (2 * math.pi))
-                * (22.373 / span_length**2)
-                * ((E * I) / (mass_with_internal_fluid / g_inch_per_second_squared))
-                ** 0.5
-            )
-            free_free_flooded.append(frequency)
-        natural_frequencies_df.loc[len(natural_frequencies_df)] = [
-            span_length / 12,
-            "free_free",
-            "flooded",
-            free_free_flooded[0],
-            free_free_flooded[1],
-            free_free_flooded[2],
-        ]
+        # EI*y''''=mu*omega^2*y with y''=y'''=0 at both ends gives
+        # cosh(beta)*cos(beta)=1. Each interval (n*pi, (n+1)*pi),
+        # n=1,2,3, contains one elastic root, excluding the rigid modes.
+        roots = []
+        for n in range(1, 4):
+            lo, hi = n * math.pi, (n + 1) * math.pi
+            f_lo = math.cosh(lo) * math.cos(lo) - 1
+            for _ in range(60):
+                mid = (lo + hi) / 2
+                f_mid = math.cosh(mid) * math.cos(mid) - 1
+                if f_lo * f_mid > 0:
+                    lo, f_lo = mid, f_mid
+                else:
+                    hi = mid
+            roots.append((lo + hi) / 2)
+
+        rows = []
+        for label, weight in (
+            ("empty", mass_without_internal_fluid),
+            ("flooded", mass_with_internal_fluid),
+        ):
+            try:
+                frequencies = [
+                    (beta / span_length) ** 2 / (2 * math.pi)
+                    * math.sqrt(E * I / (weight / g_inch_per_second_squared))
+                    for beta in roots
+                ]
+            except (OverflowError, ZeroDivisionError) as exc:
+                raise ValueError("free-free frequency must be finite and positive") from exc
+            if any(not math.isfinite(f) or f <= 0 for f in frequencies):
+                raise ValueError("free-free frequency must be finite and positive")
+            rows.append([span_length / 12, "free_free", label, *frequencies])
+        # Both states are validated before either row is written.
+        for row in rows:
+            natural_frequencies_df.loc[len(natural_frequencies_df)] = row
 
     def get_clamped_modes(
         self,
