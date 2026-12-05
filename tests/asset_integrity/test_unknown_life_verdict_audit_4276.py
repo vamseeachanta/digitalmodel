@@ -7,7 +7,7 @@ import pytest
 
 from digitalmodel.asset_integrity.assessment.ffs_decision import FFSDecision, Verdict, decide
 from digitalmodel.asset_integrity.inspection_planning import plan_inspection
-from digitalmodel.asset_integrity.rbi_screening import screen_ffs_result
+from digitalmodel.asset_integrity.rbi_screening import RBIParameters, screen_ffs_result
 
 
 def pressure_decision(rate):
@@ -75,10 +75,80 @@ def test_zero_rate_retains_unbounded_life_and_code_cap():
     decision = pressure_decision(0.0)
     assert decision["verdict"] == "ACCEPT"
     assert decision["remaining_life_yr"] == math.inf
-    result = screen_ffs_result(component(decision["remaining_life_yr"]), "A")
+    assessment = component(decision["remaining_life_yr"])
+    assessment.decision = decision  # Preserve the explicit zero-rate evidence.
+    params = RBIParameters(
+        code_max_interval_yr=7.0,
+        band_interval_cap_yr={"LOW": 9.0, "MEDIUM": 6.0, "MEDIUM-HIGH": 4.0, "HIGH": 2.0},
+    )
+    result = screen_ffs_result(assessment, "A", params=params)
     assert result.inputs["corrosion_rate_mm_yr"] == 0.0
     assert result.inspection_plan.remaining_life_years is None
-    assert (result.risk_band, result.recommended_interval_yr) == ("LOW", 10.0)
+    # Synthetic caps: min(unbounded half-life, 7-year code cap, 9-year band cap) = 7.
+    assert (result.risk_band, result.recommended_interval_yr) == ("LOW", 7.0)
+
+
+@pytest.mark.parametrize("record", [{}, None])
+def test_unbounded_life_without_explicit_zero_issues_no_interval(record):
+    # Literal review case: 0.500 - 0.400 in allowance, class A, infinite life.
+    assessment = component(math.inf, measured=0.500)
+    assessment.decision = record
+    with pytest.raises(ValueError, match="remaining_life_yr"):
+        screen_ffs_result(assessment, "A")
+
+
+def test_recorded_rate_preserves_active_corrosion_boundary():
+    rate = math.nextafter(0.25 / 25.4, math.inf)
+    assessment = component((0.632 - 0.400) / rate, measured=0.632)
+    assessment.decision = {"corrosion_rate_in_per_yr": rate}
+    explicit = screen_ffs_result(assessment, "B", corrosion_rate_in_per_yr=rate)
+    recorded = screen_ffs_result(assessment, "B")
+    # Life is about 23.57 years: life PoF 2 + trend bump 1, CoF 2 => score 6.
+    # MEDIUM cap 6 < half-life (~11.79) and code cap 10, so interval = 6 years.
+    for result in (explicit, recorded):
+        assert result.inputs["corrosion_rate_mm_yr"] == rate * 25.4
+        assert (result.risk_score, result.risk_band, result.recommended_interval_yr) == (
+            6, "MEDIUM", 6.0,
+        )
+
+
+def test_recorded_rate_rejects_stale_hundred_year_projection():
+    assessment = component(100.0, measured=0.500)
+    assessment.decision = {"corrosion_rate_in_per_yr": 0.100}
+    # Review allowance/rate = 0.100 / 0.100 = 1 year, inconsistent with 100 years.
+    with pytest.raises(ValueError, match="remaining_life_yr.*conflicts.*corrosion rate"):
+        screen_ffs_result(assessment, "A")
+
+
+def test_recorded_rate_with_consistent_one_year_projection():
+    assessment = component(1.0, measured=0.500)
+    assessment.decision = {"corrosion_rate_in_per_yr": 0.100}
+    result = screen_ffs_result(assessment, "A")
+    assert result.inputs["remaining_life_yr"] == pytest.approx(0.100 / 0.100)
+    assert result.recommended_interval_yr == pytest.approx(0.100 / 0.100 / 2.0)
+
+
+@pytest.mark.parametrize("rate", [-0.010, math.nan, math.inf, -math.inf, ""])
+@pytest.mark.parametrize("life,measured", [(20.0, 0.500), (math.inf, 0.500), (0.0, 0.400)])
+def test_invalid_recorded_rate_issues_no_interval(rate, life, measured):
+    assessment = component(life, measured=measured)
+    assessment.decision = {"corrosion_rate_in_per_yr": rate}
+    with pytest.raises(ValueError, match="corrosion.rate"):
+        screen_ffs_result(assessment, "A")
+
+
+@pytest.mark.parametrize("rate", [None, 0.0])
+def test_finite_life_rejects_explicit_unknown_or_zero_record(rate):
+    assessment = component(20.0)
+    assessment.decision = {"corrosion_rate_in_per_yr": rate}
+    with pytest.raises(ValueError, match="corrosion rate"):
+        screen_ffs_result(assessment, "A")
+
+
+@pytest.mark.parametrize("rate", [-0.010, math.nan, math.inf, -math.inf, ""])
+def test_invalid_rate_override_issues_no_interval(rate):
+    with pytest.raises(ValueError, match="corrosion.rate"):
+        screen_ffs_result(component(None), "A", corrosion_rate_in_per_yr=rate)
 
 
 def test_explicit_rate_can_supply_missing_projection():
