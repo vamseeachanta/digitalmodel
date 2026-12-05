@@ -1,18 +1,7 @@
-from pathlib import Path
 import math
 
 import pandas as pd
 import pytest
-
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _repo_path(path: str) -> Path:
-    result = Path(path)
-    if not result.is_absolute():
-        result = REPO_ROOT / result
-    return result
 
 
 def assert_hydrodynamics_workflow(workflow_id: str, cfg: dict) -> None:
@@ -30,8 +19,7 @@ def assert_hydrodynamics_workflow(workflow_id: str, cfg: dict) -> None:
 
 def _assert_hydro_coefficients(cfg: dict) -> None:
     summary = cfg["hydro_coefficients"]
-    query_csv = _repo_path(summary["query_csv"])
-    queries = pd.read_csv(query_csv)
+    queries = pd.read_csv(summary["query_csv"])
 
     assert summary["n_frequencies"] == 2
     assert summary["frequency_min_rad_s"] == pytest.approx(0.5)
@@ -50,8 +38,7 @@ def _assert_hydro_coefficients(cfg: dict) -> None:
 
 def _assert_wave_spectra(cfg: dict) -> None:
     summary = cfg["wave_spectra"]
-    spectrum_csv = _repo_path(summary["spectrum_csv"])
-    spectrum = pd.read_csv(spectrum_csv)
+    spectrum = pd.read_csv(summary["spectrum_csv"])
     omega_p = 2.0 * math.pi / summary["Tp"]
 
     assert summary["spectrum"] == "pierson_moskowitz"
@@ -66,8 +53,7 @@ def _assert_wave_spectra(cfg: dict) -> None:
 
 def _assert_passing_ship(cfg: dict) -> None:
     summary = cfg["passing_ship"]
-    results_csv = _repo_path(summary["results_csv"])
-    results = pd.read_csv(results_csv)
+    results = pd.read_csv(summary["results_csv"])
     row = results.iloc[0]
 
     assert summary["formulation"] == "wang_infinite_depth"
