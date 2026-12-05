@@ -142,14 +142,33 @@ class FatigueAnalysis:
         """Calculate cycles to failure for a given stress range using S-N curve.
 
         Args:
-            fatigue_curve: Dictionary with 'a1' and 'm1' S-N curve parameters.
-            s: Stress range value.
+            fatigue_curve: S-N curve parameters from a CSV row or a single
+                power law with 'a1' and 'm1'. Slopes are used as magnitudes.
+                Multi-slope records use decoded slopes and log10 intercepts
+                for branches 2 onward, as returned by load_curve_data.
+            s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
             float: Number of cycles to failure (N).
+
         """
-        N = fatigue_curve["a1"] * s ** fatigue_curve["m1"]
-        return N
+        stress = float(s)
+        a = fatigue_curve["a1"]
+        m = abs(fatigue_curve["m1"])
+        slope_count = fatigue_curve.get("# of Slopes", 1)
+        if slope_count > 1:
+            for branch in range(2, int(slope_count) + 1):
+                # Archive decoding belongs to the loader, including branches
+                # beyond the second. Only convert the normalized log intercept.
+                next_a = 10 ** float(fatigue_curve[f"Log a{branch}~"])
+                next_m = abs(float(fatigue_curve[f"m{branch}"]))
+                # Rounded coefficients need not meet at the tabulated knee.
+                # Switching at their intersection keeps life continuous.
+                intersection = (a / next_a) ** (1 / (m - next_m))
+                if stress >= intersection:
+                    break
+                a, m = next_a, next_m
+        return a * stress ** -m
 
     def get_fatigue_curve(self, cfg):
         """Retrieve the specified fatigue curve from the fatigue data.

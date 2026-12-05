@@ -7,18 +7,56 @@ import pytest
 from scipy.integrate import quad
 
 from digitalmodel.orcawave.wave_spectrum import (
+    SpectralMoments,
     SpectrumParameters,
     bretschneider,
     compute_spectral_moments,
     generate_spectrum,
     issc_spectrum,
     jonswap,
+    ochi_hubble,
     pierson_moskowitz,
     spectral_periods,
     heuristic_two_peak,
 )
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+
+@pytest.mark.parametrize(
+    ("spectrum", "parameters"),
+    [
+        (pierson_moskowitz, (4, 2 * math.pi)),
+        (bretschneider, (4, 2 * math.pi)),
+        (jonswap, (4, 2 * math.pi)),
+        (issc_spectrum, (4, 2 * math.pi)),
+        (ochi_hubble, (4, 2 * math.pi, 1, 2, math.pi, 1)),
+        (heuristic_two_peak, (4, 2 * math.pi)),
+    ],
+)
+def test_integer_grid_preserves_density(spectrum, parameters):
+    omega = np.array([0, 1, 2])
+    expected = spectrum(omega.astype(float), *parameters)
+    actual = spectrum(omega, *parameters)
+    assert np.issubdtype(actual.dtype, np.floating)
+    np.testing.assert_allclose(actual, expected, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize(
+    ("spectrum", "parameters"),
+    [
+        (pierson_moskowitz, (4, 2 * math.pi)),
+        (issc_spectrum, (4, 2 * math.pi)),
+        (ochi_hubble, (4, 2 * math.pi, 1, 2, math.pi, 1)),
+    ],
+)
+def test_masked_grid_excludes_density_bin(spectrum, parameters):
+    omega = np.ma.array([0.5, 1.0, 2.0], mask=[False, True, False])
+    density = spectrum(omega, *parameters)
+    np.testing.assert_array_equal(np.ma.getmaskarray(density), omega.mask)
+    np.testing.assert_allclose(
+        density.compressed(), spectrum(omega.compressed(), *parameters)
+    )
 
 
 class TestPiersonMoskowitz:
@@ -130,6 +168,48 @@ class TestOtherSpectra:
 
 class TestSpectralMoments:
     """Test spectral moment computation."""
+
+    @pytest.mark.parametrize("scale", [1e-16, 1e-200, 1e200])
+    @pytest.mark.parametrize("frequencies", [(1,), (1, 2)])
+    def test_periods_and_bandwidth_ignore_energy_scale(self, scale, frequencies):
+        # Equal energy at each specified angular frequency.
+        moments = SpectralMoments(**{
+            f"m{n}": scale * sum(w**n for w in frequencies)
+            for n in range(5)
+        })
+        periods = spectral_periods(moments)
+        if len(frequencies) == 1:
+            expected = (2 * math.pi, 2 * math.pi, 0.0)
+        else:
+            # Unit weights at 1 and 2 rad/s give m0, m1, m2, m4 = 2, 3, 5, 17.
+            expected = (
+                2 * math.pi * math.sqrt(2 / 5),
+                4 * math.pi / 3,
+                math.sqrt(9 / 34),
+            )
+        np.testing.assert_allclose(
+            [periods["Tz"], periods["T01"], periods["epsilon"]], expected,
+            rtol=1e-12, atol=0,
+        )
+
+    def test_bandwidth_allows_roundoff_at_line_limit(self):
+        moments = SpectralMoments(m0=1, m1=1, m2=np.nextafter(1.0, 2.0), m3=1, m4=1)
+        assert spectral_periods(moments)["epsilon"] == 0
+
+    def test_float32_spectral_line_periods(self):
+        omega = np.array([0.1, 0.2, 0.3], dtype=np.float32)
+        density = np.array([0, 1, 0], dtype=np.float32)
+        periods = spectral_periods(compute_spectral_moments(omega, density))
+        line_period = 2 * math.pi / float(omega[1])
+        np.testing.assert_allclose(
+            [periods["Tz"], periods["T01"]], line_period, rtol=1e-14
+        )
+        assert 0 <= periods["epsilon"] <= 2 * np.sqrt(np.finfo(float).eps)
+
+    def test_bandwidth_rejects_inconsistent_moments(self):
+        moments = SpectralMoments(m0=1, m1=1, m2=2, m3=1, m4=1)
+        with pytest.raises(ValueError, match="m2 squared"):
+            spectral_periods(moments)
 
     def test_moments_pm(self):
         omega = np.linspace(0.05, 3.0, 500)

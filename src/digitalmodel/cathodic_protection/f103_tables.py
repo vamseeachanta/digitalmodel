@@ -798,15 +798,14 @@ def linepipe_coating_row(
         F103 edition token; ``None`` warns and defaults to 2019.
     concrete_weight_coating : bool, optional
         Whether a concrete weight coating is applied over the linepipe
-        coating. Selects the row where the 2019 Table A-1 splits (FBE:
-        ``b = 0.0003`` with concrete, ``0.0010`` without). Coatings printed
-        with a single concrete flag return that row whatever the argument;
-        the 2010 table is not split and ignores the flag.
+        coating. The 2019 Table A-1 lookup requires an exact match for
+        both the coating and the concrete flag. The 2010 lookup uses
+        the coating alone.
 
     Raises
     ------
     ValueError
-        For a coating the edition's table does not list.
+        For a coating or 2019 coating/concrete combination absent from the table.
     """
     ed = normalize_f103_edition(edition, stacklevel=3)
     key = LinepipeCoating(coating)
@@ -814,14 +813,9 @@ def linepipe_coating_row(
         return _table_a1_2010_row(key)
     row = _TABLE_A1_2019.get((key, concrete_weight_coating))
     if row is None:
-        row = _TABLE_A1_2019.get((key, not concrete_weight_coating))
-    if row is None:
         raise ValueError(
-            f"LinepipeCoating.{key.name} is not tabulated in DNVGL-RP-F103 (2019) "
-            "Table A-1 (the 2019 table lists asphalt enamel, FBE, 3-layer FBE/PE, "
-            "3-layer FBE/PP, FBE/PP and FBE/PU thermally insulating coatings and "
-            "polychloroprene). Use edition '2010' for the coal tar enamel and "
-            "multi-layer FBE/PP rows."
+            f"LinepipeCoating.{key.name} with concrete_weight_coating={concrete_weight_coating} "
+            "is not tabulated in DNVGL-RP-F103 (2019) Table A-1."
         )
     return row
 

@@ -16,45 +16,45 @@
   },
   "files": {
     "README.md": {
-      "bytes": 5553,
-      "sha256": "41286839372ae2382d3fb49e834b10d6c46e7ea5793f72d4d6fb50b2f667042f"
+      "bytes": 6082,
+      "sha256": "a4830cd11ee57c987ae3c885c2cac1b91110f00c2fcc32d316297946a21e4d6d"
     },
     "comparison.md": {
-      "bytes": 5911,
-      "sha256": "8947d5ba5cd43652bc6187127e7fee4cce797101ac3ddccd9c5510381d09afcd"
+      "bytes": 6440,
+      "sha256": "dff973629f8092cf87236e3a1a5bd8d86de1f48ac8120f3b795421ef4751802a"
     },
     "report.html": {
-      "bytes": 10968,
-      "sha256": "eb1881441bb2adff6a4aee5782ea2f21961afea767024ee553a9a0bb2fe52621"
+      "bytes": 11547,
+      "sha256": "006d60e60888d9f68262b5ea0f154018b29c34109d07abc3ead63b9d13cec4a8"
     },
     "results.json": {
       "bytes": 35790,
-      "sha256": "61b96695169702e53a943ef3ab4796691fee62169119b6302a3fd24b802e7461"
+      "sha256": "59b4baaf2e605d64e923cf5346ab972715a9d8d3faff04de850bfb4661957581"
     }
   },
   "header_replacements": "none; native JSON contains no runtime paths or host headers",
-  "module_commit": "d445edd1a7b4273dd100f4582cd2434eb081465d",
+  "module_commit": "399627c7ad557fc74283e06e4e1276b0ee57705e",
   "numeric_bindings": 39,
-  "python_version": "3.12.15",
+  "python_version": "3.11.17",
   "record_inputs": {
     "README.template.md": "d94d4d093ba7e9efb3e98d1c1c65e39980ce78a9e06043b41252f13c429f4f4e",
-    "basis.json": "e91780dfe6fa1a43781f112b9ae74bc8e37a773f18c108f6c8bd6bc3c9a109af",
+    "basis.json": "e011e68cbe2da11d5ac68a28ad37895673c2076fed15d094e5bb015eab24b102",
     "build_report.py": "4ad9bc3148f4232a544651df1dd9b710f469f985a9d8c6ea1f4d37b1d2c28324",
     "comparison.template.md": "612d73a19a672510480f7d018e33e4aa4d004ff9b400a115d65df3b82b70dece",
     "criteria.json": "2ee2eb574303125f0c0c23f611b225dc1adf8e156ee183af651fef7e2d06f5fb",
     "execution.json": "4fadfc090938bff4863f41dab1d02f323891036751c7641ccae0dc68a9bc9bb3",
-    "revisions.json": "a75b25698e51b8d5cf8b81041961198ff59c70f0a0c2070ff44cc07343b2a89d",
+    "revisions.json": "23ab56b2454f1f67144a7180aa8bfbc2186c97261c49e6a85ed64c2176b74a01",
     "run_screening.py": "0a7a15e29ee958e103a12419045a8891e14200c7a611bb767634c67c544c6431"
   },
-  "revision": "R4",
+  "revision": "R6",
   "source_files": {
     "src/digitalmodel/citations/registry.py": "1045efdff6df8bf55429c841bc39afb8dcc4485512de03d4df1e3d0e0f201ee9",
     "src/digitalmodel/data/marine_engineering/mooring_components/provenance.json": "7325f2e47cee62c9d88614c62e46b2e826de92ecff50a1dd9516e35e1204a99b",
     "src/digitalmodel/data/marine_engineering/mooring_components/sources/moorpy_coefficients.json": "dc9ec64bafdaa0015847572e40f37e47cf804cead2f72c973b3857f1fb297cad",
     "src/digitalmodel/data/marine_engineering/mooring_components/wire_properties.csv": "d9f6e963f22d5ecdcd1aa1ba9177fc2e4b5799cb778cd550cc03d2970a99271e",
     "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "5a0e89d7f4b07f70bb78fd90ed9dc621fae49c7e079c6b43ed81045ab4b5c969",
-    "src/digitalmodel/orcaflex/mooring_design.py": "8c17eb4ff346dcdbda9b5a15584e35ce8d3e7548f29e15ef447125cad19c9c13",
+    "src/digitalmodel/orcaflex/mooring_design.py": "95c6900fc76dafbd8e1eddef198d0fc549ac304d8d79680cf337bb13c2975103",
     "tests/marine_ops/marine_engineering/catenary/test_simplified.py": "6cf7d94d490c7111228fb1086af6580b4a5121e5f6614e09d35b64fc7aa5f786",
-    "tests/orcaflex/test_mooring_design.py": "44478677d506537c2410459a9746288880c0edbf0ebfa20cb733bf527f6648ca"
+    "tests/orcaflex/test_mooring_design.py": "b007b6505264071cdef72581cccf3a3475ba7fcc1ea252102405efac8d0244b7"
   }
 }

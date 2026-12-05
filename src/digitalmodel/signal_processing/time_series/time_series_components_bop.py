@@ -1,3 +1,6 @@
+import scipy.integrate
+
+_cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.integrate.cumtrapz
 
 
 class TimeSeriesComponents:
@@ -493,7 +496,6 @@ class TimeSeriesComponents:
 
     def integration_for_df(self, df, data_set_info):
         cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
-        from scipy import integrate
 
         columns = df.columns
         for column_index in range(1, len(columns)):
@@ -501,12 +503,12 @@ class TimeSeriesComponents:
             column_name = columns[column_index]
             y = df[column_name].to_list()
             if cfg_integration["solver"] in ["trapz"]:
-                df["single_integration_" + column_name] = integrate.cumtrapz(
+                df["single_integration_" + column_name] = _cumtrapz(
                     y, dx=dx, initial=0
                 )
                 if cfg_integration.__contains__("double"):
                     y = df["single_integration_" + column_name].to_list()
-                    df["double_integration_" + column_name] = integrate.cumtrapz(
+                    df["double_integration_" + column_name] = _cumtrapz(
                         y, dx=dx, initial=0
                     )
 

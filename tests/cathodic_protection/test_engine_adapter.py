@@ -373,6 +373,25 @@ def test_b401_rejects_unknown_zone_and_coating() -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_f103_2019_asphalt_enamel_with_concrete() -> None:
+    cfg = _load("pipeline")
+    cfg["inputs"]["design_data"]["edition"] = "2019"
+    cfg["inputs"]["pipeline"].update(
+        coating_type="glass_fibre_reinforced_asphalt_enamel", concrete_weight_coating=True
+    )
+    results = run_cathodic_protection(cfg)["results"]
+    # Table A-1 row 4, with concrete, for the fixture's 30-year design life.
+    assert results["coating_breakdown_factors"]["mean_factor"] == pytest.approx(0.01 + 0.0003 * 15)
+
+
+def test_f103_2019_rejects_polychloroprene_with_concrete() -> None:
+    cfg = _load("pipeline")
+    cfg["inputs"]["design_data"]["edition"] = "2019"
+    cfg["inputs"]["pipeline"].update(coating_type="polychloroprene", concrete_weight_coating=True)
+    with pytest.raises(ValueError, match=r"POLYCHLOROPRENE with concrete_weight_coating=True.*Table A-1"):
+        run_cathodic_protection(cfg)
+
+
 def test_pipeline_f103_bracelet_design() -> None:
     # No edition in the fixture -> DNV-RP-F103 default, 2019 (owner decision 2026-09-27).
     # Non-buried, 60 C -> Table 6-2 ">50-80" column: i_cm = 0.075 A/m2 (2010 Table 5-1: 0.060).

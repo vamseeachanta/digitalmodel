@@ -203,7 +203,7 @@ class DesignLoadCase:
 
     @property
     def safety_factor_required(self) -> float:
-        """Required safety factor per DNV-OS-E301."""
+        """Configured dynamic factor. The transient value has no verified strength criterion."""
         # DNV-OS-E301 safety factors for dynamic analysis
         if self.condition == ConditionType.INTACT:
             return 1.67

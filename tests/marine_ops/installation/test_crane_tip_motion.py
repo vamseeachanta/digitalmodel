@@ -108,19 +108,15 @@ class TestCraneTipRAOs:
             rao_data["heave"]["amplitude"], abs=1e-10
         )
 
-    def test_crane_tip_heave_larger_than_cog(self, vessel):
-        """Crane tip heave should generally be larger than CoG heave
-        due to pitch/roll contributions at offset positions."""
+    def test_in_phase_pitch_reduces_heave_at_forward_offset(self, vessel):
+        """For this fixture, x*pitch exceeds y*roll at every frequency."""
         result = crane_tip_raos(vessel)
         peak_tip = result["heave"]["amplitude"].max()
         peak_cog = vessel.rao_data["heave"]["amplitude"].max()
-        assert peak_tip > peak_cog
+        assert peak_tip < peak_cog
 
     def test_heave_transfer_formula(self, frequencies, headings):
-        """Direct verification of heave_tip = heave - y*roll + x*pitch.
-
-        Use unit RAOs with zero phase for simple arithmetic check.
-        """
+        """Compare signed heave against the Cartesian rotation cross product."""
         nf, nh = len(frequencies), len(headings)
         ones = np.ones((nf, nh))
         zeros = np.zeros((nf, nh))
@@ -143,11 +139,11 @@ class TestCraneTipRAOs:
         )
         result = crane_tip_raos(vessel)
 
-        # heave_tip = heave - y*roll_rad + x*pitch_rad
-        roll_rad = np.deg2rad(1.0)
-        pitch_rad = np.deg2rad(2.0)
-        expected_heave = 1.0 - y * roll_rad + x * pitch_rad
-        assert result["heave"]["amplitude"][0, 0] == pytest.approx(expected_heave, rel=1e-6)
+        rotation = np.deg2rad([1.0, 2.0, 0.0])
+        expected_heave = 1.0 + np.cross(rotation, [x, y, z])[2]
+        heave = result["heave"]
+        signed_heave = heave["amplitude"] * np.exp(1j * np.deg2rad(heave["phase"]))
+        np.testing.assert_allclose(signed_heave, expected_heave)
 
     def test_incomplete_raos_raises(self, frequencies, headings):
         vessel = Vessel(
@@ -250,6 +246,24 @@ class TestJONSWAPSpectrum:
 
 class TestSignificantMotion:
     """Spectral integration for significant motion."""
+
+    @pytest.mark.parametrize("response", [crane_tip_significant_motion, crane_tip_significant_velocity])
+    def test_spectrum_names_select_the_requested_shape(self, response):
+        wp = 2 * np.pi / _TP_S
+        omega = wp * np.array([0.99, 1.0, 1.01])
+        args = (np.ones_like(omega), _HS_M, _TP_S, omega)
+        jonswap = response(*args, spectrum_type="jonswap", gamma=3.3)
+        pm = response(*args, spectrum_type="pm", gamma=3.3)
+        assert jonswap > pm
+        assert response(*args, spectrum_type="JONSWAP", gamma=3.3) == pytest.approx(jonswap)
+        assert response(*args, spectrum_type="PM", gamma=3.3) == pytest.approx(pm)
+        assert response(*args, spectrum_type="jonswap", gamma=1.0) == pytest.approx(pm)
+
+    @pytest.mark.parametrize("response", [crane_tip_significant_motion, crane_tip_significant_velocity])
+    def test_unknown_spectrum_raises(self, response):
+        omega = np.array([0.7, 0.8, 0.9])
+        with pytest.raises(ValueError, match="jonswp"):
+            response(np.ones_like(omega), _HS_M, _TP_S, omega, spectrum_type="jonswp")
 
     def test_zero_hs_gives_zero_motion(self, vessel):
         tip = crane_tip_raos(vessel)

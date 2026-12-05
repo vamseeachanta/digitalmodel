@@ -27,6 +27,9 @@ def config(source, label=""):
 # Expected table values: DNV-RP-C203, October 2011, Tables 2-1 and 2-2.
 @pytest.mark.parametrize("source,year", [(EXAMPLE, 2005), (ARCHIVE, 2011)])
 def test_c2_cp_second_branch_matches_knee_and_fatigue_limit(source, year):
+    # DNV-RP-C203 August 2005 / October 2011, Table 2-2, class C2.
+    # Independent N = A/S**m evaluations at the knee and fatigue-limit stress
+    # (MPa); the rounded tabulated limit gives 1e7 cycles within 0.01%.
     label = f"DnV {year} C2 Seawater CP"
     curve = fa.FatigueAnalysis().get_fatigue_curve(config(source, label))
     assert (curve["# of Slopes"], curve["m1"], curve["m2"]) == (2, 3, 5)
@@ -38,6 +41,7 @@ def test_c2_cp_second_branch_matches_knee_and_fatigue_limit(source, year):
     assert a2 / 58.48 ** curve["m2"] == pytest.approx(1e7, rel=1e-4)
 
 
+# DNV-RP-C203 October 2011, section 2.4, Tables 2-1 and 2-2, class C.
 @pytest.mark.parametrize(
     "environment,log_a1,knee",
     [
@@ -68,6 +72,8 @@ def test_minimal_single_slope_schema_is_preserved(monkeypatch, slope):
 
 
 def test_partial_class_c_header_returns_completed_record(monkeypatch):
+    # DNV-RP-C203 October 2011, Table 2-1, class C. The knee stress is
+    # independently calculated as 10**((log_a1 - log10(N_knee))/m1).
     row = {
         "Curve Label": "DnV 2011 C In Air",
         "Code": "DnV",
@@ -154,9 +160,13 @@ def test_third_branch_checked_at_its_own_knee(monkeypatch, caplog):
     assert "broken third" in caplog.text and "knee" in caplog.text
 
 
-def test_excluded_archive_curve_has_clear_lookup_error():
-    with pytest.raises(ValueError, match="BP 2008 C In Air"):
-        fa.FatigueAnalysis().get_fatigue_curve(config(ARCHIVE, "BP 2008 C In Air"))
+def test_excluded_curve_has_clear_lookup_error(monkeypatch):
+    data = StringIO(pd.DataFrame([
+        {**CONTINUOUS, "Curve Label": "unresolved", "Log a2~": 1e14}
+    ]).to_csv(index=False))
+    monkeypatch.setattr(fa.wwy, "get_library_filename", lambda _: data)
+    with pytest.raises(ValueError, match="No usable S-N curve for 'unresolved'"):
+        fa.FatigueAnalysis().get_fatigue_curve(config("test.csv", "unresolved"))
 
 
 def test_csv_text_year_still_selects_verified_class_c(monkeypatch):
@@ -199,9 +209,9 @@ def test_explicit_titanium_cannot_inherit_class_c_steel_data(monkeypatch):
         "Curve Label": "missing data",
     }
     supplied = {**CONTINUOUS, **titanium, "Curve Label": "supplied data"}
-    curves = read_rows(monkeypatch, titanium, supplied)
-    assert list(curves["Curve Label"]) == ["supplied data"]
-    assert tuple(curves.loc[0, ["a1", "Log a2~"]]) == (1e12, 16)
+    # A 2011 DnV row is verified against a C203 steel class or refused; a
+    # titanium row matches no such class, with or without supplied data.
+    assert read_rows(monkeypatch, titanium, supplied).empty
 
 
 def test_transfer_cycles_identify_legacy_csv_without_intercept_header(monkeypatch):

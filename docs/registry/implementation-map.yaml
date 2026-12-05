@@ -20059,7 +20059,7 @@ families:
     file_sha256: e3a8efe07572a61972c576c8f7218dc2d9a552c050a464523b5651ade44c9299
     body_sha256: 780db53ce7a09f03afe94f840f341284fb6aea98b81f61c734bfb135118d036b
   - path: *a4c358f2649
-    symbol: test_non_dnv_bilinear_switch_stays_at_endurance_limit
+    symbol: test_non_dnv_bilinear_switch
     line: 325
     kind: function
     what: *a7503bcdb06
