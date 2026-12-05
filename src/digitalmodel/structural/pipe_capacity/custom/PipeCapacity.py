@@ -2,6 +2,7 @@
 
 import logging
 import math
+import numbers
 import re
 
 from digitalmodel.units import Q_
@@ -107,6 +108,20 @@ class DNVWallThickness:
                         if top_key in defaults[section]:
                             defaults[section][top_key] = top_value
                 break
+
+        for section, factors in defaults.items():
+            for name in ("gamma_m", "gamma_sc"):
+                value = factors[name]
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, numbers.Real)
+                    or not math.isfinite(value)
+                    or value <= 0.0
+                ):
+                    raise ValueError(
+                        f"DNV partial safety factor {section}.{name} must be a "
+                        f"positive finite number, got {value!r}"
+                    )
 
         return defaults
 
