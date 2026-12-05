@@ -1,9 +1,9 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-"""Map supplied dynamic-jumper structural properties to generic line-type data.
+"""Map supplied dynamic-jumper properties to generic line-type and line data.
 
-The dictionary follows the General-category conversion pattern in
+The dictionaries follow the General-category conversion pattern in
 ``marine_ops.installation.jumper_to_modular_spec`` and is consumed by the
 existing ``GenericLineType`` schema and ``GenericModelBuilder``. The
 installation converter's geometry and engineering defaults are not reused.
@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from numbers import Real
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from .jumper_catalog import JumperSpec
@@ -107,4 +108,121 @@ def build_jumper_line_type(
         "axial_stiffness": ea / _N_PER_KN,
         "bending_stiffness": [value / _N_PER_KN for value in ei],
         "properties": {"GJ": gj / _N_PER_KN},
+    }
+
+
+def _vector(value: Sequence[float], name: str) -> list[float]:
+    """Require three finite components; units are stated by the caller name."""
+    if isinstance(value, (str, bytes)) or not isinstance(value, Sequence) or len(
+        value
+    ) != 3 or any(
+        isinstance(item, bool) or not isinstance(item, Real)
+        or not math.isfinite(item) for item in value
+    ):
+        raise ValueError(f"{name} requires three finite values")
+    return [float(item) for item in value]
+
+
+def build_jumper_line(
+    line_type: Mapping[str, Any],
+    *,
+    name: str,
+    end_a_m: Sequence[float],
+    end_b_m: Sequence[float],
+    end_a_orientation_deg: Sequence[float],
+    end_b_orientation_deg: Sequence[float],
+    section_lengths_m: Sequence[float],
+    target_segment_lengths_m: Sequence[float],
+) -> dict[str, Any]:
+    """Assemble one fixed-end line for ``generic.lines`` from a line-type fragment.
+
+    The connection and section tables use the row format of
+    ``marine_ops.installation.jumper_to_modular_spec.build_modular_spec``.
+    Its M-profile geometry, catalogue values, contents and statics defaults
+    are installation-specific and are not reused.
+
+    Args:
+        line_type: Fragment from ``build_jumper_line_type``; its ``name`` is
+            the only line-type reference, used for every section.
+        name: Nonblank line identifier.
+        end_a_m: Global End A hub position (x, y, z) in metres.
+        end_b_m: Global End B hub position (x, y, z) in metres.
+        end_a_orientation_deg: End A azimuth, declination and gamma in degrees.
+        end_b_orientation_deg: End B azimuth, declination and gamma in degrees.
+        section_lengths_m: Positive unstretched section lengths in metres,
+            ordered from End A.
+        target_segment_lengths_m: Positive target segment length in metres
+            for each section.
+
+    Returns:
+        ``GenericLine`` data. Both ends are ``Fixed`` with infinite x and y
+        end bending stiffness, so the supplied orientations are held. The
+        orientations are not inferred from a bend radius or geometry.
+
+        This is not a complete dynamic model. Contents, hydrodynamic
+        coefficients, damping, environment and simulation settings are not
+        emitted, and no API 17R/17J/17B design acceptance is evaluated.
+
+    Raises:
+        ValueError: If the reference, name, coordinates, orientations or
+            section lengths are invalid, or if the total unstretched length
+            is shorter than the straight-line distance between the hubs.
+    """
+    reference = line_type.get("name") if isinstance(line_type, Mapping) else None
+    if not isinstance(reference, str) or not reference.strip():
+        raise ValueError("line_type requires a nonblank name")
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("name must be a nonempty string")
+    end_a = _vector(end_a_m, "end_a_m")
+    end_b = _vector(end_b_m, "end_b_m")
+    orient_a = _vector(end_a_orientation_deg, "end_a_orientation_deg")
+    orient_b = _vector(end_b_orientation_deg, "end_b_orientation_deg")
+
+    for label, values in (("section_lengths_m", section_lengths_m),
+                          ("target_segment_lengths_m", target_segment_lengths_m)):
+        if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
+            raise ValueError(f"{label} must be a sequence")
+    if not section_lengths_m or len(section_lengths_m) != len(
+        target_segment_lengths_m
+    ):
+        raise ValueError(
+            "section_lengths_m and target_segment_lengths_m require one "
+            "value per section"
+        )
+    lengths = [_quantity(value, "section_lengths_m", positive=True)
+               for value in section_lengths_m]
+    targets = [_quantity(value, "target_segment_lengths_m", positive=True)
+               for value in target_segment_lengths_m]
+
+    # Euclidean distance between the hubs; a shorter unstretched line
+    # cannot span the ends without axial strain.
+    chord = math.dist(end_a, end_b)
+    if math.fsum(lengths) < chord:
+        raise ValueError(
+            f"total section length {math.fsum(lengths)} m is shorter than the "
+            f"hub-to-hub distance {chord} m"
+        )
+
+    return {
+        "name": name,
+        "line_type_refs": [reference],
+        "properties": {
+            "LengthAndEndOrientations": "Explicit",
+            (
+                "Connection, ConnectionX, ConnectionY, ConnectionZ, "
+                "ConnectionAzimuth, ConnectionDeclination, ConnectionGamma, "
+                "ConnectionReleaseStage, ConnectionzRelativeTo"
+            ): [
+                ["Fixed", *end_a, *orient_a, None, None],
+                ["Fixed", *end_b, *orient_b, None, None],
+            ],
+            "ConnectionxBendingStiffness, ConnectionyBendingStiffness": [
+                ["Infinity", None],
+                ["Infinity", None],
+            ],
+            "LineType, Length, TargetSegmentLength": [
+                [reference, length, target]
+                for length, target in zip(lengths, targets)
+            ],
+        },
     }
