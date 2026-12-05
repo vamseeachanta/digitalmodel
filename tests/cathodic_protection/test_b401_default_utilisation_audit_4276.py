@@ -96,7 +96,7 @@ def test_mass_based_fresh_radius_selects_short_standoff():
     assert verification["anode_resistance_final_ohm"] == direct.final_anode_resistance_ohm
 
 
-@pytest.mark.parametrize("override", [0.80, 0.90, 1.0])
+@pytest.mark.parametrize("override", [0.80, 0.90, 0.99])
 def test_explicit_override_including_table_value_remains_identified(override):
     direct = sizing("bracelet", utilization_factor=override)
     req = flat("bracelet", utilization_factor=override)["anode_requirements"]

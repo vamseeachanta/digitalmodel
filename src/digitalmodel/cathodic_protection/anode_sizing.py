@@ -419,6 +419,16 @@ def calculate_anode_resistance(
     return kernel.slender_standoff(rho, L, r)
 
 
+def remaining_alloy_fraction(utilization_factor: float) -> float:
+    """Fraction of the original alloy available for a final geometry check."""
+    if not 0 <= utilization_factor < 1:
+        raise ValueError(
+            "depleted geometry requires 0 <= utilization_factor < 1; "
+            "no sacrificial alloy remains at full consumption"
+        )
+    return 1 - utilization_factor
+
+
 def depleted_equivalent_radius(
     anode_net_mass_kg: float,
     anode_length_m: float,
@@ -431,13 +441,9 @@ def depleted_equivalent_radius(
     consumed to its utilisation factor. Assumption (issue #2211): the
     depleted anode keeps its length and is a cylinder of the remaining
     mass ``(1 - u) m_a``, so ``r_final = sqrt((1 - u) m_a / (pi L rho))``.
-    With ``u = 1`` nothing remains and the fresh radius is returned.
+    At full consumption no finite anode resistance can be calculated.
     """
-    remaining = (1.0 - utilization_factor) * anode_net_mass_kg
-    if remaining <= 0.0:
-        return kernel.equivalent_radius_from_mass(
-            anode_net_mass_kg, anode_length_m, anode_density_kg_m3
-        )
+    remaining = remaining_alloy_fraction(utilization_factor) * anode_net_mass_kg
     return kernel.equivalent_radius_from_mass(remaining, anode_length_m, anode_density_kg_m3)
 
 
