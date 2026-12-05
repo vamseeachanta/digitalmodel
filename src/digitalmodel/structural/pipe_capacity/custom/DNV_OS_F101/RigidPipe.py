@@ -367,8 +367,11 @@ class DNVOSF101Pipe(RigidPipe):
             ) / self.collapsePressure
 
         if pipeCondition == "Cold":
+            # Characteristic yield strength without temperature derating,
+            # (SMYS - 0) * alpha_U, as in updateStrengthValues.
             yieldStrength = (
                 self.Parameters.materialProperties.specifiedMinimumYieldStrength
+                * self.Parameters.materialStrengthFactors.Normally
             )
         else:
             yieldStrength = self.minimumYieldStrength
@@ -475,7 +478,7 @@ class DNVOSF101Pipe(RigidPipe):
 
         interactionRatio = (LHS_Term1a + LHS_Term1b**2) ** 2 + LHS_Term2**2
         RHS = 1
-        if (self.dOverTRatio <= 15) or (self.dOverTRatio <= 45):
+        if (self.dOverTRatio < 15) or (self.dOverTRatio > 45):
             logging.critical(
                 "CAUTION: D/t ratio outside of code limits. Adjust platic loads with FEA findings prior to use"
             )
@@ -508,7 +511,7 @@ class DNVOSF101Pipe(RigidPipe):
         logging.critical(
             "Update alphah in .ini file to re-run Displacement controlled method"
         )
-        if self.dOverTRatio <= 45:
+        if self.dOverTRatio > 45:
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
 
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
@@ -558,7 +561,7 @@ class DNVOSF101Pipe(RigidPipe):
             logging.critical("Internal Overpressure")
 
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                esd - ec
+                ec - esd
             ) / ec
             if esd <= ec:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
@@ -579,7 +582,7 @@ class DNVOSF101Pipe(RigidPipe):
             ]
             RHS = 1
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                LHS - RHS
+                RHS - LHS
             ) / RHS
             if LHS <= RHS:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
