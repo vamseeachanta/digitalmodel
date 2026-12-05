@@ -29,7 +29,7 @@ Example:
     yaml_output = client.to_orcaflex_vessel(vessel, raos)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/vessel-systems/configs/
+    Uses tests/fixtures/data_procurement/vessel_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -90,7 +90,7 @@ class VesselClient:
 
         Example:
             client = VesselClient.from_config(
-                "specs/modules/data-procurement/vessel-systems/configs/example_config.yml"
+                "tests/fixtures/data_procurement/vessel_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
