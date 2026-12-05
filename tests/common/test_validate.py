@@ -145,6 +145,47 @@ def test_quantity_scales_before_float_conversion():
     assert quantity("length", value, "m") > 0.0
 
 
+# Finiteness is checked on the exact magnitude and representability on the
+# scaled result: Decimal("1e309") cm does not fit a double, but 1e307 m does.
+@pytest.mark.parametrize("value", [Q_(Decimal("1e309"), "cm"), Q_(Fraction(10**309), "cm")],
+                         ids=["decimal", "fraction"])
+def test_exact_magnitude_beyond_float_range_scales_into_it(value):
+    assert quantity("length", value, "m") == 1e307
+
+
+@pytest.mark.parametrize("value", [
+    Q_(Decimal("Infinity"), "m"), Q_(Decimal("-Infinity"), "km"), Q_(Decimal("NaN"), "m"),
+    Q_(Decimal("1e400"), "cm"), Q_(10**400, "m"), Q_(1e308, "km"), Q_(math.inf, "m"),
+], ids=["decimal-inf", "decimal-minus-inf", "decimal-nan", "decimal-result-overflow",
+        "int-overflow", "float-result-overflow", "float-inf"])
+def test_nonfinite_input_or_unrepresentable_result_is_rejected(value):
+    with pytest.raises(ValueError, match="length"):
+        quantity("length", value, "m")
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).smallest_subnormal >= np.finfo(np.float64).smallest_subnormal,
+    reason="long double is binary64 on this platform")
+def test_extended_precision_magnitude_scales_before_float_conversion():
+    # 1e-324 is below the binary64 range but within an extended long double.
+    assert quantity("length", Q_(np.longdouble("1e-324"), "km"), "m") == float(Decimal("1e-321"))
+
+
+# Accepted finite float inputs keep their result bit for bit (values from a
+# separate Pint registry).
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.1, "ft"), "m", "0x1.f36262cba732dp-6"),
+    (Q_(1.5, "tonne/m"), "kg/m", "0x1.7700000000000p+10"),
+    (Q_(20.0, "degC"), "K", "0x1.2526666666666p+8"),
+    (Q_(5e-324, "km"), "m", "0x0.00000000003e8p-1022"),
+    (Q_(1e305, "km"), "m", "0x1.1ccf385ebc8a0p+1023"),
+    (Q_(2.5, "mile/h"), "m/s", "0x1.1e1b089a02752p+0"),
+    (Q_(np.float32(0.1), "km"), "m", "0x1.9000006400000p+6"),
+])
+def test_finite_float_conversions_are_bit_for_bit_unchanged(value, unit, expected):
+    assert quantity("length", value, unit).hex() == expected
+
+
 @pytest.mark.parametrize(("value", "unit", "expected"), [
     # float16 holds 100 exactly, but 100000 overflows its range (max 65504).
     (Q_(np.float16(100), "km"), "m", 100000.0),
@@ -314,3 +355,16 @@ def test_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword,
 ])
 def test_keyword_next_to_an_operator_or_trailing_dot_still_converts(unit_ending_in_keyword, value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# The postfix-keyword guard scanned every suffix of a long name, so its cost
+# grew with the square of the length on an untrusted unit string. The guard
+# is timed alone: Pint 0.25.3's own string_preprocessor is also quadratic.
+def test_long_identifier_keyword_guard_runs_in_linear_time():
+    import time
+
+    from digitalmodel.common.validate import _GLUED_AREA_VOLUME_KEYWORD
+
+    start = time.perf_counter()
+    assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 200_000) is None
+    assert time.perf_counter() - start < 2.0

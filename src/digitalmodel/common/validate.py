@@ -18,8 +18,8 @@ def _describe(value: object) -> str:
         return f"<{type(value).__name__}>"
 
 
-def real(name: str, value: object) -> float:
-    """Convert a Python or NumPy real scalar, including a zero-dimensional numeric array."""
+def _real_scalar(name: str, value: object) -> object:
+    """Return the Python or NumPy real scalar in ``value``, unwrapping a 0-d array."""
     scalar = value
     if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in "iuf":
         scalar = value[()]
@@ -29,6 +29,12 @@ def real(name: str, value: object) -> float:
         numeric = isinstance(scalar, (Real, Decimal)) and not isinstance(scalar, bool)
     if not numeric:
         raise TypeError(f"{name} must be a real scalar, got {_describe(value)}")
+    return scalar
+
+
+def real(name: str, value: object) -> float:
+    """Convert a Python or NumPy real scalar, including a zero-dimensional numeric array."""
+    scalar = _real_scalar(name, value)
     try:
         return float(scalar)
     except (OverflowError, ValueError) as exc:
@@ -93,7 +99,9 @@ def in_range(
 _GLUED_AREA_VOLUME_KEYWORD = re.compile(
     r"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w|\.\w))[_A-Za-z]"
     r"|(?:sq|square|cubic)\s+[_A-Za-z][_A-Za-z0-9]*\.\w"
-    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)(?:\w|\.\w)"
+    # Anchored at the start of the name's [_A-Za-z0-9] run so each name is
+    # scanned once; an unanchored start rescans every suffix (quadratic).
+    r"|(?<![_A-Za-z0-9])[0-9]*[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)(?:\w|\.\w)"
 )
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
 _UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
@@ -174,15 +182,27 @@ def quantity(name: str, value: object, unit: str) -> float:
     if not isinstance(value, Q_):
         raise ValueError(f"{name} requires a shared-registry quantity, got {_describe(value)}")
 
-    # Check the magnitude's type and finiteness, but scale the original value:
-    # converting to float first loses magnitudes such as Decimal("1e-324") km.
-    magnitude = finite(name, value.magnitude)
+    # Check the magnitude's type, and its finiteness on the exact value, then
+    # scale the original value and check the result: a float conversion first
+    # loses Decimal("1e-324") km and overflows Decimal("1e309") cm (1e307 m).
+    scalar = _real_scalar(name, value.magnitude)
+    if isinstance(scalar, Decimal):
+        exact_finite = scalar.is_finite()
+    elif isinstance(scalar, (float, np.floating)):
+        exact_finite = bool(np.isfinite(scalar))
+    else:
+        exact_finite = True  # int, Fraction and NumPy integers
+    if not exact_finite:
+        raise ValueError(f"{name} must be finite, got {_describe(value.magnitude)}")
     # NumPy scalars and 0-d arrays convert in their own dtype under NumPy 2
-    # (NEP 50): float16(100) km overflows in m. Convert those in float64;
-    # keep exact Python types (int, Fraction, Decimal) on the exact path.
-    import numpy as np
-
-    source = magnitude if isinstance(value.magnitude, (np.generic, np.ndarray)) else value.magnitude
+    # (NEP 50): float16(100) km overflows in m. Convert those in float64, but
+    # keep a wider extended-precision float; keep exact Python types (int,
+    # Fraction, Decimal) on the exact path.
+    if isinstance(scalar, np.generic):
+        wide = scalar.dtype.kind == "f" and scalar.dtype.itemsize > 8
+        source = scalar if wide else float(scalar)
+    else:
+        source = scalar
     try:
         if ureg.get_base_units(value.units)[1] != ureg.get_base_units(target)[1]:
             raise ValueError("different base units")
@@ -190,7 +210,7 @@ def quantity(name: str, value: object, unit: str) -> float:
             converted = Q_(source, value.units).to(target).magnitude
         except TypeError:
             # Exact magnitude types that do not mix with offset units.
-            converted = Q_(magnitude, value.units).to(target).magnitude
+            converted = Q_(float(source), value.units).to(target).magnitude
     except (pint.PintError, ArithmeticError, ValueError) as exc:
         raise ValueError(f"{name} requires units convertible to {unit!r}, got {_describe(value)}") from exc
     return finite(name, converted)
