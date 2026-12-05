@@ -507,8 +507,8 @@ Whether a production riser stands and how far a host remains connected are NOT_E
 <section id="s7"><h2>7. Limitations</h2>
 <p>The calculation is limited to damage accumulation from supplied responses. Qualification of geometry,
 weld detail, exposure and loading remains outside the module's demonstrated evidence. {cite(1)}{cite(2)}</p>
-<p>The standards basis in the source is mixed: the assessment metadata names the 2021 edition of
-DNV-RP-C203, while the shared numeric table provenance and class thickness lookup cite the 2011 edition.
+<p>The assessment metadata, the shared numeric table provenance and the class thickness lookup cite the
+October 2011 edition of DNV-RP-C203 as the S-N value basis.
 The edition mapping is documented in the repository, but no licensed clause text is checked here.
 The fatigue factor in this example is explicit; its selection is not a standard-derived requirement
 for an actual riser. {cite(2)}{cite(4)}{cite(5)}</p>
