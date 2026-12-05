@@ -19,28 +19,9 @@ Critical: NO MOCKS - uses real component databases and calculations.
 import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
-import shutil
 import numpy as np
 
 from digitalmodel.data_procurement import MetoceanClient, VesselClient, MooringClient
-
-REPO_DATA = Path(__file__).resolve().parents[3] / 'data'
-
-
-def remove_scratch_dir(path):
-    """Remove a scratch directory, refusing anything in the repository data/ tree.
-
-    The path is resolved first, so a symlinked working directory or a link
-    into data/ cannot bypass the check. A missing path is left alone.
-    """
-    resolved = Path(path).resolve()
-    repo_data = REPO_DATA.resolve()
-    if resolved == repo_data or repo_data in resolved.parents:
-        raise RuntimeError(f"Refusing to remove {path}: it resolves into {repo_data}")
-    if Path(path).is_symlink():
-        Path(path).unlink()
-    elif resolved.is_dir():
-        shutil.rmtree(resolved)
 
 
 class TestCompleteWorkflow:
@@ -204,15 +185,10 @@ class TestCompleteWorkflow:
         - No large files anywhere
         - Repository data only
         """
-        # #4337: the relative paths below resolve in tmp_path, never in the
-        # caller's working directory (a run from the repository root removed
-        # the tracked data/ tree).
+        # The fresh fixture needs no cleanup; caller data is never removed.
         monkeypatch.chdir(tmp_path)
 
-        # Clean any existing data directories
         test_dirs = [Path('./data'), Path('./mooring_data'), Path('./output')]
-        for dir_path in test_dirs:
-            remove_scratch_dir(dir_path)
 
         # Design mooring (should not create files)
         mooring_line = mooring_client.design_mooring_line(
@@ -235,7 +211,7 @@ class TestCompleteWorkflow:
         for file_path in all_files:
             if file_path.is_file():
                 size_mb = file_path.stat().st_size / (1024 * 1024)
-                assert size_mb < 1, f"No data files > 1MB should be created: {file_path}"
+                assert size_mb < 1, f"Data files must be smaller than 1 MiB: {file_path}"
 
     def test_component_database_integration(self, mooring_client):
         """
