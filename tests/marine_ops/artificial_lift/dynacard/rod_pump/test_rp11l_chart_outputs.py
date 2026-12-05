@@ -4,7 +4,8 @@ The three published cases in ../validation_cases supply their tabulated chart
 readings, Skr, Wrf and Fo. No chart is looked up: the readings are the inputs,
 so these are Tier A arithmetic checks. Gipson F2/Skr, 2T/S^2kr and Ta are
 derived from its printed outputs (the Exhibit 3 OCR is unreadable), so its
-MPRL and PT checks are consistency checks, not independent ones.
+MPRL and PT checks are consistency checks, not independent ones. Takacs Ta is
+derived from its stated 4 % per 0.1 of Wrf/Skr about the 0.3 reference.
 """
 
 import math
@@ -17,6 +18,7 @@ from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rp11l_outputs imp
     CHART_FACTOR_BASIS,
     ChartFactors,
     design_outputs,
+    torque_adjustment_from_percent,
 )
 
 CASE_DIR = Path(__file__).parents[1] / "validation_cases"
@@ -39,8 +41,10 @@ def takacs_case():
     case = load("takacs_2003_ch3_well")
     e = case["expected"]["example_3_5_rp11l"]
     # Takacs states Ta as a percentage per 0.1 of Wrf/Skr, not a multiplier.
+    # Derived: Ta = 1 + 0.04 x (0.29 - 0.3) / 0.1 = 0.996.
+    ta = torque_adjustment_from_percent(e["Ta_percent_per_0p1"], e["Wrf_over_Skr"])
     factors = ChartFactors(e["F1_over_Skr"], e["F2_over_Skr"], e["two_T_over_S2kr"],
-                           e["F3_over_Skr"], ta=None)
+                           e["F3_over_Skr"], ta=ta)
     loads = dict(skr=case["tolerance_basis"]["Skr_lb"], wrf=e["Wrf_lb"],
                  fo=case["expected"]["example_3_1_approximate"]["Fo_lb"])
     return case, factors, loads, e, {"PRHP_hp": 1}
@@ -66,9 +70,9 @@ FIELDS = {
 # Observed misses only; a fix must turn these into XPASS.
 KNOWN_MISSES = {
     ("gipson", "PRHP_hp"): (
-        "1/(12 x 33,000) = 2.525e-6 gives 33.676 hp against the printed 33.74 hp "
-        "(-0.19 %); the design sheet appears to use a rounded constant, which is "
-        "not established from the sources read"
+        "exact 1/(12 x 33,000) = 2.5253e-6 gives 33.676 hp against the printed "
+        "33.74 hp (-0.19 %); the RP 11L form constant 2.53e-6 (Gipson and Swaim "
+        "1980, Exhibit 3, PDF p. 59) gives 33.739 hp; the exact conversion is kept"
     ),
 }
 
@@ -84,8 +88,6 @@ def run(name):
 def output_params():
     for name in CASES:
         for key in FIELDS:
-            if (name, key) == ("takacs", "PT_in_lb"):
-                continue  # Ta not tabulated as a multiplier; see the undetermined test
             marks = ()
             if (name, key) in KNOWN_MISSES:
                 marks = pytest.mark.xfail(strict=True, raises=AssertionError,
@@ -110,7 +112,8 @@ def test_result_states_chart_factors_are_caller_supplied():
 
 
 def test_torque_without_ta_is_undetermined_not_assumed():
-    _, result, _, _ = run("takacs")
+    result = design_outputs(ChartFactors(0.5, 0.2, 0.4, 0.3), 10000.0, 6000.0, 2000.0,
+                            100.0, 10.0)
     assert result.peak_torque_in_lb is None
     assert any("Ta" in note for note in result.undetermined)
 
@@ -123,6 +126,20 @@ def test_hand_calculation():
     assert result.peak_torque_in_lb == pytest.approx(0.4 * 10000.0 * 50.0)
     assert result.polished_rod_horsepower_hp == pytest.approx(3.0e6 / 396000.0)
     assert result.counterbalance_effect_lb == pytest.approx(1.06 * 7000.0)
+
+
+def test_torque_adjustment_from_percent():
+    assert torque_adjustment_from_percent(4, 0.3) == 1.0
+    assert torque_adjustment_from_percent(4, 0.29) == pytest.approx(0.996)
+    assert torque_adjustment_from_percent(4, 0.5) == pytest.approx(1.08)
+
+
+def test_form_constant_reproduces_printed_gipson_prhp():
+    # Exhibit 3 form constant 2.53e-6 against the printed 33.74 hp.
+    case = load("gipson_swaim_1980_design_chain")
+    i = case["expected"]["intermediate"]
+    prhp = i["F3_over_Skr"] * i["Skr_lb"] * case["inputs"]["stroke_in"] * case["inputs"]["spm"]
+    assert prhp * 2.53e-6 == pytest.approx(case["expected"]["outputs"]["PRHP_hp"], abs=0.01)
 
 
 @pytest.mark.parametrize("field,value", [

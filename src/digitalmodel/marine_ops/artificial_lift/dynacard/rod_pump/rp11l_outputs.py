@@ -20,10 +20,17 @@ pages 268-271):
 - ``PRHP = (F3/Skr) * Skr * S * N / (12 * 33,000)``
 - ``CBE = 1.06 * (Wrf + Fo/2)``
 
-``Ta`` is a multiplier. Sources that state the torque adjustment in another
-convention (for example a percentage per 0.1 of ``Wrf/Skr``) must be converted
-by the caller; without ``Ta`` the peak torque is reported as undetermined
-rather than assumed.
+PRHP uses the exact unit conversion 1/(12 x 33,000) = 2.5253e-6. The RP 11L
+design form prints a rounded constant, ``PRHP = (F3/Skr) x Skr x S x N x
+2.53 x 10^-6`` (Gipson and Swaim 1980, Exhibit 3, PDF page 59 of the public
+scan, SHA-256 prefix 494eb195c7815804). The rounded constant is 0.19 % higher;
+the exact conversion is retained.
+
+``Ta`` is a multiplier. RP 11L adjusts peak torque for ``Wrf/Skr`` other than
+0.3 (Gipson and Swaim 1980, nomenclature, PDF page 42). Sources that state the
+adjustment as a percentage per 0.1 of ``Wrf/Skr`` convert with
+:func:`torque_adjustment_from_percent`. Without ``Ta`` the peak torque is
+reported as undetermined rather than assumed.
 """
 
 from __future__ import annotations
@@ -39,6 +46,8 @@ from .constants import FT_LB_PER_MIN_PER_HP
 COUNTERBALANCE_FACTOR = 1.06
 INCHES_PER_FOOT = 12.0
 CHART_FACTOR_BASIS = "caller-supplied"
+# Wrf/Skr at which the RP 11L torque chart needs no adjustment (Ta = 1).
+TORQUE_REFERENCE_WRF_OVER_SKR = 0.3
 
 
 @dataclass(frozen=True)
@@ -73,6 +82,17 @@ def _finite(name: str, value: float, positive: bool = False) -> float:
     if not positive and value < 0:
         raise ValueError(f"{name} must not be negative; got {value!r}")
     return float(value)
+
+
+def torque_adjustment_from_percent(percent_per_tenth: float, wrf_over_skr: float) -> float:
+    """Convert a Ta stated as percent per 0.1 of Wrf/Skr into a multiplier.
+
+    ``Ta = 1 + (percent / 100) * (Wrf/Skr - 0.3) / 0.1``. The reference 0.3 is
+    the RP 11L chart basis (Gipson and Swaim 1980, nomenclature, PDF page 42).
+    """
+    percent = _finite("percent_per_tenth", percent_per_tenth)
+    ratio = _finite("wrf_over_skr", wrf_over_skr, positive=True)
+    return 1.0 + (percent / 100.0) * (ratio - TORQUE_REFERENCE_WRF_OVER_SKR) / 0.1
 
 
 def design_outputs(
