@@ -163,3 +163,71 @@ def test_bs7910_reads_kpa_bins(stress_unit):
 def test_bs7910_rejects_non_kpa_bins_at_the_division(stress_unit):
     with pytest.raises(ValueError, match=f"declared {stress_unit}"):
         _grown_depth(stress_unit)
+
+
+# --- the divisor is computed once per run, not per histogram row (#4438 P3) ---
+
+_COLUMNS = ["component", "service_life", "geometry", "flaw_orientation", "flaw_location",
+            "theta", "initial_flaw_depth", "initial_flaw_length", "a", "c", "K_r", "L_r",
+            "K_r_allowable"]
+_GROWTH_COLUMNS = ["component", "service_life", "geometry", "flaw_orientation", "flaw_location",
+                   "theta", "a", "c", "K_r", "L_r", "K_r_allowable"]
+# Two non-zero rows, so a per-row lookup would be called many times per run.
+_TWO_ROWS = pd.DataFrame({"bins": [0, 1000, 2000, 3000], "component": [4, 6, 0, 0]})
+
+
+def _count_divisor_calls(stub, monkeypatch):
+    calls = []
+    original = stub._histogram_bin_unit_per_mpa
+
+    def counted():
+        calls.append(1)
+        return original()
+
+    monkeypatch.setattr(stub, "_histogram_bin_unit_per_mpa", counted)
+    return calls
+
+
+def test_approximate_solution_computes_the_divisor_once_per_run(monkeypatch):
+    stub = _Flaw("kPa")
+    stub.cfg.default["settings"]["a_array"] = {"start": 1.0, "end": 3.0, "step": 1.0}
+    stub.cfg.default["settings"]["c_array"] = [10.0, 20.0]
+    calls = _count_divisor_calls(stub, monkeypatch)
+    stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+        1.0, 1, 1.0, _TWO_ROWS, "external", 1, "circumferential")
+    assert len(calls) == 1
+
+
+def test_life_solution_computes_the_divisor_once_per_run(monkeypatch):
+    stub = _Flaw("kPa")
+    stub.cfg.default["settings"].update({
+        "c_array": [10.0, 20.0],
+        "service_life": {"values": [1], "solution_step": 1},
+        "flaw_growth_properties_columns": _GROWTH_COLUMNS,
+    })
+    stub.approximate_flaw_growth_df = pd.DataFrame(columns=_COLUMNS)
+    calls = _count_divisor_calls(stub, monkeypatch)
+    table = stub.get_flaw_growth_for_single_flaw_location(
+        1.0, 1, 1.0, _TWO_ROWS, "external", "circumferential")
+    assert len(calls) == 1
+    # 2 flaw lengths x (initial row + 4 life steps); K_r stays below the allowable.
+    assert len(table) == 10
+
+
+def test_life_solution_growth_is_unchanged_by_the_hoist():
+    # Row [0, 1000) kPa, 4 half cycles: midpoint 0.5 MPa -> dK 5 -> 1e-8 x 125
+    # = 1.25e-6 mm per cycle x 2 cycles = 2.5e-6 mm. Row [1000, 2000) kPa,
+    # 6 half cycles: 3.375e-5 x 3 = 1.0125e-4 mm. Per life step 1.0375e-4 mm.
+    stub = _Flaw("kPa")
+    stub.cfg.default["settings"].update({
+        "c_array": [10.0],
+        "service_life": {"values": [1], "solution_step": 1},
+        "flaw_growth_properties_columns": _GROWTH_COLUMNS,
+    })
+    stub.approximate_flaw_growth_df = pd.DataFrame(columns=_COLUMNS)
+    table = stub.get_flaw_growth_for_single_flaw_location(
+        1.0, 1, 1.0, _TWO_ROWS, "external", "circumferential")
+    # Start depth 0.8 mm (no approximate solution). Four life steps: 1 year,
+    # then 2 at or past the 1-year life, then 4 at or past 2 years: 1+2+4+4 = 11.
+    assert table["service_life"].tolist() == [0, 1, 3, 7, 11]
+    assert table["a"].iloc[-1] == pytest.approx(0.8 + 11 * 1.0375e-4, rel=1e-12)
