@@ -229,13 +229,16 @@ def velocity_transfer(omega: np.ndarray, k: np.ndarray,
     ndarray
         Velocity transfer function G(ω) [1/s].
     """
-    kh = k * depth
-    kz = k * z_pipe
-
-    # Scale both hyperbolic functions by exp(-kh) to retain depth attenuation.
-    with np.errstate(divide="ignore", invalid="ignore"):
-        attenuation = np.exp(k * (z_pipe - depth))
-        G = omega * attenuation * (1.0 + np.exp(-2.0 * kz)) / -np.expm1(-2.0 * kh)
+    # Scale cosh(kz) and sinh(kh) by 2*exp(-kh) before taking their ratio.
+    # expm1 retains the denominator's precision in shallow water.
+    k = np.asarray(k, dtype=float)
+    depth = float(depth)
+    z_pipe = float(z_pipe)
+    # Negligible decaying terms may round to zero even when G is representable.
+    with np.errstate(divide="ignore", invalid="ignore", under="ignore"):
+        numerator = np.exp(k * (z_pipe - depth)) + np.exp(-k * (z_pipe + depth))
+        denominator = -np.expm1(-2.0 * k * depth)
+        G = omega * numerator / denominator
 
     G = np.nan_to_num(G, nan=0.0, posinf=0.0, neginf=0.0)
     return G

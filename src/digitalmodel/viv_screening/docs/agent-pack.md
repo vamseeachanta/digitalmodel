@@ -5,13 +5,15 @@
 | Module | `viv_screening` |
 | Repository | `digitalmodel` |
 | Package | `src/digitalmodel/viv_screening` |
-| Pack revision | 1 |
+| Pack revision | 2 |
 | Code revision | `f1d58a2ac0db65e68b5b690f0a609ef4746d114e` |
 | Analysis family | Engineering calculations; EC |
 | Review role | Engineering calculations quality manager |
 | Status | DRAFT |
 
 Repository citations resolve at the code revision above; implementation-map citations in section 9 resolve separately at map revision `3256bab95f84da3d9fadce8d5dcf8458d66d1eb4`, whose recorded data revision is `270c8759c374b67a7f032953e7fcdb14e0224461`. [docs/registry/implementation-map.yaml:L1-L4]
+
+Revision 2 corrects modal coverage and fatigue provenance for [audit items 1 and 58](https://github.com/vamseeachanta/digitalmodel/issues/4274) against base `79fe59cf`. The T4 and C203 descriptions below refer to the corrected `workflow.py` symbols; other numbered citations and historical test counts retain their original code pin.
 
 ## 1. Purpose and scope
 
@@ -64,8 +66,8 @@ The method associations below are source claims; clause text not checked against
 | Modal frequency | Delegates to `BeamProperties.natural_frequency`; the core calculates tube inertia, bending stiffness, beam frequency and tension correction | DNV-RP-F105, *Free Spanning Pipelines*, 2017, natural-frequency association; the core names equation/section references but supplies no checked clause title; [src/digitalmodel/orcaflex/viv_screening.py:L148-L218] [src/digitalmodel/viv_screening/workflow.py:L69-L77] |
 | Reynolds, Strouhal, shedding frequency, stability parameter | Delegates to `VIVScreeningInput` properties and `strouhal_number` | DNV-RP-C205, 2019; source names the Strouhal table and stability subsection; table coefficients are intentionally not reproduced; [src/digitalmodel/orcaflex/viv_screening.py:L45-L109] |
 | Cross-flow response amplitude | Delegates to `estimate_response_amplitude`; source describes a simplified empirical amplitude curve | DNV-RP-C205, 2019, response-amplitude figure association; source values are not independently qualified here; [src/digitalmodel/orcaflex/viv_screening.py:L294-L332] [src/digitalmodel/viv_screening/workflow.py:L80-L88] |
-| Annual fatigue | `_damage_rate` constructs stress range and annual cycles, calls `miner_damage` and sums modal damage; `router` uses reciprocal rate for life and compares against design life times DFF | DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, edition unspecified in workflow, S-N/Miner association; [src/digitalmodel/viv_screening/workflow.py:L128-L147] [src/digitalmodel/viv_screening/workflow.py:L29-L54] [docs/domains/risers/scr-slwr-coverage-2026-10.md:L50-L55] |
-| S-N dependency | `get_sn_curve` constructs a pyLife curve; `miner_damage` obtains allowable cycles and divides applied cycles by allowable cycles | Library heading names 2021 while its data provenance says verified against 2011; the workflow does not resolve this edition distinction; [src/digitalmodel/fatigue/sn_curves.py:L1-L20] [src/digitalmodel/fatigue/sn_curves.py:L80-L99] [src/digitalmodel/fatigue/damage.py:L13-L39] |
+| Annual fatigue | `_damage_rate` constructs stress range and annual cycles, calls `miner_damage` and sums modal damage; `router` uses reciprocal rate for life and compares against design life times DFF | DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, S-N/Miner association. `_provenance` emits `c203.table_numbering_edition` (2021), `coefficients_verified_edition` (2011), normalized `curve`, `environment`, `table` and `verified_values_table`. These editions and table identifiers come from `c203_editions.py`, without changes to its constants or keys. [src/digitalmodel/viv_screening/workflow.py::_provenance] [src/digitalmodel/fatigue/c203_editions.py:L19-L26] [src/digitalmodel/fatigue/c203_editions.py:L33-L62] |
+| S-N dependency | `get_sn_curve` constructs a pyLife curve; `miner_damage` obtains allowable cycles and divides applied cycles by allowable cycles | The workflow distinguishes 2021 table numbering from 2011 coefficient verification and emits `edition_equivalence: unresolved`. Air uses Table 2-1 in both layouts; seawater with CP uses Table 2-2 in both; free corrosion uses 2021 Table 2-4 and verified-values 2011 Table 2-3. Edition equivalence is not established. [src/digitalmodel/fatigue/c203_editions.py:L33-L62] [src/digitalmodel/fatigue/sn_curves.py:L1-L20] [src/digitalmodel/fatigue/damage.py:L13-L39] |
 
 The following are implemented screening criteria, not independently qualified standard requirements. [src/digitalmodel/viv_screening/workflow.py:L60-L125]
 
@@ -77,12 +79,14 @@ The following are implemented screening criteria, not independently qualified st
 | T1 | Any locked mode with absent `unit_modal_stress_MPa` escalates | [src/digitalmodel/viv_screening/workflow.py:L110-L114] |
 | T2 | Any CF-locked mode with rounded A/D > 0.8 escalates | [src/digitalmodel/viv_screening/workflow.py:L115-L116] |
 | T3 | Three or more unique locked modes, counting CF and IL together, escalate; a mode locked in both directions counts once | [src/digitalmodel/viv_screening/workflow.py:L111-L118] |
-| T4 | Last checked modal frequency below shedding frequency escalates | [src/digitalmodel/viv_screening/workflow.py:L119-L120] |
+| T4 | Modal coverage is incomplete unless the last checked `Vr_hi = U_max/(f_n D)` is strictly below both inclusive lock-in bands, hence below 1. Equality escalates. Requested `n_modes` is retained; incomplete coverage suppresses damage and life. Empty rows and negative or nonfinite `Vr_hi` raise `ValueError` naming the argument. | [src/digitalmodel/viv_screening/workflow.py::_escalation_reasons] [src/digitalmodel/viv_screening/workflow.py::CF_LOCK_IN_VR] [src/digitalmodel/viv_screening/workflow.py::IL_LOCK_IN_VR] |
 | T5 | Reynolds number at maximum envelope speed outside inclusive [300, 1e7] escalates | [src/digitalmodel/viv_screening/inputs.py:L118-L124] [src/digitalmodel/orcaflex/viv_screening.py:L87-L90] [src/digitalmodel/viv_screening/workflow.py:L121-L124] |
 
-UNVERIFIED: exact licensed clause titles, edition equivalence and independent physical accuracy of these standard associations remain unchecked; workflow provenance is a string/mapping rather than a checked `Citation` sidecar, and its C203 edition is absent; issue pending (1). [src/digitalmodel/viv_screening/workflow.py:L18-L22] [src/digitalmodel/viv_screening/workflow.py:L173-L191] [src/digitalmodel/fatigue/sn_curves.py:L1-L20]
+UNVERIFIED: exact licensed clause titles, edition equivalence and independent physical accuracy of these standard associations remain unchecked; workflow provenance is a string/mapping rather than a checked `Citation` sidecar. The C203 edition roles and selected curve/environment tables are explicit, without an equivalence claim; issue pending (1) retains the qualification work. [src/digitalmodel/viv_screening/workflow.py::_provenance] [src/digitalmodel/fatigue/c203_editions.py:L19-L26] [src/digitalmodel/fatigue/sn_curves.py:L1-L20]
 
 ## 4. Validated worked examples and regression examples
+
+The audit regression `test_il_mode_beyond_requested_modes_cannot_clear_screen` independently evaluates the zero-tension pinned-beam closed form and chooses current such that modes 1 and 2 have `Vr = 15.2, 3.8`. Two requested modes now escalate: the unexamined third mode has `Vr = 15.2/9`, inside IL [1, 3.5]. Four modes reach `Vr_hi = 15.2/16 = 0.95` and clear modal coverage. This validates the coverage criterion within the existing modal model, without qualifying alternative boundary conditions. The three-environment `test_c203_provenance_distinguishes_editions_and_tables` checks returned and saved YAML provenance, including the different free-corrosion table numbers. [tests/workflows/test_viv_screening_workflow.py::test_il_mode_beyond_requested_modes_cannot_clear_screen] [tests/workflows/test_viv_screening_workflow.py::test_c203_provenance_distinguishes_editions_and_tables]
 
 V1 validates only the zero-tension pinned-beam frequency against a separately evaluated closed form; the synthetic damage and deterministic outputs below are regression evidence, with corpus validation deferred. [tests/workflows/test_durable_workflows.py:L193-L227] [examples/workflows/riser-viv-screening/README.md:L76-L81]
 
@@ -1354,7 +1358,7 @@ The separate parametric workflow/API publication tests exercise another router a
 
 | Open item | Responsible role | Tracking | Evidence and limit |
 | --- | --- | --- | --- |
-| Licensed-source qualification, complete clause titles/C203 edition and checked citation metadata; section 3 UNVERIFIED claim | Engineering calculations quality manager | issue pending (1) | No licensed text or coefficient table is reproduced; [src/digitalmodel/viv_screening/workflow.py:L18-L22] [src/digitalmodel/viv_screening/workflow.py:L173-L191] [src/digitalmodel/fatigue/sn_curves.py:L1-L20] |
+| Licensed-source qualification, complete clause titles, C203 edition equivalence and checked citation metadata; section 3 UNVERIFIED claim | Engineering calculations quality manager | issue pending (1) | C203 edition roles and selected table identifiers are emitted; equivalence remains unresolved. No licensed text or coefficient table is reproduced; [src/digitalmodel/viv_screening/workflow.py::_provenance] [src/digitalmodel/fatigue/sn_curves.py:L1-L20] |
 | Missing targeted sweep-site assertions in section 6 | Maintainers | issue pending (2) | Existing checks do not cover every fallback; no detection check exists at the explicitly marked sites; [tests/workflows/test_viv_screening_workflow.py:L71-L306] |
 | Non-pinned higher-mode frequencies and undocumented tension factors | Maintainers | issue pending (5) | No detection check exists beyond C3 zero-tension pinned first-mode validation; [src/digitalmodel/orcaflex/viv_screening.py:L172-L218] |
 | Mass-ratio and added-mass-inclusive beam-mass consistency | Maintainers | issue pending (6) | No consistency check or corresponding detection check exists; [src/digitalmodel/viv_screening/inputs.py:L63-L85] [src/digitalmodel/viv_screening/inputs.py:L118-L124] |
