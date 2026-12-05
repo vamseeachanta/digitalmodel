@@ -28,6 +28,21 @@ def test_focused_file_is_owned_and_in_ci_command(filename):
                if token.startswith("tests/"))
 
 
+def test_method_document_records_every_focused_test_and_csv_intake():
+    """The published validation record must cover each shipped intake route."""
+    page = (ROOT / "docs/domains/ship-design/hull-wastage-screen.html").read_text(encoding="utf-8")
+    section = lambda title: page.split(f"<h2>{title}</h2>")[1].split("<h2>")[0]  # noqa: E731
+    validation = section("Validation record")
+    for path in sorted(Path(__file__).parent.glob("test_*.py")):
+        assert f"<code>{path.name}</code>" in validation, path.name
+    assert "Both test files" not in validation
+    inputs = section("Inputs and method")
+    for text in ("<code>elements_csv</code>", "hull-wastage-elements/v1", "SHA-256",
+                 "examples/workflows/hull-wastage-screen/README.md"):
+        assert text in inputs, text
+    assert "<td>2</td>" in section("Revision history")
+
+
 def test_example_workflow(tmp_path):
     cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
     cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
@@ -205,11 +220,16 @@ def configured_engine(monkeypatch):
     return module.engine
 
 
+@pytest.mark.parametrize("csv_intake", [False, True])
 @pytest.mark.parametrize("absolute_output", [False, True])
 def test_complete_engine_loads_base_config(
-    tmp_path, monkeypatch, configured_engine, absolute_output,
+    tmp_path, monkeypatch, configured_engine, absolute_output, csv_intake,
 ):
-    """Real file loading, configuration merging and dispatch produce both outputs."""
+    """Real file loading, configuration merging and dispatch produce both outputs.
+
+    The CSV case follows the README route: a relative elements_csv beside the
+    input file resolves from the configuration directory, not the caller cwd.
+    """
     input_dir = tmp_path / "config"
     input_dir.mkdir()
     caller_dir = tmp_path / "caller"
@@ -218,6 +238,12 @@ def test_complete_engine_loads_base_config(
     output = tmp_path / "absolute-results" if absolute_output else input_dir / "results"
     if absolute_output:
         cfg["hull_wastage_screen"]["output_dir"] = str(output)
+    if csv_intake:
+        name = "representative-elements.csv"
+        raw = (ROOT / "examples/workflows/hull-wastage-screen" / name).read_bytes()
+        (input_dir / name).write_bytes(raw)
+        del cfg["hull_wastage_screen"]["elements"]
+        cfg["hull_wastage_screen"]["elements_csv"] = name
     input_path = input_dir / "input.yml"
     input_path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
     monkeypatch.chdir(caller_dir)
@@ -228,6 +254,12 @@ def test_complete_engine_loads_base_config(
     assert screen["status"] == "NOT_EVALUATED"
     assert screen["elements"][0]["renewal_mm"] == 8.
     assert screen["elements"][0]["status"] == "MONITOR"
+    if csv_intake:
+        import hashlib
+        assert screen["ingestion"]["record_count"] == 1
+        assert screen["ingestion"]["sha256"] == hashlib.sha256(raw).hexdigest()
+    else:
+        assert "ingestion" not in screen
     assert json.loads((output / "hull-wastage.json").read_text()) == screen
     assert "Hull-structure wastage analysis" in (output / "hull-wastage.html").read_text()
     assert not (caller_dir / "results").exists()

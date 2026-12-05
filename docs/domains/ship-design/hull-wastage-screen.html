@@ -10,7 +10,8 @@ This is engineering decision support. Class survey acceptance is not established
 <h2>Revision history</h2>
 <table><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr>
 <tr><td>0</td><td>2026-10-20</td><td>Initial workflow and synthetic arithmetic validation basis.</td></tr>
-<tr><td>1</td><td>2026-10-24</td><td>Restricted plate decisions to elastic compression and placed focused tests under the existing asset-integrity CI command.</td></tr></table>
+<tr><td>1</td><td>2026-10-24</td><td>Restricted plate decisions to elastic compression and placed focused tests under the existing asset-integrity CI command.</td></tr>
+<tr><td>2</td><td>2026-12-05</td><td>Recorded the representative-element CSV intake and its tests in the method and validation record. No criterion, limit or calculation changed.</td></tr></table>
 <h2>Inputs and method</h2>
 <p>All thicknesses are in mm; section geometry is in m; plate stresses are in MPa.
 Each element requires a unique ID, as-built thickness, representative measured thickness,
@@ -18,6 +19,14 @@ and nonnegative measurement uncertainty. The lower bound is measured thickness l
 uncertainty, bounded below by zero. Representative item values, survey coverage, zone
 membership and uncertainty require an external survey basis; raw TM report parsing
 and representative averaging are not performed.</p>
+<p>Elements may instead be imported with <code>elements_csv</code>, a local UTF-8 CSV file
+holding one reviewed representative element per row with explicit millimetre columns
+(schema <code>hull-wastage-elements/v1</code>). Column names are exact for the selected
+rule family. No unit, average, zone or limit is inferred, and malformed input fails before
+any output is written. Relative paths resolve from the configuration directory. The result
+retains schema, units, record count and the SHA-256 digest of the imported bytes under
+<code>ingestion</code>, without the source path. Column definitions are given in
+<code>examples/workflows/hull-wastage-screen/README.md</code>.</p>
 <p>CSR mode requires corrosion and voluntary additions. Renewal thickness equals
 as-built thickness minus these additions, following CSR BC&amp;OT July 2025,
 Part 1 Chapter 13 Section 2, Local corrosion. Below renewal the local disposition
@@ -98,8 +107,16 @@ The elastic plate stress expression and a hand-derived utilization are evaluated
 independently in the test. This checks orchestration and elastic arithmetic;
 it does not qualify the inherited inelastic or combined-load model. Regression tests
 require unsupported shear and inelastic cases to remain NOT_EVALUATED, including
-when only nominal capacity enters the inelastic branch. Both test files belong to
-the asset-integrity domain and are collected recursively by its existing CI command.</p>
+when only nominal capacity enters the inelastic branch.</p>
+<p>The focused tests are <code>test_screen.py</code> (screen arithmetic and boundaries),
+<code>test_workflow.py</code> (workflow, report, registry and engine dispatch) and
+<code>test_tm_csv.py</code> (CSV intake). The CSV tests cover exact-byte reading for both
+rule families with LF or CRLF line endings and an optional BOM; header and family
+mismatches; row- and field-specific diagnostics for empty, malformed, non-finite,
+negative, zero and duplicate entries; rejection of URLs and network shares; equality of
+imported and inline results; preservation of the caller configuration and input bytes;
+and failure before any output is created. All three files belong to the asset-integrity
+domain and are collected recursively by its existing CI command.</p>
 <h2>Disposition and later slices</h2>
 <p>Priority is RENEW, then NOT_EVALUATED, then MONITOR, then ACCEPT. The shared FFS
 <code>Verdict</code> vocabulary and hull <code>action_for</code> mapping are reused:
@@ -108,7 +125,9 @@ heuristics and pressure derating are not used. In this revision pitting always r
 NOT_EVALUATED, so overall ACCEPT is deliberately unavailable.</p>
 <p>Later slices require an opened primary hull-survey pitting criterion with confirmed
 Rec.84 applicability, a pitting-intensity classifier, stiffened-panel wastage inputs and
-benchmarks, raw TM-report ingestion, and approved survey applicability/zone definitions.
+benchmarks, raw TM-report ingestion (PDF or OCR reading, raw-grid averaging and automatic
+zone assignment; only reviewed representative rows are imported), and approved survey
+applicability/zone definitions.
 No API 579 pressure-equipment pitting verdict is substituted for hull renewal criteria.</p>
 <h2>Sources</h2><ul>
 <li><a href="https://rulesexplorer-docs.bureauveritas.com/documents/nr606/jan2025/606-NR_2025-01.pdf">IACS Common Structural Rules for Bulk Carriers and Oil Tankers, July 2025</a>,
