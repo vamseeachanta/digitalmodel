@@ -122,3 +122,60 @@ def test_zero_stress_needs_no_response_rate(run, table):
 
     half_cycles = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
     assert half_cycles.tolist() == [0, 0, 0]
+
+
+@pytest.mark.parametrize("empty_stack", [False, True])
+def test_empty_stress_profile_is_not_a_sampled_zero(run, empty_stack):
+    analysis, report = run
+    report.with_suffix(".plt").write_text("")
+    analysis.read_shear7_viv_plt_files()
+    if empty_stack:
+        analysis.riser_stack_up_properties = analysis.riser_stack_up_properties.iloc[:0]
+    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+        analysis.get_viv_histograms()
+
+
+@pytest.mark.parametrize("row, detail", [
+    ("4 0.5 0.2 2", "responding mode 4, found 2"),
+    ("4 0.5 0.2", "malformed upcrossing frequency row"),
+])
+@pytest.mark.parametrize("separator", ["", "\n", "\n\n"])
+def test_invalid_rows_before_section_boundary_stop_histogram(run, row, detail, separator):
+    analysis, report = run
+    report.write_text(response_table().rstrip() + "\n" + separator + row + "\n")
+    with pytest.raises(ValueError, match=r"run\.out.*" + detail):
+        analysis.get_viv_histograms()
+
+
+@pytest.mark.parametrize("heading", [
+    "14.3 Further output", "14.2 arbitrary text", "4.0 nan 0.2 2",
+])
+def test_unverified_heading_cannot_hide_conflicting_row(run, heading):
+    analysis, report = run
+    report.write_text(response_table() + heading + "\n4 0.5 0.2 2\n")
+    with pytest.raises(ValueError, match=r"run\.out.*malformed upcrossing frequency row"):
+        analysis.get_viv_histograms()
+
+
+def test_unrecognised_prose_does_not_end_table(run):
+    analysis, report = run
+    report.write_text(response_table() + "unverified boundary\n4 0.5 0.2 2\n")
+    with pytest.raises(ValueError, match=r"run\.out.*malformed upcrossing frequency row"):
+        analysis.get_viv_histograms()
+
+
+def test_sampled_zero_without_report(run):
+    analysis, report = run
+    assert not report.exists()
+    analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [0]})]
+    analysis.get_viv_histograms()
+    histogram = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
+    assert histogram.tolist() == [0, 0, 0]
+
+
+def test_direct_histogram_rejects_empty_profile(run):
+    analysis, report = run
+    analysis.shear7_bins = [0, 1, 2]
+    analysis.viv_plt_df_array = [pd.DataFrame()]
+    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+        analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)

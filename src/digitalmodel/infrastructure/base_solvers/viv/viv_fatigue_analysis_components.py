@@ -11,6 +11,80 @@ from assetutilities.common.data import SaveData
 from assetutilities.common.visualizations import Visualization
 
 
+def read_viv_cycles_per_year(report_path):
+    """Qualify a single-mode response rate from a SHEAR7 report path.
+
+    Layout coverage is synthetic. The support page links the version 4.11b
+    guide, but the guide returned HTTP 404 when checked on 2026-12-05:
+    https://shear7.com/support/
+    https://shear7.com/UserManual-v.4.11/Userguide_v4.11b.pdf
+    A permitted real section 14.2 output example remains unverified.
+    """
+    try:
+        with open(report_path) as report:
+            lines = [" ".join(line.lower().split()) for line in report]
+        lines.append("")  # Permit a final mode list or table at EOF.
+        cutoff = "the number of modes above cutoff is:"
+        counts = [line for line in lines if line.startswith(cutoff)]
+        if counts != [cutoff + " 1"]:
+            raise ValueError("a run-wide rate requires exactly one mode above cutoff")
+        i = lines.index(counts[0])
+        listed = "these modes are:"
+        if not lines[i + 1].startswith(listed):
+            raise ValueError("expected one listed responding mode")
+        # The mode number may follow on the same line or on the next line.
+        same_line = lines[i + 1][len(listed):].split()
+        if same_line:
+            mode_tokens, end = same_line, i + 2
+        else:
+            mode_tokens, end = lines[i + 2].split(), i + 3
+        if len(mode_tokens) != 1 or lines[end] != "":
+            raise ValueError("expected one listed responding mode")
+        mode = int(mode_tokens[0])
+        if mode <= 0:
+            raise ValueError(f"invalid responding mode {mode}")
+
+        # Section 14.2 can list a stress upcrossing rate for each excited mode
+        # at its maximum-damage location. The row of the single mode above
+        # cutoff gives the run-wide rate; other excited-mode rows are ignored.
+        header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
+        if lines.count(header) != 1:
+            raise ValueError("expected one upcrossing frequency table in Hz")
+        i = lines.index(header)
+        if not re.fullmatch("-+", lines[i + 1]):
+            raise ValueError("expected an upcrossing frequency table rule")
+        rows = lines[i + 2:]
+        matches = []
+        for row in rows:
+            if not row:
+                continue
+            # EOF is the only qualified boundary until a real following-section
+            # heading is verified. Unrecognised content must not hide later rows.
+            fields = row.split()
+            if len(fields) != 4:
+                raise ValueError(f"malformed upcrossing frequency row: {row!r}")
+            try:
+                row_mode = int(fields[0])
+            except ValueError as exc:
+                raise ValueError(f"malformed upcrossing frequency row: {row!r}") from exc
+            if row_mode == mode:
+                matches.append(fields[3])
+        if len(matches) != 1:
+            raise ValueError(
+                f"expected one upcrossing row for responding mode {mode}, found {len(matches)}"
+            )
+        rate = matches[0]
+        frequency = float(rate)
+        # Preserve the inherited 365.25-day analysis-year convention, not a
+        # SHEAR7 output constant. The table reports Hz (full cycles per second).
+        cycles = frequency * (365.25 * 24 * 3600)
+        if not np.isfinite(cycles) or cycles <= 0:
+            raise ValueError(f"invalid annual cycle count for {frequency} Hz")
+        return cycles
+    except (OSError, IndexError, ValueError) as exc:
+        raise ValueError(f"Could not qualify SHEAR7 response frequency in {report_path}: {exc}") from exc
+
+
 class VIVFatigueAnalysisComponents:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -583,6 +657,9 @@ class VIVFatigueAnalysisComponents:
         save_data.DataFrameArray_To_xlsx_openpyxl(self.viv_histogram_df_array, cfg_temp)
 
     def get_yearly_histogram_object_from_viv_run(self, file_index):
+        if self.viv_plt_df_array[file_index].empty:
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
         self.shear7_bins = list(
             range(
                 self.cfg["histogram"]["shear7"]["range"][0],
@@ -645,7 +722,8 @@ class VIVFatigueAnalysisComponents:
     ):
         x = shear7_x_by_L
         if self.viv_plt_df_array[file_index].empty:
-            return [0] * len(self.shear7_bins)
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
 
         xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
         fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
@@ -665,60 +743,8 @@ class VIVFatigueAnalysisComponents:
 
     def get_viv_cycles_per_year(self, file_index):
         """Full cycles in a 365.25-day year for a single responding SHEAR7 mode."""
-        io = os.path.splitext(self.cfg["Shear7_sets"][file_index]["io"])[0] + ".out"
-        try:
-            with open(io) as report:
-                lines = [" ".join(line.lower().split()) for line in report]
-            lines.append("")  # A table can end at EOF or at a blank line.
-            cutoff = "the number of modes above cutoff is:"
-            counts = [line for line in lines if line.startswith(cutoff)]
-            if counts != [cutoff + " 1"]:
-                raise ValueError("a run-wide rate requires exactly one mode above cutoff")
-            i = lines.index(counts[0])
-            listed = "these modes are:"
-            if not lines[i + 1].startswith(listed):
-                raise ValueError("expected one listed responding mode")
-            # The mode number may follow on the same line or on the next line.
-            same_line = lines[i + 1][len(listed):].split()
-            if same_line:
-                mode_tokens, end = same_line, i + 2
-            else:
-                mode_tokens, end = lines[i + 2].split(), i + 3
-            if len(mode_tokens) != 1 or lines[end] != "":
-                raise ValueError("expected one listed responding mode")
-            mode = int(mode_tokens[0])
-            if mode <= 0:
-                raise ValueError(f"invalid responding mode {mode}")
-
-            # Section 14.2 can list a stress upcrossing rate for each excited mode
-            # at its maximum-damage location. The row of the single mode above
-            # cutoff gives the run-wide rate; other excited-mode rows are ignored.
-            header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
-            if lines.count(header) != 1:
-                raise ValueError("expected one upcrossing frequency table in Hz")
-            i = lines.index(header)
-            if not re.fullmatch("-+", lines[i + 1]):
-                raise ValueError("expected an upcrossing frequency table rule")
-            rows = lines[i + 2:lines.index("", i + 2)]
-            matches = []
-            for row in rows:
-                fields = row.split()
-                if len(fields) != 4:
-                    raise ValueError(f"malformed upcrossing frequency row: {row!r}")
-                if int(fields[0]) == mode:
-                    matches.append(fields[3])
-            if len(matches) != 1:
-                raise ValueError(
-                    f"expected one upcrossing row for responding mode {mode}, found {len(matches)}"
-                )
-            rate = matches[0]
-            frequency = float(rate)
-            cycles = frequency * (365.25 * 24 * 3600)
-            if not np.isfinite(cycles) or cycles <= 0:
-                raise ValueError(f"invalid annual cycle count for {frequency} Hz")
-            return cycles
-        except (OSError, IndexError, ValueError) as exc:
-            raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
+        report_path = os.path.splitext(self.cfg["Shear7_sets"][file_index]["io"])[0] + ".out"
+        return read_viv_cycles_per_year(report_path)
 
     def get_viv_fundamental_natural_frequency(self, file_index):
         read_data = ReadData()

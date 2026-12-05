@@ -78,7 +78,7 @@ def test_unqualified_rate_raises(run, text):
 
 
 def test_missing_report_raises_instead_of_a_default_rate(run):
-    # The bare except used 1e-5 Hz, giving 315.36 cycles per year without evidence.
+    # The bare except used 1e-5 Hz, giving 315.576 cycles per year without evidence.
     analysis, _ = run
     with pytest.raises(ValueError, match=r"run\.out"):
         yearly(analysis)
@@ -88,3 +88,29 @@ def test_zero_stress_needs_no_rate(run):
     analysis, _ = run
     analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [0]})]
     assert yearly(analysis) == [0, 0, 0]
+
+
+@pytest.mark.parametrize("empty_stack", [False, True])
+def test_empty_stress_profile_is_not_a_sampled_zero(run, empty_stack):
+    analysis, report = run
+    report.with_suffix(".plt").write_text("")
+    analysis.read_shear7_viv_plt_files()
+    if empty_stack:
+        analysis.riser_stack_up_properties = analysis.riser_stack_up_properties.iloc[:0]
+    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+        yearly(analysis)
+
+
+def test_conflicting_rates_separated_by_blank_line_stop_histogram(run):
+    analysis, report = run
+    report.write_text(response_table() + "4 0.5 0.2 2\n")
+    with pytest.raises(ValueError, match=r"run\.out.*responding mode 4, found 2"):
+        yearly(analysis)
+
+
+def test_direct_histogram_rejects_empty_profile(run):
+    analysis, report = run
+    analysis.shear7_bins = [0, 1, 2]
+    analysis.viv_plt_df_array = [pd.DataFrame()]
+    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+        analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)

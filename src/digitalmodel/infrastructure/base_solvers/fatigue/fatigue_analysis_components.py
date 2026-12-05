@@ -372,6 +372,9 @@ class FatigueAnalysisComponents():
 
 
     def get_yearly_histogram_object_from_viv_run(self, file_index):
+        if self.viv_plt_df_array[file_index].empty:
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
         import statistics
 
         import pandas as pd
@@ -416,10 +419,13 @@ class FatigueAnalysisComponents():
         return histogram_file
 
     def get_viv_cycles_per_year(self, file_index):
+        import os
+
         from digitalmodel.infrastructure.base_solvers.viv.viv_fatigue_analysis_components import (
-            VIVFatigueAnalysisComponents,
+            read_viv_cycles_per_year,
         )
-        return VIVFatigueAnalysisComponents.get_viv_cycles_per_year(self, file_index)
+        report_path = os.path.splitext(self.cfg["Shear7_sets"][file_index]["io"])[0] + ".out"
+        return read_viv_cycles_per_year(report_path)
 
     def get_histogram_object_at_shear7_x_by_L_from_viv_run(self, file_index, shear7_x_by_L):
         import numpy as np
@@ -437,9 +443,8 @@ class FatigueAnalysisComponents():
                 else:
                     histogram_object.append(0)
         else:
-            histogram_object = []
-            for i in range(0, len(self.shear7_bins)):
-                histogram_object.append(0)
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
 
         return histogram_object
 
