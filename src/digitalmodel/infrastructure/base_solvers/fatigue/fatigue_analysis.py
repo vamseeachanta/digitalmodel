@@ -1,11 +1,9 @@
-from math import log10
-
 # Third party imports
-import pandas as pd
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
 from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
+from ._legacy_sn_csv import load_curve_data
 
 wwy = WorkingWithYAML()
 tsa = TimeSeriesAnalysis()
@@ -146,32 +144,24 @@ class FatigueAnalysis:
         Args:
             fatigue_curve: S-N curve parameters from a CSV row or a single
                 power law with 'a1' and 'm1'. Slopes are used as magnitudes.
-                Multi-slope rows require the legacy 1 MPa checkpoint.
+                Multi-slope records use decoded slopes and log10 intercepts
+                for branches 2 onward, as returned by load_curve_data.
             s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
             float: Number of cycles to failure (N).
 
-        Raises:
-            ValueError: A multi-slope row lacks the legacy intercept checkpoint.
         """
         stress = float(s)
         a = fatigue_curve["a1"]
         m = abs(fatigue_curve["m1"])
         slope_count = fatigue_curve.get("# of Slopes", 1)
         if slope_count > 1:
-            if not (
-                fatigue_curve.get("Low Stress Range(Mpa)") == 1
-                and fatigue_curve.get("N - Low Stress Range") == fatigue_curve["Log a2~"]
-            ):
-                raise ValueError("Unsupported multi-slope intercept convention: missing legacy checkpoint")
-
             for branch in range(2, int(slope_count) + 1):
-                # The checkpoint identifies linear intercepts under "Log a".
-                # Only the second slope is exported as 10**slope.
-                next_a = float(fatigue_curve[f"Log a{branch}~"])
-                next_m = float(fatigue_curve[f"m{branch}"])
-                next_m = abs(log10(next_m)) if branch == 2 else abs(next_m)
+                # Archive decoding belongs to the loader, including branches
+                # beyond the second. Only convert the normalized log intercept.
+                next_a = 10 ** float(fatigue_curve[f"Log a{branch}~"])
+                next_m = abs(float(fatigue_curve[f"m{branch}"]))
                 # Rounded coefficients need not meet at the tabulated knee.
                 # Switching at their intersection keeps life continuous.
                 intersection = (a / next_a) ** (1 / (m - next_m))
@@ -193,6 +183,8 @@ class FatigueAnalysis:
         fatigue_curve_df = fatigue_curve_data[
             fatigue_curve_data["Curve Label"] == cfg["inputs"]["fatigue_curve"]
         ]
+        if fatigue_curve_df.empty:
+            raise ValueError(f"No usable S-N curve for {cfg['inputs']['fatigue_curve']!r}")
         fatigue_curve = fatigue_curve_df.to_dict("records")[0]
 
         return fatigue_curve
@@ -214,9 +206,7 @@ class FatigueAnalysis:
         library_cfg = {"filename": fatigue_data_file, "library_name": library_name}
 
         fatigue_data_file = wwy.get_library_filename(library_cfg)
-        fatigue_curve_data = pd.read_csv(fatigue_data_file)
-
-        return fatigue_curve_data
+        return load_curve_data(fatigue_data_file)
 
     def get_default_sn_cfg(self):
         """Get default configuration for S-N based fatigue analysis.

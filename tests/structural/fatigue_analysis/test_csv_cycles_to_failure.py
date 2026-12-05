@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pandas as pd
 import pytest
 import yaml
 
@@ -41,46 +42,84 @@ def test_workflow_damage():
     assert damage == pytest.approx(expected)
 
 
+@pytest.fixture(params=[3, 4])
+def four_slope_curve(request, tmp_path):
+    # Synthetic N = A/S**m branches intersect exactly at 100, 10 and 1 MPa.
+    # Archive four-slope rows fail the loader's existing knee checks; their
+    # exclusion is tested separately rather than treating them as valid inputs.
+    m = request.param
+    row = {
+        "Curve Label": "synthetic-four-slope",
+        "# of Slopes": 4,
+        "a1": 1e14,
+        "Log a1~": 14,
+        "m1": m,
+        "Log a2~": 1e20,
+        "m2": m + 3,
+        "Log a3~": 1e17,
+        "m3": m,
+        "Log a4~": 1e17,
+        "m4": m + 2,
+        "Transfer Stress 1 (Mpa)": 100,
+        "Transfer Cycles 1": 1e14 / 100**m,
+        "Transfer Stress 2 (Mpa)": 10,
+        "Transfer Cycles 2": 1e17 / 10**m,
+        "CAFL (Mpa)": 1,
+        "Transfer Cycles 3": 1e17,
+    }
+    source = tmp_path / "four-slope.csv"
+    pd.DataFrame([row]).to_csv(source, index=False)
+    return load_curve(FatigueAnalysis(), source, row["Curve Label"])
+
+
 @pytest.mark.parametrize(
-    ("stress_mpa", "cycles"),
-    [
-        (120, 1.02e21 / 120**7),
-        (100, 10_000_000),
-        (80, 1e15 / 80**4),
-        (40, 3.08e18 / 40**6),
-    ],
+    ("stress_mpa", "intercept", "slope_increment"),
+    [(120, 1e14, 0), (100, 1e14, 0), (80, 1e20, 3), (5, 1e17, 0), (0.5, 1e17, 2)],
 )
-def test_bp_four_slope_curve(stress_mpa, cycles):
-    solver = FatigueAnalysis()
-    curve = load_curve(solver, CATALOG, "BP 2008 B Seawater CP")
-    assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
+def test_four_slope_curve(four_slope_curve, stress_mpa, intercept, slope_increment):
+    # Independent N = A/S**m evaluation on each of the four active branches.
+    cycles = intercept / stress_mpa ** (four_slope_curve["m1"] + slope_increment)
+    assert FatigueAnalysis().get_cycles_to_failure(
+        four_slope_curve, stress_mpa
+    ) == pytest.approx(cycles)
+
+
+def test_unverified_archive_four_slope_curves_are_excluded(caplog):
+    from digitalmodel.infrastructure.base_solvers.fatigue._legacy_sn_csv import (
+        load_curve_data,
+    )
+
+    raw = pd.read_csv(CATALOG)
+    labels = set(raw.loc[raw["# of Slopes"] == 4, "Curve Label"])
+    assert len(labels) == 8
+    curves = load_curve_data(CATALOG)
+    assert labels.isdisjoint(curves["Curve Label"])
+    assert all(any(label in message for message in caplog.messages) for label in labels)
 
 
 @pytest.mark.parametrize("stress_mpa", [120, 50])
-def test_unsupported_multislope_convention_is_rejected(stress_mpa):
-    # A log-intercept export has no verified legacy checkpoint.
+def test_normalized_multislope_curve_without_legacy_checkpoint(stress_mpa):
+    # Synthetic N = A/S**m branches meet at S = 100 MPa, N = 1e6 cycles.
     curve = {
         "# of Slopes": 2,
         "Transfer Stress 1 (Mpa)": 100,
+        "Transfer Cycles 1": 1e6,
         "a1": 1e12,
         "m1": 3,
         "Log a2~": 16,
         "m2": 5,
     }
 
-    with pytest.raises(ValueError, match="checkpoint"):
-        FatigueAnalysis().get_cycles_to_failure(curve, stress_mpa)
+    a, m = (1e12, 3) if stress_mpa >= 100 else (1e16, 5)
+    assert FatigueAnalysis().get_cycles_to_failure(curve, stress_mpa) == pytest.approx(
+        a / stress_mpa**m
+    )
 
 
 @pytest.mark.parametrize(
     ("label", "knee_column"),
     [
         ("DnV 2005 C2 Seawater CP", "Transfer Stress 1 (Mpa)"),
-        *[
-            (f"BP 2008 {grade} Seawater CP", column)
-            for grade in ("B", "F")
-            for column in ("Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)", "CAFL (Mpa)")
-        ],
     ],
 )
 def test_life_decreases_across_tabulated_knees(label, knee_column):
@@ -91,18 +130,28 @@ def test_life_decreases_across_tabulated_knees(label, knee_column):
     assert lives[0] > lives[1] > lives[2]
 
 
-@pytest.mark.parametrize("grade", ["B", "F"])
-@pytest.mark.parametrize("branch", [1, 2, 3])
-def test_adjoining_branches_meet_at_equation_intersection(grade, branch):
-    from math import log10
+@pytest.mark.parametrize(
+    "knee_column",
+    ["Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)", "CAFL (Mpa)"],
+)
+def test_four_slope_life_decreases_across_knees(four_slope_curve, knee_column):
+    knee = float(four_slope_curve[knee_column])
+    lives = [
+        FatigueAnalysis().get_cycles_to_failure(four_slope_curve, knee + offset)
+        for offset in (-0.01, 0, 0.01)
+    ]
+    assert lives[0] > lives[1] > lives[2]
 
+
+@pytest.mark.parametrize("branch", [1, 2, 3])
+def test_adjoining_branches_meet_at_equation_intersection(four_slope_curve, branch):
     solver = FatigueAnalysis()
-    curve = load_curve(solver, CATALOG, f"BP 2008 {grade} Seawater CP")
+    curve = four_slope_curve
     branches = [
         (curve["a1"], abs(curve["m1"])),
-        (curve["Log a2~"], abs(log10(curve["m2"]))),
-        (curve["Log a3~"], abs(curve["m3"])),
-        (curve["Log a4~"], abs(curve["m4"])),
+        (10 ** curve["Log a2~"], abs(curve["m2"])),
+        (10 ** curve["Log a3~"], abs(curve["m3"])),
+        (10 ** curve["Log a4~"], abs(curve["m4"])),
     ]
     a_high, m_high = branches[branch - 1]
     a_low, m_low = branches[branch]
