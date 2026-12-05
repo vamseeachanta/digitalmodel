@@ -29,13 +29,16 @@ Algorithm (faithful to the Fortran arithmetic):
 
 3. **Directional spreading**: cycles are distributed over three heading
    groups (0deg, +/-45deg, 90deg to the primary direction) through a fixed
-   spreading matrix applied to the input percentages ``(p0, p45, p90)``::
+   spreading matrix applied to input fractions ``(p0, p45, p90)`` summing
+   to 1 within 0.001::
 
        n0   ~ 0.475*p0 + 0.5*p45 + 0.025*p90
        n45  ~ 0.25 *p0 + 0.5*p45 + 0.25 *p90
        n90  ~ 0.025*p0 + 0.5*p45 + 0.475*p90
 
-   and per-heading stress reduction factors are applied (member-type
+   The column sums are 0.75, 1.5 and 0.75, so the matrix-weighted
+   heading counts do not conserve the input cycle count. Per-heading
+   stress reduction factors are applied (member-type
    presets below).  With ``spreading=None`` the program's uniform mode is
    reproduced: every heading group carries the full cycle count
    ``T * occurrence / (3 Tz)`` per block (deliberately conservative).
@@ -90,7 +93,7 @@ FATG_SN_CURVES = {
 FATG_BLOCK_FACTORS = (1.271, 0.59, 0.28)
 
 # Fixed spreading matrix: rows = heading group (0, 45, 90 deg), columns =
-# input percentage (p0, p45, p90).
+# input fraction (p0, p45, p90).
 FATG_SPREADING_MATRIX = (
     (0.475, 0.5, 0.025),
     (0.25, 0.5, 0.25),
@@ -114,8 +117,9 @@ class FatgSeaState:
     """One row of the wave scatter table.
 
     ``occurrence`` is the fraction of the year spent in this sea state.
-    ``spreading = (p0, p45, p90)`` are the directional percentages of the
-    legacy input deck (typically summing to 1); ``None`` selects the
+    ``spreading = (p0, p45, p90)`` are nonnegative directional fractions
+    summing to 1 within 0.001. The legacy matrix weights heading counts;
+    its column sums are 0.75, 1.5 and 0.75. ``None`` selects the
     program's uniform (no-spreading-input) mode.
     """
 
@@ -187,8 +191,9 @@ def fatg_heading_cycles(
 ) -> tuple[float, float, float]:
     """Cycles per year *per stress block* in each heading group (0/45/90).
 
-    With ``spreading`` given, the fixed spreading matrix distributes the
-    sea state's cycles over the heading groups. With ``spreading=None``
+    With ``spreading`` given, the fixed matrix weights the heading counts;
+    its column sums (0.75, 1.5, 0.75) do not conserve input cycles.
+    With ``spreading=None``
     (legacy uniform mode) every heading group carries the same full count
     ``T*occurrence/(3*Tz)`` -- conservative by construction.
     """
@@ -198,12 +203,8 @@ def fatg_heading_cycles(
     base = seconds_per_year * occurrence / tz / 3.0
     if spreading is None:
         return (base, base, base)
-    p0, p45, p90 = spreading
-    if not all(math.isfinite(p) for p in (p0, p45, p90)) or min(p0, p45, p90) < 0.0:
-        raise ValueError(
-            f"spreading percentages must be finite and non-negative; got {spreading!r}"
-        )
     validate_spreading(spreading)
+    p0, p45, p90 = spreading
     return tuple(
         base * (row[0] * p0 + row[1] * p45 + row[2] * p90)
         for row in FATG_SPREADING_MATRIX
@@ -228,6 +229,7 @@ def fatg_sea_state_damage(
     stress ``block_factor * direction_factor * sigma_s`` and the heading's
     per-block cycle count against ``N = 10**(log10_a - slope*log10(S))``.
     """
+    _validate_sn_parameters(log10_a, slope)
     if significant_stress_range <= 0.0:
         raise ValueError("significant_stress_range must be positive")
     cycles = fatg_heading_cycles(tz, occurrence, spreading, seconds_per_year)
@@ -266,6 +268,7 @@ def fatg_annual_damage(
                 f"sn_curve must be one of {sorted(FATG_SN_CURVES)}; got {sn_curve!r}"
             )
         log10_a = FATG_SN_CURVES[key]
+    _validate_sn_parameters(log10_a, slope)
     preset = str(member_type).strip().lower()
     if preset not in FATG_DIRECTION_FACTOR_PRESETS:
         raise ValueError(
@@ -319,12 +322,23 @@ SPREADING_SUM_TOLERANCE = 1e-3
 
 
 def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> None:
-    """The heading weights split all of a sea state's cycles; they sum to one.
+    """Require three finite nonnegative numeric fractions summing to one.
 
-    A short sum drops cycles and understates damage (non-conservative).
+    The binary floating-point sum must lie within inclusive bounds
+    ``1 +/- SPREADING_SUM_TOLERANCE``. The legacy matrix then weights
+    heading counts with column sums 0.75, 1.5 and 0.75; a unit input sum
+    does not imply conservation of cycles.
     """
-    total = math.fsum(spreading)
-    if abs(total - 1.0) > SPREADING_SUM_TOLERANCE:
+    try:
+        if len(spreading) != 3 or any(
+            isinstance(p, bool) or not isinstance(p, (int, float))
+            or not math.isfinite(p) or p < 0.0 for p in spreading
+        ):
+            raise ValueError(f"{label} requires exactly three finite non-negative fractions")
+        total = math.fsum(spreading)
+    except OverflowError as exc:
+        raise ValueError(f"{label} sum must be finite and near 1") from exc
+    if not 1.0 - SPREADING_SUM_TOLERANCE <= total <= 1.0 + SPREADING_SUM_TOLERANCE:
         raise ValueError(
             f"{label} p0 + p45 + p90 must sum to 1 within {SPREADING_SUM_TOLERANCE}; "
             f"sum is {total!r}"
@@ -332,8 +346,8 @@ def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> 
 
 
 OCCURRENCE_TOTAL_TOLERANCE = 1e-3
-"""Allowed excess of the occurrence total over one year, matching the
-structural scatter path's probability-sum tolerance (#4420)."""
+"""Allowed excess over one year; only the magnitude is shared with the
+structural scatter path's two-sided probability-sum tolerance (#4420)."""
 
 
 def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
@@ -347,10 +361,14 @@ def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
 
 
 def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence") -> None:
-    """Exposure rules for a scatter table (#4349, same as #4420).
+    """Exposure rules for a scatter table (#4349).
 
-    Each fraction is finite and in [0, 1]; the total is positive and at most
-    one year within ``OCCURRENCE_TOTAL_TOLERANCE``. Fractions are not
+    Each fraction is numeric (int/float, excluding bool), finite and in [0, 1].
+    The positive binary ``math.fsum`` total has a one-sided inclusive cap of
+    ``1 + OCCURRENCE_TOTAL_TOLERANCE``. Decimal components can round above
+    that cap: (0.55, 0.35, 0.101) is rejected, whereas (0.5005, 0.5005)
+    is accepted. No extra rounding allowance is applied. Only the tolerance
+    magnitude is shared with the structural scatter path. Fractions are not
     normalised: a total below one is a partial year.
     """
     for index, occurrence in enumerate(occurrences):
@@ -363,6 +381,13 @@ def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence"
             f"{label} total {total!r} exceeds one year "
             f"(tolerance {OCCURRENCE_TOTAL_TOLERANCE})"
         )
+
+
+def _validate_sn_parameters(log10_a: float, slope: float) -> None:
+    if not math.isfinite(log10_a):
+        raise ValueError("log10_a must be finite")
+    if not math.isfinite(slope) or slope <= 0.0:
+        raise ValueError("slope must be finite and positive")
 
 
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:

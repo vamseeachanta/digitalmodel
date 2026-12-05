@@ -1,9 +1,10 @@
 """FATG occurrence fractions follow the #4420 exposure rules (#4349 leftover).
 
 Each fraction is finite and in [0, 1]. An omitted fraction means a full year and
-is allowed only for a single sea state. The total is at most 1 within the
-structural scatter path's 0.001 tolerance. Literal damages come from the base
-revision with explicit fractions, before this change.
+is allowed only for a single sea state. The binary floating-point sum has a
+one-sided inclusive cap of 1.001. Only the tolerance
+magnitude is shared with the structural scatter path. The literal damages
+are independently derived below from the synthetic deck.
 """
 
 import math
@@ -83,3 +84,81 @@ def test_totals_up_to_one_within_tolerance_are_accepted(tmp_path, fractions):
     # 1.0009 sits inside the +/-0.001 scatter tolerance; a partial year is allowed.
     assert kernel(fractions).annual_damage > 0
     assert run(tmp_path, fractions)["annual_damage"] > 0
+
+
+def reference_uniform_damage(states):
+    """Independent integral and 3-block/3-heading Miner sum for the fixtures.
+
+    The synthetic RAO grid is integrated directly with the spectral ordinate
+    1400 exp(-700 / (Tz**4 w**4)) / (Tz**4 w**5). The significant range is
+    Hs sqrt(2 integral). Uniform mode assigns 31536000 f / (3 Tz) cycles
+    to each block and heading. S-N intercept 18.2845, slope 3 and direction
+    factors 1, cos(pi/4), cos(7pi/16) complete the explicit Miner sum.
+    No production calculation helper or constant is used.
+    """
+    damage = 0.0
+    for hs, tz, fraction in states:
+        ordinates = [r*r * 1400 * math.exp(-700 / (tz**4 * w**4))
+                     / (tz**4 * w**5) for w, r in zip(OMEGA, RAO)]
+        integral = math.fsum((b-a) * (x+y) / 2 for a, b, x, y in
+                             zip(OMEGA, OMEGA[1:], ordinates, ordinates[1:]))
+        stress_range = hs * math.sqrt(2 * integral)
+        damage += math.fsum(
+            (31536000 * fraction / (3 * tz))
+            * (stress_range * block * heading)**3 / 10**18.2845
+            for block in (1.271, 0.59, 0.28)
+            for heading in (1, math.cos(math.pi/4), math.cos(7*math.pi/16)))
+    return damage
+
+
+@pytest.mark.parametrize("states, expected", [
+    ([(3, 5, 1)], ONE_STATE_FULL_YEAR),
+    ([(3, 5, 0.55), (8, 7, 0.35)], FIRST_TWO_STATES),
+])
+def test_literal_damages_match_independent_derivation(states, expected):
+    assert reference_uniform_damage(states) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("value", [True, False, "1", "bad"])
+def test_kernel_occurrence_type_rules(value):
+    with pytest.raises(ValueError, match="occurrence"):
+        kernel([value])
+
+
+@pytest.mark.parametrize("value", [True, False, "bad"])
+def test_router_rejects_invalid_occurrence_types(tmp_path, value):
+    with pytest.raises(ValueError, match="occurrence_fraction"):
+        run(tmp_path, [value])
+
+
+def test_router_accepts_numeric_occurrence_strings(tmp_path):
+    assert run(tmp_path, ["1"])["annual_damage"] == pytest.approx(ONE_STATE_FULL_YEAR, rel=1e-12)
+
+
+@pytest.mark.parametrize("fractions, accepted", [
+    ((0.5005, 0.5005), True),
+    ((0.55, 0.35, 0.101), False),
+    ((0.5, math.nextafter(1.001, math.inf) - 0.5), False),
+])
+def test_occurrence_cap_uses_inclusive_binary_sum(tmp_path, fractions, accepted):
+    # Decimal component totals can round above 1.001; the binary cap is strict.
+    if accepted:
+        assert kernel(fractions).annual_damage > 0
+        assert run(tmp_path, fractions)["annual_damage"] > 0
+    else:
+        with pytest.raises(ValueError, match="occurrence"):
+            kernel(fractions)
+        with pytest.raises(ValueError, match="occurrence_fraction"):
+            run(tmp_path, fractions)
+
+
+@pytest.mark.parametrize("fractions", [(0.25,), (0.5, 0.5)])
+def test_router_reports_exposure_total_in_summary_csv(tmp_path, fractions):
+    import csv
+
+    result = run(tmp_path, fractions)
+    assert result["exposure_total"] == math.fsum(fractions)
+    with open(result["summary_csv"], newline="") as stream:
+        row = next(csv.DictReader(stream))
+    assert float(row["exposure_total"]) == math.fsum(fractions)
+    assert float(row["annual_damage"]) == result["annual_damage"]

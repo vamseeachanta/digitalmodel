@@ -1,8 +1,7 @@
 """FATG RAO finiteness and spreading-weight totals (#4349, after #4429).
 
-Spreading weights split a sea state's cycles over the 0/45/90 heading groups;
-they must sum to 1 within the scatter path's 0.001 tolerance. A sum below one
-drops cycles and understates damage.
+Spreading inputs are fractions summing to 1 within 0.001. The legacy matrix
+weights the heading counts; its column sums are 0.75, 1.5 and 0.75.
 """
 
 import math
@@ -15,6 +14,7 @@ from digitalmodel.fatigue.fatg import (
     fatg_annual_damage,
     fatg_heading_cycles,
     fatg_significant_stress_range,
+    validate_spreading,
 )
 from tests.fatigue.test_fatg_workflow import OMEGA, RAO
 
@@ -45,12 +45,13 @@ def cfg(tmp_path, omega=OMEGA, rao=RAO, spreading=None):
     }
 
 
-@pytest.mark.parametrize("value", [math.nan, math.inf])
-def test_router_rejects_non_finite_rao(tmp_path, value):
-    rao = list(RAO)
-    rao[3] = value
-    with pytest.raises(ValueError, match="finite"):
-        router(cfg(tmp_path, rao=rao))
+@pytest.mark.parametrize("value", NONFINITE)
+@pytest.mark.parametrize("key", ["omega_rad_per_s", "stress_per_wave_height"])
+def test_router_rejects_non_finite_rao(tmp_path, key, value):
+    config = cfg(tmp_path)
+    config["fatg_spectral_fatigue"]["rao"][key][3] = value
+    with pytest.raises(ValueError, match=rf"rao\.{key}.*finite.*\[3\]"):
+        router(config)
 
 
 BAD_SUMS = [(0.5, 0.3, 0.1), (0.6, 0.3, 0.102), (0.0, 0.0, 0.0), (1.0, 1.0, 1.0)]
@@ -82,3 +83,33 @@ def test_unit_sum_cycles_unchanged():
 def test_sums_within_tolerance_are_accepted(tmp_path, spreading):
     assert sum(fatg_heading_cycles(5.0, 1.0, spreading)) > 0
     assert router(cfg(tmp_path, spreading=spreading))["fatg_spectral_fatigue"]["annual_damage"] > 0
+
+
+@pytest.mark.parametrize("spreading", [
+    (math.nan, 0, 1), (math.inf, 0, 1), (-math.inf, 0, 1),
+    (-1, 1, 1), (1,), (), (1, 0, 0, 0), (True, 0, 0), ("1", 0, 0),
+    (1e308, 1e308, 1e308),
+    pytest.param((10**400, 0, 0), id="oversized-integer"),
+])
+def test_public_validator_rejects_invalid_fractions(spreading):
+    with pytest.raises(ValueError, match="custom spreading"):
+        validate_spreading(spreading, "custom spreading")
+
+
+@pytest.mark.parametrize("spreading", [(0.6, 0.3, 0.099), (0.6, 0.3, 0.101)])
+def test_spreading_edges_are_inclusive(tmp_path, spreading):
+    validate_spreading(spreading)
+    assert sum(fatg_heading_cycles(5, 1, spreading)) > 0
+    assert router(cfg(tmp_path, spreading=spreading))["fatg_spectral_fatigue"]["annual_damage"] > 0
+
+
+@pytest.mark.parametrize("total", [
+    math.nextafter(0.999, -math.inf), math.nextafter(1.001, math.inf),
+])
+def test_first_outside_spreading_totals_are_rejected(tmp_path, total):
+    spreading = (total, 0, 0)
+    for check in (validate_spreading, lambda p: fatg_heading_cycles(5, 1, p)):
+        with pytest.raises(ValueError, match="spreading.*sum"):
+            check(spreading)
+    with pytest.raises(ValueError, match="spreading.*sum"):
+        router(cfg(tmp_path, spreading=spreading))

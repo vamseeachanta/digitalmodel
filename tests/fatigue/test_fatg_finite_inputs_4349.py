@@ -9,6 +9,7 @@ from digitalmodel.fatigue.fatg import (
     fatg_annual_damage,
     fatg_heading_cycles,
     fatg_significant_stress_range,
+    fatg_sea_state_damage,
 )
 from tests.fatigue.test_fatg_occurrence_fractions_4349 import ONE_STATE_FULL_YEAR, run
 from tests.fatigue.test_fatg_workflow import OMEGA, RAO
@@ -74,3 +75,38 @@ def test_router_rejects_non_finite_spreading(tmp_path, key, value):
 def test_finite_inputs_unchanged(tmp_path):
     # Base-revision value for hs 3, tz 5, a full year, uniform spreading.
     assert run(tmp_path, [1.0])["annual_damage"] == pytest.approx(ONE_STATE_FULL_YEAR, rel=1e-12)
+
+
+@pytest.mark.parametrize("key", ["design_life_years", "dff", "log10_a", "slope"])
+@pytest.mark.parametrize("value", NONFINITE)
+def test_router_rejects_non_finite_design_and_sn_inputs(tmp_path, key, value):
+    from digitalmodel.fatg_spectral_fatigue.workflow import router
+    from tests.fatigue.test_fatg_rao_spreading_4349 import cfg
+
+    config = cfg(tmp_path)
+    settings = config["fatg_spectral_fatigue"]
+    if key in ("log10_a", "slope"):
+        settings["sn_curve"] = {"log10_a": 18.2845, "slope": 3, key: value}
+    else:
+        settings[key] = value
+    with pytest.raises(ValueError, match=key):
+        router(config)
+
+
+@pytest.mark.parametrize("key, value", [
+    ("log10_a", math.nan), ("log10_a", math.inf), ("log10_a", -math.inf),
+    ("slope", math.nan), ("slope", math.inf), ("slope", -math.inf),
+    ("slope", 0), ("slope", -3),
+])
+def test_kernel_rejects_invalid_sn_parameters(key, value):
+    parameters = {"log10_a": 18.2845, "slope": 3, key: value}
+    with pytest.raises(ValueError, match=key):
+        fatg_sea_state_damage(1000, 5, 1, **parameters)
+    with pytest.raises(ValueError, match=key):
+        fatg_annual_damage(OMEGA, RAO, [FatgSeaState(3, 5, 1)], **parameters)
+
+
+@pytest.mark.parametrize("log10_a", [-1.0, 0.0, 18.2845])
+def test_kernel_accepts_finite_sn_intercepts(log10_a):
+    damage = fatg_sea_state_damage(1, 5, 1, log10_a)
+    assert math.isfinite(damage) and damage > 0
