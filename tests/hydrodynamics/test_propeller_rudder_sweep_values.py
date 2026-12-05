@@ -162,12 +162,11 @@ def test_sweep_zero_shaft_speed_boundary(synthetic_input, ship_speed, angle_sign
     """n=0 has no thrust acceleration but retains wake-reduced ship inflow.
 
     For the chosen moving case, V_R=4*(1-1/4)=3 m/s and q_R=4500 N/m**2.
-    At rest, the existing model regularizes V_R to 1e-12 m/s, so its pressure
-    is 1000*(1e-12)**2/2 N/m**2 and forces are tiny rather than exactly zero.
-    This floor records the existing ad_flat_plate_forces boundary, not a
-    physical engine-off resistance or windmilling model. For +/-30 deg the
+    At rest, n=0 gives T=0 and V_A=0, hence V_R=0 and q_R=rho*V_R**2/2=0.
+    Item 51 removes the artificial 1e-12 m/s inflow floor; exactly zero
+    force follows without engine-off resistance or windmilling. For +/-30 deg the
     hand-derived drag and |sway| are q_R*pi**2/4 N; |yaw| is five times that.
-    Relative-only comparisons ensure the stationary floor is actually checked.
+    Relative-only comparisons enforce exactly zero force in the stationary case.
     """
     synthetic_input["sweep"] = {
         "ship_speeds": {"units": "m/s", "values": [ship_speed]},
@@ -179,7 +178,7 @@ def test_sweep_zero_shaft_speed_boundary(synthetic_input, ship_speed, angle_sign
 
     assert len(rows) == 1
     row = rows[0]
-    q_rudder = 4500.0 if ship_speed else 1000.0 * (1e-12)**2 / 2.0
+    q_rudder = 4500.0 if ship_speed else 0.0
     drag = q_rudder * math.pi**2 / 4.0
     assert row["shaft_speed_rev_s"] == 0.0
     assert row["ship_speed_m_s"] == ship_speed
