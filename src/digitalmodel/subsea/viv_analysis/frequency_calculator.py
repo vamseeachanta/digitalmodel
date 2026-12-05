@@ -322,7 +322,10 @@ class FrequencyCalculator:
         Returns:
             True if tension is positive throughout
         """
-        if canonical_boundary_condition(member.boundary_condition) != BoundaryCondition.TENSION_CONTROLLED:
+        boundary = canonical_boundary_condition(member.boundary_condition)
+        if boundary is None:
+            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
+        if boundary != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
         if member.top_tension is None:

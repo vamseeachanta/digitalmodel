@@ -60,6 +60,13 @@ class MaterialProperties:
         return self.youngs_modulus * 1e6
 
 
+class _DefaultEffectiveLengthFactor(float):
+    """Keep a computed factor distinguishable from an explicit numeric override."""
+
+    # A value marker also survives copying between the two model import paths.
+    _viv_default_length_factor = True
+
+
 @dataclass
 class TubularMember:
     """Tubular member geometry and properties."""
@@ -73,10 +80,14 @@ class TubularMember:
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
     def __post_init__(self) -> None:
-        self._custom_effective_length_factor = self.effective_length_factor is not None
-        if self.effective_length_factor is None:
-            self.effective_length_factor = (
-                2.0 if self.boundary_condition == BoundaryCondition.CANTILEVER else 1.0
+        default_factor = (
+            self.effective_length_factor is None
+            or getattr(self.effective_length_factor, "_viv_default_length_factor", False) is True
+        )
+        self._custom_effective_length_factor = not default_factor
+        if default_factor:
+            self.effective_length_factor = _DefaultEffectiveLengthFactor(
+                2.0 if canonical_boundary_condition(self.boundary_condition) == BoundaryCondition.CANTILEVER else 1.0
             )
 
     @property
