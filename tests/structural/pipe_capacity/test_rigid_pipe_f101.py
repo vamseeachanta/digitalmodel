@@ -431,11 +431,11 @@ def test_pressure_containment_uses_characteristic_strengths():
 
 
 def test_cold_propagation_buckling_uses_characteristic_yield():
-    # Eq. 5.16: ppr = 35 fy alpha_fab (t/D)^2.5 with alpha_fab(Seamless) = 0.96
-    # from the INI: 35 x 62.4 x 0.96 x (0.5/12)^2.5 = 0.743012 ksi (0.773971 on SMYS).
+    # Eq. 5.16: ppr = 35 fy alpha_fab (t/D)^2.5 with alpha_fab(Seamless) = 1.00
+    # (Table 5-5): 35 x 62.4 x 1.00 x (0.5/12)^2.5 = 0.773971 ksi (0.806220 on SMYS).
     pipe = make_pipe(external=0.5, minimumInternal=0)
     pipe.propagationBuckling(WALL, "Seamless")
-    assert pipe.propagationPressure == pytest.approx(0.743012, rel=1e-6)
+    assert pipe.propagationPressure == pytest.approx(0.773971, rel=1e-6)
 
 
 def test_displacement_controlled_checks_combination_b():
@@ -452,3 +452,50 @@ def test_displacement_controlled_checks_combination_b():
         0.532647, rel=1e-5
     )
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False
+
+
+# Third follow-up from the #4402 review --------------------------------------------
+
+
+def test_fabrication_factors_match_table_5_5():
+    # DNV-OS-F101 (Oct 2013) Table 5-5, maximum fabrication factor:
+    # Seamless 1.00; UO, TRB and ERW 0.93; UOE 0.85.
+    factors = make_pipe().Parameters.materialFabrication.factors
+    assert factors == {"Seamless": 1.00, "UO": 0.93, "TRB": 0.93, "ERW": 0.93, "UOE": 0.85}
+
+
+def test_uo_propagation_buckling_uses_table_5_5_factor():
+    # Eq. 5.16: 35 x 62.4 x 0.93 x (0.5/12)^2.5 = 0.719793 ksi (0.773971 with
+    # the former UO factor of 1.00).
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "UO")
+    assert pipe.propagationPressure == pytest.approx(0.719793, rel=1e-6)
+
+
+@pytest.mark.parametrize("d_over_t", [14, 15, 45, 46])
+def test_propagation_buckling_outside_eq_5_16_range(d_over_t):
+    # Eq. 5.16 applies for 15 < D/t2 < 45; outside it no capacity is reported.
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(OD / d_over_t, "Seamless")
+    assert pipe.propagationPressure is None
+    assert pipe.propagationBucklingCheckMargin is None
+
+
+def test_alpha_c_uses_characteristic_tensile_strength():
+    # Non-Cold pipe at 150 deg C: de-rating 1.14 - 150/850 = 0.963529 ksi;
+    # fy = (65 - 0.963529) x 0.96 = 61.475012, fu = (77 - 0.963529) x 0.96
+    # = 72.995012 ksi (eq. 5.4, 5.5). alpha_c = 0.6 + 0.4 x 72.995012 / 61.475012
+    # = 1.074957; Mp = 61.475012 x 11.5^2 x 0.5 = 459.287 kN.m;
+    # (1.449 x 349 / (1.074957 x 459.287))^2 = 1.049147. With fu = 73.92 the
+    # code gave alpha_c = 1.080976 and 1.037497.
+    pipe = make_pipe(internal=0, external=0)
+    pipe.temperatureDeratingValues(150)
+    pipe.updateStrengthValues()
+    set_loads(pipe, moment={"functional": 349 / 1.2}, tension={})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingLoadControlled(
+        WALL, "Seamless", "operation", pipeCondition="Hot"
+    )
+    assert 1 - pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(
+        1.049147, rel=1e-6
+    )

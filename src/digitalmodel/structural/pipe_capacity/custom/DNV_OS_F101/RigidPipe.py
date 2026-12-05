@@ -351,7 +351,8 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             yieldStrength = self.minimumYieldStrength
 
-        if self.dOverTRatio < 15 or self.dOverTRatio < 45:
+        # Eq. 5.16 applies for 15 < D/t2 < 45.
+        if 15 < self.dOverTRatio < 45:
             self.propagationPressure = (
                 35
                 * yieldStrength
@@ -471,9 +472,8 @@ class DNVOSF101Pipe(RigidPipe):
         plasticTensionCapacity *= _capacity_scale(units, "loadEffectiveTension", _FORCE_UNITS_PER_KIP)
 
         beta = (60 - self.dOverTRatio) / 90
-        alphaC = (1 - beta) + beta * (
-            self.Parameters.materialProperties.tensileStrength
-        ) / yieldStrength
+        # Characteristic fu (eq. 5.5), consistent with the fy basis above.
+        alphaC = (1 - beta) + beta * self._characteristicStrengths()[1] / yieldStrength
         if overPressureRatio < 2 / 3:
             alphaP = 1 - beta
         else:
