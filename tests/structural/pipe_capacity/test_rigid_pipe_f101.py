@@ -572,8 +572,7 @@ def test_hot_propagation_flips_to_fail():
 
 
 def test_propagation_buckling_fallback_without_update():
-    # No updateStrengthValues: collapse and eq. 5.16 use fy = SMYS x alpha_U
-    # = 62.4 ksi: 35 x 62.4 x 1.00 x (0.5/12)^2.5 = 0.773971 ksi.
+    # At the default 25 C, collapse and eq. 5.16 use fy = 62.4 ksi.
     pipe = rp.DNVOSF101Pipe(12, 0.5)
     pipe.updateOvality()
     pipe.propagationBuckling(0.5, "Seamless")
@@ -581,11 +580,91 @@ def test_propagation_buckling_fallback_without_update():
 
 
 def test_characteristic_strength_fallback_without_update():
-    # No updateStrengthValues: fy = SMYS x alpha_U = 62.4 ksi, fu = 73.92 ksi,
+    # At the default 25 C, fy = SMYS x alpha_U = 62.4 ksi, fu = 73.92 ksi,
     # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi.
     pipe = rp.DNVOSF101Pipe(12, 0.5)
     pipe.pressureContainmentResistance(0.5)
     assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+
+
+@pytest.mark.parametrize("temperature, margin, passes", [
+    (150, -0.0536331306818252, False),
+    (25, 0.0639180736810130, True),
+])
+def test_propagation_strength_update_order(temperature, margin, passes):
+    implicit = rp.DNVOSF101Pipe(OD, WALL)
+    explicit = rp.DNVOSF101Pipe(OD, WALL)
+    for pipe in (implicit, explicit):
+        pressure = pipe.Parameters.loadPressure
+        pressure.fluidTemperature = temperature
+        pressure.external = 0.5
+        pressure.minimumInternal = 0
+
+    explicit.temperatureDeratingValues()
+    explicit.updateStrengthValues()
+    for pipe in (explicit, implicit):
+        pipe.updateOvality()
+        pipe.propagationBuckling(WALL, "Seamless")
+        assert pipe.propagationBucklingCheckMargin == pytest.approx(margin, abs=1e-12)
+        assert pipe.propagationBucklingCheckPass is passes
+    assert implicit.propagationBucklingCheckMargin == pytest.approx(
+        explicit.propagationBucklingCheckMargin, abs=1e-12
+    )
+    assert implicit._characteristicStrengths() == pytest.approx(
+        explicit._characteristicStrengths(), abs=1e-12
+    )
+    assert {"minimumYieldStrength", "minimumTensileStrength", "fy_temp", "fu_temp"}.isdisjoint(
+        vars(implicit)
+    )
+
+
+def test_containment_uses_explicit_temperature_before_strength_update():
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    pipe.temperatureDeratingValues(150)
+    assert pipe._characteristicStrengths() == pytest.approx(
+        (55.438188588949956, 66.95818858894995), abs=1e-12
+    )
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(5.566479, rel=1e-6)
+
+
+@pytest.mark.parametrize("temperature", [None, 201])
+def test_containment_without_update_requires_valid_temperature(temperature):
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    pipe.Parameters.loadPressure.fluidTemperature = temperature
+    with pytest.raises(ValueError, match="[Tt]emperature"):
+        pipe.pressureContainmentResistance(WALL)
+
+
+@pytest.mark.parametrize("prepared, raw, strengths", [
+    ("minimumYieldStrength", "specifiedMinimumYieldStrength", (54.0, 66.95818858894995)),
+    ("minimumTensileStrength", "specifiedMinimumTensileStrength", (55.438188588949956, 54.0)),
+])
+def test_partial_prepared_strength_preserves_supplied_value(prepared, raw, strengths):
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    pipe.Parameters.loadPressure.fluidTemperature = 150
+    setattr(pipe, prepared, 54.0)
+    pipe.Parameters.materialProperties.pop(raw)
+    assert pipe._characteristicStrengths() == pytest.approx(strengths, abs=1e-12)
+
+
+@pytest.mark.parametrize("component", ["fu_temp", "fy_temp"])
+def test_incomplete_explicit_derating_raises(component):
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    setattr(pipe, component, 0.0)
+    with pytest.raises(ValueError, match="de-rating"):
+        pipe.pressureContainmentResistance(WALL)
+
+
+@pytest.mark.parametrize("overrides, strengths", [
+    ({"specifiedMinimumYieldStrength": 60}, (57.6, 73.92)),
+    ({"specifiedMinimumTensileStrength": 80}, (62.4, 76.8)),
+])
+def test_update_strength_values_preserves_unspecified_strength(overrides, strengths):
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    pipe.temperatureDeratingValues(25)
+    pipe.updateStrengthValues(**overrides)
+    assert pipe._characteristicStrengths() == pytest.approx(strengths, abs=1e-12)
 
 
 # Temperature de-rating, DNV-OS-F101 (Oct 2013) Sec. 5 C304 and Figure 2 -----------

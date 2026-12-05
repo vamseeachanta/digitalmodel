@@ -124,7 +124,7 @@ class DNVOSF101Pipe(RigidPipe):
     # ACTION: Find reference for ovality per DNV standards. Default is 3%
     def updateOvality(self, Dmax=None, Dmin=None):
         if self.ovality is None:
-            if (Dmax == None) or (Dmin == None):
+            if Dmax is None or Dmin is None:
                 self.ovality = self.Parameters.defaults.ovality
             else:
                 self.ovality = (Dmax - Dmin) / self.nominalDiameter
@@ -143,37 +143,52 @@ class DNVOSF101Pipe(RigidPipe):
         separate curve, and 13Cr normally requires testing (guidance note 2).
         Temperatures above the chart's last point (200 C) are refused.
         """
+        self.fy_temp = self.fu_temp = self._temperature_derating_ksi(fluidTemperature, material)
+
+    def _temperature_derating_ksi(self, fluidTemperature=None, material="C-Mn"):
         if material != "C-Mn":
             raise ValueError(
                 f"temperature de-rating is implemented for C-Mn steel only; got {material!r}"
             )
         if fluidTemperature is None:
-            fluidTemperature = self.Parameters.loadPressure.fluidTemperature
-        deratingMPa = _c_mn_yield_derating_mpa(fluidTemperature)
-        self.fy_temp = deratingMPa / _MPA_PER_KSI
-        self.fu_temp = self.fy_temp
+            fluidTemperature = getattr(self.Parameters.loadPressure, "fluidTemperature", None)
+        if fluidTemperature is None:
+            raise ValueError("fluidTemperature is required for temperature de-rating")
+        return _c_mn_yield_derating_mpa(fluidTemperature) / _MPA_PER_KSI
 
-    # Material strength values and derated values
+    def _derated_strengths(self, smys=None, smts=None, *, fy=None, fu=None):
+        """Calculate characteristic strengths in ksi without changing pipe state."""
+        fy_temp = getattr(self, "fy_temp", None)
+        fu_temp = getattr(self, "fu_temp", None)
+        if fy_temp is None and fu_temp is None:
+            fy_temp = fu_temp = self._temperature_derating_ksi()
+        elif fy_temp is None or fu_temp is None:
+            raise ValueError("both yield and tensile de-rating values are required")
+
+        props = self.Parameters.materialProperties
+        alpha_u = self.Parameters.materialStrengthFactors.Normally
+        if fy is None:
+            if smys is None:
+                smys = props.specifiedMinimumYieldStrength
+            fy = (smys - fy_temp) * alpha_u
+        if fu is None:
+            if smts is None:
+                smts = props.specifiedMinimumTensileStrength
+            fu = (smts - fu_temp) * alpha_u
+        return fy, fu
+
     def updateStrengthValues(
         self, specifiedMinimumYieldStrength=None, specifiedMinimumTensileStrength=None
     ):
+        fy, fu = self._derated_strengths(
+            specifiedMinimumYieldStrength, specifiedMinimumTensileStrength
+        )
+        props = self.Parameters.materialProperties
         if specifiedMinimumYieldStrength is not None:
-            self.Parameters.materialProperties.specifiedMinimumYieldStrength = (
-                specifiedMinimumYieldStrength
-            )
-        self.minimumYieldStrength = (
-            self.Parameters.materialProperties.specifiedMinimumYieldStrength
-            - self.fy_temp
-        ) * self.Parameters.materialStrengthFactors.Normally
-
-        if specifiedMinimumYieldStrength is not None:
-            self.Parameters.materialProperties.specifiedMinimumTensileStrength = (
-                specifiedMinimumTensileStrength
-            )
-        self.minimumTensileStrength = (
-            self.Parameters.materialProperties.specifiedMinimumTensileStrength
-            - self.fu_temp
-        ) * self.Parameters.materialStrengthFactors.Normally
+            props.specifiedMinimumYieldStrength = specifiedMinimumYieldStrength
+        if specifiedMinimumTensileStrength is not None:
+            props.specifiedMinimumTensileStrength = specifiedMinimumTensileStrength
+        self.minimumYieldStrength, self.minimumTensileStrength = fy, fu
 
     def DNVThickness(self):
         self.thickness1["installation"] = (
@@ -200,20 +215,16 @@ class DNVOSF101Pipe(RigidPipe):
         basis. Sec. 5 C304 requires temperature de-rating of fy and fu (for
         C-Mn steel above 50 C), so the de-rating applies whatever
         ``pipeCondition`` says; "Cold" no longer suppresses it. The de-rating
-        values come from temperatureDeratingValues (Figure 2, C-Mn).
+        values come from Figure 2 (C-Mn).
 
-        Uses the de-rated values from updateStrengthValues when available;
-        otherwise SMYS and SMTS times alpha_U (Table 5-4) without de-rating.
+        Use prepared strengths when available. Calculate missing strengths
+        from explicit de-rating values or the configured fluid temperature.
         """
-        alphaU = self.Parameters.materialStrengthFactors.Normally
-        props = self.Parameters.materialProperties
         fy = getattr(self, "minimumYieldStrength", None)
         fu = getattr(self, "minimumTensileStrength", None)
-        if fy is None:
-            fy = props.specifiedMinimumYieldStrength * alphaU
-        if fu is None:
-            fu = props.specifiedMinimumTensileStrength * alphaU
-        return fy, fu
+        if fy is not None and fu is not None:
+            return fy, fu
+        return self._derated_strengths(fy=fy, fu=fu)
 
     def pressureContainmentResistance(self, thickness=None):
         # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) on characteristic strengths.
