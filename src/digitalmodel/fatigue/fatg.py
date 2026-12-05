@@ -194,8 +194,7 @@ def fatg_heading_cycles(
     """
     if tz <= 0.0:
         raise ValueError("tz must be positive")
-    if occurrence <= 0.0:
-        raise ValueError("occurrence must be positive")
+    _check_occurrence(occurrence)
     base = seconds_per_year * occurrence / tz / 3.0
     if spreading is None:
         return (base, base, base)
@@ -273,6 +272,7 @@ def fatg_annual_damage(
     direction_factors = FATG_DIRECTION_FACTOR_PRESETS[preset]
     if not sea_states:
         raise ValueError("sea_states must be non-empty")
+    validate_occurrences([state.occurrence for state in sea_states])
 
     results: list[FatgSeaStateResult] = []
     total = 0.0
@@ -309,6 +309,40 @@ def fatg_annual_damage(
         life_used_percent_10yr=total * 1000.0,
         sea_states=results,
     )
+
+
+OCCURRENCE_TOTAL_TOLERANCE = 1e-3
+"""Allowed excess of the occurrence total over one year, matching the
+structural scatter path's probability-sum tolerance (#4420)."""
+
+
+def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
+    if (
+        isinstance(occurrence, bool)
+        or not isinstance(occurrence, (int, float))
+        or not math.isfinite(occurrence)
+        or not 0.0 <= occurrence <= 1.0
+    ):
+        raise ValueError(f"{label} must be a finite fraction in [0, 1]; got {occurrence!r}")
+
+
+def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence") -> None:
+    """Exposure rules for a scatter table (#4349, same as #4420).
+
+    Each fraction is finite and in [0, 1]; the total is positive and at most
+    one year within ``OCCURRENCE_TOTAL_TOLERANCE``. Fractions are not
+    normalised: a total below one is a partial year.
+    """
+    for index, occurrence in enumerate(occurrences):
+        _check_occurrence(occurrence, f"sea_states[{index}].{label}")
+    total = math.fsum(occurrences)
+    if total <= 0.0:
+        raise ValueError(f"{label} total is zero; no exposure to assess")
+    if total > 1.0 + OCCURRENCE_TOTAL_TOLERANCE:
+        raise ValueError(
+            f"{label} total {total!r} exceeds one year "
+            f"(tolerance {OCCURRENCE_TOTAL_TOLERANCE})"
+        )
 
 
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:
