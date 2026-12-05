@@ -113,6 +113,7 @@ def test_margin_and_project_utilization_apply_once_each():
     mass = math.pi * 0.3239 * 10000 * 0.05 * 0.01375 * 1.1 * 25 * 8760 / (0.90 * 2000)
     assert req["total_anode_mass_kg"] == round(mass, 3)
     assert req["anode_count"] == math.ceil(mass / 40)
+    assert (req["total_anode_mass_kg"], req["anode_count"]) == (936.263, 24)  # hand value
     assert req["utilization_factor_source"] == "input"
 
 
@@ -151,3 +152,58 @@ def test_final_current_governs_with_project_margin(use_override):
     assert req["anode_count"] == req["anode_count_by_final_current"] > req["anode_count_by_mass"]
     assert results["status"]["governing_case"] == "final"
     assert results["anode_spacing_m"]["spacing_m"] == round(10000 / req["anode_count"], 3)
+
+
+# #4404 review: buried anodes default to the fluid temperature (F103 2019 [6.4.4]).
+# A3 buried, 80 C fluid: I_cm 17.2986 A; Al sediment rows 1500 / 680 / 320 Ah/kg
+# at <=30 / <=60 / <=80 C; mass = I_cm * 25 * 8760 / (0.80 * capacity).
+def _buried(fluid_C, edition="2019"):
+    inputs = _inputs(edition)
+    inputs["pipeline"].update(burial_condition="buried", internal_fluid_temperature_C=fluid_C)
+    return inputs
+
+
+def test_buried_anode_defaults_to_fluid_temperature():
+    req = _run(_buried(80))["anode_requirements"]
+    assert (req["anode_capacity_Ah_kg"], req["total_anode_mass_kg"], req["anode_count"]) == (
+        320, 14798.370, 370,
+    )
+    assert req["anode_surface_temperature_C"] == 80
+    assert req["anode_surface_temperature_source"] == "fluid_temperature_default"
+
+
+def test_buried_60_C_boundary_takes_its_own_sediment_row():
+    req = _run(_buried(60))["anode_requirements"]
+    mass = 14798.370 * 320 / 680
+    assert req["anode_capacity_Ah_kg"] == 680
+    assert req["total_anode_mass_kg"] == pytest.approx(mass, abs=2e-3)
+    assert req["anode_count"] == math.ceil(mass / 40)
+
+
+def test_explicit_temperature_overrides_fluid_default():
+    inputs = _buried(80)
+    inputs["anode"]["anode_surface_temperature_C"] = 20
+    req = _run(inputs)["anode_requirements"]
+    assert req["anode_capacity_Ah_kg"] == 1500
+    assert req["anode_surface_temperature_source"] == "input"
+
+
+def test_non_buried_keeps_ambient_default():
+    req = _run(_inputs())["anode_requirements"]
+    assert req["anode_surface_temperature_C"] == 30
+    assert req["anode_surface_temperature_source"] == "ambient_default"
+
+
+def test_2010_buried_keeps_ambient_default():
+    # The 2010 edition holds ambient-temperature capacities only.
+    req = _run(_buried(80, "2010"))["anode_requirements"]
+    assert req["anode_surface_temperature_C"] == 30
+    assert req["anode_surface_temperature_source"] == "ambient_default"
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_boolean_utilization_factor_rejected(value):
+    inputs = _inputs("2010")
+    inputs["anode"]["utilization_factor"] = value
+    with pytest.raises(ValueError, match="utilization_factor"):
+        _run(inputs)
