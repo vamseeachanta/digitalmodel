@@ -52,6 +52,10 @@ class MaterialProperties:
         return self.youngs_modulus * 1e6
 
 
+class _DefaultLengthFactor(float):
+    """Effective-length factor filled from the boundary condition, not supplied."""
+
+
 @dataclass
 class TubularMember:
     """Tubular member geometry and properties."""
@@ -65,11 +69,14 @@ class TubularMember:
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
     def __post_init__(self) -> None:
-        self._custom_effective_length_factor = self.effective_length_factor is not None
-        if self.effective_length_factor is None:
-            self.effective_length_factor = (
-                2.0 if self.boundary_condition == BoundaryCondition.CANTILEVER else 1.0
-            )
+        # A filled-in default stays a default through dataclasses.replace().
+        default = self.effective_length_factor is None or isinstance(
+            self.effective_length_factor, _DefaultLengthFactor
+        )
+        self._custom_effective_length_factor = not default
+        if default:
+            cantilever = getattr(self.boundary_condition, "value", None) == "cantilever"
+            self.effective_length_factor = _DefaultLengthFactor(2.0 if cantilever else 1.0)
 
     @property
     def inner_diameter(self) -> float:
