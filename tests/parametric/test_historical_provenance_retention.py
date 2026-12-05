@@ -709,6 +709,20 @@ def test_publication_search_sees_retained_artifact_only_update(repository):
     assert result["working_tree_drift"] == []
 
 
+@pytest.mark.parametrize("field", ["artifacts", "sources"])
+def test_publication_search_rejects_nul_evidence_key(repository, field):
+    # A NUL in a recorded key must reject the row, not escape as a bare
+    # ValueError from the git log argument list and stop the CLI.
+    case = repository("retained")
+    row = copy.deepcopy(case["row"])
+    del row["source_revision"]
+    row["source_publication"] = "first-matching-artifact-publication"
+    folder = row["manifest"].rsplit("/", 1)[0]
+    row[field][f"{folder}/x\x00y"] = "0" * 64
+    with pytest.raises(history.EvidenceError, match="normalized relative path"):
+        history.verify_git(row, case["root"])
+
+
 def test_publication_search_rejects_source_only_on_feature_branch(repository):
     case = repository()
     row = case["row"]
