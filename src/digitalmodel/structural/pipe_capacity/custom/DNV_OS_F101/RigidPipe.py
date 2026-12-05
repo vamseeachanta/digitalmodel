@@ -6,11 +6,33 @@ Objective: To define pipe attributes (data) for offshore structural analysis
 import ast
 import logging
 import math
+import os
 
-from custom.DNV_OS_F101.ConfigurationManager import ConfigurationManager
-from custom.DNV_OS_F101.solvePolynomialEquation import solvePolynomialEquation
+try:
+    from .ConfigurationManager import ConfigurationManager
+    from .solvePolynomialEquation import solvePolynomialEquation
+except ImportError:  # legacy script layout with ``custom`` on sys.path
+    from custom.DNV_OS_F101.ConfigurationManager import ConfigurationManager
+    from custom.DNV_OS_F101.solvePolynomialEquation import solvePolynomialEquation
 
-configuration_manager = ConfigurationManager("custom\\DNV_OS_F101\\DNV-OS-F101.ini")
+# configparser.read() silently skips a missing file, so the path is resolved
+# beside this module rather than against the caller's working directory.
+configuration_manager = ConfigurationManager(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "DNV-OS-F101.ini")
+)
+
+# The legacy section calculation uses inches and ksi (kip/in^2).
+# NIST SP 811: 1 lbf = 4.4482216152605 N and 1 in = 0.0254 m.
+_KIP_TO_KN = 4.4482216152605
+_MOMENT_UNITS_PER_KIP_IN = {"kip-in": 1.0, "kNm": _KIP_TO_KN * 0.0254}
+_FORCE_UNITS_PER_KIP = {"kip": 1.0, "kN": _KIP_TO_KN}
+
+
+def _capacity_scale(units, key, scales):
+    unit = units.get(key)
+    if unit not in scales:
+        raise ValueError(f"Unsupported {key} unit {unit!r}; expected one of {tuple(scales)}")
+    return scales[unit]
 
 
 class RigidPipe:
@@ -50,6 +72,9 @@ class DNVOSF101Pipe(RigidPipe):
             self.Parameters.load.values = ast.literal_eval(self.Parameters.load.values)
             self.Parameters.conditionLoadEffectFactors.values = ast.literal_eval(
                 self.Parameters.conditionLoadEffectFactors.values
+            )
+            self.Parameters.resistanceFactors.gammae = ast.literal_eval(
+                self.Parameters.resistanceFactors.gammae
             )
 
         self.thickness1 = {}
@@ -206,7 +231,7 @@ class DNVOSF101Pipe(RigidPipe):
 
         LHS = self.Parameters.loadPressure.plt - self.Parameters.loadPressure.external
         RHS = min(quantity1, self.Parameters.loadPressure.ph)
-        self.incidentPressureburstcheckMargin = (RHS - LHS) / RHS
+        self.testPressureburstCheckMargin = (RHS - LHS) / RHS
         if LHS <= RHS:
             self.testPressureburstCheckPass = True
         else:
@@ -428,18 +453,25 @@ class DNVOSF101Pipe(RigidPipe):
             * gammac
         )
 
-        self.Msd = max(Msd1, Msd2)
-        self.Ssd = max(Ssd1, Ssd2)
-
+        # Fully yielded thin-walled section: Sp = fy pi (D-t) t and
+        # Mp = fy (D-t)^2 t. The latter is the first moment of the yielded
+        # annulus, fy (Do^3 - Di^3) / 6, to within t^2 / (3 (D-t)^2).
         plasticTensionCapacity = (
             yieldStrength * math.pi * (self.nominalDiameter - thickness) * thickness
         )
         plasticMomentCapacity = (
-            yieldStrength
-            * math.pi
-            * ((self.nominalDiameter - thickness) ** 2)
-            * thickness
+            yieldStrength * ((self.nominalDiameter - thickness) ** 2) * thickness
         )
+        self.plasticTensionCapacity = plasticTensionCapacity
+        self.plasticMomentCapacity = plasticMomentCapacity
+
+        # Retain native public capacities and the configured units of Msd/Ssd.
+        # Convert each resistance once, including for the axial applicability check.
+        units = self.Parameters.defaults.units
+        if isinstance(units, str):
+            units = ast.literal_eval(units)
+        plasticMomentCapacity *= _capacity_scale(units, "loadBendingMoment", _MOMENT_UNITS_PER_KIP_IN)
+        plasticTensionCapacity *= _capacity_scale(units, "loadEffectiveTension", _FORCE_UNITS_PER_KIP)
 
         beta = (60 - self.dOverTRatio) / 90
         alphaC = (1 - beta) + beta * (
@@ -449,31 +481,31 @@ class DNVOSF101Pipe(RigidPipe):
             alphaP = 1 - beta
         else:
             alphaP = 1 - 3 * beta * (1 - overPressureRatio)
-        LHS_Term1a = (
+        loadFactor = (
             self.Parameters.other.safetyClass[safetyClass]
-            / self.Parameters.materialResistanceFactors[limitState]
-            * self.Msd
-            / alphaC
-            / plasticMomentCapacity
-        )
-        LHS_Term1b = (
-            self.Parameters.other.safetyClass[safetyClass]
-            / self.Parameters.materialResistanceFactors[limitState]
-            * self.Ssd
-            / alphaC
-            / plasticTensionCapacity
+            * self.Parameters.materialResistanceFactors[limitState]
         )
 
         if pInternal >= pExternal:
             LHS_Term2 = alphaP / alphaC * overPressureRatio
         else:
-            LHS_Term2 = (
-                self.Parameters.other.safetyClass[safetyClass]
-                / self.Parameters.materialResistanceFactors[limitState]
-                * overPressureRatio
-            )
+            LHS_Term2 = loadFactor * overPressureRatio
 
-        interactionRatio = (LHS_Term1a + LHS_Term1b**2) ** 2 + LHS_Term2**2
+        def interaction(Msd, Ssd):
+            # Bending enters by magnitude: reversing curvature swaps the
+            # compressed fibre of a circular section, it does not relieve it.
+            LHS_Term1a = loadFactor * abs(Msd) / alphaC / plasticMomentCapacity
+            LHS_Term1b = loadFactor * Ssd / alphaC / plasticTensionCapacity
+            return (LHS_Term1a + LHS_Term1b**2) ** 2 + LHS_Term2**2
+
+        # Each load combination is checked with its own moment and tension;
+        # the governing combination is the one with the larger interaction.
+        combinations = [(Msd1, Ssd1), (Msd2, Ssd2)]
+        ratios = [interaction(Msd, Ssd) for Msd, Ssd in combinations]
+        governing = max(range(len(combinations)), key=ratios.__getitem__)
+        self.Msd, self.Ssd = combinations[governing]
+        interactionRatio = ratios[governing]
+
         RHS = 1
         if (self.dOverTRatio <= 15) or (self.dOverTRatio <= 45):
             logging.critical(
@@ -492,6 +524,26 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             self.localBucklingCombinedLoadingLoadControlledCheckPass = False
 
+    def _strainCapacityCoefficient(self, name):
+        """Configured strain-capacity coefficient ``defaults.<name>``, validated.
+
+        Both displacement-controlled branches use ``alphah`` and ``alphagw``;
+        a missing or nonpositive value has no meaning in ``ec`` and is rejected
+        rather than evaluated.
+        """
+        value = getattr(self.Parameters.defaults, name, None)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+            or value <= 0
+        ):
+            raise ValueError(
+                f"defaults.{name} must be a finite positive number in the F101 "
+                f"configuration; got {value!r}"
+            )
+        return float(value)
+
     def localBucklingCombinedLoadingDisplacementControlled(
         self,
         thickness,
@@ -505,9 +557,8 @@ class DNVOSF101Pipe(RigidPipe):
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
-        logging.critical(
-            "Update alphah in .ini file to re-run Displacement controlled method"
-        )
+        alphah = self._strainCapacityCoefficient("alphah")
+        alphagw = self._strainCapacityCoefficient("alphagw")
         if self.dOverTRatio <= 45:
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
 
@@ -552,15 +603,17 @@ class DNVOSF101Pipe(RigidPipe):
                     * (self.Parameters.loadPressure.minimumInternal - pExternal)
                     / self.pressureContainmentResistance
                 )
-                * self.Parameters.defaults.alphah**-1.5
-                * self.Parameters.defaults.alphagw
+                * alphah**-1.5
+                * alphagw
             )
             logging.critical("Internal Overpressure")
 
+            # DNV-OS-F101 (Oct 2013) eq. 5.29: eps_Sd <= eps_c / gamma_eps.
+            gammae = self.Parameters.resistanceFactors.gammae[safetyClass]
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                esd - ec
+                esd * gammae - ec
             ) / ec
-            if esd <= ec:
+            if esd * gammae <= ec:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
             else:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
@@ -568,15 +621,16 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             ec = 0.78 * (self.tOverDRatio - 0.01) * alphah**-1.5 * alphagw
             logging.critical("External Overpressure")
+            pressureTerm = (
+                pExternal - self.Parameters.loadPressure.minimumInternal
+            ) / self.collapsePressure
+            pressureTerm *= (
+                self.Parameters.other.safetyClass[safetyClass]
+                * self.Parameters.materialResistanceFactors[limitState]
+            )
             LHS = (
                 esd / ec * self.Parameters.resistanceFactors.gammae[safetyClass]
-            ) ** 0.8 + (
-                pExternal - self.Parameters.loadPressure.minimumInternal
-            ) / self.collapsePressure * self.Parameters.other.safetyClass[
-                safetyClass
-            ] / self.Parameters.materialResistanceFactors[
-                limitState
-            ]
+            ) ** 0.8 + pressureTerm
             RHS = 1
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
                 LHS - RHS
