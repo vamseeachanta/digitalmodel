@@ -616,19 +616,22 @@ def pitting_rate_estimate(
 ) -> float:
     """Estimate pitting corrosion rate from general corrosion rate.
 
-    Pitting rate = general_rate * pitting_factor
-
-    Typical pitting factors:
-        - Mean estimate: 3.0
-        - 90th percentile: 5.0
-        - Maximum (extreme): 8.0-10.0
+    Pitting rate = general_rate * pitting_factor * adjustment, where the
+    adjustment depends on confidence_level:
+        - "mean": 1
+        - "p90": 5/3
+        - "maximum": 10/3
+    With the default pitting_factor of 3.0 the effective factors are 3.0
+    (mean), 5.0 (p90) and 10.0 (maximum); another pitting_factor scales all
+    three in proportion.
 
     Parameters
     ----------
     general_corrosion_rate_mm_yr : float
         General (uniform) corrosion rate [mm/year].
     pitting_factor : float
-        Ratio of pit depth to general corrosion depth.
+        Mean ratio of pit depth to general corrosion depth; "p90" and
+        "maximum" multiply it by 5/3 and 10/3.
     confidence_level : str
         "mean", "p90", or "maximum", ignoring case and surrounding whitespace.
 
@@ -650,6 +653,9 @@ def pitting_rate_estimate(
 
     level = confidence_level.strip().lower() if isinstance(confidence_level, str) else ""
     if level not in factor_adjustment:
-        raise ValueError(f"confidence_level must be one of {', '.join(factor_adjustment)}")
+        raise ValueError(
+            f"confidence_level must be one of {', '.join(factor_adjustment)}, "
+            f"got {confidence_level!r}"
+        )
     adjustment = factor_adjustment[level]
     return general_corrosion_rate_mm_yr * pitting_factor * adjustment
