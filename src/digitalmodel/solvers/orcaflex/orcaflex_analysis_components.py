@@ -318,9 +318,14 @@ class OrcaFlexAnalysis():
                 except:
                     RangeAllFiles.append(None)
                 if self.cfg['default']['Analysis']['time_series']['flag']:
+                    from digitalmodel.solvers.orcaflex.rainflow_bins import RainflowError
                     try:
                         histogram_for_file = self.post_process_histograms(model, FileObjectName)
-                    except:
+                    except RainflowError:
+                        # Bad rain_flow settings or out-of-range half cycles stop the run
+                        # instead of dropping this file's histogram (#4436).
+                        raise
+                    except Exception:
                         pass
                     histogram_all_files.append(histogram_for_file)
 

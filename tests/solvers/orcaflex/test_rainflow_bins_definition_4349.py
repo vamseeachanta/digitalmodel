@@ -141,3 +141,66 @@ def test_in_range_half_cycles_match_numpy():
 def test_half_cycles_outside_the_range_are_rejected(half_cycles):
     with pytest.raises(ValueError, match="rain_flow half cycle"):
         rainflow_histogram(half_cycles, UNIT_BINS)
+
+
+# --- #4436 fix round: the out-of-range raise reaches the postProcess caller ---
+
+import sys
+import types
+
+
+class _Cfg(dict):
+    __getattr__ = dict.__getitem__
+
+
+class _Line:
+    def __init__(self, half_cycles):
+        self.half_cycles = half_cycles
+
+    def RainflowHalfCycles(self, variable, period, objectExtra=None):
+        if isinstance(self.half_cycles, Exception):
+            raise self.half_cycles
+        return self.half_cycles
+
+
+def _post_process(monkeypatch, half_cycles):
+    fake = types.SimpleNamespace(
+        oeLine=lambda **kwargs: kwargs,
+        SpecifiedPeriod=lambda *args: args,
+    )
+    monkeypatch.setitem(sys.modules, "OrcFxAPI", fake)
+    stub = OrcaFlexAnalysis.__new__(OrcaFlexAnalysis)
+    stub.cfg = _Cfg(
+        default={"Analysis": {"time_series": {"flag": True}, "rain_flow": UNIT_BINS}},
+        time_series=[{"Label": "zz", "SimulationPeriod": [0.0, 10.0], "Variable": "ZZ Stress",
+                      "ArcLength": [25], "RadialPos": "Outer", "Theta": 0}],
+        Summary=[],
+    )
+    stub.simulation_filenames = ["run1.dat"]
+    stub.simulation_Labels = [{"Label": "run1"}]
+    stub.simulation_ObjectNames = ["line"]
+    stub.get_model_from_filename = lambda file_name: {"line": _Line(half_cycles)}
+    stub.postProcessRange = lambda model, cfg, name: None
+    stub.postProcess()
+    return stub
+
+
+def test_out_of_range_half_cycle_reaches_the_post_process_caller(monkeypatch):
+    # ENG-01 P2 at 8497cbd6: a bare except around post_process_histograms
+    # swallowed this raise, dropped every half cycle of the file and left an
+    # empty histogram (5.0 was kept before the PR; now the run stops).
+    with pytest.raises(ValueError, match="1 rain_flow half cycle"):
+        _post_process(monkeypatch, [5.0, 10.5])
+
+
+def test_in_range_half_cycles_reach_the_file_histogram(monkeypatch):
+    stub = _post_process(monkeypatch, [5.0, 9.5])
+    (file_histograms,) = stub.HistogramAllFiles
+    assert [list(h) for h in file_histograms] == [[0, 0, 0, 0, 0, 1, 0, 0, 0, 1]]
+
+
+def test_other_post_processing_errors_keep_their_existing_handling(monkeypatch):
+    # Unchanged behaviour outside the rainflow checks: an OrcaFlex read error
+    # still leaves that file with an empty histogram per time series.
+    stub = _post_process(monkeypatch, RuntimeError("variable not available"))
+    assert stub.HistogramAllFiles == [[[]]]
