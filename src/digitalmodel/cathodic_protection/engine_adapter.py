@@ -941,6 +941,19 @@ def _f103_input(
             if kwargs.get("anode_surface_temperature_c", temperature) != temperature:
                 raise ValueError("Conflicting inputs.anode surface temperature values")
             kwargs["anode_surface_temperature_c"] = temperature
+    exposure = _lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition")
+    if "anode_surface_temperature_c" in kwargs:
+        temperature_source = "input"
+    elif exposure is Exposure.BURIED and edition == "2019":
+        # F103 2019 [6.4.4]: the fluid temperature is a conservative estimate of
+        # a buried anode's surface temperature. 2010 has ambient values only.
+        kwargs["anode_surface_temperature_c"] = _f103_number(
+            _require(pipeline, "internal_fluid_temperature_C", "pipeline"),
+            "inputs.pipeline.internal_fluid_temperature_C",
+        )
+        temperature_source = "fluid_temperature_default"
+    else:
+        temperature_source = "ambient_default"
     for key in (
         "concrete_weight_coating",
         "field_joint_area_fraction",
@@ -964,7 +977,7 @@ def _f103_input(
             _LINEPIPE_COATING_BY_NAME, coating_name, "coating_type"
         ),
         field_joint_coating=fjc,
-        exposure=_lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition"),
+        exposure=exposure,
         fluid_temperature_c=_require(
             pipeline, "internal_fluid_temperature_C", "pipeline"
         ),
@@ -987,6 +1000,7 @@ def _f103_input(
         "coating_type": coating_name,
         "burial_condition": exposure_name,
         "material": material_name,
+        "anode_surface_temperature_source": temperature_source,
     }
     return inp, edition, names
 
@@ -1047,6 +1061,7 @@ def _f103_results(
             "individual_anode_mass_kg": inp.bracelet_net_mass_kg,
             "anode_material": names["material"],
             "anode_surface_temperature_C": inp.anode_surface_temperature_c,
+            "anode_surface_temperature_source": names["anode_surface_temperature_source"],
             "anode_capacity_Ah_kg": res.anode_capacity_Ah_kg,
             "utilization_factor": res.utilisation_factor,
             "utilization_factor_source": u_source,
@@ -1088,7 +1103,7 @@ def _run_f103(
     u_source = citation_label(bracelet_utilisation_factor(edition).citation)
     u = res.utilisation_factor
     if u_in is not None:
-        u = float(u_in)
+        u = _f103_number(u_in, "inputs.anode.utilization_factor")
         if not 0.0 < u <= 1.0:
             raise ValueError(
                 f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
