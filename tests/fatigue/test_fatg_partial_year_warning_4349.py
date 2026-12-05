@@ -3,6 +3,8 @@
 import ast
 import inspect
 import math
+import shutil
+import subprocess
 import sys
 import warnings
 from concurrent.futures import ThreadPoolExecutor
@@ -114,3 +116,45 @@ def test_tolerance_docstring_sits_under_its_name():
             assert "excess of the occurrence total" in doc.value.value
             return
     raise AssertionError("OCCURRENCE_TOTAL_TOLERANCE not found")
+
+
+# --- a plain "python script.py" caller under -W error (#4446 P3) ---
+
+_SCRIPT = '''\
+import importlib.util
+import sys
+
+# fatg.py needs only the standard library; loading it by path keeps the
+# package's optional dependencies out of this interpreter.
+spec = importlib.util.spec_from_file_location("fatg_under_test", sys.argv[1])
+fatg = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = fatg
+spec.loader.exec_module(fatg)
+fatg.warn_partial_year(0.9, "occurrence")
+'''
+
+
+def _interpreters():
+    found = {sys.executable: "current"}
+    for name in ("python3.12", "python3.13"):
+        path = shutil.which(name)
+        if path and path not in found:
+            found[path] = name
+    return list(found.items())
+
+
+@pytest.mark.parametrize("interpreter", [path for path, _ in _interpreters()],
+                         ids=[label for _, label in _interpreters()])
+def test_script_main_caller_under_w_error_raises_partial_year(tmp_path, interpreter):
+    # A script run as __main__ has __spec__ None and __loader__ set. Passing
+    # those globals to warn_explicit makes Python 3.12+ issue its own
+    # DeprecationWarning first, which -W error raises instead.
+    script = tmp_path / "caller.py"
+    script.write_text(_SCRIPT)
+    done = subprocess.run(
+        [interpreter, "-I", "-W", "error", str(script), inspect.getfile(fatg)],
+        capture_output=True, text=True, timeout=60, cwd=tmp_path,
+    )
+    assert done.returncode == 1, done.stderr
+    raised = done.stderr.strip().splitlines()[-1]
+    assert raised.startswith("fatg_under_test.PartialYearWarning: occurrence total 0.9"), done.stderr
