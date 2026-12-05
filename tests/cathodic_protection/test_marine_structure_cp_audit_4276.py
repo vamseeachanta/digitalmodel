@@ -72,7 +72,15 @@ def test_both_overrides_allow_untabulated_temperature():
 
 
 @pytest.mark.parametrize(("areas", "count", "expected"), [
+    # Fewer anodes (4) than zones with demand (7): three zeros cannot be avoided.
     pytest.param([1] * 7, 4, [1, 1, 1, 1, 0, 0, 0], id="seven-equal-four"),
+    # Review follow-up (#4370): with enough anodes every zone with demand gets one.
+    pytest.param([100, 1], 2, [1, 1], id="dominant-two"),
+    pytest.param([10, 1, 1, 1], 4, [1, 1, 1, 1], id="dominant-four"),
+    pytest.param([100, 1, 0], 2, [1, 1, 0], id="dominant-with-zero-zone"),
+    pytest.param([100, 1, 1], 3, [1, 1, 1], id="dominant-exact"),
+    pytest.param([100, 1], 5, [4, 1], id="dominant-surplus"),
+    pytest.param([5, 1, 1], 2, [2, 0, 0], id="shortfall-keeps-proportion"),
     pytest.param([0] * 3, 2, [1, 1, 0], id="three-zero-two"),
     pytest.param([0] * 3, 8, [3, 3, 2], id="three-zero-eight"),
     pytest.param([1] * 3, 3, [1, 1, 1], id="equal-count"),

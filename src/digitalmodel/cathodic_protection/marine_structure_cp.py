@@ -702,7 +702,9 @@ def anode_distribution(
 
     Allocate the integer parts of the final-current demand quotas, then
     distribute the remaining anodes in descending order of fractional quota.
-    Equal remainders follow input order. All-zero demands receive equal shares
+    Equal remainders follow input order. When there are at least as many
+    anodes as zones with demand, every such zone receives at least one, taken
+    from the most over-allocated zone. All-zero demands receive equal shares
     with the same tie rule. Zone names must be unique.
 
     Parameters
@@ -750,7 +752,8 @@ def anode_distribution(
             raise ValueError(f"Nonfinite final current demand for zone {zone.zone_name!r}")
         demands[zone.zone_name] = Fraction(demand)
 
-    if not any(demands.values()):
+    with_demand = [name for name, demand in demands.items() if demand > 0]
+    if not with_demand:
         demands = dict.fromkeys(demands, Fraction(1))
     total_demand = sum(demands.values())
     distribution: dict[str, int] = {}
@@ -762,6 +765,20 @@ def anode_distribution(
     ranked = sorted(remainders, key=remainders.__getitem__, reverse=True)
     for name in ranked[:remaining]:
         distribution[name] += 1
+
+    # With at least one anode per zone that has demand, no such zone is left
+    # without one: each takes an anode from the most over-allocated zone that
+    # holds two or more (ties follow input order). With fewer anodes than
+    # zones that have demand, the proportional allocation stands.
+    if total_anodes >= len(with_demand):
+        quota = {name: total_anodes * demand / total_demand for name, demand in demands.items()}
+        unserved = sorted((n for n in with_demand if distribution[n] == 0),
+                          key=lambda n: -quota[n])
+        for name in unserved:
+            donor = max((n for n in distribution if distribution[n] >= 2),
+                        key=lambda n: distribution[n] - quota[n])
+            distribution[donor] -= 1
+            distribution[name] += 1
 
     return distribution
 
