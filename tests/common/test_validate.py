@@ -171,6 +171,76 @@ def test_extended_precision_magnitude_scales_before_float_conversion():
     assert quantity("length", Q_(np.longdouble("1e-324"), "km"), "m") == float(Decimal("1e-321"))
 
 
+def _round_to_64_bit_significand(exact: Fraction) -> Fraction:
+    """Round a positive value to 64 significant bits, ties to even."""
+    exponent = exact.numerator.bit_length() - exact.denominator.bit_length()
+    if Fraction(2) ** exponent > exact:
+        exponent -= 1
+    scale = Fraction(2) ** (63 - exponent)
+    whole, remainder = divmod(exact.numerator * scale.numerator, exact.denominator * scale.denominator)
+    twice = 2 * remainder
+    if twice > exact.denominator * scale.denominator or (
+            twice == exact.denominator * scale.denominator and whole % 2):
+        whole += 1
+    return whole / scale
+
+
+class _ExtendedFloat(np.longdouble):
+    """An x86-64 Linux long double (64-bit significand) emulated on a binary64 host.
+
+    The dtype reports a 16-byte float, so quantity() takes its wide-float
+    branch (dtype.itemsize > 8). as_integer_ratio() returns the exact
+    64-bit-significand value, multiplication rounds the exact product to 64
+    significant bits, and float() rounds that again to binary64, as hardware
+    extended precision does.
+    """
+
+    dtype = type("ExtendedDtype", (), {"kind": "f", "itemsize": 16})()
+
+    def __new__(cls, exact):
+        try:
+            binary64 = float(exact)
+        except OverflowError:  # an extended value above the binary64 range
+            binary64 = math.inf if exact > 0 else -math.inf
+        self = super().__new__(cls, binary64)
+        self._exact = Fraction(exact)
+        return self
+
+    def as_integer_ratio(self):
+        return self._exact.as_integer_ratio()
+
+    def __mul__(self, other):
+        return _ExtendedFloat(_round_to_64_bit_significand(self._exact * Fraction(other)))
+
+    __rmul__ = __mul__
+
+
+# A wide float is scaled exactly and rounded to binary64 once (#4517 review
+# P2). Rounding the product to 64 bits and then to 53 moves 61.6690027826993 ft
+# by 1 ulp and overflows a long double near the float maximum in nautical
+# miles. A binary64-representable magnitude gives the float64 result bit for bit.
+@pytest.mark.parametrize(("magnitude", "unit", "expected"), [
+    (Fraction(61.6690027826993), "ft", "0x1.2cbf5521f3491p+4"),
+    (_round_to_64_bit_significand(Fraction(Decimal("9.70676638694554971876e304"))), "nmi",
+     "0x1.fffffffffffffp+1023"),
+    (_round_to_64_bit_significand(Fraction(Decimal("1e-324"))), "km", "0x0.00000000000cap-1022"),
+], ids=["ft-one-ulp", "nmi-near-float-max", "km-below-binary64-range"])
+def test_extended_precision_magnitude_is_rounded_once(magnitude, unit, expected):
+    assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
+
+
+# Arithmetic overflow of a finite input is a magnitude error that names the
+# input, not a unit error or a message about the converted value (#4517
+# review P3).
+@pytest.mark.parametrize(("value", "unit"), [
+    (Q_(10**309, "cm"), "m"), (Q_(Decimal("1e999999"), "km"), "m"), (Q_(Decimal("1e309"), "degC"), "K"),
+], ids=["int-cm", "decimal-km", "decimal-degC"])
+def test_overflow_reports_the_input_magnitude(value, unit):
+    with pytest.raises(ValueError, match="^length must fit in a float, got ") as error:
+        quantity("length", value, unit)
+    assert str(error.value).endswith(repr(value))
+
+
 # Accepted finite float inputs keep their result bit for bit (values from a
 # separate Pint registry).
 @pytest.mark.parametrize(("value", "unit", "expected"), [
@@ -366,5 +436,6 @@ def test_long_identifier_keyword_guard_runs_in_linear_time():
     from digitalmodel.common.validate import _GLUED_AREA_VOLUME_KEYWORD
 
     start = time.perf_counter()
-    assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 200_000) is None
+    # 40,000 characters: the quadratic scan takes about 9 s, the linear one under 0.01 s.
+    assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 40_000) is None
     assert time.perf_counter() - start < 2.0

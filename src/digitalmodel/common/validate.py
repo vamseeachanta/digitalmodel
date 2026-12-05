@@ -2,6 +2,7 @@
 
 import re
 from decimal import Decimal
+from fractions import Fraction
 from math import isfinite
 from numbers import Real
 
@@ -198,6 +199,7 @@ def quantity(name: str, value: object, unit: str) -> float:
     # (NEP 50): float16(100) km overflows in m. Convert those in float64, but
     # keep a wider extended-precision float; keep exact Python types (int,
     # Fraction, Decimal) on the exact path.
+    wide = False
     if isinstance(scalar, np.generic):
         wide = scalar.dtype.kind == "f" and scalar.dtype.itemsize > 8
         source = scalar if wide else float(scalar)
@@ -206,11 +208,23 @@ def quantity(name: str, value: object, unit: str) -> float:
     try:
         if ureg.get_base_units(value.units)[1] != ureg.get_base_units(target)[1]:
             raise ValueError("different base units")
-        try:
-            converted = Q_(source, value.units).to(target).magnitude
-        except TypeError:
-            # Exact magnitude types that do not mix with offset units.
-            converted = Q_(float(source), value.units).to(target).magnitude
-    except (pint.PintError, ArithmeticError, ValueError) as exc:
+        if wide and value._is_multiplicative and Q_(1, target)._is_multiplicative:
+            # Scale a wide float exactly and round once: a 64-bit-significand
+            # product rounded again to binary64 can move by 1 ulp or overflow.
+            factor = Q_(1, value.units).to(target).magnitude
+            converted = Fraction(*scalar.as_integer_ratio()) * Fraction(factor)
+        else:
+            try:
+                converted = Q_(source, value.units).to(target).magnitude
+            except TypeError:
+                # Exact magnitude types that do not mix with offset units.
+                converted = Q_(float(source), value.units).to(target).magnitude
+        number = float(converted)
+    except ArithmeticError as exc:
+        # The input is finite, so an overflow is in the magnitude, not the unit.
+        raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
+    except (pint.PintError, ValueError) as exc:
         raise ValueError(f"{name} requires units convertible to {unit!r}, got {_describe(value)}") from exc
-    return finite(name, converted)
+    if not isfinite(number):
+        raise ValueError(f"{name} must fit in a float, got {_describe(value)}")
+    return number
