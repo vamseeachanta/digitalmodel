@@ -4,6 +4,10 @@ import logging
 import math
 import re
 
+from digitalmodel.structural.pipe_capacity.api_std_2rd import (
+    APIStd2RDCollapseInverse,
+    resolve_pressure_value as _resolve_pressure_value,
+)
 from digitalmodel.units import Q_
 from assetutilities.common.update_deep import update_deep_dictionary
 
@@ -13,22 +17,6 @@ def _extract_year_from_code(specification_code):
     if match:
         return int(match.group(0))
     return None
-
-
-def _resolve_pressure_value(value):
-    if value is None:
-        raise ValueError("A pressure value is required")
-    if isinstance(value, bool):
-        raise ValueError("A Boolean pressure is invalid")
-    if isinstance(value, dict):
-        if value.get("fluid_density") is None or value.get("fluid_column") is None:
-            raise ValueError("Column pressure requires both fluid_density and fluid_column")
-        pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
-    else:
-        pressure = float(value)
-    if not math.isfinite(pressure):
-        raise ValueError("The resolved pressure must be finite")
-    return pressure
 
 
 def _is_dnv_f101(specification_code):
@@ -179,17 +167,19 @@ class DNVWallThickness:
         return self._pressure_containment_allowable(thickness) + p_external
 
     def get_burst_minimum_thickness(self):
-        p_design = self._get_internal_minus_external()
-        if p_design <= 0.0:
-            return 0.0
-        D = self._get_nominal_od()
         fy, fu = self._get_material_strengths()
+        if not all(math.isfinite(s) and s > 0 for s in (fy, fu)):
+            raise ValueError("Burst sizing requires finite, positive yield and ultimate strengths")
         fcb = min(fy, fu / 1.15)
         gamma_m = self.design_factors["internal_pressure"]["gamma_m"]
         gamma_sc = self.design_factors["internal_pressure"]["gamma_sc"]
         strength_term = (2.0 / math.sqrt(3.0)) * fcb / (gamma_m * gamma_sc)
-        if strength_term <= 0.0:
+        if not math.isfinite(strength_term) or strength_term <= 0.0:
+            raise ValueError("Burst sizing requires positive, finite design resistance")
+        p_design = self._get_internal_minus_external()
+        if p_design <= 0.0:
             return 0.0
+        D = self._get_nominal_od()
         return (p_design * D) / (p_design + 2.0 * strength_term)
 
     def _collapse_pressure(self, thickness):
@@ -273,13 +263,17 @@ class DNVWallThickness:
         alpha_fab = self.design_factors["collapse_propagation"]["alpha_fab"]
         D = self._get_nominal_od()
         fy, _ = self._get_material_strengths()
+        if not math.isfinite(fy) or fy <= 0.0:
+            raise ValueError("Propagation sizing requires a finite, positive yield strength")
+        if not math.isfinite(alpha_fab) or alpha_fab <= 0.0:
+            raise ValueError("Propagation sizing requires a finite, positive fabrication factor")
         target = p_delta * gamma_m * gamma_sc
-        if target <= 0.0 or fy <= 0.0 or alpha_fab <= 0.0:
+        if target <= 0.0:
             return 0.0
         return D * ((target / (35.0 * fy * alpha_fab)) ** (1.0 / 2.5))
 
 
-class PipeCapacity:
+class PipeCapacity(APIStd2RDCollapseInverse):
     def __init__(self, cfg):
         self.cfg = cfg
 
@@ -863,20 +857,6 @@ class PipeCapacity:
         Pe = Pc * self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
 
         return Pe
-
-    def evaluate_collapse_minimum_thickness_API_STD_2RD(
-        self, pipe_flag, specification_code, load_condition_index
-    ):
-        d_over_t = (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-        )
-        t_over_d = 1 / d_over_t
-        material = self.cfg[pipe_flag]["Material"]["Material"]
-        E = self.cfg["Material"][material]["E"]
-        Poissionsratio = self.cfg["Material"][material]["Poissionsratio"]
-        # TODO Calculation to be completed.
-        return 100
 
     def collapse_propagation_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness

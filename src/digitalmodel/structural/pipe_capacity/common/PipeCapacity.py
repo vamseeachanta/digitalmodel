@@ -3,11 +3,12 @@
 import logging
 import math
 
+from digitalmodel.structural.pipe_capacity.api_std_2rd import APIStd2RDCollapseInverse
 from digitalmodel.units import Q_
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
 
 
-class PipeCapacity:
+class PipeCapacity(APIStd2RDCollapseInverse):
     def __init__(self, cfg):
         self.cfg = cfg
 
@@ -577,20 +578,6 @@ class PipeCapacity:
         Pe = Pc * self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
 
         return Pe
-
-    def evaluate_collapse_minimum_thickness_API_STD_2RD(
-        self, pipe_flag, specification_code, load_condition_index
-    ):
-        d_over_t = (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-        )
-        t_over_d = 1 / d_over_t
-        material = self.cfg[pipe_flag]["Material"]["Material"]
-        E = self.cfg["Material"][material]["E"]
-        Poissionsratio = self.cfg["Material"][material]["Poissionsratio"]
-        # TODO Calculation to be completed.
-        return 100
 
     def collapse_propagation_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
