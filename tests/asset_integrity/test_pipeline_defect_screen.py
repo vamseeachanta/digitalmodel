@@ -3,6 +3,7 @@
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
+from tests.example_snapshot import example_snapshot
 
 
 @pytest.fixture
@@ -98,7 +99,8 @@ def test_circumferential_extent_flag_and_legacy_2d_bool(reference):
     )
     assert not through_wall.applicability.ok
     result = rstreng_2d_river_bottom(30, 0.375, [0, 8], [[0.34], [0.34]], 52000)
-    assert result.within_applicability == result.applicability.ok == False
+    assert result.within_applicability == result.applicability.ok
+    assert result.applicability.ok is False
 
 
 def test_html_escapes_component_identifier(reference):
@@ -284,15 +286,6 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
     assert decision.to_dict()["applicability"] == app.to_dict()
 
 
-def _example_snapshot(folder):
-    snapshot = {}
-    for path in folder.rglob("*"):
-        if path.is_file():
-            stat = path.stat()
-            snapshot[path.relative_to(folder)] = (stat.st_size, stat.st_mtime_ns)
-    return snapshot
-
-
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
 def test_committed_examples_offline(filename, tmp_path):
     import shutil
@@ -305,9 +298,9 @@ def test_committed_examples_offline(filename, tmp_path):
     workdir = shutil.copytree(
         example, tmp_path / example.name, ignore=shutil.ignore_patterns("results", "logs")
     )
-    before = _example_snapshot(example)
+    before = example_snapshot(example)
     cfg = engine(inputfile=str(workdir / filename))
-    assert _example_snapshot(example) == before
+    assert example_snapshot(example) == before
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
     assert report.exists()
