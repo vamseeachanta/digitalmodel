@@ -1,0 +1,65 @@
+"""The shipped FPSO atlas query must interpolate from a current atlas (#4354).
+
+Before the fix the default pointer named atlas a4f8b8069228 while the build
+basis fingerprint was bddaaf9a0a59, so the router judged the atlas stale and
+escalated the shipped point (Hs 3.5 m, Tp 11 s, depth 1,500 m) before any
+interpolation.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+import pytest
+import yaml
+
+from digitalmodel.parametric.query import router
+from digitalmodel.parametric.refresh import REPO_ROOT, content_fingerprint
+
+ATLAS_DIR = REPO_ROOT / "atlases" / "fpso_mooring_full"
+QUERY_INPUT = REPO_ROOT / "examples" / "workflows" / "fpso-mooring-atlas-query" / "input.yml"
+
+
+def _default_id() -> str:
+    return (ATLAS_DIR / "default.txt").read_text().strip()
+
+
+def test_default_pointer_names_an_atlas_built_from_the_current_basis():
+    atlas_id = _default_id()
+    assert content_fingerprint("fpso-mooring-full").startswith(atlas_id)
+    manifest = yaml.safe_load((ATLAS_DIR / atlas_id / "manifest.yaml").read_text())
+    assert manifest["provenance"]["content_fingerprint"] == content_fingerprint(
+        "fpso-mooring-full"
+    )
+
+
+def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
+    cfg = yaml.safe_load(QUERY_INPUT.read_text())
+    assert cfg["parametric_query"]["point"] == {
+        "Hs": 3.5,
+        "Tp": 11.0,
+        "water_depth_m": 1500.0,
+    }
+    cfg["parametric_query"]["output_dir"] = str(tmp_path)
+
+    result = router(cfg)["parametric_query"]["result"]
+
+    assert result["stale"] is False
+    assert result["in_range"] is True
+    assert result.get("action") != "escalate"
+
+    # Comparator (interpolation invariant, not a prior run): Hs 3.5 m lies
+    # half way between the grid rows Hs 3 m and Hs 4 m at Tp 11 s and
+    # 1,500 m, so linear interpolation returns their mean.
+    grid = pd.read_parquet(ATLAS_DIR / _default_id() / "grid.parquet")
+    rows = grid[(grid.Tp == 11.0) & (grid.water_depth_m == 1500.0)].set_index("Hs")
+    midpoint = 0.5 * (
+        rows.loc[3.0, "max_line_tension_N"] + rows.loc[4.0, "max_line_tension_N"]
+    )
+    assert result["value"] == pytest.approx(midpoint, rel=1e-9)
+
+    # archived-run pin: value from the atlas regenerated at f8e52309.
+    assert result["value"] == pytest.approx(8656899.305738594, rel=1e-6)
+    lo, hi = result["confidence"]["band"]
+    assert lo <= result["value"] <= hi
