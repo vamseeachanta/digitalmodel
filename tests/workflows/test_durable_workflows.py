@@ -4,6 +4,7 @@
 import json
 import logging
 import math
+import shutil
 from pathlib import Path
 
 import pandas as pd
@@ -13,6 +14,7 @@ import yaml
 from digitalmodel.engine import engine
 from digitalmodel.citations import CitationResolutionError
 from digitalmodel.marine_ops.artificial_lift.field_health import STATUS_RANK
+from tests.example_snapshot import example_snapshot
 from tests.workflows.field_dev_production_assertions import (
     FIELD_DEV_PRODUCTION_WORKFLOWS,
     assert_field_dev_production_workflow,
@@ -20,6 +22,53 @@ from tests.workflows.field_dev_production_assertions import (
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REGISTRY_PATH = REPO_ROOT / "docs" / "registry" / "workflows.yaml"
+
+# Paths are relative to the registry input. Preserve their layout for the real loaders.
+_INSPECTION_DATA = "../../../tests/asset_integrity/test_data/real_inspection"
+_INPUT_COMPANIONS = {
+    "aqwa-diffraction-deck-prep": ("spec.yml", "sample_box.gdf"),
+    "compare-tool": ("data/run_a.csv", "data/run_b.csv"),
+    "fatigue-analysis": ("fatigue_curves.csv",),
+    "hydro-coefficients": (
+        "data/added_mass_omega_0.5000.csv",
+        "data/added_mass_omega_1.5000.csv",
+        "data/damping_omega_0.5000.csv",
+        "data/damping_omega_1.5000.csv",
+    ),
+    "jumper-installation": (
+        "../../demos/gtm/data/csv_hlv_vessels.json",
+        "../../demos/gtm/data/rigid_jumpers.json",
+    ),
+    "ocimf-tanker-loads": ("data/ocimf_vlcc_coefficients.csv",),
+    "orcawave-input-prep": ("spec.yml", "sample_box.gdf"),
+    "response-spectrum": ("data/elcentro_ns_1940.txt",),
+    "riser-joint-ffs": (
+        f"{_INSPECTION_DATA}/gml_results_register.csv",
+        f"{_INSPECTION_DATA}/README.md",
+        f"{_INSPECTION_DATA}/ut_grid_scan-a_ds8.csv",
+        f"{_INSPECTION_DATA}/ut_grid_scan-a_window_fullres.csv",
+        f"{_INSPECTION_DATA}/ut_grid_scan-b_ds8.csv",
+        f"{_INSPECTION_DATA}/ut_grid_scan-c_ds8.csv",
+    ),
+    "riser-stackup-drawing": ("synthetic_spec.json",),
+    "riser-stackup-parametric": (
+        "../riser-stackup/input.yml",
+        "design_matrix.csv",
+    ),
+    "stress-strain-parametric": ("../stress-strain/input.yml",),
+    "viv-parametric": ("../viv-analysis/input.yml",),
+    "wall-thickness-quickcheck": ("data/quickcheck_cache.json",),
+}
+
+
+def _copy_workflow_input(relative_input, output_root, companions=()):
+    source = REPO_ROOT / relative_input
+    for name in (source.name, *companions):
+        path = (source.parent / name).resolve()
+        destination = output_root / path.relative_to(REPO_ROOT)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, destination)
+    return output_root / relative_input
 
 
 def _load_registry():
@@ -53,6 +102,15 @@ def _workflow_params():
     ]
 
 
+@pytest.fixture(scope="module")
+def unchanged_examples():
+    examples = REPO_ROOT / "examples"
+    before = example_snapshot(examples)
+    yield
+    assert example_snapshot(examples) == before
+
+
+@pytest.mark.usefixtures("unchanged_examples")
 @pytest.mark.parametrize("workflow", _workflow_params())
 def test_workflow_registry(workflow, monkeypatch, tmp_path):
     if workflow.get("runtime", "offline") != "offline":
@@ -62,14 +120,22 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
         monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
 
-    output_root = REPO_ROOT
-    input_path = REPO_ROOT / workflow["input"]
-    if workflow["id"] == "hull-wastage-screen":
-        # Each run retains its outputs, so execute the example in a fresh tree.
-        output_root = tmp_path
-        input_path = output_root / workflow["input"]
-        input_path.parent.mkdir(parents=True)
-        input_path.write_bytes((REPO_ROOT / workflow["input"]).read_bytes())
+    output_root = tmp_path
+    input_path = _copy_workflow_input(
+        workflow["input"], output_root, _INPUT_COMPANIONS.get(workflow["id"], ())
+    )
+    monkeypatch.chdir(output_root)
+    # These writers resolve configured relative outputs against a module-level root.
+    if workflow["basename"] == "parametric_run":
+        from digitalmodel.workflows import parametric_run
+
+        monkeypatch.setattr(parametric_run, "REPO_ROOT", output_root)
+    elif workflow["id"] == "fpso-mooring-full":
+        from digitalmodel.marine_ops.marine_engineering.mooring_analysis import (
+            fpso_full_output,
+        )
+
+        monkeypatch.setattr(fpso_full_output, "REPO_ROOT", output_root)
     if workflow["id"] == "fowt-mooring":
         (tmp_path / "wikis").mkdir()
         monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
@@ -94,6 +160,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
         assert citations[0]["code_id"] == "DNV-RP-0360"
+    elif workflow["id"] == "pipeline-corroded-defect-screen":
+        example = (REPO_ROOT / workflow["input"]).parent
+        before = example_snapshot(example)
+        cfg = engine(inputfile=str(input_path))
+        assert example_snapshot(example) == before
     else:
         cfg = engine(inputfile=str(input_path))
 
@@ -119,7 +190,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         checks = {"pressure_containment", "combined"} if f201 else {"burst", "collapse", "combined"}
         assert all(set(row["checks"]) == checks for row in result["cases"])
         saved = next(path for path in workflow["outputs"] if path.endswith("_results.json"))
-        assert json.loads((REPO_ROOT / saved).read_text()) == result
+        assert json.loads((output_root / saved).read_text()) == result
         assert result["input_echo"]["code"] == result["code"]
         assert result["provenance"]["sources"][0]["identifier"] == "input.yml"
     elif workflow["id"] == "catenary":
@@ -148,9 +219,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(summary["cases_csv"])
         summary_path = Path(summary["summary_json"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
 
         cases = pd.read_csv(results_path)
         summary_json = yaml.safe_load(summary_path.read_text(encoding="utf-8"))
@@ -172,9 +243,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(summary["results_csv"])
         summary_path = Path(summary["summary_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
 
         results = pd.read_csv(results_path)
         line_summary = pd.read_csv(summary_path)
@@ -200,9 +271,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(summary["results_csv"])
         summary_path = Path(summary["summary_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
 
         results = pd.read_csv(results_path)
         seg_summary = pd.read_csv(summary_path)
@@ -228,9 +299,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(summary["results_csv"])
         summary_path = Path(summary["summary_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         results = pd.read_csv(results_path)
         totals = pd.read_csv(summary_path)
         assert summary["screening_status"] == "fail"
@@ -368,9 +439,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(summary["results_csv"])
         summary_path = Path(summary["summary_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         results = pd.read_csv(results_path)
         line_summary = pd.read_csv(summary_path)
 
@@ -399,9 +470,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(summary["results_csv"])
         summary_path = Path(summary["summary_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         results = pd.read_csv(results_path)
         location_summary = pd.read_csv(summary_path)
 
@@ -440,7 +511,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
         summary_path = Path(summary["summary_csv"])
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         location_summary = pd.read_csv(summary_path)
 
         assert cfg["screening_status"] == summary["screening_status"]
@@ -466,7 +537,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert summary["response_transfer"] == "S_response(w) = |RAO(w)|^2 * S_wave(w)"
         summary_path = Path(summary["summary_csv"])
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         dof_summary = pd.read_csv(summary_path)
 
         assert cfg["screening_status"] == summary["screening_status"]
@@ -508,11 +579,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "viv-parametric":
         cases = cfg["parametric_run"]["cases"]
         manifest = pd.read_csv(
-            REPO_ROOT / "examples/workflows/viv-parametric/results/cases.csv"
+            output_root / "examples/workflows/viv-parametric/results/cases.csv"
         )
         case_0 = yaml.safe_load(
             (
-                REPO_ROOT / "examples/workflows/viv-parametric/results/case_0.yml"
+                output_root / "examples/workflows/viv-parametric/results/case_0.yml"
             ).read_text(encoding="utf-8")
         )
 
@@ -523,7 +594,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert case_0["pipeline"]["crossection"][0]["Design_WT"] == pytest.approx(0.5)
     elif workflow["id"] == "stress-strain":
         summary = cfg["stress_strain"]
-        curve = pd.read_csv(REPO_ROOT / summary["curve_csv"])
+        curve = pd.read_csv(output_root / summary["curve_csv"])
 
         assert summary["points"] == 21
         assert summary["elastic_modulus"] == pytest.approx(207000.0)
@@ -536,7 +607,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["compare_tool"]
         comparison_path = Path(summary["comparison_csv"])
         if not comparison_path.is_absolute():
-            comparison_path = REPO_ROOT / comparison_path
+            comparison_path = output_root / comparison_path
         comparison = pd.read_csv(comparison_path)
         row_x2 = comparison.loc[comparison["x"] == 2].iloc[0]
 
@@ -558,7 +629,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["code_check"]
         results_path = Path(summary["results_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         results = pd.read_csv(results_path)
 
         assert summary["code"] == expected_codes[workflow["id"]]
@@ -574,7 +645,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["pipe_ovality"]
         results_path = Path(summary["results_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         results = pd.read_csv(results_path)
         expected_out_of_roundness = (325.0 - 322.7) / 323.85
 
@@ -591,7 +662,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["wave_spectrum"]
         results_path = Path(summary["spectrum_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         spectrum = pd.read_csv(results_path)
         omega_p = 2.0 * math.pi / summary["Tp"]
 
@@ -606,9 +677,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         results_path = Path(cfg["response_spectrum"]["timeseries_csv"])
         report_path = Path(cfg["response_spectrum"]["report_html"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         if not report_path.is_absolute():
-            report_path = REPO_ROOT / report_path
+            report_path = output_root / report_path
         timeseries = pd.read_csv(results_path)
 
         assert cfg["screening_status"] == "pass"
@@ -627,7 +698,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["rao_tabulation"]
         results_path = Path(summary["rao_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         results = pd.read_csv(results_path)
 
         assert summary["n_query_points"] == 3
@@ -646,7 +717,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["von_mises"]
         results_path = Path(summary["results_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         element_results = pd.read_csv(results_path)
 
         assert summary["status"] == "completed"
@@ -664,7 +735,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["elastic_buckling"]
         results_path = Path(summary["results_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         mode_results = pd.read_csv(results_path)
 
         assert summary["status"] == "completed"
@@ -690,26 +761,26 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "stress-strain-parametric":
         cases = cfg["parametric_run"]["cases"]
         manifest = pd.read_csv(
-            REPO_ROOT / "examples/workflows/stress-strain-parametric/results/cases.csv"
+            output_root / "examples/workflows/stress-strain-parametric/results/cases.csv"
         )
         case_0 = yaml.safe_load(
             (
-                REPO_ROOT
+                output_root
                 / "examples/workflows/stress-strain-parametric/results/case_0.yml"
             ).read_text(encoding="utf-8")
         )
         case_2 = yaml.safe_load(
             (
-                REPO_ROOT
+                output_root
                 / "examples/workflows/stress-strain-parametric/results/case_2.yml"
             ).read_text(encoding="utf-8")
         )
         low_yield = pd.read_csv(
-            REPO_ROOT / "examples/workflows/stress-strain-parametric/results/"
+            output_root / "examples/workflows/stress-strain-parametric/results/"
             "results/case_0_stress_strain.csv"
         )
         high_yield = pd.read_csv(
-            REPO_ROOT / "examples/workflows/stress-strain-parametric/results/"
+            output_root / "examples/workflows/stress-strain-parametric/results/"
             "results/case_2_stress_strain.csv"
         )
 
@@ -727,7 +798,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["riser_stackup"]
         profile_path = Path(summary["profile_csv"])
         if not profile_path.is_absolute():
-            profile_path = REPO_ROOT / profile_path
+            profile_path = output_root / profile_path
         profile = pd.read_csv(profile_path)
 
         assert summary["top_tension_required_kn"] > 0
@@ -742,7 +813,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["tsj_sizing"]
         results_path = Path(summary["results_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         results = pd.read_csv(results_path)
 
         assert summary["max_utilisation"] > 0.0
@@ -764,11 +835,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "riser-stackup-parametric":
         cases = cfg["parametric_run"]["cases"]
         manifest = pd.read_csv(
-            REPO_ROOT / "examples/workflows/riser-stackup-parametric/results/cases.csv"
+            output_root / "examples/workflows/riser-stackup-parametric/results/cases.csv"
         )
         case_0 = yaml.safe_load(
             (
-                REPO_ROOT
+                output_root
                 / "examples/workflows/riser-stackup-parametric/results/case_0.yml"
             ).read_text(encoding="utf-8")
         )
@@ -783,7 +854,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["sn_curve"]
         curve_path = Path(summary["curve_csv"])
         if not curve_path.is_absolute():
-            curve_path = REPO_ROOT / curve_path
+            curve_path = output_root / curve_path
         curve = pd.read_csv(curve_path)
         cycles = curve["allowable_cycles_n"]
 
@@ -800,7 +871,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["sn_curve"]
         curve_path = Path(summary["curve_csv"])
         if not curve_path.is_absolute():
-            curve_path = REPO_ROOT / curve_path
+            curve_path = output_root / curve_path
         curve = pd.read_csv(curve_path)
         curve_ids = {
             "DNV-RP-C203:D:air",
@@ -980,7 +1051,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         html_report = Path(cfg["outputs"]["html_report"])
         if not html_report.is_absolute():
-            html_report = REPO_ROOT / html_report
+            html_report = output_root / html_report
         html = html_report.read_text(encoding="utf-8")
         assert "screening_status" in html
         assert "POC setpoints" in html
@@ -1049,7 +1120,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         wells_csv = Path(cfg["outputs"]["well_status_csv"])
         if not wells_csv.is_absolute():
-            wells_csv = REPO_ROOT / wells_csv
+            wells_csv = output_root / wells_csv
         well_rows = pd.read_csv(wells_csv)
         assert len(well_rows) == 3
         # Status labels are not pinned here for the reason given above: the
@@ -1070,7 +1141,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert props["I"]["Ix"] == pytest.approx(expected_ix)
 
         model_path = (
-            REPO_ROOT / "examples/workflows/orcaflex-6dbuoy-dnvrph103/results/"
+            output_root / "examples/workflows/orcaflex-6dbuoy-dnvrph103/results/"
             "dnvrph103_demo_6dbuoy_deep.yml"
         )
         model = yaml.safe_load(model_path.read_text(encoding="utf-8"))
@@ -1093,7 +1164,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         summary_path = Path(cfg["outputs"]["summary_json"])
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         summary_json = yaml.safe_load(summary_path.read_text(encoding="utf-8"))
         assert summary_json["summary"]["critical_line"]["line_id"] == "ML1"
     elif workflow["id"] == "fpso-mooring-full":
@@ -1114,9 +1185,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary_path = Path(cfg["outputs"]["summary_json"])
         tensions_path = Path(cfg["outputs"]["line_tensions_csv"])
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         if not tensions_path.is_absolute():
-            tensions_path = REPO_ROOT / tensions_path
+            tensions_path = output_root / tensions_path
         summary_json = yaml.safe_load(summary_path.read_text(encoding="utf-8"))
         tensions = pd.read_csv(tensions_path)
         assert summary_json["summary"]["n_lines"] == 8
@@ -1377,7 +1448,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = cfg["wellpath"]
         results_path = Path(summary["wellpath_csv"])
         if not results_path.is_absolute():
-            results_path = REPO_ROOT / results_path
+            results_path = output_root / results_path
         survey = pd.read_csv(results_path)
 
         assert summary["total_depth"] == pytest.approx(400.0)
@@ -1412,7 +1483,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
         envelope_csv = Path(cfg["outputs"]["envelope_csv"])
         if not envelope_csv.is_absolute():
-            envelope_csv = REPO_ROOT / envelope_csv
+            envelope_csv = output_root / envelope_csv
         envelope = pd.read_csv(envelope_csv)
         assert len(envelope) == 160
         assert set(envelope["envelope"]) == {"vme_isotropic", "api_ellipse"}
@@ -1486,7 +1557,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         sway_mag = [abs(row["F_sway_N"]) for row in rows]
         assert sway_mag == sorted(sway_mag)
 
-        sweep_csv = REPO_ROOT / (
+        sweep_csv = output_root / (
             "examples/workflows/propeller-rudder-interaction/results/"
             "propeller_rudder/propeller_rudder_sweep.csv"
         )
@@ -1552,7 +1623,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
         summary_path = Path(cfg["rigging"]["summary_json"])
         if not summary_path.is_absolute():
-            summary_path = REPO_ROOT / summary_path
+            summary_path = output_root / summary_path
         summary = yaml.safe_load(summary_path.read_text(encoding="utf-8"))
         assert summary["groups"][0]["label"] == "uta1_clump_weight"
     elif workflow["id"] == "flange-analysis":
@@ -1762,7 +1833,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["n_cases"] == 8  # 2 grades x 2 thk x 1 width x 1 length x 2 loads
         results_json = Path(result["outputs"]["results_json"])
         if not results_json.is_absolute():
-            results_json = REPO_ROOT / results_json
+            results_json = output_root / results_json
         payload = json.loads(results_json.read_text(encoding="utf-8"))
         assert payload["meta"]["n_cases"] == 8
         assert payload["meta"]["standard"] == "DNV-RP-C201"
@@ -2523,9 +2594,12 @@ def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():
     ("api579-pitting-screen", "api579_pitting_screen", "rsf", 0.9569915955570703),
     ("api579-dent-screen", "api579_dent_screen", "eps_max", 0.04028750840314319),
 ])
-def test_pitting_dent_screen_reports(workflow_id, basename, metric, expected):
+def test_pitting_dent_screen_reports(workflow_id, basename, metric, expected, tmp_path):
     """Wave 1 formula anchors and persisted offline report readback (#2182)."""
-    cfg = engine(inputfile=str(REPO_ROOT / "examples/workflows" / workflow_id / "input.yml"))
+    input_path = _copy_workflow_input(
+        Path("examples/workflows") / workflow_id / "input.yml", tmp_path
+    )
+    cfg = engine(inputfile=str(input_path))
     result = cfg[basename]
     value = (result["level2"][metric] if metric == "rsf"
              else result["assessment"]["strain"][metric])
