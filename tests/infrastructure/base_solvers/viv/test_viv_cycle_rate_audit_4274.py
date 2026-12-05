@@ -131,7 +131,7 @@ def test_empty_stress_profile_is_not_a_sampled_zero(run, empty_stack):
     analysis.read_shear7_viv_plt_files()
     if empty_stack:
         analysis.riser_stack_up_properties = analysis.riser_stack_up_properties.iloc[:0]
-    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
         analysis.get_viv_histograms()
 
 
@@ -147,8 +147,32 @@ def test_invalid_rows_before_section_boundary_stop_histogram(run, row, detail, s
         analysis.get_viv_histograms()
 
 
+# The SHEAR7 v4.3e sample output (https://web.mit.edu/shear7/shear7out.html)
+# follows the 14.2 table with these headings; a later numbered heading ends it.
+SAMPLE_AFTER_14_2 = (
+    "14.3 The Overall Maximum RMS displacement (OMRD) is  0.041 ft\n"
+    "        OMRD occurs at x/L=  0.955\n"
+    "14.4 The Overall Maximum RMS Stress (OMRS) is    0.142 ksi\n"
+    "14.5 The Overall Maximum Fatigue Damage (OMFD) is   0.204E-03\n"
+    "15. Re,St,and drag amplification factor\n"
+    "4 0.5 0.2 2\n"
+    "16. Computational resolution.\n"
+)
+
+
+@pytest.mark.parametrize("after", [
+    SAMPLE_AFTER_14_2,
+    SAMPLE_AFTER_14_2.split("15. ", 1)[1].join(["15. ", ""]),
+], ids=["sample-14.3-to-16", "section-15-next"])
+@pytest.mark.parametrize("gap", ["", "\n"], ids=["no-blank", "blank"])
+def test_later_section_heading_ends_upcrossing_table(run, after, gap):
+    analysis, report = run
+    report.write_text(response_table().rstrip() + "\n" + gap + after)
+    assert analysis.get_viv_cycles_per_year(0) == 31_557_600
+
+
 @pytest.mark.parametrize("heading", [
-    "14.3 Further output", "14.2 arbitrary text", "4.0 nan 0.2 2",
+    "14.2 arbitrary text", "14.1 x/L RMS displ", "4.0 nan 0.2 2",
 ])
 def test_unverified_heading_cannot_hide_conflicting_row(run, heading):
     analysis, report = run
@@ -177,5 +201,32 @@ def test_direct_histogram_rejects_empty_profile(run):
     analysis, report = run
     analysis.shear7_bins = [0, 1, 2]
     analysis.viv_plt_df_array = [pd.DataFrame()]
-    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
         analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
+
+
+@pytest.mark.parametrize("direct", [False, True], ids=["public-histogram", "binning"])
+def test_empty_plot_is_missing_data(run, direct):
+    analysis, report = run
+    plot = report.with_suffix(".plt")
+    plot.write_bytes(b"")
+    assert not report.exists()
+    analysis.read_shear7_viv_plt_files()
+
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
+        if direct:
+            analysis.shear7_bins = [0, 1, 2]
+            analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
+        else:
+            analysis.get_viv_histograms()
+
+
+def test_sampled_zero_stress_without_report(run):
+    analysis, report = run
+    assert not report.exists()
+    analysis.viv_plt_df_array[0]["RMS Stress"] = 0
+
+    analysis.get_viv_histograms()
+
+    counts = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
+    assert counts.tolist() == [0, 0, 0]

@@ -374,7 +374,7 @@ class FatigueAnalysisComponents():
     def get_yearly_histogram_object_from_viv_run(self, file_index):
         if self.viv_plt_df_array[file_index].empty:
             source = self.cfg["Shear7_sets"][file_index]["io"]
-            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
         import statistics
 
         import pandas as pd
@@ -444,7 +444,7 @@ class FatigueAnalysisComponents():
                     histogram_object.append(0)
         else:
             source = self.cfg["Shear7_sets"][file_index]["io"]
-            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
 
         return histogram_object
 

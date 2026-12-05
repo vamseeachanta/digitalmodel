@@ -97,7 +97,7 @@ def test_empty_stress_profile_is_not_a_sampled_zero(run, empty_stack):
     analysis.read_shear7_viv_plt_files()
     if empty_stack:
         analysis.riser_stack_up_properties = analysis.riser_stack_up_properties.iloc[:0]
-    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
         yearly(analysis)
 
 
@@ -112,5 +112,5 @@ def test_direct_histogram_rejects_empty_profile(run):
     analysis, report = run
     analysis.shear7_bins = [0, 1, 2]
     analysis.viv_plt_df_array = [pd.DataFrame()]
-    with pytest.raises(ValueError, match=r"[Ee]mpty.*run\.plt"):
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
         analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)

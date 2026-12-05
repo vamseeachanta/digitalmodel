@@ -11,14 +11,20 @@ from assetutilities.common.data import SaveData
 from assetutilities.common.visualizations import Visualization
 
 
+def _is_section_after_14_2(line):
+    """True for a numbered heading after 14.2, e.g. "14.3 the overall ..." or "15. re,st"."""
+    match = re.match(r"(\d+)\.(\d*) [a-z]", line)
+    return bool(match) and (int(match[1]), int(match[2] or 0)) > (14, 2)
+
+
 def read_viv_cycles_per_year(report_path):
     """Qualify a single-mode response rate from a SHEAR7 report path.
 
-    Layout coverage is synthetic. The support page links the version 4.11b
-    guide, but the guide returned HTTP 404 when checked on 2026-12-05:
-    https://shear7.com/support/
-    https://shear7.com/UserManual-v.4.11/Userguide_v4.11b.pdf
-    A permitted real section 14.2 output example remains unverified.
+    The layout follows the SHEAR7 v4.3e sample output, section 14.2, read on
+    2026-12-05: https://web.mit.edu/shear7/shear7out.html. There the table is
+    followed by section 14.3, then 14.4, 14.5, 15 and 16. The version 4.11b
+    guide linked from https://shear7.com/support/ returned HTTP 404 on
+    2026-12-05; v4.11/4.12 mode-frequency tables are not qualified.
     """
     try:
         with open(report_path) as report:
@@ -44,9 +50,12 @@ def read_viv_cycles_per_year(report_path):
         if mode <= 0:
             raise ValueError(f"invalid responding mode {mode}")
 
-        # Section 14.2 can list a stress upcrossing rate for each excited mode
-        # at its maximum-damage location. The row of the single mode above
-        # cutoff gives the run-wide rate; other excited-mode rows are ignored.
+        # Supported legacy layout: SHEAR7 v4.3e sample output, section 14.2:
+        # https://web.mit.edu/shear7/shear7out.html
+        # The header and dashed rule below follow that output example.
+        # Each excited mode has a stress upcrossing rate at maximum damage.
+        # Use only the single mode above cutoff; ignore other excited rows.
+        # v4.11/4.12 mode-frequency tables are not qualified by this parser.
         header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
         if lines.count(header) != 1:
             raise ValueError("expected one upcrossing frequency table in Hz")
@@ -58,8 +67,11 @@ def read_viv_cycles_per_year(report_path):
         for row in rows:
             if not row:
                 continue
-            # EOF is the only qualified boundary until a real following-section
-            # heading is verified. Unrecognised content must not hide later rows.
+            # The table ends at EOF or at a later numbered section heading; the
+            # v4.3e sample follows 14.2 with "14.3 The Overall Maximum ...".
+            # Any other content, including an earlier heading number, is a row.
+            if _is_section_after_14_2(row):
+                break
             fields = row.split()
             if len(fields) != 4:
                 raise ValueError(f"malformed upcrossing frequency row: {row!r}")
@@ -75,8 +87,9 @@ def read_viv_cycles_per_year(report_path):
             )
         rate = matches[0]
         frequency = float(rate)
-        # Preserve the inherited 365.25-day analysis-year convention, not a
-        # SHEAR7 output constant. The table reports Hz (full cycles per second).
+        # Retain the existing histogram's 365.25-day annualization convention;
+        # this is a year-duration choice, not a SHEAR7 output-table value.
+        # The table reports Hz (full cycles per second).
         cycles = frequency * (365.25 * 24 * 3600)
         if not np.isfinite(cycles) or cycles <= 0:
             raise ValueError(f"invalid annual cycle count for {frequency} Hz")
@@ -659,7 +672,7 @@ class VIVFatigueAnalysisComponents:
     def get_yearly_histogram_object_from_viv_run(self, file_index):
         if self.viv_plt_df_array[file_index].empty:
             source = self.cfg["Shear7_sets"][file_index]["io"]
-            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
         self.shear7_bins = list(
             range(
                 self.cfg["histogram"]["shear7"]["range"][0],
@@ -723,7 +736,7 @@ class VIVFatigueAnalysisComponents:
         x = shear7_x_by_L
         if self.viv_plt_df_array[file_index].empty:
             source = self.cfg["Shear7_sets"][file_index]["io"]
-            raise ValueError(f"Empty SHEAR7 stress profile in {source}")
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
 
         xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
         fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
