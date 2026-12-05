@@ -11,6 +11,7 @@ import logging
 from .models import (
     TubularMember,
     CurrentProfile,
+    CurrentProfileType,
     FluidProperties,
     ReducedVelocityResult,
     VIVScreeningResult,
@@ -25,6 +26,71 @@ from .validation import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _profile_pieces(profile: CurrentProfile, length: float) -> list:
+    """Split a current profile over depths [0, length] into monotone pieces.
+
+    Each piece is ``(z0, z1, v0, v1, depth_of)``: the speed runs monotonically
+    from ``v0`` at ``z0`` to ``v1`` at ``z1``, and ``depth_of(v)`` returns the
+    depth of speed ``v`` within the piece (``None`` for a constant piece).
+    Piecewise-linear profiles break at the ends and at every in-span custom
+    knot, so their extrema are exact. A power law is discontinuous at the
+    surface (``velocity_at_depth(0)`` is the surface speed, while the
+    submerged speed tends to 0 for a positive exponent), so the surface point
+    and the submerged range are separate pieces and are never bridged.
+    """
+    if profile.profile_type == CurrentProfileType.POWER_LAW:
+        v_s, n = profile.surface_velocity, profile.power_exponent
+        z_ref = max(profile.reference_depth, 1.0)
+        pieces = [(0.0, 0.0, v_s, v_s, None)]
+        v_end = float(profile.velocity_at_depth(length))
+        if n == 0 or v_s == 0:
+            pieces.append((0.0, length, v_end, v_end, None))
+        else:
+            v_start = 0.0 if n > 0 else np.inf  # limit as depth tends to 0
+            pieces.append((
+                0.0, length, v_start, v_end,
+                lambda v: z_ref * (v / v_s) ** (1.0 / n),
+            ))
+        return pieces
+
+    knots = []
+    if profile.profile_type == CurrentProfileType.CUSTOM and profile.depths:
+        knots = sorted(d for d in profile.depths if 0.0 < d < length)
+    zs = [0.0, *knots, length]
+    pieces = []
+    for z0, z1 in zip(zs[:-1], zs[1:]):
+        v0 = float(profile.velocity_at_depth(z0))
+        v1 = float(profile.velocity_at_depth(z1))
+        if v0 == v1:
+            pieces.append((z0, z1, v0, v1, None))
+        else:
+            pieces.append((
+                z0, z1, v0, v1,
+                lambda v, z0=z0, z1=z1, v0=v0, v1=v1:
+                    z0 + (v - v0) / (v1 - v0) * (z1 - z0),
+            ))
+    return pieces
+
+
+def _band_depth_intervals(pieces: list, v_lo: float, v_hi: float) -> list:
+    """Depth intervals (m) where the profile speed lies in [v_lo, v_hi]."""
+    intervals = []
+    for z0, z1, v0, v1, depth_of in pieces:
+        lo, hi = max(min(v0, v1), v_lo), min(max(v0, v1), v_hi)
+        if lo > hi:
+            continue
+        if depth_of is None:
+            za, zb = z0, z1
+        else:
+            za, zb = sorted((depth_of(lo), depth_of(hi)))
+            za, zb = max(za, z0), min(zb, z1)
+        if intervals and za <= intervals[-1][1] + 1e-12:
+            intervals[-1] = (intervals[-1][0], max(intervals[-1][1], zb))
+        else:
+            intervals.append((float(za), float(zb)))
+    return intervals
 
 
 class VIVScreening:
@@ -294,11 +360,12 @@ class VIVScreening:
         Screen member with current profile.
 
         The lock-in band is finite, so the maximum current does not
-        necessarily govern. A continuous profile attains every speed between
-        its sampled minimum and maximum. With ``use_max_current`` (default),
-        the screened speed is the one in that range whose reduced velocity is
-        closest to the band centre: inside the band when the profile range
-        intersects it, otherwise the range end nearest the band.
+        necessarily govern. The profile is split into monotone pieces (ends
+        and in-span custom knots; a power law's surface point apart from its
+        submerged range), each attaining every speed between its ends. With
+        ``use_max_current`` (default), the screened speed is the attainable
+        speed whose reduced velocity is closest to the band centre: inside
+        the band when any piece intersects it, otherwise the nearest end.
 
         Args:
             member: Tubular member
@@ -311,27 +378,39 @@ class VIVScreening:
 
         Returns:
             VIVScreeningResult at the screened speed; ``details`` carries
-            the sampled ``profile_velocity_range`` (m/s)
+            the attainable ``profile_velocity_range`` (m/s) and the
+            ``lock_in_depth_intervals`` (m) where the reduced velocity is
+            inside [vr_min, vr_max]
         """
-        # Get current velocities along length
-        depths = np.linspace(0, member.length, 20)
-        velocities = [current_profile.velocity_at_depth(d) for d in depths]
-        v_lo, v_hi = float(min(velocities)), float(max(velocities))
+        pieces = _profile_pieces(current_profile, member.length)
+        v_lo = float(min(min(p[2], p[3]) for p in pieces))
+        v_hi = float(max(max(p[2], p[3]) for p in pieces))
+        f_n = self.freq_calc.calculate_natural_frequency(
+            member, mode=mode, include_added_mass=True
+        ).frequency
+        scale = f_n * member.outer_diameter
 
         if use_max_current:
-            f_n = self.freq_calc.calculate_natural_frequency(
-                member, mode=mode, include_added_mass=True
-            ).frequency
-            v_centre = 0.5 * (vr_min + vr_max) * f_n * member.outer_diameter
-            V_screen = float(np.clip(v_centre, v_lo, v_hi))
+            # Closest attainable speed to the band centre, piece by piece.
+            v_centre = 0.5 * (vr_min + vr_max) * scale
+            candidates = [
+                float(np.clip(v_centre, min(p[2], p[3]), max(p[2], p[3])))
+                for p in pieces
+            ]
+            V_screen = min(candidates, key=lambda v: abs(v - v_centre))
         else:
             # Use RMS
+            depths = np.linspace(0, member.length, 20)
+            velocities = [current_profile.velocity_at_depth(d) for d in depths]
             V_screen = np.sqrt(np.mean(np.array(velocities)**2))
 
         result = self.screen_member(
             member, V_screen, mode=mode, vr_min=vr_min, vr_max=vr_max
         )
         result.details['profile_velocity_range'] = (v_lo, v_hi)
+        result.details['lock_in_depth_intervals'] = _band_depth_intervals(
+            pieces, vr_min * scale, vr_max * scale
+        )
         return result
 
     def critical_current_velocity(
