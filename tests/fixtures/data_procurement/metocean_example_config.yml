@@ -1,0 +1,14 @@
+# Minimal credential-free MetoceanClient configuration for tests.
+# Schema: ConfigLoader.validate_schema requires `version` (1.x) and `data_source`;
+# MetoceanClient reads `apis.primary`, `apis.fallback` and per-provider `enabled`.
+# ERA5 is omitted because it requires a CDS API key.
+version: "1.0"
+data_source: metocean
+apis:
+  primary: NOAA
+  fallback:
+    - Open-Meteo
+  NOAA:
+    enabled: true
+  Open-Meteo:
+    enabled: true

@@ -32,7 +32,7 @@ class TestCompleteWorkflow:
     def metocean_client(self):
         """Create MetoceanClient for testing."""
         config_path = Path(__file__).parent.parent.parent / \
-                     'specs/modules/data-procurement/metocean-data/configs/example_config.yml'
+                     'fixtures/data_procurement/metocean_example_config.yml'
 
         return MetoceanClient.from_config(str(config_path))
 
@@ -40,7 +40,7 @@ class TestCompleteWorkflow:
     def vessel_client(self):
         """Create VesselClient for testing."""
         config_path = Path(__file__).parent.parent.parent / \
-                     'specs/modules/data-procurement/vessel-systems/configs/example_config.yml'
+                     'fixtures/data_procurement/vessel_example_config.yml'
 
         return VesselClient.from_config(str(config_path))
 
@@ -49,6 +49,7 @@ class TestCompleteWorkflow:
         """Create MooringClient for testing."""
         return MooringClient()
 
+    @pytest.mark.network
     def test_fpso_mooring_integration(self, metocean_client, vessel_client, mooring_client):
         """
         Test complete FPSO mooring design workflow.

@@ -1,0 +1,10 @@
+# Minimal credential-free VesselClient configuration for tests.
+# Schema: ConfigLoader.validate_schema requires `version` (1.x) and `data_source`;
+# VesselClient reads per-provider `enabled` under `apis`.
+# MarineTraffic is omitted because it requires an API key. GenericRAO uses the
+# built-in generic vessel types and needs no network access.
+version: "1.0"
+data_source: vessel
+apis:
+  GenericRAO:
+    enabled: true
