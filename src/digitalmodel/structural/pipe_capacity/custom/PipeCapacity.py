@@ -265,8 +265,9 @@ class DNVWallThickness:
         fy, _ = self._get_material_strengths()
         if not math.isfinite(fy) or fy <= 0.0:
             raise ValueError("Propagation sizing requires a finite, positive yield strength")
-        if not math.isfinite(alpha_fab) or alpha_fab <= 0.0:
-            raise ValueError("Propagation sizing requires a finite, positive fabrication factor")
+        if (isinstance(alpha_fab, bool) or not math.isfinite(alpha_fab)
+                or not 0.0 < alpha_fab <= 1.0):
+            raise ValueError("Propagation sizing requires 0 < fabrication factor <= 1")
         target = p_delta * gamma_m * gamma_sc
         if target <= 0.0:
             return 0.0
@@ -841,6 +842,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
     def evaluate_collapse_pressure_API_STD_2RD(
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
+        if thickness == 0.0:
+            return 0.0
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
         ]

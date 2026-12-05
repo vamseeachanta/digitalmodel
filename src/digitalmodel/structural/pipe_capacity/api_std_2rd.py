@@ -1,6 +1,7 @@
 """Inverse sizing for the API STD 2RD collapse pressure allowance."""
 
 import math
+from numbers import Real
 
 
 def resolve_pressure_value(value):
@@ -11,7 +12,16 @@ def resolve_pressure_value(value):
     if isinstance(value, dict):
         if value.get("fluid_density") is None or value.get("fluid_column") is None:
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
-        pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
+        fields = (value["fluid_density"], value["fluid_column"])
+        if any(isinstance(field, bool) for field in fields):
+            raise ValueError("Boolean fluid-column fields are invalid")
+        try:
+            density, column = map(float, fields)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("Fluid-column fields must be numeric") from exc
+        if not all(math.isfinite(field) for field in (density, column)):
+            raise ValueError("Fluid-column fields must be finite")
+        pressure = density * column * 12.0
     else:
         pressure = float(value)
     if not math.isfinite(pressure):
@@ -28,8 +38,25 @@ class APIStd2RDCollapseInverse:
             self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
         )
         diameter = self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-        if not math.isfinite(diameter) or diameter <= 0:
-            raise ValueError("Collapse sizing requires a finite, positive OD")
+        def finite_number(value):
+            return (isinstance(value, Real) and not isinstance(value, bool)
+                    and math.isfinite(value))
+
+        if not finite_number(diameter) or diameter <= 0:
+            raise ValueError("Collapse sizing requires a finite, positive numeric OD")
+        pipe_material = self.cfg[pipe_flag]["Material"]
+        material = self.cfg["Material"][pipe_material["Material"]]
+        strength = pipe_material["SMYS"]
+        modulus = material["E"]
+        poisson = material["Poissionsratio"]
+        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][pipe_flag]
+        factor = self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
+        for name, value in (("SMYS", strength), ("E", modulus), ("Fd", factor)):
+            if not finite_number(value) or value <= 0:
+                raise ValueError(f"Collapse sizing requires finite, positive numeric {name}")
+        # Positive bulk and shear moduli for stable isotropic elasticity.
+        if not finite_number(poisson) or not -1 < poisson < 0.5:
+            raise ValueError("Collapse sizing requires -1 < Poisson ratio < 0.5")
         if demand < 0:
             raise ValueError("External collapse pressure must be nonnegative")
 

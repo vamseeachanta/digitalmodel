@@ -30,13 +30,16 @@ def collapse(request):
 
 def test_api_collapse_round_trip(collapse):
     wall = 0.5
-    demand = collapse.evaluate_collapse_pressure_API_STD_2RD(PIPE, API, 0, wall)
-    assert demand == pytest.approx(2505.73, abs=0.005)
+    # Issue 4277 item 26: D=12 in, t=0.500 in, SMYS=65000 psi,
+    # E=30000000 psi, nu=0.3, Fd=0.7. Independently evaluated with
+    # 60-digit decimal arithmetic: Py=2*S*t/D, Pel=2*E*(t/D)^3/(1-nu^2),
+    # Pe=Fd*Py*Pel/sqrt(Py^2+Pel^2), rounded once to binary64.
+    demand = 2505.7302098210494
     collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = demand
     required, allowable = collapse.external_pressure_specification_code_based_evaluation(
         0, PIPE, API, wall
     )
-    assert allowable == demand
+    assert allowable == pytest.approx(demand, rel=1e-15)
     assert required == pytest.approx(wall, abs=1e-9)
     recovered = collapse.evaluate_collapse_pressure_API_STD_2RD(PIPE, API, 0, required)
     assert demand <= recovered <= demand * (1 + 1e-10)
@@ -46,7 +49,14 @@ def test_api_collapse_round_trip(collapse):
 def test_api_collapse_upper_bound(collapse, above_bound):
     design_pressure = collapse.cfg["Design"][0]["ExternalPressure"]
     max_wall = 6.0
-    capacity = collapse.evaluate_collapse_pressure_API_STD_2RD(PIPE, API, 0, max_wall)
+    # Issue 4277 item 26: D=12 in, t=6.000 in, SMYS=65000 psi,
+    # E=30000000 psi, nu=0.3, Fd=0.7. Independently, Py=65000 psi,
+    # Pel=7500000/0.91 psi; Fd*Py*Pel/sqrt(Py^2+Pel^2) is evaluated
+    # with 60-digit decimal arithmetic and rounded once to binary64.
+    capacity = 45498.58502712985
+    assert collapse.evaluate_collapse_pressure_API_STD_2RD(
+        PIPE, API, 0, max_wall
+    ) == capacity
     if above_bound:
         design_pressure[PIPE] = math.nextafter(capacity, math.inf)
         with pytest.raises(ValueError):
@@ -58,7 +68,11 @@ def test_api_collapse_upper_bound(collapse, above_bound):
 
 def test_api_collapse_zero_demand(collapse):
     collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = 0.0
-    assert collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0) == 0.0
+    required = collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+    assert required == 0.0
+    assert collapse.external_pressure_specification_code_based_evaluation(
+        0, PIPE, API, required
+    ) == (0.0, 0.0)
 
 
 def test_api_collapse_fluid_column_demand(collapse):
@@ -105,3 +119,93 @@ def test_dnv_valid_resistance_zero_demand():
     dnv = DNVWallThickness(cfg, PIPE, 0, DNV)
     assert dnv.get_burst_minimum_thickness() == 0.0
     assert dnv.get_propagation_minimum_thickness() == 0.0
+
+
+@pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+@pytest.mark.parametrize("value", [False, True, None, "invalid", [], math.nan, math.inf])
+def test_api_collapse_rejects_malformed_column(collapse, field, value):
+    pressure = {"fluid_density": 0.037, "fluid_column": 300.0}
+    pressure[field] = value
+    collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = pressure
+    with pytest.raises(ValueError):
+        collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+
+
+@pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
+def test_api_collapse_accepts_numeric_column_zero(collapse, field):
+    pressure = {"fluid_density": 0.037, "fluid_column": 300.0}
+    pressure[field] = 0.0
+    collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = pressure
+    required = collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+    assert required == 0.0
+    assert collapse.evaluate_collapse_pressure_API_STD_2RD(PIPE, API, 0, required) == 0.0
+
+
+@pytest.mark.parametrize("diameter", [True, False, None, "12", "invalid", [],
+                                      math.nan, math.inf, 0.0, -12.0])
+def test_api_collapse_rejects_invalid_diameter(collapse, diameter):
+    collapse.cfg[PIPE]["Geometry"]["Nominal_OD"] = diameter
+    with pytest.raises(ValueError):
+        collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+
+
+@pytest.mark.parametrize("demand", [0.0, 2505.7302098210494])
+@pytest.mark.parametrize("field", ["SMYS", "E", "Poissionsratio", "Fd"])
+@pytest.mark.parametrize("value", [True, None, "invalid", math.nan, math.inf])
+def test_api_collapse_rejects_malformed_resistance(collapse, demand, field, value):
+    collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = demand
+    if field == "SMYS":
+        collapse.cfg[PIPE]["Material"][field] = value
+    elif field == "Fd":
+        collapse.cfg["DesignFactors"][API]["external_pressure"][field] = value
+    else:
+        collapse.cfg["Material"]["Carbon Steel"][field] = value
+    with pytest.raises(ValueError):
+        collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+
+
+@pytest.mark.parametrize("demand", [0.0, 2505.7302098210494])
+@pytest.mark.parametrize(("strength", "modulus", "poisson", "factor"), [
+    (-65000.0, -30e6, 0.3, 0.7), (0.0, 30e6, 0.3, 0.7),
+    (65000.0, 0.0, 0.3, 0.7), (65000.0, 30e6, -1.0, 0.7),
+    (65000.0, 30e6, 0.5, 0.7), (65000.0, 30e6, 1.5, 0.7),
+    (65000.0, 30e6, 0.3, 0.0), (-65000.0, 30e6, 0.3, -0.7),
+])
+def test_api_collapse_rejects_nonphysical_resistance(
+    collapse, demand, strength, modulus, poisson, factor
+):
+    collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = demand
+    collapse.cfg[PIPE]["Material"]["SMYS"] = strength
+    collapse.cfg["Material"]["Carbon Steel"].update(E=modulus, Poissionsratio=poisson)
+    collapse.cfg["DesignFactors"][API]["external_pressure"]["Fd"] = factor
+    with pytest.raises(ValueError):
+        collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+
+
+@pytest.mark.parametrize("poisson", [-0.5, 0.0, 0.49])
+def test_api_collapse_supported_poisson_range(collapse, poisson):
+    collapse.cfg["Material"]["Carbon Steel"]["Poissionsratio"] = poisson
+    collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = 1000.0
+    required = collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
+    recovered = collapse.evaluate_collapse_pressure_API_STD_2RD(PIPE, API, 0, required)
+    assert 1000.0 <= recovered <= 1000.0 * (1 + 1e-10)
+
+
+@pytest.mark.parametrize("demand", [0.0, 500.0])
+@pytest.mark.parametrize("factor", [1.5, math.nextafter(1.0, math.inf), True])
+def test_dnv_propagation_rejects_amplifying_fabrication_factor(demand, factor):
+    cfg = _make_dnv_cfg(p_external=demand, design_factors_overrides={
+        DNV: {"collapse_propagation": {"alpha_fab": factor}}
+    })
+    with pytest.raises(ValueError):
+        DNVWallThickness(cfg, PIPE, 0, DNV).get_propagation_minimum_thickness()
+
+
+@pytest.mark.parametrize("factor", [0.93, 1.0])
+def test_dnv_propagation_normalized_fabrication_factor_round_trip(factor):
+    cfg = _make_dnv_cfg(p_external=500.0, design_factors_overrides={
+        DNV: {"collapse_propagation": {"alpha_fab": factor}}
+    })
+    dnv = DNVWallThickness(cfg, PIPE, 0, DNV)
+    required = dnv.get_propagation_minimum_thickness()
+    assert dnv.get_propagation_pressure(required) == pytest.approx(500.0)

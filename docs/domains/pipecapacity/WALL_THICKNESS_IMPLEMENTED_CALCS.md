@@ -117,7 +117,30 @@ P_c = \frac{P_y P_{el}}{\sqrt{P_y^2 + P_{el}^2}}, \quad
 P_e = F_d \cdot P_c
 ```
 
-**Note:** `evaluate_collapse_minimum_thickness_API_STD_2RD` is a placeholder (returns `100`).
+**Inverse collapse:** The structural common, structural custom and asset-integrity
+custom classes share `APIStd2RDCollapseInverse` in
+`src/digitalmodel/structural/pipe_capacity/api_std_2rd.py`. The inverse bisects
+each class's forward allowance between one OD ulp and `D/2`. Positive demand
+must lie within the endpoint allowances. The returned wall covers demand with
+a relative pressure excess no greater than `1e-10`; loss of floating-point
+progress raises `ValueError`. One OD ulp and the pressure tolerance are numerical
+limits, not engineering allowances. Zero demand returns zero wall, and all three
+forward methods implement its zero-pressure limit.
+
+Before sizing, OD, SMYS, E and Fd must be finite positive numbers; Boolean and
+nonnumeric values are rejected. Poisson's ratio must satisfy `-1 < nu < 0.5`,
+the range for positive isotropic bulk and shear moduli. External pressure must
+be finite and nonnegative. A fluid-column mapping requires both numeric fields,
+rejects Boolean fields, and converts feet to inches using the exact factor 12.
+Numeric zero in either field remains a valid zero demand.
+
+Independent decimal evaluation of the documented equation for issue 4277 item 26
+uses D = 12 in, SMYS = 65,000 psi, E = 30,000,000 psi, nu = 0.3 and Fd = 0.7.
+It gives 2,505.7 psi at a 0.500 in wall and 45,498.6 psi at the 6.000 in
+endpoint. Tests pin the independently evaluated pressures, including the next
+representable pressure above the endpoint. These cases check inversion of the
+repository equation; qualification against the licensed standard remains open.
+See `tests/structural/pipe_capacity/test_pipe_capacity_inverses_audit_4277.py`.
 
 **Variables (API STD 2RD-2013):**
 

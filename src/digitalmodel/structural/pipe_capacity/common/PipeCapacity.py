@@ -562,6 +562,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
     def evaluate_collapse_pressure_API_STD_2RD(
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
+        if thickness == 0.0:
+            return 0.0
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
         ]
