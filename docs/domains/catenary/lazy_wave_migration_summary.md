@@ -1,33 +1,34 @@
 # Lazy-Wave Catenary Solver - Migration Summary
 
+> **Revised 2026-12-05 (correction).** This summary was updated to match the code after PR #4288. Superseded statements: the hang-off vertical force was given as `Fv = Fh + w * S_hangoff`, which exceeded equilibrium by one horizontal-force component; the coverage was given as 100 % (statement coverage is 114 of 124, 91.9 %); 2 of 4 legacy comparison tests were reported as failing (all 4 pass); the import paths and line numbers had moved; and the port was described as production-ready without a stated criterion. The earlier text is kept in the repository history.
+
 ## Overview
 
-Successfully ported the legacy lazy-wave multi-segment catenary solver from `digitalmodel.subsea.catenary.catenaryMethods` to the unified `marine_engineering.catenary` module with improved type safety, comprehensive testing, and modern Python patterns.
+`lazyWaveCatenaryEquation` and the typed `LazyWaveSolver` both calculate the hang-off vertical force from the submerged weight of the hang-off-to-sag segment.
 
 ## Implementation Details
 
 ### Files Created
 
-1. **src/marine_engineering/catenary/lazy_wave.py**
-   - Complete lazy-wave solver implementation
-   - 85 lines of code, 100% test coverage
-   - Preserves all numerical formulas from legacy
+1. **lazy_wave.py**
+   - Five catenary segments are solved from hang-off to touchdown.
+   - The unit suite exercises 114 of 124 executable statements.
+   - The hang-off force components are compared with the current legacy implementation.
 
-2. **tests/test_lazy_wave_catenary.py**
-   - 15 comprehensive unit tests
-   - All tests passing
+2. **test_lazy_wave_catenary.py**
+   - All 15 unit tests pass.
    - Validates segment calculations, forces, and geometry
 
-3. **tests/test_lazy_wave_legacy_comparison.py**
+3. **test_lazy_wave_legacy_comparison.py**
    - Direct comparison with legacy implementation
-   - Confirms exact numerical match where legacy works
-   - 2/4 tests pass (2 fail due to legacy code bug)
+   - Both force components agree within a relative tolerance of 1e-9 for the comparison fixture.
+   - All 4 comparison tests pass.
 
 ### Mathematical Formulas Ported
 
-The implementation ports these exact formulas from legacy code:
+The following relations describe the five segments for a positive bare-riser submerged weight and a negative net weight in the buoyed section.
 
-#### Hang-off Section (lines 51-63 of catenaryMethods.py)
+#### Hang-off Section (equivalent geometry in catenary_equation.py, lines 74–78)
 ```python
 tanq = tan(90° - q)
 BendRadius = d * cos(90° - q) / (1 - cos(90° - q))
@@ -35,7 +36,7 @@ S = BendRadius * tanq
 X = BendRadius * asinh(tanq)
 ```
 
-#### Sag-to-Buoyancy Section (lines 94-106)
+#### Sag-to-Buoyancy Section (catenaryMethods.py, lines 85–97)
 ```python
 BendRadius = initial_bend_radius
 d = (hog_elev - sag_elev) * |w_buoy| / (|w_buoy| + |w|)
@@ -43,7 +44,7 @@ X = BendRadius * acosh(d/BendRadius + 1)
 S = BendRadius * sinh(X/BendRadius)
 ```
 
-#### Buoyancy-to-Hog Section (lines 108-124)
+#### Buoyancy-to-Hog Section (lines 99–115)
 ```python
 BendRadius = initial_bend_radius * w / |w_buoy|
 d = (hog_elev - sag_elev) * |w| / (|w_buoy| + |w|)
@@ -51,7 +52,7 @@ X = BendRadius * acosh(d/BendRadius + 1)
 S = BendRadius * sinh(X/BendRadius)
 ```
 
-#### Hog-to-Buoyancy Section (lines 126-137)
+#### Hog-to-Buoyancy Section (lines 117–128)
 ```python
 BendRadius = (same as buoyancy-to-hog)
 d = hog_elev * |w| / (|w_buoy| + |w|)
@@ -59,7 +60,7 @@ X = BendRadius * acosh(d/BendRadius + 1)
 S = BendRadius * sinh(X/BendRadius)
 ```
 
-#### Buoyancy-to-Touchdown Section (lines 139-151)
+#### Buoyancy-to-Touchdown Section (lines 130–142)
 ```python
 BendRadius = initial_bend_radius
 d = hog_elev * |w_buoy| / (|w_buoy| + |w|)
@@ -67,18 +68,23 @@ X = BendRadius * acosh(d/BendRadius + 1)
 S = BendRadius * sinh(X/BendRadius)
 ```
 
-#### Force Calculations (lines 164-165)
+#### Force Calculations
+
+The force components are calculated in `lazyWaveCatenaryEquation` (`catenaryMethods.py`, lines 155–156) and `LazyWaveSolver.solve` (`lazy_wave.py`, lines 359–360).
+
 ```python
 Fh = BendRadius * w
-Fv = Fh + w * S_hangoff
+Fv = w * S_hangoff
 ```
+
+Here `w` is the bare riser's submerged weight per unit length (N/m), `BendRadius` is the radius derived from the hang-off span and departure angle (m), and `S_hangoff` is the arc length from hang-off to the sag bend (m). Before PR #4288, the legacy expression was `Fv = Fh + w * S_hangoff`, which exceeded vertical equilibrium by one horizontal-force component.
 
 ## Test Results
 
 ### Unit Tests (test_lazy_wave_catenary.py)
 ```
-15 tests passed in 4.44s
-100% code coverage for lazy_wave.py
+15 of 15 unit tests passed
+114 of 124 executable statements covered in lazy_wave.py (91.9%)
 ```
 
 Tests verify:
@@ -97,22 +103,22 @@ Tests verify:
 
 ### Legacy Comparison Tests
 ```
-2 of 4 tests passed
-2 failed due to legacy code bug (not implementation issue)
+4 of 4 comparison tests passed
 ```
 
-Successful comparisons:
-- ✅ Hang-off section matches legacy exactly
-- ✅ Sag-hog sections match legacy exactly
+For the 15° comparison fixture, the following quantities agree within a relative tolerance of 1e-9.
 
-Failed tests are due to a bug in the legacy `catenaryEquation` function (line 49) which tries to `raise ("Not implemented yet")` - this is invalid Python syntax. The modern implementation correctly avoids this bug.
+- Hang-off radius, arc length and horizontal distance.
+- Vertical spans, arc lengths and horizontal distances of the four remaining segments.
+- Horizontal and vertical forces from the full solution, and the grouped arc lengths and horizontal distances.
+- Both force components in the converted legacy summary.
 
 ## Usage Examples
 
 ### Modern API
 
 ```python
-from marine_engineering.catenary import LazyWaveSolver, LazyWaveConfiguration
+from digitalmodel.marine_ops.marine_analysis.catenary import LazyWaveSolver, LazyWaveConfiguration
 
 # Configure lazy-wave riser
 config = LazyWaveConfiguration(
@@ -122,8 +128,7 @@ config = LazyWaveConfiguration(
     sag_bend_elevation=150.0,        # m
     weight_without_buoyancy=1000.0,  # N/m (bare riser)
     weight_with_buoyancy=-500.0,     # N/m (with buoyancy modules)
-    vertical_distance=500.0,         # m
-    hangoff_bend_radius=2000.0       # m
+    vertical_distance=500.0,         # m from hang-off to seabed
 )
 
 # Solve
@@ -141,16 +146,28 @@ for segment in results.segments:
     print(f"Segment: S={segment.arc_length:.1f}m, X={segment.horizontal_distance:.1f}m")
 ```
 
+The 500 m hang-off-to-seabed span and 150 m sag elevation give a 350 m hang-off-to-sag drop. At 15° from vertical, the derived radius is 122.219 m. The earlier example supplied a 2,000 m radius, which the current configuration rejects as inconsistent with that geometry.
+
+| Quantity | Result for the example |
+| --- | ---: |
+| Hang-off-to-sag arc length (m) | 456.129 |
+| Horizontal force (N) | 122,219 |
+| Vertical force (N) | 456,129 |
+| Total arc length (m) | 1,376.9 |
+| Total horizontal distance (m) | 1,010.9 |
+
+Table 1. Results are calculated with the derived radius. Applied to the same geometry, the historical legacy expression gives a vertical force of 578,348 N, an excess of 122,219 N.
+
 ### Legacy Compatibility
 
 ```python
 # Convert to legacy dict format
 legacy_dict = solver.to_legacy_dict(results, config)
 
-# This matches the output structure of lazyWaveCatenaryEquation
+# The current legacy and converted results share these summary fields.
 print(legacy_dict['Summary']['Fh'])
 print(legacy_dict['Summary']['Fv'])
-print(legacy_dict['HangOffToBuoyancy']['S'])
+print(legacy_dict['Summary']['HangOffToBuoyancy']['S'])
 ```
 
 ## API Documentation
@@ -159,14 +176,14 @@ print(legacy_dict['HangOffToBuoyancy']['S'])
 
 Input parameters for lazy-wave analysis:
 
-- `hangoff_angle`: Departure angle from vessel [degrees]
+- `hangoff_angle`: Departure angle from vertical at the vessel [degrees]
 - `hangoff_below_msl`: Hang-off depth below mean sea level [m]
 - `hog_bend_above_seabed`: Hog bend elevation above seabed [m]
 - `sag_bend_elevation`: Sag bend elevation above seabed [m]
 - `weight_without_buoyancy`: Bare riser weight per length [N/m]
-- `weight_with_buoyancy`: Effective weight with buoyancy modules [N/m] (typically negative)
-- `vertical_distance`: Total vertical span [m]
-- `hangoff_bend_radius`: Initial bend radius at hang-off [m]
+- `weight_with_buoyancy`: Net submerged weight per unit length in the buoyed section [N/m], required to be negative
+- `vertical_distance`: Vertical span from hang-off to seabed [m]
+- `hangoff_bend_radius`: Optional cross-check against the radius derived from span and angle [m]
 
 ### LazyWaveResults
 
@@ -182,7 +199,7 @@ Output from lazy-wave analysis:
 - `horizontal_force`: Horizontal force Fh [N]
 - `vertical_force`: Vertical force at hang-off Fv [N]
 - `segments`: List of all segments for plotting
-- `summary`: Summary dict matching legacy format
+- `summary`: Grouped geometry and force components under the legacy keys, with additional tension and closure entries
 
 ### LazyWaveSegment
 
@@ -199,7 +216,7 @@ Individual segment properties:
 The lazy-wave solver is now exposed through the unified catenary module:
 
 ```python
-from marine_engineering.catenary import (
+from digitalmodel.marine_ops.marine_analysis.catenary import (
     # Standard catenary (Phase 1)
     CatenarySolver,
     CatenaryInput,
@@ -219,15 +236,7 @@ from marine_engineering.catenary import (
 
 ## Numerical Accuracy
 
-All mathematical formulas have been ported exactly from the legacy implementation:
-
-- ✅ Bend radius calculations use exact legacy formulas
-- ✅ Weight ratio distributions match legacy
-- ✅ Hyperbolic functions (sinh, cosh, asinh, acosh) use same math
-- ✅ Force calculations identical to legacy
-- ✅ Segment summation logic preserved
-
-Validation shows **exact numerical match** (within floating-point precision) for all working legacy test cases.
+For the shallow and deep lazy-wave reconciliation cases, the OO vertical force agrees with the independently calculated net submerged weight of the suspended riser within a relative tolerance of 1e-12. The legacy vertical force agrees with the independent vertical reaction to the same tolerance. Each OO segment's arc length, horizontal distance and vertical span agree with the independent geometry within a relative tolerance of 1e-9.
 
 ## Legacy vs Modern Comparison
 
@@ -235,22 +244,22 @@ Validation shows **exact numerical match** (within floating-point precision) for
 |--------|--------|--------|
 | Type Safety | ❌ Dict-based | ✅ Dataclasses |
 | Documentation | ❌ Minimal | ✅ Comprehensive |
-| Testing | ❌ None | ✅ 15 unit tests |
-| Error Handling | ❌ Invalid syntax | ✅ Proper validation |
+| Testing | 4 direct comparison tests | 15 unit tests |
+| Error Handling | X-only input raises `NotImplementedError` | An inconsistent radius raises `LazyWaveConfigurationError` |
 | Code Organization | ❌ Monolithic | ✅ Modular |
-| Numerical Results | ✅ Correct | ✅ Identical |
+| Hang-off vertical force | `w * S_hangoff` | Agrees with legacy within 1e-9 relative tolerance for the comparison fixture |
 
 ## Known Issues
 
-### Legacy Code Bug
+### Legacy X-only Input
 
-The legacy `catenaryEquation` function (line 49) has invalid error handling:
+In `catenaryEquation` (`catenaryMethods.py`, lines 41–49), the angle-driven branch is evaluated before the unsupported X-only branch.
 ```python
-elif data["X"] != None:
-    raise ("Not implemented yet")  # BUG: Can't raise a string
+elif data.get("X") is not None:
+    raise NotImplementedError("Not implemented yet")
 ```
 
-This bug exists in the legacy code and prevents certain code paths from working. The modern implementation avoids this issue entirely.
+The comparison fixture supplies a departure angle, so the angle-driven calculation is used even when the input dictionary already contains a computed X.
 
 ## Future Enhancements
 
@@ -265,25 +274,15 @@ Potential improvements for future development:
 ## References
 
 ### Legacy Implementation
-- File: `src/digitalmodel/modules/catenary/catenaryMethods.py`
-- Functions: `sagHogEquation` (lines 93-153), `lazyWaveCatenaryEquation` (lines 156-194)
+- Module: `digitalmodel.subsea.catenary_riser.legacy.catenaryMethods`
+- Functions: `sagHogEquation` (lines 79–144), `lazyWaveCatenaryEquation` (lines 147–185)
 - Original author: Digital Model Project
 
 ### Modern Implementation
-- File: `src/marine_engineering/catenary/lazy_wave.py`
-- Tests: `tests/test_lazy_wave_catenary.py`, `tests/test_lazy_wave_legacy_comparison.py`
+- Module: `digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave`
+- Tests: `test_lazy_wave_catenary.py`, `test_lazy_wave_legacy_comparison.py`, `test_lazy_wave_force_equilibrium.py`, `test_static_reconciliation.py`
 - Documentation: Comprehensive docstrings and type hints
 
 ## Conclusion
 
-✅ **SUCCESSFULLY COMPLETED**
-
-The lazy-wave catenary solver has been successfully ported from the legacy codebase to the unified `marine_engineering.catenary` module with:
-
-- ✅ 100% numerical accuracy preservation
-- ✅ Complete test coverage (15/15 tests passing)
-- ✅ Modern type-safe Python implementation
-- ✅ Comprehensive documentation
-- ✅ Legacy compatibility layer
-
-The implementation is production-ready and can be used as a drop-in replacement for the legacy lazy-wave solver, with significant improvements in code quality, maintainability, and reliability.
+For the documented example, both the typed result and the legacy summary give a hang-off vertical force of 456,129 N. Historical legacy results calculated before PR #4288 exceed the current equilibrium value by their corresponding horizontal force.
