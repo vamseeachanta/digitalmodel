@@ -1110,7 +1110,7 @@ def _run_f103(
         except ValueError as exc:
             raise ValueError(
                 "inputs.pipeline.internal_fluid_temperature_C "
-                f"({inp.anode_surface_temperature_c:g} °C) is used as the buried anode "
+                f"({inp.anode_surface_temperature_c!r} °C) is used as the buried anode "
                 "surface temperature (F103 2019 [6.4.4]) because no "
                 "inputs.anode.anode_surface_temperature_C is given: " + str(exc)
             ) from exc

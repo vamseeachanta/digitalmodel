@@ -229,3 +229,27 @@ def test_boolean_utilization_factor_rejected(value):
     inputs["anode"]["utilization_factor"] = value
     with pytest.raises(ValueError, match="utilization_factor"):
         _run(inputs)
+
+
+# #4349 leftover of #4404: pin the 2010 buried fluid-default limit at 30 C.
+# A3 buried, 2010, Al 1500 Ah/kg at <= 30 C: 510.689 kg, 13 x 40 kg anodes.
+@pytest.mark.parametrize("fluid_C,expected", [
+    (30, (510.689, 13)),
+    (30.0000001, None),
+    (31, None),
+])
+def test_2010_buried_fluid_default_limit(fluid_C, expected):
+    if expected is None:
+        with pytest.raises(ValueError, match=r"inputs\.pipeline\.internal_fluid_temperature_C"):
+            _run(_buried(fluid_C, "2010"))
+        return
+    req = _run(_buried(fluid_C, "2010"))["anode_requirements"]
+    assert (req["total_anode_mass_kg"], req["anode_count"]) == expected
+    assert req["anode_capacity_Ah_kg"] == 1500
+    assert req["anode_surface_temperature_source"] == "fluid_temperature_default"
+
+
+def test_fluid_default_error_shows_the_value_given():
+    # The message printed 30.0000001 as "30 °C", hiding why it failed.
+    with pytest.raises(ValueError, match=r"internal_fluid_temperature_C \(30\.0000001 °C\)"):
+        _run(_buried(30.0000001, "2010"))
