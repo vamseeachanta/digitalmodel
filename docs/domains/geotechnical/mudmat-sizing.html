@@ -10,7 +10,8 @@ This is a centred-unembedded-undrained screening operation, not complete foundat
 <h2>Revision history</h2>
 <table><thead><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr></thead>
 <tbody><tr><td>1</td><td>2026-11-13</td><td>Add finite-grid sizing to reuse the existing capacity calculator.</td></tr>
-<tr><td>2</td><td>2026-11-13</td><td>Clarify width containers and permitted factors to prevent misreading the screening inputs.</td></tr></tbody></table>
+<tr><td>2</td><td>2026-11-13</td><td>Clarify width containers and permitted factors to prevent misreading the screening inputs.</td></tr>
+<tr><td>3</td><td>2026-12-05</td><td>Add the embedded entry point, size_embedded_mudmat, within the calculator's stated depth range (#264).</td></tr></tbody></table>
 <p>Table 1. Guide revision history.</p>
 <h2>Synthetic example</h2>
 <p>Widths and lengths are in m, loads and resistances in kN, shear strength and pressure in kPa,
@@ -30,6 +31,17 @@ assert infeasible.status == "NO_CANDIDATE" and infeasible.selected is None
 <p>The 1 m square fails both demands. The 2 m square provides approximately 123.4 kN
 allowable vertical resistance and 20.0 kN allowable sliding resistance, exceeding the supplied
 100 kN and 10 kN demands. Every supplied width is evaluated, including those after selection.</p>
+<h2>Embedded screening</h2>
+<p><code>size_embedded_mudmat</code> takes the same keywords as <code>size_mudmat</code> plus an explicit
+<code>embedment_depth_m</code> in m, which shall be finite and nonnegative. It passes that depth unchanged to
+the existing calculator for every candidate, with zero moment and the undrained condition, and the result records
+the depth and the scope <code>centred-embedded-undrained screening (D/B &lt;= 1)</code>.
+The calculator states its depth factor for D/B &le; 1 and caps D/B at 1 above it. Each candidate's bearing width
+is its width B, because the aspect ratio is at least one, so a depth greater than the smallest supplied width
+raises ValueError before any candidate is evaluated. This is a limit of the screen, not an engineering factor.
+A depth equal to the smallest width is accepted. A zero depth reproduces the centred results, apart from the scope label.
+For example, with undrained shear strength 10 kPa, submerged unit weight 8 kN/m³, a 1 m depth and square widths of 1, 2 and 3 m,
+the ultimate bearing pressure is 94.38, 82.04 and 77.93 kPa: 10(&pi; + 2)(1.2)(1 + 0.4D/B) + 8D.</p>
 <h2>Inputs and retained evidence</h2>
 <p>Widths shall be nonempty, positive, finite and strictly increasing. Aspect ratio shall be at least one.
 Supply widths as a list or tuple; NumPy arrays are not supported.
@@ -41,7 +53,8 @@ Immutable results retain detached inputs, dimensions, the existing method descri
 allowable capacities, the supplied factor and both comparison outcomes. Equality meets a demand.</p>
 <h2>Limits and way forward</h2>
 <p>Selection is restricted to the actual grid; a continuous or global optimum is not established.
-Embedment and moment are fixed at zero. The existing calculator supplies the numerical method unchanged.
+Moment is fixed at zero; embedment is zero in <code>size_mudmat</code> and limited to D/B &le; 1 in
+<code>size_embedded_mudmat</code>. The existing calculator supplies the numerical method unchanged.
 Drained and eccentric sizing, gravity-base overturning, load inclination, cyclic loading, settlement,
 the optional groundhog adapter and qualification against Brinch Hansen (1970) and DNV-RP-C212 examples
 remain outstanding under issue #264. Those checks require separate evidence before foundation acceptance.</p>
