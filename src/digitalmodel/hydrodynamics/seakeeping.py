@@ -39,6 +39,7 @@ def compute_response_spectrum(
 
     Args:
         rao_amplitudes: RAO amplitude array (dimensionless or m/m, deg/m).
+            Complex transfer values are accepted; their magnitude is used.
         wave_spectrum: Wave spectral density array (m^2*s).
 
     Returns:
@@ -52,7 +53,7 @@ def compute_response_spectrum(
             f"RAO and wave spectrum arrays must have same length "
             f"(got {len(rao_amplitudes)} and {len(wave_spectrum)})"
         )
-    return rao_amplitudes ** 2 * wave_spectrum
+    return np.abs(rao_amplitudes) ** 2 * wave_spectrum
 
 
 def spectral_moments(
@@ -142,7 +143,10 @@ def operability_analysis(
     and checks against the criteria.
 
     Args:
-        rao_freqs: Frequency array for the RAO (rad/s).
+        rao_freqs: Strictly increasing frequency array for the RAO (rad/s).
+            Spacing may be nonuniform: the wave spectrum is built on a uniform
+            grid over the same band, and the RAO is linearly interpolated onto
+            that grid by frequency.
         rao_amplitudes: RAO amplitude array at those frequencies.
         scatter_diagram: List of dicts, each with keys:
             - ``hs``: significant wave height (m)
@@ -159,7 +163,8 @@ def operability_analysis(
             - ``sea_state_results``: per-sea-state breakdown
 
     Raises:
-        ValueError: If any probability is negative.
+        ValueError: If any probability is negative, or if the RAO frequencies
+            are not strictly increasing or do not match the amplitudes.
     """
     # Validate probabilities
     for entry in scatter_diagram:
@@ -168,6 +173,13 @@ def operability_analysis(
                 f"Scatter diagram probability must be non-negative, "
                 f"got {entry['probability']}"
             )
+
+    rao_freqs = np.asarray(rao_freqs, dtype=float)
+    rao_amplitudes = np.asarray(rao_amplitudes)
+    if rao_freqs.ndim != 1 or rao_freqs.shape != rao_amplitudes.shape:
+        raise ValueError("RAO frequencies and amplitudes must be 1-D and equal length")
+    if rao_freqs.size < 2 or np.any(np.diff(rao_freqs) <= 0):
+        raise ValueError("RAO frequencies must be strictly increasing")
 
     ws = WaveSpectra()
     criterion_value = next(iter(criteria.values()))
@@ -205,8 +217,13 @@ def operability_analysis(
         else:
             raise ValueError(f"Unknown spectrum type: {spectrum_type}")
 
+        # The spectrum grid is uniform over the RAO band; the RAO may be
+        # nonuniform. Evaluate the RAO at the spectrum frequencies so both
+        # factors of |H(w)|^2 * S(w) refer to the same w.
+        rao_on_grid = np.interp(omega, rao_freqs, rao_amplitudes)
+
         # Response spectrum and m0
-        S_resp = compute_response_spectrum(rao_amplitudes, S_wave)
+        S_resp = compute_response_spectrum(rao_on_grid, S_wave)
         moments = spectral_moments(omega, S_resp, orders=[0])
         m0 = moments[0]
         sig_amp = significant_amplitude(m0)

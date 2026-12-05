@@ -13,6 +13,8 @@ import warnings
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
+_THREE_HOURS_S = 10800.0
+
 
 # ---------------------------------------------------------------------------
 # Pydantic models
@@ -54,18 +56,42 @@ class ShortTermStatistics(BaseModel):
 
     rms: float = Field(..., description="RMS response")
     mean_zero_crossing_period: float = Field(..., description="Tz in seconds")
-    most_probable_maximum_3hr: float = Field(
+    duration_s: float = Field(
         ...,
-        description="Most probable maximum in 3-hour sea state",
+        description="Exposure duration (s) of the maximum statistics",
     )
-    expected_maximum_3hr: float = Field(
+    most_probable_maximum: float = Field(
         ...,
-        description="Expected maximum in 3-hour sea state",
+        description="Most probable maximum over duration_s",
+    )
+    expected_maximum: float = Field(
+        ...,
+        description="Expected maximum over duration_s",
     )
     spectral_bandwidth: float = Field(
         ...,
         description="Bandwidth parameter epsilon",
     )
+
+    def _three_hour_alias(self, value: float, name: str) -> float:
+        if self.duration_s != _THREE_HOURS_S:
+            raise ValueError(
+                f"{name}_3hr is defined only for a 3-hour exposure; these "
+                f"statistics are for {self.duration_s} s. Use {name}."
+            )
+        return value
+
+    @property
+    def most_probable_maximum_3hr(self) -> float:
+        """Compatibility alias, valid only when duration_s is 10800 s."""
+        return self._three_hour_alias(
+            self.most_probable_maximum, "most_probable_maximum"
+        )
+
+    @property
+    def expected_maximum_3hr(self) -> float:
+        """Compatibility alias, valid only when duration_s is 10800 s."""
+        return self._three_hour_alias(self.expected_maximum, "expected_maximum")
 
 
 class ScatterCell(BaseModel):
@@ -179,6 +205,8 @@ def short_term_statistics(
     Args:
         response: Response spectrum with moments.
         duration_s: Duration of sea state in seconds (default 3 hours).
+            The maxima use N = duration_s / Tz cycles and are reported
+            with this duration.
 
     Returns:
         ShortTermStatistics.
@@ -211,8 +239,9 @@ def short_term_statistics(
         significant_double_amplitude=float(4 * sigma),
         rms=float(sigma),
         mean_zero_crossing_period=float(tz),
-        most_probable_maximum_3hr=float(mp_max),
-        expected_maximum_3hr=float(e_max),
+        duration_s=float(duration_s),
+        most_probable_maximum=float(mp_max),
+        expected_maximum=float(e_max),
         spectral_bandwidth=float(epsilon),
     )
 
