@@ -2,6 +2,12 @@
 
 All dimensions are synthetic. The oracle uses momentum conservation, not the
 production velocity or lift helpers. No empirical coefficient is introduced.
+
+Yaw: only the magnitude |N| = x_R * |F_sway| is asserted here. For a rudder
+x_R aft the physical moment is N = -x_R * F_sway, of opposite sign to the
+existing force models; the method-selection note
+(docs/domains/hydrodynamics/propeller-rudder-method-selection.md) records the
+sign correction as separate work, so signed yaw is unresolved in this test.
 """
 
 import math
@@ -42,7 +48,8 @@ def test_direct_bollard_force_matches_momentum_balance(advance, n):
     result = forces(V_s=advance, n=n)
     assert result.F_sway == pytest.approx(-lift, rel=1e-12, abs=0.0)
     assert result.F_surge == pytest.approx(-lift * math.sin(math.radians(10.0)), rel=1e-12)
-    assert result.F_yaw == pytest.approx(-3.0 * lift, rel=1e-12)
+    # Magnitude only: signed yaw is unresolved (module docstring).
+    assert abs(result.F_yaw) == pytest.approx(3.0 * lift, rel=1e-12, abs=0.0)
     assert result.method == "actuator_disk_flat_plate"
 
 
@@ -101,7 +108,11 @@ def test_bollard_force_projects_through_dihedral(dihedral):
     lift = 500.0 * (1.0 + 1.0 / math.sqrt(2.0))**2 * math.pi**2 / 18.0
     result = forces(rudder=replace(RUDDER, gamma_deg=dihedral))
     assert result.F_sway == pytest.approx(-lift * math.cos(math.radians(dihedral)))
-    assert result.F_yaw == pytest.approx(result.F_sway * 3.0)
+    # Independent of the returned sway: lever 3 m times the projected lift.
+    # Magnitude only: signed yaw is unresolved (module docstring).
+    assert abs(result.F_yaw) == pytest.approx(
+        3.0 * lift * math.cos(math.radians(dihedral)), rel=1e-12, abs=0.0
+    )
 
 
 SCALAR_ARGUMENTS = [
