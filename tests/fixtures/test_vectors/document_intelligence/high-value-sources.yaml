@@ -311,9 +311,11 @@ domains:
         potential_test_vectors: 10
         priority: high
         notes: >
-          Not implemented as a DNV partial-factor check. The scalar factors in
-          subsea/mooring_analysis/designer.py and models.py follow the ABS
-          Position Mooring Guide (Apr 2022), 3/7.7 Table 3 (#4278 item 15).
+          Not implemented as a DNV partial-factor check. The intact and damaged
+          scalar factors in subsea/mooring_analysis/designer.py and models.py
+          follow the ABS Position Mooring Guide (Apr 2022), 3/7.7 Table 3.
+          Legacy transient factors are unsourced and unused by the designer;
+          transient screening applies the intact factor without ABS attribution.
 
   - name: drilling
     documents:

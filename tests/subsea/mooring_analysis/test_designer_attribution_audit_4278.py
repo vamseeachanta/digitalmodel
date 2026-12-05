@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.citations import CitationResolutionError
 from digitalmodel.citations.registry import MooringCondition, get_mooring_safety_factor
 from digitalmodel.subsea.mooring_analysis import designer as designer_module
 from digitalmodel.subsea.mooring_analysis.designer import MooringDesigner
@@ -12,6 +13,12 @@ from digitalmodel.subsea.mooring_analysis.models import (
     AnchorProperties, CHAIN_R3_84MM, ConditionType, DesignLoadCase,
     EnvironmentalConditions, MooringLine, MooringSystem, MooringType, VesselParticulars,
 )
+
+
+@pytest.fixture(autouse=True)
+def citation_source(monkeypatch):
+    root = Path(__file__).resolve().parents[2] / "citations" / "fixtures"
+    monkeypatch.setenv("LLM_WIKI_PATH", str(root))
 
 
 @pytest.fixture
@@ -43,17 +50,24 @@ def test_intact_splits_use_abs_scalar_factor(designer, monkeypatch, pretension, 
 def test_damaged_result_uses_abs_scalar_factor(designer, monkeypatch):
     monkeypatch.setattr(designer, "analyze_line_tension", lambda *args: 500)
     result, = analyze(designer, ConditionType.DAMAGED)
+    # Two lines, one removed: 500 kN * 2 redistribution * 1.25 = 1250 kN.
+    assert result.min_mbl_required == pytest.approx(1250)
     assert_abs_basis(designer, result, MooringCondition.DAMAGED_DYNAMIC)
 
 
 def assert_abs_basis(designer, result, condition):
     fixture_root = Path(__file__).resolve().parents[2] / "citations" / "fixtures"
     cited = get_mooring_safety_factor(condition, repo_root=fixture_root)
-    assert result.min_mbl_required == pytest.approx(result.max_tension * cited.value)
     basis = result.details["strength_factor_basis"]
+    row = ("DEC, one broken line at new equilibrium, dynamic"
+           if condition == MooringCondition.DAMAGED_DYNAMIC else "DEC, all intact, dynamic")
+    assert f"Section 3/7.7, Table 3 ({row})" in basis
     for term in (cited.citation.publisher, "Guide for Position Mooring Systems", "April 2022",
-                 cited.citation.section.split(" (")[0], "scalar"):
+                 cited.citation.section, "scalar"):
         assert term in basis
+    assert result.details["strength_factor_citation"]["section"] == cited.citation.section
+    assert result.details["strength_factor_citation"]["code_id"] == "ABS-POSITION-MOORING"
+    assert result.details["strength_factor_citation"]["revision"] == "2022-04"
     case = designer.generate_design_summary([result])["by_load_case"][result.load_case]
     assert case["strength_factor_bases"] == [basis]
     assert "DNV" not in repr((result, case))
@@ -64,6 +78,7 @@ def test_transient_screen_has_no_standard_attribution(designer, monkeypatch):
     result, _ = analyze(designer, ConditionType.TRANSIENT)
     basis = result.details["strength_factor_basis"]
     assert "unsourced" in basis.lower()
+    assert result.details["strength_factor_citation"] is None
     case = designer.generate_design_summary([result])["by_load_case"][result.load_case]
     assert case["strength_factor_bases"] == [basis]
     assert all(standard not in repr((result, case)) for standard in ("ABS", "DNV"))
@@ -77,6 +92,7 @@ def test_custom_factor_has_no_abs_attribution(designer, monkeypatch):
     basis = result.details["strength_factor_basis"]
     assert "ABS" not in basis
     assert "unsourced" in basis.lower()
+    assert result.details["strength_factor_citation"] is None
 
 
 @pytest.mark.parametrize("documented", [
@@ -84,3 +100,34 @@ def test_custom_factor_has_no_abs_attribution(designer, monkeypatch):
 ])
 def test_docstrings_do_not_attribute_scalar_factors_to_dnv(documented):
     assert "DNV-OS-E301" not in documented.__doc__
+
+
+@pytest.mark.parametrize("failed_id,duplicate", [("unknown", False), ("L2", True)])
+def test_damage_requires_exactly_one_matching_line(designer, monkeypatch, failed_id, duplicate):
+    if duplicate:
+        designer.system.lines.append(replace(designer.system.lines[1]))
+
+    def unexpected_solve(*args):
+        pytest.fail("Invalid damage must be rejected before tension analysis")
+
+    monkeypatch.setattr(designer, "analyze_line_tension", unexpected_solve)
+    case = DesignLoadCase("invalid", ConditionType.DAMAGED,
+                          EnvironmentalConditions(0, 10, 0, 0, 0, 0, 0),
+                          damaged_line_id=failed_id)
+    with pytest.raises(ValueError, match="exactly one"):
+        designer.analyze_damaged_condition(case)
+
+
+@pytest.mark.parametrize("condition", [ConditionType.INTACT, ConditionType.DAMAGED])
+@pytest.mark.parametrize("source", ["missing", "mismatched"])
+def test_abs_basis_requires_valid_source(designer, monkeypatch, tmp_path, condition, source):
+    if source == "mismatched":
+        page = tmp_path / "wikis/engineering/wiki/standards/abs-position-mooring.md"
+        page.parent.mkdir(parents=True)
+        page.write_text("---\ncode_id: ABS-POSITION-MOORING\npublisher: ABS\nrevision: wrong\n---\n")
+    else:
+        (tmp_path / "wikis").mkdir()
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+    monkeypatch.setattr(designer, "analyze_line_tension", lambda *args: 500)
+    with pytest.raises(CitationResolutionError):
+        analyze(designer, condition)

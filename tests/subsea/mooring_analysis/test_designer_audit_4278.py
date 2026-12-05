@@ -31,21 +31,12 @@ def designer():
 def test_yaw_rotates_fairlead_before_translation(designer):
     line = designer.system.lines[0]
     line.segments[0].length = 245  # Both audit reaches admit positive grounded tension.
-    at_rest = (0, 0, 0)
-
-    def tension_at_reach(reach):
-        anchor = replace(line.anchor, location=(reach, 0, -100))
-        reference = replace(line, fairlead_location=(0, 0, 0), anchor=anchor)
-        return designer.analyze_line_tension(reference, at_rest)
-
-    assert designer.analyze_line_tension(line, at_rest) == pytest.approx(tension_at_reach(150))
-    # A 90 degree turn moves (50, 0) to (0, 50), before any surge or sway.
-    assert designer.analyze_line_tension(line, (0, 0, 90)) == pytest.approx(
-        tension_at_reach(hypot(200, 50))
-    )
-    assert designer.analyze_line_tension(line, (10, -5, 90)) == pytest.approx(
-        tension_at_reach(hypot(190, 45))
-    )
+    # Independently solve X=L-sqrt(z²+2az)+a*acosh(1+z/a), T=w*(a+z).
+    # Decimal bisection at 60-digit precision, L=245 m, z=100 m, w=1 kN/m.
+    # Reaches: 150 m, sqrt(42500) m and sqrt(38125) m respectively.
+    assert designer.analyze_line_tension(line, (0, 0, 0)) == pytest.approx(101.21252780095461)
+    assert designer.analyze_line_tension(line, (0, 0, 90)) == pytest.approx(218.16946756285683)
+    assert designer.analyze_line_tension(line, (10, -5, 90)) == pytest.approx(161.30408592199742)
 
 
 @pytest.mark.parametrize("split", [False, True], ids=["uniform", "two_equal_weight_segments"])

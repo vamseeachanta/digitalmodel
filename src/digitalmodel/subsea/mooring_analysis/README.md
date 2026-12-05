@@ -23,10 +23,13 @@ Comprehensive mooring system design and analysis for offshore floating structure
 - **Iterative solvers** - Target tension and geometry solving
 
 ### Mooring Design
-- **Safety factor verification** (DNV-OS-E301)
-  - Intact condition: SF = 1.67 (dynamic)
-  - Damaged condition: SF = 1.25 (one line failed)
-  - Transient condition: SF = 1.05
+- **Scalar line-strength screening**
+  - Intact and damaged dynamic checks: ABS *Guide for Position Mooring Systems*,
+    April 2022, Section 3/7.7, Table 3 (DEC; damaged: one broken line at new equilibrium).
+  - Each matching factor requires a validated citation source and emits its citation.
+  - Legacy transient factors are unsourced and unused; transient screening applies
+    the intact scalar factor without ABS attribution.
+  - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**
   - Wave drift forces (Newman approximation)

@@ -99,9 +99,9 @@ worked_examples:
     use_as_test: true
 assumptions:
   - "Material properties represent typical offshore grades"
-  - "Safety factors per DNV-OS-E301 for dynamic analysis"
+  - "Intact and damaged dynamic factors: ABS Position Mooring Guide, Apr 2022, 3/7.7 Table 3; transient: unsourced"
   - "Negative weight_water indicates buoyant material"
 references:
   - "digitalmodel/src/digitalmodel/subsea/mooring_analysis/models.py"
   - "digitalmodel/tests/subsea/mooring_analysis/test_mooring_analysis_unit.py"
-  - "DNV-OS-E301 Position Mooring"
+  - "ABS Guide for Position Mooring Systems, April 2022, Section 3/7.7, Table 3 (intact and damaged only)"

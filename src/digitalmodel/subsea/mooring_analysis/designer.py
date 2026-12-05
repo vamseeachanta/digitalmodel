@@ -13,7 +13,7 @@ from scipy.special import cosdg, sindg
 from typing import List, Dict, Tuple, Optional
 import logging
 
-from digitalmodel.citations.registry import MooringCondition, describe_mooring_strength_factor
+from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
 
 from .models import (
     MooringSystem,
@@ -186,7 +186,7 @@ class MooringDesigner:
         if not 0 < z < length:
             raise ValueError(f"Line {line.line_id} requires a positive rise below its length")
 
-        # Irvine (1981), Cable Structures: X = L - s + x. As H tends to zero
+        # Cable Structures (1981): X = L - s + x. As H tends to zero
         # X tends to L - z. At lift-off s = L and H = w*(L² - z²)/(2*z).
         w = segment.weight_water * self.analyzer.g / 1000
         h_liftoff = w * (length - z) * (length + z) / (2 * z)
@@ -234,7 +234,7 @@ class MooringDesigner:
         """
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
-        basis = describe_mooring_strength_factor(
+        strength_details = mooring_strength_factor_details(
             MooringCondition.INTACT_DYNAMIC if load_case.condition == ConditionType.INTACT else None,
             sf_required,
         )
@@ -275,7 +275,7 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'intact',
-                    'strength_factor_basis': basis,
+                    **strength_details,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -303,9 +303,13 @@ class MooringDesigner:
         if load_case.damaged_line_id is None:
             raise ValueError("damaged_line_id must be specified for damaged condition")
 
+        matches = sum(line.line_id == load_case.damaged_line_id for line in self.system.lines)
+        if matches != 1:
+            raise ValueError("damaged_line_id must match exactly one system line")
+
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED]['dynamic']
-        basis = describe_mooring_strength_factor(
+        strength_details = mooring_strength_factor_details(
             MooringCondition.DAMAGED_DYNAMIC if load_case.condition == ConditionType.DAMAGED else None,
             sf_required,
         )
@@ -364,7 +368,7 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'damaged',
-                    'strength_factor_basis': basis,
+                    **strength_details,
                     'failed_line': load_case.damaged_line_id,
                     'load_increase_factor': load_increase_factor,
                     'dynamic_factor': dynamic_factor,
