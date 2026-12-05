@@ -73,15 +73,12 @@ def assert_abs_basis(designer, result, condition):
     assert "DNV" not in repr((result, case))
 
 
-def test_transient_screen_has_no_standard_attribution(designer, monkeypatch):
+def test_transient_case_is_refused_without_standard_attribution(designer, monkeypatch):
+    """Main (#4278 items 13, 14) refuses transient cases; no factor is attributed to a standard."""
     monkeypatch.setattr(designer, "analyze_line_tension", lambda *args: 1000)
-    result, _ = analyze(designer, ConditionType.TRANSIENT)
-    basis = result.details["strength_factor_basis"]
-    assert "unsourced" in basis.lower()
-    assert result.details["strength_factor_citation"] is None
-    case = designer.generate_design_summary([result])["by_load_case"][result.load_case]
-    assert case["strength_factor_bases"] == [basis]
-    assert all(standard not in repr((result, case)) for standard in ("ABS", "DNV"))
+    with pytest.raises(ValueError, match="transient strength criterion is required") as raised:
+        analyze(designer, ConditionType.TRANSIENT)
+    assert all(standard not in str(raised.value) for standard in ("ABS", "DNV"))
 
 
 def test_custom_factor_has_no_abs_attribution(designer, monkeypatch):

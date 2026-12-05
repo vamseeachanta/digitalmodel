@@ -27,8 +27,9 @@ Comprehensive mooring system design and analysis for offshore floating structure
   - Intact and damaged dynamic checks: ABS *Guide for Position Mooring Systems*,
     April 2022, Section 3/7.7, Table 3 (DEC; damaged: one broken line at new equilibrium).
   - Each matching factor requires a validated citation source and emits its citation.
-  - Legacy transient factors are unsourced and unused; transient screening applies
-    the intact scalar factor without ABS attribution.
+  - Transient cases raise `ValueError` pending an applicable strength criterion. Line-break
+    cases also require peak tensions for the surviving lines. The legacy transient factors
+    are unsourced and unused.
   - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**

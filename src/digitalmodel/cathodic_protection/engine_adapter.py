@@ -917,6 +917,7 @@ def _f103_input(
     )
     kwargs: dict[str, Any] = {}
     for key in (
+        "concrete_weight_coating",
         "field_joint_area_fraction",
         "field_joint_count",
         "field_joint_length_m",

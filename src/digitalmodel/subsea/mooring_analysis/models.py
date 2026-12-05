@@ -206,7 +206,8 @@ class DesignLoadCase:
         """Dynamic scalar factor for maximum line tension.
 
         Intact and damaged values use the ABS Guide for Position Mooring Systems,
-        April 2022, Section 3/7.7, Table 3. The transient value is unsourced.
+        April 2022, Section 3/7.7, Table 3. The transient value is unsourced and has
+        no verified strength criterion; the designer refuses transient cases.
         """
         if self.condition == ConditionType.INTACT:
             return 1.67

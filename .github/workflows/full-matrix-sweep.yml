@@ -83,7 +83,8 @@ jobs:
   sweep-tests:
     name: sweep-tests-${{ matrix.domain }}
     needs: full-matrix
-    runs-on: ${{ matrix.runner }}
+    # Same runner rule as the PR shards (domain-tests); test_sweep_parity.py keeps them equal.
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
