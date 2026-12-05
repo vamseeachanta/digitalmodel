@@ -73,15 +73,16 @@ citations:
     title: The Beam Pumping Design Chain
     publisher: Southwestern Petroleum Short Course
     edition_year: 1980
-    identifier: Paper 1980022, Exhibit 3 (Conoco Design Chain sheet)
+    identifier: Paper 1980022, pages 268-271 (Problem Four, solution steps 4-9); Exhibit 3 (Conoco Design Chain sheet), PDF page 58
+    verified: pages and Exhibit 3 location confirmed in the ENG-01 review of PR 4362 (public scan, OCR text layer); Exhibit 3 OCR is poor
     url: https://www.swpshortcourse.org/sites/default/files/papers/1980022.pdf
     landing_page: https://www.swpshortcourse.org/paper/beam-pumping-design-chain
-reference_status:                  # Exhibit 3 identified; page and table numbers unspecified
-  inputs: unconfirmed
-  inputs.rod_taper: unconfirmed
-  inputs.table_factors: unconfirmed
-  expected.intermediate: unconfirmed
-  expected.outputs: unconfirmed
-  expected.selected_unit: unconfirmed
-  tolerances: unconfirmed
+reference_status:                  # pages 268-271 and Exhibit 3 (PDF page 58), per the ENG-01 source check
+  inputs: pages 268-271
+  inputs.rod_taper: unconfirmed    # taper fractions not printed
+  inputs.table_factors: pages 268-271; Et from Exhibit 3
+  expected.intermediate: pages 268-271; Sp/S, F3/Skr from Exhibit 3; F2/Skr, 2T/S2kr and Ta derived (OCR unreadable)
+  expected.outputs: pages 268-271; Sp, MPRL, PRHP from Exhibit 3; PD digits unreadable in the OCR
+  expected.selected_unit: pages 268-271
+  tolerances: unconfirmed          # report criteria
   known_conflicts: unconfirmed

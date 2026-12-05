@@ -28,8 +28,18 @@ CASES = [
 CHART_OUTPUTS = ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp", "CBE_lb")
 
 # Record only observed misses. A result entering its band must produce XPASS.
-SPRING = "single top diameter determines spring rate instead of the tapered Er"
+SPRING = (
+    "single top diameter determines spring rate instead of the tapered Er; "
+    "a second, smaller cause remains: a Wr-weighted taper Er at E = 3.1e7 psi "
+    "still misses the RP 11L Table 4.1 Er by about -0.75 % (modulus or area "
+    "basis, not established)"
+)
 STROKE = "static rod stretch at top diameter, without chart stroke or tubing stretch"
+GIPSON_STROKE = (
+    f"{STROKE}; two errors partly cancel here: the stroke-method gap alone "
+    "(S - Fo/kr with the published 1/kr = 80.86 in against 108.5 in) is about "
+    "-25 %, offset by the stiffer top-diameter spring rate"
+)
 COMMON_MISSES = {
     "Er_in_per_lb_ft": SPRING,
     "inv_kr_in_per_lb": SPRING,
@@ -46,7 +56,17 @@ KNOWN_MISSES = {
         "kr_lb_per_in": SPRING,
         "PD_bpd": f"{STROKE}; Takacs also uses the 0.116 displacement coefficient",
     },
-    GIPSON: COMMON_MISSES,
+    GIPSON: {
+        **COMMON_MISSES,
+        "Sp_in": GIPSON_STROKE,
+        "PD_bpd": f"displacement follows stroke: {GIPSON_STROKE}",
+    },
+}
+
+# References computed from other printed values rather than printed themselves.
+DERIVED = {
+    TAKACS: {"Er_in_per_lb_ft", "Skr_lb"},  # 6.155e-3 / 5000 and 120 x 162.5
+    GIPSON: {"Wrf_over_Skr"},               # 14,055 / 20,928
 }
 
 
@@ -109,18 +129,22 @@ def measurements(case, result):
     }
 
 
-# Speed ratios are printed to a fixed number of decimals: three in the RP 11L
-# form table and Exhibit 3, two in Takacs Example 3-5 (the report notes its
-# factors are read to only two decimals). The printed value carries no more
-# precision, so the comparison allows one unit in the last printed digit,
-# which covers both rounding and truncation of the printed figure.
-SPEED_RATIO_DECIMALS = {API: 3, TAKACS: 2, GIPSON: 3}
+# Dimensionless ratios are printed to a fixed number of decimals: three in
+# the Reddy table and Exhibit 3, two in Takacs Example 3-5 (the report notes
+# its factors are read to only two decimals), four for the Gipson Fo/Skr. The
+# printed value carries no more precision, so the comparison allows one unit
+# in the last printed digit, which covers rounding and truncation. Derived
+# references (DERIVED) are not printed and get no allowance.
+PRINTED_DECIMALS = {
+    API: {"N_over_No": 3, "N_over_No_prime": 3, "Fo_over_Skr": 3, "Wrf_over_Skr": 3},
+    TAKACS: {"N_over_No": 2, "N_over_No_prime": 2, "Fo_over_Skr": 2, "Wrf_over_Skr": 2},
+    GIPSON: {"N_over_No": 3, "N_over_No_prime": 3, "Fo_over_Skr": 4},
+}
 
 
 def printed_precision(case, quantity):
-    if quantity in ("N_over_No", "N_over_No_prime"):
-        return 10.0 ** -SPEED_RATIO_DECIMALS[case["case_id"]]
-    return 0.0
+    decimals = PRINTED_DECIMALS[case["case_id"]].get(quantity)
+    return 0.0 if decimals is None else 10.0 ** -decimals
 
 
 def relative_tolerance(case, quantity):
@@ -155,12 +179,25 @@ def test_rp11l_quantity(case, quantity, request):
     cause = KNOWN_MISSES[case["case_id"]].get(quantity)
     if cause:
         error = 100 * (actual - published) / published
+        label = "derived" if quantity in DERIVED.get(case["case_id"], ()) else "published"
         reason = (
-            f"published={published:.9g}, analyse()={actual:.9g}, "
+            f"{label}={published:.9g}, analyse()={actual:.9g}, "
             f"error={error:+.4f}%: {cause}"
         )
         request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason))
     assert actual == pytest.approx(published, rel=rel, abs=printed_precision(case, quantity))
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "published N/No' = 0.321 (Basya 2021, Tabel 2.3, item 10) cannot be "
+    "reproduced from the same table's N/No = 0.326 and Fc = 1.082, which give "
+    "0.301; the derived 0.302 is checked separately"
+))
+def test_api_published_speed_ratio_conflict():
+    case = next(case for case in CASES if case["case_id"] == API)
+    published = case["expected"]["intermediate"]["N_over_No_prime"]
+    actual = run_case(case).speed_ratio
+    assert actual == pytest.approx(published, abs=printed_precision(case, "N_over_No_prime"))
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["case_id"])
@@ -184,3 +221,6 @@ def test_rp11l_chart_outputs(case, request):
     request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason))
     missing = [key for key, value in actual.items() if value is None]
     assert not missing, f"Missing RP 11L design outputs: {missing}"
+    rel = case["tolerances"]["tier_a_rel"]
+    for key, value in actual.items():
+        assert value == pytest.approx(values[key], rel=rel), key

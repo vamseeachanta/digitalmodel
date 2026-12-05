@@ -66,7 +66,7 @@ tolerances:
     check, not a known answer; Takacs [4] reports average RP 11L errors against
     measurements of 1.2 to 1.9 % (PPRL), 2.55 % (MPRL) and 5 to 8.5 % (PT).
 known_conflicts:
-  - N/No' tabulated 0.321 vs 0.302 recomputed
+  - N/No' tabulated 0.321 (Basya Tabel 2.3, item 10) vs 0.302 recomputed; 0.321 cannot be reproduced from the table's own N/No 0.326 and Fc 1.082 (strict xfail test_api_published_speed_ratio_conflict)
   - handwritten form values unreadable in the only reachable scan [1]; identity with Reddy table is a strong inference
   - original Reddy (2018) IJRASET paper not retrieved; values come via Basya [2]
 
@@ -87,20 +87,21 @@ citations:
     publisher: Universitas Islam Riau
     edition_year: thesis, 2021
     url: https://repository.uir.ac.id/2878/1/ILHAM%20BASYA.pdf
-    identifier: Reddy table
+    identifier: Tabel 2.3 "Hasil desain SRP yang dilakukan oleh Reddy", printed pages 13-14 (gives factors and results, not inputs)
     reproduces: Reddy, K. S. (2018), "Importance of Sucker Rod Pump [SRP] in Artificial Lift", IJRASET
   - source: 3
     title: RP 11L worked example page
     publisher: RodLab (Brownfield Oil Tools)
     edition_year: null
     url: https://rodlab.brownfieldoiltools.com/
-    identifier: RP 11L worked example
+    identifier: RP 11L worked example (#example)
+    independence: not independent of source 2; the page states its values come from Reddy (2018) and Basya (2021)
 reference_status:
-  inputs: unconfirmed              # Reddy table and RodLab example; page and numbered table unspecified
+  inputs: unconfirmed              # RodLab example only, which derives from the Reddy/Basya table
   inputs.rod_taper: unconfirmed    # percentages unavailable
   inputs.table_factors: Tables 4.1 and 4.2 as cited in the report
-  expected.intermediate: unconfirmed  # Reddy table reproduced by Basya; table number unavailable
-  expected.outputs: unconfirmed    # Reddy table and RodLab; form output digits unreadable
+  expected.intermediate: Basya (2021) Tabel 2.3, printed pages 13-14  # N/No' printed 0.321 (item 10)
+  expected.outputs: Basya (2021) Tabel 2.3, printed pages 13-14  # form output digits unreadable
   chart_read_reference: unconfirmed  # derived correction
   tolerances: unconfirmed          # report criteria
   known_conflicts: unconfirmed
