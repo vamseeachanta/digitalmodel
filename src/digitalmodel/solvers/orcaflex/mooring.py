@@ -742,10 +742,14 @@ class Mooring:
 
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
         epsilon = np.finfo(float).eps
+        # Storage precision of each column before the float64 cast.
+        column_eps = {}
         for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
+            column_eps[column] = np.finfo(float).eps
             if pd.api.types.is_float_dtype(dtype):
-                epsilon = max(epsilon, np.finfo(dtype.type).eps)
-            elif pd.api.types.is_integer_dtype(dtype):
+                column_eps[column] = float(np.finfo(dtype.type).eps)
+                epsilon = max(epsilon, column_eps[column])
+            if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
                 df[column] = df[column].astype(float)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
         # With Fz absent, the horizontal norm is a lower bound on |F|.
@@ -754,10 +758,6 @@ class Mooring:
         precision_key = 'force_rounding_decimals'
         decimals = pd.Series(df.get(precision_key, df.attrs.get(precision_key)), index=df.index)
         decimals = pd.to_numeric(decimals, errors='coerce').astype(float)
-        if precision_key in df and precision_key in df.attrs:
-            legacy = pd.to_numeric(pd.Series(df.attrs[precision_key], index=df.index), errors='coerce')
-            if (decimals.notna() & legacy.notna() & decimals.ne(legacy)).any():
-                raise ValueError("Conflicting force_rounding_decimals in column and DataFrame.attrs")
         half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
 
         # Bound the horizontal norm over both rounded component intervals.
@@ -768,9 +768,17 @@ class Mooring:
         tension_min = df['T'] - half_unit - roundoff
         tension_max = df['T'] + half_unit + roundoff
         # Rounding to a common precision preserves |Fx| <= T and |Fy| <= T.
-        exceeds_tension = horizontal_min.gt(tension_max) | (
-            half_unit.gt(0) & np.maximum(x, y).gt(df['T'])
+        scale = 10.0**decimals
+        # Remove each column's storage error (at most eps*|v|) in the direction
+        # that favours consistency, so float32 storage of a valid reading is
+        # not mistaken for a one-unit excess.
+        component = np.maximum(
+            x * (1 - column_eps['Fx']), y * (1 - column_eps['Fy'])
         )
+        tension_stored = pd.to_numeric(df['T'])
+        rounded_tension = (tension_stored * (1 + column_eps['T']) * scale).round()
+        component_exceeds_tension = (component * scale).round().gt(rounded_tension)
+        exceeds_tension = horizontal_min.gt(tension_max)
         residual = df['T']**2 - horizontal_squared
         squared_roundoff = 4 * epsilon * (df['T']**2 + horizontal_squared)
         unrounded = half_unit.eq(0)
@@ -783,7 +791,7 @@ class Mooring:
         tolerance = roundoff + (1 + np.sqrt(3)) * half_unit
         inconsistent = (force_norm - df['T']).abs().gt(tolerance).where(
             df['Fz'].notna(), exceeds_tension
-        )
+        ) | component_exceeds_tension
         residual = residual.mask(can_be_horizontal, 0.0).mask(inconsistent)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)

@@ -339,11 +339,11 @@ def test_force_precision_from_legacy_frame_attrs(line_stiffness):
     assert result["summary"]["K_xx_total"] == pytest.approx(100 * (1.4142 / 5) ** 2)
 
 
-def test_conflicting_rounding_bounds_name_precision_field(line_stiffness):
+def test_force_precision_column_takes_precedence_over_attrs(line_stiffness):
     frame = pd.DataFrame([line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)])
     frame.attrs["force_rounding_decimals"] = 3
-    with pytest.raises(ValueError, match="force_rounding_decimals"):
-        line_stiffness(frame)
+    result = line_stiffness(frame)
+    assert result["summary"]["K_zz_total"] == pytest.approx(0.025596)
 
 
 def test_rounded_horizontal_force_requires_vertical_component(line_stiffness):
@@ -370,6 +370,30 @@ def test_float32_resolved_vertical_component(line_stiffness):
     assert result["summary"]["K_zz_total"] == pytest.approx(k_zz)
     assert result["summary"]["T_heave"] == pytest.approx(2 * np.pi * np.sqrt(10000 / k_zz))
     assert pd.isna(result["stiffness_df"].at[0, "Fz"])
+
+
+def test_float16_roundoff_preserves_heave(line_stiffness):
+    frame = pd.DataFrame([line(np.float16(190), np.float16(0), np.float16(200))])
+    summary = line_stiffness(frame)["summary"]
+    assert summary["K_zz_total"] == pytest.approx(9.75, rel=float(np.finfo(np.float16).eps))
+    assert np.isfinite(summary["T_heave"])
+
+
+def test_four_decimal_horizontal_line_with_mixed_dtypes(line_stiffness):
+    frame = pd.DataFrame([line(np.float32(1.0001), 0.0, 1.0001, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["summary"]["K_xx_total"] == pytest.approx(100)
+    for term in ("yy", "zz", "xy", "xz", "yz"):
+        assert result["summary"][f"K_{term}_total"] == 0.0
+
+
+def test_measured_zero_vertical_flags_rounded_component_above_tension(line_stiffness):
+    frame = pd.DataFrame([line(1.0001, 0.0, 1.0, end_Gz_force=0.0, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "Fz"] == 0.0
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
 
 
 @pytest.mark.parametrize(("fx", "fy"), [(1.0001, 0.0), (0.0, -1.0001)])
@@ -403,3 +427,27 @@ def test_nonpositive_line_length_has_no_axial_stiffness(line_stiffness, length):
     row["line_length"] = length
     detail = line_stiffness(pd.DataFrame([row]))["stiffness_df"]
     assert pd.isna(detail.at[0, "k_axial"])
+
+
+@pytest.mark.parametrize(
+    ("fx", "tension"),
+    [
+        (np.float32(2000.0008), 2000.0008),  # review of d4465942 (Claude)
+        (np.float32(2050.0004), 2050.0004),  # review of d4465942 (Codex)
+        (2000.0003, np.float32(2000.0003)),  # float32 tension, review (Claude)
+    ],
+)
+def test_float32_storage_does_not_exceed_rounded_tension(line_stiffness, fx, tension):
+    # Float32 storage error above half a unit at four decimals must not be
+    # read as |Fx| > T for one four-decimal measurement.
+    frame = pd.DataFrame([line(fx, 0.0, tension, force_rounding_decimals=4)])
+    summary = line_stiffness(frame)["summary"]
+    assert summary["K_xx_total"] == pytest.approx(100)
+    for term in ("yy", "zz", "xy", "xz", "yz"):
+        assert summary[f"K_{term}_total"] == 0.0
+
+
+def test_one_unit_excess_still_flagged_at_large_tension(line_stiffness):
+    frame = pd.DataFrame([line(2000.0009, 0.0, 2000.0008, force_rounding_decimals=4)])
+    summary = line_stiffness(frame)["summary"]
+    assert pd.isna(summary["K_xx_total"])
