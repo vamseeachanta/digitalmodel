@@ -20,7 +20,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 # ---------------------------------------------------------------------------
@@ -47,6 +47,14 @@ def _validate_n_modes(n_modes: int) -> None:
         raise ValueError("n_modes must be a positive integer")
 
 
+def _finite_argument(name: str, value: float, *, positive: bool = False) -> None:
+    """Reject nonnumeric, non-finite and out-of-domain scalar arguments."""
+    if (isinstance(value, bool) or not isinstance(value, (int, float))
+            or not math.isfinite(value) or value < 0 or (positive and value == 0)):
+        domain = "positive" if positive else "nonnegative"
+        raise ValueError(f"{name} must be finite and {domain}")
+
+
 # ---------------------------------------------------------------------------
 # Strouhal number
 # ---------------------------------------------------------------------------
@@ -62,9 +70,10 @@ def strouhal_number(reynolds: float) -> float:
     Returns:
         Strouhal number.
     """
+    _finite_argument("reynolds", reynolds)
     if reynolds < 300:
-        return 0.21
-    elif reynolds < 3e5:
+        raise ValueError("reynolds below 300 is outside this Strouhal approximation")
+    if reynolds < 3e5:
         return 0.20
     elif reynolds < 3.5e6:
         return 0.20  # Subcritical to critical — broadband
@@ -86,6 +95,8 @@ class VIVScreeningInput(BaseModel):
 
     Reference: DNV-RP-C205 Section 9.1.
     """
+    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True)
+
     outer_diameter: float = Field(0.273, gt=0.0, description="Hydrodynamic diameter (m)")
     current_speed: float = Field(0.8, ge=0.0, description="Current speed (m/s)")
     kinematic_viscosity: float = Field(1.19e-6, gt=0.0,
@@ -98,18 +109,24 @@ class VIVScreeningInput(BaseModel):
         description="Reduced velocity range for cross-flow lock-in",
     )
 
-    @field_validator("lock_in_vr_range")
+    @field_validator("lock_in_vr_range", mode="before")
     @classmethod
     def _validate_lock_in_vr_range(
         cls, value: Tuple[float, float]
     ) -> Tuple[float, float]:
         """Require finite interval bounds with zero <= lower < upper."""
-        lower, upper = value
+        message = "lock_in_vr_range must have finite nonnegative strictly increasing bounds"
+        if not isinstance(value, (tuple, list)) or len(value) != 2:
+            raise ValueError(message)
+        try:
+            lower, upper = (float(bound) for bound in value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(message) from exc
         if not (math.isfinite(lower) and math.isfinite(upper) and 0 <= lower < upper):
             raise ValueError(
-                "lock_in_vr_range must have finite nonnegative strictly increasing bounds"
+                message
             )
-        return value
+        return lower, upper
 
     @property
     def reynolds_number(self) -> float:
@@ -117,14 +134,40 @@ class VIVScreeningInput(BaseModel):
         return self.current_speed * self.outer_diameter / self.kinematic_viscosity
 
     @property
-    def st(self) -> float:
-        """Strouhal number."""
+    def st(self) -> Optional[float]:
+        """Automatic coefficient, or None outside its applicability."""
+        if self.reynolds_number < 300:
+            return None
         return strouhal_number(self.reynolds_number)
 
     @property
-    def vortex_shedding_frequency(self) -> float:
-        """Vortex shedding frequency (Hz): f_vs = St * V / D."""
+    def vortex_shedding_frequency(self) -> Optional[float]:
+        """Frequency in Hz, or None outside automatic Strouhal applicability."""
+        if self.current_speed == 0:
+            return 0.0
+        if self.reynolds_number < 300:
+            return None
         return self.st * self.current_speed / self.outer_diameter
+
+    @property
+    def shedding_details(self) -> Dict:
+        """Report unavailable coefficients without obstructing Vr screening."""
+        frequency = self.vortex_shedding_frequency
+        if self.current_speed == 0 or frequency is None:
+            return {
+                "strouhal_number": None,
+                "vortex_shedding_freq_Hz": frequency,
+                "strouhal_qualified": False,
+                "strouhal_reason": (
+                    "zero current: no vortex shedding; Strouhal lookup not required"
+                    if self.current_speed == 0 else
+                    "reynolds below 300 is outside this Strouhal approximation"
+                ),
+            }
+        return {
+            "strouhal_number": round(self.st, 3),
+            "vortex_shedding_freq_Hz": round(frequency, 4),
+        }
 
     @property
     def stability_parameter(self) -> float:
@@ -135,7 +178,7 @@ class VIVScreeningInput(BaseModel):
         """
         return 2.0 * self.mass_ratio * self.damping_ratio
 
-    def check_reduced_velocity(self, natural_freq: float) -> Dict[str, float]:
+    def check_reduced_velocity(self, natural_freq: float) -> Dict:
         """Check if reduced velocity falls in lock-in range.
 
         Vr = V / (fn * D)
@@ -148,24 +191,27 @@ class VIVScreeningInput(BaseModel):
         Returns:
             Dict with reduced velocity and lock-in assessment.
         """
-        if natural_freq <= 0:
-            vr = float("inf")
-        else:
-            vr = self.current_speed / (natural_freq * self.outer_diameter)
+        _finite_argument("natural_freq", natural_freq, positive=True)
+        vr = self.current_speed / (natural_freq * self.outer_diameter)
+        _finite_argument("reduced_velocity", vr)
 
-        cf_lock_in = self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
+        cf_lock_in = self.current_speed > 0 and self.lock_in_vr_range[0] <= vr <= self.lock_in_vr_range[1]
         il_lock_in = 1.0 <= vr <= 3.5
 
-        return {
+        shedding = self.shedding_details
+        result = {
             "reduced_velocity": round(vr, 3),
-            "vortex_shedding_freq_Hz": round(self.vortex_shedding_frequency, 4),
+            "vortex_shedding_freq_Hz": shedding["vortex_shedding_freq_Hz"],
             "natural_freq_Hz": round(natural_freq, 4),
             "reynolds_number": round(self.reynolds_number, 0),
-            "strouhal_number": round(self.st, 3),
+            "strouhal_number": shedding["strouhal_number"],
             "cross_flow_lock_in": cf_lock_in,
             "in_line_lock_in": il_lock_in,
             "stability_parameter_Ks": round(self.stability_parameter, 3),
         }
+        if "strouhal_qualified" in shedding:
+            result.update({key: shedding[key] for key in ("strouhal_qualified", "strouhal_reason")})
+        return result
 
 
 # ---------------------------------------------------------------------------
@@ -177,6 +223,8 @@ class BeamProperties(BaseModel):
 
     Reference: DNV-RP-F105 Section 4.
     """
+    model_config = ConfigDict(allow_inf_nan=False, validate_assignment=True)
+
     length: float = Field(100.0, gt=0.0, description="Span/riser length (m)")
     outer_diameter: float = Field(0.273, gt=0.0, description="Outer diameter (m)")
     inner_diameter: float = Field(0.203, ge=0.0, description="Inner diameter (m)")
@@ -184,6 +232,51 @@ class BeamProperties(BaseModel):
     mass_per_length: float = Field(120.0, gt=0.0, description="Mass per unit length incl. added mass (kg/m)")
     effective_tension: float = Field(0.0, description="Effective tension (N). Positive = tensile.")
     boundary: BoundaryCondition = BoundaryCondition.PINNED_PINNED
+
+    @model_validator(mode="after")
+    def _validate_section(self):
+        if self.inner_diameter >= self.outer_diameter:
+            raise ValueError("inner_diameter must be less than outer_diameter")
+        return self
+
+    @property
+    def is_unstable(self) -> bool:
+        """Pinned Euler boundary, Pcr=pi^2*EI/L^2, including equality."""
+        return (self.boundary == BoundaryCondition.PINNED_PINNED
+                and self.effective_tension <= -math.pi**2 * self.bending_stiffness / self.length**2)
+
+    def _modal_root(self, mode: int) -> float:
+        """Solve uniform Euler-Bernoulli boundary determinants, without tables.
+
+        f=beta^2*sqrt(EI/m)/(2*pi*L^2). Clamped/free determinants are
+        cos(beta)*cosh(beta)=+1 (fixed-fixed) or -1 (fixed-free).
+        Fixed-pinned gives sin(beta)-cos(beta)*tanh(beta)=0.
+        Divide by cosh(beta) and evaluate sech via exp to avoid overflow.
+        """
+        if self.boundary == BoundaryCondition.PINNED_PINNED:
+            return mode * math.pi
+        if self.boundary == BoundaryCondition.FIXED_FREE:
+            lower, upper = (mode - 1) * math.pi, mode * math.pi
+        elif self.boundary == BoundaryCondition.FIXED_FIXED:
+            lower, upper = mode * math.pi, (mode + 1) * math.pi
+        else:
+            lower, upper = mode * math.pi, (mode + .5) * math.pi
+
+        def determinant(beta):
+            if self.boundary == BoundaryCondition.FIXED_PINNED:
+                return math.sin(beta) - math.cos(beta) * math.tanh(beta)
+            decay = math.exp(-beta)
+            sech = 2 * decay / (1 + decay * decay)
+            return math.cos(beta) + (sech if self.boundary == BoundaryCondition.FIXED_FREE else -sech)
+
+        sign = determinant(lower)
+        for _ in range(60):
+            mid = (lower + upper) / 2
+            if determinant(mid) * sign > 0:
+                lower = mid
+            else:
+                upper = mid
+        return (lower + upper) / 2
 
     @property
     def moment_of_inertia(self) -> float:
@@ -196,9 +289,9 @@ class BeamProperties(BaseModel):
         return self.youngs_modulus * self.moment_of_inertia
 
     def boundary_constants(self) -> Tuple[float, float]:
-        """Return (C_n, C_tension) for the n-th mode.
+        """Return legacy first-mode constants for compatibility.
 
-        C_n: coefficient for beam natural frequency without tension.
+        Natural frequencies use characteristic roots instead of this table.
         Reference: Blevins (1990) Table 7-2.
         """
         constants = {
@@ -212,13 +305,10 @@ class BeamProperties(BaseModel):
     def natural_frequency(self, mode: int = 1) -> float:
         """Estimate natural frequency for mode n (Hz).
 
-        For a tensioned beam:
-        f_n = (n^2 * C1 / (2*pi*L^2)) * sqrt(EI/m) * sqrt(1 + T*L^2/(n^2*pi^2*EI))
-
-        Simplified (DNV-RP-F105 Eq. 4.3):
-        f_n = (C1 / (2*pi)) * sqrt(EI / (m * L^4)) * sqrt(1 + C2 * S_eff)
-
-        where S_eff = T * L^2 / (pi^2 * EI) is the effective tension parameter.
+        Zero load: f_n=beta_n^2*sqrt(EI/m)/(2*pi*L^2).
+        Pinned axial load: omega_n^2=(EI*k_n^4+T*k_n^2)/m,
+        k_n=n*pi/L. Non-pinned axial corrections are not established.
+        At or beyond pinned Euler compression the straight beam is unstable.
 
         Args:
             mode: Mode number (1, 2, 3, ...).
@@ -228,21 +318,27 @@ class BeamProperties(BaseModel):
 
         Reference: DNV-RP-F105 Section 4.3.
         """
+        if isinstance(mode, bool) or not isinstance(mode, int) or mode < 1:
+            raise ValueError("mode must be a positive integer")
+        if self.boundary != BoundaryCondition.PINNED_PINNED and self.effective_tension != 0:
+            raise ValueError("effective_tension must be zero for non-pinned boundary conditions")
+        if self.is_unstable:
+            raise ValueError("effective_tension reaches or exceeds Euler compression")
         EI = self.bending_stiffness
         m = self.mass_per_length
         L = self.length
         T = self.effective_tension
 
-        C1, C_t = self.boundary_constants()
-
-        # Beam frequency (no tension)
-        f_beam = (mode**2 * C1) / (2.0 * math.pi * L**2) * math.sqrt(EI / m)
+        beta = self._modal_root(mode)
+        f_beam = beta**2 / (2.0 * math.pi * L**2) * math.sqrt(EI / m)
 
         # Tension correction
-        S_eff = T * L**2 / (mode**2 * math.pi**2 * EI) if EI > 0 else 0
-        tension_factor = math.sqrt(max(0, 1.0 + C_t * S_eff))
+        S_eff = T * L**2 / (mode**2 * math.pi**2 * EI)
+        tension_factor = math.sqrt(1.0 + S_eff)
 
-        return f_beam * tension_factor
+        frequency = f_beam * tension_factor
+        _finite_argument("natural_frequency", frequency, positive=True)
+        return frequency
 
     def natural_frequencies(self, n_modes: int = 5) -> List[Dict[str, float]]:
         """Calculate natural frequencies for the first n modes.
@@ -274,6 +370,7 @@ class VIVScreeningResult(BaseModel):
     critical_mode: Optional[int] = Field(None, description="Mode number at risk of lock-in")
     critical_vr: Optional[float] = Field(None, description="Reduced velocity of critical mode")
     details: List[Dict] = Field(default_factory=list, description="Per-mode check details")
+    disposition: str = Field("screened", description="screened or unstable")
 
 
 def viv_screening(
@@ -299,21 +396,29 @@ def viv_screening(
     Reference: DNV-RP-C205 Section 9, DNV-RP-F105 Section 5.
     """
     _validate_n_modes(n_modes)
+    if beam.is_unstable:
+        return VIVScreeningResult(screening_pass=False, modes_checked=0, disposition="unstable")
     details = []
     critical_mode = None
     critical_vr = None
     overall_pass = True
+    largest_response = -1.0
 
     for mode_n in range(1, n_modes + 1):
         fn = beam.natural_frequency(mode_n)
         check = viv_input.check_reduced_velocity(fn)
         check["mode"] = mode_n
+        check["a_d_ratio"] = estimate_response_amplitude(
+            viv_input.current_speed / (fn * viv_input.outer_diameter),
+            viv_input.outer_diameter, viv_input.stability_parameter,
+        )
 
         if check["cross_flow_lock_in"] or check["in_line_lock_in"]:
             overall_pass = False
-            if critical_mode is None:
+            if check["a_d_ratio"] > largest_response:
                 critical_mode = mode_n
                 critical_vr = check["reduced_velocity"]
+                largest_response = check["a_d_ratio"]
 
         details.append(check)
 
@@ -349,6 +454,9 @@ def estimate_response_amplitude(
 
     Reference: DNV-RP-C205 Figure 9-3.
     """
+    _finite_argument("reduced_velocity", reduced_velocity)
+    _finite_argument("outer_diameter", outer_diameter, positive=True)
+    _finite_argument("stability_parameter", stability_parameter)
     # Check if in lock-in range (cross-flow: 4-8)
     lower, upper = CF_RESPONSE_VR_RANGE
     if reduced_velocity < lower or reduced_velocity > upper:
