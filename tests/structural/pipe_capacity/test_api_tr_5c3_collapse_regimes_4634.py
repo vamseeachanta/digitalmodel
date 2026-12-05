@@ -89,6 +89,18 @@ def test_invalid_inputs_are_refused(d_over_t, fymn):
         collapse_pressure(d_over_t, fymn)
 
 
+@pytest.mark.parametrize("fymn", [39_999.0, 180_001.0, 552.0])
+def test_yield_strength_outside_the_tabulated_grades_is_refused(fymn):
+    # 552 is an 80 ksi grade entered in MPa by mistake.
+    with pytest.raises(ValueError, match=r"40,000 to 180,000 psi"):
+        collapse_pressure(24.0, fymn)
+
+
+@pytest.mark.parametrize("fymn", [40_000.0, 180_000.0])
+def test_yield_strength_range_ends_are_accepted(fymn):
+    assert collapse_pressure(24.0, fymn).pressure > 0
+
+
 def _cfg(od, wt, smys=80e3):
     flag = "Outer_Pipe"
     material = {} if smys is None else {"Material": {"SMYS": smys}}
@@ -107,6 +119,13 @@ def test_all_three_copies_agree(copy, name, d_over_t, regime, expected):
     api = COPIES[copy](_cfg(od, 0.875), "Outer_Pipe", 0)
     assert api.get_collapse_pressure(t=od / d_over_t) == pytest.approx(expected, rel=1e-6, abs=0)
     assert api.collapse_regime == regime
+
+
+@pytest.mark.parametrize("copy", sorted(COPIES))
+def test_copies_refuse_a_yield_strength_in_mpa(copy):
+    api = COPIES[copy](_cfg(21.0, 0.875, smys=552.0), "Outer_Pipe", 0)
+    with pytest.raises(ValueError, match="psi"):
+        api.get_collapse_pressure()
 
 
 @pytest.mark.parametrize("copy", sorted(COPIES))

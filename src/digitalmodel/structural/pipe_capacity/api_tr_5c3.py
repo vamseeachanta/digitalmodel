@@ -7,7 +7,10 @@ Tables 5 to 8. The factor polynomials are the unrounded US customary forms of
 Annex E, Equations (E.21) to (E.23) and (E.26), with Gc = Fc Bc/Ac, so the
 four regimes meet at their boundaries. Clause 8.1 states the equations are
 valid in US customary units only: D/t is dimensionless and the specified
-minimum yield strength and the result are in psi.
+minimum yield strength and the result are in psi. The polynomials are
+tabulated in Tables 5 to 8 for grades from H40 to 180 ksi, so a yield
+strength outside 40,000 to 180,000 psi is refused rather than extrapolated;
+the same check catches a strength entered in MPa.
 
 The pipe-capacity classes name the 2018 second edition. That edition is not
 held, so its clause numbers are not confirmed here; the numbers above are
@@ -17,6 +20,10 @@ from the 2007/2008 text.
 import math
 from numbers import Real
 from typing import NamedTuple
+
+
+FYMN_MIN_PSI = 40_000.0
+FYMN_MAX_PSI = 180_000.0
 
 
 class CollapseFactors(NamedTuple):
@@ -44,6 +51,11 @@ def _positive_finite(name, value):
 def collapse_factors(fymn):
     """Return Ac, Bc, Cc, Fc, Gc and the three D/t limits for ``fymn`` in psi."""
     y = _positive_finite("specified minimum yield strength (psi)", fymn)
+    if not FYMN_MIN_PSI <= y <= FYMN_MAX_PSI:
+        raise ValueError(
+            "specified minimum yield strength must be 40,000 to 180,000 psi "
+            f"(the grades of Tables 5 to 8, US customary units per clause 8.1), got {fymn!r}"
+        )
     a = 2.8762 + 0.10679e-5 * y + 0.21301e-10 * y**2 - 0.53132e-16 * y**3  # (E.21)
     b = 0.026233 + 0.50609e-6 * y  # (E.22)
     c = -465.93 + 0.030867 * y - 0.10483e-7 * y**2 + 0.36989e-13 * y**3  # (E.23)
