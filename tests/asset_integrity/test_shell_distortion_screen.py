@@ -191,7 +191,9 @@ def test_derived_ratio_overflow(context, citation_root):
 def test_citation_wrong_edition_fails_closed(context, citation_root):
     """The opened 2016 Table 8.4 cannot resolve against another edition."""
     page = citation_root / "wikis/engineering-standards/wiki/standards/api-std-579.md"
-    page.write_text(page.read_text().replace('"2016"', '"2021"'))
+    page.write_text(
+        page.read_text(encoding="utf-8").replace('"2016"', '"2021"'), encoding="utf-8"
+    )
     with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
         assess_angular_misalignment(
             angle_degrees=1.0, context=context, citation_root=citation_root,

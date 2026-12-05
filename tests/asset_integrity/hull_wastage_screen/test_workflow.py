@@ -35,9 +35,9 @@ def test_example_workflow(tmp_path):
     assert result["elements"][0]["renewal_mm"] == 8.
     assert result["elements"][0]["status"] == "MONITOR"
     assert result["status"] == "NOT_EVALUATED"
-    saved = json.loads((tmp_path / "hull-wastage.json").read_text())
+    saved = json.loads((tmp_path / "hull-wastage.json").read_text(encoding="utf-8"))
     assert saved == result
-    report = (tmp_path / "hull-wastage.html").read_text()
+    report = (tmp_path / "hull-wastage.html").read_text(encoding="utf-8")
     assert "Hull-structure wastage analysis" in report
     assert "Revision history" in report
     assert "NOT_EVALUATED" in report
@@ -49,7 +49,7 @@ def test_report_escapes_inputs(tmp_path):
     cfg["hull_wastage_screen"]["elements"][0]["id"] = "<script>bad()</script>"
     cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
     router(cfg)
-    report = (tmp_path / "hull-wastage.html").read_text()
+    report = (tmp_path / "hull-wastage.html").read_text(encoding="utf-8")
     assert "<script>bad()" not in report
     assert "&lt;script&gt;" in report
 
@@ -68,13 +68,13 @@ def test_unsupported_plate_capacity_is_retained_as_unevaluated(
     data["buckling"].update(sigma_x_mpa=compression, tau_mpa=shear)
     data["output_dir"] = str(tmp_path)
     result = router({"hull_wastage_screen": data})["hull_wastage_screen"]["result"]
-    saved = json.loads((tmp_path / "hull-wastage.json").read_text())
+    saved = json.loads((tmp_path / "hull-wastage.json").read_text(encoding="utf-8"))
     assert saved == result
     plate = saved["checks"]["buckling"]
     assert plate["status"] == "NOT_EVALUATED"
     assert "utilization" not in plate
     assert "capacity_retained_fraction" not in plate
-    report = (tmp_path / "hull-wastage.html").read_text()
+    report = (tmp_path / "hull-wastage.html").read_text(encoding="utf-8")
     assert plate["reason"] in report
     assert "utilization:" not in report
     assert "capacity_retained_fraction:" not in report
@@ -164,7 +164,7 @@ def test_near_boundary_report_retains_governing_precision(tmp_path):
     global_result = result["checks"]["global"]
     assert global_result["modulus_ratios"]["sm_deck_m3"] < .9
     assert global_result["status"] == "RENEW"
-    report = (tmp_path / "hull-wastage.html").read_text()
+    report = (tmp_path / "hull-wastage.html").read_text(encoding="utf-8")
     for text in ("sm_deck_m3: 0.896", "modulus_fraction: 0.900",
                  "remaining_thickness_mm: 10.750", "na_area_m2: 0.01075",
                  "sm_deck_m3: 0.02150", "&lt;b&gt;synthetic&lt;/b&gt;"):
@@ -228,6 +228,6 @@ def test_complete_engine_loads_base_config(
     assert screen["status"] == "NOT_EVALUATED"
     assert screen["elements"][0]["renewal_mm"] == 8.
     assert screen["elements"][0]["status"] == "MONITOR"
-    assert json.loads((output / "hull-wastage.json").read_text()) == screen
-    assert "Hull-structure wastage analysis" in (output / "hull-wastage.html").read_text()
+    assert json.loads((output / "hull-wastage.json").read_text(encoding="utf-8")) == screen
+    assert "Hull-structure wastage analysis" in (output / "hull-wastage.html").read_text(encoding="utf-8")
     assert not (caller_dir / "results").exists()
