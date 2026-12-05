@@ -80,7 +80,13 @@ inputs:
     connected_current_allowances:
       - count: 9
         current_A_each: 2
-        source: *id001
+        source:
+          url: https://www.hillpublisher.com/UpFile/202308/20230803150221.pdf
+          title:
+            Dezhu Xu, Study on Implementation and Optimization of Cathodic Protection for
+            Offshore Oil Platform Jacket, Engineering Advances, 2023, pp. 241–245, DOI 10.26855/ea.2023.06.017
+          locator: p. 242, Table 2, oil well casing (9 wells), 2 A/well
+          read_on: "2026-12-05"
         phase_basis:
           The unsplit well allowance is applied at every design phase; this is the
           report interpretation.

@@ -1803,13 +1803,20 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
         if not all_published:
             rows.append(["Zone densities", f"[{number}], design current density"])
         rows.append(["Coating", COATING_IN_PUBLISHED_DENSITY if all_published else f"[{number}], coating breakdown"])
-        numbers: dict[tuple[str, str, str], int] = {}
-        for record, (item, _) in zip(_input_source_records(results), _input_source_usage(results)):
-            key = (record["title"], record["url"], record["read_on"])
-            if key not in numbers:
-                numbers[key] = number + 1 + len(numbers)
-                blocks.append(TextBlock(markdown=f"[{numbers[key]}] {record['title']}. {record['url']}. Read {record['read_on']}."))
-            rows.append([item, f"[{numbers[key]}], {record['locator']}"])
+        # One reference per document (title and URL); every read date is listed.
+        records = _input_source_records(results)
+        numbers: dict[tuple[str, str], int] = {}
+        read_on: dict[tuple[str, str], list[str]] = {}
+        for record in records:
+            key = (record["title"], record["url"])
+            numbers.setdefault(key, number + 1 + len(numbers))
+            if record["read_on"] not in read_on.setdefault(key, []):
+                read_on[key].append(record["read_on"])
+        for (title, url), k in numbers.items():
+            dates = ", ".join(sorted(read_on[(title, url)]))
+            blocks.append(TextBlock(markdown=f"[{k}] {title}. {url}. Read {dates}."))
+        for record, (item, _) in zip(records, _input_source_usage(results)):
+            rows.append([item, f"[{numbers[(record['title'], record['url'])]}], {record['locator']}"])
     blocks.append(TableBlock(title="Where each cited table was used", columns=["Item", "Reference and locator"], rows=rows))
     return Section(key="references", title="References", blocks=blocks)
 

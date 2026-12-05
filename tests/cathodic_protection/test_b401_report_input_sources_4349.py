@@ -97,3 +97,37 @@ def test_report_geometry_layout_cites_published_sources():
     (references,) = [s for s in _references.spec.sections if s.key == "references"]
     text = " ".join(b.markdown for b in references.blocks if isinstance(b, TextBlock))
     assert "[2] " in text and "https://www.hillpublisher.com/" in text
+
+
+# Allowance locator, read from the cited paper (Xu 2023, Engineering Advances
+# 3(3), p. 242): Table 2 lists "Oil well casing (9 wells) ... 2A/well".
+ALLOWANCE_LOCATOR = "p. 242, Table 2, oil well casing (9 wells), 2 A/well"
+
+
+def test_fixture_allowance_has_its_own_locator():
+    cfg = yaml.safe_load(JACKET.read_text())
+    structure = cfg["inputs"]["structure"]
+    (allowance,) = structure["connected_current_allowances"]
+    assert (allowance["count"], allowance["current_A_each"]) == (9, 2)
+    assert allowance["source"]["locator"] == ALLOWANCE_LOCATOR
+    assert allowance["source"]["url"] == structure["zones"][0]["density_source"]["url"]
+
+
+def test_reports_cite_the_allowance_locator():
+    _, rows = _references()
+    (generic,) = [v for k, v in rows.items() if k.startswith("Connected allowances")]
+    assert ALLOWANCE_LOCATOR + " (" in generic
+    _, rows = _references(keep_geometry=True)
+    (layout,) = [v for k, v in rows.items() if k.startswith("Connected allowances")]
+    assert layout == f"[2], {ALLOWANCE_LOCATOR}"
+
+
+def test_one_reference_per_document_with_every_read_date():
+    from digitalmodel.reporting import TextBlock
+
+    _references(keep_geometry=True)
+    (references,) = [s for s in _references.spec.sections if s.key == "references"]
+    entries = [b.markdown for b in references.blocks if isinstance(b, TextBlock)]
+    papers = [e for e in entries if "hillpublisher.com" in e]
+    assert len(papers) == 1 and papers[0].startswith("[2] ")
+    assert papers[0].endswith("Read 2026-10-13, 2026-12-05.")
