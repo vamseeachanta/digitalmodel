@@ -33454,11 +33454,6 @@ rejected_candidates:
   line: 64
   reason: *a0957e52299
   families: *ad83741651f
-- path: *a950d56ef45
-  symbol: test_anode_spacing_clamp_to_minimum
-  line: 79
-  reason: *a0957e52299
-  families: *ad83741651f
 - path: &a8a2ff6da1d tests/cathodic_protection/test_pipeline_cp_design.py
   symbol:
   reason: *a0957e52299
