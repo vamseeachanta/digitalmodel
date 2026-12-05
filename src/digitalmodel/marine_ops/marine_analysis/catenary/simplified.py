@@ -352,8 +352,11 @@ def solve_catenary_dict(data: dict) -> dict:
     """
     solver = SimplifiedCatenarySolver()
     angle_from_vertical_deg = data.get("angle_from_vertical_deg")
+    legacy_angle_deg = data.get("q")
     if angle_from_vertical_deg is None:
-        angle_from_vertical_deg = data.get("q")
+        angle_from_vertical_deg = legacy_angle_deg
+    elif legacy_angle_deg is not None and legacy_angle_deg != angle_from_vertical_deg:
+        raise ValueError("q and angle_from_vertical_deg must agree")
 
     # Determine which method to use.
     if data.get("F") is not None:
@@ -383,6 +386,7 @@ def solve_catenary_dict(data: dict) -> dict:
             vertical_distance=data["d"]
         )
         data.update({
+            "angle_from_vertical_deg": angle_from_vertical_deg,
             "S": result.arc_length,
             "X": result.horizontal_distance,
             "BendRadius": result.bend_radius
@@ -395,6 +399,28 @@ def solve_catenary_dict(data: dict) -> dict:
         )
 
 
+# Stored geometry may be rounded when printed; 1e-4 absorbs 5 significant figures.
+_LEGACY_GEOMETRY_REL_TOL = 1e-4
+
+
+def _geometry_matches_angle(
+    solver: SimplifiedCatenarySolver, data: dict, angle_from_vertical_deg: float
+) -> bool:
+    """Return True if stored d, X, S and BendRadius fit the angle from vertical."""
+    try:
+        geometry = solver.solve_from_angle(angle_from_vertical_deg, data["d"])
+    except ValueError:
+        return False
+    return all(
+        math.isclose(expected, data[key], rel_tol=_LEGACY_GEOMETRY_REL_TOL)
+        for expected, key in (
+            (geometry.horizontal_distance, "X"),
+            (geometry.arc_length, "S"),
+            (geometry.bend_radius, "BendRadius"),
+        )
+    )
+
+
 def calculate_forces_dict(data: dict) -> dict:
     """Dictionary wrapper for force calculation.
 
@@ -403,11 +429,16 @@ def calculate_forces_dict(data: dict) -> dict:
               - 'weightPerUnitLength': Weight per unit length [N/m]
               - 'S': Arc length [m]
               - 'angle_from_vertical_deg': Fairlead angle in a geometry result
-              - Legacy 'q' is from horizontal unless the stored angle-geometry
-                result matches the span and arc length for 'q' from vertical.
+              - Legacy 'q' is from horizontal, unless 'd', 'X' and 'BendRadius'
+                are also present. Then the stored geometry decides the datum:
+                it must match 'q' from vertical or 'q' from horizontal within
+                a relative tolerance of 1e-4 (printed rounding).
 
     Returns:
         Updated dictionary with Fv, F, Fh added
+
+    Raises:
+        ValueError: If stored geometry matches neither datum for legacy 'q'
 
     Example:
         >>> data = {'weightPerUnitLength': 50.0, 'S': 100.0, 'q': 30.0}
@@ -418,17 +449,15 @@ def calculate_forces_dict(data: dict) -> dict:
     solver = SimplifiedCatenarySolver()
 
     angle_from_vertical_deg = data.get("angle_from_vertical_deg")
-    if angle_from_vertical_deg is None and all(
-        data.get(key) is not None for key in ("d", "X", "BendRadius")
-    ):
-        try:
-            geometry = solver.solve_from_angle(data["q"], data["d"])
-            if (math.isclose(geometry.horizontal_distance, data["X"], rel_tol=1e-7)
-                    and math.isclose(geometry.arc_length, data["S"], rel_tol=1e-7)):
-                angle_from_vertical_deg = data["q"]
-        except (TypeError, ValueError):
-            # Unusable geometry leaves the standalone force convention in effect.
-            pass
+    if (angle_from_vertical_deg is None and data.get("q") is not None
+            and all(data.get(key) is not None for key in ("d", "X", "BendRadius"))):
+        if _geometry_matches_angle(solver, data, data["q"]):
+            angle_from_vertical_deg = data["q"]
+        elif not _geometry_matches_angle(solver, data, 90.0 - data["q"]):
+            raise ValueError(
+                "stored d, X, S and BendRadius match neither q from vertical "
+                "nor q from horizontal; set angle_from_vertical_deg explicitly"
+            )
     if angle_from_vertical_deg is not None:
         angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
     else:
