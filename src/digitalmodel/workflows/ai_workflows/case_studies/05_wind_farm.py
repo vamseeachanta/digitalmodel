@@ -13,7 +13,7 @@ Created: 2025-01-09
 import time
 import math
 from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass
@@ -91,6 +91,7 @@ class AIWindFarmDesigner:
         
         design_result = {
             'layout': turbine_layout,
+            'design_params': design_params,
             'electrical': electrical_system,
             'wake_analysis': wake_analysis,
             'installation': installation_plan,
@@ -227,7 +228,47 @@ class AIWindFarmDesigner:
         }
     
     def _perform_wake_analysis(self, turbines: List[WindTurbine], params: Dict) -> Dict:
-        """Comprehensive wake effect analysis using Jensen wake model"""
+        """Evaluate a demonstration upstream-neighbour-count heuristic.
+
+        Each upstream neighbour adds five percentage points of turbine loss,
+        capped at 15%. The existing source-bearing cone and distance cutoff
+        apply to the primary direction only. This is not a Jensen wake model.
+        The case assumes identical 5 MW turbines and a gross capacity factor
+        of 0.45; the result is not a qualified wake prediction.
+        """
+        if not turbines:
+            raise ValueError("turbines must contain at least one turbine")
+        try:
+            dimensions = params['site_dimensions']
+            length, width = dimensions['length'], dimensions['width']
+            wind_direction = params['wind_conditions']['primary_direction']
+        except (KeyError, TypeError) as exc:
+            raise ValueError("params must define site_dimensions.length, site_dimensions.width and primary_direction") from exc
+        for dimension in ('length', 'width'):
+            value = dimensions[dimension]
+            try:
+                valid = math.isfinite(value) and value > 0
+            except (TypeError, OverflowError):
+                valid = False
+            if not valid:
+                raise ValueError(f"site_dimensions.{dimension} must be finite and positive")
+        site_area_km2 = length * width / 1e6
+        if not math.isfinite(site_area_km2) or site_area_km2 <= 0:
+            raise ValueError("site_dimensions must produce a finite positive area")
+        try:
+            valid_direction = math.isfinite(wind_direction)
+        except (TypeError, OverflowError):
+            valid_direction = False
+        if not valid_direction:
+            raise ValueError("primary_direction must be finite")
+        for turbine in turbines:
+            for coordinate in ('x', 'y'):
+                try:
+                    valid_coordinate = math.isfinite(getattr(turbine, coordinate))
+                except (TypeError, OverflowError):
+                    valid_coordinate = False
+                if not valid_coordinate:
+                    raise ValueError(f"turbines.{coordinate} must be finite")
         
         # Simplified wake analysis for demonstration
         hours_per_year = 8760
@@ -238,7 +279,7 @@ class AIWindFarmDesigner:
         for turbine in turbines:
             # Check for upstream turbines in primary wind direction
             upstream_turbines = self._find_upstream_turbines(
-                turbine, turbines, params['wind_conditions']['primary_direction']
+                turbine, turbines, wind_direction
             )
             
             if upstream_turbines:
@@ -248,15 +289,17 @@ class AIWindFarmDesigner:
         
         average_wake_loss = wake_losses / len(turbines)
         net_aep = total_gross_aep * (1 - average_wake_loss)
+        power_density = (net_aep / hours_per_year) / site_area_km2
+        if not math.isfinite(power_density):
+            raise ValueError("site_dimensions produce non-finite power_density")
         
         return {
+            'wake_model': 'upstream_neighbour_count_heuristic',
             'gross_aep_gwh': total_gross_aep / 1000,
             'wake_loss_percent': average_wake_loss * 100,
             'net_aep_gwh': net_aep / 1000,
             'capacity_factor_net': 0.45 * (1 - average_wake_loss),
-            'power_density': (net_aep / hours_per_year) / (
-                params['site_dimensions']['length'] * params['site_dimensions']['width'] / 1e6
-            )  # Mean net MW/km²
+            'power_density': power_density  # Mean net MW/km²
         }
     
     def _find_upstream_turbines(self, target_turbine: WindTurbine, all_turbines: List[WindTurbine], wind_direction: float) -> List[WindTurbine]:
@@ -326,24 +369,70 @@ class AIWindFarmDesigner:
     
     def optimize_layout(self, optimization_target: str) -> Dict:
         """
-        AI-driven layout optimization
+        Evaluate one x-spacing candidate under the demonstration wake heuristic.
+
+        Results describe the returned candidate; design history is preserved.
+        Relative reduction is reported as zero with a zero_baseline disposition
+        when the baseline has no wake loss. Signed loss and energy changes still
+        identify a worsening candidate. Cost results are demonstration values.
         
         Example: "Reduce wake losses by 20% while maintaining installation accessibility"
         """
+        if not isinstance(optimization_target, str) or not optimization_target.strip():
+            raise ValueError("optimization_target must be a non-empty string")
         print(f"\n🎯 Optimizing layout: {optimization_target}")
         
         self.optimization_iterations += 1
         time.sleep(2)
         
-        # Simulate optimization process
         if "wake" in optimization_target.lower():
+            if not self.design_history:
+                raise ValueError("design_history must contain a design before wake optimization")
+            design = self.design_history[-1]
+            if 'design_params' not in design:
+                raise ValueError("design_params are required to recalculate both layouts")
+            params = design['design_params']
+            layout = design['layout']
+            baseline = self._perform_wake_analysis(layout, params)
+
+            # Evaluate the proposed 8D x spacing relative to the existing 7D
+            # layout without mutating the stored design or claiming optimality.
+            candidate = [replace(turbine, x=turbine.x * 8 / 7) for turbine in layout]
+            candidate_disposition = 'evaluated'
+            if any(
+                not (0 <= turbine.x < params['site_dimensions']['length']
+                     and 0 <= turbine.y < params['site_dimensions']['width'])
+                for turbine in candidate
+            ):
+                candidate = [replace(turbine) for turbine in layout]
+                candidate_disposition = 'outside_site_baseline_retained'
+            optimized = self._perform_wake_analysis(candidate, params)
+            baseline_loss = baseline['wake_loss_percent']
+            new_loss = optimized['wake_loss_percent']
+            reduction = baseline_loss - new_loss
+            relative_reduction = reduction / baseline_loss * 100 if baseline_loss else 0.0
+            status = ('improved' if reduction > 0 else
+                      'worsened' if reduction < 0 else 'no_improvement')
+            moved = sum(a.x != b.x or a.y != b.y for a, b in zip(layout, candidate))
             optimization_results = {
-                'turbine_repositioning': '15 turbines relocated',
-                'spacing_adjustments': 'Increased downstream spacing to 8D',
-                'wake_loss_reduction': '22%',
-                'new_wake_loss_percent': 6.8,
-                'aep_increase_gwh': 45,
-                'layout_efficiency': 'Improved by 18%'
+                'wake_model': baseline['wake_model'],
+                'layout': candidate,
+                'baseline_analysis': baseline,
+                'optimized_analysis': optimized,
+                'candidate_disposition': candidate_disposition,
+                'optimization_status': status,
+                'turbine_repositioning': f'{moved} turbines relocated',
+                'spacing_adjustments': 'Evaluated x spacing scaled by 8/7; retained baseline if outside site',
+                'baseline_wake_loss_percent': baseline_loss,
+                'wake_loss_reduction': f'{relative_reduction:g}%',
+                'reduction_basis': 'relative_to_baseline' if baseline_loss else 'zero_baseline',
+                'wake_loss_change_percentage_points': new_loss - baseline_loss,
+                'new_wake_loss_percent': new_loss,
+                'aep_increase_gwh': optimized['net_aep_gwh'] - baseline['net_aep_gwh'],
+                'layout_efficiency': (
+                    f"{(optimized['capacity_factor_net'] - baseline['capacity_factor_net']) * 100:g}"
+                    ' percentage points change in net capacity factor'
+                )
             }
         elif "cost" in optimization_target.lower():
             optimization_results = {
@@ -446,6 +535,7 @@ def demonstrate_ai_native_wind_farm_design():
     # Show wake analysis results
     print("\n📊 WAKE ANALYSIS RESULTS:")
     wake = design_result['wake_analysis']
+    print(f"   Demonstration Wake Heuristic: {wake['wake_model']}")
     print(f"   Gross AEP: {wake['gross_aep_gwh']:.0f} GWh/year")
     print(f"   Wake Losses: {wake['wake_loss_percent']:.1f}%")
     print(f"   Net AEP: {wake['net_aep_gwh']:.0f} GWh/year")
@@ -466,7 +556,8 @@ def demonstrate_ai_native_wind_farm_design():
     print(f"   Turbines Repositioned: {optimization['turbine_repositioning']}")
     print(f"   Wake Loss Reduction: {optimization['wake_loss_reduction']}")
     print(f"   AEP Increase: {optimization['aep_increase_gwh']} GWh/year")
-    print(f"   Layout Efficiency Improvement: {optimization['layout_efficiency']}")
+    print(f"   Candidate Status: {optimization['optimization_status']}")
+    print(f"   Net Capacity Factor Change: {optimization['layout_efficiency']}")
     
     # Generate documentation
     docs = designer.generate_documentation()
@@ -502,7 +593,7 @@ def demonstrate_ai_native_wind_farm_design():
     
     print("\n🎯 KEY ACHIEVEMENTS:")
     print("   • Optimal 100-turbine layout with minimal wake interactions")
-    print("   • 22% wake loss reduction through AI optimization")
+    print(f"   • {optimization['wake_loss_reduction']} wake loss reduction under the demonstration heuristic")
     print("   • Integrated electrical system design with minimal losses")
     print("   • Comprehensive installation plan with weather windows")
     print("   • 45% capacity factor achieved with 500MW total capacity")
