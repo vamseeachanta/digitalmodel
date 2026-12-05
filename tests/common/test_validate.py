@@ -163,7 +163,7 @@ def test_numpy_magnitudes_convert_in_float64(value, unit, expected):
 
 # Pint's unit parser drops a comment and some trailing tokens, so "m# / s"
 # parses as metre alone. The whole declared unit must parse (#4394 P2).
-@pytest.mark.parametrize("unit", ["m# / s", "m # / s", "m / s # x", "m / s,", "m\\ s", "m 's'"])
+@pytest.mark.parametrize("unit", ["m# / s", "m # / s", "m / s # x", "m\\ s", "m 's'", "m×s", "m ÷ s"])
 def test_unit_must_parse_whole(unit):
     with pytest.raises(ValueError, match="boundary"):
         quantity("boundary", 1, unit)
@@ -175,3 +175,26 @@ def test_unit_must_parse_whole(unit):
 ])
 def test_whole_unit_expressions_still_convert(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# Non-ASCII forms Pint's preprocessor maps (#4394 P3). Python 3.11 tokenizes
+# "°", "·" and "⁻" as ERRORTOKEN and 3.12 does not; the check tokenizes after
+# Pint's own string_preprocessor, so the result is the same on both.
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(300, "K"), "°C", 26.85), (Q_(2, "kN*m"), "N·m", 2000.0),
+    (Q_(1, "1/cm"), "m⁻¹", 100.0), (Q_(1, "cm**2"), "m²", 1e-4),
+    (Q_(1, "m/s"), "m / s,", 1.0),  # Pint deletes commas before parsing
+])
+def test_pint_preprocessed_forms_are_accepted_on_every_version(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "m/s"), "km/h", 3.6), (Q_(1, "N*m"), "kN*m", 1e-3),
+    (Q_(1, "1/m**2"), "1/cm**2", 1e-4), (Q_(1, "cm**2"), "m^2", 1e-4),
+    (Q_(1, "kHz"), "Hz", 1000.0), (Q_(0.5, "dimensionless"), "percent", 50.0),
+    (Q_(300, "K"), "degC", 26.85),
+])
+def test_common_units_are_accepted_as_targets(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+    assert quantity("boundary", 2, unit) == 2.0  # a bare scalar already has the target unit
