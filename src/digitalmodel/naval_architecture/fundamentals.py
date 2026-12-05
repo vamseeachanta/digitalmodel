@@ -163,3 +163,51 @@ def engineering_strain(original_length_ft: float, elongation_ft: float) -> float
     if original_length_ft <= 0:
         raise ValueError("original_length_ft must be strictly positive")
     return float(elongation_ft / original_length_ft)
+
+
+def _validate_stress_input(value: float, name: str) -> None:
+    """Validate one input for the circular normal-stress helper only."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        raise TypeError(f"{name} must be a real scalar, not a boolean")
+    if not math.isfinite(value):
+        raise ValueError(f"{name} must be finite")
+
+
+def circular_normal_stress(axial_force_lb: float, diameter_in: float) -> float:
+    """Return normal stress in psi, axial force over the original circular area.
+
+    sigma = F / A with A = pi * d**2 / 4, for a solid circular section. Force is
+    a finite real scalar in pounds, positive in tension and negative in
+    compression; zero force returns zero. Diameter is a finite, strictly
+    positive real scalar in inches. The quotient is evaluated as
+    ((F / d) / d) / (pi / 4) so that a small finite diameter cannot underflow
+    to a zero area. Validation applies only to this helper; the older helpers
+    retain their permissive behavior.
+
+    Source: USNA EN400, Principles of Ship Performance, Summer 2020,
+    section 5.2.1, printed p. 5-3 (PDF p. 194), Example 5.1.
+    https://www.usna.edu/NAOE/_files/documents/Courses/EN400/EN400_Course_Notes,_Summer_2020.pdf
+    The source prints a rounded intermediate area (0.785 in^2) that this
+    function does not use. The result qualifies force over original area only:
+    it is not a yield check, a material acceptance criterion or an allowable.
+
+    Args:
+        axial_force_lb: Signed axial force in pounds.
+        diameter_in: Strictly positive section diameter in inches.
+
+    Returns:
+        Signed normal stress in psi.
+
+    Raises:
+        TypeError: Either input is a boolean or is not a real scalar.
+        ValueError: Either input is nonfinite, the diameter is nonpositive,
+            or the stress is not representable as a finite float.
+    """
+    _validate_stress_input(axial_force_lb, "axial_force_lb")
+    _validate_stress_input(diameter_in, "diameter_in")
+    if diameter_in <= 0:
+        raise ValueError("diameter_in must be strictly positive")
+    stress = float(((axial_force_lb / diameter_in) / diameter_in) / (math.pi / 4))
+    if not math.isfinite(stress):
+        raise ValueError("normal stress is not finite for these inputs")
+    return stress
