@@ -187,6 +187,27 @@ class TestFieldJoints:
         with pytest.raises(ValueError, match="field_joint_length_m"):
             _a3_input(field_joint_count=100)
 
+    @pytest.mark.parametrize("count", [10, 11])
+    def test_joints_must_leave_some_linepipe(self, count):
+        with pytest.raises(ValueError, match="total field-joint length"):
+            _a3_input(length_m=100.0, field_joint_count=count, field_joint_length_m=10.0)
+
+    def test_decimal_joint_lengths_fill_pipeline(self):
+        with pytest.raises(ValueError, match="total field-joint length"):
+            _a3_input(length_m=29.0, field_joint_count=100, field_joint_length_m=0.29)
+
+    def test_decimal_joint_lengths_leave_linepipe(self):
+        inp = _a3_input(
+            length_m=math.nextafter(29.0, math.inf), field_joint_count=100, field_joint_length_m=0.29
+        )
+        assert design_bracelet_cp(inp, edition=EDITION).linepipe_area_m2 > 0.0
+
+    def test_design_rechecks_joint_length_after_mutation(self):
+        inp = _a3_input(length_m=100.0, field_joint_count=9, field_joint_length_m=10.0)
+        inp.field_joint_count = 10
+        with pytest.raises(ValueError, match="total field-joint length"):
+            design_bracelet_cp(inp, edition=EDITION)
+
     def test_fraction_and_count_exclusive(self):
         with pytest.raises(ValueError, match="not both"):
             _a3_input(field_joint_area_fraction=0.02, field_joint_count=10, field_joint_length_m=0.3)

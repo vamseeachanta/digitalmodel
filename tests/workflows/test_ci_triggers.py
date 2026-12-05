@@ -788,7 +788,7 @@ def test_light_jobs_run_on_hosted_runners_under_the_same_names(filename: str, jo
 PR_HOSTED_RUNS_ON = (
     "${{ (github.event_name != 'pull_request' || "
     "(github.event.pull_request.head.repo.full_name == github.repository && "
-    "vars.DM_PR_RUNNER == 'self-hosted')) && "
+    "vars.DM_PR_RUNNER != 'hosted')) && "
     "fromJSON('[\"self-hosted\",\"Linux\"]') || 'ubuntu-latest' }}"
 )
 
@@ -799,18 +799,25 @@ PR_HOSTED_RUNS_ON = (
     ("repo-structure.yml", "repo-structure"),
     ("parametric-atlas-drift.yml", "atlas-drift"),
 ))
-def test_pull_request_test_jobs_run_hosted_and_pushes_stay_self_hosted(filename: str, job_id: str) -> None:
-    """Pull requests queued for hours behind our runners; pushes keep our own runners.
+def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: str, job_id: str) -> None:
+    """Hosted runners are capped at about 20 concurrent jobs; our runners sat idle.
 
-    Forks keep the hosted runner, and DM_PR_RUNNER=self-hosted routes
-    same-repository pull requests back to our runners.
+    Pushes and same-repository pull requests use our runners. Forks keep the hosted
+    runner, and DM_PR_RUNNER=hosted routes same-repository pull requests back to it.
     """
     assert load_workflow(filename)["jobs"][job_id]["runs-on"] == PR_HOSTED_RUNS_ON
 
 
-def test_domain_shards_keep_their_matrix_runner() -> None:
+def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
+    """Shards use our runners; forks, capabilities (root Chromium install) and workflows (hosted execution) keep matrix.runner."""
     job = load_workflow("quality-gates-by-domain.yml")["jobs"]["domain-tests"]
-    assert job["runs-on"] == "${{ matrix.runner }}"
+    assert job["runs-on"] == (
+        "${{ ((github.event_name != 'pull_request' || "
+        "(github.event.pull_request.head.repo.full_name == github.repository && "
+        "vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('[\"capabilities\",\"workflows\"]'), matrix.domain)) && "
+        "fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && "
+        "'[\"self-hosted\",\"Linux\",\"X64\"]' || '[\"self-hosted\",\"Linux\"]') || matrix.runner }}"
+    )
 
 
 @pytest.mark.parametrize("filename,job_id", (

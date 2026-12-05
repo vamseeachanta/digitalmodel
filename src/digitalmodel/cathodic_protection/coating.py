@@ -436,8 +436,10 @@ def coating_life_estimate(
     constants = _constants_for(cat, depth_m, edition, f103_edition)
     a, b = constants.a, constants.b
 
-    if b <= 0 or a >= threshold_factor:
-        # Coating never degrades or already exceeds threshold
+    if a >= threshold_factor:
+        time_to_threshold = 0.0
+        estimated_life = 0.0
+    elif b <= 0:
         time_to_threshold = None
         estimated_life = COATING_DESIGN_LIFE.get(cat, 0.0)
     else:

@@ -1,0 +1,117 @@
+case_id: takacs_2003_ch3_well
+method: [approximate_mills, API RP 11L, lufkin_air_balanced, lufkin_mark_ii, elastic_plunger_stroke]
+sources: [4]
+units_system: oilfield
+inputs:
+  pump_depth_ft: 5000              # stated
+  fluid_level_ft: 4800             # stated (dynamic liquid level)
+  plunger_diameter_in: 1.5         # stated
+  stroke_in: 120                   # stated
+  spm: 10                          # stated
+  fluid_sg: 0.95                   # stated
+  rod_taper:                       # fractions stated; lengths derived as fraction x 5000 ft
+    - {diameter_in: 0.750, fraction: 0.423, length_ft: 2115}
+    - {diameter_in: 0.625, fraction: 0.404, length_ft: 2020}
+    - {diameter_in: 0.500, fraction: 0.173, length_ft: 865}
+  rod_grade: null
+  tubing_od_in: 2.875              # stated
+  tubing_anchored: false           # stated
+  unit_geometry: conventional      # stated (3-7 re-runs for air balanced and Mark II)
+  wellhead_pressure_psi: null
+  damping: null
+  table_factors:
+    Wr_lb_per_ft: 1.275            # stated (Example 3-1)
+    Er_in_per_lb_ft: 1.231e-6      # derived: 6.155e-3 / 5000
+    Fc: 1.17                       # stated, read "from an RP 11L chart not reproduced here"
+    Et_in_per_lb_ft: 0.221e-6      # RP 11L Table 4.2 value for 2-7/8 in [1]
+expected:
+  example_3_1_approximate:         # stated
+    Wr_lb: 6375
+    acceleration_factor: 0.17      # 120 x 10^2 / 70500
+    Fo_lb: 3487                    # recompute 0.340 x 0.95 x 2.25 x 4800 = 3488 (1 lb rounding)
+    PPRL_lb: 10946
+    MPRL_lb: 4513                  # CONFLICT: recompute gives 4515 to 4516
+  example_3_2_torque_approx:
+    PT_in_lb: 192990               # stated; (PPRL - MPRL) x S / 4
+  example_3_2_elastic_stroke:      # stated (duplicate example number in book)
+    rod_stretch_in: 21.4
+    tubing_stretch_in: 3.9
+    overtravel_in: 5.8
+    Sp_in: 100.5
+  example_3_5_rp11l:               # stated
+    No_spm: 49
+    No_prime_spm: 57.3
+    Wrf_lb: 5600
+    inv_kr_in_per_lb: 6.155e-3
+    kr_lb_per_in: 162.5
+    N_over_No: 0.2
+    N_over_No_prime: 0.17
+    Fo_over_Skr: 0.18
+    Wrf_over_Skr: 0.29
+    Sp_over_S: 0.86
+    F1_over_Skr: 0.32
+    F2_over_Skr: 0.11
+    F3_over_Skr: 0.20
+    two_T_over_S2kr: 0.245
+    Ta_percent_per_0p1: 4
+    Sp_in: 99.3
+    PD_bpd: 259.2                  # constant 0.116; 0.1166 gives 260.5
+    PPRL_lb: 11840
+    MPRL_lb: 3455
+    PT_in_lb: 285503
+    PRHP_hp: 11.8
+    CBE_lb: 7784
+  example_3_7_air_balanced:        # stated
+    PPRL_lb: 11427
+    MPRL_lb: 3042
+    CBE_lb: 7669
+    PT_in_lb: 274083
+  example_3_7_mark_ii:             # stated
+    PPRL_lb: 11152
+    MPRL_lb: 2767
+    CBE_lb: 7598
+    PT_in_lb: 211529
+tolerances:
+  tier_a_rel: 0.001                # 3-5 and 3-7 outputs re-compute exactly (derived checks)
+  tier_a_abs_MPRL_3_1_lb: 5        # covers the 2 to 3 lb source rounding
+  tier_b_chart_factor_abs: 0.02
+  tier_b_rel:                      # derived with Skr = 19496 lb
+    Sp_in: 0.024
+    PPRL_lb: 0.033
+    MPRL_lb: 0.113
+    PT_in_lb: 0.082
+    PRHP_hp: 0.100
+    CBE_lb: 0.001
+known_conflicts:
+  - Example 3-1 MPRL 4513 vs recomputed 4515 to 4516
+  - two examples share the number 3-2
+  - PD constant 0.116 (Takacs) vs 0.1166 (RP 11L form)
+  - Ta expressed as percent per 0.1 of Wrf/Skr, not as a multiplier
+  - Fc 1.17 is a chart reading; a tool computing Fc for this taper may differ
+
+tolerance_basis:
+  Skr_lb: 19496                    # derived; Skr cited in the tier_b_rel comment above
+
+citations:
+  - source: 4
+    author: Takacs, G.
+    title: Sucker-Rod Pumping Manual
+    publisher: PennWell
+    edition_year: 2003
+    url: link withheld
+    identifier: Chapter 3, Example 3-5 (RP 11L); companion Examples 3-1, 3-2 and 3-7
+    note: Consulted via an unofficial online copy; obtain from the publisher.
+reference_status:
+  inputs: unconfirmed              # chapter and examples identified; page and table unspecified
+  inputs.rod_taper: unconfirmed
+  inputs.table_factors: unconfirmed  # Wr from Example 3-1; Fc chart not reproduced
+  inputs.table_factors.Et_in_per_lb_ft: RP 11L Table 4.2
+  expected.example_3_1_approximate: unconfirmed
+  expected.example_3_2_torque_approx: unconfirmed
+  expected.example_3_2_elastic_stroke: unconfirmed
+  expected.example_3_5_rp11l: unconfirmed
+  expected.example_3_7_air_balanced: unconfirmed
+  expected.example_3_7_mark_ii: unconfirmed
+  tolerances: unconfirmed
+  tolerance_basis: unconfirmed
+  known_conflicts: unconfirmed

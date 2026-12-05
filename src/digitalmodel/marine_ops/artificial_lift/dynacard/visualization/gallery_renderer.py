@@ -119,7 +119,7 @@ def generate_gallery(output_path: Path, seed: int = 42) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     gallery = GalleryRenderer(seed=seed)
     svg_content = gallery.render()
-    output_path.write_text(svg_content)
+    output_path.write_text(svg_content, encoding="utf-8")
     return output_path
 
 
