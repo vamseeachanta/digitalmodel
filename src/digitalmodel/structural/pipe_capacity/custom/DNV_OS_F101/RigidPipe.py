@@ -392,66 +392,40 @@ class DNVOSF101Pipe(RigidPipe):
             ) / self.collapsePressure
 
         if pipeCondition == "Cold":
+            # DNV-OS-F101 (Oct 2013) eq. 5.4 with no temperature de-rating:
+            # fy = SMYS x alpha_U (Table 5-4, materialStrengthFactors).
             yieldStrength = (
                 self.Parameters.materialProperties.specifiedMinimumYieldStrength
+                * self.Parameters.materialStrengthFactors.Normally
             )
         else:
             yieldStrength = self.minimumYieldStrength
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
 
-        Msd1 = (
-            self.Parameters.load.values["bendingMoment"]["functional"]
-            * self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["bendingMoment"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["bendingMoment"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["bendingMoment"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
-        Ssd1 = (
-            self.Parameters.load.values["effectiveTension"]["functional"]
-            * self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["effectiveTension"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["effectiveTension"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["effectiveTension"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
+        def designLoad(name, factorSet, functionalFactor):
+            loads = self.Parameters.load.values[name]
+            return (
+                loads["functional"] * functionalFactor * gammac
+                + loads["environmental"] * factorSet["environmental"]
+                + loads["interference"] * factorSet["interference"] * gammac
+                + loads["accidental"] * factorSet["accidental"] * gammac
+            )
 
-        Msd2 = (
-            self.Parameters.load.values["bendingMoment"]["functional"]
-            / self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["bendingMoment"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["bendingMoment"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["bendingMoment"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
-        Ssd2 = (
-            self.Parameters.load.values["effectiveTension"]["functional"]
-            / self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["effectiveTension"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["effectiveTension"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["effectiveTension"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
+        # DNV-OS-F101 (Oct 2013) Table 4-4: ULS combination b (local check,
+        # "ULS_Local") shall always be checked; combination a (system check,
+        # "ULS") is checked with it. Each also with gamma_F inverted for a
+        # favourable functional load (footnote 1).
+        limitStates = ["ULS", "ULS_Local"] if limitState == "ULS" else [limitState]
+        combinations = []
+        for state in limitStates:
+            factorSet = self.Parameters.loadEffectFactors.values[state]
+            for functionalFactor in (factorSet["functional"], 1 / factorSet["functional"]):
+                combinations.append(
+                    (
+                        designLoad("bendingMoment", factorSet, functionalFactor),
+                        designLoad("effectiveTension", factorSet, functionalFactor),
+                    )
+                )
 
         # Fully yielded thin-walled section: Sp = fy pi (D-t) t and
         # Mp = fy (D-t)^2 t. The latter is the first moment of the yielded
@@ -500,7 +474,6 @@ class DNVOSF101Pipe(RigidPipe):
 
         # Each load combination is checked with its own moment and tension;
         # the governing combination is the one with the larger interaction.
-        combinations = [(Msd1, Ssd1), (Msd2, Ssd2)]
         ratios = [interaction(Msd, Ssd) for Msd, Ssd in combinations]
         governing = max(range(len(combinations)), key=ratios.__getitem__)
         self.Msd, self.Ssd = combinations[governing]

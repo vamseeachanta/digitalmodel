@@ -22,6 +22,9 @@ OD = 12.0  # in
 WALL = 0.5  # in
 KIP_TO_KN = 4.4482216152605
 KIP_IN_TO_KNM = KIP_TO_KN * 0.0254
+# Characteristic yield strength for cold pipe, DNV-OS-F101 (Oct 2013) eq. 5.4:
+# (SMYS - fy,temp) x aU = (65 - 0) x 0.96 (Table 5-4) = 62.4 ksi.
+FY = 65 * 0.96
 
 
 def make_pipe(**load_pressure):
@@ -111,7 +114,7 @@ def test_plastic_moment_matches_fully_yielded_annulus(diameter, wall):
     pipe.pressureContainmentResistance(wall)
     pipe.localBucklingCombinedLoadingLoadControlled(wall, "Seamless", "operation")
 
-    fy = pipe.Parameters.materialProperties.specifiedMinimumYieldStrength
+    fy = FY
     inner = diameter - 2 * wall
     annulus = fy * (diameter**3 - inner**3) / 6
     # The thin-wall form fy (D-t)^2 t differs from the annulus integral by exactly
@@ -149,12 +152,13 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
     load_controlled(pipe)
 
     factors = pipe.Parameters.loadEffectFactors.values["ULS"]
+    local = pipe.Parameters.loadEffectFactors.values["ULS_Local"]
     gamma_c = pipe.Parameters.conditionLoadEffectFactors.values["Other"]
 
-    def combination(loads, functional_factor):
+    def combination(loads, functional_factor, factor_set=factors):
         return (
             loads["functional"] * functional_factor * gamma_c
-            + loads["environmental"] * factors["environmental"]
+            + loads["environmental"] * factor_set["environmental"]
         )
 
     first = (combination(moment, factors["functional"]), combination(tension, factors["functional"]))
@@ -168,9 +172,9 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
 
     # Cold 12-in pipe, high safety class, ULS and zero differential pressure.
     beta = (60 - OD / WALL) / 90
-    alpha_c = 1 - beta + beta * 73.92 / 65
-    mp = 65 * (OD - WALL)**2 * WALL * KIP_IN_TO_KNM
-    sp = 65 * math.pi * (OD - WALL) * WALL * KIP_TO_KN
+    alpha_c = 1 - beta + beta * 73.92 / FY
+    mp = FY * (OD - WALL)**2 * WALL * KIP_IN_TO_KNM
+    sp = FY * math.pi * (OD - WALL) * WALL * KIP_TO_KN
 
     def interaction(pair):
         m, s = pair
@@ -178,7 +182,12 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
                 + (1.15 * 1.26 * s / (alpha_c * sp))**2)**2
 
     assert interaction(first) != pytest.approx(interaction(second))
-    expected = first if interaction(first) > interaction(second) else second
+    # Table 4-4 combination b (local check) is checked alongside a.
+    candidates = [first, second] + [
+        (combination(moment, f, local), combination(tension, f, local))
+        for f in (local["functional"], 1 / local["functional"])
+    ]
+    expected = max(candidates, key=interaction)
     assert (pipe.Msd, pipe.Ssd) == pytest.approx(expected)
     assert pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(
         1 - interaction(expected)
@@ -189,9 +198,9 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
 @pytest.mark.parametrize("metric_loads", [True, False])
 def test_load_interaction_at_zero_pressure(moment_ratio, tension_ratio, metric_loads):
     pipe = make_pipe(internal=0, external=0)
-    alpha_c = 0.6 + 0.4 * 73.92 / 65
-    moment = moment_ratio * alpha_c * 65 * 11.5**2 * WALL
-    tension = tension_ratio * alpha_c * 65 * math.pi * 11.5 * WALL
+    alpha_c = 0.6 + 0.4 * 73.92 / FY
+    moment = moment_ratio * alpha_c * FY * 11.5**2 * WALL
+    tension = tension_ratio * alpha_c * FY * math.pi * 11.5 * WALL
     if metric_loads:
         moment *= KIP_IN_TO_KNM
         tension *= KIP_TO_KN
@@ -245,7 +254,7 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
     pb = 2 * WALL / (OD - WALL) * 65 * 2 / math.sqrt(3)
     # Existing low-pressure alpha_p branch with beta=0.4. These are
     # configuration regressions, independent of the two review benchmarks.
-    alpha_c = 0.6 + 0.4 * 73.92 / 65
+    alpha_c = 0.6 + 0.4 * 73.92 / FY
     assert load_controlled(pipe) == pytest.approx(1 - (0.6 * pressure / (alpha_c * pb))**2)
     pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
     ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
@@ -363,3 +372,43 @@ def test_external_overpressure_branch_rejects_unusable_coefficients(name, value)
 
     with pytest.raises(ValueError, match=name):
         pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+
+
+# Follow-up P1s from the #4335 reviews -------------------------------------------
+# DNV-OS-F101 (Oct 2013). Hand calculation for the cold 12 in x 0.5 in pipe,
+# zero pressure difference, zero axial force, high class, ULS:
+# fy = (SMYS - fy,temp) aU = (65 - 0) x 0.96 = 62.4 ksi (eq. 5.4, Table 5-4);
+# fu = 73.92 ksi; beta = (60 - 24) / 90 = 0.4;
+# alpha_c = 0.6 + 0.4 x 73.92 / 62.4 = 1.073846;
+# Mp = 62.4 x 11.5^2 x 0.5 = 4126.2 kip-in = 466.198 kN.m;
+# interaction = (gamma_m gamma_SC |Msd| / (alpha_c Mp))^2, gamma_m gamma_SC = 1.449.
+
+
+def test_cold_bending_uses_characteristic_yield_strength():
+    # Msd = 1.2 x 349 / 1.2 = 349 kN.m (combination a governs; b gives 319.9).
+    # (1.449 x 349 / (1.073846 x 466.198))^2 = 1.020382: fails. At SMYS 65 ksi
+    # the same load gave 0.974 and passed.
+    pipe = make_pipe(internal=0, external=0)
+    set_loads(pipe, moment={"functional": 349 / 1.2}, tension={})
+    assert 1 - load_controlled(pipe) == pytest.approx(1.020382, rel=1e-6)
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is False
+
+
+def test_local_check_combination_b_is_always_checked():
+    # Environmental moment 300 kN.m alone. Table 4-4 combination a (gamma_E 0.7)
+    # gives Msd = 210 kN.m and 0.369446; combination b (gamma_E 1.3, "shall
+    # always be checked") gives 390 kN.m and
+    # (1.449 x 390 / (1.073846 x 466.198))^2 = 1.274210, which governs.
+    pipe = make_pipe(internal=0, external=0)
+    set_loads(pipe, moment={"environmental": 300.0}, tension={})
+    assert 1 - load_controlled(pipe) == pytest.approx(1.274210, rel=1e-6)
+    assert pipe.Msd == pytest.approx(390.0)
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is False
+
+
+def test_combination_factors_come_from_the_f101_table():
+    factors = make_pipe().Parameters.loadEffectFactors.values
+    assert factors["ULS"]["functional"] == 1.2 and factors["ULS"]["environmental"] == 0.7
+    assert factors["ULS_Local"]["functional"] == 1.1
+    assert factors["ULS_Local"]["environmental"] == 1.3
+    assert make_pipe().Parameters.materialStrengthFactors.Normally == 0.96
