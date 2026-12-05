@@ -67,6 +67,23 @@ def operating_draft(draft: Optional[float], vessel: Dict[str, Any],
     return default
 
 
+# A hull has Cb <= 1, so a displacement written under the old /1000 convention
+# implies Cb <= 0.001; 0.01 rejects every such value with a factor-10 margin.
+MIN_IMPLIED_CB = 0.01
+
+
+def _check_displacement_in_tonnes(volume: float, length: float, beam: float,
+                                  draft: float, displacement: float) -> None:
+    """Raise ValueError when a displacement implies Cb below MIN_IMPLIED_CB."""
+    cb = volume / (length * beam * draft)
+    if cb < MIN_IMPLIED_CB:
+        raise ValueError(
+            f"displacement {displacement} must be a mass in tonnes: it implies "
+            f"Cb {cb:.6f} at L {length} m, B {beam} m, T {draft} m, below {MIN_IMPLIED_CB} "
+            "(a value under the old /1000 convention implies Cb <= 0.001)"
+        )
+
+
 def longitudinal_gm(length: float, beam: float, volume: float, kb: float, kg: float) -> float:
     """GML = KB + BML - KG, with BML = (B L^3 / 12) / volume.
 
@@ -396,6 +413,13 @@ class VesselClient:
                 - heave: Heave period
                 - roll_period_is_fallback: True when GM <= 0 and roll is the
                   12.0 s placeholder (a RuntimeWarning is also issued)
+                - pitch_period_is_fallback: True when GML <= 0 and pitch is the
+                  NaN placeholder (a RuntimeWarning is also issued)
+
+        Raises:
+            ValueError: when GML must be derived and hydrostatics['displacement'] is
+                implausibly small for tonnes (implied Cb below 0.01; see
+                _check_displacement_in_tonnes)
 
         Example:
             periods = client.calculate_natural_periods(vessel, hydro)
@@ -424,13 +448,23 @@ class VesselClient:
         # no added inertia). GML is derived when caller-supplied hydrostatics omit it.
         gml = hydrostatics.get('gml_longitudinal_metacentric_height')
         if gml is None:
-            gml = longitudinal_gm(vessel['length'], vessel['beam'],
-                                  hydrostatics['displacement'] / 1.025,
+            volume = hydrostatics['displacement'] / 1.025
+            _check_displacement_in_tonnes(volume, vessel['length'], vessel['beam'], draft,
+                                          hydrostatics['displacement'])
+            gml = longitudinal_gm(vessel['length'], vessel['beam'], volume,
                                   hydrostatics['kb_center_buoyancy'],
                                   hydrostatics['kg_center_gravity'])
-        if not gml > 0:
-            raise ValueError(f"GML {gml} m is not positive; no pitch period can be computed")
-        t_pitch = 2 * np.pi * kyy / np.sqrt(9.81 * gml)
+        # GML <= 0 has no longitudinal restoring moment and no pitch period; NaN is
+        # returned as the placeholder, flagged in the result and warned (as roll).
+        pitch_fallback = not gml > 0
+        if pitch_fallback:
+            warnings.warn(
+                f"GML {gml:.4f} m is not positive; pitch period set to the NaN placeholder",
+                RuntimeWarning, stacklevel=2,
+            )
+            t_pitch = float('nan')
+        else:
+            t_pitch = 2 * np.pi * kyy / np.sqrt(9.81 * gml)
 
         # Heave: T = 2π * sqrt(draft / (g * 0.5))
         t_heave = 2 * np.pi * np.sqrt(draft / (9.81 * 0.5))
@@ -440,6 +474,7 @@ class VesselClient:
             'pitch': t_pitch,
             'heave': t_heave,
             'roll_period_is_fallback': roll_fallback,
+            'pitch_period_is_fallback': pitch_fallback,
         }
 
     def to_orcaflex_vessel(self, vessel: Dict[str, Any],
