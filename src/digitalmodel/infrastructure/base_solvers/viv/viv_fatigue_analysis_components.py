@@ -1,6 +1,5 @@
 import os
 import re
-import statistics
 import logging
 import pandas as pd
 import numpy as np
@@ -10,8 +9,10 @@ from assetutilities.common.data import ReadData
 from assetutilities.common.data import SaveData
 from assetutilities.common.visualizations import Visualization
 
+from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import Shear7HistogramMixin
 
-class VIVFatigueAnalysisComponents:
+
+class VIVFatigueAnalysisComponents(Shear7HistogramMixin):
     def __init__(self, cfg):
         self.cfg = cfg
         self.get_model_state_information()
@@ -511,215 +512,6 @@ class VIVFatigueAnalysisComponents:
             + self.combined_fatigue["total_wave_fatigue_damage"]
         )
 
-    def get_viv_histograms(self):
-        self.viv_histogram_df_array = []
-        for file_index in range(0, len(self.viv_plt_df_array)):
-            histogram_file = self.get_yearly_histogram_object_from_viv_run(file_index)
-            self.viv_histogram_df_array.append(histogram_file)
-
-    def get_viv_cummulative_histograms(self):
-        self.probability_array = []
-        self.simulation_duration_array = []
-        self.shear7_bins = list(
-            range(
-                self.cfg["histogram"]["shear7"]["range"][0],
-                self.cfg["histogram"]["shear7"]["range"][1],
-                self.cfg["histogram"]["shear7"]["bins"],
-            )
-        )
-        self.viv_cummulative_histograms = pd.DataFrame(
-            self.shear7_bins, columns=["bins"]
-        )
-        for label_index in range(0, len(self.viv_histogram_df_array[0].columns) - 1):
-            label = self.histogram_labels[label_index]
-            self.viv_cummulative_histograms[label] = pd.Series(
-                [0] * len(self.shear7_bins)
-            )
-
-        self.viv_file_label_array = []
-        for file_index in range(0, len(self.cfg["Shear7_sets"])):
-            file_label = "cp_{:02d}".format(file_index)
-            self.viv_file_label_array.append(file_label)
-            self.probability_array.append(
-                self.cfg["Shear7_sets"][file_index]["probability"]
-            )
-            for label_index in range(
-                0, len(self.viv_histogram_df_array[0].columns) - 1
-            ):
-                label = self.histogram_labels[label_index]
-                self.viv_cummulative_histograms[label] = (
-                    self.viv_cummulative_histograms[label]
-                    + self.viv_histogram_df_array[file_index][label]
-                    * self.probability_array[file_index]
-                    / 100
-                )
-
-        self.viv_file_label_array.append("cummulative_histograms")
-        self.viv_histogram_df_array.append(self.viv_cummulative_histograms.copy())
-
-        self.qa_histograms()
-        self.viv_file_label_array.append("histograms_qa")
-        self.viv_histogram_df_array.append(self.sum_df)
-
-    def qa_histograms(self):
-        from digitalmodel.infrastructure.utils.ETL_components import ETL_components
-
-        etl_components = ETL_components(cfg=None)
-        self.sum_df = etl_components.get_sum_df_from_df_array(
-            self.viv_histogram_df_array
-        )
-
-    def save_viv_histograms(self):
-        from digitalmodel.infrastructure.utils.data import SaveData
-
-        save_data = SaveData()
-        cfg_temp = {
-            "FileName": self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name"]
-            + "_viv_histograms.xlsx",
-            "SheetNames": self.viv_file_label_array,
-            "thin_border": True,
-        }
-        save_data.DataFrameArray_To_xlsx_openpyxl(self.viv_histogram_df_array, cfg_temp)
-
-    def get_yearly_histogram_object_from_viv_run(self, file_index):
-        self.shear7_bins = list(
-            range(
-                self.cfg["histogram"]["shear7"]["range"][0],
-                self.cfg["histogram"]["shear7"]["range"][1],
-                self.cfg["histogram"]["shear7"]["bins"],
-            )
-        )
-        histogram_file = pd.DataFrame(self.shear7_bins, columns=["bins"])
-        half_cycles_per_period = {}
-        self.histogram_labels = []
-        for line_item_index in range(0, len(self.riser_stack_up_properties)):
-            if self.riser_stack_up_properties.iloc[line_item_index]["stack_length"] > 0:
-                component = self.riser_stack_up_properties.iloc[line_item_index][
-                    "component"
-                ]
-                shear7_x_by_L = self.riser_stack_up_properties.iloc[line_item_index][
-                    "shear7_x_by_L_at_max_damage"
-                ]
-                RadialPos = "Outer"
-                component_average_elevation_above_mudline = statistics.mean(
-                    [
-                        self.riser_stack_up_properties.iloc[line_item_index][
-                            "component_bottom_elevation_above_mudline"
-                        ],
-                        self.riser_stack_up_properties.iloc[line_item_index][
-                            "component_top_elevation_above_mudline"
-                        ],
-                    ]
-                )
-                label = (
-                    component
-                    + ", "
-                    + RadialPos
-                    + "Dia, max_dam, @avg elev {:.1f}".format(
-                        component_average_elevation_above_mudline
-                    )
-                )
-
-                self.histogram_labels.append(label)
-                histogram_object = (
-                    self.get_histogram_object_at_shear7_x_by_L_from_viv_run(
-                        file_index, shear7_x_by_L
-                    )
-                )
-                # Each bin contains half cycles per period.
-                half_cycles_per_period[label] = np.asarray(histogram_object)
-
-        # A run with no stress range needs no response rate; zero counts stay zero.
-        if any(counts.any() for counts in half_cycles_per_period.values()):
-            cycles_per_year = self.get_viv_cycles_per_year(file_index)
-        else:
-            cycles_per_year = 0
-        for label, counts in half_cycles_per_period.items():
-            histogram_file[label] = counts * cycles_per_year
-
-        return histogram_file
-
-    def get_histogram_object_at_shear7_x_by_L_from_viv_run(
-        self, file_index, shear7_x_by_L
-    ):
-        x = shear7_x_by_L
-        if self.viv_plt_df_array[file_index].empty:
-            return [0] * len(self.shear7_bins)
-
-        xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
-        fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
-        rms_stress = np.interp(x, xp, fp) / 1000
-        # A sinusoidal period supplies two rainflow half cycles at the peak-to-peak range.
-        stress_range = 2 * np.sqrt(2) * rms_stress
-        edges = [*self.shear7_bins, self.cfg["histogram"]["shear7"]["range"][1]]
-        if len(edges) < 2:
-            raise ValueError("A stress histogram requires at least two bin edges")
-        if stress_range == 0:
-            return [0] * len(self.shear7_bins)
-        if not edges[0] <= stress_range <= edges[-1]:
-            raise ValueError(f"Stress range {stress_range} outside histogram bins")
-
-        counts, _ = np.histogram([stress_range, stress_range], bins=edges)
-        return counts.tolist()
-
-    def get_viv_cycles_per_year(self, file_index):
-        """Full cycles in a 365.25-day year for a single responding SHEAR7 mode."""
-        io = os.path.splitext(self.cfg["Shear7_sets"][file_index]["io"])[0] + ".out"
-        try:
-            with open(io) as report:
-                lines = [" ".join(line.lower().split()) for line in report]
-            lines.append("")  # A table can end at EOF or at a blank line.
-            cutoff = "the number of modes above cutoff is:"
-            counts = [line for line in lines if line.startswith(cutoff)]
-            if counts != [cutoff + " 1"]:
-                raise ValueError("a run-wide rate requires exactly one mode above cutoff")
-            i = lines.index(counts[0])
-            listed = "these modes are:"
-            if not lines[i + 1].startswith(listed):
-                raise ValueError("expected one listed responding mode")
-            # The mode number may follow on the same line or on the next line.
-            same_line = lines[i + 1][len(listed):].split()
-            if same_line:
-                mode_tokens, end = same_line, i + 2
-            else:
-                mode_tokens, end = lines[i + 2].split(), i + 3
-            if len(mode_tokens) != 1 or lines[end] != "":
-                raise ValueError("expected one listed responding mode")
-            mode = int(mode_tokens[0])
-            if mode <= 0:
-                raise ValueError(f"invalid responding mode {mode}")
-
-            # Section 14.2 can list a stress upcrossing rate for each excited mode
-            # at its maximum-damage location. The row of the single mode above
-            # cutoff gives the run-wide rate; other excited-mode rows are ignored.
-            header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
-            if lines.count(header) != 1:
-                raise ValueError("expected one upcrossing frequency table in Hz")
-            i = lines.index(header)
-            if not re.fullmatch("-+", lines[i + 1]):
-                raise ValueError("expected an upcrossing frequency table rule")
-            rows = lines[i + 2:lines.index("", i + 2)]
-            matches = []
-            for row in rows:
-                fields = row.split()
-                if len(fields) != 4:
-                    raise ValueError(f"malformed upcrossing frequency row: {row!r}")
-                if int(fields[0]) == mode:
-                    matches.append(fields[3])
-            if len(matches) != 1:
-                raise ValueError(
-                    f"expected one upcrossing row for responding mode {mode}, found {len(matches)}"
-                )
-            rate = matches[0]
-            frequency = float(rate)
-            cycles = frequency * (365.25 * 24 * 3600)
-            if not np.isfinite(cycles) or cycles <= 0:
-                raise ValueError(f"invalid annual cycle count for {frequency} Hz")
-            return cycles
-        except (OSError, IndexError, ValueError) as exc:
-            raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
-
     def get_viv_fundamental_natural_frequency(self, file_index):
         read_data = ReadData()
         io = self.cfg["Shear7_sets"][file_index]["io"][:-3] + "out"
@@ -737,50 +529,6 @@ class VIVFatigueAnalysisComponents:
         except (OSError, IndexError, KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"Could not read SHEAR7 frequency in {io}: {exc}") from exc
         return frequency
-
-    def get_wave_cummulative_histograms(self):
-        read_data = ReadData()
-        cfg_temp = {"files": {"from_xlsx": [self.cfg["histogram"]["wave"]]}}
-        self.wave_cummulative_histograms = read_data.from_xlsx(cfg_temp)
-
-    def get_combined_histograms(self):
-        wave = self.wave_cummulative_histograms
-        viv = self.viv_cummulative_histograms
-        if not np.array_equal(wave["bins"], viv["bins"]):
-            raise ValueError("Wave and VIV histogram bins differ")
-        unmatched = wave.columns.symmetric_difference(viv.columns)
-        if len(unmatched):
-            raise ValueError(f"Wave and VIV histogram components differ: {unmatched.tolist()}")
-        # The cumulative sheets contain only bin starts. Use each source's declared range.
-        try:
-            wave_upper = self.cfg["histogram"]["wave"]["range"][1]
-            viv_upper = self.cfg["histogram"]["shear7"]["range"][1]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError("Wave and VIV histogram bins require a declared upper edge") from exc
-        if wave_upper is None or viv_upper is None or wave_upper != viv_upper:
-            raise ValueError(f"Wave and VIV histogram bins have incompatible upper edges: {wave_upper}, {viv_upper}")
-        combined = wave.copy()
-        for label in wave.columns.drop("bins"):
-            combined[label] = wave[label] + viv[label].to_numpy()
-        self.combined_histograms = combined
-
-    def save_combined_histograms(self):
-        from digitalmodel.infrastructure.utils.data import SaveData
-
-        save_data = SaveData()
-        df_array = [
-            self.combined_histograms,
-            self.wave_cummulative_histograms,
-            self.viv_cummulative_histograms,
-        ]
-        cfg_temp = {
-            "FileName": self.cfg["Analysis"]["result_folder"]
-            + self.cfg["Analysis"]["file_name"]
-            + "_combined_histograms.xlsx",
-            "SheetNames": ["combined_fatigue", "wave_fatigue", "viv fatigue"],
-            "thin_border": True,
-        }
-        save_data.DataFrameArray_To_xlsx_openpyxl(df_array, cfg_temp)
 
     def get_wave_fatigue_converted_to_viv_divisions(self):
         x = self.combined_fatigue.elevation_above_mudline.tolist()
