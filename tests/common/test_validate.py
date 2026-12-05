@@ -200,3 +200,25 @@ def test_pint_preprocessed_forms_are_accepted_on_every_version(value, unit, expe
 def test_common_units_are_accepted_as_targets(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
     assert quantity("boundary", 2, unit) == 2.0  # a bare scalar already has the target unit
+
+
+# Pint's "sq", "square" and "cubic" rules have no leading word boundary and its
+# "squared" and "cubed" rules no trailing one, so a keyword that touches a
+# letter or digit on its outer side changes the unit: "ksq m" is km**2,
+# "msquare m" mm**2, "m squared2" m**22 (#4461 review P3).
+@pytest.mark.parametrize("unit", ["ksq m", "msquare m", "kcubic m", "m squared2", "m cubed3",
+                                  "2sq m", "m  squared2"])
+def test_area_volume_keyword_must_stand_alone(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "cm**2"), "sq m", 1e-4), (Q_(1, "cm**2"), "square m", 1e-4),
+    (Q_(1, "cm**3"), "cubic m", 1e-6), (Q_(1, "cm**2"), "m squared", 1e-4),
+    (Q_(1, "cm**3"), "m cubed", 1e-6), (Q_(1, "cm**2"), "m  squared", 1e-4),
+    (Q_(1, "cm**2"), "sq  m", 1e-4), (Q_(1, "cm**2"), "(sq m)", 1e-4),
+    (Q_(1, "cm**3/s"), "m cubed / s", 1e-6),
+])
+def test_standalone_area_volume_keywords_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
