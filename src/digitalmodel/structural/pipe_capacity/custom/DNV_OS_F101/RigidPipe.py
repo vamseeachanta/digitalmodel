@@ -89,31 +89,40 @@ class DNVOSF101Pipe(RigidPipe):
                     self.Parameters.loadPressure[field] = value / scale
             units["loadPressure"] = "ksi"
             self.Parameters.defaults.units = repr(units)
-            self.Parameters.pressureTestSafetyFactors.system = ast.literal_eval(
-                self.Parameters.pressureTestSafetyFactors.system
-            )
-            self.Parameters.pressureTestSafetyFactors.mill = ast.literal_eval(
-                self.Parameters.pressureTestSafetyFactors.mill
-            )
-            self.Parameters.pressureContainment.safetyClass = ast.literal_eval(
-                self.Parameters.pressureContainment.safetyClass
-            )
-            self.Parameters.materialFabrication.factors = ast.literal_eval(
-                self.Parameters.materialFabrication.factors
-            )
-            self.Parameters.other.safetyClass = ast.literal_eval(
-                self.Parameters.other.safetyClass
-            )
-            self.Parameters.loadEffectFactors.values = ast.literal_eval(
-                self.Parameters.loadEffectFactors.values
-            )
-            self.Parameters.load.values = ast.literal_eval(self.Parameters.load.values)
-            self.Parameters.conditionLoadEffectFactors.values = ast.literal_eval(
-                self.Parameters.conditionLoadEffectFactors.values
-            )
-            self.Parameters.resistanceFactors.gammae = ast.literal_eval(
-                self.Parameters.resistanceFactors.gammae
-            )
+        else:
+            self.Parameters = Parameters
+            units = getattr(getattr(Parameters, "defaults", None), "units", None)
+            guidance = "pass loadPressure in ksi or omit Parameters to load and convert the INI"
+            if isinstance(units, str):
+                try:
+                    units = ast.literal_eval(units)
+                except (SyntaxError, ValueError) as exc:
+                    raise ValueError(f"Invalid defaults.units {units!r}: {guidance}") from exc
+            unit = units.get("loadPressure") if isinstance(units, dict) else None
+            if unit != "ksi":
+                raise ValueError(f"Supplied loadPressure unit {unit!r}: {guidance}")
+
+        # ConfigurationManager returns these mappings as literals. A supplied
+        # configuration may already contain decoded mappings.
+        for section_name, field in (
+            ("pressureTestSafetyFactors", "system"),
+            ("pressureTestSafetyFactors", "mill"),
+            ("pressureContainment", "safetyClass"),
+            ("materialFabrication", "factors"),
+            ("other", "safetyClass"),
+            ("loadEffectFactors", "values"),
+            ("load", "values"),
+            ("conditionLoadEffectFactors", "values"),
+            ("resistanceFactors", "gammae"),
+        ):
+            if Parameters is None:
+                section = getattr(self.Parameters, section_name)
+                value = getattr(section, field)
+            else:
+                section = getattr(Parameters, section_name, None)
+                value = getattr(section, field, None)
+            if isinstance(value, str):
+                setattr(section, field, ast.literal_eval(value))
 
         self.thickness1 = {}
         self.thickness2 = {}
