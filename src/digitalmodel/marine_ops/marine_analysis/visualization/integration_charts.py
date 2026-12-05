@@ -515,15 +515,17 @@ class IntegrationChartGenerator:
         t = np.linspace(0, 600, 3000)  # 10 minutes, 5Hz sampling
         frequencies = np.linspace(0.1, 2.0, 50)
 
-        # Wave spectrum (JONSWAP, sigma 0.07/0.09), scaled on this grid to Hs**2/16
-        from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
-
+        # Wave spectrum (JONSWAP, sigma 0.07/0.09), scaled on this grid to Hs**2/16.
+        # Same expression as WaveSpectra.jonswap, kept local so a direct run does
+        # not need digitalmodel on the import path.
         Hs = 3.0
         Tp = 12.0
         gamma = 3.3
-        _, S_wave = WaveSpectra().jonswap(
-            hs=Hs, tp=Tp, gamma=gamma, freq_min=frequencies[0],
-            freq_max=frequencies[-1], n_points=len(frequencies))
+        omega_p = 2 * np.pi / Tp
+        sigma = np.where(frequencies <= omega_p, 0.07, 0.09)
+        shape = (frequencies**-5 * np.exp(-1.25 * (omega_p / frequencies)**4) *
+                 gamma**np.exp(-(frequencies - omega_p)**2 / (2 * sigma**2 * omega_p**2)))
+        S_wave = shape * (Hs**2 / 16.0) / _trapezoid(shape, frequencies)
         hs_recovered = 4.0 * np.sqrt(_trapezoid(S_wave, frequencies))
         if not np.isclose(hs_recovered, Hs, rtol=1e-6):
             raise ValueError(

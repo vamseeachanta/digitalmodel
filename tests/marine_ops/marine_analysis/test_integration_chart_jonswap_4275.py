@@ -7,6 +7,8 @@ peak. The former expression gave m0 = 0.000532612 m**2 and one width.
 """
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -68,3 +70,34 @@ def test_chart_spectrum_recovers_labelled_height(name, tmp_path, monkeypatch):
         import matplotlib.pyplot as plt
 
         plt.close(fig)
+
+
+# Direct run from a source checkout: every import-path entry that holds a
+# digitalmodel package is removed, as for a checkout without an install. The
+# module-level import then fails and is caught; chart 5 must still be drawn.
+# The pytest conftest masks this case in-process.
+_DIRECT_RUN = """
+import importlib.util, runpy, sys
+from pathlib import Path
+sys.path[:] = [p for p in sys.path if not (Path(p) / "digitalmodel").is_dir()]
+assert importlib.util.find_spec("digitalmodel") is None
+import matplotlib
+matplotlib.use("Agg")
+ns = runpy.run_path(sys.argv[1], run_name="chart_direct_run")
+gen = ns["IntegrationChartGenerator"]
+gen._save_chart = lambda self, fig, chart, start: print("chart 5 generated")
+gen(output_dir=sys.argv[2]).generate_wave_spectrum_to_motion_validation()
+"""
+
+
+@pytest.mark.parametrize("name", sorted(_CHARTS))
+def test_chart_5_direct_run_without_installed_package(name, tmp_path):
+    result = subprocess.run(
+        [sys.executable, "-I", "-c", _DIRECT_RUN, str(_CHARTS[name]), str(tmp_path)],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert "chart 5 generated" in result.stdout
