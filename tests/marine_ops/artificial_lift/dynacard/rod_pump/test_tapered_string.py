@@ -22,9 +22,14 @@ WELL = dict(
     strokes_per_minute=10, plunger_diameter_in=1.5, fluid_level_ft=4800,
     specific_gravity=0.95,
 )
-# Tabulated API form-example inputs.
+# RP 11L Table 4.1, rod No. 76 row (the API form example string): tabulated
+# whole-string Er and average weight.
 TABLE_ER = 0.804e-6
 TABLE_WEIGHT = 1.833
+# Hand calculation, E = 3.1e7 psi: 3/4 in, A = 0.44179 in2, 12 x 2115 /
+# (A E) = 1.8532e-3 in/lb; 5/8 in, A = 0.30680 in2, 12 x 2020 / (A E) =
+# 2.5487e-3 in/lb. Series sum 1/kr = 4.4019e-3 in/lb.
+HAND_INV_KR = 4.4019e-3
 
 
 def test_two_sections_from_hookes_law():
@@ -40,6 +45,7 @@ def test_two_sections_from_hookes_law():
     skr = WELL["surface_stroke_in"] / compliance
     assert rod.elastic_constant == pytest.approx(compliance / LENGTH)
     assert rod.spring_rate_lb_per_in == pytest.approx(1 / compliance)
+    assert 1 / rod.spring_rate_lb_per_in == pytest.approx(HAND_INV_KR, rel=2e-5)
     assert rod.stroke_spring_product_lb == pytest.approx(skr)
     assert rod.weight_in_air_lb == pytest.approx(weight)
     assert rod.fo_over_skr == pytest.approx(rod.fluid_load_lb / skr)
@@ -114,7 +120,31 @@ def test_tabulated_constant_sets_stiffness_without_section_geometry():
 @pytest.mark.parametrize("er", [0, -TABLE_ER, math.nan, math.inf])
 def test_invalid_tabulated_constant(er):
     with pytest.raises(ValueError, match="rod_elastic_constant"):
-        analyse_rod_string(0.875, 5000, 54, 1.5, 4500, 0.90, rod_elastic_constant_in_per_lb_ft=er)
+        analyse_rod_string(0.875, 5000, 54, 1.5, 4500, 0.90, rod_elastic_constant_in_per_lb_ft=er,
+                           weight_lb_per_ft=TABLE_WEIGHT)
+
+
+def test_tabulated_constant_requires_string_weight():
+    # Without the tabulated average, the top-rod (7/8 in) weight would be
+    # applied to the whole tapered string.
+    with pytest.raises(ValueError, match="weight_lb_per_ft"):
+        analyse_rod_string(0.875, 5000, 54, 1.5, 4500, 0.90,
+                           rod_elastic_constant_in_per_lb_ft=TABLE_ER)
+
+
+def test_top_diameter_must_match_first_section():
+    with pytest.raises(ValueError, match="diameter"):
+        analyse_rod_string(0.625, LENGTH, 120, 1.5, 4800, 0.95, rod_sections=SECTIONS)
+
+
+@pytest.mark.parametrize("sections", [
+    [(0.75, LENGTH)], [(0.75, SECTIONS[0][1]), (0.75, SECTIONS[1][1])],
+])
+def test_single_diameter_sections_are_not_tapered(sections):
+    result = analyse(**WELL, rod_sections=sections)
+    plain = analyse(**WELL)
+    assert result.rod_string.spring_rate_lb_per_in == pytest.approx(
+        plain.rod_string.spring_rate_lb_per_in)
 
 
 @pytest.mark.parametrize("sections", [

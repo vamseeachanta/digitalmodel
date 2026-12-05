@@ -173,8 +173,9 @@ def analyse(
         plunger_diameter_in: Pump bore.
         fluid_level_ft: Fluid column height above the pump.
         specific_gravity: Produced-fluid specific gravity.
-        taper_factor: Frequency factor Fc, required when is_tapered is set or
-            either tapered-string input is supplied.
+        taper_factor: Frequency factor Fc, required when is_tapered is set,
+            rod_sections holds more than one distinct diameter, or a tabulated
+            Er is supplied.
         rod_sections: Top-to-bottom (diameter in inches, length in feet)
             pairs for computing stiffness in series and weight by section.
         rod_elastic_constant_in_per_lb_ft: Tabulated whole-string Er for an
@@ -210,7 +211,9 @@ def analyse(
 
     notes = _check_envelope(
         speed_ratio, sonic_velocity_ft_s, taper_factor,
-        is_tapered or rod_sections is not None or rod_elastic_constant_in_per_lb_ft is not None,
+        is_tapered
+        or (rod_sections is not None and len({d for d, _ in rod_sections}) > 1)
+        or rod_elastic_constant_in_per_lb_ft is not None,
         unit_geometry,
     )
 
