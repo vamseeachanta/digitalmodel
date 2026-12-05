@@ -82,6 +82,7 @@ histogram:
         scale: 1
 
   wave:
+    range: [0, 1000000]
     flag: True
     io: <private-data>\app_orcaflex_analysis_app_ETL_fe_fatigue_models_lid002_2500ft_WT0750_064pcf_wave_histogram_histograms.xlsx
     sheet_name: cummulative_histograms

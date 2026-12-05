@@ -58,7 +58,8 @@ def _reference_model(route, target):
         fields = {"Connection, ConnectionX": [[target]]}
         message = (
             f"Line '{name}' End A references '{target}' which is not a defined "
-            "Vessel, Buoy, or built-in connection"
+            "Vessel, 6D Buoy, 3D Buoy, Constraint, Turbine, other Line, "
+            "or built-in connection"
         )
     elif route in ("winch_vessel", "winch_line"):
         section, name = "Winches", "WinchUnderTest"

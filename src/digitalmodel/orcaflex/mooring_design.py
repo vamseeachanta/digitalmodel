@@ -604,6 +604,7 @@ class SpreadMooringConfig(BaseModel):
         lines_per_group = self.num_lines // self.num_groups
         remainder = self.num_lines % self.num_groups
         group_base_azimuths = np.linspace(0, 360, self.num_groups, endpoint=False)
+        radius = self.line_design.estimate_catenary().anchor_radius
 
         layout = []
         for g, base_az in enumerate(group_base_azimuths):
@@ -620,12 +621,6 @@ class SpreadMooringConfig(BaseModel):
 
             for az in azimuths:
                 az_norm = az % 360
-                try:
-                    cat = self.line_design.estimate_catenary()
-                    radius = cat.anchor_radius
-                except Exception:
-                    radius = self.line_design.total_length * 0.8
-
                 ax = radius * math.sin(math.radians(az_norm))
                 ay = radius * math.cos(math.radians(az_norm))
                 layout.append(
@@ -659,15 +654,13 @@ class TurretMooringConfig(BaseModel):
 
     def generate_layout(self) -> List[Dict]:
         """Generate turret mooring layout with even angular spacing."""
+        if self.line_length < self.water_depth:
+            raise ValueError("Turret line length must be at least the water depth")
+        # Taut line: the length is the hypotenuse and the water depth is the rise.
+        radius = math.sqrt(self.line_length**2 - self.water_depth**2)
         azimuths = np.linspace(0, 360, self.num_lines, endpoint=False)
         layout = []
         for az in azimuths:
-            # Simple estimate: assume taut -> radius ≈ sqrt(L^2 - d^2)
-            if self.line_length > self.water_depth:
-                radius = math.sqrt(self.line_length**2 - self.water_depth**2)
-            else:
-                radius = self.line_length * 0.5
-
             ax = radius * math.sin(math.radians(az))
             ay = radius * math.cos(math.radians(az))
             layout.append(

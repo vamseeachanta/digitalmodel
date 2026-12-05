@@ -27,7 +27,10 @@ from typing import Any
 import pytest
 import yaml  # type: ignore[import-untyped]
 
-from digitalmodel.cathodic_protection.anode_depletion import DepletionProfile
+from digitalmodel.cathodic_protection.anode_depletion import (
+    DepletionProfile,
+    generate_depletion_profile,
+)
 from digitalmodel.cathodic_protection.cp_reporting import (
     ComplianceCheck,
     ComplianceStatus,
@@ -718,6 +721,12 @@ def test_assessment_with_survey_and_depletion_adds_figures() -> None:
         == "50"
     )
     assert len(spec.provenance.sources) == 4  # report, CIS result, depletion, points
+
+
+def test_zero_current_depletion_caption() -> None:
+    profile = generate_depletion_profile(100, 0, 20)
+    spec = build_assessment_spec(_assessment(), depletion=profile)
+    assert spec.figure_blocks()[0].caption == "Usable mass has no finite exhaustion time."
 
 
 def test_assessment_adapter_reads_cfg_block_and_document() -> None:

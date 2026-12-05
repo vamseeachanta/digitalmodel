@@ -34,6 +34,7 @@ from typing import Any
 import pandas as pd
 
 from digitalmodel.orcaflex.viv_screening import (
+    CF_RESPONSE_VR_RANGE,
     BeamProperties,
     VIVScreeningInput,
     estimate_response_amplitude,
@@ -62,8 +63,12 @@ class VIVParametricScreeningWorkflow:
     def router(self, cfg: dict[str, Any]) -> dict[str, Any]:
         params = cfg.get("viv_parametric_screening", {}) or {}
         vin = VIVScreeningInput(**(params.get("input") or {}))
+        if vin.lock_in_vr_range != CF_RESPONSE_VR_RANGE:
+            raise ValueError(
+                f"lock_in_vr_range must be {CF_RESPONSE_VR_RANGE} for the cross-flow response model"
+            )
         beam = BeamProperties(**(params.get("beam") or {}))
-        n_modes = int(params.get("n_modes", 10))
+        n_modes = params.get("n_modes", 10)
 
         res = viv_screening(vin, beam, n_modes=n_modes)
 

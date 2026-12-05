@@ -1,3 +1,5 @@
+from math import log10
+
 # Third party imports
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
@@ -142,14 +144,41 @@ class FatigueAnalysis:
         """Calculate cycles to failure for a given stress range using S-N curve.
 
         Args:
-            fatigue_curve: Dictionary with 'a1' and 'm1' S-N curve parameters.
-            s: Stress range value.
+            fatigue_curve: S-N curve parameters from a CSV row or a single
+                power law with 'a1' and 'm1'. Slopes are used as magnitudes.
+                Multi-slope rows require the legacy 1 MPa checkpoint.
+            s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
             float: Number of cycles to failure (N).
+
+        Raises:
+            ValueError: A multi-slope row lacks the legacy intercept checkpoint.
         """
-        N = fatigue_curve["a1"] * s ** fatigue_curve["m1"]
-        return N
+        stress = float(s)
+        a = fatigue_curve["a1"]
+        m = abs(fatigue_curve["m1"])
+        slope_count = fatigue_curve.get("# of Slopes", 1)
+        if slope_count > 1:
+            if not (
+                fatigue_curve.get("Low Stress Range(Mpa)") == 1
+                and fatigue_curve.get("N - Low Stress Range") == fatigue_curve["Log a2~"]
+            ):
+                raise ValueError("Unsupported multi-slope intercept convention: missing legacy checkpoint")
+
+            for branch in range(2, int(slope_count) + 1):
+                # The checkpoint identifies linear intercepts under "Log a".
+                # Only the second slope is exported as 10**slope.
+                next_a = float(fatigue_curve[f"Log a{branch}~"])
+                next_m = float(fatigue_curve[f"m{branch}"])
+                next_m = abs(log10(next_m)) if branch == 2 else abs(next_m)
+                # Rounded coefficients need not meet at the tabulated knee.
+                # Switching at their intersection keeps life continuous.
+                intersection = (a / next_a) ** (1 / (m - next_m))
+                if stress >= intersection:
+                    break
+                a, m = next_a, next_m
+        return a * stress ** -m
 
     def get_fatigue_curve(self, cfg):
         """Retrieve the specified fatigue curve from the fatigue data.
