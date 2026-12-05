@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import csv
 import math
+from decimal import Decimal
+from numbers import Real
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,7 @@ from digitalmodel.fatigue.spectral_fatigue import (
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+_TOTAL_EPSILON = 1e-12  # Floating-point allowance at the 1e-3 rounding boundary.
 
 # Damage estimators, keyed by config name. All share the signature
 # (moments, sn_slope, sn_intercept, duration) -> SpectralFatigueResult.
@@ -89,13 +92,11 @@ def _evaluate_location(
     sea_states = _sea_states(location, location_id)
     fractions = _occurrence_fractions(sea_states, location_id)
     rows: list[dict[str, Any]] = []
-    annual_damage = 0.0
     for index, (sea_state, occurrence) in enumerate(zip(sea_states, fractions)):
         frequency, psd = _psd(sea_state, location_id)
         moments = compute_spectral_moments(frequency, psd)
         result = damage_fn(moments, sn_slope, sn_intercept, duration=1.0)
         contribution = result.damage_per_year * occurrence
-        annual_damage += contribution
         rows.append(
             {
                 "location_id": location_id,
@@ -110,6 +111,7 @@ def _evaluate_location(
             }
         )
 
+    annual_damage = sum(row["damage_per_year_weighted"] for row in rows)
     if annual_damage <= 0.0:
         raise ValueError(f"{location_id} accumulated zero damage; check the PSD inputs")
     fatigue_life_years = 1.0 / annual_damage
@@ -178,15 +180,23 @@ def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) ->
         label = f"{location_id} sea_states[{index}].occurrence_fraction"
         if len(sea_states) > 1 and "occurrence_fraction" not in state:
             raise ValueError(f"{label} is required for multiple sea states")
+        value = state.get("occurrence_fraction", 1.0)
+        if isinstance(value, bool) or not isinstance(value, (Real, Decimal)):
+            raise ValueError(f"{label} must be a finite number in [0, 1]")
         try:
-            fraction = float(state.get("occurrence_fraction", 1.0))
+            fraction = float(value)
         except (TypeError, ValueError, OverflowError) as exc:
             raise ValueError(f"{label} must be a finite number in [0, 1]") from exc
         if not 0.0 <= fraction <= 1.0:
             raise ValueError(f"{label} must be a finite number in [0, 1]")
         fractions.append(fraction)
-    if math.fsum(fractions) > 1.0:
-        raise ValueError(f"{location_id} occurrence_fraction total exceeds one year")
+    # Keep the published weights. Above one year this is conservative: damage
+    # exceeds the normalized result by at most 0.1%, apart from roundoff.
+    total = math.fsum(fractions)
+    if total - 1.0 > 1e-3 + _TOTAL_EPSILON:
+        raise ValueError(
+            f"{location_id} occurrence_fraction total {total!r} exceeds one year plus 1e-3 tolerance"
+        )
     if not any(fractions):
         raise ValueError(f"{location_id} has zero total occurrence_fraction; no exposure to screen")
     return fractions

@@ -55,7 +55,7 @@ def run_workflow(tmp_path, workflow, fractions, band=(0.0, 0.5), gains=(1.0, 1.0
 @pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
 @pytest.mark.parametrize("fractions", [
     (OMITTED, OMITTED), (0.25, OMITTED), (0.0, OMITTED), (0.5, 0.5, 0.25),
-    (0.5, 0.5, math.ulp(1.0)), (0.0, 0.0),
+    (0.0, 0.0), (True,), (False, 1.0), ("0.5", 0.5), (np.bool_(True),),
     (-0.25, 1.25), (1.25,), (math.nan,), (math.inf,), (-math.inf,), (None,),
 ])
 def test_invalid_exposure(tmp_path, workflow, fractions):
@@ -77,6 +77,36 @@ def test_single_state_default_and_weighted_years(tmp_path, workflow):
 
 
 @pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+def test_rounded_exposure_preserves_weighted_damage(tmp_path, workflow):
+    weights = [0.3334, 0.3333, 0.3334]
+    periods = [8.0, 10.0, 12.0]
+    damages = [
+        run_workflow(tmp_path, workflow, [1.0], periods=[period])["locations"][0]["annual_damage"]
+        for period in periods
+    ]
+    result = run_workflow(tmp_path, workflow, weights, periods=periods)
+    assert result["locations"][0]["annual_damage"] == sum(
+        weight * damage for weight, damage in zip(weights, damages, strict=True)
+    )
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+@pytest.mark.parametrize("weights", [
+    (0.5, 0.5, math.ulp(1.0)), (0.5, 0.499), (0.5, 0.501),
+    (0.5, math.nextafter(0.501, 1.0)), (0.5, 0.4989),
+])
+def test_workflow_accepts_rounded_or_partial_year(tmp_path, workflow, weights):
+    result = run_workflow(tmp_path, workflow, weights)
+    assert result["locations"][0]["annual_damage"] > 0
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+def test_workflow_rejects_total_above_rounding_tolerance(tmp_path, workflow):
+    with pytest.raises(ValueError, match=r"occurrence_fraction.*(?:1e-3|0\.001)"):
+        run_workflow(tmp_path, workflow, [0.5, 0.5011])
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
 def test_each_location_has_its_own_year(tmp_path, workflow):
     result = run_workflow(tmp_path, workflow, [1.0], second_location=[0.25, 0.75])
     first, second = result["locations"]
@@ -95,7 +125,8 @@ def scatter(states):
 
 @pytest.mark.parametrize("probabilities", [
     (-0.25, 1.25), (math.nan, 1.0), (math.inf, 0), (-math.inf, 1),
-    (0.5, 0.502), (0.5, 0.498),
+    (0.5, 0.502), (0.5, 0.498), (0.5, 0.4989), (0.5, 0.5011),
+    (True, 0), (False, 1), (np.bool_(True), 0), ("0.5", 0.5), (object(), 0.5),
 ])
 def test_invalid_complete_scatter(probabilities):
     first, calm = probabilities
@@ -103,7 +134,7 @@ def test_invalid_complete_scatter(probabilities):
         scatter([SeaStateEntry(4, 10, first), SeaStateEntry(0, 10, calm)])
 
 
-@pytest.mark.parametrize("calm", [0.4995, 0.5005])
+@pytest.mark.parametrize("calm", [0.4995, 0.5005, 0.499, 0.501])
 def test_rounded_scatter_within_existing_tolerance_is_accepted(calm):
     # Published scatter tables are rounded; the existing +/- 1e-3 sum tolerance stays.
     result = scatter([SeaStateEntry(4, 10, 0.5), SeaStateEntry(0, 10, calm)])
@@ -129,6 +160,7 @@ def test_unit_rao_needs_positive_width_overlap(tmp_path, band):
 @pytest.mark.parametrize("band,gains", [
     ((0.0, 0.5), (1.0, 1.0)),
     ((GRID_MIN, GRID_MAX), (1.0, 1.0)),
+    ((0.08, 0.12), (1.0, 1.0)),
     ((0.08, 0.12), (1.0, 3.0)),
     ((0.08, math.nextafter(0.08, 1.0)), (1.0, 3.0)),
     ((0.0, 0.12), (1.0, 3.0)),
@@ -157,6 +189,8 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
         expected = (total - in_band) / total
         assert 0.0 <= share <= 1.0
         assert share == pytest.approx(expected, abs=1e-12)
+        if band == (0.08, 0.12) and gains == (1.0, 1.0) and period == 10.0:
+            assert share == pytest.approx(0.3258479588766998, abs=1e-15)
 
 
 @pytest.mark.parametrize("band,gains", [
