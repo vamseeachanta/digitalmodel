@@ -1,3 +1,5 @@
+# Superseded by digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101.RigidPipe.
+# No script imports this legacy copy.
 '''
 Author : Vamsee Achanta
 Date: 2018-07-12
