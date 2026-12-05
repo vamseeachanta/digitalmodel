@@ -116,11 +116,7 @@ class ApiStd2rdStrategy:
         )
         return utilisation, details
 
-    def _check_collapse(self, geometry, material, loads):
-        """Collapse check: transition formula.
-
-        Design factor F_d = 0.60 (SLS/ULS external pressure).
-        """
+    def _collapse_pressures(self, geometry, material):
         D = geometry.outer_diameter
         t = geometry.wall_thickness
         E = material.youngs_modulus
@@ -131,7 +127,14 @@ class ApiStd2rdStrategy:
         p_y = 2 * smys * t / D
 
         p_c = p_el * p_y / math.sqrt(p_el**2 + p_y**2)
+        return p_el, p_y, p_c
 
+    def _check_collapse(self, geometry, material, loads):
+        """Collapse check: transition formula.
+
+        Design factor F_d = 0.60 (SLS/ULS external pressure).
+        """
+        p_el, p_y, p_c = self._collapse_pressures(geometry, material)
         f_c = 0.60
         p_c_design = f_c * p_c
 
@@ -167,13 +170,17 @@ class ApiStd2rdStrategy:
         their first-yield capacities:
 
             p_b           = 0.45 * (SMYS + SMTS) * ln(OD / (OD - 2t))
-            pressure_ratio= (p_i - p_e) / p_b
+            p_capacity    = p_b for p_i >= p_e, otherwise p_c (Eq. 19)
+            pressure_ratio= (p_i - p_e) / p_capacity
             F_d_corr      = sqrt(max(F_d^2 - pressure_ratio^2, 0))
             T_y           = SMYS * A
             M_y           = (pi/4) * SMYS * (D - t)^2 * t
             utilisation   = (|T|/T_y + |M|/M_y) / F_d_corr
 
-        This matches the legacy ``APISTD2RDAnalyzer`` Method 1 utilisation
+        Pressure outside the interaction domain gives infinite utilisation.
+        At the pressure limit, only zero mechanical demand can pass.
+
+        For net internal pressure this matches the legacy ``APISTD2RDAnalyzer`` Method 1 utilisation
         (``calculate_method1_limits`` + ``calculate_utilization``); the ratio
         form is dimensionless so it is unit-system independent. Validated by
         the cross-check unit test against that legacy analyzer.
@@ -190,17 +197,25 @@ class ApiStd2rdStrategy:
 
         p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
         p_net = loads.internal_pressure - loads.external_pressure
-        pressure_ratio = p_net / p_b if p_b > 0 else 0.0
+        p_capacity = p_b
+        if p_net < 0:
+            _, _, p_capacity = self._collapse_pressures(geometry, material)
+        pressure_ratio = p_net / p_capacity if p_capacity > 0 else 0.0
 
         f_d = self.COMBINED_DESIGN_FACTOR
-        arg = f_d**2 - pressure_ratio**2
-        f_d_corr = math.sqrt(arg) if arg > 0 else 0.0
+        # Factor the difference of squares to retain the pressure margin
+        # even when the rounded pressure ratio equals the design factor.
+        pressure_margin = f_d * p_capacity - abs(p_net)
+        remaining_factor = pressure_margin / p_capacity if p_capacity > 0 else f_d
+        f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))
 
         tension_term = abs(loads.effective_tension) / T_y if T_y > 0 else 0.0
         moment_term = abs(loads.bending_moment) / M_y if M_y > 0 else 0.0
         demand = tension_term + moment_term
 
-        if f_d_corr <= 0:
+        if pressure_margin < 0:
+            utilisation = float("inf")
+        elif f_d_corr <= 0:
             utilisation = float("inf") if demand > 0 else 0.0
         else:
             utilisation = demand / f_d_corr
