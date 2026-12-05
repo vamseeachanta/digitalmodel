@@ -96,12 +96,15 @@ def in_range(
 # A postfix keyword continued by "." and a word character is glued too: Pint
 # reads "m squared.5" as m**2.5 and "m squared.e5" as m**200000.
 # After a prefix keyword, the same continuation follows the operand ("sq m.5").
+# An adjacent exponent binds to the keyword's power: "sq m^-1" is m**(2**-1).
+_KEYWORD_CONTINUATION = r"(?:\.\w|\.?(?:\*\*|\^|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]))"
 _GLUED_AREA_VOLUME_KEYWORD = re.compile(
-    r"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w|\.\w))[_A-Za-z]"
-    r"|(?:sq|square|cubic)\s+[_A-Za-z][_A-Za-z0-9]*\.\w"
+    rf"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w|{_KEYWORD_CONTINUATION}))[_A-Za-z]"
+    rf"|(?:sq|square|cubic)\s+[_A-Za-z][_A-Za-z0-9]*{_KEYWORD_CONTINUATION}"
     # Anchored at the start of the name's [_A-Za-z0-9] run so each name is
     # scanned once; an unanchored start rescans every suffix (quadratic).
-    r"|(?<![_A-Za-z0-9])[0-9]*[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)(?:\w|\.\w)"
+    r"|(?<![_A-Za-z0-9])[0-9]*[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)"
+    rf"(?:\w|{_KEYWORD_CONTINUATION})"
 )
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
 _UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
