@@ -18,9 +18,20 @@ def _apply_grade_properties(pipe_material, grade_properties, synthesized):
     fill keys the pipe block does not already define, so explicitly supplied
     strengths are not replaced by an unrelated default grade (#4277 item 25).
     """
+    # Resolve explicit aliases before fallback values can fill missing keys.
+    # Tabulated properties retain precedence; conflicting supplied aliases
+    # are rejected rather than silently choosing a different strength.
+    properties = dict(pipe_material if synthesized else grade_properties)
+    for aliases in (("SMYS", "YieldStrength"), ("SMUS", "SMTS", "TensileStrength")):
+        supplied = [properties[key] for key in aliases if key in properties]
+        if supplied:
+            if any(value != supplied[0] for value in supplied):
+                raise ValueError("Conflicting strength aliases: " + ", ".join(aliases))
+            properties.update(dict.fromkeys(aliases, supplied[0]))
     if not synthesized:
-        pipe_material.update(grade_properties)
+        pipe_material.update(properties)
         return
+    pipe_material.update(properties)
     for key, value in grade_properties.items():
         pipe_material.setdefault(key, value)
 
@@ -86,7 +97,7 @@ class PipeComponents:
                 material_grade not in cfg["Material"][material]["Grades"]
             )
             if grade_synthesized:
-                cfg["Material"][material]["Grades"][material_grade] = {
+                grade_properties = {
                     "YieldStrength": 35000,  # psi default for ASTM A106 Grade C
                     "TensileStrength": 70000,
                     "SMYS": 35000,
@@ -94,11 +105,13 @@ class PipeComponents:
                     "SMTS": 70000,  # Same as TensileStrength
                     "Manufacturing": "Seamless"  # Default manufacturing method
                 }
-            
+            else:
+                grade_properties = cfg["Material"][material]["Grades"][material_grade]
+
             cfg[pipe_flag]["Material"].update(cfg["Material"][material])
             _apply_grade_properties(
                 cfg[pipe_flag]["Material"],
-                cfg["Material"][material]["Grades"][material_grade],
+                grade_properties,
                 grade_synthesized,
             )
             
@@ -136,7 +149,7 @@ class PipeComponents:
                 material_grade not in cfg["Material"][material]["Grades"]
             )
             if grade_synthesized:
-                cfg["Material"][material]["Grades"][material_grade] = {
+                grade_properties = {
                     "YieldStrength": 35000,  # psi default for ASTM A106 Grade C
                     "TensileStrength": 70000,
                     "SMYS": 35000,
@@ -144,11 +157,13 @@ class PipeComponents:
                     "SMTS": 70000,  # Same as TensileStrength
                     "Manufacturing": "Seamless"  # Default manufacturing method
                 }
-            
+            else:
+                grade_properties = cfg["Material"][material]["Grades"][material_grade]
+
             cfg[pipe_flag]["Material"].update(cfg["Material"][material])
             _apply_grade_properties(
                 cfg[pipe_flag]["Material"],
-                cfg["Material"][material]["Grades"][material_grade],
+                grade_properties,
                 grade_synthesized,
             )
             

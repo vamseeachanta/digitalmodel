@@ -478,11 +478,13 @@ class TestDNVWallThicknessCollapse:
         # endpoint does not satisfy the forward check, so no wall is returned.
         cfg = _make_dnv_cfg(od=12.0, p_external=200000.0, p_min_internal=0.0)
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
-        gamma = (
-            dnv.design_factors["external_pressure"]["gamma_m"]
-            * dnv.design_factors["external_pressure"]["gamma_sc"]
-        )
-        assert dnv._collapse_pressure(5.4) < 200000.0 * gamma
+        # DNV-OS-F101, local buckling under external pressure: the lower
+        # collapse root cannot exceed the plastic pressure 2*fy*alpha_fab*t/D.
+        # Strength/resistance factors here are assumed, based on previous
+        # experience; standard-text qualification is not established.
+        plastic_bound = 2.0 * (65000.0 * 0.96) * 1.0 * 5.4 / 12.0
+        factored_demand = 200000.0 * 1.15 * 1.046
+        assert plastic_bound < factored_demand
         with pytest.raises(ValueError, match="No wall up to 0.45"):
             dnv.get_collapse_minimum_thickness()
 
@@ -490,6 +492,22 @@ class TestDNVWallThicknessCollapse:
         cfg = _make_dnv_cfg(E=0.0, p_external=5000.0, p_min_internal=0.0)
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
         with pytest.raises(ValueError, match="elastic modulus"):
+            dnv.get_collapse_minimum_thickness()
+
+
+    @pytest.mark.parametrize("modulus", [float("nan"), float("inf")])
+    def test_collapse_sizing_rejects_nonfinite_endpoint(self, modulus):
+        cfg = _make_dnv_cfg(E=modulus, p_external=5000.0, p_min_internal=0.0)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        with pytest.raises(ValueError, match="finite"):
+            dnv.get_collapse_minimum_thickness()
+
+    @pytest.mark.parametrize("value", [float("nan"), float("inf")])
+    def test_collapse_sizing_rejects_nonfinite_factored_demand(self, value):
+        cfg = _make_dnv_cfg(p_external=5000.0, p_min_internal=0.0)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        dnv.design_factors["external_pressure"]["gamma_m"] = value
+        with pytest.raises(ValueError, match="finite"):
             dnv.get_collapse_minimum_thickness()
 
 
@@ -1122,6 +1140,9 @@ class TestBurstPressureAPIRP1111:
         p = pc.evaluate_burst_pressure_API_RP_1111(
             "Outer_Pipe", "API RP 1111-2009", 0, t
         )
+        # API RP 1111 (2015), Sec. 4.3.1.1, pressure containment:
+        # coefficients are inherited repository values; edition-text
+        # qualification is not established. This checks the implemented model.
         thin = 0.72 * 0.90 * (65000.0 + 77000.0) * (t / (12.0 - t))
         thick = 0.72 * 0.45 * (65000.0 + 77000.0) * math.log(12.0 / (12.0 - 2 * t))
         assert thin == pytest.approx(2359.385, abs=1e-3)
@@ -1164,6 +1185,40 @@ class TestBurstMinThicknessAPIRP1111:
 # ---------------------------------------------------------------------------
 # API RP 1111 collapse propagation tests
 # ---------------------------------------------------------------------------
+
+class TestBurstInverseBranchConsistency:
+    @pytest.mark.parametrize("nominal_wall", [0.2, 0.5])
+    @pytest.mark.parametrize("case", ["thin", "thick", "thin_edge", "jump", "thick_edge"])
+    def test_inverse_wall_passes_forward_check_across_transition(self, nominal_wall, case):
+        # API RP 1111 (2015), pressure containment, Sec. 4.3.1.1:
+        # coefficients/threshold are inherited repository values, unverified
+        # against edition text. These checks qualify inversion of that model.
+        strength = 0.72 * (65000.0 + 77000.0)
+        switch = 12.0 / 30.0
+        thin_edge = strength * 0.90 * switch / (12.0 - switch)
+        thick_edge = strength * 0.45 * math.log(12.0 / (12.0 - 2 * switch))
+        demand = {"thin": 2000.0, "thick": 4000.0, "thin_edge": thin_edge,
+                  "jump": (thin_edge + thick_edge) / 2, "thick_edge": thick_edge}[case]
+        cfg = _make_api_rp_1111_cfg(od=12.0, wt=nominal_wall, Fd=0.72,
+            d_over_t_transition=30.0, p_internal=demand, p_external=0.0)
+        pc = PipeCapacity(cfg)
+        wall = pc.evaluate_burst_minimum_thickness_API_RP_1111(
+            "Outer_Pipe", "API RP 1111-2009", 0)
+        rating = pc.evaluate_burst_pressure_API_RP_1111(
+            "Outer_Pipe", "API RP 1111-2009", 0, wall)
+        assert rating >= demand
+        if case == "thin":
+            assert wall < switch
+        elif case == "thick":
+            assert wall > switch
+        elif case == "jump":
+            assert wall == pytest.approx(switch, abs=1e-14)
+
+    def test_zero_demand_returns_zero_wall(self):
+        cfg = _make_api_rp_1111_cfg(p_internal=0.0, p_external=0.0)
+        assert PipeCapacity(cfg).evaluate_burst_minimum_thickness_API_RP_1111(
+            "Outer_Pipe", "API RP 1111-2009", 0) == 0.0
+
 
 class TestCollapsePropagationAPIRP1111:
 

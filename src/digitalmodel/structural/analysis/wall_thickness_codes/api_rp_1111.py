@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 
 # Edition-keyed design factor tables.
 # Keys are edition years; values are dicts of design factors.
-# 3rd Edition (1999, reaffirmed 2009): tighter propagation design factor (0.72)
-# 5th Edition (September 2015): relaxed propagation design factor to 0.80
+# The values below are inherited implementation factors, unverified against
+# either edition text. An edition-to-edition factor change is not established.
 # The 2015 ordinal follows the issuer catalogue record in
 # docs/standards/subsea-pipelines-inventory.yaml (5th Ed, Sept 2015,
 # reaffirmed Jan 2021). The factor values are not re-verified against the

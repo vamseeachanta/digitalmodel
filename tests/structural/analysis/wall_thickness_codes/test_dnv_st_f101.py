@@ -145,13 +145,18 @@ class TestDnvStF101PressureContainment:
         strategy = self._strategy()
         mat_seamless = _mat(fabrication_type=FabricationType.SEAMLESS)
         mat_uoe = _mat(fabrication_type=FabricationType.UOE)
-        assert mat_uoe.alpha_fab < mat_seamless.alpha_fab
+        # DNV-ST-F101 (2021), Table 5-5, fabrication factor: inherited
+        # repository reference only; the standard text is not in this basis.
+        # Independent fixture factors are assumed, based on previous experience.
+        # No expected pressure is derived from another strategy result.
+        seamless_factor, uoe_factor = 1.00, 0.93
         loads = _loads(external_pressure=10e6)
         u_s, d_s = strategy.run_checks(_geo(), mat_seamless, loads, DesignFactors())["collapse"]
         u_u, d_u = strategy.run_checks(_geo(), mat_uoe, loads, DesignFactors())["collapse"]
-        assert d_u["p_p"] == pytest.approx(
-            d_s["p_p"] * mat_uoe.alpha_fab / mat_seamless.alpha_fab, rel=1e-12
-        )
+        expected_seamless = 2.0 * SMYS * seamless_factor * WT / OD
+        expected_uoe = 2.0 * SMYS * uoe_factor * WT / OD
+        assert d_s["p_p"] == pytest.approx(expected_seamless, rel=1e-12)
+        assert d_u["p_p"] == pytest.approx(expected_uoe, rel=1e-12)
         assert u_u > u_s
 
 

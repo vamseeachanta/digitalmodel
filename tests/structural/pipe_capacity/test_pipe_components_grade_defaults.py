@@ -1,5 +1,7 @@
 """#4277 item 25: a missing grade-table entry must not replace explicit strengths."""
 
+from copy import deepcopy
+
 import pytest
 
 from digitalmodel.structural.pipe_capacity.common import pipe_components
@@ -57,3 +59,30 @@ def test_tabulated_grade_still_overrides_pipe_block(stub_evaluators):
     material = cfg["Outer_Pipe"]["Material"]
     assert material["SMYS"] == 65300
     assert material["SMUS"] == 77500
+
+
+@pytest.mark.parametrize("tensile_key", ["SMUS", "SMTS", "TensileStrength"])
+@pytest.mark.parametrize("yield_key", ["SMYS", "YieldStrength"])
+def test_missing_grade_is_local_and_aliases_survive_both_pipes_and_calls(
+    stub_evaluators, tensile_key, yield_key,
+):
+    cfg = _cfg(grades={})
+    cfg["Outer_Pipe"]["Material"] = {
+        "Material": "Steel", "Material_Grade": "X65",
+        yield_key: 65000, tensile_key: 77000,
+    }
+    cfg["Inner_Pipe"] = deepcopy(cfg["Outer_Pipe"])
+    for _ in range(2):
+        pipe_components.PipeComponents().evaluate_pipe_capacity(cfg)
+        assert cfg["Material"]["Steel"]["Grades"] == {}
+        for pipe in ("Outer_Pipe", "Inner_Pipe"):
+            material = cfg[pipe]["Material"]
+            assert material["SMYS"] == material["YieldStrength"] == 65000
+            assert material["SMUS"] == material["SMTS"] == material["TensileStrength"] == 77000
+
+
+def test_conflicting_explicit_tensile_aliases_are_rejected(stub_evaluators):
+    cfg = _cfg(grades={})
+    cfg["Outer_Pipe"]["Material"]["SMTS"] = 80000
+    with pytest.raises(ValueError, match="Conflicting strength aliases"):
+        pipe_components.PipeComponents().evaluate_pipe_capacity(cfg)
