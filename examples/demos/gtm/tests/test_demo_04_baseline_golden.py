@@ -11,6 +11,7 @@ The golden is frozen on the CORRECTED (combined bending+axial) sagbend output â€
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
@@ -109,17 +110,35 @@ def _case(results, vessel_id, pipe_size, depth):
 
 
 def test_combined_stress_24in_30m_governing_value(produced_serialised):
-    """24in @ 30m (Large PLV) is the headline combined-stress case:
-    sigma_bend ~ 20.7 + sigma_axial ~ 284.8 = 305.5 MPa -> util ~ 0.947 (sagbend governing)."""
+    """Independent touchdown stress check for the stinger-limited Large PLV case."""
+    # Baseline catalog inputs for the 24 in pipe with 9.53 mm wall.
+    od_m, wall_m = 0.6096, 0.00953
+    area_m2, weight_n_per_m = 0.01796572, 1676.19
+    # At the 8 degree departure limit, depth = R * (sec(angle) - 1).
+    radius_m = 30 / (1 / math.cos(math.radians(8)) - 1)
+    tension_n = weight_n_per_m * radius_m
+    bending_mpa = 207_000 * (od_m / 2) / radius_m
+    axial_mpa = tension_n / area_m2 / 1e6
+    combined_mpa = bending_mpa + axial_mpa
+    expected_util = combined_mpa / 322.56
+
+    check = demo.calc_sagbend_stress(
+        tension_n / 1000, weight_n_per_m / 1000, od_m, wall_m, area_m2,
+        config=load_demo04_config(_BASELINE_CONFIG_PATH),
+    )
+    # calc_sagbend_stress rounds utilisation to four decimal places.
+    assert check["utilisation"] == pytest.approx(expected_util, abs=5e-5)
+
+    # The sweep publishes stress to 0.1 MPa and utilisation to four decimal places.
     r = _case(produced_serialised, "PLV-001", "24in", 30)
     assert r["governing_check"] == "sagbend"
-    assert r["max_utilisation"] == pytest.approx(0.947, abs=0.001)
+    assert 0.85 <= expected_util <= 1.0
+    assert r["overall_status"] == "MARGINAL"
+    assert r["sagbend_util"] == r["max_utilisation"] == round(expected_util, 4)
     cf = r["checks_flat"]
-    assert cf["sagbend_sigma_bending_mpa"] == pytest.approx(20.7, abs=0.1)
-    assert cf["sagbend_sigma_axial_mpa"] == pytest.approx(284.8, abs=0.1)
-    # sigma_combined_mpa is the SUM (no longer == bending only).
-    assert cf["sagbend_sigma_combined_mpa"] == pytest.approx(305.5, abs=0.1)
-    assert r["sagbend_stress_mpa"] == pytest.approx(305.5, abs=0.1)
+    assert cf["sagbend_sigma_bending_mpa"] == round(bending_mpa, 1)
+    assert cf["sagbend_sigma_axial_mpa"] == round(axial_mpa, 1)
+    assert cf["sagbend_sigma_combined_mpa"] == r["sagbend_stress_mpa"] == round(combined_mpa, 1)
     assert cf["sagbend_stress_basis"] == "combined"
 
 
