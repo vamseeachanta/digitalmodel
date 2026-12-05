@@ -7,6 +7,7 @@ combination (item 22), the check's own pass flag and demand/resistance pair
 (item 57). Values come from the module's own ``DNV-OS-F101.ini``.
 """
 
+import ast
 import logging
 import math
 import shutil
@@ -658,3 +659,91 @@ def test_displacement_controlled_d_over_t_warning(d_over_t, external, warns, cap
     with caplog.at_level(logging.CRITICAL):
         pipe.localBucklingCombinedLoadingDisplacementControlled(thickness, "Seamless", "operation")
     assert (DT_WARNING in caplog.text) is warns
+
+
+# Pressure units (carried over from #4353, re-pinned on this stack's basis) ---------
+# loadPressure is converted once, when the default configuration loads, from the
+# INI's declared unit (psi or ksi) to ksi; every check then reads ksi.
+
+
+def pressure_config(monkeypatch, unit, **pressure_values):
+    """Load a fresh copy of the shipped INI with overrides in the declared unit."""
+    manager = rp.ConfigurationManager(rp.configuration_manager.fileName)
+    defaults = manager.cf["defaults"]
+    units = ast.literal_eval(defaults["units"])
+    units["loadPressure"] = unit
+    defaults["units"] = repr(units)
+    for name, value in pressure_values.items():
+        manager.cf["loadPressure"][name] = str(value)
+    monkeypatch.setattr(rp, "configuration_manager", manager)
+
+
+def test_two_psi_external_pressure_at_zero_strain(monkeypatch):
+    # Eq. 5.10 collapse, 12 x 0.5 in, fy 62.4 ksi, alpha_fab(Seamless) 1.00,
+    # ovality 0.03: pel = 4.738812, pp = 5.2, pc = 2.544143 ksi. External
+    # overpressure 0.002 ksi at zero strain: 1.15 x 1.26 x 0.002 / 2.544143
+    # = 0.001139 (#4353 pinned 0.001167 with the former alpha_fab 0.96).
+    for unit, internal, external in [("psi", 10, 12), ("ksi", 0.010, 0.012)]:
+        pressure_config(monkeypatch, unit, internal=internal, minimumInternal=internal,
+                        external=external)
+        pipe = make_pipe()
+        set_loads(pipe, strain={})
+        pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+        interaction = 1 + pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
+        assert interaction == pytest.approx(0.001139, abs=0.0000005)
+        assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is True
+
+
+def test_shipped_eq_5_19_pressure_term():
+    # Shipped INI (pi 3, pe 0.5 ksi), zero moment and tension: the interaction
+    # is the pressure term alone. Eq. 5.19 with alpha_p = 0.6 (ratio < 2/3),
+    # alpha_c = 0.6 + 0.4 x 73.92 / 62.4 = 1.073846, pb = 6.265506 ksi:
+    # (0.6 / 1.073846 x 2.5 / 6.265506)^2 = 0.049703 (#4353 pinned 0.0458 on
+    # the 65 ksi basis).
+    pipe = make_pipe()
+    set_loads(pipe, moment={}, tension={})
+    assert 1 - load_controlled(pipe) == pytest.approx(0.049703, abs=0.000001)
+
+
+@pytest.mark.parametrize("internal, external", [(3, 0.5), (0.5, 1)])
+def test_all_five_checks_agree_for_psi_and_ksi(monkeypatch, internal, external):
+    pressures = dict(internal=internal, external=external, minimumInternal=min(internal, 1),
+                     designInternal=3, pbt1=1, plt=1.5, ph=1.1, pli=1.75)
+
+    def results(unit, scale):
+        pressure_config(monkeypatch, unit, **{k: v * scale for k, v in pressures.items()})
+        pipe = make_pipe()
+        pipe.pressureContainment("operation")
+        pipe.localBucklingUnderExternalPressure(WALL, "Seamless")
+        pipe.propagationBuckling(WALL, "Seamless")
+        pipe.localBucklingCombinedLoadingLoadControlled(WALL, "Seamless", "operation")
+        pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+        return (
+            pipe.incidentPressureburstCheckPass, pipe.incidentPressureburstcheckMargin,
+            pipe.testPressureburstCheckPass, pipe.testPressureburstCheckMargin,
+            pipe.localBucklingExternalPressureCheckPass, pipe.localBucklingExternalPressureCheckMargin,
+            pipe.propagationBucklingCheckPass, pipe.propagationBucklingCheckMargin,
+            pipe.localBucklingCombinedLoadingLoadControlledCheckPass,
+            pipe.localBucklingCombinedLoadingLoadControlledCheckMargin,
+            pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass,
+            pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin,
+        )
+
+    assert results("psi", 1000) == results("ksi", 1)
+
+
+def test_pressure_inputs_are_loaded_once_in_ksi(monkeypatch):
+    pressure_config(monkeypatch, "psi", internal=3000, external=500, minimumInternal=500,
+                    designInternal=3000, pbt1=1000, plt=1500, ph=1100, pli=1750)
+    expected = dict(internal=3, external=0.5, minimumInternal=0.5, designInternal=3,
+                    pbt1=1, plt=1.5, ph=1.1, pli=1.75, fluidTemperature=25)
+    for _ in range(2):
+        parameters = make_pipe().Parameters
+        assert parameters.loadPressure == expected
+        assert ast.literal_eval(parameters.defaults.units)["loadPressure"] == "ksi"
+
+
+def test_unknown_pressure_unit_rejected_on_load(monkeypatch):
+    pressure_config(monkeypatch, "bar")
+    with pytest.raises(ValueError, match=r"loadPressure.*bar"):
+        make_pipe()

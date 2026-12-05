@@ -26,11 +26,14 @@ configuration_manager = ConfigurationManager(
 _KIP_TO_KN = 4.4482216152605
 _MOMENT_UNITS_PER_KIP_IN = {"kip-in": 1.0, "kNm": _KIP_TO_KN * 0.0254}
 _FORCE_UNITS_PER_KIP = {"kip": 1.0, "kN": _KIP_TO_KN}
+_PRESSURE_UNITS_PER_KSI = {"ksi": 1.0, "psi": 1000.0}
 
 
 def _capacity_scale(units, key, scales):
+    if isinstance(units, str):
+        units = ast.literal_eval(units)
     unit = units.get(key)
-    if unit not in scales:
+    if not isinstance(unit, str) or unit not in scales:
         raise ValueError(f"Unsupported {key} unit {unit!r}; expected one of {tuple(scales)}")
     return scales[unit]
 
@@ -76,6 +79,16 @@ class DNVOSF101Pipe(RigidPipe):
         super().__init__(nominalDiameter, nominalWallThickness)
         if Parameters is None:
             self.Parameters = configuration_manager.get_configured_values()
+            # Convert loadPressure once, from the INI's declared unit to the ksi
+            # every check reads (carried over from #4353). A caller passing its
+            # own Parameters supplies loadPressure in ksi.
+            units = ast.literal_eval(self.Parameters.defaults.units)
+            scale = _capacity_scale(units, "loadPressure", _PRESSURE_UNITS_PER_KSI)
+            for field, value in self.Parameters.loadPressure.items():
+                if field != "fluidTemperature":
+                    self.Parameters.loadPressure[field] = value / scale
+            units["loadPressure"] = "ksi"
+            self.Parameters.defaults.units = repr(units)
             self.Parameters.pressureTestSafetyFactors.system = ast.literal_eval(
                 self.Parameters.pressureTestSafetyFactors.system
             )
