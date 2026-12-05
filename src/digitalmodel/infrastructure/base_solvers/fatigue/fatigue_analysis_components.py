@@ -410,26 +410,13 @@ class FatigueAnalysisComponents():
         return histogram_file
 
     def get_histogram_object_at_shear7_x_by_L_from_viv_run(self, file_index, shear7_x_by_L):
-        import numpy as np
-        x = shear7_x_by_L
-        if not self.viv_plt_df_array[file_index].empty:
-            xp =self.viv_plt_df_array[file_index]['x/L'].tolist()
-            fp = self.viv_plt_df_array[file_index]['RMS Stress'].tolist()
-            rms_stress = np.interp(x, xp, fp)/1000
-            stress_half_cycle = 2**(0.5)*rms_stress
-
-            histogram_object = []
-            for i in range(0, len(self.shear7_bins)):
-                if (stress_half_cycle > self.shear7_bins[i]) and (stress_half_cycle < self.shear7_bins[i+1]):
-                    histogram_object.append(1)
-                else:
-                    histogram_object.append(0)
-        else:
-            histogram_object = []
-            for i in range(0, len(self.shear7_bins)):
-                histogram_object.append(0)
-
-        return histogram_object
+        # Range binning with two half cycles, as read by the combined_fatigue
+        # consumer in BS7910_critical_flaw_limits.py (#4349).
+        from digitalmodel.infrastructure.base_solvers.viv.viv_fatigue_analysis_components import (
+            VIVFatigueAnalysisComponents,
+        )
+        return VIVFatigueAnalysisComponents.get_histogram_object_at_shear7_x_by_L_from_viv_run(
+            self, file_index, shear7_x_by_L)
 
     def get_viv_fundamental_natural_frequency(self, file_index):
         from digitalmodel.infrastructure.utils.data import FromString, ReadData
