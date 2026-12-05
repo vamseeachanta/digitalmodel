@@ -149,6 +149,8 @@ class FatigueDamageCalculator:
         stress = stress_range * self.scf
         
         curve = self.sn_curve
+        if curve.threshold and curve.m2 and curve.log_a2 is None:
+            raise KeyError("log_a2 is required for a bilinear S-N curve")
         n_failure = curve.a1 * (stress ** -curve.m1)
         if curve.threshold and curve.m2:
             knee = _segment_threshold(

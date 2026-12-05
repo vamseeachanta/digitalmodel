@@ -27,6 +27,20 @@ def test_bilinear_cycle_threshold(stress_range, expected_cycles):
     assert calculator.cycles_to_failure(stress_range) == pytest.approx(expected_cycles)
 
 
+@pytest.mark.parametrize("stress_range", [25.0, 200.0])
+def test_bilinear_calculator_requires_second_branch_intercept(stress_range):
+    curve = SNCurveParameters(
+        name="Synthetic", log_a1=12.0, m1=3.0, m2=5.0, threshold=1e6,
+    )
+    with pytest.raises(KeyError, match="log_a2"):
+        FatigueDamageCalculator(curve).cycles_to_failure(stress_range)
+
+
+def test_single_branch_calculator_allows_missing_second_intercept():
+    curve = SNCurveParameters(name="Synthetic", log_a1=12.0, m1=3.0)
+    assert FatigueDamageCalculator(curve).cycles_to_failure(100) == pytest.approx(1e6)
+
+
 def assert_abs_knee(life, a, c, nq, sq):
     # Both printed intercepts and the nominal knee are independently rounded.
     nominal_stress = (a / nq) ** (1 / 3)
@@ -56,12 +70,13 @@ def test_abs_preset_in_mpa(key, a, c, nq, sq):
 
 
 def test_dnv_d_air_uses_intersection_of_rounded_branches():
-    life = FatigueDamageCalculator(FatigueDamageCalculator.CURVES["DNV_D_AIR"]).cycles_to_failure
-    intersection = 10 ** ((15.606 - 12.164) / (5 - 3))
+    curve = FatigueDamageCalculator.CURVES["DNV_D_AIR"]
+    life = FatigueDamageCalculator(curve).cycles_to_failure
+    intersection = (curve.a2 / curve.a1) ** (1 / (curve.m2 - curve.m1))
     below, above = intersection * 0.99999, intersection * 1.00001
-    assert life(below) == pytest.approx(10**15.606 / below**5, rel=1e-10)
-    assert life(above) == pytest.approx(10**12.164 / above**3, rel=1e-10)
-    assert life(52.6421) > life(52.6422)
+    assert life(below) == pytest.approx(curve.a2 / below**curve.m2, rel=1e-10)
+    assert life(above) == pytest.approx(curve.a1 / above**curve.m1, rel=1e-10)
+    assert life(below) > life(intersection) > life(above)
 
 
 @pytest.mark.parametrize(("key", "cycles_at_200_mpa"), [
