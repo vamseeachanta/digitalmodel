@@ -90,6 +90,8 @@ def _demand_series(
         label = "Connected allowances"
         if len(connected) > 1:
             label = f"{label} ({family})"
+        if label in series:  # a zone already carries this name
+            label = f"{label} (connected items)"
         series[label] = [load, load]
     return series
 
@@ -356,7 +358,26 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
                 _mapping(breakdown.get(name)).get("citations") or [],
             )
         )
+    for record in _input_source_records(results):
+        source = f"{record['title']}, {record['locator']} ({record['url']}, read {record['read_on']})"
+        if "current_A_each" in record:
+            item = (
+                f"Connected allowances ({record.get('anode_family', '-')}): "
+                f"{record['count']} x {record['current_A_each']} A"
+            )
+        else:
+            item = f"{record.get('zone', '-')}: published design current density"
+        usage.append((item, [source]))
     return usage
+
+
+def _input_source_records(results: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    sources = results.get("input_sources")
+    return [
+        record
+        for record in (sources if isinstance(sources, list) else [])
+        if isinstance(record, Mapping) and {"title", "locator", "url", "read_on"} <= set(record)
+    ]
 
 
 def build_b401_family_sections(
