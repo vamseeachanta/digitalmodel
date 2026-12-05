@@ -336,13 +336,12 @@ jobs:
     # Shards run on our own runners (forks: the shard's hosted runner). capabilities stays
     # on its hosted runner: Playwright installs Chromium system packages with root. workflows
     # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
-    # work root outside every Git checkout.
+    # work root outside every Git checkout. contracts, marine-engineering and subsea run hosted
+    # (x86-64) too: the self-hosted ARM64 pool cannot reproduce them (no capytaine aarch64 wheel,
+    # different numeric builds, digest mismatches) and the X64 pool is the fleet bottleneck (#4588).
     # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
-    # which is present on the X64 runners, so they go to X64. marine-engineering and subsea go to
-    # X64 too: capytaine has no aarch64 wheel (a source build needs Fortran) and the aarch64 numeric
-    # stack does not reproduce their byte-identical and moorpy results (#4588). contracts goes to
-    # X64 as well: its implementation-map evidence digests fail only on the ARM64 pool (#4588).
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized' || matrix.domain == 'marine-engineering' || matrix.domain == 'subsea' || matrix.domain == 'contracts') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
+    # which is present on the X64 runners, so they go to X64.
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows","contracts","marine-engineering","subsea"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
