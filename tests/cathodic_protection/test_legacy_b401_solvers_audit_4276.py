@@ -181,3 +181,36 @@ def test_direct_check_requires_finite_reported_mean_demand():
         _b401_verify_current_output({}, {"anode_count": 1}, 0.119, {
             "total_initial_A": 2.0, "total_mean_A": math.inf, "total_final_A": 2.0,
         })
+
+
+# #4393 review: the deprecated spreadsheet wrapper splits long and short flush.
+_INCH = 0.0254
+
+
+def _wrapper_flush(L_m, W_m, H_m, rho=0.30):
+    import warnings as _w
+
+    from digitalmodel.cathodic_protection.dnv_rp_b401 import flush_anode_resistance
+
+    with _w.catch_warnings():
+        _w.simplefilter("ignore", DeprecationWarning)
+        return flush_anode_resistance(
+            rho * 100.0, L_m / _INCH, W_m / _INCH, H_m / _INCH, 0.05 / _INCH, edition="2010"
+        )
+
+
+@pytest.mark.parametrize(
+    ("L_m", "W_m", "H_m", "expected"),
+    [
+        (2.0, 0.30, 0.0254, 0.30 / (2.0 + 0.30)),  # long: 0.130435, was 0.12200 short
+        (1.20, 0.30, 0.0254, 0.30 / (1.20 + 0.30)),  # L = 4W boundary is long: 0.2
+        (1.19, 0.30, 0.0254, 0.315 * 0.30 / math.sqrt(1.19 * 0.30)),  # L < 4W: short
+        (2.0, 0.30, 0.60, 0.315 * 0.30 / math.sqrt(2.0 * 0.30)),  # L < 4T: short
+    ],
+)
+def test_spreadsheet_flush_wrapper_selects_long_or_short(L_m, W_m, H_m, expected):
+    assert _wrapper_flush(L_m, W_m, H_m) == pytest.approx(expected, rel=1e-9)
+
+
+def test_spreadsheet_flush_wrapper_long_case_value():
+    assert _wrapper_flush(2.0, 0.30, 0.0254) == pytest.approx(0.130435, abs=5e-7)

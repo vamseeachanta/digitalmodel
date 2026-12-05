@@ -166,7 +166,11 @@ and 2 621 anodes on the mass basis. The long-flush formula gives 0.37903 Ω for 
 fresh anode and 0.44508 Ω for the depleted semi-cylinder (1.260 m long, 0.060 m wide
 and 0.030 m high), against the source's 0.379 / 0.45 Ω. At the router's 0.25 V driving
 voltage the initial and final current criteria require 82 and 1 556 anodes respectively.
-Mass governs at 2 621 anodes, compared with the source's 2 419. Provenance flag for the 2021 edition:
+Mass governs at 2 621 anodes, compared with the source's 2 419. The two routes give different
+depleted resistances for this record: the legacy route above uses the recorded final dimensions
+(0.44508 Ω, 1 556 anodes on final current), while the package route in the abstracted benchmark
+keeps the fresh 1.400 m length and an equivalent width from the remaining mass (0.40464 Ω,
+1 415 anodes), which is about 10 % fewer anodes on final current. Mass governs both. Provenance flag for the 2021 edition:
 `verified-2021-tables`. The tabulated source values are left as extracted.
 
 ## SACP Sensitivity Results (Table 5 from source)
