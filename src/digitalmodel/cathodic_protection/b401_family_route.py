@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import (
     DEFAULT_EDITION,
     Edition,
@@ -22,7 +21,6 @@ from digitalmodel.cathodic_protection.b401_anode_families import (
 from digitalmodel.cathodic_protection.b401_tables import (
     AnodeEnvironment,
     AnodeMaterial,
-    citation_label,
     edition_provenance,
 )
 
@@ -98,82 +96,28 @@ def _families(raw: Any) -> dict[str, AnodeFamily]:
     return {family.name: family for family in families}
 
 
-def _zone_rows(
-    structure: Mapping[str, Any], design_life: float, temp_c: float, edition: Edition
-) -> tuple[
-    list[Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, Any],
-    dict[str, float],
-    list[str],
-]:
-    from digitalmodel.cathodic_protection.engine_adapter import (
-        _b401_breakdown,
-        _b401_densities,
-        _b401_zones,
-        _cite,
-    )
-
-    zones = _b401_zones(structure)
-    breakdown: dict[str, Any] = {}
-    densities: dict[str, Any] = {}
-    demand: dict[str, Any] = {}
-    areas: dict[str, float] = {}
-    citations: list[str] = []
-    for zone_id, base_zone, category, zone in zones:
-        fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
-        dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
-        fc["citations"] = sorted(citation_label(cv.citation) for cv in fc_cited)
-        dens["citations"] = sorted({citation_label(cv.citation) for cv in dens_cited})
-        _cite(citations, *fc_cited, *dens_cited)
-        area = zone.design_area_m2
-        values = {
-            "initial": kernel.current_demand(area, dens["i_initial_A_m2"], fc["f_ci"]),
-            "mean": kernel.current_demand(area, dens["i_mean_A_m2"], fc["f_cm"]),
-            "final": kernel.current_demand(area, dens["i_final_A_m2"], fc["f_cf"]),
-        }
-        demand[zone_id] = {
-            "area_m2": area,
-            "area_basis": zone.area_basis,
-            "anode_family": zone.anode_family,
-            **{f"I_{key}_A": value for key, value in values.items()},
-            **{f"i_{key}_A_m2": dens[f"i_{key}_A_m2"] for key in values},
-            **{f"f_c{key[0]}": fc[f"f_c{key[0]}"] for key in values},
-        }
-        areas[zone_id] = area
-        breakdown[zone_id] = fc
-        densities[zone_id] = dens
-    return zones, breakdown, densities, demand, areas, citations
-
-
 def _family_demands(
-    zones: list[Any],
     demand: Mapping[str, Mapping[str, Any]],
     families: Mapping[str, Any],
+    connected_by_family: Mapping[str, float],
 ) -> dict[str, FamilyDemand]:
     totals = {
-        name: {case: 0.0 for case in ("initial", "mean", "final")} for name in families
+        name: dict.fromkeys(("initial", "mean", "final"), connected_by_family.get(name, 0.0))
+        for name in families
     }
-    referenced: set[str] = set()
-    for _, _, _, zone in zones:
-        row = demand[zone.zone_name]
-        active = any(
-            float(row[f"I_{case}_A"]) > 0.0 for case in totals[next(iter(totals))]
-        )
+    referenced = set(connected_by_family)
+    for zone_name, row in demand.items():
+        name = row["anode_family"]
+        active = any(row[f"I_{case}_A"] > 0.0 for case in ("initial", "mean", "final"))
         if not active:
-            if zone.anode_family is not None:
-                raise ValueError(
-                    f"zero-demand zone {zone.zone_name!r} cannot name an anode family"
-                )
+            if name is not None:
+                raise ValueError(f"zero-demand zone {zone_name!r} cannot name an anode family")
             continue
-        if zone.anode_family not in families:
-            raise ValueError(
-                f"missing anode family {zone.anode_family!r} for zone {zone.zone_name!r}"
-            )
-        referenced.add(zone.anode_family)
-        for case in totals[zone.anode_family]:
-            totals[zone.anode_family][case] += float(row[f"I_{case}_A"])
+        if name not in families:
+            raise ValueError(f"missing anode family {name!r} for zone {zone_name!r}")
+        referenced.add(name)
+        for case in totals[name]:
+            totals[name][case] += row[f"I_{case}_A"]
     unused = set(families) - referenced
     if unused:
         raise ValueError(f"unreferenced anode families: {sorted(unused)}")
@@ -240,6 +184,12 @@ def _record_status(
 
 def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
     """Run the B401 route with independently sized named anode families."""
+    from digitalmodel.cathodic_protection.engine_adapter import (
+        _b401_zone_rows,
+        _b401_zones,
+        _connected_allowances,
+    )
+
     inputs = cfg["inputs"]
     design_data = inputs.get("design_data", {})
     environment = inputs.get("environment", {})
@@ -247,9 +197,23 @@ def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
     design_life = float(design_data.get("design_life", 25.0))
     temp_c = float(environment.get("seawater_temperature_C", 10.0))
     families = _families(inputs.get("anode_families"))
-    rows = _zone_rows(inputs.get("structure", {}), design_life, temp_c, edition)
-    zones, breakdown, densities, demand, areas, citations = rows
-    assigned = _family_demands(zones, demand, families)
+    structure = inputs.get("structure", {})
+    zones = _b401_zones(structure)
+    connected, connected_by_family, input_sources = _connected_allowances(structure, families)
+    areas: dict[str, float] = {}
+    breakdown: dict[str, Any] = {}
+    densities: dict[str, Any] = {}
+    demand: dict[str, Any] = {}
+    citations: list[str] = []
+    for zone, fc, dens, row in _b401_zone_rows(
+        structure, zones, design_life, temp_c, edition, citations, input_sources
+    ):
+        name = zone.zone_name
+        areas[name] = zone.design_area_m2
+        breakdown[name] = fc
+        densities[name] = dens
+        demand[name] = {**row, "area_basis": zone.area_basis, "anode_family": zone.anode_family}
+    assigned = _family_demands(demand, families, connected_by_family)
     family_results = {
         name: design_anode_family(family, assigned[name], design_life, edition)
         for name, family in families.items()
@@ -262,11 +226,8 @@ def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
     )
     for row in family_results.values():
         citations.extend(row["citations"])
-    zone_demand_rows = list(demand.values())
     for case in ("initial", "mean", "final"):
-        demand[f"total_{case}_A"] = sum(
-            float(row[f"I_{case}_A"]) for row in zone_demand_rows
-        )
+        demand[f"total_{case}_A"] = sum(getattr(load, case) for load in assigned.values())
     areas["total_m2"] = sum(areas.values())
     results = _result_payload(
         edition,
@@ -279,6 +240,9 @@ def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
         citations,
         status,
     )
+    if input_sources:
+        results["input_sources"] = input_sources
+        results["connected_current_allowance_A"] = connected
     _record_status(cfg, results, status)
     cfg["results"] = results
     return cfg
