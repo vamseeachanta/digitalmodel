@@ -442,6 +442,22 @@ def test_retrofit_failed_potential_with_sufficient_mass_is_not_a_zero_anode_inst
     assert "not resolved by additional anode mass" in result.recommendation
 
 
+def test_retrofit_failed_numpy_potential_matches_python_float():
+    """A numpy.float64 potential yields numpy.bool_ from the comparison; the
+    -0.700 V failure shall still flag the retrofit, as for a Python float."""
+    import numpy as np
+
+    expected = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.700)
+    result = retrofit_assessment(
+        **_RETROFIT_MASS_OK, measured_potential_V=np.float64(-0.700)
+    )
+    assert result.potential_status == "FAIL"
+    assert result.is_retrofit_needed is True
+    assert "URGENT" in result.recommendation
+    assert "CP system adequate" not in result.recommendation
+    assert result.model_dump() == expected.model_dump()
+
+
 def test_retrofit_measured_passing_potential():
     result = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.900)
     assert result.potential_status == "PASS"
