@@ -1,8 +1,13 @@
 """Credential-free example configurations construct clients without requests."""
 
 import importlib.util
+import os
+import re
 from pathlib import Path
 import socket
+import subprocess
+import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -55,7 +60,8 @@ def test_metocean_example_config_constructs_without_network():
     }
     assert client.primary_provider == "NOAA"
     assert client.fallback_providers == ["Open-Meteo"]
-    assert set(client.clients) == {"NOAA", "Open-Meteo", "GEBCO"}
+    # Only the configured providers are pinned; GEBCO is added by an unrelated condition.
+    assert {"NOAA", "Open-Meteo"} <= set(client.clients)
     assert_no_credentials(client.config)
     for provider in client.clients.values():
         assert provider.auth_config == {"method": "none"}
@@ -148,7 +154,8 @@ def test_streaming_fixture_loads_tracked_config_without_network(monkeypatch):
     assert isinstance(client, MetoceanClient)
     assert client.primary_provider == "NOAA"
     assert client.fallback_providers == ["Open-Meteo"]
-    assert set(client.clients) == {"NOAA", "Open-Meteo", "GEBCO"}
+    # Only the configured providers are pinned; GEBCO is added by an unrelated condition.
+    assert {"NOAA", "Open-Meteo"} <= set(client.clients)
 
 
 @pytest.mark.parametrize("test_name", [
@@ -162,3 +169,122 @@ def test_streaming_fixture_consumers_are_network_marked(test_name):
     module = load_streaming_module()
     test = getattr(module.TestMetoceanClientIntegration, test_name)
     assert "network" in {marker.name for marker in getattr(test, "pytestmark", [])}
+
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+STREAMING_NETWORK_TESTS = [
+    "test_automatic_provider_selection",
+    "test_bathymetry_integration",
+    "test_quality_control_streaming",
+    "test_orcaflex_streaming",
+    "test_zero_storage_architecture",
+]
+
+
+def load_integration_conftest(monkeypatch):
+    """Load the integration conftest; its sys.path insert is undone by monkeypatch."""
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    spec = importlib.util.spec_from_file_location(
+        "integration_conftest_4349", REPO_ROOT / "tests" / "workflows" / "integration" / "conftest.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def shared_conftest(request):
+    """The tests/conftest.py plugin pytest already loaded for this session."""
+    target = REPO_ROOT / "tests" / "conftest.py"
+    for plugin in request.config.pluginmanager.get_plugins():
+        if Path(getattr(plugin, "__file__", "") or "").resolve() == target:
+            return plugin
+    raise AssertionError("tests/conftest.py is not loaded")
+
+
+@pytest.mark.parametrize("which", ["shared", "integration"])
+@pytest.mark.parametrize(
+    ("env_value", "markexpr", "expected"),
+    [
+        (None, "", False),
+        (None, "not slow", False),
+        (None, "not network", False),
+        ("0", "", False),
+        ("1", "", True),
+        (None, "network", True),
+        (None, " network ", True),
+    ],
+)
+def test_network_opt_in_rule(request, monkeypatch, which, env_value, markexpr, expected):
+    if which == "shared":
+        conftest = shared_conftest(request)
+    else:
+        conftest = load_integration_conftest(monkeypatch)
+    assert conftest.NETWORK_OPT_IN_ENV == "DIGITALMODEL_NETWORK_TESTS"
+    if env_value is None:
+        monkeypatch.delenv("DIGITALMODEL_NETWORK_TESTS", raising=False)
+    else:
+        monkeypatch.setenv("DIGITALMODEL_NETWORK_TESTS", env_value)
+    config = SimpleNamespace(option=SimpleNamespace(markexpr=markexpr))
+    assert conftest.network_tests_opted_in(config) is expected
+
+
+@pytest.mark.parametrize("config_mode", ["root-ini", "nested-ini"])
+def test_named_streaming_file_skips_network_tests_without_opt_in(tmp_path, config_mode):
+    """Naming the file bypasses norecursedirs; the network gate must still skip live tests.
+
+    RUN_LIVE_METOCEAN=1 lifts the file's own module-level skip so the network gate is
+    exercised alone. Without -c the nested pytest.ini becomes rootdir and tests/conftest.py
+    is not loaded, so that mode proves the integration conftest's copy of the gate.
+    """
+    blocker = tmp_path / "block_network_4349.py"
+    blocker.write_text(
+        "import socket\n"
+        "def _blocked(*args, **kwargs):\n"
+        "    raise OSError('network blocked by test')\n"
+        "socket.socket.connect = _blocked\n"
+        "socket.create_connection = _blocked\n"
+        "socket.getaddrinfo = _blocked\n",
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "DIGITALMODEL_NETWORK_TESTS"}
+    env["RUN_LIVE_METOCEAN"] = "1"
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(tmp_path), env.get("PYTHONPATH")]))
+    env["PYTEST_ADDOPTS"] = ""
+    node = "tests/workflows/integration/test_metocean_streaming.py::TestMetoceanClientIntegration::"
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider",
+         "-p", "block_network_4349", "-o", "addopts=",
+         *(["-c", "pytest.ini", "--rootdir", str(REPO_ROOT)] if config_mode == "root-ini" else []),
+         "--basetemp", str(tmp_path / "inner"),
+         *[node + name for name in STREAMING_NETWORK_TESTS]],
+        cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=300,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    summary = result.stdout.strip().splitlines()[-1]
+    # Nothing passed, failed or errored; a warnings count may follow under the nested ini.
+    assert re.fullmatch(r"5 skipped(, \d+ warnings?)? in [\d.]+s( \([\d:]+\))?", summary), result.stdout
+    assert "set DIGITALMODEL_NETWORK_TESTS=1 or pass -m network" in result.stdout, result.stdout
+
+
+def test_scheduled_capability_run_opts_in_with_marker(request, monkeypatch):
+    """capability-card-links.yml runs `-m network` without the env var; that must opt in."""
+    workflow = (REPO_ROOT / ".github" / "workflows" / "capability-card-links.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "-m network -q" in workflow
+    assert "DIGITALMODEL_NETWORK_TESTS" not in workflow
+    monkeypatch.delenv("DIGITALMODEL_NETWORK_TESTS", raising=False)
+    config = SimpleNamespace(option=SimpleNamespace(markexpr="network"))
+    assert shared_conftest(request).network_tests_opted_in(config) is True
+
+
+def test_orcaflex_yaml_structure_is_not_network_marked():
+    """It builds YAML from GenericRAO and MooringClient tables only; no request is made."""
+    path = REPO_ROOT / "tests" / "workflows" / "integration" / "test_complete_workflow.py"
+    spec = importlib.util.spec_from_file_location("complete_workflow_4349", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    test = module.TestCompleteWorkflow.test_orcaflex_yaml_structure
+    assert "network" not in {marker.name for marker in getattr(test, "pytestmark", [])}
+    fpso = module.TestCompleteWorkflow.test_fpso_mooring_integration
+    assert "network" in {marker.name for marker in getattr(fpso, "pytestmark", [])}

@@ -287,7 +287,6 @@ class TestCompleteWorkflow:
 
                 assert mbl >= required_mbl, f"Component MBL {mbl} should exceed required {required_mbl}"
 
-    @pytest.mark.network
     def test_orcaflex_yaml_structure(self, vessel_client, mooring_client):
         """
         Test OrcaFlex YAML structure and completeness.
