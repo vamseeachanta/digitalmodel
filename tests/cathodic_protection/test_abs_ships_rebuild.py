@@ -241,14 +241,16 @@ def test_abs_short_flush_uses_square_root_area() -> None:
     cfg = _cfg()
     geom = cfg["inputs"]["anode"]["geometry"]
     geom.clear()
-    geom.update({"type": "short_flush", "exposed_area_m2": 0.25})
+    geom.update(
+        {"type": "short_flush", "exposed_area_m2": 0.25, "final_exposed_area_m2": 0.16}
+    )
     result = run_cathodic_protection(cfg)["results"]
-    # ABS Sec. 2/6.3: R=0.315*rho/sqrt(A)=0.20475 ohm.
+    # ABS Sec. 2/6.3 uses each phase's exposed area in R=0.315*rho/sqrt(A).
     assert result["anode_performance"]["resistance_ohm"]["initial"] == pytest.approx(
         0.315 * 0.325 / math.sqrt(0.25)
     )
     assert result["anode_performance"]["resistance_ohm"]["final"] == pytest.approx(
-        result["anode_performance"]["resistance_ohm"]["initial"]
+        0.315 * 0.325 / math.sqrt(0.16)
     )
 
 
