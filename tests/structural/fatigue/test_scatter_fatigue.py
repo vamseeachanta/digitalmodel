@@ -165,6 +165,44 @@ class TestProbabilityValidation:
                 wave_spectrum_func=wave_spec_func,
             )
 
+    @pytest.mark.parametrize("second", [0.499, 0.501])
+    def test_both_tolerance_edges_accepted(self, simple_sn, freqs, flat_tf, second):
+        """Totals of exactly 1.0 - 1e-3 and 1.0 + 1e-3 are both inside +/- 1e-3.
+
+        In binary, 0.5 + 0.499 - 1.0 is 0.0010000000000000009 while
+        0.5 + 0.501 - 1.0 is 0.0009999999999998899.
+        """
+        table = [
+            SeaStateEntry(hs_m=2.0, tp_s=8.0, probability=0.5),
+            SeaStateEntry(hs_m=3.0, tp_s=10.0, probability=second),
+        ]
+
+        result = scatter_fatigue_damage(
+            scatter_table=table,
+            stress_transfer_function=flat_tf,
+            sn_curve=simple_sn,
+            frequencies=freqs,
+            wave_spectrum_func=lambda f, hs_val, tp_val: _jonswap_hz(f, hs_val, tp_val),
+        )
+
+        assert result.n_sea_states == 2
+
+    @pytest.mark.parametrize("second", [0.4989, 0.5011])
+    def test_totals_beyond_tolerance_rejected(self, simple_sn, freqs, flat_tf, second):
+        table = [
+            SeaStateEntry(hs_m=2.0, tp_s=8.0, probability=0.5),
+            SeaStateEntry(hs_m=3.0, tp_s=10.0, probability=second),
+        ]
+
+        with pytest.raises(ValueError, match=r"must sum to 1\.0 \(\+/- 1e-3\)"):
+            scatter_fatigue_damage(
+                scatter_table=table,
+                stress_transfer_function=flat_tf,
+                sn_curve=simple_sn,
+                frequencies=freqs,
+                wave_spectrum_func=lambda f, hs_val, tp_val: _jonswap_hz(f, hs_val, tp_val),
+            )
+
 
 # ---------------------------------------------------------------------------
 # Test: zero Hs contributes zero damage

@@ -159,7 +159,8 @@ def scatter_fatigue_damage(
         )
 
     prob_sum = sum(entry.probability for entry in scatter_table)
-    if abs(prob_sum - 1.0) > 1e-3:
+    # 1e-12 absorbs binary rounding so both edges, 1.0 - 1e-3 and 1.0 + 1e-3, pass.
+    if abs(prob_sum - 1.0) > 1e-3 + 1e-12:
         raise ValueError(
             f"Probabilities must sum to 1.0 (+/- 1e-3), got {prob_sum:.6f}."
         )
