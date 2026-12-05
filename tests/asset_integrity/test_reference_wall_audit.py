@@ -178,7 +178,8 @@ def test_lml_coordinator_fca_can_leave_a_false_passing_disposition(monkeypatch):
     component = FFSComponent(
         component_id="synthetic-reference-wall", design_code="B31.8",
         nominal_od_in=OD, nominal_wt_in=NOMINAL, design_pressure_psi=1.0,
-        fca_in=fca, rsf_a=RSFA,
+        # Isolate the reference-wall gap from escalation for an unknown future rate.
+        fca_in=fca, rsf_a=RSFA, corrosion_rate_in_per_yr=0.0,
     )
     grid = pd.DataFrame([[PIT, background], [background, PIT]])
     result = assess_component(component, grid, force_type="LML")
