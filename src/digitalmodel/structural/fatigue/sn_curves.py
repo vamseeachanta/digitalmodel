@@ -679,7 +679,7 @@ class StandardSNCurves:
 
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
-        return PowerLawSNCurve(
+        curve = PowerLawSNCurve(
             name=name,
             A=params['A'],
             m=params['m'],
@@ -692,6 +692,7 @@ class StandardSNCurves:
             citations=_bs_c.get_citations() if params.get("curve_id") == _bs_c.curve_id else (),
             citation_root=BS7608_BASIS_ROOT if params.get("curve_id") == _bs_c.curve_id else None,
         )
+        return curve
 
     @classmethod
     def get_multislope_curve(cls,
@@ -931,15 +932,18 @@ class ThicknessCorrection:
                 knee_cycles=base_curve.knee_cycles,
             )
 
-        return PowerLawSNCurve(
+        corrected_curve = PowerLawSNCurve(
             name=corrected_name,
             A=corrected_A,
             m=base_curve.m,
             fatigue_limit=base_curve.fatigue_limit / thickness_factor,
             cutoff_cycles=base_curve.cutoff_cycles,
             material=base_curve.material,
+            citations=base_curve.citations,
+            citation_root=base_curve.citation_root,
             **second,
         )
+        return corrected_curve
 
 
 class SNDataFitting:

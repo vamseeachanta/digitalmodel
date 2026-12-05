@@ -325,8 +325,8 @@ def monte_carlo_fatigue(
         samples : np.ndarray — array of fatigue life values (length n_samples)
         percentiles : dict — p5, p25, p50, p75, p95 of fatigue life
     """
-    rng = np.random.default_rng(seed)
     _require_single_slope(sn_curve)
+    rng = np.random.default_rng(seed)
     A = sn_curve.A
     m = sn_curve.m
 

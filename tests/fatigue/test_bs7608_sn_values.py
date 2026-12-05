@@ -53,8 +53,9 @@ def test_bs7608_catalogue_branch_continuity(curve_class):
 
 def test_class_c_variable_amplitude_knee_in_both_library_apis():
     record = get_library_curve("BS7608:C:air")
-    # BS 7608:2014+A1:2015, clause 16.4, Class C in air only.
+    # BS 7608:2014+A1:2015, clause 16.4, variable-amplitude loading, Class C in air only.
     assert record.n_transition == 5e7
+    assert record.m2 == 5.5
     assert record.m2 == record.m1 + 2
     assert record.endurance_limit == 78.20
     assert record.switch_stress == pytest.approx(49.3735420411, rel=1e-10)

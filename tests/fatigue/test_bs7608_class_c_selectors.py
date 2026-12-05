@@ -4,16 +4,44 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from digitalmodel.citations import Citation, CitationResolutionError
 from digitalmodel.fatigue.sn_library import get_library_curve
 from digitalmodel.signal_processing.signal_analysis.fatigue.curves import SNCurve
 from digitalmodel.signal_processing.signal_analysis.fatigue.damage import FatigueDamageCalculator
-from digitalmodel.structural.fatigue.sn_curves import StandardSNCurves, get_bs_curve
+from digitalmodel.structural.fatigue.fatigue_reliability import (
+    failure_probability, monte_carlo_fatigue, sensitivity_analysis,
+)
+from digitalmodel.structural.fatigue.sn_curves import (
+    StandardSNCurves, ThicknessCorrection, get_bs_curve,
+)
 
 
 def test_class_c_design_source():
     record = get_library_curve("BS7608:C:air")
     assert record.standard_edition == "2014+A1:2015"
     assert "clause 16.2, Table 18" in record.note
+
+
+def test_structural_class_c_carries_catalogue_citation():
+    citation, = get_bs_curve("C").citations
+    assert isinstance(citation, Citation)
+    assert (citation.code_id, citation.publisher, citation.revision) == (
+        "BS-7608", "BSI", "2014+A1:2015",
+    )
+    assert "Clause 16.2, Table 18" in citation.section
+    assert "clause 16.2, Table 18, Class C" in citation.note
+    assert "clause 16.4" in citation.section
+
+
+def test_structural_class_c_rejects_wrong_citation_edition(tmp_path, monkeypatch):
+    from digitalmodel.structural.fatigue import sn_curves
+
+    page = tmp_path / "wikis" / "bs-7608.md"
+    page.parent.mkdir()
+    page.write_text("---\ncode_id: BS-7608\npublisher: BSI\nrevision: 2014\n---\n")
+    monkeypatch.setattr(sn_curves, "BS7608_BASIS_ROOT", tmp_path)
+    with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
+        get_bs_curve("C")
 
 
 @pytest.mark.parametrize("selector", ["structural", "signal"])
@@ -39,12 +67,84 @@ def test_signal_damage_uses_design_curve_at_branch_switch():
     assert damage["total_damage"] == pytest.approx(4.58492872066e-8, rel=1e-10, abs=0)
 
 
-@pytest.mark.parametrize("missing", [np.nan, "NaN"])
+@pytest.mark.parametrize("missing", [np.nan, "NaN", pd.NaT], ids=["numeric", "text", "NaT"])
 def test_counted_cycle_with_missing_range_rejected(missing):
     curve = SNCurve("standard", standard="BS", **{"class": "C"})
     cycles = pd.DataFrame({"range": [missing], "count": [1.0]})
     with pytest.raises(ValueError, match="stress range"):
         FatigueDamageCalculator().calculate_damage(cycles, curve.get_curve_parameters())
+
+
+@pytest.mark.parametrize("ranges", [
+    pd.Series([pd.Timestamp("1970-01-01")]),
+    pd.Series([pd.Timedelta(40, unit="ns")]),
+    pd.Series([pd.Timestamp("1970-01-01", tz="UTC")]),
+    pd.Series([pd.Timestamp("1970-01-01")], dtype=object),
+    pd.Series([pd.Timedelta(40, unit="ns")], dtype=object),
+    pd.Series([40.0, pd.Timestamp("1970-01-01")], dtype=object),
+    pd.Series([40.0, pd.Timedelta(40, unit="ns")], dtype=object),
+], ids=["datetime", "timedelta", "timezone", "object-datetime",
+        "object-timedelta", "mixed-datetime", "mixed-timedelta"])
+@pytest.mark.parametrize("method", ["miners", "modified_miners", "nonlinear"])
+def test_temporal_stress_ranges_rejected(ranges, method):
+    params = SNCurve("standard", standard="BS", **{"class": "C"}).get_curve_parameters()
+    cycles = pd.DataFrame({"range": ranges, "count": 1.0})
+    calculator = FatigueDamageCalculator(method)
+    with pytest.raises(ValueError, match="stress range"):
+        calculator.calculate_damage(cycles, params)
+    assert calculator.damage_history == []
+
+
+@pytest.mark.parametrize("curve_type", ["power_law", "basquin", None])
+@pytest.mark.parametrize("empty", [False, True])
+def test_class_c_damage_rejects_conflicting_curve_type(curve_type, empty):
+    params = SNCurve("standard", standard="BS", **{"class": "C"}).get_curve_parameters()
+    params["type"] = curve_type
+    cycles = pd.DataFrame({"range": [] if empty else [40.0], "count": 1.0})
+    with pytest.raises(ValueError, match="BS7608:C:air.*bilinear"):
+        FatigueDamageCalculator().calculate_damage(cycles, params)
+
+
+def test_thickness_correction_preserves_class_c_citation():
+    base = get_bs_curve("C")
+    corrected = ThicknessCorrection.apply_thickness_effect(base, 30.0)
+    assert corrected is not base
+    assert corrected.A != base.A
+    factor = (30.0 / 25.0) ** 0.25
+    assert corrected.get_allowable_cycles(60.0) == pytest.approx(
+        base.get_allowable_cycles(60.0 * factor),
+    )
+    assert corrected.knee_cycles == base.knee_cycles
+    assert corrected.citations == base.citations
+    assert corrected.citations
+
+
+@pytest.mark.parametrize("method", [failure_probability, monte_carlo_fatigue, sensitivity_analysis])
+def test_single_slope_reliability_rejects_bilinear_curve(method):
+    with pytest.raises(ValueError, match="single.slope"):
+        method(get_bs_curve("C"), 40.0, 125e6, cov_stress=0.0, cov_sn=0.0)
+
+
+@pytest.mark.parametrize(("counts", "expected"), [
+    (np.nan, np.nan),
+    ([2233909.82821, np.nan, 159169047.232], [120.0, np.nan, 40.0]),
+], ids=["scalar", "mixed"])
+def test_signal_inverse_propagates_missing_counts(counts, expected):
+    curve = SNCurve("standard", standard="BS", **{"class": "C"})
+    np.testing.assert_allclose(curve.get_stress_range(counts), expected, rtol=1e-10)
+
+
+@pytest.mark.parametrize("consumer", ["curve", "damage"])
+@pytest.mark.parametrize("key", ["A", "A1", "A2"])
+def test_conflicting_class_c_intercepts_rejected(consumer, key):
+    params = SNCurve("standard", standard="BS", **{"class": "C"}).get_curve_parameters()
+    params[key] /= 2
+    with pytest.raises(ValueError, match="BS7608:C:air"):
+        if consumer == "curve":
+            SNCurve("bilinear", **params)
+        else:
+            cycles = pd.DataFrame({"range": [120.0], "count": [1.0]})
+            FatigueDamageCalculator().calculate_damage(cycles, params)
 
 
 @pytest.mark.parametrize("entry", [
