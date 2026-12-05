@@ -148,7 +148,17 @@ def _rao(settings: dict[str, Any]) -> tuple[list[float], list[float]]:
             "fatg_spectral_fatigue rao needs list omega_rad_per_s and "
             "stress_per_wave_height"
         )
-    return [float(v) for v in omega], [float(v) for v in stress]
+    values = []
+    for key, raw in (("omega_rad_per_s", omega), ("stress_per_wave_height", stress)):
+        converted = [float(v) for v in raw]
+        bad = [i for i, v in enumerate(converted) if not math.isfinite(v)]
+        if bad:
+            raise ValueError(
+                f"fatg_spectral_fatigue rao.{key} values must be finite; "
+                f"non-finite at index {bad}"
+            )
+        values.append(converted)
+    return values[0], values[1]
 
 
 def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:

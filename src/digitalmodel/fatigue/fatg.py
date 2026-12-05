@@ -29,13 +29,16 @@ Algorithm (faithful to the Fortran arithmetic):
 
 3. **Directional spreading**: cycles are distributed over three heading
    groups (0deg, +/-45deg, 90deg to the primary direction) through a fixed
-   spreading matrix applied to the input percentages ``(p0, p45, p90)``::
+   spreading matrix applied to the input weights ``(p0, p45, p90)``,
+   fractions summing to 1 within 0.001::
 
        n0   ~ 0.475*p0 + 0.5*p45 + 0.025*p90
        n45  ~ 0.25 *p0 + 0.5*p45 + 0.25 *p90
        n90  ~ 0.025*p0 + 0.5*p45 + 0.475*p90
 
-   and per-heading stress reduction factors are applied (member-type
+   The legacy matrix does not conserve cycles: with a unit sum the three
+   heading groups together carry 0.75 x (all p0 or all p90) to 1.5 x (all
+   p45) the base count. Per-heading stress reduction factors are applied (member-type
    presets below).  With ``spreading=None`` the program's uniform mode is
    reproduced: every heading group carries the full cycle count
    ``T * occurrence / (3 Tz)`` per block (deliberately conservative).
@@ -91,7 +94,7 @@ FATG_SN_CURVES = {
 FATG_BLOCK_FACTORS = (1.271, 0.59, 0.28)
 
 # Fixed spreading matrix: rows = heading group (0, 45, 90 deg), columns =
-# input percentage (p0, p45, p90).
+# input weight (p0, p45, p90), fractions summing to 1 within 0.001.
 FATG_SPREADING_MATRIX = (
     (0.475, 0.5, 0.025),
     (0.25, 0.5, 0.25),
@@ -115,9 +118,9 @@ class FatgSeaState:
     """One row of the wave scatter table.
 
     ``occurrence`` is the fraction of the year spent in this sea state.
-    ``spreading = (p0, p45, p90)`` are the directional percentages of the
-    legacy input deck (typically summing to 1); ``None`` selects the
-    program's uniform (no-spreading-input) mode.
+    ``spreading = (p0, p45, p90)`` are the directional weights of the
+    legacy input deck, fractions summing to 1 within 0.001; ``None``
+    selects the program's uniform (no-spreading-input) mode.
     """
 
     hs: float
@@ -202,7 +205,7 @@ def fatg_heading_cycles(
     p0, p45, p90 = spreading
     if not all(math.isfinite(p) for p in (p0, p45, p90)) or min(p0, p45, p90) < 0.0:
         raise ValueError(
-            f"spreading percentages must be finite and non-negative; got {spreading!r}"
+            f"spreading weights must be finite and non-negative; got {spreading!r}"
         )
     validate_spreading(spreading)
     return tuple(
@@ -319,17 +322,22 @@ def fatg_annual_damage(
     )
 
 
+_TOTAL_EPSILON = 1e-12  # binary rounding of decimal tables
 SPREADING_SUM_TOLERANCE = 1e-3
 """Allowed deviation of p0 + p45 + p90 from one, the scatter path's tolerance."""
 
 
 def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> None:
-    """The heading weights split all of a sea state's cycles; they sum to one.
+    """Spreading weights are fractions summing to 1 within 0.001.
 
-    A short sum drops cycles and understates damage (non-conservative).
+    Every heading-group count scales linearly with the weights, so a short
+    sum understates damage (non-conservative). The legacy matrix itself does
+    not conserve cycles (0.75 x to 1.5 x the base count for a unit sum); this
+    check fixes the input scale only. A tiny epsilon keeps a decimal set that
+    is exactly 0.001 from one inside the band despite binary rounding.
     """
     total = math.fsum(spreading)
-    if abs(total - 1.0) > SPREADING_SUM_TOLERANCE:
+    if abs(total - 1.0) > SPREADING_SUM_TOLERANCE + _TOTAL_EPSILON:
         raise ValueError(
             f"{label} p0 + p45 + p90 must sum to 1 within {SPREADING_SUM_TOLERANCE}; "
             f"sum is {total!r}"
@@ -338,7 +346,6 @@ def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> 
 
 OCCURRENCE_TOTAL_TOLERANCE = 1e-3
 PARTIAL_YEAR_WARNING = 0.999
-_TOTAL_EPSILON = 1e-12  # binary rounding of decimal tables
 """Allowed excess of the occurrence total over one year, matching the
 structural scatter path's probability-sum tolerance (#4420)."""
 
