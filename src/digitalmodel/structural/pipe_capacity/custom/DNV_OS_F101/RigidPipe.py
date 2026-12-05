@@ -97,6 +97,8 @@ class DNVOSF101Pipe(RigidPipe):
             self.Parameters.resistanceFactors.gammae = ast.literal_eval(
                 self.Parameters.resistanceFactors.gammae
             )
+        else:
+            self.Parameters = Parameters
 
         self.thickness1 = {}
         self.thickness2 = {}
@@ -238,34 +240,47 @@ class DNVOSF101Pipe(RigidPipe):
     def pressureContainment(
         self, operatingCondition, safetyClass="high", limitState="ULS"
     ):
+        if safetyClass not in ("low", "medium", "high"):
+            raise ValueError(f"Unknown safety class {safetyClass!r}. Expected low, medium or high.")
+
         thickness = self.thickness1[operatingCondition]
         self.pressureContainmentResistance(thickness)
-        quantity1 = (
-            self.pressureContainmentResistance
-            / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
-            / self.Parameters.materialResistanceFactors[limitState]
-        )
-        quantity2 = (
+        # DNV-OS-F101 (2013) Sec.5 D 201 Eq. (5.6); Tables 5-2, 5-3, 5-9.
+        gamma_m = self.Parameters.materialResistanceFactors[limitState]
+        gamma_sc = self.Parameters.pressureContainment.safetyClass[safetyClass]
+        wall_limit = self.pressureContainmentResistance / (gamma_m * gamma_sc)
+        system_test_limit = (
             self.Parameters.loadPressure.plt
             / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
             - self.Parameters.loadPressure.external
         )
-        quantity3 = (
+        mill_test_limit = (
             self.Parameters.loadPressure.ph
             * self.Parameters.materialStrengthFactors.Normally
             / self.Parameters.pressureTestSafetyFactors.mill[safetyClass]
         )
+        self.incidentPressureContainmentLimits = {
+            "wall": wall_limit,
+            "system_test": system_test_limit,
+            "mill_test": mill_test_limit,
+        }
 
         LHS = self.Parameters.loadPressure.pli - self.Parameters.loadPressure.external
-        RHS = min(quantity1, quantity2, quantity3)
+        RHS = min(self.incidentPressureContainmentLimits.values())
         self.incidentPressureburstcheckMargin = (RHS - LHS) / RHS
         if LHS <= RHS:
             self.incidentPressureburstCheckPass = True
         else:
             self.incidentPressureburstCheckPass = False
 
+        # Separate legacy test-pressure check. Its standards basis is unverified.
+        test_pressure_wall_limit = (
+            self.pressureContainmentResistance
+            / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
+            / gamma_m
+        )
         LHS = self.Parameters.loadPressure.plt - self.Parameters.loadPressure.external
-        RHS = min(quantity1, self.Parameters.loadPressure.ph)
+        RHS = min(test_pressure_wall_limit, self.Parameters.loadPressure.ph)
         self.testPressureburstCheckMargin = (RHS - LHS) / RHS
         if LHS <= RHS:
             self.testPressureburstCheckPass = True
