@@ -173,7 +173,7 @@ def read_nodes(path, issues, side):
         raise ValueError(f"{path}: expected JUnit")
     for suite in root.iter("testsuite"):
         cases = suite.findall("testcase")
-        merged = len(teardown)
+        merged, doubled = len(teardown), 0
         for case in cases:
             tags = [t.tag for t in case if t.tag not in ("system-out", "system-err", "properties")]
             if tags not in ([], ["skipped"], ["error"], ["failure"]):
@@ -199,13 +199,16 @@ def read_nodes(path, issues, side):
                 continue
             if error is not None and error.get("message") == "collection failure":
                 issues["collection error"].add(node)
+            if error is not None and (error.get("message") or "").startswith("failed on teardown"):
+                doubled += 1
             if skip is not None and (not isinstance(reason, str) or not reason):
                 raise ValueError(f"{path}: missing skip reason for {node}")
             state = "skipped" if skip is not None else "failed" if tags else "passed"
             nodes[node] = (state, reason)
-        # pytest counts a call failure and its teardown error as one test but writes two testcases.
+        # pytest counts a call failure and its teardown error as one test but writes two testcases;
+        # it counts a passed call and its teardown error as two tests but writes one testcase.
         counts = Counter(t.tag for case in cases for t in case)
-        for key, n in [("tests", len(cases) - (len(teardown) - merged)), ("errors", counts["error"]),
+        for key, n in [("tests", len(cases) - (len(teardown) - merged) + doubled), ("errors", counts["error"]),
                        ("failures", counts["failure"]), ("skipped", counts["skipped"])]:
             if suite.get(key) != str(n):
                 raise ValueError(f"{path}: JUnit {key} total disagrees")

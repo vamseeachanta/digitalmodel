@@ -40,7 +40,7 @@ CASES = [
     ("early-stop", "incomplete run"), ("early-stop-combined", "incomplete run"),
     ("early-stop-maxfail", "incomplete run"), ("replay", "incomplete run"), ("report-chars", None),
     ("missing-changed-paths", "dirty worktree"),
-    ("teardown", None), ("duplicate", "invalid input"),
+    ("teardown", None), ("teardown-mixed", None), ("duplicate", "invalid input"),
     ("windows-paths", None), ("separator-collision", "invalid input"),
 ]
 
@@ -87,6 +87,8 @@ def test_compare(case, reason, tmp_path):
         assert "pre-merge closure: not checked (no closure supplied)" in content
     if case == "teardown":
         assert "| py | 2 | 2 | 0 | 1 | 1 |" in content
+    if case == "teardown-mixed":
+        assert "| py | 4 | 4 | 1 | 2 | 1 |" in content
     if case == "windows-paths":
         assert "lib/core.py: 0" in content
     if case == "duplicate":
