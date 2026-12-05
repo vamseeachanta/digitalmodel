@@ -497,6 +497,10 @@ class VesselClient:
         Returns:
             Neutral vessel summary as a YAML string (in-memory, not saved)
 
+        Raises:
+            ValueError: when the pitch period is the NaN placeholder from the GML
+                fallback (GML <= 0)
+
         Example:
             vessel = client.get_vessel("9321483")
             raos = client.get_vessel_raos("VLCC", draft=20.0)
@@ -513,6 +517,11 @@ class VesselClient:
 
         # Calculate natural periods
         periods = self.calculate_natural_periods(vessel, hydrostatics, draft=draft)
+        if periods['pitch_period_is_fallback'] or not np.isfinite(periods['pitch']):
+            raise ValueError(
+                "pitch period is the NaN placeholder from the GML fallback (GML <= 0); "
+                "the summary is not written with a non-finite NaturalPitchPeriod"
+            )
 
         # Build OrcaFlex vessel definition
         orcaflex_vessel = {
