@@ -1,0 +1,111 @@
+{
+  "inputs": [
+    "src/digitalmodel/structural/structural_analysis/buckling.py",
+    "src/digitalmodel/structural/structural_analysis/capacity.py",
+    "src/digitalmodel/structural/structural_analysis/grillage_buckling.py",
+    "src/digitalmodel/structural/structural_analysis/panel_buckling.py",
+    "src/digitalmodel/structural/structural_analysis/girder_web_frame.py",
+    "src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py"
+  ],
+  "occurrences": [
+    {"id": "A001", "input": 0, "line": 5, "anchor": "- Plate buckling per DNV-RP-C201", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "A002", "input": 0, "line": 6, "anchor": "- Column buckling per Eurocode 3", "literal": "Eurocode 3", "designation": "EN 1993-1-1", "edition": null, "clause": null, "register_key": "EUROCODE_3", "status": "implementation"},
+    {"id": "A003", "input": 0, "line": 17, "anchor": "Plate buckling analysis per DNV-RP-C201.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "A004", "input": 0, "line": 154, "anchor": "Column buckling analysis per Eurocode 3.", "literal": "Eurocode 3", "designation": "EN 1993-1-1", "edition": null, "clause": null, "register_key": "EUROCODE_3", "status": "implementation"},
+    {"id": "B001", "input": 1, "line": 7, "anchor": "- Interaction formulas per Eurocode 3", "literal": "Eurocode 3", "designation": "EN 1993-1-1", "edition": null, "clause": null, "register_key": "EUROCODE_3", "status": "implementation"},
+    {"id": "C001", "input": 2, "line": 2, "anchor": "# ABOUTME: DNV-RP-C201 Sec. 7.3-7.4: overall orthotropic mode + governing-mode pick.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.3-7.4", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C002", "input": 2, "line": 9, "anchor": "layout), following DNV-RP-C201 (\"Buckling Strength of Plated Structures\"),", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C003", "input": 2, "line": 32, "anchor": "Orthotropic overall mode (DNV-RP-C201 Sec. 7.3-7.4)", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.3-7.4", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C004", "input": 2, "line": 85, "anchor": "DNV-RP-C201 ``C_xs`` reduction; the longitudinal mode keeps the validated", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C005", "input": 2, "line": 110, "anchor": "GRILLAGE_CODE_REFERENCE = \"DNV-RP-C201\"", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C006", "input": 2, "line": 166, "anchor": "\"\"\"Cross-stiffened grillage buckling analyzer per DNV-RP-C201 Sec. 7.3-7.4.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.3-7.4", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C007", "input": 2, "line": 200, "anchor": "# Effective plate width (DNV-RP-C201 C_xs) -- used for the smeared rigidity", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "C008", "input": 2, "line": 204, "anchor": "\"\"\"DNV-RP-C201 effective-width factor ``C_xs`` for an attached plate", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D001", "input": 3, "line": 2, "anchor": "# ABOUTME: solver per DNV-RP-C201. VALIDATED against the 0119-015 worked example.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D002", "input": 3, "line": 9, "anchor": "(tee, flat-bar, or angle section), following DNV-RP-C201 (\"Buckling Strength of", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D003", "input": 3, "line": 22, "anchor": "per DNV-RP-C201 Sec. 7.5.2.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.5.2", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D004", "input": 3, "line": 113, "anchor": "members), L_T in DNV-RP-C201. If not given it defaults to ``plate_length``.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D005", "input": 3, "line": 138, "anchor": "code_reference: str = \"\"   # governing code, e.g. \"DNV-RP-C201 (2010)\"", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": "2010", "clause": null, "register_key": "DNV_RP_C201", "status": "example"},
+    {"id": "D006", "input": 3, "line": 142, "anchor": "\"\"\"Stiffened-panel buckling analyzer per DNV-RP-C201.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D007", "input": 3, "line": 164, "anchor": "\"\"\"DNV-RP-C201 plate-field elastic buckling reference stresses (MPa).", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D008", "input": 3, "line": 293, "anchor": "# Stiffener torsional (tripping) buckling -- DNV-RP-C201 Sec. 7.5.2", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.5.2", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D009", "input": 3, "line": 305, "anchor": "Implements the DNV-RP-C201 Sec. 7.5.2 closed form, including the", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.5.2", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D010", "input": 3, "line": 331, "anchor": "# --- Plate rotational-restraint coefficient beta (DNV-RP-C201) ---", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "D011", "input": 3, "line": 425, "anchor": "\"standard\": \"DNV-RP-C201\",", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "E001", "input": 4, "line": 3, "anchor": "\"\"\"Primary supporting member buckling — girders and web frames (DNV-RP-C201).", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "E002", "input": 4, "line": 16, "anchor": "validated DNV-RP-C201 Sec. 7.5.2 tripping solver", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.5.2", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "E003", "input": 4, "line": 23, "anchor": "References: DNV-RP-C201 (Buckling Strength of Plated Structures) Sec. 7;", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "E004", "input": 4, "line": 24, "anchor": "DNV CN 30.1 (buckling strength of bars and frames).", "literal": "DNV CN 30.1", "designation": "DNV CN 30.1", "edition": null, "clause": null, "register_key": null, "status": "implementation", "unmatched": "No register entry with an edition; the register lists DNV CN 30.1 with no edition (codes-register.md row 28), so it is not keyed to codes.py."},
+    {"id": "E005", "input": 4, "line": 39, "anchor": "CODE_REFERENCE = \"DNV-RP-C201 / DNV CN 30.1\"", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "E006", "input": 4, "line": 39, "anchor": "CODE_REFERENCE = \"DNV-RP-C201 / DNV CN 30.1\"", "literal": "DNV CN 30.1", "designation": "DNV CN 30.1", "edition": null, "clause": null, "register_key": null, "status": "implementation", "unmatched": "No register entry with an edition; the register lists DNV CN 30.1 with no edition (codes-register.md row 28), so it is not keyed to codes.py."},
+    {"id": "E007", "input": 4, "line": 151, "anchor": "\"\"\"Check girder tripping at a bracket spacing (DNV-RP-C201 Sec. 7.5.2).\"\"\"", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": "Sec. 7.5.2", "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "F001", "input": 5, "line": 8, "anchor": "DNV-RP-C201 buckling solvers in :mod:`digitalmodel.structural.structural_analysis`.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "F002", "input": 5, "line": 17, "anchor": "This mirrors the structure of an API 579-1 / ASME FFS-1 assessment (the", "literal": "API 579-1", "designation": "API 579-1", "edition": null, "clause": null, "register_key": "API_579", "status": "implementation"},
+    {"id": "F003", "input": 5, "line": 17, "anchor": "This mirrors the structure of an API 579-1 / ASME FFS-1 assessment (the", "literal": "ASME FFS-1", "designation": "ASME FFS-1", "edition": null, "clause": null, "register_key": "API_579", "status": "implementation"},
+    {"id": "F004", "input": 5, "line": 60, "anchor": "# FFS framing (API 579-style screening) over the validated DNV-RP-C201 capacity.", "literal": "API 579", "designation": "API 579", "edition": null, "clause": null, "register_key": null, "status": "implementation", "unmatched": "Bare spelling in an 'API 579-style' comment; no alias is added, so it is not keyed to API_579 (API 579-1/ASME FFS-1)."},
+    {"id": "F005", "input": 5, "line": 60, "anchor": "# FFS framing (API 579-style screening) over the validated DNV-RP-C201 capacity.", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "F006", "input": 5, "line": 192, "anchor": "\"standard\": \"DNV-RP-C201 (buckling) + ASME FFS-1-style screening\",", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "F007", "input": 5, "line": 192, "anchor": "\"standard\": \"DNV-RP-C201 (buckling) + ASME FFS-1-style screening\",", "literal": "ASME FFS-1", "designation": "ASME FFS-1", "edition": null, "clause": null, "register_key": "API_579", "status": "implementation"},
+    {"id": "F008", "input": 5, "line": 260, "anchor": "\"standard\": \"DNV-RP-C201 (buckling) + ASME FFS-1-style screening\",", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "F009", "input": 5, "line": 260, "anchor": "\"standard\": \"DNV-RP-C201 (buckling) + ASME FFS-1-style screening\",", "literal": "ASME FFS-1", "designation": "ASME FFS-1", "edition": null, "clause": null, "register_key": "API_579", "status": "implementation"},
+    {"id": "F010", "input": 5, "line": 451, "anchor": "\"standard\": \"DNV-RP-C201 (buckling) + ASME FFS-1-style screening\",", "literal": "DNV-RP-C201", "designation": "DNV-RP-C201", "edition": null, "clause": null, "register_key": "DNV_RP_C201", "status": "implementation"},
+    {"id": "F011", "input": 5, "line": 451, "anchor": "\"standard\": \"DNV-RP-C201 (buckling) + ASME FFS-1-style screening\",", "literal": "ASME FFS-1", "designation": "ASME FFS-1", "edition": null, "clause": null, "register_key": "API_579", "status": "implementation"}
+  ],
+  "clauses": {"0": [], "1": [], "2": ["Sec. 7.3-7.4"], "3": ["Sec. 7.5.2"], "4": ["Sec. 7", "Sec. 7.5.2"], "5": []},
+  "findings": [
+    {"id": "V01", "category": "VERSION CONFLICT", "evidence": ["D005"], "action": "No conflict established; labels retained.", "rationale": "The only literal year in the six inputs is 2010 in a comment example at panel_buckling.py, equal to the register's DNV-RP-C201 2010; no conflicting edition year is stated."},
+    {"id": "I01", "category": "IMPLAUSIBLE CLAUSE", "evidence": ["C001", "C003", "C006", "D003", "D008", "D009", "E002", "E003", "E007"], "action": "NOT_EVALUATED; syntax screening only.", "rationale": "Sec. 7, Sec. 7.3-7.4 and Sec. 7.5.2 are well-formed section locators; whether each matches the implemented method in the cited edition is not evaluated without the document."},
+    {"id": "M01", "category": "MISSING VERSION", "evidence": ["C005", "E005", "E006"], "action": "Deferred; no label a caller sees is changed.", "rationale": "grillage_buckling.py and girder_web_frame.py stamp DNV-RP-C201 labels without an edition, while buckling.py, panel_buckling.py and plate_metal_loss_ffs.py stamp codes.DNV_RP_C201.label (2010). Whether the two modules adopt the register label is a maintainer decision."},
+    {"id": "M02", "category": "MISSING VERSION", "evidence": ["C005", "E004", "E006"], "action": "Deferred; codes-register.md unchanged.", "rationale": "The register's DNV-RP-C201 row does not list grillage_buckling.py, and its DNV CN 30.1 row has no edition; both need a register decision before an edition is recorded."},
+    {"id": "M03", "category": "MISSING VERSION", "evidence": ["A001", "A002", "A003", "A004", "B001", "C001", "C002", "C003", "C004", "C006", "C007", "C008", "D001", "D002", "D003", "D004", "D006", "D007", "D008", "D009", "D010", "D011", "E001", "E002", "E003", "E007", "F001", "F002", "F003", "F004", "F005", "F006", "F007", "F008", "F009", "F010", "F011"], "action": "Deferred; no source label changed.", "rationale": "No edition is stated at these literal occurrences in docstrings, comments and result strings; the edition carried by an imported codes.py label elsewhere in the module is not inferred for them."},
+    {"id": "T01", "category": "DIVERGENT THRESHOLD", "evidence": ["A003", "A004"], "action": "NON_COMPARABLE; no divergence established.", "rationale": "The plate (DNV-RP-C201, gamma_m 1.15) and column (EN 1993-1-1, gamma_m 1.0) defaults belong to different designations and methods."},
+    {"id": "T02", "category": "DIVERGENT THRESHOLD", "evidence": ["A003", "E007"], "action": "NON_COMPARABLE; no divergence established.", "rationale": "Both defaults are 1.15, but the girder tripping label is unversioned, so the editions are not established as equal."}
+  ],
+  "comparisons": [
+    {
+      "left": {
+        "designation": "DNV-RP-C201",
+        "edition": "2010",
+        "parameter": "gamma_m default",
+        "units": "dimensionless",
+        "limit_state": "plate buckling",
+        "condition": "plate field, in-plane load",
+        "method": "buckling.py plate check (1.15)"
+      },
+      "right": {
+        "designation": "EN 1993-1-1",
+        "edition": "2005",
+        "parameter": "gamma_m default",
+        "units": "dimensionless",
+        "limit_state": "column flexural buckling",
+        "condition": "axially loaded member",
+        "method": "buckling.py column check (1.0)"
+      },
+      "comparable": false,
+      "rationale": "Different designations, limit states, conditions and methods."
+    },
+    {
+      "left": {
+        "designation": "DNV-RP-C201",
+        "edition": "2010",
+        "parameter": "gamma_m default",
+        "units": "dimensionless",
+        "limit_state": "plate buckling",
+        "condition": "plate field, in-plane load",
+        "method": "buckling.py plate check (1.15)"
+      },
+      "right": {
+        "designation": "DNV-RP-C201",
+        "edition": "unverified",
+        "parameter": "gamma_m default",
+        "units": "dimensionless",
+        "limit_state": "girder tripping",
+        "condition": "bracket spacing",
+        "method": "girder_web_frame.py check_girder_tripping (1.15)"
+      },
+      "comparable": false,
+      "rationale": "Equal values, but the girder label has no edition and the limit state and method differ."
+    }
+  ],
+  "coverage": {"matched": 4, "total": 6, "unmatched": ["API 579", "DNV CN 30.1"]}
+}

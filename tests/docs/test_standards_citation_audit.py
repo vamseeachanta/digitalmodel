@@ -17,6 +17,12 @@ INPUTS = ["src/digitalmodel/codes.py", "docs/domains/codes-register.md"] + [
     "src/digitalmodel/structural/analysis/wall_thickness_codes/" + name
     for name in ("api_rp_2rd.py", "api_std_2rd.py", "dnv_st_f201.py", "manifest.yaml")
 ] + ["src/digitalmodel/structural/fatigue/worked_examples.py"]
+REGISTER_SOURCE = ROOT / "src/digitalmodel/codes.py"
+PLATED_AUDIT = ROOT / "docs/standards/plated-buckling-citation-audit.json"
+PLATED_INPUTS = ["src/digitalmodel/structural/structural_analysis/" + name for name in (
+    "buckling.py", "capacity.py", "grillage_buckling.py", "panel_buckling.py",
+    "girder_web_frame.py", "plate_metal_loss_ffs.py")]
+AUDITS = {"riser": (AUDIT, INPUTS), "plated": (PLATED_AUDIT, PLATED_INPUTS)}
 CATEGORIES = {"VERSION CONFLICT", "IMPLAUSIBLE CLAUSE", "MISSING VERSION", "DIVERGENT THRESHOLD"}
 CITATION = re.compile(
     r"\b(?:DNV(?:GL)?-(?:RP|ST|OS|RU)-[A-Z0-9-]+|DNV CN \d+(?:\.\d+)*|"
@@ -37,24 +43,48 @@ def canonical(literal):
     return aliases.get(literal, normal.replace("-", " ") if normal.startswith("API-") else normal)
 
 
-def validate(data):
+def _one_to_one(rows, texts):
+    """Each source match is claimed by exactly one occurrence through its anchor."""
+    matches = {(i, m.start(), m.group()) for i, text in enumerate(texts)
+               for m in CITATION.finditer(text)}
+    candidates = []
+    for row in rows:
+        text, anchor, literal = texts[row["input"]], row["anchor"], row["literal"]
+        starts = [k for k in range(len(text)) if text.startswith(anchor, k)]
+        offsets = [k for k in range(len(anchor)) if anchor.startswith(literal, k)]
+        candidates.append({(row["input"], a + o, literal) for a in starts for o in offsets} & matches)
+    owner = {}
+
+    def claim(r, seen):
+        for match in candidates[r]:
+            if match not in seen:
+                seen.add(match)
+                if match not in owner or claim(owner[match], seen):
+                    owner[match] = r
+                    return True
+        return False
+
+    assert all(claim(r, set()) for r in range(len(rows))) and len(owner) == len(matches), "anchor"
+
+
+def validate(data, inputs=INPUTS):
     """Reject stale evidence, missing dispositions and unlike threshold claims."""
-    assert data["inputs"] == INPUTS, "inputs"
+    assert data["inputs"] == inputs, "inputs"
     register = {}
-    for node in ast.walk(ast.parse((ROOT / INPUTS[0]).read_text(encoding="utf-8"))):
+    for node in ast.walk(ast.parse(REGISTER_SOURCE.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
             if isinstance(node.value.func, ast.Name) and node.value.func.id == "CodeReference":
                 for literal in CITATION.findall(ast.literal_eval(node.value.args[0])):
                     register[canonical(literal)] = node.targets[0].id
     observed = Counter()
-    for index, path in enumerate(INPUTS):
+    for index, path in enumerate(inputs):
         assert data["clauses"][str(index)] == sorted(set(CLAUSE.findall((ROOT / path).read_text(encoding="utf-8")))), "clause coverage"
         observed.update((index, match) for match in CITATION.findall((ROOT / path).read_text(encoding="utf-8")))
     rows = data["occurrences"]
     assert Counter((r["input"], r["literal"]) for r in rows) == observed, "occurrence coverage"
     assert len({r["id"] for r in rows}) == len(rows), "occurrence IDs"
     for row in rows:
-        text = (ROOT / INPUTS[row["input"]]).read_text(encoding="utf-8")
+        text = (ROOT / inputs[row["input"]]).read_text(encoding="utf-8")
         assert row["anchor"] and row["anchor"] in text, "anchor"
         assert row["literal"] in row["anchor"], "literal"
         assert row["designation"] == canonical(row["literal"]), "alias"
@@ -65,6 +95,7 @@ def validate(data):
         assert row["edition"] is None or re.fullmatch(r"\d{4}", row["edition"]), "edition"
         assert row["edition"] is None or row["edition"] in row["anchor"], "edition evidence"
         assert row["clause"] is None or row["clause"] in text, "clause evidence"
+    _one_to_one(rows, [(ROOT / path).read_text(encoding="utf-8") for path in inputs])
     designations = {r["designation"] for r in rows}
     matched = {r["designation"] for r in rows if r["register_key"]}
     assert data["coverage"] == {"matched": len(matched), "total": len(designations),
@@ -90,13 +121,17 @@ def inventory():
     return json.loads(AUDIT.read_text(encoding="utf-8"))
 
 
-def test_inventory(inventory):
-    validate(inventory)
+@pytest.mark.parametrize("audit", sorted(AUDITS))
+def test_inventory(audit):
+    path, inputs = AUDITS[audit]
+    validate(json.loads(path.read_text(encoding="utf-8")), inputs)
 
 
-def test_report():
-    report = AUDIT.with_suffix(".md").read_text(encoding="utf-8")
-    inventory = json.loads(AUDIT.read_text(encoding="utf-8"))
+@pytest.mark.parametrize("audit", sorted(AUDITS))
+def test_report(audit):
+    path = AUDITS[audit][0]
+    report = path.with_suffix(".md").read_text(encoding="utf-8")
+    inventory = json.loads(path.read_text(encoding="utf-8"))
     for category in CATEGORIES:
         assert "## " + category in report
     for finding in inventory["findings"]:
@@ -140,3 +175,43 @@ def test_synthetic_tampering_is_rejected(inventory, mutation, expected):
         comparison["comparable"] = True
     with pytest.raises(AssertionError, match=expected):
         validate(data)
+
+
+@pytest.fixture
+def plated():
+    return json.loads(PLATED_AUDIT.read_text(encoding="utf-8"))
+
+
+def _row(data, input_index, anchor_part):
+    return next(r for r in data["occurrences"]
+                if r["input"] == input_index and anchor_part in r["anchor"])
+
+
+@pytest.mark.parametrize("mutation, expected", [
+    ("omission", "occurrence coverage"), ("anchor", "anchor"),
+    ("missing edition", "missing editions"), ("redirect", "anchor"),
+])
+def test_plated_tampering_is_rejected(plated, mutation, expected):
+    data = deepcopy(plated)
+    if mutation == "omission":
+        data["occurrences"].pop()
+    elif mutation == "anchor":
+        data["occurrences"][0]["anchor"] = "synthetic absent anchor"
+    elif mutation == "missing edition":
+        unversioned = next(r["id"] for r in data["occurrences"] if r["edition"] is None)
+        for finding in data["findings"]:
+            if finding["category"] == "MISSING VERSION" and unversioned in finding["evidence"]:
+                finding["evidence"].remove(unversioned)
+    else:
+        # Same literal and file, a genuine anchor of another occurrence: counts still agree.
+        row = _row(data, 4, 'CODE_REFERENCE = "DNV-RP-C201')
+        row["anchor"] = _row(data, 4, "References: DNV-RP-C201")["anchor"]
+    with pytest.raises(AssertionError, match=expected):
+        validate(data, PLATED_INPUTS)
+
+
+def test_unversioned_module_labels_are_missing_version_findings(plated):
+    cited = set().union(*(set(f["evidence"]) for f in plated["findings"]
+                          if f["category"] == "MISSING VERSION"))
+    assert _row(plated, 2, 'GRILLAGE_CODE_REFERENCE = "DNV-RP-C201"')["id"] in cited
+    assert _row(plated, 4, 'CODE_REFERENCE = "DNV-RP-C201 / DNV CN 30.1"')["id"] in cited
