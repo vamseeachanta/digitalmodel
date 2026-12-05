@@ -8,6 +8,11 @@ import pandas as pd
 
 # One unit in the last decimal of the tables' three-decimal log intercepts.
 _LOG_TOLERANCE = 0.001
+_BRANCH_FIELDS = {
+    "Log a2~", "m2", "Transfer Cycles 1", "Transfer Stress 1 (Mpa)",
+    "Log a3~", "m3", "Transfer Cycles 2", "Transfer Stress 2 (Mpa)",
+    "Log a4~", "m4", "Transfer Cycles 3",
+}
 
 
 def _positive(row, field):
@@ -37,20 +42,60 @@ def _use_verified_class_c(row):
             "Transfer Stress 1 (Mpa)": 10 ** ((log_a1 - math.log10(knee)) / record.m1),
             "Log a2~": 10**record.log_a2,
             "m2": record.m2,
-            "Reference": f"DNV-RP-C203 October 2011, Table {'2-1' if air else '2-2'}",
         }
     )
 
 
-def _normalize(row):
-    if (
-        row.get("Code") == "DnV"
-        and row.get("Year") in (2011, "2011")
-        and row.get("Curve") == "C"
-        and row.get("Environment") in ("In Air", "Seawater CP")
-    ):
-        _use_verified_class_c(row)
+def _cite_verified_2011_curve(row):
+    from digitalmodel.fatigue import c203_sn_tables as c203
+    from digitalmodel.fatigue.c203_editions import c203_sn_table
 
+    curve = row.get("Curve")
+    environment = row.get("Environment")
+    if curve not in c203.BILINEAR:
+        raise ValueError(f"no verified 2011 C203 basis for class {curve!r}")
+    if environment == "Free Corrosion":
+        table_key = "free_corrosion"
+        log_a1 = c203.FREE_CORROSION[curve].log_a
+        matches = row["# of Slopes"] == 1 and row["m1"] == c203.M_FREE_CORROSION
+    elif environment in ("In Air", "Seawater CP"):
+        record = c203.BILINEAR[curve]
+        air = environment == "In Air"
+        table_key = "air" if air else "seawater_cp"
+        log_a1 = record.log_a1_air if air else record.log_a1_cp
+        knee = c203.N_KNEE_AIR if air else c203.N_KNEE_SEAWATER_CP
+        matches = (
+            row["# of Slopes"] == 2
+            and row["m1"] == record.m1
+            and row["m2"] == record.m2
+            and row["Transfer Cycles 1"] == knee
+            and abs(row["Log a2~"] - record.log_a2) <= _LOG_TOLERANCE
+        )
+    else:
+        raise ValueError(f"no verified 2011 C203 basis for environment {environment!r}")
+    if not matches or abs(math.log10(row["a1"]) - log_a1) > _LOG_TOLERANCE:
+        raise ValueError("S-N coefficients disagree with the 2011 C203 basis")
+    row["Reference"] = f"DNV-RP-C203 October 2011, {c203_sn_table(table_key, '2011')}"
+
+
+def _normalize(row):
+    if row.get("Code") != "DnV":
+        return _normalize_branches(row)
+    if pd.isna(row.get("Curve")) and pd.isna(row.get("Reference")):
+        raise ValueError("missing DNV curve class and reference")
+    if row.get("Year") not in (2011, "2011"):
+        return _normalize_branches(row)
+    material = row.get("Material")
+    if pd.notna(material) and str(material).strip().casefold() not in ("carbon steel", "steel"):
+        raise ValueError(f"material {material!r} is incompatible with 2011 C203 steel curves")
+    if row.get("Curve") == "C" and row.get("Environment") in ("In Air", "Seawater CP"):
+        _use_verified_class_c(row)
+    _normalize_branches(row)
+    _cite_verified_2011_curve(row)
+    return row
+
+
+def _normalize_branches(row):
     count = _positive(row, "# of Slopes")
     if count not in (1, 2, 3, 4):
         raise ValueError("# of Slopes must be an integer from 1 to 4")
@@ -63,7 +108,9 @@ def _normalize(row):
         row["m2"] = math.log10(float(row["m2"]))
     row["# of Slopes"] = count
     row["a1"] = _positive(row, "a1")
-    if count == 1 and "Log a1~" not in row and "Log a2~" not in row:
+    if count == 1 and pd.isna(row.get("Log a1~")):
+        if any(pd.notna(row[field]) for field in _BRANCH_FIELDS.intersection(row)):
+            raise ValueError("one-slope row contains additional branch fields")
         # A simple power-law CSV may use a signed exponent.
         slope = float(row.get("m1", math.nan))
         if not math.isfinite(slope) or slope == 0:
@@ -102,14 +149,14 @@ def _normalize(row):
         if cycles <= previous_knee:
             raise ValueError(f"knee cycles must increase at branch {branch}")
         # Evaluate both power laws at the stated stress in log space.
-        for intercept, m in ((previous_log_a, row[f"m{branch - 1}"]), (log_a, slope)):
-            if (
-                abs(intercept - m * math.log10(stress) - math.log10(cycles))
-                > _LOG_TOLERANCE
-            ):
-                raise ValueError(
-                    f"branches {branch - 1} and {branch} fail the stated knee"
-                )
+        log_stress = math.log10(stress)
+        log_lives = (
+            previous_log_a - row[f"m{branch - 1}"] * log_stress,
+            log_a - slope * log_stress,
+            math.log10(cycles),
+        )
+        if max(log_lives) - min(log_lives) > _LOG_TOLERANCE:
+            raise ValueError(f"branches {branch - 1} and {branch} fail the stated knee")
         row.update(
             {
                 log_field: log_a,
@@ -125,7 +172,7 @@ def _normalize(row):
 def load_curve_data(source):
     frame = pd.read_csv(source)
     if "# of Slopes" not in frame.columns:
-        if "Log a2~" in frame.columns:
+        if _BRANCH_FIELDS.intersection(frame.columns):
             raise ValueError("Legacy S-N CSV requires # of Slopes")
         return frame  # Other CSV schemas retain their existing representation.
 
