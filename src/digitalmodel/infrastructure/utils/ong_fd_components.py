@@ -66,7 +66,7 @@ class ONGFDComponents():
         self.dbe_output.save_to_db(self.output_data_well_df, 'analysis')
 
     def delete_well_data_for_api10(self, api10):
-        filename = os.path.join('data_manager\sql', 'bsee.delete_well_data_for_api10.sql')
+        filename = os.path.join(r'data_manager\sql', 'bsee.delete_well_data_for_api10.sql')
         fd = open(filename, 'r')
         sqlFile = fd.read()
         fd.close()
