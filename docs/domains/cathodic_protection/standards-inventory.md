@@ -75,7 +75,16 @@
 - Sec.7: NEW section on Inspection, Maintenance, and Retrofitting
 - Reference electrodes: only Ag/AgCl type now listed; mercury-based electrodes removed
 - Coating breakdown formula: f_c = a + bt (linear); f_ci = a; f_cm = a + b·t_f/2; f_cf = a + b·t_f
-- B401 2021 formula notation: four coating categories I (bare/no coating), II (PTFE thin-film), III (standard paint systems), IV (high-performance)
+
+Table 8-4 gives the initial breakdown factor for each paint category; the category definitions are in [3.4.6] and are not transcribed here. The separate `bare` selection uses the full exposed steel area. [May 2021 Table 8-4 transcription](../../../tests/fixtures/test_vectors/cathodic_protection/datasets/dnv-rp-b401/2021-05/dnv-rp-b401-2021-05-table-8-4.csv)
+
+| Selection | Surface | Initial breakdown factor (f_ci) |
+|-----------|---------|--------------------------------:|
+| I | Paint coating | 0.10 |
+| II | Paint coating | 0.05 |
+| III | Paint coating | 0.02 |
+| IV | Paint coating | 0.02 |
+| bare | Bare steel | 1.00 |
 
 ### 2.2 DNV-RP-F103 Evolution
 
