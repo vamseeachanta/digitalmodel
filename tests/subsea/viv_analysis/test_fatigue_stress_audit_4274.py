@@ -1,0 +1,99 @@
+"""Pinned beam bending ranges (MPa) and matched Miner exposures for audit 4274."""
+from dataclasses import replace
+import math
+
+import pytest
+
+from digitalmodel.subsea.viv_analysis import (
+    BoundaryCondition, MaterialProperties, TubularMember, VIVFatigueCalculator,
+)
+
+
+@pytest.fixture
+def member():
+    return TubularMember(
+        name="audit span", length=10.0, outer_diameter=0.5, wall_thickness=0.025,
+        material=MaterialProperties(youngs_modulus=200_000.0, density=7850.0),
+    )
+
+
+@pytest.fixture
+def calc():
+    return VIVFatigueCalculator()
+
+
+def test_dimensional_displacement(calc, member):
+    assert calc.calculate_stress_range(0.1, member) == pytest.approx(986.96, abs=0.005)
+
+
+def test_wrapper_converts_five_diameters(calc, member):
+    result = calc.analyze_viv_fatigue(member, 5.0, 0.5, 1.0)
+    assert result.stress_range == pytest.approx(24674.01, abs=0.005)
+
+
+@pytest.mark.parametrize("units,value,expected", [
+    ("viv_amplitude", 0.0, 0.0), ("viv_amplitude_ratio", 0.0, 0.0),
+    ("viv_amplitude_ratio", 0.1, 493.48), ("viv_amplitude", 5.0, 49348.02),
+])
+def test_amplitude_units(calc, member, units, value, expected):
+    stress = calc.calculate_stress_range(member=member, **{units: value})
+    assert stress == pytest.approx(expected, abs=0.005)
+
+
+@pytest.mark.parametrize("inputs", [{}, {"viv_amplitude": 0.0, "viv_amplitude_ratio": 0.0}],
+                         ids=["neither", "both"])
+def test_requires_one_amplitude(calc, member, inputs):
+    with pytest.raises(ValueError, match="amplitude"):
+        calc.calculate_stress_range(member=member, **inputs)
+
+
+@pytest.mark.parametrize("units", ["viv_amplitude", "viv_amplitude_ratio"])
+@pytest.mark.parametrize("value", [-0.1, math.nan, math.inf])
+def test_invalid_amplitude(calc, member, units, value):
+    with pytest.raises(ValueError, match="amplitude"):
+        calc.calculate_stress_range(member=member, **{units: value})
+
+
+@pytest.mark.parametrize("mode,expected", [(1, 493.48), (2, 1973.92)])
+def test_wrapper_uses_responding_mode(calc, member, mode, expected):
+    # A/D = 0.1 gives A = 0.05 m. Hold frequency fixed to isolate curvature.
+    result = calc.analyze_viv_fatigue(member, 0.1, 0.5, 1.0, mode=mode)
+    assert result.stress_range == pytest.approx(expected, abs=0.005)
+
+
+@pytest.mark.parametrize("mode", [0, 1.5, True])
+def test_invalid_mode(calc, member, mode):
+    with pytest.raises(ValueError, match="mode"):
+        calc.calculate_stress_range(0.05, member, mode=mode)
+
+
+def test_non_pinned_span(calc, member):
+    cantilever = replace(member, boundary_condition=BoundaryCondition.CANTILEVER)
+    with pytest.raises(ValueError, match="pinned"):
+        calc.calculate_stress_range(0.05, cantilever)
+
+
+@pytest.mark.parametrize("location,expected", [("crown", 493.48), ("springline", 0.0)])
+def test_planar_section_stress(calc, member, location, expected):
+    stress = calc.calculate_stress_range(0.05, member, location)
+    assert stress == pytest.approx(expected, abs=0.005)
+
+
+def test_unknown_location(calc, member):
+    with pytest.raises(ValueError, match="location"):
+        calc.calculate_stress_range(0.05, member, "unknown")
+
+
+@pytest.mark.parametrize("frequencies,durations", [
+    ([0.5], []), ([0.5], [1.0, 2.0]), ([], [1.0]),
+], ids=["missing-duration", "extra-duration", "missing-frequency"])
+def test_miner_requires_matched_exposures(calc, frequencies, durations):
+    with pytest.raises(ValueError, match="equal length"):
+        calc.cumulative_damage([100.0], frequencies, durations)
+
+
+def test_matched_miner_exposures(calc):
+    # Split the verified 86400 s, 100 MPa, 0.5 Hz case into two exposures.
+    damage = calc.cumulative_damage([100.0, 100.0], [0.5, 0.5], [3600.0, 82800.0])
+    assert damage == pytest.approx(0.029613091382755, rel=1e-9)
+    assert calc.cumulative_damage([], [], []) == 0.0
