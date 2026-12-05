@@ -288,17 +288,16 @@ def fatg_annual_damage(
 
     results: list[FatgSeaStateResult] = []
     total = 0.0
-    for state in sea_states:
+    for index, state in enumerate(sea_states):
         occurrence = validate_occurrence(state.occurrence)
         if occurrence == 0.0:
+            # A zero row is checked like an exposed row and names its row (#4349).
+            row = f"sea_states[{index}]"
             for label, value in (("hs", state.hs), ("tz", state.tz)):
                 if not math.isfinite(value) or value <= 0.0:
-                    raise ValueError(f"{label} must be finite and positive")
-            if state.spreading is not None and (
-                len(state.spreading) != 3
-                or any(not math.isfinite(v) or v < 0.0 for v in state.spreading)
-            ):
-                raise ValueError("spreading must contain three finite non-negative weights")
+                    raise ValueError(f"{row}.{label} must be finite and positive; got {value!r}")
+            if state.spreading is not None:
+                validate_spreading(state.spreading, f"{row}.spreading")
             sigma_s = None
             damage = 0.0
         else:
