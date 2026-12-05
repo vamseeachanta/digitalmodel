@@ -138,6 +138,13 @@ def test_velocity_transfer_at_seabed_with_unsigned_wave_number():
     assert actual[0] == pytest.approx(1 / math.sinh(1), rel=1e-12)
 
 
+def test_velocity_transfer_accepts_list_wave_numbers():
+    """Plain sequences remain valid input, as on main; bed transfer is 1/sinh(kh)."""
+    actual = velocity_transfer(np.array([1.0]), [1.0], depth=1.0, z_pipe=0.0)
+    assert actual.dtype == np.float64
+    assert actual[0] == pytest.approx(1 / math.sinh(1), rel=1e-12, abs=0)
+
+
 def test_velocity_transfer_preserves_wave_number_mask():
     k = np.ma.array([1, 2], mask=[False, True])
     actual = velocity_transfer(np.ones(2), k, depth=1.0, z_pipe=0.0)
