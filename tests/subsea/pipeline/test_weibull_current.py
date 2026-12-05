@@ -70,6 +70,52 @@ def test_vector_targets_match_two_independent_hand_values(known_weibull_pairs):
     )
 
 
+def test_upper_tail_with_repeated_interior_exceedance():
+    # The empty bin at 3 to 4 m/s does not enter the fit to 5 and 6 m/s.
+    actual = extrapolate_current(
+        [0.9, 0.7, 0.4, 0.4, 0.1, 0.02], [1, 2, 3, 4, 5, 6], 0.01
+    )
+    assert actual == pytest.approx(6.346304, abs=5e-7)
+
+
+def test_intermediate_interpolation_reproduces_unordered_observations():
+    probs = [0.3, 0.01, 0.8, 0.1, 0.5]
+    speeds = [3.0, 5.0, 1.0, 4.0, 2.0]
+    assert extrapolate_current(probs, speeds, probs) == pytest.approx(speeds)
+
+
+@pytest.mark.parametrize("target,expected", [(0.1, 5.0), (0.4, 4.0)])
+def test_observed_speed_with_repeated_probability(target, expected):
+    probs = [0.95, 0.8, 0.4, 0.4, 0.1, 0.05, 0.01]
+    assert extrapolate_current(probs, range(1, 8), target) == expected
+
+
+def test_interpolation_uses_max_speed_at_repeated_probability():
+    probs = [2**-x for x in [1, 2, 3, 3, 4, 5, 6]]
+    # In x = -log2(P), retaining the higher speed gives interior knots
+    # (2, 2), (3, 4), (4, 5), (5, 6). The PCHIP slopes at 3 and 4
+    # are the harmonic mean 4/3 and 1, respectively. The midpoint is
+    # (4 + 5)/2 + (4/3 - 1)/8 = 109/24 m/s.
+    actual = extrapolate_current(probs, range(1, 8), 2**-3.5)
+    assert actual == pytest.approx(109 / 24, rel=1e-12)
+
+
+def test_log_probability_pchip_at_off_knot_midpoint():
+    probs = [2**-x for x in range(1, 6)]
+    # In x = -log2(P), the slopes at 2 and 3 are 0 and 1.5.
+    # The cubic midpoint is (2 + 3)/2 + (0 - 1.5)/8 = 37/16 m/s.
+    actual = extrapolate_current(probs, [1, 2, 3, 6, 8], 2**-2.5)
+    assert actual == pytest.approx(37 / 16)
+
+
+def test_three_observations_join_the_two_weibull_tails():
+    # With x = -log2(P), the lower tail is U=x and the upper tail U=x**2/2.
+    actual = extrapolate_current(
+        [0.5, 0.25, 0.0625], [1.0, 2.0, 8.0], [0.125, 0.25, 0.75]
+    )
+    assert actual == pytest.approx([4.5, 2.0, -math.log2(0.75)])
+
+
 @pytest.mark.parametrize(
     "probs,speeds", [([], []), ([0.5], [1.0]), ([0.5, 0.0], [1.0, 2.0])]
 )
@@ -77,6 +123,43 @@ def test_fit_requires_two_positive_exceedance_pairs(probs, speeds):
     """Two distinct pairs are the minimum for a two-point logarithmic slope."""
     with pytest.raises(ValueError, match="At least 2"):
         fit_weibull_current(probs, speeds)
+
+
+@pytest.mark.parametrize("bad", [1.0, 1.1, -0.1])
+@pytest.mark.parametrize("operation", [fit_weibull_current, extrapolate_current])
+def test_refuses_probability_outside_open_interval(bad, operation):
+    args = ([bad, 0.5, 0.1], [1.0, 2.0, 3.0])
+    if operation is extrapolate_current:
+        args += (0.01,)
+    with pytest.raises(ValueError, match=r"probabilities.*in \(0, 1\)"):
+        operation(*args)
+
+
+@pytest.mark.parametrize(
+    "probs,tail",
+    [
+        ([0.9, 0.5, 0.1, 0.1], "Upper"),
+        ([0.9, 0.9, 0.5, 0.1], "Lower"),
+        ([0.5, 0.5], "Upper"),
+    ],
+)
+@pytest.mark.parametrize("operation", [fit_weibull_current, extrapolate_current])
+def test_refuses_tied_tail_probabilities(probs, tail, operation):
+    speeds = list(range(1, len(probs) + 1))
+    args = (probs, speeds)
+    if operation is extrapolate_current:
+        args += (0.01,)
+    with pytest.raises(ValueError, match=f"{tail} tail.*distinct.*probabilities"):
+        operation(*args)
+
+
+def test_fit_omits_zero_exceedance_row(known_weibull_pairs):
+    probs, speeds = known_weibull_pairs
+    result = fit_weibull_current(probs + [0.0], speeds + [10.0])
+    assert result.exceedance_probs == probs
+    assert result.current_speeds == speeds
+    assert result.k_upper == pytest.approx(2.0, rel=1e-12)
+    assert result.k_lower == pytest.approx(2.0, rel=1e-12)
 
 
 def test_fit_refuses_mismatched_lengths():
@@ -98,21 +181,9 @@ def test_fit_refuses_constant_sample():
 @pytest.mark.parametrize(
     "field,bad",
     [
-        pytest.param(
-            "probability",
-            math.nan,
-            marks=pytest.mark.xfail(
-                strict=True, reason="NaN probability is silently filtered"
-            ),
-        ),
+        ("probability", math.nan),
         ("probability", math.inf),
-        pytest.param(
-            "probability",
-            -math.inf,
-            marks=pytest.mark.xfail(
-                strict=True, reason="Infinite probability is silently filtered"
-            ),
-        ),
+        ("probability", -math.inf),
         pytest.param(
             "speed",
             math.nan,
