@@ -34,7 +34,10 @@ def client():
 def test_heave_uses_the_draft_passed_to_the_writer(client):
     # A vessel dict without 'draft' used to get 20.0 m for heave whatever the operating draft.
     # 2 pi sqrt(10.0 / (0.5 * 9.81)) = 8.9714 s at the 10.0 m draft passed in.
+    # The 20.0 m design draft in 'drafts' keeps the hull physical where Cb is taken from a
+    # design draft (#4470); the heave value does not depend on Cb.
     vessel = {k: v for k, v in VLCC.items() if k != "draft"}
+    vessel["drafts"] = [20.0]
     text = client.to_orcaflex_vessel(vessel, None, None, draft=10.0)
     assert yaml.safe_load(text)["Vessel"]["NaturalHeavePeriod"] == pytest.approx(8.971402930932747, rel=1e-12)
 
