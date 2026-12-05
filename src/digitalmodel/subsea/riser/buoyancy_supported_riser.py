@@ -1,0 +1,184 @@
+"""Buoyancy-supported riser: tether reaction on a subsurface buoy from prescribed loads.
+
+Planar static force balance (x horizontal, z upward) on a tethered subsurface
+buoy. The buoy carries a net uplift ``U`` (N, upward) and attachment loads
+``(Fx, Fz)`` (N, force on the buoy) from steel catenary risers and jumpers. The
+tether force on the buoy closes the polygon (first equilibrium condition,
+OpenStax University Physics Volume 1, 2016, section 12.1, equations 12.2 and
+12.3)::
+
+    tether force on buoy = (-sum Fx, -(U + sum Fz))
+
+A tether carries tension only, so ``U + sum Fz`` must be positive; otherwise the
+tether is slack and no tension or inclination is reported. Inclination is
+measured from the vertical.
+
+Scope (issue 3950, first slice): attachment loads are inputs. The catenary
+solution for SCR and jumper loads, the coupled buoy offset, the worked
+configurations, dynamic response, tether fatigue and installation sequence loads
+are not established by this module. Limits are supplied by the caller.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from typing import Sequence
+
+
+@dataclass(frozen=True)
+class AttachmentLoad:
+    """Force applied to the buoy by one riser or jumper, N; z positive upward."""
+
+    name: str
+    fx_n: float
+    fz_n: float
+
+
+@dataclass(frozen=True)
+class TetherReaction:
+    """Aggregate tether reaction; ``tension_n`` is None when the tether is slack."""
+
+    uplift_n: float
+    sum_fx_n: float
+    sum_fz_n: float
+    tether_fx_n: float
+    tether_fz_n: float
+    slack: bool
+    tension_n: float | None
+    inclination_deg: float | None
+    tension_ratio: float | None
+    closure_residual: float
+
+
+def net_uplift_from_volume(
+    displaced_volume_m3: float,
+    buoy_mass_kg: float,
+    water_density_kg_m3: float,
+    gravity_m_s2: float,
+) -> float:
+    """Net uplift, N: (rho V - m) g. Raises ValueError if it is not positive."""
+    uplift = (water_density_kg_m3 * displaced_volume_m3 - buoy_mass_kg) * gravity_m_s2
+    if not (math.isfinite(uplift) and uplift > 0.0):
+        raise ValueError(f"net uplift must be positive and finite, got {uplift} N")
+    return uplift
+
+
+def tether_reaction(uplift_n: float, loads: Sequence[AttachmentLoad]) -> TetherReaction:
+    """Close the force polygon on the buoy for the supplied uplift and loads."""
+    if not (math.isfinite(uplift_n) and uplift_n > 0.0):
+        raise ValueError(f"net uplift must be positive and finite, got {uplift_n} N")
+    names = [load.name for load in loads]
+    if len(set(names)) != len(names):
+        raise ValueError("attachment load names must be unique")
+    for load in loads:
+        if not (math.isfinite(load.fx_n) and math.isfinite(load.fz_n)):
+            raise ValueError(f"{load.name}: attachment loads must be finite")
+    sum_fx = math.fsum(load.fx_n for load in loads)
+    sum_fz = math.fsum(load.fz_n for load in loads)
+    rx, rz = -sum_fx, uplift_n + sum_fz  # rz > 0 means the tether pulls downward
+    residual_x = math.fsum([sum_fx, rx])
+    residual_z = math.fsum([uplift_n, sum_fz, -rz])
+    scale = uplift_n + math.fsum(abs(load.fx_n) + abs(load.fz_n) for load in loads)
+    slack = rz <= 0.0
+    tension = None if slack else math.hypot(rx, rz)
+    return TetherReaction(
+        uplift_n=uplift_n,
+        sum_fx_n=sum_fx,
+        sum_fz_n=sum_fz,
+        tether_fx_n=rx,
+        tether_fz_n=-rz,
+        slack=slack,
+        tension_n=tension,
+        inclination_deg=None if slack else math.degrees(math.atan2(abs(rx), rz)),
+        tension_ratio=None if tension is None else tension / uplift_n,
+        closure_residual=math.hypot(residual_x, residual_z) / scale,
+    )
+
+
+def _case(
+    label: str, reaction: TetherReaction, min_ratio: float, max_angle: float
+) -> dict:
+    ratio, angle = reaction.tension_ratio, reaction.inclination_deg
+    return {
+        "case": label,
+        "tension_n": reaction.tension_n,
+        "tension_ratio": ratio,
+        "tension_status": "pass"
+        if ratio is not None and ratio >= min_ratio
+        else "fail",
+        "tension_criterion": f"tension positive and tension / uplift >= {min_ratio} (supplied, assumed)",
+        "inclination_deg": angle,
+        "inclination_status": (
+            "not established"
+            if angle is None
+            else ("pass" if angle <= max_angle else "fail")
+        ),
+        "inclination_criterion": f"inclination from vertical <= {max_angle} deg (supplied, assumed)",
+        "closure_residual": reaction.closure_residual,
+    }
+
+
+def screen_tether_cases(
+    uplift_n: float,
+    loads: Sequence[AttachmentLoad],
+    *,
+    min_tension_ratio: float,
+    max_inclination_deg: float,
+) -> list[dict]:
+    """Screen the intact case and each case with one attachment removed."""
+    if not (0.0 < min_tension_ratio and math.isfinite(min_tension_ratio)):
+        raise ValueError("tension ratio limit must be positive and finite")
+    if not 0.0 < max_inclination_deg < 90.0:
+        raise ValueError("inclination limit must lie between 0 and 90 deg")
+    cases = [
+        _case(
+            "intact",
+            tether_reaction(uplift_n, loads),
+            min_tension_ratio,
+            max_inclination_deg,
+        )
+    ]
+    for index, removed in enumerate(loads):
+        remaining = [load for i, load in enumerate(loads) if i != index]
+        reaction = tether_reaction(uplift_n, remaining)
+        cases.append(
+            _case(
+                f"{removed.name} removed",
+                reaction,
+                min_tension_ratio,
+                max_inclination_deg,
+            )
+        )
+    return cases
+
+
+def _change(value: float | None, base: float | None) -> float | None:
+    if value is None or base is None or base == 0.0:
+        return None  # not established: no base value to compare against
+    return 100.0 * (value / base - 1.0)
+
+
+def uplift_sensitivity(
+    uplift_n: float, loads: Sequence[AttachmentLoad], fraction: float = 0.10
+) -> list[dict]:
+    """Tension and inclination at uplift x (1 - f, 1, 1 + f), percentage change against base."""
+    if not 0.0 < fraction < 1.0:
+        raise ValueError("sensitivity fraction must lie between 0 and 1")
+    base = tether_reaction(uplift_n, loads)
+    rows = []
+    for factor in (1.0 - fraction, 1.0, 1.0 + fraction):
+        reaction = tether_reaction(uplift_n * factor, loads)
+        rows.append(
+            {
+                "uplift_factor": round(factor, 12),
+                "uplift_n": reaction.uplift_n,
+                "tension_n": reaction.tension_n,
+                "inclination_deg": reaction.inclination_deg,
+                "tension_change_percent": _change(reaction.tension_n, base.tension_n),
+                "inclination_change_percent": _change(
+                    reaction.inclination_deg, base.inclination_deg
+                ),
+            }
+        )
+    return rows
