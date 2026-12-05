@@ -1,6 +1,6 @@
 # Riser standards citation audit
 
-The seven-input inventory records 158 literal citation occurrences, three edition-label differences and 65 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
+The seven-input inventory records 159 literal citation occurrences, three edition-label differences and 66 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
 
 ## Revision history
 
@@ -8,6 +8,7 @@ The seven-input inventory records 158 literal citation occurrences, three editio
 |---|---|---|
 | 1 | 2026-11-16 | Record the bounded citation evidence and unresolved applicability to support review. |
 | 2 | 2026-11-22 | Add the six occurrences introduced by #4066 (E015–E017, F004–F006): the OS-F201 (2010) combined-loading delegation and the F101 Eq. 5.9 collapse references. Historical OS-F201 labels are not counted as ST-F201 conflicts; the F101 references join M05 and M06. Line numbers of earlier rows still locate the recorded base. |
+| 3 | 2026-12-05 | Add A032, the DNV CN 30.1 constant that #4639 adds to `codes.py` with the edition "edition to confirm"; it joins M01. Register row 28 (B009) is now keyed to that constant, so coverage rises from 28/36 to 29/36. Line numbers of earlier rows still locate the recorded base. |
 
 ## Evidence and coverage
 
@@ -23,7 +24,7 @@ The seven-input inventory records 158 literal citation occurrences, three editio
 | F | `src/digitalmodel/structural/analysis/wall_thickness_codes/manifest.yaml` | `272f217d597eb0f9000a8a2795ac41c7b2c44023dc894a9f2031c9b336d9aed2` |
 | G | `src/digitalmodel/structural/fatigue/worked_examples.py` | `b169385389ec5db52a255c1b078f4d55b3174b71128b8d63bd9cb4de8aa48e4a` |
 
-Register coverage is 28/36 unique designations (77.8%). Composite register labels contribute their separate named designations; Eurocode 3 maps to EN 1993-1-1. Explicit publisher/spelling aliases map DNVGL to DNV, hyphenated API and ASME labels to spaced labels, and abbreviated RP/STD or ST/OS labels to their full designations. These aliases preserve RP versus STD and OS versus ST and do not establish edition equivalence. The eight unmatched designations are API RP 2SK, DNV CN 30.1, DNV-OS-E301, DNV-OS-F201, DNV-RP-C203, DNV-RP-E301, ISO 13628-7 and OTC 20228. The methodology paper is retained in the denominator as an unmatched reference rather than silently excluded.
+Register coverage is 29/36 unique designations (80.6%). Composite register labels contribute their separate named designations; Eurocode 3 maps to EN 1993-1-1. Explicit publisher/spelling aliases map DNVGL to DNV, hyphenated API and ASME labels to spaced labels, and abbreviated RP/STD or ST/OS labels to their full designations. These aliases preserve RP versus STD and OS versus ST and do not establish edition equivalence. The seven unmatched designations are API RP 2SK, DNV-OS-E301, DNV-OS-F201, DNV-RP-C203, DNV-RP-E301, ISO 13628-7 and OTC 20228. The methodology paper is retained in the denominator as an unmatched reference rather than silently excluded.
 
 ## VERSION CONFLICT
 
@@ -45,7 +46,7 @@ Three differences remain unresolved. Historical OS-F201 (2010) mentions are not 
 
 | ID | Coverage: occurrences with no local year | Action and rationale |
 |---|---|---|
-| M01 | A: 2; illustrative ASME label and IACS UR W11. | Deferred: an illustrative label is not an edition selection; W11 requires the applicable revision. |
+| M01 | A: 3; illustrative ASME label, IACS UR W11 and DNV CN 30.1. | Deferred: an illustrative label is not an edition selection; W11 requires the applicable revision; the CN 30.1 constant states "edition to confirm" rather than a year. |
 | M02 | B: 8; abbreviated references and unresolved register rows. | Deferred: repeated narrative labels do not establish an implemented edition; retain the documented uncertainties. |
 | M03 | C: 11; RP 2RD strategy and RP 1111 analogies. | Deferred: obtain edition-specific RP method evidence; the register's RP year remains unverified. |
 | M04 | D: 9; STD 2RD strategy. | Deferred: confirm implemented method applicability before inheriting the register year. |
@@ -53,7 +54,7 @@ Three differences remain unresolved. Historical OS-F201 (2010) mentions are not 
 | M06 | F: 2; ASME description and the F101 Eq. 5.9 collapse reference without their own year. | Deferred: primary metadata states 2019 elsewhere; confirm that inheritance is intended for the described check. |
 | M07 | G: 19; fatigue, mooring and methodology references. | Deferred: obtain applicable document editions and method/condition evidence; do not infer them from other references in the example. |
 
-Each listed occurrence has a finding ID, deferred action and rationale in JSON. Null means no year at the literal occurrence, not necessarily an absent year elsewhere in its module. All 65 are retained without invented years.
+Each listed occurrence has a finding ID, deferred action and rationale in JSON. Null means no year at the literal occurrence, not necessarily an absent year elsewhere in its module. All 66 are retained without invented years.
 
 ## DIVERGENT THRESHOLD
 

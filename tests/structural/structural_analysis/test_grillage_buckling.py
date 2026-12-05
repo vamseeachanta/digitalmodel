@@ -26,6 +26,7 @@ from digitalmodel.structural.structural_analysis.models import (
 from digitalmodel.structural.structural_analysis.panel_buckling import (
     StiffenerGeometry,
 )
+from digitalmodel import codes
 from digitalmodel.structural.structural_analysis.grillage_buckling import (
     GRILLAGE_CODE_REFERENCE,
     GrillageGeometry,
@@ -193,7 +194,9 @@ def test_transverse_frame_can_govern_under_biaxial_load():
 def test_result_contract_and_code_reference():
     A = GrillageBucklingAnalyzer(STEEL_AH36)
     r = A.check_grillage(_canonical_grillage(), sigma_x=150.0)
-    assert r.code_reference == GRILLAGE_CODE_REFERENCE == "DNV-RP-C201"
+    assert r.code_reference == GRILLAGE_CODE_REFERENCE == "DNV-RP-C201 (2010)"
+    # Stamped from the shared register constant (#4639), so the edition has one source.
+    assert GRILLAGE_CODE_REFERENCE == codes.DNV_RP_C201.label
     # Governing utilisation is the max across the four modes.
     assert r.utilization == pytest.approx(
         max(

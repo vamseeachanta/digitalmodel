@@ -20,7 +20,8 @@ class CodeReference:
 
     Attributes:
         standard: Standard designation (e.g. ``"ASME B31G"``).
-        edition: Edition / year (e.g. ``"2012"``); may be empty.
+        edition: Edition / year (e.g. ``"2012"``); may be empty, or
+            ``"edition to confirm"`` when no record names the edition checked.
         title: Optional short title of the standard.
     """
 
@@ -63,6 +64,11 @@ DNV_RP_C201 = CodeReference(
     "DNV-RP-C201", "2010", "Buckling Strength of Plated Structures")
 EUROCODE_3 = CodeReference(
     "EN 1993-1-1", "2005", "Eurocode 3: Design of steel structures")
+# Two editions are held, but no record names the one the girder_web_frame.py
+# formulas were checked against, so the edition stays open (#4639).
+DNV_CN_30_1 = CodeReference(
+    "DNV CN 30.1", "edition to confirm",
+    "Buckling Strength Analysis of Bars and Frames, and Spherical Shells")
 
 # ---------------------------------------------------------------------------
 # Pipe / riser wall thickness & pressure containment

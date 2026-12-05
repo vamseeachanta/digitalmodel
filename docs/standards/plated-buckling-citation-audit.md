@@ -1,12 +1,13 @@
 # Plated-buckling standards citation audit
 
-The six-input inventory of the plated-structure buckling family records 42 literal citation occurrences, one literal edition year and 41 occurrences without a local year. No version conflict, implausible clause pattern or divergent threshold is established. Two modules stamp DNV-RP-C201 labels without an edition, and the register does not list one of the family's C201 modules; both are deferred to a maintainer decision. Existing formulae, thresholds, labels and register entries are retained. This audit is citation evidence only, not engineering qualification of any method.
+The six-input inventory of the plated-structure buckling family records 39 literal citation occurrences, one literal edition year and 38 occurrences without a local year. No version conflict, implausible clause pattern or divergent threshold is established. Revision 2 records the maintainer rulings of #4639: the grillage and girder modules stamp the register's DNV-RP-C201 label, the register lists the grillage module, and DNV CN 30.1 carries "edition to confirm" rather than a year. Formulae and thresholds are unchanged. This audit is citation evidence only, not engineering qualification of any method.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 |---|---|---|
 | 1 | 2026-12-05 | Extend the citation audit of issue 272 to the plated-buckling family, the next modules that import `digitalmodel.codes`, to record their citation evidence for review. |
+| 2 | 2026-12-05 | Apply the #4639 rulings. C005, E005 and E006 are removed because the modules now stamp register labels; M01 is retired, M02 narrows to the open CN 30.1 edition, and T02's girder edition becomes 2010. E004 is keyed to the new DNV_CN_30_1 constant, and F004 follows its comment to the edition-bearing spelling API 579-1. Line numbers and digests of unchanged rows still locate the recorded base. |
 
 ## Evidence and coverage
 
@@ -23,7 +24,7 @@ The six-input inventory of the plated-structure buckling family records 42 liter
 
 Table 1. Inputs and their digests at the base commit.
 
-Register coverage is 4/6 unique designations (66.7%), against the register parsed from `src/digitalmodel/codes.py`. Eurocode 3 maps to EN 1993-1-1 through the existing alias; API 579-1 and ASME FFS-1 both map to the composite `API_579` entry. Two designations are unmatched and keep explicit dispositions: DNV CN 30.1, which the register lists without an edition, and the bare "API 579" spelling in an "API 579-style" comment. No alias is added to raise coverage, so the riser counts are unchanged. Every literal spelling in the six files was listed before coverage was computed.
+Register coverage is 5/5 unique designations (100%), against the register parsed from `src/digitalmodel/codes.py`. Eurocode 3 maps to EN 1993-1-1 through the existing alias; API 579-1 and ASME FFS-1 both map to the composite `API_579` entry; DNV CN 30.1 maps to the `DNV_CN_30_1` constant, whose edition is "edition to confirm". Revision 1 counted six designations, the sixth being a bare "API 579" spelling in a comment; that comment now names API 579-1, the designation the module docstring already cites, so the family holds five. No alias is added to raise coverage. The riser audit records the new constant separately (its revision 3). Every literal spelling in the six files was listed before coverage was computed.
 
 ## VERSION CONFLICT
 
@@ -41,18 +42,17 @@ Register coverage is 4/6 unique designations (66.7%), against the register parse
 
 | ID | Coverage: occurrences with no local year | Action and rationale |
 |---|---|---|
-| M01 | C005 `GRILLAGE_CODE_REFERENCE = "DNV-RP-C201"`; E005 and E006 `CODE_REFERENCE = "DNV-RP-C201 / DNV CN 30.1"`. | Deferred: these modules stamp C201 labels without an edition, while A, D and F stamp `codes.DNV_RP_C201.label` (2010). Whether C and E adopt the register label is a maintainer decision; no label a caller sees is changed. |
-| M02 | C005, E004, E006. | Deferred: the register's DNV-RP-C201 row omits `grillage_buckling.py`, and its DNV CN 30.1 row has no edition; `codes-register.md` is unchanged. |
+| M02 | E004, the girder module's DNV CN 30.1 reference. | Open: two editions are held, but no record names the one the girder formulas were checked against, so recording either year would be a guess. `codes.DNV_CN_30_1` and register row 28 state "edition to confirm". |
 | M03 | The remaining 37: docstrings, comments and result strings across A to F. | Deferred: no edition is stated at the literal occurrence, and an edition carried by an imported label elsewhere in the module is not inferred for it. |
 
-Each listed occurrence has a finding ID, action and rationale in JSON. Null means no year at the literal occurrence, not necessarily an absent year elsewhere in its module. All 41 are retained without invented years.
+M01 is retired in revision 2: no module label remains without an edition. Each listed occurrence has a finding ID, action and rationale in JSON. Null means no year at the literal occurrence, not necessarily an absent year elsewhere in its module. All 38 are retained without invented years.
 
 ## DIVERGENT THRESHOLD
 
 | ID | Source symbols and comparison conditions | Action and rationale |
 |---|---|---|
 | T01 | A plate check `gamma_m` default 1.15 (DNV-RP-C201, 2010) versus A column check `gamma_m` default 1.0 (EN 1993-1-1, 2005); both dimensionless. | NON_COMPARABLE: designation, limit state, condition and method differ. |
-| T02 | A plate check `gamma_m` default 1.15 (DNV-RP-C201, 2010) versus E `check_girder_tripping` `gamma_m` default 1.15 (unversioned label); both dimensionless. | NON_COMPARABLE: the girder edition is unverified, and the limit state and method differ. |
+| T02 | A plate check `gamma_m` default 1.15 (DNV-RP-C201, 2010) versus E `check_girder_tripping` `gamma_m` default 1.15 (DNV-RP-C201, 2010, stamped from the register since revision 2); both dimensionless. | NON_COMPARABLE: the limit state, condition and method differ. |
 
 Every DNV-RP-C201 `gamma_m` default in the family is 1.15 (A, C, D, E for web-frame shear and girder tripping, and F). No divergent threshold is established. Comparisons carry designation, edition, parameter, units, limit state, condition and method; an unknown edition is recorded as unverified and does not qualify a comparison.
 

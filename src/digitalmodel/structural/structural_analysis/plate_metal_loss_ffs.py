@@ -57,7 +57,7 @@ from digitalmodel.codes import API_579, DNV_RP_C201
 # (unvalidated) closed-form physics of its own.
 PRELIMINARY = False
 
-# FFS framing (API 579-style screening) over the validated DNV-RP-C201 capacity.
+# FFS framing (API 579-1 style screening) over the validated DNV-RP-C201 capacity.
 _METAL_LOSS_FFS_CODE = f"{API_579.label}; {DNV_RP_C201.label} (capacity basis)"
 
 

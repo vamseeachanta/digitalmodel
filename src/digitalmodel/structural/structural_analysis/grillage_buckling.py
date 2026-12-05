@@ -98,6 +98,8 @@ from typing import Dict
 
 import numpy as np
 
+from digitalmodel.codes import DNV_RP_C201
+
 from .models import MaterialProperties, PlateGeometry
 from .buckling import PlateBucklingAnalyzer
 from .panel_buckling import (
@@ -106,8 +108,8 @@ from .panel_buckling import (
     StiffenedPanelBucklingAnalyzer,
 )
 
-# Self-contained code reference (do not import from digitalmodel.codes).
-GRILLAGE_CODE_REFERENCE = "DNV-RP-C201"
+# Stamped from the shared register constant, so the edition has one source.
+GRILLAGE_CODE_REFERENCE = DNV_RP_C201.label
 
 # This solver is a validated screening model (see module docstring). The overall
 # orthotropic mode is new; modes 1-3 reuse already-validated solvers.

@@ -29,6 +29,8 @@ import math
 from dataclasses import dataclass, replace
 from typing import Optional
 
+from digitalmodel.codes import DNV_CN_30_1, DNV_RP_C201
+
 from .buckling import PlateBucklingAnalyzer
 from .models import MaterialProperties
 from .panel_buckling import (
@@ -36,7 +38,7 @@ from .panel_buckling import (
     StiffenedPanelGeometry,
 )
 
-CODE_REFERENCE = "DNV-RP-C201 / DNV CN 30.1"
+CODE_REFERENCE = f"{DNV_RP_C201.label} / {DNV_CN_30_1.label}"
 
 
 # ---------------------------------------------------------------------------

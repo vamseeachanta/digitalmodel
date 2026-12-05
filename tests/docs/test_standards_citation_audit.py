@@ -204,14 +204,17 @@ def test_plated_tampering_is_rejected(plated, mutation, expected):
                 finding["evidence"].remove(unversioned)
     else:
         # Same literal and file, a genuine anchor of another occurrence: counts still agree.
-        row = _row(data, 4, 'CODE_REFERENCE = "DNV-RP-C201')
+        row = _row(data, 4, "Primary supporting member buckling")
         row["anchor"] = _row(data, 4, "References: DNV-RP-C201")["anchor"]
     with pytest.raises(AssertionError, match=expected):
         validate(data, PLATED_INPUTS)
 
 
-def test_unversioned_module_labels_are_missing_version_findings(plated):
-    cited = set().union(*(set(f["evidence"]) for f in plated["findings"]
-                          if f["category"] == "MISSING VERSION"))
-    assert _row(plated, 2, 'GRILLAGE_CODE_REFERENCE = "DNV-RP-C201"')["id"] in cited
-    assert _row(plated, 4, 'CODE_REFERENCE = "DNV-RP-C201 / DNV CN 30.1"')["id"] in cited
+def test_plated_family_coverage_is_complete(plated):
+    # #4639: the modules stamp register labels, so no literal label is left
+    # unversioned and every designation in the family is keyed to codes.py.
+    assert plated["coverage"]["unmatched"] == []
+    assert plated["coverage"]["matched"] == plated["coverage"]["total"]
+    assert not [r["id"] for r in plated["occurrences"] if "CODE_REFERENCE = " in r["anchor"]]
+    cn = _row(plated, 4, "DNV CN 30.1 (buckling strength")
+    assert (cn["register_key"], cn["edition"]) == ("DNV_CN_30_1", None)

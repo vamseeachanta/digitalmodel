@@ -23,9 +23,9 @@ kept in sync with `codes.REGISTER` by
 
 | Standard | Edition | Module(s) | Tests |
 |---|---|---|---|
-| DNV-RP-C201 | 2010 | `structural_analysis/buckling.py`, `panel_buckling.py`, `girder_web_frame.py`, `plate_metal_loss_ffs.py` | `test_panel_buckling_parametric`, `test_girder_web_frame`, `test_code_provenance` |
+| DNV-RP-C201 | 2010 | `structural_analysis/buckling.py`, `panel_buckling.py`, `grillage_buckling.py`, `girder_web_frame.py`, `plate_metal_loss_ffs.py` | `test_panel_buckling_parametric`, `test_grillage_buckling`, `test_girder_web_frame`, `test_code_provenance` |
 | EN 1993-1-1 (Eurocode 3) | 2005 | `structural_analysis/capacity.py`, `buckling.py` (column) | `test_code_provenance` |
-| DNV CN 30.1 | — | `structural_analysis/girder_web_frame.py` | `test_girder_web_frame` |
+| DNV CN 30.1 | edition to confirm | `structural_analysis/girder_web_frame.py` | `test_girder_web_frame` |
 
 ## Pipe / riser wall thickness & pressure containment
 
