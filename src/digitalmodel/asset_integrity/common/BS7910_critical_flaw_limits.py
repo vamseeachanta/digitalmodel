@@ -1079,7 +1079,7 @@ class BS7910_2013():
                         self.delta_P_b = (
                             histograms.iloc[histogram_row_index]['bins'] +
                             histograms.iloc[histogram_row_index + 1]['bins']
-                        ) / 2 / 1000 * bending_factor
+                        ) / 2 / self._histogram_bin_unit_per_mpa() * bending_factor
                         self.get_flaw_growth_from_one_cycle()
 
                         delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
@@ -1107,6 +1107,21 @@ class BS7910_2013():
             "            ..... for component flaw location: {1}, flaw orientation: {2} ... COMPLETE"
             .format(component_name, location_item, flaw_orientation))
         return self.flaw_growth_for_single_flaw_location_df
+
+    def _histogram_bin_unit_per_mpa(self):
+        """Divisor from histogram bin values to MPa: 1000 for kPa bins (#4349).
+
+        A ``stress_unit`` declared on loading.histograms.from_xlsx[0] other
+        than kPa raises here, at the division, instead of being read as kPa.
+        """
+        from digitalmodel.common.histogram_stress_unit import (
+            bin_unit_per_mpa,
+            stress_unit_of,
+        )
+
+        where = "loading.histograms.from_xlsx[0]"
+        block = self.cfg.loading['histograms']['from_xlsx'][0]
+        return bin_unit_per_mpa(stress_unit_of(block, where), where)
 
     def get_flaw_growth_from_one_cycle(self):
         self.get_flaw_fad_properties()
@@ -1194,7 +1209,7 @@ class BS7910_2013():
                         self.delta_P_b = (
                             histograms.iloc[histogram_row_index]['bins'] +
                             histograms.iloc[histogram_row_index + 1]['bins']
-                        ) / 2 / 1000 * bending_factor
+                        ) / 2 / self._histogram_bin_unit_per_mpa() * bending_factor
                         self.get_flaw_growth_from_one_cycle()
 
                         delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
