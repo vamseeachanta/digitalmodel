@@ -41,6 +41,7 @@ class MooringDesigner:
             'quasi_static': 1.43,
             'dynamic': 1.25
         },
+        # Retained for compatibility. These values do not qualify a transient.
         ConditionType.TRANSIENT: {
             'quasi_static': 1.10,
             'dynamic': 1.05
@@ -231,9 +232,11 @@ class MooringDesigner:
         Returns:
             List of design results per line
         """
+        if load_case.condition == ConditionType.TRANSIENT:
+            raise self._transient_error(load_case)
+
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
-
         logger.info(f"Analyzing intact condition: {load_case.name}")
 
         for line in self.system.lines:
@@ -294,6 +297,8 @@ class MooringDesigner:
         Returns:
             List of design results for remaining lines
         """
+        if load_case.condition == ConditionType.TRANSIENT:
+            raise self._transient_error(load_case)
         if load_case.damaged_line_id is None:
             raise ValueError("damaged_line_id must be specified for damaged condition")
 
@@ -310,6 +315,8 @@ class MooringDesigner:
             line for line in self.system.lines
             if line.line_id != load_case.damaged_line_id
         ]
+        if len(self.system.lines) - len(remaining_lines) != 1:
+            raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
 
         if not remaining_lines:
             logger.error("No remaining lines after damage")
@@ -363,6 +370,16 @@ class MooringDesigner:
 
         return results
 
+    @staticmethod
+    def _transient_error(load_case: DesignLoadCase) -> ValueError:
+        message = f"{load_case.name}: an applicable transient strength criterion is required"
+        if load_case.damaged_line_id is not None:
+            message += (
+                f". Loss of line {load_case.damaged_line_id!r} also requires "
+                "peak tensions for the surviving lines"
+            )
+        return ValueError(message)
+
     def analyze_all_conditions(
         self,
         load_cases: List[DesignLoadCase],
@@ -370,7 +387,7 @@ class MooringDesigner:
         dynamic_factor: float = 1.5
     ) -> List[MooringDesignResult]:
         """
-        Analyze all load cases (intact and damaged).
+        Analyze intact and damaged load cases. Transient assessments are unsupported.
 
         Args:
             load_cases: List of design load cases
@@ -395,13 +412,10 @@ class MooringDesigner:
                     vessel_offset,
                     dynamic_factor
                 )
-            else:  # TRANSIENT
-                # Use intact analysis with lower SF
-                results = self.analyze_intact_condition(
-                    load_case,
-                    vessel_offset,
-                    dynamic_factor * 0.8  # Reduced DAF for transient
-                )
+            elif load_case.condition == ConditionType.TRANSIENT:
+                raise self._transient_error(load_case)
+            else:
+                raise ValueError(f"Unsupported load condition: {load_case.condition!r}")
 
             all_results.extend(results)
 
