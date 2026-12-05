@@ -214,3 +214,28 @@ def test_spreadsheet_flush_wrapper_selects_long_or_short(L_m, W_m, H_m, expected
 
 def test_spreadsheet_flush_wrapper_long_case_value():
     assert _wrapper_flush(2.0, 0.30, 0.0254) == pytest.approx(0.130435, abs=5e-7)
+
+
+# #4349 leftover of #4393: the deprecation guidance must name a replacement that
+# gives the same long-flush result, not the short flush formula alone.
+def test_flush_wrapper_deprecation_names_the_long_flush_replacement():
+    import warnings as _w
+
+    from digitalmodel.cathodic_protection import _kernels
+    from digitalmodel.cathodic_protection.dnv_rp_b401 import flush_anode_resistance
+
+    with _w.catch_warnings(record=True) as caught:
+        _w.simplefilter("always", DeprecationWarning)
+        r_wrapper = flush_anode_resistance(31.0, 24.0, 5.0, 2.5, 2.39, edition="2010")
+    message = " ".join(str(w.message) for w in caught)
+    guidance = message + (flush_anode_resistance.__doc__ or "")
+
+    # calc-009 long anode: long flush 0.420853 ohm; short flush alone gave 0.35095 ohm.
+    assert r_wrapper == pytest.approx(0.420853, rel=1e-5)
+    assert _kernels.short_flush_or_bracelet(0.31, 24 * 5 * _INCH**2) == pytest.approx(
+        0.35095, rel=1e-4
+    )
+    for text in (message, flush_anode_resistance.__doc__):
+        assert "_kernels.long_flush" in text
+        assert "calculate_anode_resistance" in text
+    assert "_kernels.short_flush_or_bracelet or" not in guidance

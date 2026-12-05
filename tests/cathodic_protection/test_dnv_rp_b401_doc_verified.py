@@ -13,8 +13,9 @@ none). They come from two abstracted client calculations kept in the repo:
 
 calc-009's own resistance figures live in scanned sheets (its "Appendix 2")
 that are not in the repo, so every flush-mount expected value below is
-hand-derived from the DNV-RP-B401 Table 10-7 short flush-mounted formula
-``R_a = 0.315 rho / sqrt(A)`` with the calc-009 inputs; the derivation is
+hand-derived from the DNV-RP-B401 Table 10-7 flush-mounted formulas with
+the calc-009 inputs. The 24 in anode satisfies L >= 4W and L >= 4H, so the
+long flush formula ``R_a = rho / (L + W)`` applies; the derivation is
 stated in each docstring. Everything else is checked against the number
 printed in calc-008.
 

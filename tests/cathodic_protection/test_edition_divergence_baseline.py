@@ -93,7 +93,7 @@ def test_baseline_flush_anode_resistance_is_table_10_7_short_flush():
             rho_ohm_m * 100.0,  # ohm-m -> ohm-cm
             length_m / inch,
             width_m / inch,
-            1.0,  # height: not used by the Table 10-7 short flush form
+            1.0,  # height [in]: with the width it selects long or short flush
             radius_m / inch,  # equivalent radius: not used
             edition=_EDITION,
         )
