@@ -148,6 +148,27 @@ def test_router_rejects_bad_inputs(tmp_path):
         router(missing_dff)
 
 
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("hs",),
+        ("tz",),
+        ("spreading", "p0"),
+        ("spreading", "p45"),
+        ("spreading", "p90"),
+    ],
+)
+def test_router_rejects_non_finite_sea_state_values(tmp_path, path, bad):
+    cfg = _cfg(tmp_path)
+    target = cfg["fatg_spectral_fatigue"]["sea_states"][0]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = bad
+    with pytest.raises(ValueError, match="finite"):
+        router(cfg)
+
+
 def test_engine_registers_basename():
     """The engine dispatch table includes basename fatg_spectral_fatigue.
 
