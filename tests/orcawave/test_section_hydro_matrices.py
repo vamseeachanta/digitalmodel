@@ -54,8 +54,8 @@ def synthetic_matrix_diff():
 
 
 @pytest.fixture
-def captured_matrix_figures(monkeypatch):
-    """Capture real Plotly figures at the HTML boundary; missing Plotly fails."""
+def captured_matrix_figures(monkeypatch, requires_plotly):
+    """Capture real Plotly figures at the HTML boundary; skipped without Plotly."""
     import plotly.graph_objects as go
 
     figures = []
@@ -165,7 +165,8 @@ class TestHydroMatricesNoPlotly:
 
 class TestHydroMatricesDataUnavailable:
 
-    def test_returns_warning_when_added_mass_fails(self, config):
+    # The builder checks Plotly before reading added mass, so this needs Plotly.
+    def test_returns_warning_when_added_mass_fails(self, config, requires_plotly):
         diff = MagicMock()
         type(diff).addedMass = PropertyMock(side_effect=RuntimeError("no AM"))
         result = build_hydro_matrices(diff, config)
@@ -192,6 +193,7 @@ class TestHydroMatricesDataUnavailable:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("requires_plotly")
 class TestHydroMatricesWithPlotly:
 
     def test_returns_html_string(self, mock_diff_single_body, config):

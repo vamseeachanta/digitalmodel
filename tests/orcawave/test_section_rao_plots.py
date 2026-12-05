@@ -53,6 +53,7 @@ class TestRAOPlotsNoPlotly:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("requires_plotly")
 class TestRAOPlotsWithPlotly:
 
     def test_returns_html_string(self, mock_diff_single_body, config):

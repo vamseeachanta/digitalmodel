@@ -117,3 +117,14 @@ def mock_diff_with_qtf():
     diff.QTFResults = qtf
 
     return diff
+
+
+@pytest.fixture
+def requires_plotly():
+    """Skip a chart test when Plotly is absent (#1710).
+
+    Not autouse: only tests that assert rendered figures request it, so the
+    no-Plotly fallback, table and QA tests still run without Plotly.
+    """
+    pytest.importorskip("plotly.graph_objects")
+    pytest.importorskip("plotly.subplots")

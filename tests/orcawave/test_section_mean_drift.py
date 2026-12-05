@@ -92,6 +92,7 @@ class TestMeanDriftNoPlotly:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("requires_plotly")
 class TestMeanDriftWithData:
 
     def test_returns_html_string(self, config_with_polar):
