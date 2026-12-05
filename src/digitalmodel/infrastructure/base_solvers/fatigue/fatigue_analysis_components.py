@@ -380,11 +380,7 @@ class FatigueAnalysisComponents():
             range(self.cfg['histogram']['shear7']['range'][0], self.cfg['histogram']['shear7']['range'][1],
                   self.cfg['histogram']['shear7']['bins']))
         histogram_file = pd.DataFrame(self.shear7_bins, columns=['bins'])
-        try:
-            natural_frequency = self.get_viv_fundamental_natural_frequency(file_index)
-        except:
-            natural_frequency = 0.00001
-        natural_time_period = 1 / natural_frequency
+        cycles_per_period = {}
         self.histogram_labels = []
         for line_item_index in range(0, len(self.riser_stack_up_properties)):
             if self.riser_stack_up_properties.iloc[line_item_index]['stack_length'] > 0:
@@ -404,10 +400,26 @@ class FatigueAnalysisComponents():
 
                 self.histogram_labels.append(label)
                 histogram_object = self.get_histogram_object_at_shear7_x_by_L_from_viv_run(file_index, shear7_x_by_L)
-                transformed_histogram_object = list(map(lambda x: (x*(365.25*24*3600)/natural_time_period), histogram_object))
-                histogram_file[label] = pd.Series(transformed_histogram_object, index=histogram_file.index)
+                cycles_per_period[label] = histogram_object
+
+        # Yearly cycles use the SHEAR7 stress upcrossing frequency of the single
+        # responding mode, as in VIVFatigueAnalysisComponents. A run with no
+        # binned stress needs no rate.
+        if any(any(counts) for counts in cycles_per_period.values()):
+            cycles_per_year = self.get_viv_cycles_per_year(file_index)
+        else:
+            cycles_per_year = 0
+        for label, counts in cycles_per_period.items():
+            histogram_file[label] = pd.Series(
+                [count * cycles_per_year for count in counts], index=histogram_file.index)
 
         return histogram_file
+
+    def get_viv_cycles_per_year(self, file_index):
+        from digitalmodel.infrastructure.base_solvers.viv.viv_fatigue_analysis_components import (
+            VIVFatigueAnalysisComponents,
+        )
+        return VIVFatigueAnalysisComponents.get_viv_cycles_per_year(self, file_index)
 
     def get_histogram_object_at_shear7_x_by_L_from_viv_run(self, file_index, shear7_x_by_L):
         import numpy as np
