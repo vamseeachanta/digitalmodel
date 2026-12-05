@@ -808,7 +808,7 @@ def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: 
     assert load_workflow(filename)["jobs"][job_id]["runs-on"] == PR_HOSTED_RUNS_ON
 
 
-def test_domain_shards_run_self_hosted_except_hosted_domains() -> None:
+def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
     """Shards use our runners; forks and the hosted domains keep matrix.runner.
 
     Hosted: capabilities (root Chromium install), workflows (hosted execution), and
