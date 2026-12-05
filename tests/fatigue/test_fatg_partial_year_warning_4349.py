@@ -158,3 +158,65 @@ def test_script_main_caller_under_w_error_raises_partial_year(tmp_path, interpre
     assert done.returncode == 1, done.stderr
     raised = done.stderr.strip().splitlines()[-1]
     assert raised.startswith("fatg_under_test.PartialYearWarning: occurrence total 0.9"), done.stderr
+
+
+# --- globals whose __loader__ differs from __spec__.loader (#4454 review) ---
+
+_MISMATCH_SCRIPT = _SCRIPT.replace('fatg.warn_partial_year(0.9, "occurrence")\n', """\
+# A caller module whose __spec__.loader is set and whose __loader__ is an
+# unequal loader (another module name). CPython compares the two with !=, and
+# SourceFileLoader equality compares name and path.
+caller = dict(vars(fatg))
+caller["__loader__"] = importlib.machinery.SourceFileLoader("other_module", sys.argv[1])
+assert caller["__loader__"] != caller["__spec__"].loader
+exec("fatg.warn_partial_year(0.9, 'occurrence')", {**caller, "fatg": fatg})
+""").replace("import importlib.util\n", "import importlib.machinery\nimport importlib.util\n")
+
+
+@pytest.mark.parametrize("interpreter", [path for path, _ in _interpreters()],
+                         ids=[label for _, label in _interpreters()])
+def test_loader_mismatch_under_w_error_raises_partial_year(tmp_path, interpreter):
+    # Python 3.12+ issues "Module globals; __loader__ != __spec__.loader" as a
+    # DeprecationWarning when given such globals; -W error would raise it instead.
+    script = tmp_path / "caller.py"
+    script.write_text(_MISMATCH_SCRIPT)
+    done = subprocess.run(
+        [interpreter, "-I", "-W", "error", str(script), inspect.getfile(fatg)],
+        capture_output=True, text=True, timeout=60, cwd=tmp_path,
+    )
+    assert done.returncode == 1, done.stderr
+    raised = done.stderr.strip().splitlines()[-1]
+    assert raised.startswith("fatg_under_test.PartialYearWarning: occurrence total 0.9"), done.stderr
+
+
+_ZIP_CALLER = "import fatg_under_test\n\ndef run():\n    fatg_under_test.warn_partial_year(0.9, 'occurrence', stacklevel=1)  # ZIP_SOURCE\n"
+
+
+@pytest.mark.parametrize("interpreter", [path for path, _ in _interpreters()],
+                         ids=[label for _, label in _interpreters()])
+def test_zip_imported_caller_keeps_its_source_line(tmp_path, interpreter):
+    # A zip-imported module has no file on disk; the warning shows its source
+    # line only through module_globals (loader.get_source). Its __loader__ is
+    # its __spec__.loader, so the globals are still passed.
+    import zipfile
+
+    archive = tmp_path / "callers.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("zip_caller.py", _ZIP_CALLER)
+    script = tmp_path / "caller.py"
+    script.write_text(_SCRIPT.replace(
+        'fatg.warn_partial_year(0.9, "occurrence")\n',
+        f"sys.path.insert(0, {str(archive)!r})\nimport zip_caller\n"
+        "assert zip_caller.__loader__ is zip_caller.__spec__.loader\nzip_caller.run()\n"
+        "print(sys.version_info >= (3, 13))\n",
+    ))
+    done = subprocess.run(
+        [interpreter, "-I", "-W", "default", str(script), inspect.getfile(fatg)],
+        capture_output=True, text=True, timeout=60, cwd=tmp_path,
+    )
+    assert done.returncode == 0, done.stderr
+    assert "PartialYearWarning: occurrence total 0.9" in done.stderr, done.stderr
+    # CPython 3.11 and 3.12 do not print a zip module's source line for any
+    # warning, warnings.warn included; 3.13 does, through module_globals.
+    if done.stdout.strip() == "True":
+        assert "# ZIP_SOURCE" in done.stderr, done.stderr

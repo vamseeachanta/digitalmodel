@@ -388,14 +388,20 @@ def warn_partial_year(total: float, label: str, stacklevel: int = 1) -> None:
         frame = frame.f_back
 
     module_globals = frame.f_globals
-    # module_globals is passed only with a __spec__ that carries a loader.
-    # CPython 3.12 importlib._bootstrap_external._bless_my_loader raises for
-    # __spec__ None without a loader (exec frames), and issues its own
-    # DeprecationWarning for __spec__ None with __loader__ set (a script run
-    # as __main__), which "-W error" would raise in place of this warning.
-    # linecache still finds file-backed source by filename.
+    # module_globals is passed only with a __spec__ that carries a loader and
+    # a __loader__ that is absent or equal to it. CPython 3.12
+    # importlib._bootstrap_external._bless_my_loader raises for __spec__ None
+    # without a loader (exec frames), and issues its own DeprecationWarning for
+    # __spec__ None with __loader__ set (a script run as __main__) or for
+    # __loader__ != __spec__.loader; "-W error" would raise that in place of
+    # this warning. linecache still finds file-backed source by filename, and a
+    # zip-imported module's __loader__ is its __spec__.loader.
     spec = module_globals.get("__spec__")
-    has_loader = spec is not None and getattr(spec, "loader", None) is not None
+    spec_loader = getattr(spec, "loader", None) if spec is not None else None
+    loader = module_globals.get("__loader__")
+    has_loader = spec_loader is not None and (
+        loader is None or loader is spec_loader or loader == spec_loader
+    )
     warnings.warn_explicit(
         f"{label} total {total!r} is below {PARTIAL_YEAR_WARNING}; the damage "
         "covers a partial year, not a full annual exposure",
