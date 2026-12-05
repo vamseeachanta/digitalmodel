@@ -91,3 +91,27 @@ def test_api_2sk_checks_supplied_line_capacity(tmp_path):
     summary = router({"code_check": settings})["code_check"]
     assert summary["governing_result"]["safety_factor"] == 1.0
     assert summary["pass"] is False
+
+
+@pytest.mark.parametrize("demand", [False, True])
+@pytest.mark.parametrize("alias", ["max_tension_kN", "maximum_tension_kN", "tension_kN"])
+def test_api_2sk_rejects_boolean_demand(tmp_path, demand, alias):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {alias: demand, "mbl_kN": 3800.0},
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="max_tension_kN.*boolean"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+def test_api_2sk_rejects_negative_demand_before_writing_results(tmp_path):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {"max_tension_kN": -1.0, "mbl_kN": 3800.0},
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="max_tension_kN must be finite and nonnegative"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))

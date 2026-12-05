@@ -4002,6 +4002,104 @@
         "atlases/weather_window/382bac9f91be/surrogate.json": "7f19e42f3e61ff9a9fcadc7c643fdccd75fddaaaa33224f18e41fe408fa89b17",
         "atlases/weather_window/382bac9f91be/validation.json": "fe81eebd9a5a72a1a03bf0c779c62f3b9f17591102a14bf9cf956937d0e2bb4b"
       }
+    },
+    {
+      "manifest": "atlases/code_check/9d513c5d829b/manifest.yaml",
+      "workflow_id": "api-rp-2rd-riser",
+      "recorded_code_version": "8496a3894",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "9d513c5d829be6e46f96e5adcfd346135bb529bffe455a965da792daabe2303b",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "utilization_threshold",
+          "response": "utilisation",
+          "axes": [
+            {
+              "name": "outer_diameter",
+              "scale": "linear",
+              "grid": [
+                0.2,
+                0.24,
+                0.28,
+                0.32,
+                0.36
+              ]
+            },
+            {
+              "name": "wall_thickness",
+              "scale": "linear",
+              "grid": [
+                0.015,
+                0.02,
+                0.025,
+                0.03,
+                0.035
+              ]
+            },
+            {
+              "name": "effective_tension_kN",
+              "scale": "linear",
+              "grid": [
+                0,
+                400,
+                800,
+                1200,
+                1600,
+                2000
+              ]
+            },
+            {
+              "name": "bending_moment_kNm",
+              "scale": "linear",
+              "grid": [
+                0,
+                80,
+                160,
+                240,
+                320,
+                400
+              ]
+            },
+            {
+              "name": "smys",
+              "values": [
+                359000000.0,
+                448000000.0,
+                552000000.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "design_factor": 0.67,
+          "smts_ratio": 1.185
+        },
+        "standards": [
+          {
+            "id": "API-RP-2RD",
+            "edition": "2013"
+          }
+        ],
+        "input": "examples/workflows/api-rp-2rd-riser/input.yml",
+        "response_sources": [
+          "src/digitalmodel/orcaflex/code_check_engine.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "5dd7fb104c20aa66cf6d0d9a0498857fc91d709d17cc2126e3d342a10d16e508",
+        "src/digitalmodel/parametric/refresh.py": "7ef51cf7f729c4081cb3c1f3e486c958b2422eb7c116f0d5c735aaa4162a0c93",
+        "src/digitalmodel/parametric/generate.py": "5b0447c62beaffcdbd936816f49f062357232a8b1f8cdbaf101a20563fc69028",
+        "examples/workflows/api-rp-2rd-riser/input.yml": "8bcbf9e1f6a8bb06c79791b3184a19936c43bafd739397a262edff5469b8da38",
+        "src/digitalmodel/orcaflex/code_check_engine.py": "a89bf57bb499d39be6db861fd3230b2bfb0b194d5a09263a6812d9cfe6b0fefa"
+      },
+      "artifacts": {
+        "atlases/code_check/9d513c5d829b/manifest.yaml": "cc6f36108f4bc22d2a21a3fa966285693bbcfdb6a7266bcfaeae5ae45f44d702",
+        "atlases/code_check/9d513c5d829b/grid.parquet": "f4625905a04e6ef405922d77c74a30f067a5b8084bf59dedcdfde0ef717612fa",
+        "atlases/code_check/9d513c5d829b/surrogate.json": "d86e1069ac919516a8bd64718f44e88f90afd69a92097ea3e17a1d42594ff565",
+        "atlases/code_check/9d513c5d829b/validation.json": "9a6124bf9a309614bff37bfbeae817cb6c79caf1cd493e286ef4b70c188f8179"
+      }
     }
   ]
 }
