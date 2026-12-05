@@ -1,0 +1,126 @@
+"""Regression tests for digitalmodel #4278 items 57, 58 and 60.
+
+Oracles are computed in the test from first principles (Archimedes for
+submerged weight, H = T*cos(theta) <= T for the sagbend, chord <= arc length
+for an inextensible cable), not by calling back into the code under test.
+"""
+
+import math
+import warnings
+
+import pytest
+
+from digitalmodel.orcaflex.mooring_design_fowt import (
+    DynamicCableConfig,
+    FloaterType,
+    MooringType,
+    WatchCircleConstraint,
+)
+from digitalmodel.orcaflex.pipelay_analysis import PipelayPipeProperties, SLayConfig
+
+
+@pytest.fixture(autouse=True)
+def citation_tree(tmp_path, monkeypatch):
+    """Synthetic citation page, as in tests/orcaflex/test_mooring_design_fowt.py."""
+    page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-rp-0360.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "---\ncode_id: DNV-RP-0360\npublisher: DNV\nrevision: 2016\n---\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+
+
+def _buoyant_pipe():
+    return PipelayPipeProperties(
+        outer_diameter=0.3238, wall_thickness=0.001, coating_thickness=0.0
+    )
+
+
+# ---------------------------------------------------------------------------
+# Item 58: the sagbend model needs a downward-loaded pipe.
+# ---------------------------------------------------------------------------
+
+
+def test_item58_buoyant_pipe_fixture_is_buoyant():
+    pipe = _buoyant_pipe()
+    d_o, t = pipe.outer_diameter, pipe.wall_thickness
+    steel = pipe.steel_density * math.pi / 4.0 * (d_o**2 - (d_o - 2 * t) ** 2)
+    displaced = pipe.seawater_density * math.pi / 4.0 * d_o**2
+    assert steel - displaced < 0.0  # independent Archimedes check of the fixture
+
+
+def test_item58_sagbend_rejects_buoyant_pipe():
+    slay = SLayConfig(pipe=_buoyant_pipe())
+    with pytest.raises(ValueError, match="positive submerged weight"):
+        slay.calculate_sagbend_stress()
+
+
+def test_item58_weighted_pipe_unchanged():
+    slay = SLayConfig(lay_tension=500.0, departure_angle=60.0)
+    w = slay.pipe.submerged_weight_per_m
+    expected_radius = 500e3 * math.cos(math.radians(60.0)) / w
+    result = slay.calculate_sagbend_stress()
+    assert result["sagbend_radius_m"] == pytest.approx(round(expected_radius, 1))
+
+
+# ---------------------------------------------------------------------------
+# Item 60: no departure angle reaches R_min when w*R_min > T.
+# ---------------------------------------------------------------------------
+
+
+def test_item60_infeasible_tension_reports_no_angle():
+    slay = SLayConfig(lay_tension=100.0)
+    w = slay.pipe.submerged_weight_per_m
+    r_min = slay.pipe.outer_diameter / (2.0 * slay.strain_limit_sagbend)
+    assert w * r_min > 100e3  # the requirement exceeds the lay tension
+    table = slay.calculate_departure_angle_table()
+    assert table
+    for row in table:
+        assert row["feasible"] is False
+        assert row["departure_angle_deg"] is None
+
+
+def test_item60_feasible_tension_reports_angle():
+    slay = SLayConfig(lay_tension=500.0)
+    w = slay.pipe.submerged_weight_per_m
+    r_min = slay.pipe.outer_diameter / (2.0 * slay.strain_limit_sagbend)
+    expected = round(math.degrees(math.acos(w * r_min / 500e3)), 1)
+    for row in slay.calculate_departure_angle_table():
+        assert row["feasible"] is True
+        assert row["departure_angle_deg"] == pytest.approx(expected)
+
+
+# ---------------------------------------------------------------------------
+# Item 57: an inextensible cable cannot span a chord longer than itself.
+# ---------------------------------------------------------------------------
+
+
+def _check(span, rise, length, radius, mbr):
+    cfg = DynamicCableConfig(
+        suspended_length=length,
+        hang_off_elevation=rise,
+        nominal_horizontal_span=span,
+        mbr_limit_m=mbr,
+        mooring_type=MooringType.CATENARY,
+        floater_type=FloaterType.SEMI,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return WatchCircleConstraint(watch_circle_radius=radius, cable=cfg).check()
+
+
+def test_item57_chord_longer_than_cable_is_rejected():
+    # L=100 m, rise 100 m, span 139 m, 1 m excursion: governing chord
+    # hypot(100, 138) = 170.423 m > L.
+    assert math.hypot(100.0, 138.0) > 100.0
+    with pytest.raises(ValueError, match="exceeds suspended length"):
+        _check(span=139.0, rise=100.0, length=100.0, radius=1.0, mbr=10.0)
+
+
+def test_item57_chord_equal_to_cable_is_straight_and_allowed():
+    # chord == L is a straight cable (infinite radius), still a valid geometry.
+    # Governing span 61 - 1 = 60 m, so the chord hypot(80, 60) = 100 m = L.
+    res = _check(span=61.0, rise=80.0, length=100.0, radius=1.0, mbr=10.0)
+    assert res.governing_chord_m == pytest.approx(100.0)
+    assert res.passes is True
