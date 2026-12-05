@@ -286,32 +286,53 @@ class VIVScreening:
         member: TubularMember,
         current_profile: CurrentProfile,
         mode: int = 1,
-        use_max_current: bool = True
+        use_max_current: bool = True,
+        vr_min: float = 4.0,
+        vr_max: float = 8.0
     ) -> VIVScreeningResult:
         """
-        Screen member with current profile (uses maximum current).
+        Screen member with current profile.
+
+        The lock-in band is finite, so the maximum current does not
+        necessarily govern. A continuous profile attains every speed between
+        its sampled minimum and maximum. With ``use_max_current`` (default),
+        the screened speed is the one in that range whose reduced velocity is
+        closest to the band centre: inside the band when the profile range
+        intersects it, otherwise the range end nearest the band.
 
         Args:
             member: Tubular member
             current_profile: Current velocity profile
             mode: Mode number
-            use_max_current: Use maximum current from profile
+            use_max_current: Screen the governing speed over the profile
+                range (True) or the RMS speed (False)
+            vr_min: Minimum lock-in reduced velocity
+            vr_max: Maximum lock-in reduced velocity
 
         Returns:
-            VIVScreeningResult using representative current
+            VIVScreeningResult at the screened speed; ``details`` carries
+            the sampled ``profile_velocity_range`` (m/s)
         """
         # Get current velocities along length
         depths = np.linspace(0, member.length, 20)
         velocities = [current_profile.velocity_at_depth(d) for d in depths]
+        v_lo, v_hi = float(min(velocities)), float(max(velocities))
 
-        # Use maximum (most conservative)
         if use_max_current:
-            V_max = max(velocities)
+            f_n = self.freq_calc.calculate_natural_frequency(
+                member, mode=mode, include_added_mass=True
+            ).frequency
+            v_centre = 0.5 * (vr_min + vr_max) * f_n * member.outer_diameter
+            V_screen = float(np.clip(v_centre, v_lo, v_hi))
         else:
             # Use RMS
-            V_max = np.sqrt(np.mean(np.array(velocities)**2))
+            V_screen = np.sqrt(np.mean(np.array(velocities)**2))
 
-        return self.screen_member(member, V_max, mode=mode)
+        result = self.screen_member(
+            member, V_screen, mode=mode, vr_min=vr_min, vr_max=vr_max
+        )
+        result.details['profile_velocity_range'] = (v_lo, v_hi)
+        return result
 
     def critical_current_velocity(
         self,

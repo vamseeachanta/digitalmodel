@@ -276,14 +276,28 @@ class TestSpanVIVAmplitude:
         sigma = amp.stress_from_amplitude(0.0, 0.43)
         assert sigma == 0.0
 
-    def test_stress_positive_when_amplitude_positive(self, ref_input):
-        """Non-zero amplitude → positive stress."""
+    def test_reference_case_has_positive_cf_response(self, ref_input):
+        """Response stage on its own: Uc=0.8 m/s is above CF onset, so the
+        reference span responds (#4274 item 57)."""
         amp = self._build(ref_input)
-        A_over_D = amp.cf_amplitude_over_D()
-        freq = SpanNaturalFrequency(ref_input).fn_IL()
-        sigma = amp.stress_from_amplitude(A_over_D, freq, mode="CF")
-        if A_over_D > 0:
-            assert sigma > 0.0
+        assert amp.cf_amplitude_over_D() > 0.0
+
+    def test_stress_range_matches_pinned_sine_mode(self, ref_input):
+        """Stress stage on its own, at a fixed positive amplitude (#4274
+        item 57). Pinned first mode y = A sin(pi x / L) has peak curvature
+        A (pi/L)^2, so the full range is E A D (pi/L)^2. A/D = 0.5, OD
+        0.2731 m, L = 34 m, E = 207 GPa: 65.906 MPa. A one-sided amplitude
+        (32.953 MPa) or a near-zero value fails this check."""
+        amp = self._build(ref_input)
+        fn = SpanNaturalFrequency(ref_input).fn_CF()
+        sigma = amp.stress_from_amplitude(0.5, fn, mode="CF")
+        D = ref_input.od_m
+        expected = (
+            ref_input.e_modulus_pa * 0.5 * D * D
+            * (math.pi / ref_input.span_length_m) ** 2 / 1e6
+        )
+        assert expected == pytest.approx(65.906, abs=5e-4)
+        assert sigma == pytest.approx(expected, rel=1e-9)
 
     def test_amplitude_bounded(self, ref_input):
         """F105 amplitude/D is physically bounded: IL < 0.25, CF < 1.5."""
