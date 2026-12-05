@@ -2,6 +2,7 @@
 
 import math
 import csv
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -199,3 +200,37 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
 def test_rao_band_and_gain_must_be_finite(tmp_path, band, gains):
     with pytest.raises(ValueError, match="finite"):
         run_workflow(tmp_path, RAO, [OMITTED], band, gains)
+
+
+# Decimal weights on both paths (#4453 P3). Decimal("NaN") and Decimal("sNaN")
+# raise decimal.InvalidOperation, not ValueError, when compared with 0 and 1,
+# so the scatter path needs its is_finite() guard to report them.
+DECIMAL_NON_FINITE = [Decimal("NaN"), Decimal("Infinity"), Decimal("sNaN")]
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+def test_workflow_accepts_decimal_weight(tmp_path, workflow):
+    def damage(weights):
+        return run_workflow(tmp_path, workflow, weights)["locations"][0]["annual_damage"]
+
+    assert damage([Decimal("0.5"), Decimal("0.5")]) == pytest.approx(damage([0.5, 0.5]), rel=1e-15)
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+@pytest.mark.parametrize("weight", DECIMAL_NON_FINITE, ids=str)
+def test_workflow_rejects_non_finite_decimal_weight(tmp_path, workflow, weight):
+    with pytest.raises(ValueError, match="occurrence_fraction"):
+        run_workflow(tmp_path, workflow, [weight, 0.5])
+
+
+def test_scatter_accepts_decimal_probability():
+    result = scatter([SeaStateEntry(4, 10, Decimal("0.5")), SeaStateEntry(0, 10, 0.5)])
+    assert result.per_sea_state[0]["probability"] == 0.5
+    assert result.total_damage == pytest.approx(
+        scatter([SeaStateEntry(4, 10, 0.5), SeaStateEntry(0, 10, 0.5)]).total_damage, rel=1e-15)
+
+
+@pytest.mark.parametrize("probability", DECIMAL_NON_FINITE, ids=str)
+def test_scatter_rejects_non_finite_decimal_probability(probability):
+    with pytest.raises(ValueError, match="[Pp]robabilit"):
+        scatter([SeaStateEntry(4, 10, probability), SeaStateEntry(0, 10, 0.5)])
