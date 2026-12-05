@@ -584,6 +584,26 @@ class TestOrcaWaveRunnerDetectExecutable:
             (root / "11.6" / "OrcaWave64.exe").unlink()
             assert runner._detect_executable() == root / "11.6" / "OrcaWave.exe"
 
+    @pytest.mark.parametrize("folder", ["Backup", "²"])
+    def test_combined_root_ignores_non_version_folders(self, tmp_path, folder):
+        """A non-version folder under the combined root must not displace PATH."""
+        root = tmp_path / "Orcina" / "OrcaFlex"
+        (root / folder).mkdir(parents=True)
+        (root / folder / "OrcaWave64.exe").touch()
+        (root / folder / "OrcaWave.exe").touch()
+        runner = OrcaWaveRunner(RunConfig())
+        with patch.dict("os.environ", {}, clear=True), patch(
+            "shutil.which", return_value="/usr/local/bin/orcawave"
+        ), patch(
+            "digitalmodel.hydrodynamics.diffraction.orcawave_runner._STANDARD_PATHS",
+            [],
+        ), patch(
+            "digitalmodel.hydrodynamics.diffraction.orcawave_runner._COMBINED_INSTALL_ROOTS",
+            [root],
+            create=True,
+        ):
+            assert runner._detect_executable() == Path("/usr/local/bin/orcawave")
+
 
 # ---------------------------------------------------------------------------
 # TestRunOrcawaveConvenience

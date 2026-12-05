@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import time
@@ -304,16 +305,27 @@ if platform.system() == "Windows":
     ]
 
 
+_VERSION_FOLDER = re.compile(r"[0-9]+(?:\.[0-9]+)*")
+
+
 def _version_key(folder: Path) -> tuple[int, ...]:
-    return tuple(int(p) if p.isdigit() else -1 for p in folder.name.split("."))
+    return tuple(int(p) for p in folder.name.split("."))
 
 
 def _combined_install_candidates(roots: list[Path]) -> list[Path]:
-    """OrcaWave64.exe then OrcaWave.exe per version folder, newest first."""
+    """OrcaWave64.exe then OrcaWave.exe per version folder, newest first.
+
+    Only dotted decimal folder names (``11.6``) count as version folders, so a
+    ``Backup`` or other folder under the root does not displace ``PATH``.
+    """
     candidates: list[Path] = []
     for root in roots:
         try:
-            versions = [d for d in root.iterdir() if d.is_dir()]
+            versions = [
+                d
+                for d in root.iterdir()
+                if d.is_dir() and _VERSION_FOLDER.fullmatch(d.name)
+            ]
         except OSError:
             continue
         for version_dir in sorted(versions, key=_version_key, reverse=True):

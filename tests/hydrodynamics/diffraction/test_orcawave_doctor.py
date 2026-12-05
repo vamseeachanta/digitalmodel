@@ -42,6 +42,7 @@ class TestRunDoctorCombinedInstall:
         monkeypatch.setattr(
             orcawave_runner, "_COMBINED_INSTALL_ROOTS", [root], raising=False
         )
+        monkeypatch.setattr(orcawave_runner, "_STANDARD_PATHS", [])
         monkeypatch.setattr(
             orcawave_doctor, "_orcfxapi_info", lambda: (False, "not importable")
         )
