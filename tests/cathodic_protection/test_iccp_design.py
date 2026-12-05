@@ -512,6 +512,21 @@ def test_cable_sizing_rejects_drop_beyond_largest_listed_size():
         cable_sizing(current_A=100, cable_length_m=100, max_voltage_drop_V=2)
 
 
+def test_cable_no_fit_message_states_required_area():
+    # Round trip at 20 C: A = rho * I * 2L / V = 0.0175 * 100 * 200 / 2 = 175 mm².
+    with pytest.raises(CableNoFitError) as excinfo:
+        cable_sizing(current_A=100, cable_length_m=100, max_voltage_drop_V=2)
+    assert str(excinfo.value) == (
+        "No listed cable size meets the 2 V drop limit (required 175 mm², largest 120 mm²)"
+    )
+
+
+def test_cable_no_fit_message_beyond_float_range():
+    # Finite inputs whose exact required area exceeds the largest float.
+    with pytest.raises(CableNoFitError, match=r"required inf mm²"):
+        cable_sizing(current_A=1e300, cable_length_m=1e300, max_voltage_drop_V=1e-300)
+
+
 @pytest.mark.parametrize("current, length", [(60, 100), (100, 60)])
 def test_cable_decimal_limit_at_largest_size(current, length):
     # Existing round-trip equation at 20 C: V = rho * I * 2L / A.

@@ -942,9 +942,14 @@ def cable_sizing(
             actual_voltage_drop = drop_area / area
             break
     else:
+        # Fraction accepts float format specs only from Python 3.12; format a float.
+        try:
+            required_mm2 = float(min_area_mm2)
+        except OverflowError:
+            required_mm2 = math.inf
         raise CableNoFitError(
             f"No listed cable size meets the {max_voltage_drop_V:g} V drop limit "
-            f"(required {min_area_mm2:g} mm², largest {standard_sizes[-1]:g} mm²)"
+            f"(required {required_mm2:g} mm², largest {standard_sizes[-1]:g} mm²)"
         )
 
     return {
