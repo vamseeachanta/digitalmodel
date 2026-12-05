@@ -1,7 +1,31 @@
 import os
+import shlex
 import stat
+from pathlib import Path
+
+import yaml
 
 from tests.example_snapshot import example_snapshot
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_file_is_owned_and_in_ci_command():
+    """The workflows shard owns this file and its executed command collects it."""
+    from scripts.ci.detect_touched_domains import (
+        parse_domains, path_matches_root, touched_domains,
+    )
+
+    path = Path(__file__).relative_to(ROOT).as_posix()
+    domains = parse_domains(ROOT / "tests/DOMAINS.md")
+    assert [d.name for d in touched_domains([path], domains)] == ["workflows"]
+    gate = yaml.safe_load(
+        (ROOT / ".claude/quality-gates.yaml").read_text(encoding="utf-8")
+    )["gates"]["tests-workflows"]
+    assert gate["enabled"] is True
+    assert any(path_matches_root(path, root) for root in gate["test_roots"])
+    assert any(path_matches_root(path, token) for token in shlex.split(gate["command"])
+               if token.startswith("tests/"))
 
 
 def test_new_empty_directory_changes_snapshot(tmp_path):

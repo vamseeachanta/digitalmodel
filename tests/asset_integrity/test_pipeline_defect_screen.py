@@ -1,5 +1,8 @@
 """Offline pipeline comparison against the existing validation records."""
 
+import logging
+from contextlib import contextmanager
+
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
@@ -286,8 +289,25 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
     assert decision.to_dict()["applicability"] == app.to_dict()
 
 
+@contextmanager
+def _restored_root_logging():
+    """Close root handlers the engine attaches; restore the prior handlers and level."""
+    root_logger = logging.getLogger()
+    handlers, level = root_logger.handlers[:], root_logger.level
+    try:
+        yield
+    finally:
+        for handler in root_logger.handlers[:]:
+            root_logger.removeHandler(handler)
+            if handler not in handlers:
+                handler.close()
+        for handler in handlers:
+            root_logger.addHandler(handler)
+        root_logger.setLevel(level)
+
+
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
-def test_committed_examples_offline(filename, tmp_path):
+def test_committed_examples_offline(filename, tmp_path, monkeypatch):
     import shutil
     from pathlib import Path
 
@@ -295,12 +315,28 @@ def test_committed_examples_offline(filename, tmp_path):
 
     root = Path(__file__).resolve().parents[2]
     example = root / "examples/workflows/pipeline-corroded-defect-screen"
-    workdir = shutil.copytree(
+    workdir = Path(shutil.copytree(
         example, tmp_path / example.name, ignore=shutil.ignore_patterns("results", "logs")
-    )
+    ))
+    # An empty working directory exposes any write relative to the process cwd.
+    caller = tmp_path / "caller"
+    caller.mkdir()
+    monkeypatch.chdir(caller)
     before = example_snapshot(example)
-    cfg = engine(inputfile=str(workdir / filename))
+    tmp_before = example_snapshot(tmp_path)
+    with _restored_root_logging():
+        cfg = engine(inputfile=str(workdir / filename))
     assert example_snapshot(example) == before
+    written = {
+        path for path, entry in example_snapshot(tmp_path).items()
+        if tmp_before.get(path) != entry
+    }
+    assert written
+    assert all(path.parts[0] == workdir.name for path in written), sorted(written)
+    folders = {key: value for key, value in cfg["Analysis"].items() if key.endswith("folder")}
+    assert {"log_folder", "result_folder"} <= set(folders)
+    for key, folder in folders.items():
+        assert Path(folder).resolve().is_relative_to(workdir.resolve()), (key, folder)
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
     assert report.exists()
