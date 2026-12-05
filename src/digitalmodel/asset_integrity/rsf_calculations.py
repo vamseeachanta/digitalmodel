@@ -129,16 +129,31 @@ def remaining_life(
     """Remaining life projection to minimum allowable thickness.
 
     Args:
-        t_current: Current measured wall thickness.
-        t_minimum: Minimum allowable wall thickness (code limit).
-        corrosion_rate_in_per_yr: Annual metal loss rate (positive = thinning).
-        model: "linear" (constant rate) or "power_law" (accelerating).
-        power_law_exponent: n in rate(t) = rate_0 * t^n; 1.0 = linear.
+        t_current: Current measured wall thickness (inches).
+        t_minimum: Minimum allowable wall thickness, code limit (inches).
+        corrosion_rate_in_per_yr: Metal loss rate, positive = thinning
+            (inches/year). For ``power_law`` this is the coefficient k below.
+        model: "linear" (constant rate) or "power_law".
+        power_law_exponent: n > 0 in the power-law loss history. Time t is
+            in years from the inspection. The loss rate is k * t^(n-1) and
+            the cumulative loss is (k / n) * t^n, so n = 1 is the linear
+            model, n > 1 accelerates and 0 < n < 1 decelerates. The margin
+            is consumed at t = (n * margin / k)^(1/n).
         reference_date: Inspection date; defaults to today.
 
     Returns:
-        dict with remaining_years, inspection_date (ISO str), half_life_date.
+        dict with remaining_years, inspection_date (ISO str), half_life_date
+        and already_below_minimum. A date beyond the calendar range is None.
     """
+    if model == "power_law":
+        values = (t_current, t_minimum, corrosion_rate_in_per_yr, power_law_exponent)
+        if not all(math.isfinite(v) for v in values):
+            raise ValueError(
+                "power_law inputs (walls, corrosion_rate_in_per_yr, "
+                "power_law_exponent) must be finite"
+            )
+        if power_law_exponent <= 0:
+            raise ValueError("power_law_exponent must be positive")
     if corrosion_rate_in_per_yr <= 0:
         raise ValueError("corrosion_rate_in_per_yr must be positive")
     if t_current < t_minimum:
@@ -154,31 +169,27 @@ def remaining_life(
     if model == "linear":
         remaining_years = thickness_margin / corrosion_rate_in_per_yr
     elif model == "power_law":
-        # Integrate: dt/dτ = -rate_0 * τ^n → solve for τ when margin consumed
         n = power_law_exponent
-        if abs(n - 1.0) < 1e-6:
+        if n == 1.0:
             remaining_years = thickness_margin / corrosion_rate_in_per_yr
         else:
-            # Numerical estimate: iterative accumulation
-            yr = 0.0
-            step = 0.1
-            accumulated = 0.0
-            while accumulated < thickness_margin and yr < 1000:
-                rate = corrosion_rate_in_per_yr * (yr + step) ** (n - 1)
-                accumulated += rate * step
-                yr += step
-            remaining_years = yr
+            # (k / n) * t^n = margin  =>  t = (n * margin / k)^(1/n)
+            remaining_years = (n * thickness_margin / corrosion_rate_in_per_yr) ** (1.0 / n)
     else:
         raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
 
     ref = reference_date or date.today()
-    inspection_date = ref + timedelta(days=int(remaining_years * 365))
-    half_life_date = ref + timedelta(days=int(remaining_years * 365 / 2))
+
+    def projected(years: float) -> str | None:
+        try:
+            return (ref + timedelta(days=int(years * 365))).isoformat()
+        except OverflowError:
+            return None
 
     return {
         "remaining_years": remaining_years,
-        "inspection_date": inspection_date.isoformat(),
-        "half_life_date": half_life_date.isoformat(),
+        "inspection_date": projected(remaining_years),
+        "half_life_date": projected(remaining_years / 2),
         "already_below_minimum": False,
     }
 
