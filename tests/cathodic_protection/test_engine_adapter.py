@@ -763,10 +763,12 @@ def test_legacy_b401_key_runs_old_solver_with_deprecation() -> None:
     cfg["inputs"]["calculation_type"] = KEY_B401_LEGACY
     with pytest.warns(DeprecationWarning, match="DNV_RP_B401_offshore"):
         results = run_cathodic_protection(cfg)["results"]
-    # The legacy route keeps its own (fresh-anode only) verification and no
-    # PASS/FAIL verdict; its status block carries the use status only.
+    # The jacket fixture supplies fresh geometry only.
     assert results["current_demand_A"]["total_mean_A"] == pytest.approx(85.0)
-    assert results["current_output_verification"]["recommended_anode_count"] == 135
+    verification = results["current_output_verification"]
+    assert verification["initial_meets_demand"] is True
+    assert verification["count_by_final_current"] is None
+    assert verification["recommended_anode_count"] is None
     assert results["status"] == {"use_status": USE_STATUS_LEGACY_UNCITED}
 
 
