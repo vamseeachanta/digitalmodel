@@ -46,6 +46,7 @@ from digitalmodel.fatigue.fatg import (
     FatgSeaState,
     fatg_annual_damage,
     validate_occurrences,
+    validate_spreading,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -174,6 +175,7 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
                 _non_negative_float(spread, "p45", f"{label}.spreading.p45"),
                 _non_negative_float(spread, "p90", f"{label}.spreading.p90"),
             )
+            validate_spreading(spreading, f"fatg_spectral_fatigue {label}.spreading")
         states.append(
             FatgSeaState(hs=hs, tz=tz, occurrence=occurrence, spreading=spreading)
         )

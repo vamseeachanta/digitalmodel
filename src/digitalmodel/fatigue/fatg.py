@@ -203,6 +203,7 @@ def fatg_heading_cycles(
         raise ValueError(
             f"spreading percentages must be finite and non-negative; got {spreading!r}"
         )
+    validate_spreading(spreading)
     return tuple(
         base * (row[0] * p0 + row[1] * p45 + row[2] * p90)
         for row in FATG_SPREADING_MATRIX
@@ -313,6 +314,23 @@ def fatg_annual_damage(
     )
 
 
+SPREADING_SUM_TOLERANCE = 1e-3
+"""Allowed deviation of p0 + p45 + p90 from one, the scatter path's tolerance."""
+
+
+def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> None:
+    """The heading weights split all of a sea state's cycles; they sum to one.
+
+    A short sum drops cycles and understates damage (non-conservative).
+    """
+    total = math.fsum(spreading)
+    if abs(total - 1.0) > SPREADING_SUM_TOLERANCE:
+        raise ValueError(
+            f"{label} p0 + p45 + p90 must sum to 1 within {SPREADING_SUM_TOLERANCE}; "
+            f"sum is {total!r}"
+        )
+
+
 OCCURRENCE_TOTAL_TOLERANCE = 1e-3
 """Allowed excess of the occurrence total over one year, matching the
 structural scatter path's probability-sum tolerance (#4420)."""
@@ -350,6 +368,10 @@ def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence"
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:
     if len(omega) != len(stress_rao) or len(omega) < 2:
         raise ValueError("omega and stress_rao must be equal-length (>= 2)")
+    for name, values in (("omega", omega), ("stress_rao", stress_rao)):
+        bad = [i for i, v in enumerate(values) if not math.isfinite(v)]
+        if bad:
+            raise ValueError(f"{name} values must be finite; non-finite at index {bad}")
     if any(b <= a for a, b in zip(omega, omega[1:])):
         raise ValueError("omega must be strictly increasing")
     if omega[0] <= 0.0:
