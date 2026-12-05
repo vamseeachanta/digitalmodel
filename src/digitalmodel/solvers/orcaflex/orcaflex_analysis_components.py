@@ -485,9 +485,9 @@ class OrcaFlexAnalysis():
         Theta = cfg_histogram['Theta']
         objectExtra = OrcFxAPI.oeLine(ArcLength=ArcLength, RadialPos=RadialPos, Theta=Theta)
         rain_flow_half_cycles = OrcFXAPIObject.RainflowHalfCycles(VariableName, TimePeriod, objectExtra=objectExtra)
-        bins = self.cfg['default']['Analysis']['rain_flow']['bins']
-        rainflow_range = self.cfg['default']['Analysis']['rain_flow']['range']
-        histogram_object = np.histogram(rain_flow_half_cycles, bins=bins, range=(rainflow_range[0], rainflow_range[1]))
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
+        histogram_object = np.histogram(
+            rain_flow_half_cycles, bins=rainflow_bin_edges(self.cfg['default']['Analysis']['rain_flow']))
 
         return histogram_object[0]
 
@@ -664,11 +664,10 @@ class OrcaFlexAnalysis():
     def prepare_histogram_bins_for_output(self):
         import numpy as np
         import pandas as pd
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
         rain_flow_settings = self.cfg['default']['Analysis']['rain_flow']
-        start_range = rain_flow_settings['range'][0]
-        end_range = rain_flow_settings['range'][1]
-        no_of_bins = rain_flow_settings['bins']
-        bins = list(np.linspace(start_range, end_range, no_of_bins + 1))
+        bins = list(rainflow_bin_edges(rain_flow_settings))
+        no_of_bins = len(bins) - 1
         self.detailed_histograms_array = []
         no_of_files = len(self.simulation_filenames)
         for time_series_index in range(0, len(self.cfg.time_series)):
@@ -781,9 +780,10 @@ class OrcaFlexAnalysis():
         self.probability_array = []
         self.simulation_duration_array = []
         self.file_label_array = []
-        bins = list(
-            range(self.cfg['default']['rain_flow']['range'][0], self.cfg['default']['rain_flow']['range'][1],
-                  self.cfg['default']['rain_flow']['bins']))
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
+
+        # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
+        bins = list(rainflow_bin_edges(self.cfg['default']['rain_flow'])[:-1])
         cummulative_histogram_df = pd.DataFrame(bins, columns=['bins'])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
