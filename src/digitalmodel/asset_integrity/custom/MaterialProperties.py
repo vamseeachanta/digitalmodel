@@ -86,6 +86,9 @@ class MaterialProperties():
             data['temperature_derating'] = 1
             return data
 
+        raise ValueError(
+            f"no temperature de-rating route for code {data['Code']!r}")
+
     def get_material_properties(self, pipe_flag):
         pass
         # material = self.cfg[pipe_flag]['Material']['Material']
