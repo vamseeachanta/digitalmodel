@@ -147,19 +147,31 @@ def analyse(
     measured_rate_bpd: Optional[float] = None,
     runtime_hours_per_day: Optional[float] = None,
     formation_volume_factor: Optional[float] = None,
+    *,
+    rod_sections: Optional[Sequence[tuple[float, float]]] = None,
+    rod_elastic_constant_in_per_lb_ft: Optional[float] = None,
 ) -> RodPumpAnalysis:
     """Run the full RP 11L analysis for one well.
 
     Args:
-        rod_diameter_in: Rod body diameter. Single-diameter strings only;
-            supply ``taper_factor`` and set ``is_tapered`` otherwise.
+        rod_diameter_in: Rod body diameter. For a taper, specify the top diameter.
         rod_length_ft: Total rod string length.
         surface_stroke_in: Polished-rod stroke, ``S``.
         strokes_per_minute: Pumping speed, ``N``.
         plunger_diameter_in: Pump bore.
         fluid_level_ft: Fluid column height above the pump.
         specific_gravity: Produced-fluid specific gravity.
-        taper_factor: ``Fc``. Required when ``is_tapered``.
+        taper_factor: Frequency factor Fc, required when is_tapered is set,
+            rod_sections holds more than one distinct diameter, or a tabulated
+            Er is supplied.
+        rod_sections: Top-to-bottom (diameter in inches, length in feet)
+            pairs for computing stiffness in series and weight by section.
+        rod_elastic_constant_in_per_lb_ft: Tabulated whole-string Er for an
+            API rod number (RP 11L Table 4.1), supplied instead of sections
+            when lengths are unpublished. No section geometry is inferred.
+        rod_weight_lb_per_ft: Average whole-string weight including couplings.
+            Supply the tabulated average with tabulated Er for a tapered string.
+            When omitted, weight uses the API size for each supplied diameter.
         overtravel_in: Plunger overtravel; zero gives the conservative stroke.
         unit_geometry: Pumping-unit class. Non-Class-I geometries are refused.
         card_position_in / card_load_lb: Optional surface card, enabling card
@@ -181,7 +193,11 @@ def analyse(
     speed_ratio = strokes_per_minute / no_prime
 
     notes = _check_envelope(
-        speed_ratio, sonic_velocity_ft_s, taper_factor, is_tapered, unit_geometry
+        speed_ratio, sonic_velocity_ft_s, taper_factor,
+        is_tapered
+        or (rod_sections is not None and len({d for d, _ in rod_sections}) > 1)
+        or rod_elastic_constant_in_per_lb_ft is not None,
+        unit_geometry,
     )
 
     string = analyse_rod_string(
@@ -194,6 +210,8 @@ def analyse(
         tubing_pressure_psi=tubing_pressure_psi,
         casing_pressure_psi=casing_pressure_psi,
         weight_lb_per_ft=rod_weight_lb_per_ft,
+        rod_sections=rod_sections,
+        rod_elastic_constant_in_per_lb_ft=rod_elastic_constant_in_per_lb_ft,
     )
 
     stretch = string.fluid_load_lb / string.spring_rate_lb_per_in
