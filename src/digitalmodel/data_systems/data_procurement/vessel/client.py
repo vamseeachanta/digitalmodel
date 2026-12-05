@@ -25,7 +25,7 @@ Example:
     # Get RAOs for vessel
     raos = client.get_vessel_raos("VLCC", draft=20.0)
 
-    # Stream to OrcaFlex vessel YAML
+    # Neutral vessel summary as YAML (not an OrcaFlex text-data file)
     yaml_output = client.to_orcaflex_vessel(vessel, raos)
 
 Configuration:
@@ -57,14 +57,30 @@ def morrish_kb(draft: float, cb: float, cwp: float) -> float:
 
 def operating_draft(draft: Optional[float], vessel: Dict[str, Any],
                     default: float = 20.0) -> float:
-    """The given draft, else vessel['draft'], else ``default`` (m).
+    """Operating draft, m: the given draft, else vessel['draft'], else
+    max(vessel['drafts']) (the design-draft basis of #4470), else ``default``.
 
-    A draft of 0 or less counts as not given: parsers store a missing draft as 0.0.
+    A draft of 0 or less, or NaN, counts as not given: parsers store a missing
+    draft as 0.0. A given draft that is replaced raises a RuntimeWarning naming
+    the value used.
     """
-    for value in (draft, vessel.get('draft')):
-        if value is not None and value > 0:
-            return value
-    return default
+    if draft is not None and draft > 0:
+        return draft
+    stored = vessel.get('draft')
+    listed = [d for d in (vessel.get('drafts') or []) if d is not None and d > 0]
+    if stored is not None and stored > 0:
+        used, source = stored, "vessel['draft']"
+    elif listed:
+        used, source = max(listed), "max(vessel['drafts'])"
+    else:
+        used, source = default, "default"
+    if draft is not None:
+        warnings.warn(
+            f"draft {draft} m is not a positive number; operating draft set to "
+            f"{used} m ({source})",
+            RuntimeWarning, stacklevel=3,
+        )
+    return used
 
 
 # A hull has Cb <= 1, so a displacement written under the old /1000 convention
@@ -122,7 +138,7 @@ class VesselClient:
     Architecture:
     - Vessel-based queries (IMO/MMSI/name → vessel data)
     - Streaming processing (zero storage footprint)
-    - Direct consumption (OrcaFlex vessel YAML, AQWA)
+    - Neutral vessel summaries (YAML; not OrcaFlex text data)
     """
 
     def __init__(self, config: Dict[str, Any]):
@@ -308,7 +324,8 @@ class VesselClient:
 
         Args:
             vessel: Vessel data dict (from get_vessel)
-            draft: Operating draft (uses vessel draft if not specified)
+            draft: Operating draft, m (else vessel['draft'], else max(vessel['drafts']),
+                   else 20.0; 0 or less counts as not given)
 
         Returns:
             Hydrostatic properties dict:
@@ -403,8 +420,8 @@ class VesselClient:
         Args:
             vessel: Vessel data dict
             hydrostatics: Hydrostatic properties (from calculate_hydrostatics)
-            draft: Operating draft for heave, m (else vessel['draft'], else 20.0;
-                   0 or less counts as not given)
+            draft: Operating draft for heave, m (else vessel['draft'],
+                   else max(vessel['drafts']), else 20.0; 0 or less counts as not given)
 
         Returns:
             Natural periods dict (seconds):
@@ -491,8 +508,8 @@ class VesselClient:
             vessel: Vessel data dict
             raos: RAO data (optional)
             hydrostatics: Hydrostatic properties (optional, calculated if not provided)
-            draft: Operating draft, m (else vessel['draft'], else 20.0;
-                   0 or less counts as not given)
+            draft: Operating draft, m (else vessel['draft'], else max(vessel['drafts']),
+                   else 20.0; 0 or less counts as not given)
 
         Returns:
             Neutral vessel summary as a YAML string (in-memory, not saved)
@@ -514,7 +531,7 @@ class VesselClient:
         # Calculate natural periods
         periods = self.calculate_natural_periods(vessel, hydrostatics, draft=draft)
 
-        # Build OrcaFlex vessel definition
+        # Build the neutral vessel summary
         orcaflex_vessel = {
             'Vessel': {
                 'Name': vessel.get('name', 'Vessel'),
