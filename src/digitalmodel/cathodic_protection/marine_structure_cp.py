@@ -809,7 +809,8 @@ def retrofit_assessment(
     else:
         potential_ok = measured_potential_V <= protection_threshold_V
         potential_status = "PASS" if potential_ok else "FAIL"
-    needs_retrofit = additional_anodes > 0 or potential_ok is False
+    # Branch on the status, not ``is False``: a NumPy potential gives numpy.bool_
+    needs_retrofit = additional_anodes > 0 or potential_status == "FAIL"
     not_evaluated_note = (
         " Potential not evaluated: no measured potential supplied."
         if potential_ok is None
@@ -817,7 +818,7 @@ def retrofit_assessment(
     )
 
     if needs_retrofit:
-        if potential_ok is False:
+        if potential_status == "FAIL":
             recommendation = (
                 f"URGENT: Measured potential ({measured_potential_V:.3f} V) exceeds "
                 f"protection threshold ({protection_threshold_V:.3f} V). "
