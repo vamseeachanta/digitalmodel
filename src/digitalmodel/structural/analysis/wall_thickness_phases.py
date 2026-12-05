@@ -506,7 +506,9 @@ def plot_phase_tm_interaction(
     """T-M interaction diagram grid: rows = phases, columns = codes.
 
     Each cell shows filled contour of utilisation with bold unity boundary
-    and a red star at the operating point.
+    and a red star at the operating point. Envelopes exist for API RP 1111
+    (von Mises screen) and DNV-ST-F101 (combined loading) only; cells for
+    any other code carry a "No T-M envelope implemented" note and no trace.
     """
     n_phases = len(phases)
     n_codes = len(codes)
@@ -557,6 +559,20 @@ def plot_phase_tm_interaction(
                 util_grid = _von_mises_utilisation_grid(
                     T_grid, M_grid, A, Z, sigma_h, sigma_allow
                 )
+            elif code != DesignCode.DNV_ST_F101:
+                # No interaction is implemented for this code here; showing
+                # another code's grid under this heading would mislabel it.
+                fig.add_annotation(
+                    text=f"No T-M envelope implemented<br>for {code.value}",
+                    xref="x domain",
+                    yref="y domain",
+                    x=0.5,
+                    y=0.5,
+                    showarrow=False,
+                    row=row_idx,
+                    col=col_idx,
+                )
+                continue
             else:
                 # DNV combined loading interaction
                 util_grid = _dnv_combined_utilisation_grid(

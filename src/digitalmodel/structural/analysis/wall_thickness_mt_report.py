@@ -456,13 +456,49 @@ def _find_limit_bisection(
         search_sign: +1 for positive direction, -1 for negative.
 
     Returns:
-        Limit value in SI units (N or N-m), signed per search_sign.
+        Limit value in SI units (N or N-m), signed per search_sign, or NaN
+        when no utilisation <= 1.0 exists along the searched direction
+        (empty envelope, e.g. hoop stress above 2/sqrt(3) of the allowable).
+
+    The upper bracket end, 1.5x the allowable stress, always has utilisation
+    of at least 1.299. Utilisation is convex in the varied load, so if the
+    zero end already exceeds 1.0 the search moves the lower end to the
+    minimum along the direction and bisects only a real bracket.
     """
     sigma_allow = f_d * smys
 
+    if vary not in ("M", "T"):
+        raise ValueError(f"vary must be 'T' or 'M', got '{vary}'")
+
+    def _util(value: float) -> float:
+        if vary == "M":
+            return _von_mises_util_single(
+                T_fixed, value * search_sign, A, Z, sigma_h, sigma_allow
+            )
+        return _von_mises_util_single(
+            value * search_sign, M_fixed, A, Z, sigma_h, sigma_allow
+        )
+
+    hi_start = sigma_allow * (Z if vary == "M" else A) * 1.5
+    if not _util(0.0) < 1.0:
+        # Ternary search for the minimum of the convex utilisation on [0, hi].
+        a, b = 0.0, hi_start
+        for _ in range(200):
+            m1 = a + (b - a) / 3
+            m2 = b - (b - a) / 3
+            if _util(m1) <= _util(m2):
+                b = m2
+            else:
+                a = m1
+        lo_start = (a + b) / 2
+        if not _util(lo_start) < 1.0:
+            return math.nan
+    else:
+        lo_start = 0.0
+
     if vary == "M":
-        hi = sigma_allow * Z * 1.5
-        lo = 0.0
+        hi = hi_start
+        lo = lo_start
         for _ in range(100):
             mid = (lo + hi) / 2
             M_test = mid * search_sign
@@ -476,8 +512,8 @@ def _find_limit_bisection(
         return (lo + hi) / 2 * search_sign
 
     elif vary == "T":
-        hi = sigma_allow * A * 1.5
-        lo = 0.0
+        hi = hi_start
+        lo = lo_start
         for _ in range(100):
             mid = (lo + hi) / 2
             T_test = mid * search_sign

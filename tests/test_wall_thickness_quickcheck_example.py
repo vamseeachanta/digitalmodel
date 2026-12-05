@@ -84,6 +84,27 @@ def test_headline_rule_selects_smallest_passing_standard_wall():
 
 
 @pytest.mark.unit
+@pytest.mark.parametrize("branch", ["with_arrestors", "without_arrestors"])
+def test_published_nonstandard_minimum_passes_at_published_precision(branch):
+    """#4277 item 41: the printed 0.001 mm minimum passes when used as a wall.
+
+    At main the arrestor branch printed 14.909 mm, whose unrounded DNV
+    collapse utilisation is 1.0000288 (above unity). The minimum is now
+    rounded up and rechecked; 0.001 mm less must fail, so it stays minimal.
+    """
+    module = _load_module()
+    include_propagation = branch == "without_arrestors"
+    published = module.run_from_cache()["selection"][branch][
+        "nonstandard_minimum_wall_mm"
+    ]
+    assert module.find_nonstandard_minimum(include_propagation) == published
+    assert module.engine_wall_passes(published, include_propagation)
+    assert not module.engine_wall_passes(
+        round(published - 0.001, 3), include_propagation
+    )
+
+
+@pytest.mark.unit
 def test_without_arrestors_branch_remains_visible_and_propagation_governed():
     payload = _load_module().run_from_cache()
     without_arrestors = payload["selection"]["without_arrestors"]

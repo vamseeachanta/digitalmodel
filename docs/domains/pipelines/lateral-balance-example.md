@@ -12,6 +12,7 @@ design inputs nor DNV qualification.
 | --- | --- | --- |
 | Initial | 2026-10-27 | Added synthetic force balances and independent tests to illustrate the existing lateral API. |
 | 1 | 2026-10-27 | Replaced assumed inputs with cited textbook values and added the acceptance criterion to the output. |
+| 2 | 2026-12-05 | Printed demand and capacity now match the lateral ratio the API checks when lift is nonzero (#4277 item 49). Sourced results are unchanged. |
 
 ## Force balance basis
 
@@ -34,12 +35,16 @@ For nonnegative horizontal load magnitude H, upward lift L, submerged weight W,
 friction coefficient mu and explicit safety factor gamma:
 
 ```text
-Effective normal force = W - L
-Static friction capacity R = mu * (W - L)
-Demand D = gamma * H
+Static friction capacity R = mu * W
+Demand D = gamma * (H + mu * L)
 Utilisation U = D / R
 Accepted by this lateral balance when U <= 1.000
 ```
+
+The example prints R and D as these two sides of the API ratio, so D/R
+reproduces the printed utilisation. With L = 0, as in every sourced case,
+R = mu * W and D = gamma * H, which is the static friction balance of
+equation 6.1.
 
 Resistance and demand are forces per unit length in N/m. Friction, safety
 factor and utilisation are dimensionless. Passive soil resistance is zero by
@@ -70,7 +75,7 @@ Table 1. Source inputs and explicit normalization for the existing API.
 
 ## Hand calculation
 
-For all three cases, R = 0.700 × (196.0 − 0.0) = 137.2 N/m.
+For all three cases, R = 0.700 × 196.0 = 137.2 N/m.
 The source rounds this capacity to 137 N; the calculation retains the unrounded
 product. Only H changes between the accepted and rejected cases:
 
