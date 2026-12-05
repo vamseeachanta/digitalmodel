@@ -172,3 +172,22 @@ class TestDesignCurve:
     def test_50pct_returns_near_original(self, mean_curve):
         dc = design_curve(mean_curve, failure_probability=0.5)
         pd.testing.assert_series_equal(dc, mean_curve)
+
+    @pytest.mark.parametrize("k_2", [None, np.inf])
+    def test_endurance_limit_lowered_without_finite_k2(self, k_2):
+        # Hand check: std = log10(3) / 2.5631 = 0.18615, z(0.023) = -1.9954,
+        # delta = -0.37144; SD = 52.63 * 10^(delta / 3) = 39.575 MPa and
+        # N(45 MPa) = 1e7 * (39.575 / 45)^3 = 6.802e6 cycles (finite).
+        median = pd.Series({
+            "k_1": 3.0, "SD": 52.63, "ND": 1e7, "TN": 3.0,
+            "TS": 3.0 ** (1.0 / 3.0), "failure_probability": 0.5,
+        })
+        if k_2 is not None:
+            median["k_2"] = k_2
+        dc = design_curve(median, failure_probability=0.023)
+        assert dc["SD"] == pytest.approx(39.575, rel=1e-4)
+        assert dc["ND"] == median["ND"]
+        life = WoehlerCurve(dc).cycles(45.0)
+        assert life == pytest.approx(6.802e6, rel=1e-3)
+        reference = WoehlerCurve(median).transform_to_failure_probability(0.023)
+        assert life == pytest.approx(reference.cycles(45.0), rel=1e-9)
