@@ -348,10 +348,21 @@ def test_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword,
         quantity("boundary", 1, unit)
 
 
+@pytest.mark.parametrize("unit", [
+    "m squared^-1", "m squared**-1", "m squared⁻¹", "m squared.⁻¹", "m squared**0.5",
+    "sq m^-1", "sq m⁻¹", "sq m.^-1", "sq m²", "square m**2", "cubic m.**2",
+    "m cubed²", "rmsq squared.^-1",
+])
+def test_keyword_with_an_exponent_continuation_is_rejected(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary requires a whole unit expression"):
+        quantity("boundary", 1, unit)
+
+
 @pytest.mark.parametrize(("value", "unit", "expected"), [
     (Q_(1, "m**2/s"), "rmsq squared / s", 1.0), (Q_(1, "m**2/s"), "m squared/s", 1.0),
     (Q_(1, "m**2*s"), "m squared*s", 1.0), (Q_(1, "cm**2"), "m squared.", 1e-4),
-    (Q_(1, "cm**2"), "sq m.", 1e-4),
+    (Q_(1, "cm**2"), "sq m.", 1e-4), (Q_(1, "1/m**2"), "(sq m)^-1", 1.0),
+    (Q_(1, "m**4"), "(m squared)**2", 1.0), (Q_(1, "cm**2"), "m**2", 1e-4),
 ])
 def test_keyword_next_to_an_operator_or_trailing_dot_still_converts(unit_ending_in_keyword, value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
