@@ -264,6 +264,10 @@ def fatg_annual_damage(
                 f"sn_curve must be one of {sorted(FATG_SN_CURVES)}; got {sn_curve!r}"
             )
         log10_a = FATG_SN_CURVES[key]
+    if not math.isfinite(log10_a):
+        raise ValueError(f"log10_a must be finite; got {log10_a!r}")
+    if not math.isfinite(slope) or slope <= 0.0:
+        raise ValueError(f"slope must be finite and positive; got {slope!r}")
     preset = str(member_type).strip().lower()
     if preset not in FATG_DIRECTION_FACTOR_PRESETS:
         raise ValueError(
