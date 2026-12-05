@@ -149,6 +149,25 @@ def test_unbinnable_stress_raises(run, rms_kpa):
         yearly(analysis)
 
 
+def test_wave_histograms_load_from_the_configured_workbook(run, tmp_path):
+    # Codex P1 on #4494: the shared chain called from_xlsx on a reader that lacks it.
+    analysis, _ = run
+    wave = pd.DataFrame({"bins": [0, 1, 2], "pipe": [4, 5, 6]})
+    io = tmp_path / "wave.xlsx"
+    wave.to_excel(io, sheet_name="wave_fatigue", index=False)
+    analysis.cfg["histogram"]["wave"] = {
+        "io": str(io), "sheet_name": "wave_fatigue", "skiprows": 0, "skipfooter": 0,
+        "index_col": None, "range": [0, 3],
+    }
+    analysis.get_wave_cummulative_histograms()
+    pd.testing.assert_frame_equal(analysis.wave_cummulative_histograms, wave)
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], "pipe": [1, 0, 0]})
+    analysis.get_combined_histograms()
+    assert analysis.combined_histograms.to_dict("list") == {
+        "bins": [0, 1, 2, 3], "pipe": [5, 5, 6, 0],
+    }
+
+
 def test_combined_histograms_reject_mismatched_bins(run):
     analysis, _ = run
     analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
