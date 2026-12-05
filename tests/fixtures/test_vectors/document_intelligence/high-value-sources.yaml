@@ -311,9 +311,9 @@ domains:
         potential_test_vectors: 10
         priority: high
         notes: >
-          Implemented in subsea/mooring_analysis/designer.py. Safety factors
-          from Table 4-1 coded. Catenary analysis per standard in catenary.py.
-          Models.py implements required_safety_factor() per DNV-OS-E301.
+          Not implemented as a DNV partial-factor check. The scalar factors in
+          subsea/mooring_analysis/designer.py and models.py follow the ABS
+          Position Mooring Guide (Apr 2022), 3/7.7 Table 3 (#4278 item 15).
 
   - name: drilling
     documents:

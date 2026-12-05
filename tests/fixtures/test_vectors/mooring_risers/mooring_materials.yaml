@@ -89,7 +89,7 @@ worked_examples:
       weight_water_kg_per_m: -13.0
       ea_kN: 280000.0
     use_as_test: true
-  - description: "DNV-OS-E301 safety factors for dynamic analysis"
+  - description: "Scalar dynamic line-strength factors (intact and damaged: ABS Position Mooring Guide, Apr 2022, 3/7.7 Table 3; transient: unsourced)"
     inputs:
       condition: "all_conditions"
     outputs:
