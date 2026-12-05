@@ -229,7 +229,7 @@ class TestCompleteWorkflow:
             assert not dir_path.exists(), f"Should not create {dir_path}"
 
         # Verify NO large files created anywhere in test directory
-        test_root = Path(__file__).parent
+        test_root = tmp_path
         all_files = list(test_root.rglob('*'))
 
         for file_path in all_files:
