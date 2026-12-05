@@ -50,3 +50,65 @@ def test_gebco_off_when_explicitly_disabled():
     assert set(client.clients) == {"NOAA", "Open-Meteo"}
     with pytest.raises(RuntimeError, match="GEBCO client not initialized"):
         client.get_bathymetry({"lat": 29.5, "lon": -88.5})
+
+
+def apis_config(**apis):
+    base = {"primary": "NOAA", "fallback": ["Open-Meteo"]}
+    base.update(apis)
+    return {"version": "1.0", "data_source": "metocean", "apis": base}
+
+
+def test_gebco_null_key_means_not_configured_so_gebco_stays_on():
+    client = MetoceanClient(apis_config(NOAA={"enabled": True}, GEBCO=None))
+    assert set(client.clients) == {"NOAA", "GEBCO"}
+
+
+@pytest.mark.parametrize("value", [False, True, "off", 0, ["enabled"]],
+                         ids=["false", "true", "str", "int", "list"])
+def test_gebco_non_mapping_value_is_rejected_with_the_key_named(value):
+    with pytest.raises(ValueError, match=r"apis\.GEBCO must be a mapping"):
+        MetoceanClient(apis_config(GEBCO=value))
+
+
+@pytest.mark.parametrize("provider", ["GEBCO", "NOAA", "Open-Meteo"])
+@pytest.mark.parametrize("value", ["false", "true", "${GEBCO_ENABLED}", 0, 1, None],
+                         ids=["str-false", "str-true", "unsubstituted", "int0", "int1", "null"])
+def test_enabled_must_be_a_real_bool(provider, value):
+    with pytest.raises(ValueError, match=rf"apis\.{provider}\.enabled must be true or false"):
+        MetoceanClient(apis_config(**{provider: {"enabled": value}}))
+
+
+def test_env_substituted_false_string_is_rejected(tmp_path, monkeypatch):
+    monkeypatch.setenv("GEBCO_ENABLED", "false")
+    path = tmp_path / "metocean.yml"
+    path.write_text(
+        'version: "1.0"\n'
+        "data_source: metocean\n"
+        "apis:\n"
+        "  primary: NOAA\n"
+        "  NOAA:\n"
+        "    enabled: true\n"
+        "  GEBCO:\n"
+        "    enabled: ${GEBCO_ENABLED}\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=r"apis\.GEBCO\.enabled must be true or false, got 'false'"):
+        MetoceanClient.from_config(str(path))
+
+
+def test_bool_false_still_disables_noaa_and_open_meteo():
+    client = MetoceanClient(apis_config(**{"NOAA": {"enabled": False},
+                                           "Open-Meteo": {"enabled": False}}))
+    assert set(client.clients) == {"GEBCO"}
+
+
+@pytest.mark.parametrize("provider", ["NOAA", "Open-Meteo"])
+def test_null_provider_key_uses_defaults(provider):
+    client = MetoceanClient(apis_config(**{provider: None}))
+    assert set(client.clients) == {provider, "GEBCO"}
+
+
+@pytest.mark.parametrize("provider", ["NOAA", "Open-Meteo"])
+def test_provider_non_mapping_value_is_rejected_with_the_key_named(provider):
+    with pytest.raises(ValueError, match=rf"apis\.{provider} must be a mapping"):
+        MetoceanClient(apis_config(**{provider: False}))
