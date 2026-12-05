@@ -242,3 +242,34 @@ def test_area_volume_keyword_glued_to_unicode_word_character(unit):
 ], ids=["micro-sign-squared", "mu-cubed", "middle-dot-sq"])
 def test_unicode_neighbours_outside_the_keyword_still_convert(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# A registered unit whose name ends in "sq", "square" or "cubic" may take a
+# postfix "squared" or "cubed": Pint applies those rules first, so
+# "rmsq squared" is rmsq**2. The leading-keyword guard must not read the "sq"
+# at the end of that name as a glued prefix (#4482 Codex review 7437167590).
+# No built-in Pint unit name ends in these keywords, so one is defined here,
+# once, in the shared registry.
+@pytest.fixture
+def unit_ending_in_keyword():
+    from digitalmodel.units import ureg
+
+    for definition in ("rmsq = meter", "rmsquare = meter", "rmcubic = meter"):
+        name = definition.split(" = ")[0]
+        if name not in ureg:
+            ureg.define(definition)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "m**2"), "rmsq squared", 1.0), (Q_(1, "m**3"), "rmsq cubed", 1.0),
+    (Q_(1, "m**2"), "rmsquare squared", 1.0), (Q_(1, "m**3"), "rmcubic cubed", 1.0),
+    (Q_(1, "m**2/s"), "rmsq squared / s", 1.0),
+])
+def test_postfix_keyword_after_a_unit_ending_in_a_keyword(unit_ending_in_keyword, value, unit, expected):
+    assert quantity("area", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("unit", ["ksq m", "rmsq squaredx", "rmsq m"])
+def test_glued_keyword_still_rejected_next_to_a_postfix_case(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)

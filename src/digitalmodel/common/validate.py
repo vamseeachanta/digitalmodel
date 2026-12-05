@@ -84,9 +84,11 @@ def in_range(
 # becomes km**2 and "m squared2" m**22. A keyword that touches a word
 # character (Unicode \w, so the micro prefixes "µ" and "μ" count) on that side
 # is rejected (pint 0.25.3 util._subs_re_list). The inner side keeps Pint's
-# ASCII identifier, which is what its substitution matches.
+# ASCII identifier, which is what its substitution matches. Pint applies the
+# postfix "squared" and "cubed" rules first, so a name ending in a keyword
+# followed by a whole-word postfix ("rmsq squared" is rmsq**2) is not glued.
 _GLUED_AREA_VOLUME_KEYWORD = re.compile(
-    r"\w(?:sq|square|cubic)\s+[_A-Za-z]"
+    r"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w))[_A-Za-z]"
     r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)\w"
 )
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
