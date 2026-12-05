@@ -502,7 +502,7 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
                       if _ancestor(root, sha, retained)]
     for publication in ("retained", "pr-head"):
         if publication == "pr-head":
-            if pr_head is None:
+            if published or pr_head is None:
                 break
             commits = _git(root, "rev-list", "--reverse", pr_head, "--not", retained)
             candidates = commits.decode("ascii").splitlines()

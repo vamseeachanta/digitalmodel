@@ -4,9 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
-import os
 import subprocess
-from pathlib import Path
 
 import pytest
 
@@ -14,9 +12,9 @@ from digitalmodel.parametric import historical_provenance as history
 
 
 @pytest.fixture
-def publication(tmp_path, monkeypatch):
-    """Publish synthetic evidence in an isolated repository under TMPDIR."""
-    assert tmp_path.resolve().is_relative_to(Path(os.environ["TMPDIR"]).resolve())
+def publication(tmp_path, tmp_path_factory, monkeypatch):
+    """Publish synthetic evidence in an isolated repository under pytest's base."""
+    assert tmp_path.resolve().is_relative_to(tmp_path_factory.getbasetemp().resolve())
     for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
                  "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
                  "GIT_CONFIG_PARAMETERS", "GITHUB_REF", "GITHUB_EVENT_PATH"):
@@ -173,6 +171,51 @@ def test_regeneration_prefers_retained_publication(publication, monkeypatch):
 
     monkeypatch.setattr(history, "_git", retained_only)
     assert_publication(case, case["head"], "retained")
+
+
+@pytest.mark.parametrize("damage", [None, "artifact", "source"])
+def test_migrated_publication_requires_archived_bytes(publication, monkeypatch, damage):
+    case = publication
+    archived = case["head"]
+    row = copy.deepcopy(case["row"])
+    files = {
+        name: {
+            "rule": "main-ancestry", "storage": "same-as-root", "mode": "100644",
+            "blob": case["git"]("rev-parse", archived + ":" + name),
+            "sha256": history.sha256((case["root"] / name).read_bytes()),
+        }
+        for name in row["sources"] | row["artifacts"]
+    }
+    if damage == "artifact":
+        name = "atlases/toy/publication/grid.parquet"
+        data = b"PR replacement artifact.\n"
+        case["write"](name, data)
+        row["artifacts"][name] = history.sha256(data)
+    elif damage == "source":
+        case["write"](history.WRAPPER, b"# PR replacement wrapper.\n")
+        row.update(history.source_record("toy", history.archive_reader(case["root"])))
+    # As in the legacy-evidence fixtures, model a frozen migration manifest.
+    # The real publication selector must resolve this record to its archived pin.
+    frozen = {
+        "files": {archived: files},
+        "publications": {row["manifest"]: {
+            "revision": archived,
+            "record_sha256": history.legacy_evidence.publication_digest(row),
+        }},
+    }
+    monkeypatch.setattr(history.legacy_evidence, "_manifest", lambda root: frozen)
+    assert history.legacy_evidence.publication_revision(case["root"], row) == archived
+    head = case["publish"](row, "PR edits to migrated publication", archived)
+    # Both candidate verifiers accept the committed PR bytes independently.
+    history.verify_artifacts(row, case["root"], revision=head)
+    history.verify_sources(row, history.git_reader(case["root"], head))
+    case["row"] = row
+    if damage is None:
+        assert_publication(case, archived, "retained")
+    else:
+        with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+            history.verify_git(row, case["root"])
+        assert case["policy_reads"] == []
 
 
 @pytest.mark.parametrize("damage", ["artifact", "source", "fingerprint"])
