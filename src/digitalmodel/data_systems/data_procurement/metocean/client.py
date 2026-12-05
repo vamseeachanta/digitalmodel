@@ -130,7 +130,7 @@ class MetoceanClient:
             logger.info("Initialized Open-Meteo client")
 
         # GEBCO
-        if 'GenericRAO' not in apis or apis.get('GEBCO', {}).get('enabled', True):
+        if 'GEBCO' not in apis or apis['GEBCO'].get('enabled', True):
             self.clients['GEBCO'] = GEBCOClient()
             logger.info("Initialized GEBCO client")
 
