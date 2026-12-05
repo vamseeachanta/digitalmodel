@@ -78,5 +78,18 @@ def test_era5_null_authentication_is_skipped_like_an_omitted_one():
 @pytest.mark.parametrize("value", [DUMMY_KEY, ["key", DUMMY_KEY], True, 0],
                          ids=["str", "list", "bool", "int"])
 def test_era5_non_mapping_authentication_is_rejected_with_the_key_named(value):
-    with pytest.raises(ValueError, match=r"apis\.ERA5\.authentication must be a mapping"):
+    with pytest.raises(ValueError, match=r"apis\.ERA5\.authentication must be a mapping") as excinfo:
         MetoceanClient(era5_config({"enabled": True, "authentication": value}))
+    # `authentication: ${ERA5_API_KEY}` arrives here as the substituted key, so
+    # the message names the type, never the value (#4468 review).
+    assert DUMMY_KEY not in str(excinfo.value)
+    assert type(value).__name__ in str(excinfo.value)
+
+
+@pytest.mark.parametrize("value", [DUMMY_KEY, [DUMMY_KEY]], ids=["str", "list"])
+def test_era5_non_mapping_block_message_does_not_echo_the_value(value):
+    # `ERA5: ${ERA5_API_KEY}` reaches the apis.ERA5 mapping check the same way.
+    with pytest.raises(ValueError, match=r"apis\.ERA5 must be a mapping") as excinfo:
+        MetoceanClient(era5_config(value))
+    assert DUMMY_KEY not in str(excinfo.value)
+    assert type(value).__name__ in str(excinfo.value)
