@@ -178,15 +178,21 @@ class DNVWallThickness:
         _, p_external, _ = self._get_pressures()
         return self._pressure_containment_allowable(thickness) + p_external
 
+    def _partial_safety_factors(self, section):
+        factors = self.design_factors[section]
+        gamma_m, gamma_sc = float(factors["gamma_m"]), float(factors["gamma_sc"])
+        if not all(math.isfinite(g) and g > 0.0 for g in (gamma_m, gamma_sc)):
+            raise ValueError(f"{section} gamma_m and gamma_sc must be finite and positive")
+        return gamma_m, gamma_sc
+
     def get_burst_minimum_thickness(self):
+        gamma_m, gamma_sc = self._partial_safety_factors("internal_pressure")
         p_design = self._get_internal_minus_external()
         if p_design <= 0.0:
             return 0.0
         D = self._get_nominal_od()
         fy, fu = self._get_material_strengths()
         fcb = min(fy, fu / 1.15)
-        gamma_m = self.design_factors["internal_pressure"]["gamma_m"]
-        gamma_sc = self.design_factors["internal_pressure"]["gamma_sc"]
         strength_term = (2.0 / math.sqrt(3.0)) * fcb / (gamma_m * gamma_sc)
         if strength_term <= 0.0:
             return 0.0
@@ -267,9 +273,8 @@ class DNVWallThickness:
         return p_prop / (gamma_m * gamma_sc) + p_internal_min
 
     def get_propagation_minimum_thickness(self):
+        gamma_m, gamma_sc = self._partial_safety_factors("collapse_propagation")
         p_delta, _ = self._get_external_minus_min_internal()
-        gamma_m = self.design_factors["collapse_propagation"]["gamma_m"]
-        gamma_sc = self.design_factors["collapse_propagation"]["gamma_sc"]
         alpha_fab = self.design_factors["collapse_propagation"]["alpha_fab"]
         D = self._get_nominal_od()
         fy, _ = self._get_material_strengths()

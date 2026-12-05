@@ -516,6 +516,27 @@ class TestDNVWallThicknessPropagation:
         assert dnv.get_propagation_minimum_thickness() == 0.0
 
 
+class TestDNVWallThicknessInversePartialSafetyFactors:
+    """#4349 leftover (#4416): burst and propagation inverses reject gamma <= 0."""
+
+    @pytest.mark.parametrize("factor", ["gamma_m", "gamma_sc"])
+    @pytest.mark.parametrize("value", [0.0, -1.0, math.nan, math.inf])
+    @pytest.mark.parametrize(
+        ("section", "method"),
+        [
+            ("internal_pressure", "get_burst_minimum_thickness"),
+            ("collapse_propagation", "get_propagation_minimum_thickness"),
+        ],
+    )
+    def test_invalid_partial_safety_factor_is_rejected(self, section, method, factor, value):
+        overrides = {"DNV-OS-F101-2013": {section: {factor: value}}}
+        cfg = _make_dnv_cfg(p_internal=10000.0, p_external=3000.0,
+                            design_factors_overrides=overrides)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        with pytest.raises(ValueError, match="gamma_m and gamma_sc"):
+            getattr(dnv, method)()
+
+
 # ---------------------------------------------------------------------------
 # PipeCapacity class tests
 # ---------------------------------------------------------------------------
