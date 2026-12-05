@@ -1,11 +1,8 @@
-"""Regression tests for digitalmodel #4337.
+"""Storage preservation regressions using disposable repositories only."""
 
-test_zero_storage_verification removed ``./data``, ``./mooring_data`` and
-``./output`` relative to the working directory, so a run from the repository
-root deleted the tracked ``data/`` tree (115 files at fb198a30).
-"""
-
+import importlib.util
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,14 +12,30 @@ import pytest
 from _pytest.pathlib import fnmatch_ex
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-TEST_FILE = REPO_ROOT / "tests" / "workflows" / "integration" / "test_complete_workflow.py"
-NODE = f"{TEST_FILE}::TestCompleteWorkflow::test_zero_storage_verification"
+TEST_FILE = Path(__file__).resolve().parent / "integration" / "test_complete_workflow.py"
+PROTECTED = ("data", "mooring_data", "output")
 
 
-def _run_zero_storage_test(cwd, tmp_path):
-    basetemp = Path(tempfile.mkdtemp(prefix="child-pytest-", dir=tmp_path)) / "basetemp"
+def _isolated_env():
+    # Repository bindings can override cwd, including a caller's index file.
+    return {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+
+
+def _git(root, *args):
+    return subprocess.run(
+        ["git", "--no-optional-locks", *args], cwd=root, env=_isolated_env(),
+        capture_output=True, check=True,
+    ).stdout
+
+
+def _data_status(root):
+    return _git(root, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--", "data/")
+
+
+def _run_zero_storage_test(cwd, temp_root, test_file, names=("test_zero_storage_verification",)):
+    basetemp = Path(tempfile.mkdtemp(prefix="child-pytest-", dir=temp_root)) / "basetemp"
     env = {
-        **os.environ,
+        **_isolated_env(),
         "PYTEST_ADDOPTS": "",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONPATH": os.pathsep.join(
@@ -31,94 +44,205 @@ def _run_zero_storage_test(cwd, tmp_path):
     }
     return subprocess.run(
         [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-         "-p", "no:benchmark", "-o", "addopts=", f"--rootdir={REPO_ROOT}",
-         f"--basetemp={basetemp}", NODE],
-        cwd=cwd, env=env, capture_output=True, text=True, timeout=300,
+         "-c", str(REPO_ROOT / "pytest.ini"), "-o", "addopts=",
+         f"--rootdir={test_file.parents[3]}", f"--basetemp={basetemp}",
+         *(f"{test_file}::TestCompleteWorkflow::{name}" for name in names)],
+        cwd=cwd, env=env, capture_output=True, text=True,
+        timeout=300,  # tests/workflows/integration/pytest.ini: timeout = 300
     )
 
 
-def _tree(path):
-    return sorted(p.relative_to(path).as_posix() for p in path.rglob("*"))
+def _tree(root):
+    # Plugins may create unrelated directories such as .benchmarks.
+    paths = [root / name for name in PROTECTED]
+    return {
+        p.relative_to(root).as_posix(): p.read_bytes() if p.is_file() else None
+        for base in paths for p in (base, *sorted(base.rglob("*"))) if p.exists()
+    }
+
+
+def _symlink(link, target):
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"Directory symlinks unavailable: {type(exc).__name__}")
+
+
+@pytest.fixture
+def disposable_repo(tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    _git(root, "init", "--quiet")
+    for name in PROTECTED:
+        sentinel = root / name / "sub" / "sentinel.txt"
+        sentinel.parent.mkdir(parents=True)
+        sentinel.write_bytes(name.encode())
+        # Index-only tracking needs no commit, identity, hooks or remote.
+        blob = _git(root, "hash-object", "-w", str(sentinel)).decode().strip()
+        _git(root, "update-index", "--add", "--cacheinfo",
+             f"100644,{blob},{sentinel.relative_to(root).as_posix()}")
+    test_file = root / "tests" / "workflows" / "integration" / TEST_FILE.name
+    test_file.parent.mkdir(parents=True)
+    shutil.copyfile(TEST_FILE, test_file)
+    return root, test_file
 
 
 @pytest.mark.parametrize("via_symlink", [False, True], ids=["direct-cwd", "symlinked-cwd"])
-def test_working_directory_data_survives_zero_storage_test(tmp_path, via_symlink):
-    # A stand-in for the repository root: its own data/, mooring_data/ and
-    # output/ must be untouched. The real root is not used for this check,
-    # because the defective test would delete its tracked files.
-    root = tmp_path / "root"
-    for name in ("data", "mooring_data", "output"):
-        (root / name / "sub").mkdir(parents=True)
-        (root / name / "sub" / "sentinel.txt").write_text(name)
+def test_working_directory_data_survives_zero_storage_test(tmp_path, disposable_repo, via_symlink):
+    root, test_file = disposable_repo
     before = _tree(root)
+    status = _data_status(root)
     cwd = root
     if via_symlink:
         cwd = tmp_path / "link"
-        try:
-            cwd.symlink_to(root, target_is_directory=True)
-        except OSError:
-            pytest.skip("symlinks unavailable")
+        _symlink(cwd, root)
 
-    result = _run_zero_storage_test(cwd, tmp_path)
+    result = _run_zero_storage_test(cwd, tmp_path, test_file)
 
     assert _tree(root) == before, result.stdout + result.stderr
+    assert _data_status(root) == status
     assert result.returncode == 0, result.stdout + result.stderr
     assert "1 passed" in result.stdout, result.stdout + result.stderr
 
 
-def _guard(tmp_path, monkeypatch):
-    import importlib.util
+def test_workflow_group_preserves_tracked_data(tmp_path, disposable_repo, monkeypatch):
+    root, test_file = disposable_repo
+    before, status = _tree(root), _data_status(root)
+    caller = tmp_path / "caller-git"
+    shutil.copytree(root / ".git", caller)
+    caller_before = {p.relative_to(caller): p.read_bytes() for p in caller.rglob("*") if p.is_file()}
+    # A bound caller must not redirect fixture Git commands or child tests.
+    for key, path in {
+        "GIT_DIR": caller, "GIT_COMMON_DIR": caller,
+        "GIT_WORK_TREE": tmp_path / "caller-work", "GIT_INDEX_FILE": caller / "index",
+    }.items():
+        monkeypatch.setenv(key, str(path))
+    names = (
+        "test_taut_leg_mooring_integration", "test_zero_storage_verification",
+        "test_component_database_integration", "test_standards_validation",
+        "test_performance_metrics",
+    )
+    result = _run_zero_storage_test(root, tmp_path, test_file, names)
 
+    assert _tree(root) == before, result.stdout + result.stderr
+    assert _data_status(root) == status
+    assert {p.relative_to(caller): p.read_bytes() for p in caller.rglob("*") if p.is_file()} == caller_before
+    assert not (tmp_path / "caller-work").exists()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "5 passed" in result.stdout, result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("change", ["overwrite", "addition", "deletion"])
+def test_preservation_checks_detect_data_changes(disposable_repo, change):
+    root, _ = disposable_repo
+    before, status = _tree(root), _data_status(root)
+    sentinel = root / "data" / "sub" / "sentinel.txt"
+    if change == "overwrite":
+        sentinel.write_bytes(b"changed")
+    elif change == "addition":
+        (sentinel.parent / "new.txt").write_bytes(b"added")
+    else:
+        # Rename preserves the bytes while exercising a missing tracked path.
+        sentinel.rename(root / "removed-sentinel.txt")
+    assert _tree(root) != before
+    assert _data_status(root) != status
+
+
+def test_preservation_ignores_unrelated_plugin_files(disposable_repo):
+    root, _ = disposable_repo
+    before, status = _tree(root), _data_status(root)
+    (root / ".benchmarks").mkdir()
+    assert _tree(root) == before
+    assert _data_status(root) == status
+
+
+def test_child_pytest_uses_explicit_temp_root(tmp_path, monkeypatch):
+    cwd = tmp_path / "working" / "root"
+    cwd.mkdir(parents=True)
+    owned_temp = tmp_path / "owned-temp"
+    owned_temp.mkdir()
+    monkeypatch.setenv("PYTEST_ADDOPTS", "--basetemp=data")
+    for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"):
+        monkeypatch.setenv(key, "unrelated")
+    recorded = {}
+
+    def record_child(command, **kwargs):
+        recorded.update(command=command, **kwargs)
+        return subprocess.CompletedProcess(command, 0, "1 passed", "")
+
+    monkeypatch.setattr(subprocess, "run", record_child)
+    _run_zero_storage_test(cwd, owned_temp, TEST_FILE)
+    target = Path(next(opt.split("=", 1)[1] for opt in recorded["command"]
+                       if opt.startswith("--basetemp=")))
+    assert target.is_relative_to(owned_temp)
+    assert not target.exists()
+    assert recorded["env"]["PYTEST_ADDOPTS"] == ""
+    assert not any(key.startswith("GIT_") for key in recorded["env"])
+    assert recorded["timeout"] == 300
+
+
+def _workflow():
     spec = importlib.util.spec_from_file_location("_complete_workflow_4337", TEST_FILE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    # Read-only check before patching: the guarded path is this repository's data/,
-    # so the stand-in below replaces the real target rather than an unrelated name.
-    assert module.REPO_DATA.resolve() == (REPO_ROOT / "data").resolve()
-    repo_data = tmp_path / "repo" / "data"
-    (repo_data / "vessels").mkdir(parents=True)
-    monkeypatch.setattr(module, "REPO_DATA", repo_data)
-
-    def refuse_deletion(*args, **kwargs):
-        raise AssertionError("Unexpected deletion in a guard test")
-
-    monkeypatch.setattr(module.shutil, "rmtree", refuse_deletion)
-    monkeypatch.setattr(Path, "unlink", refuse_deletion)
-    return module.remove_scratch_dir
+    return module
 
 
-@pytest.mark.parametrize("target", ["data", "data/vessels"])
-def test_guard_refuses_repository_data(tmp_path, monkeypatch, target):
-    remove = _guard(tmp_path, monkeypatch)
-    monkeypatch.chdir(tmp_path / "repo")
-    with pytest.raises(RuntimeError, match="Refusing to remove"):
-        remove(Path(target))
-    assert (tmp_path / "repo" / target).is_dir()
+def test_fresh_workflow_never_requests_cleanup(tmp_path, monkeypatch):
+    module = _workflow()
+
+    def refuse_cleanup(*args, **kwargs):
+        raise AssertionError("Fresh fixtures require no cleanup")
+
+    # These tripwires fail before a recursive deletion or unlink can occur.
+    monkeypatch.setattr(shutil, "rmtree", refuse_cleanup)
+    monkeypatch.setattr(Path, "unlink", refuse_cleanup)
+    monkeypatch.setattr(module, "remove_scratch_dir", refuse_cleanup, raising=False)
+    module.TestCompleteWorkflow().test_zero_storage_verification(
+        module.MooringClient(), tmp_path, monkeypatch,
+    )
 
 
-def test_guard_refuses_repository_data_from_symlinked_cwd(tmp_path, monkeypatch):
-    remove = _guard(tmp_path, monkeypatch)
-    link = tmp_path / "repo-link"
-    try:
-        link.symlink_to(tmp_path / "repo", target_is_directory=True)
-    except OSError:
-        pytest.skip("symlinks unavailable")
-    monkeypatch.chdir(link)
-    with pytest.raises(RuntimeError, match="Refusing to remove"):
-        remove(Path("./data"))
-    assert (tmp_path / "repo" / "data").is_dir()
+@pytest.mark.parametrize("outward_link", [False, True], ids=["directory", "outward-link"])
+def test_existing_data_is_reported_without_deletion(tmp_path, monkeypatch, outward_link):
+    module = _workflow()
+    sentinel_root = tmp_path / "external" if outward_link else tmp_path / "work" / "data"
+    sentinel_root.mkdir(parents=True)
+    sentinel = sentinel_root / "sentinel.txt"
+    sentinel.write_bytes(b"preserved")
+    work = tmp_path / "work"
+    work.mkdir(exist_ok=True)
+    if outward_link:
+        _symlink(work / "data", sentinel_root)
+
+    def refuse_cleanup(*args, **kwargs):
+        raise AssertionError("Existing paths must not be removed")
+
+    monkeypatch.setattr(shutil, "rmtree", refuse_cleanup)
+    monkeypatch.setattr(Path, "unlink", refuse_cleanup)
+    with pytest.raises(AssertionError, match="Should not create"):
+        module.TestCompleteWorkflow().test_zero_storage_verification(
+            module.MooringClient(), work, monkeypatch,
+        )
+    assert sentinel.read_bytes() == b"preserved"
+    assert (work / "data").is_dir()
 
 
-def test_guard_refuses_link_into_repository_data(tmp_path, monkeypatch):
-    remove = _guard(tmp_path, monkeypatch)
-    try:
-        (tmp_path / "data").symlink_to(tmp_path / "repo" / "data", target_is_directory=True)
-    except OSError:
-        pytest.skip("symlinks unavailable")
-    monkeypatch.chdir(tmp_path)
-    with pytest.raises(RuntimeError, match="Refusing to remove"):
-        remove(Path("./data"))
-    assert (tmp_path / "repo" / "data").is_dir()
+def test_zero_storage_rejects_large_working_directory_file(tmp_path, monkeypatch):
+    module = _workflow()
+
+    class FileWritingClient:
+        def design_mooring_line(self, **kwargs):
+            return {}
+
+        def to_orcaflex_mooring(self, mooring_line):
+            Path("unexpected.bin").write_bytes(b"x" * (1024 * 1024))
+            return "yaml"
+
+    with pytest.raises(AssertionError, match="must be smaller than 1 MiB"):
+        module.TestCompleteWorkflow().test_zero_storage_verification(
+            FileWritingClient(), tmp_path, monkeypatch,
+        )
 
 
 def test_symlink_cases_skip_when_symlinks_unavailable(tmp_path):
@@ -134,11 +258,10 @@ def test_symlink_cases_skip_when_symlinks_unavailable(tmp_path):
     )
     cases = [
         "test_working_directory_data_survives_zero_storage_test[symlinked-cwd]",
-        "test_guard_refuses_repository_data_from_symlinked_cwd",
-        "test_guard_refuses_link_into_repository_data",
+        "test_existing_data_is_reported_without_deletion[outward-link]",
     ]
     env = {
-        **os.environ,
+        **_isolated_env(),
         "PYTEST_ADDOPTS": "",
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHONPATH": os.pathsep.join(
@@ -147,8 +270,7 @@ def test_symlink_cases_skip_when_symlinks_unavailable(tmp_path):
         ),
     }
     result = subprocess.run(
-        [sys.executable, "-B", "-m", "pytest", "-q",
-         "-p", "no:cacheprovider", "-p", "no:benchmark",
+        [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
          "-p", "symlinks_unavailable", "-o", "addopts=",
          "-c", str(REPO_ROOT / "pytest.ini"),
          f"--basetemp={tmp_path / 'symlink-basetemp'}",
@@ -157,107 +279,7 @@ def test_symlink_cases_skip_when_symlinks_unavailable(tmp_path):
     )
     output = result.stdout + result.stderr
     assert result.returncode == 0, output
-    assert "3 skipped" in result.stdout, output
-
-
-def test_guard_ignores_missing_directory(tmp_path, monkeypatch):
-    remove = _guard(tmp_path, monkeypatch)
-    monkeypatch.chdir(tmp_path)
-    remove(Path("./data"))  # nothing to remove, no error
-    assert not (tmp_path / "data").exists()
-
-
-def test_guard_targets_scratch_directory(tmp_path, monkeypatch):
-    remove = _guard(tmp_path, monkeypatch)
-    (tmp_path / "output" / "sub").mkdir(parents=True)
-    (tmp_path / "output" / "sub" / "f.txt").write_text("x")
-    monkeypatch.chdir(tmp_path)
-    targets = []
-
-    class DeletionIntercepted(Exception):
-        pass
-
-    def record_deletion(path):
-        targets.append(path)
-        raise DeletionIntercepted
-
-    monkeypatch.setattr(remove.__globals__["shutil"], "rmtree", record_deletion)
-    with pytest.raises(DeletionIntercepted):
-        remove(Path("./output"))
-    assert targets == [tmp_path / "output"]
-    assert (tmp_path / "output" / "sub" / "f.txt").read_text() == "x"
-
-
-def test_child_pytest_uses_owned_basetemp(tmp_path, monkeypatch):
-    """Record the effective deletion target without starting child pytest."""
-    import shlex
-
-    root = tmp_path.parent / f"{tmp_path.name}-cwd"
-    root.mkdir()
-    monkeypatch.setenv("PYTEST_ADDOPTS", "--basetemp=data")
-    recorded = {}
-
-    class ChildIntercepted(Exception):
-        pass
-
-    def record_child(command, **kwargs):
-        options = shlex.split(kwargs["env"].get("PYTEST_ADDOPTS", "")) + command
-        for index, option in enumerate(options):
-            if option.startswith("--basetemp="):
-                recorded["target"] = (Path(kwargs["cwd"]) / option.split("=", 1)[1]).resolve()
-            elif option == "--basetemp":
-                recorded["target"] = (Path(kwargs["cwd"]) / options[index + 1]).resolve()
-        recorded["env"] = kwargs["env"]
-        raise ChildIntercepted
-
-    monkeypatch.setattr(subprocess, "run", record_child)
-    with pytest.raises(ChildIntercepted):
-        _run_zero_storage_test(root, tmp_path)
-
-    assert recorded["target"] != root / "data", recorded["target"]
-    assert recorded["target"].is_relative_to(tmp_path)
-    assert not recorded["target"].exists()
-    assert not recorded["env"].get("PYTEST_ADDOPTS")
-
-
-def test_zero_storage_rejects_large_working_directory_file(tmp_path, monkeypatch):
-    """An unexpected large file outside the named directories must be detected."""
-    remove = _guard(tmp_path, monkeypatch)
-    namespace = remove.__globals__
-    targets = []
-
-    def record_cleanup(path):
-        targets.append(Path(path).resolve())
-        assert not Path(path).exists()
-
-    class FileWritingClient:
-        def design_mooring_line(self, **kwargs):
-            return {}
-
-        def to_orcaflex_mooring(self, mooring_line):
-            Path("unexpected.bin").write_bytes(b"x" * (1024 * 1024))
-            return "yaml"
-
-    monkeypatch.setitem(namespace, "remove_scratch_dir", record_cleanup)
-    workflow = namespace["TestCompleteWorkflow"]()
-    with pytest.raises(AssertionError, match="No data files > 1MB"):
-        workflow.test_zero_storage_verification(FileWritingClient(), tmp_path, monkeypatch)
-    assert targets == [tmp_path / name for name in ("data", "mooring_data", "output")]
-
-
-def test_child_pytest_disables_benchmark_plugin(tmp_path, monkeypatch):
-    recorded = {}
-
-    def record_child(command, **kwargs):
-        recorded["command"] = command
-        return subprocess.CompletedProcess(command, 0)
-
-    monkeypatch.setattr(subprocess, "run", record_child)
-    _run_zero_storage_test(tmp_path, tmp_path)
-
-    command = recorded["command"]
-    assert any(command[index:index + 2] == ["-p", "no:benchmark"]
-               for index in range(len(command) - 1))
+    assert "2 skipped" in result.stdout, output
 
 
 def test_guard_module_is_collected_by_standard_configuration(pytestconfig):
