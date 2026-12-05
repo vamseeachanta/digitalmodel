@@ -25,7 +25,6 @@ import pandas as pd
 from typing import Dict, Optional, Union, Tuple, List, Literal
 from dataclasses import dataclass, field
 from abc import ABC, abstractmethod
-from math import isclose
 import logging
 from pathlib import Path
 import json
@@ -264,8 +263,10 @@ class BilinearSNCurve(SNCurveBase):
 
         # Calculate transition stress for continuity
         self.transition_stress = (A1 / transition_cycles) ** (1/m1)
-        if fatigue_limit > self.transition_stress and not isclose(
-                fatigue_limit, self.transition_stress, rel_tol=1e-9):
+        if not np.isscalar(fatigue_limit) or not np.isfinite(fatigue_limit) or fatigue_limit < 0:
+            raise ValueError("fatigue_limit must be a finite non-negative scalar")
+        if (fatigue_limit > self.transition_stress
+                and not np.isclose(fatigue_limit, self.transition_stress, rtol=1e-12, atol=0)):
             raise ValueError("fatigue_limit must not exceed transition_stress")
 
         # Verify continuity
