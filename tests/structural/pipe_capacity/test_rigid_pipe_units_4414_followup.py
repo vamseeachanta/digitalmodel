@@ -54,6 +54,17 @@ def test_legacy_ini_declares_ksi(prefix):
     assert parameters.loadPressure.pli == 1.75
 
 
+def test_legacy_ini_constructs_pipe_with_package_gammae(monkeypatch):
+    package = rp.configuration_manager.get_configured_values()
+    expected = ast.literal_eval(package.resistanceFactors.gammae)
+    domains = Path(__file__).resolve().parents[3] / "docs" / "domains"
+    ini = domains / "legacy/apirp2rd/COD/DNV-OS-F101/Rev2/DNV-OS-F101.ini"
+    monkeypatch.setattr(rp, "configuration_manager", rp.ConfigurationManager(ini))
+
+    pipe = rp.DNVOSF101Pipe(42, 0.625)
+    assert pipe.Parameters.resistanceFactors.gammae == expected
+
+
 @pytest.mark.parametrize("raw", [True, False], ids=["ini-loader", "configured-pipe"])
 def test_supplied_ksi_parameters_run_containment(raw):
     if raw:
