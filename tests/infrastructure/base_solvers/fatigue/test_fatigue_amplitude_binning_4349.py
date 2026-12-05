@@ -17,10 +17,10 @@ from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis_component
 from tests.infrastructure.base_solvers.fatigue.test_fatigue_viv_cycle_rate_4349 import run  # noqa: F401
 
 
-def counts(analysis, rms):
-    analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [rms]})]
+def counts(analysis, rms, x_by_l=0):
+    analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [x_by_l], "RMS Stress": [rms]})]
     analysis.shear7_bins = [0, 1, 2]
-    return analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
+    return analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, x_by_l)
 
 
 @pytest.mark.parametrize(("rms", "amplitude", "expected"), [
@@ -39,15 +39,17 @@ def test_amplitude_lands_in_one_half_open_bin(run, rms, amplitude, expected):
 
 
 @pytest.mark.parametrize(("rms", "match"), [
-    (2474.873734152916, r"outside histogram bins \[0, 3\]"),  # amplitude 3.5: was IndexError
+    # Amplitude 3.4999999999999996 exceeds the 3.0 top edge.
+    (2474.873734152916, r"outside histogram bins \[0, 3\]"),
     (-353.5533905932737, r"outside histogram bins \[0, 3\]"),
     (math.nan, r"not finite"),                                 # was all zeros
     (math.inf, r"not finite"),
-], ids=["3.5", "negative", "nan", "inf"])
+], ids=["above-top-edge", "negative", "nan", "inf"])
 def test_amplitude_outside_bins_or_not_finite_raises(run, rms, match):
-    analysis, _ = run
-    with pytest.raises(ValueError, match=match):
-        counts(analysis, rms)
+    analysis, report = run
+    with pytest.raises(ValueError, match=match) as exc:
+        counts(analysis, rms, x_by_l=0.625)
+    assert str(exc.value).endswith(f"in {report.with_suffix('.plt')} at x/L=0.625")
 
 
 def test_nan_stress_is_not_a_zero_damage_run(run):

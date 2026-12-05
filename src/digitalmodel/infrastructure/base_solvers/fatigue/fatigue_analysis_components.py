@@ -451,12 +451,15 @@ class FatigueAnalysisComponents():
 
         edges = [*self.shear7_bins, self.cfg['histogram']['shear7']['range'][1]]
         if not np.isfinite(stress_half_cycle):
-            raise ValueError(f"Stress amplitude {stress_half_cycle} is not finite")
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Stress amplitude {stress_half_cycle} is not finite in {source} at x/L={x}")
         if stress_half_cycle == 0:
             return [0] * len(self.shear7_bins)
         if not edges[0] <= stress_half_cycle <= edges[-1]:
+            source = self.cfg["Shear7_sets"][file_index]["io"]
             raise ValueError(
                 f"Stress amplitude {stress_half_cycle} outside histogram bins [{edges[0]}, {edges[-1]}]"
+                f" in {source} at x/L={x}"
             )
         counts, _ = np.histogram([stress_half_cycle], bins=edges)
         return counts.tolist()
