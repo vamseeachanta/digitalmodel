@@ -347,3 +347,134 @@ def test_cache_invalid_payloads_name_results_path(tmp_path, payload):
 def test_mass_rejects_unrepresentable_geometry():
     with pytest.raises(ValueError, match="od_m"):
         demo.calc_mass_per_meter(1e300, 1e299)
+
+
+def _write_yaml_supports(tmp_path, pipelines='["fixed"]', jumpers='["fixed"]'):
+    """Write a complete, single-geometry Sweep Config without resolved dataclasses."""
+    path = tmp_path / "sweep.yml"
+    path.write_text(f'''meta:
+  demo_id: demo_01
+  code_ref: "DNV-RP-F105 (2017)"
+catalogs:
+  pipelines: data/pipelines.json
+  jumpers: data/rigid_jumpers.json
+sweeps:
+  pipelines:
+    sizes: ["8in"]
+    span_lengths_m: [10]
+    current_velocities_ms: [0.2]
+    gap_ratios: [1.0]
+    content_density_kg_m3: [800.0]
+    boundary_condition: {pipelines}
+    wt_selection: ["thinnest"]
+  jumpers:
+    sizes: ["8in"]
+    span_lengths_m: [10]
+    current_velocities_ms: [0.2]
+    gap_ratios: [1.0]
+    content_density_kg_m3: [800.0]
+    boundary_condition: {jumpers}
+    wt_selection: ["thinnest"]
+''', encoding="utf-8")
+    return path
+
+
+def test_yaml_fixed_support_resolution(tmp_path):
+    config = load_sweep_config(_write_yaml_supports(tmp_path))
+    for sub in (config.pipelines, config.jumpers):
+        assert sub.boundary_condition_labels == ["fixed"]
+        assert sub.c_n_values == [22.373]
+
+
+@pytest.mark.parametrize("labels,coefficients", [
+    ('["pinned", "fixed"]', [math.pi**2, 22.373]),
+    ('["fixed", "pinned"]', [22.373, math.pi**2]),
+], ids=["pinned-first", "fixed-first"])
+def test_yaml_mixed_support_resolution_preserves_order(tmp_path, labels, coefficients):
+    config = load_sweep_config(_write_yaml_supports(tmp_path, labels, labels))
+    for sub in (config.pipelines, config.jumpers):
+        assert sub.boundary_condition_labels == json.loads(labels)
+        assert sub.c_n_values == coefficients
+
+
+def test_yaml_fixed_coefficient_matches_clamped_beam_root(tmp_path):
+    config = load_sweep_config(_write_yaml_supports(tmp_path))
+    # f = (beta L)^2 / (2 pi) * sqrt(EI / (m L^4)), clamped-clamped first mode.
+    # x = beta L satisfies cos(x)*cosh(x) = 1. On (4, 3*pi/2), cos(x) < 0,
+    # so no root exists there; the product increases from 0 to >1 before x=5.
+    lo, hi = 4.0, 5.0
+    assert math.cos(lo) * math.cosh(lo) - 1 < 0
+    assert math.cos(hi) * math.cosh(hi) - 1 > 0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if math.cos(mid) * math.cosh(mid) - 1 < 0:
+            lo = mid
+        else:
+            hi = mid
+    x = (lo + hi) / 2
+    assert x**2 == pytest.approx(22.373, rel=0, abs=5e-4)
+    for sub in (config.pipelines, config.jumpers):
+        assert sub.c_n_values == [pytest.approx(x**2, rel=0, abs=5e-4)]
+
+
+def test_yaml_mixed_support_sweep_export_and_cache(tmp_path, monkeypatch):
+    config = load_sweep_config(_write_yaml_supports(tmp_path, '["pinned", "fixed"]'))
+    _, pipes = demo.load_pipe_catalog()
+    _, jumper = demo.load_jumper_catalog()
+    rows, frame = demo.run_parametric_sweep(pipes, jumper, config)
+    assert len(rows) == len(frame) == 3
+    assert [(row["pipe_type"], row["boundary_condition"]) for row in rows] == [
+        ("pipeline", "pinned"), ("pipeline", "fixed"), ("jumper", "fixed"),
+    ]
+    for row in rows:
+        assert row["c_n"] == {"pinned": math.pi**2, "fixed": 22.373}[row["boundary_condition"]]
+        expected_v_r = row["v_current_ms"] / (row["f_n_hz"] * row["od_exposed_m"])
+        # V_R rounds to 3 decimals; exported f_n rounds to 4 decimals.
+        # The second term bounds the reciprocal-frequency rounding contribution.
+        rounding_bound = 0.0005 + expected_v_r * 0.00005 / (row["f_n_hz"] - 0.00005)
+        assert row["v_r"] == pytest.approx(expected_v_r, rel=0, abs=rounding_bound)
+    pinned, fixed = rows[:2]
+    for key in ("nominal_size", "od_m", "od_exposed_m", "wt_m", "span_m",
+                "v_current_ms", "e_over_d", "m_eff_kg_per_m"):
+        assert pinned[key] == fixed[key]
+    # At this geometry f_pinned > 3.7 Hz and f_fixed > 8.4 Hz. Half a 4th-decimal
+    # unit per frequency gives a ratio relative error < 5e-5/3.7 + 5e-5/8.4 < 2e-5.
+    assert pinned["f_n_hz"] > 3.7
+    assert fixed["f_n_hz"] > 8.4
+    assert fixed["f_n_hz"] / pinned["f_n_hz"] == pytest.approx(22.373 / math.pi**2, rel=2e-5)
+    monkeypatch.setattr(demo, "RESULTS_DIR", tmp_path)
+    saved = demo.save_results_json(rows, demo.build_summary_stats(frame), len(rows))
+    payload = json.loads(saved.read_text(encoding="utf-8"))
+    assert payload["metadata"]["boundary_condition"] == "mixed"
+    assert payload["metadata"]["c_n_values"] == [math.pi**2, 22.373]
+    assert payload["cases"] == rows
+    cached, _ = demo.load_cached_results(saved)
+    assert cached == rows
+
+
+def test_yaml_fixed_support_export_metadata(tmp_path, monkeypatch):
+    config = load_sweep_config(_write_yaml_supports(tmp_path))
+    _, pipes = demo.load_pipe_catalog()
+    _, jumper = demo.load_jumper_catalog()
+    rows, frame = demo.run_parametric_sweep(pipes, jumper, config)
+    assert len(rows) == 2
+    assert all(row["boundary_condition"] == "fixed" and row["c_n"] == 22.373 for row in rows)
+    monkeypatch.setattr(demo, "RESULTS_DIR", tmp_path)
+    saved = demo.save_results_json(rows, demo.build_summary_stats(frame), len(rows))
+    metadata = json.loads(saved.read_text(encoding="utf-8"))["metadata"]
+    assert metadata["boundary_condition"] == "fixed"
+    assert metadata["c_n_values"] == [22.373]
+
+
+@pytest.mark.parametrize("sub_sweep", ["pipelines", "jumpers"])
+@pytest.mark.parametrize("invalid", ['["clamped"]', '[]', '[42]'],
+                         ids=["unknown-label", "empty-list", "non-string"])
+def test_yaml_invalid_support_names_boundary_condition(tmp_path, sub_sweep, invalid):
+    import sweep_config
+
+    path = _write_yaml_supports(tmp_path, **{sub_sweep: invalid})
+    with pytest.raises(sweep_config.SweepConfigError) as caught:
+        load_sweep_config(path)
+    # Remove the config path so a directory/file name cannot satisfy the diagnostic.
+    diagnostic = str(caught.value).replace(str(path), "<config>")
+    assert "boundary_condition" in diagnostic

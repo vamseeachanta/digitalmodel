@@ -319,8 +319,10 @@ def load_sweep_config(path: str | Path) -> ResolvedSweepConfig:
             cls=jsonschema.Draft7Validator,
         )
     except jsonschema.ValidationError as exc:
+        # Name the failing field: the bare message ("'x' is not one of [...]") omits it.
+        where = ".".join(str(part) for part in exc.absolute_path) or "<root>"
         raise SweepConfigError(
-            f"schema validation failed for {path}: {exc.message}"
+            f"schema validation failed for {path} at {where}: {exc.message}"
         ) from exc
 
     meta = raw["meta"]
