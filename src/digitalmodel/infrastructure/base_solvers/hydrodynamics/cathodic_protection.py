@@ -4,6 +4,9 @@ from pathlib import Path
 from typing import Any
 
 from digitalmodel.citations.registry import get_dnv_f103_reference
+from digitalmodel.cathodic_protection.f103_tables import (
+    protection_potential as _f103_protection_potential,
+)
 
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_DNV_RP_B401_2021 import (
     _b401_offshore_platform,
@@ -713,25 +716,73 @@ class CathodicProtection:
         else:
             potential_decay_factor = 0.0
 
-        # DNV RP-F103 protection criterion:
-        # Potential at midpoints should maintain > 70% of anode potential
-        # to ensure adequate cathodic protection throughout pipeline
-        protection_threshold = 0.70
-        protection_adequate = potential_decay_factor >= protection_threshold
+        # Design protective potential Ep (Ag/AgCl/seawater). DNV-RP-F103 2010
+        # defers to DNV-RP-B401 Sec. 5.4.1: -0.80 V for CMn steel. A user limit
+        # (inputs.protection.min_potential_V) overrides it, as in the B401 checks.
+        protection_inputs = inputs.get("protection", {})
+        design_protective_potential = _f103_protection_potential("2010")
+        design_protective_potential_V = protection_inputs.get(
+            "min_potential_V", design_protective_potential.value
+        )
 
-        # Calculate effective protection reach from each anode
-        # Distance where potential decays to protection threshold (70%)
-        if attenuation_length_m > 0:
-            # Solve: 0.70 = e^(-reach/La) → reach = -La × ln(0.70)
-            protection_reach_m = -attenuation_length_m * math.log(protection_threshold)
+        # Potential along the line: E(x) = Ecorr + (Ea - Ecorr) * exp(-x / La).
+        # Midpoint between anodes is the worst case.
+        midpoint_potential_V = free_corrosion_potential_V + (
+            anode_potential_V - free_corrosion_potential_V
+        ) * potential_decay_factor
+
+        # Reach to the design potential: E(x_p) = Ep
+        #   x_p = La * ln((Ea - Ecorr) / (Ep - Ecorr)); zero when Ea is not more
+        #   negative than Ep. If Ecorr already meets Ep the potential imposes no limit.
+        if attenuation_length_m <= 0 or anode_potential_V >= design_protective_potential_V:
+            protection_reach_potential_m = 0.0
+        elif free_corrosion_potential_V <= design_protective_potential_V:
+            protection_reach_potential_m = math.inf
         else:
-            protection_reach_m = 0.0
+            protection_reach_potential_m = attenuation_length_m * math.log(
+                (anode_potential_V - free_corrosion_potential_V)
+                / (design_protective_potential_V - free_corrosion_potential_V)
+            )
+
+        # Legacy 70 % decay screen, kept as a second limit:
+        #   0.70 = exp(-x_s / La) -> x_s = -La * ln(0.70)
+        protection_threshold = 0.70
+        if attenuation_length_m > 0:
+            protection_reach_screen_m = -attenuation_length_m * math.log(protection_threshold)
+        else:
+            protection_reach_screen_m = 0.0
+
+        protection_reach_m = min(protection_reach_potential_m, protection_reach_screen_m)
+        protection_reach_governing = (
+            "design_potential"
+            if protection_reach_potential_m < protection_reach_screen_m
+            else "decay_screen"
+        )
+        protection_adequate = (
+            protection_reach_m > 0
+            and potential_decay_factor >= protection_threshold
+            and midpoint_potential_V <= design_protective_potential_V
+        )
 
         return {
             "attenuation_length_m": round(attenuation_length_m, 3),
             "potential_decay_factor": round(potential_decay_factor, 6),
             "midpoint_distance_m": round(midpoint_distance_m, 3),
             "protection_reach_m": round(protection_reach_m, 3),
+            "protection_reach_potential_m": (
+                None
+                if math.isinf(protection_reach_potential_m)
+                else round(protection_reach_potential_m, 3)
+            ),
+            "protection_reach_screen_m": round(protection_reach_screen_m, 3),
+            "protection_reach_governing": protection_reach_governing,
+            "design_protective_potential_V": round(design_protective_potential_V, 3),
+            "design_protective_potential_source": (
+                "inputs.protection.min_potential_V"
+                if "min_potential_V" in protection_inputs
+                else f"DNV-RP-F103 2010 -> DNV-RP-B401 {design_protective_potential.citation.section}"
+            ),
+            "midpoint_potential_V": round(midpoint_potential_V, 6),
             "protection_adequate": protection_adequate,
             "protection_threshold": protection_threshold,
             "positions_analyzed": len(positions_m),
