@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-ABOUTME: Mooring system designer with safety factor verification per DNV-OS-E301,
-environmental load calculations, and intact/damaged condition analysis.
+Mooring system designer with scalar line-strength checks, environmental load
+calculations, and intact/damaged condition analysis.
 """
 
 from dataclasses import replace
@@ -12,6 +12,8 @@ from scipy.optimize import brentq
 from scipy.special import cosdg, sindg
 from typing import List, Dict, Tuple, Optional
 import logging
+
+from digitalmodel.citations.registry import MooringCondition, describe_mooring_strength_factor
 
 from .models import (
     MooringSystem,
@@ -30,13 +32,13 @@ logger = logging.getLogger(__name__)
 
 class MooringDesigner:
     """
-    Design and verify mooring systems per DNV-OS-E301.
+    Check line strength by applying a scalar factor to maximum line tension.
 
-    Implements safety factor verification, environmental load calculations,
-    and analysis of intact and damaged conditions.
+    The default intact and damaged factors use the ABS Guide for Position
+    Mooring Systems, April 2022, Section 3/7.7, Table 3 (DEC).
     """
 
-    # Safety factors per DNV-OS-E301 Table 4-1
+    # The ABS rows cover intact lines and one broken line at new equilibrium.
     SAFETY_FACTORS = {
         ConditionType.INTACT: {
             'quasi_static': 2.0,
@@ -47,6 +49,7 @@ class MooringDesigner:
             'dynamic': 1.25
         },
         ConditionType.TRANSIENT: {
+            # Legacy transient factors have no source in the cited table.
             'quasi_static': 1.10,
             'dynamic': 1.05
         }
@@ -231,6 +234,10 @@ class MooringDesigner:
         """
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
+        basis = describe_mooring_strength_factor(
+            MooringCondition.INTACT_DYNAMIC if load_case.condition == ConditionType.INTACT else None,
+            sf_required,
+        )
 
         logger.info(f"Analyzing intact condition: {load_case.name}")
 
@@ -268,6 +275,7 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'intact',
+                    'strength_factor_basis': basis,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -297,6 +305,10 @@ class MooringDesigner:
 
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED]['dynamic']
+        basis = describe_mooring_strength_factor(
+            MooringCondition.DAMAGED_DYNAMIC if load_case.condition == ConditionType.DAMAGED else None,
+            sf_required,
+        )
 
         logger.info(
             f"Analyzing damaged condition: {load_case.name}, "
@@ -352,6 +364,7 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'damaged',
+                    'strength_factor_basis': basis,
                     'failed_line': load_case.damaged_line_id,
                     'load_increase_factor': load_increase_factor,
                     'dynamic_factor': dynamic_factor,
@@ -394,7 +407,7 @@ class MooringDesigner:
                     dynamic_factor
                 )
             else:  # TRANSIENT
-                # Use intact analysis with lower SF
+                # Legacy transient screen uses intact analysis with reduced DAF.
                 results = self.analyze_intact_condition(
                     load_case,
                     vessel_offset,
@@ -453,6 +466,9 @@ class MooringDesigner:
             'by_load_case': {
                 lc: {
                     'n_lines': len(res),
+                    'strength_factor_bases': sorted({
+                        r.details['strength_factor_basis'] for r in res if 'strength_factor_basis' in r.details
+                    }),
                     'all_pass': all(r.passes for r in res),
                     'min_sf': round(min(r.safety_factor for r in res if r.safety_factor > 0), 2)
                 }

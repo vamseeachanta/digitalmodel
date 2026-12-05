@@ -73,6 +73,14 @@ _MOORING_SAFETY_FACTORS: Final[dict[MooringCondition, tuple[float, str]]] = {
 }
 
 
+def describe_mooring_strength_factor(condition: Optional[MooringCondition], factor: float) -> str:
+    """Identify the registry row matching an applied scalar line-strength factor."""
+    if condition is None or factor != _MOORING_SAFETY_FACTORS[condition][0]:
+        return "Unsourced scalar line-strength check"
+    section = _MOORING_SAFETY_FACTORS[condition][1]
+    return f"ABS Guide for Position Mooring Systems, April 2022, {section}, scalar line-strength factor"
+
+
 _DNVGL_ST_E271_CITATION_TEMPLATE: Final = {
     "code_id": "dnvgl-st-e271",
     "publisher": "DNV",
