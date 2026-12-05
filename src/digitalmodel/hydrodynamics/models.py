@@ -5,7 +5,7 @@ vessel properties, wave parameters, and environmental conditions.
 """
 
 import numpy as np
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional, List, Dict, Tuple
 from enum import Enum
 
@@ -292,7 +292,7 @@ class RAOData:
     vessel_name: str = "Vessel"
 
     # Absent for legacy inputs. Only a declared deg/m basis requires conversion.
-    rotation_unit: Optional[str] = field(default=None, init=False)
+    rotation_unit: Optional[str] = None
 
     def __post_init__(self):
         """Validate RAO data structure"""

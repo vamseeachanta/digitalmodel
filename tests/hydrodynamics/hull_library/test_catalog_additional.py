@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import asdict, replace
+
 import numpy as np
 import pytest
 
@@ -150,10 +152,14 @@ def test_direction_extraction_wraps_tolerance():
 
 
 @pytest.mark.parametrize("method", ["compute_motions", "compute_accelerations"])
-def test_catalog_wraps_heading(method):
+def test_catalog_wraps_heading(monkeypatch, method):
     cat = HullCatalog()
     cat.register_hull(_profile())
     rao = _rao_with_direction_bias()
+
+    omega = np.array([0.5, 1.0, 1.5])
+    # Unit integrated wave variance concentrated at 1 rad/s.
+    monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.array([0.0, 2.0, 0.0])))
 
     def heave_response(heading):
         sea = SeaStateDefinition(significant_height=3.0, peak_period=10.0, heading=heading)
@@ -161,9 +167,9 @@ def test_catalog_wraps_heading(method):
             return cat.compute_motions("synthetic_box", sea, rao).significant_values["heave_sig"]
         return cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))["vertical"]
 
-    at_zero = heave_response(0.0)
-    assert at_zero > 0
-    assert heave_response(359.0) == pytest.approx(at_zero)
+    # Significant response is twice the fixture heave amplitude at 1 rad/s.
+    assert heave_response(359.0) == pytest.approx(1.0)
+    assert heave_response(180.0) == pytest.approx(4.0)
 
 
 @pytest.mark.parametrize(
@@ -206,3 +212,28 @@ def test_point_acceleration_single_frequency(monkeypatch):
 
     result = cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))
     assert result == pytest.approx({"vertical": 2.0, "lateral": 0.0, "longitudinal": 0.0})
+
+
+@pytest.mark.parametrize("operation", ["asdict", "replace"])
+def test_rotation_unit_survives_dataclass_copy(monkeypatch, operation):
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    omega = np.array([0.5, 1.0, 1.5])
+    monkeypatch.setattr(cat, "_generate_spectrum", lambda _: (omega, np.array([0.0, 2.0, 0.0])))
+    amps = np.zeros((1, 1, 6))
+    amps[0, 0, 4] = 1.0  # One degree of pitch per metre of wave amplitude.
+    rao = RAOData(np.array([1.0]), np.array([0.0]), amps, np.zeros_like(amps), "synthetic")
+    rao = RAODatabaseEntry("unit-copy", {}, rao, {"rotation_unit": "deg/m"}).rao_data
+
+    if operation == "asdict":
+        copied = RAOData(**asdict(rao))
+    else:
+        copied = replace(rao, vessel_name="synthetic_copy")
+        assert copied.vessel_name == "synthetic_copy"
+
+    assert copied.rotation_unit == "deg/m"
+    for name in ("frequencies", "directions", "amplitudes", "phases"):
+        np.testing.assert_array_equal(getattr(copied, name), getattr(rao, name))
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0)
+    result = cat.compute_accelerations("synthetic_box", sea, copied, point=(1, 0, 0))
+    assert result == pytest.approx({"vertical": np.pi / 90.0, "lateral": 0.0, "longitudinal": 0.0})
