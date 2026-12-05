@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Sequence
 
 from .card_metrics import CardMetrics, analyse_card
+from .rp11l_outputs import ChartFactors, RP11LDesignOutputs, design_outputs
 from .constants import (
     ENVELOPE_MAX_VALID,
     ENVELOPE_WAVE_DOMINATED,
@@ -63,6 +64,16 @@ class RodPumpAnalysis:
 
     # Card
     card: Optional[CardMetrics] = None
+
+    # RP 11L design outputs. Computed only from chart factors the caller
+    # supplies; no chart is looked up. None when no factors are supplied.
+    chart_factor_basis: str = "not supplied"
+    design_outputs: Optional[RP11LDesignOutputs] = None
+    pprl_lb: Optional[float] = None
+    mprl_lb: Optional[float] = None
+    pt_in_lb: Optional[float] = None
+    prhp_hp: Optional[float] = None
+    cbe_lb: Optional[float] = None
 
     # Everything the analysis could not determine, stated rather than assumed
     warnings: List[str] = field(default_factory=list)
@@ -150,6 +161,7 @@ def analyse(
     *,
     rod_sections: Optional[Sequence[tuple[float, float]]] = None,
     rod_elastic_constant_in_per_lb_ft: Optional[float] = None,
+    chart_factors: Optional[ChartFactors] = None,
 ) -> RodPumpAnalysis:
     """Run the full RP 11L analysis for one well.
 
@@ -173,6 +185,11 @@ def analyse(
             Supply the tabulated average with tabulated Er for a tapered string.
             When omitted, weight uses the API size for each supplied diameter.
         overtravel_in: Plunger overtravel; zero gives the conservative stroke.
+        chart_factors: RP 11L chart readings (F1/Skr, F2/Skr, 2T/S2kr, F3/Skr,
+            and optionally Ta) supplied by the caller. When given, PPRL, MPRL,
+            PT, PRHP and CBE are computed from them with this analysis's Skr,
+            Wrf and Fo; no chart is looked up. When omitted, those outputs are
+            None and ``chart_factor_basis`` is "not supplied".
         unit_geometry: Pumping-unit class. Non-Class-I geometries are refused.
         card_position_in / card_load_lb: Optional surface card, enabling card
             metrics and the load datum check.
@@ -254,6 +271,18 @@ def analyse(
         )
         notes.extend(card.warnings)
 
+    outputs = None
+    if chart_factors is not None:
+        outputs = design_outputs(
+            chart_factors,
+            string.stroke_spring_product_lb,
+            string.buoyant_weight_lb,
+            string.fluid_load_lb,
+            surface_stroke_in,
+            strokes_per_minute,
+        )
+        undetermined.extend(outputs.undetermined)
+
     return RodPumpAnalysis(
         natural_frequency_spm=no_,
         taper_adjusted_frequency_spm=no_prime,
@@ -268,6 +297,15 @@ def analyse(
         pump_displacement_bpd=p_d,
         volumetric_efficiency=efficiency,
         card=card,
+        chart_factor_basis=(
+            outputs.chart_factor_basis if outputs is not None else "not supplied"
+        ),
+        design_outputs=outputs,
+        pprl_lb=outputs.peak_polished_rod_load_lb if outputs else None,
+        mprl_lb=outputs.minimum_polished_rod_load_lb if outputs else None,
+        pt_in_lb=outputs.peak_torque_in_lb if outputs else None,
+        prhp_hp=outputs.polished_rod_horsepower_hp if outputs else None,
+        cbe_lb=outputs.counterbalance_effect_lb if outputs else None,
         warnings=notes,
         undetermined=undetermined,
     )
