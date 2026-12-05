@@ -124,3 +124,19 @@ def test_item57_chord_equal_to_cable_is_straight_and_allowed():
     res = _check(span=61.0, rise=80.0, length=100.0, radius=1.0, mbr=10.0)
     assert res.governing_chord_m == pytest.approx(100.0)
     assert res.passes is True
+
+
+def test_item57_chord_equal_to_cable_within_roundoff_is_allowed():
+    # Governing span 80.4 - 20.1 = 60.3 m and rise 80.4 m form a 3-4-5
+    # triangle scaled by 20.1, so the exact chord is 100.5 m = L. Binary
+    # floating point gives a chord one unit in the last place above L.
+    assert math.hypot(80.4, 80.4 - 20.1) > 100.5
+    res = _check(span=80.4, rise=80.4, length=100.5, radius=20.1, mbr=10.0)
+    assert res.governing_chord_m == pytest.approx(100.5)
+    assert res.passes is True
+
+
+def test_item57_chord_materially_longer_than_cable_is_still_rejected():
+    # 1 mm over a 100.5 m cable is a real geometry error, not roundoff.
+    with pytest.raises(ValueError, match="exceeds suspended length"):
+        _check(span=80.4, rise=80.4, length=100.499, radius=20.1, mbr=10.0)

@@ -227,9 +227,12 @@ class WatchCircleConstraint(BaseModel):
             # which is the tightest physically meaningful arc. Fail-closed.
             x_min = 0.0
         chord = math.hypot(c.hang_off_elevation, x_min)
-        if chord > c.suspended_length:
+        if chord > c.suspended_length and not math.isclose(
+            chord, c.suspended_length, rel_tol=1e-9
+        ):
             # An inextensible arc satisfies chord <= arc length; a longer chord
-            # is not a straight cable but an impossible geometry.
+            # is not a straight cable but an impossible geometry. Equality
+            # within floating-point roundoff is a straight cable.
             raise ValueError(
                 f"Governing chord {chord:.3f} m exceeds suspended length "
                 f"{c.suspended_length:.3f} m; the cable cannot span this geometry"
