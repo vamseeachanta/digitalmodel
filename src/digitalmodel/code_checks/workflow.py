@@ -111,6 +111,8 @@ def _run_dnv_os_f201(inputs: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _run_api_rp_2sk(inputs: dict[str, Any]) -> list[dict[str, Any]]:
+    if inputs.get("mbl_kN") is None:
+        raise ValueError("code_check inputs.mbl_kN is required")
     line = APIRP2SKInput(**_model_input_fields(APIRP2SKInput, inputs))
     line_name = str(inputs.get("line_name", "Line-1"))
     max_tension_kN = _required_float(

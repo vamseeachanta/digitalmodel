@@ -133,6 +133,17 @@ class TestAPIRP2SK:
         result = check_mooring_api_2sk("ML1", 4000.0, 7000.0)
         assert 0 < result.utilisation < 2.0
 
+    @pytest.mark.parametrize("tension", [-100.0, math.nan, math.inf, -math.inf])
+    def test_invalid_maximum_tension_rejected(self, tension):
+        with pytest.raises(ValueError, match="max_tension_kN"):
+            check_mooring_api_2sk("ML1", tension, 1000.0)
+
+    def test_unloaded_line(self):
+        result = check_mooring_api_2sk("ML1", 0.0, 1000.0)
+        assert result.safety_factor == math.inf
+        assert result.utilisation == 0.0
+        assert result.pass_ is True
+
 
 class TestUtilisationEnvelope:
     """Tests for utilisation envelope."""
