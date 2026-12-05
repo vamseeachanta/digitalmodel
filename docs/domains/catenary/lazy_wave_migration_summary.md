@@ -99,7 +99,7 @@ Tests verify:
 - ✅ Segment count
 - ✅ Negative buoyancy weight handling
 - ✅ Different weight ratios
-- ✅ Edge cases (small angle, large angle, equal elevations)
+- ✅ Edge cases (small angle, large angle, and hog/sag elevations of 201 m and 200 m, separated by 1 m)
 
 ### Legacy Comparison Tests
 ```
@@ -236,6 +236,8 @@ from digitalmodel.marine_ops.marine_analysis.catenary import (
 
 ## Numerical Accuracy
 
+The independent signed-weight check is `test_slwr_equilibrium_and_recorded_legacy_force_divergence` in `tests/subsea/catenary_riser/test_static_reconciliation.py`: the vertical reaction is compared with the signed weight sum of all five segments calculated independently of the solver. The unit force test in `tests/test_lazy_wave_catenary.py` uses the returned hang-off arc length and does not independently establish that geometry.
+
 For the shallow and deep lazy-wave reconciliation cases, the OO vertical force agrees with the independently calculated net submerged weight of the suspended riser within a relative tolerance of 1e-12. The legacy vertical force agrees with the independent vertical reaction to the same tolerance. Each OO segment's arc length, horizontal distance and vertical span agree with the independent geometry within a relative tolerance of 1e-9.
 
 ## Legacy vs Modern Comparison
@@ -285,4 +287,6 @@ Potential improvements for future development:
 
 ## Conclusion
 
-For the documented example, both the typed result and the legacy summary give a hang-off vertical force of 456,129 N. Historical legacy results calculated before PR #4288 exceed the current equilibrium value by their corresponding horizontal force.
+For the documented example, both the typed result and the legacy summary give a hang-off vertical force of 456,129 N. For physically valid lazy-wave runs with the same geometry and signed weights, historical legacy results calculated before PR #4288 exceed the current equilibrium value by their corresponding horizontal force.
+
+Historical cases with a net-heavy buoyed section require reassessment. The historical solver used the absolute buoyed weight and accepted positive values such as +500 N/m; the current solver requires a finite negative net submerged weight and rejects that input. Subtracting the horizontal force from such a historical result does not establish a valid lazy-wave solution.
