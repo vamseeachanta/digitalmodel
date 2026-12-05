@@ -499,3 +499,45 @@ def test_float32_measured_vertical_beyond_storage_spacing_is_flagged(line_stiffn
     frame = pd.DataFrame([line(0.0, 0.0, 2000.0008, end_Gz_force=np.float32(2000.0010),
                                force_rounding_decimals=4)])
     assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+@pytest.mark.parametrize("vertical", [{}, {"end_Gz_force": 0.0}])
+def test_largest_finite_float16_tension_keeps_a_finite_allowance(line_stiffness, vertical):
+    # Review of 20147d2c (Codex, regression): the gap above float16 65504 is
+    # infinite, so a 96 kN excess passed with K_xx_total = 100.2933 kN/m.
+    # The last finite spacing is 32 kN, so the allowance is 16 kN.
+    frame = pd.DataFrame([line(65600.0, 0.0, np.float16(65504),
+                               force_rounding_decimals=4, **vertical)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+def test_csv_cells_are_parsed_as_literals_not_evaluated(mooring, monkeypatch, tmp_path):
+    # Review of 20147d2c (Codex, P1): CSV cells were passed to eval().
+    namespace = type(mooring).get_target_pretension.__globals__
+    monkeypatch.setitem(namespace, "is_file_valid_func", lambda name, root: (True, name))
+    cfg = {"Analysis": {"analysis_root_folder": str(tmp_path)}}
+    expression = "len('abc')"
+
+    pretension = tmp_path / "pretension.csv"
+    pd.DataFrame({"line_length": ["[100.0, 50.0]"], "line_EA": ["[10000.0, None]"]}).to_csv(
+        pretension, index=False)
+    parsed = mooring.get_target_pretension(cfg, {"target_pretension": {"filename": str(pretension)}})
+    assert parsed.at[0, "line_length"] == [100.0, 50.0]
+    assert parsed.at[0, "line_EA"] == [10000.0, None]
+    for column in ("line_length", "line_EA"):
+        frame = pd.DataFrame({"line_length": ["[100.0]"], "line_EA": ["[10000.0]"]})
+        frame[column] = expression
+        frame.to_csv(pretension, index=False)
+        with pytest.raises(ValueError):
+            mooring.get_target_pretension(cfg, {"target_pretension": {"filename": str(pretension)}})
+
+    fender = tmp_path / "fender.csv"
+    pd.DataFrame({"fender_properties": [expression]}).to_csv(fender, index=False)
+    with pytest.raises(ValueError):
+        mooring.get_target_fender_force(cfg, {"target_fender_force": {"filename": str(fender)}})
+
+    for column in ("line_EA", "line_length"):
+        row = line(3.0, 0.0, 5.0, end_Gz_force=-4.0)
+        row[column] = expression
+        with pytest.raises(ValueError):
+            mooring.calculate_mooring_stiffness_3d(pd.DataFrame([row]))

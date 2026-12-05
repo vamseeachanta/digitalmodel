@@ -1,3 +1,4 @@
+import ast
 import os
 import pathlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -651,10 +652,10 @@ class Mooring:
 
         pre_tension_df = pd.read_csv(tension_filename)
         pre_tension_df["line_length"] = [
-            eval(item) for item in list(pre_tension_df["line_length"])
+            ast.literal_eval(item) for item in list(pre_tension_df["line_length"])
         ]
         pre_tension_df["line_EA"] = [
-            eval(item) for item in list(pre_tension_df["line_EA"])
+            ast.literal_eval(item) for item in list(pre_tension_df["line_EA"])
         ]
 
         return pre_tension_df
@@ -671,7 +672,7 @@ class Mooring:
         fender_force_df = pd.read_csv(fender_force_filename)
 
         fender_force_df["fender_properties"] = [
-            eval(item) for item in list(fender_force_df["fender_properties"])
+            ast.literal_eval(item) for item in list(fender_force_df["fender_properties"])
         ]
 
         return fender_force_df
@@ -704,13 +705,13 @@ class Mooring:
             # If line_EA is still a string representation, parse it
             for idx in df.index:
                 if isinstance(df.at[idx, 'line_EA'], str):
-                    df.at[idx, 'line_EA'] = eval(df.at[idx, 'line_EA'])
+                    df.at[idx, 'line_EA'] = ast.literal_eval(df.at[idx, 'line_EA'])
         
         # Parse line_length values similarly
         if df['line_length'].dtype == 'object':
             for idx in df.index:
                 if isinstance(df.at[idx, 'line_length'], str):
-                    df.at[idx, 'line_length'] = eval(df.at[idx, 'line_length'])
+                    df.at[idx, 'line_length'] = ast.literal_eval(df.at[idx, 'line_length'])
         
         # Calculate axial stiffness for each line
         df['k_axial'] = None
@@ -777,7 +778,12 @@ class Mooring:
             stored = values.to_numpy(dtype=column_dtype[column], na_value=np.nan)
             # An infinite value keeps no allowance.
             stored = np.nan_to_num(stored, nan=np.nan, posinf=0.0, neginf=0.0)
-            gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
+            with np.errstate(over='ignore'):
+                gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
+            # Above the largest finite value, readings within half the last
+            # finite spacing still round to it.
+            below = np.abs(np.nextafter(stored, column_dtype[column](0)) - stored)
+            gap = np.where(np.isinf(gap), below, gap)
             return pd.Series(gap / 2, index=values.index)
 
         z = pd.to_numeric(df['Fz']).abs()
