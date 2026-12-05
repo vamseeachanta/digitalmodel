@@ -7,6 +7,7 @@ combination (item 22), the check's own pass flag and demand/resistance pair
 (item 57). Values come from the module's own ``DNV-OS-F101.ini``.
 """
 
+import ast
 import math
 import shutil
 import subprocess
@@ -24,7 +25,20 @@ KIP_TO_KN = 4.4482216152605
 KIP_IN_TO_KNM = KIP_TO_KN * 0.0254
 
 
+def pressure_config(monkeypatch, unit, **pressure_values):
+    """Load a fresh copy of the shipped INI with overrides in the declared unit."""
+    manager = rp.ConfigurationManager(rp.configuration_manager.fileName)
+    defaults = manager.cf["defaults"]
+    units = ast.literal_eval(defaults["units"])
+    units["loadPressure"] = unit
+    defaults["units"] = repr(units)
+    for name, value in pressure_values.items():
+        manager.cf["loadPressure"][name] = str(value)
+    monkeypatch.setattr(rp, "configuration_manager", manager)
+
+
 def make_pipe(**load_pressure):
+    """Initialize the shipped case with optional post-load pressure overrides in ksi."""
     pipe = rp.DNVOSF101Pipe(OD, WALL)
     for key, value in load_pressure.items():
         setattr(pipe.Parameters.loadPressure, key, value)
@@ -189,9 +203,10 @@ def test_unknown_load_unit_cannot_enter_interaction(key):
 
 @pytest.mark.parametrize("ratio", [0.0, 0.8])
 def test_zero_mechanical_load_at_external_overpressure(ratio):
-    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe = make_pipe(internal=0, minimumInternal=0.0005)
     pipe.collapse(WALL, "Seamless")
-    pipe.Parameters.loadPressure.external = 0.5 + ratio * pipe.collapsePressure * 1000
+    pressures = pipe.Parameters.loadPressure
+    pressures.external = pressures.minimumInternal + ratio * pipe.collapsePressure
     set_loads(pipe, moment={}, tension={}, strain={})
     pressure_term = 1.15 * 1.26 * ratio
     assert load_controlled(pipe) == pytest.approx(1 - pressure_term**2)
@@ -200,9 +215,10 @@ def test_zero_mechanical_load_at_external_overpressure(ratio):
 
 @pytest.mark.parametrize("ratio, strain", [(0, 0), (0.8, 0), (0.2, 0.001)])
 def test_external_displacement_interaction(ratio, strain):
-    pipe = make_pipe(internal=0, minimumInternal=0.5)
+    pipe = make_pipe(internal=0, minimumInternal=0.0005)
     pipe.collapse(WALL, "Seamless")
-    pipe.Parameters.loadPressure.external = 0.5 + ratio * pipe.collapsePressure * 1000
+    pressures = pipe.Parameters.loadPressure
+    pressures.external = pressures.minimumInternal + ratio * pipe.collapsePressure
     set_loads(pipe, strain={"functional": strain})
     pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
     ec = 0.78 * (WALL / OD - 0.01) * 0.92**-1.5 * 0.60
@@ -213,15 +229,14 @@ def test_external_displacement_interaction(ratio, strain):
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is (interaction <= 1)
 
 
-@pytest.mark.parametrize("pressure, strain", [(0, 0), (1000, 0.001)])
-def test_internal_pressure_terms_with_zero_moment(pressure, strain):
-    pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
+@pytest.mark.parametrize("pressure_ksi, strain", [(0, 0), (1, 0.001)])
+def test_internal_pressure_terms_with_zero_moment(pressure_ksi, strain):
+    pipe = make_pipe(internal=pressure_ksi, minimumInternal=pressure_ksi, external=0)
     set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
     pb = 2 * WALL / (OD - WALL) * 65 * 2 / math.sqrt(3)
     # Existing low-pressure alpha_p branch with beta=0.4. These are
     # configuration regressions, independent of the two review benchmarks.
     alpha_c = 0.6 + 0.4 * 73.92 / 62.4
-    pressure_ksi = pressure / 1000
     assert load_controlled(pipe) == pytest.approx(1 - (0.6 * pressure_ksi / (alpha_c * pb))**2)
     pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
     ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure_ksi / pb) * 0.92**-1.5 * 0.60
@@ -257,21 +272,16 @@ def test_environmental_moment_requires_local_uls_row():
     assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is False
 
 
-def test_two_psi_external_pressure_at_zero_strain():
-    pipe = make_pipe(internal=10, minimumInternal=10, external=12)
-    set_loads(pipe, strain={})
-    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
-    interaction = 1 + pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
-    assert interaction == pytest.approx(0.001167, abs=0.0000005)
-    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is True
-
-    pipe.Parameters.defaults.units = {"loadPressure": "ksi"}
-    pipe.Parameters.loadPressure.internal = pipe.Parameters.loadPressure.minimumInternal = 0.010
-    pipe.Parameters.loadPressure.external = 0.012
-    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
-    assert 1 + pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
-        interaction
-    )
+def test_two_psi_external_pressure_at_zero_strain(monkeypatch):
+    for unit, internal, external in [("psi", 10, 12), ("ksi", 0.010, 0.012)]:
+        pressure_config(monkeypatch, unit, internal=internal, minimumInternal=internal,
+                        external=external)
+        pipe = make_pipe()
+        set_loads(pipe, strain={})
+        pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+        interaction = 1 + pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
+        assert interaction == pytest.approx(0.001167, abs=0.0000005)
+        assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is True
 
 
 # Item 23 -----------------------------------------------------------------------
@@ -358,3 +368,66 @@ def test_external_overpressure_branch_rejects_unusable_coefficients(name, value)
 
     with pytest.raises(ValueError, match=name):
         pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+
+
+def test_shipped_eq_5_19_pressure_term():
+    pipe = make_pipe()
+    set_loads(pipe, moment={}, tension={})
+    # At zero moment and tension the interaction consists only of the pressure term.
+    # Eq. 5.19: (0.6 / 1.07385 * (3 - 0.5) / 6.527)**2.
+    assert 1 - load_controlled(pipe) == pytest.approx(0.0458, abs=0.00005)
+
+
+@pytest.mark.parametrize("internal, external", [(3, 0.5), (0.5, 1)])
+def test_all_five_checks_agree_for_psi_and_ksi(monkeypatch, internal, external):
+    pressures = dict(internal=internal, external=external, minimumInternal=min(internal, 1),
+                     designInternal=3, pbt1=1, plt=1.5, ph=1.1, pli=1.75)
+
+    def results(unit, scale):
+        pressure_config(monkeypatch, unit, **{k: v * scale for k, v in pressures.items()})
+        pipe = make_pipe()
+        pipe.pressureContainment("operation")
+        pipe.localBucklingUnderExternalPressure(WALL, "Seamless")
+        pipe.propagationBuckling(WALL, "Seamless")
+        pipe.localBucklingCombinedLoadingLoadControlled(WALL, "Seamless", "operation")
+        pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+        return (
+            pipe.incidentPressureburstCheckPass, pipe.incidentPressureburstcheckMargin,
+            pipe.testPressureburstCheckPass, pipe.testPressureburstCheckMargin,
+            pipe.localBucklingExternalPressureCheckPass, pipe.localBucklingExternalPressureCheckMargin,
+            pipe.propagationBucklingCheckPass, pipe.propagationBucklingCheckMargin,
+            pipe.localBucklingCombinedLoadingLoadControlledCheckPass,
+            pipe.localBucklingCombinedLoadingLoadControlledCheckMargin,
+            pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass,
+            pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin,
+        )
+
+    assert results("psi", 1000) == results("ksi", 1)
+
+
+def test_pressure_inputs_are_loaded_once_in_ksi(monkeypatch):
+    pressure_config(monkeypatch, "psi", internal=3000, external=500, minimumInternal=500,
+                    designInternal=3000, pbt1=1000, plt=1500, ph=1100, pli=1750)
+    expected = dict(internal=3, external=0.5, minimumInternal=0.5, designInternal=3,
+                    pbt1=1, plt=1.5, ph=1.1, pli=1.75, fluidTemperature=25)
+    for _ in range(2):
+        parameters = make_pipe().Parameters
+        assert parameters.loadPressure == expected
+        assert ast.literal_eval(parameters.defaults.units)["loadPressure"] == "ksi"
+
+
+def test_unknown_pressure_unit_rejected_on_load(monkeypatch):
+    pressure_config(monkeypatch, "bar")
+    with pytest.raises(ValueError, match=r"loadPressure.*bar"):
+        make_pipe()
+
+
+def test_environmental_strain_requires_local_uls_row():
+    pipe = make_pipe(internal=3, external=0, minimumInternal=0)
+    pipe.pressureContainmentResistance(WALL)
+    set_loads(pipe, strain={"environmental": 0.006})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        0.0078 / 0.005089 - 1, abs=0.0001
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False
