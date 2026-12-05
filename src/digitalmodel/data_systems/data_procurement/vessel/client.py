@@ -246,6 +246,7 @@ class VesselClient:
 
         Returns:
             Hydrostatic properties dict:
+                - draft: m (draft these properties were computed at)
                 - displacement: tonnes
                 - block_coefficient: Cb
                 - waterplane_coefficient: Cwp
@@ -293,6 +294,7 @@ class VesselClient:
         kzz = 0.25 * loa   # Yaw
 
         return {
+            'draft': draft,
             'displacement': displacement / 1000,  # tonnes
             'block_coefficient': cb,
             'waterplane_coefficient': cwp,
@@ -315,10 +317,12 @@ class VesselClient:
 
         Args:
             vessel: Vessel data dict
-            hydrostatics: Hydrostatic properties (from calculate_hydrostatics)
+            hydrostatics: Hydrostatic properties (from calculate_hydrostatics);
+                its 'draft' entry, when present, sets the heave draft
 
         Returns:
-            Natural periods dict (seconds):
+            Natural periods dict (seconds); roll and pitch are dry, uncoupled
+            estimates (no added inertia):
                 - roll: Roll period
                 - pitch: Pitch period
                 - heave: Heave period
@@ -330,11 +334,11 @@ class VesselClient:
         gm = hydrostatics['gm_metacentric_height']
         kxx = hydrostatics['radii_of_gyration']['roll']
         kyy = hydrostatics['radii_of_gyration']['pitch']
-        draft = vessel.get('draft', 20.0)
+        draft = hydrostatics.get('draft', vessel.get('draft', 20.0))
 
         # Natural periods (simplified formulas)
-        # Roll: T = 2π * sqrt(Kxx / (g * GM))
-        t_roll = 2 * np.pi * np.sqrt(kxx / (9.81 * gm)) if gm > 0 else 12.0
+        # Roll (dry, uncoupled, no added inertia): T = 2π * Kxx / sqrt(g * GM)
+        t_roll = 2 * np.pi * kxx / np.sqrt(9.81 * gm) if gm > 0 else 12.0
 
         # Pitch: T = 2π * sqrt(Kyy / (g * 0.25 * LOA))
         t_pitch = 2 * np.pi * np.sqrt(kyy / (9.81 * vessel['length'] * 0.25))
