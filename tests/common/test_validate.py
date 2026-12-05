@@ -1,0 +1,133 @@
+"""Scalar, interval and explicit-unit contracts at numeric API boundaries."""
+
+import math
+from decimal import Decimal
+from fractions import Fraction
+
+import numpy as np
+import pint
+import pytest
+from hypothesis import example, given, strategies as st
+
+from digitalmodel.common.validate import finite, in_range, non_negative, positive, quantity, real
+from digitalmodel.units import Q_
+
+finite_floats = st.floats(allow_nan=False, allow_infinity=False)
+
+
+@given(st.one_of(finite_floats, st.integers(-(2**63), 2**63 - 1)))
+@example(1e308)
+@example(5e-324)
+@example(2**53 + 1)
+@example(-0.0)
+def test_numeric_predicates(value):
+    for scalar in (value, np.asarray(value)[()], np.asarray(value)):
+        for validate, allowed in ((real, True), (finite, True),
+                                  (positive, value > 0), (non_negative, value >= 0)):
+            if allowed:
+                result = validate("load", scalar)
+                assert type(result) is float
+                assert result == float(value)
+            else:
+                with pytest.raises(ValueError, match="load"):
+                    validate("load", scalar)
+
+
+@given(st.one_of(st.booleans(), st.text(), st.binary(), st.none(), st.complex_numbers()))
+def test_non_real_types_are_never_coerced(value):
+    for scalar in (value, np.asarray(value)):
+        with pytest.raises(TypeError, match="load"):
+            real("load", scalar)
+
+
+@pytest.mark.parametrize("value", [
+    np.bool_(True), np.timedelta64(1, "s"), np.array(2, dtype=object),
+    np.array([]), np.array([1]), np.array([[1, 2]]), np.ma.masked,
+])
+def test_only_real_scalar_dtypes_and_shapes(value):
+    with pytest.raises(TypeError, match="load"):
+        real("load", value)
+
+
+@given(st.sampled_from([float("nan"), math.inf, -math.inf]))
+def test_real_preserves_nonfinite_and_all_constraints_reject_it(value):
+    for scalar in (value, np.float32(value), np.array(value)):
+        result = real("load", scalar)
+        assert math.isnan(result) if math.isnan(value) else result == value
+        for validate in (finite, positive, non_negative,
+                         lambda n, v: in_range(n, v, 0, 1),
+                         lambda n, v: quantity(n, v, "N")):
+            with pytest.raises(ValueError, match="load") as error:
+                validate("load", scalar)
+            assert str(value) in str(error.value)
+
+
+@given(value=finite_floats, low=finite_floats, high=finite_floats,
+       left=st.booleans(), right=st.booleans())
+@example(value=0, low=0, high=0, left=True, right=True)
+@example(value=1, low=0, high=1, left=True, right=False)
+def test_interval_membership(value, low, high, left, right):
+    inside = (low <= value if left else low < value) and (value <= high if right else value < high)
+    if inside:
+        assert in_range("offset", value, low, high, low_inclusive=left, high_inclusive=right) == value
+    else:
+        with pytest.raises(ValueError, match="offset"):
+            in_range("offset", value, low, high, low_inclusive=left, high_inclusive=right)
+
+
+@pytest.mark.parametrize(("low", "high", "error"), [
+    (float("nan"), 2, ValueError), (0, math.inf, ValueError), ("0", 1, TypeError),
+])
+def test_bounds_also_name_the_argument(low, high, error):
+    with pytest.raises(error, match="offset"):
+        in_range("offset", 1, low, high)
+
+
+def test_unrepresentable_integer():
+    for value in (10**400, 10**5000):
+        with pytest.raises(ValueError, match="load"):
+            real("load", value)
+
+
+@pytest.mark.parametrize("scalar", [
+    Decimal("1.5"), Fraction(3, 2), np.float16(1.5), np.longdouble(1.5),
+    np.uint64(2**64 - 1), np.array(7, dtype=np.int16),
+])
+def test_real_numeric_types_preserve_float_conversion(scalar):
+    assert real("load", scalar) == float(scalar)
+
+
+def test_quantity_converts_with_shared_registry():
+    assert quantity("line_mass", Q_(np.array(1.5), "tonne/m"), "kg/m") == 1500
+    assert quantity("density", Q_(1, "pcf"), "lb/ft**3") == 1
+    assert quantity("length", np.float32(2), "m") == 2
+    assert quantity("frequency", Q_(1, "kHz"), "Hz") == 1000
+
+
+@pytest.mark.parametrize(("value", "unit", "error"), [
+    (Q_(1, "s"), "m", ValueError), (Q_(1, "Hz"), "rad/s", ValueError),
+    (Q_(1, "rpm"), "kHz", ValueError), (Q_(np.array(True), "kg/m"), "tonne/m", TypeError),
+    (Q_(np.array([2]), "m"), "cm", TypeError), (Q_(1e308, "km"), "m", ValueError),
+    (pint.UnitRegistry().Quantity(1, "m"), "m", ValueError),
+    (1, "", ValueError), (1, "not_a_registered_unit", ValueError),
+    (1, "kg/(", ValueError), (2, None, TypeError),
+    (Q_(1, "m"), "km**500", ValueError),
+])
+def test_quantity_errors_identify_the_boundary(value, unit, error):
+    with pytest.raises(error, match="boundary"):
+        quantity("boundary", value, unit)
+
+
+def test_interval_flags_are_boolean():
+    with pytest.raises(TypeError, match="offset.*low_inclusive"):
+        in_range("offset", 0, 0, 1, low_inclusive="false")
+
+
+def test_error_formatting_handles_large_integer_arguments():
+    huge = 10**5000
+    with pytest.raises(TypeError, match="load"):
+        quantity("load", 1, huge)
+    with pytest.raises(TypeError, match="load"):
+        in_range("load", 1, 0, 1, low_inclusive=huge)
+    with pytest.raises(ValueError, match="load"):
+        positive("load", Fraction(-1, huge))

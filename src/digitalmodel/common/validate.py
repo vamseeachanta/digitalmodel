@@ -1,0 +1,113 @@
+"""Check scalar domains after conversion to float. Convert units once and keep SI internally."""
+
+from decimal import Decimal
+from math import isfinite
+from numbers import Real
+
+import numpy as np
+
+
+def _describe(value: object) -> str:
+    try:
+        return repr(value)
+    except ValueError:
+        # Python limits decimal formatting of large integers, even in containers.
+        if isinstance(value, int):
+            return hex(value)
+        return f"<{type(value).__name__}>"
+
+
+def real(name: str, value: object) -> float:
+    """Convert a Python or NumPy real scalar, including a zero-dimensional numeric array."""
+    scalar = value
+    if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in "iuf":
+        scalar = value[()]
+    if isinstance(scalar, np.generic):
+        numeric = scalar.dtype.kind in "iuf"
+    else:
+        numeric = isinstance(scalar, (Real, Decimal)) and not isinstance(scalar, bool)
+    if not numeric:
+        raise TypeError(f"{name} must be a real scalar, got {_describe(value)}")
+    try:
+        return float(scalar)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
+
+
+def finite(name: str, value: object) -> float:
+    """Return a finite real scalar."""
+    number = real(name, value)
+    if not isfinite(number):
+        raise ValueError(f"{name} must be finite, got {_describe(value)}")
+    return number
+
+
+def positive(name: str, value: object) -> float:
+    """Return a finite real scalar greater than zero."""
+    number = finite(name, value)
+    if number <= 0:
+        raise ValueError(f"{name} must be finite and positive, got {_describe(value)}")
+    return number
+
+
+def non_negative(name: str, value: object) -> float:
+    """Return a finite real scalar greater than or equal to zero."""
+    number = finite(name, value)
+    if number < 0:
+        raise ValueError(f"{name} must be finite and nonnegative, got {_describe(value)}")
+    return number
+
+
+def in_range(
+    name: str, value: object, low: object, high: object, *,
+    low_inclusive: bool = True, high_inclusive: bool = True,
+) -> float:
+    """Return a finite scalar within the specified finite interval."""
+    number = finite(name, value)
+    lower = finite(f"{name} low", low)
+    upper = finite(f"{name} high", high)
+    for flag, inclusive in (("low_inclusive", low_inclusive), ("high_inclusive", high_inclusive)):
+        if not isinstance(inclusive, (bool, np.bool_)):
+            raise TypeError(f"{name} {flag} must be boolean, got {_describe(inclusive)}")
+    above_low = number >= lower if low_inclusive else number > lower
+    below_high = number <= upper if high_inclusive else number < upper
+    if not (above_low and below_high):
+        left = "[" if low_inclusive else "("
+        right = "]" if high_inclusive else ")"
+        raise ValueError(f"{name} must be in {left}{lower}, {upper}{right}, got {_describe(value)}")
+    return number
+
+
+def quantity(name: str, value: object, unit: str) -> float:
+    """Return a finite magnitude in the named unit from the shared Pint registry.
+
+    A bare scalar already has the declared unit. A shared-registry quantity is
+    converted to that unit. Keep angular and cyclic frequency conversions explicit:
+    Pint treats radians as dimensionless, so a dimensionality check alone loses 2*pi.
+    """
+    import pint
+
+    from digitalmodel.units import Q_, ureg
+
+    if not isinstance(unit, str):
+        raise TypeError(f"{name} unit must be a string, got {_describe(unit)}")
+    if not unit.strip():
+        raise ValueError(f"{name} requires an explicit unit, got {unit!r}")
+    try:
+        target = ureg.Unit(unit)
+    except Exception as exc:
+        # Pint's unit parser also uses Python tokenizer and arithmetic errors.
+        raise ValueError(f"{name} requires a registered unit, got {unit!r}") from exc
+    if not isinstance(value, pint.Quantity):
+        return finite(name, value)
+    if not isinstance(value, Q_):
+        raise ValueError(f"{name} requires a shared-registry quantity, got {_describe(value)}")
+
+    magnitude = finite(name, value.magnitude)
+    try:
+        if ureg.get_base_units(value.units)[1] != ureg.get_base_units(target)[1]:
+            raise ValueError("different base units")
+        converted = Q_(magnitude, value.units).to(target).magnitude
+    except (pint.PintError, ArithmeticError, ValueError) as exc:
+        raise ValueError(f"{name} requires units convertible to {unit!r}, got {_describe(value)}") from exc
+    return finite(name, converted)
