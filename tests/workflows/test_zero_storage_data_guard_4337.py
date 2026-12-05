@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-TEST_FILE = Path(__file__).resolve().parent / "test_complete_workflow.py"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+TEST_FILE = REPO_ROOT / "tests" / "workflows" / "integration" / "test_complete_workflow.py"
 NODE = f"{TEST_FILE}::TestCompleteWorkflow::test_zero_storage_verification"
 
 
-def _run_zero_storage_test(cwd):
-    basetemp = Path(tempfile.mkdtemp(prefix="child-pytest-", dir=cwd.parent)) / "basetemp"
+def _run_zero_storage_test(cwd, tmp_path):
+    basetemp = Path(tempfile.mkdtemp(prefix="child-pytest-", dir=tmp_path)) / "basetemp"
     env = {
         **os.environ,
         "PYTEST_ADDOPTS": "",
@@ -30,7 +30,7 @@ def _run_zero_storage_test(cwd):
     }
     return subprocess.run(
         [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
-         "-o", "addopts=", f"--rootdir={REPO_ROOT}",
+         "-p", "no:benchmark", "-o", "addopts=", f"--rootdir={REPO_ROOT}",
          f"--basetemp={basetemp}", NODE],
         cwd=cwd, env=env, capture_output=True, text=True, timeout=300,
     )
@@ -55,7 +55,7 @@ def test_working_directory_data_survives_zero_storage_test(tmp_path, via_symlink
         cwd = tmp_path / "link"
         cwd.symlink_to(root, target_is_directory=True)
 
-    result = _run_zero_storage_test(cwd)
+    result = _run_zero_storage_test(cwd, tmp_path)
 
     assert _tree(root) == before, result.stdout + result.stderr
     assert result.returncode == 0, result.stdout + result.stderr
@@ -68,6 +68,9 @@ def _guard(tmp_path, monkeypatch):
     spec = importlib.util.spec_from_file_location("_complete_workflow_4337", TEST_FILE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # Read-only check before patching: the guarded path is this repository's data/,
+    # so the stand-in below replaces the real target rather than an unrelated name.
+    assert module.REPO_DATA.resolve() == (REPO_ROOT / "data").resolve()
     repo_data = tmp_path / "repo" / "data"
     (repo_data / "vessels").mkdir(parents=True)
     monkeypatch.setattr(module, "REPO_DATA", repo_data)
@@ -140,7 +143,7 @@ def test_child_pytest_uses_owned_basetemp(tmp_path, monkeypatch):
     """Record the effective deletion target without starting child pytest."""
     import shlex
 
-    root = tmp_path / "root"
+    root = tmp_path.parent / f"{tmp_path.name}-cwd"
     root.mkdir()
     monkeypatch.setenv("PYTEST_ADDOPTS", "--basetemp=data")
     recorded = {}
@@ -160,7 +163,7 @@ def test_child_pytest_uses_owned_basetemp(tmp_path, monkeypatch):
 
     monkeypatch.setattr(subprocess, "run", record_child)
     with pytest.raises(ChildIntercepted):
-        _run_zero_storage_test(root)
+        _run_zero_storage_test(root, tmp_path)
 
     assert recorded["target"] != root / "data", recorded["target"]
     assert recorded["target"].is_relative_to(tmp_path)
@@ -191,3 +194,41 @@ def test_zero_storage_rejects_large_working_directory_file(tmp_path, monkeypatch
     with pytest.raises(AssertionError, match="No data files > 1MB"):
         workflow.test_zero_storage_verification(FileWritingClient(), tmp_path, monkeypatch)
     assert targets == [tmp_path / name for name in ("data", "mooring_data", "output")]
+
+
+def test_child_pytest_disables_benchmark_plugin(tmp_path, monkeypatch):
+    recorded = {}
+
+    def record_child(command, **kwargs):
+        recorded["command"] = command
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", record_child)
+    _run_zero_storage_test(tmp_path, tmp_path)
+
+    command = recorded["command"]
+    assert any(command[index:index + 2] == ["-p", "no:benchmark"]
+               for index in range(len(command) - 1))
+
+
+def test_guard_module_is_collected_by_standard_configuration(tmp_path):
+    # The second -q offsets the configured -v so collection prints node ids.
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "--collect-only", "-q", "-q",
+         "--continue-on-collection-errors",
+         "-p", "no:cacheprovider", "-p", "no:benchmark",
+         f"--basetemp={tmp_path / 'collection-basetemp'}", "tests/workflows"],
+        cwd=REPO_ROOT,
+        env={**os.environ, "PYTEST_ADDOPTS": "", "PYTHONDONTWRITEBYTECODE": "1"},
+        capture_output=True, text=True, timeout=300,
+    )
+    output = result.stdout + result.stderr
+    # An unrelated module that fails to import must not hide this one: assert on the
+    # listed node ids, not on the collection exit status.
+    expected = {
+        "tests/workflows/test_zero_storage_data_guard_4337.py::test_working_directory_data_survives_zero_storage_test[direct-cwd]",
+        "tests/workflows/test_zero_storage_data_guard_4337.py::test_working_directory_data_survives_zero_storage_test[symlinked-cwd]",
+        "tests/workflows/test_zero_storage_data_guard_4337.py::test_child_pytest_uses_owned_basetemp",
+        "tests/workflows/test_zero_storage_data_guard_4337.py::test_guard_module_is_collected_by_standard_configuration",
+    }
+    assert expected <= set(result.stdout.splitlines()), output
