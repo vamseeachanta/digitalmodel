@@ -1246,7 +1246,9 @@ class API_TR_5C3:
                 self.get_collapse_pressure(self.D_o / self.d_over_t)
             )
 
-        x = self.loads["ExternalPressure"][self.pipe_flag]
+        # The argument sets the target when given; otherwise the load case (#4629).
+        x = (external_pressure if external_pressure is not None
+             else self.loads["ExternalPressure"][self.pipe_flag])
         xp = collapse_pressure
         fp = d_over_t
         if x > max(xp):
@@ -1260,8 +1262,22 @@ class API_TR_5C3:
                 f"(D/t {min(fp):.3f}); collapse pressure at the ceiling is "
                 f"{max(xp):.0f} psi against an external pressure of {x:.0f} psi."
             )
-        result = np.interp(x, xp[::-1], fp[::-1])
-        target_d_over_t = float(result)
+        if x < min(xp):
+            # Below the thinnest trial the conservative thinnest trial is kept (#4626).
+            target_d_over_t = float(np.interp(x, xp[::-1], fp[::-1]))
+        else:
+            # Root-solve Pe(D/t) = x inside the bracketing trials (#4629). Linear
+            # interpolation on the convex collapse curve returned a thin wall. The
+            # thicker end (lower D/t, Pe >= x) of the final bracket is returned.
+            k = next(i for i in range(len(xp) - 1) if xp[i] >= x >= xp[i + 1])
+            lo, hi = fp[k], fp[k + 1]
+            for _ in range(100):
+                mid = (lo + hi) / 2
+                if self.get_collapse_pressure(self.D_o / mid) >= x:
+                    lo = mid
+                else:
+                    hi = mid
+            target_d_over_t = lo
         min_wall_thickness_at_limit = self.D_o / target_d_over_t
 
         self.P_o = self.loads["ExternalPressure"][self.pipe_flag]

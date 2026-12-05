@@ -197,9 +197,12 @@ def test_collapse_wall_above_grid_is_refused(module_name):
 
 
 @pytest.mark.parametrize("module_name", MODULES)
-def test_collapse_in_grid_result_is_unchanged(module_name):
+def test_collapse_in_grid_result_is_the_root_solve(module_name):
+    # #4629 replaced the in-grid linear interpolation with a root solve, so the
+    # in-grid result is the exact root, no longer the interpolated grid value.
     result = _collapse(module_name, 3000.0).get_collapse_minimum_thickness()
-    assert result == pytest.approx(_collapse_grid_wall(3000.0), rel=1e-12)
+    assert result == pytest.approx(_collapse_exact_wall(3000.0), rel=1e-9)
+    assert result > _collapse_grid_wall(3000.0)
 
 
 @pytest.mark.parametrize("module_name", MODULES)
