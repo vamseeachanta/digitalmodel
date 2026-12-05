@@ -87,9 +87,11 @@ def in_range(
 # ASCII identifier, which is what its substitution matches. Pint applies the
 # postfix "squared" and "cubed" rules first, so a name ending in a keyword
 # followed by a whole-word postfix ("rmsq squared" is rmsq**2) is not glued.
+# A postfix keyword continued by "." and a word character is glued too: Pint
+# reads "m squared.5" as m**2.5 and "m squared.e5" as m**200000.
 _GLUED_AREA_VOLUME_KEYWORD = re.compile(
-    r"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w))[_A-Za-z]"
-    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)\w"
+    r"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w|\.\w))[_A-Za-z]"
+    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)(?:\w|\.\w)"
 )
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
 _UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})

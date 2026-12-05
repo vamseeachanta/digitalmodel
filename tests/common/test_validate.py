@@ -292,3 +292,23 @@ def test_glued_keyword_next_to_a_degree_sign_is_rejected(unit):
 ], ids=["degree-C-sign", "degC", "degree-squared", "sq-degree", "degree-per-s"])
 def test_degree_sign_units_still_convert(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# A postfix keyword continued by "." and a word character is a decimal or
+# exponent continuation: Pint reads "m squared.5" as m**2.5 and
+# "m squared.e5" as m**200000, and with a unit ending in "sq" the postfix
+# exemption let "rmsq squared.5" through as rmsq**2.5 (#4505 Codex review
+# 7438719014).
+@pytest.mark.parametrize("unit", ["rmsq squared.5", "rmsq cubed.5", "m squared.5", "m cubed.5",
+                                  "m squared.e5", "m cubed.0"])
+def test_postfix_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "m**2/s"), "rmsq squared / s", 1.0), (Q_(1, "m**2/s"), "m squared/s", 1.0),
+    (Q_(1, "m**2*s"), "m squared*s", 1.0), (Q_(1, "cm**2"), "m squared.", 1e-4),
+])
+def test_postfix_keyword_followed_by_an_operator_still_converts(unit_ending_in_keyword, value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
