@@ -348,8 +348,11 @@ def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> 
     does not imply conservation of cycles.
     """
     try:
+        # Real, booleans excluded, as validate_occurrence (#4427): NumPy float32
+        # and int64 weights are accepted. numpy.bool_ is not a numbers.Real.
+        # Finiteness is checked on the value before any float conversion.
         if len(spreading) != 3 or any(
-            isinstance(p, bool) or not isinstance(p, (int, float))
+            isinstance(p, bool) or not isinstance(p, Real)
             or not math.isfinite(p) or p < 0.0 for p in spreading
         ):
             raise ValueError(f"{label} requires exactly three finite non-negative fractions")
