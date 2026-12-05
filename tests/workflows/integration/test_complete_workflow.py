@@ -18,6 +18,7 @@ Critical: NO MOCKS - uses real component databases and calculations.
 
 import pytest
 from datetime import datetime, timedelta
+import os
 from pathlib import Path
 import shutil
 import numpy as np
@@ -27,18 +28,47 @@ from digitalmodel.data_procurement import MetoceanClient, VesselClient, MooringC
 REPO_DATA = Path(__file__).resolve().parents[3] / 'data'
 
 
+def _is_link(path):
+    """True for a symlink or a Windows junction at ``path`` itself.
+
+    A junction is not a symlink to ``Path.is_symlink``, so it is also caught
+    when the path's own last component resolves somewhere else.
+    """
+    if path.is_symlink():
+        return True
+    isjunction = getattr(os.path, 'isjunction', None)  # Python 3.12+
+    if isjunction is not None and isjunction(path):
+        return True
+    absolute = Path(os.path.abspath(path))
+    own = absolute.parent.resolve() / absolute.name
+    return os.path.normcase(str(path.resolve())) != os.path.normcase(str(own))
+
+
 def remove_scratch_dir(path):
-    """Remove a scratch directory, refusing anything in the repository data/ tree.
+    """Remove a scratch directory, refusing the repository data/ tree.
 
     The path is resolved first, so a symlinked working directory or a link
-    into data/ cannot bypass the check. A missing path is left alone.
+    cannot bypass the check. data/, anything inside it and any ancestor of
+    it (such as the repository root) are refused. A link is unlinked; its
+    target is never removed. A missing path is left alone.
     """
-    resolved = Path(path).resolve()
     repo_data = REPO_DATA.resolve()
-    if resolved == repo_data or repo_data in resolved.parents:
-        raise RuntimeError(f"Refusing to remove {path}: it resolves into {repo_data}")
-    if Path(path).is_symlink():
-        Path(path).unlink()
+    if not repo_data.is_dir():
+        # Fail closed: a wrong REPO_DATA would make the check protect nothing.
+        raise RuntimeError(f"Refusing to remove {path}: {repo_data} is not a directory")
+    path = Path(path)
+    resolved = path.resolve()
+    if (resolved == repo_data or repo_data in resolved.parents
+            or resolved in repo_data.parents):
+        raise RuntimeError(f"Refusing to remove {path}: it resolves to {resolved}, "
+                           f"which is, contains or is inside {repo_data}")
+    if not os.path.lexists(path):
+        return
+    if _is_link(path):
+        try:
+            path.unlink()
+        except OSError:
+            os.rmdir(path)  # removes a directory link; fails on a real non-empty dir
     elif resolved.is_dir():
         shutil.rmtree(resolved)
 

@@ -3,6 +3,10 @@
 test_zero_storage_verification removed ``./data``, ``./mooring_data`` and
 ``./output`` relative to the working directory, so a run from the repository
 root deleted the tracked ``data/`` tree (115 files at fb198a30).
+
+Every test here works only inside ``tmp_path``. The guard tests point the
+loaded module's ``REPO_DATA`` at a stand-in, so the real repository is never
+a deletion target, even if the guard is broken.
 """
 
 import os
@@ -35,6 +39,21 @@ def _tree(path):
     return sorted(p.relative_to(path).as_posix() for p in path.rglob("*"))
 
 
+def _symlink(link, target):
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as exc:  # unprivileged Windows without Developer Mode
+        pytest.skip(f"cannot create a symlink here: {exc}")
+
+
+def _junction(link, target):
+    if sys.platform != "win32":
+        pytest.skip("junctions are Windows-only")
+    import _winapi
+
+    _winapi.CreateJunction(str(target), str(link))
+
+
 @pytest.mark.parametrize("via_symlink", [False, True], ids=["direct-cwd", "symlinked-cwd"])
 def test_working_directory_data_survives_zero_storage_test(tmp_path, via_symlink):
     # A stand-in for the repository root: its own data/, mooring_data/ and
@@ -48,7 +67,7 @@ def test_working_directory_data_survives_zero_storage_test(tmp_path, via_symlink
     cwd = root
     if via_symlink:
         cwd = tmp_path / "link"
-        cwd.symlink_to(root, target_is_directory=True)
+        _symlink(cwd, root)
 
     result = _run_zero_storage_test(cwd)
 
@@ -56,71 +75,100 @@ def test_working_directory_data_survives_zero_storage_test(tmp_path, via_symlink
     assert "1 passed" in result.stdout, result.stdout + result.stderr
 
 
-def test_repository_data_survives_zero_storage_test_from_repo_root():
-    tracked = subprocess.run(
-        ["git", "ls-files", "-z", "--", "data"], cwd=REPO_ROOT,
-        capture_output=True, text=True, check=False,
-    )
-    if tracked.returncode != 0 or not tracked.stdout:
-        pytest.skip("git metadata or tracked data/ files are not available")
-    files = [REPO_ROOT / f for f in tracked.stdout.split("\0") if f]
-    assert all(f.exists() for f in files)
-
-    result = _run_zero_storage_test(REPO_ROOT)
-
-    missing = [str(f.relative_to(REPO_ROOT)) for f in files if not f.exists()]
-    assert missing == [], f"{len(missing)} tracked data/ files removed: {missing[:5]}"
-    assert "1 passed" in result.stdout, result.stdout + result.stderr
-
-
-def _guard():
+@pytest.fixture
+def guard(tmp_path, monkeypatch):
+    """remove_scratch_dir with REPO_DATA pointed at tmp_path/root/data."""
     import importlib.util
 
     spec = importlib.util.spec_from_file_location("_complete_workflow_4337", TEST_FILE)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.remove_scratch_dir
+    data = tmp_path / "root" / "data"
+    (data / "vessels").mkdir(parents=True)
+    (data / "vessels" / "sentinel.txt").write_text("keep")
+    monkeypatch.setattr(module, "REPO_DATA", data)
+    return module
+
+
+def _sentinel(tmp_path):
+    return tmp_path / "root" / "data" / "vessels" / "sentinel.txt"
 
 
 @pytest.mark.parametrize("target", ["data", "data/vessels"])
-def test_guard_refuses_repository_data(monkeypatch, target):
-    remove = _guard()
-    monkeypatch.chdir(REPO_ROOT)
+def test_guard_refuses_repository_data(guard, tmp_path, monkeypatch, target):
+    monkeypatch.chdir(tmp_path / "root")
     with pytest.raises(RuntimeError, match="Refusing to remove"):
-        remove(Path(target))
-    assert (REPO_ROOT / target).is_dir()
+        guard.remove_scratch_dir(Path(target))
+    assert _sentinel(tmp_path).read_text() == "keep"
 
 
-def test_guard_refuses_repository_data_from_symlinked_cwd(tmp_path, monkeypatch):
-    remove = _guard()
-    link = tmp_path / "repo-link"
-    link.symlink_to(REPO_ROOT, target_is_directory=True)
+@pytest.mark.parametrize("target", [".", "root-dir", "tmp-dir"])
+def test_guard_refuses_ancestor_of_repository_data(guard, tmp_path, monkeypatch, target):
+    # root/ is data/'s parent and tmp_path its grandparent: removing either
+    # would remove data/ with it.
+    monkeypatch.chdir(tmp_path / "root")
+    path = {".": Path("."), "root-dir": tmp_path / "root", "tmp-dir": tmp_path}[target]
+    with pytest.raises(RuntimeError, match="Refusing to remove"):
+        guard.remove_scratch_dir(path)
+    assert _sentinel(tmp_path).read_text() == "keep"
+
+
+def test_guard_refuses_repository_data_from_symlinked_cwd(guard, tmp_path, monkeypatch):
+    link = tmp_path / "root-link"
+    _symlink(link, tmp_path / "root")
     monkeypatch.chdir(link)
     with pytest.raises(RuntimeError, match="Refusing to remove"):
-        remove(Path("./data"))
-    assert (REPO_ROOT / "data").is_dir()
+        guard.remove_scratch_dir(Path("./data"))
+    assert _sentinel(tmp_path).read_text() == "keep"
 
 
-def test_guard_refuses_link_into_repository_data(tmp_path, monkeypatch):
-    remove = _guard()
-    (tmp_path / "data").symlink_to(REPO_ROOT / "data", target_is_directory=True)
-    monkeypatch.chdir(tmp_path)
+@pytest.mark.parametrize("make_link", [_symlink, _junction], ids=["symlink", "junction"])
+@pytest.mark.parametrize("points_at", ["data", "root"])
+def test_guard_refuses_link_to_repository_data_or_ancestor(
+        guard, tmp_path, monkeypatch, make_link, points_at):
+    work = tmp_path / "work"
+    work.mkdir()
+    make_link(work / "output", tmp_path / "root" / ("data" if points_at == "data" else ""))
+    monkeypatch.chdir(work)
     with pytest.raises(RuntimeError, match="Refusing to remove"):
-        remove(Path("./data"))
-    assert (REPO_ROOT / "data").is_dir()
+        guard.remove_scratch_dir(Path("./output"))
+    assert _sentinel(tmp_path).read_text() == "keep"
 
 
-def test_guard_ignores_missing_directory(tmp_path, monkeypatch):
-    remove = _guard()
+@pytest.mark.parametrize("make_link", [_symlink, _junction], ids=["symlink", "junction"])
+def test_guard_unlinks_link_to_other_directory_and_keeps_target(
+        guard, tmp_path, monkeypatch, make_link):
+    elsewhere = tmp_path / "elsewhere"
+    (elsewhere / "sub").mkdir(parents=True)
+    (elsewhere / "sub" / "f.txt").write_text("target")
+    work = tmp_path / "work"
+    work.mkdir()
+    make_link(work / "output", elsewhere)
+    monkeypatch.chdir(work)
+    guard.remove_scratch_dir(Path("./output"))
+    assert not os.path.lexists(work / "output")
+    assert (elsewhere / "sub" / "f.txt").read_text() == "target"
+
+
+def test_guard_fails_closed_when_repo_data_is_missing(guard, tmp_path, monkeypatch):
+    monkeypatch.setattr(guard, "REPO_DATA", tmp_path / "moved" / "data")
+    (tmp_path / "output").mkdir()
     monkeypatch.chdir(tmp_path)
-    remove(Path("./data"))  # nothing to remove, no error
-    assert not (tmp_path / "data").exists()
+    with pytest.raises(RuntimeError, match="is not a directory"):
+        guard.remove_scratch_dir(Path("./output"))
+    assert (tmp_path / "output").is_dir()
 
 
-def test_guard_removes_scratch_directory(tmp_path, monkeypatch):
-    remove = _guard()
+def test_guard_ignores_missing_directory(guard, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    guard.remove_scratch_dir(Path("./output"))  # nothing to remove, no error
+    assert not (tmp_path / "output").exists()
+
+
+def test_guard_removes_scratch_directory(guard, tmp_path, monkeypatch):
     (tmp_path / "output" / "sub").mkdir(parents=True)
     (tmp_path / "output" / "sub" / "f.txt").write_text("x")
     monkeypatch.chdir(tmp_path)
-    remove(Path("./output"))
+    guard.remove_scratch_dir(Path("./output"))
     assert not (tmp_path / "output").exists()
+    assert _sentinel(tmp_path).read_text() == "keep"
