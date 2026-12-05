@@ -231,3 +231,47 @@ def test_life_solution_growth_is_unchanged_by_the_hoist():
     # then 2 at or past the 1-year life, then 4 at or past 2 years: 1+2+4+4 = 11.
     assert table["service_life"].tolist() == [0, 1, 3, 7, 11]
     assert table["a"].iloc[-1] == pytest.approx(0.8 + 11 * 1.0375e-4, rel=1e-12)
+
+
+@pytest.fixture
+def top_bin_analysis(tmp_path):
+    histogram = {s: {"range": [0, 3000], "stress_unit": "kPa"} for s in ("wave", "shear7")}
+    analysis = VIVFatigueAnalysisComponents(_viv_cfg(tmp_path, histogram))
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 0]})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 63_115_200]})
+    analysis.get_combined_histograms()
+    return analysis
+
+
+@pytest.mark.parametrize("solution", ["approximate", "life"])
+def test_top_bin_drives_one_year_of_growth(top_bin_analysis, solution):
+    histograms = top_bin_analysis.combined_histograms
+    stub = _Flaw("kPa")
+    if solution == "approximate":
+        stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+            1.0, 1, 1.0, histograms, "external", 1, "circumferential")
+        row = stub.approximate_flaw_growth_for_single_flaw_location_and_length_df.iloc[0]
+        growth = row["a"] - row["initial_flaw_depth"]
+    else:
+        stub.cfg.default["settings"].update({
+            "service_life": {"values": [1], "solution_step": 1},
+            "flaw_growth_properties_columns": _GROWTH_COLUMNS,
+        })
+        stub.approximate_flaw_growth_df = pd.DataFrame(columns=_COLUMNS)
+        table = stub.get_flaw_growth_for_single_flaw_location(
+            1.0, 1, 1.0, histograms, "external", "circumferential")
+        growth = table["a"].iloc[1] - table["a"].iloc[0]
+    assert growth > 0
+    assert stub.delta_P_b == 2.5  # MPa at the 2,500 kPa midpoint
+    assert growth / stub.delta_a_per_cycle_stress == pytest.approx(31_557_600, abs=1e-6, rel=0)
+
+
+def test_saved_top_bin_workbook(top_bin_analysis, tmp_path):
+    top_bin_analysis.save_combined_histograms()
+    sheets = pd.read_excel(tmp_path / "test_combined_histograms.xlsx", sheet_name=None, index_col=0)
+    assert list(sheets) == ["combined_fatigue", "wave_fatigue", "viv fatigue"]
+    assert sheets["combined_fatigue"].to_dict("list") == {
+        "bins": [0, 1000, 2000, 3000], "pipe": [0, 0, 63_115_200, 0],
+    }
+    assert sheets["wave_fatigue"].to_dict("list") == {"bins": [0, 1000, 2000], "pipe": [0, 0, 0]}
+    assert sheets["viv fatigue"].to_dict("list") == {"bins": [0, 1000, 2000], "pipe": [0, 0, 63_115_200]}

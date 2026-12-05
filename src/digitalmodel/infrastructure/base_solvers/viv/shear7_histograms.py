@@ -10,10 +10,14 @@ import logging
 import os
 import re
 import statistics
+from math import isfinite
+from numbers import Real
 
 import numpy as np
 import pandas as pd
 from assetutilities.common.data import ReadData
+
+from digitalmodel.common.histogram_stress_unit import require_bs7910_bins, stress_unit_of
 
 
 def shear7_cycles_per_year(io):
@@ -78,7 +82,15 @@ def shear7_cycles_per_year(io):
         raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
 
 
-from digitalmodel.common.histogram_stress_unit import require_bs7910_bins, stress_unit_of
+def _histogram_upper_edge(histogram_cfg, source):
+    where = f"histogram.{source}.range"
+    try:
+        upper = histogram_cfg[source]["range"][1]
+    except (KeyError, IndexError, TypeError) as exc:
+        raise ValueError(f"{where} must declare an upper edge") from exc
+    if isinstance(upper, bool) or not isinstance(upper, Real) or not isfinite(upper):
+        raise ValueError(f"{where} must declare a finite numeric upper edge")
+    return upper
 
 
 def _histogram_stress_units(histogram_cfg):
@@ -303,18 +315,25 @@ class Shear7HistogramMixin:
         unmatched = wave.columns.symmetric_difference(viv.columns)
         if len(unmatched):
             raise ValueError(f"Wave and VIV histogram components differ: {unmatched.tolist()}")
-        _check_histogram_stress_units(self.cfg.get("histogram") or {})
+        histogram_cfg = self.cfg.get("histogram") or {}
+        _check_histogram_stress_units(histogram_cfg)
         # The cumulative sheets contain only bin starts. Use each source's declared range.
-        try:
-            wave_upper = self.cfg["histogram"]["wave"]["range"][1]
-            viv_upper = self.cfg["histogram"]["shear7"]["range"][1]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise ValueError("Wave and VIV histogram bins require a declared upper edge") from exc
-        if wave_upper is None or viv_upper is None or wave_upper != viv_upper:
+        wave_upper = _histogram_upper_edge(histogram_cfg, "wave")
+        viv_upper = _histogram_upper_edge(histogram_cfg, "shear7")
+        if wave_upper != viv_upper:
             raise ValueError(f"Wave and VIV histogram bins have incompatible upper edges: {wave_upper}, {viv_upper}")
+        if len(wave) and not wave_upper > wave["bins"].iloc[-1]:
+            raise ValueError("Histogram upper edge must exceed the final bin start")
         combined = wave.copy()
         for label in wave.columns.drop("bins"):
             combined[label] = wave[label] + viv[label].to_numpy()
+        # BS 7910 reads adjacent edges and the count on the lower edge.
+        terminal = dict.fromkeys(combined.columns, 0)
+        terminal["bins"] = wave_upper
+        row_label = len(combined)
+        while row_label in combined.index:
+            row_label += 1
+        combined.loc[row_label] = terminal
         self.combined_histograms = combined
 
     def save_combined_histograms(self):
