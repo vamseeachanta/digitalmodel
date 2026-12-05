@@ -196,8 +196,7 @@ class DNVOSF101Pipe(RigidPipe):
         basis. Sec. 5 C304 requires temperature de-rating of fy and fu (for
         C-Mn steel above 50 C), so the de-rating applies whatever
         ``pipeCondition`` says; "Cold" no longer suppresses it. The de-rating
-        values are those set by temperatureDeratingValues (zero up to its
-        configured limit), not F101 Figure 2.
+        values come from temperatureDeratingValues (Figure 2, C-Mn).
 
         Uses the de-rated values from updateStrengthValues when available;
         otherwise SMYS and SMTS times alpha_U (Table 5-4) without de-rating.
