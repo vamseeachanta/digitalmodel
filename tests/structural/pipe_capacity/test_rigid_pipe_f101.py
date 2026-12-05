@@ -250,8 +250,33 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
     pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
     ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
-        1.2 * strain / ec - 1
+        1.2 * strain * 3.3 / ec - 1
     )
+
+
+# Internal overpressure displacement check, DNV-OS-F101 (Oct 2013) eq. 5.29:
+# eps_Sd <= eps_c / gamma_eps. Hand calculation, OD 12 in, t 0.5 in, p 1 ksi:
+# pb = 2 x 0.5 / 11.5 x 65 x 2 / sqrt(3) = 6.5266 ksi;
+# eps_c = 0.78 x (0.5/12 - 0.01) x (1 + 5.75 / 6.5266) x 0.92^-1.5 x 0.60
+#       = 0.031591; eps_Sd = 1.2 x strain (gamma_F x gamma_C).
+# Margin = eps_Sd x gamma_eps / eps_c - 1.
+@pytest.mark.parametrize("safety_class, strain, margin, passes", [
+    ("high", 0.001, -0.874646, True),    # 0.0012 x 3.3 / 0.031591 - 1
+    ("medium", 0.001, -0.905035, True),  # 0.0012 x 2.5 / 0.031591 - 1
+    ("low", 0.001, -0.924028, True),     # 0.0012 x 2.0 / 0.031591 - 1
+    ("high", 0.01, 0.253535, False),     # 0.012 x 3.3 / 0.031591 - 1; unfactored passes
+])
+def test_internal_overpressure_strain_resistance_factor(safety_class, strain, margin, passes):
+    pipe = make_pipe(internal=1, minimumInternal=1, external=0)
+    set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        WALL, "Seamless", "operation", safetyClass=safety_class
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        margin, rel=1e-5
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is passes
 
 
 # Item 23 -----------------------------------------------------------------------

@@ -608,10 +608,12 @@ class DNVOSF101Pipe(RigidPipe):
             )
             logging.critical("Internal Overpressure")
 
+            # DNV-OS-F101 (Oct 2013) eq. 5.29: eps_Sd <= eps_c / gamma_eps.
+            gammae = self.Parameters.resistanceFactors.gammae[safetyClass]
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                esd - ec
+                esd * gammae - ec
             ) / ec
-            if esd <= ec:
+            if esd * gammae <= ec:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
             else:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
