@@ -212,12 +212,14 @@ def flat_plate_laminar(
 
     Mean h = Nu_L k/L. Use film-temperature properties and Re_L based on
     free-stream speed and streamwise length. Assume zero pressure gradient,
-    0 < Re_L <= 5e5 and Pr >= 0.6.
+    Re_L <= 5e5 and Pr >= 0.6. The laminar boundary-layer estimate
+    delta99/L = 5/sqrt(Re_L) reaches unity at Re_L = 25. Require delta99 < L
+    as a necessary screen for the thin-layer assumption.
     """
     _positive(conductivity=conductivity, length=length)
-    if not 0 < reynolds <= 500_000:
-        raise ValueError(f"Re={reynolds!r} outside validity range (0 < Re <= 500000)")
-    checks = (f"Re={reynolds:g} (0 < Re <= 500000)", _check("Pr", prandtl, 0.6))
+    if not 25 < reynolds <= 500_000:
+        raise ValueError(f"Re={reynolds!r} outside validity range (25 < Re <= 500000)")
+    checks = (f"Re={reynolds:g} (25 < Re <= 500000)", _check("Pr", prandtl, 0.6))
     nu = 0.664 * sqrt(reynolds) * prandtl ** (1 / 3)
     return ConvectionResult(
         "Flat plate, laminar", nu, nu * conductivity / length, checks

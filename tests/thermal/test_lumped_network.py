@@ -150,5 +150,11 @@ def test_unfinned_base():
 
 
 def test_plate_requires_positive_reynolds():
-    with pytest.raises(ValueError, match="0 < Re"):
+    with pytest.raises(ValueError, match="25 < Re"):
         net.flat_plate_laminar(0, 1, 1, 1)
+
+
+@pytest.mark.parametrize("reynolds", [1, 25])
+def test_laminar_plate_rejects_boundary_layer_as_thick_as_plate_length(reynolds):
+    with pytest.raises(ValueError, match="Re"):
+        net.flat_plate_laminar(reynolds, 1, 1, 1)
