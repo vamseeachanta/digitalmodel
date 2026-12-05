@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import io
 import json
+from copy import copy
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
@@ -57,6 +58,16 @@ class RAODatabaseEntry:
     hull_params: dict[str, float]
     rao_data: Any  # RAOData — typed as Any to avoid heavy import at module level
     metadata: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self):
+        # Keep the declared unit with the arrays when callers extract rao_data.
+        unit = self.metadata.get("rotation_unit")
+        data_unit = getattr(self.rao_data, "rotation_unit", None)
+        if unit is not None and unit != data_unit:
+            self.rao_data = copy(self.rao_data)
+            self.rao_data.rotation_unit = unit
+        elif unit is None and data_unit is not None:
+            self.metadata = {**self.metadata, "rotation_unit": data_unit}
 
 
 # ---------------------------------------------------------------------------
