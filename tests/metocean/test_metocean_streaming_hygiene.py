@@ -67,6 +67,41 @@ def test_live_fetch_outage_skips_instead_of_erroring(streaming, monkeypatch):
         )
 
 
+def _marine_response(status: int, body: bytes) -> requests.models.Response:
+    response = requests.models.Response()
+    response.status_code = status
+    response._content = body
+    response.url = "https://marine-api.open-meteo.com/v1/marine"
+    return response
+
+
+@pytest.mark.parametrize(
+    "status, body, expected",
+    [
+        (400, b'{"error": true, "reason": "bad parameter"}',
+         requests.exceptions.HTTPError),
+        (200, b"<html>not json</html>", requests.exceptions.JSONDecodeError),
+    ],
+    ids=["http-400", "invalid-json"],
+)
+def test_bad_request_or_payload_fails_instead_of_skipping(
+    streaming, monkeypatch, status, body, expected
+):
+    # #4537 review regression: the real Open-Meteo client is kept; only the
+    # transport is replaced, so a request/response defect reaches the decorator.
+    monkeypatch.setattr(
+        requests.Session, "get",
+        lambda self, *a, **k: _marine_response(status, body),
+    )
+    # A skip escaping the decorator would also skip this test, so it is turned
+    # into a failure here.
+    with pytest.raises(expected):
+        try:
+            streaming.TestOpenMeteoStreaming().test_marine_forecast_streaming()
+        except pytest.skip.Exception as skipped:
+            pytest.fail(f"decorator skipped a request/payload defect: {skipped}")
+
+
 def test_no_collected_test_reinvokes_pytest(streaming):
     offenders = [
         name for name, fn in _collected_tests(streaming)
