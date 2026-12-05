@@ -50,28 +50,15 @@ class MaterialProperties:
 
     def temperatureDerating(self, data):
         if data["Code"] == "Other":
-            if data["temperature"] > 50 and data["temperature"] <= 100:
-                data["S"] = (
-                    data["S"]
-                    - (25 - 0) / (100 - 50) * (data["temperature"] - 50) * Q_(1, 'MPa').to('psi').magnitude
-                )
-                data["U"] = (
-                    data["U"]
-                    - (25 - 0) / (100 - 50) * (data["temperature"] - 50) * Q_(1, 'MPa').to('psi').magnitude
-                )
-            elif data["temperature"] > 100:
-                data["S"] = (
-                    data["S"]
-                    - (25 + (68 - 25) / (200 - 100) * (data["temperature"] - 100))
-                    * Q_(1, 'MPa').to('psi').magnitude
-                )
-                data["U"] = (
-                    data["U"]
-                    - (25 + (68 - 25) / (200 - 100) * (data["temperature"] - 100))
-                    * Q_(1, 'MPa').to('psi').magnitude
-                )
-
-            return data
+            # The former 25/68 MPa curve (25 MPa at 100 C, 68 MPa at 200 C) has no
+            # documented source and does not match DNV-OS-F101 (Oct 2013) Figure 2
+            # (30 and 70 MPa for C-Mn). No routed code reaches it (#4349).
+            raise NotImplementedError(
+                "temperature de-rating for Code 'Other' has no documented source; "
+                "for DNV-OS-F101 (Oct 2013) Figure 2 C-Mn de-rating use "
+                "structural.pipe_capacity.custom.DNV_OS_F101.RigidPipe."
+                "_c_mn_yield_derating_mpa"
+            )
         if "ASME" in data["Code"]:
             data["temperature_derating"] = 1
             return data
