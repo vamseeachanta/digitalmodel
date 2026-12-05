@@ -645,7 +645,8 @@ class VIVFatigueAnalysisComponents:
     ):
         x = shear7_x_by_L
         if self.viv_plt_df_array[file_index].empty:
-            return [0] * len(self.shear7_bins)
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
 
         xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
         fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
@@ -690,9 +691,12 @@ class VIVFatigueAnalysisComponents:
             if mode <= 0:
                 raise ValueError(f"invalid responding mode {mode}")
 
-            # Section 14.2 can list a stress upcrossing rate for each excited mode
-            # at its maximum-damage location. The row of the single mode above
-            # cutoff gives the run-wide rate; other excited-mode rows are ignored.
+            # Supported legacy layout: SHEAR7 v4.3e sample output, section 14.2:
+            # https://web.mit.edu/shear7/shear7out.html
+            # The header and dashed rule below follow that output example.
+            # Each excited mode has a stress upcrossing rate at maximum damage.
+            # Use only the single mode above cutoff; ignore other excited rows.
+            # v4.11/4.12 mode-frequency tables are not qualified by this parser.
             header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
             if lines.count(header) != 1:
                 raise ValueError("expected one upcrossing frequency table in Hz")
@@ -713,6 +717,8 @@ class VIVFatigueAnalysisComponents:
                 )
             rate = matches[0]
             frequency = float(rate)
+            # Retain the existing histogram's 365.25-day annualization convention;
+            # this is a year-duration choice, not a SHEAR7 output-table value.
             cycles = frequency * (365.25 * 24 * 3600)
             if not np.isfinite(cycles) or cycles <= 0:
                 raise ValueError(f"invalid annual cycle count for {frequency} Hz")

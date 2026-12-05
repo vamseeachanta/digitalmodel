@@ -122,3 +122,30 @@ def test_zero_stress_needs_no_response_rate(run, table):
 
     half_cycles = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
     assert half_cycles.tolist() == [0, 0, 0]
+
+
+@pytest.mark.parametrize("direct", [False, True], ids=["public-histogram", "binning"])
+def test_empty_plot_is_missing_data(run, direct):
+    analysis, report = run
+    plot = report.with_suffix(".plt")
+    plot.write_bytes(b"")
+    assert not report.exists()
+    analysis.read_shear7_viv_plt_files()
+
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
+        if direct:
+            analysis.shear7_bins = [0, 1, 2]
+            analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
+        else:
+            analysis.get_viv_histograms()
+
+
+def test_sampled_zero_stress_without_report(run):
+    analysis, report = run
+    assert not report.exists()
+    analysis.viv_plt_df_array[0]["RMS Stress"] = 0
+
+    analysis.get_viv_histograms()
+
+    counts = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
+    assert counts.tolist() == [0, 0, 0]
