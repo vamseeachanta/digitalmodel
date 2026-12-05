@@ -1,0 +1,99 @@
+"""Single-structure B401 report cites published input sources (#4349, after #4439)."""
+
+import warnings
+from pathlib import Path
+
+import yaml
+
+from digitalmodel.cathodic_protection.report_adapters import anode_design_report
+from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+from digitalmodel.reporting import TableBlock
+
+JACKET = (
+    Path(__file__).resolve().parents[1]
+    / "fixtures" / "cathodic_protection" / "workflow_inputs" / "published_jacket_84m.yml"
+)
+
+
+def _references(keep_geometry=False):
+    cfg = yaml.safe_load(JACKET.read_text())
+    # Without verification evidence or report geometry the report uses the
+    # generic References table (the published-verification layout has its own).
+    # With report geometry but no evidence it uses the verification table.
+    structure = cfg["inputs"]["structure"]
+    structure.pop("verification_evidence", None)
+    if not keep_geometry:
+        structure.pop("report_geometry", None)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cfg = run_cathodic_protection(cfg)
+    assert not cfg["results"].get("anode_families")  # single-structure route
+    spec = anode_design_report(cfg)
+    _references.spec = spec
+    (table,) = [
+        b for s in spec.sections if s.key == "references" for b in s.blocks
+        if isinstance(b, TableBlock)
+    ]
+    return cfg["results"], {row[0]: row[1] for row in table.rows}
+
+
+def test_published_density_area_and_allowance_sources_are_cited():
+    results, rows = _references()
+    zones = [r["zone"] for r in results["input_sources"] if r.get("quantity") == "area"]
+    assert zones, results["input_sources"]
+    for zone in zones:
+        assert "p. 242, Tables 1–2 (" in rows[f"{zone}: published design current density"]
+        assert "p. 242, Table 1 (" in rows[f"{zone}: published area"]
+    (allowance,) = [k for k in rows if k.startswith("Connected allowances")]
+    assert "https://" in rows[allowance]
+
+
+def test_published_density_zone_has_no_empty_tabulated_row():
+    results, rows = _references()
+    published = {
+        r["zone"] for r in results["input_sources"] if "zone" in r and r.get("quantity") != "area"
+    }
+    assert published
+    for zone in published:
+        assert f"{zone}: design current density" not in rows
+
+
+# Desk ruling on the #4443 open point: keep the coating-breakdown row for a
+# published-density zone and say where the coating effect is.
+INCLUDED = "included in published density"
+
+
+def test_published_density_zone_coating_row_says_included():
+    results, rows = _references()
+    published = {r["zone"] for r in results["input_sources"] if r.get("quantity") != "area" and "zone" in r}
+    assert published
+    for zone in published:
+        assert rows[f"{zone}: coating breakdown"] == INCLUDED
+
+
+def test_family_report_coating_row_says_included():
+    from digitalmodel.cathodic_protection.b401_family_report import _citation_usage
+    from tests.cathodic_protection.test_family_zone_demand_audit_4276 import _audit_case
+
+    results = run_cathodic_protection(_audit_case("steel"))["results"]
+    usage = dict(_citation_usage(results))
+    assert usage["steel: coating breakdown"] == [INCLUDED]
+
+
+def test_report_geometry_layout_cites_published_sources():
+    from digitalmodel.reporting import TextBlock
+
+    results, rows = _references(keep_geometry=True)
+    assert "report_geometry" not in results  # sanity: geometry is an input, not a result
+    density = {k: v for k, v in rows.items() if k.endswith(": published design current density")}
+    area = {k: v for k, v in rows.items() if k.endswith(": published area")}
+    allowance = {k: v for k, v in rows.items() if k.startswith("Connected allowances")}
+    assert len(density) == len(area) == 4, sorted(rows)
+    assert set(density.values()) == {"[2], p. 242, Tables 1–2"}
+    assert set(area.values()) == {"[2], p. 242, Table 1"}
+    assert len(allowance) == 1 and next(iter(allowance.values())).startswith("[2], ")
+    assert "Zone densities" not in rows
+    assert rows["Coating"] == INCLUDED
+    (references,) = [s for s in _references.spec.sections if s.key == "references"]
+    text = " ".join(b.markdown for b in references.blocks if isinstance(b, TextBlock))
+    assert "[2] " in text and "https://www.hillpublisher.com/" in text
