@@ -78,35 +78,51 @@ def shear7_cycles_per_year(io):
         raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
 
 
-# BS 7910 flaw growth reads combined bin midpoints as kPa (midpoint / 1000 = MPa).
-_STRESS_UNITS = ("Pa", "kPa", "MPa")
+from digitalmodel.common.histogram_stress_unit import require_bs7910_bins, stress_unit_of
 
 
-def _check_histogram_stress_units(histogram_cfg):
-    """Check the optional ``stress_unit`` of the wave and SHEAR7 blocks (#4349).
+def _histogram_stress_units(histogram_cfg):
+    """Validate the optional ``stress_unit`` of the wave and SHEAR7 blocks (#4349).
 
-    Declared units must be one of Pa, kPa or MPa and must match. The combined
-    sheet feeds BS 7910, which reads kPa bins, so any declared unit other than
-    kPa raises (no conversion). When either block leaves it undeclared, one
-    warning records the kPa assumption.
+    Each block must be a mapping; a declared unit must be Pa, kPa or MPa; two
+    declared units must match; and the combined sheet feeds BS 7910, which
+    reads kPa bins, so any declared unit other than kPa raises (no
+    conversion). Returns the two units (None when undeclared).
     """
-    units = {}
-    for source in ("wave", "shear7"):
-        unit = (histogram_cfg.get(source) or {}).get("stress_unit")
-        if unit is not None and (not isinstance(unit, str) or unit not in _STRESS_UNITS):
-            raise ValueError(
-                f"histogram.{source}.stress_unit must be one of {_STRESS_UNITS}, got {unit!r}")
-        units[source] = unit
+    if histogram_cfg is None:
+        histogram_cfg = {}
+    units = {
+        source: stress_unit_of(
+            _block(histogram_cfg, "histogram").get(source), f"histogram.{source}")
+        for source in ("wave", "shear7")
+    }
     if units["wave"] is not None and units["shear7"] is not None \
             and units["wave"] != units["shear7"]:
         raise ValueError(
             f"Wave and VIV histogram stress units differ: wave {units['wave']}, "
             f"shear7 {units['shear7']}")
-    for unit in units.values():
-        if unit is not None and unit != "kPa":
-            raise ValueError(
-                "The combined sheet feeds BS 7910, which reads kPa bins; "
-                f"declared {unit}")
+    for source, unit in units.items():
+        require_bs7910_bins(unit, f"histogram.{source}")
+    return units
+
+
+def _block(value, where):
+    from collections.abc import Mapping
+
+    if not isinstance(value, Mapping):
+        raise ValueError(f"{where} must be a mapping, got {value!r}")
+    return value
+
+
+def validate_histogram_stress_units(cfg):
+    """Load-time check of the histogram stress units; no warning (#4349)."""
+    if "histogram" in cfg:
+        _histogram_stress_units(cfg["histogram"])
+
+
+def _check_histogram_stress_units(histogram_cfg):
+    """Combine-time check; one warning records an undeclared kPa assumption."""
+    units = _histogram_stress_units(histogram_cfg)
     if None in units.values():
         logging.warning(
             "histogram stress_unit not declared for both sources (wave %s, shear7 %s); "
