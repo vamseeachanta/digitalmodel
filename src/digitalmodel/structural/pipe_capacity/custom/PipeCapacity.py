@@ -1277,14 +1277,16 @@ class VonMises_Pipe:
         self.section_properties = self.cfg.equivalent_pipe["section_properties"]["pipe"]
 
         self.M = self.loads["BendingMoment"] * 8.850746 * 1000
+        # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
+        # (#4277 item 24); pressure times diameter is a force per length.
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
         if self.loads["AxialForce"] is None:
             self.T_eff = Q_(self.loads["EffectiveTension"], 'kN').to('lbf').magnitude
-            self.T = self.T_eff + self.P_i * self.D_i - self.P_o * self.D_o
+            self.T = self.T_eff + self.P_i * A_i - self.P_o * A_o
         elif self.loads["EffectiveTension"] is None:
             self.T = Q_(self.loads["AxialForce"], 'kN').to('lbf').magnitude
-            self.T_eff = (
-                self.loads["AxialForce"] - self.P_i * self.D_i + self.P_o * self.D_o
-            )
+            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
         else:
             raise (
                 "Set Axial force or Effective tension to None to proceed with calculation"
