@@ -50,3 +50,25 @@ def test_published_density_zone_has_no_empty_tabulated_row():
     published = {r["zone"] for r in results["input_sources"] if "zone" in r}
     for zone in published:
         assert f"{zone}: design current density" not in rows
+
+
+# Desk ruling on the #4443 open point: keep the coating-breakdown row for a
+# published-density zone and say where the coating effect is.
+INCLUDED = "included in published density"
+
+
+def test_published_density_zone_coating_row_says_included():
+    results, rows = _references()
+    published = {r["zone"] for r in results["input_sources"] if r.get("quantity") != "area" and "zone" in r}
+    assert published
+    for zone in published:
+        assert rows[f"{zone}: coating breakdown"] == INCLUDED
+
+
+def test_family_report_coating_row_says_included():
+    from digitalmodel.cathodic_protection.b401_family_report import _citation_usage
+    from tests.cathodic_protection.test_family_zone_demand_audit_4276 import _audit_case
+
+    results = run_cathodic_protection(_audit_case("steel"))["results"]
+    usage = dict(_citation_usage(results))
+    assert usage["steel: coating breakdown"] == [INCLUDED]

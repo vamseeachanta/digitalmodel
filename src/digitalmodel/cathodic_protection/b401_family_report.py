@@ -353,6 +353,7 @@ def _adequacy(results: Mapping[str, Any]) -> Section:
 
 def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
     from digitalmodel.cathodic_protection.report_adapters import (
+        _coating_citations,
         _input_source_usage,
         _published_density_zones,
     )
@@ -373,12 +374,7 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
                     _mapping(densities.get(name)).get("citations") or [],
                 )
             )
-        usage.append(
-            (
-                f"{name}: coating breakdown",
-                _mapping(breakdown.get(name)).get("citations") or [],
-            )
-        )
+        usage.append((f"{name}: coating breakdown", _coating_citations(name, breakdown, published)))
     usage.extend(_input_source_usage(results))
     return usage
 

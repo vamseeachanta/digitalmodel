@@ -413,6 +413,19 @@ def _input_source_records(results: Mapping[str, Any]) -> list[Mapping[str, Any]]
     ]
 
 
+COATING_IN_PUBLISHED_DENSITY = "included in published density"
+"""References value for the coating breakdown of a published-density zone: the
+published effective density already includes coating, so no factor is applied."""
+
+
+def _coating_citations(
+    zone: Any, breakdown: Mapping[str, Any], published: set[Any]
+) -> list[Any]:
+    if zone in published:
+        return [COATING_IN_PUBLISHED_DENSITY]
+    return list(_mapping(breakdown.get(zone)).get("citations") or [])
+
+
 def _published_density_zones(results: Mapping[str, Any]) -> set[Any]:
     """Zones whose design current density is a published input, not a table value."""
     return {
@@ -796,12 +809,7 @@ def _b401_sections(
                     _mapping(densities.get(z)).get("citations") or [],
                 )
             )
-        usage.append(
-            (
-                f"{z}: coating breakdown",
-                _mapping(breakdown.get(z)).get("citations") or [],
-            )
-        )
+        usage.append((f"{z}: coating breakdown", _coating_citations(z, breakdown, published)))
     usage.append(("Anode capacity and utilisation", req.get("citations") or []))
     usage.append(("Driving voltage", ver.get("citations") or []))
     usage.extend(_input_source_usage(results))
