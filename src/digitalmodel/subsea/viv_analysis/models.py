@@ -75,8 +75,9 @@ class TubularMember:
     def __post_init__(self) -> None:
         self._custom_effective_length_factor = self.effective_length_factor is not None
         if self.effective_length_factor is None:
+            boundary = canonical_boundary_condition(self.boundary_condition)
             self.effective_length_factor = (
-                2.0 if self.boundary_condition == BoundaryCondition.CANTILEVER else 1.0
+                2.0 if boundary == BoundaryCondition.CANTILEVER else 1.0
             )
 
     @property

@@ -111,6 +111,33 @@ def test_frequency_from_legacy_boundary(member, boundary, expected_hz):
     assert calculator.calculate_natural_frequency(legacy) == result
 
 
+def test_cantilever_default_factor_and_frequency_across_imports(member):
+    from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
+
+    # The fixture already has a pinned default. Pass None to construct each new
+    # member with its own default, independent of the other member's result.
+    canonical = replace(
+        member, boundary_condition=BoundaryCondition.CANTILEVER, effective_length_factor=None,
+    )
+    legacy = replace(
+        member, boundary_condition=LegacyBoundary.CANTILEVER, effective_length_factor=None,
+    )
+    assert canonical._custom_effective_length_factor is False
+    assert legacy._custom_effective_length_factor is False
+
+    # I = pi*(0.5^4 - 0.45^4)/64 m^4. With Ca=1 and an empty bore,
+    # m = pi/4*(7850*(0.5^2 - 0.45^2) + 1025*0.5^2) kg/m.
+    # f1 = (1.875104/50)^2 * sqrt(207e9*I/m)/(2*pi) = 0.14881395 Hz.
+    # Tabulating the root as 1.875 lowers f1 by 1.11e-4 relative.
+    calc = FrequencyCalculator()
+    canonical_hz = calc.calculate_natural_frequency(canonical, mode=1).frequency
+    legacy_hz = calc.calculate_natural_frequency(legacy, mode=1).frequency
+    assert legacy_hz == canonical_hz
+    assert canonical_hz == pytest.approx(0.14881395, rel=1.2e-4)
+    assert canonical.effective_length_factor == 2.0
+    assert legacy.effective_length_factor == 2.0
+
+
 def test_frequency_rejects_orcaflex_pinned_boundary(member):
     from digitalmodel.orcaflex.viv_screening import BoundaryCondition as OrcaFlexBoundary
 

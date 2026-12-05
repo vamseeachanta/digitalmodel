@@ -325,21 +325,21 @@ screen_result = screening.screen_member(riser, current_velocity=1.5, mode=1)
 if screen_result.is_susceptible:
     fatigue_calc = VIVFatigueCalculator()
 
-    # Analyze multiple sea states
+    # Each sea state specifies peak A/D, frequency (Hz) and exposure (h).
     sea_states = [
-        (0.3, 0.5, 8760 * 0.4),   # A/D, freq, duration (40% of year)
+        (0.3, 0.5, 8760 * 0.4),   # 40% of a 365-day year
         (0.5, 0.6, 8760 * 0.3),   # 30% of year
         (0.7, 0.7, 8760 * 0.1),   # 10% of year
     ]
 
     total_damage = 0
-    for amp, freq, duration in sea_states:
+    for amp, freq, duration_hours in sea_states:
         result = fatigue_calc.analyze_viv_fatigue(
-            riser, amp, freq, duration/3600, sn_curve="DNV-D"
+            riser, amp, freq, duration_hours=duration_hours, sn_curve="DNV-D"
         )
         total_damage += result.fatigue_damage
 
-    print(f"Annual Damage: {total_damage:.4f}")
+    print(f"Annual Damage: {total_damage:.4e}")
     print(f"Design Life: {1.0/total_damage:.1f} years")
 ```
 
