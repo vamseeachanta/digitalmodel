@@ -290,8 +290,9 @@ def _req_float(source: dict, name: str, label: str) -> float:
 
 
 def _segment(item: dict[str, Any]) -> DynmoorSegment:
+    material = item.get("material", "none")
     return DynmoorSegment(
-        material=str(item.get("material", "none")).lower(),
+        material=material.lower() if isinstance(material, str) else material,
         length_ft=float(item.get("length_ft", 0.0)),
         weight_air_lb_ft=float(item.get("weight_air_lb_ft", 0.0)),
         area_in2=float(item.get("area_in2", 0.0)),

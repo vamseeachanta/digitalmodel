@@ -71,10 +71,8 @@ Faithfulness notes (all deliberate):
   passing-ship length ``L2`` in blank COMMON, which truncates the passing
   ship length to a whole foot and makes the Simpson step
   ``step2 = L2/NT`` an integer division.
-* ``CATINB`` computes the nonlinear-spring constant as ``RSP = SK2/(2 SK1)``
-  while ``CATNRY`` computes ``RSP = SK1/(2 SK2)`` and normalises the spring
-  load by the *segment-minimum* breaking strength instead of the spring's
-  own - both preserved exactly as the source has them.
+* All three catenary models evaluate the fitted spring law in percent of
+  the spring's own breaking strength.
 * Excursion lookups use the slack row for nonnegative spans below its
   distance and raise ``ValueError`` beyond the final row.
 * ``WCOEF`` leaves the height coefficient undefined for a height of
@@ -194,11 +192,15 @@ class DynmoorSegment:
 
     @property
     def weight_water_lb_ft(self) -> float:
-        """Weight in water, lb/ft (legacy material factors)."""
-        factor = WATER_WEIGHT_FACTORS.get(self.material.lower())
-        if factor is None:  # 'none' or unknown -> weight as given
+        """Weight in water, lb/ft. Material 'none' uses the weight as supplied."""
+        if not isinstance(self.material, str):
+            raise ValueError(f"Unknown DYNMOOR segment material {self.material!r}")
+        material = self.material.lower()
+        if material == "none":
             return self.weight_air_lb_ft
-        return self.weight_air_lb_ft * factor
+        if material not in WATER_WEIGHT_FACTORS:
+            raise ValueError(f"Unknown DYNMOOR segment material {self.material!r}")
+        return self.weight_air_lb_ft * WATER_WEIGHT_FACTORS[material]
 
     @property
     def ea_lb(self) -> float:
@@ -327,14 +329,8 @@ class LineTable:
 # ---------------------------------------------------------------------------
 
 
-def _spring_constants(spring: Optional[NonlinearSpring], variant: str):
-    """Return (sk1, rsp, brspr) exactly as each subroutine computes them.
-
-    ``variant`` is "catinb"/"fulcat" (RSP = SK2/(2 SK1), normalised by the
-    spring breaking strength) or "catnry" (RSP = SK1/(2 SK2), normalised by
-    the segment-minimum breaking strength) - a legacy inconsistency that is
-    preserved.
-    """
+def _spring_constants(spring: Optional[NonlinearSpring]):
+    """Fit p = sk1*e**2 + sk2*e in percent and return the spring strength in lb."""
     if spring is None or spring.ep1 == 0.0:
         return 1.0, 0.0, 1.0
     ep1, ep2 = spring.ep1, spring.ep2
@@ -342,17 +338,17 @@ def _spring_constants(spring: Optional[NonlinearSpring], variant: str):
     den = ep1 * ep2 * (ep1 - ep2)
     sk1 = (p1 * ep2 - p2 * ep1) / den
     sk2 = (p2 * ep1 * ep1 - p1 * ep2 * ep2) / den
-    if variant == "catnry":
-        rsp = 0.5 * sk1 / sk2
-    else:
-        rsp = 0.5 * sk2 / sk1
     brspr = spring.breaking_strength_kips * 1000.0
-    return sk1, rsp, brspr
+    return sk1, sk2, brspr
 
 
-def _spring_stretch(h: float, sk1: float, rsp: float, brspr: float) -> float:
-    """STR = -RSP + SQRT(RSP**2 + H*100/(SK1*BRSPR)) (percent stretch)."""
-    return -rsp + math.sqrt(rsp * rsp + h * 100.0 / (sk1 * brspr))
+def _spring_stretch(h: float, sk1: float, sk2: float, brspr: float) -> float:
+    """Invert the fitted law on its increasing-load branch (percent stretch)."""
+    p = h * 100.0 / brspr
+    root = math.sqrt(sk2 * sk2 + 4.0 * sk1 * p)
+    if sk2 < 0.0:
+        return (root - sk2) / (2.0 * sk1)
+    return 2.0 * p / (sk2 + root)
 
 
 # ---------------------------------------------------------------------------
@@ -379,7 +375,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
     c1 = ss / cc
     fact = ss + cc * fric
 
-    sk1, rsp, brspr = _spring_constants(lt.spring, "catinb")
+    sk1, sk2, brspr = _spring_constants(lt.spring)
     has_spring = lt.spring is not None and lt.spring.ep1 != 0.0
     sp = lt.spring.length_ft if has_spring else 0.0
 
@@ -411,7 +407,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
             xh = x0 + z[j] * cc
             u[j] = xh + ue
             if has_spring:
-                stretch = _spring_stretch(hj, sk1, rsp, brspr)
+                stretch = _spring_stretch(hj, sk1, sk2, brspr)
                 u[j] = xh + stretch * sp / 100.0
             p[j] = 0.0
         else:
@@ -421,7 +417,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
             xh = 2.0 * c * _func2(y)
             u[j] = xh + s1 * hj / ea
             if has_spring:
-                stretch = _spring_stretch(hj, sk1, rsp, brspr)
+                stretch = _spring_stretch(hj, sk1, sk2, brspr)
                 u[j] = xh + stretch * sp / 100.0
             z[j] = 0.0
             slope = (-s1 + za * _func1(y) / y) / (2.0 * c)
@@ -472,7 +468,7 @@ def _fulcat(lt: DynmoorLineType) -> LineTable:
     zspan = lt.water_depth_ft  # Z: vertical distance between attachments
     brkmp = lt.brkm_kips * 1000.0
 
-    sk1, rsp, brspr = _spring_constants(lt.spring, "fulcat")
+    sk1, sk2, brspr = _spring_constants(lt.spring)
     has_spring = lt.spring is not None and lt.spring.ep1 != 0.0
     sp = lt.spring.length_ft if has_spring else 0.0
     if has_spring and ea == 0.0:
@@ -530,7 +526,7 @@ def _fulcat(lt: DynmoorLineType) -> LineTable:
         ha[j] = hj
         u[j] = span + hj * s / ea
         if has_spring:
-            u[j] += _spring_stretch(hj, sk1, rsp, brspr) * sp / 100.0
+            u[j] += _spring_stretch(hj, sk1, sk2, brspr) * sp / 100.0
 
     # At zero horizontal load both free legs hang vertically.
     anchor_leg = min(zdep, (s - zspan) / 2.0)
@@ -551,7 +547,8 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
     s3 = lt.segment3.length_ft
     w1 = lt.segment1.weight_water_lb_ft
     w2 = lt.segment2.weight_water_lb_ft
-    w3 = lt.segment3.weight_water_lb_ft
+    if s3 != 0.0:  # Validate active material even when the short-card override applies.
+        w3 = lt.segment3.weight_water_lb_ft
     ea1 = lt.segment1.ea_lb
     ea2 = lt.segment2.ea_lb
     ea3 = lt.segment3.ea_lb
@@ -562,6 +559,8 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
     if s3 < 5.0:
         w3 = 1.0
         ea3 = 1.0
+    drag1 = lt.friction * w1
+    drag2 = lt.friction * w2
     if ea1 == 0.0:
         ea1 = 1.0e20
     if ea2 == 0.0:
@@ -572,7 +571,7 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
     wc = lt.clump_weight_kips * 870.0
     brkmp = 1000.0 * lt.brkm_kips
 
-    sk1, rsp, _ = _spring_constants(lt.spring, "catnry")
+    sk1, sk2, brspr = _spring_constants(lt.spring)
     has_spring = lt.spring is not None and lt.spring.ep1 != 0.0
     slsp = lt.spring.length_ft if has_spring else 0.0
 
@@ -633,7 +632,7 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
             raise ArithmeticError(
                 f"no convergence in CATNRY after 100 iterations at table row {i + 1}"
             )
-        ue, han = _sub(s1, s2, s3, w1, w2, ea1, ea2, ea3, hi, z)
+        ue, han = _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, hi, z)
         ui = (
             z
             + 1.0 / b2 * (_func2(xi) - _func2(p1))
@@ -643,9 +642,7 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
         )
         u[i] = ui
         if has_spring:
-            # NOTE: legacy normalises by BRKMP (segment minimum), not the
-            # spring breaking strength - preserved.
-            stretch = _spring_stretch(hi, sk1, rsp, brkmp)
+            stretch = _spring_stretch(hi, sk1, sk2, brspr)
             u[i] = ui + stretch * slsp / 100.0
         tn1 = hi * _func1(xi)
         tn2 = hi * _func1(p4)
@@ -676,32 +673,33 @@ def _catnry(lt: DynmoorLineType) -> LineTable:
     return LineTable(h, t, u, ha, zz, p, model="catnry", total_length_ft=s1 + s2 + s3)
 
 
-def _sub(s1, s2, s3, w1, w2, ea1, ea2, ea3, h, z):
+def _sub(s1, s2, s3, drag1, drag2, ea1, ea2, ea3, h, z):
     """Subroutine SUB: elastic stretch + horizontal anchor pull, 3-segment.
 
-    ``z`` is the grounded length. Returns ``(ue, ha)``.
+    ``z`` is the grounded length. The drag gradients are friction coefficient
+    times submerged weight (lb/ft) on each grounded segment. Returns ``(ue, ha)``.
     """
     if z <= s1:
-        if h > z * w1:
-            ueb = (2.0 * h - z * w1) / 2.0 * z / ea1
-            ha = h - z * w1
+        if h > z * drag1:
+            ueb = (2.0 * h - z * drag1) / 2.0 * z / ea1
+            ha = h - z * drag1
         else:
-            ueb = h * h / (2.0 * w1 * ea1)
+            ueb = h * h / (2.0 * drag1 * ea1)
             ha = 0.0
         ue = (s2 / ea2 + (s1 - z) / ea1 + s3 / ea3) * h + ueb
         return ue, ha
     z1 = z - s1
-    sf = h - z1 * w2
-    if sf > s1 * w1:
-        ueb = (2.0 * sf - s1 * w1) / 2.0 * s1 / ea1
-        ha = sf - s1 * w1
+    sf = h - z1 * drag2
+    if sf > s1 * drag1:
+        ueb = (2.0 * sf - s1 * drag1) / 2.0 * s1 / ea1
+        ha = sf - s1 * drag1
     else:
-        ueb = sf * sf / (2.0 * w1 * ea1)
+        ueb = sf * sf / (2.0 * drag1 * ea1)
         ha = 0.0
     if sf > 0.0:
         ue = (s2 - z1) * h / ea2 + z1 / ea2 * ((h + sf) / 2.0) + s3 * h / ea3 + ueb
     else:
-        ue = (s2 - z1) * h / ea2 + h * h / (2.0 * w2 * ea2) + s3 * h / ea3
+        ue = (s2 - z1) * h / ea2 + h * h / (2.0 * drag2 * ea2) + s3 * h / ea3
     return ue, ha
 
 
