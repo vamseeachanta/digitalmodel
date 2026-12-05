@@ -456,6 +456,8 @@ class HullCatalog:
         """Interpolate RAO amplitudes onto *target_frequencies*.
 
         Uses linear interpolation with zero fill outside the RAO range.
+        A single sample is retained only at an exactly matching frequency;
+        all other target frequencies receive zero.
         """
         if len(rao_frequencies) == 1:
             on_sample = np.equal(target_frequencies, rao_frequencies[0])

@@ -51,7 +51,9 @@ class RAODatabaseEntry:
         amplitudes, and phases.
     metadata:
         Arbitrary extra key-value data (solver version, run timestamp,
-        mesh resolution, etc.).
+        mesh resolution, etc.). ``rotation_unit`` is applied to ``rao_data``
+        at construction. Changing that metadata key later does not update
+        the live RAO; construct a new entry to apply a different unit.
     """
 
     variation_id: str
