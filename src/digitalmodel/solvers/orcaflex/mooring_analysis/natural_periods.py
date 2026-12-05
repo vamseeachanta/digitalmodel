@@ -208,6 +208,18 @@ class NaturalPeriodAnalyzer:
         
         Uses eigenvalue analysis of the coupled mass-stiffness system.
         """
+        # The coupled solve needs a finite, positive mass or inertia on every
+        # DOF; falling back to the diagonal estimate would hide coupled modes.
+        invalid = [
+            dof for dof, m in zip(('surge', 'sway', 'heave', 'roll', 'pitch', 'yaw'),
+                                  np.diagonal(self.mass_matrix))
+            if not (np.isfinite(m) and m > 0)
+        ]
+        if invalid:
+            raise ValueError(
+                "Coupled natural periods require finite, positive mass and inertia; "
+                f"invalid for {', '.join(invalid)}"
+            )
         # Solve generalized eigenvalue problem: K*x = omega^2*M*x
         try:
             stiffness, mass = self.stiffness_matrix, self.mass_matrix

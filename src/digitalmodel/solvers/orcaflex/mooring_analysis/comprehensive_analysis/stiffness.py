@@ -135,7 +135,8 @@ class StiffnessAnalyzer:
         stiffness_matrix = StiffnessMatrix(
             matrix=matrix,
             translational=matrix[:3, :3],
-            rotational=matrix[3:, 3:] if matrix.shape[0] > 3 else None
+            rotational=matrix[3:, 3:] if matrix.shape[0] > 3 else None,
+            coupling=matrix[:3, 3:] if matrix.shape[0] > 3 else None,
         )
         
         # Compute eigenvalues and eigenvectors

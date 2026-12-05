@@ -403,3 +403,39 @@ def test_nonpositive_line_length_has_no_axial_stiffness(line_stiffness, length):
     row["line_length"] = length
     detail = line_stiffness(pd.DataFrame([row]))["stiffness_df"]
     assert pd.isna(detail.at[0, "k_axial"])
+
+
+# --- Review P1s at 46dc4e6d ---
+def test_six_dof_definiteness_uses_full_matrix():
+    # Unit diagonal with symmetric surge-yaw entries of 2: the surge-yaw block
+    # [[1, 2], [2, 1]] has eigenvalues 3 and -1, so the matrix is indefinite
+    # although the translational block is the identity.
+    matrix = np.eye(6)
+    matrix[0, 5] = matrix[5, 0] = 2.0
+    metrics = StiffnessAnalyzer().analyze_characteristics(matrix)
+    stiffness = metrics.stiffness_matrix
+    assert stiffness.is_positive_definite is False
+    np.testing.assert_array_equal(stiffness.coupling, matrix[:3, 3:])
+    # Principal stiffnesses stay the translational eigenvalues.
+    assert sorted(stiffness.principal_stiffnesses) == pytest.approx([1.0, 1.0, 1.0])
+
+
+def test_positive_definite_six_dof_reports_true():
+    matrix = np.diag([1.0, 2.0, 3.0, 4.0, 5.0, 6.0])
+    matrix[0, 5] = matrix[5, 0] = 0.5  # 1*6 > 0.5**2, still definite
+    assert StiffnessAnalyzer().analyze_characteristics(matrix).stiffness_matrix.is_positive_definite
+
+
+def test_coupled_periods_reject_zero_inertia():
+    # Mass-normalised surge-sway block [[1, 2], [2, 1]] has an eigenvalue of
+    # -1 s^-2. With zero yaw inertia the coupled solve cannot run, and the
+    # diagonal fallback reported 6.283 s twice with no unstable mode.
+    analyzer = NaturalPeriodAnalyzer()
+    analyzer.set_vessel_properties(
+        VesselMassProperties(1.0, 1.0, 1.0, 0.0, added_mass_factor=1.0)
+    )
+    matrix = np.diag([1000.0, 1000.0, 0.0, 9000.0, 16000.0, 25000.0])
+    matrix[0, 1] = matrix[1, 0] = 2000.0
+    analyzer.set_stiffness_matrix(matrix)
+    with pytest.raises(ValueError, match="yaw"):
+        analyzer.calculate_natural_periods()
