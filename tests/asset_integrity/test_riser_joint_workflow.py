@@ -51,8 +51,8 @@ def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):
     result = run_report(tmp_path)
     assert len(result["scans"]) == 4
     assert len(result["placements"]) == 4  # one placement assessment per scan
-    report = Path(result["report_html"]).read_text()
-    assert report == (EXAMPLE.parent / "report.html").read_text()
+    report = Path(result["report_html"]).read_text(encoding="utf-8")
+    assert report == (EXAMPLE.parent / "report.html").read_text(encoding="utf-8")
     assert "Provenance" in report and "anonymized" in report
     assert "API 579-1/ASME FFS-1 2021 Edition criteria are applied" not in report
     assert len(result["provenance"]["sources"]) == 6  # grids, register, README
@@ -60,7 +60,7 @@ def test_report_reads_four_grids_and_records_exact_bytes(tmp_path):
         digest = hashlib.sha256((ROOT / source["path"]).read_bytes()).hexdigest()
         assert digest == source["sha256"]
         assert digest in report
-    assert "NaN" not in Path(result["result_json"]).read_text()
+    assert "NaN" not in Path(result["result_json"]).read_text(encoding="utf-8")
     assert "String placement" in report and "Fleet roll-up" in report
     assert "zone_life_margin_multipliers" in report
     assert "weld_default_cvn_joules" in report
