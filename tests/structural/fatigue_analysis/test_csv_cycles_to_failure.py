@@ -116,6 +116,21 @@ def test_bp_f_missing_transfer_cycles(tmp_path, count_field, branch):
         assert solver.get_cycles_to_failure(curve, stress) == pytest.approx(life, rel=1e-12)
 
 
+@pytest.mark.parametrize(
+    ("stress_mpa", "cycles"),
+    [
+        (120, 1.02e21 / 120**7),
+        (100, 10_000_000),
+        (80, 1e15 / 80**4),
+        (40, 3.08e18 / 40**6),
+    ],
+)
+def test_bp_four_slope_curve_hand_values(stress_mpa, cycles):
+    solver = FatigueAnalysis()
+    curve = load_curve(solver, CATALOG, "BP 2008 B Seawater CP")
+    assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
+
+
 @pytest.mark.parametrize("stress_mpa", [120, 50])
 def test_unsupported_multislope_convention_is_rejected(stress_mpa):
     # A log-intercept export has no verified legacy checkpoint.
@@ -153,6 +168,25 @@ def test_catalog_life_decreases_across_tabulated_knees(label):
             for offset in (-0.6, -0.5, -0.01, 0, 0.01, 0.5, 0.6)
         ]
         assert all(left > right for left, right in zip(lives, lives[1:])), column
+
+
+@pytest.mark.parametrize(
+    ("label", "knee_column"),
+    [
+        ("DnV 2005 C2 Seawater CP", "Transfer Stress 1 (Mpa)"),
+        *[
+            (f"BP 2008 {grade} Seawater CP", column)
+            for grade in ("B", "F")
+            for column in ("Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)", "CAFL (Mpa)")
+        ],
+    ],
+)
+def test_life_decreases_across_tabulated_knees(label, knee_column):
+    solver = FatigueAnalysis()
+    curve = load_curve(solver, CATALOG, label)
+    knee = float(curve[knee_column])
+    lives = [solver.get_cycles_to_failure(curve, knee + offset) for offset in (-0.01, 0, 0.01)]
+    assert lives[0] > lives[1] > lives[2]
 
 
 @pytest.mark.parametrize("grade", ["B", "F"])
