@@ -144,6 +144,20 @@ class TestSpanNaturalFrequency:
         fn_sag = SpanNaturalFrequency(inp_sag).fn_IL()
         assert fn_sag >= fn_no
 
+    def test_sag_ratios_distinguish_il_and_cf_coefficients(self, ref_input):
+        """Pinned span at sag/D = 0.1 with zero axial force (#4274 item 55).
+        The implemented sag term sqrt(1 + Ce (delta/D)^2) with Ce_IL = 0.4
+        and Ce_CF = 0.2 gives IL ratio sqrt(1.004) = 1.0019980 and CF ratio
+        sqrt(1.002) = 1.0009995. At zero sag both ratios are 1, so the
+        reference fixture cannot tell the two coefficients apart."""
+        from dataclasses import replace
+        base = SpanNaturalFrequency(ref_input)
+        sag = SpanNaturalFrequency(replace(ref_input, sag_m=0.1 * ref_input.od_m))
+        assert math.sqrt(1.004) == pytest.approx(1.0019980, abs=5e-8)
+        assert math.sqrt(1.002) == pytest.approx(1.0009995, abs=5e-8)
+        assert sag.fn_IL() / base.fn_IL() == pytest.approx(math.sqrt(1.004), rel=1e-12)
+        assert sag.fn_CF() / base.fn_CF() == pytest.approx(math.sqrt(1.002), rel=1e-12)
+
     def test_tensile_axial_force_increases_fn(self, ref_input):
         """Positive Se (tension) increases natural frequency per F105 Eq 6.8-1."""
         from dataclasses import replace
