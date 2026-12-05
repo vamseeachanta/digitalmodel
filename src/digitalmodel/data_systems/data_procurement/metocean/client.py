@@ -129,8 +129,8 @@ class MetoceanClient:
             self.clients['Open-Meteo'] = OpenMeteoClient()
             logger.info("Initialized Open-Meteo client")
 
-        # GEBCO
-        if 'GenericRAO' not in apis or apis.get('GEBCO', {}).get('enabled', True):
+        # GEBCO: on by default (get_bathymetry needs it); `GEBCO: {enabled: false}` turns it off
+        if apis.get('GEBCO', {}).get('enabled', True):
             self.clients['GEBCO'] = GEBCOClient()
             logger.info("Initialized GEBCO client")
 
