@@ -273,8 +273,8 @@ def build_document(cfg: dict[str, Any] | None = None):
          '[2] DNV-RP-B401, Cathodic protection design, May 2021. '
          'https://www.dnv.com/energy/standards-guidelines/dnv-rp-b401-cathodic-protection-design/.\n\n'
          f'## {reference_number}.2 Source locators\n\n'
-         '[1], p. 242, Tables 1–2 and Section 2: areas, effective densities, connected allowance, '
-         'anode size, installed count, resistivity, driving voltage and printed checkpoints. '
+         '[1], p. 242, Table 1: areas. Table 2: effective densities and connected allowance. '
+         'Section 2: anode size, installed count, resistivity, driving voltage and printed checkpoints. '
          'Pages 243–244, Section 3: monitoring. Page 244, Section 5: proposed remedy. '
          '[2], Anode mass; Anode resistance; Anode current output: calculation methods. '
          'The potential criterion is a stated assumption, not attributed to either publication.'),
