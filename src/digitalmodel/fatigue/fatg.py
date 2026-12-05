@@ -59,6 +59,7 @@ Validated against a line-by-line transliteration of the legacy Fortran
 from __future__ import annotations
 
 import math
+import sys
 import warnings
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
@@ -283,7 +284,9 @@ def fatg_annual_damage(
     direction_factors = FATG_DIRECTION_FACTOR_PRESETS[preset]
     if not sea_states:
         raise ValueError("sea_states must be non-empty")
-    validate_occurrences([state.occurrence for state in sea_states])
+    occurrence_total = validate_occurrences(
+        [state.occurrence for state in sea_states], warn_partial=False
+    )
 
     results: list[FatgSeaStateResult] = []
     total = 0.0
@@ -313,6 +316,8 @@ def fatg_annual_damage(
 
     if total <= 0.0:
         raise ValueError("accumulated zero damage; check the RAO and scatter inputs")
+    if is_partial_year(occurrence_total):
+        warn_partial_year(occurrence_total, "occurrence", stacklevel=2)
     return FatgResult(
         annual_damage=total,
         fatigue_life_years=1.0 / total,
@@ -345,9 +350,48 @@ def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> 
 
 
 OCCURRENCE_TOTAL_TOLERANCE = 1e-3
-PARTIAL_YEAR_WARNING = 0.999
 """Allowed excess of the occurrence total over one year, matching the
 structural scatter path's probability-sum tolerance (#4420)."""
+
+PARTIAL_YEAR_WARNING = 0.999
+"""Occurrence totals below this (less a binary-rounding epsilon) cover a
+partial year and raise ``PartialYearWarning``."""
+
+
+class PartialYearWarning(UserWarning):
+    """The scatter table covers less than a full year of exposure."""
+
+
+def is_partial_year(total: float) -> bool:
+    """True when an occurrence total is below ``PARTIAL_YEAR_WARNING``.
+
+    A decimal table that sums to exactly 0.999 is not partial, despite
+    binary rounding (0.3 + 0.699 = 0.9989999999999999).
+    """
+    return total < PARTIAL_YEAR_WARNING - _TOTAL_EPSILON
+
+
+def warn_partial_year(total: float, label: str, stacklevel: int = 1) -> None:
+    """Issue ``PartialYearWarning``; ``stacklevel`` as in ``warnings.warn``.
+
+    ``stacklevel=1`` points at the line calling this function, ``2`` at the
+    caller of that function.
+
+    Uses ``warnings.warn_explicit`` with a fresh registry, so the default
+    filter shows the warning on every run rather than once per process.
+    Filters such as ``ignore`` and ``error`` still apply.
+    """
+    frame = sys._getframe(stacklevel)
+    warnings.warn_explicit(
+        f"{label} total {total!r} is below {PARTIAL_YEAR_WARNING}; the damage "
+        "covers a partial year, not a full annual exposure",
+        PartialYearWarning,
+        frame.f_code.co_filename,
+        frame.f_lineno,
+        module=frame.f_globals.get("__name__", "<unknown>"),
+        registry=None,
+        module_globals=frame.f_globals,
+    )
 
 
 def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
@@ -362,17 +406,18 @@ def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
 
 def validate_occurrences(
     occurrences: Sequence[float], label: str = "occurrence", warn_partial: bool = True
-) -> None:
+) -> float:
     """Exposure rules for a scatter table (#4349, same as #4420).
 
     Each fraction is an int or float, finite and in [0, 1]. The total is
     positive and at most one year plus ``OCCURRENCE_TOTAL_TOLERANCE``. The
     tolerance is one-sided: it admits rounded tables slightly above one, and
     any total below one is accepted as a partial year. Fractions are not
-    normalised. A total below ``PARTIAL_YEAR_WARNING`` raises a
-    ``UserWarning`` because the result then covers less than a full year.
-    A tiny epsilon keeps a decimal table that sums to exactly 1.001 inside
-    the tolerance despite binary rounding.
+    normalised. With ``warn_partial``, a total below ``PARTIAL_YEAR_WARNING``
+    raises ``PartialYearWarning`` at the caller, because the result then
+    covers less than a full year. A tiny epsilon keeps decimal tables that
+    sum to exactly 1.001 or 0.999 on the intended side despite binary
+    rounding. Returns the total.
     """
     for index, occurrence in enumerate(occurrences):
         _check_occurrence(occurrence, f"sea_states[{index}].{label}")
@@ -384,13 +429,9 @@ def validate_occurrences(
             f"{label} total {total!r} exceeds one year "
             f"(tolerance {OCCURRENCE_TOTAL_TOLERANCE})"
         )
-    if warn_partial and total < PARTIAL_YEAR_WARNING:
-        warnings.warn(
-            f"{label} total {total!r} is below {PARTIAL_YEAR_WARNING}; the damage "
-            "covers a partial year, not a full annual exposure",
-            UserWarning,
-            stacklevel=2,
-        )
+    if warn_partial and is_partial_year(total):
+        warn_partial_year(total, label, stacklevel=2)
+    return total
 
 
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:

@@ -38,15 +38,19 @@ from __future__ import annotations
 
 import csv
 import math
+import warnings
 from pathlib import Path
 from typing import Any
 
 from digitalmodel.fatigue.fatg import (
     FATG_SN_CURVES,
     FatgSeaState,
+    PartialYearWarning,
     fatg_annual_damage,
+    is_partial_year,
     validate_occurrences,
     validate_spreading,
+    warn_partial_year,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -61,15 +65,21 @@ def router(cfg: dict) -> dict:
     omega, stress_rao = _rao(settings)
     sea_states = _sea_states(settings)
 
-    result = fatg_annual_damage(
-        omega,
-        stress_rao,
-        sea_states,
-        sn_curve=sn_curve,
-        log10_a=log10_a,
-        slope=slope,
-        member_type=member_type,
-    )
+    with warnings.catch_warnings():
+        # The kernel's partial-year warning is replaced by one with the config label.
+        warnings.simplefilter("ignore", PartialYearWarning)
+        result = fatg_annual_damage(
+            omega,
+            stress_rao,
+            sea_states,
+            sn_curve=sn_curve,
+            log10_a=log10_a,
+            slope=slope,
+            member_type=member_type,
+        )
+    occurrence_total = math.fsum(state.occurrence for state in sea_states)
+    if is_partial_year(occurrence_total):
+        warn_partial_year(occurrence_total, "fatg_spectral_fatigue occurrence_fraction", stacklevel=2)
 
     fatigue_life_years = result.fatigue_life_years
     required_years = design_life_years * dff
@@ -189,7 +199,7 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
         states.append(
             FatgSeaState(hs=hs, tz=tz, occurrence=occurrence, spreading=spreading)
         )
-    # Labelled errors here; the kernel issues the partial-year warning once.
+    # Labelled errors here; router() issues the partial-year warning once.
     validate_occurrences(occurrences, "occurrence_fraction", warn_partial=False)
     return states
 
