@@ -154,8 +154,9 @@ def test_mixed_zones_coating_row_names_tabulated_and_published_zones():
     coating = rows["Coating"]
     assert coating.startswith("[1], coating breakdown (tabulated zones: Coated steel in seawater); ")
     assert coating.endswith(
-        "included in published density for Bare steel in seawater, 0–30 m, "
-        "Bare steel in seawater, 30 m to mudline, Buried steel"
+        # Zone labels contain commas, so the list separator is "; " (#4456 P3).
+        "included in published density for Bare steel in seawater, 0–30 m; "
+        "Bare steel in seawater, 30 m to mudline; Buried steel"
     )
 
 

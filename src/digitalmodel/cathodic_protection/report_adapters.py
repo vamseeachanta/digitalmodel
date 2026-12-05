@@ -1812,10 +1812,11 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
             rows.append(["Coating", COATING_IN_PUBLISHED_DENSITY])
         elif published_zones:
             # Mixed: the standard applies to the tabulated zones only (#4349).
-            only = f"(tabulated zones: {', '.join(tabulated)})"
+            # Zone labels contain commas, so the lists are joined with "; " (#4456 P3).
+            only = f"(tabulated zones: {'; '.join(tabulated)})"
             rows.append(["Zone densities", f"[{number}], design current density {only}"])
             rows.append(["Coating", f"[{number}], coating breakdown {only}; "
-                         f"{COATING_IN_PUBLISHED_DENSITY} for {', '.join(published_zones)}"])
+                         f"{COATING_IN_PUBLISHED_DENSITY} for {'; '.join(published_zones)}"])
         else:
             rows.append(["Zone densities", f"[{number}], design current density"])
             rows.append(["Coating", f"[{number}], coating breakdown"])
