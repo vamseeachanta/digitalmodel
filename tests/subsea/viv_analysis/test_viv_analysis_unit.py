@@ -442,7 +442,9 @@ class TestVIVFatigueCalculator:
         """Test stress range calculation from VIV amplitude"""
         A_D = 0.5  # Amplitude as ratio of diameter
 
-        stress_range = fatigue_calculator.calculate_stress_range(A_D, basic_riser)
+        stress_range = fatigue_calculator.calculate_stress_range(
+            member=basic_riser, viv_amplitude_ratio=A_D,
+        )
 
         assert stress_range > 0
         # Stress should be in reasonable range (MPa)
