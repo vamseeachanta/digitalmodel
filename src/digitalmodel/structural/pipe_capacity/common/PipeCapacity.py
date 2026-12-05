@@ -1084,20 +1084,24 @@ class VonMises_Pipe:
         xp = sigma
         fp = t
         if x > max(xp):
-            # The required wall is thinner than the thinnest trial: refuse rather
-            # than return the clamped trial wall.
+            # The required wall is thinner than the thinnest trial. Return the floor
+            # as a conservative upper bound and warn; do not raise, so a nearly
+            # unloaded case cannot abort the load-condition loop (#4622 ruling).
             floor = min(fp)
             nominal = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
-            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
-            self.t = nominal
-            raise ValueError(
+            logging.warning(
                 f"Required wall is below the search floor of {floor:.4f} in "
                 f"({floor / nominal:.4f} x the nominal wall); stress at the floor is "
-                f"{max(xp):.0f} psi against a limit of {x:.0f} psi."
+                f"{max(xp):.0f} psi against a limit of {x:.0f} psi. Returning the "
+                f"floor as a conservative upper bound."
             )
-        result = np.interp(x, xp[::-1], fp[::-1])
-        min_wall_thickness_at_limit = float(result)
+            min_wall_thickness_at_limit = float(floor)
+        else:
+            result = np.interp(x, xp[::-1], fp[::-1])
+            min_wall_thickness_at_limit = float(result)
 
+        # Restore the load-case state, including P_i when the argument replaced it.
+        self.P_i = self.loads["InternalPressure"][self.pipe_flag]
         self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
         self.t = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
 
