@@ -561,6 +561,16 @@ def test_cold_pipe_propagation_follows_temperature(temperature, ppr):
     assert pipe.propagationPressure == pytest.approx(ppr, rel=1e-6)
 
 
+def test_hot_propagation_flips_to_fail():
+    # Eq. 5.15 at 150 C (Figure 2 de-rating): RHS = 0.687621 / (1.26 x 1.15)
+    # = 0.474548 ksi < 0.5 ksi; margin (0.474548 - 0.5) / 0.474548 = -0.053633.
+    # With the former 1.14 - T/850 curve the margin was +0.049833 (pass).
+    pipe = hot_cold_pipe(150, external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "Seamless")
+    assert pipe.propagationBucklingCheckMargin == pytest.approx(-0.053633, rel=1e-4)
+    assert pipe.propagationBucklingCheckPass is False
+
+
 def test_propagation_buckling_fallback_without_update():
     # No updateStrengthValues: collapse and eq. 5.16 use fy = SMYS x alpha_U
     # = 62.4 ksi: 35 x 62.4 x 1.00 x (0.5/12)^2.5 = 0.773971 ksi.
@@ -579,9 +589,11 @@ def test_characteristic_strength_fallback_without_update():
 
 
 # Temperature de-rating, DNV-OS-F101 (Oct 2013) Sec. 5 C304 and Figure 2 -----------
-# C-Mn (and 13Cr) yield de-rating read from the Figure 2 chart (public text,
+# C-Mn yield de-rating read from the Figure 2 chart (public text,
 # PDF page 70, Sec. 5 page 70), reading precision +/-2 MPa: 0 MPa up to 50 C,
 # 30 MPa at 100 C, 50 MPa at 150 C, 70 MPa at 200 C, linear between points.
+# The chart groups 13Cr with C-Mn, but the module refuses 13Cr (C304 guidance
+# note 2: testing normally required).
 # 1 ksi = 6.894757 MPa. Guidance note: the yield de-rating is applied to fu.
 
 
