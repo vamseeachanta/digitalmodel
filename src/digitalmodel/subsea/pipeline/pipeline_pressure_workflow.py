@@ -26,6 +26,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     _E_STEEL,
     _NU_STEEL,
+    _validate_sizing_allowances,
     dnv_wall_thickness,
     dnv_pressure_containment_check,
     api_water_pressure,
@@ -279,6 +280,10 @@ class WallThicknessSizingWorkflow:
     def run(self) -> dict[str, Any]:
         """Execute sizing workflow and return results dict.
 
+        Raises:
+            ValueError: If corrosion_allowance_m is not finite and nonnegative,
+                or fab_tol_pct is not finite and in [0, 100).
+
         Returns:
             Dict with keys: ``t_min_m``, ``t_min_dnv_m``, ``t_min_collapse_m``,
             ``governing_mode``, ``material_grade``, ``dnv_pressure_containment``,
@@ -291,8 +296,9 @@ class WallThicknessSizingWorkflow:
         depth = float(cfg["depth_m"])
         grade = str(cfg["material"])
         safety_class = str(cfg.get("safety_class", "normal"))
-        t_corr = float(cfg.get("corrosion_allowance_m", 0.001))
-        fab_tol = float(cfg.get("fab_tol_pct", 12.5))
+        t_corr, fab_tol = _validate_sizing_allowances(
+            cfg.get("corrosion_allowance_m", 0.001), cfg.get("fab_tol_pct", 12.5),
+        )
         hipps_check: dict[str, object] | None = None
         if "hipps_setpoint_MPa" in cfg:
             setpoint = float(cfg["hipps_setpoint_MPa"])
@@ -325,7 +331,7 @@ class WallThicknessSizingWorkflow:
 
         dnv_cont = dnv_pressure_containment_check(
             p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=mat,
-            safety_class=safety_class,
+            safety_class=safety_class, t_corr=t_corr, t_fab_neg=fab_tol,
         )
         api_collapse_result = api_external_collapse_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS
