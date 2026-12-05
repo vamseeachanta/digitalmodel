@@ -591,8 +591,7 @@ class VIVFatigueAnalysisComponents:
             )
         )
         histogram_file = pd.DataFrame(self.shear7_bins, columns=["bins"])
-        natural_frequency = self.get_viv_fundamental_natural_frequency(file_index)
-        natural_time_period = 1 / natural_frequency
+        cycles_per_year = self.get_viv_cycles_per_year(file_index)
         self.histogram_labels = []
         for line_item_index in range(0, len(self.riser_stack_up_properties)):
             if self.riser_stack_up_properties.iloc[line_item_index]["stack_length"] > 0:
@@ -628,15 +627,8 @@ class VIVFatigueAnalysisComponents:
                         file_index, shear7_x_by_L
                     )
                 )
-                transformed_histogram_object = list(
-                    map(
-                        lambda x: (x * (365.25 * 24 * 3600) / natural_time_period),
-                        histogram_object,
-                    )
-                )
-                histogram_file[label] = pd.Series(
-                    transformed_histogram_object, index=histogram_file.index
-                )
+                # Each bin contains half cycles per period.
+                histogram_file[label] = np.asarray(histogram_object) * cycles_per_year
 
         return histogram_file
 
@@ -662,6 +654,41 @@ class VIVFatigueAnalysisComponents:
 
         counts, _ = np.histogram([stress_range, stress_range], bins=edges)
         return counts.tolist()
+
+    def get_viv_cycles_per_year(self, file_index):
+        """Full cycles in a 365.25-day year for a single responding SHEAR7 mode."""
+        io = os.path.splitext(self.cfg["Shear7_sets"][file_index]["io"])[0] + ".out"
+        try:
+            with open(io) as report:
+                lines = [" ".join(line.lower().split()) for line in report]
+            lines.append("")  # A table can end at EOF or at a blank line.
+            cutoff = "the number of modes above cutoff is:"
+            counts = [line for line in lines if line.startswith(cutoff)]
+            if counts != [cutoff + " 1"]:
+                raise ValueError("a run-wide rate requires exactly one mode above cutoff")
+            i = lines.index(counts[0])
+            if lines[i + 1] != "these modes are:" or lines[i + 3] != "":
+                raise ValueError("expected one listed responding mode")
+            mode = int(lines[i + 2])
+
+            # Section 14.2 reports a stress upcrossing rate for each excited mode
+            # at its maximum-damage location. Only a single-mode rate applies run-wide.
+            header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
+            if lines.count(header) != 1:
+                raise ValueError("expected one upcrossing frequency table in Hz")
+            i = lines.index(header)
+            if not re.fullmatch("-+", lines[i + 1]) or lines[i + 3] != "":
+                raise ValueError("expected one upcrossing frequency row")
+            row_mode, _, _, rate = lines[i + 2].split()
+            if mode <= 0 or int(row_mode) != mode:
+                raise ValueError("upcrossing row does not match the responding mode")
+            frequency = float(rate)
+            cycles = frequency * (365.25 * 24 * 3600)
+            if not np.isfinite(cycles) or cycles <= 0:
+                raise ValueError(f"invalid annual cycle count for {frequency} Hz")
+            return cycles
+        except (OSError, IndexError, ValueError) as exc:
+            raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
 
     def get_viv_fundamental_natural_frequency(self, file_index):
         read_data = ReadData()

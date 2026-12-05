@@ -102,17 +102,19 @@ def test_invalid_frequency(analysis, tmp_path, frequency):
     histogram_setup(analysis)
     if frequency is not None:
         (tmp_path / "A.out").write_text(f"5. Fundamental natural frequency is {frequency}(Hz)\n")
-    try:
-        histogram = analysis.get_yearly_histogram_object_from_viv_run(0)
-    except ValueError as exc:
-        assert "frequency" in str(exc) and "A.out" in str(exc)
-    else:
-        pytest.fail(f"unqualified frequency produced {histogram.iloc[:, 1].tolist()} cycles/year")
+    with pytest.raises(ValueError, match=r"frequency.*A\.out"):
+        analysis.get_viv_fundamental_natural_frequency(0)
 
 
 def test_one_hz_histogram(analysis, tmp_path):
     histogram_setup(analysis)
-    (tmp_path / "A.out").write_text("5. Fundamental natural frequency is 1(Hz)\n")
+    (tmp_path / "A.out").write_text(
+        "5. Fundamental natural frequency is 1(Hz)\n"
+        "the number of modes above cutoff is: 1\nThese modes are:\n1\n\n"
+        "Mode No.  Location (x/L)  damage rate  upcrossing frequency (Hz)\n"
+        "----------------------------------------------------------------\n"
+        "1  1.000  0.184E-02  1\n\n"
+    )
     result = analysis.get_yearly_histogram_object_from_viv_run(0)
     # RMS 0.5 gives sinusoidal range sqrt(2), with two half cycles per second.
     label = analysis.histogram_labels[0]
