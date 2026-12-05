@@ -12,12 +12,32 @@ Test Coverage:
 - Spectral parameter derivation (Tz, bandwidth)
 """
 
+import math
+
 import pytest
 import numpy as np
 from typing import Tuple, Optional
 
 # Import production code - DO NOT duplicate implementation in tests!
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
+
+
+def _unscaled_pm_band(n_points: int):
+    """Unscaled S = w**-5 exp(-B w**-4), B = 1.25 wp**4 (Tp = 10 s), on [0.3, 3.0] rad/s.
+
+    Closed-form band moments (independent of the quadrature under test):
+    m0 = [exp(-B/b**4) - exp(-B/a**4)] / (4 B),
+    m2 = sqrt(pi) / (4 sqrt(B)) * [erf(sqrt(B)/a**2) - erf(sqrt(B)/b**2)].
+    """
+    a, b = 0.3, 3.0
+    B = 1.25 * (2 * np.pi / 10.0) ** 4
+    omega = np.linspace(a, b, n_points)
+    S = omega**-5 * np.exp(-B / omega**4)
+    m0 = (math.exp(-B / b**4) - math.exp(-B / a**4)) / (4 * B)
+    m2 = math.sqrt(math.pi) / (4 * math.sqrt(B)) * (
+        math.erf(math.sqrt(B) / a**2) - math.erf(math.sqrt(B) / b**2)
+    )
+    return omega, S, m0, m2
 
 
 class IrregularWaveSynthesizer:
@@ -102,21 +122,21 @@ class TestJONSWAPSpectrum:
         omega, S = ws.jonswap(hs=4.0, tp=10.0, gamma=3.3)
         return omega, S
 
-    def test_spectral_moments_accuracy(self, ws, jonswap_standard):
-        """Validate spectral moment calculations (+/-0.1% accuracy)."""
-        omega, S = jonswap_standard
-        # Calculate zeroth moment
-        m0 = ws.spectral_moment(omega, S, n=0)
+    def test_spectral_moments_accuracy(self, ws):
+        """Validate spectral moment calculations (+/-0.1% accuracy).
 
-        # Theoretical relationship: m0 = Hs^2/16
-        Hs = 4.0
-        m0_theoretical = Hs**2 / 16
-
-        error = abs(m0 - m0_theoretical) / m0_theoretical
-        assert error < 0.02, (
-            f"m0 error {error*100:.3f}% exceeds tolerance. "
-            f"Got {m0:.6f}, expected {m0_theoretical:.6f}"
-        )
+        The spectrum is not rescaled, so the moment is compared with a
+        closed-form band integral rather than with a value forced by the
+        same quadrature.
+        """
+        omega, S, m0_exact, m2_exact = _unscaled_pm_band(200)
+        for n, exact in ((0, m0_exact), (2, m2_exact)):
+            moment = ws.spectral_moment(omega, S, n=n)
+            error = abs(moment - exact) / exact
+            assert error < 1e-3, (
+                f"m{n} error {error*100:.3f}% exceeds 0.1%. "
+                f"Got {moment:.9g}, expected {exact:.9g}"
+            )
 
     def test_hs_from_m0_relationship(self, ws, jonswap_standard):
         """Validate Hs = 4*sqrt(m0) relationship."""
@@ -169,8 +189,16 @@ class TestJONSWAPSpectrum:
         )
 
     def test_spectral_shape_parameters(self, ws, jonswap_standard):
-        """Validate spectral width parameters sigma = 0.07/0.09."""
+        """Validate spectral width parameters sigma = 0.07/0.09.
+
+        Dividing by the gamma = 1 spectrum on the same grid cancels the
+        Pierson-Moskowitz shape. ln(S_3.3/S_1) at a flank node minus its value
+        at 3*omega_p (enhancement exponent below 1e-100) is then
+        exp(-(w - wp)**2 / (2 sigma**2 wp**2)) * ln(3.3), whatever the
+        normalization constants are.
+        """
         omega, S = jonswap_standard
+        _, S_gamma_1 = ws.jonswap(hs=4.0, tp=10.0, gamma=1.0)
 
         # Peak frequency
         omega_p = 2 * np.pi / 10.0
@@ -180,6 +208,22 @@ class TestJONSWAPSpectrum:
         assert abs(omega[peak_idx] - omega_p) / omega_p < 0.05, (
             "Peak frequency does not match omega_p"
         )
+
+        def node(target):
+            return int(np.argmin(np.abs(omega - target)))
+
+        far = node(3 * omega_p)
+        far_log_ratio = np.log(S[far] / S_gamma_1[far])
+        for side, sigma in ((-1, 0.07), (1, 0.09)):
+            i = node(omega_p * (1 + side * sigma))
+            assert (omega[i] > omega_p) == (side > 0)
+            measured = np.log(S[i] / S_gamma_1[i]) - far_log_ratio
+            expected = np.exp(
+                -(omega[i] - omega_p) ** 2 / (2 * sigma**2 * omega_p**2)
+            ) * np.log(3.3)
+            assert measured == pytest.approx(expected, rel=1e-9), (
+                f"flank ordinate at {omega[i]:.6f} rad/s does not follow sigma = {sigma}"
+            )
 
     def test_frequency_range_coverage(self, ws):
         """Validate spectrum covers appropriate frequency range."""
@@ -247,18 +291,22 @@ class TestSpectralMoments:
         return WaveSpectra()
 
     def test_moment_integration_accuracy(self, ws):
-        """Validate numerical integration accuracy for moments."""
-        # Calculate moments with different frequency resolutions
-        omega_coarse, S_coarse = ws.jonswap(hs=4.0, tp=10.0, gamma=3.3, n_points=100)
-        omega_fine, S_fine = ws.jonswap(hs=4.0, tp=10.0, gamma=3.3, n_points=10000)
+        """Validate numerical integration accuracy for moments.
 
-        m0_coarse = ws.spectral_moment(omega_coarse, S_coarse, n=0)
-        m0_fine = ws.spectral_moment(omega_fine, S_fine, n=0)
+        Both resolutions integrate the same unscaled spectrum and are compared
+        with its closed-form band moment, so a common quadrature bias does not
+        cancel.
+        """
+        omega_coarse, S_coarse, m0_exact, _ = _unscaled_pm_band(100)
+        omega_fine, S_fine, _, _ = _unscaled_pm_band(10000)
+
+        error_coarse = abs(ws.spectral_moment(omega_coarse, S_coarse, n=0) - m0_exact) / m0_exact
+        error_fine = abs(ws.spectral_moment(omega_fine, S_fine, n=0) - m0_exact) / m0_exact
 
         # Should converge with finer resolution
-        error = abs(m0_fine - m0_coarse) / m0_fine
-        assert error < 0.01, (
-            f"Moment integration error {error*100:.2f}% with resolution change"
+        assert error_coarse < 1e-3, f"coarse m0 error {error_coarse*100:.4f}%"
+        assert error_fine < error_coarse, (
+            f"m0 error did not decrease with resolution: {error_coarse:.3e} to {error_fine:.3e}"
         )
 
     def test_higher_moments(self, ws):
