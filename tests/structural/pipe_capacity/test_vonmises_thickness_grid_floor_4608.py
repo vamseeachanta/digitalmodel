@@ -18,6 +18,7 @@ exact root within the grid's interpolation error.
 """
 
 import importlib
+import logging
 import math
 import sys
 import types
@@ -148,8 +149,28 @@ def test_in_grid_result_is_unchanged(legacy_chain, module_name):
 
 
 @pytest.mark.parametrize("module_name", MODULES)
-def test_required_wall_below_the_new_floor_is_refused(legacy_chain, module_name):
+def test_required_wall_below_the_new_floor_returns_the_floor_with_a_warning(
+        legacy_chain, module_name, caplog):
+    # Desk ruling on #4622: below the floor the search returns the floor as a
+    # conservative upper bound and logs a warning; it does not raise, so a nearly
+    # unloaded case cannot abort evaluate_load_conditions.
     vm = _pipe(module_name, 100.0)
-    with pytest.raises(ValueError, match=r"below the search floor of 0\.0781"):
-        vm.get_burst_minimum_thickness()
-    assert vm.t == T0  # the wall is restored before the error
+    with caplog.at_level(logging.WARNING):
+        result = vm.get_burst_minimum_thickness()
+    floor = T0 / 16
+    assert result == pytest.approx(floor, rel=1e-12)
+    assert result >= _hand_root(100.0)  # thicker than required: conservative
+    assert "below the search floor of 0.0781 in" in caplog.text
+    assert vm.t == T0  # the wall is restored
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+@pytest.mark.parametrize("p_arg", [3000.0, 100.0], ids=["in-grid", "below-floor"])
+def test_internal_pressure_argument_is_restored(legacy_chain, module_name, p_arg):
+    # The internal_pressure argument overwrote P_i, and the exit paths restored
+    # P_o instead, so the load case's P_i leaked into later calls.
+    vm = _pipe(module_name, 2500.0)
+    vm.get_burst_minimum_thickness(internal_pressure=p_arg)
+    assert vm.P_i == 2500.0
+    assert vm.get_burst_minimum_thickness() == pytest.approx(
+        _grid_value(2500.0, k_min=1), rel=1e-12)

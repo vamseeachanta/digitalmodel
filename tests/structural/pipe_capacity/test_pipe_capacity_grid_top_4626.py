@@ -134,6 +134,15 @@ def test_vm_required_wall_above_grid_top_is_refused(legacy_chain, module_name):
 
 
 @pytest.mark.parametrize("module_name", MODULES)
+def test_vm_ceiling_refusal_restores_an_internal_pressure_argument(legacy_chain, module_name):
+    vm = _vm_pipe(module_name, 5000.0)
+    with pytest.raises(ValueError, match="above the search ceiling"):
+        vm.get_burst_minimum_thickness(internal_pressure=6000.0)
+    assert vm.P_i == 5000.0  # the load case's P_i, not the argument
+    assert vm.t == VM_T0
+
+
+@pytest.mark.parametrize("module_name", MODULES)
 def test_vm_in_grid_result_is_unchanged(legacy_chain, module_name):
     result = _vm_pipe(module_name, 5000.0).get_burst_minimum_thickness()
     assert result < VM_TOP
