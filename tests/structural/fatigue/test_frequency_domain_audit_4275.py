@@ -77,6 +77,33 @@ def test_dirlik_fatigue_limit_tail(rectangle):
     assert result.damage_rate == pytest.approx(expected, rel=1e-7)
 
 
+def test_dirlik_roundoff_weight_above_fatigue_limit():
+    hz = np.array([0, 1, 2]) / (2 * math.pi)
+    psd = 2 * math.pi * np.array([48, 1, 0])
+    # A negative damage rate can also warn during equivalent-range inversion.
+    with np.errstate(invalid="ignore"):
+        result = DirlikMethod().calculate_damage_rate(hz, psd, power_law(fatigue_limit=20))
+    assert result.damage_rate > 0
+    # The surviving Rayleigh tail gives 8**1.5 * Gamma(5/2, 50) / (2*pi).
+    assert result.damage_rate == pytest.approx(2.530162967249509e-19, rel=1e-10, abs=0)
+    assert math.isfinite(result.fatigue_life)
+    assert result.parameters["D3"] == 0
+    assert result.parameters["D2"] == 1
+
+
+def test_dirlik_preserves_signed_weight_outside_roundoff():
+    # This two-sided numerical fixture gives m0=4, m1=0, m2=m4=1.
+    hz = np.array([-1, 0, 1]) / (2 * math.pi)
+    psd = 2 * math.pi * np.array([1, 3, 1])
+    curve = PowerLawSNCurve("synthetic", A=1, m=1, cutoff_cycles=math.inf)
+    result = DirlikMethod().calculate_damage_rate(hz, psd, curve)
+    # The existing signed-weight behavior skips negative D1 and integrates D3.
+    assert result.parameters["D1"] == pytest.approx(-0.4)
+    assert result.parameters["D3"] == pytest.approx(-289 / 1800)
+    assert sum(result.parameters[k] for k in ("D1", "D2", "D3")) == pytest.approx(1)
+    assert result.damage_rate == pytest.approx(0.27128075067297414, rel=1e-12)
+
+
 def test_narrow_band_rayleigh_damage(rectangle):
     result = NarrowBandMethod().calculate_damage_rate(*rectangle, power_law())
     assert result.damage_rate == pytest.approx(6 * math.sqrt(2 / math.pi), rel=1e-7)
@@ -297,3 +324,16 @@ def test_bilinear_rejects_fatigue_limit_above_transition_stress():
     with pytest.raises(ValueError, match="fatigue_limit.*transition_stress"):
         BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5,
                         transition_cycles=1, fatigue_limit=33)
+
+
+def test_bilinear_nominal_knee_accepts_fatigue_limit():
+    curve = BilinearSNCurve("synthetic", A1=1e12, m1=3, A2=1e16, m2=5,
+                            transition_cycles=1e6, fatigue_limit=100)
+    assert math.isinf(curve.get_allowable_cycles(100))
+    assert curve.get_allowable_cycles(125) == pytest.approx(512000, rel=1e-12)
+
+
+def test_bilinear_nominal_knee_rejects_higher_fatigue_limit():
+    with pytest.raises(ValueError, match="fatigue_limit.*transition_stress"):
+        BilinearSNCurve("synthetic", A1=1e12, m1=3, A2=1e16, m2=5,
+                        transition_cycles=1e6, fatigue_limit=101)

@@ -305,6 +305,14 @@ class NarrowBandMethod(FrequencyDomainBase):
         )
 
 
+def _normalize_dirlik_weights(d1, d2, d3):
+    """Remove roundoff-sized components and restore unit mixture mass."""
+    weights = np.array([d1, d2, d3], dtype=float)
+    tolerance = 8 * np.finfo(float).eps * max(1.0, abs(d1), abs(d2), abs(d3))
+    weights[np.abs(weights) <= tolerance] = 0.0
+    return weights / weights.sum()
+
+
 class DirlikMethod(FrequencyDomainBase):
     """
     Dirlik method for frequency domain fatigue analysis
@@ -336,6 +344,7 @@ class DirlikMethod(FrequencyDomainBase):
             R1 = (alpha2 * (1 - moments.q) - D1 ** 2) / denominator
             D2 = denominator / (1 - R1)
             D3 = 1 - D1 - D2
+            D1, D2, D3 = _normalize_dirlik_weights(D1, D2, D3)
             # Substituting D3 and D2*(1-R1) in Eq. (8) cancels D1.
             Q = 1.25 * D1
 
@@ -345,7 +354,8 @@ class DirlikMethod(FrequencyDomainBase):
                 mean_damage += D1 * _range_damage(sn_curve, scale * Q, exponential=True)
             if D2 != 0 and R1 != 0:
                 mean_damage += D2 * _range_damage(sn_curve, scale * abs(R1))
-            mean_damage += D3 * _range_damage(sn_curve, scale)
+            if D3 != 0:
+                mean_damage += D3 * _range_damage(sn_curve, scale)
         damage_rate = peak_rate * mean_damage
         if _capped_single_slope(sn_curve):
             # A normalized mixture cannot fall below this curve's damage floor,
