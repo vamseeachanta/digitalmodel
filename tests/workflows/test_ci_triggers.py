@@ -808,13 +808,13 @@ def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: 
     assert load_workflow(filename)["jobs"][job_id]["runs-on"] == PR_HOSTED_RUNS_ON
 
 
-def test_domain_shards_run_self_hosted_except_capabilities() -> None:
-    """Shards use our runners; forks and capabilities (root Chromium install) keep matrix.runner."""
+def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
+    """Shards use our runners; forks, capabilities (root Chromium install) and workflows (hosted execution) keep matrix.runner."""
     job = load_workflow("quality-gates-by-domain.yml")["jobs"]["domain-tests"]
     assert job["runs-on"] == (
         "${{ ((github.event_name != 'pull_request' || "
         "(github.event.pull_request.head.repo.full_name == github.repository && "
-        "vars.DM_PR_RUNNER != 'hosted')) && matrix.domain != 'capabilities') && "
+        "vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('[\"capabilities\",\"workflows\"]'), matrix.domain)) && "
         "fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && "
         "'[\"self-hosted\",\"Linux\",\"X64\"]' || '[\"self-hosted\",\"Linux\"]') || matrix.runner }}"
     )
