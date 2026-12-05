@@ -30,6 +30,7 @@ from .sloshing_coupling_models import (
     FillDampingResult,
     NormalizedRollCoefficients,
     TuningReport,
+    validated_provenance_flags,
 )
 
 if TYPE_CHECKING:  # pragma: no cover - typing only
@@ -88,6 +89,7 @@ def _validated_roll_coefficients(
         raise ValueError("declared units must be N.m/rad and N.m/(rad/s)")
     if not isinstance(tank.condition, str) or not tank.condition.strip():
         raise ValueError("coefficient condition provenance must be declared")
+    validated_provenance_flags(tank)
 
     stiffness = _finite_real(tank.stiffness, "tank stiffness")
     tank_damping = _finite_real(tank.damping, "tank damping")

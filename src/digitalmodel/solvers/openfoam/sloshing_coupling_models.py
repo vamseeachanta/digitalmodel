@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
 @dataclass
@@ -254,6 +254,11 @@ class NormalizedRollCoefficients:
     derive the coefficients. ``amplitude_support_rad`` must be justified by the
     caller; a single calibrated amplitude can be represented by equal bounds.
     ``condition`` identifies the tank configuration, fill and coefficient source.
+    ``interpolated`` and ``extrapolated`` are optional caller attestations of
+    how an external producer obtained the coefficients (#1578): True, False or
+    None, where None means not supplied (unknown), never False. They are not
+    inferred from the support bounds and cannot be verified here. A record
+    declared extrapolated is refused, because extrapolation is unsupported.
     This contract is validated when passed to ``coupled_roll_response``.
     """
 
@@ -267,6 +272,18 @@ class NormalizedRollCoefficients:
     normalization: str
     stiffness_unit: str
     damping_unit: str
+    interpolated: Optional[bool] = None
+    extrapolated: Optional[bool] = None
+
+
+def validated_provenance_flags(coefficients: NormalizedRollCoefficients) -> None:
+    """Reject non-boolean flags and any record declared extrapolated (#1578)."""
+    for name in ("interpolated", "extrapolated"):
+        value = getattr(coefficients, name)
+        if value is not None and not isinstance(value, bool):
+            raise ValueError(f"{name} must be a boolean or None (unknown)")
+    if coefficients.extrapolated is True:
+        raise ValueError("coefficients declared extrapolated; extrapolation is unsupported")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -294,3 +311,25 @@ class CoupledRollResponse:
     coefficients: NormalizedRollCoefficients
     support_status: str = "within_declared_support"
     amplitude_basis: str = "computed_with_fixed_coefficients"
+
+    @property
+    def coefficient_interpolated(self) -> Optional[bool]:
+        """Caller attestation retained from the coefficients; None is unknown."""
+        return self.coefficients.interpolated
+
+    @property
+    def coefficient_extrapolated(self) -> Optional[bool]:
+        """Caller attestation retained from the coefficients; None is unknown."""
+        return self.coefficients.extrapolated
+
+    @property
+    def coefficient_provenance(self) -> str:
+        """``direct``, ``interpolated`` or ``unknown`` (any flag not supplied).
+
+        The response function itself neither interpolates nor extrapolates;
+        this only reports the producer's declaration.
+        """
+        flags = (self.coefficients.interpolated, self.coefficients.extrapolated)
+        if None in flags:
+            return "unknown"
+        return "interpolated" if flags[0] else "direct"
