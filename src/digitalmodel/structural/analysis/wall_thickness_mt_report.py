@@ -296,7 +296,7 @@ def generate_mt_report(
             T_pos_si = lim["T_pos_kN"] * 1e3
 
             m1_T, m1_M = _trace_envelope_method1(
-                strategy, geometry, material, loads, f_d_cond, T_neg_si, T_pos_si,
+                strategy, geometry, material, loads, f_d_cond, -T_y, T_y,
             )
             m2_T, m2_M = _trace_envelope_method2(
                 D, t, A, smys, smts, f_d_cond, p_net,
@@ -573,14 +573,23 @@ def _trace_envelope_method1(
     F_d_corr = details["f_d_corrected"]
     T_y = details["yield_tension"]
     M_y = details["yield_moment"]
+    if details["pressure_margin"] < 0:
+        return [], []
+
+    T_limit = F_d_corr * T_y
+    T_neg = max(T_neg, -T_limit)
+    T_pos = min(T_pos, T_limit)
+    if T_neg > T_pos:
+        return [], []
+    if T_limit == 0:
+        return [0.0], [0.0]
 
     T_vals = []
     M_vals = []
     for i in range(n_points + 1):
         frac = i / n_points
         T = T_neg + frac * (T_pos - T_neg)
-        T_ratio = abs(T) / T_y if T_y > 0 else 0.0
-        M_limit = M_y * max(F_d_corr - T_ratio, 0.0)
+        M_limit = M_y * ((T_limit - abs(T)) / T_y)
         T_vals.append(T)
         M_vals.append(max(M_limit, 0.0))
 
@@ -1027,6 +1036,8 @@ def _build_envelope_chart(
             style = cond_styles.get(name, {})
             for method_key in ["method1", "method2"]:
                 T_vals_m, M_vals_m = method_envelopes[name][method_key]
+                if not T_vals_m:
+                    continue
 
                 T_kN_fwd = [v / 1e3 for v in T_vals_m]
                 M_kNm_pos = [v / 1e3 for v in M_vals_m]
@@ -1038,7 +1049,7 @@ def _build_envelope_chart(
 
                 fig.add_trace(go.Scatter(
                     x=poly_T, y=poly_M,
-                    mode="lines",
+                    mode="markers" if len(T_vals_m) == 1 else "lines",
                     name=f"{name} — {method_labels[method_key]}",
                     line=dict(
                         color=method_colors[method_key],

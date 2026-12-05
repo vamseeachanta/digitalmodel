@@ -11,6 +11,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     DesignLoads,
     PipeGeometry,
     PipeMaterial,
+    WallThicknessAnalyzer,
 )
 from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 from digitalmodel.structural.analysis.wall_thickness_codes.api_std_2rd import (
@@ -19,6 +20,7 @@ from digitalmodel.structural.analysis.wall_thickness_codes.api_std_2rd import (
 from digitalmodel.structural.analysis.wall_thickness_mt_report import (
     _trace_envelope_method1,
     _trace_envelope_method2,
+    generate_mt_report,
 )
 
 
@@ -85,10 +87,47 @@ def test_combined_external_pressure_with_tension(strategy, factors):
 
     assert results["collapse"][0] < 1.0
     assert results["combined"][0] == pytest.approx(1.085, abs=0.0005)
-    _, moments = method1_trace(
+    tensions, moments = method1_trace(
         strategy, geometry, material, loads, loads.effective_tension, loads.effective_tension,
     )
-    assert all(moment == 0.0 for moment in moments), moments
+    assert (tensions, moments) == ([], [])
+
+
+@pytest.mark.parametrize("external", [12e6, 20e6])
+def test_report_method1_intercepts(strategy, external, monkeypatch):
+    from plotly.graph_objects import Figure
+
+    geometry = PipeGeometry(outer_diameter=0.5, wall_thickness=0.020)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    method1 = {}
+
+    def capture(figure, **kwargs):
+        for trace in figure.data:
+            if trace.name and "Method 1" in trace.name:
+                method1[trace.name.split(" (")[0]] = trace
+        return ""
+
+    monkeypatch.setattr(Figure, "to_html", capture)
+    generate_mt_report(geometry, material, 0.0, external, DesignCode.API_STD_2RD)
+    for name, factor in [("SLS", 0.8), ("ULS", 0.8), ("ALS", 1.0)]:
+        pressure_only = DesignLoads(external_pressure=external)
+        util, details = strategy._check_combined(geometry, material, pressure_only, f_d=factor)
+        if util > 1.0:
+            assert name not in method1
+            continue
+        trace = method1[name]
+        t_limit = details["yield_tension"] * details["f_d_corrected"] / 1e3
+        m_limit = details["yield_moment"] * details["f_d_corrected"] / 1e3
+        assert (min(trace.x), max(trace.x)) == pytest.approx((-t_limit, t_limit))
+        points = list(zip(trace.x, trace.y, strict=True))
+        assert max(m for t, m in points if t == 0.0) == pytest.approx(m_limit)
+        assert all(m == 0.0 for t, m in points if abs(t) == max(trace.x))
+        for t, m in points:
+            point = DesignLoads(
+                external_pressure=external, effective_tension=t * 1e3, bending_moment=m * 1e3,
+            )
+            util, _ = strategy._check_combined(geometry, material, point, f_d=factor)
+            assert util == pytest.approx(1.0)
 
 
 def method1_trace(strategy, geometry, material, loads, t_min, t_max):
@@ -123,22 +162,28 @@ def test_method1_chart_pressure_limit(strategy, geometry, material, factors, fie
     limit = strategy.COMBINED_DESIGN_FACTOR * results[check][1][capacity]
     for pressure in (math.nextafter(limit, 0.0), limit, math.nextafter(limit, math.inf)):
         loads = DesignLoads(**{field: pressure})
-        _, moments = method1_trace(strategy, geometry, material, loads, 0.0, 0.0)
+        tensions, moments = method1_trace(strategy, geometry, material, loads, 0.0, 0.0)
         if pressure < limit:
             assert moments[0] > 0.0
             loads.bending_moment = moments[0]
             expected = 1.0
-        else:
+        elif pressure == limit:
+            assert set(tensions) == {0.0}
             assert moments[0] == 0.0
-            expected = 0.0 if pressure == limit else math.inf
+            expected = 0.0
+        else:
+            assert (tensions, moments) == ([], [])
+            expected = math.inf
         util, _ = strategy.run_checks(geometry, material, loads, factors)["combined"]
         assert util == pytest.approx(expected, rel=1e-10)
 
 
-@pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "effective_tension"])
-def test_method1_check_nan(strategy, geometry, material, factors, field):
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "effective_tension", "bending_moment"])
+def test_method1_check_nonfinite(geometry, material, factors, field, value):
+    loads = DesignLoads(**{field: value})
     with pytest.raises(ValueError, match=field):
-        strategy.run_checks(geometry, material, DesignLoads(**{field: math.nan}), factors)
+        WallThicknessAnalyzer(geometry, material, loads, factors, DesignCode.API_STD_2RD).perform_analysis()
 
 
 @pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "T_neg", "T_pos"])
@@ -282,7 +327,7 @@ def test_method2_contains_method1(strategy, geometry, material):
     )
     T_vals_m2, M_vals_m2 = _trace_envelope_method2(
         D, t, A, smys, smts, f_d, p_net,
-        -T_y, T_y, M_p, T_y, n_points=200,
+        T_vals_m1[0], T_vals_m1[-1], M_p, T_y, n_points=200,
     )
 
     # Method 2 should be >= Method 1 at every point (cosine >= linear)

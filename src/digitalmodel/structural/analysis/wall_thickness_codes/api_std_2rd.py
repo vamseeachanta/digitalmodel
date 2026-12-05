@@ -185,7 +185,7 @@ class ApiStd2rdStrategy:
         form is dimensionless so it is unit-system independent. Validated by
         the cross-check unit test against that legacy analyzer.
         """
-        for field in ("internal_pressure", "external_pressure", "effective_tension"):
+        for field in ("internal_pressure", "external_pressure", "effective_tension", "bending_moment"):
             if not math.isfinite(getattr(loads, field)):
                 raise ValueError(f"{field} must be finite")
 
@@ -229,6 +229,7 @@ class ApiStd2rdStrategy:
             "p_b": p_b,
             "p_net": p_net,
             "pressure_ratio": pressure_ratio,
+            "pressure_margin": pressure_margin,
             "f_d": f_d,
             "f_d_corrected": f_d_corr,
             "yield_tension": T_y,
