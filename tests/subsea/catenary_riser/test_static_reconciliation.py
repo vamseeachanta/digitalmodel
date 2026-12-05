@@ -154,10 +154,14 @@ def test_slwr_equilibrium_and_recorded_legacy_force_divergence(case):
 
 @pytest.mark.parametrize("case", SLWR_CASES, ids=lambda case: case["id"])
 def test_legacy_lazy_wave_vertical_force_matches_equilibrium(case):
-    """Require the legacy vertical force to satisfy independent equilibrium."""
+    """Check vertical equilibrium and the hang-off angle from both force components."""
     reference = references(case)
     _, legacy = lazy_results(case)
     assert legacy["Summary"]["Fv"] == pytest.approx(reference["vertical"], rel=1e-12)
+    # Table 2 equilibrium angles from atan2(H, V), in degrees from vertical.
+    expected_angle = {"slwr-shallow": 8.0, "slwr-deep": 12.0}[case["id"]]
+    angle = math.degrees(math.atan2(legacy["Summary"]["Fh"], legacy["Summary"]["Fv"]))
+    assert angle == pytest.approx(expected_angle, abs=1e-9)
 
 
 @pytest.mark.parametrize("case", SLWR_CASES, ids=lambda case: case["id"])

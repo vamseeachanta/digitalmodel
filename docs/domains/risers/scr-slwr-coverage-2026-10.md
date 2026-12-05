@@ -2,10 +2,10 @@
 
 ## Summary
 
-At source revision `c9ae7591129b40732846b50661045f99ab249aba`, the OO lazy-wave
-solver satisfies independent depth closure, the input force angle and global
-vertical equilibrium on two generic deep-water cases. Legacy geometry agrees,
-but legacy vertical force exceeds equilibrium by 14.1% and 21.3%. Lazy-wave
+At source revision `0109ad87`, the legacy and OO lazy-wave hang-off forces
+meet the independent vertical equilibrium criterion of `1e-12` relative on
+both generic deep-water cases. Both force pairs recover the input angles of
+8.0 and 12.0 degrees within `1e-9` degree. Lazy-wave
 design-input sizing underestimates suspended length by 5.6% and 18.7% against
 the independent equilibrium solution; it is a sizing screen, not an equivalent
 kernel. SCR design geometry and the general catenary solver agree with the
@@ -19,12 +19,15 @@ hang-off-to-seabed span before calculating geometry.
 | --- | --- | --- |
 | 0 | 2026-10-14 | Static function coverage and four generic analytical cases are recorded to distinguish equilibrium kernels from sizing screens before configuration ranking. |
 | 1 | 2026-10-14 | Legacy driver, unit conversion, model generation and extraction surfaces are inventoried to define the production migration boundary. |
+| 2 | 2026-12-05 | Legacy lazy-wave results were recomputed after PR #4288 removed the horizontal term from the hang-off vertical force. |
 
 Table 1. Revision history of the static coverage analysis.
 
 ## Scope and evidence basis
 
-All production paths below are inspected at the source revision above. Paths in
+The production inventory was inspected at revision 0's source revision,
+`c9ae7591129b40732846b50661045f99ab249aba`. The four analytical cases were
+rerun at `0109ad87` for revision 2. Paths in
 the inventory are relative to `src/digitalmodel/`; test paths are repository
 relative. The new input fixture is
 `tests/fixtures/test_vectors/mooring_risers/scr_slwr_generic_cases.json`.
@@ -101,12 +104,25 @@ calling either equilibrium kernel.
 
 Table 2. Independent equilibrium results; forces are resolved at hang-off.
 
-The OO lazy-wave solution meets the comparison criteria on both cases.
-Legacy length, offset and horizontal force agree, but its vertical force is
+**Revision 0 comparison at `c9ae7591`.** The OO lazy-wave solution met the
+comparison criteria on both cases. Legacy length, offset and horizontal force
+agreed with Table 2. The legacy vertical forces were
 2,106.1 and 3,204.8 kN against independent values of 1,846.6 and 2,643.0 kN.
-The excess is exactly `H`: 259.5 and 561.8 kN. The resulting legacy angles are
-7.0 and 9.9 degrees against the input 8.0 and 12.0 degrees. This is the
-unchanged legacy expression `Fv = Fh + w*S`, not a geometry disagreement.
+The legacy expression `Fv = Fh + w*S` exceeded equilibrium by one horizontal
+force component in each case, 259.5 and 561.8 kN (14.1% and 21.3%).
+The resulting legacy angles were 7.0 and 9.9 degrees against the input
+8.0 and 12.0 degrees.
+
+### Revision 2 results on current code
+
+At `0109ad87`, the legacy vertical forces are 1,846.6 kN for slwr-shallow
+and 2,643.0 kN for slwr-deep. Both meet the `1e-12` relative criterion
+against the unrounded independent forces underlying Table 2 and the signed weight
+sum over all five segments. The legacy force angles are 8.0 and 12.0 degrees
+from vertical, within `1e-9` degree of the prescribed angles. The regression
+`test_legacy_lazy_wave_vertical_force_matches_equilibrium` checks both
+cases. PR #4288 also required a finite negative submerged weight in the
+buoyed section. Both cases meet that input condition.
 
 Sizing-screen total lengths are 3,699.7 and 4,949.6 m against the independent
 3,917.6 and 6,084.4 m. The screen uses empirical upper/lower span multipliers
@@ -131,8 +147,9 @@ they are not independently qualified elastic reference answers.
   in the inextensible limit. `SCRDesignInput.calculate_geometry` is a rounded
   angle-driven screening interface, not an elastic substitute.
 - SLWR: `marine_ops/marine_analysis/catenary/lazy_wave.py::LazyWaveSolver.solve`
-  is the static equilibrium path supported by these checks. Legacy geometry
-  agrees, but legacy force output does not meet equilibrium. The design-input
+  is the static equilibrium path supported by these checks. At `0109ad87`
+  legacy geometry agrees with Table 2 within `1e-9` relative and legacy
+  vertical force meets the `1e-12` relative equilibrium criterion. The design-input
   sizing screen cannot substitute for this path.
 - `engine.py` still routes the catenary basename through
   `subsea/catenary_riser/legacy/catenary.py::Catenary.router` at the inspected
@@ -159,7 +176,7 @@ explicitly. Imported third-party classes and private functions are excluded.
 | `marine_ops/marine_analysis/catenary/simplified.py`: `SimplifiedCatenarySolver.solve_from_angle`, `solve_from_force`, `calculate_forces`, `solve_catenary_dict`, `calculate_forces_dict` | Vertical angle [deg], drop [m], weight [N/m] or top force [N] → arc/offset/radius [m], forces [N] | `tests/marine_ops/marine_engineering/catenary/test_simplified.py` | Static angle/force model; input-field comment contradicts the method's vertical-angle convention |
 | `marine_ops/marine_analysis/catenary/adapter.py`: `catenaryEquation`, `catenaryForces`, `validate_catenary_data` | Legacy dictionaries, spans [m], angles [deg], weight [N/m], force [N] → geometry/force or validation | `tests/marine_ops/marine_engineering/test_catenary_adapter.py` | Static compatibility; lineage parity is not independent validation |
 | Same: `convert_legacy_to_modern` | Legacy dictionary → optional modern input; complete BVP data unavailable | No direct assertion established in the inspected adapter tests | Conversion support; coverage/completeness gap |
-| `subsea/catenary_riser/legacy/catenaryMethods.py`: `catenaryEquation`, `catenaryForces`, `sagHogEquation`, `lazyWaveCatenaryEquation` | Legacy spans [m], angle [deg], weights [N/m] → segments [m], forces [N] | `tests/test_lazy_wave_legacy_comparison.py`, `tests/test_lazy_wave_force_equilibrium.py`, new reconciliation tests | Static legacy; lazy-wave vertical force fails equilibrium |
+| `subsea/catenary_riser/legacy/catenaryMethods.py`: `catenaryEquation`, `catenaryForces`, `sagHogEquation`, `lazyWaveCatenaryEquation` | Legacy spans [m], angle [deg], weights [N/m] → segments [m], forces [N] | `tests/test_lazy_wave_legacy_comparison.py`, `tests/test_lazy_wave_force_equilibrium.py`, reconciliation tests | At `0109ad87`, legacy lazy-wave vertical force meets independent equilibrium within `1e-12` relative on both Table 2 SLWR cases |
 | Same: `lazyWavePlot`, `simple_catenary_plot`, `genericPlot` | Sample geometry [m] → plots | Isolated assertions not established | Presentation, no physical qualification |
 | Same: `buoyancyProperties`, `gethorizontalDistanceHangofftoTDPrange` | Configuration dictionaries → buoyancy properties and offset ranges [m]; complete unit contract not established | Direct coverage not established | Static support; contract gap |
 | `subsea/catenary_riser/simple_catenary.py`: `SimpleCatenaryAnalyzer.analyze_riser` | Uniform weight [N/m], depth/offset [m] or tensions [N] → shape [m], force [N], curvature [1/m], angle [deg] | `tests/subsea/catenary_riser/test_catenary_riser_unit.py` | Static flexible cable; source names DNV-OS-F201/API RP 1111, not an API STD 2RD implementation |
@@ -239,10 +256,12 @@ Table 4. Legacy support surfaces and their qualification boundaries.
 
 ## SLWR gaps
 
-1. Legacy force consumers and production routing remain unreconciled under
-   [#2044](https://github.com/vamseeachanta/digitalmodel/issues/2044) and
-   [#809](https://github.com/vamseeachanta/digitalmodel/issues/809). The merged
-   force fix corrects the OO path and fixture; it does not correct legacy Fv.
+1. At `c9ae7591`, the OO force correction and fixture associated with
+   [#2044](https://github.com/vamseeachanta/digitalmodel/issues/2044) left
+   the legacy force discrepancy in place. PR #4288 corrected the legacy
+   expression. The two kernel comparisons do not establish end-to-end
+   agreement for legacy force consumers or production routing under
+   [#809](https://github.com/vamseeachanta/digitalmodel/issues/809).
 2. Sizing and equilibrium interfaces have different physical contracts.
    Coating treatment in buoyed weight differs from bare-pipe weight. A unified
    input basis requires an explicit definition of displaced volume and retained
@@ -258,7 +277,8 @@ Table 4. Legacy support surfaces and their qualification boundaries.
 
 ## Validation and way forward
 
-At the inspected source revision, the required baseline suite completed with
+**Historical test record (revision 0).** At the inspected source revision,
+the required baseline suite completed with
 237 passed, zero failed and one existing expected failure. The reporting
 environment check completed with 16 passed and no regenerated golden files.
 The initial reconciliation suite completed with 11 passed. Its initial collection
@@ -281,6 +301,12 @@ The required suite is `tests/test_lazy_wave_kernel_defects.py`,
 `tests/orcaflex/test_riser_config.py` and `tests/orcaflex/test_viv_screening.py`.
 Publication evidence records the exact tested commits and commands in the draft
 pull request. Review and merge remain separate actions at the published head.
+
+For revision 2, the same suite selection at `0109ad87` completed with 855
+passes and one expected failure against the general solver's full-strain
+elastic catenary reference.
+Both legacy vertical-force regressions passed. The riser summary and
+specialized CLI suites contributed 45 additional passes.
 
 The next implementation will preserve the OO SLWR equilibrium path, reconcile
 consumer contracts before changing production routing, and qualify elastic SCR
