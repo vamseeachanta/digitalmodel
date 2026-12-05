@@ -109,6 +109,12 @@ def test_report_method1_intercepts(strategy, external, monkeypatch):
 
     monkeypatch.setattr(Figure, "to_html", capture)
     generate_mt_report(geometry, material, 0.0, external, DesignCode.API_STD_2RD)
+    if external == 12e6:
+        # Independent hand check, in kN and kN*m at the chart's precision.
+        for name in ("SLS", "ULS"):
+            trace = method1[name]
+            assert (min(trace.x), max(trace.x)) == pytest.approx((-8132.0, 8132.0), abs=0.5)
+            assert max(trace.y) == pytest.approx(975.8, abs=0.05)
     for name, factor in [("SLS", 0.8), ("ULS", 0.8), ("ALS", 1.0)]:
         pressure_only = DesignLoads(external_pressure=external)
         util, details = strategy._check_combined(geometry, material, pressure_only, f_d=factor)

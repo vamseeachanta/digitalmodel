@@ -112,6 +112,22 @@ def builder_and_input():
     return builder, ROOT / "scripts/reporting/riser_pipe_comparison.yml"
 
 
+@pytest.mark.parametrize("code", ["API RP 1111", "API RP 2RD", "API STD 2RD"])
+def test_criteria_digest_binds_current_module(code):
+    """Detect strategy edits without a corresponding criteria digest refresh."""
+    criteria = json.loads((ROOT / "scripts/reporting/riser_pipe_comparison.criteria.json").read_text())
+    reference = criteria["codes"][code]
+    actual = hashlib.sha256((ROOT / reference["module"]).read_bytes()).hexdigest()
+    assert reference["module_sha256"] == actual, code
+
+
+def test_revision_digest_binds_current_criteria():
+    """Detect criteria edits without a corresponding revision digest refresh."""
+    criteria = ROOT / "scripts/reporting/riser_pipe_comparison.criteria.json"
+    record = json.loads((ROOT / "scripts/reporting/riser_pipe_comparison.revisions.json").read_text())
+    assert record["criteria_sha256"] == hashlib.sha256(criteria.read_bytes()).hexdigest()
+
+
 def test_repeat_builds_and_every_manifest_digest(tmp_path):
     builder, source = builder_and_input()
     one, two = tmp_path / "one", tmp_path / "two"
