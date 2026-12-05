@@ -499,7 +499,7 @@ class SaveData():
         writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
 
         for dfIndex in range(0, len(dfArray)):
-            dfArray[dfIndex].to_excel(writer, data['SheetNames'][dfIndex])
+            dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
             """
             References:
             https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl
@@ -517,7 +517,7 @@ class SaveData():
             #     columns = len(dfArray[dfIndex].columns)+1
             #     ws.cell(row=rows, column=columns).border = thin_border
 
-        writer.save()
+        writer.close()  # pandas 2 removed ExcelWriter.save()
 
     def df_to_sheet_in_existing_workbook(self, data):
         # Adds a dataframe to an existing Excel
