@@ -93,6 +93,18 @@ class TestCalculateAnodeSpacing:
         )
         assert spacing_m <= 3000.0
 
+    def test_capped_spacing_is_pitch_of_reported_count(self):
+        """100 km at a 3000 m cap needs 34 anodes at 100000/34 m, not 3000 m."""
+        spacing_m, n_anodes = calculate_anode_spacing(
+            pipeline_length_m=100000.0,
+            total_current_demand_A=1.0,
+            anode_output_A=1.0,
+            max_spacing_m=3000.0,
+        )
+        assert n_anodes == 34  # ceil(100000 / 3000)
+        assert spacing_m == pytest.approx(2941.176470588, rel=1e-12)
+        assert spacing_m * n_anodes == pytest.approx(100000.0, rel=1e-12)
+
 
 # ────────────────────────────────────────────────
 # Test soil_resistivity_correction

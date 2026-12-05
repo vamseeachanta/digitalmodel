@@ -385,8 +385,8 @@ def calculate_anode_spacing(
 
     # Cap spacing
     if spacing > max_spacing_m:
-        spacing = max_spacing_m
-        n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
+        n_anodes = max(1, math.ceil(pipeline_length_m / max_spacing_m))
+        spacing = min(pipeline_length_m / n_anodes, max_spacing_m)
 
     return (spacing, n_anodes)
 
