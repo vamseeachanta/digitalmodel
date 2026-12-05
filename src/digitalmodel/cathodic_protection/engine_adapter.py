@@ -115,6 +115,7 @@ from digitalmodel.cathodic_protection.dnv_rp_f103 import (
     BraceletDesignResult,
     design_bracelet_cp,
 )
+from digitalmodel.cathodic_protection.f103_tables import anode_capacity as _f103_anode_capacity
 from digitalmodel.cathodic_protection.f103_tables import (
     Exposure,
     FieldJointCoating,
@@ -946,9 +947,11 @@ def _f103_input(
     exposure = _lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition")
     if "anode_surface_temperature_c" in kwargs:
         temperature_source = "input"
-    elif exposure is Exposure.BURIED and edition == "2019":
+    elif exposure is Exposure.BURIED:
         # F103 2019 [6.4.4]: the fluid temperature is a conservative estimate of
-        # a buried anode's surface temperature. 2010 has ambient values only.
+        # a buried anode's surface temperature. For 2010 (ambient values only)
+        # the table check then rejects fluid above 30 C instead of silently
+        # sizing at ambient.
         kwargs["anode_surface_temperature_c"] = _f103_number(
             _require(pipeline, "internal_fluid_temperature_C", "pipeline"),
             "inputs.pipeline.internal_fluid_temperature_C",
@@ -1098,6 +1101,21 @@ def _run_f103(
     margin = _f103_number(design.get("design_margin", 1.0), margin_path)
     if margin < 1.0:
         raise ValueError(f"{margin_path} must be at least 1.0, got {margin}")
+    if names["anode_surface_temperature_source"] == "fluid_temperature_default":
+        try:
+            _f103_anode_capacity(
+                inp.anode_material,
+                inp.resolved_anode_environment,
+                edition,
+                anode_surface_temperature_c=inp.anode_surface_temperature_c,
+            )
+        except ValueError as exc:
+            raise ValueError(
+                "inputs.pipeline.internal_fluid_temperature_C "
+                f"({inp.anode_surface_temperature_c:g} °C) is used as the buried anode "
+                "surface temperature (F103 2019 [6.4.4]) because no "
+                "inputs.anode.anode_surface_temperature_C is given: " + str(exc)
+            ) from exc
     res = design_bracelet_cp(inp, edition=edition)
     # The project margin applies to the mean charge used for mass sizing.
     design_current = res.mean_current_demand_A * margin
