@@ -24,3 +24,43 @@ def rainflow_bin_edges(rain_flow):
     if not all(isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v) for v in span) or end <= start:
         raise ValueError(f"rain_flow range must be finite with end > start, got {span!r}")
     return np.linspace(start, end, int(count) + 1)
+
+
+def rainflow_settings(cfg):
+    """Return the one ``rain_flow`` block a configuration declares.
+
+    Per-run histograms read ``default.Analysis.rain_flow`` and cumulative
+    histograms read ``default.rain_flow``. Either location is accepted; when
+    both are present they must be identical, so counts and row labels come
+    from the same bins.
+    """
+    default = cfg["default"]
+    analysis = default.get("Analysis") or {}
+    nested = analysis.get("rain_flow")
+    top = default.get("rain_flow")
+    if nested is None and top is None:
+        raise ValueError("rain_flow settings are missing: declare default.rain_flow")
+    if nested is not None and top is not None and dict(nested) != dict(top):
+        raise ValueError(
+            "rain_flow settings differ between default.Analysis.rain_flow "
+            f"{dict(nested)} and default.rain_flow {dict(top)}; declare one block")
+    return nested if nested is not None else top
+
+
+def rainflow_histogram(half_cycles, rain_flow):
+    """Count rainflow half cycles in the ``rain_flow`` bins.
+
+    ``np.histogram(range=...)`` silently drops values outside the range, which
+    loses the largest half cycles. Any half cycle outside [start, end] raises.
+    """
+    edges = rainflow_bin_edges(rain_flow)
+    values = np.asarray(half_cycles, dtype=float).ravel()
+    if not np.isfinite(values).all():
+        raise ValueError("rain_flow half cycles must be finite")
+    outside = int(((values < edges[0]) | (values > edges[-1])).sum())
+    if outside:
+        raise ValueError(
+            f"{outside} rain_flow half cycle(s) outside range [{edges[0]}, {edges[-1]}]; "
+            f"largest {values.max()}; widen rain_flow range")
+    counts, _ = np.histogram(values, bins=edges)
+    return counts

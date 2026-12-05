@@ -485,11 +485,9 @@ class OrcaFlexAnalysis():
         Theta = cfg_histogram['Theta']
         objectExtra = OrcFxAPI.oeLine(ArcLength=ArcLength, RadialPos=RadialPos, Theta=Theta)
         rain_flow_half_cycles = OrcFXAPIObject.RainflowHalfCycles(VariableName, TimePeriod, objectExtra=objectExtra)
-        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
-        histogram_object = np.histogram(
-            rain_flow_half_cycles, bins=rainflow_bin_edges(self.cfg['default']['Analysis']['rain_flow']))
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_histogram, rainflow_settings
 
-        return histogram_object[0]
+        return rainflow_histogram(rain_flow_half_cycles, rainflow_settings(self.cfg))
 
     def get_time_series_from_orcaflex_run(self, model, cfg_time_series):
         import numpy as np
@@ -664,8 +662,8 @@ class OrcaFlexAnalysis():
     def prepare_histogram_bins_for_output(self):
         import numpy as np
         import pandas as pd
-        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
-        rain_flow_settings = self.cfg['default']['Analysis']['rain_flow']
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges, rainflow_settings
+        rain_flow_settings = rainflow_settings(self.cfg)
         bins = list(rainflow_bin_edges(rain_flow_settings))
         no_of_bins = len(bins) - 1
         self.detailed_histograms_array = []
@@ -780,10 +778,10 @@ class OrcaFlexAnalysis():
         self.probability_array = []
         self.simulation_duration_array = []
         self.file_label_array = []
-        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
+        from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges, rainflow_settings
 
         # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
-        bins = list(rainflow_bin_edges(self.cfg['default']['rain_flow'])[:-1])
+        bins = list(rainflow_bin_edges(rainflow_settings(self.cfg))[:-1])
         cummulative_histogram_df = pd.DataFrame(bins, columns=['bins'])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]

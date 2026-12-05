@@ -22,15 +22,19 @@ import pytest
 
 from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
 from digitalmodel.solvers.orcaflex.orcaflex_analysis_components import OrcaFlexAnalysis
-from digitalmodel.solvers.orcaflex.rainflow_bins import rainflow_bin_edges
+from digitalmodel.solvers.orcaflex.rainflow_bins import (
+    rainflow_bin_edges,
+    rainflow_histogram,
+    rainflow_settings,
+)
 
 YEAR_PER_HOUR = 365.25 * 24  # one 3600 s run scaled to a 365.25-day year
 
 
-def _cumulative(cls, rain_flow, counts):
+def _cumulative(cls, rain_flow, counts, default=None):
     stub = cls.__new__(cls)
     stub.cfg = {
-        "default": {"rain_flow": rain_flow},
+        "default": default if default is not None else {"rain_flow": rain_flow},
         "Analysis": {"input_files": {"no_ext": ["run1"]}},
         "Files": [{"probability": 100, "simulation_duration": 3600}],
     }
@@ -85,3 +89,55 @@ def test_edges_match_numpy_histogram_count_and_range():
 def test_invalid_rain_flow_settings_are_rejected(rain_flow):
     with pytest.raises(ValueError, match="rain_flow"):
         rainflow_bin_edges(rain_flow)
+
+
+# --- ENG-01 watch (#4349): one settings block, no silently dropped half cycles ---
+
+UNIT_BINS = {"bins": 10, "range": [0, 10]}
+
+
+@pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
+def test_cumulative_reads_the_per_run_block(cls):
+    # Per-run counts come from default.Analysis.rain_flow; the cumulative sheet
+    # used to require default.rain_flow and raised KeyError without it.
+    table = _cumulative(cls, None, [1] * 10,
+                        default={"Analysis": {"rain_flow": UNIT_BINS}})
+    assert table["bins"].tolist() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+
+@pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
+def test_differing_rain_flow_blocks_are_rejected(cls):
+    # Counts binned over [0, 10] used to be labelled with the [0, 95] block.
+    default = {"Analysis": {"rain_flow": UNIT_BINS},
+               "rain_flow": {"bins": 10, "range": [0, 95]}}
+    with pytest.raises(ValueError, match="rain_flow settings differ"):
+        _cumulative(cls, None, [1] * 10, default=default)
+
+
+def test_settings_block_resolution():
+    assert rainflow_settings({"default": {"rain_flow": UNIT_BINS}}) == UNIT_BINS
+    assert rainflow_settings({"default": {"Analysis": {"rain_flow": UNIT_BINS}}}) == UNIT_BINS
+    assert rainflow_settings(
+        {"default": {"Analysis": {"rain_flow": UNIT_BINS}, "rain_flow": dict(UNIT_BINS)}}
+    ) == UNIT_BINS
+    with pytest.raises(ValueError, match="rain_flow settings are missing"):
+        rainflow_settings({"default": {"Analysis": {}}})
+
+
+def test_numpy_range_drops_half_cycles_above_the_range():
+    # The behaviour the per-run histogram relied on: 10.5 is not counted at all.
+    counts, _ = np.histogram([10.5], bins=10, range=(0, 10))
+    assert counts.sum() == 0
+
+
+def test_in_range_half_cycles_match_numpy():
+    half_cycles = [0.0, 0.5, 4.2, 9.5, 10.0]  # 10.0 falls in the last, closed bin
+    expected, _ = np.histogram(half_cycles, bins=10, range=(0, 10))
+    np.testing.assert_array_equal(rainflow_histogram(half_cycles, UNIT_BINS), expected)
+    assert rainflow_histogram(half_cycles, UNIT_BINS).tolist() == [2, 0, 0, 0, 1, 0, 0, 0, 0, 2]
+
+
+@pytest.mark.parametrize("half_cycles", [[10.5], [-0.1], [1.0, float("nan")], [float("inf")]])
+def test_half_cycles_outside_the_range_are_rejected(half_cycles):
+    with pytest.raises(ValueError, match="rain_flow half cycle"):
+        rainflow_histogram(half_cycles, UNIT_BINS)
