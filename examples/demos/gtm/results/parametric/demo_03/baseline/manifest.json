@@ -1,6 +1,6 @@
 {
   "demo_id": "demo_03",
-  "git_sha": "79fe59cf15c803a06488fe1ff08f35391e9c8e88",
+  "git_sha": "c6478557bbdba1f6ad06b87fccc25ee1728cd881",
   "input_ref": "examples/demos/gtm/inputs/demo_03_mudmat.yml",
   "n_error": 0,
   "n_go": 174,
@@ -58,5 +58,5 @@
   },
   "run_id": "baseline",
   "total_cases": 180,
-  "utc": "2026-12-05T04:09:24.321995+00:00"
+  "utc": "2026-06-02T05:13:50.918753+00:00"
 }
