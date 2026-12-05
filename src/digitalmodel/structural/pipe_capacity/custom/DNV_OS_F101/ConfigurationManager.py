@@ -2,7 +2,10 @@
 
 import configparser
 
-from custom.DNV_OS_F101.AttributeDict import AttributeDict
+try:
+    from .AttributeDict import AttributeDict
+except ImportError:  # legacy script layout with ``custom`` on sys.path
+    from custom.DNV_OS_F101.AttributeDict import AttributeDict
 
 
 class ConfigurationManager:
