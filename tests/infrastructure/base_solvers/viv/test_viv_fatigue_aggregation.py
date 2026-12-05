@@ -102,17 +102,19 @@ def test_invalid_frequency(analysis, tmp_path, frequency):
     histogram_setup(analysis)
     if frequency is not None:
         (tmp_path / "A.out").write_text(f"5. Fundamental natural frequency is {frequency}(Hz)\n")
-    try:
-        histogram = analysis.get_yearly_histogram_object_from_viv_run(0)
-    except ValueError as exc:
-        assert "frequency" in str(exc) and "A.out" in str(exc)
-    else:
-        pytest.fail(f"unqualified frequency produced {histogram.iloc[:, 1].tolist()} cycles/year")
+    with pytest.raises(ValueError, match=r"frequency.*A\.out"):
+        analysis.get_viv_fundamental_natural_frequency(0)
 
 
 def test_one_hz_histogram(analysis, tmp_path):
     histogram_setup(analysis)
-    (tmp_path / "A.out").write_text("5. Fundamental natural frequency is 1(Hz)\n")
+    (tmp_path / "A.out").write_text(
+        "5. Fundamental natural frequency is 1(Hz)\n"
+        "the number of modes above cutoff is: 1\nThese modes are:\n1\n\n"
+        "Mode No.  Location (x/L)  damage rate  upcrossing frequency (Hz)\n"
+        "----------------------------------------------------------------\n"
+        "1  1.000  0.184E-02  1\n\n"
+    )
     result = analysis.get_yearly_histogram_object_from_viv_run(0)
     # RMS 0.5 gives sinusoidal range sqrt(2), with two half cycles per second.
     label = analysis.histogram_labels[0]
@@ -276,3 +278,68 @@ def test_shared_boundary(analysis, report):
     else:
         analysis.tabulate_viv_results()
         assert [table["max_damage_rate"].tolist() for table in analysis.viv_tables] == [[9, 9], [9, 9]]
+
+
+# --- Optional histogram stress_unit contract (#4349, desk ruling 5 Dec) ---
+
+def _combine_with_units(analysis, wave_unit, shear7_unit):
+    wave = {"range": [0, 3000]}
+    shear7 = {"range": [0, 3000]}
+    if wave_unit is not None:
+        wave["stress_unit"] = wave_unit
+    if shear7_unit is not None:
+        shear7["stress_unit"] = shear7_unit
+    analysis.cfg["histogram"] = {"wave": wave, "shear7": shear7}
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [1, 0, 0]})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 2]})
+    analysis.get_combined_histograms()
+    return analysis.combined_histograms["pipe"].tolist()
+
+
+def _unit_warnings(caplog):
+    return [r for r in caplog.records if "assumes kPa" in r.getMessage()]
+
+
+def test_declared_kpa_combines_without_warning(analysis, caplog):
+    with caplog.at_level("WARNING"):
+        assert _combine_with_units(analysis, "kPa", "kPa") == [1, 0, 2]
+    assert _unit_warnings(caplog) == []
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit, declared", [
+    ("Pa", "Pa", "Pa"), ("MPa", "MPa", "MPa"), (None, "MPa", "MPa"), ("Pa", None, "Pa"),
+])
+def test_declared_non_kpa_units_are_rejected(analysis, wave_unit, shear7_unit, declared):
+    # BS 7910 reads the bins as kPa: Pa bins would be read 1000x too high in
+    # stress and MPa bins 1000x too low. Conversion is out of scope.
+    with pytest.raises(ValueError, match=f"BS 7910, which reads kPa bins; declared {declared}"):
+        _combine_with_units(analysis, wave_unit, shear7_unit)
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit", [("MPa", "kPa"), ("kPa", "Pa")])
+def test_mismatched_declared_stress_units_are_rejected(analysis, wave_unit, shear7_unit):
+    with pytest.raises(ValueError, match=f"stress units differ.*wave {wave_unit}.*shear7 {shear7_unit}"):
+        _combine_with_units(analysis, wave_unit, shear7_unit)
+
+
+@pytest.mark.parametrize("bad", ["psi", "kpa", "", 1000, True])
+def test_unsupported_stress_unit_is_rejected(analysis, bad):
+    with pytest.raises(ValueError, match="stress_unit"):
+        _combine_with_units(analysis, bad, "kPa")
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit", [(None, "kPa"), ("kPa", None), (None, None)])
+def test_undeclared_stress_unit_warns_once(analysis, caplog, wave_unit, shear7_unit):
+    with caplog.at_level("WARNING"):
+        assert _combine_with_units(analysis, wave_unit, shear7_unit) == [1, 0, 2]
+    assert len(_unit_warnings(caplog)) == 1
+
+
+def test_shipped_config_declares_shear7_kpa_only(pytestconfig):
+    # The repo's SHEAR7 writer is SI (N/m**2 S-N data) and divides RMS stress
+    # by 1000, so its bins are kPa. The wave model's units are not in the repo.
+    config_file = (pytestconfig.rootpath / "config" / "fatigue_analysis"
+                   / "fatigue_analysis_py_combined_histograms_1.yml")
+    histogram = yaml.safe_load(config_file.read_text(encoding="utf-8"))["histogram"]
+    assert histogram["shear7"]["stress_unit"] == "kPa"
+    assert "stress_unit" not in histogram["wave"]
