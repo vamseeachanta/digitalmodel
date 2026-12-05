@@ -6,7 +6,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from digitalmodel.fatigue import c203_sn_tables as c203
 from digitalmodel.infrastructure.base_solvers.fatigue._legacy_sn_csv import (
     load_curve_data,
 )
@@ -45,7 +44,8 @@ def test_class_c_completion_rejects_incompatible_material(caplog):
     titanium = {**row, "Material": "Titanium", "Curve Label": "titanium"}
     curves = load_rows(titanium, steel)
     assert curves["Curve Label"].tolist() == ["steel"]
-    assert curves.iloc[0]["m2"] == c203.BILINEAR["C"].m2
+    # DNV-RP-C203 October 2011, section 2.4, Table 2-1, class C.
+    assert curves.iloc[0]["m2"] == 5
     assert "titanium" in caplog.text and "material" in caplog.text.lower()
 
 
@@ -56,11 +56,35 @@ def test_missing_count_with_partial_branch_fields():
         load_rows(row)
 
 
-def test_one_slope_with_partial_branch_fields(caplog):
-    bad = {**SINGLE, "Curve Label": "ambiguous", "m2": 100000, "Transfer Cycles 1": 1e6}
+@pytest.mark.parametrize("log_a1", [None, 12])
+def test_one_slope_with_partial_branch_fields(caplog, log_a1):
+    bad = {
+        **SINGLE, "Curve Label": "ambiguous", "Log a1~": log_a1,
+        "m2": 100000, "Transfer Cycles 1": 1e6,
+    }
     curves = load_rows(bad, SINGLE)
     assert curves["Curve Label"].tolist() == ["single"]
     assert "ambiguous" in caplog.text and "branch" in caplog.text
+
+
+@pytest.mark.parametrize("log_a1", [None, 12])
+@pytest.mark.parametrize("slope", [3, -3])
+def test_single_slope_accepts_zero_branch_placeholders(log_a1, slope):
+    row = {
+        **SINGLE, "m1": slope, "Log a1~": log_a1,
+        "m2": 0, "Log a2~": 0, "Transfer Cycles 1": "-",
+        "Transfer Stress 1 (Mpa)": "-",
+    }
+    curves = load_rows(row, BILINEAR)
+    assert curves["Curve Label"].tolist() == ["single", "bilinear"]
+    assert curves.iloc[0]["m1"] == slope
+
+
+def test_rejected_row_without_label_logs_reason(caplog):
+    row = {**SINGLE, "a1": 0}
+    del row["Curve Label"]
+    assert load_rows(row).empty
+    assert "Excluded S-N curve" in caplog.text and "a1" in caplog.text
 
 
 @pytest.mark.parametrize("slope", [3, -3])
@@ -104,7 +128,13 @@ def test_archive_2011_cites_only_verified_classes(environment, table, caplog):
         & (curves.Environment == environment)
     ]
     assert set(rows.Reference) == {f"DNV-RP-C203 October 2011, Table {table}"}
-    assert sorted(rows.Curve) == sorted(c203.CLASSES)
+    # DNV-RP-C203 October 2011, section 2.4, Tables 2-1 to 2-3.
+    # Literal coverage excludes T, whose basis is outside the verified module.
+    assert len(rows) == 14
+    assert sorted(rows.Curve) == [
+        "B1", "B2", "C", "C1", "C2", "D", "E", "F", "F1", "F3",
+        "G", "W1", "W2", "W3",
+    ]
     assert any(
         f"DnV 2011 T {environment}" in message and "basis" in message
         for message in caplog.messages

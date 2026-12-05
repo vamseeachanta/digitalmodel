@@ -6,13 +6,30 @@ import math
 import pandas as pd
 
 
-# One unit in the last decimal of the tables' three-decimal log intercepts.
+# DNV-RP-C203 October 2011, section 2.4, Tables 2-1 to 2-3 report log
+# intercepts to three decimals (see fatigue/c203_sn_tables.py). The knee
+# agreement tolerance is one unit in that final decimal, in log10 cycles.
 _LOG_TOLERANCE = 0.001
 _BRANCH_FIELDS = {
     "Log a2~", "m2", "Transfer Cycles 1", "Transfer Stress 1 (Mpa)",
     "Log a3~", "m3", "Transfer Cycles 2", "Transfer Stress 2 (Mpa)",
     "Log a4~", "m4", "Transfer Cycles 3",
 }
+
+
+def _has_branch_values(row):
+    """Distinguish branch values from archive blank, zero and '-' placeholders."""
+    for field in _BRANCH_FIELDS.intersection(row):
+        value = row[field]
+        if pd.isna(value) or value == "-":
+            continue
+        try:
+            if float(value) == 0:
+                continue
+        except (ValueError, TypeError):
+            pass  # Non-numeric content is populated, so it cannot be ignored.
+        return True
+    return False
 
 
 def _positive(row, field):
@@ -103,21 +120,26 @@ def _normalize_branches(row):
     if count >= 2 and _positive(row, "m2") == 100000:
         if count > 2:
             raise ValueError("encoded m2 is unverified before a later active branch")
-        # Two-slope exports encode this exponent as 10**m2. Both power
-        # laws must still pass the archived knee check below.
+        # Archive evidence: docs/domains/legacy/sn_curves/Cal/fatigue_data.csv,
+        # the 2011 C2 seawater CP row: m2 is 100000, while the linear second
+        # intercept and knee reproduce slope 5 (2011 C203 Table 2-2).
+        # Two-slope exports encode this exponent as 10**m2. Both power laws
+        # must still pass their own archived knee check below.
         row["m2"] = math.log10(float(row["m2"]))
     row["# of Slopes"] = count
     row["a1"] = _positive(row, "a1")
-    if count == 1 and pd.isna(row.get("Log a1~")):
-        if any(pd.notna(row[field]) for field in _BRANCH_FIELDS.intersection(row)):
+    if count == 1:
+        if _has_branch_values(row):
             raise ValueError("one-slope row contains additional branch fields")
         # A simple power-law CSV may use a signed exponent.
         slope = float(row.get("m1", math.nan))
         if not math.isfinite(slope) or slope == 0:
             raise ValueError("m1 must be finite and nonzero")
         row["m1"] = slope
-        return row
-    row["m1"] = _positive(row, "m1")
+        if pd.isna(row.get("Log a1~")):
+            return row
+    else:
+        row["m1"] = _positive(row, "m1")
     previous_log_a = math.log10(row["a1"])
     try:
         row["Log a1~"] = float(row.get("Log a1~"))
@@ -182,7 +204,7 @@ def load_curve_data(source):
             records.append(_normalize(row))
         except ValueError as exc:
             logging.getLogger(__name__).warning(
-                "Excluded S-N curve %r: %s", row["Curve Label"], exc
+                "Excluded S-N curve %r: %s", row.get("Curve Label"), exc
             )
     if not records:
         return frame.iloc[:0]
