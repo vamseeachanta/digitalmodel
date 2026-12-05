@@ -177,6 +177,11 @@ class ApiStd2rdStrategy:
             M_y           = (pi/4) * SMYS * (D - t)^2 * t
             utilisation   = (|T|/T_y + |M|/M_y) / F_d_corr
 
+        F_d is the internal-pressure factor (0.80 SLS/ULS, 1.00 ALS) for both
+        pressure signs, so p_c is also paired with F_d, not with the collapse
+        check's F_d(ext)=0.60. The clause for the p_c factor is not verified;
+        ``pressure_capacity_factor`` in the details records the factor used.
+
         Pressure outside the interaction domain gives infinite utilisation.
         At the pressure limit, only zero mechanical demand can pass.
 
@@ -208,9 +213,16 @@ class ApiStd2rdStrategy:
 
         if f_d is None:
             f_d = self.COMBINED_DESIGN_FACTOR
+        # The same factor f_d (internal-pressure factor: 0.80 SLS/ULS,
+        # 1.00 ALS) is applied to p_c for net external pressure. This is
+        # current behaviour, not a verified clause: the class docstring and
+        # _check_collapse give F_d(ext)=0.60, and no repository source states
+        # which factor API STD 2RD Method 1 applies to p_c. Reported as
+        # ``pressure_capacity_factor`` so the basis is visible in the output.
+        pressure_capacity_factor = f_d
         # Factor the difference of squares to retain the pressure margin
         # even when the rounded pressure ratio equals the design factor.
-        pressure_margin = f_d * p_capacity - abs(p_net)
+        pressure_margin = pressure_capacity_factor * p_capacity - abs(p_net)
         remaining_factor = pressure_margin / p_capacity if p_capacity > 0 else f_d
         f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))
 
@@ -229,6 +241,8 @@ class ApiStd2rdStrategy:
             "p_b": p_b,
             "p_net": p_net,
             "pressure_ratio": pressure_ratio,
+            "pressure_capacity": p_capacity,
+            "pressure_capacity_factor": pressure_capacity_factor,
             "pressure_margin": pressure_margin,
             "f_d": f_d,
             "f_d_corrected": f_d_corr,

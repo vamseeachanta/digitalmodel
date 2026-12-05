@@ -93,6 +93,42 @@ def test_combined_external_pressure_with_tension(strategy, factors):
     assert (tensions, moments) == ([], [])
 
 
+def test_combined_collapse_capacity_factor_pinned(strategy):
+    """Pin the factor paired with p_c for net external pressure (current behaviour).
+
+    Hand values, D 0.500 m, t 0.020 m, SMYS 450 MPa, E 207 GPa, nu 0.3:
+      p_el = 2*207e9*(0.04)^3/0.91        = 29.116 MPa
+      p_y  = 2*450e6*0.04                 = 36.000 MPa
+      p_c  = 29.116*36/sqrt(29.116^2+36^2) = 22.639 MPa
+    The combined check uses f_d = 0.80 with p_c, not the collapse check's 0.60.
+    The clause basis for this pairing is not verified against API STD 2RD.
+    """
+    geometry = PipeGeometry(outer_diameter=0.5, wall_thickness=0.020)
+    material = PipeMaterial(grade="X65", smys=450e6, smts=530e6)
+    loads = DesignLoads(external_pressure=12e6, effective_tension=8.82e6)
+    util, details = strategy._check_combined(geometry, material, loads)
+    assert details["pressure_capacity"] == pytest.approx(22.6387e6, rel=1e-5)
+    assert details["pressure_capacity_factor"] == 0.80
+    # ratio 12/22.639 = 0.53006; F_d_corr = sqrt(0.64 - 0.28097) = 0.59919
+    # T_y = 450e6*pi/4*(0.5^2-0.46^2) = 13.5717 MN; util = 8.82/13.5717/0.59919
+    assert details["f_d_corrected"] == pytest.approx(0.59919, abs=1e-5)
+    assert util == pytest.approx(1.08460, abs=1e-5)
+
+
+# Zero-tension moment limit and tension intercept of the traced Method 1
+# envelope, hand-worked for D 0.500 m, t 0.020 m, SMYS 450 MPa:
+#   M_y = pi/4*450e6*0.48^2*0.02 = 1628.60 kN-m; T_y = 13571.7 kN; p_c = 22.639 MPa
+#   p_e 12 MPa: ratio 0.53006
+#     f_d 0.80: F = sqrt(0.64 - 0.28097) = 0.59919 -> M 975.8, T 8132.0
+#     f_d 1.00: F = sqrt(1.00 - 0.28097) = 0.84796 -> M 1381.0, T 11508.2
+#   p_e 20 MPa: ratio 0.88344 > 0.80, so SLS/ULS are not traced
+#     f_d 1.00: F = sqrt(1.00 - 0.78047) = 0.46854 -> M 763.1, T 6358.9
+METHOD1_INTERCEPTS_KN = {
+    12e6: {"SLS": (8132.0, 975.8), "ULS": (8132.0, 975.8), "ALS": (11508.2, 1381.0)},
+    20e6: {"SLS": None, "ULS": None, "ALS": (6358.9, 763.1)},
+}
+
+
 @pytest.mark.parametrize("external", [12e6, 20e6])
 def test_report_method1_intercepts(strategy, external, monkeypatch):
     from plotly.graph_objects import Figure
@@ -110,17 +146,16 @@ def test_report_method1_intercepts(strategy, external, monkeypatch):
     monkeypatch.setattr(Figure, "to_html", capture)
     generate_mt_report(geometry, material, 0.0, external, DesignCode.API_STD_2RD)
     for name, factor in [("SLS", 0.8), ("ULS", 0.8), ("ALS", 1.0)]:
-        pressure_only = DesignLoads(external_pressure=external)
-        util, details = strategy._check_combined(geometry, material, pressure_only, f_d=factor)
-        if util > 1.0:
+        expected = METHOD1_INTERCEPTS_KN[external][name]
+        if expected is None:
             assert name not in method1
             continue
         trace = method1[name]
-        t_limit = details["yield_tension"] * details["f_d_corrected"] / 1e3
-        m_limit = details["yield_moment"] * details["f_d_corrected"] / 1e3
-        assert (min(trace.x), max(trace.x)) == pytest.approx((-t_limit, t_limit))
+        assert f"pressure capacity p_c x {factor:.2f}" in trace.hovertemplate
+        t_limit, m_limit = expected
+        assert (min(trace.x), max(trace.x)) == pytest.approx((-t_limit, t_limit), abs=0.1)
         points = list(zip(trace.x, trace.y, strict=True))
-        assert max(m for t, m in points if t == 0.0) == pytest.approx(m_limit)
+        assert max(m for t, m in points if t == 0.0) == pytest.approx(m_limit, abs=0.1)
         assert all(m == 0.0 for t, m in points if abs(t) == max(trace.x))
         for t, m in points:
             point = DesignLoads(

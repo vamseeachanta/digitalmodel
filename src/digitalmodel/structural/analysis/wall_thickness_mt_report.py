@@ -302,9 +302,17 @@ def generate_mt_report(
                 D, t, A, smys, smts, f_d_cond, p_net,
                 T_neg_si, T_pos_si, M_p, T_y,
             )
+            _, m1_details = strategy._check_combined(
+                geometry, material, loads, f_d=f_d_cond,
+            )
+            m1_basis = "p_c" if m1_details["p_net"] < 0 else "p_b"
             method_envelopes[cond["name"]] = {
                 "method1": (m1_T, m1_M),
                 "method2": (m2_T, m2_M),
+                "method1_note": (
+                    f"pressure capacity {m1_basis} "
+                    f"x {m1_details['pressure_capacity_factor']:.2f}"
+                ),
             }
 
     envelope_html = _build_envelope_chart(
@@ -1058,7 +1066,13 @@ def _build_envelope_chart(
                     ),
                     hovertemplate=(
                         f"{name} {method_labels[method_key]}<br>"
-                        "T = %{x:.0f} kN<br>"
+                        + (
+                            f"{method_envelopes[name]['method1_note']}<br>"
+                            if method_key == "method1"
+                            and "method1_note" in method_envelopes[name]
+                            else ""
+                        )
+                        + "T = %{x:.0f} kN<br>"
                         "M = %{y:.0f} kN·m<extra></extra>"
                     ),
                 ))
