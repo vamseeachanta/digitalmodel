@@ -85,8 +85,17 @@ def _phase_family_row(
 def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any]) -> dict[str, Any]:
     checks: dict[str, Any] = {}
     for case in ("initial", "final"):
-        demand = number(raw.get(f"{case}_current_A", 0.0), f"{case}_current_A")
+        demand_key = f"{case}_current_A"
         output = float(family[f"total_output_{case}_A"])
+        if demand_key not in raw:
+            checks[f"{case}_output"] = {
+                "demand_A": None,
+                "output_A": output,
+                "ratio": None,
+                "result": "NOT_EVALUATED",
+            }
+            continue
+        demand = number(raw[demand_key], demand_key)
         ratio = demand / output if output else math.inf
         checks[f"{case}_output"] = {
             "demand_A": demand,
@@ -209,19 +218,19 @@ def _set_assessment_status(
     phases: list[dict[str, Any]],
     retrofit: Mapping[str, Any] | None,
 ) -> None:
-    output_failed = any(
-        check["result"] == "FAIL"
+    output_results = {
+        check["result"]
         for phase in phases
         for family in phase["families"].values()
         for check in family["output_checks"].values()
-    )
+    }
     mass_failed = any(
         family["mass_shortfall_kg"] > 0.0
         for phase in phases
         for family in phase["families"].values()
     )
     retrofit_failed = bool(retrofit and retrofit["recommended_additional_count"] > 0)
-    if output_failed:
+    if "FAIL" in output_results:
         status.update(
             result="FAIL",
             governing_case="phase_output",
@@ -238,6 +247,14 @@ def _set_assessment_status(
             result="FAIL",
             governing_case="retrofit_additions",
             reason="the existing system requires additional retrofit anodes",
+        )
+    elif status["result"] == "PASS" and "NOT_EVALUATED" in output_results:
+        status.update(
+            result="FAIL",
+            governing_case="phase_output:not_evaluated",
+            governing_family=None,
+            governing_ratio=None,
+            reason="phase output adequacy cannot be evaluated for a missing peak demand",
         )
 
 
