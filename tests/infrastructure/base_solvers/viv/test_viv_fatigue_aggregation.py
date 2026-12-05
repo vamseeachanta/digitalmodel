@@ -1,0 +1,278 @@
+"""Synthetic SHEAR7 post-processing cases for digitalmodel audit 4274."""
+
+from math import sqrt
+
+import pandas as pd
+import pytest
+import yaml
+
+from digitalmodel.infrastructure.base_solvers.viv.viv_fatigue_analysis_components import (
+    SaveData,
+    VIVFatigueAnalysisComponents,
+)
+
+
+class Config(dict):
+    __getattr__ = dict.__getitem__
+
+
+@pytest.fixture
+def analysis(tmp_path, monkeypatch):
+    # Exercise the actual ASCII reader. Only workbook formatting is out of scope.
+    monkeypatch.setattr(SaveData, "DataFrameArray_To_xlsx_openpyxl", lambda *args: None)
+    return VIVFatigueAnalysisComponents(Config(
+        default={"Analysis": {"viv_fatigue": {"factor_of_safety": 1}}},
+        Analysis={"result_folder": str(tmp_path) + "/", "file_name": "test"},
+        Shear7_sets=[
+            {"io": str(tmp_path / f"{name}.plt"), "label": name, "probability": 50}
+            for name in ("A", "B")
+        ],
+        model_state_information={"from_dict": {"model_length": 1, "model_start": 0}},
+    ))
+
+
+def profile(x, damage):
+    return pd.DataFrame({"x/L": x, "elevation_above_mudline": x, "Damage (1/year)": damage})
+
+
+@pytest.mark.parametrize("heading", ["mode no. frequency", "freq no.  frequency"])
+def test_mode_table(analysis, tmp_path, heading):
+    analysis.cfg["Shear7_sets"] = analysis.cfg["Shear7_sets"][:1]
+    (tmp_path / "A.out").write_text(
+        f"{heading}\nunits\n-------\n"
+        "3 1 2 3 4 0.5 0.25\n7 2 3 4 5 1 1\n\n"
+        "No. of potentially excited modes: 2\n"
+    )
+    analysis.get_viv_modes_excited()
+    summary = pd.read_csv(tmp_path / "test_viv_modes_excited_summary.csv")
+    assert summary["dominant_mode"].tolist() == [7]
+    assert summary[["min_mode", "max_mode"]].isna().all().all()
+    assert analysis.viv_modes_excited_df_array[0]["Mode Number"].tolist() == [3, 7]
+
+
+def test_reported_mode_bounds_after_cutoff(analysis, tmp_path):
+    analysis.cfg["Shear7_sets"] = analysis.cfg["Shear7_sets"][:1]
+    (tmp_path / "A.out").write_text(
+        "mode no. frequency\nunits\n-------\n"
+        "1 1 1 1 1 0.1 0.01\n2 2 2 2 2 1 1\n3 3 3 3 3 0.1 0.01\n\n"
+        "No. of potentially excited modes: 3\n"
+        "the number of modes above cutoff is: 1\n"
+        "Nmmin=  2     Nmmax=  2\n"
+    )
+    analysis.get_viv_modes_excited()
+    summary = pd.read_csv(tmp_path / "test_viv_modes_excited_summary.csv")
+    assert summary[["dominant_mode", "min_mode", "max_mode"]].values.tolist() == [[2, 2, 2]]
+    assert analysis.viv_modes_excited_df_array[0]["Mode Number"].tolist() == [1, 2, 3]
+
+
+def test_mode_parse_failure(analysis, tmp_path):
+    (tmp_path / "A.out").write_text("truncated SHEAR7 output\n")
+    with pytest.raises(ValueError, match=r"A\.out"):
+        analysis.get_viv_modes_excited()
+
+
+def test_declared_zero_modes(analysis, tmp_path):
+    analysis.cfg["Shear7_sets"] = analysis.cfg["Shear7_sets"][:1]
+    (tmp_path / "A.out").write_text(
+        "mode no. frequency\nunits\n-------\n\nNo. of potentially excited modes: 0\n"
+    )
+    analysis.get_viv_modes_excited()
+    assert analysis.viv_modes_excited_summary.empty
+    assert analysis.viv_modes_excited_df_array[0].empty
+
+
+def histogram_setup(analysis):
+    analysis.cfg["histogram"] = {"shear7": {
+        "range": [0, 3], "bins": 1,
+        "fundamental_natural_frequency": {"from_ascii": {
+            "line": {"key_words": ["Fundamental natural frequency"]},
+            "filter": {"delimiter": " ", "column": 6, "data_type": "str"},
+        }},
+    }}
+    analysis.riser_stack_up_properties = pd.DataFrame([{
+        "stack_length": 1, "component": "pipe", "shear7_x_by_L_at_max_damage": 0,
+        "component_bottom_elevation_above_mudline": 0,
+        "component_top_elevation_above_mudline": 1,
+    }])
+    analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [500]})]
+
+
+@pytest.mark.parametrize("frequency", [None, "broken", "nan", "0", "-1"])
+def test_invalid_frequency(analysis, tmp_path, frequency):
+    histogram_setup(analysis)
+    if frequency is not None:
+        (tmp_path / "A.out").write_text(f"5. Fundamental natural frequency is {frequency}(Hz)\n")
+    try:
+        histogram = analysis.get_yearly_histogram_object_from_viv_run(0)
+    except ValueError as exc:
+        assert "frequency" in str(exc) and "A.out" in str(exc)
+    else:
+        pytest.fail(f"unqualified frequency produced {histogram.iloc[:, 1].tolist()} cycles/year")
+
+
+def test_one_hz_histogram(analysis, tmp_path):
+    histogram_setup(analysis)
+    (tmp_path / "A.out").write_text("5. Fundamental natural frequency is 1(Hz)\n")
+    result = analysis.get_yearly_histogram_object_from_viv_run(0)
+    # RMS 0.5 gives sinusoidal range sqrt(2), with two half cycles per second.
+    label = analysis.histogram_labels[0]
+    assert result[label].tolist() == [0, 63_115_200, 0]
+    analysis.viv_cummulative_histograms = result
+    analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], label: [0, 2, 0]})
+    analysis.get_combined_histograms()
+    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0]
+
+
+def test_mismatched_grids(analysis):
+    analysis.viv_plt_df_array = [profile([0, .5, 1], [0, 1, 0]), profile([0, .25, 1], [0, 0, 0])]
+    try:
+        analysis.get_total_viv_fatigue()
+    except ValueError as exc:
+        assert "x/L" in str(exc)
+    else:
+        pytest.fail(f"mismatched grids aggregated: {analysis.total_viv_fatigue.to_dict('list')}")
+
+
+def test_matching_coordinates_independent_of_row_labels(analysis):
+    first = profile([0, 1], [2, 0])
+    first.index = [10, 11]
+    analysis.viv_plt_df_array = [first, profile([0, 1], [0, 4])]
+    analysis.get_total_viv_fatigue()
+    assert analysis.total_viv_fatigue["total_damage"].tolist() == [1, 2]
+
+
+@pytest.mark.parametrize("empty_index", [0, 1])
+def test_empty_profile(analysis, empty_index):
+    profiles = [profile([0, 1], [2, 2])]
+    profiles.insert(empty_index, pd.DataFrame())
+    analysis.viv_plt_df_array = profiles
+    try:
+        analysis.get_total_viv_fatigue()
+    except ValueError as exc:
+        assert "incomplete" in str(exc).lower()
+        assert analysis.cfg["Shear7_sets"][empty_index]["io"] in str(exc)
+    else:
+        pytest.fail(f"missing 50% run produced {analysis.total_viv_fatigue.total_damage.tolist()}")
+
+
+@pytest.mark.parametrize("stress_range, counts", [
+    (0, [0, 0, 0]), (0.5, [2, 0, 0]), (1, [0, 2, 0]), (2, [0, 0, 2]),
+    (2.5, [0, 0, 2]), (3, [0, 0, 2]), (3.1, None),
+])
+def test_histogram_edges(analysis, stress_range, counts):
+    histogram_setup(analysis)
+    analysis.shear7_bins = [0, 1, 2]
+    analysis.viv_plt_df_array[0]["RMS Stress"] = 1000 * stress_range / (2 * sqrt(2))
+    if counts is None:
+        with pytest.raises(ValueError, match="outside histogram bins"):
+            analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
+    else:
+        assert analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0) == counts
+
+
+def test_combined_bins(analysis):
+    analysis.cfg["histogram"] = {"wave": {"range": [0, 3000]}, "shear7": {"range": [0, 3000]}}
+    analysis.wave_cummulative_histograms = pd.DataFrame(
+        {"bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [1, 2, 3]}
+    )
+    analysis.viv_cummulative_histograms = pd.DataFrame(
+        {"bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [3, 5, 7]}, index=[5, 6, 7]
+    )
+    # First reproduce the axis doubling with identical row labels.
+    for index in ([0, 1, 2], [5, 6, 7]):
+        analysis.viv_cummulative_histograms.index = index
+        analysis.get_combined_histograms()
+        assert analysis.combined_histograms.to_dict("list") == {
+            "bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [4, 7, 10],
+        }
+
+
+def test_shipped_combined_histogram_config(analysis, pytestconfig):
+    config_dir = pytestconfig.rootpath / "config" / "fatigue_analysis"
+    config_file = config_dir / "fatigue_analysis_py_combined_histograms_1.yml"
+    histogram = yaml.safe_load(config_file.read_text(encoding="utf-8"))["histogram"]
+    analysis.cfg["histogram"] = histogram
+    shear7 = histogram["shear7"]
+    bins = range(*shear7["range"], shear7["bins"])
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": bins, "pipe": 1})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": bins, "pipe": bins})
+
+    analysis.get_combined_histograms()
+
+    assert analysis.combined_histograms["bins"].tolist() == list(bins)
+    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins]
+
+
+@pytest.mark.parametrize("extra_in", ["wave", "viv"])
+def test_mismatched_components(analysis, extra_in):
+    wave = pd.DataFrame({"bins": [0, 1], "A": [1, 2]})
+    viv = wave.copy()
+    (wave if extra_in == "wave" else viv)["B"] = [3, 4]
+    analysis.wave_cummulative_histograms = wave
+    analysis.viv_cummulative_histograms = viv
+    with pytest.raises(ValueError, match="components.*B"):
+        analysis.get_combined_histograms()
+
+
+def test_mismatched_bins(analysis):
+    analysis.cfg["histogram"] = {"wave": {"range": [0, 3]}, "shear7": {"range": [0, 3]}}
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1], "pipe": [1, 2]})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 2], "pipe": [1, 2]})
+    with pytest.raises(ValueError, match="bins differ"):
+        analysis.get_combined_histograms()
+
+
+@pytest.mark.parametrize("wave_settings", [{"range": [0, 30]}, {}], ids=["mismatch", "missing"])
+def test_combined_bins_require_matching_upper_edge(analysis, wave_settings):
+    analysis.cfg["histogram"] = {"wave": wave_settings, "shear7": {"range": [0, 25]}}
+    counts = pd.DataFrame({"bins": [0, 10, 20], "pipe": [0, 0, 1]})
+    analysis.wave_cummulative_histograms = counts
+    analysis.viv_cummulative_histograms = counts.copy()
+    with pytest.raises(ValueError, match="upper edge"):
+        analysis.get_combined_histograms()
+
+
+@pytest.mark.parametrize("x, second_damage, expected_shares", [
+    ([0, 1], 2, [100, 0]),  # First of two tied total maxima.
+    ([0, 0], 4, [0, 100]),  # Distinct solver rows can share a boundary coordinate.
+])
+def test_governing_node_shares(analysis, x, second_damage, expected_shares):
+    analysis.cfg["viv_tables"] = {"length": [{"label": "pipe", "start": -1, "end": 2}]}
+    analysis.viv_plt_df_array = [profile(x, [2, 0]), profile(x, [0, second_damage])]
+    analysis.get_total_viv_fatigue()
+    analysis.tabulate_viv_results()
+    rows = analysis.viv_tables[0]
+    assert rows["percent_damage"].tolist() == expected_shares
+    assert rows["total_damage"].tolist() == [second_damage / 2] * 2
+    assert rows["max_damage_rate"].tolist() == [2, second_damage]  # Independent single-event peaks.
+
+
+@pytest.mark.parametrize("report", ["overall", "individual", "stack"])
+def test_shared_boundary(analysis, report):
+    x = [0, .5, 1, 1.5, 2]
+    damage = [0, 1, 9, 2, 0]
+    analysis.cfg["viv_tables"] = {"length": [
+        {"label": "A", "start": 0, "end": 1}, {"label": "B", "start": 1, "end": 2},
+    ]}
+    analysis.viv_plt_df_array = [profile(x, damage), profile(x, damage)]
+    analysis.get_total_viv_fatigue()
+    if report == "stack":
+        analysis.riser_stack_up_properties = pd.DataFrame({
+            "component": ["A", "B"], "stack_length": [1, 1],
+            "component_bottom_elevation_above_mudline": [0, 1],
+            "component_top_elevation_above_mudline": [1, 2],
+            "shear7_bottom_x_by_L": [0, .5], "component_bottom_elevation_from_end_A": [0, 1],
+        })
+        analysis.combined_fatigue = pd.DataFrame({
+            "elevation_above_mudline": x, "total_combined_fatigue_damage": damage,
+            "total_viv_fatigue_damage": damage, "total_wave_fatigue_damage": 0,
+        })
+        analysis.add_fatigue_damage_results_to_df()
+        assert analysis.riser_stack_up_properties["max_damage"].tolist() == [9, 9]
+    elif report == "overall":
+        analysis.tabulate_overall_viv_results()
+        assert analysis.viv_tables[0]["total_damage"].tolist() == [9, 9]
+    else:
+        analysis.tabulate_viv_results()
+        assert [table["max_damage_rate"].tolist() for table in analysis.viv_tables] == [[9, 9], [9, 9]]

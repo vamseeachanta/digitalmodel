@@ -19,6 +19,7 @@ Units: SI throughout (metres, Pascals, Newtons)
 
 from dataclasses import dataclass, field
 from enum import Enum
+from inspect import signature
 from typing import Dict, Optional
 import math
 import logging
@@ -116,14 +117,22 @@ class PipeGeometry:
         if not 0 <= self.fabrication_tolerance < 1:
             raise ValueError("Fabrication tolerance must be in [0, 1)")
 
+    def validate_remaining_wall(self) -> None:
+        """Require a load-bearing section before evaluating pressure capacity."""
+        if self.corrosion_allowance >= self.wall_thickness:
+            raise ValueError("Remaining wall thickness must be positive")
+
     @property
     def t1(self) -> float:
         """Corroded, fabrication-reduced wall thickness per DNV-ST-F101."""
+        self.validate_remaining_wall()
+        # t1 = t - t_fab - t_corr with t_fab = f x nominal t (pressure containment).
         return self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
 
     @property
     def t2(self) -> float:
         """Corroded wall thickness (no fabrication tolerance deduction)."""
+        self.validate_remaining_wall()
         return self.wall_thickness - self.corrosion_allowance
 
     @property
@@ -145,6 +154,14 @@ class PipeMaterial:
     youngs_modulus: float = 207e9  # Pa
     poissons_ratio: float = 0.3
     fabrication_type: FabricationType = FabricationType.SEAMLESS
+
+    @classmethod
+    def from_config(cls, config: dict) -> "PipeMaterial":
+        """Read workflow material fields with the existing grade default."""
+        fields = {"grade": "unspecified", **config}
+        if "fabrication_type" in fields:
+            fields["fabrication_type"] = FabricationType(fields["fabrication_type"])
+        return cls(**fields)
 
     def __post_init__(self):
         if self.smys <= 0:
@@ -174,6 +191,14 @@ class DesignLoads:
     external_pressure: float = 0.0  # Pa
     bending_moment: float = 0.0     # N·m
     effective_tension: float = 0.0  # N
+
+    def __post_init__(self):
+        self.validate()
+
+    def validate(self) -> None:
+        for name in ("internal_pressure", "external_pressure", "bending_moment", "effective_tension"):
+            if not math.isfinite(getattr(self, name)):
+                raise ValueError(f"{name} must be finite")
 
     @property
     def net_internal_pressure(self) -> float:
@@ -512,6 +537,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self.geometry.validate_remaining_wall()
         D = self.geometry.outer_diameter
         t = self.geometry.wall_thickness
         smys = self.material.smys
@@ -558,6 +584,7 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
+        self.geometry.validate_remaining_wall()
         D = self.geometry.outer_diameter
         t = self.geometry.wall_thickness
         E = self.material.youngs_modulus
@@ -606,75 +633,65 @@ class WallThicknessAnalyzer:
         Returns:
             (utilisation, details_dict)
         """
-        D = self.geometry.outer_diameter
-        t = self.geometry.wall_thickness
-        smys = self.material.smys
-
-        # Propagation pressure
-        p_pr = 24 * smys * (t / D) ** 2.4
-
-        f_p = 0.80  # Propagation design factor
-        p_pr_design = f_p * p_pr
-
-        p_e = self.loads.external_pressure
-
-        if p_pr_design <= 0:
-            utilisation = float("inf") if p_e > 0 else 0.0
-        else:
-            utilisation = p_e / p_pr_design
-
-        details = {
-            "p_pr": p_pr,
-            "f_p": f_p,
-            "p_pr_design": p_pr_design,
-            "p_e": p_e,
-            "utilisation": utilisation,
-        }
-
-        logger.info(
-            f"API propagation: p_pr={p_pr / 1e6:.2f} MPa, util={utilisation:.3f}"
-        )
-        return utilisation, details
+        self.geometry.validate_remaining_wall()
+        strategy = self._strategy_for(DesignCode.API_RP_1111)
+        return strategy._check_propagation(self.geometry, self.material, self.loads)
 
     # ------------------------------------------------------------------
     # Orchestrator
     # ------------------------------------------------------------------
 
-    def perform_analysis(self) -> WallThicknessResult:
-        """Run all applicable design checks for the selected code."""
+    def _strategy_for(self, code: DesignCode):
         from .wall_thickness_codes import CODE_REGISTRY
 
-        strategy_cls = CODE_REGISTRY.get(self.code)
+        strategy_cls = CODE_REGISTRY.get(code)
         if strategy_cls is None:
-            raise ValueError(f"No strategy registered for {self.code}")
+            raise ValueError(f"No strategy registered for {code}")
 
-        if self.edition is not None:
-            try:
-                strategy = strategy_cls(edition=self.edition)
-            except TypeError:
-                # Strategy doesn't support edition parameter yet
-                strategy = strategy_cls()
-        else:
-            strategy = strategy_cls()
+        if self.edition is None or code != self.code:
+            return strategy_cls()
+        if "edition" in signature(strategy_cls).parameters:
+            return strategy_cls(edition=self.edition)
+        reference = _CODE_REFERENCES.get(code)
+        if reference and reference.edition == str(self.edition):
+            return strategy_cls()
+        raise ValueError(f"Unsupported edition {self.edition} for {code.value}")
+
+    def perform_analysis(self) -> WallThicknessResult:
+        """Run all applicable design checks for the selected code."""
+        self.geometry.validate_remaining_wall()
+        self.loads.validate()
+        strategy = self._strategy_for(self.code)
         raw_results = strategy.run_checks(self.geometry, self.material, self.loads, self.factors)
 
         checks: Dict[str, float] = {}
         details: Dict[str, Dict[str, float]] = {}
         for check_name, (util, detail) in raw_results.items():
+            # Positive infinity is the reported failure for an unbounded demand.
+            if math.isnan(util) or util == -math.inf:
+                raise ValueError(f"{check_name} utilisation is not a valid number: {util}")
             checks[check_name] = util
             details[check_name] = detail
 
         max_util = max(checks.values()) if checks else 0.0
         governing = max(checks, key=checks.get) if checks else None
 
-        _ref = _CODE_REFERENCES.get(self.code)
+        reference = _CODE_REFERENCES.get(self.code)
+        code_reference = reference.label if reference else self.code.value
+        edition = getattr(strategy, "edition_info", None)
+        if edition is not None:
+            # F101 changed designation from DNV-OS-F101 to DNV-ST-F101.
+            standard = reference.standard if reference else self.code.value
+            if edition.code == DesignCode.DNV_ST_F101:
+                standard = edition.edition_label
+            code_reference = _codes.CodeReference(standard, str(edition.edition_year)).label
         result = WallThicknessResult(
             checks=checks,
             is_safe=max_util <= 1.0,
             governing_check=governing,
             max_utilisation=max_util,
             details=details,
-            code_reference=_ref.label if _ref else self.code.value,
+            code_reference=code_reference,
         )
 
         logger.info(

@@ -84,6 +84,19 @@ class TestPipeGeometry:
         expected = 0.0165  # 20 mm nominal less 2.5 mm tolerance and 1 mm corrosion
         assert abs(g.t1 - expected) < 1e-10
 
+    def test_pipe_geometry_t1_fabrication_tolerance_on_nominal_wall(self):
+        """t1 = t - t_fab - t_corr with t_fab = f x nominal t (DNV-ST-F101 (2021), Sec. 5).
+
+        Hand calculation: t = 20 mm, f = 0.125, t_corr = 3 mm.
+        t_fab = 0.125 x 20 = 2.5 mm; t1 = 20 - 2.5 - 3 = 14.5 mm.
+        Applying f to the corroded wall instead gives (20 - 3) x 0.875 = 14.875 mm,
+        0.375 mm (f x t_corr) thicker, which overstates pressure capacity.
+        """
+        g = PipeGeometry(outer_diameter=0.3, wall_thickness=0.020,
+                         corrosion_allowance=0.003, fabrication_tolerance=0.125)
+        assert g.t1 == pytest.approx(0.0145, rel=0, abs=1e-12)
+        assert g.t2 - g.t1 == pytest.approx(0.0025, rel=0, abs=1e-12)
+
     def test_pipe_geometry_t2_calculation(self):
         g = PipeGeometry(outer_diameter=0.3, wall_thickness=0.02, corrosion_allowance=0.001)
         assert abs(g.t2 - 0.019) < 1e-10

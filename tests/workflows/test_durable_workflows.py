@@ -139,8 +139,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["thickness"]["With Corrosion Allowance"] == pytest.approx(0.375)
     elif workflow["id"] == "fatigue-analysis":
         damage = cfg["fatigue_analysis"]["damage"]
-        assert damage == pytest.approx(7.418780212e-11)
-        assert 0 < damage < 1.0e-9
+        # Miner sum: 500000/460740.162 + 2000000/2087133.789
+        # + 5000000/37062751.274 = 2.178368642.
+        assert damage == pytest.approx(2.178368642)
+        assert damage > 1.0
     elif workflow["id"] == "jumper-installation":
         summary = cfg["jumper_installation"]["summary"]
         results_path = Path(summary["cases_csv"])
