@@ -69,6 +69,8 @@ def _symlink(link, target):
 
 @pytest.fixture
 def disposable_repo(tmp_path):
+    if shutil.which("git") is None:
+        pytest.skip("git executable not found on PATH")
     root = tmp_path / "repo"
     root.mkdir()
     _git(root, "init", "--quiet")
@@ -145,6 +147,14 @@ def test_preservation_checks_detect_data_changes(disposable_repo, change):
         sentinel.rename(root / "removed-sentinel.txt")
     assert _tree(root) != before
     assert _data_status(root) != status
+
+
+def test_disposable_repo_skips_without_git(request, monkeypatch, tmp_path):
+    bare = tmp_path / "no-git-bin"
+    bare.mkdir()
+    monkeypatch.setenv("PATH", str(bare))
+    with pytest.raises(pytest.skip.Exception, match="git executable not found on PATH"):
+        request.getfixturevalue("disposable_repo")
 
 
 def test_preservation_ignores_unrelated_plugin_files(disposable_repo):
