@@ -251,7 +251,8 @@ def test_external_displacement_interaction(ratio, strain):
 def test_internal_pressure_terms_with_zero_moment(pressure, strain):
     pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
     set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
-    pb = 2 * WALL / (OD - WALL) * 65 * 2 / math.sqrt(3)
+    # Eq. 5.8, 5.9: fcb = min(FY, 73.92 / 1.15) = FY.
+    pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
     # Existing low-pressure alpha_p branch with beta=0.4. These are
     # configuration regressions, independent of the two review benchmarks.
     alpha_c = 0.6 + 0.4 * 73.92 / FY
@@ -265,15 +266,17 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
 
 # Internal overpressure displacement check, DNV-OS-F101 (Oct 2013) eq. 5.29:
 # eps_Sd <= eps_c / gamma_eps. Hand calculation, OD 12 in, t 0.5 in, p 1 ksi:
-# pb = 2 x 0.5 / 11.5 x 65 x 2 / sqrt(3) = 6.5266 ksi;
-# eps_c = 0.78 x (0.5/12 - 0.01) x (1 + 5.75 / 6.5266) x 0.92^-1.5 x 0.60
-#       = 0.031591; eps_Sd = 1.2 x strain (gamma_F x gamma_C).
+# pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.2655 ksi (eq. 5.8, 5.9 on
+# characteristic strengths);
+# eps_c = 0.78 x (0.5/12 - 0.01) x (1 + 5.75 / 6.2655) x 0.92^-1.5 x 0.60
+#       = 0.032207; eps_Sd = 1.2 x strain (gamma_F x gamma_C, combination a
+# governs a functional-only strain).
 # Margin = eps_Sd x gamma_eps / eps_c - 1.
 @pytest.mark.parametrize("safety_class, strain, margin, passes", [
-    ("high", 0.001, -0.874646, True),    # 0.0012 x 3.3 / 0.031591 - 1
-    ("medium", 0.001, -0.905035, True),  # 0.0012 x 2.5 / 0.031591 - 1
-    ("low", 0.001, -0.924028, True),     # 0.0012 x 2.0 / 0.031591 - 1
-    ("high", 0.01, 0.253535, False),     # 0.012 x 3.3 / 0.031591 - 1; unfactored passes
+    ("high", 0.001, -0.877046, True),    # 0.0012 x 3.3 / 0.032207 - 1
+    ("medium", 0.001, -0.906853, True),  # 0.0012 x 2.5 / 0.032207 - 1
+    ("low", 0.001, -0.925482, True),     # 0.0012 x 2.0 / 0.032207 - 1
+    ("high", 0.01, 0.229540, False),     # 0.012 x 3.3 / 0.032207 - 1; unfactored passes
 ])
 def test_internal_overpressure_strain_resistance_factor(safety_class, strain, margin, passes):
     pipe = make_pipe(internal=1, minimumInternal=1, external=0)
@@ -412,3 +415,40 @@ def test_combination_factors_come_from_the_f101_table():
     assert factors["ULS_Local"]["functional"] == 1.1
     assert factors["ULS_Local"]["environmental"] == 1.3
     assert make_pipe().Parameters.materialStrengthFactors.Normally == 0.96
+
+
+# Second follow-up from the #4400 review ------------------------------------------
+# DNV-OS-F101 (Oct 2013), cold 12 in x 0.5 in pipe, fy = 62.4 ksi and
+# fu = 77 x 0.96 = 73.92 ksi (eq. 5.4, 5.5, Table 5-4).
+
+
+def test_pressure_containment_uses_characteristic_strengths():
+    # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) = min(62.4, 64.278) = 62.4 ksi;
+    # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi (6.526568 on SMYS).
+    pipe = make_pipe()
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+
+
+def test_cold_propagation_buckling_uses_characteristic_yield():
+    # Eq. 5.16: ppr = 35 fy alpha_fab (t/D)^2.5 with alpha_fab(Seamless) = 0.96
+    # from the INI: 35 x 62.4 x 0.96 x (0.5/12)^2.5 = 0.743012 ksi (0.773971 on SMYS).
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "Seamless")
+    assert pipe.propagationPressure == pytest.approx(0.743012, rel=1e-6)
+
+
+def test_displacement_controlled_checks_combination_b():
+    # Eq. 4.7 with Table 4-4: environmental strain 0.006 alone, no pressure,
+    # high class. eps_c = 0.78 x (0.5/12 - 0.01) x 0.92^-1.5 x 0.60 = 0.016794.
+    # Combination a: 0.7 x 0.006 = 0.0042, margin 0.0042 x 3.3 / 0.016794 - 1
+    # = -0.174729 (pass). Combination b: 1.3 x 0.006 = 0.0078, margin
+    # 0.0078 x 3.3 / 0.016794 - 1 = +0.532647, which governs and fails.
+    pipe = make_pipe(internal=0, minimumInternal=0, external=0)
+    set_loads(pipe, strain={"environmental": 0.006})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        0.532647, rel=1e-5
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False

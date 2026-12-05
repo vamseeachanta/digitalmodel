@@ -175,11 +175,26 @@ class DNVOSF101Pipe(RigidPipe):
             self.nominalWallThickness - 0.5 * self.corrosionAllowance
         )
 
+    def _characteristicStrengths(self):
+        """Characteristic (fy, fu) in ksi, DNV-OS-F101 (Oct 2013) eq. 5.4, 5.5.
+
+        Uses the de-rated values from updateStrengthValues when available;
+        otherwise SMYS and SMTS times alpha_U (Table 5-4) without de-rating.
+        """
+        alphaU = self.Parameters.materialStrengthFactors.Normally
+        props = self.Parameters.materialProperties
+        fy = getattr(self, "minimumYieldStrength", None)
+        fu = getattr(self, "minimumTensileStrength", None)
+        if fy is None:
+            fy = props.specifiedMinimumYieldStrength * alphaU
+        if fu is None:
+            fu = props.specifiedMinimumTensileStrength * alphaU
+        return fy, fu
+
     def pressureContainmentResistance(self, thickness=None):
-        yield_ContainmentOrBurst = min(
-            self.Parameters.materialProperties.specifiedMinimumYieldStrength,
-            self.Parameters.materialProperties.specifiedMinimumTensileStrength / 1.15,
-        )
+        # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) on characteristic strengths.
+        fy, fu = self._characteristicStrengths()
+        yield_ContainmentOrBurst = min(fy, fu / 1.15)
         if thickness is None:
             self.pressureContainmentResistance = (
                 2
@@ -327,8 +342,11 @@ class DNVOSF101Pipe(RigidPipe):
         self.collapse(thickness, pipeFabricationMethod)
 
         if pipeCondition == "Cold":
+            # Eq. 5.16 uses the characteristic fy: SMYS x alpha_U (eq. 5.4,
+            # Table 5-4) with no temperature de-rating.
             yieldStrength = (
                 self.Parameters.materialProperties.specifiedMinimumYieldStrength
+                * self.Parameters.materialStrengthFactors.Normally
             )
         else:
             yieldStrength = self.minimumYieldStrength
@@ -363,6 +381,29 @@ class DNVOSF101Pipe(RigidPipe):
             self.propagationBucklingCheckPass = "Pipe out of code limits. Detailed FEA may be required to ascertain pipe bending capacity"
 
     # Action : Add buckle arrestor capacity design equations
+
+    def _designLoadEffects(self, name, limitState, gammac):
+        """Design load effects of one kind, one per load effect combination.
+
+        DNV-OS-F101 (Oct 2013) eq. 4.5 to 4.8 with Table 4-4. For "ULS",
+        combination b (local check, "ULS_Local") shall always be checked and
+        combination a (system check, "ULS") is checked with it; each is also
+        evaluated with gamma_F inverted for a favourable functional load
+        (footnote 1). Other limit states use their own row only.
+        """
+        loads = self.Parameters.load.values[name]
+        limitStates = ["ULS", "ULS_Local"] if limitState == "ULS" else [limitState]
+        effects = []
+        for state in limitStates:
+            factorSet = self.Parameters.loadEffectFactors.values[state]
+            for functionalFactor in (factorSet["functional"], 1 / factorSet["functional"]):
+                effects.append(
+                    loads["functional"] * functionalFactor * gammac
+                    + loads["environmental"] * factorSet["environmental"]
+                    + loads["interference"] * factorSet["interference"] * gammac
+                    + loads["accidental"] * factorSet["accidental"] * gammac
+                )
+        return effects
 
     def localBucklingCombinedLoadingLoadControlled(
         self,
@@ -402,30 +443,12 @@ class DNVOSF101Pipe(RigidPipe):
             yieldStrength = self.minimumYieldStrength
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
 
-        def designLoad(name, factorSet, functionalFactor):
-            loads = self.Parameters.load.values[name]
-            return (
-                loads["functional"] * functionalFactor * gammac
-                + loads["environmental"] * factorSet["environmental"]
-                + loads["interference"] * factorSet["interference"] * gammac
-                + loads["accidental"] * factorSet["accidental"] * gammac
+        combinations = list(
+            zip(
+                self._designLoadEffects("bendingMoment", limitState, gammac),
+                self._designLoadEffects("effectiveTension", limitState, gammac),
             )
-
-        # DNV-OS-F101 (Oct 2013) Table 4-4: ULS combination b (local check,
-        # "ULS_Local") shall always be checked; combination a (system check,
-        # "ULS") is checked with it. Each also with gamma_F inverted for a
-        # favourable functional load (footnote 1).
-        limitStates = ["ULS", "ULS_Local"] if limitState == "ULS" else [limitState]
-        combinations = []
-        for state in limitStates:
-            factorSet = self.Parameters.loadEffectFactors.values[state]
-            for functionalFactor in (factorSet["functional"], 1 / factorSet["functional"]):
-                combinations.append(
-                    (
-                        designLoad("bendingMoment", factorSet, functionalFactor),
-                        designLoad("effectiveTension", factorSet, functionalFactor),
-                    )
-                )
+        )
 
         # Fully yielded thin-walled section: Sp = fy pi (D-t) t and
         # Mp = fy (D-t)^2 t. The latter is the first moment of the yielded
@@ -536,33 +559,8 @@ class DNVOSF101Pipe(RigidPipe):
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
 
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
-        esd1 = (
-            self.Parameters.load.values["strain"]["functional"]
-            * self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["strain"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["strain"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["strain"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
-        esd2 = (
-            self.Parameters.load.values["strain"]["functional"]
-            / self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["strain"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["strain"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["strain"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
-        esd = max(esd1, esd2)
+        # Eq. 4.7 with the same Table 4-4 combinations as the load-controlled check.
+        esd = max(self._designLoadEffects("strain", limitState, gammac))
 
         pInternal = self.Parameters.loadPressure.internal
         pExternal = self.Parameters.loadPressure.external
