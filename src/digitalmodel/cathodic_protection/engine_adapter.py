@@ -1036,6 +1036,7 @@ def _f103_results(
         },
         "attenuation_analysis": {
             "protected_length_m": round(res.protected_length_m, 3),
+            "protected_length_reference": res.protected_length_reference,
             "metallic_voltage_drop_V": inp.delta_E_me_V,
             "protection_adequate": res.spacing_ok and res.current_output_ok,
             "current_output_ok": res.current_output_ok,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import AliasChoices, BaseModel, Field, model_validator
 
 
 class PhaseValues(BaseModel):
@@ -106,7 +106,11 @@ class SideResult(BaseModel):
     current_demand_A: PhaseValues
     effective_final_breakdown_factor: float
     longitudinal_resistance_ohm_m: float
-    f103_eq20_protected_length_m: float
+    isolated_bank_protected_length_m: float = Field(
+        validation_alias=AliasChoices("isolated_bank_protected_length_m", "f103_eq20_protected_length_m")
+    )
+    # Archived side records have no edition or explicit equation reference.
+    isolated_bank_protected_length_reference: str | None = None
     extended_protected_length_m: float | None
     far_potential_V: float
     protection_margin_V: float
