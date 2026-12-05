@@ -28,6 +28,33 @@ distribution, interference and installation checks. Multi-zone jacket design,
 buried-pipeline soil correction and hull installation qualification are outside
 this example's scope.
 
+## Explicit multi-zone input
+
+`design_zones_from_yaml` in `multi_zone_design_spec.py` reads a nonempty list of
+uniquely named zones, each a complete `CPDesignSpec` with its own units and basis
+description. Every zone is calculated by the same `calculate_design` used for the
+single-zone input, and the result keeps each zone's full output in input order:
+
+```python
+from digitalmodel.cathodic_protection.multi_zone_design_spec import design_zones_from_yaml
+
+result = design_zones_from_yaml("examples/cathodic_protection/synthetic_multi_zone.yml")
+```
+
+The totals are arithmetic sums of current demand, lifetime charge and net anode
+mass. They require every zone to declare the same design life, electrochemical
+capacity and utilisation; a mismatch is rejected before any calculation. The
+synthetic fixture has two zones of 120 m2 and 240 m2 with otherwise identical
+inputs, giving 3.6 A, 315,360 Ah and 262.8 kg. These are arithmetic checks, not
+a complete multi-zone design: no electrical continuity, current allocation,
+simultaneous anode output, anode count or distribution is assessed.
+
+Still unfinished (#1723), each needing a source-qualified route and inputs:
+
+- a regional jacket example with zone densities selected from a cited standard;
+- a buried-pipeline example with a soil-resistivity correction;
+- a hull example with installation qualification.
+
 ## Edition study
 
 From the repository root, reproduce the newsletter's F103 pipeline comparison

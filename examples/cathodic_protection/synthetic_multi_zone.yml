@@ -1,0 +1,48 @@
+# Synthetic two-zone cathodic protection input; no material or structure is implied.
+# All numeric design inputs are arbitrary choices for hand arithmetic,
+# not standard-derived values or catalogue data. Units are mandatory.
+# The zones differ only in area; life, capacity and utilisation must match
+# for the totals to be summed.
+# Hand calculation (365-day year, 87,600 h over ten years):
+#   splash:    120 m2 * 0.05 A/m2 * 0.2 = 1.2 A; 105,120 Ah; 87.6 kg
+#   submerged: 240 m2 * 0.05 A/m2 * 0.2 = 2.4 A; 210,240 Ah; 175.2 kg
+#   totals: 3.6 A; 315,360 Ah; 262.8 kg (arithmetic sums, not a complete design)
+# Runnable through design_zones_from_yaml; see multi_zone_design_spec.py.
+zones:
+  - name: splash
+    design:
+      area_m2: 120.0
+      current_density_A_m2: 0.05
+      coating_fraction: 0.2
+      design_life_years: 10.0
+      electrochemical_capacity_Ah_kg: 1500.0
+      utilisation: 0.8
+      basis_description: >-
+        Synthetic zone for arithmetic demonstration only. No environmental,
+        material or structural basis is claimed.
+      units:
+        area_m2: m2
+        current_density_A_m2: A/m2
+        coating_fraction: "1"
+        design_life_years: year
+        electrochemical_capacity_Ah_kg: Ah/kg
+        utilisation: "1"
+  - name: submerged
+    design:
+      area_m2: 240.0
+      current_density_A_m2: 0.05
+      coating_fraction: 0.2
+      design_life_years: 10.0
+      electrochemical_capacity_Ah_kg: 1500.0
+      utilisation: 0.8
+      basis_description: >-
+        Synthetic zone with twice the area of the splash zone, for arithmetic
+        demonstration only. No environmental, material or structural basis is
+        claimed.
+      units:
+        area_m2: m2
+        current_density_A_m2: A/m2
+        coating_fraction: "1"
+        design_life_years: year
+        electrochemical_capacity_Ah_kg: Ah/kg
+        utilisation: "1"

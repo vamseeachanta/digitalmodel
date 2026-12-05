@@ -142,7 +142,21 @@ def design_from_yaml(path: str) -> dict:
         pydantic.ValidationError: An input or unit declaration is invalid.
         ValueError: The calculation exceeds floating-point range.
     """
-    spec = CPDesignSpec.from_yaml(path)
+    return calculate_design(CPDesignSpec.from_yaml(path))
+
+
+def calculate_design(spec: CPDesignSpec) -> dict:
+    """Calculate one validated zone; shared by the single- and multi-zone inputs.
+
+    Args:
+        spec: A validated explicit design basis.
+
+    Returns:
+        The mapping documented on ``design_from_yaml``.
+
+    Raises:
+        ValueError: The calculation exceeds floating-point range.
+    """
     current = kernel.current_demand(
         spec.area_m2, spec.current_density_A_m2, spec.coating_fraction
     )
