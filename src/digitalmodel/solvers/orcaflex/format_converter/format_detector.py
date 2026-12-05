@@ -61,7 +61,9 @@ def detect_format(path: Path) -> FormatType:
     if not path.is_file():
         raise ValueError(f"Path '{path}' does not exist")
 
-    with open(path) as f:
+    # OrcaFlex exports are UTF-8 with a byte-order mark; the locale codec
+    # would hide the %YAML directive and split the stream into two documents.
+    with open(path, encoding='utf-8-sig') as f:
         data = yaml.safe_load(f)
 
     if data is None:

@@ -11,6 +11,7 @@ from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import (
 from digitalmodel.solvers.orcaflex.format_converter.modular_to_single import (
     ModularToSingleConverter,
 )
+from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader
 
 
 class TestRoundTrip:
@@ -54,11 +55,18 @@ class TestRoundTrip:
             )
 
     def test_roundtrip_real_a01(self, a01_single_file: Path, tmp_path: Path):
-        """Real A01 file round-trips correctly (semantic equality)."""
+        """Real A01 file round-trips correctly (semantic equality).
+
+        Both sides load with OrcaFlexLoader, the converter's reading semantics:
+        a native blank scalar is empty text, distinct from the ``~`` default.
+        SafeLoader would read the source blank as None and the written ``''``
+        as empty text, reporting a difference the converter does not make.
+        """
         # Load original
         with open(a01_single_file, encoding="utf-8-sig") as f:
             content = f.read()
-        original = yaml.safe_load(content)
+        original = yaml.load(content, Loader=OrcaFlexLoader)
+        assert original["General"]["RestartStateRecordingTest"] == ""
 
         # single -> modular
         modular_dir = tmp_path / "a01_modular"
@@ -75,8 +83,8 @@ class TestRoundTrip:
         assert report2.success
 
         # Load roundtrip
-        with open(roundtrip_file) as f:
-            roundtrip = yaml.safe_load(f)
+        with open(roundtrip_file, encoding="utf-8-sig") as f:
+            roundtrip = yaml.load(f, Loader=OrcaFlexLoader)
 
         # Check all top-level sections present
         for key in original:
