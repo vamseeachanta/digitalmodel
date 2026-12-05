@@ -494,7 +494,9 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
             raise EvidenceError("Recorded publication is outside retained history")
         candidates = [published]
     else:
-        paths = [manifest, *(_relative(name) for name in record["sources"])]
+        # Artifact-only regenerations touch none of the manifest or source paths.
+        paths = [manifest, *(_relative(name) for name in record["sources"]),
+                 *(_relative(name) for name in record["artifacts"])]
         commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
         candidates = (sha for sha in commits.decode("ascii").splitlines()
                       if _ancestor(root, sha, retained))

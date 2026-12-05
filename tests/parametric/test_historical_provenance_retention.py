@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import json
 import subprocess
@@ -682,6 +683,30 @@ def test_regeneration_selection_cannot_bypass_pinned_retention(repository):
     row["source_publication"] = "first-matching-artifact-publication"
     with pytest.raises(history.EvidenceError, match="Ambiguous source publication"):
         history.verify_git(row, case["root"])
+
+
+def test_publication_search_sees_retained_artifact_only_update(repository):
+    # A retained regeneration that rewrites only an artifact (no manifest or
+    # source change) is still a matching publication for the search.
+    case = repository("retained")
+    git, root = case["git"], case["root"]
+    git("checkout", "-f", "main")
+    row = copy.deepcopy(case["row"])
+    source = row.pop("source_revision")
+    row["source_publication"] = "first-matching-artifact-publication"
+    grid = next(name for name in row["artifacts"] if name.endswith("/grid.parquet"))
+    data = b"regenerated grid bytes\n"
+    (root / grid).write_bytes(data)
+    update = case["commit"]("Grid-only regeneration", case["base"])
+    git("update-ref", "refs/heads/main", update)
+    git("update-ref", "refs/remotes/origin/main", update)
+    git("reset", "-q", "--hard", "main")
+    row["artifacts"][grid] = hashlib.sha256(data).hexdigest()
+    assert update != source
+    result = history.verify_git(row, root)
+    assert result["status"] == "VERIFIED"
+    assert result["source_revision"] == update
+    assert result["working_tree_drift"] == []
 
 
 def test_publication_search_rejects_source_only_on_feature_branch(repository):
