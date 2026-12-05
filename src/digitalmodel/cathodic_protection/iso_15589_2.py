@@ -160,7 +160,7 @@ def anode_output_current(
 ) -> float:
     """Anode output current (§8.4).
 
-    I_a = |E_anode - E_struct| / R_a
+    I_a = (E_struct - E_anode) / R_a
 
     Parameters
     ----------
@@ -174,9 +174,22 @@ def anode_output_current(
     Returns
     -------
     float
-        Anode output current [A].
+        Protective anode output current [A].
+
+    Raises
+    ------
+    ValueError
+        If the anode potential is equal to or more positive than the
+        structure protection potential, or if the driving voltage or
+        resistance is not positive and finite.
     """
-    return kernel.anode_current_output(abs(E_anode_V - E_struct_V), R_a)
+    driving_voltage = E_struct_V - E_anode_V
+    if driving_voltage <= 0.0:
+        raise ValueError(
+            "Anode potential must be more negative than the structure protection "
+            f"potential (E_anode_V={E_anode_V!r}, E_struct_V={E_struct_V!r})"
+        )
+    return kernel.anode_current_output(driving_voltage, R_a)
 
 
 def anode_mass_requirement(
