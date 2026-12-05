@@ -35,3 +35,4 @@ def test_invalid_selector_names_allowed_values(selector):
         pitting_rate_estimate(0.200, pitting_factor=3, confidence_level=selector)
     for allowed in ("mean", "p90", "maximum"):
         assert allowed in str(exc_info.value)
+    assert f"got {selector!r}" in str(exc_info.value)
