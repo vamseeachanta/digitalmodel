@@ -273,3 +273,12 @@ def test_postfix_keyword_after_a_unit_ending_in_a_keyword(unit_ending_in_keyword
 def test_glued_keyword_still_rejected_next_to_a_postfix_case(unit_ending_in_keyword, unit):
     with pytest.raises(ValueError, match="boundary"):
         quantity("boundary", 1, unit)
+
+
+# Pint's postfix rule stops at the period, so "rmsq squared.5" becomes
+# rmsq**2.5: a decimal continuation is not a whole-word postfix keyword
+# (#4505 Codex review at 008d8a66).
+@pytest.mark.parametrize("unit", ["rmsq squared.5", "rmsq cubed.5"])
+def test_postfix_keyword_with_a_decimal_continuation_rejected(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="whole unit expression"):
+        quantity("boundary", 1, unit)
