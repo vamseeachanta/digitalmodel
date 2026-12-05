@@ -34,6 +34,7 @@ Configuration:
 """
 
 import logging
+import warnings
 from typing import Dict, Any, Iterator, Optional, List
 from datetime import datetime
 from pathlib import Path
@@ -42,6 +43,16 @@ import numpy as np
 from ..common.config_loader import ConfigLoader
 from ..common.stream_handler import StreamHandler
 from .api_clients import MarineTrafficClient, ShipXplorerClient, GenericRAOClient
+
+
+def morrish_kb(draft: float, cb: float, cwp: float) -> float:
+    """Vertical centre of buoyancy above keel, Morrish's (Normand's) approximation.
+
+    KB = T (5/6 - Cb / (3 Cwp)). It is exact for wall-sided prisms: a rectangular
+    section (Cb = Cwp = 1) gives T/2 and a triangular section (Cb = 0.5, Cwp = 1)
+    gives 2T/3.
+    """
+    return draft * (5.0 / 6.0 - cb / (3.0 * cwp))
 
 
 def _plain_yaml_value(value: Any) -> Any:
@@ -293,8 +304,8 @@ class VesselClient:
         # Waterplane coefficient (typical relationship to Cb)
         cwp = cb + 0.06
 
-        # Vertical center of buoyancy
-        kb = draft * (0.5 - cb / 6)
+        # Vertical center of buoyancy (Morrish / Normand approximation)
+        kb = morrish_kb(draft, cb, cwp)
 
         # Vertical center of gravity (estimated)
         kg = draft + (depth - draft) * 0.3  # Typical for cargo vessels
@@ -339,6 +350,8 @@ class VesselClient:
                 - roll: Roll period
                 - pitch: Pitch period
                 - heave: Heave period
+                - roll_period_is_fallback: True when GM <= 0 and roll is the
+                  12.0 s placeholder (a RuntimeWarning is also issued)
 
         Example:
             periods = client.calculate_natural_periods(vessel, hydro)
@@ -350,8 +363,18 @@ class VesselClient:
         draft = vessel.get('draft', 20.0)
 
         # Natural periods (simplified formulas)
-        # Roll: T = 2π * sqrt(Kxx / (g * GM))
-        t_roll = 2 * np.pi * np.sqrt(kxx / (9.81 * gm)) if gm > 0 else 12.0
+        # Roll: T = 2π * Kxx / sqrt(g * GM), with Kxx the roll radius of gyration.
+        # GM <= 0 has no restoring moment and no roll period; a 12.0 s placeholder is
+        # returned, flagged in the result and warned.
+        roll_fallback = not gm > 0
+        if roll_fallback:
+            warnings.warn(
+                f"GM {gm:.4f} m is not positive; roll period set to the 12.0 s placeholder",
+                RuntimeWarning, stacklevel=2,
+            )
+            t_roll = 12.0
+        else:
+            t_roll = 2 * np.pi * kxx / np.sqrt(9.81 * gm)
 
         # Pitch: T = 2π * sqrt(Kyy / (g * 0.25 * LOA))
         t_pitch = 2 * np.pi * np.sqrt(kyy / (9.81 * vessel['length'] * 0.25))
@@ -362,7 +385,8 @@ class VesselClient:
         return {
             'roll': t_roll,
             'pitch': t_pitch,
-            'heave': t_heave
+            'heave': t_heave,
+            'roll_period_is_fallback': roll_fallback,
         }
 
     def to_orcaflex_vessel(self, vessel: Dict[str, Any],
