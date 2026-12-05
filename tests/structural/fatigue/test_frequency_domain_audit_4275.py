@@ -276,13 +276,13 @@ def test_tovo_attains_bilinear_knee():
     assert curve.get_allowable_cycles(result.equivalent_stress) == target
 
 
-def test_bilinear_knee_accepts_life_within_relative_tolerance():
+@pytest.mark.parametrize("target", [2 * (1 - 5e-13), np.nextafter(2., 0.), 1.])
+def test_bilinear_knee_rejects_life_inside_gap(target):
+    # N = A*S**(-m): S > 32 gives N < 1; S <= 32 gives N >= 2.
     curve = BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5, transition_cycles=1)
-    target = 2 * (1 - 5e-13)
     stress, attainable = _equivalent_range(curve, rate=target, damage=1)
-    assert attainable
-    assert stress == 32
-    assert math.isclose(curve.get_allowable_cycles(stress), target, rel_tol=1e-12)
+    assert attainable is False
+    assert math.isnan(stress)
 
 
 @pytest.mark.parametrize("dtype", [np.int8, np.uint8])
@@ -297,3 +297,94 @@ def test_bilinear_rejects_fatigue_limit_above_transition_stress():
     with pytest.raises(ValueError, match="fatigue_limit.*transition_stress"):
         BilinearSNCurve("synthetic", A1=1024, m1=2, A2=67108864, m2=5,
                         transition_cycles=1, fatigue_limit=33)
+
+
+# Equality at the mathematical knee permits only relative roundoff of 1e-12.
+KNEE_REL_TOL = 1e-12
+
+
+def test_bilinear_accepts_mathematical_knee_limit():
+    # S_k = (A1/N_k)**(1/m1) = (1000/1)**(1/3) = 10 MPa.
+    assert math.isclose((1000 / 1)**(1 / 3), 10, rel_tol=KNEE_REL_TOL)
+    curve = BilinearSNCurve("synthetic", A1=1000, m1=3, A2=100000, m2=5,
+                            transition_cycles=1, fatigue_limit=10)
+    assert curve.get_allowable_cycles(10) == math.inf
+    assert curve.get_allowable_cycles(20) == 0.125  # 1000 / 20**3
+
+
+@pytest.mark.parametrize("factor", [1 - 2 * KNEE_REL_TOL, 1., 1 + KNEE_REL_TOL / 2])
+def test_bilinear_limit_within_knee_tolerance(factor):
+    knee = (1000 / 1)**(1 / 3)
+    limit = knee * factor
+    curve = BilinearSNCurve("synthetic", A1=1000, m1=3, A2=100000, m2=5,
+                            transition_cycles=1, fatigue_limit=limit)
+    assert curve.fatigue_limit == limit
+    assert curve.get_allowable_cycles(limit) == math.inf
+    assert curve.get_allowable_cycles(20) == 0.125
+
+
+@pytest.mark.parametrize("limit", [0., 9.])
+def test_bilinear_limit_below_knee_preserves_life(limit):
+    curve = BilinearSNCurve("synthetic", A1=1000, m1=3, A2=100000, m2=5,
+                            transition_cycles=1, fatigue_limit=limit)
+    assert curve.get_allowable_cycles(limit) == math.inf
+    assert curve.get_allowable_cycles(9.5) == pytest.approx(100000 / 9.5**5)
+    assert curve.get_allowable_cycles(20) == 0.125
+
+
+@pytest.mark.parametrize("limit", [-1., math.nan, math.inf, -math.inf, [],
+                                   10 * (1 + 2 * KNEE_REL_TOL)])
+def test_bilinear_rejects_invalid_fatigue_limit(limit):
+    with pytest.raises(ValueError, match="fatigue_limit"):
+        BilinearSNCurve("synthetic", A1=1000, m1=3, A2=100000, m2=5,
+                        transition_cycles=1, fatigue_limit=limit)
+
+
+@pytest.mark.parametrize("argument", ["rate", "damage"])
+@pytest.mark.parametrize("value", [-1., math.nan, math.inf, -math.inf, []])
+def test_equivalent_range_rejects_invalid_argument(argument, value):
+    kwargs = {"rate": 1., "damage": 1., argument: value}
+    with pytest.raises(ValueError, match=argument):
+        _equivalent_range(power_law(), **kwargs)
+
+
+@pytest.mark.parametrize("rate", [0., 1.])
+def test_equivalent_range_zero_damage_disposition(rate):
+    assert _equivalent_range(power_law(), rate=rate, damage=0) == (0., True)
+
+
+def test_equivalent_range_rejects_zero_rate_with_damage():
+    with pytest.raises(ValueError, match="rate"):
+        _equivalent_range(power_law(), rate=0, damage=1)
+
+
+def test_int64_unit_bins_preserve_closed_form_variance():
+    hz = np.arange(2**54, 2**54 + 3, dtype=np.int64)
+    moments = NarrowBandMethod()._calculate_spectral_moments(hz, [0, 1, 0])
+    # Integral = (0 + 1)*1/2 + (1 + 0)*1/2 = 1 MPa**2.
+    assert moments.m0 == 1
+
+
+@pytest.mark.parametrize("frequency", [
+    [], [0.], [0., 0., 0.], [0., 1., 1.], [0., 2., 1.], [-1., 0., 1.],
+    [0., math.nan, 2.], [0., math.inf, 2.], [0., -math.inf, 2.],
+    np.arange(2**54, 2**54 + 3, dtype=np.int64).astype(float),
+])
+def test_spectral_moments_reject_invalid_frequency(frequency):
+    with pytest.raises(ValueError, match="frequency"):
+        NarrowBandMethod()._calculate_spectral_moments(frequency, [0, 1, 0])
+
+
+@pytest.mark.parametrize("psd", [[], [1.], [0., -1., 0.], [0., math.nan, 0.],
+                                [0., math.inf, 0.], [0., -math.inf, 0.]])
+def test_spectral_moments_reject_invalid_psd(psd):
+    with pytest.raises(ValueError, match="psd"):
+        NarrowBandMethod()._calculate_spectral_moments([0, 1, 2], psd)
+
+
+def test_spectral_moments_zero_psd_retains_logged_disposition(caplog):
+    moments = NarrowBandMethod()._calculate_spectral_moments([0, 1, 2], [0, 0, 0])
+    # The existing zero-PSD disposition is retained outside the grid defect.
+    assert moments.m0 == 1e-10
+    assert "Zero or negative variance in PSD" in caplog.text
+    assert NarrowBandMethod()._calculate_zero_crossing_rate(moments) == 0
