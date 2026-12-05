@@ -38,7 +38,7 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "H", "date": "2026-11-13", "change":
             "The wave-spectrum module source digest is refreshed after the default frequency grid change; the workflow passes its own frequency grid, so calculation inputs and results are unchanged."},
            {"revision": "I", "date": "2026-12-05", "change":
-            "The seakeeping module source digest is refreshed after the RAO is evaluated at the spectrum frequencies by interpolation; the example RAO grid is uniform and equals the spectrum grid, so calculation inputs and results are unchanged."}]
+            "The seakeeping module source digest is refreshed after the response is integrated on the union of the spectrum and RAO frequency grids with both factors interpolated by frequency; the example RAO grid is uniform and equals the spectrum grid, so calculation inputs and results are unchanged."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",

@@ -7,6 +7,7 @@ import pytest
 
 from digitalmodel.orcawave.motion_statistics import (
     ResponseSpectrum,
+    ShortTermStatistics,
     short_term_statistics,
 )
 from digitalmodel.orcawave.wave_spectrum import (
@@ -52,3 +53,34 @@ def test_three_hour_aliases_remain_for_three_hour_exposure():
     # N = 1080; sqrt(2 ln 1080) = 3.737570.
     assert stats.most_probable_maximum_3hr == pytest.approx(3.737570, rel=1e-6)
     assert stats.expected_maximum_3hr == stats.expected_maximum
+
+
+def test_three_hour_dump_keeps_legacy_keys():
+    dumped = short_term_statistics(_unit_response()).model_dump()
+    assert dumped["duration_s"] == 10800.0
+    assert dumped["most_probable_maximum_3hr"] == dumped["most_probable_maximum"]
+    assert dumped["expected_maximum_3hr"] == dumped["expected_maximum"]
+
+
+def test_other_duration_dump_has_no_three_hour_keys():
+    dumped = short_term_statistics(_unit_response(), duration_s=3600.0).model_dump()
+    assert "most_probable_maximum_3hr" not in dumped
+    assert "expected_maximum_3hr" not in dumped
+
+
+def test_legacy_three_hour_record_validates():
+    # Record written before duration_s existed: only the _3hr maxima keys.
+    legacy = {
+        "significant_single_amplitude": 2.0,
+        "significant_double_amplitude": 4.0,
+        "rms": 1.0,
+        "mean_zero_crossing_period": 10.0,
+        "most_probable_maximum_3hr": 3.73757,
+        "expected_maximum_3hr": 3.89201,
+        "spectral_bandwidth": 0.5,
+    }
+    stats = ShortTermStatistics.model_validate(legacy)
+    assert stats.duration_s == 10800.0
+    assert stats.most_probable_maximum == 3.73757
+    assert stats.expected_maximum == 3.89201
+    assert stats.expected_maximum_3hr == 3.89201

@@ -8,12 +8,13 @@ and Motion Sickness Incidence (MSI) per ISO 2631-1.
 from typing import Dict, List, Optional
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 import warnings
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 _THREE_HOURS_S = 10800.0
+_LEGACY_MAXIMA = ("most_probable_maximum", "expected_maximum")
 
 
 # ---------------------------------------------------------------------------
@@ -72,6 +73,29 @@ class ShortTermStatistics(BaseModel):
         ...,
         description="Bandwidth parameter epsilon",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_legacy_three_hour_keys(cls, data):
+        # Records serialized before duration_s existed carry only the _3hr keys.
+        if isinstance(data, dict) and "duration_s" not in data and any(
+            f"{name}_3hr" in data for name in _LEGACY_MAXIMA
+        ):
+            data = dict(data)
+            data["duration_s"] = _THREE_HOURS_S
+            for name in _LEGACY_MAXIMA:
+                if name not in data and f"{name}_3hr" in data:
+                    data[name] = data[f"{name}_3hr"]
+        return data
+
+    @model_serializer(mode="wrap")
+    def _write_legacy_three_hour_keys(self, handler):
+        # Keep the serialized 3-hour contract for 3-hour exposures.
+        data = handler(self)
+        if isinstance(data, dict) and self.duration_s == _THREE_HOURS_S:
+            for name in _LEGACY_MAXIMA:
+                data[f"{name}_3hr"] = getattr(self, name)
+        return data
 
     def _three_hour_alias(self, value: float, name: str) -> float:
         if self.duration_s != _THREE_HOURS_S:

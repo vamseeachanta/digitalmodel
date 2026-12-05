@@ -145,8 +145,9 @@ def operability_analysis(
     Args:
         rao_freqs: Strictly increasing frequency array for the RAO (rad/s).
             Spacing may be nonuniform: the wave spectrum is built on a uniform
-            grid over the same band, and the RAO is linearly interpolated onto
-            that grid by frequency.
+            grid over the same band, and the response is integrated on the
+            union of that grid and the RAO frequencies, with the RAO and the
+            spectrum linearly interpolated by frequency.
         rao_amplitudes: RAO amplitude array at those frequencies.
         scatter_diagram: List of dicts, each with keys:
             - ``hs``: significant wave height (m)
@@ -164,7 +165,8 @@ def operability_analysis(
 
     Raises:
         ValueError: If any probability is negative, or if the RAO frequencies
-            are not strictly increasing or do not match the amplitudes.
+            are not strictly increasing, do not match the amplitudes, or
+            contain masked samples.
     """
     # Validate probabilities
     for entry in scatter_diagram:
@@ -174,6 +176,8 @@ def operability_analysis(
                 f"got {entry['probability']}"
             )
 
+    if np.ma.is_masked(rao_freqs) or np.ma.is_masked(rao_amplitudes):
+        raise ValueError("RAO frequencies and amplitudes must not contain masked samples")
     rao_freqs = np.asarray(rao_freqs, dtype=float)
     rao_amplitudes = np.asarray(rao_amplitudes)
     if rao_freqs.ndim != 1 or rao_freqs.shape != rao_amplitudes.shape:
@@ -218,13 +222,16 @@ def operability_analysis(
             raise ValueError(f"Unknown spectrum type: {spectrum_type}")
 
         # The spectrum grid is uniform over the RAO band; the RAO may be
-        # nonuniform. Evaluate the RAO at the spectrum frequencies so both
-        # factors of |H(w)|^2 * S(w) refer to the same w.
-        rao_on_grid = np.interp(omega, rao_freqs, rao_amplitudes)
+        # nonuniform. Integrate on the union of both grids so every supplied
+        # RAO node is kept, with both factors of |H(w)|^2 * S(w) linearly
+        # interpolated to the same w.
+        grid = np.union1d(omega, rao_freqs)
+        rao_on_grid = np.interp(grid, rao_freqs, rao_amplitudes)
+        S_on_grid = np.interp(grid, omega, S_wave)
 
         # Response spectrum and m0
-        S_resp = compute_response_spectrum(rao_on_grid, S_wave)
-        moments = spectral_moments(omega, S_resp, orders=[0])
+        S_resp = compute_response_spectrum(rao_on_grid, S_on_grid)
+        moments = spectral_moments(grid, S_resp, orders=[0])
         m0 = moments[0]
         sig_amp = significant_amplitude(m0)
 
