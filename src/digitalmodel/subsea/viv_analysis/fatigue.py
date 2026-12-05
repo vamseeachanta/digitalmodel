@@ -18,6 +18,7 @@ from .models import (
 
 from digitalmodel.citations import validate_citation
 from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
+from .frequency_calculator import beam_modal_length
 from .sn_parameters import SN_CITATION, SN_CURVES
 from .validation import require_nonnegative
 
@@ -86,8 +87,9 @@ class VIVFatigueCalculator:
         All arguments are keyword-only. Supply exactly one peak displacement:
         `viv_amplitude` in metres, or `viv_amplitude_ratio` as A/D using the
         member outer diameter. Positional calls are rejected because earlier
-        releases read a positional value as A/D for small magnitudes. For pinned ends a sine mode of order
-        `mode` has peak curvature A * (mode * pi / L)**2 over the span L.
+        releases read a positional value as A/D for small magnitudes. For pinned
+        ends a sine mode of order `mode` has peak curvature A * (mode * pi / L)**2,
+        where L is the modal length used for beam vibration.
         Bending is planar through the crown (extreme fibre). The orthogonal
         springline lies on the neutral axis. The range is evaluated at a
         curvature antinode over a fully reversed cycle.
@@ -99,7 +101,7 @@ class VIVFatigueCalculator:
             )
         if member is None:
             raise TypeError("member is required")
-        if member.boundary_condition != BoundaryCondition.PINNED_PINNED:
+        if getattr(member.boundary_condition, "value", None) != BoundaryCondition.PINNED_PINNED.value:
             raise ValueError("The sine-mode stress calculation requires a pinned-pinned member")
         if isinstance(mode, bool) or not isinstance(mode, Integral) or mode < 1:
             raise ValueError("mode must be a positive integer")
@@ -119,7 +121,7 @@ class VIVFatigueCalculator:
         else:
             raise ValueError("location must be 'crown' or 'springline'")
 
-        curvature = displacement * (mode * math.pi / member.length)**2
+        curvature = displacement * (mode * math.pi / beam_modal_length(member))**2
         return 2 * member.material.youngs_modulus_pa * fibre_distance * curvature / 1e6
 
     def calculate_damage(

@@ -5,7 +5,7 @@ import math
 import pytest
 
 from digitalmodel.subsea.viv_analysis import (
-    BoundaryCondition, MaterialProperties, TubularMember, VIVFatigueCalculator,
+    BoundaryCondition, FrequencyCalculator, MaterialProperties, TubularMember, VIVFatigueCalculator,
 )
 
 
@@ -24,6 +24,27 @@ def calc():
 
 def test_dimensional_displacement(calc, member):
     assert calc.calculate_stress_range(viv_amplitude=0.1, member=member) == pytest.approx(986.96, abs=0.005)
+
+
+@pytest.mark.parametrize("factor,mode,wavelength_m,stress_mpa", [
+    (0.5, 2, 5.0, 78.95683521),
+    (1.0, 1, 20.0, 4.93480220),
+])
+def test_pinned_modal_length(calc, member, factor, mode, wavelength_m, stress_mpa):
+    # Wavelength = 2L/n. With A = 0.0005 m, the crown range is 50(n*pi/L)^2 MPa.
+    span = replace(member, effective_length_factor=factor)
+    frequency = FrequencyCalculator().calculate_natural_frequency(span, mode=mode)
+    assert frequency.wavelength == pytest.approx(wavelength_m)
+    stress = calc.calculate_stress_range(member=span, mode=mode, viv_amplitude=0.0005)
+    assert stress == pytest.approx(stress_mpa, abs=1e-8)
+
+
+def test_pinned_boundary_from_legacy_models(calc, member):
+    from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
+
+    span = replace(member, boundary_condition=LegacyBoundary.PINNED_PINNED)
+    stress = calc.calculate_stress_range(member=span, viv_amplitude=0.0005)
+    assert stress == pytest.approx(4.93480220, abs=1e-8)
 
 
 def test_wrapper_converts_five_diameters(calc, member):
