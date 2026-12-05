@@ -1,5 +1,5 @@
 # ABOUTME: Tests for the demo_01 Results Store (SQLite + per-run CSV/manifest, ADR-0003).
-# ABOUTME: Asserts artifacts, the 3 promoted axes, 15-key JSON invariant, and rebuild byte-identity.
+# ABOUTME: Asserts artifacts, the 3 promoted axes, resolved-input JSON invariant, and rebuild byte-identity.
 """Results Store tests.
 
 Run with:
@@ -70,7 +70,7 @@ def test_four_artifacts_exist(baseline_run):
 
 
 # ---------------------------------------------------------------------------
-# Promoted axes present; JSON still 15-key
+# Promoted axes present; JSON carries resolved support
 # ---------------------------------------------------------------------------
 
 def test_promoted_axes_in_csv_and_sqlite(baseline_run):
@@ -88,11 +88,11 @@ def test_promoted_axes_in_csv_and_sqlite(baseline_run):
     assert promoted.issubset(cols)
 
 
-def test_json_results_still_15_key(baseline_run):
-    """The JSON cases[] dicts must stay exactly the 15 frozen keys (no enrichment leak)."""
+def test_json_results_resolved_input_contract(baseline_run):
+    """Support, coefficient and exposed OD are required alongside the original inputs."""
     for case in baseline_run["results"]:
         assert set(case.keys()) == set(demo.FROZEN_RESULT_KEYS)
-    assert len(demo.FROZEN_RESULT_KEYS) == 15
+    assert len(demo.FROZEN_RESULT_KEYS) == 18
 
 
 def test_baseline_axis_values_are_module_defaults(baseline_run):
@@ -181,11 +181,11 @@ def test_sample_lookup(baseline_run):
         "AND e_over_d='1.0' ORDER BY span_m"
     ).fetchall()
     conn.close()
-    # 8 spans (10..80); span_m=10 PASSes, the rest are FAIL_CF; max allowable span is 17.4 m.
+    # Corrected C_n=pi^2 and D_exposed=OD+2*t_coat give a rounded 29.2 m onset.
     assert len(rows) == 8
-    assert rows[0] == ("PASS", 0.0, 17.4, 10)
-    assert all(r[2] == 17.4 for r in rows)
-    assert [r[0] for r in rows[1:]] == ["FAIL_CF"] * 7
+    assert rows[0] == ("PASS", 0.0, 29.2, 10)
+    assert all(r[2] == 29.2 for r in rows)
+    assert [r[0] for r in rows[1:]] == ["INLINE_ONLY", "FAIL_CF", "FAIL_LOCKIN"] + ["FAIL_CF"] * 4
 
 
 # ---------------------------------------------------------------------------

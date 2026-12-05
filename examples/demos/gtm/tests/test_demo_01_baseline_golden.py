@@ -88,15 +88,15 @@ def test_span_m_is_int_for_every_case(produced_cases):
 
 
 def test_summary_counts_match(produced_cases):
-    """(d) The four screening-status counts are unchanged."""
+    """Screening counts follow the corrected sine mode and coated displacement."""
     counts = {"PASS": 0, "INLINE_ONLY": 0, "FAIL_CF": 0, "FAIL_LOCKIN": 0}
     for c in produced_cases:
         counts[c["status"]] += 1
     assert counts == {
-        "PASS": 68,
-        "INLINE_ONLY": 89,
-        "FAIL_CF": 444,
-        "FAIL_LOCKIN": 79,
+        "PASS": 147,
+        "INLINE_ONLY": 132,
+        "FAIL_CF": 281,
+        "FAIL_LOCKIN": 120,
     }
 
 
@@ -118,9 +118,9 @@ def test_baseline_loader_resolves_types():
     assert all(isinstance(s, int) and not isinstance(s, bool)
                for s in config.pipelines.span_lengths_m)
 
-    # pinned label -> C_N_PINNED == 3.5596 (BD-5).
+    # The loader imports the demo coefficient; the analytical test below checks physics.
     assert config.pipelines.c_n_values[0] == BOUNDARY_CONDITION_TO_C_N["pinned"]
-    assert config.pipelines.c_n_values[0] == demo.C_N_PINNED == 3.5596
+    assert config.pipelines.c_n_values[0] == demo.C_N_PINNED
 
 
 def test_bare_inf_string_rejected(tmp_path):
@@ -147,5 +147,8 @@ def test_bare_inf_string_rejected(tmp_path):
         load_sweep_config(bad)
 
 
-def test_pinned_maps_to_3_5596():
-    assert BOUNDARY_CONDITION_TO_C_N["pinned"] == 3.5596
+def test_pinned_maps_to_sine_mode_frequency():
+    # y=sin(pi*x/L) in EI*y''''=m*omega^2*y gives C_n=pi^2.
+    # At sqrt(EI/m)/L^2=1/s, f=pi/2 Hz. A captured literal encoded audit defect 15.
+    frequency = BOUNDARY_CONDITION_TO_C_N["pinned"] / (2 * math.pi)
+    assert frequency == pytest.approx(math.pi / 2)

@@ -9,6 +9,7 @@ Run with:
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -28,11 +29,12 @@ _GOLDEN_PATH = _GTM_DIR / "tests" / "fixtures" / "golden" / "demo_01_baseline_re
 def _run_cli(*args: str, cwd: Path = _GTM_DIR):
     """Invoke the demo script as a subprocess with the right PYTHONPATH."""
     env = {
+        **os.environ,
         "PYTHONPATH": f"{_GTM_DIR}:{_GTM_DIR.parent.parent.parent / 'src'}",
         "PATH": __import__("os").environ.get("PATH", ""),
     }
     return subprocess.run(
-        [sys.executable, str(_SCRIPT), *args],
+        [sys.executable, "-B", str(_SCRIPT), *args],
         capture_output=True, text=True, timeout=180, cwd=str(cwd), env=env,
     )
 
@@ -61,7 +63,9 @@ def baseline_store(tmp_path_factory):
 # ---------------------------------------------------------------------------
 
 def test_from_cache_still_exits_zero():
-    """--from-cache exits 0 with the lookup/rebuild-db machinery present (BD-1 regression)."""
+    """A recomputed cache includes support provenance and remains reusable."""
+    computed = _run_cli("--force")
+    assert computed.returncode == 0, computed.stderr[-800:]
     result = _run_cli("--from-cache")
     assert result.returncode == 0, result.stderr[-800:]
     assert "ImportError" not in result.stderr
@@ -131,7 +135,8 @@ def test_lookup_filter_combo(baseline_store, capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "8 case(s) matched." in out
-    assert "PL-0170" in out and "PASS" in out and "17.4" in out
+    # pi^2 and coated displacement replace the defect-derived 17.4 m limit.
+    assert "PL-0170" in out and "PASS" in out and "29.2" in out
 
 
 def test_lookup_gap_inf_matches_jumper_midwater(baseline_store, capsys):
