@@ -459,7 +459,10 @@ def _public_input_source(raw: Any) -> dict[str, str]:
 
 
 def _published_densities(
-    raw: Mapping[str, Any], densities: dict[str, Any], breakdown: dict[str, Any]
+    raw: Mapping[str, Any],
+    densities: dict[str, Any],
+    breakdown: dict[str, Any],
+    draws_cp_current: bool = True,
 ) -> dict[str, str] | None:
     """Apply cited effective phase densities without a second coating factor."""
     values = raw.get("effective_current_density_A_m2")
@@ -477,6 +480,12 @@ def _published_densities(
         number = float(value)
         if not math.isfinite(number) or number < 0:
             raise ValueError("published density must be a finite non-negative number")
+        if number > 0 and not draws_cp_current:
+            raise ValueError(
+                f"zone {raw.get('zone')!r} draws no CP current (B401 gives no design "
+                f"density for its exposure); a positive published {phase} density "
+                "cannot be applied there"
+            )
         densities[f"i_{phase}_A_m2"] = number
     densities["citations"] = []
     densities["climate"] = "published basis"
@@ -501,7 +510,9 @@ def _b401_zone_rows(
     ):
         fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
         dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
-        published_source = _published_densities(raw, dens, fc)
+        published_source = _published_densities(
+            raw, dens, fc, draws_cp_current=bool(dens_cited)
+        )
         if published_source:
             input_sources.append({**published_source, "zone": zone_id})
             dens_cited = []
@@ -537,7 +548,10 @@ def _connected_allowances(
         count = item.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise ValueError("connected allowance count must be a positive integer")
-        current = _positive(item.get("current_A_each"), "connected current allowance")
+        current_each = item.get("current_A_each")
+        if isinstance(current_each, bool):
+            raise ValueError("connected current allowance current_A_each must be a number, not a boolean")
+        current = _positive(current_each, "connected current allowance")
         basis = item.get("phase_basis")
         if not isinstance(basis, str) or not basis.strip():
             raise ValueError("connected allowance requires a phase basis")
