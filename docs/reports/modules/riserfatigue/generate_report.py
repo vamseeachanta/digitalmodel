@@ -32,9 +32,14 @@ ROOT = Path(__file__).resolve().parents[4]
 EXAMPLE = ROOT / "examples/workflows/riser-fatigue/input.yml"
 CHANGES = {
     "report": "Riser fatigue module analysis",
-    "revision": "A",
-    "date": "2026-10-22",
+    "revision": "B",
+    "date": "2026-12-04",
     "changes": [
+        {
+            "section": "S-N value basis",
+            "change": "The assessment edition and source digests are refreshed for October 2011.",
+            "reason": "The limitations shall identify the current assessment metadata.",
+        },
         {
             "section": "Supplied-response fatigue screening",
             "change": "Wave and vortex-induced vibration damage, the governing location, "
@@ -334,9 +339,11 @@ neither is established by the synthetic example or the existing regression check
 <table><thead><tr><th>Revision</th><th>Date</th><th>What changed and why</th></tr></thead>
 <tbody><tr><td>Initial</td><td>2026-10-21</td><td>Supplied-response fatigue screening is documented
 to distinguish damage arithmetic from riser response and design qualification.</td></tr>
-<tr><td>{CHANGES["revision"]}</td><td>{CHANGES["date"]}</td><td>Portable report reproduction,
+<tr><td>A</td><td>2026-10-22</td><td>Portable report reproduction,
 identifier-based location labels and independent arithmetic checks are added to make the
-screening evidence reproducible; table presentation and scope wording are corrected.</td></tr></tbody></table>
+screening evidence reproducible; table presentation and scope wording are corrected.</td></tr>
+<tr><td>{CHANGES["revision"]}</td><td>{CHANGES["date"]}</td><td>The assessment edition and source digests are refreshed
+so the limitations identify the current October 2011 S-N value basis.</td></tr></tbody></table>
 </section>
 
 <section id="s2"><h2>2. Introduction</h2>
@@ -507,9 +514,9 @@ Whether a production riser stands and how far a host remains connected are NOT_E
 <section id="s7"><h2>7. Limitations</h2>
 <p>The calculation is limited to damage accumulation from supplied responses. Qualification of geometry,
 weld detail, exposure and loading remains outside the module's demonstrated evidence. {cite(1)}{cite(2)}</p>
-<p>The standards basis in the source is mixed: the assessment metadata names the 2021 edition of
-DNV-RP-C203, while the shared numeric table provenance and class thickness lookup cite the 2011 edition.
-The edition mapping is documented in the repository, but no licensed clause text is checked here.
+<p>The assessment metadata and shared numeric tables identify DNV-RP-C203 (October 2011)
+as the S-N value basis, including the class thickness lookup. Agreement with the licensed
+edition and later-edition compliance are not independently established by this report.
 The fatigue factor in this example is explicit; its selection is not a standard-derived requirement
 for an actual riser. {cite(2)}{cite(4)}{cite(5)}</p>
 <p>The direct histogram interface checks matching array shapes and positive histogram period and fatigue

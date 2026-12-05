@@ -3203,7 +3203,7 @@
       "manifest": "atlases/riser_fatigue/ed7d14b2880a/manifest.yaml",
       "workflow_id": "riser-fatigue",
       "recorded_code_version": "0106a1a97",
-      "source_publication": "first-matching-artifact-publication",
+      "source_revision": "5214f7524e80f68e40e98eadd399781084196176",
       "algorithm": "legacy-raw-v1",
       "content_fingerprint": "ed7d14b2880ab5ce369f03ca43616795a2877b48f57a55f45b46a9fa04266fa8",
       "status": "VERIFIED",

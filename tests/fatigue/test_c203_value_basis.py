@@ -36,6 +36,27 @@ def test_report_preserves_explicit_standard(constructor, curves):
     assert "October 2011" not in report_to_markdown(report)
 
 
+@pytest.mark.parametrize("constructor", [FatigueReport, generate_report])
+@pytest.mark.parametrize("curves, verified", [
+    (("DNV-RP-C203:D:air",), True),
+    (("DNV-RP-C203:D:air", "DNV-RP-C203:E:seawater_cp"), True),
+    (("Custom curve",), False),
+    (("DNV-RP-C203:D:air", "Custom curve"), False),
+    (("DNV-RP-C203:unknown:air",), False),
+    (("API-RP-2A:X:air",), False),
+    (("",), False),
+    ((), False),
+])
+def test_default_report_claim_requires_identified_library_curves(constructor, curves, verified):
+    locations = [FatigueCheckLocation(location_id=str(i), sn_curve=curve)
+                 for i, curve in enumerate(curves)]
+    report = constructor(locations=locations)
+    standard = report_to_dict(report)["standard"]
+    assert standard.startswith("DNV-RP-C203 (October 2011) S-N tables")
+    assert ("S-N library values verified" in standard) is verified
+    assert ("S-N library values verified" in report_to_markdown(report)) is verified
+
+
 def test_touchdown_names_verified_edition():
     assert "October 2011" in TouchdownFatigueResult().standard
 

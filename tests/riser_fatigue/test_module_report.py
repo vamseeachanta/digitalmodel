@@ -131,6 +131,12 @@ def test_rebuild_is_deterministic_and_committed_page_is_current(built, tmp_path)
     assert json.loads((REPORT / "changes.json").read_text(encoding="utf-8")) == module.CHANGES
 
 
+def test_report_limitations_name_the_current_assessment_edition(built):
+    _, _, html = built
+    assert "assessment metadata names the 2021 edition" not in html
+    assert "assessment metadata and shared numeric tables identify" in html
+
+
 def test_chart_demands_and_limit_come_from_calculation(built):
     _, record, html = built
     for index, segment in enumerate(record["result"]["segments"]):

@@ -408,12 +408,9 @@ class StandardSNCurves:
 
     # Tubular joints with SCF integration: DNV-RP-C203 (October 2011) T rows
     # (#2165), both segments, no cut-off
-    # (2011 section 2.4), fatigue limit at 1e7 cycles kept for reporting:
-    # T_AIR   (Table 2-1): log N = 12.164 - 3 log S above the 1e7 knee,
-    #                      log N = 15.606 - 5 log S below it  [S in MPa]
-    # T_SW_CP (Table 2-2): log N = 11.764 - 3 log S above the 1e6 knee,
-    #                      log N = 15.606 - 5 log S below it
-    # The thickness exponent (0.25, or 0.30 for SCF > 10.0) is not applied.
+    # See Section 2.4, Table 2-1 (in air) and Table 2-2 (seawater with CP)
+    # for the T-row branches and reporting fatigue limit.
+    # The tabulated thickness exponent is not applied here.
     # S_hot = SCF * S_nominal (apply at call site before passing to get_allowable_cycles)
     DNVGL_RP_C203_CURVES = {
         "T_AIR": {

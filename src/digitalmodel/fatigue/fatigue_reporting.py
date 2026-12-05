@@ -23,7 +23,7 @@ import html
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 if TYPE_CHECKING:  # avoid importing the reporting library at module load
     from digitalmodel.reporting import Provenance
@@ -79,9 +79,20 @@ class FatigueCheckLocation(BaseModel):
     notes: str = ""
 
 
-_DEFAULT_STANDARD = (
-    "DNV-RP-C203 (2021), S-N library values verified against the October 2011 edition"
-)
+_DEFAULT_STANDARD = "DNV-RP-C203 (October 2011) S-N tables"
+
+
+def _default_standard(locations: List[FatigueCheckLocation]) -> str:
+    """Qualify the table basis using identified DNV library curves only."""
+    from .sn_library import get_catalog
+
+    library_ids = {
+        curve.curve_id for curve in get_catalog().curves
+        if curve.standard == "DNV-RP-C203"
+    }
+    if locations and all(loc.sn_curve in library_ids for loc in locations):
+        return _DEFAULT_STANDARD + ", S-N library values verified against the October 2011 edition"
+    return _DEFAULT_STANDARD + "; curve provenance not verified"
 
 
 class FatigueReport(BaseModel):
@@ -106,6 +117,13 @@ class FatigueReport(BaseModel):
     locations: List[FatigueCheckLocation] = Field(default_factory=list)
     summary: dict = Field(default_factory=dict)
 
+    @model_validator(mode="after")
+    def qualify_default_standard(self) -> "FatigueReport":
+        """Preserve explicit standards and qualify omitted report metadata."""
+        if "standard" not in self.model_fields_set:
+            self.standard = _default_standard(self.locations)
+        return self
+
 
 # ---------------------------------------------------------------------------
 # Report generation
@@ -118,20 +136,24 @@ def generate_report(
     structure: str = "",
     analyst: str = "",
     date: str = "",
-    standard: str = _DEFAULT_STANDARD,
+    standard: Optional[str] = None,
 ) -> FatigueReport:
     """Create a FatigueReport from a list of check locations.
 
     Parameters
     ----------
     locations : list[FatigueCheckLocation]
-    project, structure, analyst, date, standard : str
+    project, structure, analyst, date : str
         Header metadata.
+    standard : str, optional
+        Explicit basis, preserved verbatim. When omitted, curve identifiers
+        determine whether the default includes the library verification claim.
 
     Returns
     -------
     FatigueReport
     """
+    header = {} if standard is None else {"standard": standard}
     n_pass = sum(1 for loc in locations if loc.pass_fail == "PASS")  # nosec B105 # Fatigue acceptance status, not a credential.
     n_fail = len(locations) - n_pass
     max_util = max((loc.utilisation for loc in locations), default=0.0)
@@ -156,7 +178,7 @@ def generate_report(
         structure=structure,
         analyst=analyst,
         date=date,
-        standard=standard,
+        **header,
         locations=locations,
         summary=summary,
     )

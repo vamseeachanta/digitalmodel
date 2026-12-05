@@ -232,6 +232,15 @@ def test_all_retained_bases_reconstruct(inventory):
             assert result["reason"] == row["reason"]
 
 
+def test_riser_regeneration_pins_matching_committed_sources(inventory):
+    row = next(r for r in inventory["atlases"] if "/ed7d14b2880a/" in r["manifest"])
+    assert "source_publication" not in row
+    revision = row["source_revision"]
+    assert len(revision) == 40
+    assert history.verify_sources(row, history.git_reader(ROOT, revision)) == row["content_fingerprint"]
+    history.verify_artifacts(row, ROOT, revision=revision)
+
+
 def test_historical_viv_standards_are_not_current_defaults(inventory):
     row = next(r for r in inventory["atlases"] if "/862a28080fc9/" in r["manifest"])
     assert row["basis"]["standards"] == [{"id": "DNV-RP-F105", "edition": "2017-06"}]
