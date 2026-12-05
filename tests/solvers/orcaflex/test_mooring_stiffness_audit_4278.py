@@ -557,3 +557,12 @@ def test_float32_tension_allowance_points_toward_infinity(line_stiffness):
     assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
     # K_xx = EA / L x (Fx / T)^2 = 100 x (4096.0002 / 4096)^2, about 100 kN/m.
     assert result["summary"]["K_xx_total"] == pytest.approx(100 * (4096.0002 / 4096.0) ** 2, rel=1e-9)
+
+
+def test_float16_max_tension_keeps_finite_storage_allowance(line_stiffness):
+    # Review of 20147d2c (#4509, Codex): float16 65504 is the largest finite
+    # value; its upper neighbour is inf, which made the tension allowance
+    # infinite and passed Fx 65600 kN, a 96 kN excess. Four decimals.
+    frame = pd.DataFrame([line(65600.0, 0.0, np.float16(65504), end_Gz_force=0.0,
+                               force_rounding_decimals=4)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))

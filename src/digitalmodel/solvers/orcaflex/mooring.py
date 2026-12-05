@@ -777,7 +777,12 @@ class Mooring:
             stored = values.to_numpy(dtype=column_dtype[column], na_value=np.nan)
             # An infinite value keeps no allowance.
             stored = np.nan_to_num(stored, nan=np.nan, posinf=0.0, neginf=0.0)
-            gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
+            with np.errstate(over='ignore'):
+                gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
+            # Past the largest finite value, rounding overflows only half the
+            # gap below it away (float16 65504 to 65520), not at infinity.
+            below = np.abs(stored - np.nextafter(stored, column_dtype[column](0)))
+            gap = np.where(np.isinf(gap), below, gap)
             return pd.Series(gap / 2, index=values.index)
 
         z = pd.to_numeric(df['Fz']).abs()
