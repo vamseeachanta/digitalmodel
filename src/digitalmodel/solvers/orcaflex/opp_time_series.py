@@ -13,6 +13,7 @@ from digitalmodel.signal_processing.signal_analysis.adapters import TimeSeriesCo
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
 from digitalmodel.solvers.orcaflex.rainflow_bins import (
     rainflow_bin_edges,
+    rainflow_bin_starts,
     rainflow_histogram,
     rainflow_settings,
 )
@@ -368,7 +369,7 @@ class OPPTimeSeries:
         self.simulation_duration_array = []
         self.file_label_array = []
         # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
-        bins = list(rainflow_bin_edges(rainflow_settings(self.cfg))[:-1])
+        bins = rainflow_bin_starts(rainflow_settings(self.cfg))
         cummulative_histogram_df = pd.DataFrame(bins, columns=["bins"])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]

@@ -23,6 +23,7 @@ import pytest
 from digitalmodel.solvers.orcaflex.opp_time_series import OPPTimeSeries
 from digitalmodel.solvers.orcaflex.orcaflex_analysis_components import OrcaFlexAnalysis
 from digitalmodel.solvers.orcaflex.rainflow_bins import (
+    RainflowError,
     rainflow_bin_edges,
     rainflow_histogram,
     rainflow_settings,
@@ -204,3 +205,53 @@ def test_other_post_processing_errors_keep_their_existing_handling(monkeypatch):
     # still leaves that file with an empty histogram per time series.
     stub = _post_process(monkeypatch, RuntimeError("variable not available"))
     assert stub.HistogramAllFiles == [[[]]]
+
+
+# --- #4436 P3s (#4349 comment 7434687386): block comparison and bins dtype ---
+
+@pytest.mark.parametrize("nested, top", [
+    # Same bins written as a tuple and as a list.
+    ({"bins": 10, "range": (0, 10)}, {"bins": 10, "range": [0, 10]}),
+    # Same bins written as int and float values.
+    ({"bins": 10, "range": [0, 10]}, {"bins": 10, "range": [0.0, 10.0]}),
+    # BinLabels on one block only.
+    ({"bins": 10, "range": [0, 10], "BinLabels": ["a", "b"]}, {"bins": 10, "range": [0, 10]}),
+], ids=["tuple-vs-list", "int-vs-float", "labels-on-one-block"])
+def test_equivalent_blocks_are_accepted(nested, top):
+    settings = rainflow_settings({"default": {"Analysis": {"rain_flow": nested}, "rain_flow": top}})
+    np.testing.assert_array_equal(rainflow_bin_edges(settings), np.linspace(0, 10, 11))
+
+
+def test_labels_from_either_block_are_kept():
+    settings = rainflow_settings({"default": {
+        "Analysis": {"rain_flow": {"bins": 10, "range": [0, 10]}},
+        "rain_flow": {"bins": 10, "range": [0, 10], "BinLabels": ["a", "b"]}}})
+    assert settings["BinLabels"] == ["a", "b"]
+
+
+@pytest.mark.parametrize("nested, top", [
+    ({"bins": 10, "range": [0, 10]}, {"bins": 20, "range": [0, 10]}),
+    ({"bins": 10, "range": [0, 10]}, {"bins": 10, "range": [0, 95]}),
+    ({"bins": 10, "range": [0, 10], "BinLabels": ["a"]},
+     {"bins": 10, "range": [0, 10], "BinLabels": ["b"]}),
+], ids=["count", "range", "labels"])
+def test_real_differences_still_raise(nested, top):
+    with pytest.raises(RainflowError, match="rain_flow settings differ"):
+        rainflow_settings({"default": {"Analysis": {"rain_flow": nested}, "rain_flow": top}})
+
+
+@pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
+def test_integral_bin_starts_keep_the_integer_dtype(cls):
+    # Before #4436 the cumulative "bins" column came from range(), so it held
+    # integers. Integral starts keep that dtype; e.g. the SHEAR7 combined case.
+    table = _cumulative(cls, {"bins": 1000, "range": [0, 1000000]}, [0] * 1000)
+    assert table["bins"].dtype.kind == "i"
+    assert table["bins"].iloc[:3].tolist() == [0, 1000, 2000]
+
+
+@pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
+def test_fractional_bin_starts_are_floats(cls):
+    # 9.5-wide bins cannot be integers; their starts stay float64.
+    table = _cumulative(cls, {"bins": 10, "range": [0, 95]}, [1] * 10)
+    assert table["bins"].dtype.kind == "f"
+    assert table["bins"].iloc[1] == 9.5
