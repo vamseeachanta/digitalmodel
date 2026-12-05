@@ -1,6 +1,7 @@
 """Inverse sizing for the API STD 2RD collapse pressure allowance."""
 
 import math
+from numbers import Real
 
 
 def resolve_pressure_value(value):
@@ -11,6 +12,8 @@ def resolve_pressure_value(value):
     if isinstance(value, dict):
         if value.get("fluid_density") is None or value.get("fluid_column") is None:
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
+        if any(isinstance(value[field], bool) for field in ("fluid_density", "fluid_column")):
+            raise ValueError("Boolean fluid-column fields are invalid")
         pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
     else:
         pressure = float(value)
@@ -20,6 +23,33 @@ def resolve_pressure_value(value):
 
 
 class APIStd2RDCollapseInverse:
+    def _validate_collapse_inputs(self, pipe_flag, specification_code, load_condition_index):
+        """Validate the geometry and isotropic elastic domain before sizing."""
+        pipe = self.cfg[pipe_flag]
+        material = self.cfg["Material"][pipe["Material"]["Material"]]
+        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][pipe_flag]
+        values = {
+            "OD": pipe["Geometry"]["Nominal_OD"],
+            "yield strength": pipe["Material"]["SMYS"],
+            "elastic modulus": material["E"],
+            "design factor": self.cfg["DesignFactors"][specification_code][load_condition]["Fd"],
+            "Poisson ratio": material["Poissionsratio"],
+        }
+        for name, value in values.items():
+            if isinstance(value, bool) or not isinstance(value, Real):
+                raise ValueError(f"Collapse sizing requires a finite real {name}")
+            try:
+                finite = math.isfinite(value)
+            except OverflowError as exc:
+                raise ValueError(f"Collapse sizing requires a finite real {name}") from exc
+            if not finite:
+                raise ValueError(f"Collapse sizing requires a finite real {name}")
+            if name != "Poisson ratio" and value <= 0:
+                raise ValueError(f"Collapse sizing requires a positive {name}")
+        if not -1 < values["Poisson ratio"] < 0.5:
+            raise ValueError("Collapse sizing requires -1 < Poisson ratio < 0.5")
+        return values["OD"]
+
     def evaluate_collapse_minimum_thickness_API_STD_2RD(
         self, pipe_flag, specification_code, load_condition_index
     ):
@@ -27,9 +57,9 @@ class APIStd2RDCollapseInverse:
         demand = resolve_pressure_value(
             self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
         )
-        diameter = self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-        if not math.isfinite(diameter) or diameter <= 0:
-            raise ValueError("Collapse sizing requires a finite, positive OD")
+        diameter = self._validate_collapse_inputs(
+            pipe_flag, specification_code, load_condition_index
+        )
         if demand < 0:
             raise ValueError("External collapse pressure must be nonnegative")
 

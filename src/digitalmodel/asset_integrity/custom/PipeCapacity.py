@@ -347,10 +347,10 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             self, load_condition_index, pipe_flag, specification_code,
             thickness):
         if 'API STD 2RD-2013' in specification_code:
-            pressure = self.evaluate_collapse_pressure_API_STD_2RD(
-                pipe_flag, specification_code, load_condition_index, thickness)
             minimum_thickness = self.evaluate_collapse_minimum_thickness_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index)
+            pressure = self.evaluate_collapse_pressure_API_STD_2RD(
+                pipe_flag, specification_code, load_condition_index, thickness)
 
         if 'API TR 5C3-2018' in specification_code:
             api_tr_5c3 = API_TR_5C3(self.cfg, pipe_flag, load_condition_index)
@@ -362,6 +362,9 @@ class PipeCapacity(APIStd2RDCollapseInverse):
     def evaluate_collapse_pressure_API_STD_2RD(self, pipe_flag,
                                                specification_code,
                                                load_condition_index, thickness):
+        # The elastic/plastic collapse allowance tends to zero with the wall.
+        if thickness == 0:
+            return 0.0
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
 

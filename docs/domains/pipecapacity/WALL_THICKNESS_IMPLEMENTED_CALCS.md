@@ -117,7 +117,33 @@ P_c = \frac{P_y P_{el}}{\sqrt{P_y^2 + P_{el}^2}}, \quad
 P_e = F_d \cdot P_c
 ```
 
-**Note:** `evaluate_collapse_minimum_thickness_API_STD_2RD` is a placeholder (returns `100`).
+**Steps (collapse minimum thickness):**
+1. Resolve external pressure, rejecting Boolean pressure and fluid-column fields.
+2. Validate finite real inputs: positive `D`, `SMYS`, `E` and `F_d`, with
+   `-1 < nu < 0.5` for the supported isotropic elastic domain. Boolean and
+   nonnumeric inputs are rejected before sizing, including at zero demand.
+   Each dispatch validates through the inverse before evaluating the forward
+   allowance, so malformed inputs cannot bypass the consistent `ValueError`.
+3. Return zero wall for zero demand; each of the three forward implementations
+   returns zero allowance at zero wall, so the zero-demand round trip is defined.
+4. For positive demand, bisect each implementation's forward allowance between
+   `math.ulp(D)` and `D/2`, retaining the upper wall whose allowance meets demand.
+   The shared implementation is `APIStd2RDCollapseInverse` in
+   `src/digitalmodel/structural/pipe_capacity/api_std_2rd.py`; structural common,
+   structural custom and asset-integrity custom inherit it.
+5. Stop when the upper allowance is within `1e-10` relative pressure of demand.
+   Raise `ValueError` for demand outside the positive numerical bracket, invalid
+   allowance or exhausted floating-point resolution. One OD ulp and `1e-10` are
+   numerical limits, not standard-prescribed tolerances. The `D/2` endpoint is a
+   mathematical bound rather than qualification of a solid section as pipe.
+
+The audit #4277 item 26 inputs are `D = 12 in`, `SMYS = 65000 psi`,
+`E = 30000000 psi`, `nu = 0.3` and `F_d = 0.7`. Independent evaluation of the
+documented equations gives 2,505.7 psi at a 0.500 in wall and 45,498.6 psi at a
+6.000 in wall. Tests pin the independently rounded binary pressures and the next
+representable pressure above the upper bound. These checks establish inversion
+of the repository equation; qualification against the licensed standard remains
+open.
 
 **Variables (API STD 2RD-2013):**
 
@@ -332,6 +358,12 @@ P = \frac{2 t \, \sigma_{allow}}{D} + P_o
 
 **Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
 Class: `DNVWallThickness`
+
+The propagation inverse supports a finite fabrication factor with
+`0 < alpha_fab <= 1`, excluding fabrication strength enhancement before handling
+zero demand. This is an enforced numerical input domain, not a qualified
+manufacturing-route table. Applicability to the selected 2013 edition and the
+fabrication route remains unverified; no route is inferred from the factor.
 
 **Steps (material strength):**
 1. Derate strengths using `alpha_u` and temperature derating.
