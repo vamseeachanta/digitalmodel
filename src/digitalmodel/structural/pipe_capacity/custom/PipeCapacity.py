@@ -9,7 +9,7 @@ from assetutilities.common.update_deep import update_deep_dictionary
 
 
 def _extract_year_from_code(specification_code):
-    match = re.search(r"(19|20)\\d{2}", specification_code)
+    match = re.search(r"(?<!\d)(19|20)\d{2}(?!\d)", specification_code)
     if match:
         return int(match.group(0))
     return None
@@ -74,26 +74,15 @@ class DNVWallThickness:
 
         design_factors = self.cfg.get("DesignFactors", {})
         year = _extract_year_from_code(self.specification_code)
+        # Candidates stay within the requested family (F101 or F201).
+        if _is_dnv_f201(self.specification_code):
+            family_keys = ["DNV-OS-F201", "DNV-F201"]
+        else:
+            family_keys = ["DNV-OS-F101", "DNV-ST-F101", "DNVGL-ST-F101", "DNV-F101"]
         year_keys = []
         if year is not None:
-            year_keys = [
-                f"DNV-OS-F101-{year}",
-                f"DNV-ST-F101-{year}",
-                f"DNVGL-ST-F101-{year}",
-                f"DNV-F101-{year}",
-                f"DNV-OS-F201-{year}",
-                f"DNV-F201-{year}",
-            ]
-        candidate_keys = [
-            self.specification_code,
-            *year_keys,
-            "DNV-OS-F101",
-            "DNV-ST-F101",
-            "DNVGL-ST-F101",
-            "DNV-F101",
-            "DNV-OS-F201",
-            "DNV-F201",
-        ]
+            year_keys = [f"{key}-{year}" for key in family_keys]
+        candidate_keys = [self.specification_code, *year_keys, *family_keys]
         for key in candidate_keys:
             if key in design_factors:
                 overrides = design_factors[key]

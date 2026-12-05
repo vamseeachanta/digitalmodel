@@ -250,7 +250,9 @@ def test_current_small_diameter_limit():
     """Eq. (3.3) must remain positive without subtractive cancellation."""
     d, roughness = 1e-12, 1
     result = f109.diameter_mean_current(1, d, 1, roughness, math.pi / 2)
-    assert result == pytest.approx(d / (2 * roughness * math.log(2)), rel=1e-10)
+    # abs=0 removes pytest.approx's 1e-12 default, which admits 0 and negatives here.
+    assert result > 0
+    assert result == pytest.approx(d / (2 * roughness * math.log(2)), rel=1e-10, abs=0)
 
 
 def test_wrapper_factored_lift_and_explicit_factor():

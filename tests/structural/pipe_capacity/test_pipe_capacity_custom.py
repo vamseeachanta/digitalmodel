@@ -37,21 +37,19 @@ from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
 # ---------------------------------------------------------------------------
 
 class TestExtractYearFromCode:
-    # NOTE: The source regex uses r"(19|20)\\d{2}" (double-escaped backslash
-    # inside a raw string), which searches for the literal characters '\d'
-    # rather than digit metacharacters.  As a result the function returns None
-    # for all normal year strings like "2013".  The tests below document the
-    # actual runtime behaviour.
+    # #4277 item 14: the year is read from a four-digit 19xx/20xx group.
 
-    def test_normal_year_returns_none_due_to_regex_bug(self):
-        # "2013" does not contain literal '\d', so no match
-        assert _extract_year_from_code("DNV-OS-F101-2013") is None
+    def test_normal_year(self):
+        assert _extract_year_from_code("DNV-OS-F101-2013") == 2013
 
-    def test_st_variant_returns_none(self):
-        assert _extract_year_from_code("DNVGL-ST-F101-2017") is None
+    def test_st_variant(self):
+        assert _extract_year_from_code("DNVGL-ST-F101-2017") == 2017
 
-    def test_year_2000_returns_none(self):
-        assert _extract_year_from_code("DNV-F201-2000") is None
+    def test_year_2000(self):
+        assert _extract_year_from_code("DNV-F201-2000") == 2000
+
+    def test_decorated_selector(self):
+        assert _extract_year_from_code("DNV-OS-F101 (2013)") == 2013
 
     def test_no_year_returns_none(self):
         assert _extract_year_from_code("DNV-OS-F101") is None
@@ -59,13 +57,8 @@ class TestExtractYearFromCode:
     def test_no_match_returns_none(self):
         assert _extract_year_from_code("ASME B31.4") is None
 
-    def test_literal_backslash_dd_would_match_but_int_fails(self):
-        # The regex r"(19|20)\\d{2}" matches "19" or "20" + literal '\' + 'dd'.
-        # The matched group is e.g. "20\dd" which cannot be converted to int.
-        # So even when the regex matches, int() raises ValueError.
-        test_input = "code-20" + "\\" + "dd-end"  # contains "20\dd"
-        with pytest.raises(ValueError):
-            _extract_year_from_code(test_input)
+    def test_longer_digit_run_is_not_a_year(self):
+        assert _extract_year_from_code("DNV-OS-F101-20131") is None
 
 
 class TestResolvePressureValue:
@@ -229,6 +222,29 @@ class TestDNVWallThicknessDesignFactors:
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
         # exact code not found, but "DNV-OS-F101" generic key matches
         assert dnv.design_factors["external_pressure"]["ovality"] == 0.01
+
+    def test_decorated_selector_uses_year_override_before_generic(self):
+        # #4277 item 14: a decorated 2013 selector must reach the 2013 entry.
+        overrides = {
+            "DNV-OS-F101-2013": {"internal_pressure": {"gamma_sc": 1.4}},
+            "DNV-OS-F101": {"internal_pressure": {"gamma_sc": 1.0}},
+        }
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101 (2013)")
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.4
+
+    def test_f201_selector_ignores_f101_entries(self):
+        # #4277 item 14: an F201 request must not take generic F101 factors.
+        overrides = {"DNV-OS-F101": {"internal_pressure": {"gamma_sc": 1.4}}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides, spec_code="DNV-OS-F201-2010")
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F201-2010")
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.046
+
+    def test_f101_selector_ignores_f201_entries(self):
+        overrides = {"DNV-OS-F201": {"internal_pressure": {"gamma_sc": 1.4}}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101 2013")
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.046
 
     def test_top_level_scalar_override_applied_to_matching_section(self):
         # gamma_m at the top level should be applied to internal_pressure section

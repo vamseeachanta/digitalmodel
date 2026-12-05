@@ -157,7 +157,8 @@ class ApiRp2rdStrategy:
         p_net = loads.internal_pressure - loads.external_pressure
         sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
 
-        sigma_allow = 0.6 * smys
+        f_h = 0.6
+        sigma_allow = f_h * smys
 
         if sigma_allow <= 0:
             utilisation = float("inf") if sigma_h > 0 else 0.0
@@ -166,6 +167,7 @@ class ApiRp2rdStrategy:
 
         details = {
             "sigma_h": sigma_h,
+            "f_h": f_h,
             "sigma_allow": sigma_allow,
             "utilisation": utilisation,
         }

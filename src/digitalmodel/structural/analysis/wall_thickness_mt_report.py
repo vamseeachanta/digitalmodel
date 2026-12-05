@@ -37,7 +37,6 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     WallThicknessAnalyzer,
 )
-from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
 
 logger = logging.getLogger(__name__)
 
@@ -176,6 +175,12 @@ DNV_ST_F101_CONDITIONS = [
     {"name": "High Safety Class",   "f_d": 0.665, "color": "#d62728", "dash": "dot"},
 ]
 
+
+def _most_restrictive(conditions: List[Dict]) -> Dict:
+    """Return the listed condition with the lowest design factor (first on ties)."""
+    return min(conditions, key=lambda cond: cond["f_d"])
+
+
 CONDITIONS_BY_CODE = {
     DesignCode.API_RP_1111: API_RP_1111_CONDITIONS,
     DesignCode.API_RP_2RD:  API_RP_2RD_CONDITIONS,
@@ -211,16 +216,11 @@ def generate_mt_report(
     Returns:
         Complete HTML string.
     """
-    strategy_cls = CODE_REGISTRY.get(code)
-    if strategy_cls is None:
-        raise ValueError(f"No strategy registered for {code}")
-    if edition is not None:
-        try:
-            strategy = strategy_cls(edition=edition)
-        except TypeError:
-            strategy = strategy_cls()
-    else:
-        strategy = strategy_cls()
+    # The analyzer rejects an explicit edition the strategy cannot run
+    # (#4277 item 12); a constructor TypeError no longer drops the edition.
+    strategy = WallThicknessAnalyzer(
+        geometry, material, DesignLoads(), DesignFactors(), code=code, edition=edition,
+    )._strategy_for(code)
 
     # Build edition label for report header
     edition_label = ""
@@ -254,7 +254,7 @@ def generate_mt_report(
     # Hoop stress and allowable (use most restrictive condition for key points)
     p_net = internal_pressure - external_pressure
     sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
-    f_d = conditions[0]["f_d"]
+    f_d = _most_restrictive(conditions)["f_d"]
     sigma_allow = f_d * material.smys
 
     # Build key engineering points
@@ -708,8 +708,8 @@ def _build_pressure_sensitivity_chart(
         label_suffix = "" if pf == 1.0 else f" (+{(pf - 1) * 100:.0f}%)"
         pi_label = f"P_i = {case['pi_MPa']:.0f} MPa{label_suffix}"
 
-        # Show the first (most restrictive) condition's envelope
-        first_cond_name = conditions[0]["name"]
+        # Show the most restrictive condition's envelope
+        first_cond_name = _most_restrictive(conditions)["name"]
         env = case["envelopes"].get(first_cond_name)
         if env:
             color = pressure_colors[idx % len(pressure_colors)]
@@ -742,7 +742,7 @@ def _build_pressure_sensitivity_chart(
                 ),
             ))
 
-    first_cond = conditions[0]
+    first_cond = _most_restrictive(conditions)
     fig.update_layout(
         title=(
             f"Pressure Sensitivity — {first_cond['name']} Envelope "
@@ -1131,7 +1131,9 @@ def _pressure_check_row(
 ) -> str:
     """Build a table row for a pressure check."""
     capacity = details.get(capacity_key, 0.0)
-    factor = details.get(factor_key, 0.0)
+    factor = details.get(factor_key)
+    # A factor the check did not report is shown as unavailable, not as 0.00.
+    factor_text = "n/a" if factor is None else f"{factor:.2f}"
     allowable = details.get(allowable_key, 0.0)
     demand = details.get(demand_key, 0.0)
     util = details.get("utilisation", 0.0)
@@ -1141,7 +1143,7 @@ def _pressure_check_row(
         f"<tr>"
         f"<td><strong>{name}</strong><br><small>{section_ref}</small></td>"
         f"<td>{_fmt_mpa(capacity)}</td>"
-        f"<td>{factor:.2f}</td>"
+        f"<td>{factor_text}</td>"
         f"<td>{_fmt_mpa(allowable)}</td>"
         f"<td>{_fmt_mpa(demand)}</td>"
         f"<td>{util:.3f}</td>"
@@ -1190,7 +1192,7 @@ def _build_html(
         "burst": ("Burst", "p_b", "f_d", "p_b_design", "p_net"),
         "collapse": ("Collapse", "p_c", "f_c", "p_c_design", "p_e"),
         "propagation": ("Propagation", "p_pr", "f_p", "p_pr_design", "p_e"),
-        "hoop": ("Hoop Stress", "sigma_allow", "utilisation", "sigma_allow", "sigma_h"),
+        "hoop": ("Hoop Stress", "sigma_allow", "f_h", "sigma_allow", "sigma_h"),
     }
     for check_name, (util, details) in raw_results.items():
         cfg = check_configs.get(check_name)
