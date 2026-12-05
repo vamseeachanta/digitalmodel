@@ -1,7 +1,9 @@
 """Tests for environmental_correction — environment correction factors."""
 
+import numpy as np
 import pytest
 
+from digitalmodel.fatigue import c203_sn_tables as c203
 from digitalmodel.fatigue.environmental_correction import (
     environment_correction,
     zone_factor,
@@ -106,11 +108,55 @@ class TestApplyToSN:
         assert abs(result["log_a"] - 12.164) < 0.001
         assert result["endurance_limit"] == 52.63
 
-    def test_free_corrosion_removes_limit(self):
-        inp = EnvironmentInput(environment="free_corrosion")
-        result = apply_environment_to_sn(12.164, 3.0, 52.63, inp)
+    @pytest.mark.parametrize(("detail", "log_a", "m", "limit", "expected_log_a"), [
+        ("B1", 15.117, 4.0, 106.97, 12.436),
+        ("B1", 17.146, 5.0, 106.97, 12.436),  # below the air knee
+        ("D", 12.164, 3.0, 52.63, 11.687),
+    ])
+    def test_free_corrosion_table_2_3(self, detail, log_a, m, limit, expected_log_a):
+        inp = EnvironmentInput(environment="free_corrosion", detail_class=detail)
+        result = apply_environment_to_sn(log_a, m, limit, inp)
+        assert (result["log_a"], result["m"]) == (expected_log_a, 3.0)
         assert result["endurance_limit"] is None
-        assert result["log_a"] < 12.164
+
+    def test_free_corrosion_requires_a_tabulated_air_curve(self):
+        inp = EnvironmentInput(environment="free_corrosion", detail_class="B1")
+        with pytest.raises(ValueError, match="Table 2-1"):
+            apply_environment_to_sn(15.117, 3.0, None, inp)
+
+    @pytest.mark.parametrize("detail", c203.CLASSES)
+    @pytest.mark.parametrize("branch", [1, 2])
+    @pytest.mark.parametrize("precision", [float, np.float32])
+    def test_free_corrosion_air_segment_precision(self, detail, branch, precision):
+        air = c203.BILINEAR[detail]
+        log_a, m = (air.log_a1_air, air.m1) if branch == 1 else (air.log_a2, air.m2)
+        inp = EnvironmentInput(environment="free_corrosion", detail_class=detail)
+        out = apply_environment_to_sn(float(precision(log_a)), float(precision(m)), None, inp)
+        assert (out["log_a"], out["m"]) == (c203.FREE_CORROSION[detail].log_a, 3.0)
+
+    @pytest.mark.parametrize("detail", [None, "T", "T_AIR"])
+    @pytest.mark.parametrize("log_a, m", [(12.164, 3.0), (15.606, 5.0)])
+    def test_free_corrosion_requires_supported_detail(self, detail, log_a, m):
+        # The tubular T and plated D air segments have identical coefficients.
+        inp = EnvironmentInput(environment="free_corrosion", detail_class=detail)
+        with pytest.raises(ValueError, match="detail class"):
+            apply_environment_to_sn(log_a, m, 52.63, inp)
+
+    def test_free_corrosion_rejects_other_class_segment(self):
+        inp = EnvironmentInput(environment="free_corrosion", detail_class="B1")
+        with pytest.raises(ValueError, match="Table 2-1"):
+            apply_environment_to_sn(12.164, 3.0, 52.63, inp)
+
+    @pytest.mark.parametrize("stress, ratio", [(150.0, 0.313), (200.0, 0.417)])
+    def test_b1_life_factor_is_labelled_as_estimate(self, stress, ratio):
+        # DNV-RP-C203 (October 2011), B1, Tables 2-1 and 2-3.
+        inp = EnvironmentInput(environment="free_corrosion", detail_class="B1")
+        out = apply_environment_to_sn(15.117, 4.0, 106.97, inp)
+        air_life = 10**15.117 / stress**4
+        converted_life = 10**out["log_a"] / stress**out["m"]
+        assert converted_life / air_life == pytest.approx(ratio, abs=0.0005)
+        assert out["legacy_life_factor_estimate"] == 0.33
+        assert "life_factor" not in out
 
     def test_seawater_cp_reduces_intercept(self):
         inp = EnvironmentInput(environment="seawater_cp")

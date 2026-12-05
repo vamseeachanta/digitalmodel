@@ -28,6 +28,8 @@ from typing import Optional, Union
 import numpy as np
 from pydantic import BaseModel, Field
 
+from . import c203_sn_tables as c203
+
 
 # ---------------------------------------------------------------------------
 # Pydantic models
@@ -48,11 +50,14 @@ class EnvironmentInput(BaseModel):
     cp_potential : float
         Cathodic protection potential (mV vs Ag/AgCl). Default -800.
         Only relevant for ``"seawater_cp"``.
+    detail_class : str, optional
+        Table 2-1 welded detail class, required for free-corrosion S-N conversion.
     """
     environment: str = "air"
     zone: str = "submerged"
     temperature: float = 20.0
     cp_potential: float = -800.0
+    detail_class: Optional[str] = None
 
 
 class EnvironmentResult(BaseModel):
@@ -211,7 +216,7 @@ def environment_correction(
         # DNV-RP-C203 (2021) Table 2-4: free corrosion (Table 2-3 in 2011)
         # Single slope, no endurance limit
         life_f = 0.33  # roughly factor 3 on life vs CP, factor 10 vs air
-        log_a_adj = -0.4
+        log_a_adj = -0.4  # Class-independent estimate. Curve conversion uses Table 2-3.
         el_factor = 0.0  # no endurance limit
         slope_chg = True
         desc = "Seawater free corrosion (single slope, no endurance limit)"
@@ -259,7 +264,9 @@ def apply_environment_to_sn(
     Parameters
     ----------
     log_a : float
-        log10(a) intercept of the S-N curve.
+        log10(a) intercept of the S-N curve. For free corrosion, the
+        intercept and slope must identify a DNV-RP-C203 (October 2011)
+        Table 2-1 air segment for the supplied detail class.
     m : float
         Slope of the S-N curve.
     endurance_limit : float or None
@@ -269,11 +276,28 @@ def apply_environment_to_sn(
     Returns
     -------
     dict
-        Keys: ``"log_a"``, ``"m"``, ``"endurance_limit"``, ``"environment"``.
+        Free-corrosion results report the class-independent environmental
+        estimate as ``legacy_life_factor_estimate``. Calculate the curve life
+        ratio from the two S-N equations at the stress range of interest.
     """
     result = environment_correction(inp)
+    factor_key = "life_factor"
 
-    new_log_a = log_a + result.log_a_adjustment
+    if inp.environment.lower() == "free_corrosion":
+        detail = inp.detail_class
+        if detail not in c203.FREE_CORROSION:
+            raise ValueError("Free-corrosion conversion requires a supported Table 2-3 detail class")
+        air = c203.BILINEAR[detail]
+        # Allow the rounding error of a float32 air intercept.
+        tolerance = np.finfo(np.float32).eps / 2
+        if not ((m == air.m1 and math.isclose(log_a, air.log_a1_air, rel_tol=tolerance))
+                or (m == air.m2 and math.isclose(log_a, air.log_a2, rel_tol=tolerance))):
+            raise ValueError(f"Expected a Table 2-1 air intercept and slope for {detail}")
+        new_log_a = c203.FREE_CORROSION[detail].log_a
+        m = c203.M_FREE_CORROSION
+        factor_key = "legacy_life_factor_estimate"
+    else:
+        new_log_a = log_a + result.log_a_adjustment
 
     if endurance_limit is not None:
         new_el = endurance_limit * result.endurance_limit_factor
@@ -287,6 +311,6 @@ def apply_environment_to_sn(
         "m": m,
         "endurance_limit": round(new_el, 2) if new_el is not None else None,
         "environment": inp.environment,
-        "life_factor": result.life_factor,
+        factor_key: result.life_factor,
         "description": result.description,
     }
