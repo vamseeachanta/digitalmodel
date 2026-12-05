@@ -106,3 +106,33 @@ def test_pitch_and_margin_with_project_utilisation():
     assert req["anode_count_by_final_current"] == 7
     assert req["anode_count"] == 34
     assert results["status"]["governing_case"] == "spacing"
+
+
+# #4404 open point: the F103 report shows the margin and the sizing current.
+def _demand_table(results, inputs):
+    from digitalmodel.cathodic_protection.report_adapters import _f103_sections
+
+    for section in _f103_sections(inputs, results):
+        for block in getattr(section, "blocks", []):
+            if getattr(block, "title", "") == "Current demand":
+                return {row[0]: row[1] for row in block.rows}
+    raise AssertionError("Current demand table not found")
+
+
+def test_report_shows_design_margin_and_sizing_current():
+    from tests.cathodic_protection.test_f103_engine_inputs_audit_4276 import _inputs, _run
+
+    inputs = _inputs("2010")
+    inputs["design"] = {"design_margin": 1.1}
+    rows = _demand_table(_run(inputs), inputs)
+    assert rows["Mean current demand"] == pytest.approx(6.9957, abs=1e-4)
+    assert rows["Design margin"] == 1.1
+    assert rows["Mean current for mass sizing (x margin)"] == pytest.approx(7.6953, abs=1e-4)
+
+
+def test_report_omits_margin_rows_at_unity():
+    from tests.cathodic_protection.test_f103_engine_inputs_audit_4276 import _inputs, _run
+
+    inputs = _inputs("2010")
+    rows = _demand_table(_run(inputs), inputs)
+    assert "Design margin" not in rows
