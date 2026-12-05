@@ -1796,8 +1796,20 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
                      ["Higher bare-seawater densities", "[1], p. 244, Table 3"],
                      ["Causes and proposed remedy", "[1], p. 244, Sections 4–5"]])
     else:
-        rows.extend([["Zone densities", f"[{number}], design current density"],
-                     ["Coating", f"[{number}], coating breakdown"]])
+        # Published input sources (#4349): number them after the standard.
+        published = _published_density_zones(results)
+        zones = [z for z in _mapping(results.get("surface_areas_m2")) if z != "total_m2"]
+        all_published = bool(zones) and set(zones) <= published
+        if not all_published:
+            rows.append(["Zone densities", f"[{number}], design current density"])
+        rows.append(["Coating", COATING_IN_PUBLISHED_DENSITY if all_published else f"[{number}], coating breakdown"])
+        numbers: dict[tuple[str, str, str], int] = {}
+        for record, (item, _) in zip(_input_source_records(results), _input_source_usage(results)):
+            key = (record["title"], record["url"], record["read_on"])
+            if key not in numbers:
+                numbers[key] = number + 1 + len(numbers)
+                blocks.append(TextBlock(markdown=f"[{numbers[key]}] {record['title']}. {record['url']}. Read {record['read_on']}."))
+            rows.append([item, f"[{numbers[key]}], {record['locator']}"])
     blocks.append(TableBlock(title="Where each cited table was used", columns=["Item", "Reference and locator"], rows=rows))
     return Section(key="references", title="References", blocks=blocks)
 
