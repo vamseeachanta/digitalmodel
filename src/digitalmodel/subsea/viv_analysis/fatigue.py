@@ -74,23 +74,29 @@ class VIVFatigueCalculator:
 
     def calculate_stress_range(
         self,
+        *positional,
         viv_amplitude: Optional[float] = None,
         member: Optional[TubularMember] = None,
         location: str = "crown",
-        *,
         viv_amplitude_ratio: Optional[float] = None,
         mode: int = 1,
     ) -> float:
         """Return the full bending stress range in MPa.
 
-        Supply exactly one peak displacement: `viv_amplitude` in metres
-        (also the first positional argument), or `viv_amplitude_ratio` as A/D
-        using the member outer diameter. For pinned ends a sine mode of order
+        All arguments are keyword-only. Supply exactly one peak displacement:
+        `viv_amplitude` in metres, or `viv_amplitude_ratio` as A/D using the
+        member outer diameter. Positional calls are rejected because earlier
+        releases read a positional value as A/D for small magnitudes. For pinned ends a sine mode of order
         `mode` has peak curvature A * (mode * pi / L)**2 over the span L.
         Bending is planar through the crown (extreme fibre). The orthogonal
         springline lies on the neutral axis. The range is evaluated at a
         curvature antinode over a fully reversed cycle.
         """
+        if positional:
+            raise TypeError(
+                "calculate_stress_range takes keyword arguments only: "
+                "viv_amplitude= (m) or viv_amplitude_ratio= (A/D), member=, location="
+            )
         if member is None:
             raise TypeError("member is required")
         if member.boundary_condition != BoundaryCondition.PINNED_PINNED:

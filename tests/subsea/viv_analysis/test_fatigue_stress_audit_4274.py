@@ -23,7 +23,7 @@ def calc():
 
 
 def test_dimensional_displacement(calc, member):
-    assert calc.calculate_stress_range(0.1, member) == pytest.approx(986.96, abs=0.005)
+    assert calc.calculate_stress_range(viv_amplitude=0.1, member=member) == pytest.approx(986.96, abs=0.005)
 
 
 def test_wrapper_converts_five_diameters(calc, member):
@@ -64,24 +64,24 @@ def test_wrapper_uses_responding_mode(calc, member, mode, expected):
 @pytest.mark.parametrize("mode", [0, 1.5, True])
 def test_invalid_mode(calc, member, mode):
     with pytest.raises(ValueError, match="mode"):
-        calc.calculate_stress_range(0.05, member, mode=mode)
+        calc.calculate_stress_range(viv_amplitude=0.05, member=member, mode=mode)
 
 
 def test_non_pinned_span(calc, member):
     cantilever = replace(member, boundary_condition=BoundaryCondition.CANTILEVER)
     with pytest.raises(ValueError, match="pinned"):
-        calc.calculate_stress_range(0.05, cantilever)
+        calc.calculate_stress_range(viv_amplitude=0.05, member=cantilever)
 
 
 @pytest.mark.parametrize("location,expected", [("crown", 493.48), ("springline", 0.0)])
 def test_planar_section_stress(calc, member, location, expected):
-    stress = calc.calculate_stress_range(0.05, member, location)
+    stress = calc.calculate_stress_range(viv_amplitude=0.05, member=member, location=location)
     assert stress == pytest.approx(expected, abs=0.005)
 
 
 def test_unknown_location(calc, member):
     with pytest.raises(ValueError, match="location"):
-        calc.calculate_stress_range(0.05, member, "unknown")
+        calc.calculate_stress_range(viv_amplitude=0.05, member=member, location="unknown")
 
 
 @pytest.mark.parametrize("frequencies,durations", [
@@ -97,3 +97,28 @@ def test_matched_miner_exposures(calc):
     damage = calc.cumulative_damage([100.0, 100.0], [0.5, 0.5], [3600.0, 82800.0])
     assert damage == pytest.approx(0.029613091382755, rel=1e-9)
     assert calc.cumulative_damage([], [], []) == 0.0
+
+
+# Review follow-up (#4384): a legacy positional A/D must not be read as metres.
+@pytest.fixture
+def wide(member):
+    return replace(member, outer_diameter=1.2)
+
+
+def test_ratio_on_wide_member(calc, wide):
+    # A/D = 0.5 on D = 1.2 m is 0.6 m: E * D * A * (pi / L)^2 = 14,212.2 MPa.
+    stress = calc.calculate_stress_range(member=wide, viv_amplitude_ratio=0.5)
+    assert stress == pytest.approx(14_212.2, abs=0.05)
+    assert calc.calculate_stress_range(member=wide, viv_amplitude=0.6) == pytest.approx(stress)
+
+
+@pytest.mark.parametrize("shape", ["amplitude_only", "amplitude_member", "amplitude_member_location"])
+def test_positional_amplitude_rejected(calc, wide, shape):
+    # A legacy call passing A/D positionally would give 11,843.5 MPa (0.5 m), 16.7 % low.
+    with pytest.raises(TypeError, match="keyword"):
+        if shape == "amplitude_only":
+            calc.calculate_stress_range(0.5, member=wide)
+        elif shape == "amplitude_member":
+            calc.calculate_stress_range(0.5, wide)
+        else:
+            calc.calculate_stress_range(0.5, wide, "crown")
