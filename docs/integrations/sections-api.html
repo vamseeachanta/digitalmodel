@@ -64,9 +64,24 @@ payload = json.dumps(properties.to_dict())</code></pre>
   internal helper with the integration suite's 1.0 % numerical allowance; the rectangle
   is not a public dispatch selector. This allowance is not a design acceptance limit.</p>
 
+  <h2>Catalogue bridge</h2>
+  <p><code>digitalmodel.section_catalog.compute_catalog_section(designation, *, catalog_path, mesh_size=10)</code>
+  reads one W-shape row from a catalogue YAML file and returns the same mm-based
+  <code>SectionProperties</code> as the <code>i_section</code> selector. The caller passes the path
+  explicitly, for example <code>catalog_path="data/aisc_shapes.yaml"</code> from the repository root:
+  the catalogue is repository data and is not bundled into an installed wheel, and no
+  process-wide cache is kept.</p>
+  <p>Row dimensions are in inches and convert by the exact 25.4 mm per inch; the fillet radius is
+  <code>r = k_des - tf</code>, as in the lookup script. <code>mesh_size</code> is already an area in mm² and is
+  not scaled. Missing, non-numeric, non-finite or non-positive dimensions, a row with d &le; 2&middot;tf,
+  bf &le; tw or k_des &lt; tf, and a non-positive mesh size are rejected before any analysis; an unknown
+  designation raises <code>KeyError</code> listing the available names.</p>
+  <p>The result holds computed geometric properties. The catalogue's tabulated reference values
+  (A, Ix, Sx, Zx and so on) are not returned or substituted, and no capacity or code-compliance
+  check is made.</p>
+
   <h2>Remaining scope</h2>
-  <p>Pint conversion, tee/custom polygon dispatch and a production AISC catalog bridge
-  remain later work under issue 1695. The corrected Z/S values and populated
+  <p>Pint conversion and tee/custom polygon dispatch remain later work under issue 1695. The corrected Z/S values and populated
   <code>sy</code> change numerical output; consumers relying on the earlier labels
   require review. The API computes properties without structural capacity checks.</p>
 </main>

@@ -9,9 +9,14 @@ Reference: vamseeachanta/workspace-hub#1497
 from pathlib import Path
 from typing import Optional
 
-import yaml
 from sectionproperties.analysis import Section
 from sectionproperties.pre.library import i_section
+
+from digitalmodel.section_catalog import (
+    load_catalog_rows,
+    normalize_designation,
+    select_row,
+)
 
 # ---------------------------------------------------------------------------
 # Constants
@@ -29,12 +34,14 @@ _catalog_cache: Optional[dict] = None
 
 
 def _load_catalog() -> dict:
-    """Load and cache the AISC shapes YAML catalog."""
+    """Load and cache the AISC shapes YAML catalog.
+
+    Reads this module's _CATALOG_PATH and _catalog_cache at call time; parsing
+    is shared with the production bridge (digitalmodel.section_catalog).
+    """
     global _catalog_cache
     if _catalog_cache is None:
-        with open(_CATALOG_PATH) as f:
-            data = yaml.safe_load(f)
-        _catalog_cache = data["shapes"]
+        _catalog_cache = load_catalog_rows(_CATALOG_PATH)
     return _catalog_cache
 
 
@@ -43,7 +50,7 @@ def _normalize_designation(designation: str) -> str:
 
     Accepts 'W14x90', 'W14X90', 'w14x90', etc.
     """
-    return designation.upper().replace("X", "x")
+    return normalize_designation(designation)
 
 
 def list_shapes(series: Optional[str] = None) -> list[str]:
@@ -75,12 +82,7 @@ def get_aisc_dimensions(designation: str) -> dict:
     Raises:
         KeyError: If shape not found in catalog.
     """
-    catalog = _load_catalog()
-    key = _normalize_designation(designation)
-    if key not in catalog:
-        available = ", ".join(sorted(catalog.keys()))
-        raise KeyError(f"Shape '{designation}' not found. Available: {available}")
-    return dict(catalog[key])
+    return select_row(_load_catalog(), designation)
 
 
 def get_aisc_geometry(designation: str, unit: str = "imperial"):
