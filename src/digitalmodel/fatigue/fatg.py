@@ -56,6 +56,7 @@ Validated against a line-by-line transliteration of the legacy Fortran
 from __future__ import annotations
 
 import math
+import warnings
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -266,6 +267,10 @@ def fatg_annual_damage(
                 f"sn_curve must be one of {sorted(FATG_SN_CURVES)}; got {sn_curve!r}"
             )
         log10_a = FATG_SN_CURVES[key]
+    if isinstance(log10_a, bool) or not math.isfinite(log10_a):
+        raise ValueError(f"log10_a must be finite; got {log10_a!r}")
+    if isinstance(slope, bool) or not math.isfinite(slope) or slope <= 0.0:
+        raise ValueError(f"slope must be finite and positive; got {slope!r}")
     preset = str(member_type).strip().lower()
     if preset not in FATG_DIRECTION_FACTOR_PRESETS:
         raise ValueError(
@@ -332,6 +337,8 @@ def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> 
 
 
 OCCURRENCE_TOTAL_TOLERANCE = 1e-3
+PARTIAL_YEAR_WARNING = 0.999
+_TOTAL_EPSILON = 1e-12  # binary rounding of decimal tables
 """Allowed excess of the occurrence total over one year, matching the
 structural scatter path's probability-sum tolerance (#4420)."""
 
@@ -349,19 +356,31 @@ def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
 def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence") -> None:
     """Exposure rules for a scatter table (#4349, same as #4420).
 
-    Each fraction is finite and in [0, 1]; the total is positive and at most
-    one year within ``OCCURRENCE_TOTAL_TOLERANCE``. Fractions are not
-    normalised: a total below one is a partial year.
+    Each fraction is an int or float, finite and in [0, 1]. The total is
+    positive and at most one year plus ``OCCURRENCE_TOTAL_TOLERANCE``. The
+    tolerance is one-sided: it admits rounded tables slightly above one, and
+    any total below one is accepted as a partial year. Fractions are not
+    normalised. A total below ``PARTIAL_YEAR_WARNING`` raises a
+    ``UserWarning`` because the result then covers less than a full year.
+    A tiny epsilon keeps a decimal table that sums to exactly 1.001 inside
+    the tolerance despite binary rounding.
     """
     for index, occurrence in enumerate(occurrences):
         _check_occurrence(occurrence, f"sea_states[{index}].{label}")
     total = math.fsum(occurrences)
     if total <= 0.0:
         raise ValueError(f"{label} total is zero; no exposure to assess")
-    if total > 1.0 + OCCURRENCE_TOTAL_TOLERANCE:
+    if total > 1.0 + OCCURRENCE_TOTAL_TOLERANCE + _TOTAL_EPSILON:
         raise ValueError(
             f"{label} total {total!r} exceeds one year "
             f"(tolerance {OCCURRENCE_TOTAL_TOLERANCE})"
+        )
+    if total < PARTIAL_YEAR_WARNING:
+        warnings.warn(
+            f"{label} total {total!r} is below {PARTIAL_YEAR_WARNING}; the damage "
+            "covers a partial year, not a full annual exposure",
+            UserWarning,
+            stacklevel=2,
         )
 
 

@@ -73,13 +73,21 @@ def test_single_omitted_fraction_is_a_full_year(tmp_path):
 
 
 def test_zero_fraction_state_contributes_nothing(tmp_path):
-    assert kernel([0.55, 0.35, 0.0]).annual_damage == pytest.approx(FIRST_TWO_STATES, rel=1e-12)
-    assert run(tmp_path, [0.55, 0.35, 0.0])["annual_damage"] == pytest.approx(
-        FIRST_TWO_STATES, rel=1e-12)
+    # Total 0.9 is a partial year and warns.
+    with pytest.warns(UserWarning, match="partial year"):
+        assert kernel([0.55, 0.35, 0.0]).annual_damage == pytest.approx(
+            FIRST_TWO_STATES, rel=1e-12)
+    with pytest.warns(UserWarning, match="partial year"):
+        assert run(tmp_path, [0.55, 0.35, 0.0])["annual_damage"] == pytest.approx(
+            FIRST_TWO_STATES, rel=1e-12)
 
 
 @pytest.mark.parametrize("fractions", [(0.55, 0.35, 0.1009), (0.5, 0.5), (0.25,)])
 def test_totals_up_to_one_within_tolerance_are_accepted(tmp_path, fractions):
-    # 1.0009 sits inside the +/-0.001 scatter tolerance; a partial year is allowed.
-    assert kernel(fractions).annual_damage > 0
-    assert run(tmp_path, fractions)["annual_damage"] > 0
+    # 1.0009 sits inside the 0.001 tolerance; a partial year is allowed but warns.
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        assert kernel(fractions).annual_damage > 0
+        assert run(tmp_path, fractions)["annual_damage"] > 0
