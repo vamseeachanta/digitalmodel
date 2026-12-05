@@ -517,6 +517,10 @@ def _b401_zone_rows(
             input_sources.append({**published_source, "zone": zone_id})
             dens_cited = []
             fc_cited = []
+        if raw.get("area_source") is not None:
+            input_sources.append(
+                {**_public_input_source(raw["area_source"]), "zone": zone_id, "quantity": "area"}
+            )
         fc["citations"] = sorted(citation_label(cv.citation) for cv in fc_cited)
         dens["citations"] = sorted({citation_label(cv.citation) for cv in dens_cited})
         _cite(citations, *fc_cited, *dens_cited)

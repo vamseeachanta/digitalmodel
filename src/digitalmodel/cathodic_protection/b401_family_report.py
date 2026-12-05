@@ -85,15 +85,28 @@ def _demand_series(
                 )
                 for year in (0.0, design_life)
             ]
-    connected = _connected_by_family(results)
-    for family, load in connected.items():
-        label = "Connected allowances"
-        if len(connected) > 1:
-            label = f"{label} ({family})"
-        if label in series:  # a zone already carries this name
-            label = f"{label} (connected items)"
-        series[label] = [load, load]
+    labels = _allowance_labels(results)
+    for family, load in _connected_by_family(results).items():
+        series[labels[family]] = [load, load]
     return series
+
+
+def _allowance_labels(results: Mapping[str, Any]) -> dict[str, str]:
+    """Figure and table label per family's connected allowance, unique among zones."""
+    connected = _connected_by_family(results)
+    taken = set(_zone_names(results))
+    labels: dict[str, str] = {}
+    for family in connected:
+        base = "Connected allowances"
+        if len(connected) > 1:
+            base = f"{base} ({family})"
+        label, n = base, 1
+        while label in taken:
+            label = f"{base} (connected items)" if n == 1 else f"{base} (connected items {n})"
+            n += 1
+        taken.add(label)
+        labels[family] = label
+    return labels
 
 
 def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
@@ -112,8 +125,9 @@ def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
                 row.get("I_final_A", ""),
             ]
         )
+    labels = _allowance_labels(results)
     for family, load in _connected_by_family(results).items():
-        rows.append(["Connected allowances", "-", family, "-", load, load, load])
+        rows.append([labels[family], "-", family, "-", load, load, load])
     rows.append(
         [
             "Total",
@@ -345,13 +359,19 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
     ]
     densities = _mapping(results.get("current_densities_A_m2"))
     breakdown = _mapping(results.get("coating_breakdown"))
+    published = {
+        record.get("zone")
+        for record in _input_source_records(results)
+        if "zone" in record and record.get("quantity") != "area"
+    }
     for name in _zone_names(results):
-        usage.append(
-            (
-                f"{name}: design current density",
-                _mapping(densities.get(name)).get("citations") or [],
+        if name not in published:  # a published density replaces the tabulated one
+            usage.append(
+                (
+                    f"{name}: design current density",
+                    _mapping(densities.get(name)).get("citations") or [],
+                )
             )
-        )
         usage.append(
             (
                 f"{name}: coating breakdown",
@@ -365,6 +385,8 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
                 f"Connected allowances ({record.get('anode_family', '-')}): "
                 f"{record['count']} x {record['current_A_each']} A"
             )
+        elif record.get("quantity") == "area":
+            item = f"{record.get('zone', '-')}: published area"
         else:
             item = f"{record.get('zone', '-')}: published design current density"
         usage.append((item, [source]))

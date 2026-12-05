@@ -51,5 +51,6 @@ def test_explicit_zero_override_on_no_cp_zone_still_runs(route):
 def test_boolean_connected_current_rejected(route, bad):
     cfg = _audit_case(*ROUTES[route])
     cfg["inputs"]["structure"]["connected_current_allowances"][0]["current_A_each"] = bad
-    with pytest.raises(ValueError, match="connected current allowance"):
+    # "not a boolean": False also failed the positive check before the fix.
+    with pytest.raises(ValueError, match="not a boolean"):
         run_cathodic_protection(cfg)

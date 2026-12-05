@@ -20,7 +20,7 @@ def _results(cfg):
 
 
 def _rows_by_label(rows):
-    return [row for row in rows if row[0] == "Connected allowances"]
+    return [row for row in rows if str(row[0]).startswith("Connected allowances")]
 
 
 def test_sole_family_table_shows_connected_row_that_balances_total():
@@ -48,8 +48,9 @@ def test_connected_rows_are_per_named_family():
     all_rows = _demand_rows(results)
     rows = _rows_by_label(all_rows)
     assert rows == [
-        ["Connected allowances", "-", "first", "-", 4.0, 4.0, 4.0],
-        ["Connected allowances", "-", "second", "-", 14.0, 14.0, 14.0],
+        # Table labels match the figure series (#4349).
+        ["Connected allowances (first)", "-", "first", "-", 4.0, 4.0, 4.0],
+        ["Connected allowances (second)", "-", "second", "-", 14.0, 14.0, 14.0],
     ]
     # Two 0.2 A zones + 4 A + 14 A; each family carries its zone plus its allowance.
     assert all_rows[-1][4:] == pytest.approx([18.4, 18.4, 18.4])
