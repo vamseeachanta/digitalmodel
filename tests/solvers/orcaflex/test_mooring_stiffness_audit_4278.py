@@ -1,9 +1,11 @@
 """Mechanics regressions for the mooring stiffness and restoring audit."""
 
+import importlib
 from runpy import run_module
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 import sys
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -24,9 +26,13 @@ from digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods import (
 )
 
 
-@pytest.fixture(scope="module")
-def mooring():
+MOORING_MODULE = "digitalmodel.solvers.orcaflex.mooring"
+
+
+def _load_mooring():
     # Isolate the solver/file I/O imports. The DataFrame calculation runs in full.
+    # run_module re-executes the module against the mocks even when another test
+    # already imported it; a plain import would return that cached copy.
     dependencies = (
         "assetutilities.common.file_management",
         "assetutilities.common.utilities",
@@ -36,7 +42,31 @@ def mooring():
         "digitalmodel.solvers.orcaflex.visualization",
     )
     with patch.dict(sys.modules, {name: MagicMock() for name in dependencies}):
-        return run_module("digitalmodel.solvers.orcaflex.mooring")["Mooring"]()
+        with warnings.catch_warnings():
+            # Only runpy's "found in sys.modules ... prior to execution" notice;
+            # the fresh execution is the point here. Other warnings still raise.
+            warnings.filterwarnings(
+                "ignore",
+                message=rf"'{MOORING_MODULE}' found in sys\.modules after import of package",
+                category=RuntimeWarning,
+            )
+            return run_module(MOORING_MODULE)["Mooring"]()
+
+
+@pytest.fixture(scope="module")
+def mooring():
+    return _load_mooring()
+
+
+def test_loader_runs_when_the_module_was_already_imported():
+    # In a full-folder run another test may import the module first; runpy then
+    # warns, and filterwarnings = error turned that into a setup error (#4349).
+    importlib.import_module(MOORING_MODULE)
+    assert MOORING_MODULE in sys.modules
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        loaded = _load_mooring()
+    assert callable(loaded.calculate_mooring_stiffness_3d)
 
 
 @pytest.fixture(scope="module")
@@ -499,3 +529,31 @@ def test_float32_measured_vertical_beyond_storage_spacing_is_flagged(line_stiffn
     frame = pd.DataFrame([line(0.0, 0.0, 2000.0008, end_Gz_force=np.float32(2000.0010),
                                force_rounding_decimals=4)])
     assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+# The float32 storage allowance points each column toward consistency: force
+# components toward 0, tension toward +inf. Swapping either direction passed
+# the suite until these two cases (#4509 review 7438236707). Four decimals.
+def test_float32_component_allowance_points_toward_zero(line_stiffness):
+    # float32 1024.0 lies 2**-14 above its lower neighbour and 2**-13 below its
+    # upper one. Toward 0 it can fall by 2**-15 to 1023.99997, which rounds to
+    # 1024.0000 > T 1023.9999: flagged. Toward +inf it could fall by 2**-14 to
+    # 1023.99994, which rounds to 1023.9999 and would pass.
+    frame = pd.DataFrame([line(np.float32(1024.0), 0.0, 1023.9999, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert pd.isna(result["summary"]["K_xx_total"])
+
+
+def test_float32_tension_allowance_points_toward_infinity(line_stiffness):
+    # float32(4096.0002) is stored as 4096.0. Its upper gap is 2**-11, so
+    # toward +inf the tension can rise by 2**-12 to 4096.000244, which rounds
+    # to 4096.0002 and admits Fx 4096.0002. Toward 0 the lower gap is 2**-12,
+    # the rise only 2**-13 to 4096.000122 (4096.0001), and the line would be
+    # flagged.
+    frame = pd.DataFrame([line(4096.0002, 0.0, np.float32(4096.0002), force_rounding_decimals=4)])
+    assert float(frame.at[0, "current_tension"]) == 4096.0
+    result = line_stiffness(frame)
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    # K_xx = EA / L x (Fx / T)^2 = 100 x (4096.0002 / 4096)^2, about 100 kN/m.
+    assert result["summary"]["K_xx_total"] == pytest.approx(100 * (4096.0002 / 4096.0) ** 2, rel=1e-9)
