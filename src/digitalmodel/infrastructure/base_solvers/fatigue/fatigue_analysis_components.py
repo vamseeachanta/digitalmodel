@@ -584,8 +584,8 @@ class FatigueAnalysisComponents():
         viz.save_and_close()
 
     def orcaflex_wave_fatigue_analysis(self):
+        import os
         import pandas as pd
-
         from digitalmodel.infrastructure.utils.data import ReadData, SaveData
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
         cfg = self.cfg
