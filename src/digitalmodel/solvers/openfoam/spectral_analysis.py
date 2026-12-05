@@ -236,6 +236,10 @@ def _find_spectral_peaks(
 
     sub_spec = spectrum[mask]
     sub_freqs = freqs[mask]
+    # Zero Fourier coefficients cannot define a dominant frequency. In
+    # particular, argmax on a flat zero spectrum would invent a band-edge peak.
+    if not np.any(sub_spec > 0):
+        return []
 
     peak_local, props = find_peaks(sub_spec)
     if peak_local.size == 0:
@@ -281,12 +285,36 @@ def extract_natural_frequency(
         SpectrumResult; ``.dominant_frequency`` is the natural frequency (Hz).
 
     Raises:
-        ValueError: If neither ``times`` nor ``sample_rate`` is provided.
+        ValueError: Invalid signal, sampling or peak-selection arguments.
+        A zero-power spectrum returns no peaks and a NaN dominant frequency.
     """
+    signal = np.asarray(signal, dtype=np.float64).ravel()
+    if signal.size < 2 or not np.all(np.isfinite(signal)):
+        raise ValueError("signal must contain at least two finite samples")
+    if method == "fft" and signal.size < 3:
+        raise ValueError("signal requires at least three samples for a Hann-window FFT")
+    if (not isinstance(n_peaks, (int, np.integer))
+            or isinstance(n_peaks, bool) or n_peaks <= 0):
+        raise ValueError("n_peaks must be a positive integer")
+    if not math.isfinite(min_frequency) or min_frequency < 0:
+        raise ValueError("min_frequency must be finite and non-negative")
+    if detrend not in ("constant", "linear", "none"):
+        raise ValueError("detrend must be constant, linear or none")
     if sample_rate is None:
         if times is None:
             raise ValueError("Provide either 'times' or 'sample_rate'.")
-        sample_rate = _infer_sample_rate(np.asarray(times, dtype=np.float64))
+        times = np.asarray(times, dtype=np.float64)
+        if (times.ndim != 1 or times.size != signal.size
+                or not np.all(np.isfinite(times)) or np.any(np.diff(times) <= 0)):
+            raise ValueError("times must be finite, strictly increasing and match signal length")
+        sample_rate = _infer_sample_rate(times)
+    if not math.isfinite(sample_rate) or sample_rate <= 0:
+        raise ValueError("sample_rate must be finite and positive")
+
+    # Exact constants have zero detrended power, including constants whose
+    # floating-point mean or linear fit would leave a rounding residual.
+    if detrend != "none" and np.all(signal == signal[0]):
+        signal = np.zeros_like(signal)
 
     if method == "fft":
         freqs, spectrum = compute_fft_spectrum(signal, sample_rate, detrend=detrend)
@@ -294,6 +322,9 @@ def extract_natural_frequency(
         freqs, spectrum = compute_welch_spectrum(signal, sample_rate, detrend=detrend)
     else:  # pragma: no cover - guarded by Literal typing
         raise ValueError(f"Unknown method: {method!r}")
+
+    if not np.all(np.isfinite(spectrum)):
+        raise ValueError("signal produces a non-finite spectrum")
 
     peaks = _find_spectral_peaks(
         freqs, spectrum, n_peaks=n_peaks, min_frequency=min_frequency
