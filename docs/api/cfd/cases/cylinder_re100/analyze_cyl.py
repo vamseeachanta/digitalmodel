@@ -5,61 +5,19 @@ from pathlib import Path
 
 import numpy as np
 
+from cylinder_force_history import read_force_history
+
 CASE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
 OUT = CASE / "cyl_results"
 OUT.mkdir(exist_ok=True)
 D, U = 1.0, 1.0
 
-cf = sorted(CASE.glob("postProcessing/forceCoeffs/*/coefficient*.dat"))
-if not cf:
-    cf = sorted(CASE.glob("postProcessing/forceCoeffs/*/forceCoeffs*.dat"))
-path = cf[0]
-
-# Locate a column-label comment; descriptive comments are not headers.
-header = []
-for raw in path.read_text().splitlines():
-    raw = raw.strip()
-    if raw.startswith("#"):
-        tokens = raw.lstrip("#").split()
-        if any(
-            token.lower() in ("t", "time", "cm", "cd", "cl")
-            or token.lower().startswith(("cm(", "cd(", "cl("))
-            for token in tokens
-        ):
-            header = tokens
-    elif raw:
-        break
-rows = np.loadtxt(path, comments="#", ndmin=2)
-if len(rows) < 2:
-    raise ValueError("insufficient force history: at least two time samples required")
-t = rows[:, 0]
-names = [name.lower() for name in header]
-
-
-def col(name):
-    key = name.lower()
-    return names.index(key) if key in names else None
+t, cd, cl = read_force_history(CASE)
 
 
 def display(value, spec, suffix=""):
     return "unavailable" if value is None else format(value, spec) + suffix
 
-
-if names:
-    if names[0] not in ("t", "time"):
-        names.insert(0, "time")
-    if (
-        len(names) != rows.shape[1]
-        or names.count("cd") != 1
-        or names.count("cl") != 1
-        or any(name in ("t", "time") for name in names[1:])
-    ):
-        raise ValueError("force history header must identify time, Cd and Cl unambiguously")
-    cd, cl = rows[:, col("Cd")], rows[:, col("Cl")]
-else:
-    if rows.shape[1] < 4:
-        raise ValueError("classic force history requires at least four columns: t Cm Cd Cl")
-    cd, cl = rows[:, 2], rows[:, 3]  # classic forceCoeffs.dat order: t Cm Cd Cl
 
 # Developed window: the saturated limit cycle (shedding saturates ~t=120 here).
 # Use a fixed start past saturation, falling back to last 25% for short records.
@@ -74,6 +32,7 @@ if len(np.unique(t[m])) < 2:
 tw, cdw, clw = t[m], cd[m], cl[m]
 if len(tw) < 2 or tw[-1] <= tw[0]:
     raise ValueError("insufficient force history: sampling window needs two distinct times")
+t0 = tw[0]  # First sample actually used by the integration and plots.
 
 # Time-weighted mean for variable solver steps; the window is not period-aligned.
 mean_cd = float(np.trapz(cdw, tw) / (tw[-1] - tw[0]))

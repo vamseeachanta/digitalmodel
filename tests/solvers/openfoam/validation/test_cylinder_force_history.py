@@ -16,6 +16,7 @@ def analyze(case, monkeypatch, header, rows):
     history.parent.mkdir(parents=True)
     history.write_text(header + "".join(" ".join(map(str, row)) + "\n" for row in rows))
     monkeypatch.setattr(sys, "argv", [str(SCRIPT), str(case)])
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
     runpy.run_path(str(SCRIPT), run_name="__main__")
     return json.loads((case / "cyl_results/results.json").read_text())
 
@@ -86,9 +87,13 @@ def test_insufficient_window_rejected(tmp_path, monkeypatch, times):
         analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
 
 
-@pytest.mark.parametrize("header", ["# Force coefficients\n", "# Cd Cl\n# Force coefficients\n"])
-def test_descriptive_comment_is_not_a_column_header(tmp_path, monkeypatch, header):
-    columns = ("cm", "cd", "cl") if header.startswith("# Force") else ("cd", "cl")
+@pytest.mark.parametrize("header,columns", [
+    ("# Force coefficients\n", ("cm", "cd", "cl")),
+    ("# Cd Cl\n# Force coefficients\n", ("cd", "cl")),
+    ("# Cd and Cl\n", ("cm", "cd", "cl")),
+    ("# Time Cl Cd\n# Time in seconds\n", ("cl", "cd")),
+])
+def test_descriptive_comment_is_not_a_column_header(tmp_path, monkeypatch, header, columns):
     rows = []
     for t in range(101):
         values = {"cm": 0.03, "cd": 1.35, "cl": 0.2 * (-1) ** t}
@@ -106,6 +111,24 @@ def test_duplicate_final_time_uses_last_quarter(tmp_path, monkeypatch):
     assert result["mean_cd"] == pytest.approx(1.35)
 
 
+@pytest.mark.parametrize("rows", [
+    [(0, 0, 0), (75, 0, 0), (100, 0, 0), (90, 10, 0), (80, 0, 0), (100, 0, 0)],
+    [(0, 0, 0), (75, 0, -1), (90, 0, -1), (90, 0, 1), (90, 0, -1), (90, 0, 1), (100, 0, 0)],
+    [(0, 0, 0), (0, 1, 0), (75, 0, 0), (100, 0, 0)],
+], ids=["time-reversal", "conflicting-lift", "conflicting-drag-before-window"])
+def test_invalid_time_history_rejected(tmp_path, monkeypatch, rows):
+    with pytest.raises(ValueError, match="time"):
+        analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
+
+
+def test_window_start_matches_integrated_samples(tmp_path, monkeypatch):
+    rows = [(t, t, 0) for t in (0, 70, 85, 100)]
+    result = analyze(tmp_path, monkeypatch, "# Time Cd Cl\n", rows)
+    assert result["window_start"] == 85
+    assert result["t_end"] == 100
+    assert result["mean_cd"] == pytest.approx(92.5)
+
+
 def test_headerless_short_row_has_clear_error(tmp_path, monkeypatch):
     rows = [(t, 1.35, 0.2) for t in range(101)]
     with pytest.raises(ValueError, match="classic.*four columns"):
@@ -118,6 +141,37 @@ def test_variable_step_drag_mean_is_time_weighted(tmp_path, monkeypatch):
     # Integral of the linear Cd ramp 0 to 10 over 10 s, divided by 10 s.
     assert result["mean_cd"] == pytest.approx(5.0)
     assert result["cd_amp"] == pytest.approx(5.0)
+
+
+@pytest.mark.parametrize("filename,header,forces", [
+    ("coefficient.dat", "# Cd Cl\n", "1.35 0.2"),
+    ("coefficient.dat", "", "0.03 1.35 0.2"),
+    ("forceCoeffs.dat", "", "0.03 1.35 0.2"),
+])
+def test_interactive_force_traces_from_raw_history(tmp_path, monkeypatch, filename, header, forces):
+    import numpy as np
+
+    case = tmp_path / "cyl"
+    history = case / "postProcessing/forceCoeffs/0" / filename
+    history.parent.mkdir(parents=True)
+    history.write_text(f"{header}0 {forces}\n1 {forces}\n")
+    results = case / "cyl_results/results.json"
+    results.parent.mkdir()
+    results.write_text(json.dumps({"mean_cd": 1.35, "strouhal": None}))
+
+    # Run the report's cylinder section up to the unrelated mesh animation.
+    path = SCRIPT.parents[2] / "report_build/upgrade_reports.py"
+    source = path.read_text().split("# forceCoeffs history (full run)\n", 1)[1]
+    source = source.split("# vorticity animation", 1)[0]
+    namespace = dict(SP=tmp_path, np=np, json=json, Path=Path, sys=sys, __file__=str(path),
+                     BLUE="blue", RED="red", r4=list, display=lambda *_: "unavailable",
+                     plot_div=lambda chart_id, data, layout: data)
+    monkeypatch.setattr(sys, "path", sys.path.copy())
+    exec(compile(source, str(path), "exec"), namespace)
+    drag, lift = namespace["force_chart"]
+    assert list(drag["x"]) == list(lift["x"]) == [0, 1]
+    assert list(drag["y"]) == [1.35, 1.35]
+    assert list(lift["y"]) == [0.2, 0.2]
 
 
 @pytest.mark.parametrize("strouhal,error,expected", [(None, None, "unavailable"), (0.164, 0.0, "0.1640")])
