@@ -300,15 +300,17 @@ def test_degree_sign_units_still_convert(value, unit, expected):
 # exemption let "rmsq squared.5" through as rmsq**2.5 (#4505 Codex review
 # 7438719014).
 @pytest.mark.parametrize("unit", ["rmsq squared.5", "rmsq cubed.5", "m squared.5", "m cubed.5",
-                                  "m squared.e5", "m cubed.0"])
-def test_postfix_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword, unit):
-    with pytest.raises(ValueError, match="boundary"):
+                                  "m squared.e5", "m cubed.0", "sq m.5", "cubic m.5",
+                                  "square m.e5", "sq m.E1"])
+def test_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary requires a whole unit expression"):
         quantity("boundary", 1, unit)
 
 
 @pytest.mark.parametrize(("value", "unit", "expected"), [
     (Q_(1, "m**2/s"), "rmsq squared / s", 1.0), (Q_(1, "m**2/s"), "m squared/s", 1.0),
     (Q_(1, "m**2*s"), "m squared*s", 1.0), (Q_(1, "cm**2"), "m squared.", 1e-4),
+    (Q_(1, "cm**2"), "sq m.", 1e-4),
 ])
-def test_postfix_keyword_followed_by_an_operator_still_converts(unit_ending_in_keyword, value, unit, expected):
+def test_keyword_next_to_an_operator_or_trailing_dot_still_converts(unit_ending_in_keyword, value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
