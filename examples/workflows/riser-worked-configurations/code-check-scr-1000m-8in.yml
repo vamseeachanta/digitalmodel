@@ -1,0 +1,28 @@
+# API STD 2RD load-case screen inputs for the worked SCR case scr-1000m-8in (issue #3951).
+# Static tensions, offsets, wall steps and submerged weights are read from static_results.
+# Every numeric input below carries value, unit, status (cited | assumed) and source.
+# Build: PYTHONPATH=src python scripts/riser_capability/build_riser_code_check_worked_configurations.py
+case_id: scr-1000m-8in
+static_results: docs/domains/risers/worked-configurations/scr-slwr-results.json
+code: API-STD-2RD
+safety_class: medium  # router label only; the API STD 2RD strategy applies fixed factors
+material:
+  grade: API 5L X65
+  smys: {value: 448.0e+6, unit: Pa, status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:101 STEEL_API_5L_X65 yield_strength 448 MPa"}
+  smts: {value: 531.0e+6, unit: Pa, status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:102 STEEL_API_5L_X65 ultimate_strength 531 MPa"}
+  youngs_modulus: {value: 207.0e+9, unit: Pa, status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:98 STEEL_API_5L_X65 youngs_modulus 207000 MPa"}
+  poissons_ratio: {value: 0.3, unit: "1", status: cited, source: "src/digitalmodel/subsea/catenary_riser/models.py:99 STEEL_API_5L_X65"}
+corrosion_allowance: {value: 0.0, unit: m, status: assumed, source: "bare nominal wall, as in the static worked configuration"}
+pressure:
+  design_internal_pressure: {value: 20.0e+6, unit: Pa, status: assumed, source: "scr-slwr-results.json inputs.pipe.internal_pressure_pa, applied at hang-off depth"}
+  content_density: {value: 850.0, unit: kg/m3, status: assumed, source: "scr-slwr-results.json inputs.weight_basis.content_density_kg_m3"}
+  seawater_density: {value: 1025.0, unit: kg/m3, status: assumed, source: "scr-slwr-results.json inputs.weight_basis.seawater_density_kg_m3"}
+  gravity: {value: 9.80665, unit: m/s2, status: assumed, source: "scr-slwr-results.json inputs.weight_basis.gravity_m_s2"}
+locations:
+  hang-off: {depth: {value: 0.0, unit: m, status: assumed, source: "surface hang-off; the static results record no hang-off depth"}}
+  touchdown: {depth: {value: 1000.0, unit: m, status: assumed, source: "scr-slwr-results.json inputs.water_depth_m"}}
+scenarios:
+  operating: {load_multiplier: {value: 1.0, unit: "1", status: assumed, source: "example multiplier on static effective tension and moment; not a code load factor"}}
+  extreme: {load_multiplier: {value: 1.2, unit: "1", status: assumed, source: "example multiplier on static effective tension and moment; not a code load factor"}}
+  survival: {load_multiplier: {value: 1.5, unit: "1", status: assumed, source: "example multiplier on static effective tension and moment; not a code load factor"}}
+utilisation_limit: {value: 1.0, unit: "1", status: cited, source: "src/digitalmodel/subsea/riser/riser_case_screening.py:116 PASS when max utilisation <= 1.0"}

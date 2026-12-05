@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" role="img" aria-labelledby="title desc">
+<title id="title">scr-1000m-8in: governing API STD 2RD utilisation per wall step</title>
+<desc id="desc">Bar height is the governing utilisation over 24 load cases of each wall; the dashed line is the utilisation limit 1.0.</desc>
+<g fill="currentColor" stroke="currentColor" font-family="sans-serif" font-size="15">
+<path d="M90 300 V50 M90 300 H600" fill="none" stroke-width="1.5"/>
+<path d="M90 60.000 H600" fill="none" stroke-dasharray="6 6"/>
+<text x="96" y="54.000" stroke="none">Utilisation limit 1.0</text>
+<text x="70" y="305" stroke="none">0</text>
+<text x="20" y="30" stroke="none">Governing utilisation (1), percentage change against base wall</text>
+<rect x="140" y="180.801" width="90" height="119.199" fill-opacity="0.35"/>
+<text x="130" y="172.801" stroke="none">0.497 (+0.8 %)</text>
+<text x="130" y="325" stroke="none">thinner</text>
+<text x="130" y="345" stroke="none">15.875 mm</text>
+<rect x="300" y="181.780" width="90" height="118.220" fill-opacity="0.35"/>
+<text x="290" y="173.780" stroke="none">0.493 (+0.0 %)</text>
+<text x="290" y="325" stroke="none">base</text>
+<text x="290" y="345" stroke="none">18.263 mm</text>
+<rect x="460" y="182.441" width="90" height="117.559" fill-opacity="0.35"/>
+<text x="450" y="174.441" stroke="none">0.490 (-0.6 %)</text>
+<text x="450" y="325" stroke="none">thicker</text>
+<text x="450" y="345" stroke="none">22.225 mm</text>
+</g>
+</svg>
