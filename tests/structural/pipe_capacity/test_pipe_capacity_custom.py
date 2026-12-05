@@ -473,6 +473,25 @@ class TestDNVWallThicknessCollapse:
         # The bisection should converge to within a small tolerance
         assert pc >= target * 0.99
 
+    def test_collapse_minimum_thickness_rejects_unbracketed_demand(self):
+        # #4277 item 5: OD 12 in, 200,000 psi demand. The 0.45*D = 5.4 in
+        # endpoint does not satisfy the forward check, so no wall is returned.
+        cfg = _make_dnv_cfg(od=12.0, p_external=200000.0, p_min_internal=0.0)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        gamma = (
+            dnv.design_factors["external_pressure"]["gamma_m"]
+            * dnv.design_factors["external_pressure"]["gamma_sc"]
+        )
+        assert dnv._collapse_pressure(5.4) < 200000.0 * gamma
+        with pytest.raises(ValueError, match="No wall up to 0.45"):
+            dnv.get_collapse_minimum_thickness()
+
+    def test_collapse_minimum_thickness_rejects_missing_modulus(self):
+        cfg = _make_dnv_cfg(E=0.0, p_external=5000.0, p_min_internal=0.0)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        with pytest.raises(ValueError, match="elastic modulus"):
+            dnv.get_collapse_minimum_thickness()
+
 
 class TestDNVWallThicknessPropagation:
 
@@ -1090,6 +1109,24 @@ class TestBurstPressureAPIRP1111:
         od = 12.75
         expected = Fd * 0.90 * (smys + smus) * (t / (od - t))
         assert p == pytest.approx(expected)
+
+    def test_branch_uses_assessed_wall_not_nominal_wall(self):
+        # #4277 item 31: OD 12 in, nominal wall 0.5 in (D/t 24), assessed
+        # wall 0.3 in (D/t 40), transition 30. The assessed section is on the
+        # thin-wall side, so the thin-wall equation applies.
+        cfg = _make_api_rp_1111_cfg(
+            od=12.0, wt=0.5, Fd=0.72, d_over_t_transition=30.0,
+        )
+        pc = PipeCapacity(cfg)
+        t = 0.3
+        p = pc.evaluate_burst_pressure_API_RP_1111(
+            "Outer_Pipe", "API RP 1111-2009", 0, t
+        )
+        thin = 0.72 * 0.90 * (65000.0 + 77000.0) * (t / (12.0 - t))
+        thick = 0.72 * 0.45 * (65000.0 + 77000.0) * math.log(12.0 / (12.0 - 2 * t))
+        assert thin == pytest.approx(2359.385, abs=1e-3)
+        assert thick == pytest.approx(2359.902, abs=1e-3)
+        assert p == pytest.approx(thin, rel=1e-12)
 
 
 class TestBurstMinThicknessAPIRP1111:

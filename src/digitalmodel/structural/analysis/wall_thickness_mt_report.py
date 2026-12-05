@@ -206,7 +206,7 @@ def generate_mt_report(
         external_pressure: External pressure in Pa.
         code: Design code (default API RP 1111).
         output_path: If provided, write HTML to this path.
-        edition: Optional edition year (e.g. 2015 for API RP 1111 4th Ed).
+        edition: Optional edition year (e.g. 2015 for API RP 1111 5th Ed).
 
     Returns:
         Complete HTML string.

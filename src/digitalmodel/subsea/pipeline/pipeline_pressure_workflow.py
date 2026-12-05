@@ -213,6 +213,10 @@ def _min_wt_for_api_collapse(
 
     Returns:
         Minimum required wall thickness [m], or 0.0 if no external pressure.
+
+    Raises:
+        ValueError: If no wall up to the solid-section limit ``D/2`` passes
+            the collapse check, so no feasible wall exists.
     """
     if p_water <= 0.0:
         return 0.0
@@ -224,8 +228,14 @@ def _min_wt_for_api_collapse(
         p_allowable = DF_COLLAPSE * p_c
         return p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
-    if _util(hi) > 1.0:
-        return hi
+    # The upper endpoint must pass its own forward check (#4277 item 5).
+    upper_util = _util(hi)
+    if not upper_util <= 1.0:
+        raise ValueError(
+            f"No wall up to D/2 = {hi:.6g} m passes the API collapse check "
+            f"for {p_water:g} MPa external pressure (utilization "
+            f"{upper_util:.4g} at the upper endpoint)"
+        )
 
     for _ in range(max_iter):
         mid = (lo + hi) / 2.0

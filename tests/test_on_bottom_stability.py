@@ -35,7 +35,19 @@ class TestSubmergedWeight:
             rho_contents=1.2,
             rho_seawater=1025.0,
         )
-        assert isinstance(result.ws_n_per_m, float)
+        # #4277 item 55: independent Archimedes values (g = 9.81 m/s^2).
+        # Submerged weight = steel + contents weight - displaced water weight.
+        od, wt, g = 0.6096, 0.0127, 9.81
+        bore = od - 2.0 * wt
+        dry = math.pi / 4.0 * ((od**2 - bore**2) * 7850.0 + bore**2 * 1.2) * g
+        displaced = math.pi / 4.0 * od**2 * 1025.0 * g
+        assert dry == pytest.approx(1837.132, abs=1e-3)
+        assert displaced == pytest.approx(2934.761, abs=1e-3)
+        assert result.dry_weight_n_per_m == pytest.approx(dry, rel=1e-12)
+        assert result.buoyancy_n_per_m == pytest.approx(displaced, rel=1e-12)
+        # Negative submerged weight: the empty line floats.
+        assert result.ws_n_per_m < 0.0
+        assert result.ws_n_per_m == pytest.approx(-1097.628, abs=1e-3)
 
 
 class TestHydrodynamicLoads:

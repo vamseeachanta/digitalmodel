@@ -127,17 +127,32 @@ class TestDnvStF101PressureContainment:
         u_high, _ = strategy.run_checks(_geo(), _mat(), _loads(internal_pressure=p_int), factors_high)["pressure_containment"]
         assert u_high > u_med
 
-    def test_burst_uoe_fabrication_reduces_capacity(self):
+    def test_burst_independent_of_fabrication_route(self):
+        # #4277 item 51: pressure containment uses f_y and f_u only, not
+        # alpha_fab, so the seamless and UOE utilisations are identical.
         strategy = self._strategy()
         mat_seamless = _mat(fabrication_type=FabricationType.SEAMLESS)
         mat_uoe = _mat(fabrication_type=FabricationType.UOE)
         p_int = 20e6
         u_s, _ = strategy.run_checks(_geo(), mat_seamless, _loads(internal_pressure=p_int), DesignFactors())["pressure_containment"]
         u_u, _ = strategy.run_checks(_geo(), mat_uoe, _loads(internal_pressure=p_int), DesignFactors())["pressure_containment"]
-        # For pressure containment alpha_fab is not used (only f_y, f_u)
-        # so results may be the same - just check they run
-        assert isinstance(u_s, float)
-        assert isinstance(u_u, float)
+        assert u_s > 0.0
+        assert u_u == pytest.approx(u_s, rel=1e-12)
+
+    def test_uoe_fabrication_reduces_collapse_capacity(self):
+        # #4277 item 51: alpha_fab enters the plastic collapse term p_p, so a
+        # UOE section (alpha_fab < 1) has a higher collapse utilisation.
+        strategy = self._strategy()
+        mat_seamless = _mat(fabrication_type=FabricationType.SEAMLESS)
+        mat_uoe = _mat(fabrication_type=FabricationType.UOE)
+        assert mat_uoe.alpha_fab < mat_seamless.alpha_fab
+        loads = _loads(external_pressure=10e6)
+        u_s, d_s = strategy.run_checks(_geo(), mat_seamless, loads, DesignFactors())["collapse"]
+        u_u, d_u = strategy.run_checks(_geo(), mat_uoe, loads, DesignFactors())["collapse"]
+        assert d_u["p_p"] == pytest.approx(
+            d_s["p_p"] * mat_uoe.alpha_fab / mat_seamless.alpha_fab, rel=1e-12
+        )
+        assert u_u > u_s
 
 
 # ===========================================================================

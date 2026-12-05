@@ -1034,3 +1034,30 @@ class TestWallThicknessSizingWorkflow:
         cfg["design_pressure_MPa"] = 30.0
         result = WallThicknessSizingWorkflow({"pipeline": cfg}).run()
         assert result["governing_mode"] == "burst"
+
+
+class TestApiCollapseSizingBracket:
+    """#4277 item 5: the collapse sizing helper must not return an infeasible wall."""
+
+    def test_unbracketed_demand_raises(self):
+        from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
+            _min_wt_for_api_collapse,
+        )
+
+        # OD 0.5 m, SMYS 450 MPa, 400 MPa demand: even t = D/2 gives only
+        # about 315 MPa allowable, below the demand.
+        hi = 0.5 / 2.0 - 1e-6
+        allowable = DF_COLLAPSE * api_collapse_pressure(D=0.5, t=hi, SMYS=450.0)
+        assert allowable == pytest.approx(314.989, abs=1e-3)
+        with pytest.raises(ValueError, match="No wall up to D/2"):
+            _min_wt_for_api_collapse(D=0.5, p_water=400.0, SMYS=450.0)
+
+    def test_feasible_demand_returns_passing_wall(self):
+        from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
+            _min_wt_for_api_collapse,
+        )
+
+        t = _min_wt_for_api_collapse(D=0.5, p_water=10.0, SMYS=450.0)
+        allowable = DF_COLLAPSE * api_collapse_pressure(D=0.5, t=t, SMYS=450.0)
+        assert 0.0 < t < 0.25
+        assert 10.0 <= allowable
