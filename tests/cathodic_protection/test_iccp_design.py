@@ -1,6 +1,7 @@
 """Tests for impressed current cathodic protection (ICCP) system design."""
 
 import math
+from decimal import Decimal
 
 import pytest
 
@@ -11,6 +12,7 @@ from digitalmodel.cathodic_protection.iccp_design import (
     ICCP_ANODE_RECORDS,
     AnodeBedType,
     AnodeMaterial,
+    CableNoFitError,
     IccpEnvironment,
     RectifierSizingInput,
     anode_bed_design,
@@ -113,6 +115,69 @@ def test_rectifier_at_multiples_of_unit_ratings(
     assert result.power_W == voltage_V * current_A
     unit_power_W = result.recommended_rating_V * result.recommended_rating_A
     assert result.units_required * unit_power_W >= result.power_W
+
+
+@pytest.mark.parametrize("resistances", [(0.24, 0, 0), (0.04, 0.20, 0), (0.04, 0, 0.20)])
+def test_rectifier_decimal_resistance_partition(resistances):
+    # Existing V = I * sum(R) * SF and P = V * I, with zero back EMF.
+    voltage = Decimal(400) * sum(map(lambda r: Decimal(str(r)), resistances)) * Decimal("1.25")
+    result = rectifier_sizing(RectifierSizingInput(
+        total_current_A=400, ground_bed_resistance_ohm=resistances[0],
+        structure_coating_resistance_ohm=resistances[1],
+        cable_resistance_ohm=resistances[2], back_emf_V=0,
+    ))
+    assert result.dc_voltage_V == float(voltage) == 120
+    assert result.power_W == float(voltage * 400)
+    assert result.units_required == 2
+    assert result.recommended_rating_V == 120
+    assert result.recommended_rating_A == 200
+
+
+@pytest.mark.parametrize("resistance", [0.2405, math.nextafter(0.24, math.inf)])
+def test_rectifier_preserves_genuine_voltage_excess(resistance):
+    voltage = Decimal(400) * Decimal(str(resistance)) * Decimal("1.25")
+    assert voltage > 120
+    result = rectifier_sizing(RectifierSizingInput(
+        total_current_A=400, ground_bed_resistance_ohm=resistance,
+        structure_coating_resistance_ohm=0, back_emf_V=0,
+    ))
+    assert result.dc_voltage_V == float(round(voltage, 2))
+    assert result.units_required == 4
+
+
+@pytest.mark.parametrize("inputs", [None, {}, [], ""])
+def test_rectifier_rejects_empty_input(inputs):
+    with pytest.raises(ValueError, match="input_params"):
+        rectifier_sizing(inputs)
+
+
+@pytest.mark.parametrize("name", list(RectifierSizingInput.model_fields))
+@pytest.mark.parametrize("value", [-1, math.nan, math.inf, -math.inf, "", None])
+def test_rectifier_rejects_invalid_quantities(name, value):
+    inputs = RectifierSizingInput(total_current_A=60, ground_bed_resistance_ohm=1)
+    # Exercise the calculation boundary even for unvalidated model updates.
+    inputs = inputs.model_copy(update={name: value})
+    with pytest.raises(ValueError, match=name):
+        rectifier_sizing(inputs)
+
+
+@pytest.mark.parametrize("name", ["total_current_A", "ground_bed_resistance_ohm", "safety_factor"])
+@pytest.mark.parametrize("value", [0, -0.0])
+def test_rectifier_rejects_zero_required_quantities(name, value):
+    inputs = RectifierSizingInput(total_current_A=60, ground_bed_resistance_ohm=1)
+    with pytest.raises(ValueError, match=name):
+        rectifier_sizing(inputs.model_copy(update={name: value}))
+
+
+def test_rectifier_safety_factor_boundary_and_optional_zeros():
+    inputs = RectifierSizingInput(
+        total_current_A=60, ground_bed_resistance_ohm=1,
+        structure_coating_resistance_ohm=0, cable_resistance_ohm=0, back_emf_V=0,
+        safety_factor=math.nextafter(1, math.inf),
+    )
+    assert rectifier_sizing(inputs).dc_voltage_V == 60
+    with pytest.raises(ValueError, match="safety_factor"):
+        rectifier_sizing(inputs.model_copy(update={"safety_factor": 1}))
 
 
 # ---- Anode ground-bed resistance (issue #2247) --------------------------------
@@ -445,6 +510,59 @@ def test_cable_sizing_rejects_drop_beyond_largest_listed_size():
     # At 20 C and 2 V allowable drop, the round trip needs 175 mm².
     with pytest.raises(ValueError, match="No listed cable size"):
         cable_sizing(current_A=100, cable_length_m=100, max_voltage_drop_V=2)
+
+
+@pytest.mark.parametrize("current, length", [(60, 100), (100, 60)])
+def test_cable_decimal_limit_at_largest_size(current, length):
+    # Existing round-trip equation at 20 C: V = rho * I * 2L / A.
+    drop = Decimal("0.0175") * current * 2 * length / 120
+    result = cable_sizing(current, length, float(drop))
+    assert result["selected_area_mm2"] == 120
+    assert result["voltage_drop_V"] == float(drop) == 1.75
+    with pytest.raises(CableNoFitError, match="No listed cable size"):
+        cable_sizing(current, length, math.nextafter(float(drop), 0))
+
+
+def test_cable_decimal_limit_selects_next_size():
+    drop_at_70 = Decimal("0.0175") * 60 * 2 * 100 / 70
+    result = cable_sizing(60, 100, math.nextafter(float(drop_at_70), 0))
+    assert result["selected_area_mm2"] == 95
+    drop_at_95 = Decimal("0.0175") * 60 * 2 * 100 / 95
+    assert result["voltage_drop_V"] == float(round(drop_at_95, 3))
+    assert drop_at_95 < drop_at_70
+
+
+@pytest.mark.parametrize("name", ["current_A", "cable_length_m", "max_voltage_drop_V", "temperature_c"])
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, "", None, []])
+def test_cable_rejects_nonfinite_or_empty_quantities(name, value):
+    params = dict(current_A=60, cable_length_m=100, max_voltage_drop_V=2, temperature_c=20)
+    params[name] = value
+    with pytest.raises(ValueError, match=name):
+        cable_sizing(**params)
+
+
+@pytest.mark.parametrize("name", ["current_A", "cable_length_m", "max_voltage_drop_V"])
+@pytest.mark.parametrize("value", [0, -0.0, -1])
+def test_cable_rejects_nonpositive_quantities(name, value):
+    params = dict(current_A=60, cable_length_m=100, max_voltage_drop_V=2)
+    params[name] = value
+    with pytest.raises(ValueError, match=name):
+        cable_sizing(**params)
+
+
+@pytest.mark.parametrize("temperature", [0, -20])
+def test_cable_zero_and_negative_temperature(temperature):
+    # Zero/negative Celsius remains valid while the existing linear rho is positive.
+    rho = Decimal("0.0175") * (1 + Decimal("0.00393") * (temperature - 20))
+    result = cable_sizing(60, 100, 2, temperature)
+    drop = rho * 60 * 2 * 100 / Decimal(str(result["selected_area_mm2"]))
+    assert rho > 0
+    assert result["voltage_drop_V"] == float(round(drop, 3))
+
+
+def test_cable_rejects_temperature_outside_positive_resistivity_domain():
+    with pytest.raises(ValueError, match="temperature_c"):
+        cable_sizing(60, 100, 2, -300)
 
 
 def test_cable_sizing_temperature_correction():
