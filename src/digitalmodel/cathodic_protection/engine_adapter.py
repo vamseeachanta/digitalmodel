@@ -23,6 +23,9 @@ It dispatches on ``cfg["inputs"]["calculation_type"]``:
     ``inputs.components[]`` selects the multi-component riser extension, with
     component-local zones, life and environment, explicitly allocated physical
     anode families and stated electrical-continuity paths.
+    With named families in a flat structure, each connected_current_allowances
+    entry can name its anode_family. The name is required for multiple
+    families. A sole family receives the full allowance at every design phase.
     ``inputs.riser_base_assessment`` selects phased riser-base assessment. It
     is mutually exclusive with the top-level ``inputs.components[]`` mode.
 ``DNV_RP_F103``
@@ -68,7 +71,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections.abc import Mapping
+from collections.abc import Collection, Iterator, Mapping
 from datetime import date
 from typing import Any, Final, NamedTuple, cast
 
@@ -483,13 +486,50 @@ def _published_densities(
     return source
 
 
-def _connected_allowances(structure: Mapping[str, Any]) -> tuple[float, list[dict[str, Any]]]:
+def _b401_zone_rows(
+    structure: Mapping[str, Any],
+    zones: list[tuple[str, str, str, StructuralZone]],
+    design_life: float,
+    temp_c: float,
+    edition: Edition,
+    citations: list[str],
+    input_sources: list[dict[str, Any]],
+) -> Iterator[tuple[StructuralZone, dict[str, Any], dict[str, Any], dict[str, Any]]]:
+    """Evaluate each zone on its cited basis, before any display rounding."""
+    for raw, (zone_id, base_zone, category, zone) in zip(
+        structure["zones"], zones, strict=True
+    ):
+        fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
+        dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
+        published_source = _published_densities(raw, dens, fc)
+        if published_source:
+            input_sources.append({**published_source, "zone": zone_id})
+            dens_cited = []
+            fc_cited = []
+        fc["citations"] = sorted(citation_label(cv.citation) for cv in fc_cited)
+        dens["citations"] = sorted({citation_label(cv.citation) for cv in dens_cited})
+        _cite(citations, *fc_cited, *dens_cited)
+        row = {"area_m2": zone.design_area_m2}
+        for phase, factor in (("initial", "f_ci"), ("mean", "f_cm"), ("final", "f_cf")):
+            density = f"i_{phase}_A_m2"
+            row[density] = dens[density]
+            row[factor] = fc[factor]
+            row[f"I_{phase}_A"] = kernel.current_demand(
+                zone.design_area_m2, dens[density], fc[factor]
+            )
+        yield zone, fc, dens, row
+
+
+def _connected_allowances(
+    structure: Mapping[str, Any], family_names: Collection[str] = ()
+) -> tuple[float, dict[str, float], list[dict[str, Any]]]:
     """Sum cited connected-item allowances with one declared phase interpretation."""
     raw = structure.get("connected_current_allowances", [])
     if not isinstance(raw, list):
         raise ValueError("connected current allowances must be a list")
     total = 0.0
     sources: list[dict[str, Any]] = []
+    by_family: dict[str, float] = {}
     for item in raw:
         if not isinstance(item, Mapping):
             raise ValueError("connected current allowance must be a mapping")
@@ -501,11 +541,28 @@ def _connected_allowances(structure: Mapping[str, Any]) -> tuple[float, list[dic
         basis = item.get("phase_basis")
         if not isinstance(basis, str) or not basis.strip():
             raise ValueError("connected allowance requires a phase basis")
-        total += count * current
-        sources.append({**source, "count": count, "current_A_each": current, "phase_basis": basis})
+        load = count * current
+        total += load
+        record = {**source, "count": count, "current_A_each": current, "phase_basis": basis}
+        if "anode_family" in item:
+            name = item["anode_family"]
+            if not family_names:
+                raise ValueError("connected allowance anode_family requires inputs.anode_families")
+            if not isinstance(name, str) or name not in family_names:
+                raise ValueError(f"unknown connected allowance anode_family {name!r}")
+        elif len(family_names) == 1:
+            name = next(iter(family_names))
+        elif family_names:
+            raise ValueError("connected allowance requires an explicit anode_family assignment")
+        else:
+            name = None
+        if name is not None:
+            record["anode_family"] = name
+            by_family[name] = by_family.get(name, 0.0) + load
+        sources.append(record)
     if not math.isfinite(total):
         raise ValueError("connected current allowance must be finite")
-    return total, sources
+    return total, by_family, sources
 
 
 class _AnodeGeometry(NamedTuple):
@@ -637,49 +694,23 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     breakdown: dict[str, Any] = {}
     densities: dict[str, Any] = {}
     demand: dict[str, Any] = {}
-    connected_current, input_sources = _connected_allowances(structure)
+    connected_current, _, input_sources = _connected_allowances(structure)
     total_initial = total_mean = total_final = connected_current
-    raw_zones = {str(z["zone"]): z for z in structure["zones"]}
-    for zone_id, base_zone, category, zone in zones:
+    for zone, fc, dens, row in _b401_zone_rows(
+        structure, zones, design_life, temp_c, edition, citations, input_sources
+    ):
+        zone_id = zone.zone_name
         areas[zone_id] = zone.design_area_m2
-        fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
-        dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
-        published_source = _published_densities(raw_zones[zone_id], dens, fc)
-        if published_source:
-            input_sources.append({**published_source, "zone": zone_id})
-            dens_cited = []
-            fc_cited = []
-        fc["citations"] = sorted(citation_label(cv.citation) for cv in fc_cited)
-        dens["citations"] = sorted({citation_label(cv.citation) for cv in dens_cited})
-        _cite(citations, *fc_cited, *dens_cited)
         breakdown[zone_id] = fc
         densities[zone_id] = dens
-        I_initial = kernel.current_demand(
-            zone.design_area_m2, dens["i_initial_A_m2"], fc["f_ci"]
-        )
-        I_mean = kernel.current_demand(
-            zone.design_area_m2, dens["i_mean_A_m2"], fc["f_cm"]
-        )
-        I_final = kernel.current_demand(
-            zone.design_area_m2, dens["i_final_A_m2"], fc["f_cf"]
-        )
-        demand[zone_id] = {
-            "area_m2": zone.design_area_m2,
-            "i_initial_A_m2": dens["i_initial_A_m2"],
-            "i_mean_A_m2": dens["i_mean_A_m2"],
-            "i_final_A_m2": dens["i_final_A_m2"],
-            "f_ci": fc["f_ci"],
-            "f_cm": fc["f_cm"],
-            "f_cf": fc["f_cf"],
-            "I_initial_A": round(I_initial, 4),
-            "I_mean_A": round(I_mean, 4),
-            "I_final_A": round(I_final, 4),
-        }
+        total_initial += row["I_initial_A"]
+        total_mean += row["I_mean_A"]
+        total_final += row["I_final_A"]
+        for key in ("I_initial_A", "I_mean_A", "I_final_A"):
+            row[key] = round(row[key], 4)
         if zone.exposure_zone is ExposureZone.CONCRETE_EMBEDDED:
-            demand[zone_id]["area_basis"] = zone.area_basis
-        total_initial += I_initial
-        total_mean += I_mean
-        total_final += I_final
+            row["area_basis"] = zone.area_basis
+        demand[zone_id] = row
     areas["total_m2"] = sum(areas.values())
     demand["total_initial_A"] = total_initial
     demand["total_mean_A"] = total_mean
