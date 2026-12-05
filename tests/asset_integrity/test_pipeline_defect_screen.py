@@ -285,17 +285,22 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
 
 
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
-def test_committed_examples_offline(filename):
+def test_committed_examples_offline(filename, tmp_path):
+    import shutil
     from pathlib import Path
     from digitalmodel.engine import engine
 
     root = Path(__file__).resolve().parents[2]
-    cfg = engine(
-        inputfile=str(
-            root / "examples/workflows/pipeline-corroded-defect-screen" / filename
-        )
-    )
+    example = root / "examples/workflows/pipeline-corroded-defect-screen"
+
+    def snapshot():
+        return {p: p.stat().st_mtime_ns for p in example.rglob("*")}
+
+    before = snapshot()
+    # Run a copy so results and logs are not written into the checkout.
+    cfg = engine(inputfile=str(shutil.copy(example / filename, tmp_path)))
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
     assert report.exists()
     assert result["inputs"]["data_origin"].startswith("synthetic")
+    assert snapshot() == before
