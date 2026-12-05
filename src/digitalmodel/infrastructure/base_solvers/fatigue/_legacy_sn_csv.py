@@ -15,6 +15,19 @@ _BRANCH_HEADERS = (
     "Transfer Cycles 1", "Transfer Cycles 2", "Transfer Cycles 3",
     "Transfer Stress 1 (Mpa)", "Transfer Stress 2 (Mpa)",
 )
+_ZERO_BRANCH_FIELDS = (
+    "m2", "m3", "m4",
+    "Transfer Cycles 1", "Transfer Cycles 2", "Transfer Cycles 3",
+)
+_CSV_HEADERS = (
+    *_BRANCH_HEADERS, *_ZERO_BRANCH_FIELDS,
+    "# of Slopes", "a1", "m1", "Log a1~", "CAFL (Mpa)", "S0 (Mpa)",
+    "Code", "Year", "Curve", "Material", "Curve Label", "Environment", "Reference",
+)
+
+
+def _inactive_branch_value(field, value):
+    return pd.isna(value) or (field in _ZERO_BRANCH_FIELDS and value == 0)
 
 
 def _positive(row, field):
@@ -27,6 +40,18 @@ def _positive(row, field):
     return value
 
 
+def _check_table_stresses(row, record, log_a1, knee, allow_absent=False):
+    """Check tabulated fatigue limit and the table-derived knee in MPa."""
+    if not allow_absent or "S0 (Mpa)" in row:
+        if _positive(row, "S0 (Mpa)") != record.fatigue_limit_mpa:
+            raise ValueError("fatigue limit disagrees with the cited DNV edition")
+    if not allow_absent or "Transfer Stress 1 (Mpa)" in row:
+        stress = _positive(row, "Transfer Stress 1 (Mpa)")
+        predicted = log_a1 - record.m1 * math.log10(stress)
+        if abs(predicted - math.log10(knee)) > _LOG_TOLERANCE:
+            raise ValueError("transfer stress disagrees with the cited DNV edition")
+
+
 def _use_verified_class_c(row):
     from digitalmodel.fatigue import c203_sn_tables as c203
 
@@ -34,6 +59,7 @@ def _use_verified_class_c(row):
     air = row["Environment"] == "In Air"
     log_a1 = record.log_a1_air if air else record.log_a1_cp
     knee = c203.N_KNEE_AIR if air else c203.N_KNEE_SEAWATER_CP
+    _check_table_stresses(row, record, log_a1, knee, allow_absent=True)
     row.update(
         {
             "# of Slopes": 2,
@@ -74,6 +100,7 @@ def _repair_dnv_reference(row):
             and row["Transfer Cycles 1"] == knee
             and abs(row["Log a2~"] - record.log_a2) <= _LOG_TOLERANCE
         )
+        _check_table_stresses(row, record, log_a1, knee)
     else:
         raise ValueError("unknown environment for conflicting API reference")
     if not matches or abs(math.log10(row["a1"]) - log_a1) > _LOG_TOLERANCE:
@@ -118,7 +145,8 @@ def _normalize_coefficients(row):
     row["# of Slopes"] = count
     row["a1"] = _positive(row, "a1")
     if count == 1 and all(
-        pd.isna(row.get(field)) for field in ("Log a1~", "m2", "m3", "m4", *_BRANCH_HEADERS)
+        _inactive_branch_value(field, row.get(field))
+        for field in ("Log a1~", "m2", "m3", "m4", *_BRANCH_HEADERS)
     ):
         # A simple power-law CSV may use a signed exponent.
         slope = float(row.get("m1", math.nan))
@@ -177,11 +205,35 @@ def _normalize_coefficients(row):
         previous_log_a, previous_knee = log_a, cycles
 
 
-def load_curve_data(source):
+def _read_frame(source):
+    """Validate raw headers before pandas can rename duplicate columns."""
+    position = source.tell() if hasattr(source, "read") else None
+    try:
+        headers = pd.read_csv(
+            source, header=None, nrows=1, dtype=str, keep_default_na=False
+        ).iloc[0].str.strip().tolist()
+    finally:
+        if position is not None:
+            source.seek(position)
+    folded = [field.casefold() for field in headers]
+    if len(folded) != len(set(folded)):
+        raise ValueError("Duplicate S-N CSV header after trimming and case folding")
+    expected = {field.casefold(): field for field in _CSV_HEADERS}
+    for field in headers:
+        canonical = expected.get(field.casefold())
+        if canonical is not None and field != canonical:
+            raise ValueError(f"S-N CSV header must use {canonical!r}")
     frame = pd.read_csv(source)
+    frame.columns = frame.columns.str.strip()
+    return frame
+
+
+def load_curve_data(source):
+    frame = _read_frame(source)
     if "# of Slopes" not in frame.columns:
         if "Log a2~" in frame.columns or any(
-            frame[field].notna().any() for field in _BRANCH_HEADERS if field in frame
+            any(not _inactive_branch_value(field, value) for value in frame[field])
+            for field in _BRANCH_HEADERS if field in frame
         ):
             raise ValueError("Legacy S-N CSV requires # of Slopes")
         return frame  # Other CSV schemas retain their existing representation.

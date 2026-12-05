@@ -1,4 +1,7 @@
-"""Regression tests for the archive-format CSV at the calculation boundary."""
+"""Regression tests for the archive-format CSV at the calculation boundary.
+
+Literal class-C expectations use DNV-RP-C203, October 2011, Tables 2-1 and 2-2.
+"""
 
 from io import StringIO
 from pathlib import Path
@@ -21,6 +24,7 @@ def config(source, label=""):
     }
 
 
+# Expected table values: DNV-RP-C203, October 2011, Tables 2-1 and 2-2.
 @pytest.mark.parametrize("source,year", [(EXAMPLE, 2005), (ARCHIVE, 2011)])
 def test_c2_cp_second_branch_matches_knee_and_fatigue_limit(source, year):
     label = f"DnV {year} C2 Seawater CP"
@@ -94,11 +98,19 @@ CONTINUOUS = {
 }
 
 
-def test_signed_single_slope_is_preserved_in_mixed_csv(monkeypatch):
-    simple = {"Curve Label": "simple", "# of Slopes": 1, "a1": 1e12, "m1": -3}
+@pytest.mark.parametrize("slope", [3, -3])
+@pytest.mark.parametrize("placeholders", [{}, {"m2": 0}, {
+    "m2": 0, "m3": 0, "m4": 0,
+    "Transfer Cycles 1": 0, "Transfer Cycles 2": 0, "Transfer Cycles 3": 0,
+}])
+def test_signed_single_slope_is_preserved_in_mixed_csv(monkeypatch, slope, placeholders):
+    simple = {
+        "Curve Label": "simple", "# of Slopes": 1, "a1": 1e12, "m1": slope,
+        **placeholders,
+    }
     curves = read_rows(monkeypatch, simple, CONTINUOUS)
     assert list(curves["Curve Label"]) == ["simple", "continuous"]
-    assert tuple(curves.loc[0, ["# of Slopes", "a1", "m1"]]) == (1, 1e12, -3)
+    assert tuple(curves.loc[0, ["# of Slopes", "a1", "m1"]]) == (1, 1e12, slope)
 
 
 @pytest.mark.parametrize(
@@ -149,14 +161,9 @@ def test_excluded_archive_curve_has_clear_lookup_error():
 
 def test_csv_text_year_still_selects_verified_class_c(monkeypatch):
     other = {**CONTINUOUS, "Year": "unknown"}
-    dnv = {
-        **CONTINUOUS,
-        "Code": "DnV",
-        "Year": "2011",
-        "Curve": "C",
-        "Environment": "In Air",
-        "m2": 100000,
-    }
+    archive = pd.read_csv(ARCHIVE)
+    dnv = archive.loc[archive["Curve Label"] == "DnV 2011 C In Air"].iloc[0].to_dict()
+    dnv.update({"Year": "2011", "m2": 100000})
     curves = read_rows(monkeypatch, other, dnv)
     assert curves.iloc[1]["m2"] == 5
 
@@ -232,11 +239,12 @@ def test_archive_dnv_2011_references_cover_only_established_classes():
         assert set(group["Reference"]) == {f"DNV-RP-C203 October 2011, Table {table}"}
 
 
-def test_archive_classless_curve_requires_a_reference():
-    curves = fa.FatigueAnalysis().get_fatigue_curve_data(config(ARCHIVE))
-    labels = set(curves["Curve Label"])
-    assert "DnV 2001  No Info" not in labels
-    assert {"Marintek 1998  No Info", "Marintek 2002  No Info"} <= labels
+def test_archive_classless_curve_requires_a_reference(monkeypatch):
+    row = {**CONTINUOUS, "Code": "synthetic", "Curve": None}
+    uncited = {**row, "Curve Label": "uncited", "Reference": None}
+    cited = {**row, "Curve Label": "cited", "Reference": "synthetic source"}
+    curves = read_rows(monkeypatch, uncited, cited)
+    assert list(curves["Curve Label"]) == ["cited"]
 
 
 def test_conflicting_reference_requires_matching_table_values(monkeypatch):
@@ -250,3 +258,56 @@ def test_conflicting_reference_requires_matching_table_values(monkeypatch):
         "Reference": "API-RP-2A-LRFD",
     }
     assert read_rows(monkeypatch, row).empty
+
+
+@pytest.mark.parametrize("field", ["S0 (Mpa)", "Transfer Stress 1 (Mpa)"])
+@pytest.mark.parametrize("value", [200, 0, None, "invalid"])
+@pytest.mark.parametrize("curve_class", ["C", "C2"])
+def test_dnv_reference_requires_matching_stress_values(monkeypatch, field, value, curve_class):
+    archive = pd.read_csv(ARCHIVE)
+    label = f"DnV 2011 {curve_class} Seawater CP"
+    row = archive.loc[archive["Curve Label"] == label].iloc[0].to_dict()
+    assert "DNV-RP-C203" in read_rows(monkeypatch, row).iloc[0]["Reference"]
+    assert read_rows(monkeypatch, {**row, field: value}).empty
+
+
+def test_header_whitespace_is_stripped(monkeypatch):
+    row = {f" {field} ": value for field, value in CONTINUOUS.items()}
+    curves = read_rows(monkeypatch, row)
+    assert list(curves["Curve Label"]) == ["continuous"]
+    assert curves.iloc[0]["Log a2~"] == 16
+
+
+@pytest.mark.parametrize("header", ["Transfer Cycles 1 ", "transfer cycles 1"])
+def test_partial_legacy_header_cannot_bypass_validation(monkeypatch, header):
+    row = {"Curve Label": "partial", "m1": 3, "m2": 100000, header: 1e6}
+    with pytest.raises(ValueError, match="# of Slopes|header"):
+        read_rows(monkeypatch, row)
+
+
+@pytest.mark.parametrize("header", ["transfer cycles 1", "LOG A2~", "M2"])
+def test_case_mismatched_headers_are_rejected(monkeypatch, header):
+    row = {**CONTINUOUS, header: 1e6}
+    with pytest.raises(ValueError, match="header"):
+        read_rows(monkeypatch, row)
+
+
+@pytest.mark.parametrize("duplicate", ["m2", " m2 ", "M2", "Curve Label"])
+@pytest.mark.parametrize("file_source", [False, True])
+def test_duplicate_headers_are_rejected_before_pandas_renames_them(
+    monkeypatch, tmp_path, duplicate, file_source
+):
+    columns = [*CONTINUOUS, duplicate]
+    data = StringIO(pd.DataFrame([[*CONTINUOUS.values(), 0]], columns=columns).to_csv(index=False))
+    if file_source:
+        path = tmp_path / "curves.csv"
+        path.write_text(data.getvalue())
+        data = path
+    monkeypatch.setattr(fa.wwy, "get_library_filename", lambda _: data)
+    with pytest.raises(ValueError, match="[Dd]uplicate.*header"):
+        fa.FatigueAnalysis().get_fatigue_curve_data(config("test.csv"))
+
+
+def test_simple_schema_without_branch_count_preserves_numeric_types(monkeypatch):
+    row = {"Curve Label": "simple", "a1": 1e12, "m1": -3, "Transfer Cycles 1": 0}
+    assert read_rows(monkeypatch, row).to_dict("records") == [row]
