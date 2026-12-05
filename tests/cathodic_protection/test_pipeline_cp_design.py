@@ -169,6 +169,25 @@ class TestCheckPotentialCriteria:
         assert result.is_protected is True
         assert result.is_overprotected is True
 
+    def test_anaerobic_selector_ignores_case_and_whitespace(self):
+        """Issue #4276 item 35: 'anaerobic ' must not select the aerobic -0.850 V."""
+        result = check_potential_criteria(
+            measured_potential_V_CSE=-0.900,
+            environment=" Anaerobic ",
+        )
+        assert result.criterion_V == pytest.approx(-0.950, abs=0.001)
+        assert result.is_protected is False
+        assert result.environment == "anaerobic"
+
+    @pytest.mark.parametrize("environment", ["", "anaerobc", "seawater"])
+    def test_unknown_environment_rejected(self, environment):
+        """Issue #4276 item 35: an unknown environment cannot select a criterion."""
+        with pytest.raises(ValueError, match="aerobic"):
+            check_potential_criteria(
+                measured_potential_V_CSE=-0.900,
+                environment=environment,
+            )
+
 
 # ────────────────────────────────────────────────
 # Test design_pipeline_cp (end-to-end)

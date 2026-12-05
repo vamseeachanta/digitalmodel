@@ -388,6 +388,10 @@ class RetrofitAssessment(BaseModel):
         ..., description="Additional anode mass required [kg]"
     )
     is_retrofit_needed: bool = Field(..., description="Whether retrofit is recommended")
+    potential_status: str = Field(
+        default="NOT_EVALUATED",
+        description="PASS, FAIL, or NOT_EVALUATED when no measured potential is supplied",
+    )
     recommendation: str = Field(..., description="Recommendation text")
 
 
@@ -729,7 +733,7 @@ def retrofit_assessment(
     elapsed_years: float,
     design_life_years: float,
     mean_current_A: float,
-    measured_potential_V: float = -0.850,
+    measured_potential_V: float | None = None,
     anode_capacity_Ah_kg: float = 2000.0,
     utilization_factor: float = 0.90,
     anode_net_mass_kg: float = 200.0,
@@ -753,8 +757,9 @@ def retrofit_assessment(
         Original design life [years].
     mean_current_A : float
         Measured/estimated mean current demand [A].
-    measured_potential_V : float
-        Most recent measured potential [V vs Ag/AgCl].
+    measured_potential_V : float or None
+        Most recent measured potential [V vs Ag/AgCl]. When omitted, the
+        potential check is reported as NOT_EVALUATED; no value is assumed.
     anode_capacity_Ah_kg : float
         Anode electrochemical capacity [A-h/kg].
     utilization_factor : float
@@ -797,23 +802,48 @@ def retrofit_assessment(
 
     additional_anodes = kernel.anode_count(additional_mass, anode_net_mass_kg)
 
-    # Protection check
-    potential_ok = measured_potential_V <= protection_threshold_V
-    needs_retrofit = additional_anodes > 0 or not potential_ok
+    # Protection check: a verdict needs a measured potential
+    if measured_potential_V is None:
+        potential_ok = None
+        potential_status = "NOT_EVALUATED"
+    else:
+        potential_ok = measured_potential_V <= protection_threshold_V
+        potential_status = "PASS" if potential_ok else "FAIL"
+    needs_retrofit = additional_anodes > 0 or potential_ok is False
+    not_evaluated_note = (
+        " Potential not evaluated: no measured potential supplied."
+        if potential_ok is None
+        else ""
+    )
 
     if needs_retrofit:
-        if not potential_ok:
+        if potential_ok is False:
             recommendation = (
                 f"URGENT: Measured potential ({measured_potential_V:.3f} V) exceeds "
                 f"protection threshold ({protection_threshold_V:.3f} V). "
-                f"Install {additional_anodes} retrofit anodes ({additional_mass:.0f} kg)."
             )
+            if additional_anodes > 0:
+                recommendation += (
+                    f"Install {additional_anodes} retrofit anodes ({additional_mass:.0f} kg)."
+                )
+            else:
+                recommendation += (
+                    "Remaining anode mass covers the remaining design life, so the "
+                    "potential failure is not resolved by additional anode mass; "
+                    "investigate its cause."
+                )
         else:
             recommendation = (
                 f"Anode depletion projected in {remaining_life:.1f} years. "
                 f"Install {additional_anodes} retrofit anodes ({additional_mass:.0f} kg) "
                 f"to cover remaining {remaining_design:.0f} year design life."
+                f"{not_evaluated_note}"
             )
+    elif potential_ok is None:
+        recommendation = (
+            f"Anode mass adequate for the remaining design life. "
+            f"Remaining anode life: {remaining_life:.1f} years.{not_evaluated_note}"
+        )
     else:
         recommendation = (
             f"CP system adequate. Remaining anode life: {remaining_life:.1f} years. "
@@ -825,5 +855,6 @@ def retrofit_assessment(
         additional_anodes_needed=additional_anodes,
         additional_mass_kg=round(additional_mass, 2),
         is_retrofit_needed=needs_retrofit,
+        potential_status=potential_status,
         recommendation=recommendation,
     )

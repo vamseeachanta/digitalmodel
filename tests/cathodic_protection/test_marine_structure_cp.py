@@ -405,6 +405,48 @@ def test_retrofit_assessment_depleted():
     assert result.is_retrofit_needed
     assert result.additional_anodes_needed > 0
     assert "URGENT" in result.recommendation
+    assert result.potential_status == "FAIL"
+
+
+# Issue #4276 item 41: 1,000 kg installed, 1 A mean, 5 of 25 years elapsed.
+# Consumed 1 x 5 x 8760 / 2000 = 21.9 kg; usable 900 - 21.9 = 878.1 kg;
+# remaining life 878.1 x 2000 / 8760 = 200.48 years, so no anode is needed.
+_RETROFIT_MASS_OK = dict(
+    original_anode_mass_kg=1000.0,
+    elapsed_years=5.0,
+    design_life_years=25.0,
+    mean_current_A=1.0,
+)
+
+
+def test_retrofit_omitted_potential_is_not_evaluated():
+    """No measured potential: no -0.850 V is assumed and no PASS is issued."""
+    result = retrofit_assessment(**_RETROFIT_MASS_OK)
+    assert result.remaining_anode_life_years == pytest.approx(200.48, abs=0.01)
+    assert result.additional_anodes_needed == 0
+    assert result.potential_status == "NOT_EVALUATED"
+    assert not result.is_retrofit_needed
+    assert "Potential not evaluated" in result.recommendation
+    assert "CP system adequate" not in result.recommendation
+
+
+def test_retrofit_failed_potential_with_sufficient_mass_is_not_a_zero_anode_install():
+    """-0.700 V against -0.800 V with ample mass: report the potential failure,
+    not 'Install 0 retrofit anodes (0 kg)'."""
+    result = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.700)
+    assert result.potential_status == "FAIL"
+    assert result.is_retrofit_needed
+    assert result.additional_anodes_needed == 0
+    assert "URGENT" in result.recommendation
+    assert "Install 0" not in result.recommendation
+    assert "not resolved by additional anode mass" in result.recommendation
+
+
+def test_retrofit_measured_passing_potential():
+    result = retrofit_assessment(**_RETROFIT_MASS_OK, measured_potential_V=-0.900)
+    assert result.potential_status == "PASS"
+    assert not result.is_retrofit_needed
+    assert result.recommendation.startswith("CP system adequate.")
 
 
 def test_depth_band_helper_is_used_for_submerged():
