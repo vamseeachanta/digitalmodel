@@ -105,7 +105,7 @@ def test_non_mapping_block_at_combine_is_a_value_error(tmp_path):
         analysis.get_combined_histograms()
 
 
-# --- BS 7910 side: checked at load and at the division ---
+# --- BS 7910 side: checked at load and once at the start of each run ---
 
 def test_fracture_histogram_loading_checks_stress_unit_before_reading():
     stub = FractureMechanicsComponents.__new__(FractureMechanicsComponents)
@@ -160,7 +160,7 @@ def test_bs7910_reads_kpa_bins(stress_unit):
 
 
 @pytest.mark.parametrize("stress_unit", ["Pa", "MPa"])
-def test_bs7910_rejects_non_kpa_bins_at_the_division(stress_unit):
+def test_bs7910_rejects_non_kpa_bins_at_the_start_of_each_run(stress_unit):
     with pytest.raises(ValueError, match=f"declared {stress_unit}"):
         _grown_depth(stress_unit)
 

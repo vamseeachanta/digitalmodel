@@ -1114,7 +1114,8 @@ class BS7910_2013():
         """Divisor from histogram bin values to MPa: 1000 for kPa bins (#4349).
 
         A ``stress_unit`` declared on loading.histograms.from_xlsx[0] other
-        than kPa raises here, at the division, instead of being read as kPa.
+        than kPa raises here instead of being read as kPa. Each flaw-growth
+        run calls this once, at its start, before any growth step.
         """
         from digitalmodel.common.histogram_stress_unit import (
             bin_unit_per_mpa,
