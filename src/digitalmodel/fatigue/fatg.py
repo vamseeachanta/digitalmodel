@@ -375,22 +375,34 @@ def warn_partial_year(total: float, label: str, stacklevel: int = 1) -> None:
     """Issue ``PartialYearWarning``; ``stacklevel`` as in ``warnings.warn``.
 
     ``stacklevel=1`` points at the line calling this function, ``2`` at the
-    caller of that function.
+    caller of that function. Larger levels stop at the outermost frame.
 
     Uses ``warnings.warn_explicit`` with a fresh registry, so the default
     filter shows the warning on every run rather than once per process.
     Filters such as ``ignore`` and ``error`` still apply.
     """
-    frame = sys._getframe(stacklevel)
+    frame = sys._getframe()
+    for _ in range(stacklevel):
+        if frame.f_back is None:
+            break
+        frame = frame.f_back
+
+    module_globals = frame.f_globals
+    # CPython 3.12 importlib._bootstrap_external._bless_my_loader raises
+    # for __spec__ = None without a loader. Exec frames can have neither loader.
+    has_loader = (
+        getattr(module_globals.get("__spec__"), "loader", None) is not None
+        or module_globals.get("__loader__") is not None
+    )
     warnings.warn_explicit(
         f"{label} total {total!r} is below {PARTIAL_YEAR_WARNING}; the damage "
         "covers a partial year, not a full annual exposure",
         PartialYearWarning,
         frame.f_code.co_filename,
         frame.f_lineno,
-        module=frame.f_globals.get("__name__", "<unknown>"),
+        module=module_globals.get("__name__", "<unknown>"),
         registry=None,
-        module_globals=frame.f_globals,
+        module_globals=module_globals if has_loader else None,
     )
 
 

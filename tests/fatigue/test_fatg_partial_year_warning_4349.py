@@ -3,7 +3,11 @@
 import ast
 import inspect
 import math
+import sys
 import warnings
+from concurrent.futures import ThreadPoolExecutor
+
+import pytest
 
 from digitalmodel.fatigue import fatg
 from tests.fatigue.test_fatg_occurrence_fractions_4349 import kernel
@@ -40,6 +44,33 @@ def test_kernel_warns_every_run_at_the_caller():
     line = _line_of("KERNEL_LINE")
     assert [(w.filename, w.lineno) for w in caught] == [(__file__, line)] * 2
     assert all(issubclass(w.category, fatg.PartialYearWarning) for w in caught)
+
+
+@pytest.mark.parametrize("loader_globals", [{"__loader__": None}, {}], ids=["none", "absent"])
+def test_partial_year_kernel_returns_result_from_exec(loader_globals):
+    namespace = {
+        "__name__": "__main__", "__spec__": None, **loader_globals,
+        "fatg": fatg, "omega": OMEGA, "rao": RAO, "states": STATES,
+    }
+    with pytest.warns(fatg.PartialYearWarning) as caught:
+        exec("result = fatg.fatg_annual_damage(omega, rao, states, sn_curve='F')", namespace)
+    assert len(caught) == 1
+    assert namespace["result"].annual_damage > 0
+
+
+def test_partial_year_excessive_stacklevel_warns_at_outermost_frame():
+    def check_location():
+        frame = sys._getframe()
+        while frame.f_back is not None:
+            frame = frame.f_back
+        expected = (frame.f_code.co_filename, frame.f_lineno)
+        with pytest.warns(fatg.PartialYearWarning) as caught:
+            fatg.warn_partial_year(0.9, "occurrence", stacklevel=10_000)
+        assert [(w.filename, w.lineno) for w in caught] == [expected]
+
+    # A worker thread has a file-backed outermost frame even under python -m pytest.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        pool.submit(check_location).result()
 
 
 def _router_call(tmp_path):
