@@ -51,12 +51,13 @@ class TestScreenVessels:
         assert len(result.rankings) == 1
 
     def test_two_vessels_ranked(self, structure, criteria, tp_range, frequencies, headings):
-        v_good = self._make_vessel("Good", 0.5, frequencies, headings, 20.0)
-        v_bad = self._make_vessel("Bad", 2.0, frequencies, headings, 40.0)
-        result = screen_vessels([v_good, v_bad], [structure], criteria, tp_range)
-        # Good vessel (smaller RAOs, shorter crane arm) should rank higher
-        assert result.rankings[0]["vessel"] == "Good"
-        assert result.rankings[1]["vessel"] == "Bad"
+        short = self._make_vessel("Short arm", 0.5, frequencies, headings, 20.0)
+        long = self._make_vessel("Long arm", 2.0, frequencies, headings, 40.0)
+        result = screen_vessels([short, long], [structure], criteria, tp_range)
+        # In-phase pitch cancels more heave at 40 m. Peak tip RAOs are
+        # 0.255 m/m at 40 m and 0.413 m/m at 20 m, with identical shapes.
+        assert result.hs_limit_matrix_m[1, 0] > result.hs_limit_matrix_m[0, 0]
+        assert [row["vessel"] for row in result.rankings] == ["Long arm", "Short arm"]
 
     def test_matrix_dimensions(self, structure, criteria, tp_range, frequencies, headings):
         vessels = [

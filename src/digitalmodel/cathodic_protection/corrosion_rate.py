@@ -630,12 +630,17 @@ def pitting_rate_estimate(
     pitting_factor : float
         Ratio of pit depth to general corrosion depth.
     confidence_level : str
-        "mean", "p90", or "maximum" — adjusts the pitting factor.
+        "mean", "p90", or "maximum", ignoring case and surrounding whitespace.
 
     Returns
     -------
     float
         Estimated pitting rate [mm/year].
+
+    Raises
+    ------
+    ValueError
+        If confidence_level is not a string naming one of the three levels.
     """
     factor_adjustment = {
         "mean": 1.0,
@@ -643,5 +648,8 @@ def pitting_rate_estimate(
         "maximum": 10.0 / 3.0,
     }
 
-    adjustment = factor_adjustment.get(confidence_level, 1.0)
+    level = confidence_level.strip().lower() if isinstance(confidence_level, str) else ""
+    if level not in factor_adjustment:
+        raise ValueError(f"confidence_level must be one of {', '.join(factor_adjustment)}")
+    adjustment = factor_adjustment[level]
     return general_corrosion_rate_mm_yr * pitting_factor * adjustment

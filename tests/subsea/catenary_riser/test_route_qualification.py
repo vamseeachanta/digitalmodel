@@ -134,6 +134,8 @@ def test_every_section_six_claim_has_a_disposition():
 
 
 @pytest.mark.parametrize("claim_prefix,node", [
+    ("Legacy lazy-wave vertical force",
+     "test_static_reconciliation.py::test_legacy_lazy_wave_vertical_force_matches_equilibrium"),
     ("`models.py:243`", "test_input_conditioning.py::test_coated_module_gravity_hand_balance"),
     ("`models.py:433`", "test_input_conditioning.py::test_fluid_aliases_preserve_preset_identity"),
     ("`report.py:147`", "test_report_evidence.py::test_report_defaults_preserve_missing_evidence"),

@@ -322,13 +322,14 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
     assert all(r.endurance_limit is not None for r in recs)
 
 
-@pytest.mark.parametrize("r", [r for r in _non_dnv_bilinear() if r.curve_id != "BS7608:C:air"],
-                         ids=lambda r: r.curve_id)
-def test_non_dnv_bilinear_switch_stays_at_endurance_limit(r):
-    """Other than BS Class C in air, these records retain the endurance-limit
-    switch. Check both library APIs on either side of the limit."""
-    el = r.endurance_limit
-    s = np.array([el * (1.0 - 1e-9), el, el * (1.0 + 1e-9)])
+@pytest.mark.parametrize("r", _non_dnv_bilinear(), ids=lambda r: r.curve_id)
+def test_non_dnv_bilinear_switch(r):
+    """Check both APIs immediately below, at and above the governing switch."""
+    knee_cycles = {"BS7608:C:air": 5e7, "BS7608:W1:air": 5e7, "BS7608:S1:air": 1e8}
+    switch = r.endurance_limit
+    if r.curve_id in knee_cycles:
+        switch = 10 ** ((r.log_a1 - math.log10(knee_cycles[r.curve_id])) / r.m1)
+    s = np.array([switch * (1.0 - 1e-9), switch, switch * (1.0 + 1e-9)])
     expected = np.array(
         [
             10**r.log_a2 * s[0] ** (-r.m2),

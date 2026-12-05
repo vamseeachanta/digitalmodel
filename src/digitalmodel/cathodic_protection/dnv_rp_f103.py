@@ -33,6 +33,7 @@ every table value used is returned with its citation (issue #2211).
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from typing import Any, Final
 
 from pydantic import BaseModel, Field, model_validator
@@ -195,8 +196,17 @@ class BraceletDesignInput(BaseModel):
             raise ValueError(
                 "give either field_joint_area_fraction or field_joint_count, not both"
             )
-        if self.field_joint_count and self.field_joint_length_m is None:
-            raise ValueError("field_joint_length_m is required with field_joint_count")
+        if self.field_joint_count:
+            if self.field_joint_length_m is None:
+                raise ValueError("field_joint_length_m is required with field_joint_count")
+            # Check both the product used by the solver and the stated decimal
+            # lengths: 100 * 0.29 rounds below 29.0 in binary floating point.
+            if self.field_joint_count * self.field_joint_length_m >= self.length_m or (
+                math.isfinite(self.length_m)
+                and self.field_joint_count * Fraction(str(self.field_joint_length_m))
+                >= Fraction(str(self.length_m))
+            ):
+                raise ValueError("total field-joint length must be less than pipeline length")
         if self.bracelet_thickness_m is None and self.bracelet_exposed_area_m2 is None:
             raise ValueError(
                 "give bracelet_thickness_m or bracelet_exposed_area_m2 for the "
@@ -215,9 +225,7 @@ class BraceletDesignInput(BaseModel):
         if self.field_joint_area_fraction is not None:
             return self.field_joint_area_fraction
         if self.field_joint_count and self.field_joint_length_m is not None:
-            return min(
-                self.field_joint_count * self.field_joint_length_m / self.length_m, 1.0
-            )
+            return self.field_joint_count * self.field_joint_length_m / self.length_m
         return 0.0
 
     @property
@@ -383,6 +391,7 @@ def design_bracelet_cp(
     ed = normalize_f103_edition(edition, stacklevel=3)
     citations: list[str] = []
 
+    inp._check_geometry()
     area = inp.surface_area_m2
     fjc_fraction = inp.field_joint_fraction
     area_fjc = area * fjc_fraction

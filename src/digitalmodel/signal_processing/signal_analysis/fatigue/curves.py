@@ -24,14 +24,25 @@ _BS_C_PARAMS = {
 }
 
 
-def resolve_bilinear_parameters(params: Dict) -> Dict:
+def resolve_bilinear_parameters(params: Dict, expected: Optional[Dict] = None) -> Dict:
     """Bind a Class C catalogue reference to its published parameters."""
     if params.get("curve_id") != _bs_c.curve_id:
         return params
-    for key, value in _BS_C_PARAMS.items():
-        if key in params and params[key] != value:
-            raise ValueError(f"{key} conflicts with {_bs_c.curve_id}")
-    return {**params, **_BS_C_PARAMS}
+    expected = _BS_C_PARAMS if expected is None else expected
+    for key, value in expected.items():
+        if key not in params:
+            continue
+        supplied = params[key]
+        if isinstance(value, (float, int)) and not isinstance(value, bool):
+            try:
+                matches = np.isclose(float(supplied), value, rtol=1e-12, atol=0)
+            except (TypeError, ValueError, OverflowError):
+                matches = False
+        else:
+            matches = supplied == value
+        if not matches:
+            raise ValueError(f"Conflicting parameter {key!r} for {_bs_c.curve_id}")
+    return {**params, **expected}
 
 
 class SNCurve:
@@ -119,8 +130,15 @@ class SNCurve:
         # Load standard curve if specified
         if curve_type == 'standard':
             self._load_standard_curve()
-        elif curve_type == 'bilinear':
-            self.params = resolve_bilinear_parameters(params)
+        self._resolve_class_c_parameters()
+
+    def _resolve_class_c_parameters(self):
+        """Keep named Class C coefficients consistent at every consumer."""
+        if self.params.get("curve_id") != _bs_c.curve_id:
+            return
+        if self.curve_type != "bilinear":
+            raise ValueError("BS7608:C:air requires a bilinear curve")
+        self.params = resolve_bilinear_parameters(self.params, self.BS_CURVES["C"])
 
     def _load_standard_curve(self):
         """Load parameters for standard curve"""
@@ -166,6 +184,7 @@ class SNCurve:
         float or array
             Allowable number of cycles
         """
+        self._resolve_class_c_parameters()
         stress_range = np.asarray(stress_range)
 
         if self.curve_type == 'power_law':
@@ -223,6 +242,7 @@ class SNCurve:
             Allowable cycles
         """
         if self.params.get('curve_id') == _bs_c.curve_id:
+            self._resolve_class_c_parameters()
             return np.asarray(_bs_c.cycles(S))
 
         A = self.params.get('A', 1e12)
@@ -316,7 +336,8 @@ class SNCurve:
         float or array
             Stress range in MPa
         """
-        n_cycles = np.asarray(n_cycles)
+        self._resolve_class_c_parameters()
+        n_cycles = np.asarray(n_cycles, dtype=float)
 
         if self.curve_type == 'power_law':
             A = self.params.get('A', 1e12)
