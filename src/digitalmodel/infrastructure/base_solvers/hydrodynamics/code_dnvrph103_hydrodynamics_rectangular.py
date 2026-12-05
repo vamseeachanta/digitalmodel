@@ -9,6 +9,7 @@ from assetutilities.common.data import SaveData
 from digitalmodel.infrastructure.base_solvers.hydrodynamics.buoy_export import (
     update_mass_inertia_buoy_data,
     update_rotational_buoy_data,
+    update_translational_coefficients,
 )
 from digitalmodel.solvers.orcaflex.orcaflex_model_utilities import (
     OrcaflexModelUtilities,
@@ -124,26 +125,7 @@ class DNVRPH103_hydrodynamics_rectangular:
         ]
         buoy_data.update({"CentreOfVolume": cov})
 
-        DragArea = [
-            round(properties["translational"]["area_drag"]["x"], 3),
-            round(properties["translational"]["area_drag"]["y"], 3),
-            round(properties["translational"]["area_drag"]["z"], 3),
-        ]
-        buoy_data.update({"DragArea": DragArea})
-
-        DragForceCoefficient = [
-            round(properties["translational"]["cd"][zone]["x"], 3),
-            round(properties["translational"]["cd"][zone]["y"], 3),
-            round(properties["translational"]["cd"][zone]["z"], 3),
-        ]
-        buoy_data.update({"DragForceCoefficient": DragForceCoefficient})
-
-        AddedMassCoefficient = [
-            float(round(properties["translational"]["ca"]["x"], 3)),
-            float(round(properties["translational"]["ca"]["y"], 3)),
-            float(round(properties["translational"]["ca"]["z"], 3)),
-        ]
-        buoy_data.update({"AddedMassCoefficient": AddedMassCoefficient})
+        update_translational_coefficients(properties, zone, buoy_data)
 
     def get_translational_properties(self):
 

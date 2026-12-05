@@ -2,7 +2,7 @@
 
 Helpers mutate the supplied output dictionary, preserve unrelated keys and input
 properties, and return None. Missing keys and invalid scalars propagate errors;
-rotational fields already written before an error remain in the output.
+fields already written before an error remain in the output.
 """
 
 
@@ -48,3 +48,27 @@ def update_mass_inertia_buoy_data(properties: dict, buoy_data: dict) -> None:
         round(properties["I"]["Iz"] / 1000, 3),
     ]
     buoy_data.update({"MomentsOfInertia": MomentsOfInertia})
+
+
+def update_translational_coefficients(properties: dict, zone: str, buoy_data: dict) -> None:
+    """Export drag area, zone drag and added-mass vectors in x/y/z order, rounded to 3 dp."""
+    DragArea = [
+        round(properties["translational"]["area_drag"]["x"], 3),
+        round(properties["translational"]["area_drag"]["y"], 3),
+        round(properties["translational"]["area_drag"]["z"], 3),
+    ]
+    buoy_data.update({"DragArea": DragArea})
+
+    DragForceCoefficient = [
+        round(properties["translational"]["cd"][zone]["x"], 3),
+        round(properties["translational"]["cd"][zone]["y"], 3),
+        round(properties["translational"]["cd"][zone]["z"], 3),
+    ]
+    buoy_data.update({"DragForceCoefficient": DragForceCoefficient})
+
+    AddedMassCoefficient = [
+        float(round(properties["translational"]["ca"]["x"], 3)),
+        float(round(properties["translational"]["ca"]["y"], 3)),
+        float(round(properties["translational"]["ca"]["z"], 3)),
+    ]
+    buoy_data.update({"AddedMassCoefficient": AddedMassCoefficient})
