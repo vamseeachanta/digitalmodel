@@ -13,6 +13,7 @@ import yaml
 from digitalmodel.engine import engine
 from digitalmodel.citations import CitationResolutionError
 from digitalmodel.marine_ops.artificial_lift.field_health import STATUS_RANK
+from tests.example_snapshot import example_snapshot
 from tests.workflows.field_dev_production_assertions import (
     FIELD_DEV_PRODUCTION_WORKFLOWS,
     assert_field_dev_production_workflow,
@@ -64,7 +65,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
     output_root = REPO_ROOT
     input_path = REPO_ROOT / workflow["input"]
-    if workflow["id"] == "hull-wastage-screen":
+    if workflow["id"] in {"hull-wastage-screen", "pipeline-corroded-defect-screen"}:
         # Each run retains its outputs, so execute the example in a fresh tree.
         output_root = tmp_path
         input_path = output_root / workflow["input"]
@@ -94,6 +95,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
         assert citations[0]["code_id"] == "DNV-RP-0360"
+    elif workflow["id"] == "pipeline-corroded-defect-screen":
+        example = (REPO_ROOT / workflow["input"]).parent
+        before = example_snapshot(example)
+        cfg = engine(inputfile=str(input_path))
+        assert example_snapshot(example) == before
     else:
         cfg = engine(inputfile=str(input_path))
 
