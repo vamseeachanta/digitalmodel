@@ -496,7 +496,8 @@ class SaveData():
     def DataFrameArray_To_xlsx_openpyxl(self, dfArray, data):
         import pandas as pd
         print("Opening new workbook")
-        with pd.ExcelWriter(data['FileName'], engine='openpyxl') as writer:
+        writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
+        try:
             for dfIndex in range(0, len(dfArray)):
                 dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
             """
@@ -515,6 +516,13 @@ class SaveData():
             #     rows = len(dfArray[dfIndex])+1
             #     columns = len(dfArray[dfIndex].columns)+1
             #     ws.cell(row=rows, column=columns).border = thin_border
+        except BaseException:
+            try:
+                writer.close()
+            except Exception:
+                pass  # a failed close (no sheet written yet) must not mask the original error
+            raise
+        writer.close()
 
     def df_to_sheet_in_existing_workbook(self, data):
         # Adds a dataframe to an existing Excel
