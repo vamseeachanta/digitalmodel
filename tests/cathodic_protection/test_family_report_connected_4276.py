@@ -44,11 +44,16 @@ def test_connected_rows_are_per_named_family():
         {**base, "count": 2, "current_A_each": 2, "anode_family": "first"},
         {**base, "count": 7, "current_A_each": 2, "anode_family": "second"},
     ]
-    rows = _rows_by_label(_demand_rows(_results(cfg)))
+    results = _results(cfg)
+    all_rows = _demand_rows(results)
+    rows = _rows_by_label(all_rows)
     assert rows == [
         ["Connected allowances", "-", "first", "-", 4.0, 4.0, 4.0],
         ["Connected allowances", "-", "second", "-", 14.0, 14.0, 14.0],
     ]
+    # Two 0.2 A zones + 4 A + 14 A; each family carries its zone plus its allowance.
+    assert all_rows[-1][4:] == pytest.approx([18.4, 18.4, 18.4])
+    assert [results["anode_families"][n]["current_demand_A"]["mean"] for n in ("first", "second")] == pytest.approx([4.2, 14.2])
 
 
 def test_demand_figure_includes_connected_allowance():
