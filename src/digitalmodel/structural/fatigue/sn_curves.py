@@ -869,6 +869,14 @@ class _DefaultThicknessExponent(float):
 _DEFAULT_THICKNESS_EXPONENT = _DefaultThicknessExponent(0.25)
 
 
+def _validate_thicknesses(actual: float, reference: float) -> None:
+    for thickness in (actual, reference):
+        if thickness is None or not np.isfinite(thickness):
+            raise ValueError("Actual and reference thickness must be finite")
+        if thickness <= 0:
+            raise ValueError("Thickness must be positive")
+
+
 class ThicknessCorrection:
     """
     Thickness effect corrections for welded joints
@@ -900,10 +908,7 @@ class ThicknessCorrection:
         PowerLawSNCurve
             Thickness-corrected S-N curve
         """
-        if not np.isfinite(actual_thickness) or not np.isfinite(reference_thickness):
-            raise ValueError("Actual and reference thickness must be finite")
-        if actual_thickness <= 0:
-            raise ValueError("Thickness must be positive")
+        _validate_thicknesses(actual_thickness, reference_thickness)
 
         # Thickness correction factor
         class_exponent = base_curve._dnv_thickness_exponent
@@ -1074,13 +1079,11 @@ def _apply_standard_thickness(
     curve: PowerLawSNCurve, thickness: float, reference_thickness: float,
 ) -> PowerLawSNCurve:
     """Use the Table 2-1 exponent for DNV non-tubular welded details."""
-    if thickness is None or not np.isfinite(thickness) or thickness <= 0:
-        raise ValueError("Wall thickness must be finite and positive")
-    if np.isfinite(reference_thickness):
-        if thickness == reference_thickness:
-            return curve
-        if curve._dnv_thickness_exponent is not None and thickness < reference_thickness:
-            return curve
+    _validate_thicknesses(thickness, reference_thickness)
+    if thickness == reference_thickness:
+        return curve
+    if curve._dnv_thickness_exponent is not None and thickness < reference_thickness:
+        return curve
     return ThicknessCorrection.apply_thickness_effect(curve, thickness, reference_thickness)
 
 

@@ -155,13 +155,13 @@ def test_structural_thickness_correction_uses_the_class_k():
 ])
 def test_engine_uses_welded_detail_thickness(cls, thickness, factor):
     from digitalmodel.structural.fatigue.analysis import FatigueAnalysisConfig, FatigueAnalysisEngine
-    from digitalmodel.structural.fatigue.sn_curves import get_dnv_curve
 
     config = FatigueAnalysisConfig(sn_curve_class=cls, thickness=thickness)
     curve = FatigueAnalysisEngine(config).sn_curve
-    base = get_dnv_curve(cls)
-    assert curve.A == pytest.approx(base.A / factor**base.m)
-    assert curve.A2 == pytest.approx(base.A2 / factor**base.m2)
+    m1, log_a1, _, m2, log_a2, _, _ = TABLE[cls]
+    for stress, m, log_a in [(200.0, m1, log_a1), (40.0, m2, log_a2)]:
+        expected_cycles = 10**log_a / (stress * factor)**m
+        assert curve.get_allowable_cycles(stress) == pytest.approx(expected_cycles)
 
 
 def test_structural_no_thickness_credit_below_t_ref():

@@ -191,6 +191,15 @@ class TestRunSweepMonotonicity:
 
 class TestRunSweepValidation:
     @pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+    @pytest.mark.parametrize("reference", [
+        np.float64(-1.0), np.float64(0.0), np.nan, np.inf, -np.inf, None,
+    ])
+    def test_invalid_reference_with_valid_wall(self, calculate, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [150_000]})
+        with pytest.raises(ValueError, match="(?i)thickness"):
+            calculate(histogram, [1.0], [("DNV", "D")], [50.0], [1.0], reference)
+
+    @pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
     @pytest.mark.parametrize("thicknesses, reference", [
         ([None, 50.0], 25.0), ([0.0], 0.0), ([-1.0], -1.0),
     ])
@@ -225,12 +234,10 @@ class TestRunSweepValidation:
 
 class TestThicknessCorrection:
     def test_api_thin_section_keeps_its_existing_correction(self):
-        from digitalmodel.structural.fatigue.sn_curves import get_api_curve
-
         histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
-        curve = get_api_curve("X")
         stress = 200.0 * (10.0 / 25.0)**0.25
-        expected_damage = 10000.0 / curve.get_allowable_cycles(stress)
+        # API X worked example in tests/fixtures/test_vectors/fatigue/sn_curves.yaml.
+        expected_damage = 10000.0 * stress**3.0 / 1.01e12
         sweep = run_sweep(histogram, [1.0], [("API", "X")], [10.0], [1.0])
         assert sweep.iloc[0]["damage"] == pytest.approx(expected_damage)
 
