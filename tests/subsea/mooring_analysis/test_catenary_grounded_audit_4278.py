@@ -235,3 +235,15 @@ def test_nonfinite_stiffness_input_rejected(field, value):
     setattr(line if field in ("weight_water", "ea") else res, field, value)
     with pytest.raises(ValueError, match="finite"):
         analyzer.calculate_stiffness(line, res)
+
+
+def test_unspecified_library_length_returns_suspended_geometry():
+    # Library records use length 0 for an unspecified length (#4340 review, P2).
+    from digitalmodel.subsea.mooring_analysis.models import CHAIN_R3_84MM
+
+    z, horizontal_tension = 100.0, 100.0
+    a = horizontal_tension / (CHAIN_R3_84MM.weight_water * 9.81 / 1000.0)
+    result = CatenaryAnalyzer(water_depth=z).solve_catenary(CHAIN_R3_84MM, horizontal_tension, z)
+    assert result.horizontal_distance == pytest.approx(a * acosh(1 + z / a))
+    assert result.grounded_length == 0.0
+    assert sqrt(z * (z + 2 * a)) == pytest.approx(155.11, abs=0.01)

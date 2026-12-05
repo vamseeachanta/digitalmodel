@@ -107,8 +107,9 @@ class CatenaryAnalyzer:
         x = a * np.arccosh(1 + z / a)
 
         # The grounded model needs the suspended arc to fit on the line; a
-        # longer arc means the line lifts off the anchor (#4278 item 5).
-        if s > line.length * (1 + 1e-12):
+        # longer arc means the line lifts off the anchor (#4278 item 5). A zero
+        # length is an unspecified library length, so no arc limit applies.
+        if line.length > 0 and s > line.length * (1 + 1e-12):
             raise ValueError(
                 f"Suspended arc length {s:.3f} m exceeds the available line length "
                 f"{line.length:.3f} m; the line lifts off and the grounded catenary "
