@@ -32,6 +32,6 @@
       "change": "API STD 2RD Method 1 reports unbounded utilisation when pressure alone exceeds the interaction limit."
     }
   ],
-  "criteria_sha256": "d108710d288952be66dba93f9bd45ac02a7aebc7292730aad98c5fbe12632dca",
-  "criteria_recorded_at": "2026-12-04T21:13:24Z"
+  "criteria_sha256": "10a5cb9d54f740b56126a5daee02c655486d555b6d65ca91b30d9ac4a1fb002e",
+  "criteria_recorded_at": "2026-12-05T16:47:55Z"
 }
