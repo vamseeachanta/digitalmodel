@@ -40,14 +40,19 @@ PA_PER_PSI = KG_PER_LB * STANDARD_GRAVITY_M_S2 / M_PER_INCH**2
 PACKAGED_CITATION_ROOT = Path(__file__).resolve().parents[1] / "drilling_riser"
 
 
-def unit_conversion_sidecar() -> dict[str, CitedValue]:
+@dataclass(frozen=True)
+class UnitConversion(CitedValue):
+    supporting_citations: tuple[Citation, ...] = ()
+
+
+def unit_conversion_sidecar() -> dict[str, UnitConversion]:
     """Return conversion values with a validated Citation outside numeric payloads.
 
     SP 811 supplies the exact mass, length and gravity definitions. Its gallon
     entry is rounded; the exact 231 cubic inch US liquid gallon is supplied by
     NIST Handbook 44 (2026), Appendix C, section 3, Units of Liquid Volume.
     """
-    citation = Citation(
+    sp811 = Citation(
         code_id="NIST-SP-811",
         publisher="NIST",
         revision="2008",
@@ -55,27 +60,32 @@ def unit_conversion_sidecar() -> dict[str, CitedValue]:
         wiki_path="wikis/engineering-standards/wiki/standards/nist-sp-811.md",
         source_sibling="generic",
         note=(
-            "Exact US liquid gallon: NIST Handbook 44 (2026), Appendix C, "
-            "section 3, Units of Liquid Volume; "
-            "https://www.nist.gov/system/files/documents/2025/12/30/"
-            "appc-26-HB44-20251222.pdf. "
             "kg/m3 per ppg = kg/lb / (231 * (m/inch)**3); "
             "Pa/psi = kg/lb * standard gravity / (m/inch)**2."
         ),
     )
-    validate_citation(citation, repo_root=PACKAGED_CITATION_ROOT)
-    definitions = {
-        "STANDARD_GRAVITY_M_S2": (STANDARD_GRAVITY_M_S2, "m/s2"),
-        "KG_PER_LB": (KG_PER_LB, "kg/lb"),
-        "FT_TO_M": (FT_TO_M, "m/ft"),
-        "M_PER_INCH": (M_PER_INCH, "m/inch"),
-        "CUBIC_INCHES_PER_US_GALLON": (CUBIC_INCHES_PER_US_GALLON, "inch3/US gal"),
-        "KG_M3_PER_PPG": (KG_M3_PER_PPG, "(kg/m3)/(lb/US gal)"),
-        "PA_PER_PSI": (PA_PER_PSI, "Pa/psi"),
-    }
+    hb44 = Citation(
+        code_id="NIST-HB-44",
+        publisher="NIST",
+        revision="2026",
+        section="Appendix C, section 3, Units of Liquid Volume",
+        wiki_path="wikis/engineering-standards/wiki/standards/nist-hb-44.md",
+        source_sibling="generic",
+    )
+    validate_citation(sp811, repo_root=PACKAGED_CITATION_ROOT)
+    validate_citation(hb44, repo_root=PACKAGED_CITATION_ROOT)
     return {
-        name: CitedValue(value, citation, units)
-        for name, (value, units) in definitions.items()
+        "STANDARD_GRAVITY_M_S2": UnitConversion(STANDARD_GRAVITY_M_S2, sp811, "m/s2"),
+        "KG_PER_LB": UnitConversion(KG_PER_LB, sp811, "kg/lb"),
+        "FT_TO_M": UnitConversion(FT_TO_M, sp811, "m/ft"),
+        "M_PER_INCH": UnitConversion(M_PER_INCH, sp811, "m/inch"),
+        "CUBIC_INCHES_PER_US_GALLON": UnitConversion(
+            CUBIC_INCHES_PER_US_GALLON, hb44, "inch3/US gal"
+        ),
+        "KG_M3_PER_PPG": UnitConversion(
+            KG_M3_PER_PPG, sp811, "(kg/m3)/(lb/US gal)", supporting_citations=(hb44,)
+        ),
+        "PA_PER_PSI": UnitConversion(PA_PER_PSI, sp811, "Pa/psi"),
     }
 
 
@@ -198,6 +208,8 @@ class UTube:
         lines and the formation. The default is one standard atmosphere
         (NIST SP 811, Appendix B.8); supply the actual reference when known.
         Both endpoint pairs must have strictly positive absolute pressure.
+        For a calculated gauge, the margin above vacuum must exceed the
+        roundoff allowance scaled to the operands for that endpoint.
         Negative gauge readings can therefore be feasible. Positive absolute
         pressure alone does not establish a liquid phase: vapor pressure and
         fluid temperature are not supplied. Agreement between the lines is
@@ -212,7 +224,8 @@ class UTube:
         sound = LinePressures(initial, self.return_pressure_pa(initial))
         formation = _finite(formation_pressure_pa, "formation_pressure_pa")
         rise = fsum((formation, -self._drill_head_pa, -initial))
-        roundoff_pa = 16 * float_info.epsilon * max(
+        relative_roundoff = 16 * float_info.epsilon
+        roundoff_pa = relative_roundoff * max(
             abs(formation), self._drill_head_pa, abs(initial)
         )
         if rise <= roundoff_pa:
@@ -223,11 +236,20 @@ class UTube:
         leaking = LinePressures(
             formation - self._drill_head_pa, formation - self._return_head_pa
         )
-        for label, endpoint in (("sound", sound), ("leaking", leaking)):
-            for gauge in (endpoint.drill_pipe_pa, endpoint.kill_line_pa):
-                if _finite(gauge, "endpoint gauge pressure") <= -reference:
-                    raise ValueError(
-                        f"{label} endpoint requires positive absolute pressure; "
-                        "the full liquid column is infeasible"
-                    )
+        # The sound drill gauge is supplied directly. Each calculated gauge
+        # can lose precision at the scale of the heads used to obtain it.
+        sound_return_scale = max(reference, abs(initial), self._drill_head_pa, self._return_head_pa)
+        leaking_scale = max(reference, abs(formation))
+        for label, gauge, scale in (
+            ("sound", sound.drill_pipe_pa, 0.0),
+            ("sound", sound.kill_line_pa, sound_return_scale),
+            ("leaking", leaking.drill_pipe_pa, max(leaking_scale, self._drill_head_pa)),
+            ("leaking", leaking.kill_line_pa, max(leaking_scale, self._return_head_pa)),
+        ):
+            absolute_pa = reference + _finite(gauge, "endpoint gauge pressure")
+            if absolute_pa <= relative_roundoff * scale:
+                raise ValueError(
+                    f"{label} endpoint requires positive absolute pressure; "
+                    "the full liquid column is infeasible"
+                )
         return NegativePressureTest(sound, leaking, rise, citations)

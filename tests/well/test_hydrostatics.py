@@ -177,6 +177,33 @@ def test_zero_absolute_endpoint_is_rejected():
         )
 
 
+def test_nonempty_return_line_vacuum_boundary():
+    tube = UTube([FluidLayer(1000, 100)], [FluidLayer(1100, 100)])
+    # 101325 - 3258.5 + (1000 - 1100) * 100 * 9.80665 = 0 Pa absolute.
+    with pytest.raises(ValueError, match="sound endpoint requires positive absolute"):
+        tube.negative_pressure_test(
+            formation_pressure_pa=1100000, initial_drill_pipe_pa=-3258.5
+        )
+    result = tube.negative_pressure_test(
+        formation_pressure_pa=1100000, initial_drill_pipe_pa=-3257.5
+    )
+    assert 101325 + result.sound.kill_line_pa == pytest.approx(1)
+
+
+def test_nonzero_bleed_underbalance_boundary():
+    tube = UTube([FluidLayer(1000, 100)], [FluidLayer(1000, 100)])
+    # Initial datum gauge pressure = 50000 + 1000 * 100 * 9.80665 Pa.
+    for formation in (1030664, 1030665):
+        with pytest.raises(ValueError, match="underbalance"):
+            tube.negative_pressure_test(
+                formation_pressure_pa=formation, initial_drill_pipe_pa=50000
+            )
+    result = tube.negative_pressure_test(
+        formation_pressure_pa=1030666, initial_drill_pipe_pa=50000
+    )
+    assert result.pressure_buildup_pa == pytest.approx(1)
+
+
 @pytest.mark.parametrize("scale", [1e-6, 1, 1e6])
 @pytest.mark.parametrize("excess_psi", [-1, 0, 1e-6])
 def test_nonempty_column_underbalance_roundoff(scale, excess_psi):
@@ -191,7 +218,7 @@ def test_nonempty_column_underbalance_roundoff(scale, excess_psi):
     else:
         result = tube.negative_pressure_test(formation_pressure_pa=formation)
         assert result.pressure_buildup_pa == pytest.approx(
-            excess_psi * scale * PA_PER_PSI, rel=1e-6
+            excess_psi * scale * 6894.75729317, rel=1e-6
         )
 
 
@@ -204,11 +231,14 @@ def test_unit_conversion_citation_sidecar():
     for name, cited in sidecar.items():
         assert cited.value == getattr(hydrostatics, name)
         assert cited.units
-        assert cited.citation.code_id == "NIST-SP-811"
         assert cited.citation.publisher == "NIST"
-        assert cited.citation.revision == "2008"
         assert cited.citation.source_sibling == "generic"
-        assert "Handbook 44" in cited.citation.note
+        if name == "CUBIC_INCHES_PER_US_GALLON":
+            assert (cited.citation.code_id, cited.citation.revision) == ("NIST-HB-44", "2026")
+        else:
+            assert (cited.citation.code_id, cited.citation.revision) == ("NIST-SP-811", "2008")
+    gallon = sidecar["CUBIC_INCHES_PER_US_GALLON"].citation
+    assert sidecar["KG_M3_PER_PPG"].supporting_citations == (gallon,)
     result = UTube([], []).negative_pressure_test(formation_pressure_pa=1)
     assert result.citations == (sidecar["PA_PER_PSI"].citation,)
 
@@ -232,3 +262,21 @@ def test_unit_citation_fails_closed(tmp_path, monkeypatch, operation, defect):
             stack_pressure_pa([FluidLayer(1000, 100)])
         else:
             tube.negative_pressure_test(formation_pressure_pa=1)
+
+
+@pytest.mark.parametrize("defect", ["missing", "mismatch"])
+def test_field_conversion_requires_handbook_44(tmp_path, monkeypatch, defect):
+    pages = tmp_path / "wikis/engineering-standards/wiki/standards"
+    pages.mkdir(parents=True)
+    (pages / "nist-sp-811.md").write_text(
+        '---\ncode_id: NIST-SP-811\npublisher: NIST\nrevision: "2008"\n---\n',
+        encoding="utf-8",
+    )
+    if defect == "mismatch":
+        (pages / "nist-hb-44.md").write_text(
+            '---\ncode_id: NIST-HB-44\npublisher: NIST\nrevision: "invalid"\n---\n',
+            encoding="utf-8",
+        )
+    monkeypatch.setattr(hydrostatics, "PACKAGED_CITATION_ROOT", tmp_path)
+    with pytest.raises(CitationResolutionError, match="NIST-HB-44"):
+        FluidLayer.from_oilfield(10, 770)
