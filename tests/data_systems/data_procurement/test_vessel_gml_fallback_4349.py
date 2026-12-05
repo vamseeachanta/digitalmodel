@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 import requests
+import yaml
 
 from digitalmodel.data_systems.data_procurement import VesselClient
 
@@ -81,3 +82,17 @@ def test_non_positive_gml_is_flagged_and_warned_like_roll(client, gml):
 def test_positive_gml_is_not_flagged(client):
     periods = client.calculate_natural_periods(VLCC, client.calculate_hydrostatics(VLCC, draft=20.0))
     assert periods["pitch_period_is_fallback"] is False
+
+
+def test_writer_refuses_the_nan_pitch_placeholder(client):
+    # ENG-01 #4479 P2: the writer copied periods['pitch'] only, so GML <= 0 was written as
+    # NaturalPitchPeriod .nan and pitch_period_is_fallback was dropped. The writer now refuses.
+    hydro = dict(client.calculate_hydrostatics(VLCC, draft=20.0), gml_longitudinal_metacentric_height=0.0)
+    with pytest.warns(RuntimeWarning, match="GML .* not positive"), \
+            pytest.raises(ValueError, match="GML fallback"):
+        client.to_orcaflex_vessel(VLCC, None, hydro)
+
+
+def test_writer_still_writes_a_finite_pitch(client):
+    data = yaml.safe_load(client.to_orcaflex_vessel(VLCC, None, client.calculate_hydrostatics(VLCC, draft=20.0)))
+    assert data["Vessel"]["NaturalPitchPeriod"] == pytest.approx(7.462419128092285, rel=1e-9)
