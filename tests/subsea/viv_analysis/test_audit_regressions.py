@@ -194,9 +194,9 @@ def test_explicit_factor_pickle_survives_boundary_change(cantilever, factor):
     # A current member stores no override flag: None is omission and a number is
     # explicit input. An explicit factor, including one equal to a boundary
     # default, survives pickling and still scales the span after a boundary
-    # change. Every stored version since 5d3f3c9f9 carries the flag; a flagless
-    # historical state exists only in archived pre-root history and is not
-    # reconstructed here.
+    # change. Every version from 5d3f3c9f9 to 6533cc1d stored the flag, and the
+    # current format (b1fdd3ee onward) stores none; a flagless historical state
+    # exists only in archived pre-root history and is not reconstructed here.
     original = replace(cantilever, effective_length_factor=factor)
     assert "_custom_effective_length_factor" not in vars(original)
     restored = pickle.loads(pickle.dumps(original))
