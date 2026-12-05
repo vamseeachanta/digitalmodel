@@ -47,6 +47,19 @@ def _design_basis(results: Mapping[str, Any]) -> Section:
     )
 
 
+def _connected_by_family(results: Mapping[str, Any]) -> dict[str, float]:
+    """Connected-item allowance (count x current each) per receiving anode family."""
+    totals: dict[str, float] = {}
+    sources = results.get("input_sources")
+    for record in sources if isinstance(sources, list) else []:
+        if not isinstance(record, Mapping) or "current_A_each" not in record:
+            continue
+        family = str(record.get("anode_family", "-"))
+        load = float(record["count"]) * float(record["current_A_each"])
+        totals[family] = totals.get(family, 0.0) + load
+    return totals
+
+
 def _demand_series(
     results: Mapping[str, Any], design_life: float
 ) -> dict[str, list[float]]:
@@ -72,6 +85,12 @@ def _demand_series(
                 )
                 for year in (0.0, design_life)
             ]
+    connected = _connected_by_family(results)
+    for family, load in connected.items():
+        label = "Connected allowances"
+        if len(connected) > 1:
+            label = f"{label} ({family})"
+        series[label] = [load, load]
     return series
 
 
@@ -91,6 +110,8 @@ def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
                 row.get("I_final_A", ""),
             ]
         )
+    for family, load in _connected_by_family(results).items():
+        rows.append(["Connected allowances", "-", family, "-", load, load, load])
     rows.append(
         [
             "Total",
@@ -129,7 +150,7 @@ def _current_demand(results: Mapping[str, Any]) -> Section:
             ),
             FigureBlock(
                 title="Maintenance current demand over the design life",
-                caption="Concrete reinforcement demand is constant because Table x-3 is mean-only.",
+                caption="Zone maintenance demand by zone and connected-item allowances by anode family. Concrete reinforcement demand is constant because Table x-3 is mean-only.",
                 figure_id="fig-cp-demand-vs-time",
                 plotly=figure_from_columns(
                     "line",
