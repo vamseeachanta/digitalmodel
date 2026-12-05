@@ -263,7 +263,37 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
     )
 
 
-# Internal overpressure displacement check, DNV-OS-F101 (Oct 2013) eq. 5.29:
+@pytest.mark.parametrize("pi, pmin, strain, criterion, margin, passes", [
+    (3, 0, 0.00125, "D609", -0.053309437104982, False),     # overlap
+    (0.3, 0, 0.0025, "D608", -0.807124325245094, False),    # overlap at pi = pe
+    (3, 0.3, 0.00125, "D608", 0.474994789491199, True),     # pmin = pe
+    (0, 0, 0.00125, "D609", -0.053309437104982, False),     # pi < pe
+    (0, 0.4, 0.00125, "D609", 0.554816142134001, True),     # legacy pmin > pi
+])
+def test_displacement_governing_criterion(pi, pmin, strain, criterion, margin, passes):
+    pipe = make_pipe(internal=pi, minimumInternal=pmin, external=0.3)
+    set_loads(pipe, strain={"functional": strain})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(OD / 36, "Seamless", "operation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckApplicable is True
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is passes
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        margin, abs=1e-10
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCriterion == criterion
+
+
+def test_displacement_overlap_withholds_verdict_at_d_over_t_45():
+    pipe = make_pipe(internal=3, minimumInternal=0, external=0.3)
+    set_loads(pipe, strain={"functional": 0.00125})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(OD / 36, "Seamless", "operation")
+    pipe.localBucklingCombinedLoadingDisplacementControlled(OD / 45, "Seamless", "operation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckApplicable is False
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is None
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin is None
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCriterion is None
+
+
+# DNV-OS-F101 (October 2013) Sec. 5 D608 Eq. 5.30
 # eps_Sd <= eps_c / gamma_eps. Hand calculation, OD 12 in, t 0.5 in, p 1 ksi:
 # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.2655 ksi (eq. 5.8, 5.9 on
 # characteristic strengths);
@@ -780,7 +810,7 @@ def test_axial_limit_excludes_equality_and_restores_verdict():
 
 @pytest.mark.parametrize("wall, external", [(0.5, 1.5), (0.4, 0.8642076593087292)])
 def test_displacement_withholds_margin_for_nonpositive_strain_capacity(wall, external, caplog):
-    # Eq. 5.29 pressure multiplier = 1 - 5.75 * pe / pb with pmin = 0.
+    # D608 Eq. 5.30 pressure multiplier = 1 - 5.75 * pe / pb with pmin = 0.
     # At t = 0.5, ec = -0.0063245453. At t = 0.4, pe = pb / 5.75 gives ec = 0.
     pipe = make_pipe(internal=2, minimumInternal=0, external=external)
     set_loads(pipe, strain={"functional": 0.001})
@@ -789,3 +819,4 @@ def test_displacement_withholds_margin_for_nonpositive_strain_capacity(wall, ext
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is None
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckApplicable is False
     assert "nonpositive strain capacity" in caplog.text
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCriterion is None
