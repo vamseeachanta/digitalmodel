@@ -57,24 +57,94 @@ _INPUT_COMPANIONS = {
     ),
     "stress-strain-parametric": ("../stress-strain/input.yml",),
     "viv-parametric": ("../viv-analysis/input.yml",),
-    "wall-thickness-quickcheck": ("data/quickcheck_cache.json",),
+    "wall-thickness-quickcheck": (
+        "data/quickcheck_cache.json",
+        "../../structural/wall_thickness_quickcheck/quick_check.py",
+        "../../structural/wall_thickness_quickcheck/quick_report.py",
+    ),
 }
 
 
-def _copy_workflow_input(relative_input, output_root, companions=()):
-    source = REPO_ROOT / relative_input
-    for name in (source.name, *companions):
-        path = (source.parent / name).resolve()
-        destination = output_root / path.relative_to(REPO_ROOT)
+def _copy_workflow_input(registry_input, output_root, companions=()):
+    source = REPO_ROOT / registry_input
+    root = output_root.resolve()
+
+    def stage(path):
+        path = path.resolve()
+        destination = (root / path.relative_to(REPO_ROOT)).resolve()
+        assert destination.is_relative_to(root), f"{destination} escapes {root}"
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination)
-    return output_root / relative_input
+        return destination
+
+    staged_input = stage(source)
+    for name in companions:
+        stage(source.parent / name)
+    return staged_input
 
 
 def _load_registry():
     with REGISTRY_PATH.open(encoding="utf-8") as stream:
         registry = yaml.safe_load(stream)
     return registry["workflows"]
+
+
+def test_copy_absolute_workflow_input_returns_staged_file(tmp_path):
+    relative = Path("examples/workflows/fatigue-analysis/input.yml")
+    source = REPO_ROOT / relative
+    staged = _copy_workflow_input(source, tmp_path, ("fatigue_curves.csv",))
+
+    assert staged == tmp_path / relative
+    assert staged.read_bytes() == source.read_bytes()
+    assert staged.with_name("fatigue_curves.csv").is_file()
+
+
+@pytest.mark.parametrize("layout", ["inside", "outside"])
+@pytest.mark.parametrize("workflow_id, csv_key", [
+    ("hydro-coefficients", "query_csv"),
+    ("wave-spectra", "spectrum_csv"),
+    ("passing-ship", "results_csv"),
+])
+def test_hydrodynamics_csv_layout(workflow_id, csv_key, layout, tmp_path, monkeypatch):
+    from digitalmodel.hydrodynamics.passing_ship import workflow as passing_ship
+    from digitalmodel.hydrodynamics.wave_spectrum import workflow as wave_spectra
+    from digitalmodel.marine_ops.marine_engineering.hydrodynamic_coefficients import (
+        workflow as hydro_coefficients,
+    )
+    from tests.workflows.hydrodynamics_assertions import assert_hydrodynamics_workflow
+
+    writer = {
+        "hydro-coefficients": hydro_coefficients,
+        "wave-spectra": wave_spectra,
+        "passing-ship": passing_ship,
+    }[workflow_id]
+    checkout = tmp_path / "checkout"
+    checkout.mkdir()
+    monkeypatch.setattr(writer, "REPO_ROOT", checkout)
+    case_dir = (checkout if layout == "inside" else tmp_path) / "case"
+    input_path = _copy_workflow_input(
+        Path("examples/workflows") / workflow_id / "input.yml",
+        case_dir,
+        _INPUT_COMPANIONS.get(workflow_id, ()),
+    )
+    monkeypatch.chdir(case_dir)
+    cfg = yaml.safe_load(input_path.read_text(encoding="utf-8"))
+    cfg["_config_dir_path"] = str(input_path.parent)
+    cfg = writer.router(cfg)
+    summary = cfg[cfg["basename"]]
+    assert Path(summary[csv_key]).is_absolute() == (layout == "outside")
+    assert_hydrodynamics_workflow(workflow_id, cfg, case_dir)
+
+
+def test_hydrodynamics_csv_outside_case(tmp_path, monkeypatch):
+    from tests.workflows.hydrodynamics_assertions import assert_hydrodynamics_workflow
+
+    case_dir = tmp_path / "case"
+    case_dir.mkdir()
+    monkeypatch.chdir(case_dir)
+    cfg = {"passing_ship": {"results_csv": str(tmp_path / "other-case.csv")}}
+    with pytest.raises(AssertionError, match="outside the case directory"):
+        assert_hydrodynamics_workflow("passing-ship", cfg, case_dir)
 
 
 # The two dynacard branches below were strict-xfailed while the shipped
@@ -125,7 +195,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         workflow["input"], output_root, _INPUT_COMPANIONS.get(workflow["id"], ())
     )
     monkeypatch.chdir(output_root)
-    # These writers resolve configured relative outputs against a module-level root.
+    # These workflows resolve paths against the checkout independently of cwd.
     if workflow["basename"] == "parametric_run":
         from digitalmodel.workflows import parametric_run
 
@@ -136,6 +206,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         )
 
         monkeypatch.setattr(fpso_full_output, "REPO_ROOT", output_root)
+    elif workflow["id"] == "wall-thickness-quickcheck":
+        from digitalmodel.structural import wall_thickness_quickcheck
+
+        # The adapter imports both example scripts. Keep their bytecode in the case.
+        monkeypatch.setattr(wall_thickness_quickcheck, "_repo_root", lambda: output_root)
     if workflow["id"] == "fowt-mooring":
         (tmp_path / "wikis").mkdir()
         monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
@@ -1573,7 +1648,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
             assert_hydrodynamics_workflow,
         )
 
-        assert_hydrodynamics_workflow(workflow["id"], cfg)
+        assert_hydrodynamics_workflow(workflow["id"], cfg, output_root)
     elif workflow["id"] == "ct-hydraulics":
         results = cfg["ct_hydraulics"]["results"]
         summary = results["summary"]
