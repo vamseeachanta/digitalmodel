@@ -118,6 +118,7 @@ from digitalmodel.cathodic_protection.f103_tables import (
     FieldJointCoating,
     FieldJointCoating2019,
     LinepipeCoating,
+    bracelet_utilisation_factor,
     field_joint_coating_constants,
     field_joint_coating_row,
     fluid_temperature_band,
@@ -875,6 +876,18 @@ def _f103_field_joint_coating(
         ) from None
 
 
+def _f103_number(value: Any, path: str) -> float:
+    """Read a finite project input without interpreting a boolean as a number."""
+    if not isinstance(value, bool):
+        try:
+            number = float(value)
+            if math.isfinite(number):
+                return number
+        except (TypeError, ValueError, OverflowError):
+            pass
+    raise ValueError(f"{path} must be a finite number, got {value!r}")
+
+
 def _f103_input(
     cfg: dict[str, Any], pinned_edition: F103Edition | None = None
 ) -> tuple[BraceletDesignInput, F103Edition, dict[str, str]]:
@@ -902,6 +915,12 @@ def _f103_input(
                 f"use calculation_type {KEY_F103!r} to run another edition"
             )
     coating_name = str(pipeline.get("coating_type", "FBE"))
+    for key in ("coating_breakdown_a", "coating_breakdown_b"):
+        if key in pipeline:
+            raise ValueError(
+                f"inputs.pipeline.{key} is unsupported by the F103 bracelet route, "
+                "which sizes from the selected edition's linepipe coating table"
+            )
     exposure_name = str(pipeline.get("burial_condition", "non_buried"))
     material_name = str(anode.get("material", "aluminium"))
 
@@ -916,6 +935,12 @@ def _f103_input(
         pipeline.get("field_joint_coating"), pipeline.get("field_joint_infill"), edition
     )
     kwargs: dict[str, Any] = {}
+    for key in ("surface_temperature_C", "anode_surface_temperature_C", "anode_surface_temperature_c"):
+        if key in anode:
+            temperature = _f103_number(anode[key], f"inputs.anode.{key}")
+            if kwargs.get("anode_surface_temperature_c", temperature) != temperature:
+                raise ValueError("Conflicting inputs.anode surface temperature values")
+            kwargs["anode_surface_temperature_c"] = temperature
     for key in (
         "concrete_weight_coating",
         "field_joint_area_fraction",
@@ -990,6 +1015,7 @@ def _f103_results(
         },
         "coating_breakdown_factors": {
             "linepipe_coating": names["coating_type"],
+            "concrete_weight_coating": inp.concrete_weight_coating,
             "field_joint_coating": inp.field_joint_coating.value,
             "field_joint_infill": fj_row.infill,
             "field_joint_a": fj_a.value,
@@ -1020,6 +1046,7 @@ def _f103_results(
             "anode_count_by_final_current": res.number_of_anodes_final,
             "individual_anode_mass_kg": inp.bracelet_net_mass_kg,
             "anode_material": names["material"],
+            "anode_surface_temperature_C": inp.anode_surface_temperature_c,
             "anode_capacity_Ah_kg": res.anode_capacity_Ah_kg,
             "utilization_factor": res.utilisation_factor,
             "utilization_factor_source": u_source,
@@ -1049,19 +1076,28 @@ def _run_f103(
 ) -> dict[str, Any]:
     inp, edition, names = _f103_input(cfg, pinned_edition)
     anode = _section(cfg, "inputs", "anode")
+    design = _section(cfg, "inputs", "design")
+    margin_path = "inputs.design.design_margin"
+    margin = _f103_number(design.get("design_margin", 1.0), margin_path)
+    if margin < 1.0:
+        raise ValueError(f"{margin_path} must be at least 1.0, got {margin}")
     res = design_bracelet_cp(inp, edition=edition)
+    # The project margin applies to the mean charge used for mass sizing.
+    design_current = res.mean_current_demand_A * margin
     u_in = anode.get("utilization_factor")
-    u_source = "Table 10-8 (bracelet)"
+    u_source = citation_label(bracelet_utilisation_factor(edition).citation)
+    u = res.utilisation_factor
     if u_in is not None:
-        # design_bracelet_cp fixes u at the Table 10-8 bracelet value; an
-        # explicit input re-sizes the mass and the mass-based count.
         u = float(u_in)
         if not 0.0 < u <= 1.0:
             raise ValueError(
                 f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
             )
+        res = res.model_copy(update={"citations": [c for c in res.citations if c != u_source]})
+        u_source = "input"
+    if u_in is not None or margin != 1.0:
         total_mass = kernel.anode_mass(
-            res.mean_current_demand_A,
+            design_current,
             inp.design_life_years,
             res.anode_capacity_Ah_kg,
             u,
@@ -1071,7 +1107,6 @@ def _run_f103(
         spacing = inp.length_m / n
         res = res.model_copy(
             update={
-                "citations": [c for c in res.citations if "Table 10-8" not in c],
                 "utilisation_factor": u,
                 "total_net_mass_kg": total_mass,
                 "number_of_anodes_mass": n_mass,
@@ -1085,9 +1120,12 @@ def _run_f103(
                 >= res.final_current_demand_A,
             }
         )
-        u_source = "input"
-
     results = _f103_results(inp, res, names, u_source)
+    results["current_demand_A"].update(
+        design_current_demand_A=round(design_current, 4),
+        design_margin=margin,
+        design_margin_source=margin_path if "design_margin" in design else "default",
+    )
     cfg["results"] = results
     passed = res.spacing_ok and res.current_output_ok
     if passed:
