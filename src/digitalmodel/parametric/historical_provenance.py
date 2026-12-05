@@ -471,12 +471,14 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
                             + retention_hint)
 
 
-def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main") -> str:
+def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main",
+                           *, pr_head: str | None = None) -> str:
     """Find the first reachable publication matching every recorded byte.
 
     Regenerations cannot pin their own commit ID inside that commit. Bind the
-    artifact and source digests instead. New publications must be reachable
-    from HEAD and retained main. Migrated ones use their exact archived commit.
+    artifact and source digests instead. Prefer publications reachable from
+    HEAD and retained main, then ancestry unique to the authenticated PR head.
+    Migrated publications use their exact archived commit.
     """
     if "source_revision" in record:
         raise EvidenceError("Ambiguous source publication")
@@ -496,15 +498,21 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
     else:
         paths = [manifest, *(_relative(name) for name in record["sources"])]
         commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
-        candidates = (sha for sha in commits.decode("ascii").splitlines()
-                      if _ancestor(root, sha, retained))
-    for revision in candidates:
-        try:
-            verify_artifacts(record, root, revision=revision)
-            verify_sources(record, git_reader(root, revision))
-        except EvidenceError:
-            continue
-        return revision
+        candidates = [sha for sha in commits.decode("ascii").splitlines()
+                      if _ancestor(root, sha, retained)]
+    for publication in ("retained", "pr-head"):
+        if publication == "pr-head":
+            if published or pr_head is None:
+                break
+            commits = _git(root, "rev-list", "--reverse", pr_head, "--not", retained)
+            candidates = commits.decode("ascii").splitlines()
+        for revision in candidates:
+            try:
+                verify_artifacts(record, root, revision=revision)
+                verify_sources(record, git_reader(root, revision))
+            except EvidenceError:
+                continue
+            return revision
     raise EvidenceError("No committed publication matches regeneration evidence")
 
 
@@ -514,18 +522,34 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
 
     Changed, committed entries may use pull-request ancestry under merge-only policy.
     Default-branch checks require pinned sources in the retained default ref.
-    Regeneration records resolve the first digest-matched committed publication.
+    Regeneration records prefer retained publications, then the authenticated
+    pull-request head's ancestry, regardless of merge policy.
     """
     regeneration = "source_publication" in record
     revision = _git(root, "rev-parse", "HEAD").decode("ascii").strip()
     if regeneration:
-        retained, _ = _retention_context(root, retained_ref, revision, pr_head)
-        source_revision = _regeneration_revision(record, root, retained)
+        retained, head = _retention_context(root, retained_ref, revision, pr_head)
+        if head is None:
+            try:
+                branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
+            except EvidenceError:
+                branch = ""
+            default_branch = "refs/heads/" + retained_ref.rsplit("/", 1)[-1]
+            if branch != default_branch and os.environ.get("GITHUB_REF") != default_branch:
+                head = _commit(root, pr_head or "HEAD")
+                if not _ancestor(root, head, revision):
+                    raise EvidenceError("Pull request head is outside the current checkout ancestry")
+        source_revision = _regeneration_revision(record, root, retained, pr_head=head)
     else:
         source_revision = record["source_revision"]
         _verify_retention(record, root, retained_ref, revision, pr_head)
     read = git_reader(root, source_revision)
     verify_artifacts(record, root, revision=revision)
+    if regeneration and not (
+        _uses_legacy_snapshot(root, source_revision)
+        or _ancestor(root, source_revision, retained)
+    ):
+        read = git_reader(root, revision)
     try:
         fingerprint = verify_sources(record, read)
     except FingerprintMismatch:
@@ -539,6 +563,9 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
     result["working_tree_drift"] = _working_tree_drift(record, root, revision)
     if regeneration:
         result["source_revision"] = source_revision
+        result["publication"] = "retained" if (
+            _uses_legacy_snapshot(root, source_revision) or _ancestor(root, source_revision, retained)
+        ) else "pr-head"
     return result
 
 

@@ -20,6 +20,7 @@ qualification of the engineering methods or proof of a historical execution.
 | 6 | 2026-10-25 | Bind CI ancestry and inventory comparisons to destination base evidence so a contributor fork's default ref cannot bypass integration policy. |
 | 3 | 2026-10-25 | Bind regenerated source and artifact bytes before publication, resolving the first matching committed publication without replacing historical entries. |
 | 7 | 2026-11-12 | Add retained publication evidence for nine omitted computed atlases and reconcile the inventory totals. |
+| 8 | 2026-12-04 | Verify regeneration publications against authenticated pull-request head ancestry before squash or rebase integration, and report publication retention. |
 
 ## Inventory and interpretation
 
@@ -249,6 +250,18 @@ records continue to require their pinned revision in `origin/main` ancestry.
 Regeneration records use the reviewed branch's retained `HEAD` ancestry so they
 can be checked before merge. The result reports the resolved full source
 revision; the manifest's original `code_version` is preserved.
+
+For `first-matching-artifact-publication` records only, retained publications
+take priority. When none matches, verification also searches the authenticated
+pull-request head and its ancestors outside the retained ref, under any merge
+policy and without a policy request. Every artifact digest, source digest and
+reconstructed fingerprint shall match at the selected revision. CI event and
+explicit-head authentication remain required; a local feature checkout defaults
+to `HEAD`. The result reports `publication: pr-head` before integration or
+`publication: retained` when retained history supplies the matching bytes,
+including after squash or rebase integration. The record binds those bytes
+without a self-referential commit ID. Historical `source_revision` entries and
+their merge-only exception remain unchanged.
 
 Before the sources and artifacts are committed, verification fails with
 `No committed publication matches regeneration evidence`. This is an expected
