@@ -75,3 +75,30 @@ def test_tension_check_admits_interior_low_point(capsys):
         ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("5. ")
     ]
     assert "PASS" in line
+
+
+def test_tension_check_rejects_reversed_profile(monkeypatch, capsys):
+    """Samples read fairlead to anchor stay convex but swap the end loads.
+
+    With the shape still running anchor to fairlead, the first sample must be
+    the anchor tension and the last the fairlead tension; reversal puts the
+    larger end load at the anchor, so check 5 must fail.
+    """
+    import dataclasses
+
+    from digitalmodel.marine_ops.marine_analysis.catenary import CatenarySolver
+
+    real_solve = CatenarySolver.solve
+
+    def reversed_solve(self, params):
+        results = real_solve(self, params)
+        return dataclasses.replace(
+            results, tension_distribution=results.tension_distribution[::-1].copy()
+        )
+
+    monkeypatch.setattr(validate_catenary.CatenarySolver, "solve", reversed_solve)
+    validate_catenary.test_physical_properties()
+    (line,) = [
+        ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("5. ")
+    ]
+    assert "FAIL" in line

@@ -214,8 +214,12 @@ def test_physical_properties():
     tests_passed.append(length_ok)
     print(f"4. Total Length (s + e = L):            {'✓ PASS' if length_ok else '✗ FAIL'}")
 
-    # Test 5: T = H cosh(u/a) is convex on the uniform u grid; an interior low point is allowed
-    monotonic_ok = bool(np.all(np.diff(results.tension_distribution, 2) >= -1e-9 * results.horizontal_tension))
+    # Test 5: T = H cosh(u/a) is convex on the uniform u grid (an interior low point is allowed);
+    # samples run anchor to fairlead, so the end samples must equal the end tensions
+    T = results.tension_distribution
+    monotonic_ok = bool(np.all(np.diff(T, 2) >= -1e-9 * results.horizontal_tension)) and bool(
+        np.isclose(T[0], results.total_tension_anchor, rtol=1e-9)
+        and np.isclose(T[-1], results.total_tension_fairlead, rtol=1e-9))
     tests_passed.append(monotonic_ok)
     print(f"5. Tension Convex (min at low point):   {'✓ PASS' if monotonic_ok else '✗ FAIL'}")
 
