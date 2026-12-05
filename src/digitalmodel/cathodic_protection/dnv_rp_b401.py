@@ -381,14 +381,21 @@ def flush_anode_resistance(
     """Flush-mounted anode resistance in spreadsheet units (deprecated).
 
     .. deprecated:: #2211
-        Use ``_kernels.short_flush_or_bracelet`` (SI units) or
-        ``anode_sizing.calculate_anode_resistance``. This wrapper converts
-        inches and ohm-cm to SI and evaluates the DNV-RP-B401 Table 10-7
-        short flush-mounted formula ``R_a = 0.315 rho / sqrt(A)`` with the
-        exposed area ``A = L * W``. The earlier implementation ignored
-        ``W_in`` and ``H_in`` and evaluated a half-space slender-body
-        expression mis-attributed to McCoy; ``W_in`` is now used, ``H_in``
-        and ``r_eq_in`` are accepted for signature compatibility only.
+        Use ``anode_sizing.calculate_anode_resistance`` (flush-mounted type,
+        which selects long or short flush), or in SI units call
+        ``_kernels.long_flush`` when ``L >= 4 W`` and ``L >= 4 H`` and
+        ``_kernels.short_flush_or_bracelet`` otherwise. Calling the short
+        formula alone understates a long anode's resistance: the calc-009
+        24 x 5 x 2.5 in anode in 31 ohm-cm gives 0.35095 ohm instead of
+        0.420853 ohm, 17 % low. This wrapper converts
+        inches and ohm-cm to SI and evaluates DNV-RP-B401 Table 10-7: the
+        long flush-mounted formula ``R_a = rho / (L + W)`` when
+        ``L >= 4 W`` and ``L >= 4 H``, otherwise the short flush-mounted
+        formula ``R_a = 0.315 rho / sqrt(A)`` with the exposed area
+        ``A = L * W``. The earlier implementation ignored ``W_in`` and
+        ``H_in`` and evaluated a half-space slender-body expression
+        mis-attributed to McCoy; ``r_eq_in`` is accepted for signature
+        compatibility only.
 
     Parameters
     ----------
@@ -399,8 +406,8 @@ def flush_anode_resistance(
     W_in : float
         Anode width [inches]; with the length it gives the exposed area.
     H_in : float
-        Anode height [inches]; unused (the Table 10-7 short flush formula
-        depends on the exposed area only).
+        Anode height (thickness) [inches]; with the width it selects the
+        long (L >= 4 W and L >= 4 H) or short flush formula.
     r_eq_in : float
         Anode equivalent radius [inches]; unused.
 
@@ -411,14 +418,23 @@ def flush_anode_resistance(
     """
     warnings.warn(
         "flush_anode_resistance is deprecated: it now evaluates the DNV-RP-B401 "
-        "Table 10-7 short flush-mounted formula 0.315 rho / sqrt(L * W) in SI; "
-        "call _kernels.short_flush_or_bracelet or "
-        "anode_sizing.calculate_anode_resistance instead.",
+        "Table 10-7 flush-mounted formulas (long rho / (L + W) when L >= 4W and "
+        "L >= 4H, else short 0.315 rho / sqrt(L * W)) in SI; "
+        "call anode_sizing.calculate_anode_resistance (flush-mounted), or in SI "
+        "_kernels.long_flush when L >= 4W and L >= 4H, else "
+        "_kernels.short_flush_or_bracelet; the short formula alone is "
+        "non-conservative for a long anode.",
         DeprecationWarning,
         stacklevel=2,
     )
     _ = normalize_edition(edition, stacklevel=3)
-    _ = H_in, r_eq_in  # accepted for signature compatibility, not used
+    _ = r_eq_in  # accepted for signature compatibility, not used
     rho = rho_ohm_cm * _OHM_CM_TO_OHM_M
-    exposed_area_m2 = (L_a_in * _INCH_M) * (W_in * _INCH_M)
-    return kernel.short_flush_or_bracelet(rho, exposed_area_m2)
+    length_m, width_m, height_m = (v * _INCH_M for v in (L_a_in, W_in, H_in))
+    if (
+        height_m > 0.0
+        and length_m >= kernel.FLUSH_LENGTH_RATIO * width_m
+        and length_m >= kernel.FLUSH_LENGTH_RATIO * height_m
+    ):
+        return kernel.long_flush(rho, length_m, width_m, height_m)
+    return kernel.short_flush_or_bracelet(rho, length_m * width_m)
