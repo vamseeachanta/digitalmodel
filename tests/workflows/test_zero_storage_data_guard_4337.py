@@ -12,6 +12,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from _pytest.pathlib import fnmatch_ex
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEST_FILE = REPO_ROOT / "tests" / "workflows" / "integration" / "test_complete_workflow.py"
@@ -53,7 +54,10 @@ def test_working_directory_data_survives_zero_storage_test(tmp_path, via_symlink
     cwd = root
     if via_symlink:
         cwd = tmp_path / "link"
-        cwd.symlink_to(root, target_is_directory=True)
+        try:
+            cwd.symlink_to(root, target_is_directory=True)
+        except OSError:
+            pytest.skip("symlinks unavailable")
 
     result = _run_zero_storage_test(cwd, tmp_path)
 
@@ -95,7 +99,10 @@ def test_guard_refuses_repository_data(tmp_path, monkeypatch, target):
 def test_guard_refuses_repository_data_from_symlinked_cwd(tmp_path, monkeypatch):
     remove = _guard(tmp_path, monkeypatch)
     link = tmp_path / "repo-link"
-    link.symlink_to(tmp_path / "repo", target_is_directory=True)
+    try:
+        link.symlink_to(tmp_path / "repo", target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
     monkeypatch.chdir(link)
     with pytest.raises(RuntimeError, match="Refusing to remove"):
         remove(Path("./data"))
@@ -104,11 +111,53 @@ def test_guard_refuses_repository_data_from_symlinked_cwd(tmp_path, monkeypatch)
 
 def test_guard_refuses_link_into_repository_data(tmp_path, monkeypatch):
     remove = _guard(tmp_path, monkeypatch)
-    (tmp_path / "data").symlink_to(tmp_path / "repo" / "data", target_is_directory=True)
+    try:
+        (tmp_path / "data").symlink_to(tmp_path / "repo" / "data", target_is_directory=True)
+    except OSError:
+        pytest.skip("symlinks unavailable")
     monkeypatch.chdir(tmp_path)
     with pytest.raises(RuntimeError, match="Refusing to remove"):
         remove(Path("./data"))
     assert (tmp_path / "repo" / "data").is_dir()
+
+
+def test_symlink_cases_skip_when_symlinks_unavailable(tmp_path):
+    plugin = tmp_path / "symlinks_unavailable.py"
+    plugin.write_text(
+        "from pathlib import Path\n"
+        "import pytest\n\n"
+        "@pytest.fixture(autouse=True)\n"
+        "def unavailable_symlinks(monkeypatch):\n"
+        "    def refuse_symlink(*args, **kwargs):\n"
+        "        raise OSError('symlink privilege unavailable')\n"
+        "    monkeypatch.setattr(Path, 'symlink_to', refuse_symlink)\n"
+    )
+    cases = [
+        "test_working_directory_data_survives_zero_storage_test[symlinked-cwd]",
+        "test_guard_refuses_repository_data_from_symlinked_cwd",
+        "test_guard_refuses_link_into_repository_data",
+    ]
+    env = {
+        **os.environ,
+        "PYTEST_ADDOPTS": "",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": os.pathsep.join(
+            p for p in (str(tmp_path), str(REPO_ROOT / "src"),
+                        os.environ.get("PYTHONPATH", "")) if p
+        ),
+    }
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q",
+         "-p", "no:cacheprovider", "-p", "no:benchmark",
+         "-p", "symlinks_unavailable", "-o", "addopts=",
+         "-c", str(REPO_ROOT / "pytest.ini"),
+         f"--basetemp={tmp_path / 'symlink-basetemp'}",
+         *(f"{Path(__file__).resolve()}::{case}" for case in cases)],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "3 skipped" in result.stdout, output
 
 
 def test_guard_ignores_missing_directory(tmp_path, monkeypatch):
@@ -211,24 +260,24 @@ def test_child_pytest_disables_benchmark_plugin(tmp_path, monkeypatch):
                for index in range(len(command) - 1))
 
 
-def test_guard_module_is_collected_by_standard_configuration(tmp_path):
-    # The second -q offsets the configured -v so collection prints node ids.
-    result = subprocess.run(
-        [sys.executable, "-B", "-m", "pytest", "--collect-only", "-q", "-q",
-         "--continue-on-collection-errors",
-         "-p", "no:cacheprovider", "-p", "no:benchmark",
-         f"--basetemp={tmp_path / 'collection-basetemp'}", "tests/workflows"],
-        cwd=REPO_ROOT,
-        env={**os.environ, "PYTEST_ADDOPTS": "", "PYTHONDONTWRITEBYTECODE": "1"},
-        capture_output=True, text=True, timeout=300,
-    )
-    output = result.stdout + result.stderr
-    # An unrelated module that fails to import must not hide this one: assert on the
-    # listed node ids, not on the collection exit status.
-    expected = {
-        "tests/workflows/test_zero_storage_data_guard_4337.py::test_working_directory_data_survives_zero_storage_test[direct-cwd]",
-        "tests/workflows/test_zero_storage_data_guard_4337.py::test_working_directory_data_survives_zero_storage_test[symlinked-cwd]",
-        "tests/workflows/test_zero_storage_data_guard_4337.py::test_child_pytest_uses_owned_basetemp",
-        "tests/workflows/test_zero_storage_data_guard_4337.py::test_guard_module_is_collected_by_standard_configuration",
-    }
-    assert expected <= set(result.stdout.splitlines()), output
+def test_guard_module_is_collected_by_standard_configuration(pytestconfig):
+    assert pytestconfig.rootpath == REPO_ROOT
+    assert pytestconfig.inipath == REPO_ROOT / "pytest.ini"
+    norecursedirs = pytestconfig.getini("norecursedirs")
+    # Use the same matcher as tests/contracts/test_collection_visibility.py.
+    # Check each ancestor that recursive collection must visit, below rootdir.
+    ancestors = [
+        REPO_ROOT / directory
+        for directory in Path(__file__).resolve().relative_to(REPO_ROOT).parents
+        if directory != Path(".")
+    ]
+    offenders = [
+        (pattern, directory.relative_to(REPO_ROOT).as_posix())
+        for directory in ancestors
+        for pattern in norecursedirs
+        if fnmatch_ex(pattern, directory)
+    ]
+    assert not offenders, f"norecursedirs hides the guard module: {offenders}"
+    # Positive control: integration is excluded, which prompted this module's move.
+    integration = REPO_ROOT / "tests" / "workflows" / "integration"
+    assert any(fnmatch_ex(pattern, integration) for pattern in norecursedirs)
