@@ -132,28 +132,49 @@ def remaining_life(
         t_current: Current measured wall thickness (inches).
         t_minimum: Minimum allowable wall thickness, code limit (inches).
         corrosion_rate_in_per_yr: Metal loss rate, positive = thinning
-            (inches/year). For ``power_law`` this is the coefficient k below.
+            (inches/year). For ``power_law``, k is the rate one year after
+            inspection, in inches/year.
         model: "linear" (constant rate) or "power_law".
         power_law_exponent: n > 0 in the power-law loss history. Time t is
-            in years from the inspection. The loss rate is k * t^(n-1) and
-            the cumulative loss is (k / n) * t^n, so n = 1 is the linear
-            model, n > 1 accelerates and 0 < n < 1 decelerates. The margin
-            is consumed at t = (n * margin / k)^(1/n).
+            measured from the inspection. The loss rate is
+            k * (t / (1 year))^(n-1), and cumulative loss is
+            (k * (1 year) / n) * (t / (1 year))^n. With numerical t in
+            years and margin in inches, t = (n * margin / k)^(1/n).
+            Thus n = 1 is linear, n > 1 accelerates and 0 < n < 1
+            decelerates. Coefficients fitted from installation require
+            elapsed exposure age and cannot be restarted at inspection.
         reference_date: Inspection date; defaults to today.
 
     Returns:
         dict with remaining_years, inspection_date (ISO str), half_life_date
         and already_below_minimum. A date beyond the calendar range is None.
+        Dates use 365 days/year; half_life_date uses half the remaining time.
+
+    Raises:
+        ValueError: Numeric inputs are empty, non-finite or outside their
+            domain, the model is unknown, or positive life is outside the
+            positive finite float range.
     """
+    if model not in ("linear", "power_law"):
+        raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
+    values = {
+        "t_current": t_current,
+        "t_minimum": t_minimum,
+        "corrosion_rate_in_per_yr": corrosion_rate_in_per_yr,
+    }
     if model == "power_law":
-        values = (t_current, t_minimum, corrosion_rate_in_per_yr, power_law_exponent)
-        if not all(math.isfinite(v) for v in values):
-            raise ValueError(
-                "power_law inputs (walls, corrosion_rate_in_per_yr, "
-                "power_law_exponent) must be finite"
-            )
-        if power_law_exponent <= 0:
-            raise ValueError("power_law_exponent must be positive")
+        values["power_law_exponent"] = power_law_exponent
+    for name, value in values.items():
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"{name} must be a finite number")
+    if t_current < 0 or t_minimum < 0:
+        raise ValueError("t_current and t_minimum must be non-negative")
+    if model == "power_law" and power_law_exponent <= 0:
+        raise ValueError("power_law_exponent must be positive")
     if corrosion_rate_in_per_yr <= 0:
         raise ValueError("corrosion_rate_in_per_yr must be positive")
     if t_current < t_minimum:
@@ -166,23 +187,35 @@ def remaining_life(
 
     thickness_margin = t_current - t_minimum
 
-    if model == "linear":
+    life_error = "remaining_years is outside the positive finite float range"
+    if thickness_margin == 0:
+        remaining_years = 0.0
+    elif model == "linear" or power_law_exponent == 1.0:
         remaining_years = thickness_margin / corrosion_rate_in_per_yr
-    elif model == "power_law":
-        n = power_law_exponent
-        if n == 1.0:
-            remaining_years = thickness_margin / corrosion_rate_in_per_yr
-        else:
-            # (k / n) * t^n = margin  =>  t = (n * margin / k)^(1/n)
-            remaining_years = (n * thickness_margin / corrosion_rate_in_per_yr) ** (1.0 / n)
     else:
-        raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
+        n = power_law_exponent
+        # log(t) = (log(n) + log(margin) - log(k)) / n avoids
+        # overflow/underflow of the intermediate n * margin / k.
+        log_years = math.fsum((math.log(n), math.log(thickness_margin),
+                               -math.log(corrosion_rate_in_per_yr))) / n
+        try:
+            remaining_years = math.exp(log_years)
+        except OverflowError as error:
+            raise ValueError(life_error) from error
+    if not math.isfinite(remaining_years) or (thickness_margin > 0 and remaining_years == 0):
+        raise ValueError(life_error)
 
     ref = reference_date or date.today()
 
     def projected(years: float) -> str | None:
         try:
-            return (ref + timedelta(days=int(years * 365))).isoformat()
+            days = years * 365
+            whole_days = round(days)
+            # Correct a few ULPs of arithmetic error at whole-day boundaries;
+            # retain truncation for genuinely fractional days.
+            if abs(days - whole_days) <= 4 * math.ulp(days):
+                days = whole_days
+            return (ref + timedelta(days=int(days))).isoformat()
         except OverflowError:
             return None
 
