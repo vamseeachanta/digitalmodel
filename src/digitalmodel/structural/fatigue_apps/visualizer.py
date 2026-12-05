@@ -59,6 +59,11 @@ class FatigueVisualizer:
         Returns:
             Matplotlib figure object
         """
+        if sn_curve_params.get('threshold'):
+            for field in ('log_a2', 'm2'):
+                if sn_curve_params.get(field) is None:
+                    raise KeyError(f"A bilinear S-N curve requires {field}")
+
         fig, ax = plt.subplots(figsize=self.fig_size)
         
         # Generate S-N curve
