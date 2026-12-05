@@ -1,8 +1,10 @@
 """Wave fatigue life plot names in FatigueAnalysisComponents (issue 4349)."""
 
+import sys
+import types
+
 import pandas as pd
 
-import digitalmodel.infrastructure.utils.data as data_module
 import digitalmodel.infrastructure.utils.visualization.visualizations as viz_module
 from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis_components import (
     FatigueAnalysisComponents,
@@ -37,8 +39,13 @@ class FakeVisualization:
 
 
 def test_fatigue_life_plot_file_name_uses_reading_set_basename(monkeypatch, tmp_path):
-    monkeypatch.setattr(data_module, "ReadData", FakeReadData)
-    monkeypatch.setattr(data_module, "SaveData", FakeSaveData)
+    # A fake module, not the real one: the real data.py has non-raw '\d' strings
+    # that the error warning policy turns into a SyntaxError on Python 3.12.
+    data_name = "digitalmodel.infrastructure.utils.data"
+    fake_data = types.ModuleType(data_name)
+    fake_data.ReadData = FakeReadData
+    fake_data.SaveData = FakeSaveData
+    monkeypatch.setitem(sys.modules, data_name, fake_data)
     monkeypatch.setattr(viz_module, "Visualization", FakeVisualization)
     FakeVisualization.calls = []
     plot_settings = {
