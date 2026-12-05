@@ -174,6 +174,20 @@ class MooringDesigner:
         # Vertical height
         z = fairlead[2] - anchor[2]
 
+        if not line.segments:
+            raise ValueError(f"Line {line.line_id} requires at least one segment")
+        if not all(np.isfinite(part.length) and part.length > 0 for part in line.segments):
+            raise ValueError(
+                f"Line {line.line_id} segment lengths must be finite and positive"
+            )
+        # The grounded branch rests the line on the seabed at the anchor, so the
+        # anchor must lie on the modelled bed (z = -water_depth, surface at 0).
+        bed = -self.system.water_depth
+        if not isclose(anchor[2], bed, rel_tol=1e-9, abs_tol=1e-6):
+            raise ValueError(
+                f"Line {line.line_id} anchor elevation {anchor[2]:g} m is not on the "
+                f"modelled bed at {bed:g} m; a grounded catenary needs bed support"
+            )
         segment = replace(line.segments[0], length=line.total_length)
         if any(part.weight_water != segment.weight_water for part in line.segments):
             raise ValueError(f"Line {line.line_id} requires uniform submerged weight")
