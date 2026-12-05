@@ -6,6 +6,7 @@ Objective: To define pipe attributes (data) for offshore structural analysis
 import ast
 import logging
 import math
+import warnings
 from pathlib import Path
 
 if __package__:
@@ -122,7 +123,7 @@ class DNVOSF101Pipe(RigidPipe):
     # ACTION: Find reference for ovality per DNV standards. Default is 3%
     def updateOvality(self, Dmax=None, Dmin=None):
         if self.ovality is None:
-            if (Dmax == None) or (Dmin == None):
+            if Dmax is None or Dmin is None:
                 self.ovality = self.Parameters.defaults.ovality
             else:
                 self.ovality = (Dmax - Dmin) / self.nominalDiameter
@@ -194,8 +195,9 @@ class DNVOSF101Pipe(RigidPipe):
     def _characteristicStrengths(self):
         """Characteristic (fy, fu) in ksi, DNV-OS-F101 (Oct 2013) eq. 5.4, 5.5.
 
-        Every strength path (pb, alpha_c, Mp, Sp, ppr, collapse) uses this one
-        basis. Sec. 5 C304 requires temperature de-rating of fy and fu (for
+        This is the normal strength basis for pb, alpha_c, Mp, Sp, ppr and
+        collapse. The system pressure test uses its own alpha_U per Table 5-3
+        note 3. Sec. 5 C304 requires temperature de-rating of fy and fu (for
         C-Mn steel above 50 C), so the de-rating applies whatever
         ``pipeCondition`` says; "Cold" no longer suppresses it. The de-rating
         values come from temperatureDeratingValues (Figure 2, C-Mn).
@@ -213,34 +215,18 @@ class DNVOSF101Pipe(RigidPipe):
             fu = props.specifiedMinimumTensileStrength * alphaU
         return fy, fu
 
-    def _burstResistance(self, thickness):
+    def _burstResistance(self, thickness, strengths=None):
         """Burst resistance in ksi at the supplied wall, eq. 5.8 and 5.9."""
-        fy, fu = self._characteristicStrengths()
+        fy, fu = self._characteristicStrengths() if strengths is None else strengths
         fcb = min(fy, fu / 1.15)
         return 2 * thickness / (self.nominalDiameter - thickness) * fcb * 2 / math.sqrt(3)
 
     def pressureContainmentResistance(self, thickness=None):
-        # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) on characteristic strengths.
-        fy, fu = self._characteristicStrengths()
-        yield_ContainmentOrBurst = min(fy, fu / 1.15)
+        """Calculate, store and return the normal burst resistance in ksi."""
         if thickness is None:
-            self.pressureContainmentResistance = (
-                2
-                * self.nominalWallThickness
-                / (self.nominalDiameter - self.nominalWallThickness)
-                * yield_ContainmentOrBurst
-                * 2
-                / math.sqrt(3)
-            )
-        else:
-            self.pressureContainmentResistance = (
-                2
-                * thickness
-                / (self.nominalDiameter - thickness)
-                * yield_ContainmentOrBurst
-                * 2
-                / math.sqrt(3)
-            )
+            thickness = self.nominalWallThickness
+        self.burstResistance = self._burstResistance(thickness)
+        return self.burstResistance
 
     # ACTION : Need formulas for plt and ph
     def pressureContainment(
@@ -250,11 +236,11 @@ class DNVOSF101Pipe(RigidPipe):
             raise ValueError(f"Unknown safety class {safetyClass!r}. Expected low, medium or high.")
 
         thickness = self.thickness1[operatingCondition]
-        self.pressureContainmentResistance(thickness)
+        pb = self.pressureContainmentResistance(thickness)
         # DNV-OS-F101 (2013) Sec.5 D 201 Eq. (5.6); Tables 5-2, 5-3, 5-9.
         gamma_m = self.Parameters.materialResistanceFactors[limitState]
         gamma_sc = self.Parameters.pressureContainment.safetyClass[safetyClass]
-        wall_limit = self.pressureContainmentResistance / (gamma_m * gamma_sc)
+        wall_limit = pb / (gamma_m * gamma_sc)
         system_test_limit = (
             self.Parameters.loadPressure.plt
             / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
@@ -279,19 +265,40 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             self.incidentPressureburstCheckPass = False
 
-        # Separate legacy test-pressure check. Its standards basis is unverified.
-        test_pressure_wall_limit = (
-            self.pressureContainmentResistance
-            / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
-            / gamma_m
+        # DNV-OS-F101 (2013) Sec.5 B 204: low safety class during the test.
+        # Table 5-3 note 3 sets alpha_U = 1.00, so use the de-rated SMYS and SMTS directly.
+        # Test temperature basis OPEN: retain the current de-rating until the test
+        # temperature is established separately from the design temperature.
+        props = self.Parameters.materialProperties
+        test_strengths = (
+            props.specifiedMinimumYieldStrength - getattr(self, "fy_temp", 0.0),
+            props.specifiedMinimumTensileStrength - getattr(self, "fu_temp", 0.0),
         )
-        LHS = self.Parameters.loadPressure.plt - self.Parameters.loadPressure.external
-        RHS = min(test_pressure_wall_limit, self.Parameters.loadPressure.ph)
-        self.testPressureburstCheckMargin = (RHS - LHS) / RHS
-        if LHS <= RHS:
-            self.testPressureburstCheckPass = True
-        else:
-            self.testPressureburstCheckPass = False
+        # Table 5-6: the pre-operation t1 excludes corrosion. Eq. (5.6) term 1
+        # uses this wall resistance and the low-class pressure-containment factor.
+        pb_test = self._burstResistance(self.thickness1["installation"], test_strengths)
+        gamma_sc_low = self.Parameters.pressureContainment.safetyClass["low"]
+        test_limit = pb_test / (gamma_m * gamma_sc_low)
+        demand = self.Parameters.loadPressure.plt - self.Parameters.loadPressure.external
+        self.systemPressureTestLimit = test_limit
+        self.systemPressureTestCheckMargin = (test_limit - demand) / test_limit
+        self.systemPressureTestCheckPass = demand <= test_limit
+
+    @property
+    def testPressureburstCheckMargin(self):
+        warnings.warn(
+            "testPressureburstCheckMargin is deprecated; use systemPressureTestCheckMargin",
+            DeprecationWarning, stacklevel=2,
+        )
+        return self.systemPressureTestCheckMargin
+
+    @property
+    def testPressureburstCheckPass(self):
+        warnings.warn(
+            "testPressureburstCheckPass is deprecated; use systemPressureTestCheckPass",
+            DeprecationWarning, stacklevel=2,
+        )
+        return self.systemPressureTestCheckPass
 
     # DNV-OS-F101, Section 13 D700, Local Buckling - Collapse Check.
     def collapse(self, thickness, pipeFabricationMethod):

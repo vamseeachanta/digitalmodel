@@ -59,7 +59,6 @@ def set_loads(pipe, moment=None, tension=None, strain=None):
 
 
 def load_controlled(pipe):
-    pipe.pressureContainmentResistance(WALL)
     pipe.localBucklingCombinedLoadingLoadControlled(WALL, "Seamless", "operation")
     return pipe.localBucklingCombinedLoadingLoadControlledCheckMargin
 
@@ -112,7 +111,6 @@ def test_plastic_moment_matches_fully_yielded_annulus(diameter, wall):
     pipe.temperatureDeratingValues()
     pipe.updateStrengthValues()
     pipe.Parameters.loadPressure.internal = pipe.Parameters.loadPressure.external
-    pipe.pressureContainmentResistance(wall)
     pipe.localBucklingCombinedLoadingLoadControlled(wall, "Seamless", "operation")
 
     fy = FY
@@ -282,7 +280,6 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
 def test_internal_overpressure_strain_resistance_factor(safety_class, strain, margin, passes):
     pipe = make_pipe(internal=1, minimumInternal=1, external=0)
     set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
-    pipe.pressureContainmentResistance(WALL)
     pipe.localBucklingCombinedLoadingDisplacementControlled(
         WALL, "Seamless", "operation", safetyClass=safety_class
     )
@@ -303,31 +300,32 @@ def test_incidental_and_test_pressure_margins_are_kept_separately():
     system = pipe.Parameters.pressureTestSafetyFactors.system["high"]
     mill = pipe.Parameters.pressureTestSafetyFactors.mill["high"]
     resistance = (
-        pipe.pressureContainmentResistance
-        / system
-        / pipe.Parameters.materialResistanceFactors["ULS"]
+        pipe.burstResistance
+        / (pipe.Parameters.pressureContainment.safetyClass["high"]
+           * pipe.Parameters.materialResistanceFactors["ULS"])
     )
     incidental_capacity = min(
         resistance,
         p.plt / system - p.external,
         p.ph * pipe.Parameters.materialStrengthFactors.Normally / mill,
     )
-    test_capacity = min(resistance, p.ph)
+    # Low-class test limit at alpha_U = 1, t1 = 0.5 in and D = 12 in.
+    test_capacity = 5.425694787932884
     incidental_demand = p.pli - p.external
     test_demand = p.plt - p.external
 
     assert pipe.incidentPressureburstcheckMargin == pytest.approx(
         (incidental_capacity - incidental_demand) / incidental_capacity
     )
-    assert pipe.testPressureburstCheckMargin == pytest.approx(
+    assert pipe.systemPressureTestCheckMargin == pytest.approx(
         (test_capacity - test_demand) / test_capacity
     )
     # Each margin agrees in sign with its own pass flag.
     assert (pipe.incidentPressureburstcheckMargin >= 0) is pipe.incidentPressureburstCheckPass
-    assert (pipe.testPressureburstCheckMargin >= 0) is pipe.testPressureburstCheckPass
+    assert (pipe.systemPressureTestCheckMargin >= 0) is pipe.systemPressureTestCheckPass
     # The supplied configuration fails incidental and passes test pressure.
     assert pipe.incidentPressureburstCheckPass is False
-    assert pipe.testPressureburstCheckPass is True
+    assert pipe.systemPressureTestCheckPass is True
 
 
 # Item 57 -----------------------------------------------------------------------
@@ -427,8 +425,7 @@ def test_pressure_containment_uses_characteristic_strengths():
     # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) = min(62.4, 64.278) = 62.4 ksi;
     # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi (6.526568 on SMYS).
     pipe = make_pipe()
-    pipe.pressureContainmentResistance(WALL)
-    assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(6.265506, rel=1e-6)
 
 
 def test_cold_propagation_buckling_uses_characteristic_yield():
@@ -535,8 +532,7 @@ def hot_cold_pipe(temperature, **load_pressure):
 def test_cold_pipe_pressure_containment_follows_temperature(temperature, pb):
     # Eq. 5.8, 5.9: 2 x 0.5 / 11.5 x fy x 2 / sqrt(3), fy = 55.438189 or 62.4 ksi.
     pipe = hot_cold_pipe(temperature)
-    pipe.pressureContainmentResistance(WALL)
-    assert pipe.pressureContainmentResistance == pytest.approx(pb, rel=1e-6)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(pb, rel=1e-6)
 
 
 @pytest.mark.parametrize("temperature, interaction", [(150, 1.270706), (20, 1.020382)])
@@ -584,8 +580,7 @@ def test_characteristic_strength_fallback_without_update():
     # No updateStrengthValues: fy = SMYS x alpha_U = 62.4 ksi, fu = 73.92 ksi,
     # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi.
     pipe = rp.DNVOSF101Pipe(12, 0.5)
-    pipe.pressureContainmentResistance(0.5)
-    assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+    assert pipe.pressureContainmentResistance(0.5) == pytest.approx(6.265506, rel=1e-6)
 
 
 # Temperature de-rating, DNV-OS-F101 (Oct 2013) Sec. 5 C304 and Figure 2 -----------
@@ -610,8 +605,7 @@ def test_c_mn_derating_from_figure_2(temperature, derating_ksi, pb):
     pipe.updateStrengthValues()
     assert pipe.fy_temp == pytest.approx(derating_ksi, rel=1e-6, abs=1e-12)
     assert pipe.fu_temp == pipe.fy_temp
-    pipe.pressureContainmentResistance(WALL)
-    assert pipe.pressureContainmentResistance == pytest.approx(pb, rel=1e-6)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(pb, rel=1e-6)
 
 
 def test_derating_above_figure_2_range_raises():
@@ -678,7 +672,7 @@ def test_burst_resistance_tracks_current_strengths_without_replacing_containment
     pipe.updateStrengthValues()
     # Eq. 5.8 with t1 = 0.525 and current fy = 55.438188589 ksi.
     assert pipe._burstResistance(pipe.thickness1["installation"]) == pytest.approx(1.620620410391)
-    assert pipe.pressureContainmentResistance == pytest.approx(1.824134521389)
+    assert pipe.burstResistance == pytest.approx(1.824134521389)
 
 
 @pytest.mark.parametrize("history", ["fresh", "re-derated", "different thickness"])
