@@ -235,3 +235,54 @@ def test_nonfinite_stiffness_input_rejected(field, value):
     setattr(line if field in ("weight_water", "ea") else res, field, value)
     with pytest.raises(ValueError, match="finite"):
         analyzer.calculate_stiffness(line, res)
+
+
+# --- Review findings at f0a9477b: lift-off must reach the designer; an
+# unspecified library length (0) still returns suspended geometry. ---
+import logging  # noqa: E402
+
+from digitalmodel.subsea.mooring_analysis.designer import MooringDesigner  # noqa: E402
+from digitalmodel.subsea.mooring_analysis.models import (  # noqa: E402
+    CHAIN_R3_84MM, AnchorProperties, ConditionType, DesignLoadCase,
+    EnvironmentalConditions, MooringLine, MooringSystem, MooringType,
+    VesselParticulars,
+)
+
+
+def _lifted_off_design():
+    # 500 m chain, 100 m rise, 489 m reach: the grounded range ends at lift-off
+    # (s = L), so the designer's tension estimates need more than 500 m of
+    # suspended line and the grounded model does not apply.
+    chain = replace(CHAIN_R3_84MM, length=500.0, mbl=2000.0)
+    line = MooringLine(
+        line_id="ML1", segments=[chain], fairlead_location=(0.0, 0.0, 0.0),
+        anchor=AnchorProperties("drag", 4000.0, (489.0, 0.0, -100.0)), pretension=500.0,
+    )
+    vessel = VesselParticulars("fpso", 300.0, 50.0, 15.0, 100000.0, 4000.0)
+    return MooringDesigner(MooringSystem(MooringType.SPREAD, 100.0, [line], vessel)), line
+
+
+def test_liftoff_failure_propagates_through_designer():
+    designer, line = _lifted_off_design()
+    logging.disable(logging.CRITICAL)
+    try:
+        with pytest.raises(ValueError, match="lifts off"):
+            designer.analyze_line_tension(line, (0.0, 0.0, 0.0), 1.5)
+        case = DesignLoadCase("calm", ConditionType.INTACT,
+                              EnvironmentalConditions(0, 10, 0, 0, 0, 0, 0))
+        with pytest.raises(ValueError, match="lifts off"):
+            designer.analyze_intact_condition(case)
+    finally:
+        logging.disable(logging.NOTSET)
+
+
+def test_unspecified_library_length_returns_suspended_geometry():
+    # CHAIN_R3_84MM has length 0 ("to be specified"). w = 145 * 9.81 / 1000
+    # = 1.42245 kN/m; at H = 100 kN, a = 70.301 m and s = sqrt(z*(z + 2a))
+    # = 155.11 m for z = 100 m.
+    assert CHAIN_R3_84MM.length == 0
+    w = 145.0 * G / 1000.0
+    a = 100.0 / w
+    result = CatenaryAnalyzer(water_depth=100.0).solve_catenary(CHAIN_R3_84MM, 100.0)
+    assert result.arc_length == pytest.approx(sqrt(100.0 * (100.0 + 2 * a)), rel=1e-9)
+    assert result.arc_length == pytest.approx(155.11, abs=0.01)

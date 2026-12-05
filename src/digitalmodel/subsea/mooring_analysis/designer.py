@@ -18,7 +18,7 @@ from .models import (
     EnvironmentalLoads,
     ConditionType
 )
-from .catenary import CatenaryAnalyzer
+from .catenary import CatenaryAnalyzer, LiftOffError
 
 logger = logging.getLogger(__name__)
 
@@ -200,6 +200,10 @@ class MooringDesigner:
 
             return float(max_tension)
 
+        except LiftOffError:
+            # The line lifts off its anchor: no grounded tension exists, and a
+            # geometric estimate here would report a passing design.
+            raise
         except Exception as e:
             logger.warning(f"Catenary solution failed for {line.line_id}: {e}")
             # Fallback: simple geometric estimate

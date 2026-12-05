@@ -17,6 +17,10 @@ from .models import (
 logger = logging.getLogger(__name__)
 
 
+class LiftOffError(ValueError):
+    """The suspended arc exceeds the line: the grounded catenary does not apply."""
+
+
 def _check_line(line: MooringLineProperties) -> None:
     """Reject nonfinite or negative line inputs (zero length means unspecified)."""
     if not np.isfinite(line.length) or line.length < 0:
@@ -108,8 +112,9 @@ class CatenaryAnalyzer:
 
         # The grounded model needs the suspended arc to fit on the line; a
         # longer arc means the line lifts off the anchor (#4278 item 5).
-        if s > line.length * (1 + 1e-12):
-            raise ValueError(
+        # Length 0 marks a library record with the length unspecified.
+        if line.length > 0 and s > line.length * (1 + 1e-12):
+            raise LiftOffError(
                 f"Suspended arc length {s:.3f} m exceeds the available line length "
                 f"{line.length:.3f} m; the line lifts off and the grounded catenary "
                 "model does not apply"
