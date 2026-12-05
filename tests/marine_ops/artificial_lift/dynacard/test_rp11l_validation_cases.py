@@ -28,39 +28,28 @@ CASES = [
 CHART_OUTPUTS = ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp", "CBE_lb")
 
 # Record only observed misses. A result entering its band must produce XPASS.
-SPRING = (
-    "single top diameter determines spring rate instead of the tapered Er; "
-    "a second, smaller cause remains: a Wr-weighted taper Er at E = 3.1e7 psi "
-    "still misses the RP 11L Table 4.1 Er by about -0.75 % (modulus or area "
+TAKACS_SPRING = (
+    "published taper with the module steel modulus (E = 3.1e7 psi) gives a "
+    "lower Er than Example 3-5; the same residual of about -0.75 % appears "
+    "between a Wr-weighted Er and the Table 4.1 Er for API 76 (modulus or area "
     "basis, not established)"
 )
-STROKE = "static rod stretch at top diameter, without chart stroke or tubing stretch"
+STROKE = "static plunger stroke omits chart overtravel and tubing stretch"
 GIPSON_STROKE = (
-    f"{STROKE}; two errors partly cancel here: the stroke-method gap alone "
-    "(S - Fo/kr with the published 1/kr = 80.86 in against 108.5 in) is about "
-    "-25 %, offset by the stiffer top-diameter spring rate"
+    f"{STROKE}; with the tabulated Er the stroke-method gap is no longer offset "
+    "by a stiff spring rate (S - Fo/kr = 80.86 in against 108.5 in, about -25 %)"
 )
-COMMON_MISSES = {
-    "Er_in_per_lb_ft": SPRING,
-    "inv_kr_in_per_lb": SPRING,
-    "Skr_lb": SPRING,
-    "Fo_over_Skr": SPRING,
-    "Wrf_over_Skr": SPRING,
-    "Sp_in": STROKE,
-    "PD_bpd": f"displacement follows stroke: {STROKE}",
-}
+# API and Takacs Sp and PD fall inside their Tier B bands with static rod
+# stretch alone. The RP 11L method (chart Sp/S and tubing stretch) is still
+# absent; their pass reflects partial cancellation, as the Gipson miss shows.
 KNOWN_MISSES = {
-    API: COMMON_MISSES,
+    API: {},
     TAKACS: {
-        **COMMON_MISSES,
-        "kr_lb_per_in": SPRING,
-        "PD_bpd": f"{STROKE}; Takacs also uses the 0.116 displacement coefficient",
+        quantity: TAKACS_SPRING for quantity in (
+            "Er_in_per_lb_ft", "inv_kr_in_per_lb", "kr_lb_per_in", "Skr_lb",
+        )
     },
-    GIPSON: {
-        **COMMON_MISSES,
-        "Sp_in": GIPSON_STROKE,
-        "PD_bpd": f"displacement follows stroke: {GIPSON_STROKE}",
-    },
+    GIPSON: {"Sp_in": GIPSON_STROKE, "PD_bpd": f"displacement follows stroke: {GIPSON_STROKE}"},
 }
 
 # References computed from other printed values rather than printed themselves.
@@ -69,23 +58,27 @@ DERIVED = {
     GIPSON: {"Wrf_over_Skr"},               # 14,055 / 20,928
 }
 
-
 def run_case(case):
     inputs = case["inputs"]
     factors = inputs["table_factors"]
-    diameters = {rod["diameter_in"] for rod in inputs["rod_taper"]}
+    taper = inputs["rod_taper"]
+    length = inputs["pump_depth_ft"]
+    if case["case_id"] == TAKACS:
+        stiffness = {"rod_sections": [(r["diameter_in"], r["fraction"] * length) for r in taper]}
+    else:
+        stiffness = {"rod_elastic_constant_in_per_lb_ft": factors["Er_in_per_lb_ft"]}
     return analyse(
-        rod_length_ft=inputs["pump_depth_ft"],
-        rod_diameter_in=max(diameters),
+        rod_length_ft=length,
+        rod_diameter_in=taper[0]["diameter_in"],
         surface_stroke_in=inputs["stroke_in"],
         strokes_per_minute=inputs["spm"],
         plunger_diameter_in=inputs["plunger_diameter_in"],
         fluid_level_ft=inputs["fluid_level_ft"],
         specific_gravity=inputs["fluid_sg"],
         taper_factor=factors["Fc"],
-        is_tapered=len(diameters) > 1,
         unit_geometry=inputs["unit_geometry"],
         rod_weight_lb_per_ft=factors["Wr_lb_per_ft"],
+        **stiffness,
     )
 
 

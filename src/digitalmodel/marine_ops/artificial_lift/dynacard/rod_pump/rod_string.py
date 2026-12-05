@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Optional
+from typing import NamedTuple, Optional, Sequence
 
 from .constants import (
     API_ROD_SIZES,
@@ -168,9 +168,17 @@ def volumetric_efficiency(
     return (measured_rate_bpd * formation_volume_factor) / effective_displacement
 
 
+class RodSectionAnalysis(NamedTuple):
+    """One section and its extension under the plunger fluid load."""
+
+    diameter_in: float
+    length_ft: float
+    stretch_in: float
+
+
 @dataclass
 class RodStringAnalysis:
-    """Elastic and load properties of a single-diameter rod string."""
+    """Whole-string elastic and load properties, with sections in input order."""
 
     diameter_in: float
     length_ft: float
@@ -182,6 +190,18 @@ class RodStringAnalysis:
     fluid_load_lb: float             # Fo
     fo_over_skr: float
     wrf_over_skr: float
+    rod_sections: Optional[tuple[RodSectionAnalysis, ...]] = None
+
+
+def _api_weight_lb_per_ft(diameter_in: float) -> float:
+    for props in API_ROD_SIZES.values():
+        if math.isclose(props.diameter_in, diameter_in, rel_tol=1e-6):
+            return props.weight_lb_per_ft
+    raise ValueError(
+        f"rod diameter {diameter_in} in is not a standard API size "
+        f"({sorted(p.diameter_in for p in API_ROD_SIZES.values())}); "
+        "supply weight_lb_per_ft explicitly"
+    )
 
 
 def analyse_rod_string(
@@ -195,38 +215,30 @@ def analyse_rod_string(
     casing_pressure_psi: float = 0.0,
     weight_lb_per_ft: Optional[float] = None,
     modulus_psi: float = YOUNGS_MODULUS_PSI,
+    *,
+    rod_sections: Optional[Sequence[tuple[float, float]]] = None,
+    rod_elastic_constant_in_per_lb_ft: Optional[float] = None,
 ) -> RodStringAnalysis:
     """Compute the elastic properties and RP 11L load groups for a string.
 
     Args:
         weight_lb_per_ft: Rod weight including couplings. Looked up from the
-            API table when omitted; required for non-standard sizes.
+            API table for each diameter when omitted. An explicit value is
+            the average per foot for the whole string.
+        rod_sections: Top-to-bottom (diameter in inches, length in feet)
+            pairs. Their lengths must total length_ft within 0.1 ft.
+        rod_elastic_constant_in_per_lb_ft: Whole-string Er tabulated for the
+            API rod number in RP 11L Table 4.1. Supply this value when section
+            lengths are unavailable. It is used directly without computing Er.
 
     Raises:
-        ValueError: If the weight is neither supplied nor a standard API size.
+        ValueError: For conflicting stiffness inputs, invalid sections or Er,
+            or a missing weight for a non-standard diameter.
     """
-    if weight_lb_per_ft is None:
-        match = next(
-            (
-                props.weight_lb_per_ft
-                for props in API_ROD_SIZES.values()
-                if math.isclose(props.diameter_in, diameter_in, rel_tol=1e-6)
-            ),
-            None,
-        )
-        if match is None:
-            raise ValueError(
-                f"rod diameter {diameter_in} in is not a standard API size "
-                f"({sorted(p.diameter_in for p in API_ROD_SIZES.values())}); "
-                "supply weight_lb_per_ft explicitly"
-            )
-        weight_lb_per_ft = match
-
-    elastic = rod_elastic_constant(diameter_in, modulus_psi)
-    k_r = spring_rate(diameter_in, length_ft, modulus_psi)
-    s_kr = surface_stroke_in * k_r
-    weight_air = weight_lb_per_ft * length_ft
-    w_rf = buoyant_rod_weight(weight_air, specific_gravity)
+    if rod_sections is not None and rod_elastic_constant_in_per_lb_ft is not None:
+        raise ValueError("rod_sections and rod_elastic_constant_in_per_lb_ft are mutually exclusive")
+    if length_ft <= 0:
+        raise ValueError(f"rod length must be positive; got {length_ft}")
     f_o = fluid_load(
         plunger_diameter_in,
         fluid_level_ft,
@@ -234,6 +246,50 @@ def analyse_rod_string(
         tubing_pressure_psi,
         casing_pressure_psi,
     )
+    sections = None
+    if rod_sections is not None:
+        if len(rod_sections) == 0:
+            raise ValueError("rod_sections must contain at least one section")
+        for diameter, length in rod_sections:
+            if not (0 < diameter < math.inf and 0 < length < math.inf):
+                raise ValueError("section diameter and length must be finite and positive")
+        section_length = math.fsum(length for _, length in rod_sections)
+        if not length_ft - 0.1 <= section_length <= length_ft + 0.1:
+            raise ValueError("section lengths must sum to the total rod length within 0.1 ft")
+        compliances = [
+            rod_elastic_constant(diameter, modulus_psi) * length
+            for diameter, length in rod_sections
+        ]
+        compliance = math.fsum(compliances)
+        elastic = compliance / length_ft
+        if len(rod_sections) == 1 and section_length == length_ft:
+            # Preserve the single-diameter Er exactly across the multiply/divide.
+            elastic = rod_elastic_constant(rod_sections[0][0], modulus_psi)
+        sections = tuple(
+            RodSectionAnalysis(diameter, length, f_o * section_compliance)
+            for (diameter, length), section_compliance in zip(rod_sections, compliances)
+        )
+        if weight_lb_per_ft is None:
+            weight_air = math.fsum(
+                _api_weight_lb_per_ft(diameter) * length for diameter, length in rod_sections
+            )
+        else:
+            weight_air = weight_lb_per_ft * length_ft
+    else:
+        if weight_lb_per_ft is None:
+            weight_lb_per_ft = _api_weight_lb_per_ft(diameter_in)
+        weight_air = weight_lb_per_ft * length_ft
+        if rod_elastic_constant_in_per_lb_ft is None:
+            elastic = rod_elastic_constant(diameter_in, modulus_psi)
+        else:
+            elastic = rod_elastic_constant_in_per_lb_ft
+            if not math.isfinite(elastic) or elastic <= 0:
+                raise ValueError("rod_elastic_constant_in_per_lb_ft must be finite and positive")
+        compliance = elastic * length_ft
+
+    k_r = 1.0 / compliance
+    s_kr = surface_stroke_in * k_r
+    w_rf = buoyant_rod_weight(weight_air, specific_gravity)
     return RodStringAnalysis(
         diameter_in=diameter_in,
         length_ft=length_ft,
@@ -245,4 +301,5 @@ def analyse_rod_string(
         fluid_load_lb=f_o,
         fo_over_skr=f_o / s_kr,
         wrf_over_skr=w_rf / s_kr,
+        rod_sections=sections,
     )
