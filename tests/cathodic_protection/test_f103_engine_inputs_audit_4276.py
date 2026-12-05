@@ -232,7 +232,8 @@ def test_boolean_utilization_factor_rejected(value):
 
 
 # #4349 leftover of #4404: pin the 2010 buried fluid-default limit at 30 C.
-# A3 buried, 2010, Al 1500 Ah/kg at <= 30 C: 510.689 kg, 13 x 40 kg anodes.
+# Buried-case hand calculation: review of d7532613 on #4404, comment 7433687656
+# (density, coating, capacity and utilisation rows); Appendix A3 is non-buried.
 @pytest.mark.parametrize("fluid_C,expected", [
     (30, (510.689, 13)),
     (30.0000001, None),
