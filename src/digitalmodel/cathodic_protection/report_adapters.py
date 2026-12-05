@@ -403,6 +403,41 @@ def _counts_figure(
     )
 
 
+def _input_source_records(results: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Published input sources recorded by the engine (densities, areas, allowances)."""
+    sources = results.get("input_sources")
+    return [
+        record
+        for record in (sources if isinstance(sources, list) else [])
+        if isinstance(record, Mapping) and {"title", "locator", "url", "read_on"} <= set(record)
+    ]
+
+
+def _published_density_zones(results: Mapping[str, Any]) -> set[Any]:
+    """Zones whose design current density is a published input, not a table value."""
+    return {
+        record.get("zone")
+        for record in _input_source_records(results)
+        if "zone" in record and record.get("quantity") != "area"
+    }
+
+
+def _input_source_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
+    """One References row per published input source (#4349)."""
+    usage: list[tuple[str, list[Any]]] = []
+    for record in _input_source_records(results):
+        source = f"{record['title']}, {record['locator']} ({record['url']}, read {record['read_on']})"
+        if "current_A_each" in record:
+            family = f" ({record['anode_family']})" if "anode_family" in record else ""
+            item = f"Connected allowances{family}: {record['count']} x {record['current_A_each']} A"
+        elif record.get("quantity") == "area":
+            item = f"{record.get('zone', '-')}: published area"
+        else:
+            item = f"{record.get('zone', '-')}: published design current density"
+        usage.append((item, [source]))
+    return usage
+
+
 def _references_section(
     results: Mapping[str, Any], usage: Sequence[tuple[str, Sequence[Any]]]
 ) -> Section:
@@ -752,13 +787,15 @@ def _b401_sections(
     )
 
     usage: list[tuple[str, Sequence[Any]]] = []
+    published = _published_density_zones(results)
     for z in zones:
-        usage.append(
-            (
-                f"{z}: design current density",
-                _mapping(densities.get(z)).get("citations") or [],
+        if z not in published:  # a published density replaces the tabulated one
+            usage.append(
+                (
+                    f"{z}: design current density",
+                    _mapping(densities.get(z)).get("citations") or [],
+                )
             )
-        )
         usage.append(
             (
                 f"{z}: coating breakdown",
@@ -767,6 +804,7 @@ def _b401_sections(
         )
     usage.append(("Anode capacity and utilisation", req.get("citations") or []))
     usage.append(("Driving voltage", ver.get("citations") or []))
+    usage.extend(_input_source_usage(results))
     return [
         design_basis,
         current_demand,
