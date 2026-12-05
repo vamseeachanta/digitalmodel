@@ -283,8 +283,9 @@ class VesselClient:
 
         Displacement basis (#4349, team call, reversible): DWT / 0.85 is the
         displacement at the design (DWT) draft only. The design draft is the
-        deepest of ``vessel['drafts']`` when listed, else ``vessel['draft']``,
-        else the operating draft. Cb is taken at the design draft and the
+        deepest of ``vessel['drafts']`` when listed, else the larger of the
+        stored ``vessel['draft']`` (when above 0; parsers store a missing
+        draft as 0.0) and the operating draft. Cb is taken at the design draft and the
         submerged volume at the operating draft T is Cb L B T, so displacement
         falls with draft. Cwp = min(Cb + 0.06, 1). ValueError is raised when
         Cb is still above 1.
@@ -315,12 +316,18 @@ class VesselClient:
         if dwt > 0:
             # Displacement ≈ DWT / 0.85 at the design (DWT) draft only (#4349).
             drafts = vessel.get('drafts')
-            design_draft = max(drafts) if drafts else vessel.get('draft', draft)
+            if drafts:
+                design_draft = max(drafts)
+            else:
+                # A stored draft of 0 or less is missing (parsers store 0.0).
+                stored = vessel.get('draft') or 0.0
+                design_draft = max(stored, draft) if stored > 0 else draft
             box = loa * beam * design_draft
             cb = (dwt / 0.85 / 1.025) / box if box > 0 else 0.8
             submerged_volume = cb * loa * beam * draft  # m³, scales with draft
             displacement = submerged_volume * 1.025  # tonnes (seawater density)
         else:
+            design_draft = draft
             displacement = loa * beam * draft * 0.85 * 1.025
             submerged_volume = displacement / 1.025  # m³ (seawater density)
             cb = submerged_volume / (loa * beam * draft) if loa * beam * draft > 0 else 0.8
@@ -329,7 +336,7 @@ class VesselClient:
         cwp = min(cb + 0.06, 1.0)
         if cb > 1:
             raise ValueError(
-                f"{vessel.get('name', 'vessel')}: draft {float(draft):.1f} m gives "
+                f"{vessel.get('name', 'vessel')}: design draft {float(design_draft):.1f} m gives "
                 f"Cb {cb:.4f} and Cwp {cwp:.4f}; Cb above 1 is not a hull "
                 "(DWT too large for L x B x design draft)"
             )

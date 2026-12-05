@@ -106,3 +106,31 @@ def test_block_coefficient_above_one_raises(client):
     vessel = {"name": "Overfull", "length": 100.0, "beam": 20.0, "depth": 15.0, "draft": 10.0, "dwt": dwt}
     with pytest.raises(ValueError, match=r"Overfull.*draft 10\.0.*Cb 1\.0500"):
         client.calculate_hydrostatics(vessel, draft=10.0)
+
+
+# ENG-01 #4470 P2/P3 (desk rule): drafts list -> max(drafts); otherwise the larger
+# of the stored vessel draft (when > 0) and the operating draft. Parsers store a
+# missing draft as 0.0, which must not drop DWT.
+VLCC_STORED = {"name": "Test VLCC", "length": 330.0, "beam": 58.0, "depth": 30.0, "dwt": 300000}
+
+
+def test_stored_draft_zero_is_missing(client):
+    hydro = client.calculate_hydrostatics(dict(VLCC_STORED, draft=0.0), draft=20.0)
+    # Same as the base hand check at T 20: 300000 / 0.85 t and GM 2.999418 m.
+    assert hydro["displacement"] == pytest.approx(352941.17647058825, rel=1e-9)
+    assert hydro["block_coefficient"] == pytest.approx(0.8995111157086125, rel=1e-9)
+    assert hydro["gm_metacentric_height"] == pytest.approx(2.9994175474760176, rel=1e-9)
+
+
+def test_operating_draft_deeper_than_stored_draft_is_the_design_draft(client):
+    hydro = client.calculate_hydrostatics(dict(VLCC_STORED, draft=10.0), draft=20.0)
+    assert hydro["block_coefficient"] == pytest.approx(0.8995111157086125, rel=1e-9)
+    assert hydro["displacement"] == pytest.approx(352941.17647058825, rel=1e-9)
+
+
+def test_cb_error_names_the_design_draft(client):
+    # Stored draft 10 m is the design draft for an 8 m operating draft; Cb 1.05 there.
+    dwt = 1.05 * 100.0 * 20.0 * 10.0 * 1.025 * 0.85
+    vessel = {"name": "Overfull", "length": 100.0, "beam": 20.0, "depth": 15.0, "draft": 10.0, "dwt": dwt}
+    with pytest.raises(ValueError, match=r"Overfull: design draft 10\.0 m gives Cb 1\.0500"):
+        client.calculate_hydrostatics(vessel, draft=8.0)
