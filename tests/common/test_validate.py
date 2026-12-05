@@ -163,7 +163,10 @@ def test_numpy_magnitudes_convert_in_float64(value, unit, expected):
 
 # Pint's unit parser drops a comment and some trailing tokens, so "m# / s"
 # parses as metre alone. The whole declared unit must parse (#4394 P2).
-@pytest.mark.parametrize("unit", ["m# / s", "m # / s", "m / s # x", "m\\ s", "m 's'", "m×s", "m ÷ s"])
+# Pint deletes commas before parsing, so a comma joins its neighbours into
+# another unit: "m,s" is millisecond, "N,m" number_meter, "m**2,3" m**23 (#4461).
+@pytest.mark.parametrize("unit", ["m# / s", "m # / s", "m / s # x", "m\\ s", "m 's'", "m×s", "m ÷ s",
+                                  "m / s,", "m,s", "N,m", "m**2,3", "k,m", "m,in"])
 def test_unit_must_parse_whole(unit):
     with pytest.raises(ValueError, match="boundary"):
         quantity("boundary", 1, unit)
@@ -183,7 +186,6 @@ def test_whole_unit_expressions_still_convert(value, unit, expected):
 @pytest.mark.parametrize(("value", "unit", "expected"), [
     (Q_(300, "K"), "°C", 26.85), (Q_(2, "kN*m"), "N·m", 2000.0),
     (Q_(1, "1/cm"), "m⁻¹", 100.0), (Q_(1, "cm**2"), "m²", 1e-4),
-    (Q_(1, "m/s"), "m / s,", 1.0),  # Pint deletes commas before parsing
 ])
 def test_pint_preprocessed_forms_are_accepted_on_every_version(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
