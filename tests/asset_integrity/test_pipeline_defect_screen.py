@@ -3,6 +3,11 @@
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
+from tests.example_snapshot import (
+    case_output_path,
+    example_snapshot,
+    preserved_root_handlers,
+)
 
 
 @pytest.fixture
@@ -98,7 +103,8 @@ def test_circumferential_extent_flag_and_legacy_2d_bool(reference):
     )
     assert not through_wall.applicability.ok
     result = rstreng_2d_river_bottom(30, 0.375, [0, 8], [[0.34], [0.34]], 52000)
-    assert result.within_applicability == result.applicability.ok == False
+    assert result.within_applicability == result.applicability.ok
+    assert result.applicability.ok is False
 
 
 def test_html_escapes_component_identifier(reference):
@@ -285,17 +291,26 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
 
 
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
-def test_committed_examples_offline(filename):
+def test_committed_examples_offline(filename, tmp_path):
+    import shutil
     from pathlib import Path
+
     from digitalmodel.engine import engine
 
     root = Path(__file__).resolve().parents[2]
-    cfg = engine(
-        inputfile=str(
-            root / "examples/workflows/pipeline-corroded-defect-screen" / filename
-        )
+    example = root / "examples/workflows/pipeline-corroded-defect-screen"
+    workdir = shutil.copytree(
+        example, tmp_path / example.name, ignore=shutil.ignore_patterns("results", "logs")
     )
+    before = example_snapshot(example)
+    with preserved_root_handlers():
+        cfg = engine(inputfile=str(workdir / filename))
+    assert example_snapshot(example) == before
     result = cfg["pipeline_defect_screen"]
-    report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
+    for key in ("analysis_root_folder", "result_folder", "log_folder"):
+        case_output_path(cfg["Analysis"][key], workdir, workdir)
+    report = case_output_path(
+        result["report_file"], Path(cfg["Analysis"]["result_folder"]), workdir,
+    )
     assert report.exists()
     assert result["inputs"]["data_origin"].startswith("synthetic")
