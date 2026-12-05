@@ -379,7 +379,11 @@ class DNVOSF101Pipe(RigidPipe):
                 self.propagationBucklingCheckPass = False
         else:
             self.propagationBucklingCheckMargin = None
-            self.propagationBucklingCheckPass = "Pipe out of code limits. Detailed FEA may be required to ascertain pipe bending capacity"
+            # Not evaluated: None, since a message string is truthy and reads as a pass.
+            self.propagationBucklingCheckPass = None
+            logging.critical(
+                "Pipe out of code limits. Detailed FEA may be required to ascertain pipe bending capacity"
+            )
 
     # Action : Add buckle arrestor capacity design equations
 

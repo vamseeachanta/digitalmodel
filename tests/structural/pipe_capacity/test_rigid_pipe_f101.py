@@ -474,11 +474,14 @@ def test_uo_propagation_buckling_uses_table_5_5_factor():
 
 @pytest.mark.parametrize("d_over_t", [14, 15, 45, 46])
 def test_propagation_buckling_outside_eq_5_16_range(d_over_t):
-    # Eq. 5.16 applies for 15 < D/t2 < 45; outside it no capacity is reported.
-    pipe = make_pipe(external=0.5, minimumInternal=0)
+    # Eq. 5.16 applies for 15 < D/t2 < 45; outside it no capacity is reported,
+    # and the unevaluated pass flag is None (a message string is truthy). At
+    # D/t = 15 and 2 ksi external pressure the pre-range-fix check gave False.
+    pipe = make_pipe(external=2.0, minimumInternal=0)
     pipe.propagationBuckling(OD / d_over_t, "Seamless")
     assert pipe.propagationPressure is None
     assert pipe.propagationBucklingCheckMargin is None
+    assert pipe.propagationBucklingCheckPass is None
 
 
 def test_alpha_c_uses_characteristic_tensile_strength():
