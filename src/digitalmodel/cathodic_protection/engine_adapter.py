@@ -29,7 +29,9 @@ It dispatches on ``cfg["inputs"]["calculation_type"]``:
     :func:`~digitalmodel.cathodic_protection.dnv_rp_f103.design_bracelet_cp`
     mapped from the pipeline YAML schema, for the edition given in
     ``inputs.design_data.edition`` or, when absent, the DNV-RP-F103 default
-    edition (``"2019"`` since 2026-09-27).
+    edition (``"2019"`` since 2026-09-27). An optional ``inputs.anode.max_spacing_m``
+    sets a project limit on bracelet pitch (pipeline length / installed count).
+    The installed pitch is also checked against twice the protected length.
 ``DNV_RP_F103_2010``
     Deprecated alias of ``DNV_RP_F103`` pinned to edition ``"2010"`` (owner
     decision 2026-09-27), so YAMLs written before the default moved to 2019
@@ -1084,18 +1086,42 @@ def _run_f103(
     res = design_bracelet_cp(inp, edition=edition)
     # The project margin applies to the mean charge used for mass sizing.
     design_current = res.mean_current_demand_A * margin
+    attenuation_limit = 2.0 * res.protected_length_m
+    spacing_limit = attenuation_limit
+    limit_description = f"2 x protected length ({attenuation_limit:.1f} m)"
+    project_pitch = None
+    n_pitch = 0
+    if "max_spacing_m" in anode:
+        path = "inputs.anode.max_spacing_m"
+        project_pitch = _f103_number(anode["max_spacing_m"], path)
+        if project_pitch <= 0:
+            raise ValueError(f"{path} must be positive, got {project_pitch}")
+        count_ratio = inp.length_m / project_pitch
+        if not math.isfinite(count_ratio):
+            raise ValueError(f"{path} is too small for the pipeline length")
+        n_pitch = max(1, math.ceil(count_ratio))
+        # Floating division can round a ratio just above an integer down to it.
+        if inp.length_m / n_pitch > project_pitch:
+            n_pitch += 1
+        spacing_limit = min(attenuation_limit, project_pitch)
+        limit_description += f" and project maximum {project_pitch:g} m"
+
     u_in = anode.get("utilization_factor")
     u_source = citation_label(bracelet_utilisation_factor(edition).citation)
     u = res.utilisation_factor
+    citations = res.citations
     if u_in is not None:
         u = float(u_in)
         if not 0.0 < u <= 1.0:
             raise ValueError(
                 f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
             )
-        res = res.model_copy(update={"citations": [c for c in res.citations if c != u_source]})
+        citations = [
+            "inputs.anode.utilization_factor" if label == u_source else label
+            for label in citations
+        ]
         u_source = "input"
-    if u_in is not None or margin != 1.0:
+    if u_in is not None or margin != 1.0 or project_pitch is not None:
         total_mass = kernel.anode_mass(
             design_current,
             inp.design_life_years,
@@ -1104,23 +1130,32 @@ def _run_f103(
         )
         n_mass = kernel.anode_count(total_mass, inp.bracelet_net_mass_kg)
         n = max(1, n_mass, res.number_of_anodes_final)
+        governing = "mass" if n_mass >= res.number_of_anodes_final else "final"
+        if n_pitch > n:
+            n = n_pitch
+            governing = "spacing"
         spacing = inp.length_m / n
         res = res.model_copy(
             update={
+                "citations": citations,
                 "utilisation_factor": u,
                 "total_net_mass_kg": total_mass,
                 "number_of_anodes_mass": n_mass,
                 "number_of_anodes": n,
-                "governing_case": "mass"
-                if n_mass >= res.number_of_anodes_final
-                else "final",
+                "governing_case": governing,
                 "anode_spacing_m": spacing,
-                "spacing_ok": spacing <= 2.0 * res.protected_length_m,
+                "spacing_ok": spacing <= spacing_limit,
                 "current_output_ok": n * res.anode_current_output_A
                 >= res.final_current_demand_A,
             }
         )
     results = _f103_results(inp, res, names, u_source)
+    if project_pitch is not None:
+        results["anode_requirements"]["anode_count_by_project_spacing"] = n_pitch
+        results["anode_spacing_m"].update(
+            project_max_spacing_m=project_pitch,
+            effective_max_spacing_m=spacing_limit,
+        )
     results["current_demand_A"].update(
         design_current_demand_A=round(design_current, 4),
         design_margin=margin,
@@ -1132,14 +1167,14 @@ def _run_f103(
         reason = (
             f"{res.number_of_anodes} x {inp.bracelet_net_mass_kg:g} kg bracelets at "
             f"{res.anode_spacing_m:.1f} m meet the mass ({res.total_net_mass_kg:.1f} kg) "
-            f"and final current ({res.final_current_demand_A:.3f} A) requirements within "
-            f"2 x protected length ({2.0 * res.protected_length_m:.0f} m)"
+            f"and final current ({res.final_current_demand_A:.3f} A) requirements "
+            f"within {limit_description}"
         )
     else:
         reason = (
             f"{res.number_of_anodes} x {inp.bracelet_net_mass_kg:g} kg bracelets: "
-            f"spacing {res.anode_spacing_m:.1f} m vs 2 x protected length "
-            f"{2.0 * res.protected_length_m:.1f} m (ok={res.spacing_ok}); current output "
+            f"spacing {res.anode_spacing_m:.1f} m vs {limit_description} "
+            f"(ok={res.spacing_ok}); current output "
             f"ok={res.current_output_ok}"
         )
     _set_status(
