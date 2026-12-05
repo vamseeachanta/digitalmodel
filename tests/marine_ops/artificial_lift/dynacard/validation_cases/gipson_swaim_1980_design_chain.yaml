@@ -1,0 +1,87 @@
+case_id: gipson_swaim_1980_design_chain
+method: API RP 11L, conventional unit (sheet revised 2-16-73)
+sources: [5]
+units_system: oilfield
+inputs:
+  pump_depth_ft: 8715              # stated
+  fluid_level_ft: 8715             # stated (pumped off; used in Fo)
+  plunger_diameter_in: 1.75        # stated
+  stroke_in: 145                   # stated
+  spm: 10.22                       # stated
+  fluid_sg: 1.02                   # stated
+  rod_string_api_number: 76        # stated (Oilwell grade E)
+  rod_grade: E                     # stated
+  rod_taper:
+    - {diameter_in: 0.875, fraction: null}  # inferred about 37/63 from Wr; not printed
+    - {diameter_in: 0.750, fraction: null}
+  tubing_od_in: 2.875              # stated
+  tubing_anchored: true            # stated; sheet still applies 100 ft of tubing stretch
+  tubing_stretch_length_ft: 100    # stated on sheet (1/kt = 0.0221e-3 in/lb)
+  volumetric_efficiency: 0.70      # stated design value (target PD 397 bpd)
+  unit_geometry: conventional
+  wellhead_pressure_psi: null
+  damping: null
+  table_factors:                   # stated
+    Wr_lb_per_ft: 1.855
+    Er_in_per_lb_ft: 0.795e-6
+    Fc: 1.088
+    Et_in_per_lb_ft: 0.221e-6
+expected:
+  intermediate:
+    Fo_lb: 9256                    # stated
+    W_lb: 16166                    # stated
+    Wrf_lb: 14055                  # stated
+    inv_kr_in_per_lb: 6.928e-3     # stated
+    Skr_lb: 20928                  # stated
+    Fo_over_Skr: 0.4423            # stated
+    N_over_No: 0.364               # stated
+    N_over_No_prime: 0.334         # stated
+    Sp_over_S: 0.75                # stated
+    F1_over_Skr: 0.68              # stated
+    F2_over_Skr: 0.2835            # derived from MPRL; OCR shows 0.245 (unreliable)
+    two_T_over_S2kr: 0.44          # derived from PT; OCR garbled
+    Ta: 1.03                       # derived from PT; OCR garbled
+    F3_over_Skr: 0.43              # stated; confirmed by PRHP
+  outputs:
+    Sp_in: 108.5                   # stated "about"; recompute 108.55
+    PD_bpd: 396                    # digits garbled; recompute 395.9
+    PPRL_lb: 28286                 # stated
+    MPRL_lb: 8122                  # stated
+    PT_in_lb: 687631               # stated
+    PRHP_hp: 33.74                 # stated
+    CBE_lb: 19804                  # stated
+    top_rod_stress_psi: 47065      # stated (PPRL / 0.601 in2)
+  selected_unit: C912D-365-168     # stated
+tolerances:
+  tier_a_rel: 0.001
+  tier_a_abs_PD_bpd: 1             # garbled digits
+  tier_b_chart_factor_abs: 0.02
+  tier_b_rel:                      # derived with Skr = 20928 lb
+    Sp_in: 0.027
+    PPRL_lb: 0.015
+    MPRL_lb: 0.052
+    PT_in_lb: 0.045
+    PRHP_hp: 0.047
+    CBE_lb: 0.001
+known_conflicts:
+  - OCR F2/Skr 0.245 inconsistent with printed MPRL; derived 0.2835
+  - anchored tubing yet 100 ft tubing stretch term applied (design convention, small effect, 0.2 in)
+
+citations:
+  - source: 5
+    authors: Gipson, F. W. and Swaim, H. W.
+    title: The Beam Pumping Design Chain
+    publisher: Southwestern Petroleum Short Course
+    edition_year: 1980
+    identifier: Paper 1980022, Exhibit 3 (Conoco Design Chain sheet)
+    url: https://www.swpshortcourse.org/sites/default/files/papers/1980022.pdf
+    landing_page: https://www.swpshortcourse.org/paper/beam-pumping-design-chain
+reference_status:                  # Exhibit 3 identified; page and table numbers unspecified
+  inputs: unconfirmed
+  inputs.rod_taper: unconfirmed
+  inputs.table_factors: unconfirmed
+  expected.intermediate: unconfirmed
+  expected.outputs: unconfirmed
+  expected.selected_unit: unconfirmed
+  tolerances: unconfirmed
+  known_conflicts: unconfirmed

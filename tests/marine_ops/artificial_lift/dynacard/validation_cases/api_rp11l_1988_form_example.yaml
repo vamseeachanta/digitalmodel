@@ -1,0 +1,106 @@
+case_id: api_rp11l_1988_form_example
+method: API RP 11L, conventional unit
+sources: [1, 2, 3]
+units_system: oilfield
+inputs:
+  pump_depth_ft: 5000              # derived [2]: 1/kr / Er = 4.020e-3 / 0.804e-6; stated by [3]
+  fluid_level_ft: 4500             # derived [2]: H = Fo / (0.340 G D^2); stated by [3] as net lift
+  plunger_diameter_in: 1.50        # stated [2][3]
+  stroke_in: 54                    # derived [2]: Skr x 1/kr; stated [3]
+  spm: 16                          # derived [2]: N/No x 245000/L; stated [3]; "x 16" legible on form [1]
+  fluid_sg: 0.90                   # derived [2]: Wrf/W = 1 - 0.128 G; stated [3]
+  rod_string_api_number: 76        # stated [2][3]; two-way 7/8 and 3/4 in taper [1]
+  rod_grade: D                     # stated [3]
+  rod_taper:
+    - {diameter_in: 0.875, fraction: null}  # Table 4.1 percentages not reproduced in sources read
+    - {diameter_in: 0.750, fraction: null}  # inferred about 34/66 from Wr; confirm against Table 4.1
+  tubing_od_in: 2.375              # stated [3]; Et 0.307e-6 legible on form [1]
+  tubing_anchored: false           # stated [3]; derived [2]: 1/kt / Et = 5000 ft
+  unit_geometry: conventional      # stated [1]
+  wellhead_pressure_psi: null      # RP 11L neglects it
+  damping: null                    # not applicable to RP 11L
+  table_factors:                   # stated [2]; RP 11L 4th ed. Tables 4.1 and 4.2 [1]
+    Wr_lb_per_ft: 1.833
+    Er_in_per_lb_ft: 0.804e-6
+    Fc: 1.082
+    Et_in_per_lb_ft: 0.307e-6
+expected:
+  intermediate:                    # all stated [2] unless noted
+    Fo_lb: 3098
+    inv_kr_in_per_lb: 4.020e-3
+    Skr_lb: 13433
+    Fo_over_Skr: 0.231
+    N_over_No: 0.326
+    N_over_No_prime: 0.321         # CONFLICT: 0.3265 / 1.082 = 0.302 (derived); use 0.302 for chart reads
+    inv_kt_in_per_lb: 1.535e-3
+    W_lb: 9165
+    Wrf_lb: 8110
+    Wrf_over_Skr: 0.604
+    Sp_over_S: 0.86
+    F1_over_Skr: 0.465
+    F2_over_Skr: 0.213
+    two_T_over_S2kr: 0.37
+    F3_over_Skr: 0.29
+    Ta: 0.997                      # multiplier convention (compare Takacs % convention, Case 2)
+  outputs:                         # stated [2][3]
+    Sp_in: 41.7
+    PD_bpd: 175                    # PD = 0.1166 Sp N D^2
+    PPRL_lb: 14356
+    MPRL_lb: 5249
+    PT_in_lb: 133793
+    PRHP_hp: 8.5
+    CBE_lb: 10239
+tolerances:
+  tier_a_rel: 0.001                # every output re-computes to the printed digits from printed factors
+  tier_b_chart_factor_abs: 0.02
+  tier_b_rel:                      # derived: 0.02 x Skr (or x S) divided by each output
+    Sp_in: 0.026
+    PD_bpd: 0.026
+    PPRL_lb: 0.019
+    MPRL_lb: 0.051
+    PT_in_lb: 0.054
+    PRHP_hp: 0.069
+    CBE_lb: 0.001                  # chart-independent
+  note: >
+    A wave-equation tool compared against these RP 11L outputs is a cross-method
+    check, not a known answer; Takacs [4] reports average RP 11L errors against
+    measurements of 1.2 to 1.9 % (PPRL), 2.55 % (MPRL) and 5 to 8.5 % (PT).
+known_conflicts:
+  - N/No' tabulated 0.321 vs 0.302 recomputed
+  - handwritten form values unreadable in the only reachable scan [1]; identity with Reddy table is a strong inference
+  - original Reddy (2018) IJRASET paper not retrieved; values come via Basya [2]
+
+chart_read_reference:
+  N_over_No_prime: 0.302           # derived [2]; correction specified for chart reads
+
+citations:
+  - source: 1
+    title: API RP 11L Recommended Practice for Design Calculations for Sucker Rod Pumping Systems (Conventional Units)
+    publisher: American Petroleum Institute
+    edition_year: 4th ed., 1 June 1988 (errata 1 Oct 1988)
+    url: link withheld
+    identifier: Form 11L-1, Example Design Calculations; Tables 4.1 and 4.2
+    note: Unofficial third-party scan of unverified provenance; obtain the standard from API.
+  - source: 2
+    author: Basya, I.
+    title: Analisis Perbandingan Desain Sucker Rod Pump Menggunakan Perhitungan API RP 11L dan Metode Mills
+    publisher: Universitas Islam Riau
+    edition_year: thesis, 2021
+    url: https://repository.uir.ac.id/2878/1/ILHAM%20BASYA.pdf
+    identifier: Reddy table
+    reproduces: Reddy, K. S. (2018), "Importance of Sucker Rod Pump [SRP] in Artificial Lift", IJRASET
+  - source: 3
+    title: RP 11L worked example page
+    publisher: RodLab (Brownfield Oil Tools)
+    edition_year: null
+    url: https://rodlab.brownfieldoiltools.com/
+    identifier: RP 11L worked example
+reference_status:
+  inputs: unconfirmed              # Reddy table and RodLab example; page and numbered table unspecified
+  inputs.rod_taper: unconfirmed    # percentages unavailable
+  inputs.table_factors: Tables 4.1 and 4.2 as cited in the report
+  expected.intermediate: unconfirmed  # Reddy table reproduced by Basya; table number unavailable
+  expected.outputs: unconfirmed    # Reddy table and RodLab; form output digits unreadable
+  chart_read_reference: unconfirmed  # derived correction
+  tolerances: unconfirmed          # report criteria
+  known_conflicts: unconfirmed
