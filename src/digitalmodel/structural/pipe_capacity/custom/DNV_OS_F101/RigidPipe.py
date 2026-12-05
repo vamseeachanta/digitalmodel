@@ -484,7 +484,9 @@ class DNVOSF101Pipe(RigidPipe):
             logging.critical(
                 "CAUTION: D/t ratio outside of code limits. Adjust platic loads with FEA findings prior to use"
             )
-        if self.Ssd / plasticTensionCapacity >= 0.4:
+        # Axial applicability is checked for every evaluated combination, not
+        # only the one that governs the interaction.
+        if max(Ssd for _, Ssd in combinations) / plasticTensionCapacity >= 0.4:
             logging.critical(
                 "CAUTION: Tension loading ratio outside of code limits. Refer to code"
             )

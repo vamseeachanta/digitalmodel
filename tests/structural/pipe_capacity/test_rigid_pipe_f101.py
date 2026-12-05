@@ -406,6 +406,22 @@ def test_local_check_combination_b_is_always_checked():
     assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is False
 
 
+def test_axial_applicability_is_checked_for_every_load_combination(caplog):
+    # Sp = 62.4 x pi x 11.5 x 0.5 kip = 5014.0 kN. Functional tension 1800 kN
+    # with environmental moment 150 kN.m: combination a gives Ssd = 2160 kN and
+    # Ssd/Sp = 0.431, above the 0.4 limit; combination b governs the
+    # interaction (Ssd = 1980 kN, Ssd/Sp = 0.395). The warning shall still be
+    # emitted for combination a.
+    pipe = make_pipe(internal=0.1, external=0)
+    set_loads(pipe, moment={"environmental": 150.0}, tension={"functional": 1800.0})
+    with caplog.at_level("CRITICAL"):
+        load_controlled(pipe)
+    assert pipe.Ssd == pytest.approx(1980.0)
+    sp = FY * math.pi * (OD - WALL) * WALL * KIP_TO_KN
+    assert 2160.0 / sp > 0.4 > 1980.0 / sp
+    assert "Tension loading ratio outside of code limits" in caplog.text
+
+
 def test_combination_factors_come_from_the_f101_table():
     factors = make_pipe().Parameters.loadEffectFactors.values
     assert factors["ULS"]["functional"] == 1.2 and factors["ULS"]["environmental"] == 0.7
