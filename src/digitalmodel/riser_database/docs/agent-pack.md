@@ -58,6 +58,7 @@ The code pin above applies to the original inventory and line citations. Revisio
 | Flex-joint limits | degrees | One `CitedValue` per selected kind | [src/digitalmodel/riser_database/getters.py:L246-L276] |
 | Envelope criteria | dimensionless design factor; angles in degrees | Frozen object with criteria set, category and three cited quantities | [src/digitalmodel/riser_database/getters.py:L113-L119] [src/digitalmodel/riser_database/getters.py:L344-L359] |
 | `riser_citations()` | keyed cited values | Five keys on success; empty mapping on any caught resolution failure, with first warning only | [src/digitalmodel/riser_database/getters.py:L377-L395] |
+| `HostReferences.from_mapping(...)` / `to_mapping()` | opaque IDs; lowercase SHA-256 hexadecimal | Frozen record of the v3 `normalized_host_response_union`: header plus exactly one branch; drilling requires host motion; invalid input raises `ContractValidationError`; shape only, no authentication or readiness claim ([docs/domains/risers/normalized-host-references.md](../../../../docs/domains/risers/normalized-host-references.md)) | [src/digitalmodel/riser_database/host_references.py:L1-L110] |
 
 Vector axes and RAO phase are NOT_APPLICABLE to the scalar and identifier outputs; no vector, motion or complex response is returned. [src/digitalmodel/riser_database/loader.py:L60-L141] [src/digitalmodel/riser_database/getters.py:L113-L119]
 
