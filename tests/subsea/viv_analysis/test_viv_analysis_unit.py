@@ -6,6 +6,7 @@ vortex shedding, screening, and fatigue calculations per DNV-RP-C205 and DNV-RP-
 
 import pytest
 import numpy as np
+from decimal import Decimal
 from digitalmodel.viv_analysis import (
     # Models
     BoundaryCondition,
@@ -394,6 +395,82 @@ class TestVIVScreening:
             np.uint64(offset + velocity), np.uint64(offset + 4), np.uint64(offset + 8)
         )
         assert result == (False, -2, "safe")
+
+    @pytest.mark.parametrize("dtype, offset", [
+        (np.uint8, 0), (np.uint64, 0), (np.uint64, 2**63),
+    ])
+    @pytest.mark.parametrize("velocity", [0, 2, 3, 4, 6, 8, 9, 10])
+    def test_zero_dimensional_unsigned_margin(self, viv_screening, dtype, offset, velocity):
+        speed, lower, upper = offset + velocity, offset + 4, offset + 8
+        result = viv_screening.check_lock_in(*(
+            np.array(value, dtype=dtype) for value in (speed, lower, upper)
+        ))
+
+        # Closed-form signed distance for the inclusive interval [lower, upper].
+        expected_margin = (upper - lower) / 2 - abs(speed - (lower + upper) // 2)
+        expected_inside = lower <= speed <= upper
+        assert result == (
+            expected_inside, expected_margin, "lock-in" if expected_inside else "safe",
+        )
+
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    @pytest.mark.parametrize("velocity", [2, 10])
+    def test_single_zero_dimensional_unsigned_input(self, viv_screening, position, velocity):
+        values = [velocity, 4, 8]
+        values[position] = np.array(values[position], dtype=np.uint64)
+        assert viv_screening.check_lock_in(*values) == (False, -2, "safe")
+
+    @pytest.mark.parametrize("velocity, lower, upper, edge, status", [
+        (0.0, 4.0, Decimal("8"), 4.0, "safe"),
+        (2.0, 4.0, Decimal("8"), 4.0, "safe"),
+        (3.5, 4.0, Decimal("8"), 4.0, "marginal"),
+        (8.5, Decimal("4"), 8.0, 8.0, "marginal"),
+        (10.0, Decimal("4"), 8.0, 8.0, "safe"),
+    ])
+    def test_outside_margin_uses_nearest_edge(
+        self, viv_screening, velocity, lower, upper, edge, status,
+    ):
+        # Outside the interval, signed clearance is minus the nearest-edge distance.
+        expected_margin = -abs(velocity - edge)
+        assert viv_screening.check_lock_in(velocity, lower, upper) == (
+            False, expected_margin, status,
+        )
+
+    @pytest.mark.parametrize("position, name", [
+        (0, "Reduced velocity"), (1, "Minimum reduced velocity"),
+        (2, "Maximum reduced velocity"),
+    ])
+    @pytest.mark.parametrize("bad", [
+        -1.0, np.nan, np.inf, -np.inf, [], np.array([]), np.array([4.0]),
+    ])
+    def test_lock_in_invalid_scalar_inputs(self, viv_screening, position, name, bad):
+        values = [6.0, 4.0, 8.0]
+        values[position] = bad
+        with pytest.raises(ValueError, match=name):
+            viv_screening.check_lock_in(*values)
+
+    @pytest.mark.parametrize("position, name", [
+        (0, "Reduced velocity"), (1, "Minimum reduced velocity"),
+        (2, "Maximum reduced velocity"),
+    ])
+    @pytest.mark.parametrize("bad", [-1.0, np.nan, np.inf, -np.inf])
+    def test_lock_in_invalid_zero_dimensional_inputs(self, viv_screening, position, name, bad):
+        values = [6.0, 4.0, 8.0]
+        values[position] = np.array(bad)
+        with pytest.raises(ValueError, match=name):
+            viv_screening.check_lock_in(*values)
+
+    @pytest.mark.parametrize("lower, upper", [(0, 8), (4, 0), (4, 4), (8, 4)])
+    def test_lock_in_invalid_band_boundaries(self, viv_screening, lower, upper):
+        with pytest.raises(ValueError, match="Minimum|Maximum|minimum"):
+            viv_screening.check_lock_in(np.array(0), np.array(lower), np.array(upper))
+
+    @pytest.mark.parametrize("position", [0, 1, 2])
+    def test_lock_in_rejects_zero_dimensional_timedelta(self, viv_screening, position):
+        values = [6.0, 4.0, 8.0]
+        values[position] = np.array(np.timedelta64(10, "ns"))
+        with pytest.raises(TypeError, match="dimensionless"):
+            viv_screening.check_lock_in(*values)
 
     @pytest.mark.parametrize("lower_bound", [4.0, 0.5])
     def test_no_current_excitation(self, viv_screening, basic_riser, lower_bound):

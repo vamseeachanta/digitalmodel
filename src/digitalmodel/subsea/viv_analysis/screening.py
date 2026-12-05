@@ -109,7 +109,16 @@ class VIVScreening:
               zero at either edge and negative outside.
             - status: "safe", "marginal", or "lock-in"
         """
-        values = (reduced_velocity, vr_min, vr_max)
+        values = tuple(
+            value[()] if isinstance(value, np.ndarray) and value.ndim == 0 else value
+            for value in (reduced_velocity, vr_min, vr_max)
+        )
+        for name, value in zip(
+            ("Reduced velocity", "Minimum reduced velocity", "Maximum reduced velocity"), values,
+        ):
+            if not np.isscalar(value):
+                raise ValueError(f"{name} must be a scalar")
+        reduced_velocity, vr_min, vr_max = values
         if any(isinstance(value, np.timedelta64) for value in values):
             raise TypeError("Lock-in inputs must be dimensionless")
         if any(isinstance(value, (int, np.integer)) for value in values):
@@ -124,11 +133,16 @@ class VIVScreening:
         validate_lock_in_inputs(reduced_velocity, *_lock_in_pair(vr_min, vr_max))
         velocity_at_min, lower = _lock_in_pair(reduced_velocity, vr_min)
         upper, velocity_at_max = _lock_in_pair(vr_max, reduced_velocity)
-        lower_margin = velocity_at_min - lower
-        upper_margin = upper - velocity_at_max
-        left, right = _lock_in_pair(lower_margin, upper_margin)
-        margin = lower_margin if left <= right else upper_margin
         in_range = bool(lower <= velocity_at_min and velocity_at_max <= upper)
+        if velocity_at_min < lower:
+            margin = velocity_at_min - lower
+        elif velocity_at_max > upper:
+            margin = upper - velocity_at_max
+        else:
+            lower_margin = velocity_at_min - lower
+            upper_margin = upper - velocity_at_max
+            left, right = _lock_in_pair(lower_margin, upper_margin)
+            margin = lower_margin if left <= right else upper_margin
 
         if in_range:
             status = "lock-in"
