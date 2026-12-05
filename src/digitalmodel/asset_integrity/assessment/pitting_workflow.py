@@ -53,14 +53,11 @@ def _levels(char, od, wt, minimum, fca, rsfa, rt_min):
         return ({"verdict": "not evaluated", "basis": note},
                 {"rsf": None, "verdict": "not evaluated", "assessment_basis": note})
     l1 = screen_pitting_level1(char, t_min_in=minimum, fca_in=fca, rt_min=rt_min)
-    effective = replace(char, t_avg_pit_in=char.t_avg_pit_in - fca,
-                        t_min_pit_in=char.t_min_pit_in - fca,
-                        avg_pit_depth_in=char.avg_pit_depth_in + fca)
-    if effective.t_min_pit_in <= 0:
-        return l1, {"rsf": None, "verdict": "not evaluated",
-                    "assessment_basis": "FCA consumes the deepest ligament; strength is not evaluated."}
     l2 = assess_pitting_level2_equivalent_lta(
-        effective, nominal_od_in=od, nominal_wt_in=wt, t_min_in=minimum, rsf_a=rsfa)
+        char, nominal_od_in=od, nominal_wt_in=wt, t_min_in=minimum, rsf_a=rsfa, fca_in=fca)
+    if l2["verdict"] == "NOT_EVALUATED":
+        return l1, {"rsf": None, "verdict": "not evaluated",
+                    "assessment_basis": l2["assessment_basis"]}
     l2["assessment_basis"] = (
         "Uniform synthetic pit field represented by an equivalent local thin area "
         "using mean net pit wall and axial extent, evaluated with the existing "
