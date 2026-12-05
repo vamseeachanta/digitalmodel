@@ -29,6 +29,9 @@ References
 from __future__ import annotations
 
 from enum import Enum
+from fractions import Fraction
+from math import isfinite
+from numbers import Integral
 from typing import Any, Final, NamedTuple
 
 from pydantic import BaseModel, Field, model_validator
@@ -47,10 +50,13 @@ from digitalmodel.cathodic_protection.anode_sizing import (
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AMBIENT_ANODE_TEMPERATURE_C,
+    AnodeEnvironment,
     AnodeMaterial,
     Climate,
     DepthBand,
     DesignPhase,
+    anode_capacity,
+    anode_temperature_row,
     buried_current_density,
     citation_label,
     climate_from_temperature,
@@ -473,12 +479,26 @@ def _zone_densities(
     return densities, labels
 
 
+def _check_anode_temperature(edition: Edition, temperature_c: float) -> None:
+    """Require a tabulated Al-Zn-In/seawater row for automatic design values.
+
+    Between rows the shared Table 8-6 lookup takes the next row up (stepwise,
+    no interpolation); above the last row it raises.
+    """
+    if not isfinite(temperature_c):
+        raise ValueError("Anode surface temperature must be finite")
+    if edition == "2021" and temperature_c > AMBIENT_ANODE_TEMPERATURE_C:
+        anode_temperature_row(
+            AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEAWATER, temperature_c
+        )
+
+
 def marine_structure_current_demand(
     zones: list[StructuralZone],
     climate_region: ClimateRegion = ClimateRegion.TEMPERATE,
     design_life_years: float = 25.0,
     anode_net_mass_kg: float = 200.0,
-    anode_capacity_Ah_kg: float = 2000.0,
+    anode_capacity_Ah_kg: float | None = None,
     utilization_factor: float = 0.90,
     edition: Edition | None = None,
     surface_temperature_c: float | None = None,
@@ -507,8 +527,9 @@ def marine_structure_current_demand(
         CP design life [years].
     anode_net_mass_kg : float
         Net mass of a single anode [kg].
-    anode_capacity_Ah_kg : float
-        Anode electrochemical capacity [A-h/kg].
+    anode_capacity_Ah_kg : float, optional
+        Anode electrochemical capacity [Ah/kg]. If omitted, use the selected
+        edition's Al-based seawater row at the anode surface temperature.
     utilization_factor : float
         Anode utilization factor.
     edition : Edition, optional
@@ -529,9 +550,10 @@ def marine_structure_current_demand(
         (Table 10-6 / A-6 / 8-6) for an Al-based anode in seawater (0.25 V
         at ambient temperature), cited in the result.
     anode_surface_temperature_c : float, optional
-        Anode surface temperature [°C] for the default driving voltage,
-        default 30. Only the 2021 edition (Table 8-6) tabulates rows above
-        30 °C; earlier editions raise for a higher value.
+        Anode surface temperature [°C] for automatic capacity and driving
+        voltage, default 30. Above 30 °C, only the 2021 edition has Al-Zn-In
+        rows (60 and 80 °C); between rows the next row up applies, and above
+        80 °C ValueError is raised.
 
     Returns
     -------
@@ -593,6 +615,16 @@ def marine_structure_current_demand(
         )
 
     # Anode mass from mean current demand (DNV-RP-B401 §7.7.1, Eq 2)
+    needs_voltage = anode_length_m is not None and driving_voltage_V is None
+    if anode_capacity_Ah_kg is None or needs_voltage:
+        _check_anode_temperature(ed, anode_surface_temperature_c)
+    if anode_capacity_Ah_kg is None:
+        capacity = anode_capacity(
+            AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEAWATER, ed,
+            anode_surface_temperature_c=anode_surface_temperature_c,
+        )
+        anode_capacity_Ah_kg = capacity.value
+        citations.append(citation_label(capacity.citation))
     total_mass = kernel.anode_mass(
         total_mean, design_life_years, anode_capacity_Ah_kg, utilization_factor
     )
@@ -668,15 +700,18 @@ def anode_distribution(
 ) -> dict[str, int]:
     """Distribute anodes across structural zones proportional to current demand.
 
-    Allocates anodes based on each zone's fraction of total final current
-    demand (conservative approach using Table 10-1 final values).
+    Allocate the integer parts of the final-current demand quotas, then
+    distribute the remaining anodes in descending order of fractional quota.
+    Equal remainders follow input order. All-zero demands receive equal shares
+    with the same tie rule. Zone names must be unique.
 
     Parameters
     ----------
     zones : list[StructuralZone]
         Structural zones.
     total_anodes : int
-        Total number of anodes to distribute.
+        Nonnegative integer stock to distribute. Positive stock requires
+        at least one zone.
     climate_region : ClimateRegion
         Climate region; ignored when ``surface_temperature_c`` is given.
     edition : Edition, optional
@@ -692,34 +727,41 @@ def anode_distribution(
     ed = normalize_edition(edition, stacklevel=3)
     climate = _resolve_climate(climate_region, surface_temperature_c)
 
-    demands: list[tuple[str, float]] = []
+    if (
+        not isinstance(total_anodes, Integral)
+        or isinstance(total_anodes, bool)
+        or total_anodes < 0
+    ):
+        raise ValueError("total_anodes must be a nonnegative integer")
+    total_anodes = int(total_anodes)
+    if not zones and total_anodes:
+        raise ValueError("Positive total_anodes requires at least one zone")
+
+    demands: dict[str, Fraction] = {}
     for zone in zones:
+        if zone.zone_name in demands:
+            raise ValueError(f"Duplicate zone name: {zone.zone_name!r}")
         cited = zone_current_density(
             zone.exposure_zone, climate, zone.depth_m, DesignPhase.FINAL, ed
         )
         ic_final = 0.0 if cited is None else cited.value
         demand = zone.design_area_m2 * zone.effective_breakdown_factor * ic_final
-        demands.append((zone.zone_name, demand))
+        if not isfinite(demand):
+            raise ValueError(f"Nonfinite final current demand for zone {zone.zone_name!r}")
+        demands[zone.zone_name] = Fraction(demand)
 
-    total_demand = sum(d for _, d in demands)
-    if total_demand <= 0:
-        # Equal distribution if no demand
-        per_zone = max(1, total_anodes // len(zones)) if zones else 0
-        return {name: per_zone for name, _ in demands}
-
+    if not any(demands.values()):
+        demands = dict.fromkeys(demands, Fraction(1))
+    total_demand = sum(demands.values())
     distribution: dict[str, int] = {}
-    allocated = 0
-    for name, demand in demands:
-        fraction = demand / total_demand
-        count = max(0, round(fraction * total_anodes))
-        distribution[name] = count
-        allocated += count
+    remainders: dict[str, Fraction] = {}
+    for name, demand in demands.items():
+        distribution[name], remainders[name] = divmod(total_anodes * demand, total_demand)
 
-    # Distribute remainder to highest demand zone
-    remainder = total_anodes - allocated
-    if remainder != 0 and demands:
-        max_zone = max(demands, key=lambda x: x[1])[0]
-        distribution[max_zone] = distribution.get(max_zone, 0) + remainder
+    remaining = total_anodes - sum(distribution.values())
+    ranked = sorted(remainders, key=remainders.__getitem__, reverse=True)
+    for name in ranked[:remaining]:
+        distribution[name] += 1
 
     return distribution
 
