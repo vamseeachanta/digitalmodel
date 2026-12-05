@@ -278,3 +278,59 @@ def test_shared_boundary(analysis, report):
     else:
         analysis.tabulate_viv_results()
         assert [table["max_damage_rate"].tolist() for table in analysis.viv_tables] == [[9, 9], [9, 9]]
+
+
+# --- Optional histogram stress_unit contract (#4349, desk ruling 5 Dec) ---
+
+def _combine_with_units(analysis, wave_unit, shear7_unit):
+    wave = {"range": [0, 3000]}
+    shear7 = {"range": [0, 3000]}
+    if wave_unit is not None:
+        wave["stress_unit"] = wave_unit
+    if shear7_unit is not None:
+        shear7["stress_unit"] = shear7_unit
+    analysis.cfg["histogram"] = {"wave": wave, "shear7": shear7}
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [1, 0, 0]})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 2]})
+    analysis.get_combined_histograms()
+    return analysis.combined_histograms["pipe"].tolist()
+
+
+def _unit_warnings(caplog):
+    return [r for r in caplog.records if "assumes kPa" in r.getMessage()]
+
+
+@pytest.mark.parametrize("unit", ["Pa", "kPa", "MPa"])
+def test_matching_declared_stress_units_combine_without_warning(analysis, caplog, unit):
+    with caplog.at_level("WARNING"):
+        assert _combine_with_units(analysis, unit, unit) == [1, 0, 2]
+    assert _unit_warnings(caplog) == []
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit", [("MPa", "kPa"), ("kPa", "Pa")])
+def test_mismatched_declared_stress_units_are_rejected(analysis, wave_unit, shear7_unit):
+    with pytest.raises(ValueError, match=f"stress units differ.*wave {wave_unit}.*shear7 {shear7_unit}"):
+        _combine_with_units(analysis, wave_unit, shear7_unit)
+
+
+@pytest.mark.parametrize("bad", ["psi", "kpa", "", 1000, True])
+def test_unsupported_stress_unit_is_rejected(analysis, bad):
+    with pytest.raises(ValueError, match="stress_unit"):
+        _combine_with_units(analysis, bad, "kPa")
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit", [(None, "kPa"), ("kPa", None), (None, None)])
+def test_undeclared_stress_unit_warns_once(analysis, caplog, wave_unit, shear7_unit):
+    with caplog.at_level("WARNING"):
+        assert _combine_with_units(analysis, wave_unit, shear7_unit) == [1, 0, 2]
+    assert len(_unit_warnings(caplog)) == 1
+
+
+def test_shipped_config_declares_shear7_kpa_only(pytestconfig):
+    # The repo's SHEAR7 writer is SI (N/m**2 S-N data) and divides RMS stress
+    # by 1000, so its bins are kPa. The wave model's units are not in the repo.
+    config_file = (pytestconfig.rootpath / "config" / "fatigue_analysis"
+                   / "fatigue_analysis_py_combined_histograms_1.yml")
+    histogram = yaml.safe_load(config_file.read_text(encoding="utf-8"))["histogram"]
+    assert histogram["shear7"]["stress_unit"] == "kPa"
+    assert "stress_unit" not in histogram["wave"]

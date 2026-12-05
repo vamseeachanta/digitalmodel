@@ -6,6 +6,7 @@ chain, so a combined histogram has one basis: stress ranges of
 and a run rate from the SHEAR7 stress upcrossing frequency (#4274, #4349).
 """
 
+import logging
 import os
 import re
 import statistics
@@ -75,6 +76,33 @@ def shear7_cycles_per_year(io):
         return cycles
     except (OSError, IndexError, ValueError) as exc:
         raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
+
+
+# BS 7910 flaw growth reads combined bin midpoints as kPa (midpoint / 1000 = MPa).
+_STRESS_UNITS = ("Pa", "kPa", "MPa")
+
+
+def _check_histogram_stress_units(histogram_cfg):
+    """Check the optional ``stress_unit`` of the wave and SHEAR7 blocks (#4349).
+
+    Declared units must be one of Pa, kPa or MPa and must match. When either
+    block leaves it undeclared, one warning records the kPa assumption.
+    """
+    units = {}
+    for source in ("wave", "shear7"):
+        unit = (histogram_cfg.get(source) or {}).get("stress_unit")
+        if unit is not None and (not isinstance(unit, str) or unit not in _STRESS_UNITS):
+            raise ValueError(
+                f"histogram.{source}.stress_unit must be one of {_STRESS_UNITS}, got {unit!r}")
+        units[source] = unit
+    if None in units.values():
+        logging.warning(
+            "histogram stress_unit not declared for both sources (wave %s, shear7 %s); "
+            "the combined sheet assumes kPa bins for BS 7910", units["wave"], units["shear7"])
+    elif units["wave"] != units["shear7"]:
+        raise ValueError(
+            f"Wave and VIV histogram stress units differ: wave {units['wave']}, "
+            f"shear7 {units['shear7']}")
 
 
 class Shear7HistogramMixin:
@@ -251,6 +279,7 @@ class Shear7HistogramMixin:
         unmatched = wave.columns.symmetric_difference(viv.columns)
         if len(unmatched):
             raise ValueError(f"Wave and VIV histogram components differ: {unmatched.tolist()}")
+        _check_histogram_stress_units(self.cfg.get("histogram") or {})
         # The cumulative sheets contain only bin starts. Use each source's declared range.
         try:
             wave_upper = self.cfg["histogram"]["wave"]["range"][1]

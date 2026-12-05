@@ -65,6 +65,9 @@ histogram:
     range:
       - 0
       - 1000000
+    # Bins in kPa: the repo's SHEAR7 writer is SI (S-N data in N/m**2) and divides
+    # RMS stress by 1000 (#4349). The wave model's units are not in the repository.
+    stress_unit: kPa
     flag: True
     # Unused by VIVFatigueAnalysisComponents: the yearly VIV histogram is scaled by the
     # SHEAR7 upcrossing frequency of the single mode above cutoff (#4274 item 36).
