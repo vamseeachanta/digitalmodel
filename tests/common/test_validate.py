@@ -131,3 +131,15 @@ def test_error_formatting_handles_large_integer_arguments():
         in_range("load", 1, 0, 1, low_inclusive=huge)
     with pytest.raises(ValueError, match="load"):
         positive("load", Fraction(-1, huge))
+
+
+def test_quantity_scales_before_float_conversion():
+    # 1e-324 km = 1e-321 m, a subnormal double; converting to float first
+    # gives 0.0 km and then 0.0 m.
+    from decimal import Decimal
+
+    from digitalmodel.units import Q_
+
+    value = Q_(Decimal("1e-324"), "km")
+    assert quantity("length", value, "m") == float(Decimal("1e-321"))
+    assert quantity("length", value, "m") > 0.0

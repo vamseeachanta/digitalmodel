@@ -36,12 +36,19 @@ def _endpoint(value: Sequence[float], name: str) -> tuple[float, ...]:
     if isinstance(value, (str, bytes, bytearray)):
         raise TypeError(f"{requirement}, got {value!r}")
     try:
-        point = tuple(value)
+        components = iter(value)
     except TypeError as error:
         raise TypeError(f"{requirement}, got {value!r}") from error
+    # Validate lazily: stop at the first bad coordinate, and draw at most a
+    # fourth item to detect an over-long iterator.
+    point = []
+    for index, component in enumerate(components):
+        if index == 3:
+            raise ValueError(f"{requirement}, got more than three items")
+        point.append(finite(f"{name}[{index}]", component))
     if len(point) != 3:
-        raise ValueError(f"{requirement}, got {point!r}")
-    return tuple(finite(f"{name}[{i}]", component) for i, component in enumerate(point))
+        raise ValueError(f"{requirement}, got {tuple(point)!r}")
+    return tuple(point)
 
 
 def solve_single_line(

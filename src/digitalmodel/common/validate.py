@@ -103,11 +103,17 @@ def quantity(name: str, value: object, unit: str) -> float:
     if not isinstance(value, Q_):
         raise ValueError(f"{name} requires a shared-registry quantity, got {_describe(value)}")
 
+    # Check the magnitude's type and finiteness, but scale the original value:
+    # converting to float first loses magnitudes such as Decimal("1e-324") km.
     magnitude = finite(name, value.magnitude)
     try:
         if ureg.get_base_units(value.units)[1] != ureg.get_base_units(target)[1]:
             raise ValueError("different base units")
-        converted = Q_(magnitude, value.units).to(target).magnitude
+        try:
+            converted = Q_(value.magnitude, value.units).to(target).magnitude
+        except TypeError:
+            # Exact magnitude types that do not mix with offset units.
+            converted = Q_(magnitude, value.units).to(target).magnitude
     except (pint.PintError, ArithmeticError, ValueError) as exc:
         raise ValueError(f"{name} requires units convertible to {unit!r}, got {_describe(value)}") from exc
     return finite(name, converted)
