@@ -684,10 +684,14 @@ def test_regeneration_selection_cannot_bypass_pinned_retention(repository):
         history.verify_git(row, case["root"])
 
 
-def test_publication_search_rejects_source_only_on_feature_branch(repository):
+def test_publication_search_reports_source_only_on_feature_branch_as_pr_head(repository):
+    # A regeneration record published only on the feature branch verifies at the
+    # authenticated head under any merge policy, with every byte still required,
+    # and is reported as a pre-merge "pr-head" publication rather than retained.
     case = repository()
     row = case["row"]
     del row["source_revision"]
     row["source_publication"] = "first-matching-artifact-publication"
-    with pytest.raises(history.EvidenceError, match="No committed publication matches"):
-        history.verify_git(row, case["root"])
+    result = history.verify_git(row, case["root"])
+    assert result["status"] == "VERIFIED"
+    assert result["publication"] == "pr-head"
