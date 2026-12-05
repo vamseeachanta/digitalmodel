@@ -92,7 +92,7 @@ def test_env_substituted_false_string_is_rejected(tmp_path, monkeypatch):
         "    enabled: ${GEBCO_ENABLED}\n",
         encoding="utf-8",
     )
-    with pytest.raises(ValueError, match=r"apis\.GEBCO\.enabled must be true or false, got 'false'"):
+    with pytest.raises(ValueError, match=r"apis\.GEBCO\.enabled must be true or false, got str$"):
         MetoceanClient.from_config(str(path))
 
 
