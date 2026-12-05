@@ -122,7 +122,8 @@ def crane_tip_significant_motion(
     """Significant single-amplitude crane tip motion from spectral analysis.
 
     Integrates tip RAO^2 * S(w) to get m0, then returns 2*sqrt(m0) as the
-    significant double-amplitude motion.
+    significant single-amplitude motion (the significant double amplitude
+    is 4*sqrt(m0)).
 
     Parameters
     ----------
