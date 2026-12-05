@@ -179,7 +179,8 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
         states.append(
             FatgSeaState(hs=hs, tz=tz, occurrence=occurrence, spreading=spreading)
         )
-    validate_occurrences(occurrences, "occurrence_fraction")
+    # Labelled errors here; the kernel issues the partial-year warning once.
+    validate_occurrences(occurrences, "occurrence_fraction", warn_partial=False)
     return states
 
 

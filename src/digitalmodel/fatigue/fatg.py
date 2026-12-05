@@ -353,7 +353,9 @@ def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
         raise ValueError(f"{label} must be a finite fraction in [0, 1]; got {occurrence!r}")
 
 
-def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence") -> None:
+def validate_occurrences(
+    occurrences: Sequence[float], label: str = "occurrence", warn_partial: bool = True
+) -> None:
     """Exposure rules for a scatter table (#4349, same as #4420).
 
     Each fraction is an int or float, finite and in [0, 1]. The total is
@@ -375,7 +377,7 @@ def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence"
             f"{label} total {total!r} exceeds one year "
             f"(tolerance {OCCURRENCE_TOTAL_TOLERANCE})"
         )
-    if total < PARTIAL_YEAR_WARNING:
+    if warn_partial and total < PARTIAL_YEAR_WARNING:
         warnings.warn(
             f"{label} total {total!r} is below {PARTIAL_YEAR_WARNING}; the damage "
             "covers a partial year, not a full annual exposure",
