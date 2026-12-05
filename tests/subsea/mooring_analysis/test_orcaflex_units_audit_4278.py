@@ -13,6 +13,7 @@ import yaml
 
 from digitalmodel.subsea.mooring_analysis.models import (
     CHAIN_R4_84MM,
+    POLYESTER_140MM,
     AnchorProperties,
     MooringLine,
     MooringSystem,
@@ -99,3 +100,53 @@ def test_line_type_rejects_invalid_input(field, value, message):
     seg, generator = _generator()
     with pytest.raises(ValueError, match=message):
         generator.generate_line_type(replace(seg, **{field: value}))
+
+
+# --- Fix round at e423eaa2: Codex 5f771bdd P2s and ENG-01 P2 ---
+
+@pytest.mark.parametrize("field", ["ea", "mbl"])
+@pytest.mark.parametrize("value", [0.0, -1.0], ids=["zero", "negative"])
+def test_force_properties_must_be_positive(field, value):
+    seg, generator = _generator()
+    with pytest.raises(ValueError, match=field):
+        generator.generate_line_type(replace(seg, **{field: value}))
+
+
+@pytest.mark.parametrize("field", ["ea", "mbl", "weight_water", "diameter"])
+def test_boolean_inputs_are_rejected(field):
+    # bool is a numbers.Real; True used to serialize as a YAML boolean.
+    seg, generator = _generator()
+    with pytest.raises(ValueError, match=field):
+        generator.generate_line_type(replace(seg, **{field: True}))
+
+
+def test_non_chain_export_keeps_the_submerged_mass_sign():
+    # 140.049 mm exports OD 0.1400 m. Displacement from that OD:
+    # 1025 x pi x 0.07**2 = 15.778649 kg/m; dry mass 15.773649 kg/m -> 0.015774 te/m.
+    # The exported fields then imply -0.005 kg/m submerged within the 0.0005 kg/m
+    # half-step of six-decimal te/m (was +0.00635 kg/m from the unrounded OD).
+    _, generator = _generator()
+    seg = replace(POLYESTER_140MM, diameter=140.049, weight_water=-0.005, length=400.0)
+    line_type = generator.generate_line_type(seg)
+    assert line_type["OD"] == 0.14
+    assert line_type["MassPerUnitLength"] == 0.015774
+    implied_wet = line_type["MassPerUnitLength"] * 1000 - 1025 * math.pi * (line_type["OD"] / 2) ** 2
+    assert implied_wet == pytest.approx(-0.005, abs=0.0005)
+
+
+def test_non_chain_dry_mass_that_rounds_to_zero_is_rejected():
+    # 140 mm polyester at -15.7785 kg/m: dry mass 0.000149 kg/m, which is
+    # 0.000000 te/m at the exported six decimals.
+    _, generator = _generator()
+    seg = replace(POLYESTER_140MM, weight_water=-15.7785, length=400.0)
+    with pytest.raises(ValueError, match="dry mass"):
+        generator.generate_line_type(seg)
+
+
+def test_model_dict_and_yaml_share_the_environment(tmp_path):
+    _, generator = _generator()
+    environment = generator.generate_model_dict()["Environment"]
+    assert environment["Density"] == environment["WaterDensity"] == 1.025
+    path = tmp_path / "model.yml"
+    generator.generate_model_yml(str(path))
+    assert yaml.safe_load(path.read_text())["Environment"] == environment

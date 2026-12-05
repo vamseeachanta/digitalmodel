@@ -78,20 +78,20 @@ class OrcaFlexModelGenerator:
         Returns:
             Dictionary with OrcaFlex line type parameters
         """
-        if not isinstance(seg.diameter, Real) or not isfinite(seg.diameter):
-            raise ValueError("diameter must be finite")
-        type_name = self._get_line_type_name(seg)
-        for field in ("weight_water", "ea", "mbl"):
+        for field in ("diameter", "weight_water", "ea", "mbl"):
             value = getattr(seg, field)
-            if not isinstance(value, Real) or not isfinite(value):
-                raise ValueError(f"{field} must be finite")
+            # bool is a numbers.Real; it would serialize as a YAML boolean.
+            if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value):
+                raise ValueError(f"{field} must be a finite number")
+        for field in ("ea", "mbl"):
+            if getattr(seg, field) <= 0:
+                raise ValueError(f"{field} must be positive (kN)")
+        type_name = self._get_line_type_name(seg)
 
         od_m = seg.diameter / 1000.0  # mm to m
         nominal_od = round(od_m, 4)
         if nominal_od <= 0:
             raise ValueError("diameter must be positive at the exported precision")
-        if not isinstance(seg.weight_water, Real) or not isfinite(seg.weight_water):
-            raise ValueError("weight_water must be finite")
 
         # Mass per unit length in air (kg/m)
         # For chain: weight_water + displaced water weight
@@ -116,12 +116,15 @@ class OrcaFlexModelGenerator:
                 "StressOD": nominal_od,
             }
         else:
-            # For wire/polyester, weight_water accounts for buoyancy
-            displaced_mass = 1025 * pi * (od_m / 2)**2
+            # For wire/polyester, weight_water accounts for buoyancy. Displace
+            # with the exported OD so the exported OD and mass imply the input
+            # submerged mass (an unrounded OD could flip its sign).
+            displaced_mass = 1025 * pi * (nominal_od / 2)**2
             mass_air = seg.weight_water + displaced_mass
 
-        if not isfinite(mass_air) or mass_air <= 0:
-            raise ValueError("dry mass per unit length must be finite and positive")
+        # Exported precision: te/m to six decimals (1 g/m), for every material.
+        if not isfinite(mass_air) or round(mass_air / 1000.0, 6) <= 0:
+            raise ValueError("dry mass per unit length must be finite and positive at the exported precision")
 
         return {
             'Name': type_name,
@@ -208,6 +211,7 @@ class OrcaFlexModelGenerator:
         return {
             'WaterDepth': round(self.system.water_depth, 2),
             'WaterDensity': 1.025,  # te/m^3 (OrcaFlex SI: m, te, kN)
+            'Density': 1.025,  # native OrcaFlex key for the same seawater density
             'KinematicViscosity': 1.19e-6,
             'SeabedModel': 'Flat',
             'SeabedOriginX': 0.0,
@@ -232,7 +236,6 @@ class OrcaFlexModelGenerator:
 
         # Build complete model
         environment = self.generate_environment_data()
-        environment['Density'] = environment['WaterDensity']
         model = {
             'General': {
                 'UnitsSystem': 'SI',
