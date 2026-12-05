@@ -51,7 +51,8 @@ def sha256(data: bytes) -> str:
 
 def _relative(name: str) -> str:
     path = PurePosixPath(name)
-    if (not name or path.is_absolute() or "\\" in name
+    # NUL is rejected here; subprocess and open() raise a bare ValueError for it.
+    if (not name or "\x00" in name or path.is_absolute() or "\\" in name
             or ".." in path.parts or path.as_posix() != name):
         raise EvidenceError("Evidence path must be a normalized relative path")
     return name
