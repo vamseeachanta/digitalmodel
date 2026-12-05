@@ -1350,7 +1350,10 @@ class VonMises_Pipe:
         # TODO Set attr to run it further. Generalize the code for reuse as common code.
         parameter_min = self.t / 8
         parameter_max = self.t * 2
-        for step in range(1, number_of_steps):
+        # Steps -1 and 0 extend the grid below the old first trial (0.1875 x the
+        # nominal wall) down to t/16, so a thinner required wall is found, not
+        # clamped to that first trial (#4608). Trials from step 1 are unchanged.
+        for step in range(-1, number_of_steps):
             self.t = (
                 parameter_min + (parameter_max - parameter_min) / number_of_steps * step
             )
@@ -1363,6 +1366,18 @@ class VonMises_Pipe:
         )
         xp = sigma
         fp = t
+        if x > max(xp):
+            # The required wall is thinner than the thinnest trial: refuse rather
+            # than return the clamped trial wall.
+            floor = min(fp)
+            nominal = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
+            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
+            self.t = nominal
+            raise ValueError(
+                f"Required wall is below the search floor of {floor:.4f} in "
+                f"({floor / nominal:.4f} x the nominal wall); stress at the floor is "
+                f"{max(xp):.0f} psi against a limit of {x:.0f} psi."
+            )
         result = np.interp(x, xp[::-1], fp[::-1])
         min_wall_thickness_at_limit = float(result)
 
