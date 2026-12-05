@@ -62,6 +62,12 @@ not establish compliance with those delays. The intervals above describe recorde
 observations, not measured request-start spacing.
 Follow-up: `scripts/fetch_vessel_specs.py` must honor advertised crawl delays
 before further collection. Historical observations are retained without alteration.
+Helper update (2026-12-05): before each later same-site request, the helper now
+pauses for the greater of the configured three-second pause and the crawl delay
+that the site's retrieved robots policy assigns to its User-Agent, retries included.
+Fractional delays are rounded up to whole seconds; an unreadable, negative or
+non-finite delay stops the site. Offline tests use injected transports and pauses;
+no further retrieval has been run with the updated helper.
 
 The committed `scripts/fetch_vessel_specs.py` reads source URLs and human
 statements from the manifest and emits the same manifest structure, with new
