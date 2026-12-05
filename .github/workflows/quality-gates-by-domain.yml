@@ -208,10 +208,11 @@ jobs:
     # For a title or description edit this job is skipped with the job it needs, and
     # takes another name so that its skipped check replaces no earlier result.
     needs: detect-domains
-    # Pull requests run on a GitHub-hosted runner (the repository is public, so the minutes are free);
-    # pushes and schedules stay on our own runners. Setting the repository variable
-    # DM_PR_RUNNER to self-hosted routes same-repository pull requests back to them.
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER == 'self-hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    # Pushes and same-repository pull requests run on our own runners; hosted runners are
+    # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
+    # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
+    # same-repository pull requests back to GitHub-hosted runners.
+    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -332,7 +333,13 @@ jobs:
     # For a title or description edit this job is skipped with the job it needs, and
     # takes another name so that its skipped check replaces no earlier result.
     if: needs.detect-domains.outputs.has-domains == 'true'
-    runs-on: ${{ matrix.runner }}
+    # Shards run on our own runners (forks: the shard's hosted runner). capabilities stays
+    # on its hosted runner: Playwright installs Chromium system packages with root. workflows
+    # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
+    # work root outside every Git checkout.
+    # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
+    # which is present on the X64 runners, so they go to X64.
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
