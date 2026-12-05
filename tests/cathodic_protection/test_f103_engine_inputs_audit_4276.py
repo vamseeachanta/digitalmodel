@@ -194,11 +194,33 @@ def test_non_buried_keeps_ambient_default():
     assert req["anode_surface_temperature_source"] == "ambient_default"
 
 
-def test_2010_buried_keeps_ambient_default():
-    # The 2010 edition holds ambient-temperature capacities only.
-    req = _run(_buried(80, "2010"))["anode_requirements"]
-    assert req["anode_surface_temperature_C"] == 30
-    assert req["anode_surface_temperature_source"] == "ambient_default"
+def test_2010_buried_fluid_above_ambient_raises_naming_the_fluid_input():
+    # 2010 holds ambient-temperature (<= 30 C) capacities only; the fluid default
+    # must not fall back silently to 30 C (1500 Ah/kg, 638.361 kg / 16).
+    with pytest.raises(ValueError, match=r"inputs\.pipeline\.internal_fluid_temperature_C.*80"):
+        _run(_buried(80, "2010"))
+
+
+def test_2010_buried_fluid_at_ambient_runs():
+    req = _run(_buried(20, "2010"))["anode_requirements"]
+    assert req["anode_surface_temperature_C"] == 20
+    assert req["anode_surface_temperature_source"] == "fluid_temperature_default"
+
+
+@pytest.mark.parametrize("material,fluid_C", [("aluminium", 85), ("zinc", 55)])
+def test_2019_buried_fluid_above_table_raises_naming_the_fluid_input(material, fluid_C):
+    inputs = _buried(fluid_C)
+    inputs["anode"]["material"] = material
+    with pytest.raises(ValueError, match=r"inputs\.pipeline\.internal_fluid_temperature_C"):
+        _run(inputs)
+
+
+def test_explicit_temperature_above_table_keeps_its_own_message():
+    inputs = _buried(20)
+    inputs["anode"]["anode_surface_temperature_C"] = 85
+    with pytest.raises(ValueError) as excinfo:
+        _run(inputs)
+    assert "internal_fluid_temperature_C" not in str(excinfo.value)
 
 
 @pytest.mark.parametrize("value", [True, False])
