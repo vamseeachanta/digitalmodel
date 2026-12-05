@@ -5,6 +5,7 @@ import math
 import pytest
 
 from digitalmodel.citations import Citation, CitationResolutionError
+from digitalmodel.orcaflex.viv_screening import BoundaryCondition as OrcaFlexBoundary
 from digitalmodel.subsea.viv_analysis import (
     BoundaryCondition, FrequencyCalculator, STEEL_CARBON, TubularMember,
     VIVFatigueCalculator, VIVScreening, VortexSheddingAnalyzer,
@@ -15,6 +16,14 @@ from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
 @pytest.fixture
 def member():
     return TubularMember('uniform-tube', 50.0, 0.5, 0.025, STEEL_CARBON)
+
+
+@pytest.fixture
+def cantilever(member):
+    return TubularMember(
+        member.name, member.length, member.outer_diameter, member.wall_thickness,
+        member.material, boundary_condition=BoundaryCondition.CANTILEVER,
+    )
 
 
 def test_d_air_endurance_and_damage():
@@ -122,24 +131,66 @@ def test_cantilever_default_factor_and_frequency_across_imports(member, boundary
         assert calc.calculate_natural_frequency(cantilever).frequency == pytest.approx(
             0.148797444785, rel=1e-6,
         )
-        assert cantilever.effective_length_factor == 2.0
-        assert cantilever._custom_effective_length_factor is False
+        assert cantilever.effective_length_factor is None
+        assert cantilever.resolved_effective_length_factor == 2.0
 
 
-@pytest.mark.parametrize("factor,expected_hz", [(0.5, 0.595189779140),
-                                               (1.999999999, 0.0371993612334)])
-def test_cantilever_nondefault_factor_scales_frequency(member, factor, expected_hz):
-    span = replace(member, boundary_condition=BoundaryCondition.CANTILEVER,
-                   effective_length_factor=factor)
-    assert span._custom_effective_length_factor is True
-    assert FrequencyCalculator().calculate_natural_frequency(span).frequency == pytest.approx(
-        expected_hz, rel=1e-6,
+def test_replace_cantilever_with_pinned_frequency(member, cantilever):
+    pinned = replace(cantilever, boundary_condition=BoundaryCondition.PINNED_PINNED)
+    calc = FrequencyCalculator()
+    # With the pinned root pi and the fixture EI and mass above, f1 scales as (pi/50)^2.
+    assert calc.calculate_natural_frequency(pinned).frequency == pytest.approx(
+        0.417727122751, rel=1e-10,
     )
+    assert calc.calculate_natural_frequency(pinned) == calc.calculate_natural_frequency(member)
+
+
+def test_replace_cantilever_with_pinned_crown_stress(member, cantilever):
+    pinned = replace(cantilever, boundary_condition=BoundaryCondition.PINNED_PINNED)
+    stress = VIVFatigueCalculator().calculate_stress_range
+    # Fully reversed range = 2 E (D/2) A (pi/L)^2, E = 207000 MPa, A = 0.0005 m.
+    expected = stress(member=member, viv_amplitude=0.0005)
+    assert expected == pytest.approx(0.204300811103, rel=1e-10)
+    assert stress(member=pinned, viv_amplitude=0.0005) == pytest.approx(expected, rel=1e-10)
+
+
+def test_replace_pinned_with_cantilever_frequency(member, cantilever):
+    changed = replace(member, boundary_condition=BoundaryCondition.CANTILEVER)
+    calc = FrequencyCalculator()
+    # Replace the pinned root pi by 1.875, retaining L = 50 m.
+    assert calc.calculate_natural_frequency(changed).frequency == pytest.approx(
+        0.148797444785, rel=1e-10,
+    )
+    assert calc.calculate_natural_frequency(changed) == calc.calculate_natural_frequency(cantilever)
+    assert changed.resolved_effective_length_factor == 2.0
+
+
+@pytest.mark.parametrize("factor,expected_hz", [
+    (0.5, 0.595189779140), (1.9, 0.0412181287493), (1.999999999, 0.0371993612334),
+    (2.0, 0.0371993611963), (2.1, 0.0337409171848),
+])
+def test_explicit_cantilever_factor_scales_frequency(cantilever, factor, expected_hz):
+    # f(k) = f(1)/k^2 because an explicit k multiplies the span in (1.875/L)^2.
+    frequency = FrequencyCalculator().calculate_natural_frequency
+    unit = frequency(replace(cantilever, effective_length_factor=1.0)).frequency
+    span = replace(cantilever, effective_length_factor=factor)
+    actual = frequency(span).frequency
+    assert unit == pytest.approx(0.148797444785, rel=1e-10)
+    assert actual == pytest.approx(expected_hz, rel=1e-10)
+    assert actual == pytest.approx(unit / factor**2, rel=1e-10)
+    assert span.resolved_effective_length_factor == factor
+
+
+def test_explicit_cantilever_two_survives_change_to_pinned(cantilever):
+    frequency = FrequencyCalculator().calculate_natural_frequency
+    explicit = replace(cantilever, effective_length_factor=2.0)
+    pinned = replace(explicit, boundary_condition=BoundaryCondition.PINNED_PINNED)
+    # Doubling the span quarters each boundary's own fundamental frequency.
+    assert frequency(explicit).frequency == pytest.approx(frequency(cantilever).frequency / 4)
+    assert frequency(pinned).frequency == pytest.approx(0.417727122751 / 4, rel=1e-10)
 
 
 def test_frequency_rejects_orcaflex_pinned_boundary(member):
-    from digitalmodel.orcaflex.viv_screening import BoundaryCondition as OrcaFlexBoundary
-
     boundary = OrcaFlexBoundary.PINNED_PINNED
     assert boundary.value == "pinned_pinned"
     with pytest.raises(ValueError, match="Unsupported boundary condition"):
@@ -270,10 +321,14 @@ def test_failed_citation_validation_is_retried(tmp_path, monkeypatch):
     assert calc.calculate_allowable_cycles(100.) == pytest.approx(1.46e6, rel=.01)
 
 
-def test_stability_rejects_plain_tension_string(member):
-    span = replace(member, boundary_condition="tension-controlled", top_tension=100.0)
-    with pytest.raises(ValueError, match="^Unsupported boundary condition: tension-controlled$"):
+@pytest.mark.parametrize("boundary", [
+    "tension-controlled", None, OrcaFlexBoundary.PINNED_PINNED,
+], ids=["plain-string", "none", "orcaflex-pinned"])
+def test_stability_rejects_unresolved_boundary(member, boundary):
+    span = replace(member, boundary_condition=boundary, top_tension=100.0)
+    with pytest.raises(ValueError) as error:
         FrequencyCalculator().check_stability(span)
+    assert str(error.value) == f"Unsupported boundary condition: {boundary}"
 
 
 def test_stability_accepts_pinned_member(member):

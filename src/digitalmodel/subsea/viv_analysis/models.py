@@ -72,13 +72,13 @@ class TubularMember:
     effective_length_factor: Optional[float] = None
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
-    def __post_init__(self) -> None:
+    @property
+    def resolved_effective_length_factor(self) -> float:
+        """Explicit span multiplier or boundary default. Only explicit input scales a beam mode."""
+        if self.effective_length_factor is not None:
+            return self.effective_length_factor
         boundary = canonical_boundary_condition(self.boundary_condition)
-        default_factor = 2.0 if boundary == BoundaryCondition.CANTILEVER else 1.0
-        if self.effective_length_factor is None:
-            self.effective_length_factor = default_factor
-        # dataclasses.replace() passes the stored default back into the constructor.
-        self._custom_effective_length_factor = self.effective_length_factor != default_factor
+        return 2.0 if boundary == BoundaryCondition.CANTILEVER else 1.0
 
     @property
     def inner_diameter(self) -> float:

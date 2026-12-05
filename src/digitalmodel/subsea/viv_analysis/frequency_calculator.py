@@ -23,11 +23,9 @@ logger = logging.getLogger(__name__)
 
 def beam_modal_length(member: TubularMember) -> float:
     """Beam span in metres. The eigenvalues already account for the end conditions."""
-    # Only a factor different from the boundary default scales the span.
     factor = (
-        member.effective_length_factor
-        if getattr(member, "_custom_effective_length_factor", False)
-        else 1.0
+        1.0 if member.effective_length_factor is None
+        else member.resolved_effective_length_factor
     )
     require_positive("Effective length factor", factor)
     length = member.length * factor
@@ -106,7 +104,7 @@ class FrequencyCalculator:
             raise ValueError("Wall thickness must be less than the radius")
         require_positive("Young's modulus", member.material.youngs_modulus)
         require_positive("Material density", member.material.density)
-        require_positive("Effective length factor", member.effective_length_factor)
+        require_positive("Effective length factor", member.resolved_effective_length_factor)
         if include_added_mass:
             require_positive("Fluid density", self.fluid.density)
             require_nonnegative("Added mass coefficient", self.fluid.added_mass_coefficient)
