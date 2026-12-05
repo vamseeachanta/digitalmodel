@@ -428,25 +428,38 @@ class FatigueAnalysisComponents():
         return read_viv_cycles_per_year(report_path)
 
     def get_histogram_object_at_shear7_x_by_L_from_viv_run(self, file_index, shear7_x_by_L):
+        """One count in the bin holding the stress amplitude at ``shear7_x_by_L``.
+
+        This histogram holds amplitude (sqrt(2) x RMS) with one count per period,
+        unlike VIVFatigueAnalysisComponents, which bins the range (2 sqrt(2) x RMS)
+        with two half cycles. It must not be combined with range-based histograms
+        or range-based S-N curves without conversion.
+
+        Bins are half-open [lo, hi) over the lower edges plus the configured upper
+        edge; the top bin is closed. A zero amplitude gives no count; a non-finite
+        amplitude or one outside the edges raises ValueError (#4349).
+        """
         import numpy as np
         x = shear7_x_by_L
-        if not self.viv_plt_df_array[file_index].empty:
-            xp =self.viv_plt_df_array[file_index]['x/L'].tolist()
-            fp = self.viv_plt_df_array[file_index]['RMS Stress'].tolist()
-            rms_stress = np.interp(x, xp, fp)/1000
-            stress_half_cycle = 2**(0.5)*rms_stress
-
-            histogram_object = []
-            for i in range(0, len(self.shear7_bins)):
-                if (stress_half_cycle > self.shear7_bins[i]) and (stress_half_cycle < self.shear7_bins[i+1]):
-                    histogram_object.append(1)
-                else:
-                    histogram_object.append(0)
-        else:
+        if self.viv_plt_df_array[file_index].empty:
             source = self.cfg["Shear7_sets"][file_index]["io"]
             raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
+        xp = self.viv_plt_df_array[file_index]['x/L'].tolist()
+        fp = self.viv_plt_df_array[file_index]['RMS Stress'].tolist()
+        rms_stress = np.interp(x, xp, fp)/1000
+        stress_half_cycle = 2**(0.5)*rms_stress
 
-        return histogram_object
+        edges = [*self.shear7_bins, self.cfg['histogram']['shear7']['range'][1]]
+        if not np.isfinite(stress_half_cycle):
+            raise ValueError(f"Stress amplitude {stress_half_cycle} is not finite")
+        if stress_half_cycle == 0:
+            return [0] * len(self.shear7_bins)
+        if not edges[0] <= stress_half_cycle <= edges[-1]:
+            raise ValueError(
+                f"Stress amplitude {stress_half_cycle} outside histogram bins [{edges[0]}, {edges[-1]}]"
+            )
+        counts, _ = np.histogram([stress_half_cycle], bins=edges)
+        return counts.tolist()
 
     def get_viv_fundamental_natural_frequency(self, file_index):
         from digitalmodel.infrastructure.utils.data import FromString, ReadData
