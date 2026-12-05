@@ -293,7 +293,9 @@ def test_takacs_ta_from_stated_percent():
     # 4 % per 0.1 of Wrf/Skr about 0.3: Ta = 1 + 0.04 x (0.29 - 0.3) / 0.1.
     case = next(case for case in CASES if case["case_id"] == TAKACS)
     assert tabulated_chart_factors(case).ta == pytest.approx(0.996)
-    assert run_case(case).pt_in_lb is not None
+    # PT = 2T/S2kr x Skr x S/2 x Ta = 0.245 x 19,648.898 x 60 x 0.996. Ignoring
+    # Ta gives 288,838.80 (+0.40 %), outside the 1e-6 band.
+    assert run_case(case).pt_in_lb == pytest.approx(287_683.45, rel=1e-6)
 
 
 def test_chart_outputs_absent_without_factors():
