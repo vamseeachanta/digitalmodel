@@ -427,3 +427,27 @@ def test_nonpositive_line_length_has_no_axial_stiffness(line_stiffness, length):
     row["line_length"] = length
     detail = line_stiffness(pd.DataFrame([row]))["stiffness_df"]
     assert pd.isna(detail.at[0, "k_axial"])
+
+
+@pytest.mark.parametrize(
+    ("fx", "tension"),
+    [
+        (np.float32(2000.0008), 2000.0008),  # review of d4465942 (Claude)
+        (np.float32(2050.0004), 2050.0004),  # review of d4465942 (Codex)
+        (2000.0003, np.float32(2000.0003)),  # float32 tension, review (Claude)
+    ],
+)
+def test_float32_storage_does_not_exceed_rounded_tension(line_stiffness, fx, tension):
+    # Float32 storage error above half a unit at four decimals must not be
+    # read as |Fx| > T for one four-decimal measurement.
+    frame = pd.DataFrame([line(fx, 0.0, tension, force_rounding_decimals=4)])
+    summary = line_stiffness(frame)["summary"]
+    assert summary["K_xx_total"] == pytest.approx(100)
+    for term in ("yy", "zz", "xy", "xz", "yz"):
+        assert summary[f"K_{term}_total"] == 0.0
+
+
+def test_one_unit_excess_still_flagged_at_large_tension(line_stiffness):
+    frame = pd.DataFrame([line(2000.0009, 0.0, 2000.0008, force_rounding_decimals=4)])
+    summary = line_stiffness(frame)["summary"]
+    assert pd.isna(summary["K_xx_total"])

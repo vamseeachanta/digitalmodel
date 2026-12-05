@@ -742,9 +742,13 @@ class Mooring:
 
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
         epsilon = np.finfo(float).eps
+        # Storage precision of each column before the float64 cast.
+        column_eps = {}
         for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
+            column_eps[column] = np.finfo(float).eps
             if pd.api.types.is_float_dtype(dtype):
-                epsilon = max(epsilon, np.finfo(dtype.type).eps)
+                column_eps[column] = float(np.finfo(dtype.type).eps)
+                epsilon = max(epsilon, column_eps[column])
             if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
                 df[column] = df[column].astype(float)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
@@ -765,8 +769,15 @@ class Mooring:
         tension_max = df['T'] + half_unit + roundoff
         # Rounding to a common precision preserves |Fx| <= T and |Fy| <= T.
         scale = 10.0**decimals
-        rounded_tension = (pd.to_numeric(df['T']) * scale).round()
-        component_exceeds_tension = (np.maximum(x, y) * scale).round().gt(rounded_tension)
+        # Remove each column's storage error (at most eps*|v|) in the direction
+        # that favours consistency, so float32 storage of a valid reading is
+        # not mistaken for a one-unit excess.
+        component = np.maximum(
+            x * (1 - column_eps['Fx']), y * (1 - column_eps['Fy'])
+        )
+        tension_stored = pd.to_numeric(df['T'])
+        rounded_tension = (tension_stored * (1 + column_eps['T']) * scale).round()
+        component_exceeds_tension = (component * scale).round().gt(rounded_tension)
         exceeds_tension = horizontal_min.gt(tension_max)
         residual = df['T']**2 - horizontal_squared
         squared_roundoff = 4 * epsilon * (df['T']**2 + horizontal_squared)
