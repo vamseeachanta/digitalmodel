@@ -212,8 +212,8 @@ def _positive_float(
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"fatg_spectral_fatigue {label} must be finite and positive; got {value!r}")
     return value
 
 
@@ -222,8 +222,10 @@ def _non_negative_float(source: dict[str, Any], name: str, label: str) -> float:
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value < 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be non-negative")
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(
+            f"fatg_spectral_fatigue {label} must be finite and non-negative; got {value!r}"
+        )
     return value
 
 
