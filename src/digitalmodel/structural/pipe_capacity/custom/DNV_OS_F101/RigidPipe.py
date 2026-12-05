@@ -178,6 +178,13 @@ class DNVOSF101Pipe(RigidPipe):
     def _characteristicStrengths(self):
         """Characteristic (fy, fu) in ksi, DNV-OS-F101 (Oct 2013) eq. 5.4, 5.5.
 
+        Every strength path (pb, alpha_c, Mp, Sp, ppr, collapse) uses this one
+        basis. Sec. 5 C304 requires temperature de-rating of fy and fu (for
+        C-Mn steel above 50 C), so the de-rating applies whatever
+        ``pipeCondition`` says; "Cold" no longer suppresses it. The de-rating
+        values are those set by temperatureDeratingValues (zero up to its
+        configured limit), not F101 Figure 2.
+
         Uses the de-rated values from updateStrengthValues when available;
         otherwise SMYS and SMTS times alpha_U (Table 5-4) without de-rating.
         """
@@ -341,15 +348,9 @@ class DNVOSF101Pipe(RigidPipe):
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
-        if pipeCondition == "Cold":
-            # Eq. 5.16 uses the characteristic fy: SMYS x alpha_U (eq. 5.4,
-            # Table 5-4) with no temperature de-rating.
-            yieldStrength = (
-                self.Parameters.materialProperties.specifiedMinimumYieldStrength
-                * self.Parameters.materialStrengthFactors.Normally
-            )
-        else:
-            yieldStrength = self.minimumYieldStrength
+        # One strength basis for every path; see _characteristicStrengths.
+        # pipeCondition no longer suppresses de-rating.
+        yieldStrength = self._characteristicStrengths()[0]
 
         # Eq. 5.16 applies for 15 < D/t2 < 45.
         if 15 < self.dOverTRatio < 45:
@@ -433,15 +434,9 @@ class DNVOSF101Pipe(RigidPipe):
                 pExternal - self.Parameters.loadPressure.minimumInternal
             ) / self.collapsePressure
 
-        if pipeCondition == "Cold":
-            # DNV-OS-F101 (Oct 2013) eq. 5.4 with no temperature de-rating:
-            # fy = SMYS x alpha_U (Table 5-4, materialStrengthFactors).
-            yieldStrength = (
-                self.Parameters.materialProperties.specifiedMinimumYieldStrength
-                * self.Parameters.materialStrengthFactors.Normally
-            )
-        else:
-            yieldStrength = self.minimumYieldStrength
+        # One strength basis for every path; see _characteristicStrengths.
+        # pipeCondition no longer suppresses de-rating.
+        yieldStrength = self._characteristicStrengths()[0]
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
 
         combinations = list(
