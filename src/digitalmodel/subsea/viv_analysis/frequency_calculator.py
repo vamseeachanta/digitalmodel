@@ -23,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 def beam_modal_length(member: TubularMember) -> float:
     """Beam span in metres. The eigenvalues already account for the end conditions."""
-    # Only an explicit override scales the span, including for cantilevers.
+    # Only a factor different from the boundary default scales the span.
     factor = (
         member.effective_length_factor
         if getattr(member, "_custom_effective_length_factor", False)
@@ -322,7 +322,10 @@ class FrequencyCalculator:
         Returns:
             True if tension is positive throughout
         """
-        if canonical_boundary_condition(member.boundary_condition) != BoundaryCondition.TENSION_CONTROLLED:
+        boundary = canonical_boundary_condition(member.boundary_condition)
+        if boundary is None:
+            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
+        if boundary != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
         if member.top_tension is None:

@@ -73,12 +73,12 @@ class TubularMember:
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
     def __post_init__(self) -> None:
-        self._custom_effective_length_factor = self.effective_length_factor is not None
+        boundary = canonical_boundary_condition(self.boundary_condition)
+        default_factor = 2.0 if boundary == BoundaryCondition.CANTILEVER else 1.0
         if self.effective_length_factor is None:
-            boundary = canonical_boundary_condition(self.boundary_condition)
-            self.effective_length_factor = (
-                2.0 if boundary == BoundaryCondition.CANTILEVER else 1.0
-            )
+            self.effective_length_factor = default_factor
+        # dataclasses.replace() passes the stored default back into the constructor.
+        self._custom_effective_length_factor = self.effective_length_factor != default_factor
 
     @property
     def inner_diameter(self) -> float:
