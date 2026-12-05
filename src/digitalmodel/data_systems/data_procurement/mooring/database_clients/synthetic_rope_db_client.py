@@ -442,12 +442,13 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             'Name': name,
             'Category': 'GeneralLineType',
 
-            'Mass per unit length': rope['mass_per_meter'],
-            'Submerged mass per unit length': rope['submerged_mass_per_meter'],
+            # OrcaFlex SI units system: m, te, s, kN. Masses kg/m to te/m
+            # (six decimals, 1 g/m).
+            'Mass per unit length': round(rope['mass_per_meter'] / 1000, 6),
+            'Submerged mass per unit length': round(rope['submerged_mass_per_meter'] / 1000, 6),
             'Outside diameter': rope['diameter'] / 1000,
 
-            # Forces in kN, the force unit of the OrcaFlex SI units system
-            # (m, te, s, kN) that receives this fragment.
+            # Forces in kN, the SI units system's force unit.
             'EA': rope['axial_stiffness_ea_50'],  # kN, linearized at 50% MBL
             'EI': 0.0,  # Synthetic rope has no bending stiffness
             'GJ': 0.0,

@@ -395,19 +395,20 @@ class ChainDatabaseClient(BaseAPIClient):
             'Name': name,
             'Category': 'GeneralLineType',
 
-            # Mass and geometry
-            'Mass per unit length': chain['mass_per_meter'],
-            'Submerged mass per unit length': chain['submerged_mass_per_meter'],
+            # OrcaFlex SI units system: m, te, s, kN. Masses kg/m to te/m
+            # (six decimals, 1 g/m); forces stay in kN.
+            'Mass per unit length': round(chain['mass_per_meter'] / 1000, 6),
+            'Submerged mass per unit length': round(chain['submerged_mass_per_meter'] / 1000, 6),
             'Outside diameter': chain['diameter'] / 1000,  # Convert to meters
 
             # Stiffness properties
-            'EA': chain['axial_stiffness_ea'] * 1000,  # Convert to N
+            'EA': chain['axial_stiffness_ea'],  # kN
             'EI': 0.0,  # Chain has no bending stiffness
             'GJ': 0.0,  # Chain has no torsional stiffness
 
             # Properties
-            'Proof load': chain['proof_load'] * 1000,  # Convert to N
-            'Minimum breaking load': chain['minimum_breaking_load'] * 1000,  # Convert to N
+            'Proof load': chain['proof_load'],  # kN
+            'Minimum breaking load': chain['minimum_breaking_load'],  # kN
 
             # Metadata
             'Grade': chain['grade'],
