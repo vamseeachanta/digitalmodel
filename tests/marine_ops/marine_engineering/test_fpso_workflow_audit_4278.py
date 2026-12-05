@@ -101,7 +101,7 @@ def test_item21_example_requires_chain_record(tmp_path):
 
 
 def test_item21_example_empirical_screening_is_reported(tmp_path):
-    # Desk ruling: the shipped example names its empirical screening basis.
+    # Design decision (#4278 item 18): the shipped example names its empirical screening basis.
     cfg, summary, tensions = _example_cfg(tmp_path)
     assert cfg["mooring"]["chain_source"] == "empirical_screening"
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
@@ -123,7 +123,7 @@ def test_item21_formula_chain_has_no_claim_of_certification():
 
 
 def test_item21_formula_chain_properties_are_placeholders(tmp_path, capsys):
-    # #4354 review P2, desk ruling: the formula gives R4 120 mm an MBL of
+    # Design decision (#4278 item 18): the formula gives R4 120 mm an MBL of
     # about 321 kN, so its safety factor is a screening placeholder, not a
     # pass or fail. No replacement value is introduced.
     cfg, summary, _ = _example_cfg(tmp_path)
@@ -148,3 +148,124 @@ def test_item21_database_chain_has_no_placeholder_verdict(monkeypatch, tmp_path)
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
     assert "chain_property_status" not in result
     assert "verdict" not in result["summary"]
+
+
+@pytest.mark.parametrize("diameter", [-120, 0, math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("source", [None, "empirical_screening"])
+def test_chain_diameter_must_be_finite_and_positive(diameter, source):
+    mooring = {"chain_diameter": diameter}
+    if source is not None:
+        mooring["chain_source"] = source
+    with pytest.raises(ValueError, match="chain_diameter must be finite and positive"):
+        FPSOMooringFullWorkflow()._chain_properties(mooring)
+
+
+def test_pretension_readback_uses_relative_tolerance(chain, monkeypatch):
+    workflow = FPSOMooringFullWorkflow()
+    monkeypatch.setattr(
+        "digitalmodel.marine_ops.marine_engineering.mooring_analysis."
+        "fpso_full_workflow.baseline_bounds", lambda *args: (1.0, 1.0)
+    )
+    monkeypatch.setattr(workflow, "_solve_line", lambda *args: {
+        "horizontal_tension_N": 1e8 + 0.1,
+    })
+    assert workflow._baseline_span(chain, 100, 200, 1e8) == 1.0
+
+
+@pytest.mark.parametrize("residual,accepted", [(0.1, True), (10.0, False), (math.nan, False)])
+def test_equilibrium_relative_force_readback(three_lines, monkeypatch, residual, accepted):
+    workflow = FPSOMooringFullWorkflow()
+    monkeypatch.setattr(workflow, "_line_tensions", lambda *args: [])
+    monkeypatch.setattr(workflow, "_restoring_force", lambda *args: [-1e8 + residual, 0])
+    monkeypatch.setattr(
+        "digitalmodel.marine_ops.marine_engineering.mooring_analysis."
+        "fpso_full_workflow.least_squares", lambda *args, **kwargs: SimpleNamespace(
+            x=__import__("numpy").zeros(2), success=True,
+        )
+    )
+    forces = {"total_force_N": 1e8, "total_heading_deg": 0}
+    if accepted:
+        equilibrium, _ = workflow._static_equilibrium(forces, three_lines)
+        assert equilibrium["residual_fx_N"] == pytest.approx(residual)
+    else:
+        with pytest.raises(ValueError, match="equilibrium"):
+            workflow._static_equilibrium(forces, three_lines)
+
+
+@pytest.mark.parametrize("failure_at", ["trial", "optimizer", "readback"])
+def test_runtime_solver_error_has_equilibrium_context(three_lines, monkeypatch, failure_at):
+    workflow = FPSOMooringFullWorkflow()
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("solver iteration limit")
+
+    module = "digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_workflow"
+    if failure_at == "trial":
+        monkeypatch.setattr(workflow, "_line_tensions", fail)
+    elif failure_at == "optimizer":
+        monkeypatch.setattr(module + ".least_squares", fail)
+    else:
+        monkeypatch.setattr(module + ".least_squares", lambda *args, **kwargs: SimpleNamespace(
+            x=__import__("numpy").zeros(2), success=True,
+        ))
+        monkeypatch.setattr(workflow, "_line_tensions", fail)
+    with pytest.raises(ValueError, match="equilibrium"):
+        workflow._static_equilibrium(
+            {"total_force_N": 1000, "total_heading_deg": 20}, three_lines
+        )
+
+
+@pytest.mark.parametrize("heading,expected", [
+    (0, (14.9080275053, 0.0)),
+    (20, (14.0290793998, 5.2261854187)),
+    (-20, (14.0290793998, -5.2261854187)),
+    (140, (-11.5405490374, 9.5364464426)),
+])
+@pytest.mark.parametrize("scale", [1.0, 1e6])
+def test_independent_offset_pins(chain, heading, expected, scale):
+    """Independent arc-length worksheet, with no workflow solver calls.
+
+    For a=H/w, S=L-H*L/EA and Y=100 m, the baseline is
+    B=2*a*asinh(sqrt(S*S-Y*Y)/(2*a))=57.8216705158 m at H=1000 N.
+    For each displaced span X, bisect
+    hypot(Y, 2*a*sinh(X/(2*a))) + a*w*L/EA - L = 0.
+    A separate two-component Newton iteration sums H towards three anchors
+    and the 1000 N applied load. These literals are its displacement roots.
+    Scaling weight, EA and all forces equally preserves these offsets.
+    """
+    scaled = SimpleNamespace(
+        weight_force_water=chain.weight_force_water * scale,
+        stiffness=chain.stiffness * scale, mbl=chain.mbl * scale,
+    )
+    workflow = FPSOMooringFullWorkflow()
+    model = workflow._line_model(
+        {"loa": 30.0},
+        {"n_lines": 3, "line_length": 200.0, "water_depth": 100.0,
+         "pretension": 1000.0 * scale}, scaled,
+    )
+    assert model["baseline_span"] == pytest.approx(57.8216705158, abs=1e-7)
+    equilibrium, _ = workflow._static_equilibrium(
+        {"total_heading_deg": heading, "total_force_N": 1000.0 * scale}, model,
+    )
+    assert (equilibrium["offset_x_m"], equilibrium["offset_y_m"]) == pytest.approx(
+        expected, abs=1e-6,
+    )
+    assert abs(equilibrium["residual_fx_N"]) <= max(0.01, 1e-8 * 1000 * scale)
+    assert abs(equilibrium["residual_fy_N"]) <= max(0.01, 1e-8 * 1000 * scale)
+
+
+def test_zero_load_equilibrium_retains_absolute_tolerance(three_lines):
+    equilibrium, _ = FPSOMooringFullWorkflow()._static_equilibrium(
+        {"total_heading_deg": 0, "total_force_N": 0}, three_lines,
+    )
+    assert equilibrium["offset_m"] == pytest.approx(0, abs=1e-6)
+    assert abs(equilibrium["residual_fx_N"]) <= 0.01
+    assert abs(equilibrium["residual_fy_N"]) <= 0.01
+
+
+@pytest.mark.parametrize("force,heading", [(math.nan, 0), (math.inf, 0), (1, math.nan), (-1, 0)])
+def test_invalid_applied_load_has_equilibrium_context(three_lines, force, heading):
+    with pytest.raises(ValueError, match="equilibrium"):
+        FPSOMooringFullWorkflow()._static_equilibrium(
+            {"total_heading_deg": heading, "total_force_N": force}, three_lines,
+        )

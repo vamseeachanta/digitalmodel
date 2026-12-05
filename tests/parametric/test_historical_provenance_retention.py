@@ -691,3 +691,137 @@ def test_publication_search_rejects_source_only_on_feature_branch(repository):
     row["source_publication"] = "first-matching-artifact-publication"
     with pytest.raises(history.EvidenceError, match="No committed publication matches"):
         history.verify_git(row, case["root"])
+
+
+def _branch_regeneration(repository):
+    """Publish a digest-bound inventory only on a disposable feature branch."""
+    case = repository()
+    row = case["row"]
+    row.pop("source_revision")
+    row["source_publication"] = "first-matching-artifact-publication"
+    (case["root"] / INDEX).write_text(
+        json.dumps({"atlases": [row]}), encoding="utf-8", newline="\n",
+    )
+    case["head"] = case["commit"]("Regeneration inventory", case["head"])
+    case["git"]("update-ref", "refs/heads/feature", case["head"])
+    return case
+
+
+def _regeneration_ci_context(case, monkeypatch, ci_merge):
+    if ci_merge:
+        local_ci_merge(case, monkeypatch, event=True)
+        return
+    event = case["root"].parent / "event.json"
+    event.write_text(json.dumps({"pull_request": {
+        "head": {"sha": case["head"]},
+        "base": {"sha": case["base"], "ref": "main",
+                 "repo": {"full_name": "example/repository"}},
+    }}), encoding="utf-8", newline="\n")
+    monkeypatch.setenv("GITHUB_REF", "refs/pull/17/head")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+
+
+@pytest.mark.parametrize("ci_merge", [False, True])
+def test_regeneration_accepts_validated_branch_publication(repository, monkeypatch, ci_merge):
+    case = _branch_regeneration(repository)
+    _regeneration_ci_context(case, monkeypatch, ci_merge)
+    result = history.verify_git(case["row"], case["root"])
+    assert result["status"] == "VERIFIED"
+    assert result["fingerprint"] == case["row"]["content_fingerprint"]
+    assert result["working_tree_drift"] == []
+    assert not history._ancestor(case["root"], result["source_revision"], case["base"])
+    assert history._ancestor(case["root"], result["source_revision"], case["head"])
+
+
+def test_regeneration_branch_publication_requires_ci_context(repository):
+    case = _branch_regeneration(repository)
+    with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+        history.verify_git(case["row"], case["root"], pr_head=case["head"])
+
+
+@pytest.mark.parametrize("field", ["sources", "artifacts", "content_fingerprint"])
+def test_regeneration_ci_rejects_changed_digest(repository, monkeypatch, field):
+    case = _branch_regeneration(repository)
+    _regeneration_ci_context(case, monkeypatch, False)
+    row = copy.deepcopy(case["row"])
+    if field == "content_fingerprint":
+        row[field] = "0" * 64
+    else:
+        row[field][next(iter(row[field]))] = "0" * 64
+    with pytest.raises(history.EvidenceError):
+        history.verify_git(row, case["root"])
+
+
+def test_regeneration_ci_rejects_unrelated_head(repository, monkeypatch):
+    case = _branch_regeneration(repository)
+    _regeneration_ci_context(case, monkeypatch, False)
+    event_path = Path(history.os.environ["GITHUB_EVENT_PATH"])
+    event = json.loads(event_path.read_text())
+    event["pull_request"]["head"]["sha"] = case["unrelated"]
+    event_path.write_text(json.dumps(event), encoding="utf-8", newline="\n")
+    with pytest.raises(history.EvidenceError, match="head.*outside.*ancestry"):
+        history.verify_git(case["row"], case["root"])
+
+
+def test_regeneration_ci_allows_squash_compatible_publication(repository, monkeypatch):
+    case = _branch_regeneration(repository)
+    _regeneration_ci_context(case, monkeypatch, False)
+    monkeypatch.setattr(history, "_integration_policy", lambda *args: {
+        "allow_merge_commit": True, "allow_squash_merge": True,
+        "allow_rebase_merge": False,
+    })
+    assert history.verify_git(case["row"], case["root"])["status"] == "VERIFIED"
+
+
+def test_regeneration_ci_requires_exact_committed_record(repository, monkeypatch):
+    case = _branch_regeneration(repository)
+    _regeneration_ci_context(case, monkeypatch, False)
+    row = copy.deepcopy(case["row"])
+    row["note"] = "Uncommitted annotation"
+    with pytest.raises(history.EvidenceError, match="committed inventory"):
+        history.verify_git(row, case["root"])
+
+
+def test_regeneration_ci_rejects_synthetic_merge_only_inventory(repository, monkeypatch):
+    case = repository()
+    row = case["row"]
+    row.pop("source_revision")
+    row["source_publication"] = "first-matching-artifact-publication"
+    local_ci_merge(case, monkeypatch, event=True)
+    (case["root"] / INDEX).write_text(
+        json.dumps({"atlases": [row]}), encoding="utf-8", newline="\n",
+    )
+    synthetic = case["commit"]("Synthetic regeneration", case["base"], case["head"])
+    case["git"]("update-ref", "--no-deref", "HEAD", synthetic)
+    with pytest.raises(history.EvidenceError, match="committed inventory"):
+        history.verify_git(row, case["root"])
+
+
+def test_regeneration_survives_squash_publication(repository):
+    case = _branch_regeneration(repository)
+    squash = case["commit"]("Squashed regeneration publication", case["base"])
+    case["git"]("update-ref", "refs/heads/main", squash)
+    case["git"]("update-ref", "refs/remotes/origin/main", squash)
+    case["git"]("symbolic-ref", "HEAD", "refs/heads/main")
+    assert not history._ancestor(case["root"], case["head"], squash)
+    result = history.verify_git(case["row"], case["root"])
+    assert result["status"] == "VERIFIED"
+    assert result["source_revision"] == squash
+    assert result["working_tree_drift"] == []
+
+
+def test_regeneration_ci_rejects_unchanged_branch_only_record(repository, monkeypatch):
+    case = _branch_regeneration(repository)
+    wrapper = case["root"] / history.WRAPPER
+    feature_bytes = wrapper.read_bytes()
+    wrapper.write_bytes(history.git_reader(case["root"], case["base"])(history.WRAPPER))
+    base = case["commit"]("Default inventory without matching sources", case["base"])
+    case["git"]("update-ref", "refs/heads/main", base)
+    case["git"]("update-ref", "refs/remotes/origin/main", base)
+    wrapper.write_bytes(feature_bytes)
+    head = case["commit"]("Feature sources with unchanged inventory", base, case["head"])
+    case["git"]("update-ref", "refs/heads/feature", head)
+    case.update(base=base, head=head)
+    _regeneration_ci_context(case, monkeypatch, False)
+    with pytest.raises(history.EvidenceError, match="unchanged.*default branch"):
+        history.verify_git(case["row"], case["root"])

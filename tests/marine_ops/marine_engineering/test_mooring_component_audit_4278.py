@@ -34,7 +34,7 @@ from digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_caten
 
 
 # ---------------------------------------------------------------------------
-# Item 23: secant EA at half MBL is in kN and is converted to N exactly once.
+# Item 23: secant EA at half MBL is exported in kN without conversion.
 # ---------------------------------------------------------------------------
 
 
@@ -192,7 +192,7 @@ def test_item63_baseline_span_uses_component_weight(monkeypatch):
 
     def fake_solve(solver, length, span, depth, weight, ch):
         seen.append(weight)
-        # Desk ruling (#4278 item 18): the tension rises through the 1 MN target
+        # Design decision (#4278 item 18): the tension rises through the 1 MN target
         # inside the (1, 2) m bracket, so the sizing meets it (a constant 0 N
         # never does and is now rejected).
         return {"horizontal_tension_N": 2.0e6 * (span - 1.0)}

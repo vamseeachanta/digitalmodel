@@ -26,6 +26,8 @@ def test_item12_workflow_reports_prescribed_offset_residual(tmp_path, wind_speed
     result = FPSOMooringWorkflow().router(cfg)["fpso_mooring"]
 
     assert result["analysis_type"] == "prescribed_offset"
+    assert result["environmental_load_basis"] == "scalar sum; loads assumed co-directional"
+    assert result["summary"]["status_basis"] == "prescribed-offset line check"
     assert result["environmental_residual_kN"] == pytest.approx(residual_kn)
     assert json.loads(summary.read_text()) == result
 
@@ -46,7 +48,11 @@ def test_item12_cli_reports_prescribed_offset_residual(
 
     assert run.exit_code == 0, run.output
     assert "prescribed-offset check" in run.output.lower()
-    assert f"unbalanced environmental resultant: {residual_kn:.2f} kn" in run.output.lower()
+    assert "loads assumed co-directional" in run.output.lower()
+    assert "overall status (prescribed-offset line check)" in run.output.lower()
+    assert f"unbalanced environmental scalar sum: {residual_kn:.2f} kn" in run.output.lower()
     result = json.loads(output.read_text())
     assert result["analysis_type"] == "prescribed_offset"
+    assert result["environmental_load_basis"] == "scalar sum; loads assumed co-directional"
+    assert result["summary"]["status_basis"] == "prescribed-offset line check"
     assert result["environmental_residual_kN"] == pytest.approx(residual_kn)

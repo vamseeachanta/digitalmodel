@@ -5,7 +5,7 @@ OrcaFlex's SI units system takes mass per unit length in te/m and forces in kN
 and wire fragments still wrote newtons, and all three wrote kg/m, so one
 taut-leg model mixed kN with N and read mass 1,000 times high.
 
-Literals are hand-derived from each client's published coefficients, not from
+Literals are hand-derived from each client's internal coefficients, not from
 the code under test (masses rounded to 0.01 kg/m as the clients store them):
 
 Chain R4, 120 mm (grade factor 50 kN/mm^2, d^2 = 14,400 mm^2):
@@ -25,8 +25,6 @@ Polyester rope, 220 mm:
 """
 
 from __future__ import annotations
-
-import re
 
 import pytest
 import yaml
@@ -82,9 +80,12 @@ def test_taut_leg_export_uses_one_unit_set_throughout():
     assert "synthetic_rope" in kinds and "chain" in kinds
 
     text = client.to_orcaflex_mooring(design)
-    parts = [yaml.safe_load(p) for p in re.split(r"\n\n(?=LineType:|Line:)", text)]
-    line_types = [p["LineType"] for p in parts if "LineType" in p]
+    document = yaml.safe_load(text)
+    line_types = document["LineTypes"]
     assert len(line_types) == len(design["segments"])
+    assert [line["Name"] for line in line_types] == [
+        segment["LineType"] for segment in document["Line"]["Segments"]
+    ]
 
     for segment, line in zip(design["segments"], line_types):
         component = segment["component"]
@@ -101,3 +102,13 @@ def test_taut_leg_export_uses_one_unit_set_throughout():
         # newtons or kg/m falls outside these bounds.
         assert 0.0 < line["Mass per unit length"] < 1.0, segment["type"]
         assert 100.0 < line["Minimum breaking load"] < 1.0e5, segment["type"]
+
+
+def test_export_rejects_unknown_segment_type():
+    client = MooringClient()
+    design = client.design_mooring_line(
+        design_load=2000, water_depth=1500, mooring_type="taut_leg"
+    )
+    design["segments"][1]["type"] = "unknown"
+    with pytest.raises(ValueError, match="segment type"):
+        client.to_orcaflex_mooring(design)

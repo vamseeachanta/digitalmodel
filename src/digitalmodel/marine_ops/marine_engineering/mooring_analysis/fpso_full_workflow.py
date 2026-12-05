@@ -181,6 +181,8 @@ class FPSOMooringFullWorkflow:
 
     def _chain_properties(self, mooring: dict) -> ChainProperties:
         diameter = float(mooring["chain_diameter"])
+        if not math.isfinite(diameter) or diameter <= 0:
+            raise ValueError("chain_diameter must be finite and positive")
         grade = str(mooring.get("chain_grade", "R4"))
         link_type = str(mooring.get("chain_link_type", "Studless"))
         source = mooring.get("chain_source")
@@ -257,7 +259,7 @@ class FPSOMooringFullWorkflow:
         achieved = self._solve_line(
             solver, line_length, span, water_depth, weight, chain
         )["horizontal_tension_N"]
-        if not math.isclose(achieved, pretension, rel_tol=0.0, abs_tol=0.01):
+        if not math.isclose(achieved, pretension, rel_tol=1e-8, abs_tol=0.01):
             raise ValueError(f"pretension target {pretension} N unmet at {achieved} N")
         return span
 
@@ -265,27 +267,36 @@ class FPSOMooringFullWorkflow:
         self, forces: dict, line_model: dict
     ) -> tuple[dict, list[dict]]:
         force_mag = float(forces["total_force_N"])
-        direction = math.radians(float(forces["total_heading_deg"]))
+        heading = float(forces["total_heading_deg"])
+        if not math.isfinite(force_mag) or force_mag < 0 or not math.isfinite(heading):
+            raise ValueError("Unresolved static equilibrium: invalid applied load")
+        direction = math.radians(heading)
+        # Scale by the applied load, without hiding imbalance behind pretension.
+        force_scale = max(force_mag, 1.0)
+        force_tolerance = max(0.01, force_mag * 1e-8)
         applied = force_mag * np.array([math.cos(direction), math.sin(direction)])
 
         def force_residual(offset: np.ndarray) -> np.ndarray:
             try:
                 lines = self._line_tensions(offset, line_model)
-            except ValueError:
+            except (ValueError, RuntimeError):
                 # The trust-region solver rejects a nonfinite trial and reduces its step.
                 return np.full(2, np.nan)
-            return applied + self._restoring_force(offset, line_model, lines)
+            return (applied + self._restoring_force(offset, line_model, lines)) / force_scale
 
         try:
-            solution = least_squares(force_residual, np.zeros(2), method="trf")
-        except ValueError as exc:
+            solution = least_squares(
+                force_residual, np.zeros(2), method="trf",
+                ftol=1e-12, xtol=1e-12, gtol=1e-12,
+            )
+            offset = solution.x
+            lines = self._line_tensions(offset, line_model)
+            restoring = self._restoring_force(offset, line_model, lines)
+        except (ValueError, RuntimeError) as exc:
             raise ValueError(f"Unresolved static equilibrium: {exc}") from exc
 
-        offset = solution.x
-        lines = self._line_tensions(offset, line_model)
-        restoring = self._restoring_force(offset, line_model, lines)
         residual = applied + restoring
-        if not np.all(np.abs(residual) <= 0.01):
+        if not np.all(np.abs(residual) <= force_tolerance):
             raise ValueError(f"Unresolved static equilibrium: force residual {residual} N")
         equilibrium = {
             "offset_m": float(np.linalg.norm(offset)),

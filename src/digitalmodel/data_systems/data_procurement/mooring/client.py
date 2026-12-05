@@ -557,7 +557,10 @@ class MooringClient:
                     include_nonlinear=True
                 )
 
-            line_types.append(line_type_yaml)
+            else:
+                raise ValueError(f"Unsupported segment type: {segment['type']!r}")
+
+            line_types.append(yaml.safe_load(line_type_yaml)["LineType"])
 
         # Build mooring line definition
         segments_list = []
@@ -577,10 +580,9 @@ class MooringClient:
             }
         }
 
-        # Combine line types and mooring definition
-        all_yaml = "\n\n".join(line_types)
-        all_yaml += "\n\n" + yaml.dump(orcaflex_mooring,
-                                      default_flow_style=False,
-                                      sort_keys=False)
-
-        return all_yaml
+        # One document retains all definitions and their segment references.
+        return yaml.safe_dump(
+            {"LineTypes": line_types, **orcaflex_mooring},
+            default_flow_style=False,
+            sort_keys=False,
+        )
