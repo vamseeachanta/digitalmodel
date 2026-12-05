@@ -145,6 +145,135 @@ def test_quantity_scales_before_float_conversion():
     assert quantity("length", value, "m") > 0.0
 
 
+# Finiteness is checked on the exact magnitude and representability on the
+# scaled result: Decimal("1e309") cm does not fit a double, but 1e307 m does.
+@pytest.mark.parametrize("value", [Q_(Decimal("1e309"), "cm"), Q_(Fraction(10**309), "cm")],
+                         ids=["decimal", "fraction"])
+def test_exact_magnitude_beyond_float_range_scales_into_it(value):
+    assert quantity("length", value, "m") == 1e307
+
+
+@pytest.mark.parametrize("value", [
+    Q_(Decimal("Infinity"), "m"), Q_(Decimal("-Infinity"), "km"), Q_(Decimal("NaN"), "m"),
+    Q_(Decimal("1e400"), "cm"), Q_(10**400, "m"), Q_(1e308, "km"), Q_(math.inf, "m"),
+], ids=["decimal-inf", "decimal-minus-inf", "decimal-nan", "decimal-result-overflow",
+        "int-overflow", "float-result-overflow", "float-inf"])
+def test_nonfinite_input_or_unrepresentable_result_is_rejected(value):
+    with pytest.raises(ValueError, match="length"):
+        quantity("length", value, "m")
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).smallest_subnormal >= np.finfo(np.float64).smallest_subnormal,
+    reason="long double is binary64 on this platform")
+def test_extended_precision_magnitude_scales_before_float_conversion():
+    # 1e-324 is below the binary64 range but within an extended long double.
+    assert quantity("length", Q_(np.longdouble("1e-324"), "km"), "m") == float(Decimal("1e-321"))
+
+
+def _round_to_64_bit_significand(exact: Fraction) -> Fraction:
+    """Round a positive value to 64 significant bits, ties to even."""
+    exponent = exact.numerator.bit_length() - exact.denominator.bit_length()
+    if Fraction(2) ** exponent > exact:
+        exponent -= 1
+    scale = Fraction(2) ** (63 - exponent)
+    whole, remainder = divmod(exact.numerator * scale.numerator, exact.denominator * scale.denominator)
+    twice = 2 * remainder
+    if twice > exact.denominator * scale.denominator or (
+            twice == exact.denominator * scale.denominator and whole % 2):
+        whole += 1
+    return whole / scale
+
+
+class _ExtendedFloat(np.longdouble):
+    """An x86-64 Linux long double (64-bit significand) emulated on a binary64 host.
+
+    The dtype reports a 16-byte float, so quantity() takes its wide-float
+    branch (dtype.itemsize > 8). as_integer_ratio() returns the exact
+    64-bit-significand value, multiplication rounds the exact product to 64
+    significant bits, and float() rounds that again to binary64, as hardware
+    extended precision does.
+    """
+
+    dtype = type("ExtendedDtype", (), {"kind": "f", "itemsize": 16})()
+
+    def __new__(cls, exact):
+        try:
+            binary64 = float(exact)
+        except OverflowError:  # an extended value above the binary64 range
+            binary64 = math.inf if exact > 0 else -math.inf
+        self = super().__new__(cls, binary64)
+        self._exact = Fraction(exact)
+        return self
+
+    def as_integer_ratio(self):
+        return self._exact.as_integer_ratio()
+
+    def __mul__(self, other):
+        return _ExtendedFloat(_round_to_64_bit_significand(self._exact * Fraction(other)))
+
+    __rmul__ = __mul__
+
+
+# A wide float is scaled exactly and rounded to binary64 once (#4517 review
+# P2). Rounding the product to 64 bits and then to 53 moves 61.6690027826993 ft
+# by 1 ulp and overflows a long double near the float maximum in nautical
+# miles. A binary64-representable magnitude gives the float64 result bit for bit.
+@pytest.mark.parametrize(("magnitude", "unit", "expected"), [
+    (Fraction(61.6690027826993), "ft", "0x1.2cbf5521f3491p+4"),
+    (_round_to_64_bit_significand(Fraction(Decimal("9.70676638694554971876e304"))), "nmi",
+     "0x1.fffffffffffffp+1023"),
+    (_round_to_64_bit_significand(Fraction(Decimal("1e-324"))), "km", "0x0.00000000000cap-1022"),
+], ids=["ft-one-ulp", "nmi-near-float-max", "km-below-binary64-range"])
+def test_extended_precision_magnitude_is_rounded_once(magnitude, unit, expected):
+    assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
+
+
+# The exact scaling of a wide float keeps the sign of zero: a Fraction has no
+# negative zero (#4517 delta review P2).
+@pytest.mark.parametrize(("magnitude", "unit", "expected"), [
+    (-0.0, "m", "-0x0.0p+0"), (-0.0, "km", "-0x0.0p+0"), (0.0, "km", "0x0.0p+0"),
+], ids=["negative-m", "negative-km", "positive-km"])
+def test_extended_precision_zero_keeps_its_sign(magnitude, unit, expected):
+    assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
+
+
+# A logarithm of a nonpositive power is not a float-range error: the message
+# names the non-finite result (#4517 delta review P3).
+@pytest.mark.filterwarnings("ignore:.*encountered in log:RuntimeWarning")
+@pytest.mark.parametrize(("magnitude", "result"), [(-1.0, "nan"), (0.0, "-inf")], ids=["negative", "zero"])
+def test_logarithm_domain_error_names_the_result(magnitude, result):
+    with pytest.raises(ValueError, match=f"^power must be finite, got {result}$"):
+        quantity("power", Q_(magnitude, "W"), "dBm")
+
+
+# Arithmetic overflow of a finite input is a magnitude error that names the
+# input, not a unit error or a message about the converted value (#4517
+# review P3).
+@pytest.mark.parametrize(("value", "unit"), [
+    (Q_(10**309, "cm"), "m"), (Q_(Decimal("1e999999"), "km"), "m"), (Q_(Decimal("1e309"), "degC"), "K"),
+], ids=["int-cm", "decimal-km", "decimal-degC"])
+def test_overflow_reports_the_input_magnitude(value, unit):
+    with pytest.raises(ValueError, match="^length must fit in a float, got ") as error:
+        quantity("length", value, unit)
+    assert str(error.value).endswith(repr(value))
+
+
+# Accepted finite float inputs keep their result bit for bit (values from a
+# separate Pint registry).
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.1, "ft"), "m", "0x1.f36262cba732dp-6"),
+    (Q_(1.5, "tonne/m"), "kg/m", "0x1.7700000000000p+10"),
+    (Q_(20.0, "degC"), "K", "0x1.2526666666666p+8"),
+    (Q_(5e-324, "km"), "m", "0x0.00000000003e8p-1022"),
+    (Q_(1e305, "km"), "m", "0x1.1ccf385ebc8a0p+1023"),
+    (Q_(2.5, "mile/h"), "m/s", "0x1.1e1b089a02752p+0"),
+    (Q_(np.float32(0.1), "km"), "m", "0x1.9000006400000p+6"),
+])
+def test_finite_float_conversions_are_bit_for_bit_unchanged(value, unit, expected):
+    assert quantity("length", value, unit).hex() == expected
+
+
 @pytest.mark.parametrize(("value", "unit", "expected"), [
     # float16 holds 100 exactly, but 100000 overflows its range (max 65504).
     (Q_(np.float16(100), "km"), "m", 100000.0),
@@ -314,3 +443,17 @@ def test_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword,
 ])
 def test_keyword_next_to_an_operator_or_trailing_dot_still_converts(unit_ending_in_keyword, value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# The postfix-keyword guard scanned every suffix of a long name, so its cost
+# grew with the square of the length on an untrusted unit string. The guard
+# is timed alone: Pint 0.25.3's own string_preprocessor is also quadratic.
+def test_long_identifier_keyword_guard_runs_in_linear_time():
+    import time
+
+    from digitalmodel.common.validate import _GLUED_AREA_VOLUME_KEYWORD
+
+    start = time.perf_counter()
+    # 40,000 characters: the quadratic scan takes about 9 s, the linear one under 0.01 s.
+    assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 40_000) is None
+    assert time.perf_counter() - start < 2.0
