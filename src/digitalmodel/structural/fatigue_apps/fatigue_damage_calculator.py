@@ -18,8 +18,11 @@ from typing import Dict, Optional, Tuple, List
 from dataclasses import dataclass
 import logging
 from math import log10
+from functools import lru_cache
+from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
+from digitalmodel.citations.resolver import resolve_wiki_path
 
 logger = logging.getLogger(__name__)
 
@@ -77,13 +80,37 @@ for _preset, _curve in _BILINEAR_CURVES.items():
     _PRESET_JOINS[_key] = (_preset, _curve.a1 / _join_stress ** _curve.m1)
 
 
+@lru_cache(maxsize=128)
+def _validate_citation_version(citation, page, signature):
+    """Cache successful validation of one resolved page version only."""
+    # Strip the canonical wiki path, retaining either standalone or overlay root.
+    root = page.parents[len(Path(citation.wiki_path).parts) - 1]
+    validate_citation(citation, repo_root=root)
+
+
+def _validate_preset_citation(citation):
+    """Recheck resolution and metadata so changed or missing pages fail closed."""
+    page = resolve_wiki_path(citation.wiki_path)
+    try:
+        status = page.stat()
+    except FileNotFoundError:
+        # Preserve the validator's page_missing diagnostic; never cache failure.
+        validate_citation(citation)
+        return
+    signature = (
+        status.st_dev, status.st_ino, status.st_size,
+        status.st_mtime_ns, status.st_ctime_ns,
+    )
+    _validate_citation_version(citation, page, signature)
+
+
 def _segment_threshold(log_a1, m1, log_a2, m2, threshold):
     join = _PRESET_JOINS.get((log_a1, m1, log_a2, m2, threshold))
     if join is None:
         return threshold
     preset, join_cycles = join
     if preset in FatigueDamageCalculator.CURVE_CITATIONS:
-        validate_citation(FatigueDamageCalculator.CURVE_CITATIONS[preset])
+        _validate_preset_citation(FatigueDamageCalculator.CURVE_CITATIONS[preset])
     return join_cycles
 
 
@@ -149,6 +176,10 @@ class FatigueDamageCalculator:
         stress = stress_range * self.scf
         
         curve = self.sn_curve
+        if curve.threshold is not None:
+            for field in ("log_a2", "m2"):
+                if getattr(curve, field) is None:
+                    raise KeyError(field)
         n_failure = curve.a1 * (stress ** -curve.m1)
         if curve.threshold and curve.m2:
             knee = _segment_threshold(
