@@ -17,7 +17,10 @@ import pytest
 import yaml
 
 from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.analysis import analyse
-from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rp11l_outputs import ChartFactors
+from digitalmodel.marine_ops.artificial_lift.dynacard.rod_pump.rp11l_outputs import (
+    ChartFactors,
+    torque_adjustment_from_percent,
+)
 
 
 API = "api_rp11l_1988_form_example"
@@ -97,10 +100,10 @@ def tabulated_chart_factors(case):
     """Chart readings as tabulated by the source, or None.
 
     API: every reading is printed in Basya (2021) Tabel 2.3. Takacs: Example 3-5
-    prints the four load factors but states Ta as a percentage per 0.1 of
-    Wrf/Skr with no reference point, so Ta is not supplied. Gipson: F2/Skr,
-    2T/S2kr and Ta are unreadable in the Exhibit 3 OCR and only derived from
-    the outputs, so no readings are supplied.
+    prints the four load factors and states Ta as 4 % per 0.1 of Wrf/Skr; the
+    multiplier is taken about the RP 11L 0.3 reference, Ta = 0.996. Gipson:
+    F2/Skr, 2T/S2kr and Ta are unreadable in the Exhibit 3 OCR and only derived
+    from the outputs, so no readings are supplied.
     """
     if case["case_id"] == API:
         i = case["expected"]["intermediate"]
@@ -108,8 +111,9 @@ def tabulated_chart_factors(case):
                             i["F3_over_Skr"], ta=i["Ta"])
     if case["case_id"] == TAKACS:
         e = case["expected"]["example_3_5_rp11l"]
+        ta = torque_adjustment_from_percent(e["Ta_percent_per_0p1"], e["Wrf_over_Skr"])
         return ChartFactors(e["F1_over_Skr"], e["F2_over_Skr"], e["two_T_over_S2kr"],
-                            e["F3_over_Skr"], ta=None)
+                            e["F3_over_Skr"], ta=ta)
     return None
 
 
@@ -225,8 +229,13 @@ def test_api_published_speed_ratio_conflict():
     assert actual == pytest.approx(published, abs=printed_precision(case, "N_over_No_prime"))
 
 
+TAKACS_SKR_RESIDUAL = (
+    "carries the +0.78 % Skr residual of the computed taper Er (19,649 lb "
+    "against the derived 19,496 lb)"
+)
+
 CHART_OUTPUT_MISSES = {
-    TAKACS: "PT not determined: Example 3-5 gives Ta only as a percentage per 0.1 of Wrf/Skr with no reference point",
+    TAKACS: f"Tier A band 0.1 %: {TAKACS_SKR_RESIDUAL}",
     GIPSON: "no chart readings supplied: F2/Skr, 2T/S2kr and Ta are unreadable in the Exhibit 3 OCR",
 }
 
@@ -255,19 +264,36 @@ def test_rp11l_chart_outputs(case, request):
         assert value == pytest.approx(values[key], rel=chart_output_tolerance(case, key)), key
 
 
+# Band from the source of the chart factors. Tier A when every factor is
+# printed: API (all five in Basya 2021, Tabel 2.3) and Takacs (four in Example
+# 3-5, Ta from its printed 4 % per 0.1 of Wrf/Skr). Tier B when any factor is
+# chart-read: Gipson (F2/Skr, 2T/S2kr and Ta unreadable in the Exhibit 3 OCR).
+PRINTED_FACTOR_CASES = {API, TAKACS}
+
+
 def chart_output_tolerance(case, key):
-    """Chart-read outputs carry the Tier B band; CBE is chart-independent (Tier A)."""
-    if key == "CBE_lb":
+    """Tier A for printed factors, Tier B for chart reads; CBE is chart-independent."""
+    if key == "CBE_lb" or case["case_id"] in PRINTED_FACTOR_CASES:
         return case["tolerances"]["tier_a_rel"]
     return case["tolerances"]["tier_b_rel"][key]
 
 
 def test_chart_output_tolerance_bands():
+    # API and Takacs: printed factors, Tier A. Gipson: factors not printed, Tier B.
     for case in CASES:
         tolerances = case["tolerances"]
         assert chart_output_tolerance(case, "CBE_lb") == tolerances["tier_a_rel"]
         for key in ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp"):
-            assert chart_output_tolerance(case, key) == tolerances["tier_b_rel"][key]
+            expected = (tolerances["tier_b_rel"][key] if case["case_id"] == GIPSON
+                        else tolerances["tier_a_rel"])
+            assert chart_output_tolerance(case, key) == expected, (case["case_id"], key)
+
+
+def test_takacs_ta_from_stated_percent():
+    # 4 % per 0.1 of Wrf/Skr about 0.3: Ta = 1 + 0.04 x (0.29 - 0.3) / 0.1.
+    case = next(case for case in CASES if case["case_id"] == TAKACS)
+    assert tabulated_chart_factors(case).ta == pytest.approx(0.996)
+    assert run_case(case).pt_in_lb is not None
 
 
 def test_chart_outputs_absent_without_factors():
@@ -277,28 +303,22 @@ def test_chart_outputs_absent_without_factors():
     assert all(getattr(result, key.lower()) is None for key in CHART_OUTPUTS)
 
 
-TAKACS_SKR_RESIDUAL = (
-    "carries the +0.78 % Skr residual of the computed taper Er (19,649 lb "
-    "against the derived 19,496 lb)"
-)
-
-
 @pytest.mark.parametrize("key", [
     pytest.param("PPRL_lb", marks=pytest.mark.xfail(strict=True, raises=AssertionError,
                  reason=f"published 11,840, ours 11,887.4, +0.40 %: {TAKACS_SKR_RESIDUAL}")),
     pytest.param("MPRL_lb", marks=pytest.mark.xfail(strict=True, raises=AssertionError,
                  reason=f"published 3,455, ours 3,438.4, -0.48 %: {TAKACS_SKR_RESIDUAL}")),
+    pytest.param("PT_in_lb", marks=pytest.mark.xfail(strict=True, raises=AssertionError,
+                 reason=f"published 285,503, ours 287,683, +0.76 %: {TAKACS_SKR_RESIDUAL}")),
     pytest.param("PRHP_hp", marks=pytest.mark.xfail(strict=True, raises=AssertionError,
                  reason=f"published 11.8, ours 11.91, +0.92 %: {TAKACS_SKR_RESIDUAL}")),
     "CBE_lb",
 ])
 def test_takacs_determined_chart_outputs(key):
-    # Ta is not tabulated, so PT stays undetermined; the other four are checked.
+    # Ta from the stated 4 % per 0.1 of Wrf/Skr; all five outputs are checked.
     case = next(case for case in CASES if case["case_id"] == TAKACS)
     result = run_case(case)
     published = case["expected"]["example_3_5_rp11l"][key]
     allowance = 0.1 if key == "PRHP_hp" else 0.0  # printed to one decimal
     assert getattr(result, key.lower()) == pytest.approx(
         published, rel=case["tolerances"]["tier_a_rel"], abs=allowance)
-    assert result.pt_in_lb is None
-    assert any("Ta" in note for note in result.undetermined)
