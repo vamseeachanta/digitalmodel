@@ -2,7 +2,6 @@
 
 import logging
 
-from digitalmodel.units import Q_
 from ..common.update_deep import update_deep_dictionary
 
 
@@ -46,14 +45,11 @@ class MaterialProperties():
 
     def temperatureDerating(self, data):
         if data['Code'] == "Other":
-            # The former 25/68 MPa curve (25 MPa at 100 C, 68 MPa at 200 C) has no
-            # documented source and does not match DNV-OS-F101 (Oct 2013) Figure 2
-            # (30 and 70 MPa for C-Mn). No routed code reaches it (#4349).
+            # No replacement curve is established for this selector (#4349).
             raise NotImplementedError(
-                "temperature de-rating for Code 'Other' has no documented source; "
-                "for DNV-OS-F101 (Oct 2013) Figure 2 C-Mn de-rating use "
-                "structural.pipe_capacity.custom.DNV_OS_F101.RigidPipe."
-                "_c_mn_yield_derating_mpa"
+                "temperature de-rating for Code 'Other' is not implemented because the "
+                "former curve has no documented source; see DNV-OS-F101 (October 2013), "
+                "Figure 2 for C-Mn de-rating. No replacement calculation is provided."
             )
         if "ASME" in data['Code']:
             data['temperature_derating'] = 1
