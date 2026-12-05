@@ -190,8 +190,13 @@ def test_current_member_pickle_round_trip(cantilever, factor, protocol):
 
 
 @pytest.mark.parametrize("factor", [1.0, 2.0])
-def test_flagless_numeric_pickle_preserves_ambiguous_factor(cantilever, factor):
-    # The old numeric-only state cannot distinguish omission from explicit input.
+def test_explicit_factor_pickle_survives_boundary_change(cantilever, factor):
+    # A current member stores no override flag: None is omission and a number is
+    # explicit input. An explicit factor, including one equal to a boundary
+    # default, survives pickling and still scales the span after a boundary
+    # change. Every stored version since 5d3f3c9f9 carries the flag; a flagless
+    # historical state exists only in archived pre-root history and is not
+    # reconstructed here.
     original = replace(cantilever, effective_length_factor=factor)
     assert "_custom_effective_length_factor" not in vars(original)
     restored = pickle.loads(pickle.dumps(original))

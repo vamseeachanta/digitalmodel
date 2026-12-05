@@ -76,9 +76,9 @@ class TubularMember:
         """Migrate the override flag stored by historical member pickles.
 
         A false flag records a boundary default; a true flag retains the numeric
-        override. Without a flag, a numeric factor is ambiguous and is retained
-        as explicit input. Historical flags that lost explicit-default intent
-        cannot recover it during restoration.
+        override. A current state has no flag: None is omission and a numeric
+        factor is explicit input, restored unchanged. Historical flags that lost
+        explicit-default intent cannot recover it during restoration.
         """
         restored = state.copy()
         if restored.pop("_custom_effective_length_factor", None) is False:
