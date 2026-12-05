@@ -207,7 +207,15 @@ def test_zip_imported_caller_keeps_its_source_line(tmp_path, interpreter):
     script.write_text(_SCRIPT.replace(
         'fatg.warn_partial_year(0.9, "occurrence")\n',
         f"sys.path.insert(0, {str(archive)!r})\nimport zip_caller\n"
-        "assert zip_caller.__loader__ is zip_caller.__spec__.loader\nzip_caller.run()\n"
+        "assert zip_caller.__loader__ is zip_caller.__spec__.loader\n"
+        # Spy on warn_explicit, which fatg reaches as warnings.warn_explicit, to
+        # see the module_globals it passes on every version (#4460 review).
+        "import warnings\nseen = []\noriginal = warnings.warn_explicit\n"
+        "def spy(*args, **kwargs):\n"
+        "    seen.append(kwargs.get('module_globals'))\n"
+        "    return original(*args, **kwargs)\n"
+        "warnings.warn_explicit = spy\nzip_caller.run()\nwarnings.warn_explicit = original\n"
+        "print(len(seen) == 1 and seen[0] is vars(zip_caller))\n"
         "print(sys.version_info >= (3, 13))\n",
     ))
     done = subprocess.run(
@@ -218,5 +226,8 @@ def test_zip_imported_caller_keeps_its_source_line(tmp_path, interpreter):
     assert "PartialYearWarning: occurrence total 0.9" in done.stderr, done.stderr
     # CPython 3.11 and 3.12 do not print a zip module's source line for any
     # warning, warnings.warn included; 3.13 does, through module_globals.
-    if done.stdout.strip() == "True":
+    passed_zip_globals, prints_source = done.stdout.split()
+    # Every version: warn_explicit received the zip module's own globals.
+    assert passed_zip_globals == "True", done.stdout
+    if prints_source == "True":
         assert "# ZIP_SOURCE" in done.stderr, done.stderr
