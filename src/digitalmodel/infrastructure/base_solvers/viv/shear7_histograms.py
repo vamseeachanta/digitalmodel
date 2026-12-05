@@ -85,8 +85,10 @@ _STRESS_UNITS = ("Pa", "kPa", "MPa")
 def _check_histogram_stress_units(histogram_cfg):
     """Check the optional ``stress_unit`` of the wave and SHEAR7 blocks (#4349).
 
-    Declared units must be one of Pa, kPa or MPa and must match. When either
-    block leaves it undeclared, one warning records the kPa assumption.
+    Declared units must be one of Pa, kPa or MPa and must match. The combined
+    sheet feeds BS 7910, which reads kPa bins, so any declared unit other than
+    kPa raises (no conversion). When either block leaves it undeclared, one
+    warning records the kPa assumption.
     """
     units = {}
     for source in ("wave", "shear7"):
@@ -95,14 +97,20 @@ def _check_histogram_stress_units(histogram_cfg):
             raise ValueError(
                 f"histogram.{source}.stress_unit must be one of {_STRESS_UNITS}, got {unit!r}")
         units[source] = unit
+    if units["wave"] is not None and units["shear7"] is not None \
+            and units["wave"] != units["shear7"]:
+        raise ValueError(
+            f"Wave and VIV histogram stress units differ: wave {units['wave']}, "
+            f"shear7 {units['shear7']}")
+    for unit in units.values():
+        if unit is not None and unit != "kPa":
+            raise ValueError(
+                "The combined sheet feeds BS 7910, which reads kPa bins; "
+                f"declared {unit}")
     if None in units.values():
         logging.warning(
             "histogram stress_unit not declared for both sources (wave %s, shear7 %s); "
             "the combined sheet assumes kPa bins for BS 7910", units["wave"], units["shear7"])
-    elif units["wave"] != units["shear7"]:
-        raise ValueError(
-            f"Wave and VIV histogram stress units differ: wave {units['wave']}, "
-            f"shear7 {units['shear7']}")
 
 
 class Shear7HistogramMixin:

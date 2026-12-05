@@ -300,11 +300,20 @@ def _unit_warnings(caplog):
     return [r for r in caplog.records if "assumes kPa" in r.getMessage()]
 
 
-@pytest.mark.parametrize("unit", ["Pa", "kPa", "MPa"])
-def test_matching_declared_stress_units_combine_without_warning(analysis, caplog, unit):
+def test_declared_kpa_combines_without_warning(analysis, caplog):
     with caplog.at_level("WARNING"):
-        assert _combine_with_units(analysis, unit, unit) == [1, 0, 2]
+        assert _combine_with_units(analysis, "kPa", "kPa") == [1, 0, 2]
     assert _unit_warnings(caplog) == []
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit, declared", [
+    ("Pa", "Pa", "Pa"), ("MPa", "MPa", "MPa"), (None, "MPa", "MPa"), ("Pa", None, "Pa"),
+])
+def test_declared_non_kpa_units_are_rejected(analysis, wave_unit, shear7_unit, declared):
+    # BS 7910 reads the bins as kPa: Pa bins would be read 1000x too high in
+    # stress and MPa bins 1000x too low. Conversion is out of scope.
+    with pytest.raises(ValueError, match=f"BS 7910, which reads kPa bins; declared {declared}"):
+        _combine_with_units(analysis, wave_unit, shear7_unit)
 
 
 @pytest.mark.parametrize("wave_unit, shear7_unit", [("MPa", "kPa"), ("kPa", "Pa")])
