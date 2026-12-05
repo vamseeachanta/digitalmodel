@@ -198,7 +198,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         # Simplified: calculate at 50% MBL
         elongation_50 = props['elongation_50'] / 100  # Convert to fraction
         # Secant EA = T / strain at T = 0.5*MBL; MBL in kN gives EA in kN.
-        # Conversion to N happens once, at the OrcaFlex export.
+        # The OrcaFlex export writes it in kN as well (SI units system).
         effective_modulus_50 = (0.5 * mbl) / elongation_50  # kN
 
         # Axial stiffness EA at 50% MBL (kN)
@@ -446,11 +446,13 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             'Submerged mass per unit length': rope['submerged_mass_per_meter'],
             'Outside diameter': rope['diameter'] / 1000,
 
-            'EA': rope['axial_stiffness_ea_50'] * 1000,  # Linearized at 50% MBL
+            # Forces in kN, the force unit of the OrcaFlex SI units system
+            # (m, te, s, kN) that receives this fragment.
+            'EA': rope['axial_stiffness_ea_50'],  # kN, linearized at 50% MBL
             'EI': 0.0,  # Synthetic rope has no bending stiffness
             'GJ': 0.0,
 
-            'Minimum breaking load': mbl_kn * 1000,
+            'Minimum breaking load': mbl_kn,  # kN
 
             'Fiber type': rope['fiber_type'],
             'Standards': ', '.join(rope['standards']),
@@ -462,7 +464,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             stiffness = self.calculate_nonlinear_stiffness(rope)
 
             orcaflex_line['NonlinearStiffness'] = {
-                'Tension': (stiffness['tension_kn'] * 1000).tolist(),  # N
+                'Tension': stiffness['tension_kn'].tolist(),  # kN
                 'Extension': stiffness['extension_percent'].tolist()
             }
 

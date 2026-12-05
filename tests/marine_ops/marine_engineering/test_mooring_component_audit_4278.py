@@ -54,10 +54,11 @@ def test_item23_orcaflex_export_converts_once():
     client, rope = _rope()
     line = yaml.safe_load(client.to_orcaflex_line_type(rope))["LineType"]
     strain = client.FIBER_TYPES["polyester"]["elongation_50"] / 100.0
-    expected_n = 0.5 * rope["minimum_breaking_load"] * 1000.0 / strain
-    assert line["EA"] == pytest.approx(expected_n, rel=1e-4)
+    # kN throughout: the OrcaFlex SI units system's force unit (#4354).
+    expected_kn = 0.5 * rope["minimum_breaking_load"] / strain
+    assert line["EA"] == pytest.approx(expected_kn, rel=1e-4)
     breaking_load = line["Minimum breaking load"]
-    assert breaking_load == pytest.approx(rope["minimum_breaking_load"] * 1000)
+    assert breaking_load == pytest.approx(rope["minimum_breaking_load"])
     curve = line["NonlinearStiffness"]
     assert curve["Tension"] == pytest.approx([breaking_load * i / 10 for i in range(11)])
     assert curve["Extension"][5] == pytest.approx(100 * strain)
