@@ -482,12 +482,12 @@ def test_propagation_buckling_outside_eq_5_16_range(d_over_t):
 
 
 def test_alpha_c_uses_characteristic_tensile_strength():
-    # Non-Cold pipe at 150 deg C: de-rating 1.14 - 150/850 = 0.963529 ksi;
-    # fy = (65 - 0.963529) x 0.96 = 61.475012, fu = (77 - 0.963529) x 0.96
-    # = 72.995012 ksi (eq. 5.4, 5.5). alpha_c = 0.6 + 0.4 x 72.995012 / 61.475012
-    # = 1.074957; Mp = 61.475012 x 11.5^2 x 0.5 = 459.287 kN.m;
-    # (1.449 x 349 / (1.074957 x 459.287))^2 = 1.049147. With fu = 73.92 the
-    # code gave alpha_c = 1.080976 and 1.037497.
+    # Non-Cold pipe at 150 deg C: Figure 2 de-rating 50 MPa = 7.251887 ksi;
+    # fy = (65 - 7.251887) x 0.96 = 55.438189, fu = (77 - 7.251887) x 0.96
+    # = 66.958189 ksi (eq. 5.4, 5.5). alpha_c = 0.6 + 0.4 x 66.958189 / 55.438189
+    # = 1.083120; Mp = 55.438189 x 11.5^2 x 0.5 = 414.185 kN.m;
+    # (1.449 x 349 / (1.083120 x 414.185))^2 = 1.270706. With fu taken from the
+    # INI constant 73.92 the alpha_c would be 1.133351.
     pipe = make_pipe(internal=0, external=0)
     pipe.temperatureDeratingValues(150)
     pipe.updateStrengthValues()
@@ -497,15 +497,15 @@ def test_alpha_c_uses_characteristic_tensile_strength():
         WALL, "Seamless", "operation", pipeCondition="Hot"
     )
     assert 1 - pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(
-        1.049147, rel=1e-6
+        1.270706, rel=1e-6
     )
 
 
 # Fourth follow-up: one strength basis for every path ------------------------------
 # DNV-OS-F101 (Oct 2013) Sec. 5 C302 to C304, eq. 5.4 and 5.5: fy and fu are
 # de-rated for temperature whatever pipeCondition says. The de-rating values
-# come from temperatureDeratingValues (zero at and below its 120 C limit).
-# At 150 C: 1.14 - 150/850 = 0.963529 ksi; fy = 61.475012, fu = 72.995012 ksi.
+# come from temperatureDeratingValues (Figure 2, C-Mn). At 150 C: 50 MPa =
+# 7.251887 ksi; fy = 55.438189, fu = 66.958189 ksi.
 
 
 def hot_cold_pipe(temperature, **load_pressure):
@@ -515,18 +515,18 @@ def hot_cold_pipe(temperature, **load_pressure):
     return pipe
 
 
-@pytest.mark.parametrize("temperature, pb", [(150, 6.172629), (20, 6.265506)])
+@pytest.mark.parametrize("temperature, pb", [(150, 5.566479), (20, 6.265506)])
 def test_cold_pipe_pressure_containment_follows_temperature(temperature, pb):
-    # Eq. 5.8, 5.9: 2 x 0.5 / 11.5 x fy x 2 / sqrt(3), fy = 61.475012 or 62.4 ksi.
+    # Eq. 5.8, 5.9: 2 x 0.5 / 11.5 x fy x 2 / sqrt(3), fy = 55.438189 or 62.4 ksi.
     pipe = hot_cold_pipe(temperature)
     pipe.pressureContainmentResistance(WALL)
     assert pipe.pressureContainmentResistance == pytest.approx(pb, rel=1e-6)
 
 
-@pytest.mark.parametrize("temperature, interaction", [(150, 1.049147), (20, 1.020382)])
+@pytest.mark.parametrize("temperature, interaction", [(150, 1.270706), (20, 1.020382)])
 def test_cold_pipe_bending_follows_temperature(temperature, interaction):
-    # 150 C: alpha_c = 0.6 + 0.4 x 72.995012 / 61.475012 = 1.074957,
-    # Mp = 459.287 kN.m, (1.449 x 349 / (1.074957 x 459.287))^2 = 1.049147.
+    # 150 C: alpha_c = 0.6 + 0.4 x 66.958189 / 55.438189 = 1.083120,
+    # Mp = 414.185 kN.m, (1.449 x 349 / (1.083120 x 414.185))^2 = 1.270706.
     # 20 C: unchanged from the cold case, 1.020382.
     pipe = hot_cold_pipe(temperature, internal=0, external=0)
     set_loads(pipe, moment={"functional": 349 / 1.2}, tension={})
@@ -537,9 +537,9 @@ def test_cold_pipe_bending_follows_temperature(temperature, interaction):
     )
 
 
-@pytest.mark.parametrize("temperature, ppr", [(150, 0.762498), (20, 0.773971)])
+@pytest.mark.parametrize("temperature, ppr", [(150, 0.687621), (20, 0.773971)])
 def test_cold_pipe_propagation_follows_temperature(temperature, ppr):
-    # Eq. 5.16: 35 x fy x 1.00 x (0.5/12)^2.5 with fy = 61.475012 or 62.4 ksi.
+    # Eq. 5.16: 35 x fy x 1.00 x (0.5/12)^2.5 with fy = 55.438189 or 62.4 ksi.
     pipe = hot_cold_pipe(temperature, external=0.5, minimumInternal=0)
     pipe.propagationBuckling(WALL, "Seamless")
     assert pipe.propagationPressure == pytest.approx(ppr, rel=1e-6)
@@ -551,3 +551,41 @@ def test_characteristic_strength_fallback_without_update():
     pipe = rp.DNVOSF101Pipe(12, 0.5)
     pipe.pressureContainmentResistance(0.5)
     assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+
+
+# Temperature de-rating, DNV-OS-F101 (Oct 2013) Sec. 5 C304 and Figure 2 -----------
+# C-Mn (and 13Cr) yield de-rating read from the Figure 2 chart (public text,
+# PDF page 70, Sec. 5 page 70), reading precision +/-2 MPa: 0 MPa up to 50 C,
+# 30 MPa at 100 C, 50 MPa at 150 C, 70 MPa at 200 C, linear between points.
+# 1 ksi = 6.894757 MPa. Guidance note: the yield de-rating is applied to fu.
+
+
+@pytest.mark.parametrize("temperature, derating_ksi, pb", [
+    (50, 0.0, 6.265506),         # 0 MPa
+    (100, 4.351132, 5.846089),   # 30 MPa
+    (120, 5.511434, 5.734245),   # 30 + 20 x 20/50 = 38 MPa
+    (150, 7.251887, 5.566479),   # 50 MPa
+])
+def test_c_mn_derating_from_figure_2(temperature, derating_ksi, pb):
+    # fy = (65 - derating) x 0.96; pb = 2 x 0.5 / 11.5 x fy x 2 / sqrt(3).
+    pipe = make_pipe()
+    pipe.temperatureDeratingValues(temperature)
+    pipe.updateStrengthValues()
+    assert pipe.fy_temp == pytest.approx(derating_ksi, rel=1e-6, abs=1e-12)
+    assert pipe.fu_temp == pipe.fy_temp
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(pb, rel=1e-6)
+
+
+def test_derating_above_figure_2_range_raises():
+    pipe = make_pipe()
+    pipe.temperatureDeratingValues(200)  # last chart point, 70 MPa
+    assert pipe.fy_temp == pytest.approx(70 / 6.894757293168361)
+    with pytest.raises(ValueError, match="200"):
+        pipe.temperatureDeratingValues(201)
+
+
+@pytest.mark.parametrize("material", ["22Cr", "25Cr", "13Cr"])
+def test_derating_only_for_c_mn(material):
+    with pytest.raises(ValueError, match="C-Mn"):
+        make_pipe().temperatureDeratingValues(100, material=material)

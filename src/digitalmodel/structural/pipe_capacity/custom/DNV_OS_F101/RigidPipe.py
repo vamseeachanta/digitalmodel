@@ -35,6 +35,31 @@ def _capacity_scale(units, key, scales):
     return scales[unit]
 
 
+
+# DNV-OS-F101 (Oct 2013) Figure 2, C-Mn yield de-rating (MPa) against
+# temperature (C), read from the chart on PDF page 70 to +/-2 MPa.
+_C_MN_DERATING_POINTS = ((50.0, 0.0), (100.0, 30.0), (150.0, 50.0), (200.0, 70.0))
+_MPA_PER_KSI = 6.894757293168361
+
+
+def _c_mn_yield_derating_mpa(temperature):
+    """Linear interpolation of the Figure 2 C-Mn points; refuses above 200 C."""
+    temperature = float(temperature)
+    if not math.isfinite(temperature):
+        raise ValueError(f"temperature must be finite; got {temperature!r}")
+    first, last = _C_MN_DERATING_POINTS[0], _C_MN_DERATING_POINTS[-1]
+    if temperature <= first[0]:
+        return 0.0
+    if temperature > last[0]:
+        raise ValueError(
+            f"temperature {temperature} C is above the DNV-OS-F101 Figure 2 range "
+            f"(up to {last[0]:g} C); de-rating is not extrapolated"
+        )
+    for (t0, d0), (t1, d1) in zip(_C_MN_DERATING_POINTS, _C_MN_DERATING_POINTS[1:]):
+        if temperature <= t1:
+            return d0 + (d1 - d0) * (temperature - t0) / (t1 - t0)
+
+
 class RigidPipe:
     thicknessFabricationTolerance = None
     corrosionAllowance = None
@@ -107,33 +132,26 @@ class DNVOSF101Pipe(RigidPipe):
             self.ovality = 0.005
 
     # Temperature Derating
-    def temperatureDeratingValues(self, fluidTemperature=None):
+    def temperatureDeratingValues(self, fluidTemperature=None, material="C-Mn"):
+        """Set the yield and tensile de-rating fy,temp and fu,temp in ksi.
+
+        DNV-OS-F101 (Oct 2013) Sec. 5 C304: C-Mn steel is de-rated above
+        50 C. Values come from the C-Mn curve of Figure 2, read from the chart
+        (public text, PDF page 70) to +/-2 MPa, with linear interpolation
+        between the read points. Per the guidance note, the yield de-rating
+        is also applied to fu. Only C-Mn is implemented: 22Cr/25Cr follow a
+        separate curve, and 13Cr normally requires testing (guidance note 2).
+        Temperatures above the chart's last point (200 C) are refused.
+        """
+        if material != "C-Mn":
+            raise ValueError(
+                f"temperature de-rating is implemented for C-Mn steel only; got {material!r}"
+            )
         if fluidTemperature is None:
-            if (
-                self.Parameters.loadPressure.fluidTemperature
-                > self.Parameters.materialProperties.temperatureDerateLimit
-            ):
-                self.fy_temp = (
-                    1.14 - self.Parameters.loadPressure.fluidTemperature / 850
-                )  # Temperature Derating Factor for the Yield Stress.
-                # Action:   Add ultimate Stress drating
-                self.fu_temp = self.fy_temp
-            else:
-                self.fy_temp = 0  # Temperature Derating Factor for the Yield Stress
-                self.fu_temp = self.fy_temp
-        else:
-            if (
-                fluidTemperature
-                > self.Parameters.materialProperties.temperatureDerateLimit
-            ):
-                self.fy_temp = (
-                    1.14 - fluidTemperature / 850
-                )  # Temperature Derating Factor for the Yield Stress
-                #     Add ultimate Stress drating
-                self.fu_temp = self.fy_temp
-            else:
-                self.fy_temp = 0  # Temperature Derating Factor for the Yield Stress
-                self.fu_temp = self.fy_temp
+            fluidTemperature = self.Parameters.loadPressure.fluidTemperature
+        deratingMPa = _c_mn_yield_derating_mpa(fluidTemperature)
+        self.fy_temp = deratingMPa / _MPA_PER_KSI
+        self.fu_temp = self.fy_temp
 
     # Material strength values and derated values
     def updateStrengthValues(
