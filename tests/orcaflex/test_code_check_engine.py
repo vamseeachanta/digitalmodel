@@ -138,6 +138,11 @@ class TestAPIRP2SK:
         with pytest.raises(ValueError, match="max_tension_kN"):
             check_mooring_api_2sk("ML1", tension, 1000.0)
 
+    @pytest.mark.parametrize("tension", [False, True])
+    def test_boolean_maximum_tension_rejected(self, tension):
+        with pytest.raises(ValueError, match="max_tension_kN"):
+            check_mooring_api_2sk("ML1", tension, 1000.0)
+
     def test_unloaded_line(self):
         result = check_mooring_api_2sk("ML1", 0.0, 1000.0)
         assert result.safety_factor == math.inf

@@ -5,11 +5,12 @@ import pandas as pd
 import pytest
 import yaml
 
-from digitalmodel.engine import engine
 from digitalmodel.code_checks.workflow import router
 
 
 def test_api_rp_2rd_code_check_workflow_writes_results_and_summary(tmp_path):
+    from digitalmodel.engine import engine
+
     cfg = {
         "basename": "code_check",
         "code_check": {
@@ -54,6 +55,8 @@ def test_api_rp_2rd_code_check_workflow_writes_results_and_summary(tmp_path):
 
 
 def test_code_check_workflow_unknown_code_fails_closed(tmp_path):
+    from digitalmodel.engine import engine
+
     cfg = {
         "basename": "code_check",
         "code_check": {
@@ -91,3 +94,28 @@ def test_api_2sk_checks_supplied_line_capacity(tmp_path):
     summary = router({"code_check": settings})["code_check"]
     assert summary["governing_result"]["safety_factor"] == 1.0
     assert summary["pass"] is False
+
+
+@pytest.mark.parametrize("tension", [False, True, -100.0])
+def test_api_2sk_rejects_invalid_tensile_demand(tmp_path, tension):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {"max_tension_kN": tension, "mbl_kN": 3800.0},
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="max_tension_kN"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize("tension", [0, 0.0])
+def test_api_2sk_numeric_zero_is_unloaded(tmp_path, tension):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {"max_tension_kN": tension, "mbl_kN": 3800.0},
+        "output_dir": str(tmp_path),
+    }
+    summary = router({"code_check": settings})["code_check"]
+    assert summary["governing_utilisation"] == 0.0
+    assert summary["governing_result"]["safety_factor"] == math.inf
+    assert summary["pass"] is True

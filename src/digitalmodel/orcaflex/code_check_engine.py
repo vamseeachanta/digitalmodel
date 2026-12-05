@@ -332,6 +332,8 @@ def check_mooring_api_2sk(
 
     Reference: API RP 2SK Section 6.2.
     """
+    if isinstance(max_tension_kN, bool):
+        raise ValueError("max_tension_kN must be numeric, not boolean")
     if not math.isfinite(max_tension_kN) or max_tension_kN < 0:
         raise ValueError("max_tension_kN must be finite and nonnegative")
     inp = APIRP2SKInput(mbl_kN=mbl_kN, condition=condition)
