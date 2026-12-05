@@ -19,6 +19,7 @@ from digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings import (
     RodString,
     Survey,
     estimate_damping_coeff,
+    estimate_damping_profile,
 )
 from digitalmodel.marine_ops.artificial_lift.dynacard.everitt_jennings import (
     units as U,
@@ -204,6 +205,48 @@ def test_damping_refuses_input_below_correlation_validity_floor(well):
     """
     with pytest.raises(ValueError, match="validity floor"):
         solve(well, tubing_id_in=well["casing_id"] / U.IN2M)
+
+
+def _single_taper_profile(viscosity):
+    """Damping profile for one 7/8 in taper in 2.441 in tubing."""
+    return estimate_damping_profile(
+        rod_diameters=np.array([0.875 * U.IN2M]),
+        coupling_diameters=np.array([1.875 * U.IN2M]),
+        taper_lengths=np.array([290.0]),
+        rod_densities=np.array([7850.0]),
+        pump_diameter=1.75 * U.IN2M,
+        tubing_id=TUBING_ID_IN * U.IN2M,
+        viscosity=viscosity,
+    )
+
+
+@pytest.mark.parametrize("viscosity_pa_s", [0.001, 0.0005])
+def test_damping_profile_uses_low_viscosity_as_given(viscosity_pa_s):
+    """Regression for #4176: 1 cP and below must not be replaced by 10 cP.
+
+    Every drag term is linear in viscosity, so the profile at ``mu`` is
+    ``mu / 0.01`` times the profile at 10 cP (0.1 at 1 cP, 0.05 at 0.5 cP).
+    """
+    reference = _single_taper_profile(0.01)
+    low = _single_taper_profile(viscosity_pa_s)
+    np.testing.assert_allclose(low, reference * (viscosity_pa_s / 0.01), rtol=1e-12)
+
+
+def test_damping_profile_value_at_one_centipoise():
+    """Absolute 1 cP values, hand-retyped from the annulus formula (#4176).
+
+    Main returned the 10 cP values here (1.1232e-2 and 4.0930e-2 1/s).
+    """
+    up, down = _single_taper_profile(0.001)
+    assert up == pytest.approx(1.1231717638e-03, rel=1e-8)
+    assert down == pytest.approx(4.0930305467e-03, rel=1e-8)
+
+
+@pytest.mark.parametrize("viscosity_pa_s", [0.0, -0.001, float("nan"), float("inf")])
+def test_damping_profile_rejects_nonphysical_viscosity(viscosity_pa_s):
+    """Zero, negative or nonfinite viscosity raises instead of being replaced."""
+    with pytest.raises(ValueError, match="viscosity"):
+        _single_taper_profile(viscosity_pa_s)
 
 
 def test_rod_string_requires_at_least_one_section():
