@@ -13,7 +13,8 @@ from typing import Optional
 from .models import (
     BoundaryCondition,
     TubularMember,
-    VIVFatigueResult
+    VIVFatigueResult,
+    canonical_boundary_condition,
 )
 
 from digitalmodel.citations import validate_citation
@@ -101,7 +102,7 @@ class VIVFatigueCalculator:
             )
         if member is None:
             raise TypeError("member is required")
-        if getattr(member.boundary_condition, "value", None) != BoundaryCondition.PINNED_PINNED.value:
+        if canonical_boundary_condition(member.boundary_condition) != BoundaryCondition.PINNED_PINNED:
             raise ValueError("The sine-mode stress calculation requires a pinned-pinned member")
         if isinstance(mode, bool) or not isinstance(mode, Integral) or mode < 1:
             raise ValueError("mode must be a positive integer")

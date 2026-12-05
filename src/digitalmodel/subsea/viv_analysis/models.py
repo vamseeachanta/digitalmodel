@@ -20,6 +20,14 @@ class BoundaryCondition(Enum):
     TENSION_CONTROLLED = "tension-controlled"  # For risers with tension
 
 
+def canonical_boundary_condition(condition: object) -> Optional[BoundaryCondition]:
+    """Resolve a VIV boundary enum by its exact value across model imports."""
+    try:
+        return BoundaryCondition(getattr(condition, "value", None))
+    except ValueError:
+        return None
+
+
 class CurrentProfileType(Enum):
     """Types of current velocity profiles."""
     UNIFORM = "uniform"

@@ -12,7 +12,8 @@ from .models import (
     TubularMember,
     FluidProperties,
     NaturalFrequencyResult,
-    BoundaryCondition
+    BoundaryCondition,
+    canonical_boundary_condition,
 )
 
 from .validation import require_positive, require_nonnegative
@@ -110,30 +111,28 @@ class FrequencyCalculator:
             require_positive("Fluid density", self.fluid.density)
             require_nonnegative("Added mass coefficient", self.fluid.added_mass_coefficient)
 
+        boundary = canonical_boundary_condition(member.boundary_condition)
         # Tension-controlled (riser with axial tension)
-        if member.boundary_condition == BoundaryCondition.TENSION_CONTROLLED:
+        if boundary == BoundaryCondition.TENSION_CONTROLLED:
             if member.top_tension is None:
                 raise ValueError("top_tension must be specified for tension-controlled member")
             require_positive("top_tension", member.top_tension)
             return self._frequency_tension_controlled(member, mode, include_added_mass)
 
         # Standard beam vibration
-        return self._frequency_beam_vibration(member, mode, include_added_mass)
+        eigenvalues = self.EIGENVALUES.get(boundary)
+        if eigenvalues is None:
+            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
+        return self._frequency_beam_vibration(member, mode, include_added_mass, eigenvalues[mode - 1])
 
     def _frequency_beam_vibration(
         self,
         member: TubularMember,
         mode: int,
-        include_added_mass: bool
+        include_added_mass: bool,
+        lambda_n: float,
     ) -> NaturalFrequencyResult:
         """Calculate frequency using beam vibration equations."""
-
-        # Get eigenvalue for this mode and boundary condition
-        eigenvalues = self.EIGENVALUES.get(member.boundary_condition)
-        if eigenvalues is None:
-            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
-
-        lambda_n = eigenvalues[mode - 1]
 
         L_eff = beam_modal_length(member)
 
@@ -323,7 +322,7 @@ class FrequencyCalculator:
         Returns:
             True if tension is positive throughout
         """
-        if member.boundary_condition != BoundaryCondition.TENSION_CONTROLLED:
+        if canonical_boundary_condition(member.boundary_condition) != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
         if member.top_tension is None:

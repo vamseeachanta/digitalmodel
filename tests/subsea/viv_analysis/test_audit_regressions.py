@@ -1,5 +1,5 @@
 """Independent numerical and invalid-input regressions for the VIV audit."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import math
 
 import pytest
@@ -89,6 +89,35 @@ def test_independent_pinned_frequency(member):
     # m=292.8553402 kg/m, added mass=201.2582794 kg/m, E=207 GPa.
     result = FrequencyCalculator().calculate_natural_frequency(member)
     assert result.frequency == pytest.approx(.41773, abs=1e-4)
+
+
+@pytest.mark.parametrize("boundary,expected_hz", [
+    (BoundaryCondition.PINNED_PINNED, 0.417727122751),
+    (BoundaryCondition.FIXED_FIXED, 0.946924189135),
+    (BoundaryCondition.TENSION_CONTROLLED, 0.449869538849),
+])
+def test_frequency_from_legacy_boundary(member, boundary, expected_hz):
+    from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
+
+    # I = pi*(0.5^4 - 0.45^4)/64 = 0.001055071986 m^4. With added water mass,
+    # m = pi/4*(7850*(0.5^2 - 0.45^2) + 1025*0.5^2) = 494.11361955 kg/m.
+    # Pinned f1 = (pi/50)^2/(2*pi)*sqrt(207e9*I/m) = 0.417727122751 Hz.
+    # Fixed ends use 4.730 in place of pi. Under tension f1 = sqrt(1e6/m)/100.
+    canonical = replace(member, boundary_condition=boundary, top_tension=1e6)
+    legacy = replace(canonical, boundary_condition=LegacyBoundary[boundary.name])
+    calculator = FrequencyCalculator()
+    result = calculator.calculate_natural_frequency(canonical)
+    assert result.frequency == pytest.approx(expected_hz, rel=1e-10)
+    assert calculator.calculate_natural_frequency(legacy) == result
+
+
+def test_frequency_rejects_orcaflex_pinned_boundary(member):
+    from digitalmodel.orcaflex.viv_screening import BoundaryCondition as OrcaFlexBoundary
+
+    boundary = OrcaFlexBoundary.PINNED_PINNED
+    assert boundary.value == "pinned_pinned"
+    with pytest.raises(ValueError, match="Unsupported boundary condition"):
+        FrequencyCalculator().calculate_natural_frequency(replace(member, boundary_condition=boundary))
 
 
 @pytest.mark.parametrize('field', ['diameter', 'velocity', 'strouhal_number'])
@@ -213,3 +242,18 @@ def test_failed_citation_validation_is_retried(tmp_path, monkeypatch):
     page.parent.mkdir(parents=True)
     page.write_text('---\ncode_id: DNV-RP-C203\npublisher: DNV\nrevision: 2011-10\n---\n')
     assert calc.calculate_allowable_cycles(100.) == pytest.approx(1.46e6, rel=.01)
+
+
+def test_stability_from_legacy_tension_boundary(member):
+    from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
+
+    # Submerged weight per metre: steel pi/4*(0.5^2 - 0.45^2)*7850 = 292.855 kg/m
+    # less displaced water pi/4*0.5^2*1025 = 201.258 kg/m, times 9.81 = 898.57 N/m.
+    # Bottom tension over 50 m with 100 N at the top: 100 - 898.57*50 = -44,828.4 N.
+    canonical = replace(member, boundary_condition=BoundaryCondition.TENSION_CONTROLLED, top_tension=100.0)
+    legacy = replace(canonical, boundary_condition=LegacyBoundary.TENSION_CONTROLLED)
+    calculator = FrequencyCalculator()
+    bottom = calculator.calculate_effective_tension(100.0, canonical, depth=canonical.length)
+    assert bottom == pytest.approx(-44828.36, abs=0.05)
+    assert calculator.check_stability(canonical) is False
+    assert calculator.check_stability(legacy) is False
