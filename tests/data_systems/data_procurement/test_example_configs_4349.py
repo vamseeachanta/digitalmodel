@@ -288,3 +288,50 @@ def test_orcaflex_yaml_structure_is_not_network_marked():
     assert "network" not in {marker.name for marker in getattr(test, "pytestmark", [])}
     fpso = module.TestCompleteWorkflow.test_fpso_mooring_integration
     assert "network" in {marker.name for marker in getattr(fpso, "pytestmark", [])}
+
+
+# #4448 P3: every live test in the streaming file is marked ``network``, so
+# RUN_LIVE_METOCEAN=1 alone (no network opt-in) skips them all. The offline
+# nearest-buoy lookup still runs, and the file no longer re-runs itself.
+LIVE_STREAMING_TESTS = {
+    "TestNOAAStreaming::test_noaa_real_time_data",
+    "TestNOAAStreaming::test_noaa_historical_data_streaming",
+    "TestOpenMeteoStreaming::test_marine_forecast_streaming",
+    "TestOpenMeteoStreaming::test_real_time_vs_storage",
+    "TestGEBCOBathymetry::test_water_depth_query",
+    "TestGEBCOBathymetry::test_bathymetry_streaming",
+    "TestStreamingPerformance::test_memory_efficient_streaming",
+    *(f"TestMetoceanClientIntegration::{name}" for name in STREAMING_NETWORK_TESTS),
+}
+
+
+def test_whole_streaming_file_skips_every_live_test_without_opt_in(tmp_path):
+    blocker = tmp_path / "block_network_4448.py"
+    blocker.write_text(
+        "import socket\n"
+        "def _blocked(*args, **kwargs):\n"
+        "    raise OSError('network blocked by test')\n"
+        "socket.socket.connect = _blocked\n"
+        "socket.create_connection = _blocked\n"
+        "socket.getaddrinfo = _blocked\n",
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "DIGITALMODEL_NETWORK_TESTS"}
+    env["RUN_LIVE_METOCEAN"] = "1"
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(tmp_path), env.get("PYTHONPATH")]))
+    env["PYTEST_ADDOPTS"] = ""
+    path = "tests/workflows/integration/test_metocean_streaming.py"
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-v", "-p", "no:cacheprovider",
+         "-p", "block_network_4448", "-o", "addopts=",
+         "-c", "pytest.ini", "--rootdir", str(REPO_ROOT),
+         "--basetemp", str(tmp_path / "inner"), path],
+        cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=300,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    outcomes = dict(re.findall(rf"^{re.escape(path)}::(\S+) (PASSED|SKIPPED|FAILED|ERROR)", result.stdout, re.M))
+    assert {k for k, v in outcomes.items() if v == "SKIPPED"} == LIVE_STREAMING_TESTS, result.stdout
+    assert outcomes == {
+        **dict.fromkeys(LIVE_STREAMING_TESTS, "SKIPPED"),
+        "TestNOAAStreaming::test_nearest_buoy_selection": "PASSED",
+    }, result.stdout
