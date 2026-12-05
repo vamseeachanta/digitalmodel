@@ -108,8 +108,10 @@ def pytest_collection_modifyitems(config, items):
         items[:] = kept
 
 
-# Tests that fail at collection due to missing modules, deleted files, or
-# platform-specific imports. Excluded so the rest of the suite can run.
+# Test modules excluded from recursive runs. Each entry either fails at
+# collection or collects but is red for a measured reason named beside it.
+# tests/contracts/test_collect_ignore_honesty.py enforces this: an entry that
+# skips itself, or collects without a recorded reason, fails that guard (#1923).
 _tests_dir = Path(__file__).parent
 collect_ignore = [
     # Missing local modules (standalone scripts, not real tests)
@@ -117,11 +119,22 @@ collect_ignore = [
     str(_tests_dir / "solvers/orcaflex/examples_integration/test_single_download.py"),
     str(_tests_dir / "structural/fatigue_analysis/test_reference_seastate_scaling.py"),
     str(_tests_dir / "visualization/design_tools/pilot_program/test_case_1_separator.py"),
-    # Missing src modules (not yet implemented)
-    str(_tests_dir / "solvers/orcaflex/test_orcaflex_unit.py"),
-    str(_tests_dir / "structural/fatigue_apps/test_load_scaling.py"),
+    # Not missing modules: stale test APIs (#1923, measured). Each entry needs a
+    # migration, not an import repoint. tests/contracts/
+    # test_collect_ignore_honesty.py fails if an entry here starts collecting.
+    #
+    # Imports `LoadScaler` from load_scaling.py, which defines
+    # LoadScalingProcessor. Repointing to strut_foundation_processor.LoadScaler
+    # does not fix it: that class takes a data handler, not CSV paths, and has
+    # no scale_time_series / select_reference_seastate / scaling_factors;
+    # 9 of 16 fail with that repoint.
+    str(_tests_dir / "structural/fatigue_apps/test_load_scaling.py"),    # digitalmodel.subsea.pipeline.on_bottom_stability moved to
+    # digitalmodel.subsea.on_bottom_stability and its API was redesigned
+    # (generalized_stability_number, stability_check, full_stability_assessment
+    # are gone). Its expected safety factors were computed with the old method;
+    # porting them needs an engineering-basis review. The current API is covered
+    # by tests/subsea/on_bottom_stability/.
     str(_tests_dir / "subsea/pipeline/test_on_bottom_stability.py"),
-    str(_tests_dir / "test_plate_capacity.py"),
     # Reasons below were measured, not assumed (#1923). None of these four is
     # blocked by a platform or a missing dependency any more:
     #   - the eager `win32com` import that used to make the whole
@@ -149,7 +162,9 @@ collect_ignore = [
     # dependency, plus 3 tests patching 'markitdown.MarkItDown' rather than the
     # name converter.py bound at import.
     str(_tests_dir / "workflows/standalone/markitdown/test_converter.py"),
-    # Data file dependencies not in git — hull profiles (WRK-110 undelivered, #1923)
+    # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
+    # hull profiles, panels and catalog entries were never added under
+    # data/hull_library/. This is undelivered data, not a collection failure (#1923).
     str(_tests_dir / "hydrodynamics/hull_library/test_hull_library_expansion.py"),
 ]
 
