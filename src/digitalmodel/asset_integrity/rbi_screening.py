@@ -54,6 +54,7 @@ a parameter (default 10 yr) rather than a hard-coded code citation.
 
 from __future__ import annotations
 
+import math
 from dataclasses import asdict, dataclass, field
 from typing import Any, Mapping, Optional, Sequence
 
@@ -307,7 +308,7 @@ def screen_component(
     *,
     current_mm: float,
     required_mm: float,
-    corrosion_rate_mm_yr: float,
+    corrosion_rate_mm_yr: float | None,
     rsf: Optional[float] = None,
     rsf_a: Optional[float] = None,
     params: RBIParameters = RBIParameters(),
@@ -376,7 +377,7 @@ def screen_ffs_result(
     Uses the coordinator's inch-based fields (converted to mm). When the
     corrosion rate is not supplied it is back-calculated from the result's
     ``remaining_life_yr`` so that ``plan_inspection`` reproduces the FFS
-    remaining life exactly (single source, no duplicated half-life logic).
+    remaining life. An unknown projection cannot establish an interval.
     """
     mm = 25.4
     current_mm = float(result.t_measured_min_in) * mm
@@ -386,11 +387,33 @@ def screen_ffs_result(
     if corrosion_rate_in_per_yr is not None:
         rate_mm_yr = float(corrosion_rate_in_per_yr) * mm
     else:
-        life = float(result.remaining_life_yr)
-        if allowance_mm > 0.0 and life > 0.0 and life != float("inf"):
+        try:
+            life = float(result.remaining_life_yr)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("remaining_life_yr must be known and expressed in years") from exc
+        if math.isnan(life) or life < 0.0:
+            raise ValueError("remaining_life_yr is unknown or invalid; supply a corrosion rate")
+        decision = getattr(result, "decision", None)
+        rate_record = decision if isinstance(decision, Mapping) else {}
+        recorded_rate = rate_record.get("corrosion_rate_in_per_yr")
+        if allowance_mm <= 0.0 and life == 0.0:
+            # Wall thickness alone establishes zero interval, but cannot establish a rate.
+            rate_mm_yr = None if recorded_rate is None else recorded_rate * mm
+        elif allowance_mm > 0.0 and life == math.inf:
+            if ("corrosion_rate_in_per_yr" in rate_record
+                    and rate_record["corrosion_rate_in_per_yr"] != 0.0):
+                raise ValueError("unbounded remaining_life_yr conflicts with recorded corrosion rate")
+            rate_mm_yr = 0.0  # FFS positive-infinity sentinel for explicit zero corrosion
+        elif allowance_mm > 0.0 and life > 0.0:
+            if recorded_rate is not None and (
+                not math.isfinite(recorded_rate) or recorded_rate <= 0.0
+            ):
+                raise ValueError("finite positive life requires a finite positive corrosion rate")
             rate_mm_yr = allowance_mm / life
+            if rate_mm_yr == 0.0:
+                raise ValueError("remaining_life_yr implies an unrepresentable positive rate")
         else:
-            rate_mm_yr = 0.0 if allowance_mm > 0.0 else 1e-9  # fail path if <= t_min
+            raise ValueError("remaining_life_yr is inconsistent with the remaining wall allowance")
 
     return screen_component(
         component_id=str(result.component_id),
