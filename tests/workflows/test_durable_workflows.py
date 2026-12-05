@@ -53,6 +53,15 @@ def _workflow_params():
     ]
 
 
+def _example_snapshot(folder):
+    snapshot = {}
+    for path in folder.rglob("*"):
+        if path.is_file():
+            stat = path.stat()
+            snapshot[path.relative_to(folder)] = (stat.st_size, stat.st_mtime_ns)
+    return snapshot
+
+
 @pytest.mark.parametrize("workflow", _workflow_params())
 def test_workflow_registry(workflow, monkeypatch, tmp_path):
     if workflow.get("runtime", "offline") != "offline":
@@ -64,7 +73,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
 
     output_root = REPO_ROOT
     input_path = REPO_ROOT / workflow["input"]
-    if workflow["id"] == "hull-wastage-screen":
+    if workflow["id"] in {"hull-wastage-screen", "pipeline-corroded-defect-screen"}:
         # Each run retains its outputs, so execute the example in a fresh tree.
         output_root = tmp_path
         input_path = output_root / workflow["input"]
@@ -94,6 +103,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
         assert citations[0]["code_id"] == "DNV-RP-0360"
+    elif workflow["id"] == "pipeline-corroded-defect-screen":
+        example = (REPO_ROOT / workflow["input"]).parent
+        before = _example_snapshot(example)
+        cfg = engine(inputfile=str(input_path))
+        assert _example_snapshot(example) == before
     else:
         cfg = engine(inputfile=str(input_path))
 
