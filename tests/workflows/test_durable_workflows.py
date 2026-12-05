@@ -876,8 +876,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["Ur_IL"] == pytest.approx(6.858740341547)
         assert result["il_viv_onset"] is True
         assert result["cf_viv_onset"] is True
-        assert result["allowable_span_m"] == pytest.approx(12.378282602856)
-        assert result["span_utilization"] == pytest.approx(2.746746143294)
+        assert result["allowable_span_m"] == pytest.approx(10.035957189358)  # 5wL^4/(384EI): pinned static bound governs over frequency bound.
+        assert result["span_utilization"] == pytest.approx(3.387818357381)  # 34 m span / 10.035957189358 m allowable.
         assert result["cf_stress_mpa"] == pytest.approx(97.942915033638)
     elif workflow["id"] == "pipeline-lateral-buckling":
         result = cfg["pipeline"]["lateral_buckling"]
@@ -1702,12 +1702,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["provenance"]["atlas_id"]
     elif workflow["id"] == "span-rectification-atlas-query":
         result = cfg["parametric_query"]["result"]
-        # in-range short-span / moderate-current point -> span within allowable,
-        # served utilisation < 1 -> screen passes (no rectification needed)
+        # in-range 11 m span / 0.7 m/s point. The pinned static allowable is
+        # 10.035957189358 m with the 5wL^4/(384EI) coefficient (#4274 item 4),
+        # so utilisation = 11 / 10.035957189358 = 1.0961 > 1 -> rectification.
         assert result["in_range"] is True
         assert result["response"] == "utilisation"
-        assert result["screening_status"] == "pass"
-        assert 0.0 < result["value"] < 1.0
+        assert result["screening_status"] == "fail"
+        assert result["value"] == pytest.approx(11.0 / 10.035957189358, rel=1e-6)
     elif workflow["id"] == "mudmat-bearing-atlas-query":
         result = cfg["parametric_query"]["result"]
         # in-range moderate-load / firm-clay point -> served utilisation, passes
