@@ -175,6 +175,8 @@ def test_later_section_heading_ends_upcrossing_table(run, after, gap):
     "14.2 arbitrary text", "14.1 x/L RMS displ", "4.0 nan 0.2 2",
     # #4422 delta P3: a later number followed by numeric fields is a row, not a heading.
     "15.0 nan 0.2 2", "15.0 inf 0.2 2", "15. nan 0.2 x", "14.3 -nan 0.2 2", "16.1 1e-3 0.2 2",
+    # #4475 review P3: any four-field line is a row, never a heading.
+    "15.0 nanx 1 2", "15.0 nan, 1 2", "14.3 e5 x y",
 ])
 def test_unverified_heading_cannot_hide_conflicting_row(run, heading):
     analysis, report = run

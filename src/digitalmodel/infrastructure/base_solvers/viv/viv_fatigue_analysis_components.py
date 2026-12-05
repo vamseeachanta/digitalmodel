@@ -15,8 +15,12 @@ def _is_section_after_14_2(line):
     """True for a numbered heading after 14.2, e.g. "14.3 the overall ..." or "15. re,st".
 
     The first field after the number must be a word: a field that parses as a
-    number, including nan and inf ("15.0 nan 0.2 2"), marks a table row.
+    number, including nan and inf ("15.0 nan 0.2 2"), marks a table row. A line
+    of exactly four fields has the table-row shape and is never a heading
+    ("15.0 nanx 1 2", "14.3 e5 x y"); no v4.3e heading has four fields.
     """
+    if len(line.split()) == 4:
+        return False
     match = re.match(r"(\d+)\.(\d*) ([a-z]\S*)", line)
     if not match or (int(match[1]), int(match[2] or 0)) <= (14, 2):
         return False
