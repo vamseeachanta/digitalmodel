@@ -73,6 +73,7 @@ def test_jacket_platform_cp_design():
         "dnv-rp-b401 2011 Table 10-1",
         "dnv-rp-b401 2011 Table 10-2",
         "dnv-rp-b401 2011 Sec. 6.3 (buried surfaces)",
+        "dnv-rp-b401 2011 Table 10-6",
     ]
     assert result.edition == "2010"
     assert result.standard == "DNV-RP-B401 (October 2010)"
@@ -304,7 +305,7 @@ def test_zone_details_carry_provenance():
     row = result.zone_details[0]
     assert row["mean_current_density_A_m2"] == 0.0
     assert row["citations"] == []
-    assert result.citations == []
+    assert result.citations == ["dnv-rp-b401 2011 Table 10-6"]
     assert result.total_mean_current_A == 0.0
 
 
