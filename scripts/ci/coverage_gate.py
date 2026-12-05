@@ -26,6 +26,22 @@ EARLY_STOP = {"-x", "--exitfirst", "--maxfail", "--sw", "--stepwise", "--sw-skip
               "--sw-reset", "--stepwise-reset", "--lf", "--last-failed"}
 # Short options whose value may follow without a space (-rx, -kx): later letters are not flags.
 SHORT_WITH_VALUE = set("ckmnoprW")
+# Loaded into the run with -p: records the effective options after pytest has merged its
+# configuration file, PYTEST_ADDOPTS and the command line (-x resolves to maxfail=1).
+OPTIONS_PLUGIN = """\
+import json, os
+
+
+def pytest_configure(config):
+    if hasattr(config, "workerinput"):
+        return
+    flags = {"stepwise": "--sw", "stepwise_skip": "--sw-skip", "stepwise_reset": "--sw-reset", "lf": "--lf"}
+    found = [flag for name, flag in flags.items() if getattr(config.option, name, False)]
+    if getattr(config.option, "maxfail", 0):
+        found.append(f"--maxfail={config.option.maxfail}")
+    with open(os.environ["COVERAGE_GATE_OPTIONS"], "w", encoding="utf-8") as stream:
+        json.dump(found, stream)
+"""
 
 
 def early_stop_options(args):
@@ -77,7 +93,7 @@ def collect(args):
     dest.mkdir(parents=True, exist_ok=False)
     xml, cov = dest / "junit.xml", dest / "coverage.json"
     py = [sys.executable, "-m"]
-    pytest_args = [*args.pytest[1:], "-o", "junit_family=xunit1", f"--junitxml={xml}"]
+    pytest_args = [*args.pytest[1:], "-p", "coverage_gate_options", "-o", "junit_family=xunit1", f"--junitxml={xml}"]
     if cov_plugin:
         if not any(arg == "--cov" or arg.startswith("--cov=") for arg in pytest_args):
             pytest_args.append("--cov")
@@ -88,7 +104,10 @@ def collect(args):
                   obligation=args.obligation, pytest_exit_code=None, complete=False)
     write_json(dest / "env.json", record)
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
-        env = dict(os.environ, COVERAGE_FILE=str(Path(tmp) / ".coverage"))
+        options = Path(tmp) / "options.json"
+        (Path(tmp) / "coverage_gate_options.py").write_text(OPTIONS_PLUGIN, encoding="utf-8")
+        env = dict(os.environ, COVERAGE_FILE=str(Path(tmp) / ".coverage"), COVERAGE_GATE_OPTIONS=str(options),
+                   PYTHONPATH=os.pathsep.join(filter(None, [tmp, os.environ.get("PYTHONPATH")])))
         try:
             code = subprocess.run(command, env=env).returncode
         except KeyboardInterrupt:
@@ -98,7 +117,11 @@ def collect(args):
         if not cov_plugin and code in (0, 1):
             subprocess.run(py + ["coverage", "combine", tmp], env=env, check=True)
             subprocess.run(py + ["coverage", "json", "--fail-under=0", "-o", cov], env=env, check=True)
-        record["complete"] = code in (0, 1) and xml.is_file() and cov.is_file()
+        # A missing options record means the screen did not run; treat the run as incomplete.
+        stops = json.loads(options.read_text(encoding="utf-8")) if options.is_file() else None
+        if stops:
+            print(f"pytest configuration enabled early-stop or replay option: {' '.join(stops)}", file=sys.stderr)
+        record["complete"] = code in (0, 1) and xml.is_file() and cov.is_file() and stops == []
     write_json(dest / "env.json", record)
     return code if code else int(not record["complete"])
 
@@ -150,11 +173,7 @@ def read_nodes(path, issues, side):
         raise ValueError(f"{path}: expected JUnit")
     for suite in root.iter("testsuite"):
         cases = suite.findall("testcase")
-        counts = Counter(t.tag for case in cases for t in case)
-        for key, n in [("tests", len(cases)), ("errors", counts["error"]),
-                       ("failures", counts["failure"]), ("skipped", counts["skipped"])]:
-            if suite.get(key) != str(n):
-                raise ValueError(f"{path}: JUnit {key} total disagrees")
+        merged = len(teardown)
         for case in cases:
             tags = [t.tag for t in case if t.tag not in ("system-out", "system-err", "properties")]
             if tags not in ([], ["skipped"], ["error"], ["failure"]):
@@ -184,6 +203,12 @@ def read_nodes(path, issues, side):
                 raise ValueError(f"{path}: missing skip reason for {node}")
             state = "skipped" if skip is not None else "failed" if tags else "passed"
             nodes[node] = (state, reason)
+        # pytest counts a call failure and its teardown error as one test but writes two testcases.
+        counts = Counter(t.tag for case in cases for t in case)
+        for key, n in [("tests", len(cases) - (len(teardown) - merged)), ("errors", counts["error"]),
+                       ("failures", counts["failure"]), ("skipped", counts["skipped"])]:
+            if suite.get(key) != str(n):
+                raise ValueError(f"{path}: JUnit {key} total disagrees")
     if len(nodes) + len(teardown) != sum(1 for _ in root.iter("testcase")):
         raise ValueError(f"{path}: testcase outside a suite")
     if not nodes:

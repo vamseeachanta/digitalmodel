@@ -119,11 +119,31 @@ def test_collect_refuses_early_stop(option, addopts, tmp_path):
     assert not (tmp_path / "reports").exists()
 
 
-def test_collect(tmp_path):
+def checkout(path):
     subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", "--single-branch",
-                    "--no-tags", str(GATE.parents[2]), str(tmp_path)], check=True)
-    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/README.md"], cwd=tmp_path, check=True)
-    subprocess.run(["git", "checkout", "-q", "HEAD"], cwd=tmp_path, check=True)
+                    "--no-tags", str(GATE.parents[2]), str(path)], check=True)
+    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/README.md"], cwd=path, check=True)
+    subprocess.run(["git", "checkout", "-q", "HEAD"], cwd=path, check=True)
+
+
+def test_collect_screens_config_early_stop(tmp_path):
+    checkout(tmp_path)
+    (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = -x\n", encoding="utf-8")
+    (tmp_path / "test_pair.py").write_text("def test_one(): assert 0\ndef test_two(): assert 0\n", encoding="utf-8")
+    env = dict(os.environ)
+    env.pop("PYTEST_ADDOPTS", None)
+    result = subprocess.run([sys.executable, GATE, "collect", "--env", "py", "--out", "reports", "--",
+                             "test_pair.py", "-q"], cwd=tmp_path, env=env, capture_output=True, text=True)
+    evidence = tmp_path / "reports/py"
+    assert len(ElementTree.parse(evidence / "junit.xml").findall(".//testcase")) == 1
+    record = json.loads((evidence / "env.json").read_text(encoding="utf-8"))
+    assert record["pytest_exit_code"] == 1 and record["complete"] is False
+    assert result.returncode == 1
+    assert "early-stop or replay option: --maxfail=1" in result.stderr
+
+
+def test_collect(tmp_path):
+    checkout(tmp_path)
     (tmp_path / "README.md").write_text("overlay\n")
     (tmp_path / "inputs").mkdir()
     extra = "inputs/extra config"
