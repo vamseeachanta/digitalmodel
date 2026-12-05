@@ -9,6 +9,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from _pytest.pathlib import fnmatch_ex
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEST_FILE = Path(__file__).resolve().parent / "integration" / "test_complete_workflow.py"
@@ -242,3 +243,63 @@ def test_zero_storage_rejects_large_working_directory_file(tmp_path, monkeypatch
         module.TestCompleteWorkflow().test_zero_storage_verification(
             FileWritingClient(), tmp_path, monkeypatch,
         )
+
+
+def test_symlink_cases_skip_when_symlinks_unavailable(tmp_path):
+    plugin = tmp_path / "symlinks_unavailable.py"
+    plugin.write_text(
+        "from pathlib import Path\n"
+        "import pytest\n\n"
+        "@pytest.fixture(autouse=True)\n"
+        "def unavailable_symlinks(monkeypatch):\n"
+        "    def refuse_symlink(*args, **kwargs):\n"
+        "        raise OSError('symlink privilege unavailable')\n"
+        "    monkeypatch.setattr(Path, 'symlink_to', refuse_symlink)\n"
+    )
+    cases = [
+        "test_working_directory_data_survives_zero_storage_test[symlinked-cwd]",
+        "test_existing_data_is_reported_without_deletion[outward-link]",
+    ]
+    env = {
+        **_isolated_env(),
+        "PYTEST_ADDOPTS": "",
+        "PYTHONDONTWRITEBYTECODE": "1",
+        "PYTHONPATH": os.pathsep.join(
+            p for p in (str(tmp_path), str(REPO_ROOT / "src"),
+                        os.environ.get("PYTHONPATH", "")) if p
+        ),
+    }
+    result = subprocess.run(
+        [sys.executable, "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider",
+         "-p", "symlinks_unavailable", "-o", "addopts=",
+         "-c", str(REPO_ROOT / "pytest.ini"),
+         f"--basetemp={tmp_path / 'symlink-basetemp'}",
+         *(f"{Path(__file__).resolve()}::{case}" for case in cases)],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=60,
+    )
+    output = result.stdout + result.stderr
+    assert result.returncode == 0, output
+    assert "2 skipped" in result.stdout, output
+
+
+def test_guard_module_is_collected_by_standard_configuration(pytestconfig):
+    assert pytestconfig.rootpath == REPO_ROOT
+    assert pytestconfig.inipath == REPO_ROOT / "pytest.ini"
+    norecursedirs = pytestconfig.getini("norecursedirs")
+    # Use the same matcher as tests/contracts/test_collection_visibility.py.
+    # Check each ancestor that recursive collection must visit, below rootdir.
+    ancestors = [
+        REPO_ROOT / directory
+        for directory in Path(__file__).resolve().relative_to(REPO_ROOT).parents
+        if directory != Path(".")
+    ]
+    offenders = [
+        (pattern, directory.relative_to(REPO_ROOT).as_posix())
+        for directory in ancestors
+        for pattern in norecursedirs
+        if fnmatch_ex(pattern, directory)
+    ]
+    assert not offenders, f"norecursedirs hides the guard module: {offenders}"
+    # Positive control: integration is excluded, which prompted this module's move.
+    integration = REPO_ROOT / "tests" / "workflows" / "integration"
+    assert any(fnmatch_ex(pattern, integration) for pattern in norecursedirs)
