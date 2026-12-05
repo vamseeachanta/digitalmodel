@@ -288,7 +288,7 @@ class DNVOSF101Pipe(RigidPipe):
             / (1 - self.Parameters.materialProperties.poissionsratio**2)
         )
         self.plasticCollapseCapacity = (
-            self.minimumYieldStrength
+            self._characteristicStrengths()[0]
             * self.Parameters.materialFabrication.factors[pipeFabricationMethod]
             * 2
             * self.tOverDRatio
@@ -363,6 +363,12 @@ class DNVOSF101Pipe(RigidPipe):
         limitState="ULS",
         pipeCondition="Cold",
     ):
+        """Propagation buckling, DNV-OS-F101 (Oct 2013) eq. 5.15 and 5.16.
+
+        ``pipeCondition`` is deprecated and ignored: strengths always come
+        from _characteristicStrengths (temperature de-rated). The parameter
+        is kept because existing callers pass it positionally.
+        """
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
@@ -392,13 +398,17 @@ class DNVOSF101Pipe(RigidPipe):
                 / self.Parameters.materialResistanceFactors[limitState]
             )
             self.propagationBucklingCheckMargin = (RHS - LHS) / RHS
-            if LHS <= RHS:
-                self.propagationBucklingCheckPass = True
-            else:
-                self.propagationBucklingCheckPass = False
+            self.propagationBucklingCheckPass = LHS <= RHS
+            self.propagationBucklingCheckStatus = "checked"
         else:
+            # No verdict outside the eq. 5.16 range: Pass is None, not a
+            # (truthy) message string.
             self.propagationBucklingCheckMargin = None
-            self.propagationBucklingCheckPass = "Pipe out of code limits. Detailed FEA may be required to ascertain pipe bending capacity"
+            self.propagationBucklingCheckPass = None
+            self.propagationBucklingCheckStatus = (
+                f"D/t = {self.dOverTRatio:.3g} outside eq. 5.16 range 15 < D/t2 < 45; "
+                "detailed FEA may be required"
+            )
 
     # Action : Add buckle arrestor capacity design equations
 
@@ -435,6 +445,12 @@ class DNVOSF101Pipe(RigidPipe):
         pipeCondition="Cold",
         conditionEffect="Other",
     ):
+        """Load-controlled local buckling, DNV-OS-F101 (Oct 2013) eq. 5.19 and 5.28.
+
+        ``pipeCondition`` is deprecated and ignored: strengths always come
+        from _characteristicStrengths (temperature de-rated). The parameter
+        is kept because existing callers pass it positionally.
+        """
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
         # self.pressureContainment(operatingCondition, safetyClass)
@@ -485,7 +501,9 @@ class DNVOSF101Pipe(RigidPipe):
         plasticTensionCapacity *= _capacity_scale(units, "loadEffectiveTension", _FORCE_UNITS_PER_KIP)
 
         beta = (60 - self.dOverTRatio) / 90
-        # Characteristic fu (eq. 5.5), consistent with the fy basis above.
+        # Characteristic fu (eq. 5.5). fy above comes from the same
+        # _characteristicStrengths basis, so fy and fu are de-rated together
+        # whatever pipeCondition says.
         alphaC = (1 - beta) + beta * self._characteristicStrengths()[1] / yieldStrength
         if overPressureRatio < 2 / 3:
             alphaP = 1 - beta
@@ -516,7 +534,8 @@ class DNVOSF101Pipe(RigidPipe):
         interactionRatio = ratios[governing]
 
         RHS = 1
-        if (self.dOverTRatio <= 15) or (self.dOverTRatio <= 45):
+        # Eq. 5.19 and 5.28 apply for 15 <= D/t2 <= 45 (Sec. 5 D605, D607).
+        if not 15 <= self.dOverTRatio <= 45:
             logging.critical(
                 "CAUTION: D/t ratio outside of code limits. Adjust platic loads with FEA findings prior to use"
             )
@@ -563,12 +582,24 @@ class DNVOSF101Pipe(RigidPipe):
         pipeCondition="Cold",
         conditionEffect="Other",
     ):
+        """Displacement-controlled local buckling, DNV-OS-F101 (Oct 2013) eq. 5.29 and 5.30.
+
+        ``pipeCondition`` is deprecated and ignored: strengths always come
+        from _characteristicStrengths (temperature de-rated). The parameter
+        is kept because existing callers pass it positionally.
+        """
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
         alphah = self._strainCapacityCoefficient("alphah")
         alphagw = self._strainCapacityCoefficient("alphagw")
-        if self.dOverTRatio <= 45:
+        # Eq. 5.29 applies for D/t2 <= 45 with pi >= pe (Sec. 5 D608); eq. 5.30
+        # for D/t2 < 45 with pmin < pe (D609).
+        if self.Parameters.loadPressure.internal >= self.Parameters.loadPressure.external:
+            inRange = self.dOverTRatio <= 45
+        else:
+            inRange = self.dOverTRatio < 45
+        if not inRange:
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
 
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
