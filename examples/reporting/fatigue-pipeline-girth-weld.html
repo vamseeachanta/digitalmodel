@@ -117,7 +117,7 @@ details[open] summary{margin-bottom:8px;}
       <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
         <div class="meta-chip"><strong>Reviewer</strong>Independent Reviewer</div>
         <div class="meta-chip"><strong>Project</strong>Generic Pipeline Fatigue</div>
-      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (2021)</div>
+      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (October 2011 tables)</div>
     </div>
   </div>
 </div>
@@ -133,7 +133,7 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$C$</td>
         <td>DNV D</td>
         <td>-</td>
-        <td>DNV-RP-C203 Table 2-1</td>
+        <td>DNV-RP-C203 (October 2011), Table 2-2</td>
       </tr>
       <tr>
         <td><strong>Stress Concentration Factor</strong></td>
@@ -188,7 +188,7 @@ linear damage accumulation. Stress ranges are derived from a Weibull
 distribution fitted to long-term hydrodynamic analysis. The S-N curve
 is selected per DNV-RP-C203 for seawater with cathodic protection.
 Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
-  <p><strong>Standard:</strong> DNV-RP-C203 (2021)</p>
+  <p><strong>Standard:</strong> DNV-RP-C203 (October 2011 tables)</p>
   <div class="equation-block">
     <div class="equation-name">Equation 1: S-N Curve</div>
     <div class="katex-display">$$\log N = \log \bar{a} - m \log \Delta\sigma$$</div>
@@ -231,7 +231,7 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
       <tr>
         <td><strong>Total Unfactored Damage</strong></td>
         <td class="katex-inline">$D$</td>
-        <td>0.15</td>
+        <td>4.921</td>
         <td>-</td>
         <td>—</td>
         <td>—</td>
@@ -239,17 +239,17 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
       <tr>
         <td><strong>Factored Damage</strong></td>
         <td class="katex-inline">$D_{factored}$</td>
-        <td>0.45</td>
+        <td>14.76</td>
         <td>-</td>
-        <td><span class="badge badge-pass">PASS</span></td>
+        <td><span class="badge badge-fail">FAIL</span></td>
         <td>≤ 1.0</td>
       </tr>
       <tr>
         <td><strong>Calculated Fatigue Life</strong></td>
         <td class="katex-inline">$T_{calc}$</td>
-        <td>133.3</td>
+        <td>4.06</td>
         <td>years</td>
-        <td>—</td>
+        <td><span class="badge badge-fail">FAIL</span></td>
         <td>—</td>
       </tr>
       <tr>
@@ -257,8 +257,8 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
         <td class="katex-inline">$T_{req}$</td>
         <td>60.0</td>
         <td>years</td>
-        <td><span class="badge badge-pass">PASS</span></td>
-        <td>≤ 60.0</td>
+        <td>—</td>
+        <td>—</td>
       </tr>
     </tbody>
   </table>
@@ -278,18 +278,20 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
 
 <div class="card">
   <h2>Data Tables</h2>
-  <h3>Top Damage Contributors</h3>
+  <h3>Damage by Stress Range Bin</h3>
   <table>
-    <thead><tr><th>Stress Range (MPa)</th><th>Cycles Applied (-)</th><th>Cycles to Failure (-)</th><th>Damage Fraction (-)</th><th>Cumulative Damage (-)</th></tr></thead>
+    <thead><tr><th>Nominal Stress Range (MPa)</th><th>Cycles Applied (-)</th><th>Cycles to Failure (-)</th><th>Damage Fraction (-)</th><th>Cumulative Damage (-)</th></tr></thead>
     <tbody>
-      <tr><td>80</td><td>1.0e5</td><td>2.5e6</td><td>0.04</td><td>0.04</td></tr>
-      <tr><td>70</td><td>3.0e5</td><td>4.1e6</td><td>0.073</td><td>0.113</td></tr>
-      <tr><td>60</td><td>8.0e5</td><td>7.2e6</td><td>0.111</td><td>0.224</td></tr>
-      <tr><td>50</td><td>2.0e6</td><td>1.26e7</td><td>0.159</td><td>0.383</td></tr>
-      <tr><td>40</td><td>5.0e6</td><td>2.5e7</td><td>0.2</td><td>0.583</td></tr>
-      <tr><td>30</td><td>1.2e7</td><td>5.6e7</td><td>0.214</td><td>0.797</td></tr>
-      <tr><td>20</td><td>2.5e7</td><td>1.97e8</td><td>0.127</td><td>0.924</td></tr>
-      <tr><td>10</td><td>5.0e7</td><td>1.58e9</td><td>0.032</td><td>0.956</td></tr>
+      <tr><td>10</td><td>50000000</td><td>5315494887</td><td>0.009406</td><td>0.009406</td></tr>
+      <tr><td>20</td><td>25000000</td><td>166109215</td><td>0.150503</td><td>0.15991</td></tr>
+      <tr><td>30</td><td>12000000</td><td>21874465</td><td>0.548585</td><td>0.708495</td></tr>
+      <tr><td>40</td><td>5000000</td><td>5190913</td><td>0.963222</td><td>1.671716</td></tr>
+      <tr><td>50</td><td>2000000</td><td>1700958</td><td>1.175808</td><td>2.847524</td></tr>
+      <tr><td>60</td><td>800000</td><td>796659</td><td>1.004194</td><td>3.851718</td></tr>
+      <tr><td>70</td><td>300000</td><td>501686</td><td>0.597983</td><td>4.449701</td></tr>
+      <tr><td>80</td><td>100000</td><td>336091</td><td>0.297539</td><td>4.74724</td></tr>
+      <tr><td>90</td><td>30000</td><td>236047</td><td>0.127093</td><td>4.874333</td></tr>
+      <tr><td>100</td><td>8000</td><td>172078</td><td>0.04649</td><td>4.920824</td></tr>
     </tbody>
   </table>
 </div>
@@ -310,7 +312,7 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
   <details open>
     <summary>References</summary>
     <ol>
-    <li>DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures</li>
+    <li>DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures</li>
     <li>DNV-OS-F101 (2021) — Submarine Pipeline Systems</li>
     <li>BS 7608:2014 — Fatigue Design and Assessment of Steel Structures</li>
     </ol>
@@ -345,7 +347,7 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV D Curve","data":[{"x": 10, "y": "1.58e9"}, {"x": 20, "y": "1.97e8"}, {"x": 50, "y": "1.26e7"}, {"x": 100, "y": "1.58e6"}, {"x": 200, "y": "1.97e5"}, {"x": 500, "y": "1.26e4"}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"Applied Stress Ranges","data":[{"x": 30, "y": "5.0e7"}, {"x": 50, "y": "1.0e7"}, {"x": 80, "y": "2.5e6"}, {"x": 120, "y": "8.0e5"}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
+new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV D Curve","data":[{"x": 10, "y": 40364539297}, {"x": 20, "y": 1261391853}, {"x": 50, "y": 12916653}, {"x": 83.432131, "y": 1000000}, {"x": 100, "y": 580764}, {"x": 200, "y": 72596}, {"x": 500, "y": 4646}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"Applied Stress Ranges","data":[{"x": 30, "y": "5.0e7"}, {"x": 50, "y": "1.0e7"}, {"x": 80, "y": "2.5e6"}, {"x": 120, "y": "8.0e5"}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
 new Chart(document.getElementById("chart-stress_histogram"), {"type":"bar","data":{"labels":[10, 20, 30, 40, 50, 60, 70, 80, 90, 100],"datasets":[{"label":"Cycle Count","data":["5.0e7", "2.5e7", "1.2e7", "5.0e6", "2.0e6", "8.0e5", "3.0e5", "1.0e5", "3.0e4", "8.0e3"],"backgroundColor":"#0f766ecc","borderColor":"#0f766e","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"Stress Range Bin"}},"y":{"title":{"display":true,"text":"Number of Cycles"}}}}}});
 });
 </script>

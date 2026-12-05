@@ -41,11 +41,15 @@ def test_committed_atlases_are_current():
         assert status["stale"] is False, f"{wid} unexpectedly stale: {status}"
 
 
-def test_committed_synthetic_rope_query_returns_screening_estimate(tmp_path):
+@pytest.mark.parametrize("workflow", [
+    "synthetic-rope-atlas-query", "mooring-fatigue-atlas-query",
+    "spectral-fatigue-atlas-query", "riser-fatigue-atlas-query",
+])
+def test_committed_fatigue_query_returns_screening_estimate(tmp_path, workflow):
     """The shipped in-range query must use a current atlas without escalation."""
     import yaml
 
-    row = refresh._row("synthetic-rope-atlas-query")
+    row = refresh._row(workflow)
     cfg = yaml.safe_load((refresh.REPO_ROOT / row["input"]).read_text())
     cfg["parametric_query"]["output_dir"] = str(tmp_path)
     result = router(cfg)["parametric_query"]["result"]

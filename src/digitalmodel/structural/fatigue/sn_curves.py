@@ -406,10 +406,8 @@ class StandardSNCurves:
                      'cutoff_cycles': 1e8},
     }
 
-    # DNVGL-RP-C203 (latest) — T curve for tubular joints with SCF integration.
-    # The group keeps its "latest" label; the values are verified against the
-    # DNV-RP-C203 (2011) T rows (#2165). Whether the later edition tabulates
-    # the same values is not established here. Both segments, no cut-off
+    # Tubular joints with SCF integration: DNV-RP-C203 (October 2011) T rows
+    # (#2165), both segments, no cut-off
     # (2011 section 2.4), fatigue limit at 1e7 cycles kept for reporting:
     # T_AIR   (Table 2-1): log N = 12.164 - 3 log S above the 1e7 knee,
     #                      log N = 15.606 - 5 log S below it  [S in MPa]
