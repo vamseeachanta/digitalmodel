@@ -285,6 +285,39 @@ class TestDnvWallThickness:
         )
         assert result == pytest.approx(t_corr)
 
+    @pytest.mark.parametrize("value", [-0.004, float("nan"), float("inf"),
+                                       -float("inf"), "", [], None])
+    def test_sizing_rejects_invalid_corrosion_allowance(self, x65, value):
+        with pytest.raises(ValueError, match="t_corr"):
+            dnv_wall_thickness(20.0, 0.0, 0.5, x65, t_corr=value)
+
+    @pytest.mark.parametrize("value", [-12.5, 100.0, 101.0, float("nan"),
+                                       float("inf"), -float("inf"), "", [], None])
+    def test_sizing_rejects_invalid_fabrication_tolerance(self, x65, value):
+        with pytest.raises(ValueError, match="fab_tol_pct"):
+            dnv_wall_thickness(20.0, 0.0, 0.5, x65, fab_tol_pct=value)
+
+    @pytest.mark.parametrize("t_corr", [0.0, 0.004])
+    @pytest.mark.parametrize("tolerance", [0.0, 12.5, math.nextafter(100.0, 0.0)])
+    def test_sizing_allowance_boundaries_match_closed_form(
+        self, x65, t_corr, tolerance,
+    ):
+        # Substitute directly into the existing sizing equation, with no calls
+        # to another sizing or resistance function for the reference value.
+        bare = 20.0 * 0.5 * GAMMA_INC * GAMMA_M * GAMMA_SC["normal"]
+        bare /= 2.0 * x65.SMYS * ALPHA_U
+        expected = bare / (1.0 - tolerance / 100.0) + t_corr
+        result = dnv_wall_thickness(
+            20.0, 0.0, 0.5, x65, t_corr=t_corr, fab_tol_pct=tolerance,
+        )
+        assert result == pytest.approx(expected)
+
+    @pytest.mark.parametrize("pressure", [0.0, 10.0])
+    def test_zero_net_pressure_returns_only_allowance(self, x65, pressure):
+        assert dnv_wall_thickness(
+            pressure, pressure, 0.5, x65, t_corr=0.004, fab_tol_pct=12.5,
+        ) == pytest.approx(0.004)
+
     def test_invalid_safety_class_raises(self, x65):
         with pytest.raises(ValueError):
             dnv_wall_thickness(
@@ -995,15 +1028,80 @@ class TestWallThicknessSizingWorkflow:
         cfg.update(outer_diameter_m=0.5, depth_m=depth, corrosion_allowance_m=0.004,
                    fab_tol_pct=tolerance)
         result = WallThicknessSizingWorkflow(sizing_config).run()
-        expected = dnv_pressure_containment_check(
-            p_li=cfg["design_pressure_MPa"] * GAMMA_INC, D=cfg["outer_diameter_m"],
-            t_nom=result["t_min_m"], mat=MATERIAL_LIBRARY[cfg["material"]],
-            safety_class=cfg["safety_class"], t_fab_neg=tolerance,
-            t_corr=cfg["corrosion_allowance_m"],
-        )
+        mat = MATERIAL_LIBRARY[cfg["material"]]
+        effective_wall = result["t_min_m"] * (1.0 - tolerance / 100.0)
+        effective_wall -= cfg["corrosion_allowance_m"]
+        strength = min(mat.SMYS, 0.9 * mat.SMTS)
+        expected_burst = 2.0 * effective_wall / cfg["outer_diameter_m"] * strength
+        expected_utilization = cfg["design_pressure_MPa"] * GAMMA_INC**2 / expected_burst
         reported = result["dnv_pressure_containment"]
-        assert reported["utilization"] == pytest.approx(expected["utilization"])
+        assert reported["p_b"] == pytest.approx(expected_burst)
+        assert reported["utilization"] == pytest.approx(expected_utilization)
         assert reported["pass"] is passes
+
+    @pytest.mark.parametrize("corrosion,tolerance", [(0.0, -12.5), (-0.004, 12.5)])
+    def test_workflow_rejects_negative_allowance_steel_credit(
+        self, sizing_config, corrosion, tolerance,
+    ):
+        cfg = sizing_config["pipeline"]
+        cfg.update(outer_diameter_m=0.5, corrosion_allowance_m=0.0, fab_tol_pct=0.0)
+        reference = WallThicknessSizingWorkflow(sizing_config).run()
+        mat = MATERIAL_LIBRARY[cfg["material"]]
+        strength = min(mat.SMYS, 0.9 * mat.SMTS)
+        wall = reference["t_min_m"]
+        demand = cfg["design_pressure_MPa"] * GAMMA_INC**2
+        bare_utilization = demand / (2.0 * wall / cfg["outer_diameter_m"] * strength)
+        assert reference["dnv_pressure_containment"]["utilization"] == pytest.approx(
+            bare_utilization,
+        )
+        assert bare_utilization > 1.0
+        assert reference["dnv_pressure_containment"]["pass"] is False
+        credited_wall = wall * (1.0 - tolerance / 100.0) - corrosion
+        credited_utilization = demand / (
+            2.0 * credited_wall / cfg["outer_diameter_m"] * strength
+        )
+        assert credited_utilization < 1.0
+        cfg.update(corrosion_allowance_m=corrosion, fab_tol_pct=tolerance)
+        with pytest.raises(ValueError, match="t_corr|corrosion_allowance_m|fab_tol_pct"):
+            WallThicknessSizingWorkflow(sizing_config).run()
+
+    @pytest.mark.parametrize("field,value", [
+        *[("corrosion_allowance_m", value) for value in
+          (-0.004, float("nan"), float("inf"), -float("inf"), "", [], None)],
+        *[("fab_tol_pct", value) for value in
+          (-12.5, 100.0, 101.0, float("nan"), float("inf"), -float("inf"), "", [], None)],
+    ])
+    def test_workflow_rejects_invalid_allowances_before_sizing(
+        self, sizing_config, monkeypatch, field, value,
+    ):
+        def unexpected_sizing(**kwargs):
+            pytest.fail("invalid allowances reached wall sizing")
+
+        monkeypatch.setattr(
+            "digitalmodel.subsea.pipeline.pipeline_pressure_workflow.dnv_wall_thickness",
+            unexpected_sizing,
+        )
+        sizing_config["pipeline"][field] = value
+        with pytest.raises(ValueError, match=field):
+            WallThicknessSizingWorkflow(sizing_config).run()
+
+    @pytest.mark.parametrize("corrosion,tolerance,pressure", [
+        (0.0, 0.0, 20.0), (0.004, 0.0, 20.0), (0.0, 12.5, 20.0),
+        ("0.004", "12.5", 20.0), (0.0, math.nextafter(100.0, 0.0), 2.0),
+    ])
+    def test_workflow_accepts_valid_allowance_boundaries(
+        self, sizing_config, corrosion, tolerance, pressure,
+    ):
+        cfg = sizing_config["pipeline"]
+        cfg.update(corrosion_allowance_m=corrosion, fab_tol_pct=tolerance,
+                   design_pressure_MPa=pressure)
+        result = WallThicknessSizingWorkflow(sizing_config).run()
+        mat = MATERIAL_LIBRARY[cfg["material"]]
+        effective_wall = result["t_min_m"] * (1.0 - float(tolerance) / 100.0)
+        effective_wall -= float(corrosion)
+        expected_burst = 2.0 * effective_wall / cfg["outer_diameter_m"]
+        expected_burst *= min(mat.SMYS, 0.9 * mat.SMTS)
+        assert result["dnv_pressure_containment"]["p_b"] == pytest.approx(expected_burst)
 
     def test_workflow_resolves_material_from_library(self, sizing_config):
         workflow = WallThicknessSizingWorkflow(sizing_config)
