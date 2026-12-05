@@ -15,8 +15,12 @@ JACKET = (
 )
 
 
-def _references(keep_geometry=False):
+def _references(keep_geometry=False, tabulated_zone=None):
     cfg = yaml.safe_load(JACKET.read_text())
+    if tabulated_zone is not None:  # mixed variant: one zone loses its published density
+        (zone,) = [z for z in cfg["inputs"]["structure"]["zones"] if z["zone"] == tabulated_zone]
+        zone.pop("effective_current_density_A_m2")
+        zone.pop("density_source")
     # Without verification evidence or report geometry the report uses the
     # generic References table (the published-verification layout has its own).
     # With report geometry but no evidence it uses the verification table.
@@ -42,7 +46,7 @@ def test_published_density_area_and_allowance_sources_are_cited():
     zones = [r["zone"] for r in results["input_sources"] if r.get("quantity") == "area"]
     assert zones, results["input_sources"]
     for zone in zones:
-        assert "p. 242, Tables 1–2 (" in rows[f"{zone}: published design current density"]
+        assert "p. 242, Table 2 (" in rows[f"{zone}: published design current density"]
         assert "p. 242, Table 1 (" in rows[f"{zone}: published area"]
     (allowance,) = [k for k in rows if k.startswith("Connected allowances")]
     assert "https://" in rows[allowance]
@@ -89,7 +93,7 @@ def test_report_geometry_layout_cites_published_sources():
     area = {k: v for k, v in rows.items() if k.endswith(": published area")}
     allowance = {k: v for k, v in rows.items() if k.startswith("Connected allowances")}
     assert len(density) == len(area) == 4, sorted(rows)
-    assert set(density.values()) == {"[2], p. 242, Tables 1–2"}
+    assert set(density.values()) == {"[2], p. 242, Table 2"}
     assert set(area.values()) == {"[2], p. 242, Table 1"}
     assert len(allowance) == 1 and next(iter(allowance.values())).startswith("[2], ")
     assert "Zone densities" not in rows
@@ -131,3 +135,25 @@ def test_one_reference_per_document_with_every_read_date():
     papers = [e for e in entries if "hillpublisher.com" in e]
     assert len(papers) == 1 and papers[0].startswith("[2] ")
     assert papers[0].endswith("Read 2026-10-13, 2026-12-05.")
+
+
+# Density locator narrowed to Table 2 (Table 1 areas carry area_source).
+def test_fixture_density_locator_is_table_2():
+    cfg = yaml.safe_load(JACKET.read_text())
+    structure = cfg["inputs"]["structure"]
+    for zone in structure["zones"]:
+        assert zone["density_source"]["locator"] == "p. 242, Table 2"
+        assert zone["area_source"]["locator"] == "p. 242, Table 1"
+    # The evidence layout's source record keeps its own copy, unchanged.
+    assert structure["verification_evidence"]["source"]["locator"] == "p. 242, Tables 1–2"
+
+
+def test_mixed_zones_coating_row_names_tabulated_and_published_zones():
+    results, rows = _references(keep_geometry=True, tabulated_zone="coated-seawater")
+    assert rows["Zone densities"] == "[1], design current density (tabulated zones: Coated steel in seawater)"
+    coating = rows["Coating"]
+    assert coating.startswith("[1], coating breakdown (tabulated zones: Coated steel in seawater); ")
+    assert coating.endswith(
+        "included in published density for Bare steel in seawater, 0–30 m, "
+        "Bare steel in seawater, 30 m to mudline, Buried steel"
+    )

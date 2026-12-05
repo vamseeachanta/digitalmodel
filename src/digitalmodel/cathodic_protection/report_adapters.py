@@ -1799,10 +1799,19 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
         # Published input sources (#4349): number them after the standard.
         published = _published_density_zones(results)
         zones = [z for z in _mapping(results.get("surface_areas_m2")) if z != "total_m2"]
-        all_published = bool(zones) and set(zones) <= published
-        if not all_published:
+        tabulated = [z for z in zones if z not in published]
+        published_zones = [z for z in zones if z in published]
+        if not tabulated and zones:
+            rows.append(["Coating", COATING_IN_PUBLISHED_DENSITY])
+        elif published_zones:
+            # Mixed: the standard applies to the tabulated zones only (#4349).
+            only = f"(tabulated zones: {', '.join(tabulated)})"
+            rows.append(["Zone densities", f"[{number}], design current density {only}"])
+            rows.append(["Coating", f"[{number}], coating breakdown {only}; "
+                         f"{COATING_IN_PUBLISHED_DENSITY} for {', '.join(published_zones)}"])
+        else:
             rows.append(["Zone densities", f"[{number}], design current density"])
-        rows.append(["Coating", COATING_IN_PUBLISHED_DENSITY if all_published else f"[{number}], coating breakdown"])
+            rows.append(["Coating", f"[{number}], coating breakdown"])
         # One reference per document (title and URL); every read date is listed.
         records = _input_source_records(results)
         numbers: dict[tuple[str, str], int] = {}

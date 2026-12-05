@@ -20,7 +20,7 @@ inputs:
           title:
             Dezhu Xu, Study on Implementation and Optimization of Cathodic Protection for
             Offshore Oil Platform Jacket, Engineering Advances, 2023, pp. 241–245, DOI 10.26855/ea.2023.06.017
-          locator: p. 242, Tables 1–2
+          locator: p. 242, Table 2
           read_on: "2026-10-13"
         area_source:
           url: https://www.hillpublisher.com/UpFile/202308/20230803150221.pdf
@@ -92,7 +92,13 @@ inputs:
           report interpretation.
     verification_evidence:
       source_key: published-jacket-paper
-      source: *id001
+      source:
+        url: https://www.hillpublisher.com/UpFile/202308/20230803150221.pdf
+        title:
+          Dezhu Xu, Study on Implementation and Optimization of Cathodic Protection for
+          Offshore Oil Platform Jacket, Engineering Advances, 2023, pp. 241–245, DOI 10.26855/ea.2023.06.017
+        locator: p. 242, Tables 1–2
+        read_on: "2026-10-13"
       assumptions:
         Design life 25 years, seawater temperature 10 °C, nominal mass interpreted as net alloy,
         the equivalent-cylinder resistance model at published length 2.020 m, and alloy density
