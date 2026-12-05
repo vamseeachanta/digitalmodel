@@ -71,6 +71,7 @@ def test_default_configuration_loads_from_any_working_directory():
     assert pipe.Parameters.other.safetyClass["high"] == pytest.approx(1.26)
 
 
+@pytest.mark.integration
 def test_default_constructor_from_built_wheel(tmp_path):
     root = Path(__file__).resolve().parents[3]
     project = tmp_path / "project"
@@ -152,7 +153,6 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
     load_controlled(pipe)
 
     factors = pipe.Parameters.loadEffectFactors.values["ULS"]
-    local = pipe.Parameters.loadEffectFactors.values["ULS_Local"]
     gamma_c = pipe.Parameters.conditionLoadEffectFactors.values["Other"]
 
     def combination(loads, functional_factor, factor_set=factors):
@@ -183,9 +183,13 @@ def test_moment_and_tension_are_taken_from_the_same_load_combination(environment
 
     assert interaction(first) != pytest.approx(interaction(second))
     # Table 4-4 combination b (local check) is checked alongside a.
-    candidates = [first, second] + [
-        (combination(moment, f, local), combination(tension, f, local))
-        for f in (local["functional"], 1 / local["functional"])
+    # Independent explicit pairs for the configured system/local factors;
+    # no production helper or reconstructed loop supplies the candidates.
+    candidates = [
+        (240 + 0.7 * environmental_moment, -10),
+        (200 / 1.2 + 0.7 * environmental_moment, 100),
+        (220 + 1.3 * environmental_moment, 320),
+        (200 / 1.1 + 1.3 * environmental_moment, -300 / 1.1 + 650),
     ]
     expected = max(candidates, key=interaction)
     assert (pipe.Msd, pipe.Ssd) == pytest.approx(expected)
@@ -242,7 +246,7 @@ def test_external_displacement_interaction(ratio, strain):
     ec = 0.78 * (WALL / OD - 0.01) * 0.92**-1.5 * 0.60
     interaction = (1.2 * strain * 3.3 / ec)**0.8 + 1.15 * 1.26 * ratio
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
-        interaction - 1
+        1 - interaction
     )
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is (interaction <= 1)
 
@@ -260,7 +264,7 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
     pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
     ec = 0.78 * (WALL / OD - 0.01) * (1 + 5.75 * pressure / pb) * 0.92**-1.5 * 0.60
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
-        1.2 * strain * 3.3 / ec - 1
+        1 - 1.2 * strain * 3.3 / ec
     )
 
 
@@ -271,12 +275,12 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
 # eps_c = 0.78 x (0.5/12 - 0.01) x (1 + 5.75 / 6.2655) x 0.92^-1.5 x 0.60
 #       = 0.032207; eps_Sd = 1.2 x strain (gamma_F x gamma_C, combination a
 # governs a functional-only strain).
-# Margin = eps_Sd x gamma_eps / eps_c - 1.
+# Margin = 1 - eps_Sd x gamma_eps / eps_c.
 @pytest.mark.parametrize("safety_class, strain, margin, passes", [
-    ("high", 0.001, -0.877046, True),    # 0.0012 x 3.3 / 0.032207 - 1
-    ("medium", 0.001, -0.906853, True),  # 0.0012 x 2.5 / 0.032207 - 1
-    ("low", 0.001, -0.925482, True),     # 0.0012 x 2.0 / 0.032207 - 1
-    ("high", 0.01, 0.229540, False),     # 0.012 x 3.3 / 0.032207 - 1; unfactored passes
+    ("high", 0.001, 0.877046, True),    # 1 - 0.0012 x 3.3 / 0.032207
+    ("medium", 0.001, 0.906853, True),  # 1 - 0.0012 x 2.5 / 0.032207
+    ("low", 0.001, 0.925482, True),     # 1 - 0.0012 x 2.0 / 0.032207
+    ("high", 0.01, -0.229540, False),     # 1 - 0.012 x 3.3 / 0.032207; unfactored passes
 ])
 def test_internal_overpressure_strain_resistance_factor(safety_class, strain, margin, passes):
     pipe = make_pipe(internal=1, minimumInternal=1, external=0)
@@ -302,7 +306,7 @@ def test_incidental_and_test_pressure_margins_are_kept_separately():
     system = pipe.Parameters.pressureTestSafetyFactors.system["high"]
     mill = pipe.Parameters.pressureTestSafetyFactors.mill["high"]
     resistance = (
-        pipe.pressureContainmentResistance
+        pipe.pressureContainmentResistance(WALL)
         / system
         / pipe.Parameters.materialResistanceFactors["ULS"]
     )
@@ -344,7 +348,7 @@ def external_overpressure_strain_term(alphah=None, alphagw=None):
     margin = pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
     assert isinstance(pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass, bool)
     assert math.isfinite(margin)
-    return margin + 1  # margin = (LHS - 1) / 1 with the pressure term at zero
+    return 1 - margin  # margin = 1 - LHS with the pressure term at zero
 
 
 def test_external_overpressure_branch_evaluates_with_configured_coefficients():
@@ -426,13 +430,13 @@ def test_pressure_containment_uses_characteristic_strengths():
     # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) = min(62.4, 64.278) = 62.4 ksi;
     # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi (6.526568 on SMYS).
     pipe = make_pipe()
-    pipe.pressureContainmentResistance(WALL)
-    assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(6.265506, rel=1e-6)
 
 
 def test_cold_propagation_buckling_uses_characteristic_yield():
     # Eq. 5.16: ppr = 35 fy alpha_fab (t/D)^2.5 with alpha_fab(Seamless) = 0.96
-    # from the INI: 35 x 62.4 x 0.96 x (0.5/12)^2.5 = 0.743012 ksi (0.773971 on SMYS).
+    # Configuration regression only: #4406 corrects this fabrication factor
+    # and will require this pin to change with it. From the INI: 35 x 62.4 x 0.96 x (0.5/12)^2.5 = 0.743012 ksi (0.773971 on SMYS).
     pipe = make_pipe(external=0.5, minimumInternal=0)
     pipe.propagationBuckling(WALL, "Seamless")
     assert pipe.propagationPressure == pytest.approx(0.743012, rel=1e-6)
@@ -441,14 +445,198 @@ def test_cold_propagation_buckling_uses_characteristic_yield():
 def test_displacement_controlled_checks_combination_b():
     # Eq. 4.7 with Table 4-4: environmental strain 0.006 alone, no pressure,
     # high class. eps_c = 0.78 x (0.5/12 - 0.01) x 0.92^-1.5 x 0.60 = 0.016794.
-    # Combination a: 0.7 x 0.006 = 0.0042, margin 0.0042 x 3.3 / 0.016794 - 1
-    # = -0.174729 (pass). Combination b: 1.3 x 0.006 = 0.0078, margin
-    # 0.0078 x 3.3 / 0.016794 - 1 = +0.532647, which governs and fails.
+    # Combination a: 0.7 x 0.006 = 0.0042, margin 1 - 0.0042 x 3.3 / 0.016794
+    # = +0.174729 (pass). Combination b: 1.3 x 0.006 = 0.0078, margin
+    # 1 - 0.0078 x 3.3 / 0.016794 = -0.532647, which governs and fails.
     pipe = make_pipe(internal=0, minimumInternal=0, external=0)
     set_loads(pipe, strain={"environmental": 0.006})
     pipe.pressureContainmentResistance(WALL)
     pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
-        0.532647, rel=1e-5
+        -0.532647, rel=1e-5
     )
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False
+
+
+@pytest.mark.parametrize("yield_strength, tensile_strength", [(None, 70), (60, None), (60, 70)])
+def test_strength_overrides_are_independent(yield_strength, tensile_strength):
+    pipe = make_pipe()
+    pipe.updateStrengthValues(yield_strength, tensile_strength)
+    fy = (65 if yield_strength is None else yield_strength) * 0.96
+    fu = (77 if tensile_strength is None else tensile_strength) * 0.96
+    assert pipe._characteristicStrengths() == pytest.approx((fy, fu))
+    expected = 2 * WALL / (OD - WALL) * min(fy, fu / 1.15) * 2 / math.sqrt(3)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(expected)
+
+
+def test_burst_resistance_is_pure_repeatable_and_defaults_to_nominal_wall():
+    pipe = make_pipe()
+    before = vars(pipe).copy()
+    expected = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+    assert pipe.pressureContainmentResistance() == pytest.approx(expected)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(expected)
+    assert vars(pipe) == before
+    pipe.pressureContainment("operation")
+    pipe.pressureContainment("operation")
+    assert callable(pipe.pressureContainmentResistance)
+
+
+@pytest.mark.parametrize("kind", ["Load", "Displacement"])
+@pytest.mark.parametrize("change", ["temperature", "thickness", "strength"])
+def test_combined_checks_recompute_burst_resistance(kind, change):
+    reused = make_pipe(internal=3, minimumInternal=3, external=0)
+    reused.pressureContainmentResistance(WALL)
+    fresh = make_pipe(internal=3, minimumInternal=3, external=0)
+    wall = 0.4 if change == "thickness" else WALL
+    for pipe in (reused, fresh):
+        set_loads(pipe, moment={"functional": 328 / 1.2}, tension={},
+                  strain={"functional": 0.001})
+        if change == "temperature":
+            pipe.temperatureDeratingValues(150)
+            pipe.updateStrengthValues()
+        elif change == "strength":
+            pipe.updateStrengthValues(65, 70)
+    fresh.pressureContainmentResistance(wall)
+    method = f"localBucklingCombinedLoading{kind}Controlled"
+    for pipe in (reused, fresh):
+        getattr(pipe, method)(wall, "Seamless", "operation", pipeCondition="Hot")
+    assert getattr(reused, method + "CheckMargin") == pytest.approx(
+        getattr(fresh, method + "CheckMargin"))
+    assert getattr(reused, method + "CheckPass") == getattr(fresh, method + "CheckPass")
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_axial_warning_checks_nongoverning_combination_by_magnitude(sign, caplog):
+    pipe = make_pipe(internal=0, external=0)
+    sp = FY * math.pi * (OD - WALL) * WALL * KIP_TO_KN
+    set_loads(pipe, moment={"environmental": 300},
+              tension={"functional": sign * 0.36 * sp})
+    load_controlled(pipe)
+    assert abs(pipe.Ssd) / sp < 0.4
+    assert "Tension loading ratio outside" in caplog.text
+
+
+@pytest.mark.parametrize("ratio, warns", [(0.399, False), (0.4, True)])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_axial_warning_boundary(ratio, warns, sign, caplog):
+    pipe = make_pipe(internal=0, external=0)
+    sp = FY * math.pi * (OD - WALL) * WALL * KIP_TO_KN
+    set_loads(pipe, moment={}, tension={"functional": sign * ratio * sp / 1.2})
+    load_controlled(pipe)
+    assert ("Tension loading ratio outside" in caplog.text) is warns
+
+
+@pytest.mark.parametrize("kind", ["Load", "Displacement"])
+@pytest.mark.parametrize("ratio, warns", [(14, True), (15, False), (24, False),
+                                        (45, False), (46, True)])
+def test_combined_loading_diameter_wall_warning_interval(kind, ratio, warns, caplog):
+    pipe = make_pipe(internal=0, external=0)
+    wall = OD / ratio
+    pipe.pressureContainmentResistance(wall)
+    set_loads(pipe, moment={}, tension={}, strain={})
+    getattr(pipe, f"localBucklingCombinedLoading{kind}Controlled")(
+        wall, "Seamless", "operation")
+    assert ("D/t ratio outside" in caplog.text) is warns
+
+
+@pytest.mark.parametrize("condition", ["Cold", "Hot"])
+def test_propagation_uses_current_characteristic_yield_at_temperature(condition):
+    pipe = make_pipe()
+    pipe.temperatureDeratingValues(150)
+    pipe.updateStrengthValues()
+    pipe.propagationBuckling(WALL, "Seamless", pipeCondition=condition)
+    fy = (65 - (1.14 - 150 / 850)) * 0.96
+    expected = 35 * fy * 0.96 * (WALL / OD)**2.5
+    assert pipe.propagationPressure == pytest.approx(expected)
+
+
+def test_burst_strength_fallback_without_strength_update():
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    assert pipe._characteristicStrengths() == pytest.approx((65 * 0.96, 77 * 0.96))
+    expected = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
+    assert pipe.pressureContainmentResistance(WALL) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("external", [0, 1])
+@pytest.mark.parametrize("strain", [
+    {"functional": -0.001},
+    {"environmental": -0.001},
+    {"functional": 0.001, "environmental": -0.001},
+    {"functional": float("nan")},
+    {"functional": float("inf")},
+])
+def test_displacement_rejects_each_invalid_design_strain(external, strain):
+    pipe = make_pipe(internal=0, minimumInternal=0, external=external)
+    pipe.pressureContainmentResistance(WALL)
+    set_loads(pipe, strain=strain)
+    with pytest.raises(ValueError, match="design strain.*finite.*nonnegative"):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation")
+
+
+@pytest.mark.parametrize("condition, temperature", [("Cold", 25), ("Hot", 150)])
+def test_alpha_c_uses_matching_specified_or_derated_tensile_basis(condition, temperature):
+    pipe = make_pipe(internal=0, external=0)
+    pipe.temperatureDeratingValues(temperature)
+    pipe.updateStrengthValues(65, 70)
+    fy = (65 * 0.96 if condition == "Cold" else pipe.minimumYieldStrength)
+    fu = (70 * 0.96 if condition == "Cold" else pipe.minimumTensileStrength)
+    alpha_c = 0.6 + 0.4 * fu / fy
+    mp = fy * (OD - WALL)**2 * WALL * KIP_IN_TO_KNM
+    set_loads(pipe, moment={"functional": 300 / 1.2}, tension={})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingLoadControlled(
+        WALL, "Seamless", "operation", pipeCondition=condition)
+    expected = 1 - (1.15 * 1.26 * 300 / (alpha_c * mp))**2
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(expected)
+
+
+def test_pressure_unit_label_matches_native_strength_units():
+    units = make_pipe().Parameters.defaults.units
+    if isinstance(units, str):
+        import ast
+        units = ast.literal_eval(units)
+    assert units["loadPressure"] == "ksi"
+
+
+def test_package_import_preserves_missing_dependency_error(tmp_path):
+    source = Path(rp.__file__).resolve().parents[5]
+    code = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import importlib.abc
+class Block(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "numpy":
+            raise ModuleNotFoundError("numpy unavailable", name="numpy")
+sys.meta_path.insert(0, Block())
+try:
+    from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101 import RigidPipe
+except ModuleNotFoundError as error:
+    assert error.name == "numpy", error.name
+else:
+    raise AssertionError("dependency error was hidden")
+"""
+    subprocess.run([sys.executable, "-I", "-B", "-c", code, str(source)],
+                   cwd=tmp_path, check=True,
+                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+@pytest.mark.parametrize("internal, external, wall", [
+    (3, 3, WALL), (0, 0, 0.12), (0, 1, 0.12), (0, 0, 0.1),
+])
+def test_displacement_rejects_nonpositive_strain_capacity(internal, external, wall):
+    pipe = make_pipe(internal=internal, external=external, minimumInternal=0)
+    set_loads(pipe, strain={})
+    with pytest.raises(ValueError, match="strain capacity.*finite.*positive"):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            wall, "Seamless", "operation")
+
+
+@pytest.mark.parametrize("minimum_internal", [float("nan"), float("inf")])
+def test_displacement_rejects_nonfinite_strain_capacity(minimum_internal):
+    pipe = make_pipe(internal=3, external=0, minimumInternal=minimum_internal)
+    set_loads(pipe, strain={})
+    with pytest.raises(ValueError, match="strain capacity.*finite.*positive"):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(
+            WALL, "Seamless", "operation")

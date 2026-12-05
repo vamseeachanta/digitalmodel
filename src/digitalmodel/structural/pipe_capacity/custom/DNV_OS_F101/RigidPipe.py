@@ -8,10 +8,10 @@ import logging
 import math
 import os
 
-try:
+if __package__:
     from .ConfigurationManager import ConfigurationManager
     from .solvePolynomialEquation import solvePolynomialEquation
-except ImportError:  # legacy script layout with ``custom`` on sys.path
+else:  # legacy script layout with ``custom`` on sys.path
     from custom.DNV_OS_F101.ConfigurationManager import ConfigurationManager
     from custom.DNV_OS_F101.solvePolynomialEquation import solvePolynomialEquation
 
@@ -148,7 +148,7 @@ class DNVOSF101Pipe(RigidPipe):
             - self.fy_temp
         ) * self.Parameters.materialStrengthFactors.Normally
 
-        if specifiedMinimumYieldStrength is not None:
+        if specifiedMinimumTensileStrength is not None:
             self.Parameters.materialProperties.specifiedMinimumTensileStrength = (
                 specifiedMinimumTensileStrength
             )
@@ -192,36 +192,29 @@ class DNVOSF101Pipe(RigidPipe):
         return fy, fu
 
     def pressureContainmentResistance(self, thickness=None):
-        # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) on characteristic strengths.
+        """Return current characteristic burst resistance in ksi without caching.
+
+        DNV-OS-F101 (Oct 2013), pressure containment, eq. 5.8 and 5.9.
+        Repeated calls use the current strengths and supplied wall thickness;
+        callers shall use the returned value rather than a numeric attribute.
+        """
         fy, fu = self._characteristicStrengths()
         yield_ContainmentOrBurst = min(fy, fu / 1.15)
         if thickness is None:
-            self.pressureContainmentResistance = (
-                2
-                * self.nominalWallThickness
-                / (self.nominalDiameter - self.nominalWallThickness)
-                * yield_ContainmentOrBurst
-                * 2
-                / math.sqrt(3)
-            )
-        else:
-            self.pressureContainmentResistance = (
-                2
-                * thickness
-                / (self.nominalDiameter - thickness)
-                * yield_ContainmentOrBurst
-                * 2
-                / math.sqrt(3)
-            )
+            thickness = self.nominalWallThickness
+        return (
+            2 * thickness / (self.nominalDiameter - thickness)
+            * yield_ContainmentOrBurst * 2 / math.sqrt(3)
+        )
 
     # ACTION : Need formulas for plt and ph
     def pressureContainment(
         self, operatingCondition, safetyClass="high", limitState="ULS"
     ):
         thickness = self.thickness1[operatingCondition]
-        self.pressureContainmentResistance(thickness)
+        burstResistance = self.pressureContainmentResistance(thickness)
         quantity1 = (
-            self.pressureContainmentResistance
+            burstResistance
             / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
             / self.Parameters.materialResistanceFactors[limitState]
         )
@@ -341,15 +334,8 @@ class DNVOSF101Pipe(RigidPipe):
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
-        if pipeCondition == "Cold":
-            # Eq. 5.16 uses the characteristic fy: SMYS x alpha_U (eq. 5.4,
-            # Table 5-4) with no temperature de-rating.
-            yieldStrength = (
-                self.Parameters.materialProperties.specifiedMinimumYieldStrength
-                * self.Parameters.materialStrengthFactors.Normally
-            )
-        else:
-            yieldStrength = self.minimumYieldStrength
+        # Eq. 5.16 uses the same current characteristic yield basis as burst.
+        yieldStrength, _ = self._characteristicStrengths()
 
         if self.dOverTRatio < 15 or self.dOverTRatio < 45:
             self.propagationPressure = (
@@ -425,7 +411,7 @@ class DNVOSF101Pipe(RigidPipe):
             logging.critical("Internal Overpressure")
             overPressureRatio = (
                 pInternal - pExternal
-            ) / self.pressureContainmentResistance
+            ) / self.pressureContainmentResistance(thickness)
         else:
             logging.critical("External Overpressure")
             overPressureRatio = (
@@ -441,6 +427,15 @@ class DNVOSF101Pipe(RigidPipe):
             )
         else:
             yieldStrength = self.minimumYieldStrength
+        # Eq. 5.19 uses fu/fy on one strength basis: specified characteristic
+        # strengths for Cold, current de-rated characteristic strengths otherwise.
+        if pipeCondition == "Cold":
+            tensileStrength = (
+                self.Parameters.materialProperties.specifiedMinimumTensileStrength
+                * self.Parameters.materialStrengthFactors.Normally
+            )
+        else:
+            _, tensileStrength = self._characteristicStrengths()
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
 
         combinations = list(
@@ -472,7 +467,7 @@ class DNVOSF101Pipe(RigidPipe):
 
         beta = (60 - self.dOverTRatio) / 90
         alphaC = (1 - beta) + beta * (
-            self.Parameters.materialProperties.tensileStrength
+            tensileStrength
         ) / yieldStrength
         if overPressureRatio < 2 / 3:
             alphaP = 1 - beta
@@ -503,11 +498,11 @@ class DNVOSF101Pipe(RigidPipe):
         interactionRatio = ratios[governing]
 
         RHS = 1
-        if (self.dOverTRatio <= 15) or (self.dOverTRatio <= 45):
+        if not 15 <= self.dOverTRatio <= 45:
             logging.critical(
                 "CAUTION: D/t ratio outside of code limits. Adjust platic loads with FEA findings prior to use"
             )
-        if self.Ssd / plasticTensionCapacity >= 0.4:
+        if any(abs(Ssd) / plasticTensionCapacity >= 0.4 for _, Ssd in combinations):
             logging.critical(
                 "CAUTION: Tension loading ratio outside of code limits. Refer to code"
             )
@@ -555,34 +550,37 @@ class DNVOSF101Pipe(RigidPipe):
 
         alphah = self._strainCapacityCoefficient("alphah")
         alphagw = self._strainCapacityCoefficient("alphagw")
-        if self.dOverTRatio <= 45:
+        if not 15 <= self.dOverTRatio <= 45:
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
 
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
         # Eq. 4.7 with the same Table 4-4 combinations as the load-controlled check.
-        esd = max(self._designLoadEffects("strain", limitState, gammac))
+        # Signed components may cancel within a combination. Every resulting
+        # design demand shall be finite and nonnegative, with compression
+        # positive; tensile design strains require a separate limit-state check.
+        designStrains = self._designLoadEffects("strain", limitState, gammac)
+        if any(not math.isfinite(strain) or strain < 0 for strain in designStrains):
+            raise ValueError("Each design strain must be finite and nonnegative (compression positive)")
+        esd = max(designStrains)
 
         pInternal = self.Parameters.loadPressure.internal
         pExternal = self.Parameters.loadPressure.external
+        ec = 0.78 * (self.tOverDRatio - 0.01) * alphah**-1.5 * alphagw
         if pInternal >= pExternal:
-            ec = (
-                0.78
-                * (self.tOverDRatio - 0.01)
-                * (
-                    1
-                    + 5.75
-                    * (self.Parameters.loadPressure.minimumInternal - pExternal)
-                    / self.pressureContainmentResistance
-                )
-                * alphah**-1.5
-                * alphagw
+            ec *= (
+                1 + 5.75 * (self.Parameters.loadPressure.minimumInternal - pExternal)
+                / self.pressureContainmentResistance(thickness)
             )
+        if not math.isfinite(ec) or ec <= 0:
+            raise ValueError("The strain capacity must be finite and positive")
+
+        if pInternal >= pExternal:
             logging.critical("Internal Overpressure")
 
             # DNV-OS-F101 (Oct 2013) eq. 5.29: eps_Sd <= eps_c / gamma_eps.
             gammae = self.Parameters.resistanceFactors.gammae[safetyClass]
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                esd * gammae - ec
+                ec - esd * gammae
             ) / ec
             if esd * gammae <= ec:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
@@ -590,7 +588,6 @@ class DNVOSF101Pipe(RigidPipe):
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
 
         else:
-            ec = 0.78 * (self.tOverDRatio - 0.01) * alphah**-1.5 * alphagw
             logging.critical("External Overpressure")
             pressureTerm = (
                 pExternal - self.Parameters.loadPressure.minimumInternal
@@ -604,7 +601,7 @@ class DNVOSF101Pipe(RigidPipe):
             ) ** 0.8 + pressureTerm
             RHS = 1
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                LHS - RHS
+                RHS - LHS
             ) / RHS
             if LHS <= RHS:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
