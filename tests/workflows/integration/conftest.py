@@ -18,8 +18,8 @@ import time
 import json
 import yaml
 
-# Add src to Python path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
+# Add the repository src to the Python path (parents[3] is the repository root)
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 # Import test data generator
 try:
