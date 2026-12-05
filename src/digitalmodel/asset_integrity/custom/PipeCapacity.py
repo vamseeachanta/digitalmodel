@@ -676,6 +676,17 @@ class API_TR_5C3():
         x = self.loads['ExternalPressure'][self.pipe_flag]
         xp = collapse_pressure
         fp = d_over_t
+        if x > max(xp):
+            # The required wall is thicker than the thickest trial (#4626): refuse
+            # rather than return that trial, which would be unconservative.
+            ceiling = self.D_o / min(fp)
+            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
+            self.d_over_t = self.D_o / self.t
+            raise ValueError(
+                f"Required wall is above the search ceiling of {ceiling:.4f} in "
+                f"(D/t {min(fp):.3f}); collapse pressure at the ceiling is "
+                f"{max(xp):.0f} psi against an external pressure of {x:.0f} psi."
+            )
         result = np.interp(x, xp[::-1], fp[::-1])
         target_d_over_t = float(result)
         min_wall_thickness_at_limit = self.D_o / target_d_over_t
@@ -795,6 +806,18 @@ class VonMises_Pipe():
                 f"Required wall is below the search floor of {floor:.4f} in "
                 f"({floor / nominal:.4f} x the nominal wall); stress at the floor is "
                 f"{max(xp):.0f} psi against a limit of {x:.0f} psi."
+            )
+        if x < min(xp):
+            # The required wall is thicker than the thickest trial (#4626): refuse
+            # rather than return that trial, which would be unconservative.
+            ceiling = max(fp)
+            nominal = self.cfg[self.pipe_flag]['Geometry']['Design_WT']
+            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
+            self.t = nominal
+            raise ValueError(
+                f"Required wall is above the search ceiling of {ceiling:.4f} in "
+                f"({ceiling / nominal:.4f} x the nominal wall); stress at the ceiling is "
+                f"{min(xp):.0f} psi against a limit of {x:.0f} psi."
             )
         result = np.interp(x, xp[::-1], fp[::-1])
         min_wall_thickness_at_limit = float(result)
