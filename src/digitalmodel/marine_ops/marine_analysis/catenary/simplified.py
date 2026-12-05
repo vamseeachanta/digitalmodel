@@ -383,7 +383,6 @@ def solve_catenary_dict(data: dict) -> dict:
             vertical_distance=data["d"]
         )
         data.update({
-            "angle_from_vertical_deg": angle_from_vertical_deg,
             "S": result.arc_length,
             "X": result.horizontal_distance,
             "BendRadius": result.bend_radius
@@ -404,8 +403,8 @@ def calculate_forces_dict(data: dict) -> dict:
               - 'weightPerUnitLength': Weight per unit length [N/m]
               - 'S': Arc length [m]
               - 'angle_from_vertical_deg': Fairlead angle in a geometry result
-              - Legacy angle-geometry results with 'd', 'X' and 'BendRadius'
-                carry 'q' from vertical. Standalone 'q' is from horizontal.
+              - Legacy 'q' is from horizontal unless the stored angle-geometry
+                result matches the span and arc length for 'q' from vertical.
 
     Returns:
         Updated dictionary with Fv, F, Fh added
@@ -419,8 +418,17 @@ def calculate_forces_dict(data: dict) -> dict:
     solver = SimplifiedCatenarySolver()
 
     angle_from_vertical_deg = data.get("angle_from_vertical_deg")
-    if angle_from_vertical_deg is None and all(data.get(key) is not None for key in ("d", "X", "BendRadius")):
-        angle_from_vertical_deg = data["q"]
+    if angle_from_vertical_deg is None and all(
+        data.get(key) is not None for key in ("d", "X", "BendRadius")
+    ):
+        try:
+            geometry = solver.solve_from_angle(data["q"], data["d"])
+            if (math.isclose(geometry.horizontal_distance, data["X"], rel_tol=1e-7)
+                    and math.isclose(geometry.arc_length, data["S"], rel_tol=1e-7)):
+                angle_from_vertical_deg = data["q"]
+        except (TypeError, ValueError):
+            # Unusable geometry leaves the standalone force convention in effect.
+            pass
     if angle_from_vertical_deg is not None:
         angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
     else:

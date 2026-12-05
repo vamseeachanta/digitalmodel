@@ -39,3 +39,21 @@ def test_legacy_geometry_result_preserves_vertical_datum():
     }
     forces = calculate_forces_dict(geometry)
     assert (forces["Fh"], forces["F"]) == pytest.approx((10000.0, 20000.0))
+
+
+def test_standalone_forces_with_geometry_preserve_horizontal_q():
+    forces = calculate_forces_dict({
+        "q": 60.0, "d": 100.0, "BendRadius": 100.0, "X": 131.69579,
+        "S": 173.20508, "weightPerUnitLength": 100.0,
+    })
+    assert (forces["Fh"], forces["F"]) == pytest.approx((10000.0, 20000.0))
+
+
+def test_reused_geometry_recomputes_length_from_updated_q():
+    data = {"q": 30.0, "d": 100.0}
+    solve_catenary_dict(data)
+    assert data["S"] == pytest.approx(173.20508)
+
+    data.update(q=60.0, X=None)
+    solve_catenary_dict(data)
+    assert data["S"] == pytest.approx(373.205, abs=0.0005)
