@@ -444,12 +444,23 @@ class FatigueAnalysisComponents():
         self.wave_cummulative_histograms = read_data.from_xlsx(cfg_temp)
 
     def get_combined_histograms(self):
+        # Add the counts only, after checking bins and upper edges, as the VIV
+        # class does (#4349).
         import pandas as pd
-        self.combined_histograms = pd.DataFrame(columns = self.wave_cummulative_histograms.columns)
-        self.combined_histograms['bins'] = self.wave_cummulative_histograms['bins']
-        for label_index in range(0, len(self.wave_cummulative_histograms.columns)):
-            label = self.wave_cummulative_histograms.columns[label_index]
-            self.combined_histograms[label] = self.wave_cummulative_histograms[label] + self.viv_cummulative_histograms[label]
+
+        from digitalmodel.infrastructure.base_solvers.viv.viv_fatigue_analysis_components import (
+            VIVFatigueAnalysisComponents,
+        )
+        VIVFatigueAnalysisComponents.get_combined_histograms(self)
+        # The BS7910 readers take each bin's range as the midpoint of its start
+        # and the next row's start, so they stop one row short. A terminal row at
+        # the declared upper edge, with zero counts, gives the last bin its edge.
+        combined = self.combined_histograms
+        upper = self.cfg['histogram']['shear7']['range'][1]
+        terminal = pd.DataFrame(
+            [{label: (upper if label == 'bins' else 0) for label in combined.columns}]
+        )
+        self.combined_histograms = pd.concat([combined, terminal], ignore_index=True)
 
     def save_combined_histograms(self):
         from digitalmodel.infrastructure.utils.data import SaveData
