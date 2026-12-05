@@ -131,6 +131,22 @@ def test_item26_generator_identical_segments_still_share_one_type(tmp_path):
     assert [line["LineType"] for line in model["Lines"]] == [[name], [name]]
 
 
+@pytest.mark.parametrize("length", [-50.0, 0.0, 0.004, float("nan"), float("inf"), "", None])
+def test_generator_rejects_invalid_segment_length(length):
+    # #4349 leftover from the #4339 review: negative and NaN lengths exported.
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=length)
+    with pytest.raises(ValueError, match="ML1: segment length"):
+        OrcaFlexModelGenerator(system).generate_model_dict()
+
+
+def test_generator_keeps_smallest_exportable_segment_length():
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=0.005)
+    line = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"][0]
+    assert line["Length"] == [0.01]
+
+
 def test_empty_generator_has_no_line_types():
     assert OrcaFlexModelGenerator(_system()).generate_model_dict()["LineTypes"] == []
 
