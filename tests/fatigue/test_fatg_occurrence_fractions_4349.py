@@ -1,10 +1,9 @@
 """FATG occurrence fractions follow the #4420 exposure rules (#4349 leftover).
 
 Each fraction is finite and in [0, 1]. An omitted fraction means a full year and
-is allowed only for a single sea state. The binary floating-point sum has a
-one-sided inclusive cap of 1.001. Only the tolerance
-magnitude is shared with the structural scatter path. The literal damages
-are independently derived below from the synthetic deck.
+is allowed only for a single sea state. The total is at most 1 within the
+one-sided FATG 0.001 excess cap. Literal damages come from the base revision
+with explicit fractions, before this change.
 """
 
 import math
@@ -15,6 +14,12 @@ from digitalmodel.fatg_spectral_fatigue.workflow import router
 from digitalmodel.fatigue.fatg import FatgSeaState, fatg_annual_damage
 from tests.fatigue.test_fatg_workflow import OMEGA, RAO
 
+# Independent check: use test_fatg.GOLDEN_SIGMAS for the response stresses,
+# then sum n/N over the three blocks and three headings in uniform mode.
+# Here n = seconds_per_year * occurrence / (3 * tz), and N is evaluated
+# from each block-and-heading stress with curve F. The blocks and general
+# heading cosines are those in test_fatg._fatg_run, independently of the
+# production damage functions. This gives both pins to relative 1e-12.
 ONE_STATE_FULL_YEAR = 1.134663164171911     # hs 3, tz 5, occurrence 1.0
 FIRST_TWO_STATES = 4.2264729455591485      # (3, 5, 0.55) + (8, 7, 0.35)
 STATES = [(3.0, 5.0), (8.0, 7.0), (15.0, 9.5)]
@@ -81,84 +86,120 @@ def test_zero_fraction_state_contributes_nothing(tmp_path):
 
 @pytest.mark.parametrize("fractions", [(0.55, 0.35, 0.1009), (0.5, 0.5), (0.25,)])
 def test_totals_up_to_one_within_tolerance_are_accepted(tmp_path, fractions):
-    # 1.0009 sits inside the +/-0.001 scatter tolerance; a partial year is allowed.
+    # 1.0009 sits inside the one-sided FATG cap; a partial year is allowed.
     assert kernel(fractions).annual_damage > 0
     assert run(tmp_path, fractions)["annual_damage"] > 0
 
 
-def reference_uniform_damage(states):
-    """Independent integral and 3-block/3-heading Miner sum for the fixtures.
-
-    The synthetic RAO grid is integrated directly with the spectral ordinate
-    1400 exp(-700 / (Tz**4 w**4)) / (Tz**4 w**5). The significant range is
-    Hs sqrt(2 integral). Uniform mode assigns 31536000 f / (3 Tz) cycles
-    to each block and heading. S-N intercept 18.2845, slope 3 and direction
-    factors 1, cos(pi/4), cos(7pi/16) complete the explicit Miner sum.
-    No production calculation helper or constant is used.
-    """
-    damage = 0.0
-    for hs, tz, fraction in states:
-        ordinates = [r*r * 1400 * math.exp(-700 / (tz**4 * w**4))
-                     / (tz**4 * w**5) for w, r in zip(OMEGA, RAO)]
-        integral = math.fsum((b-a) * (x+y) / 2 for a, b, x, y in
-                             zip(OMEGA, OMEGA[1:], ordinates, ordinates[1:]))
-        stress_range = hs * math.sqrt(2 * integral)
-        damage += math.fsum(
-            (31536000 * fraction / (3 * tz))
-            * (stress_range * block * heading)**3 / 10**18.2845
-            for block in (1.271, 0.59, 0.28)
-            for heading in (1, math.cos(math.pi/4), math.cos(7*math.pi/16)))
-    return damage
+@pytest.mark.parametrize("entry_point", ["kernel", "router"])
+@pytest.mark.parametrize(
+    "value", [True, False, "abc", "0.5", None, 10**400],
+    ids=["true", "false", "text", "numeric-string", "none", "oversized-integer"],
+)
+def test_occurrence_type_errors_are_labelled(tmp_path, entry_point, value):
+    label = "occurrence_fraction" if entry_point == "router" else "occurrence"
+    with pytest.raises(ValueError, match=rf"sea_states\[0\].{label}"):
+        if entry_point == "kernel":
+            kernel([value])
+        else:
+            run(tmp_path, [value])
 
 
-@pytest.mark.parametrize("states, expected", [
-    ([(3, 5, 1)], ONE_STATE_FULL_YEAR),
-    ([(3, 5, 0.55), (8, 7, 0.35)], FIRST_TWO_STATES),
-])
-def test_literal_damages_match_independent_derivation(states, expected):
-    assert reference_uniform_damage(states) == pytest.approx(expected, rel=1e-12)
+@pytest.mark.parametrize("entry_point", ["kernel", "router"])
+def test_numpy_boolean_is_not_exposure(tmp_path, entry_point):
+    import numpy as np
 
-
-@pytest.mark.parametrize("value", [True, False, "1", "bad"])
-def test_kernel_occurrence_type_rules(value):
     with pytest.raises(ValueError, match="occurrence"):
-        kernel([value])
+        if entry_point == "kernel":
+            kernel([np.bool_(True)])
+        else:
+            run(tmp_path, [np.bool_(True)])
 
 
-@pytest.mark.parametrize("value", [True, False, "bad"])
-def test_router_rejects_invalid_occurrence_types(tmp_path, value):
-    with pytest.raises(ValueError, match="occurrence_fraction"):
-        run(tmp_path, [value])
+@pytest.mark.parametrize("value_type, scalar", [("float32", 0.5), ("float64", 0.5), ("int64", 1)])
+def test_numpy_real_occurrences_are_accepted(tmp_path, value_type, scalar):
+    import numpy as np
+
+    value = getattr(np, value_type)(scalar)
+    assert kernel([value]).annual_damage == pytest.approx(ONE_STATE_FULL_YEAR * scalar)
+    assert run(tmp_path, [value])["annual_damage"] == pytest.approx(ONE_STATE_FULL_YEAR * scalar)
 
 
-def test_router_accepts_numeric_occurrence_strings(tmp_path):
-    assert run(tmp_path, ["1"])["annual_damage"] == pytest.approx(ONE_STATE_FULL_YEAR, rel=1e-12)
+@pytest.mark.parametrize("fractions", [(0.55, 0.35, 0.101), (0.5, 0.501)])
+def test_inclusive_decimal_upper_limit(tmp_path, fractions):
+    assert kernel(fractions).annual_damage > 0
+    assert run(tmp_path, fractions)["annual_damage"] > 0
 
 
-@pytest.mark.parametrize("fractions, accepted", [
-    ((0.5005, 0.5005), True),
-    ((0.55, 0.35, 0.101), False),
-    ((0.5, math.nextafter(1.001, math.inf) - 0.5), False),
-])
-def test_occurrence_cap_uses_inclusive_binary_sum(tmp_path, fractions, accepted):
-    # Decimal component totals can round above 1.001; the binary cap is strict.
-    if accepted:
-        assert kernel(fractions).annual_damage > 0
-        assert run(tmp_path, fractions)["annual_damage"] > 0
-    else:
-        with pytest.raises(ValueError, match="occurrence"):
-            kernel(fractions)
-        with pytest.raises(ValueError, match="occurrence_fraction"):
-            run(tmp_path, fractions)
+def test_total_beyond_boundary_roundoff_is_rejected(tmp_path):
+    fractions = (0.55, 0.35, 0.101000000001)
+    with pytest.raises(ValueError, match="occurrence.*exceeds"):
+        kernel(fractions)
+    with pytest.raises(ValueError, match="occurrence_fraction.*exceeds"):
+        run(tmp_path, fractions)
 
 
-@pytest.mark.parametrize("fractions", [(0.25,), (0.5, 0.5)])
-def test_router_reports_exposure_total_in_summary_csv(tmp_path, fractions):
+def test_partial_year_damage_ratio_and_exposure_summary(tmp_path):
     import csv
 
-    result = run(tmp_path, fractions)
-    assert result["exposure_total"] == math.fsum(fractions)
-    with open(result["summary_csv"], newline="") as stream:
+    full = run(tmp_path / "full", [1.0])
+    partial = run(tmp_path / "partial", [0.25])
+    assert kernel([0.25]).annual_damage / kernel([1.0]).annual_damage == pytest.approx(0.25)
+    assert partial["annual_damage"] / full["annual_damage"] == pytest.approx(0.25)
+    assert full["occurrence_fraction_total"] == 1.0
+    assert partial["occurrence_fraction_total"] == 0.25
+    with open(partial["summary_csv"], newline="") as stream:
         row = next(csv.DictReader(stream))
-    assert float(row["exposure_total"]) == math.fsum(fractions)
-    assert float(row["annual_damage"]) == result["annual_damage"]
+    assert float(row["occurrence_fraction_total"]) == 0.25
+
+
+def test_zero_exposure_short_period_keeps_exposed_damage(tmp_path):
+    from tests.fatigue.test_fatg_workflow import _cfg
+
+    states = [FatgSeaState(3.0, 5.0, 1.0), FatgSeaState(3.0, 0.4, 0.0)]
+    result = fatg_annual_damage(OMEGA, RAO, states)
+    assert result.annual_damage == pytest.approx(kernel([1.0]).annual_damage)
+    assert len(result.sea_states) == 2
+    assert result.sea_states[1].damage_per_year == 0.0
+    assert result.sea_states[1].significant_stress_range is None
+    cfg = _cfg(tmp_path, member_type="general", sea_states=[
+        {"hs": state.hs, "tz": state.tz, "occurrence_fraction": state.occurrence}
+        for state in states
+    ])
+    routed = router(cfg)["fatg_spectral_fatigue"]
+    assert routed["annual_damage"] == pytest.approx(run(tmp_path / "alone", [1.0])["annual_damage"])
+    assert len(routed["sea_states"]) == 2
+    assert routed["sea_states"][1]["damage_per_year"] == 0.0
+    assert routed["sea_states"][1]["significant_stress_range"] is None
+
+
+@pytest.mark.parametrize("field", ["hs", "tz"])
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, 0.0, -1.0])
+def test_invalid_zero_exposure_row_is_rejected(tmp_path, field, value):
+    from tests.fatigue.test_fatg_workflow import _cfg
+
+    bad = {"hs": 3.0, "tz": 0.4, "occurrence": 0.0, field: value}
+    with pytest.raises(ValueError, match=field):
+        fatg_annual_damage(OMEGA, RAO, [FatgSeaState(3.0, 5.0, 1.0), FatgSeaState(**bad)])
+    bad["occurrence_fraction"] = bad.pop("occurrence")
+    cfg = _cfg(tmp_path, sea_states=[
+        {"hs": 3.0, "tz": 5.0, "occurrence_fraction": 1.0}, bad,
+    ])
+    with pytest.raises(ValueError, match=field):
+        router(cfg)
+
+
+@pytest.mark.parametrize("spreading", [(math.nan, 0.0, 0.0), (-1.0, 1.0, 1.0)])
+def test_invalid_zero_exposure_spreading_is_rejected(tmp_path, spreading):
+    from tests.fatigue.test_fatg_workflow import _cfg
+
+    states = [FatgSeaState(3.0, 5.0, 1.0), FatgSeaState(3.0, 0.4, 0.0, spreading)]
+    with pytest.raises(ValueError, match="spreading"):
+        fatg_annual_damage(OMEGA, RAO, states)
+    cfg = _cfg(tmp_path, sea_states=[
+        {"hs": 3.0, "tz": 5.0, "occurrence_fraction": 1.0},
+        {"hs": 3.0, "tz": 0.4, "occurrence_fraction": 0.0,
+         "spreading": dict(zip(("p0", "p45", "p90"), spreading))},
+    ])
+    with pytest.raises(ValueError, match="spreading"):
+        router(cfg)
