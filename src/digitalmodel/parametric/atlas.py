@@ -286,3 +286,25 @@ class Atlas:
             validation=validation,
             provenance=manifest.get("provenance", {}),
         )
+
+    # -- validation evidence (#2118) --------------------------------------
+    @property
+    def validation_available(self) -> bool:
+        """True only when ``validation`` holds held-out evidence from the
+        generator: ``metric == "max_rel_error"``, a positive integer
+        ``n_holdout`` and a finite, non-negative ``max_rel_error``. A bare or
+        absent error (``max_rel_error`` reads 0.0 then) is unavailable
+        validation, not a measured zero. ``max_rel_error`` is unchanged."""
+        val = self.validation or {}
+        n_holdout = val.get("n_holdout")
+        err = val.get("max_rel_error")
+        return (
+            val.get("metric") == "max_rel_error"
+            and isinstance(n_holdout, (int, np.integer))
+            and not isinstance(n_holdout, bool)
+            and n_holdout > 0
+            and isinstance(err, (int, float, np.integer, np.floating))
+            and not isinstance(err, bool)
+            and math.isfinite(err)
+            and err >= 0.0
+        )
