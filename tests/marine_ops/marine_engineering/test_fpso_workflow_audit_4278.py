@@ -120,3 +120,31 @@ def test_item21_unknown_chain_source_rejected(tmp_path):
 def test_item21_formula_chain_has_no_claim_of_certification():
     chain = ChainProperties.from_excel_formula(120, ChainGrade.R4, LinkType.STUDLESS)
     assert chain.certification == "not specified"
+
+
+def test_item21_formula_chain_properties_are_placeholders(tmp_path, capsys):
+    # #4354 review P2, desk ruling: the formula gives R4 120 mm an MBL of
+    # about 321 kN, so its safety factor is a screening placeholder, not a
+    # pass or fail. No replacement value is introduced.
+    cfg, summary, _ = _example_cfg(tmp_path)
+    result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
+    placeholder = "placeholder, not a certified property"
+    assert result["chain_property_status"] == {
+        "mbl": placeholder, "ea": placeholder, "weight": placeholder,
+    }
+    assert result["summary"]["verdict"].startswith("screening placeholder")
+    assert "not a pass or fail" in result["summary"]["verdict"]
+    saved = __import__("json").loads(summary.read_text(encoding="utf-8"))
+    assert saved["summary"]["verdict"] == result["summary"]["verdict"]
+
+
+def test_item21_database_chain_has_no_placeholder_verdict(monkeypatch, tmp_path):
+    cfg, _, _ = _example_cfg(tmp_path)
+    cfg["mooring"].pop("chain_source")
+    formula = ChainProperties.from_excel_formula(120, ChainGrade.R4, LinkType.STUDLESS)
+    from digitalmodel.marine_ops.marine_engineering.mooring_analysis import component_database
+    monkeypatch.setattr(component_database.ComponentDatabase, "get_chain",
+                        lambda self, *args, **kwargs: formula)
+    result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
+    assert "chain_property_status" not in result
+    assert "verdict" not in result["summary"]

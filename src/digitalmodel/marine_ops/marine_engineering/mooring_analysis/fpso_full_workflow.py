@@ -172,6 +172,12 @@ class FPSOMooringFullWorkflow:
         }
 
     EMPIRICAL_SCREENING = "empirical screening, certification not specified"
+    PLACEHOLDER_PROPERTY = "placeholder, not a certified property"
+    PLACEHOLDER_VERDICT = (
+        "screening placeholder: chain MBL, EA and weight come from the empirical "
+        "formula and are not certified properties, so min_safety_factor is not "
+        "a pass or fail result"
+    )
 
     def _chain_properties(self, mooring: dict) -> ChainProperties:
         diameter = float(mooring["chain_diameter"])
@@ -390,7 +396,7 @@ class FPSOMooringFullWorkflow:
     ) -> dict:
         max_tension = max(line["top_tension_N"] for line in line_tensions)
         max_line = max(line_tensions, key=lambda item: item["top_tension_N"])
-        return json_safe({
+        result = {
             "inputs": {key: dict(cfg[key]) for key in (
                 "vessel", "environment", "mooring"
             )},
@@ -415,4 +421,13 @@ class FPSOMooringFullWorkflow:
                 "min_safety_factor": min(
                     line["safety_factor"] for line in line_tensions),
             },
-        })
+        }
+        if cfg["mooring"].get("chain_source") == "empirical_screening":
+            # The formula chain's MBL, EA and weight are not certified values
+            # (#4354 review: about 321 kN MBL for R4 120 mm), so the safety
+            # factor is reported as a screening placeholder.
+            result["chain_property_status"] = {
+                key: self.PLACEHOLDER_PROPERTY for key in ("mbl", "ea", "weight")
+            }
+            result["summary"]["verdict"] = self.PLACEHOLDER_VERDICT
+        return json_safe(result)
