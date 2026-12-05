@@ -273,3 +273,22 @@ def test_postfix_keyword_after_a_unit_ending_in_a_keyword(unit_ending_in_keyword
 def test_glued_keyword_still_rejected_next_to_a_postfix_case(unit_ending_in_keyword, unit):
     with pytest.raises(ValueError, match="boundary"):
         quantity("boundary", 1, unit)
+
+
+# Pint rewrites "°" to "degree" before its keyword rules, so a glued keyword
+# can sit next to "°" in the raw string: "° squared2" is degree**22, "msq °"
+# millidegree**2 and "°sq s" degree**2 (#4505 review P3).
+@pytest.mark.parametrize("unit", ["° squared2", "msq °", "°sq s"],
+                         ids=["degree-squared2", "msq-degree", "degree-glued-sq"])
+def test_glued_keyword_next_to_a_degree_sign_is_rejected(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(300, "K"), "°C", 26.85), (Q_(300, "K"), "degC", 26.85),
+    (Q_(1, "degree**2"), "° squared", 1.0), (Q_(1, "degree**2"), "sq °", 1.0),
+    (Q_(1, "degree/s"), "°/s", 1.0),
+], ids=["degree-C-sign", "degC", "degree-squared", "sq-degree", "degree-per-s"])
+def test_degree_sign_units_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)

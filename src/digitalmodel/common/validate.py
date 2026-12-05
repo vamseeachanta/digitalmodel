@@ -121,7 +121,10 @@ def _whole_unit_expression(unit: str) -> bool:
 
     if "," in unit:
         return False
-    if _GLUED_AREA_VOLUME_KEYWORD.search(unit):
+    # Pint's first keyword-stage substitution turns "°" into "degree"
+    # (pint 0.25.3 util.py:900), so the guard reads the string as Pint's
+    # keyword rules will see it: "msq °" is msq degree, millidegree**2.
+    if _GLUED_AREA_VOLUME_KEYWORD.search(unit.replace("\N{DEGREE SIGN}", "degree")):
         return False
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(string_preprocessor(unit)).readline))
