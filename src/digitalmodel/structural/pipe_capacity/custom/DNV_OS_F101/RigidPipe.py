@@ -148,7 +148,7 @@ class DNVOSF101Pipe(RigidPipe):
             - self.fy_temp
         ) * self.Parameters.materialStrengthFactors.Normally
 
-        if specifiedMinimumYieldStrength is not None:
+        if specifiedMinimumTensileStrength is not None:
             self.Parameters.materialProperties.specifiedMinimumTensileStrength = (
                 specifiedMinimumTensileStrength
             )
@@ -198,28 +198,29 @@ class DNVOSF101Pipe(RigidPipe):
             fu = props.specifiedMinimumTensileStrength * alphaU
         return fy, fu
 
-    def pressureContainmentResistance(self, thickness=None):
+    def _burstResistance(self, thickness):
+        """pb(t) in ksi, eq. 5.8 and 5.9, from the current characteristic strengths.
+
+        Pure: the combined-loading checks call it with their own wall thickness,
+        so a pb stored by an earlier call (before a temperature or strength
+        update) cannot enter the interaction.
+        """
         # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) on characteristic strengths.
         fy, fu = self._characteristicStrengths()
         yield_ContainmentOrBurst = min(fy, fu / 1.15)
+        return (
+            2
+            * thickness
+            / (self.nominalDiameter - thickness)
+            * yield_ContainmentOrBurst
+            * 2
+            / math.sqrt(3)
+        )
+
+    def pressureContainmentResistance(self, thickness=None):
         if thickness is None:
-            self.pressureContainmentResistance = (
-                2
-                * self.nominalWallThickness
-                / (self.nominalDiameter - self.nominalWallThickness)
-                * yield_ContainmentOrBurst
-                * 2
-                / math.sqrt(3)
-            )
-        else:
-            self.pressureContainmentResistance = (
-                2
-                * thickness
-                / (self.nominalDiameter - thickness)
-                * yield_ContainmentOrBurst
-                * 2
-                / math.sqrt(3)
-            )
+            thickness = self.nominalWallThickness
+        self.pressureContainmentResistance = self._burstResistance(thickness)
 
     # ACTION : Need formulas for plt and ph
     def pressureContainment(
@@ -425,9 +426,9 @@ class DNVOSF101Pipe(RigidPipe):
         pExternal = self.Parameters.loadPressure.external
         if pInternal >= pExternal:
             logging.critical("Internal Overpressure")
-            overPressureRatio = (
-                pInternal - pExternal
-            ) / self.pressureContainmentResistance
+            overPressureRatio = (pInternal - pExternal) / self._burstResistance(
+                thickness
+            )
         else:
             logging.critical("External Overpressure")
             overPressureRatio = (
@@ -550,8 +551,16 @@ class DNVOSF101Pipe(RigidPipe):
 
         alphah = self._strainCapacityCoefficient("alphah")
         alphagw = self._strainCapacityCoefficient("alphagw")
-        if self.dOverTRatio <= 45:
+        # Eq. 5.29 to 5.31 apply for D/t2 <= 45 (Sec. 5 D609, D610). Outside
+        # that range no margin or verdict is issued.
+        self.localBucklingCombinedLoadingDisplacementControlledCheckApplicable = (
+            self.dOverTRatio <= 45
+        )
+        if not self.localBucklingCombinedLoadingDisplacementControlledCheckApplicable:
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
+            self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = None
+            self.localBucklingCombinedLoadingDisplacementControlledCheckPass = None
+            return
 
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
         # Eq. 4.7 with the same Table 4-4 combinations as the load-controlled check.
@@ -567,7 +576,7 @@ class DNVOSF101Pipe(RigidPipe):
                     1
                     + 5.75
                     * (self.Parameters.loadPressure.minimumInternal - pExternal)
-                    / self.pressureContainmentResistance
+                    / self._burstResistance(thickness)
                 )
                 * alphah**-1.5
                 * alphagw
