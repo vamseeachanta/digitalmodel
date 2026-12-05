@@ -912,6 +912,23 @@ def test_minimum_nonzero_breaking_strength(slot):
     assert DynmoorLineType(*segments).brkm_kips == 500
 
 
+@pytest.mark.parametrize("line_type", [
+    # Leading inactive slot: legacy BRKM started from segment1 and returned 0.
+    DynmoorLineType(
+        DynmoorSegment(length_ft=0, breaking_strength_kips=0),
+        DynmoorSegment(length_ft=100, breaking_strength_kips=500),
+        DynmoorSegment(length_ft=0, breaking_strength_kips=0),
+    ),
+    # Trailing inactive slots and an inactive zero-strength spring.
+    DynmoorLineType(
+        DynmoorSegment(length_ft=100, breaking_strength_kips=500),
+        spring=NonlinearSpring(length_ft=0, breaking_strength_kips=0, ep1=0, p1=0, ep2=0, p2=0),
+    ),
+], ids=["leading-zero", "trailing-zeros"])
+def test_inactive_zero_strength_slots_around_active_segment(line_type):
+    assert line_type.brkm_kips == 500
+
+
 def test_missing_active_segment_strength():
     from digitalmodel.dynmoor_mooring.workflow import _line_type
 
