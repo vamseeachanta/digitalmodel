@@ -224,7 +224,7 @@ Table 1. In-air detail classes and library identifiers; the calculator uses its 
 Life (years) = D_target × N_allow / (f × seconds_per_year)
 ```
 
-**Illustrative Example**: an assumed plated welded detail assigned class D is considered on the member. No detail drawing or weld classification is supplied, so the class selection is an assumption and the example does not qualify a tubular joint. The calculator accepts `DNV-D`; the library ID is `DNV-RP-C203:D:air`.
+**Illustrative Example**. Class D serves only as an API input example. The calculator accepts `DNV-D` for the library curve `DNV-RP-C203:D:air`. Selecting a curve for the member requires its weld geometry, fabrication condition and stress basis.
 ```python
 fatigue_calc = VIVFatigueCalculator()
 result = fatigue_calc.analyze_viv_fatigue(
@@ -235,9 +235,7 @@ result = fatigue_calc.analyze_viv_fatigue(
     sn_curve="DNV-D"
 )
 
-# Typical results:
 # Stress range: 15-80 MPa (depending on amplitude)
-# Fatigue life: 5-50 years (depending on loading)
 ```
 
 ---
@@ -655,8 +653,8 @@ pytest tests/domains/viv_analysis/ -v
    - Fatigue assessment guidelines
 
 3. **DNV-RP-C203** (October 2011): "Fatigue Design of Offshore Steel Structures"
-   - `src/digitalmodel/subsea/viv_analysis/fatigue.py:27` cites DNV-RP-C203 without an edition.
-   - The edition above is the citation used for the class list; correspondence of implemented parameters to that edition is not independently verified.
+   - The VIV calculator imports `SN_CITATION` from `src/digitalmodel/subsea/viv_analysis/sn_parameters.py`, which cites the October 2011 edition.
+   - Library tests check the in-air parameters against Table 2-1. Calculator tests check class D endurance against hand calculations. These checks do not qualify a particular weld.
    - Section 2.4, S-N curves, Table 2-1: consult the edition for coefficients.
    - Thickness correction factors
    - Damage accumulation methodology
