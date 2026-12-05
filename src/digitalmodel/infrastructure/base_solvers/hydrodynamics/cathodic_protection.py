@@ -1428,17 +1428,28 @@ class CathodicProtection:
             float: Design current density in mA/m²
         """
         # Get coating parameters
-        coating = cfg["inputs"].get("coating", {})
+        inputs = cfg.get("inputs", {})
+        coating = inputs.get("coating", {})
         coating_type = coating.get("type", "well_coated")  # well_coated, moderate, bare
         coating_quality = coating.get("quality", "good")  # excellent, good, fair, poor
 
         # Get vessel operating conditions
-        vessel = cfg["inputs"].get("vessel", {})
+        vessel = inputs.get("vessel", {})
         operating_condition = vessel.get("operating_condition", "static")  # static, low_speed, high_speed
 
         # Get design life for coating breakdown calculation
-        protection = cfg["inputs"].get("protection", {})
+        protection = inputs.get("protection", {})
         design_life = protection.get("design_life_years", 25)
+        try:
+            valid_life = math.isfinite(design_life) and design_life > 0
+        except (TypeError, ValueError):
+            valid_life = False
+        if not valid_life:
+            raise ValueError("design_life_years must be finite and positive")
+        for field, value in (("type", coating_type), ("quality", coating_quality),
+                             ("operating_condition", operating_condition)):
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{field} must be a nonempty string")
 
         # Base current density (mA/m²) for different coating types
         # Based on ABS Guidelines Table 3-1
@@ -1499,11 +1510,13 @@ class CathodicProtection:
         design_current_density = base_i * coating_breakdown_factor * op_factor
 
         # Store results
+        cfg.setdefault("results", {})
         if "current_density" not in cfg["results"]:
             cfg["results"]["current_density"] = {}
 
         cfg["results"]["current_density"]["design"] = {
-            "design_current_density_mA_per_m2": round(design_current_density, 2),
+            # This field is consumed by phase-demand calculations, so retain precision.
+            "design_current_density_mA_per_m2": design_current_density,
             "base_current_density_mA_per_m2": base_i,
             "coating_type": coating_type,
             "coating_quality": coating_quality,
@@ -1717,21 +1730,48 @@ class CathodicProtection:
     @staticmethod
     def _anode_phase_checks(cfg, phase, capacity, measured_potential_V):
         """Check phase demand and the optional same-phase potential (V vs Ag/AgCl)."""
-        required = cfg["results"].get("current_demand", {}).get("required", {})
+        if phase not in ("initial", "final"):
+            raise ValueError("phase must be initial or final")
+        required = cfg.get("results", {}).get("current_demand", {}).get("required", {})
         demand = required.get(f"{phase}_current_A")
+        for field, value in (("capacity", capacity), ("demand", demand)):
+            if field == "demand" and value is None:
+                continue
+            try:
+                valid_current = math.isfinite(value) and value >= 0
+            except (TypeError, ValueError):
+                valid_current = False
+            if not valid_current:
+                raise ValueError(f"{field} must be finite and nonnegative")
         margin = utilization = None
         current_check = "NOT_EVALUATED"
         if demand is not None:
             margin = capacity - demand
-            current_check = "PASS" if margin >= 0 else "FAIL"
+            # Bound roundoff from density * area / 1000 * phase ratio to four ULPs.
+            # No fixed current tolerance is applied: a real shortfall still fails.
+            roundoff_A = 4 * max(math.ulp(capacity), math.ulp(demand))
+            current_check = "PASS" if margin >= 0 or (capacity > 0 and -margin <= roundoff_A) else "FAIL"
             if capacity > 0:
                 utilization = round(100 * demand / capacity, 2)
             else:
                 utilization = 0 if phase == "initial" else 100
 
-        protection = cfg["inputs"].get("protection", {})
+        protection = cfg.get("inputs", {}).get("protection", {})
         min_potential = protection.get("min_potential_V", -0.80)
         max_potential = protection.get("max_potential_V", -1.10)
+        for field, value in (("min_potential_V", min_potential),
+                             ("max_potential_V", max_potential),
+                             ("measured_potential_V", measured_potential_V)):
+            if field == "measured_potential_V" and value is None:
+                continue
+            try:
+                valid_potential = math.isfinite(value)
+            except (TypeError, ValueError):
+                valid_potential = False
+            if not valid_potential:
+                raise ValueError(f"{field} must be finite")
+        if max_potential > min_potential:
+            raise ValueError("potential range must have max_potential_V <= min_potential_V")
         potential_check = "NOT_EVALUATED"
         if measured_potential_V is not None:
             potential_check = "PASS" if max_potential <= measured_potential_V <= min_potential else "FAIL"

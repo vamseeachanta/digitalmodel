@@ -1,6 +1,7 @@
 """Regression cases for the legacy cathodic protection solver, audit 4276."""
 
 import math
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -245,3 +246,123 @@ def test_standalone_exact_capacity(phase, capacity):
     cfg["results"]["current_demand"] = {"required": {f"{phase}_current_A": capacity}}
     check = getattr(CathodicProtection(), f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
     assert check["current_check"] == check["overall_check"] == "PASS"
+
+
+@pytest.mark.parametrize("phase,output,factor", [
+    ("initial", 0.0866, "0.05"), ("final", 1.732, "0.50"),
+])
+def test_standalone_coated_demand_precision(phase, output, factor):
+    solver = CathodicProtection()
+    cfg = standalone_cfg()
+    cfg["inputs"].update(
+        coating={"type": "well_coated", "quality": "good"},
+        vessel={"operating_condition": "low_speed"},
+        hull={"protected_area_m2": 55},
+    )
+    cfg["inputs"]["anode"]["max_current_output"] = output
+    cfg["inputs"]["current_demand"]["mean_current"] = 0.05
+    solver.get_anodes_required(cfg)
+    demand = solver.get_required_current_density(cfg)
+    # Existing solver equation: I_phase = base_i * operating_factor * f_phase * A / 1000.
+    expected = Decimal("30") * Decimal("1.05") * Decimal(factor) * 55 / 1000
+    assert demand[f"{phase}_current_A"] == pytest.approx(float(expected), rel=1e-15)
+    check = getattr(solver, f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
+    assert check["current_check"] == check["overall_check"] == "FAIL"
+
+
+@pytest.mark.parametrize("phase,output", [("initial", 1.0021), ("final", 2.0042)])
+def test_standalone_computed_exact_capacity(phase, output):
+    solver = CathodicProtection()
+    cfg = standalone_cfg()
+    cfg["inputs"].update(
+        coating={"type": "bare", "quality": "excellent"},
+        hull={"protected_area_m2": 10.021},
+    )
+    cfg["inputs"]["anode"]["max_current_output"] = output
+    solver.get_anodes_required(cfg)
+    demand = solver.get_required_current_density(cfg)
+    expected = float(Decimal("100") * Decimal("10.021") / 1000)
+    assert demand[f"{phase}_current_A"] == pytest.approx(expected, rel=1e-15)
+    check = getattr(solver, f"anode_{phase}_check")(cfg, measured_potential_V=-0.90)
+    assert check["current_check"] == check["overall_check"] == "PASS"
+
+
+@pytest.mark.parametrize("field", ["capacity", "demand", "measured_potential_V", "min_potential_V", "max_potential_V"])
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf"), "", []])
+def test_phase_check_invalid_numbers(field, value):
+    cfg = {"inputs": {}, "results": {"current_demand": {"required": {"initial_current_A": 1}}}}
+    capacity, potential = 1, -0.9
+    if field == "capacity":
+        capacity = value
+    elif field == "demand":
+        cfg["results"]["current_demand"]["required"]["initial_current_A"] = value
+    elif field == "measured_potential_V":
+        potential = value
+    else:
+        cfg["inputs"]["protection"] = {field: value}
+    with pytest.raises(ValueError, match=field):
+        CathodicProtection._anode_phase_checks(cfg, "initial", capacity, potential)
+
+
+@pytest.mark.parametrize("field", ["capacity", "demand"])
+def test_phase_check_negative_current(field):
+    cfg = {"inputs": {}, "results": {"current_demand": {"required": {"initial_current_A": -1 if field == "demand" else 1}}}}
+    with pytest.raises(ValueError, match=field):
+        CathodicProtection._anode_phase_checks(cfg, "initial", -1 if field == "capacity" else 1, -0.9)
+
+
+@pytest.mark.parametrize("phase", ["initial", "final"])
+@pytest.mark.parametrize("potential,expected", [(-1.10, "PASS"), (-0.80, "PASS"), (0, "FAIL"), (None, "NOT_EVALUATED")])
+def test_phase_check_zero_demand_and_potential_boundaries(phase, potential, expected):
+    cfg = {"inputs": {}, "results": {"current_demand": {"required": {f"{phase}_current_A": 0}}}}
+    check = CathodicProtection._anode_phase_checks(cfg, phase, 0, potential)
+    assert check["current_check"] == "PASS"
+    assert check["overall_check"] == expected
+
+
+def test_phase_check_empty_and_reversed_limits():
+    assert CathodicProtection._anode_phase_checks({}, "initial", 0, None)["overall_check"] == "NOT_EVALUATED"
+    cfg = {"inputs": {"protection": {"min_potential_V": -1.1, "max_potential_V": -0.8}}}
+    with pytest.raises(ValueError, match="potential.*range"):
+        CathodicProtection._anode_phase_checks(cfg, "initial", 1, -0.9)
+    with pytest.raises(ValueError, match="phase"):
+        CathodicProtection._anode_phase_checks({}, "", 1, -0.9)
+
+
+def test_phase_check_zero_capacity_cannot_supply_positive_demand():
+    cfg = {"inputs": {}, "results": {"current_demand": {"required": {"initial_current_A": math.ulp(0.0)}}}}
+    check = CathodicProtection._anode_phase_checks(cfg, "initial", 0, -0.9)
+    assert check["current_check"] == check["overall_check"] == "FAIL"
+
+
+@pytest.mark.parametrize("steps,expected", [(0, "PASS"), (1, "PASS"), (4, "PASS"), (5, "FAIL")])
+def test_phase_check_roundoff_boundary(steps, expected):
+    demand = 1.0
+    for _ in range(steps):
+        demand = math.nextafter(demand, math.inf)
+    cfg = {"inputs": {}, "results": {"current_demand": {"required": {"initial_current_A": demand}}}}
+    check = CathodicProtection._anode_phase_checks(cfg, "initial", 1.0, -0.9)
+    assert check["current_check"] == expected
+
+
+@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), -float("inf"), "", []])
+def test_design_density_invalid_life(value):
+    cfg = {"inputs": {"protection": {"design_life_years": value}}, "results": {}}
+    with pytest.raises(ValueError, match="design_life_years"):
+        CathodicProtection().get_design_current_density(cfg)
+
+
+@pytest.mark.parametrize("section,field", [("coating", "type"), ("coating", "quality"), ("vessel", "operating_condition")])
+def test_design_density_empty_token(section, field):
+    cfg = {"inputs": {section: {field: ""}}, "results": {}}
+    with pytest.raises(ValueError, match=field):
+        CathodicProtection().get_design_current_density(cfg)
+
+
+@pytest.mark.parametrize("life", [1, 25])
+def test_design_density_empty_defaults_and_valid_life(life):
+    solver = CathodicProtection()
+    cfg = {"inputs": {"protection": {"design_life_years": life}}, "results": {}}
+    expected = 30 * ((0.05 + 0.50) / 2)
+    assert solver.get_design_current_density(cfg) == pytest.approx(expected)
+    assert solver.get_design_current_density({}) == pytest.approx(expected)
