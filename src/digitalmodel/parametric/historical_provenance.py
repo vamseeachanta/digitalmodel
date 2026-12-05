@@ -545,6 +545,11 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
         _verify_retention(record, root, retained_ref, revision, pr_head)
     read = git_reader(root, source_revision)
     verify_artifacts(record, root, revision=revision)
+    if regeneration and not (
+        _uses_legacy_snapshot(root, source_revision)
+        or _ancestor(root, source_revision, retained)
+    ):
+        read = git_reader(root, revision)
     try:
         fingerprint = verify_sources(record, read)
     except FingerprintMismatch:

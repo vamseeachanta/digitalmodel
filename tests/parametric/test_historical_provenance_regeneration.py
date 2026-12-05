@@ -140,6 +140,88 @@ def test_regeneration_verifies_pr_head_ancestor(publication):
     assert_publication(case, case["head"], "pr-head")
 
 
+@pytest.mark.parametrize("checkout", ["local", "ci-head", "ci-merge"])
+@pytest.mark.parametrize("changed", [False, True], ids=["unchanged", "wrapper-edit"])
+def test_regeneration_integration_sources_survive_squash(
+    publication, monkeypatch, checkout, changed,
+):
+    case = publication
+    # Independent SHA-256 vector for the fixture's documented literal bytes.
+    assert case["row"]["content_fingerprint"] == (
+        "2cdb9bc34b8dbfadd821fcfc399a082e711dc1727df54dadf6987188f41a8696"
+    )
+    assert case["row"]["sources"][history.WRAPPER] == (
+        "9397d0acbc0e874c7bf18b57efb3b3328e36d742ea867def5c8ffe42fae9758a"
+    )
+    if changed:
+        case["write"](history.WRAPPER, b"# PR replacement wrapper.\n")
+    else:
+        case["write"]("unrelated.txt", b"Unrelated PR follow-up.\n")
+    tip = case["commit"]("Follow-up after publication", case["head"])
+    case["git"]("update-ref", "refs/heads/feature", tip)
+    if checkout != "local":
+        ci_checkout(case, monkeypatch, checkout.removeprefix("ci-"), head=tip)
+    integration_tree = case["git"]("rev-parse", "HEAD^{tree}")
+
+    def disposition():
+        try:
+            result = history.verify_git(case["row"], case["root"])
+        except history.EvidenceError:
+            return "REJECTED"
+        assert result["status"] == "VERIFIED"
+        assert result["fingerprint"] == (
+            "2cdb9bc34b8dbfadd821fcfc399a082e711dc1727df54dadf6987188f41a8696"
+        )
+        return result["publication"]
+
+    before = disposition()
+    squashed = case["commit"]("Squashed integration tree", case["base"])
+    assert case["git"]("rev-parse", squashed + "^{tree}") == integration_tree
+    case["git"]("update-ref", "refs/heads/main", squashed)
+    case["git"]("update-ref", "refs/remotes/origin/main", squashed)
+    case["git"]("symbolic-ref", "HEAD", "refs/heads/main")
+    monkeypatch.delenv("GITHUB_REF", raising=False)
+    monkeypatch.delenv("GITHUB_EVENT_PATH", raising=False)
+    after = disposition()
+    assert (before, after) == (
+        ("REJECTED", "REJECTED") if changed else ("pr-head", "retained")
+    )
+
+
+@pytest.mark.parametrize("wrapper", [
+    b"", b"0\n", b"-1\n", b"nan\n", b"inf\n", b"\x00",
+    b"# Synthetic response wrapper.\n\n",
+], ids=["empty", "zero", "negative", "nan", "infinity", "nul", "extra-newline"])
+def test_regeneration_rejects_integration_source_edge_bytes(publication, wrapper):
+    case = publication
+    case["write"](history.WRAPPER, wrapper)
+    case["publish"](case["row"], "Source bytes changed after publication", case["head"])
+    with pytest.raises(history.EvidenceError, match="Source digest mismatch"):
+        history.verify_git(case["row"], case["root"])
+
+
+def test_regeneration_rejects_ci_merge_source_edit(publication, monkeypatch):
+    case = publication
+    # Only the tree that will land differs; the authenticated PR head still matches.
+    case["write"](history.WRAPPER, b"# Integration replacement wrapper.\n")
+    ci_checkout(case, monkeypatch, "merge")
+    with pytest.raises(history.EvidenceError, match="Source digest mismatch"):
+        history.verify_git(case["row"], case["root"])
+
+
+def test_regeneration_preserves_retained_source_snapshot(publication):
+    case = publication
+    case["git"]("update-ref", "refs/remotes/origin/main", case["head"])
+    case["write"](history.WRAPPER, b"# Later wrapper with retained historical evidence.\n")
+    case["publish"](case["row"], "Later sources", case["head"])
+    result = history.verify_git(case["row"], case["root"])
+    assert (result["status"], result["publication"]) == ("VERIFIED", "retained")
+    assert result["source_revision"] == case["head"]
+    assert result["fingerprint"] == (
+        "2cdb9bc34b8dbfadd821fcfc399a082e711dc1727df54dadf6987188f41a8696"
+    )
+
+
 @pytest.mark.parametrize("method", ["squash", "rebase"])
 def test_regeneration_verifies_retained_after_merge(publication, method):
     case = publication
