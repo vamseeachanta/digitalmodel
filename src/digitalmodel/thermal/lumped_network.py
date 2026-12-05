@@ -8,6 +8,7 @@ in W/(m K), and convection coefficients in W/(m2 K).
 
 from dataclasses import dataclass
 from math import fsum, isfinite, log, log1p, pi, sqrt, tanh
+from numbers import Integral
 from typing import Literal
 
 
@@ -100,7 +101,11 @@ def fin_array_resistance(
     fins share a uniform h. Dimensions and properties follow fin_efficiency.
     A zero fin count gives the bare-base resistance, 1/(h A_b).
     """
-    if isinstance(fin_count, bool) or not isinstance(fin_count, int) or fin_count < 0:
+    if (
+        isinstance(fin_count, bool)
+        or not isinstance(fin_count, Integral)
+        or fin_count < 0
+    ):
         raise ValueError("fin_count must be a nonnegative integer")
     if not isfinite(exposed_base_area) or exposed_base_area < 0:
         raise ValueError("exposed_base_area must be finite and nonnegative")
@@ -231,14 +236,15 @@ def flat_plate_turbulent(
 ) -> ConvectionResult:
     """Isothermal plate: mean Nu_L = (0.037 Re_L^0.8 - 871) Pr^(1/3) (Bergman et al., 7th ed., ch. 7).
 
-    The average includes a laminar leading edge and transition at Re_x = 5e5.
+    The average includes a laminar leading edge and transition at Re_x = 5e5
+    (Fundamentals of Heat and Mass Transfer, 7th ed., section 7.2.3, Eq. 7.38).
     Use film-temperature properties, free-stream speed and zero pressure
-    gradient. The implemented range is 5e5 <= Re_L <= 1e7, 0.6 <= Pr <= 60.
+    gradient. The implemented range is 5e5 <= Re_L <= 1e8, 0.6 <= Pr <= 60.
     Mean h = Nu_L k/L.
     """
     _positive(conductivity=conductivity, length=length)
     checks = (
-        _check("Re", reynolds, 500_000, 10_000_000),
+        _check("Re", reynolds, 500_000, 100_000_000),
         _check("Pr", prandtl, 0.6, 60),
     )
     nu = (0.037 * reynolds**0.8 - 871) * prandtl ** (1 / 3)
