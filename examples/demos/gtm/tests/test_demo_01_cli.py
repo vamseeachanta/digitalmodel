@@ -92,6 +92,32 @@ def test_from_cache_still_exits_zero(tmp_path):
     assert (tmp_path / "output/demo_01_freespan_report.html").is_file()
 
 
+
+def test_tracked_cache_works_on_fresh_checkout(tmp_path):
+    """The shipped cache can regenerate a report without an initial recomputation."""
+    cache_dir = tmp_path / "results"
+    cache_dir.mkdir()
+    cache = _GTM_DIR / "results/demo_01_freespan_results.json"
+    (cache_dir / cache.name).write_bytes(cache.read_bytes())
+    result = _run_cli("--from-cache", artifact_dir=tmp_path)
+    assert result.returncode == 0, result.stderr[-800:]
+    assert "Loaded 680 cached cases" in result.stdout
+    assert (tmp_path / "output/demo_01_freespan_report.html").is_file()
+
+
+def test_legacy_cache_has_clean_recompute_error(tmp_path):
+    """A cache without support provenance exits with a usable diagnostic."""
+    cache_dir = tmp_path / "results"
+    cache_dir.mkdir()
+    cache = cache_dir / "demo_01_freespan_results.json"
+    cache.write_text(json.dumps({"cases": [{"case_id": "legacy"}]}), encoding="utf-8")
+    result = _run_cli("--from-cache", artifact_dir=tmp_path)
+    assert result.returncode == 2
+    assert "[ERROR]" in result.stdout
+    assert "recompute with --force" in result.stdout
+    assert "Traceback" not in result.stderr
+    assert not (tmp_path / "output").exists()
+
 def test_argv_sniff_does_not_intercept_sweep_flags():
     """The sweep parser accepts the existing flags unchanged + the new --run-id default."""
     sys_argv = sys.argv

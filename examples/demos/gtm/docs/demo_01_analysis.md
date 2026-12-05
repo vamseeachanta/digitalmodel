@@ -16,9 +16,15 @@ bisection. Outputs are 5 Plotly charts, a branded HTML report (`GTMReportBuilder
 results file (with `--from-cache`/`--force` support).
 
 **Honest envelope:** this is a **screening tool, NOT a full DNV-RP-F105 assessment.** It uses a
-single pinned-pinned beam mode, a simplified piecewise `A/D` model, zero effective axial force,
+single beam mode with pinned or fixed supports, a simplified piecewise `A/D` model, zero effective axial force,
 no soil-pipe interaction, no wave/combined loading, and no S-N fatigue calculation. Results flag
 cases that *warrant* detailed analysis; they do not constitute an acceptance check.
+
+## Revision history
+
+| Revision | Date | Change and reason |
+|---|---|---|
+| 1 | 2026-12-05 | The coefficient, exposed diameter and support descriptions are corrected to match the resolved case contract. |
 
 ## 2. Calc chain (verbatim functions, equations, constants)
 
@@ -38,16 +44,16 @@ All line numbers refer to `demo_01_dnv_freespan_viv.py`.
 > Note: `GRAVITY` is defined but **never used** in any calc (no weight/submerged-weight term enters
 > `f_n`, `V_R`, or the screening). Effective mass uses density·area only.
 
-### Boundary-condition coefficients (lines 92–95)
-| Constant | Value | Line | Used? |
-|---|---|---|---|
-| `C_N_PINNED` | `3.5596` "Pinned-pinned first mode (pi^2)" | 93 | yes (via default) |
-| `C_N_FIXED` | `22.373` "Fixed-fixed first mode" | 94 | **NO — defined but never referenced** (its only other textual mention is the `calc_natural_frequency` docstring, line 251: "22.4 fixed") |
-| `C_N_DEFAULT` | `= C_N_PINNED` | 95 | yes (sole coefficient used) |
+### Boundary-condition coefficients
+| Constant | Value | Use |
+|---|---|---|
+| `C_N_PINNED` | `pi^2` | Pinned-pinned first mode; baseline default |
+| `C_N_FIXED` | `22.373` | Fixed-fixed first-mode beta squared; selected by the `fixed` YAML label |
+| `C_N_DEFAULT` | `C_N_PINNED` | Default for chart calculations and direct calls |
 
-> **Discrepancy:** the line-93 comment annotates `3.5596` as `(pi^2)`, but `pi² ≈ 9.8696`.
-> `3.5596` is not π²; it is the empirical/simplified pinned-mode coefficient actually used.
-> The comment is misleading; the **code value `3.5596` is authoritative.**
+For the sine mode, `EI y'''' = m omega^2 y` gives `omega = (pi/L)^2 sqrt(EI/m)`.
+With `f_n = C_n/(2 pi) sqrt(EI/m)/L^2`, the pinned coefficient is therefore `pi^2`.
+The sweep resolves pinned, fixed or mixed support lists and exports each case's support and coefficient.
 
 ### VIV onset thresholds (lines 100–107)
 | Constant | Value | Line |
@@ -77,10 +83,11 @@ densities from constants. Components:
 - `m_steel = (π/4·(od²−id²)) · steel_density`
 - `m_coating = (π/4·(od_coated²−od²)) · coating_density`, `od_coated = od + 2·coating_thickness`
 - `m_content = (π/4·id²) · content_density`
-- `m_added = SEAWATER_DENSITY · (π/4·od²) · CA_DEFAULT`
+- `m_added = SEAWATER_DENSITY · (π/4·od_exposed²) · CA_DEFAULT`
 - **`m_eff = m_steel + m_coating + m_content + m_added`** (line 221)
 
-> Added mass uses bare-steel OD (`od_m`), not coated OD. `CA_DEFAULT=1.0` is fixed (line 218).
+> Added mass uses `od_exposed = od_m + 2·coating_thickness_m`.
+> Reduced velocity and onset use the same exposed diameter in metres. Marine growth is not modelled.
 
 **6. `calc_natural_frequency(od_m, wt_m, span_m, ...)` (line 232)** — `c_n=C_N_DEFAULT`.
 - Guard: `if span_m <= 0: return 0.0` (line 257).
@@ -91,7 +98,7 @@ densities from constants. Components:
 
 **7. `calc_reduced_velocity(v_current, f_n, od_m)` (line 275)**
 `denom = f_n*od_m`; **guard `if denom <= 0: return float("inf")`** (line 281);
-else `V_R = v_current/denom`.
+else `V_R = v_current/denom`. The case and onset callers pass the exposed diameter for `od_m`.
 
 **8. `calc_gap_ratio_correction(e_over_d)` (line 286)** — proximity multiplier on onset thresholds.
 - `if math.isinf(e_over_d): return 1.0` (mid-water, no proximity).
@@ -151,8 +158,12 @@ inner 50-iteration current-bisection, lines 850/879); Chart 4 reads the swept `d
 DNV-RP-C205 (2010), DNV-OS-F101 (2013); writes `output/demo_01_freespan_report.html`.
 
 **17. `save_results_json(...)` (line 1086)** — writes `results/demo_01_freespan_results.json` with
-metadata (note line 1111 records `"boundary_condition": "pinned-pinned (C_n = 3.56)"`).
-`load_cached_results` (1124) restores `inf` gap ratios.
+metadata with resolved `boundary_condition` and `c_n_values`; mixed supports are labelled `mixed`.
+Each case has 19 keys, including `boundary_condition`, `c_n`, `od_exposed_m` and
+`max_allowable_span_status`. `load_cached_results` restores `inf` gap ratios and refuses
+legacy caches without resolved inputs; the CLI prints an error directing recomputation with `--force`.
+Negative current raises `ValueError`. Onset below 1 m returns a `0.0` marker with status
+`cf_onset_below_range`, displayed as "<1 m" rather than a physical zero span.
 
 ## 3. Parameter matrix (hardcoded sweep)
 
@@ -217,7 +228,7 @@ flowchart TD
 
 | Area | Status in demo | Gap vs rigorous DNV-RP-F105 | Severity |
 |---|---|---|---|
-| Boundary conditions | Pinned-pinned only (`C_N_DEFAULT=C_N_PINNED=3.5596`, line 95). `C_N_FIXED=22.373` **defined but never referenced** (line 94). | F105 needs realistic modal modeling (effective span, soil-dependent end fixity, multi-span). Fixed-fixed and intermediate fixity never exercised. | High |
+| Boundary conditions | Pinned-pinned baseline (`C_N_DEFAULT=C_N_PINNED=pi^2`); fixed and mixed support sweeps are resolved per case. | F105 needs realistic modal modeling (effective span, soil-dependent end fixity, multi-span). Intermediate fixity and soil-dependent supports are not modelled. | High |
 | Natural-frequency model | Simple Euler beam `f_n=C_n/(2π)·√(EI/(m_eff·L⁴))` (line 271). | F105 uses static-deflection / effective-mass corrections, `C1..C6` coefficients, soil springs, and concrete-coating stiffness factor (CSF). | High |
 | Effective axial force | **Assumed zero** — no axial term anywhere in `f_n`; report assumption line 1066 states `Effective axial force = 0`. | F105 `f_n` is strongly modified by effective axial force (tension raises, compression lowers; buckling risk). Omission can be non-conservative. | High |
 | Soil-pipe interaction | None — pure free span; assumption line 1072 `No soil-pipe interaction stiffness modelled`. | F105 requires seabed dynamic stiffness (vertical/lateral), penetration, effective span length. | High |
@@ -225,7 +236,7 @@ flowchart TD
 | Fatigue / S-N | None — no stress range, no S-N curve, no damage accumulation. `GAMMA_F=1.3` only scales `A/D` amplitude. | F105 acceptance is fatigue-damage based (S-N, SCF, response-induced stress). Screening gives no fatigue life. | High |
 | Multi-mode response | Single first mode only; assumption line 1073 `Single-mode response only`. | F105 may require higher in-line/cross-flow modes at high `V_R`. | Med |
 | Response / amplitude model | Piecewise `A/D` (line 299): IL `min(0.15,…)`, CF `min(0.9, 0.4·(V_R−3.0)·1.3)`. CF anchor hard-codes `3.0` not the scaled onset. | F105 uses response-amplitude curves dependent on stability parameter `K_sd`, damping, and `V_R` — not a single linear ramp. | Med |
-| Added-mass variation | Fixed `Ca=1.0` (line 218), applied on bare OD. | F105 added mass `C_a(e/D)` varies with gap ratio and oscillation amplitude; constant 1.0 is an approximation. | Med |
+| Added-mass variation | Fixed `Ca=1.0`, applied on exposed OD including coating. | F105 added mass `C_a(e/D)` varies with gap ratio and oscillation amplitude; constant 1.0 is an approximation. | Med |
 | Gap-ratio correction | Ad-hoc `1+max(0,(1−e/D)·0.5)` on onset only (line 296); does not also modify `C_a` or damping. | F105 proximity affects onset, added mass, and response amplitude jointly. | Med |
 | WT selection | Thinnest WT only (`get_thinnest_wt`, line 173). `get_thickest_wt` unused. | Conservative for VIV stiffness, but real screening should also check governing operating WT and corrosion-allowance state. | Low |
 | Content density | Fixed `800 kg/m³` (line 90); no empty/flooded/seawater sensitivity sweep. | Empty (lighter `m_eff` → higher `f_n`) vs water-filled changes `f_n` materially; only one density tested. | Med |

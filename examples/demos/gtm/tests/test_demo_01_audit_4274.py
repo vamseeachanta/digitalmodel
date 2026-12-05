@@ -1,11 +1,11 @@
 """Closed-form regressions for audit items 15, 16 and 17 in issue 4274."""
 import json
 import math
-from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
 import pytest
+import yaml
 
 import demo_01_dnv_freespan_viv as demo
 from sweep_config import load_sweep_config
@@ -61,19 +61,25 @@ def test_item16_exposed_diameter_in_case_and_onset():
 
 @pytest.mark.parametrize("supports", [("fixed",), ("pinned",), ("pinned", "fixed")])
 def test_item17_resolved_support_survives_sweep_and_export(tmp_path, monkeypatch, supports):
-    config = load_sweep_config(Path(demo.__file__).parent / "inputs/demo_01_freespan.yml")
+    source = Path(demo.__file__).parent / "inputs/demo_01_freespan.yml"
+    payload = yaml.safe_load(source.read_text(encoding="utf-8"))
     coefficients = tuple(math.pi**2 if label == "pinned" else demo.C_N_FIXED for label in supports)
-    def small(sub):
-        return replace(sub, sizes=sub.sizes[:1], span_lengths_m=[10],
-                       current_velocities_ms=[0.2], gap_ratios=[1.0],
-                       boundary_condition_labels=list(supports), c_n_values=list(coefficients))
-    config = replace(config, pipelines=small(config.pipelines), jumpers=small(config.jumpers))
+    for sub in payload["sweeps"].values():
+        sub.update(sizes=sub["sizes"][:1], span_lengths_m=[10],
+                   current_velocities_ms=[0.2], gap_ratios=[1.0],
+                   boundary_condition=list(supports))
+    config_path = tmp_path / "supports.yml"
+    config_path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+    config = load_sweep_config(config_path)
+    for sub in (config.pipelines, config.jumpers):
+        assert sub.boundary_condition_labels == list(supports)
+        assert sub.c_n_values == list(coefficients)
     _, pipes = demo.load_pipe_catalog()
     _, jumper = demo.load_jumper_catalog()
     results, df = demo.run_parametric_sweep(pipes, jumper, config)
     monkeypatch.setattr(demo, "RESULTS_DIR", tmp_path)
     saved = demo.save_results_json(results, demo.build_summary_stats(df), len(results))
-    payload = json.loads(saved.read_text())
+    payload = json.loads(saved.read_text(encoding="utf-8"))
     assert payload["metadata"]["boundary_condition"] == (supports[0] if len(supports) == 1 else "mixed")
     assert payload["metadata"]["c_n_values"] == sorted(coefficients)
     assert {r["boundary_condition"] for r in results} == set(supports)

@@ -1493,7 +1493,7 @@ def save_results_json(
 def load_cached_results(results_path: Path) -> Tuple[List[Dict], pd.DataFrame]:
     """Load resolved results with span dispositions; older caches require recomputation."""
     try:
-        with open(results_path, "r") as f:
+        with open(results_path, "r", encoding="utf-8") as f:
             data = json.load(f)
         cases = data["cases"]
         _resolved_case_supports(cases)
@@ -1781,7 +1781,11 @@ def main() -> None:
     # 2. Run or load parametric sweep
     if use_cache:
         print("\n[2/7] Loading cached results...")
-        results, df = load_cached_results(results_path)
+        try:
+            results, df = load_cached_results(results_path)
+        except ValueError as exc:
+            print(f"[ERROR] {exc}")
+            sys.exit(2)
         total_cases = len(results)
         print(f"  Loaded {total_cases} cached cases from {results_path.name}")
     else:
