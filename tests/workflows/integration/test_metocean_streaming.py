@@ -37,7 +37,8 @@ from digitalmodel.data_systems.data_procurement.metocean import (
 )
 
 # #1282: these hit live provider APIs. OPT-IN so offline CI never flakes on a
-# fetch; set RUN_LIVE_METOCEAN=1 to run them. When run, wrap each live call in
+# fetch; set RUN_LIVE_METOCEAN=1 and DIGITALMODEL_NETWORK_TESTS=1 (#4448: the
+# live tests are also `network`-marked) to run them. When run, wrap each live call in
 # tests.metocean.netskip.skip_on_network_error so a 5xx/timeout SKIPS not errors.
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_LIVE_METOCEAN") != "1",
@@ -429,6 +430,7 @@ class TestStreamingPerformance:
 
 
 # #4448 P3: no in-file test re-runs this file with pytest.main; under pytest that
-# call recursed into itself. Run the file directly to get the verbose live run.
+# call recursed into itself. Run the file directly, with RUN_LIVE_METOCEAN=1 and
+# DIGITALMODEL_NETWORK_TESTS=1 set, to get the verbose live run.
 if __name__ == "__main__":
     pytest.main([__file__, '-v', '-s'])

@@ -320,9 +320,10 @@ def test_whole_streaming_file_skips_every_live_test_without_opt_in(tmp_path):
     env["RUN_LIVE_METOCEAN"] = "1"
     env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(tmp_path), env.get("PYTHONPATH")]))
     env["PYTEST_ADDOPTS"] = ""
+    env["COLUMNS"] = "1000"  # -vv prints each skip reason; keep it untrimmed
     path = "tests/workflows/integration/test_metocean_streaming.py"
     result = subprocess.run(
-        [sys.executable, "-B", "-m", "pytest", "-v", "-p", "no:cacheprovider",
+        [sys.executable, "-B", "-m", "pytest", "-vv", "-p", "no:cacheprovider",
          "-p", "block_network_4448", "-o", "addopts=",
          "-c", "pytest.ini", "--rootdir", str(REPO_ROOT),
          "--basetemp", str(tmp_path / "inner"), path],
@@ -335,3 +336,6 @@ def test_whole_streaming_file_skips_every_live_test_without_opt_in(tmp_path):
         **dict.fromkeys(LIVE_STREAMING_TESTS, "SKIPPED"),
         "TestNOAAStreaming::test_nearest_buoy_selection": "PASSED",
     }, result.stdout
+    # Each live test is skipped by the network gate, not for another reason.
+    hint = "set DIGITALMODEL_NETWORK_TESTS=1 or pass -m network"
+    assert result.stdout.count(hint) == len(LIVE_STREAMING_TESTS), result.stdout
