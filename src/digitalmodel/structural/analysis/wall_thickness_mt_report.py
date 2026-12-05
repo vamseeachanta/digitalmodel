@@ -464,6 +464,12 @@ def _find_limit_bisection(
     of at least 1.299. Utilisation is convex in the varied load, so if the
     zero end already exceeds 1.0 the search moves the lower end to the
     minimum along the direction and bisects only a real bracket.
+
+    A moment limit is the bracket midpoint (within 50 N-m of the root). A
+    tension limit is the feasible bracket end (utilisation < 1.0, within
+    100 N below the root): envelope tracing starts at the tension limits,
+    and a tip on the failing side would make the moment search there
+    report an empty (NaN) limit.
     """
     sigma_allow = f_d * smys
 
@@ -524,7 +530,7 @@ def _find_limit_bisection(
                 hi = mid
             if hi - lo < 100:  # 100 N tolerance
                 break
-        return (lo + hi) / 2 * search_sign
+        return lo * search_sign
 
     raise ValueError(f"vary must be 'T' or 'M', got '{vary}'")
 
