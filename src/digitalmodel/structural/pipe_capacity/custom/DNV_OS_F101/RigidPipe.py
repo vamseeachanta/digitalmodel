@@ -6,20 +6,16 @@ Objective: To define pipe attributes (data) for offshore structural analysis
 import ast
 import logging
 import math
-import os
+from pathlib import Path
 
-try:
+if __package__:
     from .ConfigurationManager import ConfigurationManager
     from .solvePolynomialEquation import solvePolynomialEquation
-except ImportError:  # legacy script layout with ``custom`` on sys.path
+else:  # Bare RigidPipe import in the legacy layout with custom on the search path.
     from custom.DNV_OS_F101.ConfigurationManager import ConfigurationManager
     from custom.DNV_OS_F101.solvePolynomialEquation import solvePolynomialEquation
 
-# configparser.read() silently skips a missing file, so the path is resolved
-# beside this module rather than against the caller's working directory.
-configuration_manager = ConfigurationManager(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "DNV-OS-F101.ini")
-)
+configuration_manager = ConfigurationManager(Path(__file__).with_name("DNV-OS-F101.ini"))
 
 # The legacy section calculation uses inches and ksi (kip/in^2).
 # NIST SP 811: 1 lbf = 4.4482216152605 N and 1 in = 0.0254 m.
