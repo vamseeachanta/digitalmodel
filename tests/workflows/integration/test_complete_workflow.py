@@ -24,6 +24,24 @@ import numpy as np
 
 from digitalmodel.data_procurement import MetoceanClient, VesselClient, MooringClient
 
+REPO_DATA = Path(__file__).resolve().parents[3] / 'data'
+
+
+def remove_scratch_dir(path):
+    """Remove a scratch directory, refusing anything in the repository data/ tree.
+
+    The path is resolved first, so a symlinked working directory or a link
+    into data/ cannot bypass the check. A missing path is left alone.
+    """
+    resolved = Path(path).resolve()
+    repo_data = REPO_DATA.resolve()
+    if resolved == repo_data or repo_data in resolved.parents:
+        raise RuntimeError(f"Refusing to remove {path}: it resolves into {repo_data}")
+    if Path(path).is_symlink():
+        Path(path).unlink()
+    elif resolved.is_dir():
+        shutil.rmtree(resolved)
+
 
 class TestCompleteWorkflow:
     """Integration tests for complete workflow."""
@@ -177,7 +195,7 @@ class TestCompleteWorkflow:
 
         assert 'NonlinearStiffness' in orcaflex_yaml, "Should include nonlinear stiffness"
 
-    def test_zero_storage_verification(self, mooring_client):
+    def test_zero_storage_verification(self, mooring_client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
 
@@ -186,11 +204,15 @@ class TestCompleteWorkflow:
         - No large files anywhere
         - Repository data only
         """
+        # #4337: the relative paths below resolve in tmp_path, never in the
+        # caller's working directory (a run from the repository root removed
+        # the tracked data/ tree).
+        monkeypatch.chdir(tmp_path)
+
         # Clean any existing data directories
         test_dirs = [Path('./data'), Path('./mooring_data'), Path('./output')]
         for dir_path in test_dirs:
-            if dir_path.exists():
-                shutil.rmtree(dir_path)
+            remove_scratch_dir(dir_path)
 
         # Design mooring (should not create files)
         mooring_line = mooring_client.design_mooring_line(
