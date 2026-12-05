@@ -58,6 +58,51 @@ def test_soft_line_closes_both_spans_and_integrates_stretch():
     assert r.tension_distribution[-1] == pytest.approx(r.total_tension_fairlead)
 
 
+def _elastic_crossing(H, Va, w, EA, depth, s_hi):
+    """Independent first crossing of elevation `depth` on the elastic line."""
+    from scipy.optimize import brentq
+
+    def z_at(s):
+        return quad(lambda t: (Va + w * t) / np.hypot(H, Va + w * t)
+                    + (Va + w * t) / EA, 0.0, s)[0]
+
+    s = brentq(lambda t: z_at(t) - depth, 0.0, s_hi, xtol=1e-13)
+    return quad(lambda t: H / np.hypot(H, Va + w * t) + H / EA, 0.0, s)[0]
+
+
+def test_touchdown_uses_elastic_geometry():
+    """Crossing of the water-depth elevation is found on the elastic x(s), y(s).
+
+    The inextensible profile on the elastic H tops out below 19.9 m here, so
+    the previous check returned None although the line reaches z = 20 m.
+    """
+    L, X, z, w, EA, depth = 100.0, 90.0, 20.0, 10.0, 1e5, 19.9
+    r = CatenarySolver().solve(CatenaryInput(
+        length=L, horizontal_span=X, vertical_span=z,
+        weight_per_length=w, ea_stiffness=EA, water_depth=depth,
+    ))
+    assert r.converged
+    Va = r.vertical_tension_fairlead - w * L
+    expected = _elastic_crossing(r.horizontal_tension, Va, w, EA, depth, L)
+    assert expected == pytest.approx(89.909025, abs=1e-6)
+    assert r.touchdown_distance is not None
+    assert r.touchdown_distance == pytest.approx(expected, abs=1e-8)
+
+
+def test_touchdown_at_fairlead_elevation_is_the_fairlead():
+    """Exact elastic case H = 100 N, V_anchor = 0: crossing at the fairlead."""
+    w, L, EA, H = 10.0, 100.0, 1e5, 100.0
+    X = (H / w) * np.arcsinh(w * L / H) + H * L / EA
+    z = (np.hypot(H, w * L) - H) / w + 0.5 * w * L * L / EA
+    r = CatenarySolver().solve(CatenaryInput(
+        length=L, horizontal_span=X, vertical_span=z,
+        weight_per_length=w, ea_stiffness=EA, water_depth=z,
+    ))
+    assert r.horizontal_tension == pytest.approx(H, rel=1e-9)
+    assert r.touchdown_distance is not None
+    assert r.touchdown_distance == pytest.approx(X, abs=1e-8)
+
+
 def test_inextensible_line_unchanged():
     """EA = inf keeps the exact inextensible chord/arc solution and no stretch."""
     r = CatenarySolver().solve(CatenaryInput(

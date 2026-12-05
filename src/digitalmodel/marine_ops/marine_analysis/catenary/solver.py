@@ -329,19 +329,38 @@ class CatenarySolver:
             + H**2 * (np.arcsinh(V_fairlead / H) - np.arcsinh(V_anchor / H))
         ) / (2.0 * w * EA)
 
-        # Touchdown check on the low-point geometry (unchanged criterion).
         u_anchor = a * np.arcsinh(V_anchor / H)
         u_fairlead = a * np.arcsinh(V_fairlead / H)
+
+        def x_at(s):
+            V = V_anchor + w * s
+            return a * (np.arcsinh(V / H) - np.arcsinh(V_anchor / H)) + H * s / EA
+
+        def y_at(s):
+            V = V_anchor + w * s
+            return (np.hypot(H, V) - T_anchor) / w + (V_anchor * s + 0.5 * w * s**2) / EA
+
+        # Touchdown: horizontal distance from the anchor to the first point
+        # where the elastic line reaches water_depth above the anchor (same
+        # criterion as the inextensible path). y(s) is convex with its minimum
+        # where V = 0, and x(s) increases with s.
         touchdown = None
         if params.water_depth is not None:
-            target = params.water_depth / a + np.cosh(u_anchor / a)
-            if target >= 1.0:
-                root = a * np.arccosh(target)
-                candidates = []
-                for u_touchdown in (-root, root):
-                    if u_anchor <= u_touchdown <= u_fairlead:
-                        candidates.append(u_touchdown - u_anchor)
-                touchdown = min(candidates) if candidates else None
+            depth = params.water_depth
+            tol = 1e-9 * max(L, abs(params.vertical_span), 1.0)
+            s_low = min(max(-V_anchor / w, 0.0), L)
+            for s_a, s_b in ((0.0, s_low), (s_low, L)):
+                if s_b <= s_a:
+                    continue
+                g_a, g_b = y_at(s_a) - depth, y_at(s_b) - depth
+                if g_a * g_b <= 0.0:
+                    s_td = brentq(lambda s: y_at(s) - depth, s_a, s_b,
+                                  xtol=1e-12 * L)
+                    touchdown = x_at(s_td)
+                    break
+                if abs(g_b) <= tol:
+                    touchdown = x_at(s_b)
+                    break
 
         # Sample uniformly in the low-point coordinate, as the inextensible
         # path does, then map each sample to unstretched arclength s.
