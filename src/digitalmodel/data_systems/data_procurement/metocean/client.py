@@ -34,6 +34,7 @@ Configuration:
 """
 
 import logging
+from collections.abc import Mapping
 from typing import Dict, Any, Iterator, Optional, List
 from datetime import datetime
 from pathlib import Path
@@ -115,7 +116,7 @@ class MetoceanClient:
             auth_config = api_config.get('authentication')
             if auth_config is None:
                 auth_config = {}
-            elif not isinstance(auth_config, dict):
+            elif not isinstance(auth_config, Mapping):
                 # Type only: the value can be a substituted API key.
                 raise ValueError(
                     "apis.ERA5.authentication must be a mapping or empty, "
