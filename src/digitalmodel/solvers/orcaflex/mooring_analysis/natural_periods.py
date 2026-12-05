@@ -9,6 +9,7 @@ import numpy as np
 from typing import Dict, Optional, Tuple, List
 from dataclasses import dataclass
 from loguru import logger
+from scipy.linalg import eigh
 
 
 @dataclass
@@ -26,16 +27,17 @@ class VesselMassProperties:
 
 @dataclass
 class NaturalPeriods:
-    """Natural periods for all 6 DOF."""
+    """Periods in seconds, with NaN for a DOF assigned an unstable mode."""
     surge: float  # seconds
     sway: float  # seconds
     heave: float  # seconds
     roll: float  # seconds
     pitch: float  # seconds
     yaw: float  # seconds
+    unstable_eigenvalues: Tuple[float, ...] = ()  # negative squared frequencies (s^-2)
     
     def to_dict(self) -> Dict[str, float]:
-        """Convert to dictionary format."""
+        """Return the six DOF periods. Signed instabilities are in unstable_eigenvalues."""
         return {
             'surge': self.surge,
             'sway': self.sway,
@@ -173,20 +175,14 @@ class NaturalPeriodAnalyzer:
         if self.mass_matrix is None:
             raise ValueError("Mass matrix not set")
         
-        periods = {}
-        
         if include_coupling:
-            # Full eigenvalue analysis for coupled system
-            periods = self._calculate_coupled_periods(frequency_range)
-        else:
-            # Simple uncoupled calculation
-            periods = self._calculate_uncoupled_periods()
-        
-        return NaturalPeriods(**periods)
+            return self._calculate_coupled_periods(frequency_range)
+        return self._calculate_uncoupled_periods()
     
-    def _calculate_uncoupled_periods(self) -> Dict[str, float]:
+    def _calculate_uncoupled_periods(self) -> NaturalPeriods:
         """Calculate natural periods assuming no coupling between DOF."""
         periods = {}
+        unstable_eigenvalues = []
         dof_names = ['surge', 'sway', 'heave', 'roll', 'pitch', 'yaw']
         
         for i, dof in enumerate(dof_names):
@@ -197,13 +193,16 @@ class NaturalPeriodAnalyzer:
                 omega = np.sqrt(k / m)  # Natural frequency (rad/s)
                 period = 2 * np.pi / omega  # Natural period (seconds)
                 periods[dof] = period
+            elif k < 0 and m > 0:
+                unstable_eigenvalues.append(k / m)
+                periods[dof] = float('nan')
             else:
                 periods[dof] = float('inf')  # No restoring force
                 
-        return periods
+        return NaturalPeriods(**periods, unstable_eigenvalues=tuple(unstable_eigenvalues))
     
     def _calculate_coupled_periods(self, 
-                                  frequency_range: Optional[Tuple[float, float]] = None) -> Dict[str, float]:
+                                  frequency_range: Optional[Tuple[float, float]] = None) -> NaturalPeriods:
         """
         Calculate natural periods considering coupling between DOF.
         
@@ -211,35 +210,58 @@ class NaturalPeriodAnalyzer:
         """
         # Solve generalized eigenvalue problem: K*x = omega^2*M*x
         try:
-            eigenvalues, eigenvectors = np.linalg.eig(
-                np.linalg.inv(self.mass_matrix) @ self.stiffness_matrix
-            )
-            
-            # Convert eigenvalues to natural frequencies
-            natural_frequencies = np.sqrt(np.abs(eigenvalues))  # rad/s
-            
-            # Apply frequency range filter if specified
-            if frequency_range:
-                min_freq, max_freq = frequency_range
-                min_omega = 2 * np.pi * min_freq
-                max_omega = 2 * np.pi * max_freq
-                mask = (natural_frequencies >= min_omega) & (natural_frequencies <= max_omega)
-                natural_frequencies = natural_frequencies[mask]
-                eigenvectors = eigenvectors[:, mask]
-            
+            stiffness, mass = self.stiffness_matrix, self.mass_matrix
+            if (
+                np.array_equal(stiffness, stiffness.T.conj())
+                and np.isfinite(stiffness).all()
+                and np.isfinite(mass).all()
+                and np.all(mass.diagonal() > 0)
+            ):
+                eigenvalues, eigenvectors = eigh(stiffness, mass)
+                # Zero a mode only when its own residual cannot exclude zero.
+                # For M-normalised v, some true eigenvalue lies within
+                # ||K v - lambda M v||_(M^-1) of lambda; the second term bounds
+                # the rounding of that residual. A global ||K|| tolerance
+                # would erase a small exact mode beside a much stiffer one.
+                eps = eigenvalues.size * np.finfo(eigenvalues.dtype).eps
+                bound = np.abs(stiffness @ eigenvectors - mass @ eigenvectors * eigenvalues)
+                bound += eps * (np.abs(stiffness) @ np.abs(eigenvectors)
+                                + np.abs(mass) @ np.abs(eigenvectors) * np.abs(eigenvalues))
+                tol = np.sqrt(np.einsum('ij,ij->j', bound, np.linalg.solve(mass, bound)))
+                eigenvalues[abs(eigenvalues) <= tol] = 0.0
+                # Compare physical mode shapes at the same Euclidean norm.
+                eigenvectors /= np.linalg.norm(eigenvectors, axis=0)
+            else:
+                # Preserve the general solve for inputs outside the symmetric
+                # stiffness, positive mass case.
+                eigenvalues, eigenvectors = np.linalg.eig(np.linalg.inv(mass) @ stiffness)
+                if np.any(np.iscomplex(eigenvalues)):
+                    raise ValueError("Complex eigenvalues have no real squared frequency")
+                eigenvalues = eigenvalues.real
+            unstable = eigenvalues < 0
+            unstable_eigenvalues = tuple(eigenvalues[unstable])
+            natural_frequencies = np.full_like(eigenvalues, np.nan)
+            np.sqrt(eigenvalues, out=natural_frequencies, where=~unstable)
+
             # Sort by frequency
             idx = np.argsort(natural_frequencies)
             natural_frequencies = natural_frequencies[idx]
             eigenvectors = eigenvectors[:, idx]
+
+            # Keep all mode shapes for DOF assignment. An out-of-band mode
+            # reports an infinite period, while an instability retains its NaN.
+            if frequency_range:
+                min_omega, max_omega = 2 * np.pi * np.asarray(frequency_range)
+                in_band = (natural_frequencies >= min_omega) & (natural_frequencies <= max_omega)
+                natural_frequencies[~in_band & ~np.isnan(natural_frequencies)] = 0.0
             
             # Map modes to DOF based on eigenvector dominance
             periods = self._map_modes_to_dof(natural_frequencies, eigenvectors)
+            return NaturalPeriods(**periods, unstable_eigenvalues=unstable_eigenvalues)
             
         except np.linalg.LinAlgError:
             logger.warning("Eigenvalue calculation failed, using uncoupled approximation")
-            periods = self._calculate_uncoupled_periods()
-            
-        return periods
+            return self._calculate_uncoupled_periods()
     
     def _map_modes_to_dof(self, 
                          frequencies: np.ndarray, 
@@ -270,10 +292,16 @@ class NaturalPeriodAnalyzer:
                         max_participation = participation
                         selected_mode = j
             
-            if selected_mode is not None and frequencies[selected_mode] > 0:
+            if selected_mode is None:
+                periods[dof] = float('inf')
+                continue
+
+            assigned_modes.add(selected_mode)
+            if np.isnan(frequencies[selected_mode]):
+                periods[dof] = float('nan')
+            elif frequencies[selected_mode] > 0:
                 period = 2 * np.pi / frequencies[selected_mode]
                 periods[dof] = period
-                assigned_modes.add(selected_mode)
             else:
                 periods[dof] = float('inf')
                 
