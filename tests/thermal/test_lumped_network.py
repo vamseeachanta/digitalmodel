@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.thermal import lumped_network as net
@@ -58,6 +59,7 @@ def test_gnielinski_uses_darcy_factor_and_natural_log():
     [
         (net.flat_plate_laminar, 10_000, 58.95683),
         (net.flat_plate_turbulent, 1_000_000, 1299.48495),
+        (net.flat_plate_turbulent, 20_000_000, 21998.14058),
     ],
 )
 def test_mean_isothermal_plate(correlation, reynolds, expected):
@@ -97,7 +99,7 @@ def test_finned_duct_base_and_junction():
         (lambda: net.flat_plate_laminar(500_001, 1, 1, 1), "Re"),
         (lambda: net.flat_plate_laminar(1000, 0.59, 1, 1), "Pr"),
         (lambda: net.flat_plate_turbulent(499_999, 1, 1, 1), "Re"),
-        (lambda: net.flat_plate_turbulent(10_000_001, 1, 1, 1), "Re"),
+        (lambda: net.flat_plate_turbulent(100_000_001, 1, 1, 1), "Re"),
         (lambda: net.flat_plate_turbulent(1_000_000, 61, 1, 1), "Pr"),
         (lambda: net.flat_plate_turbulent(math.nan, 1, 1, 1), "Re"),
     ],
@@ -116,6 +118,7 @@ def test_correlation_rejects_out_of_range(call, field):
         (lambda: net.plane_wall_resistance(1, 0, 1), "conductivity"),
         (lambda: net.fin_efficiency(1, 0, 1, 1, 1), "width"),
         (lambda: net.fin_array_resistance(1.5, 1, 1, 1, 1, 1, 1), "fin_count"),
+        (lambda: net.fin_array_resistance(True, 1, 1, 1, 1, 1, 1), "fin_count"),
         (lambda: net.fin_array_resistance(1, -1, 1, 1, 1, 1, 1), "exposed_base_area"),
         (lambda: net.node_temperature(20, math.inf, 1), "heat_load"),
     ],
@@ -134,11 +137,18 @@ def test_invalid_physical_inputs(call, field):
         lambda: net.gnielinski(5_000_000, 2000, 1, 1, 10),
         lambda: net.flat_plate_laminar(500_000, 0.6, 1, 1),
         lambda: net.flat_plate_turbulent(500_000, 0.6, 1, 1),
-        lambda: net.flat_plate_turbulent(10_000_000, 60, 1, 1),
+        lambda: net.flat_plate_turbulent(100_000_000, 60, 1, 1),
     ],
 )
 def test_inclusive_correlation_limits(call):
     assert call().nusselt > 0
+
+
+def test_numpy_integer_fin_count():
+    r_sink = net.fin_array_resistance(
+        np.int64(10), 0.011, 0.025, 0.2, 0.001, 200, 171.69025
+    )
+    assert r_sink == pytest.approx(0.06755094)
 
 
 def test_unfinned_base():
@@ -158,3 +168,7 @@ def test_plate_requires_positive_reynolds():
 def test_laminar_plate_rejects_boundary_layer_as_thick_as_plate_length(reynolds):
     with pytest.raises(ValueError, match="Re"):
         net.flat_plate_laminar(reynolds, 1, 1, 1)
+
+
+def test_laminar_plate_accepts_reynolds_just_above_thickness_floor():
+    assert net.flat_plate_laminar(26, 1, 1, 1).nusselt == pytest.approx(3.385749)
