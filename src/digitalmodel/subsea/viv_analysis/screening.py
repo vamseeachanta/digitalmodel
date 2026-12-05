@@ -27,6 +27,15 @@ from .validation import (
 logger = logging.getLogger(__name__)
 
 
+def _lock_in_pair(left, right):
+    # NumPy 1.x cannot promote an arbitrary Python int alongside a longdouble.
+    if isinstance(left, np.longdouble) and isinstance(right, int):
+        return left, np.longdouble(right)
+    if isinstance(right, np.longdouble) and isinstance(left, int):
+        return np.longdouble(left), right
+    return left, right
+
+
 class VIVScreening:
     """
     VIV susceptibility screening per design codes.
@@ -96,36 +105,51 @@ class VIVScreening:
         Returns:
             Tuple of (is_lock_in, margin, status)
             - is_lock_in: True if in lock-in range
-            - margin: Distance from lock-in range (positive = inside)
+            - margin: Signed distance to the nearest edge, positive inside,
+              zero at either edge and negative outside.
             - status: "safe", "marginal", or "lock-in"
         """
-        validate_lock_in_inputs(reduced_velocity, vr_min, vr_max)
-        # Check if in lock-in range
-        in_range = bool(vr_min <= reduced_velocity <= vr_max)
+        values = tuple(
+            value[()] if isinstance(value, np.ndarray) and value.ndim == 0 else value
+            for value in (reduced_velocity, vr_min, vr_max)
+        )
+        for name, value in zip(
+            ("Reduced velocity", "Minimum reduced velocity", "Maximum reduced velocity"), values,
+        ):
+            if not np.isscalar(value):
+                raise ValueError(f"{name} must be a scalar")
+        reduced_velocity, vr_min, vr_max = values
+        if any(isinstance(value, np.timedelta64) for value in values):
+            raise TypeError("Lock-in inputs must be dimensionless")
+        if any(isinstance(value, (int, np.integer)) for value in values):
+            # Use integer arithmetic for whole values to avoid uint wraparound
+            # and rounding a large integer to an adjacent floating-point edge.
+            reduced_velocity, vr_min, vr_max = (
+                int(value) if isinstance(value, np.integer) or (
+                    isinstance(value, (float, np.floating)) and value.is_integer()
+                ) else value
+                for value in values
+            )
+        validate_lock_in_inputs(reduced_velocity, *_lock_in_pair(vr_min, vr_max))
+        velocity_at_min, lower = _lock_in_pair(reduced_velocity, vr_min)
+        upper, velocity_at_max = _lock_in_pair(vr_max, reduced_velocity)
+        in_range = bool(lower <= velocity_at_min and velocity_at_max <= upper)
+        if velocity_at_min < lower:
+            margin = velocity_at_min - lower
+        elif velocity_at_max > upper:
+            margin = upper - velocity_at_max
+        else:
+            lower_margin = velocity_at_min - lower
+            upper_margin = upper - velocity_at_max
+            left, right = _lock_in_pair(lower_margin, upper_margin)
+            margin = lower_margin if left <= right else upper_margin
 
         if in_range:
-            # Inside lock-in range
-            # Margin = minimum distance to boundaries
-            margin_lower = reduced_velocity - vr_min
-            margin_upper = vr_max - reduced_velocity
-            margin = min(margin_lower, margin_upper)
             status = "lock-in"
-
-        elif reduced_velocity < vr_min:
-            # Below lock-in range
-            margin = vr_min - reduced_velocity
-            if margin < 1.0:
-                status = "marginal"  # Close to lock-in
-            else:
-                status = "safe"
-
-        else:  # reduced_velocity > vr_max
-            # Above lock-in range
-            margin = reduced_velocity - vr_max  # Positive but above range
-            if margin < 1.0:
-                status = "marginal"
-            else:
-                status = "safe"
+        elif reduced_velocity > 0 and margin > -1.0:
+            status = "marginal"
+        else:
+            status = "safe"
 
         return in_range, margin, status
 
@@ -140,6 +164,7 @@ class VIVScreening:
 
         Below the lock-in band, SF = V_r_min / V_r. Above the band,
         SF = V_r / V_r_max. Inside the band, SF is at or below 1.0.
+        At zero reduced velocity the below-band ratio is unbounded.
 
         Args:
             reduced_velocity: Reduced velocity
@@ -151,7 +176,7 @@ class VIVScreening:
         """
         validate_lock_in_inputs(reduced_velocity, vr_min, vr_max)
         if reduced_velocity == 0:
-            return 0.0
+            return float("inf")
 
         if reduced_velocity < vr_min:
             return vr_min / reduced_velocity
@@ -219,7 +244,9 @@ class VIVScreening:
         is_susceptible = bool(is_lock_in or status == "marginal")
 
         # Recommendation
-        if status == "lock-in":
+        if current_velocity == 0:
+            recommendation = "No current-induced VIV excitation"
+        elif status == "lock-in":
             recommendation = "VIV suppression REQUIRED - in lock-in range"
         elif status == "marginal":
             recommendation = "VIV suppression RECOMMENDED - near lock-in"
