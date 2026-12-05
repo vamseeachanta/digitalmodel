@@ -72,9 +72,28 @@ class TubularMember:
     effective_length_factor: Optional[float] = None
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
+    def __setstate__(self, state: dict) -> None:
+        """Migrate the override flag stored by historical member pickles.
+
+        A false flag records a boundary default; a true flag retains the numeric
+        override. Without a flag, a numeric factor is ambiguous and is retained
+        as explicit input. Historical flags that lost explicit-default intent
+        cannot recover it during restoration.
+        """
+        restored = state.copy()
+        if restored.pop("_custom_effective_length_factor", None) is False:
+            restored["effective_length_factor"] = None
+        self.__dict__.update(restored)
+
     @property
     def resolved_effective_length_factor(self) -> float:
-        """Explicit span multiplier or boundary default. Only explicit input scales a beam mode."""
+        """Explicit span multiplier or the legacy API boundary default.
+
+        The 2.0 cantilever / 1.0 otherwise mapping is the legacy API convention
+        retained from TubularMember.__post_init__ in this file at 5d3f3c9f9.
+        It is independent of the beam eigenvalues: only an explicit input scales
+        a beam mode's physical span.
+        """
         if self.effective_length_factor is not None:
             return self.effective_length_factor
         boundary = canonical_boundary_condition(self.boundary_condition)
