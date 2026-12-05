@@ -42,10 +42,11 @@ def _positive(row, field):
 
 def _check_table_stresses(row, record, log_a1, knee, allow_absent=False):
     """Check tabulated fatigue limit and the table-derived knee in MPa."""
-    if not allow_absent or "S0 (Mpa)" in row:
+    # In a mixed CSV an absent value is a blank cell, not a missing column.
+    if not allow_absent or pd.notna(row.get("S0 (Mpa)")):
         if _positive(row, "S0 (Mpa)") != record.fatigue_limit_mpa:
             raise ValueError("fatigue limit disagrees with the cited DNV edition")
-    if not allow_absent or "Transfer Stress 1 (Mpa)" in row:
+    if not allow_absent or pd.notna(row.get("Transfer Stress 1 (Mpa)")):
         stress = _positive(row, "Transfer Stress 1 (Mpa)")
         predicted = log_a1 - record.m1 * math.log10(stress)
         if abs(predicted - math.log10(knee)) > _LOG_TOLERANCE:
@@ -110,8 +111,10 @@ def _repair_dnv_reference(row):
 
 def _normalize(row):
     dnv_2011 = row.get("Code") == "DnV" and row.get("Year") in (2011, "2011")
+    # Only a schema carrying both citation fields can show that both are absent.
     if (
-        pd.notna(row.get("Code"))
+        "Curve" in row and "Reference" in row
+        and pd.notna(row.get("Code"))
         and pd.notna(row.get("Log a1~"))
         and pd.isna(row.get("Curve"))
         and pd.isna(row.get("Reference"))
@@ -216,6 +219,9 @@ def _read_frame(source):
         if position is not None:
             source.seek(position)
     folded = [field.casefold() for field in headers]
+    legacy = {field.casefold() for field in ("# of Slopes", *_BRANCH_HEADERS)}
+    if legacy.isdisjoint(folded):
+        return pd.read_csv(source)  # Other schemas keep their existing headers.
     if len(folded) != len(set(folded)):
         raise ValueError("Duplicate S-N CSV header after trimming and case folding")
     expected = {field.casefold(): field for field in _CSV_HEADERS}

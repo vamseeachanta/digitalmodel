@@ -268,7 +268,12 @@ def test_dnv_reference_requires_matching_stress_values(monkeypatch, field, value
     label = f"DnV 2011 {curve_class} Seawater CP"
     row = archive.loc[archive["Curve Label"] == label].iloc[0].to_dict()
     assert "DNV-RP-C203" in read_rows(monkeypatch, row).iloc[0]["Reference"]
-    assert read_rows(monkeypatch, {**row, field: value}).empty
+    curves = read_rows(monkeypatch, {**row, field: value})
+    if curve_class == "C" and value is None:
+        # A blank class C stress is not supplied; the verified record completes it.
+        assert curves.iloc[0]["Reference"] == "DNV-RP-C203 October 2011, Table 2-2"
+    else:
+        assert curves.empty
 
 
 def test_header_whitespace_is_stripped(monkeypatch):
@@ -311,3 +316,29 @@ def test_duplicate_headers_are_rejected_before_pandas_renames_them(
 def test_simple_schema_without_branch_count_preserves_numeric_types(monkeypatch):
     row = {"Curve Label": "simple", "a1": 1e12, "m1": -3, "Transfer Cycles 1": 0}
     assert read_rows(monkeypatch, row).to_dict("records") == [row]
+
+
+@pytest.mark.parametrize("text", ["name,a,m,,\nx,1e12,3,,\n", "curve,code,a,m\nx,y,1e12,3\n"])
+def test_other_schema_headers_are_not_checked_or_changed(monkeypatch, text):
+    monkeypatch.setattr(fa.wwy, "get_library_filename", lambda _: StringIO(text))
+    curves = fa.FatigueAnalysis().get_fatigue_curve_data(config("test.csv"))
+    pd.testing.assert_frame_equal(curves, pd.read_csv(StringIO(text)))
+
+
+def test_partial_class_c_row_completes_beside_supplied_stresses(monkeypatch):
+    partial = {
+        "Curve Label": "DnV 2011 C In Air",
+        "Code": "DnV",
+        "Year": 2011,
+        "Curve": "C",
+        "Environment": "In Air",
+        "# of Slopes": 2,
+    }
+    curves = read_rows(monkeypatch, partial, {**CONTINUOUS, "S0 (Mpa)": 50})
+    assert list(curves["Curve Label"]) == ["DnV 2011 C In Air", "continuous"]
+    assert curves.iloc[0]["Log a1~"] == 12.592
+
+
+def test_coded_rows_without_citation_columns_are_kept(monkeypatch):
+    curves = read_rows(monkeypatch, {**CONTINUOUS, "Code": "ABS"})
+    assert list(curves["Curve Label"]) == ["continuous"]
