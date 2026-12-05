@@ -591,7 +591,7 @@ class VIVFatigueAnalysisComponents:
             )
         )
         histogram_file = pd.DataFrame(self.shear7_bins, columns=["bins"])
-        cycles_per_year = self.get_viv_cycles_per_year(file_index)
+        half_cycles_per_period = {}
         self.histogram_labels = []
         for line_item_index in range(0, len(self.riser_stack_up_properties)):
             if self.riser_stack_up_properties.iloc[line_item_index]["stack_length"] > 0:
@@ -628,7 +628,15 @@ class VIVFatigueAnalysisComponents:
                     )
                 )
                 # Each bin contains half cycles per period.
-                histogram_file[label] = np.asarray(histogram_object) * cycles_per_year
+                half_cycles_per_period[label] = np.asarray(histogram_object)
+
+        # A run with no stress range needs no response rate; zero counts stay zero.
+        if any(counts.any() for counts in half_cycles_per_period.values()):
+            cycles_per_year = self.get_viv_cycles_per_year(file_index)
+        else:
+            cycles_per_year = 0
+        for label, counts in half_cycles_per_period.items():
+            histogram_file[label] = counts * cycles_per_year
 
         return histogram_file
 
@@ -667,21 +675,43 @@ class VIVFatigueAnalysisComponents:
             if counts != [cutoff + " 1"]:
                 raise ValueError("a run-wide rate requires exactly one mode above cutoff")
             i = lines.index(counts[0])
-            if lines[i + 1] != "these modes are:" or lines[i + 3] != "":
+            listed = "these modes are:"
+            if not lines[i + 1].startswith(listed):
                 raise ValueError("expected one listed responding mode")
-            mode = int(lines[i + 2])
+            # The mode number may follow on the same line or on the next line.
+            same_line = lines[i + 1][len(listed):].split()
+            if same_line:
+                mode_tokens, end = same_line, i + 2
+            else:
+                mode_tokens, end = lines[i + 2].split(), i + 3
+            if len(mode_tokens) != 1 or lines[end] != "":
+                raise ValueError("expected one listed responding mode")
+            mode = int(mode_tokens[0])
+            if mode <= 0:
+                raise ValueError(f"invalid responding mode {mode}")
 
-            # Section 14.2 reports a stress upcrossing rate for each excited mode
-            # at its maximum-damage location. Only a single-mode rate applies run-wide.
+            # Section 14.2 can list a stress upcrossing rate for each excited mode
+            # at its maximum-damage location. The row of the single mode above
+            # cutoff gives the run-wide rate; other excited-mode rows are ignored.
             header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
             if lines.count(header) != 1:
                 raise ValueError("expected one upcrossing frequency table in Hz")
             i = lines.index(header)
-            if not re.fullmatch("-+", lines[i + 1]) or lines[i + 3] != "":
-                raise ValueError("expected one upcrossing frequency row")
-            row_mode, _, _, rate = lines[i + 2].split()
-            if mode <= 0 or int(row_mode) != mode:
-                raise ValueError("upcrossing row does not match the responding mode")
+            if not re.fullmatch("-+", lines[i + 1]):
+                raise ValueError("expected an upcrossing frequency table rule")
+            rows = lines[i + 2:lines.index("", i + 2)]
+            matches = []
+            for row in rows:
+                fields = row.split()
+                if len(fields) != 4:
+                    raise ValueError(f"malformed upcrossing frequency row: {row!r}")
+                if int(fields[0]) == mode:
+                    matches.append(fields[3])
+            if len(matches) != 1:
+                raise ValueError(
+                    f"expected one upcrossing row for responding mode {mode}, found {len(matches)}"
+                )
+            rate = matches[0]
             frequency = float(rate)
             cycles = frequency * (365.25 * 24 * 3600)
             if not np.isfinite(cycles) or cycles <= 0:
