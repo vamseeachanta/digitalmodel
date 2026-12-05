@@ -8,7 +8,14 @@ and Motion Sickness Incidence (MSI) per ISO 2631-1.
 from typing import Dict, List, Optional
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    model_serializer,
+    model_validator,
+)
 import warnings
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
@@ -77,24 +84,41 @@ class ShortTermStatistics(BaseModel):
     @model_validator(mode="before")
     @classmethod
     def _read_legacy_three_hour_keys(cls, data):
-        # Records serialized before duration_s existed carry only the _3hr keys.
-        if isinstance(data, dict) and "duration_s" not in data and any(
-            f"{name}_3hr" in data for name in _LEGACY_MAXIMA
-        ):
-            data = dict(data)
-            data["duration_s"] = _THREE_HOURS_S
-            for name in _LEGACY_MAXIMA:
-                if name not in data and f"{name}_3hr" in data:
-                    data[name] = data[f"{name}_3hr"]
+        # Records serialized before duration_s existed carry the maxima under the
+        # _3hr names. The old writer used those names for every exposure, so the
+        # names do not establish the duration: the caller supplies duration_s.
+        if not isinstance(data, dict):
+            return data
+        legacy = [
+            name for name in _LEGACY_MAXIMA
+            if name not in data and f"{name}_3hr" in data
+        ]
+        if not legacy:
+            return data
+        if "duration_s" not in data:
+            raise ValueError(
+                "Record carries the maxima under the _3hr names and has no "
+                "duration_s. Those names were written for every exposure, so "
+                "the duration is unknown; supply duration_s to load it."
+            )
+        data = dict(data)
+        for name in legacy:
+            data[name] = data[f"{name}_3hr"]
         return data
 
     @model_serializer(mode="wrap")
-    def _write_legacy_three_hour_keys(self, handler):
-        # Keep the serialized 3-hour contract for 3-hour exposures.
+    def _write_legacy_three_hour_keys(self, handler, info: SerializationInfo):
+        # Keep the serialized 3-hour contract for 3-hour exposures. The _3hr keys
+        # follow include and exclude as if they were fields.
         data = handler(self)
         if isinstance(data, dict) and self.duration_s == _THREE_HOURS_S:
             for name in _LEGACY_MAXIMA:
-                data[f"{name}_3hr"] = getattr(self, name)
+                key = f"{name}_3hr"
+                if info.include is not None and key not in info.include:
+                    continue
+                if info.exclude is not None and key in info.exclude:
+                    continue
+                data[key] = getattr(self, name)
         return data
 
     def _three_hour_alias(self, value: float, name: str) -> float:

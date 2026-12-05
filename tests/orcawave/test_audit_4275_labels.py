@@ -1,5 +1,6 @@
 """Regression tests for issue 4275 items 32 and 44 (OrcaWave result labels)."""
 
+import json
 import math
 
 import numpy as np
@@ -68,19 +69,61 @@ def test_other_duration_dump_has_no_three_hour_keys():
     assert "expected_maximum_3hr" not in dumped
 
 
-def test_legacy_three_hour_record_validates():
-    # Record written before duration_s existed: only the _3hr maxima keys.
-    legacy = {
+def _legacy_record(**extra):
+    # Record written before duration_s existed: the old writer stored the maxima
+    # under the _3hr names whatever the exposure, so the names do not fix it.
+    record = {
         "significant_single_amplitude": 2.0,
         "significant_double_amplitude": 4.0,
         "rms": 1.0,
         "mean_zero_crossing_period": 10.0,
-        "most_probable_maximum_3hr": 3.73757,
-        "expected_maximum_3hr": 3.89201,
+        "most_probable_maximum_3hr": 3.431065,
+        "expected_maximum_3hr": 3.599,
         "spectral_bandwidth": 0.5,
     }
-    stats = ShortTermStatistics.model_validate(legacy)
+    record.update(extra)
+    return record
+
+
+def test_legacy_record_without_duration_is_refused():
+    # A one-hour maximum (3.431065 for sigma 1, Tz 10 s) must not load as the
+    # three-hour value (3.737570); the caller confirms the exposure.
+    with pytest.raises(ValueError, match="duration_s"):
+        ShortTermStatistics.model_validate(_legacy_record())
+
+
+def test_legacy_record_with_supplied_one_hour_duration():
+    stats = ShortTermStatistics.model_validate(_legacy_record(duration_s=3600.0))
+    assert stats.duration_s == 3600.0
+    assert stats.most_probable_maximum == 3.431065
+    assert stats.expected_maximum == 3.599
+    with pytest.raises(ValueError, match="3-hour"):
+        stats.most_probable_maximum_3hr
+
+
+def test_legacy_record_with_supplied_three_hour_duration():
+    record = _legacy_record(
+        duration_s=10800.0, most_probable_maximum_3hr=3.73757, expected_maximum_3hr=3.89201
+    )
+    stats = ShortTermStatistics.model_validate(record)
     assert stats.duration_s == 10800.0
     assert stats.most_probable_maximum == 3.73757
     assert stats.expected_maximum == 3.89201
     assert stats.expected_maximum_3hr == 3.89201
+
+
+def test_three_hour_dump_honours_include():
+    stats = short_term_statistics(_unit_response())
+    assert stats.model_dump(include={"rms"}) == {"rms": 1.0}
+    assert json.loads(stats.model_dump_json(include={"rms"})) == {"rms": 1.0}
+    assert stats.model_dump(include={"expected_maximum_3hr"}) == {
+        "expected_maximum_3hr": stats.expected_maximum
+    }
+
+
+def test_three_hour_dump_honours_exclude():
+    stats = short_term_statistics(_unit_response())
+    dumped = stats.model_dump(exclude={"expected_maximum_3hr"})
+    assert "expected_maximum_3hr" not in dumped
+    assert dumped["most_probable_maximum_3hr"] == stats.most_probable_maximum
+    assert dumped["expected_maximum"] == stats.expected_maximum
