@@ -1788,9 +1788,16 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
     if evidence:
         source = _mapping(evidence["source"])
         title = str(source["title"]).replace("Engineering Advances, 2023, pp.", "Engineering Advances 3(3) (2023), pp.")
-        blocks.insert(0, TextBlock(markdown=f"[1] {title}. {source['url']}. Read {source['read_on']}."))
+        # Allowances read from the same paper cite their own locator (#4450 P2),
+        # and [1] lists every date the paper was read (#4450 P3).
+        allowances = [r for r in _input_source_records(results)
+                      if "current_A_each" in r and r["url"] == source["url"]]
+        dates = ", ".join(sorted({str(source["read_on"]), *(str(r["read_on"]) for r in allowances)}))
+        blocks.insert(0, TextBlock(markdown=f"[1] {title}. {source['url']}. Read {dates}."))
         rows.extend([["Zone areas", "[1], p. 242, Table 1"],
-                     ["Effective phase densities and connected allowance", "[1], p. 242, Table 2 and Section 2"],
+                     ["Effective phase densities", "[1], p. 242, Table 2"],
+                     *[[f"Connected allowance: {r['count']:g} x {r['current_A_each']:g} A", f"[1], {r['locator']}"]
+                       for r in allowances],
                      ["Installed arrangement and printed outputs", "[1], p. 242, Section 2"],
                      ["Measured potentials", "[1], pp. 243–244, Section 3"],
                      ["Higher bare-seawater densities", "[1], p. 244, Table 3"],

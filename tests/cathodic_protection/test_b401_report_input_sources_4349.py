@@ -157,3 +157,34 @@ def test_mixed_zones_coating_row_names_tabulated_and_published_zones():
         "included in published density for Bare steel in seawater, 0–30 m, "
         "Bare steel in seawater, 30 m to mudline, Buried steel"
     )
+
+
+# ENG-01 #4450 P2/P3: the published-verification layout (verification evidence
+# present, as shipped) cites the well-casing allowance at Table 2 only, and
+# reference [1] lists the date that locator was read.
+def _evidence_references():
+    cfg = yaml.safe_load(JACKET.read_text())
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cfg = run_cathodic_protection(cfg)
+    spec = anode_design_report(cfg)
+    (section,) = [s for s in spec.sections if s.key == "references"]
+    (table,) = [b for b in section.blocks if isinstance(b, TableBlock)]
+    texts = [b.markdown for b in section.blocks if hasattr(b, "markdown")]
+    return {row[0]: row[1] for row in table.rows}, texts
+
+
+def test_evidence_layout_allowance_cites_table_2_only():
+    rows, _ = _evidence_references()
+    assert "Effective phase densities and connected allowance" not in rows
+    assert rows["Effective phase densities"] == "[1], p. 242, Table 2"
+    assert rows["Connected allowance: 9 x 2 A"] == (
+        "[1], p. 242, Table 2, oil well casing (9 wells), 2 A/well"
+    )
+    assert not any("Table 2 and Section 2" in v for v in rows.values())
+
+
+def test_evidence_layout_reference_1_lists_both_read_dates():
+    _, texts = _evidence_references()
+    (ref1,) = [t for t in texts if t.startswith("[1] ")]
+    assert ref1.endswith("Read 2026-10-13, 2026-12-05.")
