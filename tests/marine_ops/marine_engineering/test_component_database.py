@@ -122,6 +122,12 @@ class TestChainProperties:
 
         assert chain.weight_force_water == pytest.approx(expected_force, rel=1e-6)
 
+    @pytest.mark.parametrize("diameter", [-120.0, 0.0, float("nan"), float("inf")])
+    def test_rejects_nonpositive_or_nonfinite_diameter(self, diameter):
+        """The squared-diameter fits must not turn -120 mm into a 120 mm chain (#4349)."""
+        with pytest.raises(ValueError, match="diameter"):
+            ChainProperties.from_excel_formula(diameter, ChainGrade.R4, LinkType.STUDLESS)
+
 
 class TestWireRopeProperties:
     """Test wire rope property calculations."""
