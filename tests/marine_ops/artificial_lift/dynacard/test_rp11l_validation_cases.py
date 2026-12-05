@@ -35,6 +35,11 @@ SPRING = (
     "basis, not established)"
 )
 STROKE = "static rod stretch at top diameter, without chart stroke or tubing stretch"
+TAPER_STROKE = (
+    f"{STROKE}; with the tapered Er supplied, Sp and PD for this case enter "
+    "their bands by cancellation: the stroke-method gap and the spring-rate "
+    "change offset each other, so a pass there does not validate the stroke method"
+)
 GIPSON_STROKE = (
     f"{STROKE}; two errors partly cancel here: the stroke-method gap alone "
     "(S - Fo/kr with the published 1/kr = 80.86 in against 108.5 in) is about "
@@ -50,11 +55,16 @@ COMMON_MISSES = {
     "PD_bpd": f"displacement follows stroke: {STROKE}",
 }
 KNOWN_MISSES = {
-    API: COMMON_MISSES,
+    API: {
+        **COMMON_MISSES,
+        "Sp_in": TAPER_STROKE,
+        "PD_bpd": f"displacement follows stroke: {TAPER_STROKE}",
+    },
     TAKACS: {
         **COMMON_MISSES,
         "kr_lb_per_in": SPRING,
-        "PD_bpd": f"{STROKE}; Takacs also uses the 0.116 displacement coefficient",
+        "Sp_in": TAPER_STROKE,
+        "PD_bpd": f"{TAPER_STROKE}; Takacs also uses the 0.116 displacement coefficient",
     },
     GIPSON: {
         **COMMON_MISSES,
@@ -221,6 +231,20 @@ def test_rp11l_chart_outputs(case, request):
     request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason))
     missing = [key for key, value in actual.items() if value is None]
     assert not missing, f"Missing RP 11L design outputs: {missing}"
-    rel = case["tolerances"]["tier_a_rel"]
     for key, value in actual.items():
-        assert value == pytest.approx(values[key], rel=rel), key
+        assert value == pytest.approx(values[key], rel=chart_output_tolerance(case, key)), key
+
+
+def chart_output_tolerance(case, key):
+    """Chart-read outputs carry the Tier B band; CBE is chart-independent (Tier A)."""
+    if key == "CBE_lb":
+        return case["tolerances"]["tier_a_rel"]
+    return case["tolerances"]["tier_b_rel"][key]
+
+
+def test_chart_output_tolerance_bands():
+    for case in CASES:
+        tolerances = case["tolerances"]
+        assert chart_output_tolerance(case, "CBE_lb") == tolerances["tier_a_rel"]
+        for key in ("PPRL_lb", "MPRL_lb", "PT_in_lb", "PRHP_hp"):
+            assert chart_output_tolerance(case, key) == tolerances["tier_b_rel"][key]
