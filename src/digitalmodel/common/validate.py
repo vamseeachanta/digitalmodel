@@ -81,11 +81,13 @@ def in_range(
 
 # Pint's string_preprocessor rewrites "sq X", "square X", "cubic X", "X squared"
 # and "X cubed" with no word boundary on the keyword's outer side, so "ksq m"
-# becomes km**2 and "m squared2" m**22. A keyword that touches a letter, digit
-# or underscore on that side is rejected (pint 0.25.3 util._subs_re_list).
+# becomes km**2 and "m squared2" m**22. A keyword that touches a word
+# character (Unicode \w, so the micro prefixes "µ" and "μ" count) on that side
+# is rejected (pint 0.25.3 util._subs_re_list). The inner side keeps Pint's
+# ASCII identifier, which is what its substitution matches.
 _GLUED_AREA_VOLUME_KEYWORD = re.compile(
-    r"[A-Za-z0-9_](?:sq|square|cubic)\s+[_A-Za-z]"
-    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)[A-Za-z0-9_]"
+    r"\w(?:sq|square|cubic)\s+[_A-Za-z]"
+    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)\w"
 )
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
 _UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
@@ -98,13 +100,14 @@ def _whole_unit_expression(unit: str) -> bool:
     and some stray tokens, so a partial parse is not reported. A string with a
     comment, string literal, separator or other token fails here instead.
 
-    A comma fails first, then an area or volume keyword ("sq", "square",
-    "cubic", "squared", "cubed") glued to a letter, digit or underscore on its
-    outer side, which Pint's substitution would merge into another unit. Pint's ``string_preprocessor`` deletes commas, which
-    joins the neighbouring tokens into another unit ("m,s" is millisecond and
-    "N,m" is number_meter). The string is then passed through that
-    preprocessor, which maps "°", "·", superscripts and "^" as Pint does
-    before parsing. Python 3.11 tokenizes "°", "·" and "⁻" as ERRORTOKEN and
+    Two raw-string checks run before Pint's ``string_preprocessor``. A comma
+    fails, because the preprocessor deletes commas and so joins the
+    neighbouring tokens into another unit ("m,s" is millisecond and "N,m" is
+    number_meter). An area or volume keyword ("sq", "square", "cubic",
+    "squared", "cubed") glued to a word character on its outer side fails,
+    because Pint's substitution would merge it into another unit ("ksq m" is
+    km**2). The string is then passed through the preprocessor, which maps
+    "°", "·", superscripts and "^" as Pint does before parsing. Python 3.11 tokenizes "°", "·" and "⁻" as ERRORTOKEN and
     3.12 accepts them inside names, so tokenizing the raw string would give a
     version-dependent result. Every name must also be a Python identifier:
     3.12 would otherwise read "m×s" as one name.

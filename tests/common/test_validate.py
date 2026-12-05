@@ -222,3 +222,23 @@ def test_area_volume_keyword_must_stand_alone(unit):
 ])
 def test_standalone_area_volume_keywords_still_convert(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# The outer side is any word character, not only ASCII: Pint's micro prefix
+# accepts "µ" (U+00B5) and "μ" (U+03BC), so "µsq m" read as square micrometres
+# and "m squaredµ" as m**2 * micron (#4474 review).
+@pytest.mark.parametrize("unit", ["µsq m", "μsq m", "µsquare m", "μcubic m",
+                                  "m squaredµ", "m²sq m"],
+                         ids=["micro-sign-sq", "mu-sq", "micro-sign-square", "mu-cubic",
+                              "squared-micro", "superscript-sq"])
+def test_area_volume_keyword_glued_to_unicode_word_character(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "mm**2"), "µm squared", 1e6), (Q_(1, "mm**3"), "μm cubed", 1e9),
+    (Q_(1, "kN*m**2"), "N·sq m", 1000.0),
+], ids=["micro-sign-squared", "mu-cubed", "middle-dot-sq"])
+def test_unicode_neighbours_outside_the_keyword_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
