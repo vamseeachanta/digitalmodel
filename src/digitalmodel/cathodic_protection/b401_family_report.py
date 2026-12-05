@@ -352,6 +352,11 @@ def _adequacy(results: Mapping[str, Any]) -> Section:
 
 
 def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
+    from digitalmodel.cathodic_protection.report_adapters import (
+        _input_source_usage,
+        _published_density_zones,
+    )
+
     families = _mapping(results.get("anode_families"))
     usage: list[tuple[str, list[Any]]] = [
         (f"{name}: electrochemistry and utilization", row.get("citations") or [])
@@ -359,11 +364,7 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
     ]
     densities = _mapping(results.get("current_densities_A_m2"))
     breakdown = _mapping(results.get("coating_breakdown"))
-    published = {
-        record.get("zone")
-        for record in _input_source_records(results)
-        if "zone" in record and record.get("quantity") != "area"
-    }
+    published = _published_density_zones(results)
     for name in _zone_names(results):
         if name not in published:  # a published density replaces the tabulated one
             usage.append(
@@ -378,28 +379,8 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
                 _mapping(breakdown.get(name)).get("citations") or [],
             )
         )
-    for record in _input_source_records(results):
-        source = f"{record['title']}, {record['locator']} ({record['url']}, read {record['read_on']})"
-        if "current_A_each" in record:
-            item = (
-                f"Connected allowances ({record.get('anode_family', '-')}): "
-                f"{record['count']} x {record['current_A_each']} A"
-            )
-        elif record.get("quantity") == "area":
-            item = f"{record.get('zone', '-')}: published area"
-        else:
-            item = f"{record.get('zone', '-')}: published design current density"
-        usage.append((item, [source]))
+    usage.extend(_input_source_usage(results))
     return usage
-
-
-def _input_source_records(results: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    sources = results.get("input_sources")
-    return [
-        record
-        for record in (sources if isinstance(sources, list) else [])
-        if isinstance(record, Mapping) and {"title", "locator", "url", "read_on"} <= set(record)
-    ]
 
 
 def build_b401_family_sections(
