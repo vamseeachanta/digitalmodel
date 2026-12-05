@@ -1,0 +1,9 @@
+# Credential-free example for tests serving VesselClient.from_config.
+# ShipXplorer accepts an omitted key as no-auth; GenericRAO also requires no auth.
+version: "1.0"
+data_source: vessel
+apis:
+  ShipXplorer:
+    enabled: true
+  GenericRAO:
+    enabled: true
