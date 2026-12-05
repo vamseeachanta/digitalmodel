@@ -40,6 +40,7 @@ import sys
 import time
 import warnings
 from datetime import datetime, timezone
+from numbers import Real
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -97,7 +98,7 @@ COATING_DENSITY = 950.0         # kg/m3
 CONTENT_DENSITY = 800.0         # kg/m3 (oil-filled, conservative for freespan)
 
 # DNV-RP-F105 beam boundary condition coefficients
-C_N_PINNED = 3.5596             # Pinned-pinned first mode (pi^2)
+C_N_PINNED = math.pi**2         # sin(pi*x/L): omega = (pi/L)^2 * sqrt(EI/m)
 C_N_FIXED = 22.373              # Fixed-fixed first mode
 C_N_DEFAULT = C_N_PINNED        # Conservative: assume pinned supports
 
@@ -123,13 +124,14 @@ PIPELINE_GAP_RATIOS = [0.5, 1.0, 2.0, 5.0]
 JUMPER_SPAN_LENGTHS_M = [5, 10, 15, 20, 25, 30, 35, 40]
 JUMPER_GAP_RATIOS = [0.5, 1.0, 2.0, 5.0, float("inf")]  # inf = mid-water
 
-# The exact 15 keys every JSON result case must carry (frozen golden contract, ADR-0002).
+# Case contract: steel/exposed diameters and resolved support are explicit (audit 4274).
 # The Results Store enriches the DataFrame with extra columns but MUST NOT mutate these dicts;
 # a guard in main() asserts this set before save_results_json so a mutation regression fails loudly.
 FROZEN_RESULT_KEYS = frozenset({
     "pipe_type", "nominal_size", "od_m", "wt_m", "span_m", "v_current_ms",
     "e_over_d", "f_n_hz", "v_r", "a_over_d", "status", "max_allowable_span_m",
     "m_eff_kg_per_m", "case_id", "schedule",
+    "od_exposed_m", "boundary_condition", "c_n", "max_allowable_span_status",
 })
 
 # Default run identifier for the committed Baseline Run (the reference seed for the Store).
@@ -250,6 +252,32 @@ def get_thinnest_wt(pipe: Dict) -> Dict:
 # DNV-RP-F105 Freespan/VIV Calculations (self-contained)
 # ---------------------------------------------------------------------------
 
+def _require_finite(argument: str, value: float, *, positive: bool = False) -> None:
+    """Reject nonnumeric, nonfinite and out-of-domain scalar inputs by name."""
+    if (isinstance(value, bool) or not isinstance(value, Real)
+            or not math.isfinite(value) or value < 0 or (positive and value == 0)):
+        domain = "positive" if positive else "nonnegative"
+        raise ValueError(f"{argument} must be a finite {domain} number")
+
+
+def _validate_current_and_gap(v_current: float, e_over_d: float) -> None:
+    """Zero current/gap are valid; positive infinite gap denotes mid-water."""
+    _require_finite("v_current", v_current)
+    if isinstance(e_over_d, Real) and not isinstance(e_over_d, bool) and e_over_d == math.inf:
+        return
+    _require_finite("e_over_d", e_over_d)
+
+
+def _boundary_condition_for_coefficient(c_n: float) -> str:
+    """Resolve only coefficients defined here; other positive values are custom."""
+    _require_finite("c_n", c_n, positive=True)
+    if c_n == C_N_PINNED:
+        return "pinned"
+    if c_n == C_N_FIXED:
+        return "fixed"
+    return "custom"
+
+
 def calc_second_moment_of_area(od_m: float, wt_m: float) -> float:
     """Second moment of area (I) for a hollow circular section [m4].
 
@@ -270,28 +298,45 @@ def calc_mass_per_meter(
     """Calculate mass contributions per meter of pipe.
 
     Returns dict with steel, coating, content, added_mass, and effective total.
+    ``od_m`` is steel OD; continuous coating defines the displaced-water diameter.
+    Geometry and steel density must be positive, with 0 < wt_m < od_m/2.
+    Coating thickness/density and content density may be zero. Invalid scalars
+    raise ValueError naming the argument.
     """
+    for name, value in (("od_m", od_m), ("wt_m", wt_m), ("steel_density", steel_density)):
+        _require_finite(name, value, positive=True)
+    for name, value in (("coating_thickness_m", coating_thickness_m),
+                        ("coating_density", coating_density), ("content_density", content_density)):
+        _require_finite(name, value)
+    if wt_m >= od_m / 2:
+        raise ValueError("wt_m must be less than od_m / 2 for an open bore")
     id_m = od_m - 2.0 * wt_m
 
-    # Steel mass
-    a_steel = math.pi / 4.0 * (od_m**2 - id_m**2)
-    m_steel = a_steel * steel_density
+    try:
+        # Steel mass
+        a_steel = math.pi / 4.0 * (od_m**2 - id_m**2)
+        m_steel = a_steel * steel_density
 
-    # Coating mass
-    od_coated = od_m + 2.0 * coating_thickness_m
-    a_coating = math.pi / 4.0 * (od_coated**2 - od_m**2)
-    m_coating = a_coating * coating_density
+        # Coating mass
+        od_coated = od_m + 2.0 * coating_thickness_m
+        a_coating = math.pi / 4.0 * (od_coated**2 - od_m**2)
+        m_coating = a_coating * coating_density
 
-    # Content mass (inside pipe)
-    a_bore = math.pi / 4.0 * id_m**2
-    m_content = a_bore * content_density
+        # Content mass (inside pipe)
+        a_bore = math.pi / 4.0 * id_m**2
+        m_content = a_bore * content_density
 
-    # Added mass (hydrodynamic, based on displaced water)
-    a_displaced = math.pi / 4.0 * od_m**2
-    m_added = SEAWATER_DENSITY * a_displaced * CA_DEFAULT
+        # Added mass (hydrodynamic, based on displaced water)
+        a_displaced = math.pi / 4.0 * od_coated**2
+        m_added = SEAWATER_DENSITY * a_displaced * CA_DEFAULT
 
-    # Effective mass for vibration = structural + content + added
-    m_eff = m_steel + m_coating + m_content + m_added
+        # Effective mass for vibration = structural + content + added
+        m_eff = m_steel + m_coating + m_content + m_added
+
+    except OverflowError as exc:
+        raise ValueError("od_m, wt_m or coating_thickness_m exceed numerical range") from exc
+    if not all(math.isfinite(m) and m >= 0 for m in (m_steel, m_coating, m_content, m_added, m_eff)) or m_steel <= 0:
+        raise ValueError("od_m, wt_m, coating_thickness_m or densities produce unresolved mass")
 
     return {
         "m_steel": m_steel,
@@ -321,27 +366,27 @@ def calc_natural_frequency(
     span_m : span length [m]
     content_density : internal fluid density [kg/m3]
     coating_thickness_m : anti-corrosion coating thickness [m]
-    c_n : boundary condition coefficient (3.56 pinned, 22.4 fixed)
+    c_n : boundary condition coefficient (pi squared pinned, 22.373 fixed)
 
     Returns
     -------
-    Natural frequency in Hz. Returns 0.0 if span_m <= 0.
+    Positive natural frequency in Hz. Invalid inputs raise ValueError by name.
     """
-    if span_m <= 0:
-        return 0.0
-
-    ei = STEEL_YOUNGS_MODULUS * calc_second_moment_of_area(od_m, wt_m)
+    _require_finite("span_m", span_m, positive=True)
+    _require_finite("c_n", c_n, positive=True)
     masses = calc_mass_per_meter(
         od_m, wt_m,
         coating_thickness_m=coating_thickness_m,
         content_density=content_density,
     )
     m_eff = masses["m_eff"]
-
-    if m_eff <= 0:
-        return 0.0
-
-    f_n = c_n / (2.0 * math.pi) * math.sqrt(ei / (m_eff * span_m**4))
+    try:
+        ei = STEEL_YOUNGS_MODULUS * calc_second_moment_of_area(od_m, wt_m)
+        f_n = c_n / (2.0 * math.pi) * math.sqrt(ei / m_eff) / span_m**2
+    except (OverflowError, ZeroDivisionError) as exc:
+        raise ValueError("span_m, c_n or od_m exceed the frequency numerical range") from exc
+    if not math.isfinite(f_n) or f_n <= 0:
+        raise ValueError("span_m, c_n or od_m produce an unresolved natural frequency")
     return f_n
 
 
@@ -422,6 +467,7 @@ def screen_viv(v_r: float, e_over_d: float = 1.0) -> Tuple[str, float]:
 MAX_SPAN_STATUS_OK = "ok"
 MAX_SPAN_STATUS_NO_CURRENT = "no_current"
 MAX_SPAN_STATUS_NO_ONSET = "no_cf_onset_in_range"
+MAX_SPAN_STATUS_BELOW_RANGE = "cf_onset_below_range"
 
 # Default upper bound (metres) for the max-allowable-span bisection search.
 MAX_SPAN_SEARCH_CEILING_M = 500.0
@@ -443,9 +489,11 @@ def calc_max_allowable_span_status(
     over ``[1 m, l_hi]``. Because ``f_n ~ 1/L^2`` ⇒ ``V_R ~ L^2`` is monotonically
     increasing in ``L``, cross-flow onset (if it occurs in range) is cleanly bracketed.
 
-    Distinguishes three cases instead of silently saturating at the ceiling:
+    Distinguishes the following dispositions instead of saturating at a search bound:
 
-    - ``v_current <= 0``  -> ``span_m=None``, status ``no_current`` (no VIV ever).
+    - ``v_current == 0`` -> ``span_m=None``, status ``no_current``.
+    - onset below 1 m -> ``span_m=0.0``, status ``cf_onset_below_range``.
+      Zero is a below-range marker, not a calculated physical onset length.
     - onset never reached within ``[1, l_hi]`` (even at ``L=l_hi`` the reduced velocity
       stays below the target) -> ``span_m=None``, status ``no_cf_onset_in_range``.
       Previously this branch returned ``≈ l_hi`` (500.0), indistinguishable from a
@@ -453,12 +501,21 @@ def calc_max_allowable_span_status(
     - a real onset is bracketed -> ``span_m=<bisection result>``, status ``ok``.
 
     ``c_n`` is the beam boundary-condition coefficient (resolved from the Sweep Config's
-    ``boundary_condition`` label). For the Baseline it equals C_N_PINNED == C_N_DEFAULT,
-    so the ``ok``-case span is byte-identical to the pre-yaml run.
+    ``boundary_condition`` label). Displaced-water and reduced-velocity diameters
+    include the continuous external coating. Invalid scalars raise ValueError.
 
     Returns a dict ``{"span_m": float|None, "status": str, "search_ceiling_m": float}``.
     """
-    if v_current <= 0:
+    _validate_current_and_gap(v_current, e_over_d)
+    _require_finite("l_hi", l_hi, positive=True)
+    if l_hi < 1:
+        raise ValueError("l_hi must be at least 1 m")
+    # Validate geometry and coefficient even when zero current would return early.
+    f_lower = calc_natural_frequency(
+        od_m, wt_m, 1.0, content_density, coating_thickness_m, c_n,
+    )
+    od_exposed = od_m + 2 * coating_thickness_m
+    if v_current == 0:
         # No current => no VIV ever; there is no finite onset span.
         return {
             "span_m": None,
@@ -476,7 +533,14 @@ def calc_max_allowable_span_status(
             coating_thickness_m=coating_thickness_m,
             c_n=c_n,
         )
-        return calc_reduced_velocity(v_current, f_n, od_m)
+        return calc_reduced_velocity(v_current, f_n, od_exposed)
+
+    if calc_reduced_velocity(v_current, f_lower, od_exposed) > v_r_target:
+        return {
+            "span_m": 0.0,
+            "status": MAX_SPAN_STATUS_BELOW_RANGE,
+            "search_ceiling_m": l_hi,
+        }
 
     # No-onset detection: V_R is monotonically increasing in span, so if even the
     # ceiling span does not reach the onset target, onset never occurs in range.
@@ -516,8 +580,9 @@ def calc_max_allowable_span(
     """Find max span length before cross-flow VIV onset (#653).
 
     Thin numeric wrapper over :func:`calc_max_allowable_span_status`. Returns the max
-    allowable span in metres for a genuine onset, or ``None`` when there is no onset in
-    range (no current, or onset never reached within ``[1, l_hi]``). ``None`` replaces
+    allowable span in metres for a bracketed onset, ``0.0`` as a marker when onset
+    lies below 1 m, or ``None`` for no current or onset above ``l_hi``. The zero
+    marker does not represent a calculated physical onset length. ``None`` replaces
     the previous silent ``500.0`` saturation so a clipped/no-onset artifact is no longer
     indistinguishable from a genuine ~500 m limit.
     """
@@ -529,6 +594,15 @@ def calc_max_allowable_span(
         c_n=c_n,
         l_hi=l_hi,
     )["span_m"]
+
+
+def _max_span_label(span_m: Optional[float]) -> str:
+    """Display the numeric below-range marker separately from no-onset results."""
+    if span_m is None:
+        return "n/a"
+    if span_m == 0:
+        return "<1 m (CF onset below range)"
+    return f"{span_m:.1f} m"
 
 
 # ---------------------------------------------------------------------------
@@ -550,26 +624,32 @@ def run_single_case(
     """Run freespan VIV screening for a single parametric case.
 
     ``c_n`` is the beam boundary-condition coefficient (resolved from the Sweep Config's
-    ``boundary_condition`` label; for the Baseline it equals C_N_PINNED == C_N_DEFAULT, so
-    behaviour is byte-identical to the pre-yaml run). Returns a dict with all inputs and
-    computed results.
+    ``boundary_condition`` label). Steel and exposed OD are separate fields; support
+    and coefficient accompany every result. Invalid inputs raise ValueError by name.
     """
+    for name, value in (("pipe_type", pipe_type), ("nominal_size", nominal_size)):
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a nonempty string")
+    _validate_current_and_gap(v_current, e_over_d)
+    support = _boundary_condition_for_coefficient(c_n)
     f_n = calc_natural_frequency(
         od_m, wt_m, span_m,
         content_density=content_density,
         coating_thickness_m=coating_thickness_m,
         c_n=c_n,
     )
-    v_r = calc_reduced_velocity(v_current, f_n, od_m)
+    od_exposed = od_m + 2 * coating_thickness_m
+    v_r = calc_reduced_velocity(v_current, f_n, od_exposed)
     status, a_over_d = screen_viv(v_r, e_over_d)
-    max_span = calc_max_allowable_span(
+    max_span_result = calc_max_allowable_span_status(
         od_m, wt_m, v_current,
         e_over_d=e_over_d,
         content_density=content_density,
         coating_thickness_m=coating_thickness_m,
         c_n=c_n,
     )
-    # #653: no onset in range (or no current) => None sentinel, not a fake 500 m.
+    max_span = max_span_result["span_m"]
+    # Preserve the below-range marker and its disposition through export/cache.
     max_span_out = None if max_span is None else round(max_span, 1)
 
     # Effective mass for reference
@@ -583,6 +663,9 @@ def run_single_case(
         "pipe_type": pipe_type,
         "nominal_size": nominal_size,
         "od_m": od_m,
+        "od_exposed_m": od_exposed,
+        "boundary_condition": support,
+        "c_n": c_n,
         "wt_m": wt_m,
         "span_m": span_m,
         "v_current_ms": v_current,
@@ -592,6 +675,7 @@ def run_single_case(
         "a_over_d": round(a_over_d, 4),
         "status": status,
         "max_allowable_span_m": max_span_out,
+        "max_allowable_span_status": max_span_result["status"],
         "m_eff_kg_per_m": round(masses["m_eff"], 2),
     }
 
@@ -618,7 +702,7 @@ def _select_wt(pipe: Dict, wt_selection: str) -> Dict:
 def _config_diverges_from_chart_defaults(config: "ResolvedSweepConfig") -> bool:
     """True if any promoted axis is multi-valued OR differs from the module default (FIX 3).
 
-    Phase-1 charts/summary/metadata reflect the module defaults (CONTENT_DENSITY, thinnest
+    Phase-1 charts/summary reflect the module defaults (CONTENT_DENSITY, thinnest
     WT, pinned c_n). If either sub-sweep promotes content_density, boundary_condition, or
     wt_selection to a multi-valued axis OR to a single non-default value, the charts/summary
     no longer reflect the config — main() warns. The Baseline (all three length-1 at the
@@ -651,15 +735,15 @@ def run_parametric_sweep(
 
     Returns (results_list, results_dataframe).
     """
-    # Phase-1: only cases[] is config-driven; charts/summary/metadata reflect module-default
+    # Phase-1: only cases[] is config-driven; charts/summary reflect module-default
     # constants (CONTENT_DENSITY, thinnest WT, pinned c_n). Full config-threading is a
     # Phase-2 follow-up (see docs/adr/0002). main() emits a runtime warning when the resolved
-    # config diverges from those defaults so the chart/summary mismatch is not silent.
+    # config diverges from those defaults so the chart/summary mismatch is not silent. Exported support metadata is per case.
     results: List[Dict[str, Any]] = []
     # Parallel lists collected in lock-step with `results` (one entry per appended case).
     # They enrich the DataFrame ONLY (not the JSON results dicts), promoting the three
     # outer axes (content density, boundary-condition LABEL, wt_selection) to df columns
-    # for the Results Store. The JSON cases[] must stay 15-key (asserted before save).
+    # for the Results Store. Support also accompanies each JSON case (audit 4274).
     enrich_content_density: List[float] = []
     enrich_boundary_condition: List[str] = []
     enrich_wt_selection: List[str] = []
@@ -764,7 +848,7 @@ def run_parametric_sweep(
     print(f"    Completed {jumper_count} jumper cases")
 
     df = pd.DataFrame(results)
-    # Enrich the DataFrame ONLY (the JSON results dicts stay 15-key). These three promoted
+    # Enrich the DataFrame. These three promoted
     # axes are collected in lock-step with `results` above, so they align row-for-row.
     df["content_density_kg_m3"] = enrich_content_density
     df["boundary_condition"] = enrich_boundary_condition
@@ -846,6 +930,8 @@ def build_chart_2_viv_onset_map(
 
     One subplot per pipe size, at e/D = 1.0 (typical).
     """
+    if not isinstance(pipe_catalog, list) or not pipe_catalog:
+        raise ValueError("pipe_catalog must be a nonempty list")
     n_sizes = len(PIPELINE_SIZES)
     fig = make_subplots(
         rows=1, cols=n_sizes,
@@ -879,7 +965,7 @@ def build_chart_2_viv_onset_map(
         for j, span_m in enumerate(spans):
             for i, v_curr in enumerate(currents):
                 f_n = calc_natural_frequency(od_m, wt_m, span_m, CONTENT_DENSITY, coating_t)
-                v_r = calc_reduced_velocity(v_curr, f_n, od_m)
+                v_r = calc_reduced_velocity(v_curr, f_n, od_m + 2 * coating_t)
                 status, a_d = screen_viv(v_r, e_over_d)
                 z[i, j] = STATUS_NUMERIC[status]
                 text_matrix[i][j] = f"{status}<br>V_R={v_r:.1f}<br>A/D={a_d:.3f}"
@@ -948,9 +1034,9 @@ def build_chart_3_max_span_heatmap(
             max_span = calc_max_allowable_span(
                 od_m, wt_m, v_curr, e_over_d, CONTENT_DENSITY, coating_t,
             )
-            # #653: no onset in range => NaN cell + "n/a" label, not a fake 500 m.
+            # Below-range onset is a zero-coloured cell with an explicit <1 m label.
             z[row_i, col_j] = np.nan if max_span is None else max_span
-            text_matrix[row_i][col_j] = "n/a" if max_span is None else f"{max_span:.1f} m"
+            text_matrix[row_i][col_j] = _max_span_label(max_span)
 
     # Jumper row
     row_j = len(PIPELINE_SIZES)
@@ -961,9 +1047,9 @@ def build_chart_3_max_span_heatmap(
         max_span = calc_max_allowable_span(
             od_j, wt_j, v_curr, e_over_d, CONTENT_DENSITY, coat_j,
         )
-        # #653: no onset in range => NaN cell + "n/a" label, not a fake 500 m.
+        # Keep jumper and pipeline dispositions identical.
         z[row_j, col_j] = np.nan if max_span is None else max_span
-        text_matrix[row_j][col_j] = "n/a" if max_span is None else f"{max_span:.1f} m"
+        text_matrix[row_j][col_j] = _max_span_label(max_span)
 
     fig = go.Figure(data=go.Heatmap(
         z=z,
@@ -1074,6 +1160,10 @@ def build_chart_5_jumper_vs_pipeline(
     Shows how the jumper's thicker wall (18.26mm vs 8.18mm) extends
     the allowable span or current envelope.
     """
+    if not isinstance(pipe_catalog, list) or not pipe_catalog:
+        raise ValueError("pipe_catalog must be a nonempty list")
+    if not isinstance(jumper_props, dict) or not jumper_props:
+        raise ValueError("jumper_props must be a nonempty dictionary")
     fig = go.Figure()
 
     spans = np.linspace(5, 80, 150)
@@ -1094,7 +1184,7 @@ def build_chart_5_jumper_vs_pipeline(
             for _ in range(50):
                 v_mid = (v_lo + v_hi) / 2.0
                 f_n = calc_natural_frequency(od_pl, wt_pl, s, CONTENT_DENSITY, coat_pl)
-                v_r = calc_reduced_velocity(v_mid, f_n, od_pl)
+                v_r = calc_reduced_velocity(v_mid, f_n, od_pl + 2 * coat_pl)
                 status, _ = screen_viv(v_r, e_over_d)
                 if status in (STATUS_PASS, STATUS_INLINE_ONLY):
                     v_lo = v_mid
@@ -1123,7 +1213,7 @@ def build_chart_5_jumper_vs_pipeline(
         for _ in range(50):
             v_mid = (v_lo + v_hi) / 2.0
             f_n = calc_natural_frequency(od_j, wt_j, s, CONTENT_DENSITY, coat_j)
-            v_r = calc_reduced_velocity(v_mid, f_n, od_j)
+            v_r = calc_reduced_velocity(v_mid, f_n, od_j + 2 * coat_j)
             status, _ = screen_viv(v_r, e_over_d)
             if status in (STATUS_PASS, STATUS_INLINE_ONLY):
                 v_lo = v_mid
@@ -1334,12 +1424,39 @@ def build_report(
 # JSON results saver
 # ---------------------------------------------------------------------------
 
+def _resolved_case_supports(results: List[Dict]) -> Tuple[List[str], List[float]]:
+    """Require resolved per-case provenance rather than infer a legacy support."""
+    if not isinstance(results, list) or not results:
+        raise ValueError("results must be a nonempty list of resolved cases")
+    supports = set()
+    coefficients = set()
+    for index, row in enumerate(results):
+        try:
+            c_n = row["c_n"]
+            support = _boundary_condition_for_coefficient(c_n)
+            if row["boundary_condition"] != support:
+                raise ValueError("boundary_condition does not match c_n")
+            _require_finite("od_exposed_m", row["od_exposed_m"], positive=True)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError(f"results[{index}] lacks valid resolved inputs: {exc}") from exc
+        supports.add(support)
+        coefficients.add(c_n)
+    return sorted(supports), sorted(coefficients)
+
+
 def save_results_json(
     results: List[Dict],
     summary_df: pd.DataFrame,
     total_cases: int,
 ) -> Path:
-    """Save results to JSON with metadata."""
+    """Save resolved case supports, with an explicit mixed-support run label.
+
+    Empty/unresolved results and inconsistent total_cases raise ValueError.
+    """
+    supports, coefficients = _resolved_case_supports(results)
+    if (isinstance(total_cases, bool) or not isinstance(total_cases, int)
+            or total_cases != len(results)):
+        raise ValueError("total_cases must equal the number of results")
     RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     results_path = RESULTS_DIR / "demo_01_freespan_results.json"
 
@@ -1359,7 +1476,8 @@ def save_results_json(
             "vr_onset_il": VR_ONSET_IL,
             "vr_onset_cf": VR_ONSET_CF,
             "vr_lockin_range": [VR_LOCKIN_LOW, VR_LOCKIN_HIGH],
-            "boundary_condition": "pinned-pinned (C_n = 3.56)",
+            "boundary_condition": supports[0] if len(coefficients) == 1 else "mixed",
+            "c_n_values": coefficients,
             "timestamp": datetime.now(timezone.utc).isoformat(),
         },
         "summary": summary_df.to_dict(orient="records"),
@@ -1373,11 +1491,16 @@ def save_results_json(
 
 
 def load_cached_results(results_path: Path) -> Tuple[List[Dict], pd.DataFrame]:
-    """Load previously saved JSON results."""
-    with open(results_path, "r") as f:
-        data = json.load(f)
-
-    cases = data["cases"]
+    """Load resolved results with span dispositions; older caches require recomputation."""
+    try:
+        with open(results_path, "r") as f:
+            data = json.load(f)
+        cases = data["cases"]
+        _resolved_case_supports(cases)
+        if any("max_allowable_span_status" not in row for row in cases):
+            raise ValueError("missing max_allowable_span_status")
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("results_path cache lacks resolved inputs; recompute with --force") from exc
     df = pd.DataFrame(cases)
 
     # Restore e_over_d infinity for jumper mid-water cases
@@ -1536,6 +1659,10 @@ def lookup_main(argv: List[str]) -> int:
     # Clean fixed-width table.
     widths = [len(c) for c in _LOOKUP_DISPLAY_COLS]
     str_rows = [[("" if v is None else str(v)) for v in row] for row in rows]
+    span_column = _LOOKUP_DISPLAY_COLS.index("max_allowable_span_m")
+    for raw, formatted in zip(rows, str_rows):
+        if raw[span_column] == 0:
+            formatted[span_column] = _max_span_label(0.0)
     for r in str_rows:
         for i, cell in enumerate(r):
             widths[i] = max(widths[i], len(cell))
@@ -1662,7 +1789,7 @@ def main() -> None:
         print(f"  Loaded sweep config: {config_path.name}")
         # Phase-1 honesty (FIX 3): only cases[] is config-driven. If the config promotes any
         # of content_density / boundary_condition / wt_selection beyond the chart defaults,
-        # the charts/summary/metadata still reflect baseline defaults — warn so it is not
+        # the charts/summary still reflect baseline defaults — warn so it is not
         # silent. The Baseline does NOT diverge, so this never fires for it (stdout identical).
         if _config_diverges_from_chart_defaults(sweep_config):
             warnings.warn(
@@ -1721,13 +1848,13 @@ def main() -> None:
 
     # 6. Save JSON results
     print("\n[6/7] Saving JSON results...")
-    # GUARD: the JSON cases[] must stay exactly the 15 frozen keys. If df-enrichment (or any
+    # GUARD: the JSON cases[] must match the resolved-input contract. If df-enrichment (or any
     # future change) ever mutated a result dict, fail loudly here rather than silently break
     # the golden byte-identity.
     if results:
         actual_keys = set(results[0].keys())
         assert actual_keys == set(FROZEN_RESULT_KEYS), (
-            "JSON result keys drifted from the 15 frozen keys "
+            "JSON result keys drifted from the resolved-input contract "
             f"(expected {sorted(FROZEN_RESULT_KEYS)}, got {sorted(actual_keys)})"
         )
     saved_path = save_results_json(results, summary_df, total_cases)

@@ -9,6 +9,8 @@ Run with:
 from __future__ import annotations
 
 import json
+import hashlib
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,14 +27,26 @@ _BASELINE_CONFIG_PATH = _GTM_DIR / "inputs" / "demo_01_freespan.yml"
 _GOLDEN_PATH = _GTM_DIR / "tests" / "fixtures" / "golden" / "demo_01_baseline_results.json"
 
 
-def _run_cli(*args: str, cwd: Path = _GTM_DIR):
+def _run_cli(*args: str, cwd: Path = _GTM_DIR, artifact_dir: Path | None = None):
     """Invoke the demo script as a subprocess with the right PYTHONPATH."""
     env = {
+        **os.environ,
         "PYTHONPATH": f"{_GTM_DIR}:{_GTM_DIR.parent.parent.parent / 'src'}",
         "PATH": __import__("os").environ.get("PATH", ""),
     }
+    command = [sys.executable, "-B", str(_SCRIPT), *args]
+    if artifact_dir is not None:
+        # Only artifact destinations change; catalogs and config still come from the demo.
+        bootstrap = (
+            "import sys; from pathlib import Path; "
+            "import demo_01_dnv_freespan_viv as demo; "
+            "root = Path(sys.argv.pop(1)); "
+            "demo.RESULTS_DIR = root / 'results'; "
+            "demo.OUTPUT_DIR = root / 'output'; demo.main()"
+        )
+        command = [sys.executable, "-B", "-c", bootstrap, str(artifact_dir), *args]
     return subprocess.run(
-        [sys.executable, str(_SCRIPT), *args],
+        command,
         capture_output=True, text=True, timeout=180, cwd=str(cwd), env=env,
     )
 
@@ -60,12 +74,22 @@ def baseline_store(tmp_path_factory):
 # BD-1: the sweep path is untouched by the new subcommand machinery
 # ---------------------------------------------------------------------------
 
-def test_from_cache_still_exits_zero():
-    """--from-cache exits 0 with the lookup/rebuild-db machinery present (BD-1 regression)."""
-    result = _run_cli("--from-cache")
+def test_from_cache_still_exits_zero(tmp_path):
+    """A recomputed cache includes support provenance and remains reusable."""
+    def source_artifacts():
+        return {str(path.relative_to(_GTM_DIR)): hashlib.sha256(path.read_bytes()).hexdigest()
+                for folder in ("results", "output")
+                for path in (_GTM_DIR / folder).rglob("*") if path.is_file()}
+    before = source_artifacts()
+    computed = _run_cli("--force", artifact_dir=tmp_path)
+    assert computed.returncode == 0, computed.stderr[-800:]
+    result = _run_cli("--from-cache", artifact_dir=tmp_path)
     assert result.returncode == 0, result.stderr[-800:]
     assert "ImportError" not in result.stderr
     assert "ModuleNotFoundError" not in result.stderr
+    assert source_artifacts() == before
+    assert (tmp_path / "results/demo_01_freespan_results.json").is_file()
+    assert (tmp_path / "output/demo_01_freespan_report.html").is_file()
 
 
 def test_argv_sniff_does_not_intercept_sweep_flags():
@@ -84,38 +108,29 @@ def test_argv_sniff_does_not_intercept_sweep_flags():
 # Named run: distinct run dir + SQLite run + per-run report.html
 # ---------------------------------------------------------------------------
 
-def test_named_run_writes_distinct_artifacts():
+def test_named_run_writes_distinct_artifacts(tmp_path):
     """A named run writes its own store dir, a distinct SQLite run row, and a per-run report."""
-    result = _run_cli("--run-id", "testrun")
+    result = _run_cli("--run-id", "testrun", artifact_dir=tmp_path)
+    assert result.returncode == 0, result.stderr[-800:]
+
+    run_dir = tmp_path / "results" / "parametric" / "demo_01" / "testrun"
+    report = tmp_path / "output" / "parametric" / "demo_01" / "testrun" / "report.html"
+    assert (run_dir / "cases.csv").is_file()
+    assert (run_dir / "manifest.json").is_file()
+    assert report.is_file(), "named run must write output/parametric/demo_01/testrun/report.html"
+
+    import sqlite3
+    db = tmp_path / "results" / "parametric" / "demo_01" / "results.db"
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
-        assert result.returncode == 0, result.stderr[-800:]
-
-        run_dir = _GTM_DIR / "results" / "parametric" / "demo_01" / "testrun"
-        report = _GTM_DIR / "output" / "parametric" / "demo_01" / "testrun" / "report.html"
-        assert (run_dir / "cases.csv").is_file()
-        assert (run_dir / "manifest.json").is_file()
-        assert report.is_file(), "named run must write output/parametric/demo_01/testrun/report.html"
-
-        import sqlite3
-        db = _GTM_DIR / "results" / "parametric" / "demo_01" / "results.db"
-        conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
-        try:
-            runs = {r[0] for r in conn.execute("SELECT run_id FROM runs")}
-            n = conn.execute(
-                "SELECT COUNT(*) FROM cases WHERE run_id='testrun'"
-            ).fetchone()[0]
-        finally:
-            conn.close()
-        assert "testrun" in runs
-        assert n == 680
+        runs = {r[0] for r in conn.execute("SELECT run_id FROM runs")}
+        n = conn.execute(
+            "SELECT COUNT(*) FROM cases WHERE run_id='testrun'"
+        ).fetchone()[0]
     finally:
-        # Clean up the named run from the real store + rebuild the cache to baseline-only.
-        import shutil
-        shutil.rmtree(_GTM_DIR / "results" / "parametric" / "demo_01" / "testrun",
-                      ignore_errors=True)
-        shutil.rmtree(_GTM_DIR / "output" / "parametric" / "demo_01" / "testrun",
-                      ignore_errors=True)
-        rs.rebuild_db(_GTM_DIR / "results")
+        conn.close()
+    assert "testrun" in runs
+    assert n == 680
 
 
 # ---------------------------------------------------------------------------
@@ -131,7 +146,8 @@ def test_lookup_filter_combo(baseline_store, capsys):
     out = capsys.readouterr().out
     assert rc == 0
     assert "8 case(s) matched." in out
-    assert "PL-0170" in out and "PASS" in out and "17.4" in out
+    # pi^2 and coated displacement replace the defect-derived 17.4 m limit.
+    assert "PL-0170" in out and "PASS" in out and "29.2" in out
 
 
 def test_lookup_gap_inf_matches_jumper_midwater(baseline_store, capsys):
