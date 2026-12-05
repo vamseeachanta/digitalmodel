@@ -12,9 +12,19 @@ from assetutilities.common.visualizations import Visualization
 
 
 def _is_section_after_14_2(line):
-    """True for a numbered heading after 14.2, e.g. "14.3 the overall ..." or "15. re,st"."""
-    match = re.match(r"(\d+)\.(\d*) [a-z]", line)
-    return bool(match) and (int(match[1]), int(match[2] or 0)) > (14, 2)
+    """True for a numbered heading after 14.2, e.g. "14.3 the overall ..." or "15. re,st".
+
+    The first field after the number must be a word: a field that parses as a
+    number, including nan and inf ("15.0 nan 0.2 2"), marks a table row.
+    """
+    match = re.match(r"(\d+)\.(\d*) ([a-z]\S*)", line)
+    if not match or (int(match[1]), int(match[2] or 0)) <= (14, 2):
+        return False
+    try:
+        float(match[3])
+    except ValueError:
+        return True
+    return False
 
 
 def read_viv_cycles_per_year(report_path):

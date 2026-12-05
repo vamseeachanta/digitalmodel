@@ -173,12 +173,26 @@ def test_later_section_heading_ends_upcrossing_table(run, after, gap):
 
 @pytest.mark.parametrize("heading", [
     "14.2 arbitrary text", "14.1 x/L RMS displ", "4.0 nan 0.2 2",
+    # #4422 delta P3: a later number followed by numeric fields is a row, not a heading.
+    "15.0 nan 0.2 2", "15.0 inf 0.2 2", "15. nan 0.2 x", "14.3 -nan 0.2 2", "16.1 1e-3 0.2 2",
 ])
 def test_unverified_heading_cannot_hide_conflicting_row(run, heading):
     analysis, report = run
     report.write_text(response_table() + heading + "\n4 0.5 0.2 2\n")
     with pytest.raises(ValueError, match=r"run\.out.*malformed upcrossing frequency row"):
         analysis.get_viv_histograms()
+
+
+@pytest.mark.parametrize("heading", [
+    "14.3 The Overall Maximum RMS displacement (OMRD) is  0.041 ft",
+    "15. Re,St,and drag amplification factor",
+    "16. Computational resolution.",
+    "14.10 x",
+])
+def test_real_heading_forms_end_the_table(run, heading):
+    analysis, report = run
+    report.write_text(response_table() + heading + "\n4 0.5 0.2 2\n")
+    assert analysis.get_viv_cycles_per_year(0) == 31_557_600
 
 
 def test_unrecognised_prose_does_not_end_table(run):
@@ -188,30 +202,34 @@ def test_unrecognised_prose_does_not_end_table(run):
         analysis.get_viv_histograms()
 
 
-def test_sampled_zero_without_report(run):
+@pytest.mark.parametrize("profile", ["new-frame", "zeroed-fixture"])
+def test_sampled_zero_without_report(run, profile):
+    # A sampled zero-stress profile needs no SHEAR7 report and gives zero counts.
     analysis, report = run
     assert not report.exists()
-    analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [0]})]
+    if profile == "new-frame":
+        analysis.viv_plt_df_array = [pd.DataFrame({"x/L": [0], "RMS Stress": [0]})]
+    else:
+        analysis.viv_plt_df_array[0]["RMS Stress"] = 0
+
     analysis.get_viv_histograms()
-    histogram = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
-    assert histogram.tolist() == [0, 0, 0]
+
+    counts = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
+    assert counts.tolist() == [0, 0, 0]
 
 
-def test_direct_histogram_rejects_empty_profile(run):
+@pytest.mark.parametrize(("source", "direct"), [
+    ("empty-frame", True), ("empty-plot-file", True), ("empty-plot-file", False),
+], ids=["empty-frame-binning", "empty-plot-binning", "empty-plot-public-histogram"])
+def test_direct_histogram_empty_profile_is_missing_data(run, source, direct):
+    # An empty profile is missing data, not a sampled zero, on both entry points.
     analysis, report = run
-    analysis.shear7_bins = [0, 1, 2]
-    analysis.viv_plt_df_array = [pd.DataFrame()]
-    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
-        analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
-
-
-@pytest.mark.parametrize("direct", [False, True], ids=["public-histogram", "binning"])
-def test_empty_plot_is_missing_data(run, direct):
-    analysis, report = run
-    plot = report.with_suffix(".plt")
-    plot.write_bytes(b"")
-    assert not report.exists()
-    analysis.read_shear7_viv_plt_files()
+    if source == "empty-frame":
+        analysis.viv_plt_df_array = [pd.DataFrame()]
+    else:
+        report.with_suffix(".plt").write_bytes(b"")
+        assert not report.exists()
+        analysis.read_shear7_viv_plt_files()
 
     with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
         if direct:
@@ -219,14 +237,3 @@ def test_empty_plot_is_missing_data(run, direct):
             analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
         else:
             analysis.get_viv_histograms()
-
-
-def test_sampled_zero_stress_without_report(run):
-    analysis, report = run
-    assert not report.exists()
-    analysis.viv_plt_df_array[0]["RMS Stress"] = 0
-
-    analysis.get_viv_histograms()
-
-    counts = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
-    assert counts.tolist() == [0, 0, 0]
