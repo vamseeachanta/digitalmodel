@@ -350,6 +350,15 @@ def test_b401_mass_based_radius_when_radius_omitted() -> None:
     )
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_b401_rejects_boolean_utilisation_override(flag: bool) -> None:
+    # float(True) is 1.0: without the check the mass is sized at u = 1.0.
+    cfg = _load("jacket")
+    cfg["inputs"]["anode"]["utilization_factor"] = flag
+    with pytest.raises(ValueError, match="utilization_factor must be a number, not a boolean"):
+        run_cathodic_protection(cfg)
+
+
 def test_b401_requires_anode_length() -> None:
     cfg = _load("jacket")
     del cfg["inputs"]["anode"]["length_m"]
