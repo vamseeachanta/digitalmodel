@@ -335,12 +335,13 @@ def protected_length(
     i_cm: float,
     edition: Edition | None = None,
 ) -> float:
-    """Protected length of rigid riser line pipe (DNV-RP-F103 §5.6.7, Eq 14).
+    """Protected length of rigid riser line pipe under F103 metallic voltage drop.
 
     Compatibility wrapper for
     :func:`digitalmodel.cathodic_protection.dnv_rp_f103.protected_length`;
     the B401 ``edition`` is mapped to its companion F103 edition
-    (2005/2010 -> 2010, 2017/2021 -> 2019).
+    (2005/2010 -> F103:2010 Sec. 5.6 Eq. (14),
+    2017/2021 -> F103:2019 Sec. 6.7 Eq. (16)).
 
     PL = sqrt((delta_E_me * WT * (D - WT)) / (rho_me * D * f_cf * i_cm))
 

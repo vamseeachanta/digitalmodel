@@ -663,6 +663,21 @@ def _cite(section: str, note: str, edition: F103Edition) -> Citation:
     )
 
 
+# The 2010 registry groups the metallic-drop equations under a single locator.
+BANK_METALLIC_DROP_REFERENCE: Final[dict[F103Edition, str]] = {
+    "2010": "Sec. 5.6 Eq. (8)-(14)",
+    "2019": "Sec. 6.7 Eq. (15)",
+}
+METALLIC_DROP_LENGTH_REFERENCE: Final[dict[F103Edition, str]] = {
+    "2010": "Sec. 5.6 Eq. (14)",
+    "2019": "Sec. 6.7 Eq. (16)",
+}
+ISOLATED_BANK_LENGTH_REFERENCE: Final[dict[F103Edition, str]] = {
+    "2010": "Sec. 5.6 Eq. (16)-(17)",
+    "2019": "Sec. 6.7 Eq. (20)",
+}
+
+
 def anode_bank_formula_citations(
     edition: F103Edition | str | None = None,
 ) -> tuple[Citation, ...]:
@@ -671,8 +686,8 @@ def anode_bank_formula_citations(
     locations: tuple[tuple[str, str], ...]
     if ed == "2010":
         locations = (
-            ("Sec. 5.6 Eq. (8)-(14)", "current demand and metallic voltage drop"),
-            ("Sec. 5.6 Eq. (16)-(17)", "combined voltage drop and protected length"),
+            (BANK_METALLIC_DROP_REFERENCE["2010"], "current demand and metallic voltage drop"),
+            (ISOLATED_BANK_LENGTH_REFERENCE["2010"], "combined voltage drop and protected length"),
         )
     else:
         locations = (

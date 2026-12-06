@@ -41,7 +41,7 @@ legacy, uncited and not for client use without an independent check.
 | Route / model | Status | Basis |
 |---------------|--------|-------|
 | `DNV_RP_B401_offshore` (engine adapter) | Client use with EOR check | Cited, edition-keyed B401 tables; seawater, buried and concrete-reinforcement zones; independent seawater/sediment anode families; mutually exclusive multi-component riser or phased riser-base modes; Sec. 7 initial / mean / final checks per component allocation and family; sequential temporary, wet-storage, operating and retrofit assessments |
-| `DNV_RP_F103` (engine adapter; runs `design_data.edition`, default 2019) | Client use with EOR check | Cited, edition-keyed F103 tables (`f103_tables.py`); Eq. 14 protected-length check |
+| `DNV_RP_F103` (engine adapter; runs `design_data.edition`, default 2019) | Client use with EOR check | Cited, edition-keyed F103 tables (`f103_tables.py`); metallic-drop protected length per 2010 §5.6 Eq. (14) or 2019 §6.7 Eq. (16) |
 | `DNV_RP_F103_2010` (engine adapter; deprecated alias of `DNV_RP_F103` pinned to edition 2010, `DeprecationWarning`; a different `design_data.edition` raises) | Client use with EOR check | As `DNV_RP_F103`, edition 2010; reproduces results from before the 2019 default |
 | `DNV_RP_F103_anode_bank` | Engineering validation required; not for client use | Independent terminal banks; F103:2019 Sec. 6.7 Eq. (9)-(20) and Appendix D.8.5-D.8.10, or the 2010 Sec. 5.6 counterparts; B401 individual-anode resistance |
 | `ABS_gn_ships_2018` (engine adapter; key is a documented date misnomer) | Client use with EOR check | New-package December 2017 ABS route converts coating percentages to fractional `fc`, uses cited alloy/current tables, depleted long-flush geometry, and output/layout checks. Owner decision 2026-10-01 accepts the arithmetic-mean coating treatment, depleted long-flush resistance reading, and explicit project dynamic bare-steel current-density input ([#2259](https://github.com/vamseeachanta/digitalmodel/issues/2259)). |
@@ -116,7 +116,7 @@ record remaining gaps per value. These observations do not qualify experimental 
 | `marine_cp.py` | Multi-zone marine CP: current density by temperature and depth, calcareous correction |
 | `marine_structure_cp.py` | Zone-based CP for platforms, jackets, monopiles and subsea structures; retrofit assessment |
 | `pipeline_cp.py` | Pipeline CP per NACE SP0169 / ISO 15589-1: current density, anode spacing, interference |
-| `pipeline_anode_bank.py` | Typed F103 terminal-bank design: grouped resistance, pipeline plus structure demand, Eq. (15) conservative attenuation envelope, Eq. (20) protected length and far-end potential check |
+| `pipeline_anode_bank.py` | Typed F103 terminal-bank design: grouped resistance, pipeline plus structure demand, conservative attenuation envelope, isolated-bank protected length (2010 §5.6 Eqs. (16)–(17), 2019 §6.7 Eq. (20)) and far-end potential check |
 | `stray_current.py` | AC/DC interference assessment and mitigation (drainage bonds, polarisation cells) |
 
 ### Legacy solver (router used by the worked examples)
