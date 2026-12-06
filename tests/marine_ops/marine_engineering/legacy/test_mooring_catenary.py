@@ -271,12 +271,13 @@ class TestCatenarySolver:
         """
         Test Case 1: Single Chain Segment (Excel "Poly Mooring" reference)
 
-        Closed-form general catenary values for the stated inputs:
+        Independent elastic catenary values for the stated inputs (unstretched L;
+        tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml):
         - Input: L=1000m, span=800m, w=1962 N/m, EA=64e9 N
-        - Expected H_tension ≈ 671,495 N (±1% tolerance)
-        - Expected V_tension ≈ 1,100,062 N
-        - Expected Total_tension ≈ 1,288,814 N
-        - Expected elongation ≈ 0.0105 m
+        - Expected H_tension ≈ 671,447 N (±1% tolerance)
+        - Expected V_tension ≈ 1,100,067 N
+        - Expected Total_tension ≈ 1,288,794 N
+        - Expected elongation ≈ 0.0136 m
         """
         params = CatenaryInput(
             length=1000,
@@ -291,10 +292,10 @@ class TestCatenarySolver:
         # Validate convergence
         assert results.converged, "Solver failed to converge"
 
-        expected_H_tension = 671_494.5846  # N
-        expected_V_tension = 1_100_062.3837  # N
-        expected_total_tension = 1_288_814.2710  # N
-        expected_elongation = 0.0104921029  # m
+        expected_H_tension = 671_447.4424  # N
+        expected_V_tension = 1_100_067.3633  # N
+        expected_total_tension = 1_288_793.9602  # N
+        expected_elongation = 0.0135918220  # m
 
         # Horizontal tension validation (±1%)
         H_error = (
@@ -400,7 +401,9 @@ class TestCatenarySolver:
         for x, y in zip(results.shape_x, results.shape_y):
             u = x + u_anchor
             expected_y = a * (np.cosh(u / a) - np.cosh(u_anchor / a))
-            assert y == pytest.approx(expected_y, rel=1e-6)
+            # The elastic line departs from the inextensible profile by less
+            # than its total stretch.
+            assert y == pytest.approx(expected_y, abs=results.elongation)
 
     def test_convergence_iterations(self, solver):
         """Validate solver converges within iteration limits."""

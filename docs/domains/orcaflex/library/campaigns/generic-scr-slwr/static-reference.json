@@ -79,14 +79,14 @@
         "suspended_length_m": 1839.7787421442401
       },
       "general": {
-        "top_tension_kN": 2236.851467649239,
-        "hangoff_angle_deg": 12.008160778449026,
+        "top_tension_kN": 2234.7416060293594,
+        "hangoff_angle_deg": 11.979616721182678,
         "touchdown_horizontal_distance_m": 880.9743655506445,
         "suspended_length_m": 1839.7787421442401,
         "converged": true,
-        "elongation_m": 0.20926308699624033
+        "elongation_m": 0.5520894202482783
       },
-      "top_tension_difference_pct": 0.017611329387445807,
+      "top_tension_difference_pct": 0.07672811268453206,
       "kernel_comparison": "Top tension difference is within 2 percent; native calibration remains required",
       "seabed_offset_sweep": {
         "method": "Flat seabed; inextensible suspended catenary; full adverse axial-friction tension bound on grounded pipe",
@@ -628,24 +628,24 @@
         "suspended_length_m": 3750.9167693590875
       },
       "general": {
-        "top_tension_kN": 1988.9529815504172,
-        "hangoff_angle_deg": 8.003624637684743,
+        "top_tension_kN": 1987.7475215629963,
+        "hangoff_angle_deg": 7.9871575197054145,
         "touchdown_horizontal_distance_m": 2074.5455410742097,
         "suspended_length_m": 3750.9167693590875,
         "converged": true,
         "segment_horizontal_tensions_kN": [
-          276.93335390180806,
-          276.96167805411613,
-          276.9616780541163,
-          276.9566623207092,
-          276.9566623207095
+          276.1997747123043,
+          276.4983430685455,
+          276.4983430685455,
+          276.4979357865879,
+          276.4979357865881
         ],
         "segment_elongations_m": [
-          0.1121092668986313,
-          0.03380626401738407,
-          0.0352290323106548,
-          0.03712522976656229,
-          0.0356258811802465
+          0.42306860925180867,
+          0.0518065449085182,
+          0.0539868718870285,
+          0.05857042787195456,
+          0.056204988283246056
         ]
       },
       "sections_m": [
@@ -659,7 +659,7 @@
         "effective_od_m": 0.8067265744972084,
         "net_weight_N_per_m": -1141.0270258121398
       },
-      "top_tension_difference_pct": 0.0072850312434313835,
+      "top_tension_difference_pct": 0.05332715098210761,
       "kernel_comparison": "Top tension difference is within 2 percent; native calibration remains required",
       "seabed_offset_sweep": {
         "method": "Flat seabed; three force-continuous sections; inextensible, frictionless catenary closure",

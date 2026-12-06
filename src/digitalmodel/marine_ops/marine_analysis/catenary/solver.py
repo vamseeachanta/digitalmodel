@@ -13,7 +13,8 @@ For a mooring line with:
 Find horizontal tension H such that the catenary:
   1. Passes through anchor at (0, 0)
   2. Passes through fairlead at (X, Y)
-  3. Has total arc length + elongation = L
+  3. Has unstretched length L; for finite EA, stretch is the integral of
+     T/EA over unstretched arclength (NREL/TP-500-41958, Eqs. 2-35a,b)
 
 This solver uses the general catenary formulation where both anchor and fairlead
 may be above the catenary's low point.
@@ -111,7 +112,16 @@ class CatenarySolver:
                 "Length must exceed straight distance for an inextensible catenary"
             )
 
-        # Solve for H and signed low-point geometry.
+        if np.isfinite(params.ea_stiffness):
+            # L is unstretched; stretch follows the tension along the line.
+            H_solution, V_anchor, converged, iterations = (
+                self._solve_elastic_catenary(params)
+            )
+            return self._compute_elastic_results(
+                params, H_solution, V_anchor, converged, iterations
+            )
+
+        # Inextensible: solve for H and signed low-point geometry.
         H_solution, u_anchor, u_fairlead, converged, iterations = (
             self._solve_general_catenary(params)
         )
@@ -132,8 +142,8 @@ class CatenarySolver:
         right of the fairlead.
 
         Midpoint identities reduce the geometry to a one-variable solve in
-        ``a = H / w``. When elastic stretch creates a second very high-tension
-        root, the first bracketed root is the physically relevant sagging line.
+        ``a = H / w``. Used for inextensible lines only (EA = inf); finite EA
+        is solved by ``_solve_elastic_catenary``.
 
         Returns
         -------
@@ -192,6 +202,188 @@ class CatenarySolver:
             u_fairlead,
             result.converged,
             iterations + result.iterations
+        )
+
+    def _solve_elastic_catenary(
+        self, params: CatenaryInput
+    ) -> Tuple[float, float, bool, int]:
+        """
+        Solve the fully suspended elastic catenary for H and V_anchor.
+
+        Unknowns are H and the signed fairlead vertical component V_f, with
+        V_a = V_f - w L on unstretched arclength L (NREL/TP-500-41958, 2007,
+        Eqs. 2-35a,b; transcribed in
+        tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml):
+
+          X = (H/w)[asinh(V_f/H) - asinh(V_a/H)] + H L / EA
+          z = (T_f - T_a)/w + (V_a + w L/2) L / EA
+
+        For fixed H the z residual increases monotonically with V_f, so V_f(H)
+        is a bracketed root; H then solves the X residual.
+
+        Returns
+        -------
+        H, V_anchor, converged, iterations
+        """
+        w = params.weight_per_length
+        L = params.length
+        EA = params.ea_stiffness
+        X = params.horizontal_span
+        z = params.vertical_span
+        def vf_for_h(H: float) -> float:
+            def z_error(Vf: float) -> float:
+                Va = Vf - w * L
+                return (
+                    (np.hypot(H, Vf) - np.hypot(H, Va)) / w
+                    + (Va + 0.5 * w * L) * L / EA
+                    - z
+                )
+
+            step = max(w * L, H, 1.0)
+            lo, hi = -step, step
+            for _ in range(200):
+                if z_error(lo) <= 0.0:
+                    break
+                lo -= step
+                step *= 2.0
+            step = max(w * L, H, 1.0)
+            for _ in range(200):
+                if z_error(hi) >= 0.0:
+                    break
+                hi += step
+                step *= 2.0
+            return brentq(
+                z_error, lo, hi, xtol=1e-12 * max(w * L, H, 1.0),
+                rtol=4.0 * np.finfo(float).eps, maxiter=500,
+            )
+
+        def x_error(H: float) -> float:
+            Vf = vf_for_h(H)
+            Va = Vf - w * L
+            return (
+                (H / w) * (np.arcsinh(Vf / H) - np.arcsinh(Va / H))
+                + H * L / EA
+                - X
+            )
+
+        # Bracket H outward from the inextensible estimate; iterations count
+        # outer (H) evaluations only.
+        iterations = 0
+        try:
+            H_guess = self._solve_general_catenary(params)[0]
+        except (ValueError, RuntimeError):
+            H_guess = max(w * L, 1.0)
+        H_low = H_high = H_guess
+        while x_error(H_low) > 0.0 and H_low > 1e-300:
+            H_low *= 0.5
+            iterations += 1
+        for _ in range(max(self.max_iterations, 200)):
+            iterations += 1
+            if x_error(H_high) >= 0.0:
+                break
+            H_low = H_high
+            H_high *= 2.0
+        else:
+            raise ValueError("Failed to bracket elastic catenary solution")
+
+        H_sol, result = brentq(
+            x_error, H_low, H_high,
+            # Bounded by self.tolerance on a = H/w; tightened to round-off,
+            # which costs a few extra iterations near the root.
+            xtol=min(self.tolerance * w, 1e-12 * H_guess),
+            rtol=4.0 * np.finfo(float).eps,
+            maxiter=max(self.max_iterations, 200), full_output=True,
+        )
+        Vf = vf_for_h(H_sol)
+        Va = Vf - w * L
+        scale = max(abs(X), abs(z), L, 1.0)
+        residual_ok = (
+            abs(x_error(H_sol)) <= 1e-6 * scale
+        )
+        return (
+            H_sol, Va, bool(result.converged and residual_ok),
+            iterations + result.iterations,
+        )
+
+    def _compute_elastic_results(
+        self,
+        params: CatenaryInput,
+        H: float,
+        V_anchor: float,
+        converged: bool,
+        iterations: int,
+    ) -> CatenaryResults:
+        """Results for a finite-EA line, parameterised by unstretched arclength."""
+        w = params.weight_per_length
+        L = params.length
+        EA = params.ea_stiffness
+        a = H / w
+        V_fairlead = V_anchor + w * L
+        T_anchor = np.hypot(H, V_anchor)
+        T_fairlead = np.hypot(H, V_fairlead)
+
+        # Elongation = (1/EA) * integral of T over unstretched length.
+        elongation = (
+            V_fairlead * T_fairlead
+            - V_anchor * T_anchor
+            + H**2 * (np.arcsinh(V_fairlead / H) - np.arcsinh(V_anchor / H))
+        ) / (2.0 * w * EA)
+
+        u_anchor = a * np.arcsinh(V_anchor / H)
+        u_fairlead = a * np.arcsinh(V_fairlead / H)
+
+        def x_at(s):
+            V = V_anchor + w * s
+            return a * (np.arcsinh(V / H) - np.arcsinh(V_anchor / H)) + H * s / EA
+
+        def y_at(s):
+            V = V_anchor + w * s
+            return (np.hypot(H, V) - T_anchor) / w + (V_anchor * s + 0.5 * w * s**2) / EA
+
+        # Touchdown: horizontal distance from the anchor to the first point
+        # where the elastic line reaches water_depth above the anchor (same
+        # criterion as the inextensible path). y(s) is convex with its minimum
+        # where V = 0, and x(s) increases with s.
+        touchdown = None
+        if params.water_depth is not None:
+            depth = params.water_depth
+            tol = 1e-9 * max(L, abs(params.vertical_span), 1.0)
+            s_low = min(max(-V_anchor / w, 0.0), L)
+            for s_a, s_b in ((0.0, s_low), (s_low, L)):
+                if s_b <= s_a:
+                    continue
+                g_a, g_b = y_at(s_a) - depth, y_at(s_b) - depth
+                if g_a * g_b <= 0.0:
+                    s_td = brentq(lambda s: y_at(s) - depth, s_a, s_b,
+                                  xtol=1e-12 * L)
+                    touchdown = x_at(s_td)
+                    break
+                if abs(g_b) <= tol:
+                    touchdown = x_at(s_b)
+                    break
+
+        # Sample uniformly in the low-point coordinate, as the inextensible
+        # path does, then map each sample to unstretched arclength s.
+        u = np.linspace(u_anchor, u_fairlead, 100)
+        V = H * np.sinh(u / a)
+        V[0], V[-1] = V_anchor, V_fairlead
+        s = (V - V_anchor) / w
+        x =a * (np.arcsinh(V / H) - np.arcsinh(V_anchor / H)) + H * s / EA
+        y = (np.hypot(H, V) - T_anchor) / w + (V_anchor * s + 0.5 * w * s**2) / EA
+
+        return CatenaryResults(
+            horizontal_tension=H,
+            vertical_tension_fairlead=V_fairlead,
+            total_tension_fairlead=T_fairlead,
+            total_tension_anchor=T_anchor,
+            elongation=elongation,
+            touchdown_distance=touchdown,
+            catenary_parameter=a,
+            shape_x=x,
+            shape_y=y,
+            tension_distribution=np.hypot(H, V),
+            converged=converged,
+            iterations=iterations,
         )
 
     def _length_error_for_a(self, a: float, params: CatenaryInput) -> float:
