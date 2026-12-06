@@ -87,11 +87,11 @@ def _evaluate_location(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     location_id = str(location.get("id", location.get("name", "location")))
     sea_states = _sea_states(location, location_id)
+    fractions = _occurrence_fractions(sea_states, location_id)
     rows: list[dict[str, Any]] = []
     annual_damage = 0.0
-    for index, sea_state in enumerate(sea_states):
+    for index, (sea_state, occurrence) in enumerate(zip(sea_states, fractions)):
         frequency, psd = _psd(sea_state, location_id)
-        occurrence = _occurrence(sea_state, location_id)
         moments = compute_spectral_moments(frequency, psd)
         result = damage_fn(moments, sn_slope, sn_intercept, duration=1.0)
         contribution = result.damage_per_year * occurrence
@@ -171,12 +171,25 @@ def _psd(sea_state: dict[str, Any], location_id: str) -> tuple[list[float], list
     return [float(v) for v in frequency], [float(v) for v in psd]
 
 
-def _occurrence(sea_state: dict[str, Any], location_id: str) -> float:
-    value = sea_state.get("occurrence_fraction", 1.0)
-    value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"{location_id} occurrence_fraction must be positive")
-    return value
+def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) -> list[float]:
+    """Return annual time fractions. A location may represent a partial year."""
+    fractions = []
+    for index, state in enumerate(sea_states):
+        label = f"{location_id} sea_states[{index}].occurrence_fraction"
+        if len(sea_states) > 1 and "occurrence_fraction" not in state:
+            raise ValueError(f"{label} is required for multiple sea states")
+        try:
+            fraction = float(state.get("occurrence_fraction", 1.0))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{label} must be a finite number in [0, 1]") from exc
+        if not 0.0 <= fraction <= 1.0:
+            raise ValueError(f"{label} must be a finite number in [0, 1]")
+        fractions.append(fraction)
+    if math.fsum(fractions) > 1.0:
+        raise ValueError(f"{location_id} occurrence_fraction total exceeds one year")
+    if not any(fractions):
+        raise ValueError(f"{location_id} has zero total occurrence_fraction; no exposure to screen")
+    return fractions
 
 
 def _positive_float(source: dict[str, Any], name: str, label: str | None = None) -> float:

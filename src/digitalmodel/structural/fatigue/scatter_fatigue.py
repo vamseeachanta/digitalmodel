@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 """Sea-state scatter diagram fatigue analysis (DNV-RP-C203 Appendix C/D).
 
 Computes cumulative fatigue damage by iterating over a scatter diagram
@@ -12,6 +15,8 @@ The module orchestrates existing infrastructure:
 """
 
 from __future__ import annotations
+
+import math
 
 import numpy as np
 from dataclasses import dataclass, field
@@ -42,7 +47,8 @@ class SeaStateEntry:
     tp_s : float
         Peak spectral period (s).  Must be > 0.
     probability : float
-        Fractional probability of occurrence (0-1).
+        Fractional probability of occurrence (0-1). May be omitted for a
+        single-state scatter diagram, in which case it is 1.
     duration_hours : float
         Explicit duration in hours.  If 0 the duration is derived from
         ``design_life * probability`` during analysis.
@@ -50,7 +56,7 @@ class SeaStateEntry:
 
     hs_m: float
     tp_s: float
-    probability: float
+    probability: float | None = None
     duration_hours: float = 0.0
 
 
@@ -122,7 +128,8 @@ def scatter_fatigue_damage(
     Parameters
     ----------
     scatter_table : sequence of SeaStateEntry
-        Scatter diagram rows.  Probabilities must sum to 1.0 +/- 1e-3.
+        Complete scatter diagram. Each probability must be finite and in
+        [0, 1], and the probabilities must sum to 1.0 +/- 1e-3.
     stress_transfer_function : callable or ndarray
         Stress RAO.  If callable, ``H(f)`` returns complex or real
         amplitudes at each frequency.  If ndarray, interpreted as
@@ -149,7 +156,7 @@ def scatter_fatigue_damage(
     Raises
     ------
     ValueError
-        If probabilities do not sum to ~1.0 or method is unknown.
+        If a probability or the probability total is invalid, or method is unknown.
     """
 
     # --- validate inputs ---------------------------------------------------
@@ -158,8 +165,18 @@ def scatter_fatigue_damage(
             f"Unknown method '{method}'. Choose from {list(_METHOD_MAP.keys())}."
         )
 
-    prob_sum = sum(entry.probability for entry in scatter_table)
-    if abs(prob_sum - 1.0) > 1e-3:
+    probabilities = []
+    for entry in scatter_table:
+        probability = entry.probability
+        if probability is None:
+            if len(scatter_table) != 1:
+                raise ValueError("Probability is required for each row of a multi-state scatter")
+            probability = 1.0
+        if not 0.0 <= probability <= 1.0:
+            raise ValueError("Probability must be finite and in [0, 1]")
+        probabilities.append(probability)
+    prob_sum = math.fsum(probabilities)
+    if not 0.999 <= prob_sum <= 1.001:
         raise ValueError(
             f"Probabilities must sum to 1.0 (+/- 1e-3), got {prob_sum:.6f}."
         )
@@ -178,12 +195,12 @@ def scatter_fatigue_damage(
     per_state: list[dict] = []
     total_damage = 0.0
 
-    for entry in scatter_table:
+    for entry, probability in zip(scatter_table, probabilities):
         # Duration for this sea state
         if entry.duration_hours > 0:
             duration_s = entry.duration_hours * 3600.0
         else:
-            duration_s = design_life_seconds * entry.probability
+            duration_s = design_life_seconds * probability
 
         # Handle calm sea (Hs == 0) -> zero PSD -> zero damage
         if entry.hs_m == 0.0:
@@ -191,7 +208,7 @@ def scatter_fatigue_damage(
                 {
                     "hs": entry.hs_m,
                     "tp": entry.tp_s,
-                    "probability": entry.probability,
+                    "probability": probability,
                     "damage": 0.0,
                     "damage_fraction": 0.0,
                 }
@@ -211,7 +228,7 @@ def scatter_fatigue_damage(
                 {
                     "hs": entry.hs_m,
                     "tp": entry.tp_s,
-                    "probability": entry.probability,
+                    "probability": probability,
                     "damage": 0.0,
                     "damage_fraction": 0.0,
                 }
@@ -230,7 +247,7 @@ def scatter_fatigue_damage(
             {
                 "hs": entry.hs_m,
                 "tp": entry.tp_s,
-                "probability": entry.probability,
+                "probability": probability,
                 "damage": state_damage,
                 "damage_fraction": 0.0,  # filled after loop
             }
