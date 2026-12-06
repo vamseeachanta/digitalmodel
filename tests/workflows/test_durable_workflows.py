@@ -1140,7 +1140,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         selection = result["selection"]["with_arrestors"]
         assert selection["selected_standard_label"] == "SCH 80"
         assert selection["selected_standard_wall_mm"] == pytest.approx(17.475)
-        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.909)
+        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.910)
         assert selection["governing_check"] == "DNV-ST-F101 collapse"
         assert selection["governing_utilisation"] == pytest.approx(0.629046)
         arrestor = result["buckle_arrestor_sizing"]

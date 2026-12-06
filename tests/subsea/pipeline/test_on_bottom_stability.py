@@ -102,7 +102,7 @@ class TestInertiaForce:
 
 class TestSubmergedWeight:
     def test_bare_pipe(self):
-        """12" bare pipe, empty — W_s ~ 217 N/m."""
+        """12" bare pipe, empty: W_s = 127.640 N/m (Archimedes)."""
         result = submerged_weight(D_BARE, T_STEEL)
         # Steel weight = rho_s * g * pi/4 * (Do^2 - Di^2)
         D_inner = D_BARE - 2 * T_STEEL
@@ -111,15 +111,15 @@ class TestSubmergedWeight:
         w_buoy = RHO_W * G * math.pi / 4 * D_BARE ** 2
         expected = w_steel - w_buoy
         assert result == pytest.approx(expected, rel=1e-6)
-        assert result == pytest.approx(217.0, rel=0.02)
+        assert result == pytest.approx(127.640, abs=0.001)
 
     def test_with_concrete_coating(self):
-        """12" pipe + 75mm concrete — W_s ~ 2074 N/m."""
+        """12" pipe + 75mm concrete: W_s = 1985.526 N/m (Archimedes)."""
         result = submerged_weight(
             D_BARE, T_STEEL, t_concrete=T_CONCRETE,
             rho_concrete=RHO_CONCRETE,
         )
-        assert result == pytest.approx(2074.0, rel=0.02)
+        assert result == pytest.approx(1985.526, abs=0.001)
 
 
 class TestKeuleganCarpenter:

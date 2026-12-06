@@ -114,8 +114,12 @@ def standard_labels_for_wall(wall_mm: float) -> list[str]:
     ]
 
 
-def run_engine_point(wall_mm: float) -> dict[str, Any]:
-    """Run both design codes at one wall thickness using the live engine."""
+def run_engine_point(wall_mm: float, digits: int | None = 6) -> dict[str, Any]:
+    """Run both design codes at one wall thickness using the live engine.
+
+    ``digits`` rounds the stored utilisations for the cache; ``None`` keeps
+    full precision for acceptance decisions.
+    """
     from digitalmodel.structural.analysis.wall_thickness import (
         DesignCode,
         DesignFactors,
@@ -150,13 +154,12 @@ def run_engine_point(wall_mm: float) -> dict[str, Any]:
             geometry, material, empty_line_loads, DesignFactors(), code_map[code_label]
         ).perform_analysis()
         checks = {
-            name: round(
-                (burst_run if name in BURST_CHECKS[code_label] else empty_run)
-                .checks[name],
-                6,
-            )
+            name: (burst_run if name in BURST_CHECKS[code_label] else empty_run)
+            .checks[name]
             for name in empty_run.checks
         }
+        if digits is not None:
+            checks = {name: round(value, digits) for name, value in checks.items()}
         code_results.append({"code_label": code_label, "checks": checks})
 
     labels = standard_labels_for_wall(wall_mm)
@@ -211,11 +214,16 @@ def find_sweep_point(payload: dict[str, Any], wall_mm: float) -> dict[str, Any]:
 
 
 def engine_wall_passes(wall_mm: float, include_propagation: bool) -> bool:
-    return point_passes(run_engine_point(wall_mm), include_propagation)
+    """Acceptance on unrounded utilisations; cache rounding is display only."""
+    return point_passes(run_engine_point(wall_mm, digits=None), include_propagation)
 
 
 def find_nonstandard_minimum(include_propagation: bool) -> float:
-    """Bisection on the live engine over the requested 10-35 mm sweep range."""
+    """Bisection on the live engine over the requested 10-35 mm sweep range.
+
+    The passing bracket end is rounded up to 0.001 mm, and the published
+    value itself is rechecked, so the reported minimum passes when used.
+    """
     low, high = 10.0, 35.0
     if engine_wall_passes(low, include_propagation):
         return low
@@ -227,7 +235,10 @@ def find_nonstandard_minimum(include_propagation: bool) -> float:
             high = mid
         else:
             low = mid
-    return round(high, 3)
+    published = math.ceil(round(high * 1000.0, 6)) / 1000.0
+    while not engine_wall_passes(published, include_propagation):
+        published = round(published + 0.001, 3)
+    return published
 
 
 def select_standard_wall(

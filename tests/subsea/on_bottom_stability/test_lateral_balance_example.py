@@ -77,6 +77,29 @@ def test_zero_load_limit(assess, inputs):
     assert result["is_stable"] is True
 
 
+def test_displayed_sides_reproduce_utilization_with_lift(assess):
+    """#4277 item 49: W=100, H=32, L=20 N/m, mu=0.5, gamma=1.25.
+
+    Hand calculation of the checked lateral ratio:
+    demand 1.25 * (32 + 0.5 * 20) = 52.5 N/m; capacity 0.5 * 100 = 50 N/m;
+    U = 52.5 / 50 = 1.05. The old display gave 40 and 40 with U = 1.05.
+    """
+    result = assess(
+        submerged_weight_n_per_m=100.0,
+        horizontal_force_n_per_m=32.0,
+        lift_force_n_per_m=20.0,
+        friction_coefficient=0.5,
+        safety_factor=1.25,
+    )
+    assert result["demand_n_per_m"] == pytest.approx(52.5)
+    assert result["resistance_n_per_m"] == pytest.approx(50.0)
+    assert result["utilization"] == pytest.approx(1.05)
+    assert result["demand_n_per_m"] / result["resistance_n_per_m"] == (
+        pytest.approx(result["utilization"])
+    )
+    assert result["is_stable"] is False
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
