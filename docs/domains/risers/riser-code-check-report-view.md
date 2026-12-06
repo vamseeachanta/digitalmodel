@@ -32,5 +32,3 @@ API RP 2SK mooring results and any other code raise. Every defect raises before 
 `results_csv` stays complete in the digest-bound result; the page shows only its final path component, and the file is never opened.
 
 Limits: the view is table only. The utilisation-versus-arc-length plot, sensitivities, revision history, router opt-in and riser stack-up shapes remain outstanding under #814. Engineering adequacy is not established by rendering.
-
-Generated with Claude Code
