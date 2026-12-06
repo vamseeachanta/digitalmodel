@@ -493,9 +493,10 @@ class SaveData():
         writer.save()
 
     def DataFrameArray_To_xlsx_openpyxl(self, dfArray, data):
-        import pandas as pd
+        from digitalmodel.infrastructure.utils.excel_utilities import open_xlsx_writer
+
         print("Opening new workbook")
-        with pd.ExcelWriter(data['FileName'], engine='openpyxl') as writer:
+        with open_xlsx_writer(data['FileName']) as writer:
             for dfIndex in range(0, len(dfArray)):
                 dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
                 """

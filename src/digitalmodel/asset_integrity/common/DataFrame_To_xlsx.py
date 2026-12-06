@@ -4,6 +4,8 @@ import pandas as pd
 from openpyxl import load_workbook
 from openpyxl.styles.borders import BORDER_THIN, Border, Side
 
+from digitalmodel.infrastructure.utils.excel_utilities import open_xlsx_writer
+
 """
 https://xlsxwriter.readthedocs.io/working_with_pandas.html
 """
@@ -59,7 +61,7 @@ def DataFrameArray_To_xlsx_openpyxl(dfArray, data):
     #     writer.wb = wb
     # except:
     print("Opening new workbook")
-    with pd.ExcelWriter(data['FileName'], engine = 'openpyxl') as writer:
+    with open_xlsx_writer(data['FileName']) as writer:
         for dfIndex in range(0, len(dfArray)):
             dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
             # property cell.border should be used instead of cell.style.border
