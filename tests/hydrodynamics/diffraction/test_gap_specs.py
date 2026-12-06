@@ -13,6 +13,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
@@ -100,3 +101,11 @@ def test_tandem_registry_row_is_ready_offline_preparation():
     assert row.template == "examples/workflows/orcawave-tandem/spec.yml"
     assert row.readiness == "ready"
     assert "dry_run" in row.notes
+    assert "no native solve qualified" in row.notes
+
+
+def test_tandem_emitted_bodies_keep_names_and_positions(tmp_path):
+    """Plan step 4: the generated model carries both bodies at their positions."""
+    emitted = yaml.safe_load(_convert_offline(TANDEM_SPEC, tmp_path))
+    bodies = {body["BodyName"]: body["BodyMeshPosition"] for body in emitted["Bodies"]}
+    assert bodies == {"UnitBoxLead": [0.0, 0.0, 0.0], "UnitBoxTrail": [3.0, 0.0, 0.0]}

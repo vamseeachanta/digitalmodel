@@ -27,5 +27,3 @@ OrcaWave licence is used and no native solve is launched.
   results from this spec are not qualified.
 - `readiness: ready` in the use-case registry means the spec prepares offline.
   It does not mean a native solve has been run or checked.
-
-Generated with Claude Code
