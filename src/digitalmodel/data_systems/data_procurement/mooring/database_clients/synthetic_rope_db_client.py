@@ -197,7 +197,9 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         # Effective modulus (nonlinear, load-dependent)
         # Simplified: calculate at 50% MBL
         elongation_50 = props['elongation_50'] / 100  # Convert to fraction
-        effective_modulus_50 = (0.5 * mbl * 1000) / (elongation_50 * 1)  # kN (simplified)
+        # Secant EA = T / strain at T = 0.5*MBL; MBL in kN gives EA in kN.
+        # Conversion to N happens once, at the OrcaFlex export.
+        effective_modulus_50 = (0.5 * mbl) / elongation_50  # kN
 
         # Axial stiffness EA at 50% MBL (kN)
         # This is approximate; real stiffness is highly nonlinear
@@ -429,6 +431,10 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
         """
         import yaml
 
+        mbl_kn = rope['minimum_breaking_load']
+        if not np.isfinite(mbl_kn) or mbl_kn <= 0:
+            raise ValueError("Minimum breaking load must be finite and positive")
+
         if name is None:
             name = f"SyntheticRope_{rope['fiber_type'].capitalize()}_{rope['diameter']}mm"
 
@@ -444,7 +450,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             'EI': 0.0,  # Synthetic rope has no bending stiffness
             'GJ': 0.0,
 
-            'Minimum breaking load': rope['minimum_breaking_load'] * 1000,
+            'Minimum breaking load': mbl_kn * 1000,
 
             'Fiber type': rope['fiber_type'],
             'Standards': ', '.join(rope['standards']),
@@ -456,7 +462,7 @@ class SyntheticRopeDatabaseClient(BaseAPIClient):
             stiffness = self.calculate_nonlinear_stiffness(rope)
 
             orcaflex_line['NonlinearStiffness'] = {
-                'Tension': stiffness['tension_kn'].tolist(),
+                'Tension': (stiffness['tension_kn'] * 1000).tolist(),  # N
                 'Extension': stiffness['extension_percent'].tolist()
             }
 

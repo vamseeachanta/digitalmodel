@@ -110,6 +110,8 @@ class FPSOMooringWorkflow:
 
     def _output(self, loads, summary: dict, results: list) -> dict:
         return _json_safe({
+            "analysis_type": "prescribed_offset",
+            "environmental_residual_kN": loads.total_force,
             "environmental_loads": asdict(loads),
             "summary": summary,
             "line_results": [asdict(result) for result in results],
