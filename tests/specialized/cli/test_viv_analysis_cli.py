@@ -98,37 +98,20 @@ class TestNaturalFreqCommand:
         assert 'less than the radius' in result.output
         assert not output_file.exists()
 
-    @patch('digitalmodel.subsea.viv_analysis.cli.FrequencyCalculator')
-    @patch('digitalmodel.subsea.viv_analysis.cli.get_material')
-    def test_natural_freq_multiple_modes(self, mock_get_material, mock_calculator, cli_runner):
-        """Test natural frequency with custom number of modes"""
-        mock_material = MagicMock()
-        mock_get_material.return_value = mock_material
-
-        mock_calc_instance = MagicMock()
-        mock_calculator.return_value = mock_calc_instance
-
-        # 10 modes
-        mock_results = []
-        for i in range(1, 11):
-            mock_result = MagicMock()
-            mock_result.mode_number = i
-            mock_result.frequency = 0.12 * i
-            mock_result.period = 1.0 / (0.12 * i)
-            mock_results.append(mock_result)
-
-        mock_calc_instance.calculate_multiple_modes.return_value = mock_results
-
+    def test_natural_freq_rejects_unsupported_mode_count(self, cli_runner, tmp_path):
+        output_file = tmp_path / 'frequencies.json'
         result = cli_runner.invoke(cli, [
             'natural-freq',
             '--length', '60.0',
             '--diameter', '0.6',
             '--thickness', '0.025',
-            '--n-modes', '10'
+            '--n-modes', '10',
+            '--output', str(output_file),
         ])
 
-        assert_cli_success(result)
-        assert 'Mode 10:' in result.output
+        assert_cli_failure(result, expected_exit_code=1)
+        assert 'Mode number must be between 1 and 6' in result.output
+        assert not output_file.exists()
 
     @patch('digitalmodel.subsea.viv_analysis.cli.FrequencyCalculator')
     @patch('digitalmodel.subsea.viv_analysis.cli.get_material')
