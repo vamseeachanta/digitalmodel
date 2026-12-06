@@ -11,10 +11,15 @@ tension T = T_eff + P_i*D_i0 - P_o*D_o fixed at the nominal bore D_i0:
   radial  -(P_o*D_o + P_i*D_i)/(D_o + D_i)
   hoop    (P_i - P_o)*D_o/(2t) - P_i
   axial   T/A, A = pi/4*(D_o^2 - D_i^2), D_i = D_o - 2t
-The exact root of sigma_vm(t) = 41,600 psi is 0.2108 in, below the old floor of
-0.2344 in. The search reports the grid-interpolated value, which is checked here
+The exact root of sigma_vm(t) = 41,600 psi is 0.211 in, below the old floor of
+0.234 in. The search reports the grid-interpolated value, which is checked here
 against the same interpolation over the extended trial walls, and against the
-exact root within the grid's interpolation error.
+exact root within the grid's interpolation error. The governing independent hand
+check is the 3 % band against the scalar bisection root, rather than the grid
+comparator (which checks compatibility only). For these assumed case inputs,
+the chord between 0.156 and 0.234 in gives a wall 2.9 % above the scalar root;
+the 3 % band rounds that case-specific chord error upward. It is not a bound
+for other load cases.
 """
 
 import importlib
@@ -80,17 +85,17 @@ def legacy_chain(monkeypatch):
                         "PipeSizing", _ExactSection)
 
 
-def _pipe(module_name, p_i):
+def _pipe(module_name, p_i, *, p_o=0.0, axial_force=None, ratio=RATIO):
     cfg = _Cfg({
         "Outer_Pipe": {"Geometry": {"Nominal_OD": D_O, "Nominal_ID": D_O - 2 * T0,
                                     "Design_WT": T0}},
         "Design": [{
             "InternalPressure": {"Outer_Pipe": p_i},
-            "ExternalPressure": {"Outer_Pipe": 0.0},
+            "ExternalPressure": {"Outer_Pipe": p_o},
             "BendingMoment": 0,
-            "EffectiveTension": 0.0,
-            "AxialForce": None,
-            "allowable_stress_to_yield_ratio": RATIO,
+            "EffectiveTension": 0.0 if axial_force is None else None,
+            "AxialForce": axial_force,
+            "allowable_stress_to_yield_ratio": ratio,
         }],
     })
     cls = importlib.import_module(module_name).VonMises_Pipe
@@ -151,7 +156,7 @@ def test_in_grid_result_is_unchanged(legacy_chain, module_name):
 @pytest.mark.parametrize("module_name", MODULES)
 def test_required_wall_below_the_new_floor_returns_the_floor_with_a_warning(
         legacy_chain, module_name, caplog):
-    # Desk ruling on #4622: below the floor the search returns the floor as a
+    # Below the floor the search returns the floor as a
     # conservative upper bound and logs a warning; it does not raise, so a nearly
     # unloaded case cannot abort evaluate_load_conditions.
     vm = _pipe(module_name, 100.0)
@@ -160,7 +165,7 @@ def test_required_wall_below_the_new_floor_returns_the_floor_with_a_warning(
     floor = T0 / 16
     assert result == pytest.approx(floor, rel=1e-12)
     assert result >= _hand_root(100.0)  # thicker than required: conservative
-    assert "below the search floor of 0.0781 in" in caplog.text
+    assert "below the search floor of 0.078 in" in caplog.text
     assert vm.t == T0  # the wall is restored
 
 
@@ -174,3 +179,75 @@ def test_internal_pressure_argument_is_restored(legacy_chain, module_name, p_arg
     assert vm.P_i == 2500.0
     assert vm.get_burst_minimum_thickness() == pytest.approx(
         _grid_value(2500.0, k_min=1), rel=1e-12)
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+def test_nonmonotone_stress_uses_first_crossing(legacy_chain, module_name):
+    vm = _pipe(module_name, 5000.0, p_o=5000.0, axial_force=-110.0, ratio=0.08)
+    floor, next_wall = T0 / 16, T0 / 8
+    # Equal pressures and zero bending reduce the equations to abs(P + T/A).
+    # The force conversion is independently expressed in N per lbf.
+    tension = -110000.0 / 4.4482216152605
+
+    def hand_stress(wall):
+        area = math.pi * wall * (D_O - wall)
+        return abs(5000.0 + tension / area)
+
+    first_stress, next_stress = hand_stress(floor), hand_stress(next_wall)
+    limit = 0.08 * SMYS
+    assert first_stress > limit > next_stress
+    assert hand_stress(next_wall) < hand_stress(2 * T0 - T0 / 16)
+    expected = floor + (next_wall - floor) * (first_stress - limit) / (
+        first_stress - next_stress)
+    result = vm.get_burst_minimum_thickness()
+    assert floor < result < next_wall
+    assert result == pytest.approx(expected, rel=1e-12)
+    assert hand_stress(result) <= limit
+    vm.t = result
+    assert vm.get_stress() <= limit
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+@pytest.mark.parametrize("ratio", [0.8, 0.08], ids=["41600-psi", "4160-psi"])
+def test_floor_warning_uses_floor_stress_for_nonmonotone_curve(
+        legacy_chain, module_name, ratio, caplog):
+    vm = _pipe(module_name, 5000.0, p_o=5000.0, ratio=ratio)
+    floor = T0 / 16
+    floor_stress = abs(5000.0 - 12500.0 / (math.pi * floor * (D_O - floor)))
+    with caplog.at_level(logging.WARNING):
+        result = vm.get_burst_minimum_thickness()
+    assert result == pytest.approx(floor, rel=1e-12)
+    assert f"stress at the floor is {floor_stress:.0f} psi" in caplog.text
+    assert f"limit of {ratio * SMYS:.0f} psi" in caplog.text
+    assert vm.t == T0
+    assert vm.P_i == vm.P_o == 5000.0
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+def test_floor_at_limit_returns_floor_with_warning(legacy_chain, module_name, caplog):
+    vm = _pipe(module_name, 2200.0)
+    vm.t = T0 / 16
+    floor_stress = vm.get_stress()
+    vm.t = T0
+    vm.section_properties = {"SMYS": floor_stress}
+    vm.loads["allowable_stress_to_yield_ratio"] = 1.0
+    with caplog.at_level(logging.WARNING):
+        result = vm.get_burst_minimum_thickness()
+    assert result == pytest.approx(T0 / 16, rel=1e-12)
+    assert "stress at the floor is" in caplog.text
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+def test_interpolated_wall_is_checked_against_limit(legacy_chain, module_name, monkeypatch):
+    vm = _pipe(module_name, 2200.0)
+    floor, next_wall = T0 / 16, T0 / 8
+
+    def concave_stress():
+        fraction = (vm.t - floor) / (next_wall - floor)
+        return LIMIT * (2 - min(fraction, 1.0) ** 2 * 2)
+
+    monkeypatch.setattr(vm, "get_stress", concave_stress)
+    result = vm.get_burst_minimum_thickness()
+    vm.t = result
+    assert floor < result <= next_wall
+    assert vm.get_stress() <= LIMIT
