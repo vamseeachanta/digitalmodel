@@ -302,8 +302,11 @@ class DNVOSF101Pipe(RigidPipe):
         self.collapse(thickness, pipeFabricationMethod)
 
         if pipeCondition == "Cold":
+            # DNV-OS-F101 (Oct 2013) eq. 5.4 with no temperature de-rating:
+            # fy = SMYS x alpha_U (Table 5-4, materialStrengthFactors).
             yieldStrength = (
                 self.Parameters.materialProperties.specifiedMinimumYieldStrength
+                * self.Parameters.materialStrengthFactors.Normally
             )
         else:
             yieldStrength = self.minimumYieldStrength
@@ -512,33 +515,27 @@ class DNVOSF101Pipe(RigidPipe):
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")
 
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
-        esd1 = (
-            self.Parameters.load.values["strain"]["functional"]
-            * self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["strain"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["strain"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["strain"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
-        esd2 = (
-            self.Parameters.load.values["strain"]["functional"]
-            / self.Parameters.loadEffectFactors.values[limitState]["functional"]
-            * gammac
-            + self.Parameters.load.values["strain"]["environmental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["environmental"]
-            + self.Parameters.load.values["strain"]["interference"]
-            * self.Parameters.loadEffectFactors.values[limitState]["interference"]
-            * gammac
-            + self.Parameters.load.values["strain"]["accidental"]
-            * self.Parameters.loadEffectFactors.values[limitState]["accidental"]
-            * gammac
-        )
-        esd = max(esd1, esd2)
+        strain = self.Parameters.load.values["strain"]
+        # DNV-OS-F101 (Oct 2013) Table 4-4: ULS combination b ("ULS_Local")
+        # shall always be checked, so it is checked with combination a ("ULS").
+        # A favourable functional load takes gamma_F = 1/1.1 (footnote 1).
+        limitStates = ["ULS", "ULS_Local"] if limitState == "ULS" else [limitState]
+        designStrains = []
+        for state in limitStates:
+            factorSet = self.Parameters.loadEffectFactors.values[state]
+            favourable = (
+                1 / 1.1
+                if state in ("ULS", "ULS_Local")
+                else 1 / factorSet["functional"]
+            )
+            for functionalFactor in (factorSet["functional"], favourable):
+                designStrains.append(
+                    strain["functional"] * functionalFactor * gammac
+                    + strain["environmental"] * factorSet["environmental"]
+                    + strain["interference"] * factorSet["interference"] * gammac
+                    + strain["accidental"] * factorSet["accidental"] * gammac
+                )
+        esd = max(designStrains)
 
         pInternal = self.Parameters.loadPressure.internal
         pExternal = self.Parameters.loadPressure.external
