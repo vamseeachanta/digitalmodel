@@ -78,7 +78,7 @@
       "source_sibling": "generic",
       "source_project": null,
       "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-      "module_sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f",
+      "module_sha256": "903fd707589f46298f17d09796c291c5bd83d1121190f39542275a019a92c648",
       "checks": {
         "burst": {
           "section": "5.3.2 (burst)",
