@@ -57,7 +57,8 @@ def _levels(char, od, wt, minimum, fca, rsfa, rt_min):
         char, nominal_od_in=od, nominal_wt_in=wt, t_min_in=minimum, rsf_a=rsfa, fca_in=fca)
     if l2["verdict"] == "NOT_EVALUATED":
         return l1, {"rsf": None, "verdict": "not evaluated",
-                    "assessment_basis": l2["assessment_basis"]}
+                    "assessment_basis": l2["assessment_basis"],
+                    "applicability": l2["applicability"]}
     l2["assessment_basis"] = (
         "Uniform synthetic pit field represented by an equivalent local thin area "
         "using mean net pit wall and axial extent, evaluated with the existing "

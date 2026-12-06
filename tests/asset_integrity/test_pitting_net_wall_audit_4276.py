@@ -83,7 +83,7 @@ def test_ligament_just_above_zero_retains_strength_estimate(route):
     assert 0 < l2["rsf"] < 0.9
 
 
-@pytest.mark.parametrize("fca", [-0.020, math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("fca", [-0.020, math.nan, math.inf, -math.inf, False, True])
 def test_invalid_fca_rejected(route, fca):
     with pytest.raises(ValueError, match="fca_in"):
         _assess(route, fca)
