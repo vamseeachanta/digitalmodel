@@ -6,6 +6,7 @@ import pytest
 
 from digitalmodel.cathodic_protection.anode_sizing import AnodeSizingInput, design_cp_system
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+from digitalmodel.cathodic_protection.report_verification import aggregate_table, published_status
 
 
 def sizing(kind, edition="2021", **dimensions):
@@ -18,8 +19,8 @@ def sizing(kind, edition="2021", **dimensions):
     return design_cp_system(params, edition=edition)
 
 
-def flat(kind, edition="2021", **dimensions):
-    cfg = {"inputs": {
+def flat_config(kind, edition="2021", **dimensions):
+    return {"inputs": {
         "calculation_type": "DNV_RP_B401_offshore",
         "design_data": {"edition": edition, "design_life": 1},
         "structure": {"zones": [{"zone": "submerged", "area_m2": 10,
@@ -27,6 +28,10 @@ def flat(kind, edition="2021", **dimensions):
         "anode": {"type": kind, "length_m": 0.30, "radius_m": 0.10,
                   "individual_anode_mass_kg": 5, **dimensions},
     }}
+
+
+def flat(kind, edition="2021", **dimensions):
+    cfg = flat_config(kind, edition, **dimensions)
     result = run_cathodic_protection(cfg)["results"]
     assert result["current_demand_A"]["total_mean_A"] == pytest.approx(1)
     return result
@@ -112,3 +117,28 @@ def test_invalid_override_cannot_fall_back_to_table(bad):
     for route in (sizing, flat):
         with pytest.raises(ValueError, match="utilization_factor"):
             route("bracelet", utilization_factor=bad)
+
+
+@pytest.mark.parametrize(("count", "unit_mass", "verdict", "margin"), [
+    (1, 5.153, "PASS", "less than 0.1%"),
+    (1, 8760 / (2000 * 0.85), "PASS", "+0.0%"),
+    (2, 2.57646, "FAIL", "less than 0.1%"),
+    (1, 5.15552, "PASS", "+0.1%"),
+])
+def test_published_aggregate_compares_unrounded_masses(count, unit_mass, verdict, margin):
+    cfg = flat_config("stand_off", count=count, individual_anode_mass_kg=unit_mass,
+                      utilization_factor=0.85)
+    inputs = cfg["inputs"]
+    inputs["environment"] = {"seawater_resistivity_ohm_m": 0.10}
+    inputs["structure"]["verification_evidence"] = {"targets": [
+        {"quantity": quantity, "printed": 3.0, "locator": "synthetic test case"}
+        for quantity in ("initial_output", "final_output", "initial_demand", "final_demand")
+    ]}
+    results = run_cathodic_protection(cfg)["results"]
+    verification = results["current_output_verification"]
+    assert verification["initial_meets_demand"] and verification["final_meets_demand"]
+    assert results["status"]["result"] == verdict
+    assert published_status(inputs, results).status == verdict
+    mass = next(row for row in aggregate_table(inputs, results).rows if row[0] == "Mass")
+    assert mass[4] == mass[7] == margin
+    assert mass[5] == mass[9] == verdict
