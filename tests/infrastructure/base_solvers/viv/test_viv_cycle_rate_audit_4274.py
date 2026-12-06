@@ -56,18 +56,66 @@ def test_one_hz_response_on_quarter_hz_structure(run):
     "", response_table("0"), response_table("-1"), response_table("nan"),
     response_table("inf"), response_table("broken"), response_table(units="rad/s"),
     response_table(modes=()), response_table(modes=(3, 4)), response_table(row_mode=3),
-    response_table().rstrip() + "\n4 0.5 0.2 0.25\n",
-    response_table().rstrip() + "\n3 1 0.2 0.25 9\n",
 ], ids=[
     "fundamental-only", "zero", "negative", "nan", "infinite", "malformed",
     "wrong-units", "no-mode-with-stress", "multimode-truncated", "wrong-mode",
-    "duplicate-mode-row", "five-column-row",
 ])
 def test_unqualified_response_stops_histogram(run, table):
     analysis, report = run
     report.write_text("5. Fundamental natural frequency is 0.25(Hz)\n" + table)
 
     with pytest.raises(ValueError, match=r"frequency.*run\.out"):
+        analysis.get_viv_histograms()
+
+
+@pytest.mark.parametrize(("first", "second", "separator"), [
+    ("1", "0.25", "\n"),
+    ("1", "0.25", "\n\n"),
+    ("0.25", "1", "\n\n"),
+], ids=["adjacent", "blank-higher-first", "blank-lower-first"])
+def test_duplicate_response_rows_stop_histogram(run, first, second, separator):
+    analysis, report = run
+    report.write_text(
+        response_table(first).rstrip() + separator + f"4 0.5 0.2 {second}\n"
+        "\n14.3 The Overall Maximum RMS displacement\n"
+    )
+
+    with pytest.raises(
+        ValueError, match=r"run\.out: expected one upcrossing row for responding mode 4, found 2"
+    ):
+        analysis.get_viv_histograms()
+
+
+@pytest.mark.parametrize("separator", ["\n", "\n\n"], ids=["adjacent", "after-blank"])
+def test_malformed_response_row_stops_histogram(run, separator):
+    analysis, report = run
+    report.write_text(response_table().rstrip() + separator + "3 1 0.2 0.25 9")
+
+    with pytest.raises(
+        ValueError, match=r"run\.out: malformed upcrossing frequency row: '3 1 0\.2 0\.25 9'"
+    ):
+        analysis.get_viv_histograms()
+
+
+def test_only_matching_row_in_response_section_counts(run):
+    analysis, report = run
+    report.write_text(
+        response_table(row_mode=3)
+        + "4 1.0 0.2 0.25\n\n14.3 The Overall Maximum RMS displacement\n"
+        "4 0.5 0.2 1\n"
+    )
+
+    analysis.get_viv_histograms()
+
+    counts = analysis.viv_histogram_df_array[0][analysis.histogram_labels[0]]
+    assert counts.sum() / 2 == 7_889_400
+
+
+def test_malformed_mode_cannot_end_response_section(run):
+    analysis, report = run
+    report.write_text(response_table() + "14.3 nan 0.2 1\n4 0.5 0.2 0.25\n")
+
+    with pytest.raises(ValueError, match=r"run\.out: .*'14\.3'"):
         analysis.get_viv_histograms()
 
 
@@ -124,13 +172,16 @@ def test_zero_stress_needs_no_response_rate(run, table):
     assert half_cycles.tolist() == [0, 0, 0]
 
 
-@pytest.mark.parametrize("direct", [False, True], ids=["public-histogram", "binning"])
-def test_empty_plot_is_missing_data(run, direct):
+@pytest.mark.parametrize(("direct", "stack_length"), [
+    (False, 1), (False, 0), (True, 1),
+], ids=["public-histogram", "zero-length-component", "binning"])
+def test_empty_plot_is_missing_data(run, direct, stack_length):
     analysis, report = run
     plot = report.with_suffix(".plt")
     plot.write_bytes(b"")
     assert not report.exists()
     analysis.read_shear7_viv_plt_files()
+    analysis.riser_stack_up_properties.loc[0, "stack_length"] = stack_length
 
     with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
         if direct:

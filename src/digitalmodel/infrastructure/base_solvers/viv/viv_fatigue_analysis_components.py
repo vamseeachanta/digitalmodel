@@ -583,6 +583,7 @@ class VIVFatigueAnalysisComponents:
         save_data.DataFrameArray_To_xlsx_openpyxl(self.viv_histogram_df_array, cfg_temp)
 
     def get_yearly_histogram_object_from_viv_run(self, file_index):
+        self._histogram_profile(file_index)
         self.shear7_bins = list(
             range(
                 self.cfg["histogram"]["shear7"]["range"][0],
@@ -640,17 +641,20 @@ class VIVFatigueAnalysisComponents:
 
         return histogram_file
 
+    def _histogram_profile(self, file_index):
+        profile = self.viv_plt_df_array[file_index]
+        if profile.empty:
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
+        return profile
+
     def get_histogram_object_at_shear7_x_by_L_from_viv_run(
         self, file_index, shear7_x_by_L
     ):
-        x = shear7_x_by_L
-        if self.viv_plt_df_array[file_index].empty:
-            source = self.cfg["Shear7_sets"][file_index]["io"]
-            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
-
-        xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
-        fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
-        rms_stress = np.interp(x, xp, fp) / 1000
+        profile = self._histogram_profile(file_index)
+        xp = profile["x/L"].tolist()
+        fp = profile["RMS Stress"].tolist()
+        rms_stress = np.interp(shear7_x_by_L, xp, fp) / 1000
         # A sinusoidal period supplies two rainflow half cycles at the peak-to-peak range.
         stress_range = 2 * np.sqrt(2) * rms_stress
         edges = [*self.shear7_bins, self.cfg["histogram"]["shear7"]["range"][1]]
@@ -670,7 +674,7 @@ class VIVFatigueAnalysisComponents:
         try:
             with open(io) as report:
                 lines = [" ".join(line.lower().split()) for line in report]
-            lines.append("")  # A table can end at EOF or at a blank line.
+            lines.append("")  # Allow EOF after the listed mode.
             cutoff = "the number of modes above cutoff is:"
             counts = [line for line in lines if line.startswith(cutoff)]
             if counts != [cutoff + " 1"]:
@@ -703,9 +707,14 @@ class VIVFatigueAnalysisComponents:
             i = lines.index(header)
             if not re.fullmatch("-+", lines[i + 1]):
                 raise ValueError("expected an upcrossing frequency table rule")
-            rows = lines[i + 2:lines.index("", i + 2)]
             matches = []
-            for row in rows:
+            for row in lines[i + 2:]:
+                if not row:
+                    continue
+                # Match the next heading in the v4.3e layout. A number alone
+                # can also occur in a malformed table row.
+                if re.match(r"14\.3 the overall maximum rms displacement\b", row):
+                    break
                 fields = row.split()
                 if len(fields) != 4:
                     raise ValueError(f"malformed upcrossing frequency row: {row!r}")
