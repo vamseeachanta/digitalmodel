@@ -90,10 +90,10 @@ usecases:
     solver: orcawave
     basename: diffraction
     operation: run_orcawave
-    template: null
+    template: examples/workflows/orcawave-tandem/spec.yml
     analysis: [diffraction, multibody]
-    readiness: planned
-    notes: Tandem / side-by-side; schema supports, no example (#942).
+    readiness: ready
+    notes: Tandem two unit boxes along x; offline preparation via SpecConverter with dry_run, no native solve qualified (#942).
   - id: orcawave-floatover-multibody
     domain: hydrodynamics/diffraction
     solver: orcawave

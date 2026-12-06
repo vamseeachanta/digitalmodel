@@ -1,0 +1,17 @@
+# Dispatchable tandem multibody OrcaWave workflow (issue #942).
+# `python -m digitalmodel <this file>` converts spec.yml to an OrcaWave model.
+# dry_run keeps it runnable on a license-free host (offline convert only);
+# a native solve needs a licensed host and is not qualified by this example.
+basename: diffraction
+
+diffraction:
+  operation: run_orcawave
+  spec: spec.yml
+  output_directory: out
+  dry_run: true
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true

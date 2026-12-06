@@ -357,6 +357,7 @@ _OFFSET_SPEC_PATHS = [
     "examples/workflows/orcawave-field-points/spec.yml",
     "examples/workflows/orcawave-mean-drift/spec.yml",
     "examples/workflows/orcawave-control-surface/spec.yml",
+    "examples/workflows/orcawave-tandem/spec.yml",
 ]
 
 

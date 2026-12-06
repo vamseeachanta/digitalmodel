@@ -14,13 +14,16 @@ from pathlib import Path
 
 import pytest
 
+from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.spec_converter import SpecConverter
+from digitalmodel.usecase_registry import load_usecases
 
 EXAMPLES_DIR = Path(__file__).parents[3] / "examples" / "workflows"
 
 MEAN_DRIFT_SPEC = EXAMPLES_DIR / "orcawave-mean-drift" / "spec.yml"
 FIELD_POINTS_SPEC = EXAMPLES_DIR / "orcawave-field-points" / "spec.yml"
 CONTROL_SURFACE_SPEC = EXAMPLES_DIR / "orcawave-control-surface" / "spec.yml"
+TANDEM_SPEC = EXAMPLES_DIR / "orcawave-tandem" / "spec.yml"
 
 ALL_SPECS = [MEAN_DRIFT_SPEC, FIELD_POINTS_SPEC, CONTROL_SURFACE_SPEC]
 
@@ -64,3 +67,36 @@ def test_control_surface_spec_emits_control_surface_mesh(tmp_path):
     # control-surface mesh by basename.
     assert "BodyAddInteriorSurfacePanels: No" in text
     assert "BodyControlSurfaceMeshFileName: control_surface.gdf" in text
+
+
+def test_tandem_spec_has_two_independent_bodies_along_x():
+    """Tandem preparation (#942): two named bodies, separated along x only."""
+    assert TANDEM_SPEC.is_file(), f"missing example spec: {TANDEM_SPEC}"
+    bodies = DiffractionSpec.from_yaml(TANDEM_SPEC).get_bodies()
+    assert len(bodies) == 2
+    names = [body.vessel.name for body in bodies]
+    assert len(set(names)) == 2
+    lead, trail = (body.position for body in bodies)
+    assert lead[0] != trail[0] and lead[1:] == trail[1:]
+    assert abs(lead[0] - trail[0]) > 1.0  # unit boxes do not overlap
+    assert all(body.connection_parent is None for body in bodies)
+    assert all(body.vessel.geometry.symmetry == "none" for body in bodies)
+
+
+def test_tandem_spec_converts_offline_with_both_bodies(tmp_path):
+    text = _convert_offline(TANDEM_SPEC, tmp_path)
+    for body in DiffractionSpec.from_yaml(TANDEM_SPEC).get_bodies():
+        assert body.vessel.name in text
+    assert text.count("BodyMeshFileName: unit_box.gdf") == 2
+
+
+def test_tandem_mesh_is_a_byte_copy_of_the_unit_box():
+    source = EXAMPLES_DIR.parents[0] / "hydrodynamics" / "diffraction" / "unit_box_rao" / "unit_box.gdf"
+    assert (TANDEM_SPEC.parent / "unit_box.gdf").read_bytes() == source.read_bytes()
+
+
+def test_tandem_registry_row_is_ready_offline_preparation():
+    row = {case.id: case for case in load_usecases()}["orcawave-tandem-multibody"]
+    assert row.template == "examples/workflows/orcawave-tandem/spec.yml"
+    assert row.readiness == "ready"
+    assert "dry_run" in row.notes
