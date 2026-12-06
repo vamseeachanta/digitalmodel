@@ -83,7 +83,8 @@ class ScreeningCriteria(BaseModel):
         "semis/spars target periods above it, TLPs below it",
     )
     mooring_stiffness_kN_per_m: float | None = Field(
-        None, description="Horizontal mooring stiffness for the offset proxy (kN/m)"
+        None, gt=0.0, allow_inf_nan=False,
+        description="Horizontal mooring stiffness for the offset proxy (kN/m)",
     )
     max_offset_m: float | None = Field(
         None, description="Allowable steady horizontal offset (m)"
@@ -180,9 +181,12 @@ def _modal_check(p: FloaterProperties, c: ScreeningCriteria) -> CheckResult:
 def _mooring_check(
     lc: LoadCase, c: ScreeningCriteria
 ) -> CheckResult | None:
-    if c.mooring_stiffness_kN_per_m is None or c.max_offset_m is None:
+    stiffness = c.mooring_stiffness_kN_per_m
+    if stiffness is None or c.max_offset_m is None:
         return None
-    offset = lc.steady_load_kN / c.mooring_stiffness_kN_per_m
+    if not math.isfinite(stiffness) or stiffness <= 0:
+        raise ValueError("Mooring stiffness must be finite and positive")
+    offset = abs(lc.steady_load_kN) / stiffness
     margin = c.max_offset_m - offset
     return CheckResult(
         name="mooring",
@@ -190,7 +194,7 @@ def _mooring_check(
         limit=c.max_offset_m,
         passed=margin >= 0.0,
         margin=margin,
-        basis="steady offset = load / mooring stiffness vs allowable",
+        basis="steady offset magnitude = |load| / mooring stiffness vs allowable",
     )
 
 

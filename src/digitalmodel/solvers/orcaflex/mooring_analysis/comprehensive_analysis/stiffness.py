@@ -92,41 +92,34 @@ class StiffnessAnalyzer:
             raise DataParsingError(str(file), str(e))
     
     def compute_stiffness_matrix(self, data: StiffnessData) -> np.ndarray:
-        """Compute 6-DOF stiffness matrix.
-        
-        Args:
-            data: Stiffness data
-            
-        Returns:
-            6x6 stiffness matrix
+        """Sum per-line symmetric stiffness matrices about a common reference.
+
+        Six-DOF assembly requires all upper-triangle entries, including
+        explicit zeros. Translation, translation-rotation and rotation blocks
+        use kN/m, kN/rad and kN m/rad, respectively. With rotations disabled,
+        return the 3x3 translation block using the existing CSV convention.
         """
         df = data.raw_dataframe
-        
-        # Initialize 6-DOF matrix
-        k_matrix = np.zeros((6, 6))
-        
-        # Sum translational stiffnesses
-        k_matrix[0, 0] = df['k_x'].sum() if 'k_x' in df else 0
-        k_matrix[1, 1] = df['k_y'].sum() if 'k_y' in df else 0
-        k_matrix[2, 2] = df['k_z'].sum() if 'k_z' in df else 0
-        
-        # Add cross-coupling terms if available
-        if 'k_xy' in df:
-            k_matrix[0, 1] = k_matrix[1, 0] = df['k_xy'].sum()
-        if 'k_xz' in df:
-            k_matrix[0, 2] = k_matrix[2, 0] = df['k_xz'].sum()
-        if 'k_yz' in df:
-            k_matrix[1, 2] = k_matrix[2, 1] = df['k_yz'].sum()
-        
-        # Add rotational stiffnesses if available and requested
-        if self.include_rotational:
-            if 'k_rx' in df:
-                k_matrix[3, 3] = df['k_rx'].sum()
-            if 'k_ry' in df:
-                k_matrix[4, 4] = df['k_ry'].sum()
-            if 'k_rz' in df:
-                k_matrix[5, 5] = df['k_rz'].sum()
-        
+        columns = (
+            ('k_x', 'k_xy', 'k_xz', 'k_x_rx', 'k_x_ry', 'k_x_rz'),
+            ('k_y', 'k_yz', 'k_y_rx', 'k_y_ry', 'k_y_rz'),
+            ('k_z', 'k_z_rx', 'k_z_ry', 'k_z_rz'),
+            ('k_rx', 'k_rx_ry', 'k_rx_rz'),
+            ('k_ry', 'k_ry_rz'),
+            ('k_rz',),
+        )
+        size = 6 if self.include_rotational else 3
+        k_matrix = np.zeros((size, size))
+        for i, row in enumerate(columns[:size]):
+            for j, name in enumerate(row[:size - i], start=i):
+                if name not in df:
+                    if self.include_rotational:
+                        raise StiffnessCalculationError(f"Six-DOF stiffness requires {name} for every line")
+                    continue
+                values = df[name].to_numpy(dtype=float)
+                if self.include_rotational and (not values.size or not np.isfinite(values).all()):
+                    raise StiffnessCalculationError(f"Six-DOF stiffness requires finite {name} for every line")
+                k_matrix[i, j] = k_matrix[j, i] = values.sum()
         return k_matrix
     
     def analyze_characteristics(self, matrix: np.ndarray) -> StiffnessMetrics:
@@ -142,7 +135,8 @@ class StiffnessAnalyzer:
         stiffness_matrix = StiffnessMatrix(
             matrix=matrix,
             translational=matrix[:3, :3],
-            rotational=matrix[3:, 3:] if matrix.shape[0] > 3 else None
+            rotational=matrix[3:, 3:] if matrix.shape[0] > 3 else None,
+            coupling=matrix[:3, 3:] if matrix.shape[0] > 3 else None,
         )
         
         # Compute eigenvalues and eigenvectors
