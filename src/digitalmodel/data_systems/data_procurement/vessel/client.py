@@ -382,25 +382,26 @@ class VesselClient:
         periods = self.calculate_natural_periods(vessel, hydrostatics)
 
         # Build OrcaFlex vessel definition
+        length = float(vessel['length'])
         orcaflex_vessel = {
             'Vessel': {
                 'Name': vessel.get('name', 'Vessel'),
                 'Type': 'Vessel',
-                'Length': vessel['length'],
-                'Breadth': vessel['beam'],
-                'Draft': draft,
-                'Displacement': hydrostatics['displacement'],
+                'Length': length,
+                'Breadth': float(vessel['beam']),
+                'Draft': float(draft),
+                'Displacement': float(hydrostatics['displacement']),
                 'DistributedMass': 'Auto',
-                'Xcg': vessel['length'] / 2,  # Midship
+                'Xcg': length / 2,  # Midship
                 'Ycg': 0.0,
-                'Zcg': hydrostatics['kg_center_gravity'],
-                'RadiusOfGyrationAboutX': hydrostatics['radii_of_gyration']['roll'],
-                'RadiusOfGyrationAboutY': hydrostatics['radii_of_gyration']['pitch'],
-                'RadiusOfGyrationAboutZ': hydrostatics['radii_of_gyration']['yaw'],
-                'GM': hydrostatics['gm_metacentric_height'],
-                'NaturalRollPeriod': periods['roll'],
-                'NaturalPitchPeriod': periods['pitch'],
-                'NaturalHeavePeriod': periods['heave'],
+                'Zcg': float(hydrostatics['kg_center_gravity']),
+                'RadiusOfGyrationAboutX': float(hydrostatics['radii_of_gyration']['roll']),
+                'RadiusOfGyrationAboutY': float(hydrostatics['radii_of_gyration']['pitch']),
+                'RadiusOfGyrationAboutZ': float(hydrostatics['radii_of_gyration']['yaw']),
+                'GM': float(hydrostatics['gm_metacentric_height']),
+                'NaturalRollPeriod': float(periods['roll']),
+                'NaturalPitchPeriod': float(periods['pitch']),
+                'NaturalHeavePeriod': float(periods['heave']),
             }
         }
 
@@ -416,14 +417,14 @@ class VesselClient:
             for record in self.clients['GenericRAO'].stream_raos_orcaflex(raos):
                 orcaflex_vessel['VesselRAOs']['RAOData'].append({
                     'Motion': record['motion'].capitalize(),
-                    'WaveDirection': record['wave_direction'],
-                    'Frequency': record['frequency'],
+                    'WaveDirection': float(record['wave_direction']),
+                    'Frequency': float(record['frequency']),
                     'Amplitude': float(record['amplitude']),
                     'Phase': float(record['phase'])
                 })
 
         # Convert to YAML
-        return yaml.dump(orcaflex_vessel, default_flow_style=False, sort_keys=False)
+        return yaml.safe_dump(orcaflex_vessel, default_flow_style=False, sort_keys=False)
 
     def _detect_identifier_type(self, identifier: str) -> str:
         """
