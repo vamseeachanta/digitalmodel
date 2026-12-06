@@ -11,6 +11,9 @@ def test_data_compiles_and_preserves_sample_paths():
     source = path.read_bytes()
     with warnings.catch_warnings():
         warnings.simplefilter("error", SyntaxWarning)
+        warnings.filterwarnings(
+            "error", message="invalid escape sequence", category=DeprecationWarning
+        )
         compile(source, str(path), "exec")
 
     sample_paths = [
