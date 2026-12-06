@@ -121,7 +121,8 @@ def router(cfg: dict) -> dict:
     anchors = [(sol.anchor_x_ft, sol.anchor_y_ft) for sol in solutions]
 
     table_rows = []
-    for type_no, (lt, table) in enumerate(zip(line_types, tables), start=1):
+    for type_no, table in enumerate(tables, start=1):
+        vertical = table.vertical_anchor_pull_lb
         for row in range(len(table.h)):
             table_rows.append(
                 {
@@ -132,7 +133,7 @@ def router(cfg: dict) -> dict:
                     "horizontal_tension_kips": table.h[row] / 1000.0,
                     "total_tension_kips": table.t[row] / 1000.0,
                     "suspended_length_ft": table.total_length_ft - table.z[row],
-                    "vertical_anchor_pull_kips": table.p[row] / 1000.0,
+                    "vertical_anchor_pull_kips": vertical[row] / 1000.0,
                 }
             )
 
