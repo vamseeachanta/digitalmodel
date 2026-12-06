@@ -11,7 +11,7 @@ module does NOT depend on any solver or licence: the histogram is supplied as
 input (real or synthetic).  The OrcaFlex stress-extraction front-end is a
 deferred follow-on (see issue #810 acceptance criteria).
 
-Method (per DNV-RP-C203, 2021):
+Method (S-N values from the DNV-RP-C203 October 2011 tables):
   1. Apply a Stress Concentration Factor (SCF) to each nominal stress range.
   2. Apply the thickness correction  S_corr = S * (t/t_ref)^k  (welded joints).
   3. Read allowable cycles N_i from the selected bilinear S-N curve.
@@ -102,7 +102,7 @@ class TouchdownFatigueInput:
         Reference thickness for the thickness correction (default 25 mm).
     thickness_exponent : float, optional
         Thickness exponent k. ``None`` (default) takes k for ``sn_class`` from
-        DNV-RP-C203 (2011) Tables 2-1 to 2-3 via
+        DNV-RP-C203 (October 2011) Tables 2-1 to 2-3 via
         :mod:`digitalmodel.fatigue.c203_sn_tables` (#2165); an explicit value
         overrides it only with ``thickness_exponent_basis`` and without
         reducing the selected class penalty. ``sn_basis`` records detail and
@@ -163,7 +163,7 @@ class TouchdownFatigueResult:
     allowable_damage: float = 0.0        # 1 / DFF
     usage_factor: float = 0.0            # design_life_damage / allowable_damage
     pass_fail: str = "FAIL"
-    standard: str = "DNV-RP-C203 (2021) + DNV-OS-F201 (DFF)"
+    standard: str = "DNV-RP-C203 (October 2011 tables) + DNV-OS-F201 (DFF)"
     sn_class: str = ""
     environment: str = ""
     thickness_exponent: float = 0.0  # k applied (class default or override)
