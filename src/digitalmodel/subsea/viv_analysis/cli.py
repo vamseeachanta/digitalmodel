@@ -6,6 +6,7 @@ calculation, vortex shedding analysis, and VIV susceptibility screening.
 
 import click
 import json
+import math
 import sys
 
 from . import (
@@ -128,7 +129,9 @@ def screening_cmd(length, diameter, thickness, current, material, boundary, outp
             'reduced_velocity': round(float(result.reduced_velocity), 2),
             'is_susceptible': bool(result.is_susceptible),
             'lock_in_status': str(result.lock_in_status),
-            'safety_factor': round(float(result.safety_factor), 2),
+            'safety_factor': (
+                None if math.isinf(result.safety_factor) else round(float(result.safety_factor), 2)
+            ),
             'recommendation': str(result.recommendation)
         }
 
