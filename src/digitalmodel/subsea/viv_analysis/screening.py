@@ -27,6 +27,8 @@ from .validation import (
 
 logger = logging.getLogger(__name__)
 
+_CROSS_FLOW_VR_MIN, _CROSS_FLOW_VR_MAX = LOCK_IN_RANGES["cross_flow"]
+
 
 def _profile_pieces(profile: CurrentProfile, length: float) -> list:
     """Split a current profile over depths [0, length] into monotone pieces.
@@ -40,11 +42,17 @@ def _profile_pieces(profile: CurrentProfile, length: float) -> list:
     submerged speed tends to 0 for a positive exponent), so the surface point
     and the submerged range are separate pieces and are never bridged.
     """
+    def speed_at(depth: float) -> float:
+        speed = float(profile.velocity_at_depth(depth))
+        require_nonnegative("Current velocity", speed)
+        return speed
+
+    require_nonnegative("Surface velocity", profile.surface_velocity)
     if profile.profile_type == CurrentProfileType.POWER_LAW:
         v_s, n = profile.surface_velocity, profile.power_exponent
         z_ref = max(profile.reference_depth, 1.0)
         pieces = [(0.0, 0.0, v_s, v_s, None)]
-        v_end = float(profile.velocity_at_depth(length))
+        v_end = speed_at(length)
         if n == 0 or v_s == 0:
             pieces.append((0.0, length, v_end, v_end, None))
         else:
@@ -56,13 +64,17 @@ def _profile_pieces(profile: CurrentProfile, length: float) -> list:
         return pieces
 
     knots = []
-    if profile.profile_type == CurrentProfileType.CUSTOM and profile.depths:
-        knots = sorted(d for d in profile.depths if 0.0 < d < length)
+    if profile.profile_type == CurrentProfileType.CUSTOM:
+        if profile.velocities is not None:
+            for speed in profile.velocities:
+                require_nonnegative("Current velocity", speed)
+        if profile.depths is not None:
+            knots = sorted(d for d in profile.depths if 0.0 < d < length)
     zs = [0.0, *knots, length]
     pieces = []
     for z0, z1 in zip(zs[:-1], zs[1:]):
-        v0 = float(profile.velocity_at_depth(z0))
-        v1 = float(profile.velocity_at_depth(z1))
+        v0 = speed_at(z0)
+        v1 = speed_at(z1)
         if v0 == v1:
             pieces.append((z0, z1, v0, v1, None))
         else:
@@ -148,16 +160,16 @@ class VIVScreening:
     def check_lock_in(
         self,
         reduced_velocity: float,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CROSS_FLOW_VR_MIN,
+        vr_max: float = _CROSS_FLOW_VR_MAX
     ) -> Tuple[bool, float, str]:
         """
         Check if reduced velocity is in lock-in range.
 
         Args:
             reduced_velocity: Reduced velocity V_r
-            vr_min: Minimum lock-in reduced velocity (default 4.0)
-            vr_max: Maximum lock-in reduced velocity (default 8.0)
+            vr_min: Lower reduced-velocity bound (empirical cross-flow default)
+            vr_max: Upper reduced-velocity bound (empirical cross-flow default)
 
         Returns:
             Tuple of (is_lock_in, margin, status)
@@ -198,8 +210,8 @@ class VIVScreening:
     def calculate_safety_factor(
         self,
         reduced_velocity: float,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CROSS_FLOW_VR_MIN,
+        vr_max: float = _CROSS_FLOW_VR_MAX
     ) -> float:
         """
         Calculate safety factor against VIV lock-in.
@@ -235,8 +247,8 @@ class VIVScreening:
         current_velocity: float,
         mode: int = 1,
         strouhal_number: float = 0.2,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CROSS_FLOW_VR_MIN,
+        vr_max: float = _CROSS_FLOW_VR_MAX
     ) -> VIVScreeningResult:
         """
         Screen tubular member for VIV susceptibility.
@@ -353,19 +365,17 @@ class VIVScreening:
         current_profile: CurrentProfile,
         mode: int = 1,
         use_max_current: bool = True,
-        vr_min: float = 4.0,
-        vr_max: float = 8.0
+        vr_min: float = _CROSS_FLOW_VR_MIN,
+        vr_max: float = _CROSS_FLOW_VR_MAX
     ) -> VIVScreeningResult:
         """
         Screen member with current profile.
 
-        The lock-in band is finite, so the maximum current does not
-        necessarily govern. The profile is split into monotone pieces (ends
-        and in-span custom knots; a power law's surface point apart from its
-        submerged range), each attaining every speed between its ends. With
-        ``use_max_current`` (default), the screened speed is the attainable
-        speed whose reduced velocity is closest to the band centre: inside
-        the band when any piece intersects it, otherwise the nearest end.
+        With ``use_max_current=True``, the speed at the lock-in band midpoint
+        is clipped to each monotone piece. The candidate closest to the
+        midpoint governs. Custom knots split the interpolated profile, and
+        a power law's surface point is screened separately from its submerged
+        portion. The default band uses the empirical cross-flow range.
 
         Args:
             member: Tubular member
@@ -377,10 +387,11 @@ class VIVScreening:
             vr_max: Maximum lock-in reduced velocity
 
         Returns:
-            VIVScreeningResult at the screened speed; ``details`` carries
-            the attainable ``profile_velocity_range`` (m/s) and the
-            ``lock_in_depth_intervals`` (m) where the reduced velocity is
-            inside [vr_min, vr_max]
+            VIVScreeningResult at the screened speed. In ``details``,
+            ``profile_velocity_range`` gives the outer speed bounds (m/s).
+            They can include an unattained limit and enclose gaps at a
+            discontinuity. ``lock_in_depth_intervals`` gives the depth
+            intervals (m) where reduced velocity lies in [vr_min, vr_max].
         """
         pieces = _profile_pieces(current_profile, member.length)
         v_lo = float(min(min(p[2], p[3]) for p in pieces))
