@@ -87,14 +87,16 @@ from digitalmodel.cathodic_protection._edition import (
 from digitalmodel.cathodic_protection.abs_ships import design_abs_ships
 from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeType,
+    AnodeUtilization,
+    _long_flush,
     calculate_anode_resistance,
-    depleted_equivalent_radius,
     governing_case,
+    remaining_alloy_fraction,
+    resolve_anode_utilization,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AnodeEnvironment,
     AnodeMaterial,
-    AnodeShape,
     DesignPhase,
     PaintCategory,
     anode_capacity,
@@ -104,7 +106,6 @@ from digitalmodel.cathodic_protection.b401_tables import (
     depth_band,
     design_driving_voltage,
     edition_provenance,
-    utilisation_factor,
 )
 from digitalmodel.cathodic_protection.dnv_rp_f103 import (
     DEFAULT_METALLIC_VOLTAGE_DROP_V,
@@ -216,12 +217,11 @@ _MATERIAL_BY_NAME: Final[dict[str, AnodeMaterial]] = {
     "zn-based": AnodeMaterial.ZINC,
 }
 
-# YAML anode types -> (anode_sizing type, Table 10-8 shape for utilisation).
-_ANODE_TYPE_BY_NAME: Final[dict[str, tuple[AnodeType, AnodeShape]]] = {
-    "stand_off": (AnodeType.STAND_OFF, AnodeShape.LONG_SLENDER_STANDOFF),
-    "flush_mounted": (AnodeType.FLUSH_MOUNT, AnodeShape.LONG_FLUSH),
-    "flush_mount": (AnodeType.FLUSH_MOUNT, AnodeShape.LONG_FLUSH),
-    "bracelet": (AnodeType.BRACELET, AnodeShape.SHORT_FLUSH_BRACELET),
+_ANODE_TYPE_BY_NAME: Final[dict[str, AnodeType]] = {
+    "stand_off": AnodeType.STAND_OFF,
+    "flush_mounted": AnodeType.FLUSH_MOUNT,
+    "flush_mount": AnodeType.FLUSH_MOUNT,
+    "bracelet": AnodeType.BRACELET,
 }
 
 # Legacy F103 YAML coating names -> Table A.1 rows.
@@ -508,30 +508,126 @@ def _connected_allowances(structure: Mapping[str, Any]) -> tuple[float, list[dic
     return total, sources
 
 
-class _AnodeGeometry(NamedTuple):
-    """Fresh and depleted anode geometry for the Sec. 7.8 checks."""
-
+class _ResistanceGeometry(NamedTuple):
     length_m: float
-    net_mass_kg: float
-    radius_initial_m: float
-    radius_final_m: float
-    radius_source: str
+    radius_m: float
     width_m: float | None
     thickness_m: float | None
     exposed_area_m2: float | None
 
+    def resistance(self, kind: AnodeType, rho: float) -> float:
+        return calculate_anode_resistance(
+            kind, self.length_m, self.radius_m, rho,
+            self.width_m, self.thickness_m, self.exposed_area_m2,
+        )
+
+
+class _AnodeGeometry(NamedTuple):
+    initial: _ResistanceGeometry
+    final: _ResistanceGeometry
+    net_mass_kg: float
+    radius_source: str
+    kind: AnodeType
+    utilization: AnodeUtilization
+    stand_off_factor: float | None
+
+    def resistances(self, rho: float) -> tuple[float, float]:
+        factor = self.stand_off_factor or 1.0
+        initial = self.initial.resistance(self.kind, rho) * factor
+        final = self.final.resistance(self.kind, rho) * factor
+        return initial, final
+
+
+def _optional_anode_number(anode: Mapping[str, Any], key: str) -> float | None:
+    value = anode.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError(f"inputs.anode.{key} must be a positive finite number")
+    try:
+        return _positive(value, f"inputs.anode.{key}")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"inputs.anode.{key} must be a positive finite number, got {value!r}") from exc
+
+
+def _b401_stand_off_factor(anode: Mapping[str, Any], kind: AnodeType, edition: Edition) -> float | None:
+    factor = _optional_anode_number(anode, "stand_off_resistance_factor")
+    clearance = _optional_anode_number(anode, "stand_off_clearance_m")
+    if factor is None and clearance is None:
+        return None
+    if kind is not AnodeType.STAND_OFF or edition != "2005":
+        raise ValueError("stand-off proximity correction requires a 2005 edition stand-off anode")
+    if clearance is not None:
+        expected = kernel.resistance_proximity_factor(clearance)
+        if factor is not None and factor != expected:
+            raise ValueError("stand_off_resistance_factor conflicts with stand_off_clearance_m")
+        return expected
+    if factor not in (1.0, kernel.PROXIMITY_FACTOR_CLOSE):
+        raise ValueError("stand_off_resistance_factor is outside Table 10-7 note 1")
+    return factor
+
+
+def _b401_final_geometry(
+    anode: Mapping[str, Any], kind: AnodeType, initial: _ResistanceGeometry, utilization: float,
+) -> _ResistanceGeometry:
+    """Resolve only dimensions the final resistance formula can consume."""
+    remaining = remaining_alloy_fraction(utilization)
+    fields = {"final_length_m", "length_final", "final_radius_m", "final_width_m",
+              "final_thickness_m", "final_exposed_area_m2"}
+    for key in anode:
+        if isinstance(key, str) and "final" in key.split("_") and key not in fields:
+            raise ValueError(f"unsupported final anode geometry: inputs.anode.{key}")
+
+    length = _optional_anode_number(anode, "final_length_m")
+    worked_length = _optional_anode_number(anode, "length_final")
+    if length is not None and worked_length is not None and length != worked_length:
+        raise ValueError("inputs.anode.length_final conflicts with final_length_m")
+    given_length = length or worked_length
+    length = given_length or initial.length_m
+    radius = _optional_anode_number(anode, "final_radius_m")
+    width = _optional_anode_number(anode, "final_width_m")
+    thickness = _optional_anode_number(anode, "final_thickness_m")
+    area = _optional_anode_number(anode, "final_exposed_area_m2")
+
+    if kind is not AnodeType.FLUSH_MOUNT and (width is not None or thickness is not None):
+        raise ValueError("final_width_m and final_thickness_m require a flush-mounted anode")
+    if kind is AnodeType.STAND_OFF and area is not None:
+        raise ValueError("final_exposed_area_m2 is unused for a stand-off anode")
+    if kind is AnodeType.BRACELET and area is not None and (given_length or radius):
+        raise ValueError(
+            "final_exposed_area_m2 supersedes final_length_m/length_final and final_radius_m "
+            "for a bracelet"
+        )
+    if width is not None and radius is not None:
+        raise ValueError("final_width_m supersedes final_radius_m for a flush-mounted anode")
+
+    # Compare like-for-like declared dimensions; an equivalent-cylinder estimate
+    # is not a measured fresh dimension. Bracelet areas share the same area basis.
+    for key, final_value, fresh_value in (
+        ("final_length_m/length_final", given_length, initial.length_m),
+        ("final_radius_m", radius, initial.radius_m if anode.get("radius_m") is not None else None),
+        ("final_width_m", width, initial.width_m),
+        ("final_thickness_m", thickness, initial.thickness_m),
+        ("final_exposed_area_m2", area, initial.exposed_area_m2 if kind is AnodeType.BRACELET else None),
+    ):
+        if final_value is not None and fresh_value is not None and final_value > fresh_value:
+            raise ValueError(f"{key} exceeds the declared fresh anode geometry")
+
+    # With no declared final radius, conserve (1-u) of the initial cylindrical volume.
+    if radius is None:
+        radius = initial.radius_m * math.sqrt(remaining * (initial.length_m / length))
+    if kind is AnodeType.FLUSH_MOUNT and area is not None:
+        final_width = width or 2 * radius
+        if _long_flush(length, final_width, thickness or final_width):
+            raise ValueError("final_exposed_area_m2 is unused for a long flush-mounted anode")
+    return _ResistanceGeometry(length, radius, width, thickness, area)
+
 
 def _b401_anode_geometry(
-    anode: Mapping[str, Any], utilization: float
+    anode: Mapping[str, Any], utilization: float | None, edition: Edition = DEFAULT_EDITION
 ) -> _AnodeGeometry:
-    """Anode geometry from ``inputs.anode``.
-
-    ``length_m`` is required. With ``radius_m`` given, it is the fresh
-    equivalent radius and the depleted radius scales as ``r sqrt(1 - u)``
-    (remaining cross-section at the same length). Without it both radii are
-    mass based (``_kernels.equivalent_radius_from_mass`` and
-    ``anode_sizing.depleted_equivalent_radius``).
-    """
+    """Resolve the fresh utilisation row and the geometry for each output check."""
+    kind = _lookup(_ANODE_TYPE_BY_NAME, anode.get("type", "stand_off"), "anode type")
     L = _positive(_require(anode, "length_m", "anode"), "inputs.anode.length_m")
     m_a = _positive(
         _require(anode, "individual_anode_mass_kg", "anode"),
@@ -540,30 +636,28 @@ def _b401_anode_geometry(
     density = _positive(
         anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI), "density"
     )
-    radius_in = anode.get("radius_m")
-    if radius_in is not None:
-        r_initial = _positive(radius_in, "inputs.anode.radius_m")
-        remaining = 1.0 - utilization
-        r_final = r_initial * math.sqrt(remaining) if remaining > 0.0 else r_initial
-        radius_source = "input"
-    else:
-        r_initial = kernel.equivalent_radius_from_mass(m_a, L, density)
-        r_final = depleted_equivalent_radius(m_a, L, utilization, density)
-        radius_source = "mass"
-
-    def _optional(key: str) -> float | None:
-        value = anode.get(key)
-        return None if value is None else _positive(value, f"inputs.anode.{key}")
-
+    radius_in = _optional_anode_number(anode, "radius_m")
+    r_initial = (
+        radius_in if radius_in is not None
+        else kernel.equivalent_radius_from_mass(m_a, L, density)
+    )
+    initial = _ResistanceGeometry(
+        L, r_initial,
+        _optional_anode_number(anode, "width_m"),
+        _optional_anode_number(anode, "thickness_m"),
+        _optional_anode_number(anode, "exposed_area_m2"),
+    )
+    resolved = resolve_anode_utilization(
+        utilization, edition, kind, L, r_initial, initial.width_m, initial.thickness_m
+    )
     return _AnodeGeometry(
-        length_m=L,
+        initial=initial,
+        final=_b401_final_geometry(anode, kind, initial, resolved.factor),
         net_mass_kg=m_a,
-        radius_initial_m=r_initial,
-        radius_final_m=r_final,
-        radius_source=radius_source,
-        width_m=_optional("width_m"),
-        thickness_m=_optional("thickness_m"),
-        exposed_area_m2=_optional("exposed_area_m2"),
+        radius_source="mass" if radius_in is None else "input",
+        kind=kind,
+        utilization=resolved,
+        stand_off_factor=_b401_stand_off_factor(anode, kind, edition),
     )
 
 
@@ -628,7 +722,6 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     material_name = str(anode.get("material", "aluminium"))
     material = _lookup(_MATERIAL_BY_NAME, material_name, "anode material")
     type_name = str(anode.get("type", "stand_off"))
-    anode_type, shape = _lookup(_ANODE_TYPE_BY_NAME, type_name, "anode type")
 
     citations: list[str] = []
 
@@ -694,20 +787,11 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     capacity = anode_capacity(material, AnodeEnvironment.SEAWATER, edition)
     req_cited: list[CitedValue] = [capacity]
     u_in = anode.get("utilization_factor")
-    if u_in is None:
-        u_cv = utilisation_factor(shape, edition)
-        u = u_cv.value
-        u_source = f"{u_cv.citation.section} ({shape.value})"
+    geometry = _b401_anode_geometry(anode, None if u_in is None else float(u_in), edition)
+    u, u_source, u_cv = geometry.utilization
+    if u_cv is not None:
         req_cited.append(u_cv)
-    else:
-        u = float(u_in)
-        if not 0.0 < u <= 1.0:
-            raise ValueError(
-                f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
-            )
-        u_source = "input"
     _cite(citations, *req_cited)
-    geometry = _b401_anode_geometry(anode, u)
     m_a = geometry.net_mass_kg
     total_mass = kernel.anode_mass(total_mean, design_life, capacity.value, u)
     n_mass = kernel.anode_count(total_mass, m_a)
@@ -715,19 +799,9 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     # Sec. 7.8 current-output checks: fresh anode -> N_initial, depleted -> N_final
     delta_E = design_driving_voltage(material, edition)
     _cite(citations, delta_E)
-    L = geometry.length_m
-    R_initial = calculate_anode_resistance(
-        anode_type,
-        L,
-        geometry.radius_initial_m,
-        rho,
-        width_m=geometry.width_m,
-        thickness_m=geometry.thickness_m,
-        exposed_area_m2=geometry.exposed_area_m2,
-    )
+    R_initial, R_final = geometry.resistances(rho)
     I_a_initial = kernel.anode_current_output(delta_E.value, R_initial)
     n_initial = kernel.anodes_for_current(total_initial, I_a_initial)
-    R_final = calculate_anode_resistance(anode_type, L, geometry.radius_final_m, rho)
     I_a_final = kernel.anode_current_output(delta_E.value, R_final)
     n_final = kernel.anodes_for_current(total_final, I_a_final)
     recommended = max(1, n_mass, n_initial, n_final)
@@ -749,7 +823,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     adequate = initial_ok and final_ok and mass_ok
 
     anode_req = {
-        "total_mass_kg": round(total_mass, 2),
+        "total_mass_kg": round(total_mass, 3),
         "anode_count": n_mass,
         "individual_mass_kg": round(m_a, 2),
         "anode_material": material_name,
@@ -779,14 +853,22 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         "anode_resistance_final_ohm": round(R_final, 6),
         "anode_current_output_final_A": round(I_a_final, 4),
         "total_anode_current_output_final_A": round(n_verified * I_a_final, 3),
-        "equivalent_radius_initial_m": round(geometry.radius_initial_m, 6),
-        "equivalent_radius_final_m": round(geometry.radius_final_m, 6),
-        "radius_source": geometry.radius_source,
+        "equivalent_radius_initial_m": round(geometry.initial.radius_m, 6),
+        "equivalent_radius_final_m": round(geometry.final.radius_m, 6),
+        "radius_source": geometry.radius_source,  # Source of the fresh radius.
         "initial_current_demand_A": round(total_initial, 3),
         "mean_current_demand_A": round(total_mean, 3),
         "final_current_demand_A": round(total_final, 3),
         "citations": [citation_label(delta_E.citation)],
     }
+
+    if geometry.stand_off_factor is not None:
+        verification["stand_off_resistance_factor"] = geometry.stand_off_factor
+        if anode.get("stand_off_clearance_m") is not None:
+            verification["stand_off_clearance_m"] = float(anode["stand_off_clearance_m"])
+        note = f"{standard_for_edition(edition)}, Table 10-7 note 1"
+        verification["citations"].append(note)
+        citations.append(note)
 
     results: dict[str, Any] = {
         "standard": standard_for_edition(edition),
