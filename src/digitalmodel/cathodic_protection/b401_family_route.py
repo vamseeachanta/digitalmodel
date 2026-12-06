@@ -215,12 +215,17 @@ def _result_payload(
     }
 
 
-def _record_status(
-    cfg: dict[str, Any], results: dict[str, Any], status: dict[str, Any]
-) -> None:
+def finish_b401_assessment(
+    cfg: dict[str, Any], results: dict[str, Any]
+) -> dict[str, Any]:
+    """Record the governing family or phase verdict through the engine."""
     from digitalmodel.cathodic_protection.engine_adapter import _set_status
 
-    governing = f"{status['governing_family']}:{status['governing_case']}"
+    status = results["status"]
+    governing = status["governing_case"]
+    family = status["governing_family"]
+    if governing in status["checks"].get(family, {}):
+        governing = f"{family}:{governing}"
     _set_status(
         cfg,
         results,
@@ -236,11 +241,12 @@ def _record_status(
         governing_case=status["governing_case"],
         governing_ratio=status["governing_ratio"],
     )
+    cfg["results"] = results
+    return cfg
 
 
-def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Run the B401 route with independently sized named anode families."""
-    inputs = cfg["inputs"]
+def b401_family_results(inputs: Mapping[str, Any]) -> dict[str, Any]:
+    """Calculate the family assessment for a standalone or phased design."""
     design_data = inputs.get("design_data", {})
     environment = inputs.get("environment", {})
     edition = normalize_edition(str(design_data.get("edition", DEFAULT_EDITION)))
@@ -268,7 +274,7 @@ def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
             float(row[f"I_{case}_A"]) for row in zone_demand_rows
         )
     areas["total_m2"] = sum(areas.values())
-    results = _result_payload(
+    return _result_payload(
         edition,
         design_life,
         areas,
@@ -279,9 +285,11 @@ def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
         citations,
         status,
     )
-    _record_status(cfg, results, status)
-    cfg["results"] = results
-    return cfg
+
+
+def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Run the B401 route with independently sized named anode families."""
+    return finish_b401_assessment(cfg, b401_family_results(cfg["inputs"]))
 
 
 __all__ = ["run_b401_families"]

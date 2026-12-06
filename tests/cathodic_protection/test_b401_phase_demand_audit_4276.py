@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from loguru import logger
 
 from digitalmodel.cathodic_protection.b401_structures_phases import _output_checks
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
@@ -86,14 +87,30 @@ def test_missing_peak_in_route_and_report(family_passes):
     complete_status = run_cathodic_protection(cfg)["results"]["status"]
     assert complete_status["result"] == ("PASS" if family_passes else "FAIL")
     del phase_family["final_current_A"]
-    routed = run_cathodic_protection(cfg)
+    messages = []
+    sink = logger.add(
+        messages.append, filter=lambda record: " status " in record["message"]
+    )
+    try:
+        routed = run_cathodic_protection(cfg)
+    finally:
+        logger.remove(sink)
     status = routed["results"]["status"]
     assert status["result"] == "FAIL"
     if family_passes:
+        assert status["governing_case"] == "phase_output:not_evaluated"
+        assert status["governing_family"] is None
         assert status["governing_ratio"] is None
-        assert "demand" in status["reason"]
+        assert "missing peak demand" in status["reason"]
     else:
+        # The hatch requires 20.6 kg against two installed 5 kg anodes.
+        assert status["governing_family"] == "hatch"
+        assert status["governing_case"] == "mass"
         assert status == complete_status
+    (message,) = messages
+    assert message.record["level"].name == "WARNING"
+    assert " status FAIL " in message.record["message"]
+    assert status["reason"] in message.record["message"]
     blocks = [
         block
         for section in anode_design_report(routed).sections

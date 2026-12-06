@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import copy
 import math
 from collections.abc import Mapping
 from typing import Any
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, normalize_edition
-from digitalmodel.cathodic_protection.b401_family_route import run_b401_families
+from digitalmodel.cathodic_protection.b401_family_route import (
+    b401_family_results,
+    finish_b401_assessment,
+)
 from digitalmodel.cathodic_protection.b401_structures_phases_retrofit import (
     retrofit_result,
 )
@@ -265,11 +267,7 @@ def run_b401_structures_phases(cfg: dict[str, Any]) -> dict[str, Any]:
     if inputs.get("structure") is not None:
         raise ValueError("riser_base_assessment cannot be combined with inputs.structure")
     flat_zones, summaries = flatten_components(assessment)
-    flat_cfg = copy.deepcopy(cfg)
-    flat_cfg["inputs"]["structure"] = {"zones": flat_zones}
-    flat_cfg["inputs"].pop("riser_base_assessment", None)
-    routed = run_b401_families(flat_cfg)
-    results = routed["results"]
+    results = b401_family_results({**inputs, "structure": {"zones": flat_zones}})
     edition = normalize_edition(
         str(inputs.get("design_data", {}).get("edition", DEFAULT_EDITION))
     )
@@ -294,8 +292,7 @@ def run_b401_structures_phases(cfg: dict[str, Any]) -> dict[str, Any]:
     }
     results["citations"] = sorted(set(results["citations"] + rule_citations(edition)))
     _set_assessment_status(results["status"], phases, retrofit)
-    cfg["results"] = results
-    return cfg
+    return finish_b401_assessment(cfg, results)
 
 
 __all__ = ["run_b401_structures_phases"]
