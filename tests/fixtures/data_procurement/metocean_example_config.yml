@@ -9,3 +9,5 @@ apis:
     enabled: true
   Open-Meteo:
     enabled: true
+  GEBCO:
+    enabled: true

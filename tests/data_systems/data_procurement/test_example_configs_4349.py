@@ -46,6 +46,7 @@ def test_metocean_example_config_constructs_without_network():
             "fallback": ["Open-Meteo"],
             "NOAA": {"enabled": True},
             "Open-Meteo": {"enabled": True},
+            "GEBCO": {"enabled": True},
         },
     }
     assert client.primary_provider == "NOAA"
