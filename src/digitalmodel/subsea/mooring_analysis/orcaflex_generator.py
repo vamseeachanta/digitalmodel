@@ -43,6 +43,8 @@ class OrcaFlexModelGenerator:
         Returns:
             Line type name string
         """
+        if not isfinite(seg.diameter) or seg.diameter <= 0:
+            raise ValueError("diameter must be finite and positive")
         return f"{seg.line_type.value}_{int(seg.diameter)}mm"
 
     def _unique_line_types(self) -> List[Dict]:
@@ -76,14 +78,20 @@ class OrcaFlexModelGenerator:
         Returns:
             Dictionary with OrcaFlex line type parameters
         """
-        if not isinstance(seg.diameter, Real) or not isfinite(seg.diameter):
-            raise ValueError("diameter must be finite")
+        for field in ("diameter", "weight_water", "ea", "mbl"):
+            value = getattr(seg, field)
+            # bool is a numbers.Real; it would serialize as a YAML boolean.
+            if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value):
+                raise ValueError(f"{field} must be a finite number")
+        for field in ("ea", "mbl"):
+            if getattr(seg, field) <= 0:
+                raise ValueError(f"{field} must be positive (kN)")
+        type_name = self._get_line_type_name(seg)
+
         od_m = seg.diameter / 1000.0  # mm to m
         nominal_od = round(od_m, 4)
         if nominal_od <= 0:
             raise ValueError("diameter must be positive at the exported precision")
-        if not isinstance(seg.weight_water, Real) or not isfinite(seg.weight_water):
-            raise ValueError("weight_water must be finite")
 
         # Mass per unit length in air (kg/m)
         # For chain: weight_water + displaced water weight
@@ -96,7 +104,8 @@ class OrcaFlexModelGenerator:
             rho_steel = 7850.0  # kg/m^3, chain steel
             rho_water = 1025.0  # kg/m^3, seawater (as in generate_environment_data)
             mass_air = seg.weight_water / (1.0 - rho_water / rho_steel)
-            if not isfinite(mass_air) or round(mass_air, 2) <= 0:
+            # Exported precision: te/m to six decimals (1 g/m).
+            if not isfinite(mass_air) or round(mass_air / 1000.0, 6) <= 0:
                 raise ValueError("weight_water must yield a finite, positive exported chain mass")
             # The displaced area equals the volume of steel per metre of chain.
             geometry = {
@@ -107,22 +116,29 @@ class OrcaFlexModelGenerator:
                 "StressOD": nominal_od,
             }
         else:
-            # For wire/polyester, weight_water accounts for buoyancy
-            displaced_mass = 1025 * pi * (od_m / 2)**2
+            # For wire/polyester, weight_water accounts for buoyancy. Displace
+            # with the exported OD so the exported OD and mass imply the input
+            # submerged mass (an unrounded OD could flip its sign).
+            displaced_mass = 1025 * pi * (nominal_od / 2)**2
             mass_air = seg.weight_water + displaced_mass
 
+        # Exported precision: te/m to six decimals (1 g/m), for every material.
+        if not isfinite(mass_air) or round(mass_air / 1000.0, 6) <= 0:
+            raise ValueError("dry mass per unit length must be finite and positive at the exported precision")
+
         return {
-            'Name': self._get_line_type_name(seg),
+            'Name': type_name,
             'Category': seg.line_type.value.capitalize(),
             **geometry,
-            'MassPerUnitLength': round(mass_air, 2),
-            'EA': round(seg.ea * 1000, 0),  # kN to N
+            # OrcaFlex SI units system is m, te, kN (see library_generator.py).
+            'MassPerUnitLength': round(mass_air / 1000.0, 6),  # kg/m to te/m
+            'EA': seg.ea,  # kN
             'EI': 0.0,  # Flexible line (no bending stiffness)
             'NormalDragCoefficient': seg.drag_coeff,
             'AxialDragCoefficient': 0.1,
             'NormalAddedMassCoefficient': 1.0,
             'AxialAddedMassCoefficient': 0.0,
-            'MBL': round(seg.mbl * 1000, 0),  # kN to N
+            'MBL': seg.mbl,  # kN
         }
 
     def generate_line_data(self, line: MooringLine) -> Dict:
@@ -194,7 +210,8 @@ class OrcaFlexModelGenerator:
         """
         return {
             'WaterDepth': round(self.system.water_depth, 2),
-            'WaterDensity': 1025.0,
+            'WaterDensity': 1.025,  # te/m^3 (OrcaFlex SI: m, te, kN)
+            'Density': 1.025,  # native OrcaFlex key for the same seawater density
             'KinematicViscosity': 1.19e-6,
             'SeabedModel': 'Flat',
             'SeabedOriginX': 0.0,
@@ -218,6 +235,7 @@ class OrcaFlexModelGenerator:
         lines = [self.generate_line_data(line) for line in self.system.lines]
 
         # Build complete model
+        environment = self.generate_environment_data()
         model = {
             'General': {
                 'UnitsSystem': 'SI',
@@ -227,7 +245,7 @@ class OrcaFlexModelGenerator:
                     {'Simulation': 3600.0}  # 1 hour simulation
                 ]
             },
-            'Environment': self.generate_environment_data(),
+            'Environment': environment,
             'Vessel': self.generate_vessel_data(),
             'LineTypes': line_types,
             'Lines': lines,
