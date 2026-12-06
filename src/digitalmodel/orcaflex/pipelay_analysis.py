@@ -158,11 +158,20 @@ class SLayConfig(BaseModel):
         D = self.pipe.outer_diameter
         E = self.pipe.youngs_modulus
 
+        if not w > 0:
+            # The sagbend model assumes a downward-loaded pipe with a horizontal
+            # touchdown; a buoyant or neutral pipe needs different boundary
+            # conditions, so the model does not apply.
+            raise ValueError(
+                "Sagbend model requires positive submerged weight; "
+                f"got {w:.3f} N/m (buoyant or neutral pipe is unsupported)"
+            )
+
         # Horizontal component of tension
         H = T * math.cos(theta)
 
         # Sagbend radius
-        R_sag = H / w if w > 0 else float("inf")
+        R_sag = H / w
 
         bending_strain = D / (2.0 * R_sag)
         bending_stress = E * bending_strain
@@ -183,7 +192,9 @@ class SLayConfig(BaseModel):
         to maintain sagbend stress below limit.
 
         Returns:
-            List of dicts with depth and corresponding departure angle.
+            List of dicts with depth and corresponding departure angle. When
+            the required horizontal tension ``w * R_min`` exceeds the lay
+            tension, ``feasible`` is False and ``departure_angle_deg`` is None.
         """
         depths = np.arange(50, min(self.water_depth * 1.5, 500) + 1, 25)
         table = []
@@ -196,17 +207,21 @@ class SLayConfig(BaseModel):
 
             # H_required = w * R_min
             H_req = w * R_min
-            if H_req > T:
-                angle_deg = 0.0  # insufficient tension
-            else:
+            # H = T*cos(theta) <= T, so no departure angle reaches R_min when
+            # the required horizontal tension exceeds the lay tension.
+            feasible = H_req <= T
+            if feasible:
                 cos_theta = H_req / T
                 cos_theta = min(1.0, max(-1.0, cos_theta))
-                angle_deg = math.degrees(math.acos(cos_theta))
+                angle_deg = round(math.degrees(math.acos(cos_theta)), 1)
+            else:
+                angle_deg = None
 
             table.append({
                 "water_depth_m": float(d),
-                "departure_angle_deg": round(angle_deg, 1),
+                "departure_angle_deg": angle_deg,
                 "min_sagbend_radius_m": round(R_min, 1),
+                "feasible": feasible,
             })
 
         return table
