@@ -100,9 +100,30 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             self.Parameters = Parameters
 
+        self._validate_pressure_units()
+
         self.thickness1 = {}
         self.thickness2 = {}
         self.thickness3 = {}
+
+    def _validate_pressure_units(self):
+        """Require all configured pressures in ksi, matching the resistances."""
+        units = self.Parameters.defaults.units
+        if isinstance(units, str):
+            units = ast.literal_eval(units)
+        _capacity_scale(units, "loadPressure", {"ksi": 1.0})
+
+    def _wall_ratio_for_applicability(self):
+        """Snap D/t to its boundaries within a relative tolerance of 1e-12.
+
+        Only applicability uses the snapped ratio; resistance calculations
+        retain the calculated ratio. This prevents floating-point roundoff
+        from changing whether a boundary is included or excluded.
+        """
+        for boundary in (15, 45):
+            if math.isclose(self.dOverTRatio, boundary, rel_tol=1e-12):
+                return boundary
+        return self.dOverTRatio
 
     # ACTION: Find reference for fabrication tolerance per DNV standards
     def updateThicknessFabricationTolerance(self, thicknessFabricationTolerance=None):
@@ -246,6 +267,7 @@ class DNVOSF101Pipe(RigidPipe):
     def pressureContainment(
         self, operatingCondition, safetyClass="high", limitState="ULS"
     ):
+        self._validate_pressure_units()
         if safetyClass not in ("low", "medium", "high"):
             raise ValueError(f"Unknown safety class {safetyClass!r}. Expected low, medium or high.")
 
@@ -353,6 +375,7 @@ class DNVOSF101Pipe(RigidPipe):
     def localBucklingUnderExternalPressure(
         self, thickness, pipeFabricationMethod, safetyClass="high", limitState="ULS"
     ):
+        self._validate_pressure_units()
         # Evalaute collapse pressure
         self.collapse(thickness, pipeFabricationMethod)
 
@@ -385,6 +408,7 @@ class DNVOSF101Pipe(RigidPipe):
         from _characteristicStrengths (temperature de-rated). The parameter
         is kept because existing callers pass it positionally.
         """
+        self._validate_pressure_units()
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
@@ -470,6 +494,7 @@ class DNVOSF101Pipe(RigidPipe):
         from _characteristicStrengths (temperature de-rated). The parameter
         is kept because existing callers pass it positionally.
         """
+        self._validate_pressure_units()
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
         # One strength basis for every path; see _characteristicStrengths.
@@ -489,7 +514,7 @@ class DNVOSF101Pipe(RigidPipe):
         self.plasticMomentCapacity = plasticMomentCapacity
 
         # Eq. 5.19 and 5.28 apply for 15 <= D/t2 <= 45 (Sec. 5 D605, D607).
-        if not 15 <= self.dOverTRatio <= 45:
+        if not 15 <= self._wall_ratio_for_applicability() <= 45:
             logging.critical(
                 "CAUTION: D/t ratio outside of code limits. Adjust plastic loads with FEA findings prior to use"
             )
@@ -561,7 +586,9 @@ class DNVOSF101Pipe(RigidPipe):
         interactionRatio = ratios[governing]
 
         worstAxialRatio = max(abs(Ssd) / plasticTensionCapacity for _, Ssd in combinations)
-        self.localBucklingCombinedLoadingLoadControlledCheckApplicable = worstAxialRatio < 0.4
+        self.localBucklingCombinedLoadingLoadControlledCheckApplicable = all(
+            abs(Ssd) < 0.4 * plasticTensionCapacity for _, Ssd in combinations
+        )
         if not self.localBucklingCombinedLoadingLoadControlledCheckApplicable:
             logging.critical(
                 "CAUTION: Tension loading ratio outside of code limits. Worst |Ssd|/Sp = %.6f (limit < 0.4)",
@@ -614,6 +641,7 @@ class DNVOSF101Pipe(RigidPipe):
         from _characteristicStrengths (temperature de-rated). The parameter
         is kept because existing callers pass it positionally.
         """
+        self._validate_pressure_units()
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
@@ -622,9 +650,9 @@ class DNVOSF101Pipe(RigidPipe):
         pInternal = self.Parameters.loadPressure.internal
         pExternal = self.Parameters.loadPressure.external
         if pInternal >= pExternal:
-            inRange = self.dOverTRatio <= 45
+            inRange = self._wall_ratio_for_applicability() <= 45
         else:
-            inRange = self.dOverTRatio < 45
+            inRange = self._wall_ratio_for_applicability() < 45
         self.localBucklingCombinedLoadingDisplacementControlledCheckApplicable = inRange
         if not inRange:
             logging.critical("CAUTION: D/t ratio outside of code limits. Refer to Code")

@@ -7,6 +7,7 @@ combination (item 22), the check's own pass flag and demand/resistance pair
 (item 57). Values come from the module's own ``DNV-OS-F101.ini``.
 """
 
+import ast
 import logging
 import math
 import shutil
@@ -72,7 +73,42 @@ def test_default_configuration_loads_from_any_working_directory():
     assert pipe.Parameters.other.safetyClass["high"] == pytest.approx(1.26)
 
 
+def test_default_pressure_unit_matches_resistances():
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    units = ast.literal_eval(pipe.Parameters.defaults.units)
+    assert units["loadPressure"] == "ksi"
+
+
+@pytest.mark.parametrize("as_string", [False, True])
+@pytest.mark.parametrize("unit", ["psi", "MPa", None])
+def test_constructor_rejects_unsupported_pressure_units(unit, as_string):
+    parameters = rp.DNVOSF101Pipe(OD, WALL).Parameters
+    units = ast.literal_eval(parameters.defaults.units)
+    units["loadPressure"] = unit
+    parameters.defaults.units = repr(units) if as_string else units
+    with pytest.raises(ValueError, match="loadPressure"):
+        rp.DNVOSF101Pipe(OD, WALL, Parameters=parameters)
+
+
+@pytest.mark.parametrize("check, args", [
+    ("pressureContainment", ("installation",)),
+    ("localBucklingUnderExternalPressure", (WALL, "Seamless")),
+    ("propagationBuckling", (WALL, "Seamless")),
+    ("localBucklingCombinedLoadingLoadControlled", (WALL, "Seamless", "installation")),
+    ("localBucklingCombinedLoadingDisplacementControlled", (WALL, "Seamless", "installation")),
+])
+def test_pressure_checks_reject_changed_pressure_units(check, args):
+    pipe = make_pipe()
+    units = ast.literal_eval(pipe.Parameters.defaults.units)
+    units["loadPressure"] = "psi"
+    pipe.Parameters.defaults.units = units
+    with pytest.raises(ValueError, match="loadPressure"):
+        getattr(pipe, check)(*args)
+
+
 def test_default_constructor_from_built_wheel(tmp_path):
+    pytest.importorskip("setuptools")
+    pytest.importorskip("wheel")
     root = Path(__file__).resolve().parents[3]
     project = tmp_path / "project"
     shutil.copytree(root / "src", project / "src", ignore=shutil.ignore_patterns(
@@ -206,7 +242,7 @@ def test_load_interaction_at_zero_pressure(moment_ratio, tension_ratio, metric_l
         moment *= KIP_IN_TO_KNM
         tension *= KIP_TO_KN
     else:
-        pipe.Parameters.defaults.units = {"loadBendingMoment": "kip-in", "loadEffectiveTension": "kip"}
+        pipe.Parameters.defaults.units = {"loadPressure": "ksi", "loadBendingMoment": "kip-in", "loadEffectiveTension": "kip"}
     set_loads(pipe, moment={"functional": moment / 1.2}, tension={"functional": tension / 1.2})
     interaction = (1.15 * 1.26 * abs(moment_ratio) + (1.15 * 1.26 * tension_ratio)**2)**2
     assert load_controlled(pipe) == pytest.approx(1 - interaction)
@@ -216,7 +252,7 @@ def test_load_interaction_at_zero_pressure(moment_ratio, tension_ratio, metric_l
 @pytest.mark.parametrize("key", ["loadBendingMoment", "loadEffectiveTension"])
 def test_unknown_load_unit_cannot_enter_interaction(key):
     pipe = make_pipe()
-    pipe.Parameters.defaults.units = {"loadBendingMoment": "kNm", "loadEffectiveTension": "kN"}
+    pipe.Parameters.defaults.units = {"loadPressure": "ksi", "loadBendingMoment": "kNm", "loadEffectiveTension": "kN"}
     pipe.Parameters.defaults.units[key] = "unknown"
     with pytest.raises(ValueError, match=key):
         load_controlled(pipe)
@@ -666,6 +702,27 @@ def test_displacement_controlled_d_over_t_warning(d_over_t, external, warns, cap
     assert (pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin is None) is warns
 
 
+@pytest.mark.parametrize("diameter, wall", [(11.7, 0.26), (5.1, 0.34)])
+def test_load_controlled_includes_decimal_wall_ratio_boundaries(diameter, wall):
+    pipe = make_pipe(internal=0, external=0)
+    pipe.nominalDiameter = diameter
+    set_loads(pipe, moment={}, tension={})
+    pipe.localBucklingCombinedLoadingLoadControlled(wall, "Seamless", "installation")
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckApplicable is True
+    assert pipe.localBucklingCombinedLoadingLoadControlledCheckPass is True
+
+
+@pytest.mark.parametrize("external, applicable", [(0, True), (0.01, False)])
+def test_displacement_decimal_wall_ratio_boundary(external, applicable):
+    pipe = make_pipe(internal=0, minimumInternal=0, external=external)
+    pipe.nominalDiameter = 11.7
+    set_loads(pipe, strain={})
+    pipe.localBucklingCombinedLoadingDisplacementControlled(0.26, "Seamless", "installation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckApplicable is applicable
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is (True if applicable else None)
+    assert (pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin is None) is (not applicable)
+
+
 def test_burst_resistance_tracks_current_strengths_without_replacing_containment_result():
     pipe = rp.DNVOSF101Pipe(42, 0.625)
     pipe.updateThicknessFabricationTolerance(0.1)
@@ -767,16 +824,19 @@ def test_axial_applicability_includes_every_pair(
     assert f"{max(ratios):.6f}" in caplog.text
 
 
-def test_axial_limit_excludes_equality_and_restores_verdict():
+@pytest.mark.parametrize("diameter, wall", [(OD, WALL), (30, 1)])
+@pytest.mark.parametrize("sign", [1, -1])
+def test_axial_limit_excludes_equality_and_restores_verdict(diameter, wall, sign):
     pipe = make_pipe(internal=0, external=0)
-    pipe.Parameters.defaults.units = {"loadBendingMoment": "kip-in", "loadEffectiveTension": "kip"}
+    pipe.Parameters.defaults.units = {"loadPressure": "ksi", "loadBendingMoment": "kip-in", "loadEffectiveTension": "kip"}
     pipe.pressureContainment("installation")
     # FLS has unit load factors. Use the section force in kip to exercise exact equality.
-    sp = FY * math.pi * (OD - WALL) * WALL
+    pipe.nominalDiameter = diameter
+    sp = FY * math.pi * (diameter - wall) * wall
     for ratio in (0.399, 0.4, 0.399):
-        set_loads(pipe, moment={}, tension={"functional": -ratio * sp})
+        set_loads(pipe, moment={}, tension={"functional": sign * ratio * sp})
         pipe.localBucklingCombinedLoadingLoadControlled(
-            WALL, "Seamless", "installation", limitState="FLS"
+            wall, "Seamless", "installation", limitState="FLS"
         )
         applicable = ratio < 0.4
         assert pipe.localBucklingCombinedLoadingLoadControlledCheckApplicable is applicable

@@ -183,9 +183,6 @@ dev = [
     "mutmut>=2.4.0,<3.0.0",
 ]
 test = [
-    # Offline wheel regression uses the project's declared build backend.
-    "setuptools>=61.0",
-    "wheel",
     # Exercise the frequency adapter against the reviewed optional backend.
     "wavespectra==4.9.0",
     # Exercise the optional adapter against the same published backend release.
