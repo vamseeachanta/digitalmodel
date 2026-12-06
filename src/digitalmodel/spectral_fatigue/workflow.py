@@ -10,8 +10,6 @@ from __future__ import annotations
 
 import csv
 import math
-from decimal import Decimal
-from numbers import Real
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +20,8 @@ from digitalmodel.fatigue.spectral_fatigue import (
     narrow_band_damage,
     wirsching_light_damage,
 )
+
+from ._occurrence import occurrence_weight
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -181,15 +181,7 @@ def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) ->
         if len(sea_states) > 1 and "occurrence_fraction" not in state:
             raise ValueError(f"{label} is required for multiple sea states")
         value = state.get("occurrence_fraction", 1.0)
-        if isinstance(value, bool) or not isinstance(value, (Real, Decimal)):
-            raise ValueError(f"{label} must be a finite number in [0, 1]")
-        try:
-            fraction = float(value)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(f"{label} must be a finite number in [0, 1]") from exc
-        if not 0.0 <= fraction <= 1.0:
-            raise ValueError(f"{label} must be a finite number in [0, 1]")
-        fractions.append(fraction)
+        fractions.append(occurrence_weight(value, label))
     # Keep the published weights. Above one year this is conservative: damage
     # exceeds the normalized result by at most 0.1%, apart from roundoff.
     total = math.fsum(fractions)
