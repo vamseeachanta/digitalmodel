@@ -309,13 +309,15 @@ class VesselClient:
         }
 
     def calculate_natural_periods(self, vessel: Dict[str, Any],
-                                  hydrostatics: Dict[str, Any]) -> Dict[str, float]:
+                                  hydrostatics: Dict[str, Any],
+                                  draft: float = None) -> Dict[str, float]:
         """
         Calculate natural periods for vessel.
 
         Args:
             vessel: Vessel data dict
             hydrostatics: Hydrostatic properties (from calculate_hydrostatics)
+            draft: Operating draft for heave (uses vessel draft if not specified)
 
         Returns:
             Natural periods dict (seconds):
@@ -330,7 +332,7 @@ class VesselClient:
         gm = hydrostatics['gm_metacentric_height']
         kxx = hydrostatics['radii_of_gyration']['roll']
         kyy = hydrostatics['radii_of_gyration']['pitch']
-        draft = vessel.get('draft', 20.0)
+        draft = draft or vessel.get('draft', 20.0)
 
         # Natural periods (simplified formulas)
         # Roll: T = 2π * sqrt(Kxx / (g * GM))
@@ -379,7 +381,7 @@ class VesselClient:
             hydrostatics = self.calculate_hydrostatics(vessel, draft)
 
         # Calculate natural periods
-        periods = self.calculate_natural_periods(vessel, hydrostatics)
+        periods = self.calculate_natural_periods(vessel, hydrostatics, draft)
 
         # Build OrcaFlex vessel definition
         orcaflex_vessel = {
