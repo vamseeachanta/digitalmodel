@@ -5,6 +5,7 @@ Extends the existing pipeline_cp module with potential criteria checks,
 soil resistivity corrections, and end-to-end design workflow.
 """
 
+import math
 
 import pytest
 
@@ -104,6 +105,27 @@ class TestCalculateAnodeSpacing:
         assert n_anodes == 34  # ceil(100000 / 3000)
         assert spacing_m == pytest.approx(2941.176470588, rel=1e-12)
         assert spacing_m * n_anodes == pytest.approx(100000.0, rel=1e-12)
+
+    @pytest.mark.parametrize(
+        ("length_m", "demand_A", "cap_m", "expected_count"),
+        [
+            (964.0, 1.0, math.nextafter(192.8, 0.0), 6),
+            (964.0, 1.0, 192.8, 5),
+            (19.0, 5.0, 3.8, 6),  # The five-anode pitch rounds down to the cap.
+        ],
+    )
+    def test_spacing_at_five_anode_boundary(
+        self, length_m, demand_A, cap_m, expected_count
+    ):
+        spacing_m, n_anodes = calculate_anode_spacing(
+            pipeline_length_m=length_m,
+            total_current_demand_A=demand_A,
+            anode_output_A=1.0,
+            max_spacing_m=cap_m,
+        )
+        assert n_anodes == expected_count
+        assert spacing_m == length_m / expected_count
+        assert spacing_m <= cap_m
 
 
 # ────────────────────────────────────────────────

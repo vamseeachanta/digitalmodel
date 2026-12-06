@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
+from fractions import Fraction
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -381,14 +382,15 @@ def calculate_anode_spacing(
         return (max_spacing_m, 1)
 
     n_anodes = max(1, math.ceil(total_current_demand_A / anode_output_A))
-    spacing = pipeline_length_m / n_anodes
+    length = Fraction(pipeline_length_m)
+    pitch = length / n_anodes
 
-    # Cap spacing
-    if spacing > max_spacing_m:
-        n_anodes = max(1, math.ceil(pipeline_length_m / max_spacing_m))
-        spacing = min(pipeline_length_m / n_anodes, max_spacing_m)
+    # Rounding either ratio before checking the cap can lose one anode.
+    if pitch > max_spacing_m:
+        n_anodes = max(1, math.ceil(length / Fraction(max_spacing_m)))
+        pitch = length / n_anodes
 
-    return (spacing, n_anodes)
+    return (min(float(pitch), max_spacing_m), n_anodes)
 
 
 def soil_resistivity_correction(
