@@ -6,16 +6,18 @@
 import argparse
 import hashlib
 import json
-import math
+import re
 import shutil
 import subprocess
 import time
 from copy import deepcopy
+from dataclasses import dataclass
 from datetime import datetime, timezone
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from urllib.robotparser import RobotFileParser
 
@@ -23,6 +25,7 @@ USER_AGENT = "PublicVesselSpecResearch/1.1"
 ROOT = Path(__file__).resolve().parents[1]
 Transport = Callable[[str, str, int], tuple[int, str, bytes]]
 Response = tuple[str, bytes]
+SLEEP_CHUNK_SECONDS = 24 * 60 * 60
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -72,34 +75,72 @@ def is_challenge(body: bytes) -> bool:
     )
 
 
-def parse_robots(url: str, body: bytes) -> tuple[RobotFileParser, str | None]:
-    """Parse robots rules; round crawl delays up and flag unreadable ones.
+@dataclass
+class RobotsPolicy:
+    """Keep access rules and exact whole-second delays for each agent."""
 
-    The standard-library parser keeps only integer crawl delays and silently
-    drops values such as ``4.2``; rounding up keeps the advertised minimum.
-    """
-    lines, reason = [], None
-    for line in body.decode("utf-8", errors="replace").splitlines():
+    rules: RobotFileParser
+    delays: dict[str, Decimal]
+
+    def crawl_delay(self, user_agent: str) -> Decimal:
+        """Use the longest matching named delay, falling back to the wildcard."""
+        product = user_agent.split("/", 1)[0].lower()
+        return max(
+            (delay for agent, delay in self.delays.items() if agent in product),
+            default=self.delays.get("*", Decimal(0)),
+        )
+
+
+def parse_robots(url: str, body: bytes) -> tuple[RobotsPolicy, str | None]:
+    """Parse access rules and combine crawl delays across repeated groups."""
+    robots = RobotsPolicy(RobotFileParser(url), {})
+    lines = body.decode("utf-8-sig", errors="replace").splitlines()
+    agents: list[str] = []
+    saw_rule = False
+    for index, line in enumerate(lines):
+        if not line:
+            agents.clear()
         field, separator, value = line.split("#", 1)[0].partition(":")
-        if separator and field.strip().lower() == "crawl-delay":
+        if not separator:
+            continue
+        field = field.strip().lower()
+        if field == "user-agent":
+            if saw_rule:
+                agents.clear()
+            agents.append(unquote(value.strip()).lower())
+            saw_rule = False
+            continue
+        if field not in {"allow", "disallow", "crawl-delay", "request-rate"}:
+            continue
+        saw_rule = True
+        delay = Decimal(0)
+        if field == "crawl-delay":
             try:
-                delay = float(value.strip())
-            except ValueError:
-                delay = math.nan
-            if not math.isfinite(delay) or delay < 0:
-                reason = "Robots crawl delay unreadable"
-                continue
-            line = f"{field}: {math.ceil(delay)}"
-        lines.append(line)
-    parser = RobotFileParser(url)
-    parser.parse(lines)
-    return parser, reason
+                delay = Decimal(value.strip())
+            except InvalidOperation:
+                return robots, "Robots crawl delay unreadable"
+            # Decimal ignores even misplaced separators such as the one in "4_.2".
+            if (
+                not delay.is_finite()
+                or delay < 0
+                or re.search(r"(?<!\d)_|_(?!\d)", value)
+            ):
+                return robots, "Robots crawl delay unreadable"
+            delay = delay.to_integral_value(rounding=ROUND_CEILING)
+            # Keep the group boundary for the access parser without asking it
+            # to convert the delay to a potentially oversized integer.
+            lines[index] = "Crawl-delay: 0"
+        for agent in agents:
+            robots.delays[agent] = max(delay, robots.delays.get(agent, Decimal(0)))
+    robots.rules.parse(lines)
+    return robots, None
 
 
-def site_pause(policy: dict[str, Any], parser: RobotFileParser | None) -> float:
+def site_pause(policy: dict[str, Any], parser: RobotsPolicy | None) -> float | Decimal:
     """Pause for the greater of the configured minimum and the robots crawl delay."""
-    delay = parser.crawl_delay(policy["user_agent"]) if parser else None
-    return max(policy["same_site_pause_seconds"], delay or 0)
+    minimum: float = policy["same_site_pause_seconds"]
+    delay = parser.crawl_delay(policy["user_agent"]) if parser else Decimal(0)
+    return delay if delay > minimum else minimum
 
 
 def fetch_with_policy(
@@ -108,7 +149,7 @@ def fetch_with_policy(
     transport: Transport,
     pause: Callable[[float], None],
     last_request: set[str],
-    pause_seconds: float | None = None,
+    pause_seconds: float | Decimal | None = None,
 ) -> tuple[Response | None, str | None]:
     """Apply the recorded retry and pause limits to one request."""
     site = urlsplit(url).netloc
@@ -116,7 +157,13 @@ def fetch_with_policy(
         pause_seconds = policy["same_site_pause_seconds"]
     for attempt in range(policy["retry_limit"] + 1):
         if site in last_request:
-            pause(pause_seconds)
+            # Count up in integers so even a large decimal exponent need
+            # never be expanded to compute the remaining wait.
+            elapsed = 0
+            while pause_seconds > elapsed + SLEEP_CHUNK_SECONDS:
+                pause(SLEEP_CHUNK_SECONDS)
+                elapsed += SLEEP_CHUNK_SECONDS
+            pause(float(pause_seconds - elapsed))
         last_request.add(site)
         try:
             status, resolved, body = transport(
@@ -177,7 +224,7 @@ def save_source(
 
 def source_policy(
     source: dict[str, Any],
-    robots: dict[str, RobotFileParser],
+    robots: dict[str, RobotsPolicy],
     stopped: set[str],
     policy: dict[str, Any],
 ) -> tuple[str, str | None]:
@@ -193,7 +240,7 @@ def source_policy(
         parser = robots.get(site)
         if parser is None:
             return site, "Robots policy not retrieved before content"
-        if not parser.can_fetch(policy["user_agent"], url):
+        if not parser.rules.can_fetch(policy["user_agent"], url):
             return site, "Robots disallow"
     return site, None
 
@@ -234,7 +281,7 @@ def retrieve(
     policy = result["retrieval_policy"]
     policy["user_agent"] = USER_AGENT
     result["refused_sites"] = []
-    robots: dict[str, RobotFileParser] = {}
+    robots: dict[str, RobotsPolicy] = {}
     stopped: set[str] = set()
     last_request: set[str] = set()
     for index, source in enumerate(result["sources"]):

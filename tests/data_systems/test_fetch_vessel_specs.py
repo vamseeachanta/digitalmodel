@@ -237,6 +237,27 @@ ALLOW = "User-agent: *\nAllow: /\n"
             20,
         ),
         ("User-agent: OtherBot\nCrawl-delay: 60\n\n" + ALLOW, 3),
+        ("\ufeffUser-agent: *\nCrawl-delay: 30\n", 30),
+        ("User-agent: *\nCrawl-delay: 4.0000000000000001\n", 5),
+        (
+            "User-agent: PublicVesselSpecResearch\nAllow: /\n\n"
+            "User-agent: PublicVesselSpecResearch\nCrawl-delay: 30\n",
+            30,
+        ),
+        (
+            "User-agent: *\nCrawl-delay: 60\n\n"
+            "User-agent: PublicVesselSpecResearch\nCrawl-delay: 10\n"
+            "User-agent: OtherBot\nUser-agent: PublicVesselSpecResearch\n"
+            "Crawl-delay: 30\n",
+            30,
+        ),
+        (ALLOW + "\nUser-agent: *\nCrawl-delay: 30\n", 30),
+        (
+            "User-agent: PublicVesselSpecResearch\nAllow: /\n\n"
+            + ALLOW
+            + "Crawl-delay: 30\n",
+            3,
+        ),
     ],
     ids=[
         "ten",
@@ -246,6 +267,12 @@ ALLOW = "User-agent: *\nAllow: /\n"
         "decimal-integer",
         "agent-specific",
         "other-agent",
+        "byte-order-mark",
+        "fraction-beyond-float-precision",
+        "repeated-specific-group",
+        "longest-applicable-delay",
+        "repeated-wildcard",
+        "specific-group-without-delay",
     ],
 )
 def test_advertised_crawl_delay_sets_site_pause(
@@ -263,6 +290,32 @@ def test_advertised_crawl_delay_sets_site_pause(
     assert not result["refused_sites"]
     # example.org: two content pages follow its robots; example.net: seven.
     assert pauses == [expected] * 2 + [3] * 7
+
+
+def test_large_delay_elapses_before_next_request(fetcher, template, tmp_path):
+    delay = 10_000_000_000
+    elapsed = 0
+    request_times = []
+    template["sources"] = template["sources"][:2]
+    site = urlsplit(template["sources"][0]["source_url"]).netloc
+    served = robots_transport({site: f"User-agent: *\nCrawl-delay: {delay}\n"})
+
+    def pause(seconds):
+        nonlocal elapsed
+        if seconds > (2**63 - 1) // 1_000_000_000:
+            raise OverflowError("sleep interval exceeds signed nanosecond range")
+        assert seconds > 0
+        elapsed += seconds
+        assert elapsed <= delay
+
+    def timed_transport(url, user_agent, timeout):
+        request_times.append(elapsed)
+        return served(url, user_agent, timeout)
+
+    result = fetcher(template, tmp_path, ROOT, transport=timed_transport, pause=pause)
+    assert request_times == [0, delay]
+    assert not result["refused_sites"]
+    assert json.loads((tmp_path / MANIFEST.name).read_text(encoding="utf-8")) == result
 
 
 def test_crawl_delay_applies_to_retry(fetcher, template, tmp_path):
@@ -286,7 +339,7 @@ def test_crawl_delay_applies_to_retry(fetcher, template, tmp_path):
     assert pauses[3:] == [3] * 7
 
 
-@pytest.mark.parametrize("value", ["ten", "-5", "nan", "inf"])
+@pytest.mark.parametrize("value", ["ten", "-5", "nan", "inf", "4_.2"])
 def test_unreadable_crawl_delay_stops_site(fetcher, template, tmp_path, value):
     calls = []
     policies = {
