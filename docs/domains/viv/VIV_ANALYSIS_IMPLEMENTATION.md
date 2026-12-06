@@ -181,11 +181,16 @@ result = screening.screen_member(member, current_velocity=1.5, mode=1)
 Δσ = 2 × E × c × κ
 
 where:
-  κ = A × (π/L)²  (curvature for first mode)
-  A = VIV amplitude (m)
-  c = distance to outer fiber (D/2)
+  κ = A × (nπ/L_eff)²  (peak curvature of pinned sine mode n)
+  L_eff = beam modal length (physical span times any explicit length factor)
+  A = peak displacement (m), or (A/D) × D when supplied as a ratio
+  c = D/2 at the crown or zero at the springline for bending through the crown
   E = Young's modulus
 ```
+
+The range represents nominal elastic bending at a curvature antinode over a
+fully reversed cycle. Use as a DNV-RP-F105 unit stress requires separate
+qualification of the mode shape and its normalization.
 
 **Fatigue Damage (Palmgren-Miner)**:
 ```
@@ -325,7 +330,7 @@ screen_result = screening.screen_member(riser, current_velocity=1.5, mode=1)
 if screen_result.is_susceptible:
     fatigue_calc = VIVFatigueCalculator()
 
-    # Analyze multiple sea states
+    # The listed states occupy 80% of the year. Assume zero VIV damage otherwise.
     sea_states = [
         (0.3, 0.5, 8760 * 0.4),   # A/D, freq, duration (40% of year)
         (0.5, 0.6, 8760 * 0.3),   # 30% of year
@@ -333,9 +338,9 @@ if screen_result.is_susceptible:
     ]
 
     total_damage = 0
-    for amp, freq, duration in sea_states:
+    for amp, freq, duration_hours in sea_states:
         result = fatigue_calc.analyze_viv_fatigue(
-            riser, amp, freq, duration/3600, sn_curve="DNV-D"
+            riser, amp, freq, duration_hours=duration_hours, sn_curve="DNV-D"
         )
         total_damage += result.fatigue_damage
 
@@ -489,7 +494,7 @@ if screen_result.is_susceptible:
 # VIV-induced stress ranges can feed into general fatigue analysis
 from digitalmodel.structural.fatigue_analysis import FatigueAnalyzer
 
-viv_stress_range = fatigue_calc.calculate_stress_range(0.3, member)
+viv_stress_range = fatigue_calc.calculate_stress_range(member=member, viv_amplitude_ratio=0.3)
 
 # Combine with wave-induced fatigue
 fatigue = FatigueAnalyzer()
@@ -501,14 +506,12 @@ total_damage = fatigue.cumulative_damage([
 
 ### Structural Analysis Module
 ```python
-# Check if VIV stresses exceed structural capacity
-from digitalmodel.structural.structural_analysis import StressAnalyzer
-
-viv_stress = fatigue_calc.calculate_stress_range(0.5, member)
-yield_stress = member.material.yield_strength
-
-utilization = viv_stress / yield_stress
-# Typical: 5-15% utilization for VIV (fatigue-driven, not yielding)
+# Illustrative material input. Supply the yield strength of the assessed member.
+yield_strength_mpa = 350.0
+stress_range_mpa = fatigue_calc.calculate_stress_range(member=member, viv_amplitude_ratio=0.5)
+# Under fully reversed, zero-mean bending, peak stress is half the range.
+peak_stress_mpa = stress_range_mpa / 2
+yield_utilization = peak_stress_mpa / yield_strength_mpa
 ```
 
 ---
