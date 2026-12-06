@@ -111,16 +111,22 @@ def _case(results, vessel_id, pipe_size, depth):
 
 def test_combined_stress_24in_30m_governing_value(produced_serialised):
     """Independent touchdown stress check for the stinger-limited Large PLV case."""
-    # Baseline catalog inputs for the 24 in pipe with 9.53 mm wall.
-    od_m, wall_m = 0.6096, 0.00953
+    # inputs/demo_04_pipelay.yml:39-51 includes the 24 in, 9.53 mm wall and 30 m depth for X65.
+    # data/pipelines.json:549-576 gives od_m and the Sch 20 row's rounded wt_m,
+    # a_steel_m2 and submerged_weight_n_per_m.
+    od_m, wall_m = 0.6096, 0.0095
     area_m2, weight_n_per_m = 0.01796572, 1676.19
-    # At the 8 degree departure limit, depth = R * (sec(angle) - 1).
+    # data/pipelay_vessels.json:43 sets the top of stinger.adjustable_angle_range_deg at 8 degrees.
+    # At this departure limit, depth = R * (sec(angle) - 1).
     radius_m = 30 / (1 / math.cos(math.radians(8)) - 1)
     tension_n = weight_n_per_m * radius_m
-    bending_mpa = 207_000 * (od_m / 2) / radius_m
+    # inputs/demo_04_pipelay.yml:51-63 gives X65 smys_pa, youngs_modulus_pa and stress_limit_factor.
+    youngs_modulus_mpa = 207_000
+    allowable_mpa = 0.72 * 448  # stress_limit_factor * SMYS in MPa
+    bending_mpa = youngs_modulus_mpa * (od_m / 2) / radius_m
     axial_mpa = tension_n / area_m2 / 1e6
     combined_mpa = bending_mpa + axial_mpa
-    expected_util = combined_mpa / 322.56
+    expected_util = combined_mpa / allowable_mpa
 
     check = demo.calc_sagbend_stress(
         tension_n / 1000, weight_n_per_m / 1000, od_m, wall_m, area_m2,
@@ -132,6 +138,7 @@ def test_combined_stress_24in_30m_governing_value(produced_serialised):
     # The sweep publishes stress to 0.1 MPa and utilisation to four decimal places.
     r = _case(produced_serialised, "PLV-001", "24in", 30)
     assert r["governing_check"] == "sagbend"
+    # inputs/demo_04_pipelay.yml:65-66 bounds MARGINAL by go_threshold and nogo_utilisation.
     assert 0.85 <= expected_util <= 1.0
     assert r["overall_status"] == "MARGINAL"
     assert r["sagbend_util"] == r["max_utilisation"] == round(expected_util, 4)
