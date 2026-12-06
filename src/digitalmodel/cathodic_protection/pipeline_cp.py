@@ -439,17 +439,23 @@ def check_potential_criteria(
         Measured pipe-to-soil potential [V]. The legacy parameter name is
         retained; reference_electrode specifies its actual basis.
     environment : str
-        "aerobic" or "anaerobic" (SRB environments).
+        "aerobic" or "anaerobic" (SRB environments). Case and surrounding
+        whitespace are ignored; any other value raises ``ValueError``.
 
     Returns
     -------
     CriteriaResult
         Protection status including overprotection check.
     """
-    if environment.lower() == "anaerobic":
+    normalized = environment.strip().lower() if isinstance(environment, str) else None
+    if normalized == "anaerobic":
         criterion = PROTECTION_POTENTIAL_CSE_ANAEROBIC
-    else:
+    elif normalized == "aerobic":
         criterion = PROTECTION_POTENTIAL_CSE
+    else:
+        raise ValueError(
+            f"environment must be 'aerobic' or 'anaerobic', got {environment!r}"
+        )
 
     options = {"zinc_potential_she_V": zinc_potential_she_V}
     criterion = convert_potential(criterion, "CSE", reference_electrode, **options)
@@ -470,7 +476,7 @@ def check_potential_criteria(
         criterion_V=criterion,
         is_protected=is_protected,
         is_overprotected=is_overprotected,
-        environment=environment.lower(),
+        environment=normalized,
     )
 
 

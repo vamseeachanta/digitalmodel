@@ -318,16 +318,17 @@ def test_abs_high_resistivity_water():
 
 
 # ---------------------------------------------------------------------------
-# Test 9 — Short flush anode geometry
-# Resistance formula: R = 0.315 * rho / exposed_area
+# Test 9: Short flush anode geometry
+# Resistance formula: R = 0.315 * rho / sqrt(exposed_area)
 # ---------------------------------------------------------------------------
 
 def test_abs_short_flush_anode_geometry():
     """
-    Short flush-plate anode: R = 0.315 * rho / A_exposed.
+    Short flush-plate anode: R = 0.315 * rho / sqrt(A_exposed), in ohms.
 
     For ρ = 0.25 Ω·m and exposed_area = 0.10 m²:
-    R = 0.315 * 0.25 / 0.10 = 0.7875 Ω
+    R = 0.315 * 0.25 / sqrt(0.10) ≈ 0.249029 Ω.
+    (Issue #4276 item 39: the former 0.315 * rho / A has units of Ω/m.)
     """
     cp = CathodicProtection()
     cfg = {
@@ -365,11 +366,7 @@ def test_abs_short_flush_anode_geometry():
     perf = cfg["cathodic_protection"]["anode_performance"]
     r_initial = perf["resistance_ohm"]["initial"]
 
-    assert r_initial is not None
-    expected_r = 0.315 * 0.25 / 0.10   # = 0.7875
-    assert math.isclose(r_initial, expected_r, rel_tol=1e-4), (
-        f"short_flush: expected R = {expected_r:.4f} Ω, got {r_initial:.4f} Ω"
-    )
+    assert r_initial == 0.249029
 
 
 # ---------------------------------------------------------------------------
@@ -437,3 +434,51 @@ def test_abs_slender_offset_anode_geometry():
     assert math.isclose(r_initial, expected_r, rel_tol=1e-4), (
         f"slender_offset: expected R = {expected_r:.4f} Ω, got {r_initial:.4f} Ω"
     )
+
+
+def test_abs_short_slender_offset_resistance_is_positive_short_standoff_value():
+    """
+    Short stand-off anode (L < 4r), issue #4276 item 39:
+    R = (ρ/2πL)[ln((2L/r)(1 + sqrt(1 + (r/2L)^2))) + r/2L − sqrt(1 + (r/2L)^2)].
+
+    For ρ = 0.30 Ω·m, L = 0.10 m, r = 0.05 m:
+    r/2L = 0.25. The bracket is approximately 1.313936.
+    Using the unrounded bracket gives R = 0.627358 Ω to six decimal places.
+    The former ln((r/2L)(...)) form gave −0.696455 Ω.
+    """
+    cp = CathodicProtection()
+    cfg = {
+        "inputs": {
+            "calculation_type": "ABS_gn_ships_2018",
+            "design_data": {"design_life": 5, "seawater_max_temperature": 20},
+            "environment": {"seawater": {"resistivity": {"input": 0.30}}},
+            "structure": {
+                "steel_total_area": 4500.0,
+                "area_coverage": 100.0,
+                "coating_initial_breakdown_factor": 1.0,
+                "coating_initial_breakdown_duration": 2.0,
+                "coating_yearly_breakdown_factor": 1.0,
+                "coating_breakdown_factor_max": 2.0,
+            },
+            "design_current": {
+                "coated_steel_mA_m2": 13.5,
+                "uncoated_steel_mA_m2": 200.0,
+            },
+            "anode": {
+                "material": "aluminium",
+                "protection_potential": 0.8,
+                "closed_circuit_anode_potential": -1.09,
+                "anode_Utilisation_factor": 0.825,
+                "physical_properties": {"net_weight": 15.0},
+                "geometry": {
+                    "type": "slender_offset",
+                    "length_m": 0.10,
+                    "radius_m": 0.05,
+                },
+            },
+        }
+    }
+    cp.ABS_gn_ships_2018(cfg)
+
+    r_initial = cfg["cathodic_protection"]["anode_performance"]["resistance_ohm"]["initial"]
+    assert r_initial == 0.627358

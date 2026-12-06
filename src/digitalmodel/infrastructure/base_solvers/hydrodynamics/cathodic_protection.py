@@ -1264,9 +1264,10 @@ class CathodicProtection:
                     math.log((4 * length) / radius) - 1
                 )
             else:
+                # Short stand-off: ln[(2L/r)(1 + sqrt(1 + (r/2L)^2))] + r/2L - sqrt(1 + (r/2L)^2)
                 term = radius / (2 * length)
                 resistance = (resistivity / (2 * math.pi * length)) * (
-                    math.log(term * (1 + (1 + term**2) ** 0.5)) + term - (1 + term**2) ** 0.5
+                    math.log((1 + (1 + term**2) ** 0.5) / term) + term - (1 + term**2) ** 0.5
                 )
             if offset is not None and 0.15 <= offset < 0.3:
                 resistance *= 1.3
@@ -1275,7 +1276,7 @@ class CathodicProtection:
         if anode_type == "short_flush":
             if exposed_area is None:
                 return None
-            return 0.315 * resistivity / exposed_area
+            return 0.315 * resistivity / math.sqrt(exposed_area)
 
         if length is None or width is None:
             return None
