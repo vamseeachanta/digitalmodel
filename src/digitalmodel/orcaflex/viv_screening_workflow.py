@@ -37,7 +37,6 @@ from digitalmodel.orcaflex.viv_screening import (
     CF_RESPONSE_VR_RANGE,
     BeamProperties,
     VIVScreeningInput,
-    estimate_response_amplitude,
     viv_screening,
 )
 
@@ -72,13 +71,13 @@ class VIVParametricScreeningWorkflow:
 
         res = viv_screening(vin, beam, n_modes=n_modes)
 
-        # Critical mode drives A/D; fall back to mode 1 when screening passes (no lock-in).
-        crit_idx = (res.critical_mode or 1) - 1
-        crit = res.details[crit_idx]
-        a_d = estimate_response_amplitude(
-            crit["reduced_velocity"], vin.outer_diameter, vin.stability_parameter
-        )
-        fatigue_proxy = round(crit["vortex_shedding_freq_Hz"] * (a_d ** M_EXP), 6)
+        # A stability failure has no established vibration response or proxy.
+        if res.disposition == "unstable":
+            a_d = fatigue_proxy = None
+        else:
+            a_d = max(check["a_d_ratio"] for check in res.details)
+            frequency = res.details[0]["vortex_shedding_freq_Hz"]
+            fatigue_proxy = None if frequency is None else round(frequency * (a_d ** M_EXP), 6)
 
         out_dir = _result_dir(cfg)
         # timestamp=None => no generated_at => byte-stable results.json (golden).
@@ -89,7 +88,8 @@ class VIVParametricScreeningWorkflow:
         cfg[cfg["basename"]] = {
             "standard": STANDARD,
             "screening_pass": res.screening_pass,
-            "lock_in": not res.screening_pass,
+            "lock_in": any(r["cross_flow_lock_in"] or r["in_line_lock_in"] for r in res.details),
+            "disposition": res.disposition,
             "critical_mode": res.critical_mode,
             "critical_vr": res.critical_vr,
             "a_d_ratio": a_d,
@@ -104,8 +104,8 @@ def _screening_payload(
     vin: VIVScreeningInput,
     beam: BeamProperties,
     res,
-    a_d: float,
-    fatigue_proxy: float,
+    a_d: float | None,
+    fatigue_proxy: float | None,
     n_modes: int,
     timestamp: str | None,
 ) -> dict[str, Any]:
@@ -122,7 +122,8 @@ def _screening_payload(
         },
         "screening": {
             "screening_pass": res.screening_pass,
-            "lock_in": not res.screening_pass,
+            "lock_in": any(r["cross_flow_lock_in"] or r["in_line_lock_in"] for r in res.details),
+            "disposition": res.disposition,
             "critical_mode": res.critical_mode,
             "critical_vr": res.critical_vr,
             "a_d_ratio": a_d,
@@ -133,15 +134,16 @@ def _screening_payload(
             "outer_diameter": round(vin.outer_diameter, 4),
             "current_speed": round(vin.current_speed, 4),
             "reynolds_number": round(vin.reynolds_number, 0),
-            "strouhal_number": round(vin.st, 3),
-            "vortex_shedding_freq_Hz": round(vin.vortex_shedding_frequency, 4),
+            **vin.shedding_details,
         },
         "beam": {
             "length": round(beam.length, 4),
             "outer_diameter": round(beam.outer_diameter, 4),
             "inner_diameter": round(beam.inner_diameter, 4),
             "mass_per_length": round(beam.mass_per_length, 4),
-            "natural_frequency_1_Hz": round(beam.natural_frequency(1), 4),
+            "natural_frequency_1_Hz": (
+                None if res.disposition == "unstable" else round(beam.natural_frequency(1), 4)
+            ),
         },
         "modes": res.details,
         "citations": CITATIONS,
@@ -155,8 +157,8 @@ def write_viv_outputs(
     vin: VIVScreeningInput,
     beam: BeamProperties,
     res,
-    a_d: float,
-    fatigue_proxy: float,
+    a_d: float | None,
+    fatigue_proxy: float | None,
     out_dir: str | Path,
     timestamp: str | None = None,
 ) -> dict[str, Path]:
@@ -178,6 +180,9 @@ def write_viv_outputs(
 
     csv_path = out_dir / "cases.csv"
     df = pd.DataFrame(res.details)
+    if not res.details:
+        # An instability disposition checks no modes. Retain a readable table.
+        df = pd.DataFrame(columns=["mode", "natural_freq_Hz", "reduced_velocity", "a_d_ratio"])
     df.to_csv(csv_path, index=False)
 
     return {"results_json": json_path, "cases_csv": csv_path}
