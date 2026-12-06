@@ -138,8 +138,22 @@ def test_records_and_mapping_are_immutable():
         db.datasets["new"] = db.datasets[DATASET_ID]
 
 
-def test_linking_does_not_change_source_standing(raw):
+@pytest.mark.parametrize("source_id", ["S15", "S03"])  # redistribution "no", "not-stated"
+def test_linking_does_not_change_source_standing(raw, source_id):
+    unlinked = load_database(with_datasets(raw, [])).sources[source_id]
+    db = load_database(with_datasets(raw, [entry(dataset_id="d1", source_id=source_id)]))
+    linked = db.sources[source_id]
+    assert linked is not unlinked
+    assert dataclasses.asdict(linked) == dataclasses.asdict(unlinked)
+    assert db.datasets["d1"].source is linked
+    assert db.datasets["d1"].reuse_terms == unlinked.reuse_terms
+    assert linked.redistribution == unlinked.redistribution != "yes"
+
+
+def test_database_default_datasets_is_an_empty_read_only_mapping():
     db = load_database()
-    assert db.datasets[DATASET_ID].source.read_status == db.sources["S11"].read_status
-    assert db.sources["S11"] == load_database(
-        {**raw, "datasets": []}).sources["S11"]
+    names = [f.name for f in dataclasses.fields(db) if f.name != "datasets"]
+    bare = type(db)(*(getattr(db, name) for name in names))
+    assert isinstance(bare.datasets, MappingProxyType) and len(bare.datasets) == 0
+    with pytest.raises(TypeError):
+        bare.datasets["x"] = None
