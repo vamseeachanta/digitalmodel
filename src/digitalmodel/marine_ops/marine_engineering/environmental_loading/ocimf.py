@@ -19,13 +19,20 @@ References (off-repo per feedback_offrepo_intel_routing):
 - Cross-project prompt — docs/domains/charts/phase2/ocimf/PROMPT_TEMPLATE.md
 
 Citation contract: standards-derived coefficients should emit a Citation sidecar
-binding to knowledge/wikis/engineering/wiki/standards/ocimf-meg4.md (tracked at
-workspace-hub#2284). Precedent: orcaflex/mooring_design.py::check_mbl_with_safety_factor.
+from digitalmodel.citations.registry.get_ocimf_meg_reference("MEG3"|"MEG4", ...),
+which binds to wikis/marine-engineering/wiki/standards/ocimf-meg{3,4}.md
+(mirror decision tracked at workspace-hub#2284). Precedent:
+orcaflex/mooring_design.py::check_mbl_with_safety_factor.
+
+The former twin at marine_analysis/environmental_loading/ocimf.py is a
+deprecated alias of this module (#1823).
 
 Current state: this module uses a synthetic 118-row sample CSV from
 create_sample_database(); real-corpus ingestion via OCIMFExcelAdapter is
-scope-tracked at digitalmodel#563. The 2D RBF interpolator can produce
-unphysical extrapolations outside the sample hull (cf. #556).
+scope-tracked at digitalmodel#563. Interpolation clips queries to the
+tabulated heading/displacement range, so it does not extrapolate; bounding
+against the physical coefficient envelope of the real corpus remains open
+(cf. #556).
 """
 
 from dataclasses import dataclass, field
