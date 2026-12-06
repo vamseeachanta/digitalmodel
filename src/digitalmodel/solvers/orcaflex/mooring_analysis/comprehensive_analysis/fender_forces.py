@@ -7,6 +7,8 @@ import numpy as np
 import logging
 from datetime import datetime
 
+from digitalmodel.common.validate import non_negative, positive
+
 from .models import FenderData, FenderForceData, FenderMetrics
 from .exceptions import DataParsingError, FenderAnalysisError
 
@@ -23,8 +25,13 @@ class FenderForcesAnalyzer:
             warning_utilization: Warning threshold for fender utilization
             critical_utilization: Critical threshold for fender utilization
         """
-        self.warning_utilization = warning_utilization
-        self.critical_utilization = critical_utilization
+        self.warning_utilization = non_negative("warning_utilization", warning_utilization)
+        self.critical_utilization = non_negative("critical_utilization", critical_utilization)
+        if not self.warning_utilization < self.critical_utilization:
+            raise ValueError(
+                f"warning_utilization {self.warning_utilization} must be below "
+                f"critical_utilization {self.critical_utilization}"
+            )
     
     def parse_fender_csv(self, file: Path) -> FenderForceData:
         """Parse fender forces CSV file.
@@ -83,7 +90,7 @@ class FenderForcesAnalyzer:
         
         Args:
             data: Fender force data
-            design_capacity: Design capacity for each fender in kN
+            design_capacity: Positive design capacity in kN for each rated fender
             
         Returns:
             Fender metrics
@@ -104,8 +111,10 @@ class FenderForcesAnalyzer:
             
             # Calculate utilization if design capacity is known
             if fender.fender_id in design_capacity:
-                capacity = design_capacity[fender.fender_id]
-                utilization_rates[fender.fender_id] = (fender.max_force / capacity) * 100 if capacity > 0 else 0
+                capacity = positive(
+                    f"design_capacity[{fender.fender_id!r}]", design_capacity[fender.fender_id]
+                )
+                utilization_rates[fender.fender_id] = (fender.max_force / capacity) * 100
                 design_margin[fender.fender_id] = 100 - utilization_rates[fender.fender_id]
             else:
                 utilization_rates[fender.fender_id] = 0
