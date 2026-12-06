@@ -4,7 +4,10 @@
 """Solver-free checks that every catalogue owner has a card or an omission."""
 
 import importlib.util
+from html import escape
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 SOURCE = ROOT / "src/digitalmodel/solvers/orcaflex/model_catalogue.py"
@@ -80,28 +83,99 @@ def test_empty_category_lists_each_template(tmp_path):
     assert f"{DOMAIN}/templates/include_structure: no YAML files" in omissions
 
 
-def test_committed_page_accounts_for_every_owner():
-    """Every model folder and template in the tree has a card or a reason."""
-    page = PAGE.read_text(encoding="utf-8")
+def assert_page_coverage(root, page):
+    """Check owner coverage independently of the generator's directory walk."""
     module = load_module()
     owners = []
-    for folder in ("library/model_library", "library/templates"):
-        owners += sorted(p for p in (ROOT / DOMAIN / folder).iterdir() if p.is_dir())
-    templates = ROOT / DOMAIN / "templates"
-    for category in sorted(p for p in templates.iterdir() if p.is_dir()):
-        children = [
-            child
-            for child in sorted(category.iterdir())
-            if child.is_dir() and child.name not in module.STRUCTURAL_FOLDERS
-        ]
-        if category.name == "include_structure" or not children:
-            owners.append(category)
-        else:
-            owners += children
-    assert owners
+    missing = []
+    for folder in ("library/model_library", "templates", "library/templates"):
+        source = root / DOMAIN / folder
+        if not source.exists():
+            missing.append(source)
+            continue
+        for child in sorted(p for p in source.iterdir() if p.is_dir()):
+            if folder == "templates" and child.name != "include_structure":
+                templates = [
+                    p
+                    for p in sorted(child.iterdir())
+                    if p.is_dir() and p.name not in module.STRUCTURAL_FOLDERS
+                ]
+                owners.extend(templates or [child])
+            else:
+                owners.append(child)
+    assert owners or missing
+    for source in missing:
+        name = escape(source.relative_to(root).as_posix())
+        assert f"<li>{name}: source root absent</li>" in page, name
     for owner in owners:
-        name = owner.relative_to(ROOT).as_posix()
+        name = escape(owner.relative_to(root).as_posix())
         carded = f"<article><h3>{name}/" in page
         listed = f"<li>{name}: " in page or f"<li>{name}/" in page
         assert carded or listed, name
+
+
+def test_committed_page_accounts_for_every_owner():
+    """Every model folder and template in the tree has a card or a reason."""
+    page = PAGE.read_text(encoding="utf-8")
+    assert_page_coverage(ROOT, page)
     assert len(page.encode("utf-8")) < 1_000_000
+
+
+def test_regular_file_at_source_root_is_an_error(tmp_path):
+    invalid_root = tmp_path / DOMAIN / "library/model_library"
+    invalid_root.parent.mkdir(parents=True)
+    invalid_root.touch()
+    with pytest.raises(NotADirectoryError) as error:
+        omissions_for(tmp_path)
+    assert Path(error.value.filename) == invalid_root
+
+
+@pytest.mark.parametrize(
+    "present", ["library/model_library", "templates", "library/templates"]
+)
+def test_page_coverage_checks_missing_roots_and_remaining_owners(tmp_path, present):
+    owner = f"{DOMAIN}/{present}/example"
+    (tmp_path / owner).mkdir(parents=True)
+    _, omissions = omissions_for(tmp_path)
+    page = load_module().render_catalogue([], omissions=omissions)
+    assert_page_coverage(tmp_path, page)
+    wrong_reason = page.replace("source root absent", "wrong reason")
+    with pytest.raises(AssertionError):
+        assert_page_coverage(tmp_path, wrong_reason)
+    with pytest.raises(AssertionError, match="example"):
+        assert_page_coverage(tmp_path, page.replace(owner, "another folder"))
+
+
+def test_page_coverage_matches_escaped_card_and_omission(tmp_path):
+    make_roots(tmp_path)
+    category = f"{DOMAIN}/templates/synthetic"
+    (tmp_path / category / "oil & gas").mkdir(parents=True)
+    write(tmp_path, f"{category}/wind & wave/model.yml")
+    entries, omissions = omissions_for(tmp_path)
+    page = load_module().render_catalogue(entries, omissions=omissions)
+    assert_page_coverage(tmp_path, page)
+
+
+@pytest.mark.parametrize(
+    ("folder", "name"),
+    [
+        ("library/model_library", "example"),
+        ("library/templates", "example"),
+        ("templates", "include_structure"),
+    ],
+)
+def test_owner_discovery_does_not_list_single_owner_contents(
+    tmp_path, monkeypatch, folder, name
+):
+    root = tmp_path / folder
+    owner = root / name
+    (owner / "base").mkdir(parents=True)
+    module = load_module()
+    iterdir = Path.iterdir
+
+    def list_root_only(path):
+        assert path == root, path
+        return iterdir(path)
+
+    monkeypatch.setattr(Path, "iterdir", list_root_only)
+    assert module.template_owners(root, folder) == [owner]

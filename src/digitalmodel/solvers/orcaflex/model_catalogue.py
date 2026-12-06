@@ -150,11 +150,13 @@ def template_owners(root: Path, folder: str) -> list[Path]:
     """List owner folders: template categories hold one template per child."""
     owners = []
     for child in sorted(p for p in root.iterdir() if p.is_dir()):
-        nested = folder == "templates" and child.name != "include_structure"
+        if folder != "templates" or child.name == "include_structure":
+            owners.append(child)
+            continue
         templates = [
             p
             for p in sorted(child.iterdir())
-            if nested and p.is_dir() and p.name not in STRUCTURAL_FOLDERS
+            if p.is_dir() and p.name not in STRUCTURAL_FOLDERS
         ]
         owners += templates or [child]
     return owners
@@ -165,7 +167,9 @@ def source_groups(domain: Path) -> list[tuple[Path, list[Path]]]:
     groups: dict[Path, list[Path]] = {}
     for folder in ROOTS:
         root = domain / folder
-        if not root.is_dir():
+        try:
+            root.stat()
+        except FileNotFoundError:
             groups.setdefault(root, [])
             continue
         for path in sorted(root.rglob("*")):
