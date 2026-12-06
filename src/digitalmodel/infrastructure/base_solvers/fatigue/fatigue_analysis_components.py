@@ -420,12 +420,14 @@ class FatigueAnalysisComponents():
 
             # Half-open bins [lo, hi) with the top bin closed at the range upper edge.
             edges = [*self.shear7_bins, self.cfg['histogram']['shear7']['range'][1]]
+            if len(edges) < 2:
+                raise ValueError("A stress histogram requires at least two bin edges")
             if stress_half_cycle == 0:
                 histogram_object = [0] * len(self.shear7_bins)
-            elif not edges[0] <= stress_half_cycle <= edges[-1]:
+            elif stress_half_cycle < 0 or not edges[0] <= stress_half_cycle <= edges[-1]:
                 raise ValueError(
-                    f"Stress amplitude {stress_half_cycle} is not within histogram bin edges "
-                    f"[{edges[0]}, {edges[-1]}]")
+                    f"Stress amplitude {stress_half_cycle} must be nonnegative and within "
+                    f"histogram bin edges [{edges[0]}, {edges[-1]}]")
             else:
                 counts, _ = np.histogram([stress_half_cycle], bins=edges)
                 histogram_object = counts.tolist()
