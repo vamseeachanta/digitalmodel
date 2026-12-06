@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 # ABOUTME: Integration tests for metocean data procurement using real FREE APIs
 # ABOUTME: Tests streaming, date-based queries, zero storage, and direct consumption
 
@@ -20,12 +23,15 @@ Note: ERA5 requires API key, tested separately if configured.
 
 import os
 import pytest
+from contextlib import contextmanager
 from datetime import datetime, timedelta
 from pathlib import Path
+from runpy import run_path
 import sys
 
 # Add src to path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / 'src'))
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(_REPO_ROOT / "src"))
 
 # #1282: corrected package path (was digitalmodel.data_procurement.metocean,
 # which does not exist on main -> the file failed collection).
@@ -36,28 +42,48 @@ from digitalmodel.data_systems.data_procurement.metocean import (
     GEBCOClient
 )
 
-# Repo root, so tests.metocean resolves when this file is run on its own
-# (integration/pytest.ini then becomes the rootdir). Appended: never shadows.
-sys.path.append(str(Path(__file__).resolve().parents[3]))
-from tests.metocean.netskip import skip_on_network_error
+from digitalmodel.data_systems.data_procurement.metocean.client import ProviderFailures
 
-# #1282: these hit live provider APIs. OPT-IN so offline CI never flakes on a
-# fetch; set RUN_LIVE_METOCEAN=1 to run them. When run, each test that fetches
-# is decorated with tests.metocean.netskip.skip_on_network_error so a
-# 5xx/timeout SKIPS not errors.
+# Standalone collection can run with an unrelated top-level tests package.
+_netskip = run_path(str(_REPO_ROOT / "tests" / "metocean" / "netskip.py"))
+skip_on_network_error = _netskip["skip_on_network_error"]
+is_unreachable = _netskip["is_unreachable"]
+
+# Live requests are opt-in. The guards below classify transport failures.
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_LIVE_METOCEAN") != "1",
     reason="live metocean API test — set RUN_LIVE_METOCEAN=1 to run (offline CI skips)",
 )
 
 
+class _LiveNOAAClient(NOAAClient):
+    def stream_lines(self, *args, **kwargs):
+        # NOAA logs fetch exceptions and continues to the next data file.
+        # Classify the exception while the actual response is being consumed.
+        with skip_on_network_error("NOAA NDBC"):
+            yield from super().stream_lines(*args, **kwargs)
+
+
+@contextmanager
+def skip_on_provider_outage():
+    try:
+        with skip_on_network_error():
+            yield
+    except RuntimeError as exc:
+        failures = exc.__cause__
+        if not isinstance(failures, ProviderFailures):
+            raise
+        if not all(is_unreachable(error) for error in failures.exceptions):
+            raise
+        pytest.skip("All attempted metocean providers unreachable")
+
+
 class TestNOAAStreaming:
     """Test NOAA NDBC buoy data streaming (real API, no mocks)."""
 
-    @skip_on_network_error("NOAA NDBC")
     def test_noaa_real_time_data(self):
         """Test streaming real-time buoy data from NOAA."""
-        client = NOAAClient()
+        client = _LiveNOAAClient()
 
         # Query last 7 days from buoy 42040 (Mississippi Canyon)
         start_date = datetime.now() - timedelta(days=7)
@@ -84,10 +110,9 @@ class TestNOAAStreaming:
 
         print(f"✓ Received {len(records)} real-time buoy records (zero storage)")
 
-    @skip_on_network_error("NOAA NDBC")
     def test_noaa_historical_data_streaming(self):
         """Test streaming historical buoy data (1 year)."""
-        client = NOAAClient()
+        client = _LiveNOAAClient()
 
         # Query 2023 data from buoy 42040
         start_date = datetime(2023, 1, 1)
@@ -261,7 +286,7 @@ class TestMetoceanClientIntegration:
 
         return MetoceanClient.from_config(str(config_path))
 
-    @skip_on_network_error()
+    @skip_on_provider_outage()
     def test_automatic_provider_selection(self, client):
         """Test automatic provider fallback mechanism."""
         # Query recent data (should use Open-Meteo or NOAA)
@@ -292,7 +317,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Bathymetry query: {depth:.1f} m")
 
-    @skip_on_network_error()
+    @skip_on_provider_outage()
     def test_quality_control_streaming(self, client):
         """Test quality control on streaming data."""
         start_date = datetime.now() - timedelta(days=1)
@@ -319,7 +344,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ QC passed {len(qc_records)} records (streaming)")
 
-    @skip_on_network_error()
+    @skip_on_provider_outage()
     def test_orcaflex_streaming(self, client):
         """Test streaming to OrcaFlex format (in-memory)."""
         start_date = datetime.now() - timedelta(days=1)
@@ -344,7 +369,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Generated {len(yaml_blocks)} OrcaFlex YAML blocks (in-memory)")
 
-    @skip_on_network_error()
+    @skip_on_provider_outage()
     def test_zero_storage_architecture(self, client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
