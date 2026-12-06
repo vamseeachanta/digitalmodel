@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Literal
 
 
 class BoundaryConditionF105(Enum):
@@ -62,7 +63,7 @@ class PipeSpanInput:
     Fatigue / S-N
     -------------
     sn_curve_class   DNV-RP-C203 class, e.g. "F" for girth welds
-    environment      in_air or seawater_cp
+    environment      EnvironmentType member or "air", "in_air", "seawater_cp"
 
     Partial safety factors (F105 Sec 3.4)
     ----------------------------------------
@@ -98,7 +99,9 @@ class PipeSpanInput:
 
     # --- S-N fatigue ---
     sn_curve_class: str = "F"
-    environment: EnvironmentType = EnvironmentType.SEAWATER_CP
+    environment: EnvironmentType | Literal["air", "in_air", "seawater_cp"] = (
+        EnvironmentType.SEAWATER_CP
+    )
 
     # --- axial force (F105 Eq 6.8-1 complete form) ---
     # Se > 0 = tensile (increases fn); Se < 0 = compressive (reduces fn)

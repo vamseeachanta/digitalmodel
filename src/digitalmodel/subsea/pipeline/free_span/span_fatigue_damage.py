@@ -47,6 +47,11 @@ class SpanFatigueDamage:
     inp         PipeSpanInput (carries sn_curve_class and environment)
     fn          Governing natural frequency [Hz] (use CF fn for VIV fatigue)
     stress_mpa  Stress range Δσ per cycle [MPa] (= 2 × peak for fully-reversed VIV)
+
+    Construction raises ``ValueError`` for a negative or non-finite frequency
+    or an unsupported environment. The stored stress range is checked when
+    ``damage_per_year()`` or ``fatigue_life_years()`` is called. Both raise
+    ``ValueError`` for a negative or non-finite range, even at zero frequency.
     """
 
     def __init__(
@@ -100,6 +105,8 @@ class SpanFatigueDamage:
 
         Returns ``math.inf`` when *stress_mpa* is at or below the screening
         cut-off of the selected curve (in air only).
+        Raises ``ValueError`` if the supplied stress range is negative or
+        non-finite, before applying the cut-off.
         """
         if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
             raise ValueError("stress range must be finite and nonnegative")
