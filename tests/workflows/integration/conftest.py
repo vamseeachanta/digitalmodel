@@ -393,6 +393,9 @@ def pytest_configure(config):
         "markers", "external: Tests requiring external services"
     )
     config.addinivalue_line(
+        "markers", "network: Live requests enabled by DIGITALMODEL_NETWORK_TESTS=1 or -m network"
+    )
+    config.addinivalue_line(
         "markers", "template: Template validation tests"
     )
     config.addinivalue_line(

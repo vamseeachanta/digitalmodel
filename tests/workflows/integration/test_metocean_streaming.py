@@ -332,17 +332,13 @@ class TestMetoceanClientIntegration:
         print(f"✓ Generated {len(yaml_blocks)} OrcaFlex YAML blocks (in-memory)")
 
     @pytest.mark.network
-    def test_zero_storage_architecture(self, client):
+    def test_zero_storage_architecture(self, client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
 
         This test ensures NO data files are saved during streaming.
         """
-        # Clean any existing cache/data directories
-        for dir_path in [Path('./cache'), Path('./data'), Path('./metocean_data')]:
-            if dir_path.exists():
-                import shutil
-                shutil.rmtree(dir_path)
+        monkeypatch.chdir(tmp_path)
 
         # Query significant amount of data
         start_date = datetime.now() - timedelta(days=30)
@@ -358,28 +354,8 @@ class TestMetoceanClientIntegration:
             if record_count >= 100:
                 break
 
-        # Verify NO data files created
-        assert not Path('./cache').exists(), "Should not create cache directory"
-        assert not Path('./data').exists(), "Should not create data directory"
-        assert not Path('./metocean_data').exists(), "Should not save metocean files"
-
-        # Verify NO large files in any directory
-        import os
-
-        for root, dirs, files in os.walk('.'):
-            for file in files:
-                file_path = Path(root) / file
-
-                # Skip Python files, configs, etc.
-                if file.endswith(('.py', '.yml', '.yaml', '.md', '.txt')):
-                    continue
-
-                # Any data file should be < 1MB (no large datasets)
-                if file_path.exists():
-                    size_mb = file_path.stat().st_size / (1024 * 1024)
-                    assert size_mb < 1, f"Found large file: {file_path} ({size_mb:.2f} MB)"
-
-        print(f"✓ VERIFIED: Processed {record_count} records with ZERO storage footprint")
+        assert record_count > 0, "The storage check requires streamed records"
+        assert list(tmp_path.iterdir()) == []
 
 
 class TestStreamingPerformance:

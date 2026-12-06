@@ -19,7 +19,6 @@ Critical: NO MOCKS - uses real component databases and calculations.
 import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
-import shutil
 import numpy as np
 
 from digitalmodel.data_procurement import MetoceanClient, VesselClient, MooringClient
@@ -61,7 +60,7 @@ class TestCompleteWorkflow:
         - OrcaFlex export
         """
         # Project parameters
-        location = {'latitude': 25.0, 'longitude': -90.0}
+        location = {'lat': 25.0, 'lon': -90.0}
         water_depth = 1500  # m
         design_load = 2500  # kN (within component database limits)
 
@@ -74,7 +73,7 @@ class TestCompleteWorkflow:
             start_date=start_date,
             end_date=end_date,
             location=location,
-            parameters=['significant_wave_height']
+            parameters=['wave_height']
         ):
             metocean_records.append(record)
             if len(metocean_records) >= 10:  # Limit for test
@@ -84,8 +83,9 @@ class TestCompleteWorkflow:
 
         # Verify metocean data structure
         for record in metocean_records:
-            assert 'timestamp' in record
-            assert 'location' in record
+            assert isinstance(record['timestamp'], datetime)
+            height = record['wave_height']
+            assert height is None or isinstance(height, (int, float))
 
         # Step 2: Get vessel with RAOs
         vessel_type = 'VLCC'
@@ -178,20 +178,9 @@ class TestCompleteWorkflow:
 
         assert 'NonlinearStiffness' in orcaflex_yaml, "Should include nonlinear stiffness"
 
-    def test_zero_storage_verification(self, mooring_client):
-        """
-        Critical test: Verify zero storage footprint.
-
-        Tests:
-        - No data files created
-        - No large files anywhere
-        - Repository data only
-        """
-        # Clean any existing data directories
-        test_dirs = [Path('./data'), Path('./mooring_data'), Path('./output')]
-        for dir_path in test_dirs:
-            if dir_path.exists():
-                shutil.rmtree(dir_path)
+    def test_zero_storage_verification(self, mooring_client, tmp_path, monkeypatch):
+        """Mooring design and in-memory export leave the working directory empty."""
+        monkeypatch.chdir(tmp_path)
 
         # Design mooring (should not create files)
         mooring_line = mooring_client.design_mooring_line(
@@ -201,20 +190,8 @@ class TestCompleteWorkflow:
         )
 
         # Generate OrcaFlex YAML (in-memory)
-        orcaflex_yaml = mooring_client.to_orcaflex_mooring(mooring_line)
-
-        # Verify NO data directories created
-        for dir_path in test_dirs:
-            assert not dir_path.exists(), f"Should not create {dir_path}"
-
-        # Verify NO large files created anywhere in test directory
-        test_root = Path(__file__).parent
-        all_files = list(test_root.rglob('*'))
-
-        for file_path in all_files:
-            if file_path.is_file():
-                size_mb = file_path.stat().st_size / (1024 * 1024)
-                assert size_mb < 1, f"No data files > 1MB should be created: {file_path}"
+        assert mooring_client.to_orcaflex_mooring(mooring_line)
+        assert list(tmp_path.iterdir()) == []
 
     def test_component_database_integration(self, mooring_client):
         """
@@ -327,6 +304,15 @@ class TestCompleteWorkflow:
         assert 'Name' in vessel_data['Vessel']
         assert 'Length' in vessel_data['Vessel']
         assert 'GM' in vessel_data['Vessel']
+        periods = vessel_client.calculate_natural_periods(vessel, hydro)
+        for motion in ('roll', 'pitch', 'heave'):
+            period = vessel_data['Vessel'][f'Natural{motion.title()}Period']
+            assert isinstance(period, float)
+            assert period == periods[motion]
+
+        first_rao = vessel_data['VesselRAOs']['RAOData'][0]
+        assert first_rao['WaveDirection'] == raos['wave_directions'][0]
+        assert first_rao['Frequency'] == raos['frequencies'][0]
 
         # Create mooring YAML
         mooring_line = mooring_client.design_mooring_line(

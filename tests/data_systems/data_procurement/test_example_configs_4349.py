@@ -105,7 +105,8 @@ def test_generic_rao_generates_builtin_vessel_without_network():
     np.testing.assert_array_equal(raos["frequencies"], [0.5, 1.0])
     assert set(raos["raos"]) == {"surge"}
     assert set(raos["raos"]["surge"]) == {0}
-    # The existing head-sea surge model has unit amplitude and zero phase.
+    # The built-in surge model gives cos(0°) = 1 m/m in head seas,
+    # with 0° phase at both 0.5 and 1.0 rad/s.
     np.testing.assert_array_equal(raos["raos"]["surge"][0]["amplitude"], [1.0, 1.0])
     np.testing.assert_array_equal(raos["raos"]["surge"][0]["phase"], [0.0, 0.0])
 
@@ -248,16 +249,18 @@ def test_named_streaming_file_skips_network_tests_without_opt_in(tmp_path, confi
     )
     env = {k: v for k, v in os.environ.items() if k != "DIGITALMODEL_NETWORK_TESTS"}
     env["RUN_LIVE_METOCEAN"] = "1"
-    env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(tmp_path), env.get("PYTHONPATH")]))
+    env["PYTHONPATH"] = os.pathsep.join(filter(None, [
+        str(tmp_path), str(REPO_ROOT / "src"), env.get("PYTHONPATH"),
+    ]))
     env["PYTEST_ADDOPTS"] = ""
-    node = "tests/workflows/integration/test_metocean_streaming.py::TestMetoceanClientIntegration::"
+    module = REPO_ROOT / "tests/workflows/integration/test_metocean_streaming.py"
     result = subprocess.run(
         [sys.executable, "-B", "-m", "pytest", "-q", "-rs", "-p", "no:cacheprovider",
-         "-p", "block_network_4349", "-o", "addopts=",
-         *(["-c", "pytest.ini", "--rootdir", str(REPO_ROOT)] if config_mode == "root-ini" else []),
+         "-p", "block_network_4349", "-o", "addopts=", "--strict-markers",
+         *(["-c", str(REPO_ROOT / "pytest.ini")] if config_mode == "root-ini" else []),
          "--basetemp", str(tmp_path / "inner"),
-         *[node + name for name in STREAMING_NETWORK_TESTS]],
-        cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=300,
+         *[f"{module}::TestMetoceanClientIntegration::{name}" for name in STREAMING_NETWORK_TESTS]],
+        cwd=tmp_path, env=env, capture_output=True, text=True, timeout=300,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     summary = result.stdout.strip().splitlines()[-1]
