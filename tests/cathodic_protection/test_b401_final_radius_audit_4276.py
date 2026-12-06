@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 """B401 named-family final geometry, audit 4276 item 12."""
 
 import math
@@ -51,6 +54,16 @@ def test_shortened_cylinder_with_explicit_fresh_radius():
     assert math.pi * final_radius**2 * 0.8 == pytest.approx(
         math.pi * 0.2**2 * 1.0 * (1 - 0.80)
     )
+
+
+def test_consistent_explicit_radius_retains_eleven_kg():
+    fresh_length_m = 2.0
+    density_kg_m3 = 2750.0
+    fresh_radius = math.sqrt(55.0 / (math.pi * fresh_length_m * density_kg_m3))
+    result = _design(radius_m=fresh_radius, length_m=fresh_length_m)
+    final_radius = result["equivalent_radius_final_m"]
+    remaining_kg = math.pi * final_radius**2 * 0.8 * density_kg_m3
+    assert remaining_kg == pytest.approx(11.0)
 
 
 @pytest.mark.parametrize("final_length", [None, 1.0], ids=["omitted", "equal"])
