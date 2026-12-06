@@ -415,7 +415,16 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         }
         by_loc = {row["location_id"]: row for _, row in location_summary.iterrows()}
         assert bool(by_loc["riser-splash-zone"]["passes"]) is False
-        assert bool(by_loc["riser-keel-joint"]["passes"]) is True
+        # #4275 item 1: the PSD helper now returns angular moments, so the
+        # cycle rate is no longer 2*pi too low. With the unchanged example
+        # input, keel-joint annual damage goes from 0.0022555 to 0.0142245
+        # (ratio 6.306, about 2*pi times the item-2 Dirlik change), and life
+        # from 443.4 to 70.3 years against the required 25 * DFF 3 = 75 years.
+        # The earlier pass came from the understated rate.
+        assert bool(by_loc["riser-keel-joint"]["passes"]) is False
+        assert by_loc["riser-keel-joint"]["fatigue_life_years"] == pytest.approx(
+            70.3, abs=0.05
+        )
         # life = 1 / accumulated annual damage; governing = smallest margin
         for _, row in location_summary.iterrows():
             assert row["fatigue_life_years"] == pytest.approx(
