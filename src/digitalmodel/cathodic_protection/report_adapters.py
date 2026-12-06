@@ -403,6 +403,54 @@ def _counts_figure(
     )
 
 
+def _input_source_records(results: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Published input sources recorded by the engine (densities, areas, allowances)."""
+    sources = results.get("input_sources")
+    return [
+        record
+        for record in (sources if isinstance(sources, list) else [])
+        if isinstance(record, Mapping) and {"title", "locator", "url", "read_on"} <= set(record)
+    ]
+
+
+COATING_IN_PUBLISHED_DENSITY = "included in published density"
+"""References value for the coating breakdown of a published-density zone: the
+published effective density already includes coating, so no factor is applied."""
+
+
+def _coating_citations(
+    zone: Any, breakdown: Mapping[str, Any], published: set[Any]
+) -> list[Any]:
+    if zone in published:
+        return [COATING_IN_PUBLISHED_DENSITY]
+    return list(_mapping(breakdown.get(zone)).get("citations") or [])
+
+
+def _published_density_zones(results: Mapping[str, Any]) -> set[Any]:
+    """Zones whose design current density is a published input, not a table value."""
+    return {
+        record.get("zone")
+        for record in _input_source_records(results)
+        if "zone" in record and record.get("quantity") != "area"
+    }
+
+
+def _input_source_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
+    """One References row per published input source (#4349)."""
+    usage: list[tuple[str, list[Any]]] = []
+    for record in _input_source_records(results):
+        source = f"{record['title']}, {record['locator']} ({record['url']}, read {record['read_on']})"
+        if "current_A_each" in record:
+            family = f" ({record['anode_family']})" if "anode_family" in record else ""
+            item = f"Connected allowances{family}: {record['count']} x {record['current_A_each']} A"
+        elif record.get("quantity") == "area":
+            item = f"{record.get('zone', '-')}: published area"
+        else:
+            item = f"{record.get('zone', '-')}: published design current density"
+        usage.append((item, [source]))
+    return usage
+
+
 def _references_section(
     results: Mapping[str, Any], usage: Sequence[tuple[str, Sequence[Any]]]
 ) -> Section:
@@ -752,21 +800,19 @@ def _b401_sections(
     )
 
     usage: list[tuple[str, Sequence[Any]]] = []
+    published = _published_density_zones(results)
     for z in zones:
-        usage.append(
-            (
-                f"{z}: design current density",
-                _mapping(densities.get(z)).get("citations") or [],
+        if z not in published:  # a published density replaces the tabulated one
+            usage.append(
+                (
+                    f"{z}: design current density",
+                    _mapping(densities.get(z)).get("citations") or [],
+                )
             )
-        )
-        usage.append(
-            (
-                f"{z}: coating breakdown",
-                _mapping(breakdown.get(z)).get("citations") or [],
-            )
-        )
+        usage.append((f"{z}: coating breakdown", _coating_citations(z, breakdown, published)))
     usage.append(("Anode capacity and utilisation", req.get("citations") or []))
     usage.append(("Driving voltage", ver.get("citations") or []))
+    usage.extend(_input_source_usage(results))
     return [
         design_basis,
         current_demand,
@@ -1742,16 +1788,52 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
     if evidence:
         source = _mapping(evidence["source"])
         title = str(source["title"]).replace("Engineering Advances, 2023, pp.", "Engineering Advances 3(3) (2023), pp.")
-        blocks.insert(0, TextBlock(markdown=f"[1] {title}. {source['url']}. Read {source['read_on']}."))
+        # Allowances read from the same paper cite their own locator (#4450 P2),
+        # and [1] lists every date the paper was read (#4450 P3).
+        allowances = [r for r in _input_source_records(results)
+                      if "current_A_each" in r and r["url"] == source["url"]]
+        dates = ", ".join(sorted({str(source["read_on"]), *(str(r["read_on"]) for r in allowances)}))
+        blocks.insert(0, TextBlock(markdown=f"[1] {title}. {source['url']}. Read {dates}."))
         rows.extend([["Zone areas", "[1], p. 242, Table 1"],
-                     ["Effective phase densities and connected allowance", "[1], p. 242, Table 2 and Section 2"],
+                     ["Effective phase densities", "[1], p. 242, Table 2"],
+                     *[[f"Connected allowance: {r['count']:g} x {r['current_A_each']:g} A", f"[1], {r['locator']}"]
+                       for r in allowances],
                      ["Installed arrangement and printed outputs", "[1], p. 242, Section 2"],
                      ["Measured potentials", "[1], pp. 243–244, Section 3"],
                      ["Higher bare-seawater densities", "[1], p. 244, Table 3"],
                      ["Causes and proposed remedy", "[1], p. 244, Sections 4–5"]])
     else:
-        rows.extend([["Zone densities", f"[{number}], design current density"],
-                     ["Coating", f"[{number}], coating breakdown"]])
+        # Published input sources (#4349): number them after the standard.
+        published = _published_density_zones(results)
+        zones = [z for z in _mapping(results.get("surface_areas_m2")) if z != "total_m2"]
+        tabulated = [z for z in zones if z not in published]
+        published_zones = [z for z in zones if z in published]
+        if not tabulated and zones:
+            rows.append(["Coating", COATING_IN_PUBLISHED_DENSITY])
+        elif published_zones:
+            # Mixed: the standard applies to the tabulated zones only (#4349).
+            # Zone labels contain commas, so the lists are joined with "; " (#4456 P3).
+            only = f"(tabulated zones: {'; '.join(tabulated)})"
+            rows.append(["Zone densities", f"[{number}], design current density {only}"])
+            rows.append(["Coating", f"[{number}], coating breakdown {only}; "
+                         f"{COATING_IN_PUBLISHED_DENSITY} for {'; '.join(published_zones)}"])
+        else:
+            rows.append(["Zone densities", f"[{number}], design current density"])
+            rows.append(["Coating", f"[{number}], coating breakdown"])
+        # One reference per document (title and URL); every read date is listed.
+        records = _input_source_records(results)
+        numbers: dict[tuple[str, str], int] = {}
+        read_on: dict[tuple[str, str], list[str]] = {}
+        for record in records:
+            key = (record["title"], record["url"])
+            numbers.setdefault(key, number + 1 + len(numbers))
+            if record["read_on"] not in read_on.setdefault(key, []):
+                read_on[key].append(record["read_on"])
+        for (title, url), k in numbers.items():
+            dates = ", ".join(sorted(read_on[(title, url)]))
+            blocks.append(TextBlock(markdown=f"[{k}] {title}. {url}. Read {dates}."))
+        for record, (item, _) in zip(records, _input_source_usage(results)):
+            rows.append([item, f"[{numbers[(record['title'], record['url'])]}], {record['locator']}"])
     blocks.append(TableBlock(title="Where each cited table was used", columns=["Item", "Reference and locator"], rows=rows))
     return Section(key="references", title="References", blocks=blocks)
 
