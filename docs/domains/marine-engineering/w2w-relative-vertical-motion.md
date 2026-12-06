@@ -50,5 +50,3 @@ sign checks and input validation. No case represents a qualified vessel.
 Operability tables, frequency-domain relative RAO assembly, persistence
 statistics, certified motion limits, the SOV and spar reference scenario and
 standard citations remain open under issue 578.
-
-Generated with Claude Code
