@@ -190,6 +190,33 @@ class TestRunSweepMonotonicity:
 # ---------------------------------------------------------------------------
 
 class TestRunSweepValidation:
+    @pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+    @pytest.mark.parametrize("reference", [
+        np.float64(-1.0), np.float64(0.0), np.nan, np.inf, -np.inf, None,
+    ])
+    def test_invalid_reference_with_valid_wall(self, calculate, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [150_000]})
+        with pytest.raises(ValueError, match="(?i)thickness"):
+            calculate(histogram, [1.0], [("DNV", "D")], [50.0], [1.0], reference)
+
+    @pytest.mark.parametrize("calculate", [run_sweep, compute_sensitivity])
+    @pytest.mark.parametrize("thicknesses, reference", [
+        ([None, 50.0], 25.0), ([0.0], 0.0), ([-1.0], -1.0),
+    ])
+    def test_each_case_requires_positive_wall_thickness(self, calculate, thicknesses, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [150_000]})
+        with pytest.raises(ValueError, match="(?i)thickness"):
+            calculate(histogram, [1.0], [("DNV", "D")], thicknesses, [1.0], reference)
+
+    @pytest.mark.parametrize("actual, reference", [
+        (np.nan, 25.0), (np.inf, 25.0), (-np.inf, 25.0),
+        (25.0, np.nan), (25.0, np.inf), (np.inf, np.inf),
+    ])
+    def test_nonfinite_thickness_rejected_before_damage(self, actual, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [1_000_000]})
+        with pytest.raises(ValueError, match="finite"):
+            run_sweep(histogram, [1.0], [("DNV", "D")], [actual], [1.0], reference)
+
     def test_missing_range_raises(self):
         bad = pd.DataFrame({"count": [100.0]})
         with pytest.raises(ValueError, match="range"):
@@ -206,6 +233,32 @@ class TestRunSweepValidation:
 # ---------------------------------------------------------------------------
 
 class TestThicknessCorrection:
+    def test_api_thin_section_keeps_its_existing_correction(self):
+        histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
+        stress = 200.0 * (10.0 / 25.0)**0.25
+        # API X worked example in tests/fixtures/test_vectors/fatigue/sn_curves.yaml.
+        expected_damage = 10000.0 * stress**3.0 / 1.01e12
+        sweep = run_sweep(histogram, [1.0], [("API", "X")], [10.0], [1.0])
+        assert sweep.iloc[0]["damage"] == pytest.approx(expected_damage)
+
+    @pytest.mark.parametrize(("cls", "log_a", "m", "k"), [
+        ("B1", 15.117, 4.0, 0.0),
+        ("D", 12.164, 3.0, 0.20),
+    ])
+    @pytest.mark.parametrize("reference", [25.0, 32.0])
+    def test_welded_detail_damage_and_sensitivity(self, cls, log_a, m, k, reference):
+        histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
+        thicknesses = [10.0, reference, 50.0]
+        args = (histogram, [1.0], [("DNV", cls)], thicknesses, [1.0])
+        base_damage = 10000.0 * 200.0**m / 10**log_a
+        thick_damage = base_damage * (50.0 / reference)**(k * m)
+
+        sweep = run_sweep(*args, reference_thickness_mm=reference).sort_values("thickness_mm")
+        sensitivity = compute_sensitivity(*args, reference_thickness_mm=reference).set_index("parameter")
+        assert sweep["damage"].tolist() == pytest.approx([base_damage, base_damage, thick_damage])
+        row = sensitivity.loc["Thickness (mm)"]
+        assert [row["min_damage"], row["max_damage"]] == pytest.approx([base_damage, thick_damage])
+
     def test_reference_thickness_matches_no_correction(self, simple_histogram):
         """t=25mm should give identical damage to an uncorrected curve."""
         df_ref = run_sweep(simple_histogram, [1.0], [("DNV", "D")], [25.0], [1.0])
