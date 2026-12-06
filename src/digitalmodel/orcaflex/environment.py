@@ -176,12 +176,21 @@ class WaveSpectrumParams(BaseModel):
         return np.where(f > 0, jonswap, 0.0)
 
     def to_orcaflex_dict(self) -> Dict:
-        """Export as OrcaFlex-compatible wave dict."""
+        """Export as OrcaFlex-compatible wave dict.
+
+        Only JONSWAP has a verified random-sea export here. Other random
+        spectra are rejected rather than written as a deterministic wave.
+        """
+        if self.spectrum_type != WaveSpectrumType.JONSWAP:
+            raise ValueError(
+                f"OrcaFlex export of the {self.spectrum_type.value!r} spectrum "
+                "is not supported; only JONSWAP is exported as a random sea"
+            )
         return {
-            "WaveType": "JONSWAP" if self.spectrum_type == WaveSpectrumType.JONSWAP else "Dean stream",
+            "WaveType": "JONSWAP",
             "WaveHs": self.hs,
             "WaveTp": self.tp,
-            "WaveGamma": self.gamma if self.spectrum_type == WaveSpectrumType.JONSWAP else None,
+            "WaveGamma": self.gamma,
             "WaveDirection": self.direction,
         }
 

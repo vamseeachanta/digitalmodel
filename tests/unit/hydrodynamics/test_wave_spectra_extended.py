@@ -208,10 +208,13 @@ class TestBretschneiderExtended:
         tp = 12.0
         omega, S = ws.bretschneider(hs=4.0, tp=tp, n_points=300)
         peak_omega = omega[np.argmax(S)]
-        # Bretschneider peak is at omega_p * (5/4)^(1/4) ≈ 1.057 * omega_p
+        # d/dw [w^-5 exp(-(5/4)(wp/w)^4)] = 0 gives w = wp exactly; the
+        # sampled maximum is a node bracketing wp, so within one grid step.
         omega_p = 2 * math.pi / tp
-        expected_peak = omega_p * (5.0 / 4.0) ** 0.25
-        assert abs(peak_omega - expected_peak) / expected_peak < 0.15
+        step = omega[1] - omega[0]
+        assert abs(peak_omega - omega_p) <= step
+        # The former shifted oracle wp*(5/4)^(1/4) lies outside that bound.
+        assert abs(omega_p * (5.0 / 4.0) ** 0.25 - omega_p) > step
 
     def test_bretschneider_hs_scaling(self):
         ws = _ws()
