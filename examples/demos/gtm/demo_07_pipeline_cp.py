@@ -567,7 +567,7 @@ def build_report(
     (<code>anode_resistance</code>, <code>anode_output_current</code>,
     <code>anode_mass_requirement</code>)</h3>
     <p>Slender-anode resistance feeds the per-bracelet output current
-    (driving potential |E<sub>anode</sub> &minus; E<sub>struct</sub>|). Total
+    (driving potential E<sub>struct</sub> &minus; E<sub>anode</sub>, closed-circuit anode potential). Total
     Al-Zn-In anode mass M<sub>a</sub> = I<sub>mean</sub> &middot; T &middot; 8760
     / (&epsilon; &middot; u<sub>f</sub>), with capacity &epsilon; =
     {ANODE_CAPACITY_ALZNI:g} A&middot;h/kg and utilisation u<sub>f</sub> =
