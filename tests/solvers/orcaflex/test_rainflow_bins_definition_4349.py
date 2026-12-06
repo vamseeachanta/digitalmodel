@@ -16,6 +16,9 @@ Synthetic data only. Hand values:
 
 from __future__ import annotations
 
+import sys
+import types
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -29,7 +32,8 @@ from digitalmodel.solvers.orcaflex.rainflow_bins import (
     rainflow_settings,
 )
 
-YEAR_PER_HOUR = 365.25 * 24  # one 3600 s run scaled to a 365.25-day year
+# Both generate_cummulative_histograms methods use a 365.25-day year.
+HOURS_PER_YEAR = 8766  # 365.25 days x 24 hours per day
 
 
 def _cumulative(cls, rain_flow, counts, default=None):
@@ -52,15 +56,13 @@ def test_count_reading_over_unit_bins(cls):
     counts = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     table = _cumulative(cls, {"bins": 10, "range": [0, 10]}, counts)
     assert table["bins"].tolist() == [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-    assert table["stress"].tolist() == pytest.approx(
-        [c * YEAR_PER_HOUR for c in counts], rel=1e-12)
+    assert table["stress"].tolist() == [c * HOURS_PER_YEAR for c in counts]
 
 
 @pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
 def test_bin_starts_match_the_per_run_histogram_edges(cls):
     table = _cumulative(cls, {"bins": 10, "range": [0, 95]}, [1] * 10)
-    assert table["bins"].tolist() == pytest.approx(
-        [0, 9.5, 19, 28.5, 38, 47.5, 57, 66.5, 76, 85.5], abs=1e-12)
+    assert table["bins"].tolist() == [0, 9.5, 19, 28.5, 38, 47.5, 57, 66.5, 76, 85.5]
 
 
 @pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
@@ -146,10 +148,6 @@ def test_half_cycles_outside_the_range_are_rejected(half_cycles):
 
 # --- #4436 fix round: the out-of-range raise reaches the postProcess caller ---
 
-import sys
-import types
-
-
 class _Cfg(dict):
     __getattr__ = dict.__getitem__
 
@@ -164,7 +162,7 @@ class _Line:
         return self.half_cycles
 
 
-def _post_process(monkeypatch, half_cycles):
+def _post_process(monkeypatch, half_cycles, *, nested=UNIT_BINS, top=None):
     fake = types.SimpleNamespace(
         oeLine=lambda **kwargs: kwargs,
         SpecifiedPeriod=lambda *args: args,
@@ -172,7 +170,8 @@ def _post_process(monkeypatch, half_cycles):
     monkeypatch.setitem(sys.modules, "OrcFxAPI", fake)
     stub = OrcaFlexAnalysis.__new__(OrcaFlexAnalysis)
     stub.cfg = _Cfg(
-        default={"Analysis": {"time_series": {"flag": True}, "rain_flow": UNIT_BINS}},
+        default={"Analysis": {"time_series": {"flag": True}, "rain_flow": nested},
+                 "rain_flow": top},
         time_series=[{"Label": "zz", "SimulationPeriod": [0.0, 10.0], "Variable": "ZZ Stress",
                       "ArcLength": [25], "RadialPos": "Outer", "Theta": 0}],
         Summary=[],
@@ -200,6 +199,24 @@ def test_in_range_half_cycles_reach_the_file_histogram(monkeypatch):
     assert [list(h) for h in file_histograms] == [[0, 0, 0, 0, 0, 1, 0, 0, 0, 1]]
 
 
+def _single_bin_with_labels(labels):
+    if labels is None:
+        return None
+    return {"bins": 1, "range": [0, 10], "BinLabels": labels}
+
+
+@pytest.mark.parametrize("nested, top", [
+    (2, ["low", "high"]),
+    (["low", "high"], 2),
+    (2, None),
+    (None, 2),
+])
+def test_invalid_labels_reach_the_post_process_caller(monkeypatch, nested, top):
+    with pytest.raises(RainflowError, match="BinLabels"):
+        _post_process(monkeypatch, [5.0], nested=_single_bin_with_labels(nested),
+                      top=_single_bin_with_labels(top))
+
+
 def test_other_post_processing_errors_keep_their_existing_handling(monkeypatch):
     # Unchanged behaviour outside the rainflow checks: an OrcaFlex read error
     # still leaves that file with an empty histogram per time series.
@@ -219,21 +236,63 @@ def test_other_post_processing_errors_keep_their_existing_handling(monkeypatch):
 ], ids=["tuple-vs-list", "int-vs-float", "labels-on-one-block"])
 def test_equivalent_blocks_are_accepted(nested, top):
     settings = rainflow_settings({"default": {"Analysis": {"rain_flow": nested}, "rain_flow": top}})
-    np.testing.assert_array_equal(rainflow_bin_edges(settings), np.linspace(0, 10, 11))
+    np.testing.assert_array_equal(rainflow_bin_edges(settings), list(range(11)))
 
 
-def test_labels_from_either_block_are_kept():
+@pytest.mark.parametrize("nested, top", [
+    ({}, {"BinLabels": (0, 1)}),
+    ({"BinLabels": (0, 1)}, {}),
+    ({"BinLabels": None}, {"BinLabels": (0, 1)}),
+])
+def test_labels_from_either_block_are_kept(nested, top):
     settings = rainflow_settings({"default": {
-        "Analysis": {"rain_flow": {"bins": 10, "range": [0, 10]}},
-        "rain_flow": {"bins": 10, "range": [0, 10], "BinLabels": ["a", "b"]}}})
-    assert settings["BinLabels"] == ["a", "b"]
+        "Analysis": {"rain_flow": {**UNIT_BINS, **nested}},
+        "rain_flow": {**UNIT_BINS, **top}}})
+    assert settings["BinLabels"] == [0, 1]
+
+
+@pytest.mark.parametrize("labels", ["ab", {"low": 1, "high": 2}, ["low"], ["low", []]])
+def test_bin_labels_must_be_an_ordered_pair_of_column_names(labels):
+    with pytest.raises(RainflowError, match="BinLabels"):
+        rainflow_settings({"default": {"rain_flow": {**UNIT_BINS, "BinLabels": labels}}})
+
+
+@pytest.mark.parametrize("cls", [OPPTimeSeries, OrcaFlexAnalysis])
+@pytest.mark.parametrize("nested, top", [
+    (("low", "high"), ["low", "high"]),
+    (["low", "high"], ("low", "high")),
+    (("low", "high"), None),
+    (None, ("low", "high")),
+])
+def test_detailed_histogram_preserves_bin_columns_and_counts(cls, nested, top):
+    writer = cls.__new__(cls)
+    writer.cfg = _Cfg(
+        default={"Analysis": {"rain_flow": _single_bin_with_labels(nested)},
+                 "rain_flow": _single_bin_with_labels(top)},
+        time_series=[{"Label": "stress"}], Summary=[],
+    )
+    writer.load_matrix = None
+    writer.simulation_filenames = ["run1.dat"]
+    writer.HistogramAllFiles = [[[1]]]
+    writer.get_SimulationDuration = lambda file_index: 3600
+    writer.get_seastate_probability = lambda file_index: 1
+    writer.get_loading_condition_array = lambda file_index: []
+    writer.get_AddSummary_array = lambda summary, file_index, columns: []
+    writer.prepare_histogram_bins_for_output()
+    (histogram,) = writer.detailed_histograms_array
+    table = histogram["data"]
+    assert table.columns.tolist() == [
+        "low", "high", "Halfcycles_per_simulation", "Halfcycles_per_yr",
+        "Halfcycles_per_yr_with_probability",
+    ]
+    assert table.values.tolist() == [[0, 10, 1, HOURS_PER_YEAR, HOURS_PER_YEAR]]
 
 
 @pytest.mark.parametrize("nested, top", [
     ({"bins": 10, "range": [0, 10]}, {"bins": 20, "range": [0, 10]}),
     ({"bins": 10, "range": [0, 10]}, {"bins": 10, "range": [0, 95]}),
-    ({"bins": 10, "range": [0, 10], "BinLabels": ["a"]},
-     {"bins": 10, "range": [0, 10], "BinLabels": ["b"]}),
+    ({"bins": 10, "range": [0, 10], "BinLabels": ["low", "high"]},
+     {"bins": 10, "range": [0, 10], "BinLabels": ["high", "low"]}),
 ], ids=["count", "range", "labels"])
 def test_real_differences_still_raise(nested, top):
     with pytest.raises(RainflowError, match="rain_flow settings differ"):
