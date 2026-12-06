@@ -217,7 +217,9 @@ def _resistances(
     if str(geometry.get("type", "long_flush")) == "short_flush":
         area = _exposed_area(geometry.get("exposed_area_m2"), "exposed_area_m2")
         final_input = geometry.get("final_exposed_area_m2")
-        constant_area = geometry.get("constant_exposed_area") is True
+        constant_area = geometry.get("constant_exposed_area", False)
+        if not isinstance(constant_area, bool):
+            raise ValueError("constant_exposed_area must be a boolean")
         if final_input is None:
             if not constant_area:
                 raise ValueError(
@@ -227,7 +229,10 @@ def _resistances(
         else:
             final_area = _exposed_area(final_input, "final_exposed_area_m2")
         if final_area > area:
-            raise ValueError("final_exposed_area_m2 must not exceed exposed_area_m2")
+            raise ValueError(
+                "The short-flush depletion model requires final_exposed_area_m2 "
+                "to be less than or equal to exposed_area_m2"
+            )
         if constant_area and final_area != area:
             raise ValueError(
                 "constant_exposed_area requires final_exposed_area_m2 to equal exposed_area_m2"
@@ -238,7 +243,7 @@ def _resistances(
             None,
             "Short-flush resistance uses a project-specified constant exposed area."
             if constant_area
-            else None,
+            else "The short-flush depletion model assumes exposed area cannot increase.",
         )
     length = _positive(geometry.get("length_m", physical.get("mean_length")), "length")
     width = _positive(geometry.get("width_m", physical.get("width")), "width")
