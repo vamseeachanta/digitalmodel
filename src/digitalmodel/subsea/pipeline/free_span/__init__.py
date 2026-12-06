@@ -35,7 +35,11 @@ from .models import (
 )
 from .span_allowable_length import SpanAllowableLength
 from .span_fatigue_damage import SpanFatigueDamage
-from .span_natural_frequency import SpanNaturalFrequency
+from .span_natural_frequency import (
+    SpanNaturalFrequency,
+    _validate_finite,
+    _validate_span_input,
+)
 from .span_onset_screening import SpanOnsetScreening
 from .span_viv_response import SpanVIVAmplitude
 from .wave_velocity import compute_wave_velocity
@@ -158,6 +162,13 @@ class FreespanVIVFatigue:
     def _resolve_wave_input(self) -> tuple[PipeSpanInput, float, float]:
         """Resolve a fresh input copy and response ratios for this assessment."""
         inp = self._inp
+        _validate_span_input(inp)
+        if self._alpha is not None:
+            _validate_finite("alpha", self._alpha, minimum=0.0)
+            if self._alpha > 1.0:
+                raise ValueError("alpha must be <= 1.0")
+        if self._KC is not None:
+            _validate_finite("KC", self._KC, minimum=0.0)
         Hs, Tp, depth = inp.Hs_m, inp.Tp_s, inp.water_depth_m
         # Existing API defaults, retained outside automatic sea-state resolution.
         alpha, KC = 1.0, 30.0
@@ -166,8 +177,7 @@ class FreespanVIVFatigue:
             if Hs is None or Tp is None or depth is None:
                 raise ValueError("Hs_m, Tp_s and water_depth_m must be supplied together")
             for name, value in zip(("Hs_m", "Tp_s", "water_depth_m"), (Hs, Tp, depth)):
-                if not math.isfinite(value) or value <= 0.0:
-                    raise ValueError(f"{name} must be finite and strictly positive")
+                _validate_finite(name, value, strictly_positive=True)
             if velocity is None:
                 wave = compute_wave_velocity(
                     Hs=Hs, Tp=Tp, water_depth_m=depth,
@@ -204,23 +214,42 @@ class FreespanVIVFatigue:
         ----------
         current_bins
             List of (current_speed_ms, probability) tuples.
-            Probabilities should sum to 1.0.
+            Full-year occurrence probabilities, finite and nonnegative, must
+            sum to 1.0 (absolute roundoff tolerance 1e-12). Partial-year
+            exposures and unnormalized counts are not supported. Zero-weight
+            bins are validated but excluded from evaluation and reporting.
 
         Returns
         -------
         SpanVIVResult
             Result with probability-weighted damage.  Frequencies, onset
             screening, amplitudes, and stresses correspond to the current
-            speed that produces the maximum (unweighted) damage.
+            speed with positive exposure that produces the maximum
+            (unweighted) damage.
         """
-        if not current_bins:
-            raise ValueError("current_bins must not be empty")
+        if not isinstance(current_bins, (list, tuple)) or not current_bins:
+            raise ValueError("current_bins must be a nonempty list of speed/probability pairs")
+
+        # Validate the entire distribution before evaluating even its first bin.
+        for i, bin_values in enumerate(current_bins):
+            if not isinstance(bin_values, (tuple, list)) or len(bin_values) != 2:
+                raise ValueError(f"current_bins[{i}] must contain speed and probability")
+            speed, prob = bin_values
+            _validate_finite(f"current_bins[{i}].speed", speed, minimum=0.0)
+            _validate_finite(f"current_bins[{i}].probability", prob, minimum=0.0)
+            if prob > 1.0:
+                raise ValueError(f"current_bins[{i}].probability must be <= 1.0")
+        total_probability = math.fsum(prob for _, prob in current_bins)
+        if not math.isclose(total_probability, 1.0, rel_tol=0.0, abs_tol=1e-12):
+            raise ValueError("current_bins probabilities must sum to 1.0 for full-year exposure")
 
         weighted_damage = 0.0
         max_damage = -1.0
         worst_result = None
 
         for speed, prob in current_bins:
+            if prob == 0.0:
+                continue
             inp_i = replace(self._inp, current_velocity_ms=speed)
             facade_i = FreespanVIVFatigue(
                 inp_i, self._W_sub, self._alpha, self._KC,
