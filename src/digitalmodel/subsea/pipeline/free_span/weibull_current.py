@@ -58,7 +58,8 @@ def fit_weibull_current(
     ----------
     exceedance_probs
         Exceedance probabilities corresponding to each current speed.
-        P(U > u_i) — must be strictly between 0 and 1.
+        P(U > u_i) — nonzero values must be finite and strictly between 0 and 1.
+        Zero-exceedance rows are excluded from the fit.
     current_speeds
         Current speeds [m/s] at each probability level.
 
@@ -70,7 +71,8 @@ def fit_weibull_current(
     Raises
     ------
     ValueError
-        If fewer than 2 data points or lengths don't match.
+        If fewer than 2 positive-exceedance data points remain, lengths differ,
+        nonzero probabilities are outside (0, 1), or either tail has tied probabilities.
     """
     probs = list(exceedance_probs)
     speeds = list(current_speeds)
@@ -81,10 +83,11 @@ def fit_weibull_current(
             f"{len(speeds)} current speeds."
         )
 
-    # Filter out zero or negative exceedance probabilities (log undefined).
-    # The MATLAB code computes exceedance as round(1e8*(1-cumsum(occ)))/1e8,
-    # which can produce 0.0 for the highest current.  These are excluded
-    # from the Weibull fit — their current speed is already the max observed.
+    # Zero exceedance can result from rounding 1 - cumulative occurrence.
+    # Preserve its exclusion while rejecting invalid nonzero observations.
+    if any(p != 0 and (not math.isfinite(p) or not 0 < p < 1) for p in probs):
+        raise ValueError("Nonzero exceedance probabilities must be finite and in (0, 1).")
+
     valid = [(s, p) for s, p in zip(speeds, probs) if p > 0]
     if len(valid) < 2:
         raise ValueError("At least 2 data points with P > 0 required for Weibull fit.")
@@ -100,6 +103,9 @@ def fit_weibull_current(
                  if i != idx_max]
     u_max2, p_max2 = max(remaining, key=lambda x: x[0])
 
+    if p_max == p_max2:
+        raise ValueError("Upper tail requires distinct exceedance probabilities.")
+
     k_upper = (
         math.log(math.log(p_max2) / math.log(p_max))
         / math.log(u_max2 / u_max)
@@ -113,6 +119,9 @@ def fit_weibull_current(
     remaining2 = [(s, p) for i, (s, p) in enumerate(zip(speeds, probs))
                   if i != idx_min]
     u_min2, p_min2 = min(remaining2, key=lambda x: x[0])
+
+    if p_min == p_min2:
+        raise ValueError("Lower tail requires distinct exceedance probabilities.")
 
     k_lower = (
         math.log(math.log(p_min2) / math.log(p_min))
@@ -138,6 +147,14 @@ def extrapolate_current(
     - Upper tail (beyond max current): Weibull extrapolation from 2 highest points
     - Lower tail (beyond min current): Weibull extrapolation from 2 lowest points
     - Intermediate: PCHIP monotonic interpolation in log-probability space
+
+    An exact match returns the observed speed. If a probability occurs more
+    than once, its highest speed is used for exact matches and as its PCHIP knot.
+    This deliberate design-side convention retains the upper speed of a flat
+    exceedance segment to avoid understating current at that probability;
+    it differs from the usual lowest-speed generalized-inverse quantile.
+    Repeated probabilities at either fitted tail are rejected because two
+    equal exceedances cannot identify a nonzero Weibull shape.
 
     Parameters
     ----------
@@ -184,8 +201,8 @@ def extrapolate_current(
                 f"Target probability {p_target} must be in (0, 1)."
             )
 
-    # Preserve max speed from zero-exceedance entries before filtering
-    max_observed_speed = max(speeds)
+    # Validate and fit before filtering so invalid observations are not hidden.
+    fit = fit_weibull_current(probs, speeds)
 
     # Filter out zero-exceedance entries (same as fit_weibull_current)
     valid = [(s, p) for s, p in zip(speeds, probs) if p > 0]
@@ -194,9 +211,6 @@ def extrapolate_current(
     speeds = [v[0] for v in valid]
     probs = [v[1] for v in valid]
 
-    # Fit Weibull
-    fit = fit_weibull_current(probs, speeds)
-
     # Identify upper and lower reference points
     idx_max = int(np.argmax(speeds))
     u_max = speeds[idx_max]
@@ -204,7 +218,7 @@ def extrapolate_current(
 
     remaining = [(s, p) for i, (s, p) in enumerate(zip(speeds, probs))
                  if i != idx_max]
-    u_max2, p_max2 = max(remaining, key=lambda x: x[0])
+    _, p_max2 = max(remaining, key=lambda x: x[0])
 
     idx_min = int(np.argmin(speeds))
     u_min = speeds[idx_min]
@@ -212,40 +226,38 @@ def extrapolate_current(
 
     remaining2 = [(s, p) for i, (s, p) in enumerate(zip(speeds, probs))
                   if i != idx_min]
-    u_min2, p_min2 = min(remaining2, key=lambda x: x[0])
+    _, p_min2 = min(remaining2, key=lambda x: x[0])
 
-    # Build PCHIP interpolator for intermediate range
-    # Use log(prob) as x-axis for monotonicity
-    if len(speeds) > 2:
+    observed = {}
+    for speed, prob in valid:
+        observed[prob] = max(speed, observed.get(prob, speed))
+
+    # Two or three observations are fully covered by the two Weibull tails.
+    interp = None
+    if len(speeds) > 3 and any(
+        p_max2 < p < p_min2 and p not in observed for p in targets
+    ):
+        interior = sorted(p for p in observed if p_max2 <= p <= p_min2)
         interp = PchipInterpolator(
-            [math.log(p_max2), math.log(p_min2)],
-            [u_max2, u_min2],
+            [math.log(p) for p in interior], [observed[p] for p in interior]
         )
-    else:
-        interp = None
 
     results = []
     for p_target in targets:
-        if p_target <= p_max2:
+        if p_target in observed:
+            u = float(observed[p_target])
+        elif p_target <= p_max2:
             # Upper tail: extrapolate using Weibull from highest 2 points
             u = u_max * (math.log(p_target) / math.log(p_max)) ** (
                 1.0 / fit.k_upper
             )
-        elif p_target >= p_min2:
+        elif interp is not None and p_target < p_min2:
+            u = float(interp(math.log(p_target)))
+        else:
             # Lower tail: extrapolate using Weibull from lowest 2 points
             u = u_min * (math.log(p_target) / math.log(p_min)) ** (
                 1.0 / fit.k_lower
             )
-        else:
-            # Intermediate: PCHIP interpolation
-            if interp is not None:
-                u = float(interp(math.log(p_target)))
-            else:
-                # Only 2 points, linear interp in log space
-                u = u_max2 + (u_min2 - u_max2) * (
-                    (math.log(p_target) - math.log(p_max2))
-                    / (math.log(p_min2) - math.log(p_max2))
-                )
         results.append(u)
 
     if scalar_input:

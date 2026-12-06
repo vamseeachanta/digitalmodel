@@ -102,10 +102,11 @@ def test_velocity_transfer_hand_hyperbolic_ratio(depth, elevation):
     "depth,elevation,ratio",
     [
         (100.0, 99.0, math.cosh(99.0) / math.sinh(100.0)),
+        (100.0, 50.0, math.cosh(50.0) / math.sinh(100.0)),
         (1000.0, 999.0, math.exp(-1.0)),
         (1e-12, 0.0, 1.0 / math.sinh(1e-12)),
     ],
-    ids=["audit-depth", "beyond-cosh-range", "shallow-water"],
+    ids=["audit-depth", "mid-depth", "beyond-cosh-range", "shallow-water"],
 )
 def test_velocity_transfer_preserves_depth_attenuation(depth, elevation, ratio):
     # k = 1/m. At 1000 m the deep-water ratio differs from exp(-1)
