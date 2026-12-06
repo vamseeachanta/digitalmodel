@@ -10,6 +10,7 @@ import hashlib
 import io
 import json
 import subprocess
+from functools import partial
 from pathlib import Path
 from urllib.error import URLError
 
@@ -721,6 +722,28 @@ def test_publication_search_rejects_nul_evidence_key(repository, field):
     row[field][f"{folder}/x\x00y"] = "0" * 64
     with pytest.raises(history.EvidenceError, match="normalized relative path"):
         history.verify_git(row, case["root"])
+
+
+@pytest.mark.parametrize("artifacts", [[1], None])
+def test_cli_continues_after_malformed_regeneration_artifacts(
+    repository, tmp_path, monkeypatch, capsys, artifacts,
+):
+    case = repository("retained")
+    row = case["row"]
+    del row["source_revision"]
+    row["source_publication"] = "first-matching-artifact-publication"
+    index = tmp_path / "index.json"
+    index.write_text(
+        json.dumps({"atlases": [{**row, "artifacts": artifacts}, row]}), encoding="utf-8",
+    )
+    monkeypatch.setattr(history, "verify_git", partial(history.verify_git, root=case["root"]))
+
+    assert history.main(["--index", str(index)]) == 1
+    rejected, verified = map(json.loads, capsys.readouterr().out.splitlines())
+    assert rejected["status"] == "REJECTED"
+    assert "artifact inventory" in rejected["reason"]
+    assert verified["status"] == "VERIFIED"
+    assert verified["source_revision"] == case["source"]
 
 
 def test_publication_search_rejects_source_only_on_feature_branch(repository):
