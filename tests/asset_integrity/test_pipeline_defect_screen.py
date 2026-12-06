@@ -1,8 +1,12 @@
 """Offline pipeline comparison against the existing validation records."""
 
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
+
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
+from tests.example_snapshot import example_snapshot
 
 
 @pytest.fixture
@@ -98,7 +102,8 @@ def test_circumferential_extent_flag_and_legacy_2d_bool(reference):
     )
     assert not through_wall.applicability.ok
     result = rstreng_2d_river_bottom(30, 0.375, [0, 8], [[0.34], [0.34]], 52000)
-    assert result.within_applicability == result.applicability.ok == False
+    assert result.within_applicability == result.applicability.ok
+    assert result.applicability.ok is False
 
 
 def test_html_escapes_component_identifier(reference):
@@ -285,17 +290,39 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
 
 
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
-def test_committed_examples_offline(filename):
+def test_committed_examples_offline(filename, tmp_path, monkeypatch):
+    import shutil
     from pathlib import Path
+
     from digitalmodel.engine import engine
 
     root = Path(__file__).resolve().parents[2]
-    cfg = engine(
-        inputfile=str(
-            root / "examples/workflows/pipeline-corroded-defect-screen" / filename
-        )
-    )
+    example = root / "examples/workflows/pipeline-corroded-defect-screen"
+    workdir = Path(shutil.copytree(
+        example, tmp_path / example.name, ignore=shutil.ignore_patterns("results", "logs")
+    ))
+    # An empty working directory exposes any write relative to the process cwd.
+    caller = tmp_path / "caller"
+    caller.mkdir()
+    monkeypatch.chdir(caller)
+    before = example_snapshot(example)
+    tmp_before = example_snapshot(tmp_path)
+    # Engine configuration replaces both root handlers and Loguru sinks.
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as worker:
+        cfg = worker.submit(engine, inputfile=str(workdir / filename)).result()
+    assert example_snapshot(example) == before
+    written = {
+        path for path, entry in example_snapshot(tmp_path).items()
+        if tmp_before.get(path) != entry
+    }
+    assert written
+    assert all(path.parts[0] == workdir.name for path in written), sorted(written)
+    folders = {key: value for key, value in cfg["Analysis"].items() if key.endswith("folder")}
+    assert {"log_folder", "result_folder"} <= set(folders)
+    for key, folder in folders.items():
+        assert Path(folder).resolve().is_relative_to(workdir.resolve()), (key, folder)
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
-    assert report.exists()
+    assert report.resolve().is_relative_to(workdir.resolve()), report
+    assert report.is_file()
     assert result["inputs"]["data_origin"].startswith("synthetic")
