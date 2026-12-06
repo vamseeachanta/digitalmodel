@@ -47,6 +47,26 @@ def test_sibling_with_shared_prefix_is_a_mismatch(dirs):
     assert checkout_mismatch(dirs["other"], dirs["checkout"]) is not None
 
 
+def test_unnormalised_working_directory_inside_the_checkout_is_resolved(dirs):
+    # Lexically outside the checkout, physically inside it.
+    cwd = dirs["elsewhere"] / ".." / "checkout" / "src"
+    assert not cwd.is_relative_to(dirs["checkout"])
+    assert checkout_mismatch(cwd, dirs["checkout"]) is None
+
+
+def test_unnormalised_checkout_path_is_resolved(dirs):
+    root = dirs["elsewhere"] / ".." / "checkout"
+    assert not dirs["src"].is_relative_to(root)
+    assert checkout_mismatch(dirs["src"], root) is None
+
+
+def test_symlinked_working_directory_resolves_to_its_target(dirs):
+    link = dirs["parent"] / "link-to-checkout"
+    link.symlink_to(dirs["checkout"], target_is_directory=True)
+    assert checkout_mismatch(link / "src", dirs["checkout"]) is None
+    assert checkout_mismatch(dirs["elsewhere"], link) is not None
+
+
 def test_unavailable_working_directory_names_the_checkout(dirs):
     message = checkout_mismatch(None, dirs["checkout"])
     assert message is not None
@@ -93,6 +113,7 @@ def test_warning_never_changes_a_failing_exit_code(patched, monkeypatch, capsys)
 
     assert out_code == in_code == 1
     assert out_stdout == in_stdout
+    assert len(out_stderr.splitlines()) == 1
     assert out_stderr.startswith("WARNING: package checkout is") and in_stderr == ""
 
 
