@@ -191,6 +191,48 @@ def test_fractional_day_projection_still_truncates(days, expected):
     assert (date.fromisoformat(result["half_life_date"]) - REF).days == expected // 2
 
 
+@pytest.mark.parametrize("model", ["linear", "power_law"])
+def test_life_one_float_below_two_years_truncates(model):
+    margin = math.nextafter(2.0, 0.0)
+    result = remaining_life(margin, 0.0, 1.0, model=model, reference_date=REF)
+    assert result["remaining_years"] == margin
+    assert (date.fromisoformat(result["inspection_date"]) - REF).days == 729
+    assert (date.fromisoformat(result["half_life_date"]) - REF).days == 364
+
+
+def test_exact_one_year_at_small_exponent():
+    n = 1e-18
+    # At one year the loss equals k/n for every positive exponent.
+    assert _years(0.5, 0.0, n / 2, n) == 1.0
+
+
+def test_near_unit_ratio_at_small_exponent():
+    step = 2.0**-52
+    k = step**2
+    n = k * (1 + step)
+    # (1 + step) * (1 - step) differs from one by less than a float ULP.
+    expected = math.exp(math.log1p(-step**2) / n)
+    assert _years(1 - step, 0.0, k, n) == pytest.approx(expected, rel=1e-15, abs=0.0)
+
+
+def test_integer_margin_preserves_near_unit_ratio():
+    n = 2.0**-53
+    # n * margin / k is exactly 1 + n with integer thickness inputs.
+    expected = math.exp(math.log1p(n) / n)
+    assert _years(2**53 + 1, 0, 1, n) == pytest.approx(expected, rel=1e-15, abs=0.0)
+
+
+def test_forward_constructed_nine_year_life_and_dates():
+    # At nine years, t**1.5 = 27 and (k/n) * 27 = 27/256 inches.
+    result = remaining_life(
+        27 / 256, 0.0, 3 / 512, model="power_law",
+        power_law_exponent=1.5, reference_date=REF,
+    )
+    assert result["remaining_years"] == 9.0
+    assert (date.fromisoformat(result["inspection_date"]) - REF).days == 3285
+    assert (date.fromisoformat(result["half_life_date"]) - REF).days == 1642
+
+
 @pytest.mark.parametrize("model", ["", None, "exponential"])
 def test_invalid_model_rejected_at_zero_wall(model):
     with pytest.raises(ValueError, match="Unknown model"):

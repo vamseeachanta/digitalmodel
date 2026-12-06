@@ -11,6 +11,8 @@ from __future__ import annotations
 import csv
 import math
 from datetime import date, timedelta
+from decimal import Context, Decimal, Overflow, localcontext
+from numbers import Integral
 from pathlib import Path
 from typing import Literal
 
@@ -118,6 +120,13 @@ def check_ffs_level1(
     }
 
 
+def _as_decimal(value: float) -> Decimal:
+    """Convert numeric scalars without rounding integer inputs through a float."""
+    if isinstance(value, Integral):
+        return Decimal(int(value))
+    return Decimal.from_float(float(value))
+
+
 def remaining_life(
     t_current: float,
     t_minimum: float,
@@ -148,7 +157,8 @@ def remaining_life(
     Returns:
         dict with remaining_years, inspection_date (ISO str), half_life_date
         and already_below_minimum. A date beyond the calendar range is None.
-        Dates use 365 days/year; half_life_date uses half the remaining time.
+        Dates truncate the full and half remaining times to whole days
+        using 365 days/year.
 
     Raises:
         ValueError: Numeric inputs are empty, non-finite or outside their
@@ -193,15 +203,17 @@ def remaining_life(
     elif model == "linear" or power_law_exponent == 1.0:
         remaining_years = thickness_margin / corrosion_rate_in_per_yr
     else:
-        n = power_law_exponent
-        # log(t) = (log(n) + log(margin) - log(k)) / n avoids
-        # overflow/underflow of the intermediate n * margin / k.
-        log_years = math.fsum((math.log(n), math.log(thickness_margin),
-                               -math.log(corrosion_rate_in_per_yr))) / n
-        try:
-            remaining_years = math.exp(log_years)
-        except OverflowError as error:
-            raise ValueError(life_error) from error
+        n = _as_decimal(power_law_exponent)
+        margin = _as_decimal(thickness_margin)
+        rate = _as_decimal(corrosion_rate_in_per_yr)
+        # Raising the loss ratio to 1/n amplifies its relative error by 1/n.
+        # Retain 34 significant digits plus the digits lost when n is small.
+        with localcontext(Context(prec=34 + max(0, -n.adjusted()))):
+            loss_ratio = n * margin / rate
+            try:
+                remaining_years = float(loss_ratio ** (1 / n))
+            except Overflow as error:
+                raise ValueError(life_error) from error
     if not math.isfinite(remaining_years) or (thickness_margin > 0 and remaining_years == 0):
         raise ValueError(life_error)
 
@@ -209,13 +221,7 @@ def remaining_life(
 
     def projected(years: float) -> str | None:
         try:
-            days = years * 365
-            whole_days = round(days)
-            # Correct a few ULPs of arithmetic error at whole-day boundaries;
-            # retain truncation for genuinely fractional days.
-            if abs(days - whole_days) <= 4 * math.ulp(days):
-                days = whole_days
-            return (ref + timedelta(days=int(days))).isoformat()
+            return (ref + timedelta(days=int(years * 365))).isoformat()
         except OverflowError:
             return None
 
