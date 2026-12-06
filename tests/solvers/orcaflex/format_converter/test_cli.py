@@ -1,8 +1,11 @@
 """Tests for the CLI module."""
 
+import builtins
+import runpy
 import shutil
+import sys
 from contextlib import redirect_stdout
-from functools import partialmethod
+from functools import partial, partialmethod
 from io import StringIO
 from pathlib import Path
 
@@ -97,6 +100,30 @@ class TestCLISingle2Spec:
 
 
 class TestCLIModular2Spec:
+    @pytest.mark.parametrize("line_name", [
+        "Line \N{EM DASH} A", "Line \N{LATIN CAPITAL LETTER A WITH ACUTE}",
+    ])
+    def test_extracted_spec_upgrader_preserves_unicode_with_cp1252_default(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, line_name: str,
+    ):
+        source = tmp_path / "master.yml"
+        source.write_text(
+            yaml.safe_dump({"Lines": [{"Name": line_name}]}, allow_unicode=True),
+            encoding="utf-8",
+        )
+        output = tmp_path / "spec.yml"
+        assert main(["modular2spec", str(source), "-o", str(output)]) == 0
+        assert yaml.safe_load(output.read_bytes())["pipeline"]["name"] == line_name
+
+        monkeypatch.setattr(builtins, "open", partial(builtins.open, encoding="cp1252"))
+        monkeypatch.setattr(sys, "argv", ["spec_upgrader", str(output)])
+        module = "digitalmodel.solvers.orcaflex.spec_upgrader"
+        monkeypatch.delitem(sys.modules, module, raising=False)
+        namespace = runpy.run_module(module, run_name="__main__")
+        assert namespace["spec"]["pipeline"]["name"] == line_name
+        namespace = runpy.run_path(namespace["__file__"], run_name="__main__")
+        assert namespace["spec"]["pipeline"]["name"] == line_name
+
     def test_extracted_spec_is_utf8_with_cp1252_default(
         self, a01_master_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ):

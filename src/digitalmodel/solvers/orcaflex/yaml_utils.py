@@ -8,25 +8,28 @@ Replaces duplicate implementations in:
 - src/digitalmodel/modules/orcaflex/library_generator.py
 """
 
-import locale
+import logging
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+logger = logging.getLogger(__name__)
+
 
 def load_yaml_document(path: Path) -> Any:
-    """Read UTF-8 YAML (with or without a BOM) or a legacy text-mode spec."""
+    """Read UTF-8 YAML, warning when legacy cp1252 decoding is used."""
     try:
         with path.open(encoding="utf-8-sig") as stream:
             return yaml.safe_load(stream)
     except UnicodeDecodeError:
         raw = path.read_bytes()
-        try:
-            text = raw.decode(locale.getpreferredencoding(False))
-        except UnicodeDecodeError:
-            # Specs written on Windows may also be read on a UTF-8 system.
-            text = raw.decode("cp1252")
+        text = raw.decode("cp1252")
+        logger.warning(
+            "Reading YAML file %s with cp1252 after UTF-8 decoding failed; "
+            "check the source encoding for mixed or damaged text",
+            path,
+        )
         return yaml.safe_load(text)
 
 

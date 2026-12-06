@@ -10,6 +10,7 @@ resolves, and an absent required target fails rather than skips.
 import os
 import subprocess
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -57,7 +58,35 @@ def test_declared_path_resolves(name: str, path: Path):
 
 @pytest.fixture
 def checkout_docs(pytestconfig: pytest.Config) -> Path:
-    return pytestconfig.rootpath / 'docs' / 'domains' / 'orcaflex'
+    return (pytestconfig.rootpath / 'docs' / 'domains' / 'orcaflex').resolve()
+
+
+def test_checkout_docs_resolves_root_alias(pytestconfig):
+    alias = pytestconfig.rootpath / 'docs' / '..'
+    actual = checkout_docs.__wrapped__(SimpleNamespace(rootpath=alias))
+    assert actual == (pytestconfig.rootpath / 'docs' / 'domains' / 'orcaflex').resolve()
+
+
+def test_tracked_file_resolves_root_alias(pytestconfig, checkout_docs):
+    config = SimpleNamespace(rootpath=pytestconfig.rootpath / 'docs' / '..')
+    test_required_file_is_tracked_file(conftest.REQUIRED_FILES[0], checkout_docs, config)
+
+
+@pytest.mark.parametrize('error', [
+    FileNotFoundError('git unavailable'),
+    subprocess.CalledProcessError(1, ['git', 'ls-files']),
+])
+def test_tracked_file_explains_git_requirement(
+    monkeypatch, pytestconfig, checkout_docs, error,
+):
+    def fail_git(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(subprocess, 'run', fail_git)
+    with pytest.raises(pytest.fail.Exception, match='requires a Git executable and a Git checkout'):
+        test_required_file_is_tracked_file(
+            conftest.REQUIRED_FILES[0], checkout_docs, pytestconfig,
+        )
 
 
 @pytest.mark.parametrize(('fixture', 'relative'), [
@@ -78,14 +107,21 @@ def test_required_file_is_tracked_file(
 ):
     assert path.is_file()
     assert path.resolve().is_relative_to(checkout_docs)
-    relative = path.resolve().relative_to(pytestconfig.rootpath)
+    relative = path.resolve().relative_to(pytestconfig.rootpath.resolve())
     git_env = os.environ.copy()
     for name in ('GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE'):
         git_env.pop(name, None)
-    subprocess.run(
-        ['git', '--literal-pathspecs', 'ls-files', '--error-unmatch', '--', relative.as_posix()],
-        cwd=pytestconfig.rootpath, env=git_env, check=True,
-    )
+    try:
+        subprocess.run(
+            ['git', '--literal-pathspecs', 'ls-files', '--error-unmatch', '--', relative.as_posix()],
+            cwd=pytestconfig.rootpath, env=git_env, check=True,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError) as exc:
+        pytest.fail(
+            "Tracked fixture check requires a Git executable and a Git checkout "
+            f"with tracked model data: {exc}",
+            pytrace=False,
+        )
 
 
 @pytest.mark.parametrize('path', conftest.REQUIRED_DIRS, ids=lambda p: p.name)
