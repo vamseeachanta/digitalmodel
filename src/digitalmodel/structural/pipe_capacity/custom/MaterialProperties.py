@@ -21,34 +21,30 @@ class MaterialProperties:
             self.evaluate_mass_and_weight_properties(pipe_flag="Inner_Pipe")
 
     def set_up_temperature_derating(self, pipe_flag):
-        for load_condition_index in range(0, len(self.cfg["Design"])):
-            for code_index in range(
-                0, len(self.cfg["Design"][load_condition_index]["Code"])
-            ):
-                specification_code = self.cfg["Design"][load_condition_index]["Code"][
-                    code_index
-                ][pipe_flag]
-                result = self.temperatureDerating({"Code": specification_code})
-                update_deep_dictionary(
-                    self.cfg["Design"][load_condition_index],
-                    {
-                        "Material": {
-                            "temperature_derating": {
-                                pipe_flag: {
-                                    specification_code: result["temperature_derating"]
-                                }
-                            }
-                        }
-                    },
-                )
+        """Resolve all codes for this pipe before writing any factors."""
+        resolved = []
+        for design in self.cfg["Design"]:
+            for pipe_codes in design["Code"]:
+                code = pipe_codes[pipe_flag]
+                result = self.temperatureDerating({"Code": code})
+                resolved.append((design, code, result["temperature_derating"]))
 
-                logging.info(
-                    "Material: Temperature derate check performed for {0}, per code {1}".format(
-                        pipe_flag, specification_code
-                    )
-                )
+        for design, code, factor in resolved:
+            update_deep_dictionary(
+                design,
+                {"Material": {"temperature_derating": {pipe_flag: {code: factor}}}},
+            )
+            logging.info(
+                "Material: Temperature derate check performed for %s, per code %s",
+                pipe_flag,
+                code,
+            )
 
     def temperatureDerating(self, data):
+        """Set a code factor or adjust the supplied material strengths for Other."""
+        if not isinstance(data["Code"], str):
+            raise ValueError(f"Code {data['Code']!r} must be a string")
+
         if data["Code"] == "Other":
             if data["temperature"] > 50 and data["temperature"] <= 100:
                 data["S"] = (
@@ -100,11 +96,7 @@ class MaterialProperties:
             data["temperature_derating"] = 1
             return data
 
-        raise ValueError(
-            f"no temperature de-rating route for Code {data['Code']!r}; routed codes are "
-            "'Other' and codes containing 'ASME', 'API STD 2RD-2013', 'API RP 1111-2009', "
-            "'API RP 16Q', 'API TR 5C3' or '30 CFR Part 250'"
-        )
+        raise ValueError(f"no temperature de-rating route for Code {data['Code']!r}")
 
     def get_material_properties(self, pipe_flag):
         pass
