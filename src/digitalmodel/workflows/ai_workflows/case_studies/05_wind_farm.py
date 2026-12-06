@@ -13,7 +13,11 @@ Created: 2025-01-09
 import time
 import math
 from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+
+
+# Uniform turbine rating assumed in the demonstration at 79fe59cf.
+TURBINE_RATING_MW = 5.0
 
 
 @dataclass
@@ -91,6 +95,7 @@ class AIWindFarmDesigner:
         
         design_result = {
             'layout': turbine_layout,
+            'design_params': design_params,
             'electrical': electrical_system,
             'wake_analysis': wake_analysis,
             'installation': installation_plan,
@@ -106,7 +111,7 @@ class AIWindFarmDesigner:
         return {
             'total_capacity': 500,  # MW
             'num_turbines': 100,
-            'turbine_rating': 5.0,  # MW per turbine
+            'turbine_rating': TURBINE_RATING_MW,
             'site_dimensions': {'length': 15000, 'width': 10000},  # meters
             'water_depth': {'min': 25, 'max': 35},  # meters
             'distance_to_shore': 40000,  # meters
@@ -130,7 +135,7 @@ class AIWindFarmDesigner:
         site_length = params['site_dimensions']['length']
         site_width = params['site_dimensions']['width']
         
-        # Calculate optimal spacing based on rotor diameter
+        # Baseline grid spacing from the demonstration at 79fe59cf.
         rotor_diameter = 126  # meters (5MW turbine)
         min_spacing_x = rotor_diameter * 7  # 7D downstream spacing
         min_spacing_y = rotor_diameter * 4  # 4D cross-wind spacing
@@ -156,7 +161,7 @@ class AIWindFarmDesigner:
                         x=x,
                         y=y,
                         turbine_type="Generic 5MW",
-                        power_rating=5.0,
+                        power_rating=TURBINE_RATING_MW,
                         hub_height=90,
                         rotor_diameter=rotor_diameter
                     ))
@@ -227,36 +232,80 @@ class AIWindFarmDesigner:
         }
     
     def _perform_wake_analysis(self, turbines: List[WindTurbine], params: Dict) -> Dict:
-        """Comprehensive wake effect analysis using Jensen wake model"""
-        
-        # Simplified wake analysis for demonstration
-        hours_per_year = 8760
-        total_gross_aep = len(turbines) * 5.0 * hours_per_year * 0.45  # MWh/year
-        
-        # Calculate wake losses based on layout
-        wake_losses = 0.0
+        """Evaluate a demonstration upstream-neighbour-count heuristic.
+
+        In the demonstration at 79fe59cf each upstream neighbour adds five
+        percentage points of turbine loss, capped at 15%. The cone and cutoff
+        apply to the primary direction only. This is not a Jensen wake model.
+        The case assumes identical 5 MW turbines and a gross capacity factor
+        of 0.45; the result is not a qualified wake prediction.
+        """
+        if not turbines:
+            raise ValueError("turbines must contain at least one turbine")
+        try:
+            dimensions = params['site_dimensions']
+            length, width = dimensions['length'], dimensions['width']
+            wind_direction = params['wind_conditions']['primary_direction']
+        except (KeyError, TypeError) as exc:
+            raise ValueError("params must define site_dimensions.length, site_dimensions.width and primary_direction") from exc
+        for dimension in ('length', 'width'):
+            value = dimensions[dimension]
+            try:
+                valid = math.isfinite(value) and value > 0
+            except (TypeError, OverflowError):
+                valid = False
+            if not valid:
+                raise ValueError(f"site_dimensions.{dimension} must be finite and positive")
+        site_area_km2 = length * width / 1e6
+        if not math.isfinite(site_area_km2) or site_area_km2 <= 0:
+            raise ValueError("site_dimensions must produce a finite positive area")
+        try:
+            valid_direction = math.isfinite(wind_direction)
+        except (TypeError, OverflowError):
+            valid_direction = False
+        if not valid_direction:
+            raise ValueError("primary_direction must be finite")
+        if params.get('turbine_rating', TURBINE_RATING_MW) != TURBINE_RATING_MW:
+            raise ValueError("params.turbine_rating must be 5 MW for the wake heuristic")
         for turbine in turbines:
-            # Check for upstream turbines in primary wind direction
-            upstream_turbines = self._find_upstream_turbines(
-                turbine, turbines, params['wind_conditions']['primary_direction']
-            )
-            
-            if upstream_turbines:
-                # Apply wake loss based on number of upstream turbines
-                wake_factor = min(0.15, len(upstream_turbines) * 0.05)
-                wake_losses += wake_factor
+            if turbine.power_rating != TURBINE_RATING_MW:
+                raise ValueError("turbines.power_rating must be 5 MW for the wake heuristic")
+            for coordinate in ('x', 'y'):
+                try:
+                    valid_coordinate = math.isfinite(getattr(turbine, coordinate))
+                except (TypeError, OverflowError):
+                    valid_coordinate = False
+                if not valid_coordinate:
+                    raise ValueError(f"turbines.{coordinate} must be finite")
         
-        average_wake_loss = wake_losses / len(turbines)
+        # The demonstration at 79fe59cf assumes a 0.45 gross capacity factor.
+        hours_per_year = 8760
+        gross_capacity_factor = 0.45
+        installed_capacity_mw = len(turbines) * TURBINE_RATING_MW
+        total_gross_aep = installed_capacity_mw * hours_per_year * gross_capacity_factor
+
+        # Each neighbour adds 5 percentage points, capped at 15 per turbine (79fe59cf).
+        capped_count = sum(
+            min(3, len(self._find_upstream_turbines(turbine, turbines, wind_direction)))
+            for turbine in turbines
+        )
+        wake_loss_percent = 5 * capped_count / len(turbines)
+        average_wake_loss = wake_loss_percent / 100
         net_aep = total_gross_aep * (1 - average_wake_loss)
+        power_density = (net_aep / hours_per_year) / site_area_km2
+        if not math.isfinite(power_density):
+            raise ValueError("site_dimensions produce non-finite power_density")
         
         return {
+            'wake_model': 'upstream_neighbour_count_heuristic',
+            'capped_neighbour_count': capped_count,
+            'installed_capacity_mw': installed_capacity_mw,
+            'site_area_km2': site_area_km2,
             'gross_aep_gwh': total_gross_aep / 1000,
-            'wake_loss_percent': average_wake_loss * 100,
+            'wake_loss_percent': wake_loss_percent,
             'net_aep_gwh': net_aep / 1000,
-            'capacity_factor_net': 0.45 * (1 - average_wake_loss),
-            'power_density': (net_aep / hours_per_year) / (
-                params['site_dimensions']['length'] * params['site_dimensions']['width'] / 1e6
-            )  # Mean net MW/km²
+            'capacity_factor_net': gross_capacity_factor * (1 - average_wake_loss),
+            'power_density': power_density  # Mean net MW/km²
         }
     
     def _find_upstream_turbines(self, target_turbine: WindTurbine, all_turbines: List[WindTurbine], wind_direction: float) -> List[WindTurbine]:
@@ -273,6 +322,7 @@ class AIWindFarmDesigner:
             source_bearing = math.degrees(math.atan2(east, north))
             angle_diff = (source_bearing - wind_direction + 180) % 360 - 180
 
+            # The demonstration at 79fe59cf uses a 30° half-angle and a 1,000 m cutoff.
             if abs(angle_diff) < 30 and 0 < math.hypot(east, north) < 1000:
                 upstream.append(turbine)
         
@@ -325,25 +375,77 @@ class AIWindFarmDesigner:
         }
     
     def optimize_layout(self, optimization_target: str) -> Dict:
-        """
-        AI-driven layout optimization
+        """Evaluate one x-spacing candidate under the demonstration wake heuristic.
+
+        The stored design is preserved. Loss change is candidate minus baseline
+        in percentage points. Relative reduction is undefined at zero baseline
+        loss. Positive energy change means the candidate gains annual production.
+        Cost results are demonstration values.
         
         Example: "Reduce wake losses by 20% while maintaining installation accessibility"
         """
+        if not isinstance(optimization_target, str) or not optimization_target.strip():
+            raise ValueError("optimization_target must be a non-empty string")
         print(f"\n🎯 Optimizing layout: {optimization_target}")
         
         self.optimization_iterations += 1
         time.sleep(2)
         
-        # Simulate optimization process
         if "wake" in optimization_target.lower():
+            if not self.design_history:
+                raise ValueError("design_history must contain a design before wake optimization")
+            design = self.design_history[-1]
+            if 'design_params' not in design:
+                raise ValueError("design_params are required to recalculate both layouts")
+            params = design['design_params']
+            layout = design['layout']
+            baseline = self._perform_wake_analysis(layout, params)
+
+            def within_site(turbines: List[WindTurbine]) -> bool:
+                dimensions = params['site_dimensions']
+                return all(
+                    0 <= turbine.x < dimensions['length'] and 0 <= turbine.y < dimensions['width']
+                    for turbine in turbines
+                )
+
+            if not within_site(layout):
+                raise ValueError("baseline layout contains turbines outside the recorded site")
+
+            # The demonstration at 79fe59cf proposes 8D spacing for its 7D grid.
+            candidate = [replace(turbine, x=turbine.x * 8 / 7) for turbine in layout]
+            candidate_disposition = 'evaluated'
+            if not within_site(candidate):
+                candidate = [replace(turbine) for turbine in layout]
+                candidate_disposition = 'outside_site_baseline_retained'
+            optimized = self._perform_wake_analysis(candidate, params)
+            baseline_loss = baseline['wake_loss_percent']
+            new_loss = optimized['wake_loss_percent']
+            baseline_count = baseline['capped_neighbour_count']
+            count_reduction = baseline_count - optimized['capped_neighbour_count']
+            relative_reduction = (f'{100 * count_reduction / baseline_count:g}%'
+                                  if baseline_count else 'relative reduction undefined')
+            status = ('improved' if count_reduction > 0 else
+                      'worsened' if count_reduction < 0 else 'no_improvement')
+            moved = sum(a.x != b.x or a.y != b.y for a, b in zip(layout, candidate))
             optimization_results = {
-                'turbine_repositioning': '15 turbines relocated',
-                'spacing_adjustments': 'Increased downstream spacing to 8D',
-                'wake_loss_reduction': '22%',
-                'new_wake_loss_percent': 6.8,
-                'aep_increase_gwh': 45,
-                'layout_efficiency': 'Improved by 18%'
+                'wake_model': baseline['wake_model'],
+                'layout': candidate,
+                'baseline_analysis': baseline,
+                'optimized_analysis': optimized,
+                'candidate_disposition': candidate_disposition,
+                'optimization_status': status,
+                'turbine_repositioning': f'{moved} turbines relocated',
+                'spacing_adjustments': 'Evaluated x spacing scaled by 8/7; retained baseline if outside site',
+                'baseline_wake_loss_percent': baseline_loss,
+                'wake_loss_reduction': relative_reduction,
+                'reduction_basis': 'relative_to_baseline' if baseline_loss else 'zero_baseline',
+                'wake_loss_change_percentage_points': new_loss - baseline_loss,
+                'new_wake_loss_percent': new_loss,
+                'aep_increase_gwh': optimized['net_aep_gwh'] - baseline['net_aep_gwh'],
+                'layout_efficiency': (
+                    f"{(optimized['capacity_factor_net'] - baseline['capacity_factor_net']) * 100:g}"
+                    ' percentage points change in net capacity factor'
+                )
             }
         elif "cost" in optimization_target.lower():
             optimization_results = {
@@ -369,11 +471,13 @@ class AIWindFarmDesigner:
             return {'error': 'No designs to document'}
             
         latest_design = self.design_history[-1]
+        wake = latest_design['wake_analysis']
+        site_area_km2 = wake['site_area_km2']
         
         documentation = {
             'executive_summary': {
                 'project_name': 'Offshore Wind Farm Alpha',
-                'total_capacity': '500 MW',
+                'total_capacity': f"{wake['installed_capacity_mw']:g} MW",
                 'num_turbines': len(latest_design['layout']),
                 'annual_energy_production': f"{latest_design['wake_analysis']['net_aep_gwh']:.0f} GWh/year",
                 'project_cost': '$1.85B USD',
@@ -393,8 +497,8 @@ class AIWindFarmDesigner:
                 'availability': '97%'
             },
             'layout_summary': {
-                'site_area': '150 km²',
-                'turbine_density': f"{len(latest_design['layout'])/150:.1f} turbines/km²",
+                'site_area': f"{site_area_km2:g} km²",
+                'turbine_density': f"{len(latest_design['layout']) / site_area_km2:.1f} turbines/km²",
                 'power_density': f"{latest_design['wake_analysis']['power_density']:.1f} MW/km²"
             },
             'deliverables': [
@@ -439,13 +543,14 @@ def demonstrate_ai_native_wind_farm_design():
     # Display design summary
     print("\n✅ GENERATED WIND FARM LAYOUT:")
     print(f"   Total Turbines: {len(design_result['layout'])}")
-    print(f"   Site Area: 150 km²")
+    wake = design_result['wake_analysis']
+    print(f"   Site Area: {wake['site_area_km2']:g} km²")
     print(f"   Turbine Spacing: 7D × 4D (staggered grid)")
     print(f"   Total Cable Length: {design_result['electrical']['total_cable_length']/1000:.1f} km")
     
     # Show wake analysis results
     print("\n📊 WAKE ANALYSIS RESULTS:")
-    wake = design_result['wake_analysis']
+    print(f"   Demonstration Wake Heuristic: {wake['wake_model']}")
     print(f"   Gross AEP: {wake['gross_aep_gwh']:.0f} GWh/year")
     print(f"   Wake Losses: {wake['wake_loss_percent']:.1f}%")
     print(f"   Net AEP: {wake['net_aep_gwh']:.0f} GWh/year")
@@ -464,9 +569,12 @@ def demonstrate_ai_native_wind_farm_design():
     
     print("\n🎯 LAYOUT OPTIMIZATION RESULTS:")
     print(f"   Turbines Repositioned: {optimization['turbine_repositioning']}")
-    print(f"   Wake Loss Reduction: {optimization['wake_loss_reduction']}")
-    print(f"   AEP Increase: {optimization['aep_increase_gwh']} GWh/year")
-    print(f"   Layout Efficiency Improvement: {optimization['layout_efficiency']}")
+    wake_change = (f"{optimization['wake_loss_reduction']} "
+                   f"({optimization['wake_loss_change_percentage_points']:+g} percentage points)")
+    print(f"   Wake Loss Reduction: {wake_change}")
+    print(f"   AEP Change: {optimization['aep_increase_gwh']:+g} GWh/year (positive is an energy gain)")
+    print(f"   Candidate Status: {optimization['optimization_status']}")
+    print(f"   Net Capacity Factor Change: {optimization['layout_efficiency']}")
     
     # Generate documentation
     docs = designer.generate_documentation()
@@ -486,14 +594,16 @@ def demonstrate_ai_native_wind_farm_design():
     print(f"   Traditional Design Time: {traditional_time} hours")
     print(f"   AI-Assisted Design Time: {ai_time} hours")
     print(f"   Time Savings: {efficiency_gain:.1f}%")
-    print(f"   AEP Optimization: +{optimization['aep_increase_gwh']} GWh/year")
+    print(f"   AEP Optimization: {optimization['aep_increase_gwh']:+g} GWh/year")
     
     # Value proposition
-    aep_value = optimization['aep_increase_gwh'] * 65  # $65/MWh * 1000 MWh/GWh
+    assumed_price_usd_per_mwh = 65  # Assumed valuation input from the demonstration at 79fe59cf.
+    aep_value = optimization['aep_increase_gwh'] * 1000 * assumed_price_usd_per_mwh
     time_savings_value = (traditional_time - ai_time) * 150 * 8  # 8 engineers at $150/hr
     total_value_created = aep_value + time_savings_value
     
     print("\n💰 VALUE CREATION SUMMARY:")
+    print(f"   Assumed valuation input: ${assumed_price_usd_per_mwh}/MWh")
     print(f"   AEP Optimization Value: ${aep_value:,.0f}/year")
     print(f"   Design Time Savings: ${time_savings_value:,.0f}")
     print(f"   25-Year AEP Value: ${aep_value * 25:,.0f}")
@@ -501,11 +611,13 @@ def demonstrate_ai_native_wind_farm_design():
     print(f"   ROI on AI Implementation: {(total_value_created / 200000):.0f}x")
     
     print("\n🎯 KEY ACHIEVEMENTS:")
-    print("   • Optimal 100-turbine layout with minimal wake interactions")
-    print("   • 22% wake loss reduction through AI optimization")
+    print(f"   • {len(design_result['layout'])}-turbine baseline layout with "
+          f"{wake['wake_loss_percent']:.1f}% wake loss under the demonstration heuristic")
+    print(f"   • Wake loss reduction under the demonstration heuristic: {wake_change}")
     print("   • Integrated electrical system design with minimal losses")
     print("   • Comprehensive installation plan with weather windows")
-    print("   • 45% capacity factor achieved with 500MW total capacity")
+    print(f"   • {wake['capacity_factor_net']:.1%} net capacity factor "
+          f"with {wake['installed_capacity_mw']:g} MW total capacity")
     
     return {
         'case_study': 'Offshore Wind Farm Design',
