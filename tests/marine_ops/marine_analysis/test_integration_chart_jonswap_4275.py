@@ -7,6 +7,7 @@ peak. The former expression gave m0 = 0.000532612 m**2 and one width.
 """
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -62,7 +63,11 @@ def test_chart_spectrum_recovers_labelled_height(name, tmp_path, monkeypatch):
         spectrum_axis, _, response_axis = fig.axes[:3]
         frequencies, s_wave = (np.asarray(a, float) for a in spectrum_axis.lines[0].get_data())
 
-        assert 4 * np.sqrt(_trapezoid(s_wave, frequencies)) == pytest.approx(3.0, rel=1e-9)
+        annotations = "\n".join(text.get_text() for text in spectrum_axis.texts)
+        heights = re.findall(r"^Hs = (\S+) m$", annotations, flags=re.MULTILINE)
+        assert len(heights) == 1, f"Expected one Hs annotation in metres, found {heights}"
+        recovered_height = 4 * np.sqrt(_trapezoid(s_wave, frequencies))
+        assert recovered_height == pytest.approx(float(heights[0]), rel=1e-9)
         np.testing.assert_allclose(s_wave, _independent_spectrum(frequencies), rtol=1e-9)
         # Heave RMS from the same RAO on the normalized spectrum: 2.41114 m.
         assert "σ_heave = 2.411 m" in [t.get_text() for t in response_axis.texts]
@@ -72,14 +77,14 @@ def test_chart_spectrum_recovers_labelled_height(name, tmp_path, monkeypatch):
         plt.close(fig)
 
 
-# Direct run from a source checkout: every import-path entry that holds a
-# digitalmodel package is removed, as for a checkout without an install. The
-# module-level import then fails and is caught; chart 5 must still be drawn.
-# The pytest conftest masks this case in-process.
+# The isolated child simulates a standalone chart run without digitalmodel.
+# Plotting dependencies may share its installation directory.
 _DIRECT_RUN = """
-import importlib.util, runpy, sys
-from pathlib import Path
-sys.path[:] = [p for p in sys.path if not (Path(p) / "digitalmodel").is_dir()]
+import importlib.util
+import runpy
+import sys
+
+sys.modules["digitalmodel"] = None
 assert importlib.util.find_spec("digitalmodel") is None
 import matplotlib
 matplotlib.use("Agg")
