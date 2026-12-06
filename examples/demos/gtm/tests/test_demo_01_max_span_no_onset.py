@@ -16,7 +16,7 @@ import pytest
 import demo_01_dnv_freespan_viv as demo
 
 # A genuine-onset case: cross-flow onset is reached well within the 500 m ceiling.
-# (6" pipeline, 0.3 m/s, mid-water) -> ~13.9 m, byte-identical to the pre-fix math.
+# (6" pipeline, 0.3 m/s, mid-water). The closed-form onset is checked below.
 _ONSET = dict(od_m=0.1683, wt_m=0.0095, v_current=0.3, e_over_d=float("inf"))
 
 # A no-onset case: a stiff 20" pipe in a near-still current. Even at L = 500 m the
@@ -26,13 +26,23 @@ _NO_ONSET = dict(od_m=0.508, wt_m=0.0318, v_current=0.001, e_over_d=float("inf")
 
 
 def test_genuine_onset_returns_finite_span():
-    """(a) A real onset still returns the correct finite span (math unchanged)."""
+    """A genuine onset agrees with the coated-cylinder sine-mode solution."""
     span = demo.calc_max_allowable_span(**_ONSET)
     assert span is not None
     assert math.isfinite(span)
     # Onset is well inside the search range, not pinned at the ceiling.
     assert 1.0 < span < demo.MAX_SPAN_SEARCH_CEILING_M
-    assert span == pytest.approx(13.902, abs=0.01)
+    # EI*y''''=m*omega^2*y gives f=(pi/2)*sqrt(EI/m)/L^2 for pinned ends.
+    # V_R=U/(f*D_exposed)=3 then gives the independent onset length.
+    od, wt, coat = _ONSET["od_m"], _ONSET["wt_m"], 0.003
+    bore, exposed = od - 2 * wt, od + 2 * coat
+    inertia = math.pi / 64 * (od**4 - bore**4)
+    mass = math.pi / 4 * (7850 * (od**2 - bore**2)
+                         + 950 * (exposed**2 - od**2) + 800 * bore**2
+                         + 1025 * exposed**2)
+    expected = math.sqrt(3 * math.pi / 2 * math.sqrt(207e9 * inertia / mass)
+                         * exposed / _ONSET["v_current"])
+    assert span == pytest.approx(expected)
 
     status = demo.calc_max_allowable_span_status(**_ONSET)
     assert status["status"] == demo.MAX_SPAN_STATUS_OK
