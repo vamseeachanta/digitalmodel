@@ -76,17 +76,25 @@ class APISTD2RDCalculations:
     @staticmethod
     def calculate_design_pressures(
         burst_pressure: float,
-        design_factors: Dict[str, Dict[str, float]]
+        design_factors: Dict[str, Dict[str, float]],
+        test_burst_pressure: Optional[float] = None,
     ) -> Dict[str, float]:
         """
         Calculate design pressures based on burst pressure and design factors.
 
         Args:
-            burst_pressure: Calculated burst pressure
+            burst_pressure: Burst pressure on the corroded wall (design and
+                incidental pressures)
             design_factors: Dictionary containing design factors for different conditions
+            test_burst_pressure: Burst pressure on the uncorroded wall, required
+                when a ``hydroStaticTest`` factor is given
 
         Returns:
             Dictionary containing calculated design pressures
+
+        Raises:
+            ValueError: If a hydrostatic test factor is given without
+                ``test_burst_pressure``
         """
         pressures = {}
 
@@ -98,9 +106,15 @@ class APISTD2RDCalculations:
         if 'internalPressure' in design_factors and 'incidentalPressure' in design_factors['internalPressure']:
             pressures['accidental'] = design_factors['internalPressure']['incidentalPressure'] * burst_pressure
 
-        # Test pressure (no corrosion allowance)
+        # Test pressure (no corrosion allowance): the corroded design burst is
+        # not the hydrotest resistance (#4277 item 34).
         if 'internalPressure' in design_factors and 'hydroStaticTest' in design_factors['internalPressure']:
-            pressures['test'] = design_factors['internalPressure']['hydroStaticTest'] * burst_pressure
+            if test_burst_pressure is None:
+                raise ValueError(
+                    "hydroStaticTest factor needs test_burst_pressure, the burst "
+                    "pressure of the uncorroded wall"
+                )
+            pressures['test'] = design_factors['internalPressure']['hydroStaticTest'] * test_burst_pressure
 
         return pressures
 

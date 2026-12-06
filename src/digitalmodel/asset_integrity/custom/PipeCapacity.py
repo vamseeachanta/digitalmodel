@@ -707,18 +707,34 @@ class VonMises_Pipe():
             'section_properties']['pipe']
 
         self.M = self.loads['BendingMoment'] * 8.850746 * 1000
+        # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
+        # (#4277 item 24); pressure times diameter is a force per length.
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
         if self.loads['AxialForce'] is None:
             self.T_eff = Q_(self.loads['EffectiveTension'], 'kN').to('lbf').magnitude
-            self.T = self.T_eff + self.P_i * self.D_i \
-                     - self.P_o * self.D_o
+            self.T = self.T_eff + self.P_i * A_i - self.P_o * A_o
         elif self.loads['EffectiveTension'] is None:
             self.T = Q_(self.loads['AxialForce'], 'kN').to('lbf').magnitude
-            self.T_eff = self.loads['AxialForce'] - self.P_i * self.D_i \
-                         + self.P_o * self.D_o
+            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
         else:
             raise (
                 "Set Axial force or Effective tension to None to proceed with calculation"
             )
+
+    def _wall_tension(self):
+        """Wall tension (lbf) at the current trial pressure and bore.
+
+        A supplied axial (wall) force stays fixed. Otherwise closed-end equilibrium
+        T_wall = T_eff + P_i*A_i - P_o*A_o is evaluated with the pressures and the
+        bore of the current trial, so the burst and thickness searches see the
+        pressure thrust change with each trial.
+        """
+        if self.loads['AxialForce'] is not None:
+            return self.T
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
+        return self.T_eff + self.P_i * A_i - self.P_o * A_o
 
     def get_stress(self):
         import copy
@@ -733,6 +749,7 @@ class VonMises_Pipe():
         self.D_i = cfg_temp['Outer_Pipe']['Geometry']['Nominal_ID']
         Pipe = PipeSizing(cfg_temp)
         Pipe.evaluate_pipe_system_properties()
+        T_wall = self._wall_tension()
         section_properties = cfg_temp['Outer_Pipe']['section_properties'][
             'pipe']
 
@@ -740,9 +757,9 @@ class VonMises_Pipe():
         sigma_radial = -1 * (self.P_o * self.D_o +
                              self.P_i * self.D_i) / (self.D_o + self.D_i)
         sigma_hoop = (self.P_i - self.P_o) * self.D_o / (2 * self.t) - self.P_i
-        sigma_axial_addition = self.T / section_properties['A'] + \
+        sigma_axial_addition = T_wall / section_properties['A'] + \
                                (self.M / 2 / section_properties['I']) * (self.D_o - self.t)
-        sigma_axial_subtraction = self.T / section_properties['A'] - \
+        sigma_axial_subtraction = T_wall / section_properties['A'] - \
                                   (self.M / 2 / section_properties['I']) * (self.D_o - self.t)
         sigma_under_root_addition = (sigma_radial - sigma_hoop)**2 + (
             sigma_hoop - sigma_axial_addition)**2 + (sigma_axial_addition -
