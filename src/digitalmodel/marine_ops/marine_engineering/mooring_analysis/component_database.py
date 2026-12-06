@@ -117,6 +117,10 @@ class ChainProperties:
         >>> print(f"MBL: {chain.mbl:.1f} kN")
         MBL: 141.8 kN
         """
+        # The fits depend on diameter squared, so -D would return the +D chain.
+        if not np.isfinite(diameter) or diameter <= 0:
+            raise ValueError(f"Chain diameter must be finite and positive, got {diameter} mm")
+
         # Base MBL calculation (diameter in mm)
         if link_type == LinkType.STUD_LINK:
             mbl_base = 21.9 * (diameter ** 2) / 1000  # kN
