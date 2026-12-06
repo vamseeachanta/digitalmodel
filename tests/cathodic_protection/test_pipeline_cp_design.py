@@ -73,6 +73,14 @@ class TestCalculatePipelineCurrentDemand:
 class TestCalculateAnodeSpacing:
     """Tests for anode spacing calculation on long pipelines."""
 
+    @pytest.mark.parametrize("output", [0.0, -1.0])
+    def test_positive_demand_requires_positive_output(self, output):
+        with pytest.raises(ValueError, match="output"):
+            calculate_anode_spacing(1000.0, 10.0, output)
+
+    def test_zero_demand_with_zero_output(self):
+        assert calculate_anode_spacing(1000.0, 0.0, 0.0) == (5000.0, 1)
+
     def test_basic_spacing(self):
         """10 km pipeline, 3 A demand, 0.5 A per anode → 6 anodes, ~1667 m spacing."""
         spacing_m, n_anodes = calculate_anode_spacing(
