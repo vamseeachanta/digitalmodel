@@ -12,12 +12,25 @@ from .models import (
     TubularMember,
     FluidProperties,
     NaturalFrequencyResult,
-    BoundaryCondition
+    BoundaryCondition,
+    canonical_boundary_condition,
 )
 
 from .validation import require_positive, require_nonnegative
 
 logger = logging.getLogger(__name__)
+
+
+def beam_modal_length(member: TubularMember) -> float:
+    """Beam span in metres. The eigenvalues already account for the end conditions."""
+    factor = (
+        1.0 if member.effective_length_factor is None
+        else member.resolved_effective_length_factor
+    )
+    require_positive("Effective length factor", factor)
+    length = member.length * factor
+    require_positive("Beam modal length", length)
+    return length
 
 
 class FrequencyCalculator:
@@ -91,45 +104,35 @@ class FrequencyCalculator:
             raise ValueError("Wall thickness must be less than the radius")
         require_positive("Young's modulus", member.material.youngs_modulus)
         require_positive("Material density", member.material.density)
-        require_positive("Effective length factor", member.effective_length_factor)
+        require_positive("Effective length factor", member.resolved_effective_length_factor)
         if include_added_mass:
             require_positive("Fluid density", self.fluid.density)
             require_nonnegative("Added mass coefficient", self.fluid.added_mass_coefficient)
 
+        boundary = canonical_boundary_condition(member.boundary_condition)
         # Tension-controlled (riser with axial tension)
-        if member.boundary_condition == BoundaryCondition.TENSION_CONTROLLED:
+        if boundary == BoundaryCondition.TENSION_CONTROLLED:
             if member.top_tension is None:
                 raise ValueError("top_tension must be specified for tension-controlled member")
             require_positive("top_tension", member.top_tension)
             return self._frequency_tension_controlled(member, mode, include_added_mass)
 
         # Standard beam vibration
-        return self._frequency_beam_vibration(member, mode, include_added_mass)
+        eigenvalues = self.EIGENVALUES.get(boundary)
+        if eigenvalues is None:
+            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
+        return self._frequency_beam_vibration(member, mode, include_added_mass, eigenvalues[mode - 1])
 
     def _frequency_beam_vibration(
         self,
         member: TubularMember,
         mode: int,
-        include_added_mass: bool
+        include_added_mass: bool,
+        lambda_n: float,
     ) -> NaturalFrequencyResult:
         """Calculate frequency using beam vibration equations."""
 
-        # Get eigenvalue for this mode and boundary condition
-        eigenvalues = self.EIGENVALUES.get(member.boundary_condition)
-        if eigenvalues is None:
-            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
-
-        lambda_n = eigenvalues[mode - 1]
-
-        # Boundary-condition eigenvalues are already based on the member length.
-        # Apply an effective-length factor only when the caller explicitly
-        # supplies one, avoiding a second cantilever correction.
-        length_factor = (
-            member.effective_length_factor
-            if getattr(member, "_custom_effective_length_factor", False)
-            else 1.0
-        )
-        L_eff = member.length * length_factor
+        L_eff = beam_modal_length(member)
 
         # Material properties
         E = member.material.youngs_modulus_pa
@@ -317,7 +320,10 @@ class FrequencyCalculator:
         Returns:
             True if tension is positive throughout
         """
-        if member.boundary_condition != BoundaryCondition.TENSION_CONTROLLED:
+        boundary = canonical_boundary_condition(member.boundary_condition)
+        if boundary is None:
+            raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
+        if boundary != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
         if member.top_tension is None:
