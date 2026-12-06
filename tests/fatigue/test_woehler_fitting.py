@@ -3,6 +3,8 @@
 import numpy as np
 import pandas as pd
 import pytest
+from pylife.materiallaws.woehlercurve import WoehlerCurve
+from scipy.stats import norm
 
 from digitalmodel.fatigue.woehler_fitting import (
     design_curve,
@@ -125,6 +127,7 @@ class TestDesignCurve:
     def mean_curve(self):
         return pd.Series({
             "k_1": 3.0,
+            "k_2": 5.0,
             "SD": 52.63,
             "ND": 1e7,
             "TN": 3.0,
@@ -132,9 +135,20 @@ class TestDesignCurve:
             "failure_probability": 0.5,
         })
 
-    def test_design_sd_lower_than_mean(self, mean_curve):
+    def test_design_preserves_knee_stress(self, mean_curve):
         dc = design_curve(mean_curve, failure_probability=0.023)
-        assert dc["SD"] < mean_curve["SD"], "Design SD must be lower than mean"
+        assert dc["SD"] == mean_curve["SD"]
+
+    @pytest.mark.parametrize("stress", [25.0, 100.0])
+    def test_log_life_shift_at_fixed_stress(self, mean_curve, stress):
+        probability = 0.023
+        dc = design_curve(mean_curve, failure_probability=probability)
+        median_life = WoehlerCurve(mean_curve).cycles(stress)
+        design_life = WoehlerCurve(dc).cycles(stress)
+        std_log_n = np.log10(mean_curve["TN"]) / (2 * norm.ppf(0.9))
+        assert np.log10(design_life / median_life) == pytest.approx(
+            norm.ppf(probability) * std_log_n, abs=1e-12
+        )
 
     def test_design_nd_lower_than_mean(self, mean_curve):
         dc = design_curve(mean_curve, failure_probability=0.023)
@@ -144,10 +158,10 @@ class TestDesignCurve:
         dc = design_curve(mean_curve, failure_probability=0.05)
         assert dc["failure_probability"] == 0.05
 
-    def test_lower_probability_gives_lower_sd(self, mean_curve):
+    def test_lower_probability_gives_lower_knee_life(self, mean_curve):
         dc_5pct = design_curve(mean_curve, failure_probability=0.05)
         dc_2pct = design_curve(mean_curve, failure_probability=0.023)
-        assert dc_2pct["SD"] < dc_5pct["SD"]
+        assert dc_2pct["ND"] < dc_5pct["ND"]
 
     def test_invalid_probability_raises(self, mean_curve):
         with pytest.raises(ValueError, match="between 0 and 1"):
@@ -157,4 +171,23 @@ class TestDesignCurve:
 
     def test_50pct_returns_near_original(self, mean_curve):
         dc = design_curve(mean_curve, failure_probability=0.5)
-        assert abs(dc["SD"] - mean_curve["SD"]) / mean_curve["SD"] < 0.01
+        pd.testing.assert_series_equal(dc, mean_curve)
+
+    @pytest.mark.parametrize("k_2", [None, np.inf])
+    def test_endurance_limit_lowered_without_finite_k2(self, k_2):
+        # Hand check: std = log10(3) / 2.5631 = 0.18615, z(0.023) = -1.9954,
+        # delta = -0.37144; SD = 52.63 * 10^(delta / 3) = 39.575 MPa and
+        # N(45 MPa) = 1e7 * (39.575 / 45)^3 = 6.802e6 cycles (finite).
+        median = pd.Series({
+            "k_1": 3.0, "SD": 52.63, "ND": 1e7, "TN": 3.0,
+            "TS": 3.0 ** (1.0 / 3.0), "failure_probability": 0.5,
+        })
+        if k_2 is not None:
+            median["k_2"] = k_2
+        dc = design_curve(median, failure_probability=0.023)
+        assert dc["SD"] == pytest.approx(39.575, rel=1e-4)
+        assert dc["ND"] == median["ND"]
+        life = WoehlerCurve(dc).cycles(45.0)
+        assert life == pytest.approx(6.802e6, rel=1e-3)
+        reference = WoehlerCurve(median).transform_to_failure_probability(0.023)
+        assert life == pytest.approx(reference.cycles(45.0), rel=1e-9)
