@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 """Sea-state scatter diagram fatigue analysis (DNV-RP-C203 Appendix C/D).
 
 Computes cumulative fatigue damage by iterating over a scatter diagram
@@ -173,7 +176,7 @@ def scatter_fatigue_damage(
             raise ValueError("Probability must be finite and in [0, 1]")
         probabilities.append(probability)
     prob_sum = math.fsum(probabilities)
-    if abs(prob_sum - 1.0) > 1e-3:
+    if not 0.999 <= prob_sum <= 1.001:
         raise ValueError(
             f"Probabilities must sum to 1.0 (+/- 1e-3), got {prob_sum:.6f}."
         )

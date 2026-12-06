@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 """Audit 4275, items 13 and 15. Exercise the public fatigue entry points."""
 
 import math
@@ -55,12 +58,18 @@ def run_workflow(tmp_path, workflow, fractions, band=(0.0, 0.5), gains=(1.0, 1.0
 @pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
 @pytest.mark.parametrize("fractions", [
     (OMITTED, OMITTED), (0.25, OMITTED), (0.0, OMITTED), (0.5, 0.5, 0.25),
-    (0.5, 0.5, math.ulp(1.0)), (0.0, 0.0),
+    (0.5, 0.5, math.ulp(1.0)),
     (-0.25, 1.25), (1.25,), (math.nan,), (math.inf,), (-math.inf,), (None,),
 ])
 def test_invalid_exposure(tmp_path, workflow, fractions):
     with pytest.raises(ValueError, match="occurrence_fraction"):
         run_workflow(tmp_path, workflow, fractions)
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+def test_zero_total_exposure_diagnostic(tmp_path, workflow):
+    with pytest.raises(ValueError, match="zero total occurrence_fraction"):
+        run_workflow(tmp_path, workflow, [0.0, 0.0])
 
 
 @pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
@@ -96,6 +105,8 @@ def scatter(states):
 @pytest.mark.parametrize("probabilities", [
     (-0.25, 1.25), (math.nan, 1.0), (math.inf, 0), (-math.inf, 1),
     (0.5, 0.502), (0.5, 0.498),
+    (0.5, math.nextafter(0.999, -math.inf) - 0.5),
+    (0.5, math.nextafter(1.001, math.inf) - 0.5),
 ])
 def test_invalid_complete_scatter(probabilities):
     first, calm = probabilities
@@ -108,6 +119,18 @@ def test_rounded_scatter_within_existing_tolerance_is_accepted(calm):
     # Published scatter tables are rounded; the existing +/- 1e-3 sum tolerance stays.
     result = scatter([SeaStateEntry(4, 10, 0.5), SeaStateEntry(0, 10, calm)])
     assert result.per_sea_state[0]["probability"] == 0.5
+
+
+@pytest.mark.parametrize("probabilities", [(0.05, 0.15, 0.799), (0.25, 0.25, 0.501)])
+def test_scatter_tolerance_endpoints_preserve_weighted_damage(probabilities):
+    active, calm_a, calm_b = np.array(probabilities, dtype=np.float64)
+    result = scatter([
+        SeaStateEntry(4, 10, active),
+        SeaStateEntry(0, 10, calm_a),
+        SeaStateEntry(0, 10, calm_b),
+    ])
+    full_damage = scatter([SeaStateEntry(4, 10, 1.0)]).total_damage
+    assert result.total_damage == pytest.approx(active * full_damage)
 
 
 def test_scatter_single_state_default_and_multiple_omission():
