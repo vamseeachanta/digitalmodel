@@ -147,7 +147,9 @@ class ApiRp2rdStrategy:
     def _check_hoop(self, geometry, material, loads):
         """Hoop stress check: sigma_h <= 0.6 * SMYS.
 
-        Additional riser-specific check per API RP 2RD.
+        The inherited hoop factor is a screening assumption. API RP 2RD
+        (1st edition, 1998), section 5.2 addresses combined stress. Its
+        applicability to this stand-alone hoop allowable is unverified.
         """
         D = geometry.outer_diameter
         t = geometry.wall_thickness
@@ -157,7 +159,8 @@ class ApiRp2rdStrategy:
         p_net = loads.internal_pressure - loads.external_pressure
         sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
 
-        sigma_allow = 0.6 * smys
+        f_h = 0.6
+        sigma_allow = f_h * smys
 
         if sigma_allow <= 0:
             utilisation = float("inf") if sigma_h > 0 else 0.0
@@ -166,6 +169,8 @@ class ApiRp2rdStrategy:
 
         details = {
             "sigma_h": sigma_h,
+            "smys": smys,
+            "f_h": f_h,
             "sigma_allow": sigma_allow,
             "utilisation": utilisation,
         }

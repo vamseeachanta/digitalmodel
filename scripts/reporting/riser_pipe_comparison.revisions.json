@@ -1,5 +1,5 @@
 {
-  "revision": "4",
+  "revision": "5",
   "history": [
     {
       "revision": "0",
@@ -25,8 +25,13 @@
       "revision": "4",
       "date": "2026-10-18",
       "change": "Separate module coverage from standard qualification for every comparison limit state; record unevaluated source gaps and the evidence needed to resolve them."
+    },
+    {
+      "revision": "5",
+      "date": "2026-12-06",
+      "change": "Record the updated RP 2RD hoop check and distinguish its assumed factor from the combined-stress criterion."
     }
   ],
-  "criteria_sha256": "644f15e3d4f459a52c01a4a528ed424a5683a4424de1d9069708771ec597f527",
-  "criteria_recorded_at": "2026-10-16T08:02:05Z"
+  "criteria_sha256": "334ae987880ac55857686c392ca0ef6020b2bac4d1b1209260eff8996fe734dd",
+  "criteria_recorded_at": "2026-12-06T04:24:05Z"
 }

@@ -59,9 +59,10 @@ Allowable-coefficient provenance remains OPEN for each report route:
 * STD 2RD: 0.8, hence S = 240.0 MPa, is a regression input from the
   report's SLS setting. A pressure or linear/cosine interaction factor
   does not by itself establish applicability to a von Mises allowable.
-* F101: 0.831, hence S = 249.3 MPa, is a regression input from the
-  report's Low Safety Class setting. The label alone does not establish
-  an independent basis for its use as an equivalent-stress multiplier.
+* F101: the High Safety Class setting governs this screen. Its assumed
+  multiplier of 0.665 gives S = 199.5 MPa for the synthetic material.
+  DNV-ST-F101 (2021), section 5.4.6, addresses combined loading. The
+  load-controlled criterion does not establish this von Mises multiplier.
 
 Writing S = yield/n gives n = 1/f for a multiplier f; that identity cannot
 select or justify f. The teaching reference and the first-principles stress
@@ -266,13 +267,16 @@ def test_f101_screening_hand_calculation(monkeypatch):
     0.245**2 = 720300.0 N.m; M = M_p/2 = 360.2 kN.m (rounded).
     Thus b = 36015000/(58849*pi) = 194.8 MPa, h = 96.0 MPa,
     l_plus = 344.8 and l_minus = -44.8 MPa. Deviatoric energy gives
-    v_plus = 308.2 and v_minus = 124.6 MPa. S = 0.831*300 = 249.3 MPa;
-    u = v_plus/S. The bending boundary is independently 245.9 kN.m.
+    v_plus = 308.2 and v_minus = 124.6 MPa. The report states that key
+    points use the most restrictive listed condition, so the factor is
+    the lowest listed F101 entry, 0.665 (#4277 item 38), not the first
+    entry 0.831. S = 0.665*300 = 199.5 MPa; u = v_plus/S = 1.545.
+    The bending boundary is independently 146.7 kN.m.
     Stress/utilisation relative tolerance is 1e-12; boundary tolerance is
     50.0 N.m. This checks the screening envelope only; the simplified
     combined form remains not checked against the standard's text.
     """
     _assert_hand_calculation(
-        monkeypatch, DesignCode.DNV_ST_F101, 360150, 0.831,
+        monkeypatch, DesignCode.DNV_ST_F101, 360150, 0.665,
         36015000 / (58849 * math.pi),
     )

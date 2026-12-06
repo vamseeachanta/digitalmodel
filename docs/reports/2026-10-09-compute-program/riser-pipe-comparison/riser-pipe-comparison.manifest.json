@@ -1,12 +1,12 @@
 {
   "artifacts": {
     "riser-pipe-comparison.citations.json": {
-      "sha256": "960dfa1633025ac89776cf9bb32b82c9b2c76ecd00d9b275d04bcfed4868e75c",
-      "size_bytes": 24307
+      "sha256": "245253fed1eb9e331893a5202f9ef3a96dc2f1a1c9b6a72806084f5b14b968cb",
+      "size_bytes": 24657
     },
     "riser-pipe-comparison.html": {
-      "sha256": "6592f1fd3d31f576fb4879866253f941dca1f9cba4ba68d083d73549b9fc29b6",
-      "size_bytes": 23199
+      "sha256": "1ba00b70964178ba1ae3c8c2be2ea4c7cf110aaba25b3eed2736a4659b3057e0",
+      "size_bytes": 23621
     }
   },
   "basis_commit": "fcfff5631bd3535147af43f1afc9c8f6c0524ee8",
@@ -72,7 +72,7 @@
       "burst": {
         "edition": "legacy; exact edition not established by the strategy",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
-        "module_sha256": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
+        "module_sha256": "7b9e9a2bfdf950633fb11b73741c267518951e6fdca5ef012b153bb2698eef43",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -83,7 +83,7 @@
       "collapse": {
         "edition": "legacy; exact edition not established by the strategy",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
-        "module_sha256": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
+        "module_sha256": "7b9e9a2bfdf950633fb11b73741c267518951e6fdca5ef012b153bb2698eef43",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -94,7 +94,7 @@
       "combined": {
         "edition": "legacy; exact edition not established by the strategy",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
-        "module_sha256": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
+        "module_sha256": "7b9e9a2bfdf950633fb11b73741c267518951e6fdca5ef012b153bb2698eef43",
         "module_status": "NOT_IMPLEMENTED",
         "reason": "No check returned by this module; standard applicability unresolved.",
         "required_evidence": "Establish standard applicability and a sourced implementation if required.",
@@ -105,18 +105,18 @@
       "hoop": {
         "edition": "legacy; exact edition not established by the strategy",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
-        "module_sha256": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
+        "module_sha256": "7b9e9a2bfdf950633fb11b73741c267518951e6fdca5ef012b153bb2698eef43",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
-        "section": "Clause number and title not established",
+        "section": "The first edition (1998), section 5.2, addresses combined stress. The stand-alone hoop factor is an inherited screening assumption with no verified governing clause",
         "standard_status": "NOT_EVALUATED",
         "title": "Design of Risers for Floating Production Systems (FPSs) and Tension-Leg Platforms (TLPs)"
       },
       "propagation": {
         "edition": "legacy; exact edition not established by the strategy",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
-        "module_sha256": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
+        "module_sha256": "7b9e9a2bfdf950633fb11b73741c267518951e6fdca5ef012b153bb2698eef43",
         "module_status": "NOT_IMPLEMENTED",
         "reason": "No check returned by this module; standard applicability unresolved.",
         "required_evidence": "Establish standard applicability and a sourced implementation if required.",
@@ -183,15 +183,15 @@
       }
     }
   },
-  "criteria_recorded_at": "2026-10-16T08:02:05Z",
-  "criteria_revision": "2",
+  "criteria_recorded_at": "2026-12-06T04:24:05Z",
+  "criteria_revision": "3",
   "inputs": {
-    "scripts/reporting/build_riser_pipe_comparison.py": "be93e077171ad1ab6663e42da21993bf2da26b2d6b6351469783c3c9c58579d0",
-    "scripts/reporting/riser_pipe_comparison.criteria.json": "644f15e3d4f459a52c01a4a528ed424a5683a4424de1d9069708771ec597f527",
-    "scripts/reporting/riser_pipe_comparison.revisions.json": "6f0875857604f20bc69a80f16aaf8ecb7031c0ea0699d9f4250878ff0650f420",
+    "scripts/reporting/build_riser_pipe_comparison.py": "0216dc70ade226e0a8b2f24de737fd525364e8a68a408f4820e77d113ecb1bb5",
+    "scripts/reporting/riser_pipe_comparison.criteria.json": "334ae987880ac55857686c392ca0ef6020b2bac4d1b1209260eff8996fe734dd",
+    "scripts/reporting/riser_pipe_comparison.revisions.json": "7e31c5c816879b88b036a8dd5ad9b2a7b7f70d1adeae41dd21da3329c938f59a",
     "scripts/reporting/riser_pipe_comparison.yml": "57fa40293b029da07adfdbffcf9a0b5bc9d8d002529ac775a6876ec262f62b44",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py": "7b9e9a2bfdf950633fb11b73741c267518951e6fdca5ef012b153bb2698eef43",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f"
   },
   "minimum_wall": {
@@ -269,6 +269,6 @@
       }
     }
   },
-  "revision": "4",
+  "revision": "5",
   "wall_search": "0.1 mm grid; positive wall strictly below half the outside diameter; all returned checks and supplied cases"
 }
