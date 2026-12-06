@@ -8,9 +8,11 @@ unavailable validation.
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -20,7 +22,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ATLAS_ROOT = REPO_ROOT / "atlases"
 
 
-def _atlas(validation: dict) -> Atlas:
+def _atlas(validation: object) -> Atlas:
     axis = Axis(name="x", grid=[1.0, 2.0, 3.0])
     grid = pd.DataFrame({"x": [1.0, 2.0, 3.0], "y": [2.0, 4.0, 6.0]})
     return Atlas(
@@ -52,6 +54,15 @@ def test_measured_zero_with_holdout_evidence_is_available():
                      id="no-holdout-count"),
         pytest.param({**MEASURED_ZERO, "n_holdout": 0}, id="zero-holdouts"),
         pytest.param({**MEASURED_ZERO, "n_holdout": True}, id="bool-holdouts"),
+        pytest.param({**MEASURED_ZERO, "n_holdout": np.timedelta64(1, "D")},
+                     id="duration-holdouts"),
+        pytest.param({**MEASURED_ZERO, "max_rel_error": np.timedelta64(1, "D")},
+                     id="duration-error"),
+        pytest.param({**MEASURED_ZERO, "max_rel_error": 10**309},
+                     id="overflow-error"),
+        pytest.param(None, id="null-record"),
+        pytest.param(["unavailable"], id="list-record"),
+        pytest.param("unavailable", id="string-record"),
         pytest.param({**MEASURED_ZERO, "metric": None}, id="null-metric"),
         pytest.param({**MEASURED_ZERO, "max_rel_error": None}, id="null-error"),
         pytest.param({**MEASURED_ZERO, "max_rel_error": math.nan}, id="nan-error"),
@@ -70,20 +81,29 @@ def test_property_is_read_only():
         atlas.validation_available = False  # type: ignore[misc]
 
 
+@pytest.mark.parametrize("error, expected", [(np.float32(0), True),
+                                            (np.float32(-1), False)])
+def test_numpy_evidence_returns_json_serializable_bool(error, expected):
+    available = _atlas({**MEASURED_ZERO, "n_holdout": np.int64(2),
+                        "max_rel_error": error}).validation_available
+    assert available is expected
+    assert json.loads(json.dumps(available)) is expected
+
+
+def test_computed_atlas_without_evidence_is_unavailable():
+    atlas = _atlas({})
+    atlas.provenance = {"kind": "computed"}
+    assert atlas.validation_available is False
+
+
 def test_committed_atlases_classified_by_their_evidence():
-    """Computed atlases carry generator holdout metadata; the four synthetic
-    placeholder libraries carry none and report unavailable validation."""
-    libraries = {
-        "diffraction_library",
-        "drilling_riser_drift_off",
-        "drilling_riser_envelope",
-        "orcaflex_library",
-    }
-    seen = set()
+    """Committed computed atlases carry evidence; libraries carry none."""
+    kinds = set()
     for default in sorted(ATLAS_ROOT.glob("*/default.txt")):
         name = default.parent.name
         atlas = Atlas.load(ATLAS_ROOT, name)
-        seen.add(name)
-        expected = name not in libraries
+        kind = atlas.provenance.get("kind", "computed")
+        kinds.add(kind)
+        expected = kind == "computed"
         assert atlas.validation_available is expected, name
-    assert libraries <= seen
+    assert kinds == {"computed", "library"}

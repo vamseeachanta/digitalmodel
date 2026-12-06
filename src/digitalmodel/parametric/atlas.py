@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -295,16 +296,22 @@ class Atlas:
         ``n_holdout`` and a finite, non-negative ``max_rel_error``. A bare or
         absent error (``max_rel_error`` reads 0.0 then) is unavailable
         validation, not a measured zero. ``max_rel_error`` is unchanged."""
-        val = self.validation or {}
+        val = self.validation
+        if not isinstance(val, Mapping):
+            return False
         n_holdout = val.get("n_holdout")
         err = val.get("max_rel_error")
-        return (
+        if not (
             val.get("metric") == "max_rel_error"
             and isinstance(n_holdout, (int, np.integer))
-            and not isinstance(n_holdout, bool)
+            and not isinstance(n_holdout, (bool, np.timedelta64))
             and n_holdout > 0
             and isinstance(err, (int, float, np.integer, np.floating))
-            and not isinstance(err, bool)
-            and math.isfinite(err)
-            and err >= 0.0
-        )
+            and not isinstance(err, (bool, np.timedelta64))
+        ):
+            return False
+        try:
+            display_error = float(err)
+        except OverflowError:
+            return False
+        return bool(math.isfinite(display_error) and err >= 0.0)
