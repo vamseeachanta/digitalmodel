@@ -29,6 +29,7 @@ References
 from __future__ import annotations
 
 from enum import Enum
+from math import isfinite
 from typing import Any, Final, NamedTuple
 
 from pydantic import BaseModel, Field, model_validator
@@ -390,7 +391,7 @@ class RetrofitAssessment(BaseModel):
     is_retrofit_needed: bool = Field(..., description="Whether retrofit is recommended")
     potential_status: str = Field(
         default="NOT_EVALUATED",
-        description="PASS, FAIL, or NOT_EVALUATED when no measured potential is supplied",
+        description="PASS, FAIL, or NOT_EVALUATED when no finite measured potential is available",
     )
     recommendation: str = Field(..., description="Recommendation text")
 
@@ -758,8 +759,8 @@ def retrofit_assessment(
     mean_current_A : float
         Measured/estimated mean current demand [A].
     measured_potential_V : float or None
-        Most recent measured potential [V vs Ag/AgCl]. When omitted, the
-        potential check is reported as NOT_EVALUATED; no value is assumed.
+        Most recent measured potential [V vs Ag/AgCl]. Omitted and non-finite
+        readings give NOT_EVALUATED. The anode mass assessment still applies.
     anode_capacity_Ah_kg : float
         Anode electrochemical capacity [A-h/kg].
     utilization_factor : float
@@ -803,7 +804,7 @@ def retrofit_assessment(
     additional_anodes = kernel.anode_count(additional_mass, anode_net_mass_kg)
 
     # Protection check: a verdict needs a measured potential
-    if measured_potential_V is None:
+    if measured_potential_V is None or not isfinite(measured_potential_V):
         potential_ok = None
         potential_status = "NOT_EVALUATED"
     else:
@@ -812,7 +813,7 @@ def retrofit_assessment(
     # Branch on the status, not ``is False``: a NumPy potential gives numpy.bool_
     needs_retrofit = additional_anodes > 0 or potential_status == "FAIL"
     not_evaluated_note = (
-        " Potential not evaluated: no measured potential supplied."
+        " Potential not evaluated because no finite measured potential is available."
         if potential_ok is None
         else ""
     )

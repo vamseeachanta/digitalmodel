@@ -327,7 +327,7 @@ def test_abs_short_flush_anode_geometry():
     Short flush-plate anode: R = 0.315 * rho / sqrt(A_exposed), in ohms.
 
     For ρ = 0.25 Ω·m and exposed_area = 0.10 m²:
-    R = 0.315 * 0.25 / sqrt(0.10) = 0.249031 Ω
+    R = 0.315 * 0.25 / sqrt(0.10) ≈ 0.249029 Ω.
     (Issue #4276 item 39: the former 0.315 * rho / A has units of Ω/m.)
     """
     cp = CathodicProtection()
@@ -366,11 +366,7 @@ def test_abs_short_flush_anode_geometry():
     perf = cfg["cathodic_protection"]["anode_performance"]
     r_initial = perf["resistance_ohm"]["initial"]
 
-    assert r_initial is not None
-    expected_r = 0.249031  # 0.315 * 0.25 / sqrt(0.10)
-    assert math.isclose(r_initial, expected_r, rel_tol=1e-5), (
-        f"short_flush: expected R = {expected_r:.4f} Ω, got {r_initial:.4f} Ω"
-    )
+    assert r_initial == 0.249029
 
 
 # ---------------------------------------------------------------------------
@@ -446,9 +442,8 @@ def test_abs_short_slender_offset_resistance_is_positive_short_standoff_value():
     R = (ρ/2πL)[ln((2L/r)(1 + sqrt(1 + (r/2L)^2))) + r/2L − sqrt(1 + (r/2L)^2)].
 
     For ρ = 0.30 Ω·m, L = 0.10 m, r = 0.05 m:
-    r/2L = 0.25, sqrt(1.0625) = 1.030776,
-    ln(4 × 2.030776) = 2.094714, bracket = 1.313938,
-    R = 0.477465 × 1.313938 = 0.627356 Ω.
+    r/2L = 0.25. The bracket is approximately 1.313936.
+    Using the unrounded bracket gives R = 0.627358 Ω to six decimal places.
     The former ln((r/2L)(...)) form gave −0.696455 Ω.
     """
     cp = CathodicProtection()
@@ -486,7 +481,4 @@ def test_abs_short_slender_offset_resistance_is_positive_short_standoff_value():
     cp.ABS_gn_ships_2018(cfg)
 
     r_initial = cfg["cathodic_protection"]["anode_performance"]["resistance_ohm"]["initial"]
-    assert r_initial is not None
-    assert math.isclose(r_initial, 0.627356, rel_tol=1e-5), (
-        f"short stand-off: expected R = 0.627356 Ω, got {r_initial:.6f} Ω"
-    )
+    assert r_initial == 0.627358

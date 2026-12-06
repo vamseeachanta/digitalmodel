@@ -5,6 +5,7 @@ Extends the existing pipeline_cp module with potential criteria checks,
 soil resistivity corrections, and end-to-end design workflow.
 """
 
+from enum import Enum
 
 import pytest
 
@@ -179,7 +180,15 @@ class TestCheckPotentialCriteria:
         assert result.is_protected is False
         assert result.environment == "anaerobic"
 
-    @pytest.mark.parametrize("environment", ["", "anaerobc", "seawater"])
+    def test_string_enum_selects_anaerobic_criterion(self):
+        class Soil(str, Enum):
+            ANAEROBIC = "anaerobic"
+
+        result = check_potential_criteria(-0.900, environment=Soil.ANAEROBIC)
+        assert result == check_potential_criteria(-0.900, environment="anaerobic")
+        assert result.is_protected is False
+
+    @pytest.mark.parametrize("environment", ["", "anaerobc", "seawater", None])
     def test_unknown_environment_rejected(self, environment):
         """Issue #4276 item 35: an unknown environment cannot select a criterion."""
         with pytest.raises(ValueError, match="aerobic"):

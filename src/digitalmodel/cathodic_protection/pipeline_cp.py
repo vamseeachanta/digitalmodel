@@ -447,10 +447,10 @@ def check_potential_criteria(
     CriteriaResult
         Protection status including overprotection check.
     """
-    environment = str(environment).strip().lower()
-    if environment == "anaerobic":
+    normalized = environment.strip().lower() if isinstance(environment, str) else None
+    if normalized == "anaerobic":
         criterion = PROTECTION_POTENTIAL_CSE_ANAEROBIC
-    elif environment == "aerobic":
+    elif normalized == "aerobic":
         criterion = PROTECTION_POTENTIAL_CSE
     else:
         raise ValueError(
@@ -476,7 +476,7 @@ def check_potential_criteria(
         criterion_V=criterion,
         is_protected=is_protected,
         is_overprotected=is_overprotected,
-        environment=environment,
+        environment=normalized,
     )
 
 

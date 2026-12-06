@@ -430,6 +430,16 @@ def test_retrofit_omitted_potential_is_not_evaluated():
     assert "CP system adequate" not in result.recommendation
 
 
+@pytest.mark.parametrize("potential", [math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize("installed_mass_kg", [1000.0, 10.0])
+def test_retrofit_nonfinite_potential_preserves_mass_assessment(potential, installed_mass_kg):
+    inputs = {**_RETROFIT_MASS_OK, "original_anode_mass_kg": installed_mass_kg}
+    result = retrofit_assessment(**inputs, measured_potential_V=potential)
+    assert result.potential_status == "NOT_EVALUATED"
+    assert result == retrofit_assessment(**inputs)
+    assert result.is_retrofit_needed == (installed_mass_kg == 10.0)
+
+
 def test_retrofit_failed_potential_with_sufficient_mass_is_not_a_zero_anode_install():
     """-0.700 V against -0.800 V with ample mass: report the potential failure,
     not 'Install 0 retrofit anodes (0 kg)'."""
