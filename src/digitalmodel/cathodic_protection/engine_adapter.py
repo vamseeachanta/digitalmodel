@@ -29,7 +29,9 @@ It dispatches on ``cfg["inputs"]["calculation_type"]``:
     :func:`~digitalmodel.cathodic_protection.dnv_rp_f103.design_bracelet_cp`
     mapped from the pipeline YAML schema, for the edition given in
     ``inputs.design_data.edition`` or, when absent, the DNV-RP-F103 default
-    edition (``"2019"`` since 2026-09-27).
+    edition (``"2019"`` since 2026-09-27). An optional ``inputs.anode.max_spacing_m``
+    sets a project limit on bracelet pitch (pipeline length / installed count).
+    The installed pitch is also checked against twice the protected length.
 ``DNV_RP_F103_2010``
     Deprecated alias of ``DNV_RP_F103`` pinned to edition ``"2010"`` (owner
     decision 2026-09-27), so YAMLs written before the default moved to 2019
@@ -113,11 +115,13 @@ from digitalmodel.cathodic_protection.dnv_rp_f103 import (
     BraceletDesignResult,
     design_bracelet_cp,
 )
+from digitalmodel.cathodic_protection.f103_tables import anode_capacity as _f103_anode_capacity
 from digitalmodel.cathodic_protection.f103_tables import (
     Exposure,
     FieldJointCoating,
     FieldJointCoating2019,
     LinepipeCoating,
+    bracelet_utilisation_factor,
     field_joint_coating_constants,
     field_joint_coating_row,
     fluid_temperature_band,
@@ -875,6 +879,18 @@ def _f103_field_joint_coating(
         ) from None
 
 
+def _f103_number(value: Any, path: str) -> float:
+    """Read a finite project input without interpreting a boolean as a number."""
+    if not isinstance(value, bool):
+        try:
+            number = float(value)
+            if math.isfinite(number):
+                return number
+        except (TypeError, ValueError, OverflowError):
+            pass
+    raise ValueError(f"{path} must be a finite number, got {value!r}")
+
+
 def _f103_input(
     cfg: dict[str, Any], pinned_edition: F103Edition | None = None
 ) -> tuple[BraceletDesignInput, F103Edition, dict[str, str]]:
@@ -902,6 +918,12 @@ def _f103_input(
                 f"use calculation_type {KEY_F103!r} to run another edition"
             )
     coating_name = str(pipeline.get("coating_type", "FBE"))
+    for key in ("coating_breakdown_a", "coating_breakdown_b"):
+        if key in pipeline:
+            raise ValueError(
+                f"inputs.pipeline.{key} is unsupported by the F103 bracelet route, "
+                "which sizes from the selected edition's linepipe coating table"
+            )
     exposure_name = str(pipeline.get("burial_condition", "non_buried"))
     material_name = str(anode.get("material", "aluminium"))
 
@@ -916,6 +938,27 @@ def _f103_input(
         pipeline.get("field_joint_coating"), pipeline.get("field_joint_infill"), edition
     )
     kwargs: dict[str, Any] = {}
+    for key in ("surface_temperature_C", "anode_surface_temperature_C", "anode_surface_temperature_c"):
+        if key in anode:
+            temperature = _f103_number(anode[key], f"inputs.anode.{key}")
+            if kwargs.get("anode_surface_temperature_c", temperature) != temperature:
+                raise ValueError("Conflicting inputs.anode surface temperature values")
+            kwargs["anode_surface_temperature_c"] = temperature
+    exposure = _lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition")
+    if "anode_surface_temperature_c" in kwargs:
+        temperature_source = "input"
+    elif exposure is Exposure.BURIED:
+        # F103 2019 [6.4.4]: the fluid temperature is a conservative estimate of
+        # a buried anode's surface temperature. For 2010 (ambient values only)
+        # the table check then rejects fluid above 30 C instead of silently
+        # sizing at ambient.
+        kwargs["anode_surface_temperature_c"] = _f103_number(
+            _require(pipeline, "internal_fluid_temperature_C", "pipeline"),
+            "inputs.pipeline.internal_fluid_temperature_C",
+        )
+        temperature_source = "fluid_temperature_default"
+    else:
+        temperature_source = "ambient_default"
     for key in (
         "concrete_weight_coating",
         "field_joint_area_fraction",
@@ -939,7 +982,7 @@ def _f103_input(
             _LINEPIPE_COATING_BY_NAME, coating_name, "coating_type"
         ),
         field_joint_coating=fjc,
-        exposure=_lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition"),
+        exposure=exposure,
         fluid_temperature_c=_require(
             pipeline, "internal_fluid_temperature_C", "pipeline"
         ),
@@ -962,6 +1005,7 @@ def _f103_input(
         "coating_type": coating_name,
         "burial_condition": exposure_name,
         "material": material_name,
+        "anode_surface_temperature_source": temperature_source,
     }
     return inp, edition, names
 
@@ -990,6 +1034,7 @@ def _f103_results(
         },
         "coating_breakdown_factors": {
             "linepipe_coating": names["coating_type"],
+            "concrete_weight_coating": inp.concrete_weight_coating,
             "field_joint_coating": inp.field_joint_coating.value,
             "field_joint_infill": fj_row.infill,
             "field_joint_a": fj_a.value,
@@ -1020,6 +1065,8 @@ def _f103_results(
             "anode_count_by_final_current": res.number_of_anodes_final,
             "individual_anode_mass_kg": inp.bracelet_net_mass_kg,
             "anode_material": names["material"],
+            "anode_surface_temperature_C": inp.anode_surface_temperature_c,
+            "anode_surface_temperature_source": names["anode_surface_temperature_source"],
             "anode_capacity_Ah_kg": res.anode_capacity_Ah_kg,
             "utilization_factor": res.utilisation_factor,
             "utilization_factor_source": u_source,
@@ -1049,59 +1096,118 @@ def _run_f103(
 ) -> dict[str, Any]:
     inp, edition, names = _f103_input(cfg, pinned_edition)
     anode = _section(cfg, "inputs", "anode")
+    design = _section(cfg, "inputs", "design")
+    margin_path = "inputs.design.design_margin"
+    margin = _f103_number(design.get("design_margin", 1.0), margin_path)
+    if margin < 1.0:
+        raise ValueError(f"{margin_path} must be at least 1.0, got {margin}")
+    if names["anode_surface_temperature_source"] == "fluid_temperature_default":
+        try:
+            _f103_anode_capacity(
+                inp.anode_material,
+                inp.resolved_anode_environment,
+                edition,
+                anode_surface_temperature_c=inp.anode_surface_temperature_c,
+            )
+        except ValueError as exc:
+            raise ValueError(
+                "inputs.pipeline.internal_fluid_temperature_C "
+                f"({inp.anode_surface_temperature_c:g} °C) is used as the buried anode "
+                "surface temperature (F103 2019 [6.4.4]) because no "
+                "inputs.anode.anode_surface_temperature_C is given: " + str(exc)
+            ) from exc
     res = design_bracelet_cp(inp, edition=edition)
+    # The project margin applies to the mean charge used for mass sizing.
+    design_current = res.mean_current_demand_A * margin
+    attenuation_limit = 2.0 * res.protected_length_m
+    spacing_limit = attenuation_limit
+    limit_description = f"2 x protected length ({attenuation_limit:.1f} m)"
+    project_pitch = None
+    n_pitch = 0
+    if "max_spacing_m" in anode:
+        path = "inputs.anode.max_spacing_m"
+        project_pitch = _f103_number(anode["max_spacing_m"], path)
+        if project_pitch <= 0:
+            raise ValueError(f"{path} must be positive, got {project_pitch}")
+        count_ratio = inp.length_m / project_pitch
+        if not math.isfinite(count_ratio):
+            raise ValueError(f"{path} is too small for the pipeline length")
+        n_pitch = max(1, math.ceil(count_ratio))
+        # Floating division can round a ratio just above an integer down to it.
+        if inp.length_m / n_pitch > project_pitch:
+            n_pitch += 1
+        spacing_limit = min(attenuation_limit, project_pitch)
+        limit_description += f" and project maximum {project_pitch:g} m"
+
     u_in = anode.get("utilization_factor")
-    u_source = "Table 10-8 (bracelet)"
+    u_source = citation_label(bracelet_utilisation_factor(edition).citation)
+    u = res.utilisation_factor
+    citations = res.citations
     if u_in is not None:
-        # design_bracelet_cp fixes u at the Table 10-8 bracelet value; an
-        # explicit input re-sizes the mass and the mass-based count.
-        u = float(u_in)
+        u = _f103_number(u_in, "inputs.anode.utilization_factor")
         if not 0.0 < u <= 1.0:
             raise ValueError(
                 f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
             )
+        citations = [
+            "inputs.anode.utilization_factor" if label == u_source else label
+            for label in citations
+        ]
+        u_source = "input"
+    if u_in is not None or margin != 1.0 or project_pitch is not None:
         total_mass = kernel.anode_mass(
-            res.mean_current_demand_A,
+            design_current,
             inp.design_life_years,
             res.anode_capacity_Ah_kg,
             u,
         )
         n_mass = kernel.anode_count(total_mass, inp.bracelet_net_mass_kg)
         n = max(1, n_mass, res.number_of_anodes_final)
+        governing = "mass" if n_mass >= res.number_of_anodes_final else "final"
+        if n_pitch > n:
+            n = n_pitch
+            governing = "spacing"
         spacing = inp.length_m / n
         res = res.model_copy(
             update={
-                "citations": [c for c in res.citations if "Table 10-8" not in c],
+                "citations": citations,
                 "utilisation_factor": u,
                 "total_net_mass_kg": total_mass,
                 "number_of_anodes_mass": n_mass,
                 "number_of_anodes": n,
-                "governing_case": "mass"
-                if n_mass >= res.number_of_anodes_final
-                else "final",
+                "governing_case": governing,
                 "anode_spacing_m": spacing,
-                "spacing_ok": spacing <= 2.0 * res.protected_length_m,
+                "spacing_ok": spacing <= spacing_limit,
                 "current_output_ok": n * res.anode_current_output_A
                 >= res.final_current_demand_A,
             }
         )
-        u_source = "input"
-
     results = _f103_results(inp, res, names, u_source)
+    if project_pitch is not None:
+        results["anode_requirements"]["anode_count_by_project_spacing"] = n_pitch
+        results["anode_spacing_m"].update(
+            project_max_spacing_m=project_pitch,
+            effective_max_spacing_m=spacing_limit,
+        )
+    results["current_demand_A"].update(
+        design_current_demand_A=round(design_current, 4),
+        design_margin=margin,
+        design_margin_source=margin_path if "design_margin" in design else "default",
+    )
     cfg["results"] = results
     passed = res.spacing_ok and res.current_output_ok
     if passed:
         reason = (
             f"{res.number_of_anodes} x {inp.bracelet_net_mass_kg:g} kg bracelets at "
             f"{res.anode_spacing_m:.1f} m meet the mass ({res.total_net_mass_kg:.1f} kg) "
-            f"and final current ({res.final_current_demand_A:.3f} A) requirements within "
-            f"2 x protected length ({2.0 * res.protected_length_m:.0f} m)"
+            f"and final current ({res.final_current_demand_A:.3f} A) requirements "
+            f"within {limit_description}"
         )
     else:
         reason = (
             f"{res.number_of_anodes} x {inp.bracelet_net_mass_kg:g} kg bracelets: "
-            f"spacing {res.anode_spacing_m:.1f} m vs 2 x protected length "
-            f"{2.0 * res.protected_length_m:.1f} m (ok={res.spacing_ok}); current output "
+            f"spacing {res.anode_spacing_m:.1f} m vs {limit_description} "
+            f"(ok={res.spacing_ok}); current output "
             f"ok={res.current_output_ok}"
         )
     _set_status(
