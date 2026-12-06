@@ -4,12 +4,19 @@ import os
 from pathlib import Path
 
 # Third party imports
+import numpy as np
 import pandas as pd
 
 # Reader imports
 from digitalmodel.infrastructure.utils.ETL_components import ETL_components
 from digitalmodel.signal_processing.signal_analysis.adapters import TimeSeriesComponentsAdapter as TimeSeriesComponents
 from digitalmodel.solvers.orcaflex.orcaflex_objects import OrcaFlexObjects
+from digitalmodel.solvers.orcaflex.rainflow_bins import (
+    rainflow_bin_edges,
+    rainflow_bin_starts,
+    rainflow_histogram,
+    rainflow_settings,
+)
 
 # #3838: routed through the facade instead of `import OrcFxAPI`, so the binding
 # is not loaded before a version can be selected.
@@ -294,11 +301,9 @@ class OPPTimeSeries:
         return cfg_time_series_array
 
     def prepare_histogram_bins_for_output(self):
-        rain_flow_settings = self.cfg["default"]["Analysis"]["rain_flow"]
-        start_range = rain_flow_settings["range"][0]
-        end_range = rain_flow_settings["range"][1]
-        no_of_bins = rain_flow_settings["bins"]
-        bins = list(np.linspace(start_range, end_range, no_of_bins + 1))
+        rain_flow_settings = rainflow_settings(self.cfg)
+        bins = list(rainflow_bin_edges(rain_flow_settings))
+        no_of_bins = len(bins) - 1
         self.detailed_histograms_array = []
         no_of_files = len(self.simulation_filenames)
         for time_series_index in range(0, len(self.cfg.time_series)):
@@ -363,13 +368,8 @@ class OPPTimeSeries:
         self.probability_array = []
         self.simulation_duration_array = []
         self.file_label_array = []
-        bins = list(
-            range(
-                self.cfg["default"]["rain_flow"]["range"][0],
-                self.cfg["default"]["rain_flow"]["range"][1],
-                self.cfg["default"]["rain_flow"]["bins"],
-            )
-        )
+        # Bin starts of the per-run histogram edges: "bins" is a count (#4349).
+        bins = rainflow_bin_starts(rainflow_settings(self.cfg))
         cummulative_histogram_df = pd.DataFrame(bins, columns=["bins"])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
@@ -460,15 +460,7 @@ class OPPTimeSeries:
         rain_flow_half_cycles = OrcFXAPIObject.RainflowHalfCycles(
             VariableName, TimePeriod, objectExtra=objectExtra
         )
-        bins = self.cfg["default"]["Analysis"]["rain_flow"]["bins"]
-        rainflow_range = self.cfg["default"]["Analysis"]["rain_flow"]["range"]
-        histogram_object = np.histogram(
-            rain_flow_half_cycles,
-            bins=bins,
-            range=(rainflow_range[0], rainflow_range[1]),
-        )
-
-        return histogram_object[0]
+        return rainflow_histogram(rain_flow_half_cycles, rainflow_settings(self.cfg))
 
     def get_detailed_histogram_df_columns(
         self, rain_flow_settings, AddSummaryColumnsArray
