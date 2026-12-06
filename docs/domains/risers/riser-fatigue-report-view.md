@@ -40,7 +40,8 @@ Numeric fields accept real numbers, including JSON-compatible NumPy scalars such
 and reject booleans; canonical digests still require JSON-compatible content.
 Each reference requires nonempty `identifier`, `title`, `edition`, `locator` (clause title),
 and `qualification` fields.
-Reference qualification (`verified` or `unverified`) is caller-supplied, not independently checked. This table-only slice omits revision history, strength/utilisation and code-check sections from the standalone catenary report API, which remains unchanged. Historical-outline
+Reference qualification (`verified` or `unverified`) is caller-supplied, not independently checked. This table-only slice omits revision history, strength/utilisation and code-check sections from the standalone catenary report API, which remains unchanged.
+Code-check results render through `render_code_check_view` ([riser-code-check-report-view.md](riser-code-check-report-view.md)). Historical-outline
 comparison, coordinate plots, sensitivities, atlas adapters and automatic workflow output remain outstanding under #814. Engineering adequacy is not established by rendering.
 Damage sums and governing-location ranking are not recalculated.
 
