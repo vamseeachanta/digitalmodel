@@ -4,8 +4,11 @@ Values are compared with an independent read of the committed catalogue CSV and
 an XML parse of each figure; the renderer is imported only for its --check mode.
 """
 import csv
+import html
 import importlib.util
 import re
+import subprocess
+import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -58,6 +61,14 @@ def test_figure_matches_catalogue_and_uses_current_color(number, config_id):
     assert depth.text == f'{row["water_depth_m"]} m'
     wall = f'{float(row["wt_mm"]):.3f} mm' if row["wt_mm"] else "not established"
     assert caption.startswith(f"Figure {number}. <code>{config_id}</code> ({row['riser_type']})")
+    names = row["notes"].removeprefix("public example; bare ").removesuffix("; catalogue only")
+    bare, line = names.split(" on ")
+    assert f"line {line}, bare section {bare}." in html.unescape(caption)
+    split_at_arch = config_id in {
+        "orcaflex_a02_lazy_s_detailed", "orcaflex_a02_steep_s", "orcaflex_a02_pliant_s",
+    }
+    assert ("The selected upper line ends at the arch." in caption) == split_at_arch
+    assert ("A separate lower line continues to the seabed." in caption) == split_at_arch
     assert f'water depth {row["water_depth_m"]} m, OD {row["od_mm"]} mm, wall {wall}.' in caption
     assert f'Source: <code>{row["source_path"]}</code>' in caption
     assert (ROOT / row["source_path"]).is_file()
@@ -83,6 +94,13 @@ def test_riser_database_doc_links_the_schematics():
     doc = (ROOT / "docs/riser_database.md").read_text(encoding="utf-8")
     assert "domains/risers/public-example-elevations.html" in doc
     assert "elevation sketches remain a separate documentation slice" not in doc
+    reproduce = doc.split("## Reproduce\n", 1)[1]
+    commands = reproduce.split("```bash\n", 1)[1].split("```", 1)[0].splitlines()
+    script = "scripts/riser_database/build_public_example_elevations.py"
+    generate = f"PYTHONPATH=src uv run python {script}"
+    assert commands.index(generate) < min(i for i, cmd in enumerate(commands) if cmd.endswith(" --check"))
+    assert generate + " --check" in commands
+    subprocess.run([sys.executable, script, "--check"], cwd=ROOT, check=True)
 
 
 def test_check_mode_detects_drift_without_writing(tmp_path, monkeypatch):

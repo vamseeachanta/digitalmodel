@@ -314,15 +314,16 @@ not to scale) is in
 ```bash
 PYTHONPATH=src uv run python scripts/riser_database/build_tables.py
 PYTHONPATH=src uv run python scripts/riser_capability/build_riser_inventory.py
+PYTHONPATH=src uv run python scripts/riser_database/build_public_example_elevations.py
 PYTHONPATH=src uv run python scripts/riser_database/build_tables.py --check
 PYTHONPATH=src uv run python scripts/riser_capability/build_riser_inventory.py --check
-PYTHONPATH=src uv run python scripts/riser_database/build_public_example_schematics.py --check
+PYTHONPATH=src uv run python scripts/riser_database/build_public_example_elevations.py --check
 PYTHONPATH=src uv run python -m pytest tests/riser_database/ tests/riser_capability/ -q -rs -m "not solver"
 ```
 
 ## Run-it-yourself prompt
 
-Regenerate the public example catalogue, inventory and elevation schematics, run
+Regenerate the public example catalogue, inventory and elevation figures, run
 the three drift checks and
 the non-solver suites above, and compare dimensions with independent YAML readings.
 Report unknown wall thickness as not established; perform no licensed solver runs.

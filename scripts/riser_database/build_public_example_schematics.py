@@ -73,11 +73,15 @@ def _figure(number: int, selection: dict, row: dict) -> str:
     bare = build_tables._named(doc["LineTypes"], selection["bare_type"])
     if row["riser_type"] != selection["riser_type"]:
         raise ValueError("catalogue riser_type differs from sources.yml")
+    connections = next(values for columns, values in line.items() if columns.startswith("Connection,"))
+    line_extent = ""
+    if connections[1][0] == "Arch":
+        line_extent = "The selected upper line ends at the arch. A separate lower line continues to the seabed. "
     wall = f'{float(row["wt_mm"]):.3f} mm' if row["wt_mm"] else "not established"
     esc = html.escape
     caption = (
         f'Figure {number}. <code>{row["config_id"]}</code> ({row["riser_type"]}): line '
-        f'{esc(line["Name"])}, bare section {esc(bare["Name"])}. Catalogue water depth '
+        f'{esc(line["Name"])}, bare section {esc(bare["Name"])}. {line_extent}Catalogue water depth '
         f'{row["water_depth_m"]} m, OD {row["od_mm"]} mm, wall {wall}. '
         f'Source: <code>{esc(row["source_path"])}</code>.')
     return (f'<figure id="{row["config_id"]}">\n{_svg(row)}\n'
@@ -103,8 +107,9 @@ def render() -> bytes:
         "line types. These rows are catalogue references, not qualified engineering "
         "inputs.</p>",
         *figures,
-        "<p>Reproduce: <code>PYTHONPATH=src python "
-        "scripts/riser_database/build_public_example_schematics.py --check</code></p>",
+        "<p>Regenerate the page with <code>PYTHONPATH=src python "
+        "scripts/riser_database/build_public_example_elevations.py</code>. "
+        "Add <code>--check</code> to check for drift.</p>",
         "</body>", "</html>", "",
     ]
     return "\n".join(page).encode("utf-8")
