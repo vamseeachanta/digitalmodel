@@ -4,6 +4,8 @@ ABOUTME: Natural frequency calculator for tubular members using beam vibration
 theory with added mass effects and different boundary conditions.
 """
 
+from enum import Enum
+
 import numpy as np
 from typing import List, Optional
 import logging
@@ -18,6 +20,21 @@ from .models import (
 from .validation import require_positive, require_nonnegative
 
 logger = logging.getLogger(__name__)
+
+
+def _boundary_condition(member: TubularMember) -> BoundaryCondition:
+    """Member boundary condition matched by value.
+
+    The deprecated ``digitalmodel.viv_analysis`` alias loads a second copy of
+    the models module whose enum members do not compare equal to these.
+    """
+    bc = member.boundary_condition
+    if not isinstance(bc, Enum):
+        raise ValueError(f"Unsupported boundary condition: {bc}")
+    try:
+        return BoundaryCondition(bc.value)
+    except ValueError:
+        raise ValueError(f"Unsupported boundary condition: {bc}") from None
 
 
 class FrequencyCalculator:
@@ -97,7 +114,7 @@ class FrequencyCalculator:
             require_nonnegative("Added mass coefficient", self.fluid.added_mass_coefficient)
 
         # Tension-controlled (riser with axial tension)
-        if member.boundary_condition == BoundaryCondition.TENSION_CONTROLLED:
+        if _boundary_condition(member) == BoundaryCondition.TENSION_CONTROLLED:
             if member.top_tension is None:
                 raise ValueError("top_tension must be specified for tension-controlled member")
             require_positive("top_tension", member.top_tension)
@@ -115,7 +132,7 @@ class FrequencyCalculator:
         """Calculate frequency using beam vibration equations."""
 
         # Get eigenvalue for this mode and boundary condition
-        eigenvalues = self.EIGENVALUES.get(member.boundary_condition)
+        eigenvalues = self.EIGENVALUES.get(_boundary_condition(member))
         if eigenvalues is None:
             raise ValueError(f"Unsupported boundary condition: {member.boundary_condition}")
 
@@ -317,7 +334,7 @@ class FrequencyCalculator:
         Returns:
             True if tension is positive throughout
         """
-        if member.boundary_condition != BoundaryCondition.TENSION_CONTROLLED:
+        if _boundary_condition(member) != BoundaryCondition.TENSION_CONTROLLED:
             return True
 
         if member.top_tension is None:
