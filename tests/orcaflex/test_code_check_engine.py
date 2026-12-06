@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from digitalmodel.orcaflex.code_check_engine import (
     APIRP2RDInput,
@@ -104,8 +105,12 @@ class TestAPIRP2SK:
 
     def test_damaged_safety_factor(self):
         """Damaged condition should require SF = 1.25."""
-        inp = APIRP2SKInput(condition=LoadCondition.ACCIDENTAL)
+        inp = APIRP2SKInput(mbl_kN=7000.0, condition=LoadCondition.ACCIDENTAL)
         assert inp.required_safety_factor() == pytest.approx(1.25)
+
+    def test_input_requires_breaking_load(self):
+        with pytest.raises(ValidationError, match="mbl_kN"):
+            APIRP2SKInput()
 
     def test_mooring_check_passes(self):
         """Low tension relative to MBL should pass."""
@@ -133,7 +138,9 @@ class TestAPIRP2SK:
         result = check_mooring_api_2sk("ML1", 4000.0, 7000.0)
         assert 0 < result.utilisation < 2.0
 
-    @pytest.mark.parametrize("tension", [-100.0, math.nan, math.inf, -math.inf])
+    @pytest.mark.parametrize(
+        "tension", [-100.0, math.nan, math.inf, -math.inf, False, True, np.bool_(False)]
+    )
     def test_invalid_maximum_tension_rejected(self, tension):
         with pytest.raises(ValueError, match="max_tension_kN"):
             check_mooring_api_2sk("ML1", tension, 1000.0)

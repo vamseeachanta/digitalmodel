@@ -225,6 +225,8 @@ def _required_float(
     value = _first_value(inputs, aliases)
     if value is None:
         raise ValueError(f"code_check inputs.{display_name} is required")
+    if isinstance(value, (bool, np.bool_)):
+        raise ValueError(f"code_check inputs.{display_name} must be numeric, got a boolean")
     return float(value)
 
 

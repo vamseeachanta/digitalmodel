@@ -82,12 +82,29 @@ def test_api_2sk_requires_finite_line_capacity(tmp_path, capacity):
     assert not list(tmp_path.glob("*.csv"))
 
 
-def test_api_2sk_checks_supplied_line_capacity(tmp_path):
+@pytest.mark.parametrize(
+    "measurement", ["max_tension_kN: false", "maximum_tension_kN: true"]
+)
+def test_api_2sk_rejects_boolean_tension_before_writing_csv(tmp_path, measurement):
     settings = {
         "code": "api-rp-2sk",
-        "inputs": {"max_tension_kN": 3800.0, "mbl_kN": 3800.0},
+        "inputs": yaml.safe_load(f"mbl_kN: 3800\n{measurement}"),
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="max_tension_kN"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize(
+    "tension, safety_factor, passes", [(3800.0, 1.0, False), (0, math.inf, True)]
+)
+def test_api_2sk_checks_supplied_line_capacity(tmp_path, tension, safety_factor, passes):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {"max_tension_kN": tension, "mbl_kN": 3800.0},
         "output_dir": str(tmp_path),
     }
     summary = router({"code_check": settings})["code_check"]
-    assert summary["governing_result"]["safety_factor"] == 1.0
-    assert summary["pass"] is False
+    assert summary["governing_result"]["safety_factor"] == safety_factor
+    assert summary["pass"] is passes
