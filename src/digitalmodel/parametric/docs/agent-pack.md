@@ -37,7 +37,7 @@ The query output labels atlas answers screening estimates and retains a full on-
 | Prediction | Scalar response and boolean in-range flag | No extrapolated value; invalid value NaN | [src/digitalmodel/parametric/atlas.py:L91-L99] [src/digitalmodel/parametric/atlas.py:L156-L200] |
 | Atlas | Axis and response units retained by field name | Parquet grid, JSON surrogate/validation, YAML manifest, text default pointer | [src/digitalmodel/parametric/atlas.py:L235-L288] |
 | Query result | Response units; confidence band; utilisation dimensionless | YAML in configured output directory | [src/digitalmodel/parametric/query.py:L184-L208] [src/digitalmodel/parametric/query.py:L339-L356] |
-| Catalog | Cell count, axis ranges, provenance and held-out error | Markdown text | [src/digitalmodel/parametric/catalog.py:L29-L75] |
+| Catalog | Cell count, axis ranges, provenance and held-out error | Markdown text | [src/digitalmodel/parametric/catalog.py:L29-L72] |
 
 UNVERIFIED: A single coordinate frame, origin, sign and phase convention for all atlas responses is not established; the generic schema has no such fields, and the RAO adapter forwards database phases without a convention declaration; issue pending (1). [src/digitalmodel/parametric/atlas.py:L235-L242] [src/digitalmodel/parametric/generate.py:L100-L123]
 
@@ -134,8 +134,8 @@ sweep: 148 found
 | [src/digitalmodel/parametric/build.py:L53-L53] | `build_atlas_from_registry` | Default or initial value; distinguish fixed input, empty collection and measured zero | no detection check exists for this specific negative case; issue pending (2) |
 | [src/digitalmodel/parametric/build.py:L54-L54] | `build_atlas_from_registry` | Numeric conversion assumes Python numeric syntax and declared field units; locale separators and non-finite inputs need separate rejection | no detection check exists for this specific negative case; issue pending (2) |
 | [src/digitalmodel/parametric/build.py:L56-L56] | `build_atlas_from_registry` | Default or initial value; distinguish fixed input, empty collection and measured zero | no detection check exists for this specific negative case; issue pending (2) |
-| [src/digitalmodel/parametric/catalog.py:L37-L37] | `_summarize` | Default or initial value; distinguish fixed input, empty collection and measured zero | no detection check exists for this specific negative case; issue pending (2) |
-| [src/digitalmodel/parametric/catalog.py:L42-L42] | `_summarize` | Default or initial value; distinguish fixed input, empty collection and measured zero | no detection check exists for this specific negative case; issue pending (2) |
+| [src/digitalmodel/parametric/catalog.py:L33-L33] | `_summarize` | Default or initial value; distinguish fixed input, empty collection and measured zero | no detection check exists for this specific negative case; issue pending (2) |
+| [src/digitalmodel/parametric/catalog.py:L41-L41] | `_summarize` | Default or initial value; distinguish fixed input, empty collection and measured zero | no detection check exists for this specific negative case; issue pending (2) |
 | [src/digitalmodel/parametric/generate.py:L38-L38] | `_mooring_fatigue_damage` | Numeric conversion assumes Python numeric syntax and declared field units; locale separators and non-finite inputs need separate rejection | no detection check exists for this specific negative case; issue pending (2) |
 | [src/digitalmodel/parametric/generate.py:L40-L40] | `_mooring_fatigue_damage` | Numeric conversion assumes Python numeric syntax and declared field units; locale separators and non-finite inputs need separate rejection | no detection check exists for this specific negative case; issue pending (2) |
 | [src/digitalmodel/parametric/generate.py:L42-L42] | `_mooring_fatigue_damage` | Numeric conversion assumes Python numeric syntax and declared field units; locale separators and non-finite inputs need separate rejection | no detection check exists for this specific negative case; issue pending (2) |
@@ -1900,9 +1900,9 @@ Read coverage: all eight Python package files, all seven test modules and the pa
 | Package file read | Evidence |
 |---|---|
 | `src/digitalmodel/parametric/__init__.py` | [src/digitalmodel/parametric/__init__.py:L1-L9] |
-| `src/digitalmodel/parametric/atlas.py` | [src/digitalmodel/parametric/atlas.py:L1-L320] |
+| `src/digitalmodel/parametric/atlas.py` | [src/digitalmodel/parametric/atlas.py:L1-L288] |
 | `src/digitalmodel/parametric/build.py` | [src/digitalmodel/parametric/build.py:L1-L62] |
-| `src/digitalmodel/parametric/catalog.py` | [src/digitalmodel/parametric/catalog.py:L1-L83] |
+| `src/digitalmodel/parametric/catalog.py` | [src/digitalmodel/parametric/catalog.py:L1-L80] |
 | `src/digitalmodel/parametric/generate.py` | [src/digitalmodel/parametric/generate.py:L1-L755] |
 | `src/digitalmodel/parametric/library.py` | [src/digitalmodel/parametric/library.py:L1-L94] |
 | `src/digitalmodel/parametric/query.py` | [src/digitalmodel/parametric/query.py:L1-L356] |
@@ -1913,7 +1913,7 @@ Read coverage: all eight Python package files, all seven test modules and the pa
 | `tests/parametric/test_atlas.py` | [tests/parametric/test_atlas.py:L1-L409] |
 | `tests/parametric/test_atlas_coverage.py` | [tests/parametric/test_atlas_coverage.py:L1-L64] |
 | `tests/parametric/test_atlas_pinned_versions.py` | [tests/parametric/test_atlas_pinned_versions.py:L1-L20] |
-| `tests/parametric/test_catalog.py` | [tests/parametric/test_catalog.py:L1-L42] |
+| `tests/parametric/test_catalog.py` | [tests/parametric/test_catalog.py:L1-L40] |
 | `tests/parametric/test_drilling_riser_envelope_library.py` | [tests/parametric/test_drilling_riser_envelope_library.py:L1-L76] |
 | `tests/parametric/test_library.py` | [tests/parametric/test_library.py:L1-L142] |
 | `tests/parametric/test_refresh.py` | [tests/parametric/test_refresh.py:L1-L358] |

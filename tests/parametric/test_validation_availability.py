@@ -12,6 +12,7 @@ exists, not that validation passed. The catalog reports unavailable error as
 from __future__ import annotations
 
 import copy
+import json
 import math
 
 import numpy as np
@@ -162,3 +163,70 @@ def test_every_committed_atlas_is_classified():
 def test_rendered_catalog_shows_unavailable():
     md = render_markdown(build_catalog())
     assert "| unavailable |" in md
+
+
+@pytest.mark.parametrize("validation", [None, ["unavailable"]], ids=["null", "list"])
+def test_non_mapping_validation_is_unavailable(validation):
+    atlas = _atlas(validation)
+    assert atlas.validation_available is False
+    assert atlas.validation_unavailable_reason == "validation record is not a mapping"
+
+
+@pytest.mark.parametrize("field", ["max_rel_error", "n_holdout"])
+@pytest.mark.parametrize("value", [np.timedelta64(1, "D"), np.datetime64("2026-01-01")],
+                         ids=["duration", "datetime"])
+def test_time_scalars_are_not_validation_numbers(field, value):
+    atlas = _atlas(_with(**{field: value}))
+    assert atlas.validation_available is False
+    assert field in atlas.validation_unavailable_reason
+    assert _summarize(atlas)["max_err"] == "unavailable"
+
+
+def test_error_too_large_for_float_is_unavailable():
+    atlas = _atlas(_with(max_rel_error=10**309))
+    assert atlas.validation_available is False
+    assert "max_rel_error" in atlas.validation_unavailable_reason
+    assert _summarize(atlas)["max_err"] == "unavailable"
+
+
+@pytest.mark.parametrize("kind", ["computed", "library"])
+@pytest.mark.parametrize("validation", [None, ["unavailable"], _with(max_rel_error=10**309)],
+                         ids=["null", "list", "oversized-error"])
+def test_catalog_keeps_other_rows_when_one_validation_record_is_unavailable(
+    tmp_path, kind, validation,
+):
+    for name in ["a_valid", "b_unavailable", "c_valid"]:
+        atlas = _atlas(dict(MEASURED))
+        atlas.basename = name
+        if name == "b_unavailable":
+            atlas.provenance = {
+                "kind": kind,
+                "code_version": "synthetic",
+                "solver": {"name": "synthetic", "version": "1", "licensed": False},
+            }
+        out = atlas.save(tmp_path)
+        if name == "b_unavailable":
+            (out / "validation.json").write_text(json.dumps(validation), encoding="utf-8")
+
+    rows = build_catalog(tmp_path)
+    assert [row["atlas"] for row in rows] == ["a_valid", "b_unavailable", "c_valid"]
+    assert [row["max_err"] for row in rows] == ["0.000", "unavailable", "0.000"]
+    bad = rows[1]
+    assert bad["kind"] == kind
+    assert bad["validation_available"] is False
+    assert bad["validation_reason"]
+    if kind == "library":
+        assert bad["provenance"] == "synthetic 1 (STUB)"
+    else:
+        assert bad["provenance"].startswith("synthetic")
+    md = render_markdown(rows)
+    assert md.count("| unavailable |") == 1
+    assert "a_valid" in md and "c_valid" in md
+
+
+def test_negative_error_is_rejected_before_float_underflow():
+    error = np.nextafter(np.longdouble(0), np.longdouble(-1))
+    assert error < 0
+    atlas = _atlas(_with(max_rel_error=error))
+    assert atlas.validation_available is False
+    assert "max_rel_error" in atlas.validation_unavailable_reason

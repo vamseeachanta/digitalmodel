@@ -299,18 +299,28 @@ class Atlas:
         numeric fields. Present evidence does not mean validation passed.
         """
         import numbers  # local: a module import would move line anchors
+        from collections.abc import Mapping
 
         v = self.validation
+        if not isinstance(v, Mapping):
+            return "validation record is not a mapping"
         if v.get("status") == "unavailable":
             return "validation status is unavailable"
         if v.get("metric") != "max_rel_error":
             return f"no recognized validation metric (metric={v.get('metric')!r})"
         err = v.get("max_rel_error")
-        if (isinstance(err, bool) or not isinstance(err, numbers.Real)
-                or not math.isfinite(err) or err < 0):
+        if (isinstance(err, (bool, np.timedelta64, np.datetime64))
+                or not isinstance(err, numbers.Real)):
+            return f"max_rel_error is not a finite non-negative number ({err!r})"
+        try:
+            numeric_error = float(err)
+        except (OverflowError, TypeError, ValueError):
+            return "max_rel_error cannot be represented as a finite float"
+        if not math.isfinite(numeric_error) or err < 0:
             return f"max_rel_error is not a finite non-negative number ({err!r})"
         n = v.get("n_holdout")
-        if isinstance(n, bool) or not isinstance(n, numbers.Integral) or n <= 0:
+        if (isinstance(n, (bool, np.timedelta64, np.datetime64))
+                or not isinstance(n, numbers.Integral) or n <= 0):
             return f"no positive held-out sample count (n_holdout={n!r})"
         return None
 
