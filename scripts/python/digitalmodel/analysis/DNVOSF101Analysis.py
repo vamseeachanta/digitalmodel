@@ -4,52 +4,66 @@ Date: 2018-07-12
 Objective: To define pipe attributes (data) for offshore structural analysis
 '''
 
-import logging
-
-from RigidPipe import DNVOSF101Pipe
-from setLogging import setLogging
-
-from ConfigurationManager import ConfigurationManager
-
-# Set Default settings
-appConfigurations = ConfigurationManager('config.ini')
-appconfigData = appConfigurations.get_configured_values()
-logging.debug(appconfigData.defaults.logLevel)
-setLogging(appconfigData.defaults.logLevel)
-
-# Define Project Pipe Data
-ProjectPipe = DNVOSF101Pipe(42, 0.625)
-DNVOSF101Pipe.updateThicknessFabricationTolerance(ProjectPipe, 0.1)
-DNVOSF101Pipe.updateCorrosionAllowance(ProjectPipe, 0.2)
-DNVOSF101Pipe.updateErosionAllowance(ProjectPipe, 0.0)
-DNVOSF101Pipe.updateOvality(ProjectPipe)
-
-# Burst Calculation
-DNVOSF101Pipe.temperatureDeratingValues(ProjectPipe)
-DNVOSF101Pipe.updateStrengthValues(ProjectPipe)
-DNVOSF101Pipe.DNVThickness(ProjectPipe)
-DNVOSF101Pipe.pressureContainment(ProjectPipe, 'installation', 'high')
-print("Burst margin is: {}" .format(ProjectPipe.incidentPressureburstcheckMargin))
-print("Burst Check Pass is: {}" .format(ProjectPipe.testPressureburstCheckPass))
-
-DNVOSF101Pipe.collapse(ProjectPipe, ProjectPipe.thickness1['installation'], "UOE")
-print("collapse pressure is: {}" .format(ProjectPipe.collapsePressure))
-
-# This is an experiment method to solve same equation using polynomials. Choosing a single
-# solution is difficult and more understanding and logic are required. 
-DNVOSF101Pipe.localBucklingUnderExternalPressure(ProjectPipe, ProjectPipe.thickness1['installation'], "UOE")
-print("Local Buckling Under External Pressure margin is: {}" .format(ProjectPipe.localBucklingExternalPressureCheckMargin))
-print("Local Buckling Under External Pressure Check Pass is: {}" .format(ProjectPipe.localBucklingExternalPressureCheckPass))
+from digitalmodel.structural.pipe_capacity.custom.DNV_OS_F101.RigidPipe import (
+    DNVOSF101Pipe,
+)
 
 
-DNVOSF101Pipe.propagationBuckling(ProjectPipe, ProjectPipe.thickness1['installation'], "UOE", "high", "ULS", "Cold")
-print("Propagation Buckling margin is: {}" .format(ProjectPipe.propagationBucklingCheckMargin))
-print("Propagation Buckling Check Pass is: {}" .format(ProjectPipe.propagationBucklingCheckPass))
+def main(fluid_temperature=None):
+    """Print the installation checks and return the pipe with its calculated values."""
+    pipe = DNVOSF101Pipe(42, 0.625)
+    pipe.updateThicknessFabricationTolerance(0.1)
+    pipe.updateCorrosionAllowance(0.2)
+    pipe.updateErosionAllowance(0.0)
+    pipe.updateOvality()
 
-DNVOSF101Pipe.localBucklingCombinedLoadingLoadControlled(ProjectPipe, ProjectPipe.thickness1['installation'], "UOE", "installation", "high", "ULS", "Cold", "Other")
-print("Local Buckling due to Combined Loading Load Controlled margin is: {}" .format(ProjectPipe.localBucklingCombinedLoadingLoadControlledCheckMargin))
-print("Local Buckling due to Combined Loading Load Controlled Check Pass is: {}" .format(ProjectPipe.localBucklingCombinedLoadingLoadControlledCheckPass))
+    pipe.temperatureDeratingValues(fluid_temperature)
+    pipe.updateStrengthValues()
+    pipe.DNVThickness()
+    thickness = pipe.thickness1["installation"]
 
-DNVOSF101Pipe.localBucklingCombinedLoadingDisplacementControlled(ProjectPipe, ProjectPipe.thickness1['installation'], "UOE", "installation", "high", "ULS", "Cold", "Other")
-print("Local Buckling due to Combined Loading Displacement controlled margin is: {}" .format(ProjectPipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin))
-print("Local Buckling due to Combined Loading Displacement controlled Check Pass is: {}" .format(ProjectPipe.localBucklingCombinedLoadingDisplacementControlledCheckPass))
+    pipe.pressureContainment("installation", "high")
+    print("Incident pressure burst margin is:", pipe.incidentPressureburstcheckMargin)
+    print("Incident pressure burst Check Pass is:", pipe.incidentPressureburstCheckPass)
+    print("Test pressure burst margin is:", pipe.testPressureburstCheckMargin)
+    print("Test pressure burst Check Pass is:", pipe.testPressureburstCheckPass)
+
+    pipe.collapse(thickness, "UOE")
+    print("collapse pressure is:", pipe.collapsePressure)
+
+    pipe.localBucklingUnderExternalPressure(thickness, "UOE")
+    print("Local Buckling Under External Pressure margin is:", pipe.localBucklingExternalPressureCheckMargin)
+    print("Local Buckling Under External Pressure Check Pass is:", pipe.localBucklingExternalPressureCheckPass)
+
+    pipe.propagationBuckling(thickness, "UOE", "high", "ULS", "Cold")
+    print("Propagation Buckling margin is:", pipe.propagationBucklingCheckMargin)
+    print("Propagation Buckling Check Pass is:", pipe.propagationBucklingCheckPass)
+
+    pipe.localBucklingCombinedLoadingLoadControlled(
+        thickness, "UOE", "installation", "high", "ULS", "Cold", "Other"
+    )
+    print(
+        "Local Buckling due to Combined Loading Load Controlled margin is:",
+        pipe.localBucklingCombinedLoadingLoadControlledCheckMargin,
+    )
+    print(
+        "Local Buckling due to Combined Loading Load Controlled Check Pass is:",
+        pipe.localBucklingCombinedLoadingLoadControlledCheckPass,
+    )
+
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        thickness, "UOE", "installation", "high", "ULS", "Cold", "Other"
+    )
+    print(
+        "Local Buckling due to Combined Loading Displacement controlled margin is:",
+        pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin,
+    )
+    print(
+        "Local Buckling due to Combined Loading Displacement controlled Check Pass is:",
+        pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass,
+    )
+    return pipe
+
+
+if __name__ == "__main__":
+    main()

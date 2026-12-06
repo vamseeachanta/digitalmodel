@@ -183,6 +183,9 @@ dev = [
     "mutmut>=2.4.0,<3.0.0",
 ]
 test = [
+    # Offline wheel regression uses the project's declared build backend.
+    "setuptools>=61.0",
+    "wheel",
     # Exercise the frequency adapter against the reviewed optional backend.
     "wavespectra==4.9.0",
     # Exercise the optional adapter against the same published backend release.
@@ -305,6 +308,7 @@ exclude = ["tests*", "docs*"]
 [tool.setuptools.package-data]
 digitalmodel = [
     "py.typed",
+    "structural/pipe_capacity/custom/DNV_OS_F101/DNV-OS-F101.ini",
     "process_piping/basis/wikis/*.md",
     "geotechnical/basis/wikis/fhwa-hif-12-003.md",
     "riser_study/*.schema.json",
