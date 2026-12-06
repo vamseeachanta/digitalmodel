@@ -275,7 +275,10 @@ STROUHAL_NUMBERS = {
     'helical_strake': 0.16,
 }
 
-# Reduced velocity ranges for lock-in (DNV-RP-C205)
+# Empirical reduced-velocity bands for cylinder lock-in screening.
+# The cross-flow band brackets nominal shedding resonance (Vr = 1/St, about
+# 5 for a smooth cylinder). Its bounds are assumed, based on previous experience.
+# Correspondence to a DNV-RP-C205 edition and clause is unverified.
 LOCK_IN_RANGES = {
     'cross_flow': (4.0, 8.0),      # Cross-flow VIV
     'in_line': (1.0, 3.5),          # In-line VIV
