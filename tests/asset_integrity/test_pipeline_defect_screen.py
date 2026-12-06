@@ -1,7 +1,7 @@
 """Offline pipeline comparison against the existing validation records."""
 
-import logging
-from contextlib import contextmanager
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import pytest
 
@@ -289,23 +289,6 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
     assert decision.to_dict()["applicability"] == app.to_dict()
 
 
-@contextmanager
-def _restored_root_logging():
-    """Close root handlers the engine attaches; restore the prior handlers and level."""
-    root_logger = logging.getLogger()
-    handlers, level = root_logger.handlers[:], root_logger.level
-    try:
-        yield
-    finally:
-        for handler in root_logger.handlers[:]:
-            root_logger.removeHandler(handler)
-            if handler not in handlers:
-                handler.close()
-        for handler in handlers:
-            root_logger.addHandler(handler)
-        root_logger.setLevel(level)
-
-
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
 def test_committed_examples_offline(filename, tmp_path, monkeypatch):
     import shutil
@@ -324,8 +307,9 @@ def test_committed_examples_offline(filename, tmp_path, monkeypatch):
     monkeypatch.chdir(caller)
     before = example_snapshot(example)
     tmp_before = example_snapshot(tmp_path)
-    with _restored_root_logging():
-        cfg = engine(inputfile=str(workdir / filename))
+    # Engine configuration replaces both root handlers and Loguru sinks.
+    with ProcessPoolExecutor(max_workers=1, mp_context=get_context("spawn")) as worker:
+        cfg = worker.submit(engine, inputfile=str(workdir / filename)).result()
     assert example_snapshot(example) == before
     written = {
         path for path, entry in example_snapshot(tmp_path).items()
@@ -339,5 +323,6 @@ def test_committed_examples_offline(filename, tmp_path, monkeypatch):
         assert Path(folder).resolve().is_relative_to(workdir.resolve()), (key, folder)
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
-    assert report.exists()
+    assert report.resolve().is_relative_to(workdir.resolve()), report
+    assert report.is_file()
     assert result["inputs"]["data_origin"].startswith("synthetic")

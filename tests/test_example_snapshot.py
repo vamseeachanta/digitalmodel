@@ -19,6 +19,8 @@ def test_file_is_owned_and_in_ci_command():
     path = Path(__file__).relative_to(ROOT).as_posix()
     domains = parse_domains(ROOT / "tests/DOMAINS.md")
     assert [d.name for d in touched_domains([path], domains)] == ["workflows"]
+    helper = "tests/example_snapshot.py"
+    assert [d.name for d in touched_domains([helper], domains)] == ["workflows"]
     gate = yaml.safe_load(
         (ROOT / ".claude/quality-gates.yaml").read_text(encoding="utf-8")
     )["gates"]["tests-workflows"]
@@ -48,11 +50,15 @@ def test_same_size_rewrite_changes_snapshot(tmp_path):
     before = example_snapshot(tmp_path)
     original = path.stat()
 
+    assert before[path.relative_to(tmp_path)] == (stat.S_IFREG, 3, original.st_mtime_ns)
+
     path.write_bytes(b"xyz")
     # Set a distinct mtime even on filesystems with coarse timestamp resolution.
     os.utime(path, ns=(original.st_atime_ns, original.st_mtime_ns + 2_000_000_000))
 
-    assert example_snapshot(tmp_path) != before
+    after = example_snapshot(tmp_path)
+    assert after[path.relative_to(tmp_path)] == (stat.S_IFREG, 3, path.stat().st_mtime_ns)
+    assert after != before
 
 
 def test_unchanged_folder_has_equal_snapshots(tmp_path):
