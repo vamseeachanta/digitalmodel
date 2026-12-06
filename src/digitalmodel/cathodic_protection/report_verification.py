@@ -64,8 +64,12 @@ def aggregate_table(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> Ta
                      percentage_text(100 * (model / capacity - 1)),
                      "PASS" if model >= demand else "FAIL", "A",
                      f"[1], {target['locator']}; installed count × individual output"])
-    required = float(req["total_mass_kg"])
-    installed = count * float(req["individual_mass_kg"])
+    # The summary masses are rounded. Reuse the sizing calculation for the margin and verdict.
+    required = kernel.anode_mass(
+        results["current_demand_A"]["total_mean_A"], results["design_life_years"],
+        req["electrochemical_capacity_Ah_kg"], req["utilization_factor"],
+    )
+    installed = count * float(inputs["anode"]["individual_anode_mass_kg"])
     margin = percentage_text(100 * (installed / required - 1))
     result = "PASS" if installed >= required else "FAIL"
     rows.append(["Mass", f"{required:.0f}", "not published", f"{installed:.0f}",
