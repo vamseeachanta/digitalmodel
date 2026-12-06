@@ -300,6 +300,25 @@ def _git_sha(repo_root: Path) -> str:
         return "unknown"
 
 
+def checkout_mismatch(cwd: Path | None, repo_root: Path) -> str | None:
+    """Return a warning when the working directory is outside the package checkout.
+
+    ``REPO_ROOT`` follows the imported module, so a shell in one checkout can
+    read and write another checkout's atlases (a possible cause of the silent
+    no-op in #1350). ``None`` means the working directory is unavailable.
+    """
+    root = repo_root.resolve()
+    if cwd is None:
+        return (f"package checkout is {root} but the working directory is unavailable; "
+                "refresh reads and writes atlases under the package checkout")
+    here = cwd.resolve()
+    if here.is_relative_to(root):
+        return None
+    return (f"package checkout is {root} but working directory is {here}; "
+            "refresh reads and writes atlases under the package checkout, "
+            "not the working directory")
+
+
 def _swap_atlas(staged: Path, destination: Path, temporary: Path) -> None:
     """Install the direct-build-equivalent tree, restoring it if rename fails."""
     replacement = temporary / "replacement"
@@ -358,10 +377,20 @@ def main(argv: list[str]) -> int:
     reported but do NOT fail the build (CI can't run a licensed solve) unless
     --strict-libraries is given. --apply regenerates stale computed atlases.
     Exit 2 when a rebuilt computed atlas fails validation; otherwise exit 1
-    for enforced staleness or 0 for success."""
+    for enforced staleness or 0 for success. A working directory outside the
+    package checkout is reported on standard error and does not change the
+    exit status."""
     apply = "--apply" in argv
     strict_libraries = "--strict-libraries" in argv
     validation_failures = []
+
+    try:
+        cwd: Path | None = Path.cwd()
+    except OSError:
+        cwd = None
+    mismatch = checkout_mismatch(cwd, REPO_ROOT)
+    if mismatch:
+        print(f"WARNING: {mismatch}", file=sys.stderr)
 
     for leftover in sorted(DEFAULT_ATLAS_ROOT.glob(".refresh-*")):
         if leftover.is_dir():
