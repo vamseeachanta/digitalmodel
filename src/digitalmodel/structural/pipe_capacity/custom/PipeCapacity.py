@@ -1249,6 +1249,10 @@ class API_TR_5C3:
         # The argument sets the target when given; otherwise the load case (#4629).
         x = (external_pressure if external_pressure is not None
              else self.loads["ExternalPressure"][self.pipe_flag])
+        if not math.isfinite(x):
+            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
+            self.d_over_t = self.D_o / self.t
+            raise ValueError(f"external pressure must be finite, got {x}")
         xp = collapse_pressure
         fp = d_over_t
         if x > max(xp):
