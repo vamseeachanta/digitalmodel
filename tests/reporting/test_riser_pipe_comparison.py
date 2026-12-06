@@ -189,6 +189,11 @@ def test_citation_inventory_covers_inherited_coefficients(tmp_path):
     combined = next(entry for entry in sidecar["citations"]
                     if entry["constant"] == "COMBINED_DESIGN_FACTOR")
     assert combined["section"] == "Section 5 (dynamic riser design criteria), Method 1"
+    hoop = next(entry for entry in sidecar["citations"]
+                if entry["code"] == "API RP 2RD" and "hoop" in entry["constant"])
+    assert "screening assumption" in hoop["section"]
+    assert "5.2" in hoop["section"]
+    assert hoop["source_url"].endswith("Codechecks,APIRP2RD.htm")
     assert sidecar["qualification"] == "partial; standard conformity not established"
 
 

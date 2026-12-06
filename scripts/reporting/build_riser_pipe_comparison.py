@@ -407,7 +407,7 @@ def _discussion(model):
 def source_coverage(criteria):
     """Separate recorded module coverage from unevaluated standard conformity.
 
-    Source: riser_pipe_comparison.criteria.json, criteria revision 2, code
+    Source: riser_pipe_comparison.criteria.json, code
     checks and qualification metadata. Its module digests are checked by
     _records before building. Repository locators are not standard-text
     evidence; none of these cells can establish a design acceptance limit.
@@ -465,11 +465,12 @@ def _citations(criteria):
     for code, reference in criteria["codes"].items():
         for constant in reference["constants"]:
             state = next((name for name in reference["checks"] if name in constant.lower()), "burst")
+            check = reference["checks"][state]
             entries.append({"code": code, "constant": constant,
                             **{key: reference[key] for key in ("code_id", "title", "publisher", "revision",
                                                                "source_sibling", "source_project", "module",
                                                                "module_sha256")},
-                            "section": reference["checks"][state]["section"],
+                            **{key: check[key] for key in ("section", "source_url") if key in check},
                             "qualification": "unqualified module metadata; clause mapping not established"})
     return {"citations": entries, "check_coverage": source_coverage(criteria),
             "qualification": "partial; standard conformity not established",

@@ -74,15 +74,15 @@ class DNVWallThickness:
 
         design_factors = self.cfg.get("DesignFactors", {})
         year = _extract_year_from_code(self.specification_code)
-        # Candidates stay within the requested family (F101 or F201).
-        if _is_dnv_f201(self.specification_code):
-            family_keys = ["DNV-OS-F201", "DNV-F201"]
-        else:
-            family_keys = ["DNV-OS-F101", "DNV-ST-F101", "DNVGL-ST-F101", "DNV-F101"]
-        year_keys = []
+        family = "F201" if _is_dnv_f201(self.specification_code) else "F101"
+        family_keys = [f"{prefix}-{family}" for prefix in ("DNV-OS", "DNV-ST", "DNVGL-ST", "DNV")]
+        normalized = re.sub(r"[^A-Z0-9]+", "-", self.specification_code.upper()).strip("-")
+        designation = next((key for key in family_keys if key in normalized), normalized)
+        candidate_keys = [self.specification_code]
         if year is not None:
-            year_keys = [f"{key}-{year}" for key in family_keys]
-        candidate_keys = [self.specification_code, *year_keys, *family_keys]
+            candidate_keys.insert(0, f"{designation}-{year}")
+            candidate_keys.extend(f"{key}-{year}" for key in family_keys if key != designation)
+        candidate_keys.extend([designation, *family_keys])
         for key in candidate_keys:
             if key in design_factors:
                 overrides = design_factors[key]

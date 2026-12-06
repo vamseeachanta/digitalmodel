@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from digitalmodel.structural.analysis.wall_thickness import (
+    _CODE_REFERENCES,
     DesignCode,
     DesignFactors,
     DesignLoads,
@@ -200,7 +201,8 @@ def generate_mt_report(
 ) -> str:
     """Generate a wall thickness M-T interaction HTML report.
 
-    Supports API RP 1111, API RP 2RD, and API STD 2RD design codes.
+    Codes without a condition table report the strategy checks at the
+    specified pressures and omit the moment-tension envelopes.
     For API STD 2RD, Method 1 (linear) and Method 2 (cosine) envelopes
     are overlaid on the envelope chart.
 
@@ -216,6 +218,16 @@ def generate_mt_report(
     Returns:
         Complete HTML string.
     """
+    html = _render_mt_report(geometry, material, internal_pressure, external_pressure, code, edition)
+    if output_path is not None:
+        path = Path(output_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(html, encoding="utf-8")
+        logger.info("M-T report written to %s", output_path)
+    return html
+
+
+def _render_mt_report(geometry, material, internal_pressure, external_pressure, code, edition):
     # The analyzer rejects an explicit edition the strategy cannot run
     # (#4277 item 12); a constructor TypeError no longer drops the edition.
     strategy = WallThicknessAnalyzer(
@@ -223,11 +235,16 @@ def generate_mt_report(
     )._strategy_for(code)
 
     # Build edition label for report header
-    edition_label = ""
+    conditions = CONDITIONS_BY_CODE.get(code, [])
+    code_label = code.value
     if hasattr(strategy, "edition_info"):
-        edition_label = f" — {strategy.edition_info.edition_label} ({strategy.edition_info.edition_year})"
-
-    conditions = CONDITIONS_BY_CODE.get(code, API_RP_1111_CONDITIONS)
+        info = strategy.edition_info
+        designation = info.edition_label
+        if code != DesignCode.DNV_ST_F101:
+            designation = f"{code.value} — {designation}"
+        code_label = f"{designation} ({info.edition_year})"
+    elif not conditions or edition is not None:
+        code_label = _CODE_REFERENCES[code].label
 
     loads = DesignLoads(
         internal_pressure=internal_pressure,
@@ -254,6 +271,12 @@ def generate_mt_report(
     # Hoop stress and allowable (use most restrictive condition for key points)
     p_net = internal_pressure - external_pressure
     sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
+    if not conditions:
+        return _build_html(
+            geometry, material, internal_pressure, external_pressure,
+            code, raw_results, A, Z, I_val, T_y, M_p, sigma_h,
+            [], "", conditions=conditions, code_label=code_label,
+        )
     f_d = _most_restrictive(conditions)["f_d"]
     sigma_allow = f_d * material.smys
 
@@ -334,22 +357,13 @@ def generate_mt_report(
         pressure_chart_html = notice + pressure_chart_html
 
     # Build full HTML
-    html = _build_html(
+    return _build_html(
         geometry, material, internal_pressure, external_pressure,
         code, raw_results, A, Z, I_val, T_y, M_p, sigma_h,
         key_points, contour_html, capacity_limits, envelope_html,
         envelopes, pressure_sensitivity, pressure_chart_html,
-        conditions, edition_label=edition_label,
+        conditions, code_label=code_label,
     )
-
-    if output_path is not None:
-        path = Path(output_path)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(html)
-        logger.info("M-T report written to %s", output_path)
-
-    return html
 
 
 # ---------------------------------------------------------------------------
@@ -1168,7 +1182,7 @@ def _build_html(
     pressure_sensitivity: Optional[List[Dict]] = None,
     pressure_chart_html: Optional[str] = None,
     conditions: Optional[List[Dict]] = None,
-    edition_label: str = "",
+    code_label: Optional[str] = None,
 ) -> str:
     """Assemble the complete HTML report."""
     if conditions is None:
@@ -1179,7 +1193,16 @@ def _build_html(
     d_i = D - 2 * t
     p_net = pi - pe
 
-    code_label = code.value + edition_label
+    code_label = code_label or code.value
+    hoop_note = ""
+    if code == DesignCode.API_RP_2RD:
+        hoop_note = (
+            "<p>The stand-alone hoop factor is a screening assumption. "
+            "The applicable edition and clause for this allowable have not been established.</p>"
+        )
+    condition_note = ""
+    if code == DesignCode.DNV_ST_F101:
+        condition_note = "<p>The F101 equivalent-stress multipliers are screening assumptions.</p>"
     combined_check_subject = (
         "The report's screening calculation"
         if code == DesignCode.DNV_ST_F101
@@ -1192,7 +1215,7 @@ def _build_html(
         "burst": ("Burst", "p_b", "f_d", "p_b_design", "p_net"),
         "collapse": ("Collapse", "p_c", "f_c", "p_c_design", "p_e"),
         "propagation": ("Propagation", "p_pr", "f_p", "p_pr_design", "p_e"),
-        "hoop": ("Hoop Stress", "sigma_allow", "f_h", "sigma_allow", "sigma_h"),
+        "hoop": ("Hoop Stress", "smys", "f_h", "sigma_allow", "sigma_h"),
     }
     for check_name, (util, details) in raw_results.items():
         cfg = check_configs.get(check_name)
@@ -1472,7 +1495,7 @@ def _build_html(
         <!-- Section 1: Pressure-Only Checks -->
         <div class="card">
             <h2>1. Pressure-Only Checks ({code_label})</h2>
-            <p>Independent of bending moment and tension &mdash; these set the baseline utilisation.</p>
+            <p>Strategy checks at the specified pressures with zero applied moment and tension.</p>
             <table>
                 <thead>
                     <tr>
@@ -1489,11 +1512,16 @@ def _build_html(
                     {pressure_rows}
                 </tbody>
             </table>
+            {hoop_note}
         </div>
 
+"""
+    if conditions:
+        html += f"""
         <!-- Section 2: Capacity Limits by Operating Condition -->
         <div class="card">
             <h2>2. Capacity Limits by Operating Condition</h2>
+            {condition_note}
             <p>
                 Pure tension and pure bending limits at util&nbsp;=&nbsp;1.0 for each
                 {code_label} operating condition. Tension limits are
@@ -1590,6 +1618,14 @@ def _build_html(
             </table>
         </div>
 
+"""
+    else:
+        html += (
+            f"<p>No qualified condition table is available for {code_label}. "
+            "Moment-tension limits, envelopes and key points are withheld.</p>"
+        )
+
+    html += f"""
         <!-- Section 6: Input Data -->
         <div class="card">
             <h2>6. Input Data</h2>

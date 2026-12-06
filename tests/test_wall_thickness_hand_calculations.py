@@ -59,9 +59,10 @@ Allowable-coefficient provenance remains OPEN for each report route:
 * STD 2RD: 0.8, hence S = 240.0 MPa, is a regression input from the
   report's SLS setting. A pressure or linear/cosine interaction factor
   does not by itself establish applicability to a von Mises allowable.
-* F101: 0.831, hence S = 249.3 MPa, is a regression input from the
-  report's Low Safety Class setting. The label alone does not establish
-  an independent basis for its use as an equivalent-stress multiplier.
+* F101: the High Safety Class setting governs this screen. Its assumed
+  multiplier of 0.665 gives S = 199.5 MPa for the synthetic material.
+  DNV-ST-F101 (2021), section 5.4.6, addresses combined loading. The
+  load-controlled criterion does not establish this von Mises multiplier.
 
 Writing S = yield/n gives n = 1/f for a multiplier f; that identity cannot
 select or justify f. The teaching reference and the first-principles stress

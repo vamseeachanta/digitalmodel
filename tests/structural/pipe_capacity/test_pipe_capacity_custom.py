@@ -233,6 +233,36 @@ class TestDNVWallThicknessDesignFactors:
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101 (2013)")
         assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.4
 
+    @pytest.mark.parametrize("designation", ["DNV-ST-F101", "DNVGL-ST-F101", "DNV-ST-F201"])
+    def test_decorated_selector_prefers_its_own_designation(self, designation):
+        family = designation.rsplit("-", 1)[1]
+        overrides = {
+            f"DNV-OS-{family}-2021": {"gamma_sc": 1.2},
+            designation: {"gamma_sc": 1.3},
+            f"{designation}-2021": {"gamma_sc": 1.4},
+        }
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        selector = f"{designation} (2021)"
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, selector)
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.4
+
+    def test_decorated_f201_selector_falls_back_to_same_family_year(self):
+        overrides = {
+            "DNV-ST-F201": {"gamma_sc": 1.2},
+            "DNV-OS-F201-2021": {"gamma_sc": 1.3},
+            "DNV-ST-F101-2021": {"gamma_sc": 1.4},
+        }
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-ST-F201 (2021)")
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.3
+
+    def test_canonical_year_precedes_alternative_spelling(self):
+        selector = "DNV-ST-F201 (2021)"
+        overrides = {selector: {"gamma_sc": 1.2}, "DNV-ST-F201-2021": {"gamma_sc": 1.4}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, selector)
+        assert dnv.design_factors["internal_pressure"]["gamma_sc"] == 1.4
+
     def test_f201_selector_ignores_f101_entries(self):
         # #4277 item 14: an F201 request must not take generic F101 factors.
         overrides = {"DNV-OS-F101": {"internal_pressure": {"gamma_sc": 1.4}}}

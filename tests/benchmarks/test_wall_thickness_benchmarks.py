@@ -32,6 +32,12 @@ _LOADS = DesignLoads(
 # (pc-p_el)(pc^2-p_p^2) = pc p_el p_p f0 D/t is pc = 37.412 MPa; medium class
 # gamma_sc = 1.138, gamma_m = 1.15, so u = 10/(37.412/(1.138*1.15)) = 0.34981.
 _EXPECTED_COLLAPSE_UTILISATION = 0.3498116
+# Reference: DNV-ST-F101, Submarine Pipeline Systems (2021), section 5,
+# tables 5-1 (material resistance) and 5-2 (safety class resistance).
+# The public implementation description identifies these tables and the
+# collapse cubic in section 13.4.7. The benchmark uses the module's assumed
+# factors. Their numerical applicability to system collapse is unverified.
+# https://www.orcina.com/webhelp/OrcaFlex/Content/html/Codechecks,DNVSTF101.htm
 _FACTORS = DesignFactors(safety_class=SafetyClass.MEDIUM)
 
 

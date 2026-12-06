@@ -42,6 +42,24 @@ def test_item12_report_keeps_supported_edition(geometry, material):
     assert "(2015)" in html
 
 
+@pytest.mark.parametrize("edition", [2021, None])
+def test_f201_report_retains_pressure_checks_and_withholds_envelopes(
+    geometry, material, tmp_path, edition,
+):
+    path = tmp_path / "report.html"
+    html = report.generate_mt_report(
+        geometry, material, 20e6, 10e6, code=DesignCode.DNV_ST_F201,
+        edition=edition, output_path=path,
+    )
+    assert path.read_text(encoding="utf-8") == html
+    assert "<h1>DNV-ST-F201 (2021)" in html
+    assert "Pressure-Only Checks (DNV-ST-F201 (2021))" in html
+    assert re.search(r"<strong>Pressure[ _]Containment</strong>", html)
+    assert "No qualified condition table" in html
+    for text in ("Normal Operating", "Key Points Summary", "Envelope Data", "Plotly.newPlot"):
+        assert text not in html
+
+
 def test_item38_key_points_use_lowest_listed_factor(geometry, material, monkeypatch):
     seen = {}
     original = report._compute_key_points
@@ -53,6 +71,8 @@ def test_item38_key_points_use_lowest_listed_factor(geometry, material, monkeypa
     monkeypatch.setattr(report, "_compute_key_points", spy)
     report.generate_mt_report(geometry, material, 20e6, 10e6, code=DesignCode.DNV_ST_F101)
     lowest = min(c["f_d"] for c in report.DNV_ST_F101_CONDITIONS)
+    # Regression input only. DNV-ST-F101 (2021), section 5.4.6, uses a
+    # combined-loading criterion. Its applicability to this multiplier is unverified.
     assert lowest == 0.665
     assert seen["sigma_allow"] == pytest.approx(lowest * material.smys, rel=1e-12)
 
@@ -61,12 +81,20 @@ def test_item38_sensitivity_chart_names_most_restrictive_condition(geometry, mat
     html = report.generate_mt_report(geometry, material, 20e6, 10e6, code=DesignCode.DNV_ST_F101)
     assert "High Safety Class Envelope" in html
     assert "Low Safety Class Envelope" not in html
+    assert "screening assumptions" in html
 
 
 def test_item40_hoop_row_shows_applied_factor_not_utilisation(geometry, material):
     html = report.generate_mt_report(geometry, material, 0.0, 0.0, code=DesignCode.API_RP_2RD)
     row = _row(html, "Hoop Stress")
-    assert "<td>0.60</td>" in row
+    capacity, factor, allowable, demand, utilisation = map(
+        float, re.findall(r"<td>([\d.]+)</td>", row),
+    )
+    assert capacity == material.smys / 1e6
+    assert factor == 0.60
+    assert allowable == pytest.approx(capacity * factor)
+    assert demand == utilisation == 0
+    assert "hoop factor is a screening assumption" in html
 
 
 def test_item40_missing_factor_is_not_printed_as_zero(geometry, material):
