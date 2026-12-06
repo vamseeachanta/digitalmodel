@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-import pytest
 import yaml
 
 from digitalmodel.solvers.orcaflex.format_converter.single_to_modular import (
@@ -57,10 +56,8 @@ class TestRoundTrip:
     def test_roundtrip_real_a01(self, a01_single_file: Path, tmp_path: Path):
         """Real A01 file round-trips correctly (semantic equality).
 
-        Both sides load with OrcaFlexLoader, the converter's reading semantics:
-        a native blank scalar is empty text, distinct from the ``~`` default.
-        SafeLoader would read the source blank as None and the written ``''``
-        as empty text, reporting a difference the converter does not make.
+        The single-file reader interprets native blank scripts as empty text.
+        The emitted YAML must express that distinction to a standard reader.
         """
         # Load original
         with open(a01_single_file, encoding="utf-8-sig") as f:
@@ -84,7 +81,10 @@ class TestRoundTrip:
 
         # Load roundtrip
         with open(roundtrip_file, encoding="utf-8-sig") as f:
-            roundtrip = yaml.load(f, Loader=OrcaFlexLoader)
+            roundtrip = yaml.safe_load(f)
+
+        assert roundtrip["General"]["RestartStateRecordingTest"] == ""
+        assert roundtrip["General"]["LogStartTime"] is None
 
         # Check all top-level sections present
         for key in original:

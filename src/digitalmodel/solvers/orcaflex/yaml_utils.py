@@ -8,10 +8,26 @@ Replaces duplicate implementations in:
 - src/digitalmodel/modules/orcaflex/library_generator.py
 """
 
+import locale
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+
+def load_yaml_document(path: Path) -> Any:
+    """Read UTF-8 YAML (with or without a BOM) or a legacy text-mode spec."""
+    try:
+        with path.open(encoding="utf-8-sig") as stream:
+            return yaml.safe_load(stream)
+    except UnicodeDecodeError:
+        raw = path.read_bytes()
+        try:
+            text = raw.decode(locale.getpreferredencoding(False))
+        except UnicodeDecodeError:
+            # Specs written on Windows may also be read on a UTF-8 system.
+            text = raw.decode("cp1252")
+        return yaml.safe_load(text)
 
 
 class OrcaFlexLoader(yaml.SafeLoader):

@@ -2,10 +2,12 @@
 
 import shutil
 from contextlib import redirect_stdout
+from functools import partialmethod
 from io import StringIO
 from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.solvers.orcaflex.format_converter.cli import _print_report, create_parser, main
 from digitalmodel.solvers.orcaflex.format_converter.protocols import ConversionReport
@@ -28,6 +30,12 @@ class TestCLIDetect:
         """Detect spec format from CLI."""
         result = main(["detect", str(spec_file)])
         assert result == 0
+
+    def test_detect_bom_export(self, tmp_path: Path, capsys):
+        source = tmp_path / "export.yml"
+        source.write_text("%YAML 1.1\n---\nGeneral: {}\n", encoding="utf-8-sig")
+        assert main(["detect", str(source)]) == 0
+        assert capsys.readouterr().out.strip() == "single"
 
     def test_detect_nonexistent(self, tmp_path: Path):
         """Detect returns error for nonexistent file."""
@@ -88,8 +96,40 @@ class TestCLISingle2Spec:
         assert output.exists()
 
 
+class TestCLIModular2Spec:
+    def test_extracted_spec_is_utf8_with_cp1252_default(
+        self, a01_master_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+    ):
+        output = tmp_path / "spec.yml"
+        monkeypatch.setattr(
+            Path, "write_text", partialmethod(Path.write_text, encoding="cp1252")
+        )
+        assert main(["modular2spec", str(a01_master_file), "-o", str(output)]) == 0
+        assert "\N{EM DASH}" in output.read_text(encoding="utf-8")
+
+
 class TestCLIAuto:
     """Test auto subcommand."""
+
+    def test_detect_and_convert_existing_cp1252_spec(
+        self, spec_file: Path, tmp_path: Path, capsys,
+    ):
+        source = tmp_path / "legacy.yml"
+        spec = yaml.safe_load(spec_file.read_bytes())
+        line_name = "Line \N{EM DASH} legacy"
+        spec["pipeline"]["name"] = line_name
+        source.write_bytes(
+            b"# Extracted \x97 review before use\n"
+            + yaml.safe_dump(spec, allow_unicode=True).encode("cp1252")
+        )
+        assert main(["detect", str(source)]) == 0
+        assert capsys.readouterr().out.strip() == "spec"
+
+        output = tmp_path / "modular"
+        assert main(["auto", str(source), "--to", "modular", "-o", str(output)]) == 0
+        assert (output / "master.yml").is_file()
+        lines = yaml.safe_load((output / "includes" / "07_lines.yml").read_bytes())
+        assert lines["Lines"][0]["Name"] == line_name
 
     def test_auto_single_to_modular(self, a01_single_file: Path, tmp_path: Path):
         """Auto-detect and convert single to modular."""

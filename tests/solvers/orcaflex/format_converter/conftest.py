@@ -3,7 +3,6 @@
 from pathlib import Path
 
 import pytest
-import yaml
 
 # Project root for the digitalmodel submodule
 DIGITALMODEL_ROOT = Path(__file__).resolve().parents[4]
@@ -13,12 +12,13 @@ PIPELINE_DIR = ORCAFLEX_DOCS_DIR / 'pipeline'
 
 # Checked-in model-library data the real-model tests depend on. These are
 # required, not optional: a missing target fails the test instead of skipping.
-A01_SINGLE_FILE = EXAMPLES_DIR / 'raw' / 'A01' / 'A01 Catenary riser.yml'
-A01_MODULAR_DIR = EXAMPLES_DIR / 'modular' / 'A01' / 'A01 Catenary riser'
+A01_SINGLE_RELATIVE = 'A01/A01 Catenary riser.yml'
+A01_MODULAR_RELATIVE = 'A01/A01 Catenary riser'
+A01_SINGLE_FILE = EXAMPLES_DIR / 'raw' / A01_SINGLE_RELATIVE
+A01_MODULAR_DIR = EXAMPLES_DIR / 'modular' / A01_MODULAR_RELATIVE
 A01_MASTER_FILE = A01_MODULAR_DIR / 'master.yml'
 SPEC_FILE = PIPELINE_DIR / 'installation' / 'floating' / '30in_pipeline' / 'spec.yml'
 
-DATA_ROOTS = (ORCAFLEX_DOCS_DIR, EXAMPLES_DIR, PIPELINE_DIR)
 REQUIRED_FILES = (A01_SINGLE_FILE, A01_MASTER_FILE, SPEC_FILE)
 REQUIRED_DIRS = (A01_MODULAR_DIR,)
 
@@ -45,21 +45,21 @@ def modular_dir() -> Path:
 
 
 @pytest.fixture
-def a01_single_file() -> Path:
+def a01_single_file(raw_single_dir: Path) -> Path:
     """Path to A01 Catenary riser single-file YAML."""
-    return require_path(A01_SINGLE_FILE)
+    return require_path(raw_single_dir / A01_SINGLE_RELATIVE)
 
 
 @pytest.fixture
-def a01_modular_dir() -> Path:
+def a01_modular_dir(modular_dir: Path) -> Path:
     """Path to A01 Catenary riser modular directory."""
-    return require_path(A01_MODULAR_DIR, is_dir=True)
+    return require_path(modular_dir / A01_MODULAR_RELATIVE, is_dir=True)
 
 
 @pytest.fixture
 def a01_master_file(a01_modular_dir: Path) -> Path:
     """Path to A01 Catenary riser master.yml."""
-    return require_path(A01_MASTER_FILE)
+    return require_path(a01_modular_dir / A01_MASTER_FILE.name)
 
 
 @pytest.fixture
