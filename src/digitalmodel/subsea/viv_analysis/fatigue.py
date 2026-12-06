@@ -19,7 +19,7 @@ from .models import (
 from digitalmodel.citations import validate_citation
 from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
 from .sn_parameters import SN_CITATION, SN_CURVES
-from .validation import require_nonnegative
+from .validation import require_nonnegative, require_positive
 
 logger = logging.getLogger(__name__)
 
@@ -86,11 +86,15 @@ class VIVFatigueCalculator:
         All arguments are keyword-only. Supply exactly one peak displacement:
         `viv_amplitude` in metres, or `viv_amplitude_ratio` as A/D using the
         member outer diameter. Positional calls are rejected because earlier
-        releases read a positional value as A/D for small magnitudes. For pinned ends a sine mode of order
-        `mode` has peak curvature A * (mode * pi / L)**2 over the span L.
-        Bending is planar through the crown (extreme fibre). The orthogonal
-        springline lies on the neutral axis. The range is evaluated at a
-        curvature antinode over a fully reversed cycle.
+        releases read a positional value as A/D for small magnitudes.
+
+        For a uniform pinned beam in small-deflection Euler–Bernoulli bending,
+        the sine mode has peak curvature A * (mode * pi / L_eff)**2. L_eff
+        is the frequency model's beam modal length. At a curvature antinode,
+        the fully reversed range is twice E times curvature times the fibre
+        distance from the neutral axis (D/2 at the crown, zero at the springline).
+        This is a nominal beam stress range. Use as a DNV-RP-F105 unit stress
+        requires separate qualification of the mode shape and its normalization.
         """
         if positional:
             raise TypeError(
@@ -99,7 +103,7 @@ class VIVFatigueCalculator:
             )
         if member is None:
             raise TypeError("member is required")
-        if member.boundary_condition != BoundaryCondition.PINNED_PINNED:
+        if getattr(member.boundary_condition, "value", None) != BoundaryCondition.PINNED_PINNED.value:
             raise ValueError("The sine-mode stress calculation requires a pinned-pinned member")
         if isinstance(mode, bool) or not isinstance(mode, Integral) or mode < 1:
             raise ValueError("mode must be a positive integer")
@@ -119,7 +123,9 @@ class VIVFatigueCalculator:
         else:
             raise ValueError("location must be 'crown' or 'springline'")
 
-        curvature = displacement * (mode * math.pi / member.length)**2
+        require_positive("Length", member.length)
+        require_positive("Effective length factor", member.effective_length_factor)
+        curvature = displacement * (mode * math.pi / member.beam_modal_length)**2
         return 2 * member.material.youngs_modulus_pa * fibre_distance * curvature / 1e6
 
     def calculate_damage(
@@ -269,6 +275,10 @@ class VIVFatigueCalculator:
     ) -> float:
         """
         Sum Miner damage from matched stress, frequency and duration lists.
+
+        Ranges are used as supplied. To match analyze_viv_fatigue, apply
+        the selected curve's thickness correction to each nominal range once
+        before calling this method. The wrapper reports the nominal range.
 
         Args:
             stress_ranges: List of stress ranges (MPa)

@@ -5,7 +5,8 @@ import math
 import pytest
 
 from digitalmodel.subsea.viv_analysis import (
-    BoundaryCondition, MaterialProperties, TubularMember, VIVFatigueCalculator,
+    BoundaryCondition, FrequencyCalculator, MaterialProperties, TubularMember,
+    VIVFatigueCalculator,
 )
 
 
@@ -59,6 +60,36 @@ def test_wrapper_uses_responding_mode(calc, member, mode, expected):
     # A/D = 0.1 gives A = 0.05 m. Hold frequency fixed to isolate curvature.
     result = calc.analyze_viv_fatigue(member, 0.1, 0.5, 1.0, mode=mode)
     assert result.stress_range == pytest.approx(expected, abs=0.005)
+
+
+def test_crown_range_matches_modal_wavelength(calc, member):
+    span = replace(member, effective_length_factor=0.5)
+    wave = FrequencyCalculator().calculate_natural_frequency(span, mode=2)
+    assert wave.wavelength == pytest.approx(5.0)
+    # Full range in MPa = E * D * A * (2*pi / wavelength)**2.
+    expected = 200_000 * 0.5 * 0.0005 * (2 * math.pi / wave.wavelength)**2
+    result = calc.analyze_viv_fatigue(span, 0.001, wave.frequency, 1.0, mode=2)
+    assert result.stress_range == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("factor", [0.0, -0.5, math.inf, math.nan])
+def test_invalid_effective_length_factor(calc, member, factor):
+    span = replace(member, effective_length_factor=factor)
+    with pytest.raises(ValueError, match="length factor"):
+        calc.calculate_stress_range(viv_amplitude=0.0005, member=span)
+
+
+def test_default_support_from_public_models():
+    from digitalmodel.viv_analysis import VIVFatigueCalculator
+    from digitalmodel.viv_analysis.models import BoundaryCondition, TubularMember
+
+    span = TubularMember("span", 10.0, 0.5, 0.025, MaterialProperties(200_000, 7850))
+    calc = VIVFatigueCalculator()
+    stress = calc.calculate_stress_range(member=span, viv_amplitude=0.0005)
+    assert stress == pytest.approx(0.5 * math.pi**2)
+    cantilever = replace(span, boundary_condition=BoundaryCondition.CANTILEVER)
+    with pytest.raises(ValueError, match="pinned"):
+        calc.calculate_stress_range(member=cantilever, viv_amplitude=0.0005)
 
 
 @pytest.mark.parametrize("mode", [0, 1.5, True])

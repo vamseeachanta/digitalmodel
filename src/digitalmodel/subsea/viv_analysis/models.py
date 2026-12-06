@@ -91,6 +91,15 @@ class TubularMember:
         """Mass per unit length (kg/m)."""
         return self.cross_sectional_area * self.material.density
 
+    @property
+    def beam_modal_length(self) -> float:
+        """Span (m) for the beam mode, including any explicit length factor."""
+        # The eigenvalue already accounts for the support. An inferred
+        # cantilever factor would count that effect twice.
+        if getattr(self, "_custom_effective_length_factor", False):
+            return self.length * self.effective_length_factor
+        return self.length
+
 
 @dataclass
 class FluidProperties:
