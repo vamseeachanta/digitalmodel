@@ -64,7 +64,7 @@
 - Sec.[3.3.5]: explanatory text added for mean design current density
 - Sec.[3.3.11]: new guidance note for Al design current density
 - Sec.[3.3.12]: terminology change for concrete reinforcement current drain
-- Sec.[3.4.6]: NEW coating Category II — thin-film anti-friction type (PTFE coatings); four categories I–IV now defined
+- Sec.[3.4.6] defines the four paint coating categories I–IV.
 - Sec.[3.7.1]: seawater resistivity clarified — based on anode location conditions
 - Sec.[3.7.2]: guidance note added
 - Sec.[3.8.2]: anode utilization factor guidance note added

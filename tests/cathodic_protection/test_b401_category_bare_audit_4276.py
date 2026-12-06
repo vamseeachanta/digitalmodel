@@ -11,7 +11,13 @@ from tests.cathodic_protection.test_b401_tables import table_4
 
 @pytest.mark.parametrize(
     ("selection", "surface", "expected_amps"),
-    [("I", "Paint coating", 1.0), ("bare", "Bare steel", 10.0)],
+    [
+        ("I", "Paint coating", 1.0),
+        ("II", "Paint coating", 0.5),
+        ("III", "Paint coating", 0.2),
+        ("IV", "Paint coating", 0.2),
+        ("bare", "Bare steel", 10.0),
+    ],
 )
 def test_inventory_initial_demand(selection, surface, expected_amps):
     root = Path(__file__).resolve().parents[2]
@@ -28,6 +34,6 @@ def test_inventory_initial_demand(selection, surface, expected_amps):
     assert description == surface
 
     initial_by_paint, _ = table_4("2021")
-    expected_factor = initial_by_paint[PaintCategory.I] if selection == "I" else 1.0
+    expected_factor = 1.0 if selection == "bare" else initial_by_paint[PaintCategory(selection)]
     assert float(factor) == expected_factor
     assert current_demand(100.0, 0.10, float(factor)) == expected_amps
