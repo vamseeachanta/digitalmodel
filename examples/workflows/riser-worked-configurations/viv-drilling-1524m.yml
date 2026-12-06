@@ -1,0 +1,64 @@
+# Generic 1524 m drilling-riser VIV screening case (issue 3952). Synthetic inputs;
+# not an actual drilling riser and no regional metocean claim is made.
+# Status/source per value:
+#   length_m 1524.0 m: assumed, issue 3952 scope (generic drilling case length).
+#   outer/inner diameter, Young's modulus, mass per length (includes added mass),
+#   kinematic viscosity, mass ratio, damping ratio, exposure fraction, design life,
+#   DFF, S-N selection and boundary: assumed, copied from the synthetic
+#   examples/workflows/riser-viv-screening/input.yml.
+#   effective_tension_N 1.2e6 N: assumed, uniform along the line; the value used by
+#   tests/workflows/test_viv_screening_workflow.py::test_multimode_near_peak_escalates.
+#   n_modes 40: assumed, chosen so that the workflow modal-coverage check (T4)
+#   closes for every profile and tension variant below.
+#   unit_modal_stress_MPa: deliberately not supplied; no modal stress basis exists
+#   for this case, so any lock-in escalates (T1) and VIV fatigue is not computed.
+#   Current speeds (m/s, depth in m below the waterline): assumed generic values.
+basename: viv_screening
+
+viv_screening:
+  design_life_years: 20.0
+  dff: 3.0
+  n_modes: 40
+  sn_curve:
+    curve: F1
+    environment: seawater_cp
+  structure:
+    length_m: 1524.0
+    outer_diameter_m: 0.2731
+    inner_diameter_m: 0.2287
+    youngs_modulus_Pa: 2.07e+11
+    mass_per_length_kg_m: 180.0
+    effective_tension_N: 1.2e+6
+    boundary: pinned_pinned
+  environment:
+    kinematic_viscosity_m2_s: 1.19e-6
+    mass_ratio: 1.8
+    damping_ratio: 0.01
+    current:
+      profile: &uniform
+        - {depth_m: 0.0, speed_m_s: 0.25}
+        - {depth_m: 1524.0, speed_m_s: 0.25}
+    exposure_fraction: 0.05
+  output_dir: results
+
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
+
+# Builder-only block (not read by the workflow): issue 3952 variants.
+# Tension factors: issue 3952 sensitivity, plus and minus 20 % (assumed).
+# Slab: 0.25 m/s to 300 m, linear transition over 1 m, 0.05 m/s below (assumed).
+worked_configuration:
+  tension_factors: [0.8, 1.0, 1.2]
+  current_profiles:
+    uniform: *uniform
+    linearly_sheared:
+      - {depth_m: 0.0, speed_m_s: 0.25}
+      - {depth_m: 1524.0, speed_m_s: 0.05}
+    slab:
+      - {depth_m: 0.0, speed_m_s: 0.25}
+      - {depth_m: 300.0, speed_m_s: 0.25}
+      - {depth_m: 301.0, speed_m_s: 0.05}
+      - {depth_m: 1524.0, speed_m_s: 0.05}
