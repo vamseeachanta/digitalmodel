@@ -505,6 +505,7 @@ class DNVOSF101Pipe(RigidPipe):
         pipeCondition="Cold",
         conditionEffect="Other",
     ):
+        """Report a failed check with no margin for nonpositive strain capacity."""
         # Update the wall thickness ratio for provided wall thickness
         self.collapse(thickness, pipeFabricationMethod)
 
@@ -545,21 +546,32 @@ class DNVOSF101Pipe(RigidPipe):
 
         pInternal = self.Parameters.loadPressure.internal
         pExternal = self.Parameters.loadPressure.external
-        if pInternal >= pExternal:
-            ec = (
-                0.78
-                * (self.tOverDRatio - 0.01)
-                * (
-                    1
-                    + 5.75
-                    * (self.Parameters.loadPressure.minimumInternal - pExternal)
-                    / self.pressureContainmentResistance
-                )
-                * self.Parameters.defaults.alphah**-1.5
-                * self.Parameters.defaults.alphagw
-            )
+        internal_overpressure = pInternal >= pExternal
+        if internal_overpressure:
             logging.critical("Internal Overpressure")
+            pressure_factor = 1 + 5.75 * (
+                self.Parameters.loadPressure.minimumInternal - pExternal
+            ) / self.pressureContainmentResistance
+        else:
+            logging.critical("External Overpressure")
+            pressure_factor = 1.0
 
+        ec = (
+            0.78
+            * (self.tOverDRatio - 0.01)
+            * pressure_factor
+            * self.Parameters.defaults.alphah**-1.5
+            * self.Parameters.defaults.alphagw
+        )
+        if ec <= 0:
+            logging.critical(
+                "Nonpositive strain capacity (%g). Displacement margin is undefined.", ec
+            )
+            self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = None
+            self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
+            return
+
+        if internal_overpressure:
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
                 ec - esd
             ) / ec
@@ -569,11 +581,10 @@ class DNVOSF101Pipe(RigidPipe):
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
 
         else:
-            ec = 0.78 * (self.tOverDRatio - 0.01) * alphah**-1.5 * alphagw
-            logging.critical("External Overpressure")
-            LHS = (
-                esd / ec * self.Parameters.resistanceFactors.gammae[safetyClass]
-            ) ** 0.8 + (
+            gammae = self.Parameters.resistanceFactors.gammae
+            if isinstance(gammae, str):
+                gammae = ast.literal_eval(gammae)
+            LHS = (esd / ec * gammae[safetyClass]) ** 0.8 + (
                 pExternal - self.Parameters.loadPressure.minimumInternal
             ) / self.collapsePressure * self.Parameters.other.safetyClass[
                 safetyClass

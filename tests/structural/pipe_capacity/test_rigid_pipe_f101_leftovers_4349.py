@@ -85,6 +85,53 @@ def test_displacement_controlled_margin_sign_matches_pass_flag(make_pipe, strain
     assert (margin > 0) == passed
 
 
+@pytest.mark.parametrize(
+    "wall, external_pressure",
+    [
+        (0.5, 1.2),  # Internal overpressure with a negative pressure-adjusted capacity.
+        (OD / 100, 4.0),  # External overpressure with zero strain capacity.
+    ],
+)
+def test_nonpositive_strain_capacity_fails_without_a_margin(
+    make_pipe, caplog, wall, external_pressure
+):
+    pipe = make_pipe(wall=wall)
+    pipe.Parameters.loadPressure.external = external_pressure
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        wall, "UOE", "installation", "high", "ULS", "Cold", "Other"
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin is None
+    assert "nonpositive strain capacity" in caplog.text.lower()
+
+
+@pytest.mark.parametrize(
+    "minimum_internal, strain_scale, expected_margin, expected_pass",
+    [
+        (0.0, 1.0, -4.2249, False),
+        (3.0, 0.05, 0.1802, True),
+    ],
+)
+def test_external_overpressure_displacement_margin(
+    make_pipe, minimum_internal, strain_scale, expected_margin, expected_pass
+):
+    # Both reference margins use the physical collapse root (2.0241 in input
+    # pressure units) and the unpressurized strain capacity (0.015495).
+    pipe = make_pipe()
+    pipe.Parameters.loadPressure.external = 4.0
+    pipe.Parameters.loadPressure.minimumInternal = minimum_internal
+    strains = pipe.Parameters.load.values["strain"]
+    pipe.Parameters.load.values["strain"] = {
+        key: value * strain_scale for key, value in strains.items()
+    }
+    pipe.localBucklingCombinedLoadingDisplacementControlled(
+        0.5, "UOE", "installation", "high", "ULS", "Cold", "Other"
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is expected_pass
+    margin = pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin
+    assert margin == pytest.approx(expected_margin, abs=0.00005)
+
+
 def _dt_cautions(caplog):
     return [r.getMessage() for r in caplog.records if "D/t ratio outside of code limits" in r.getMessage()]
 
