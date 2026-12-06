@@ -4,6 +4,8 @@ ABOUTME: Natural frequency calculator for tubular members using beam vibration
 theory with added mass effects and different boundary conditions.
 """
 
+from enum import Enum
+
 import numpy as np
 from typing import List, Optional
 import logging
@@ -27,8 +29,10 @@ def _boundary_condition(member: TubularMember) -> BoundaryCondition:
     the models module whose enum members do not compare equal to these.
     """
     bc = member.boundary_condition
+    if not isinstance(bc, Enum):
+        raise ValueError(f"Unsupported boundary condition: {bc}")
     try:
-        return BoundaryCondition(getattr(bc, "value", bc))
+        return BoundaryCondition(bc.value)
     except ValueError:
         raise ValueError(f"Unsupported boundary condition: {bc}") from None
 

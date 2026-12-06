@@ -74,3 +74,43 @@ def test_explicit_factor_survives_replace(steel):
     f_explicit = calc.calculate_natural_frequency(replace(member)).frequency
     f_default = calc.calculate_natural_frequency(default).frequency
     assert f_explicit == pytest.approx(f_default / 4.0, rel=1e-12)
+
+
+def test_replace_with_factor_from_another_member(steel):
+    pinned = TubularMember("p", 10.0, 0.3, 0.02, steel)
+    cantilever = replace(pinned, boundary_condition=BoundaryCondition.CANTILEVER)
+    scaled = replace(pinned, effective_length_factor=cantilever.effective_length_factor)
+
+    assert scaled.effective_length_factor == 2.0
+    result = FrequencyCalculator().calculate_natural_frequency(
+        replace(scaled), include_added_mass=False,
+    )
+    assert result.frequency == pytest.approx(PINNED_DRY_HZ / 4, abs=5e-5)
+
+
+def test_equal_cantilever_defaults_are_explicit_when_copied(steel):
+    first = TubularMember("c", 10.0, 0.3, 0.02, steel, BoundaryCondition.CANTILEVER)
+    second = replace(first)
+    scaled = replace(second, effective_length_factor=first.effective_length_factor)
+
+    calc = FrequencyCalculator()
+    default_hz = calc.calculate_natural_frequency(second, include_added_mass=False).frequency
+    scaled_hz = calc.calculate_natural_frequency(scaled, include_added_mass=False).frequency
+    assert scaled_hz == pytest.approx(default_hz / 4, rel=1e-12)
+
+
+def test_replace_keeps_factor_assigned_after_construction(steel):
+    member = TubularMember("p", 10.0, 0.3, 0.02, steel)
+    member.effective_length_factor = 2.0
+    result = FrequencyCalculator().calculate_natural_frequency(
+        replace(member), include_added_mass=False,
+    )
+    assert result.frequency == pytest.approx(PINNED_DRY_HZ / 4, abs=5e-5)
+
+
+@pytest.mark.parametrize("boundary", ["pinned-pinned", "tension-controlled"])
+def test_frequency_rejects_raw_boundary_strings(steel, boundary):
+    member = TubularMember("p", 10.0, 0.3, 0.02, steel,
+                           boundary_condition=boundary, top_tension=1e6)
+    with pytest.raises(ValueError, match="Unsupported boundary condition"):
+        FrequencyCalculator().calculate_natural_frequency(member, include_added_mass=False)

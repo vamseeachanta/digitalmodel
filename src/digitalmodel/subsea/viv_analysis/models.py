@@ -4,7 +4,7 @@ ABOUTME: Data models for VIV analysis including tubular member properties,
 current profiles, natural frequencies, and VIV susceptibility results.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import InitVar, KW_ONLY, dataclass, field
 from typing import List, Dict, Optional, Tuple
 from enum import Enum
 import numpy as np
@@ -56,6 +56,16 @@ class _DefaultLengthFactor(float):
     """Effective-length factor filled from the boundary condition, not supplied."""
 
 
+class _MemberDefaultFactor:
+    """Give replace() the source member's own default, if it has one."""
+
+    def __get__(self, member: Optional["TubularMember"], member_type: type) -> Optional[float]:
+        if member is None or member._custom_effective_length_factor:
+            return None
+        # Older members stored their default only in the public field.
+        return getattr(member, "_derived_factor", member.effective_length_factor)
+
+
 @dataclass
 class TubularMember:
     """Tubular member geometry and properties."""
@@ -67,16 +77,21 @@ class TubularMember:
     boundary_condition: BoundaryCondition = BoundaryCondition.PINNED_PINNED
     effective_length_factor: Optional[float] = None
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
+    _: KW_ONLY
+    _source_default: InitVar[Optional[float]] = _MemberDefaultFactor()
 
-    def __post_init__(self) -> None:
-        # A filled-in default stays a default through dataclasses.replace().
-        default = self.effective_length_factor is None or isinstance(
-            self.effective_length_factor, _DefaultLengthFactor
+    def __post_init__(self, _source_default: Optional[float]) -> None:
+        """Derive an omitted or inherited factor from this member's boundary."""
+        # replace() forwards both the public factor and the source member's
+        # default. A factor borrowed from another member has its own identity.
+        factor = self.effective_length_factor
+        self._custom_effective_length_factor = (
+            factor is not None and factor is not _source_default
         )
-        self._custom_effective_length_factor = not default
-        if default:
+        if not self._custom_effective_length_factor:
             cantilever = getattr(self.boundary_condition, "value", None) == "cantilever"
-            self.effective_length_factor = _DefaultLengthFactor(2.0 if cantilever else 1.0)
+            self._derived_factor = _DefaultLengthFactor(2.0 if cantilever else 1.0)
+            self.effective_length_factor = self._derived_factor
 
     @property
     def inner_diameter(self) -> float:
