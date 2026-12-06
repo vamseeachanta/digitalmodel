@@ -684,10 +684,17 @@ def test_regeneration_selection_cannot_bypass_pinned_retention(repository):
         history.verify_git(row, case["root"])
 
 
-def test_publication_search_rejects_source_only_on_feature_branch(repository):
+def test_pr_publication_requires_the_committed_regeneration_row(repository):
     case = repository()
     row = case["row"]
     del row["source_revision"]
     row["source_publication"] = "first-matching-artifact-publication"
-    with pytest.raises(history.EvidenceError, match="No committed publication matches"):
-        history.verify_git(row, case["root"])
+    (case["root"] / INDEX).write_text(json.dumps({"atlases": [row]}), encoding="utf-8")
+    with pytest.raises(history.EvidenceError, match="committed inventory"):
+        history.verify_git(row, case["root"], pr_head=case["head"])
+
+    head = case["commit"]("Publish regeneration row", case["head"])
+    case["git"]("update-ref", "refs/heads/feature", head)
+    result = history.verify_git(row, case["root"], pr_head=head)
+    assert result["status"] == "VERIFIED"
+    assert result["publication"] == "pr-head"
