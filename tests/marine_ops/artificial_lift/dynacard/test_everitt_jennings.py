@@ -208,7 +208,10 @@ def test_damping_refuses_input_below_correlation_validity_floor(well):
 
 
 def _single_taper_profile(viscosity):
-    """Damping profile for one 7/8 in taper in 2.441 in tubing."""
+    """Test geometry for a single 290 m taper with a rod density of 7850 kg/m^3.
+
+    Rod OD, coupling OD, pump bore and tubing ID are specified in inches below.
+    """
     return estimate_damping_profile(
         rod_diameters=np.array([0.875 * U.IN2M]),
         coupling_diameters=np.array([1.875 * U.IN2M]),
@@ -232,14 +235,19 @@ def test_damping_profile_uses_low_viscosity_as_given(viscosity_pa_s):
     np.testing.assert_allclose(low, reference * (viscosity_pa_s / 0.01), rtol=1e-12)
 
 
-def test_damping_profile_value_at_one_centipoise():
-    """Absolute 1 cP values, hand-retyped from the annulus formula (#4176).
+@pytest.mark.parametrize(
+    "viscosity_pa_s, fraction_of_one_cp", [(0.001, 1.0), (0.0005, 0.5)]
+)
+def test_damping_profile_matches_hand_calculation(viscosity_pa_s, fraction_of_one_cp):
+    """Hand calculation at 1 cP gives (n1 + n3, n2 + n4) / (rho_rod * A_rod).
 
-    Main returned the 10 cP values here (1.1232e-2 and 4.0930e-2 1/s).
+    n1 and n2 are concentric-annulus rod drag. The coupling terms n3 and n4
+    use the k_c1 and k_c2 correlations in damping.py's estimate_damping_coeff.
+    All four drag terms halve at 0.5 cP for the same geometry.
     """
-    up, down = _single_taper_profile(0.001)
-    assert up == pytest.approx(1.1231717638e-03, rel=1e-8)
-    assert down == pytest.approx(4.0930305467e-03, rel=1e-8)
+    up, down = _single_taper_profile(viscosity_pa_s)
+    assert up == pytest.approx(fraction_of_one_cp * 1.1231717638e-03, rel=1e-8)
+    assert down == pytest.approx(fraction_of_one_cp * 4.0930305467e-03, rel=1e-8)
 
 
 @pytest.mark.parametrize("viscosity_pa_s", [0.0, -0.001, float("nan"), float("inf")])
