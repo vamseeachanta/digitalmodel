@@ -157,7 +157,9 @@ def test_page_is_self_contained_and_gaps_are_not_zero(tmp_path):
     assert not re.search(r'<(?:script|link|img|iframe|source|object|embed)\b', page, re.I)
     assert "@import" not in page and "url(" not in page
     assert "<svg" in page
-    assert "API RP 1111 module edition metadata is unqualified" in page
+    assert "API RP 1111 defaults to the 5th Edition (2015)" in page
+    assert "edition label that conflicts" not in page
+    assert "Factor values and governing clauses remain unverified" in page
     assert "Not compared: edition defect" not in page
     assert "Not Evaluated: the legacy module returns no combined-load check (tracked in #377)" in page
     assert "Not Evaluated: legacy edition and clause locators are not established" in page
@@ -228,6 +230,23 @@ def test_revision_mismatch_rejects_issue(tmp_path):
     changed.write_text(json.dumps(record))
     with pytest.raises(ValueError, match="revision"):
         builder.build(source, tmp_path / "out", revisions_path=changed)
+    assert not (tmp_path / "out").exists()
+
+
+def test_module_digest_mismatch_rejects_issue(tmp_path):
+    """A criteria revision cannot qualify source bytes with a different digest."""
+    builder, source = builder_and_input()
+    criteria = json.loads(builder.CRITERIA.read_text())
+    criteria["codes"]["API RP 1111"]["module_sha256"] = "0" * 64
+    changed_criteria = tmp_path / "criteria.json"
+    changed_criteria.write_text(json.dumps(criteria))
+    record = json.loads(builder.REVISIONS.read_text())
+    record["criteria_sha256"] = hashlib.sha256(changed_criteria.read_bytes()).hexdigest()
+    changed_record = tmp_path / "revision.json"
+    changed_record.write_text(json.dumps(record))
+    with pytest.raises(ValueError, match="Import digest mismatch"):
+        builder.build(source, tmp_path / "out", criteria_path=changed_criteria,
+                      revisions_path=changed_record)
     assert not (tmp_path / "out").exists()
 
 

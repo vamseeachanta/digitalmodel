@@ -25,7 +25,7 @@ def test_coverage_matches_independently_read_module_inventory(builder, criteria)
 
     Sources: api_rp_1111.py, api_rp_2rd.py and api_std_2rd.py in
     src/digitalmodel/structural/analysis/wall_thickness_codes at the module
-    digests recorded in riser_pipe_comparison.criteria.json, revision 2.
+    digests recorded in riser_pipe_comparison.criteria.json, revision 3.
     No engineering equation or numerical acceptance limit is evaluated here.
     """
     expected = {
@@ -72,6 +72,21 @@ def test_locator_text_cannot_promote_a_check_to_qualified(builder, criteria):
     criteria["codes"]["API STD 2RD"]["checks"]["burst"]["section"] = "Claimed complete locator"
     cell = builder.source_coverage(criteria)["API STD 2RD"]["burst"]
     assert cell["standard_status"] == "NOT_EVALUATED"
+
+
+def test_corrected_edition_ordinal_does_not_qualify_factors(builder, criteria):
+    """Inventory agreement establishes the edition label, not its coefficients."""
+    from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import (
+        ApiRp1111Strategy,
+    )
+
+    reference = criteria["codes"]["API RP 1111"]
+    assert ApiRp1111Strategy().edition_info.edition_label == "5th Edition"
+    assert "5th Edition (2015)" in reference["revision"]
+    assert "edition label conflicts" not in reference["qualification"]
+    assert "factors and governing clauses unverified" in reference["qualification"]
+    assert all(cell["standard_status"] == "NOT_EVALUATED"
+               for cell in builder.source_coverage(criteria)["API RP 1111"].values())
 
 
 def test_source_matrix_is_written_to_page_sidecar_and_manifest(builder, tmp_path):

@@ -272,9 +272,10 @@ def _summary(model, values):
                      f'{html.escape(result["case"])}, utilisation '
                      f'{_number(values, "governing-" + _code_key(code))}% — {disposition} '
                      'the module unity criterion. Dispositions use unrounded results.</p>')
-    lines.append('<p>API RP 1111 module edition metadata is unqualified: the strategy defaults to '
-                 '2015, with an edition label that conflicts with the standards inventory. '
-                 'The comparison uses that implementation without endorsing the edition label.</p>')
+    lines.append('<p>API RP 1111 defaults to the 5th Edition (2015), matching the edition ordinal '
+                 'recorded in the repository standards inventory. '
+                 'Factor values and governing clauses remain unverified; '
+                 'agreement of the label does not establish standard conformity.</p>')
     lines.append(_rp1111_screen_note())
     return "\n".join(lines)
 
@@ -407,7 +408,7 @@ def _discussion(model):
 def source_coverage(criteria):
     """Separate recorded module coverage from unevaluated standard conformity.
 
-    Source: riser_pipe_comparison.criteria.json, criteria revision 2, code
+    Source: riser_pipe_comparison.criteria.json, criteria revision 3, code
     checks and qualification metadata. Its module digests are checked by
     _records before building. Repository locators are not standard-text
     evidence; none of these cells can establish a design acceptance limit.
