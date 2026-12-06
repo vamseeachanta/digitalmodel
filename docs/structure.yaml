@@ -350,10 +350,14 @@ entries:
     purpose: Catalogs riser buoyancy records with their schema and sources.
   - path: data/riser_capability/
     purpose: Defines riser types used for capability screening.
+  - path: data/riser_coatings/
+    purpose: Catalogs riser coating, insulation and VIV suppression records with their schema and sources.
   - path: data/riser_database/
     purpose: Catalogs riser configurations, stackups, interfaces and fatigue design inputs.
   - path: data/riser_database/structure_properties/
     purpose: Stores structural property records for riser components with their schema and sources.
+  - path: data/riser_joints/
+    purpose: Catalogs riser flex, stress and keel joint records with their schema and sources.
   - path: data/riser_tensioners/
     purpose: Catalogs riser tensioner records with their schema and sources.
   - path: data/roll_damping/
