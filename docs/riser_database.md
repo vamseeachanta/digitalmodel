@@ -305,20 +305,25 @@ serialization within 0.005 m depth and 0.0005 mm OD/wall, with no relative toler
 these bounds qualify serialization only. The CSV retains `%g` (semisub: `1999.49`).
 These rows are catalogue references, not qualified engineering inputs. Models in
 `docs/domains/orcaflex/risers/` are excluded: `PROVENANCE.md` records origin as
-not stated. Fourteen elevation sketches remain a separate documentation slice.
+not stated. One elevation schematic per row (normalized qualitative topology,
+not to scale) is in
+[public-example-elevations.html](domains/risers/public-example-elevations.html).
 
 ## Reproduce
 
 ```bash
 PYTHONPATH=src uv run python scripts/riser_database/build_tables.py
 PYTHONPATH=src uv run python scripts/riser_capability/build_riser_inventory.py
+PYTHONPATH=src uv run python scripts/riser_database/build_public_example_elevations.py
 PYTHONPATH=src uv run python scripts/riser_database/build_tables.py --check
 PYTHONPATH=src uv run python scripts/riser_capability/build_riser_inventory.py --check
+PYTHONPATH=src uv run python scripts/riser_database/build_public_example_elevations.py --check
 PYTHONPATH=src uv run python -m pytest tests/riser_database/ tests/riser_capability/ -q -rs -m "not solver"
 ```
 
 ## Run-it-yourself prompt
 
-Regenerate the public example catalogue and inventory, run both drift checks and
+Regenerate the public example catalogue, inventory and elevation figures, run
+the three drift checks and
 the non-solver suites above, and compare dimensions with independent YAML readings.
 Report unknown wall thickness as not established; perform no licensed solver runs.
