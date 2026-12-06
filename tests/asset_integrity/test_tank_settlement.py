@@ -154,11 +154,11 @@ def test_report_and_workflow(block, tmp_path):
     block["component_id"] = "<tank>"
     cfg = {"basename": "tank_settlement_screen", "tank_settlement": block}
     result = run_workflow(copy.deepcopy(cfg), tmp_path)
-    saved = json.loads((tmp_path / "settlement-summary.json").read_text())
+    saved = json.loads((tmp_path / "settlement-summary.json").read_text(encoding="utf-8"))
     assert saved == result
     assert saved["geometry"]["shell"]["design_matrix_condition_number"] == pytest.approx(math.sqrt(2))
     assert "SHELL_COVERAGE_UNVERIFIED" in saved["decision"]["applicability"]["flags"]
-    report = (tmp_path / "settlement-report.html").read_text()
+    report = (tmp_path / "settlement-report.html").read_text(encoding="utf-8")
     assert "&lt;tank&gt;" in report and "<tank>" not in report
     assert "Revision history" in report
     assert "NOT_EVALUATED" in report
@@ -175,7 +175,7 @@ def test_workflow_cli_and_registry(tmp_path):
         capture_output=True, text=True, check=False,
     )
     assert completed.returncode == 0, completed.stderr
-    result = json.loads((tmp_path / "settlement-summary.json").read_text())
+    result = json.loads((tmp_path / "settlement-summary.json").read_text(encoding="utf-8"))
     assert result["geometry"]["shell"]["coefficients_mm"] == pytest.approx([10, 3, 4])
     assert result["decision"]["verdict"] == "ESCALATE"
     assert (tmp_path / "settlement-report.html").exists()
@@ -306,7 +306,7 @@ def test_report_retains_small_geometry(block, tmp_path):
     block["shell_survey"]["elevations_mm"] = [
         0.2*math.cos(math.radians(t)) + 0.02*math.cos(2*math.radians(t)) for t in angles]
     run_workflow({"basename": "tank_settlement_screen", "tank_settlement": block}, tmp_path)
-    report = (tmp_path / "settlement-report.html").read_text()
+    report = (tmp_path / "settlement-report.html").read_text(encoding="utf-8")
     assert "Shell tilt: 0.04 mm/m." in report
     assert "<td>tilt_angle_deg</td><td>0.00229</td>" in report
     assert "<td>maximum_absolute_residual_mm</td><td>0.02</td>" in report
