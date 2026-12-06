@@ -1,6 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 """Pytest configuration for marine engineering tests."""
+import os
 import re
 import sys
 import importlib.util
@@ -86,6 +87,25 @@ def selects_solver(markexpr: str) -> bool:
     rejects it.
     """
     return "solver" in (_marker_names(markexpr) or ())
+
+
+NETWORK_OPT_IN_ENV = "DIGITALMODEL_NETWORK_TESTS"
+
+
+def network_tests_opted_in(config):
+    """Tests marked ``network`` make live requests; they run only on an explicit opt-in.
+
+    Opt in with ``DIGITALMODEL_NETWORK_TESTS=1`` or by passing exactly ``-m network``
+    (the scheduled capability-card-links workflow does the latter).
+    """
+    if os.environ.get(NETWORK_OPT_IN_ENV) == "1":
+        return True
+    return (getattr(config.option, "markexpr", "") or "").strip() == "network"
+
+
+def pytest_runtest_setup(item):
+    if item.get_closest_marker("network") is not None and not network_tests_opted_in(item.config):
+        pytest.skip(f"live network test: set {NETWORK_OPT_IN_ENV}=1 or pass -m network to run")
 
 
 def pytest_collection_modifyitems(config, items):
