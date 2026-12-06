@@ -1,0 +1,192 @@
+"""Check scalar domains after conversion to float. Convert units once and keep SI internally."""
+
+import re
+from decimal import Decimal
+from math import isfinite
+from numbers import Real
+
+import numpy as np
+
+
+def _describe(value: object) -> str:
+    try:
+        return repr(value)
+    except ValueError:
+        # Python limits decimal formatting of large integers, even in containers.
+        if isinstance(value, int):
+            return hex(value)
+        return f"<{type(value).__name__}>"
+
+
+def real(name: str, value: object) -> float:
+    """Convert a Python or NumPy real scalar, including a zero-dimensional numeric array."""
+    scalar = value
+    if isinstance(value, np.ndarray) and value.ndim == 0 and value.dtype.kind in "iuf":
+        scalar = value[()]
+    if isinstance(scalar, np.generic):
+        numeric = scalar.dtype.kind in "iuf"
+    else:
+        numeric = isinstance(scalar, (Real, Decimal)) and not isinstance(scalar, bool)
+    if not numeric:
+        raise TypeError(f"{name} must be a real scalar, got {_describe(value)}")
+    try:
+        return float(scalar)
+    except (OverflowError, ValueError) as exc:
+        raise ValueError(f"{name} must fit in a float, got {_describe(value)}") from exc
+
+
+def finite(name: str, value: object) -> float:
+    """Return a finite real scalar."""
+    number = real(name, value)
+    if not isfinite(number):
+        raise ValueError(f"{name} must be finite, got {_describe(value)}")
+    return number
+
+
+def positive(name: str, value: object) -> float:
+    """Return a finite real scalar greater than zero."""
+    number = finite(name, value)
+    if number <= 0:
+        raise ValueError(f"{name} must be finite and positive, got {_describe(value)}")
+    return number
+
+
+def non_negative(name: str, value: object) -> float:
+    """Return a finite real scalar greater than or equal to zero."""
+    number = finite(name, value)
+    if number < 0:
+        raise ValueError(f"{name} must be finite and nonnegative, got {_describe(value)}")
+    return number
+
+
+def in_range(
+    name: str, value: object, low: object, high: object, *,
+    low_inclusive: bool = True, high_inclusive: bool = True,
+) -> float:
+    """Return a finite scalar within the specified finite interval."""
+    number = finite(name, value)
+    lower = finite(f"{name} low", low)
+    upper = finite(f"{name} high", high)
+    for flag, inclusive in (("low_inclusive", low_inclusive), ("high_inclusive", high_inclusive)):
+        if not isinstance(inclusive, (bool, np.bool_)):
+            raise TypeError(f"{name} {flag} must be boolean, got {_describe(inclusive)}")
+    above_low = number >= lower if low_inclusive else number > lower
+    below_high = number <= upper if high_inclusive else number < upper
+    if not (above_low and below_high):
+        left = "[" if low_inclusive else "("
+        right = "]" if high_inclusive else ")"
+        raise ValueError(f"{name} must be in {left}{lower}, {upper}{right}, got {_describe(value)}")
+    return number
+
+
+# Pint's string_preprocessor rewrites "sq X", "square X", "cubic X", "X squared"
+# and "X cubed" with no word boundary on the keyword's outer side, so "ksq m"
+# becomes km**2 and "m squared2" m**22. A keyword that touches a word
+# character (Unicode \w, so the micro prefixes "µ" and "μ" count) on that side
+# is rejected (pint 0.25.3 util._subs_re_list). The inner side keeps Pint's
+# ASCII identifier, which is what its substitution matches. Pint applies the
+# postfix "squared" and "cubed" rules first, so a name ending in a keyword
+# followed by a whole-word postfix ("rmsq squared" is rmsq**2) is not glued.
+_GLUED_AREA_VOLUME_KEYWORD = re.compile(
+    r"\w(?:sq|square|cubic)\s+(?!(?:squared|cubed)(?!\w))[_A-Za-z]"
+    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)\w"
+)
+_UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
+_UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
+
+
+def _whole_unit_expression(unit: str) -> bool:
+    """True when every token of ``unit`` is a name, number or unit operator.
+
+    Pint tokenizes a unit string with Python's tokenizer and discards a comment
+    and some stray tokens, so a partial parse is not reported. A string with a
+    comment, string literal, separator or other token fails here instead.
+
+    Two raw-string checks run before Pint's ``string_preprocessor``. A comma
+    fails, because the preprocessor deletes commas and so joins the
+    neighbouring tokens into another unit ("m,s" is millisecond and "N,m" is
+    number_meter). An area or volume keyword ("sq", "square", "cubic",
+    "squared", "cubed") glued to a word character on its outer side fails,
+    because Pint's substitution would merge it into another unit ("ksq m" is
+    km**2). The string is then passed through the preprocessor, which maps
+    "°", "·", superscripts and "^" as Pint does before parsing. Python 3.11 tokenizes "°", "·" and "⁻" as ERRORTOKEN and
+    3.12 accepts them inside names, so tokenizing the raw string would give a
+    version-dependent result. Every name must also be a Python identifier:
+    3.12 would otherwise read "m×s" as one name.
+    """
+    import io
+    import tokenize
+
+    from pint.util import string_preprocessor
+
+    if "," in unit:
+        return False
+    # Pint's first keyword-stage substitution turns "°" into "degree"
+    # (pint 0.25.3 util.py:900), so the guard reads the string as Pint's
+    # keyword rules will see it: "msq °" is msq degree, millidegree**2.
+    if _GLUED_AREA_VOLUME_KEYWORD.search(unit.replace("\N{DEGREE SIGN}", "degree")):
+        return False
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(string_preprocessor(unit)).readline))
+    except (tokenize.TokenError, SyntaxError):
+        return False
+    for token in tokens:
+        kind = tokenize.tok_name[token.type]
+        if kind == "NAME" and token.string.isidentifier():
+            continue
+        if kind == "NUMBER" or kind in _UNIT_LAYOUT_TOKENS:
+            continue
+        if kind == "OP" and token.string in _UNIT_OPERATORS:
+            continue
+        return False
+    return True
+
+
+def quantity(name: str, value: object, unit: str) -> float:
+    """Return a finite magnitude in the named unit from the shared Pint registry.
+
+    A bare scalar already has the declared unit. A shared-registry quantity is
+    converted to that unit. Keep angular and cyclic frequency conversions explicit:
+    Pint treats radians as dimensionless, so a dimensionality check alone loses 2*pi.
+    """
+    import pint
+
+    from digitalmodel.units import Q_, ureg
+
+    if not isinstance(unit, str):
+        raise TypeError(f"{name} unit must be a string, got {_describe(unit)}")
+    if not unit.strip():
+        raise ValueError(f"{name} requires an explicit unit, got {unit!r}")
+    if not _whole_unit_expression(unit):
+        # Pint's parser drops comments and some trailing tokens: "m# / s" is metre.
+        raise ValueError(f"{name} requires a whole unit expression, got {unit!r}")
+    try:
+        target = ureg.Unit(unit)
+    except Exception as exc:
+        # Pint's unit parser also uses Python tokenizer and arithmetic errors.
+        raise ValueError(f"{name} requires a registered unit, got {unit!r}") from exc
+    if not isinstance(value, pint.Quantity):
+        return finite(name, value)
+    if not isinstance(value, Q_):
+        raise ValueError(f"{name} requires a shared-registry quantity, got {_describe(value)}")
+
+    # Check the magnitude's type and finiteness, but scale the original value:
+    # converting to float first loses magnitudes such as Decimal("1e-324") km.
+    magnitude = finite(name, value.magnitude)
+    # NumPy scalars and 0-d arrays convert in their own dtype under NumPy 2
+    # (NEP 50): float16(100) km overflows in m. Convert those in float64;
+    # keep exact Python types (int, Fraction, Decimal) on the exact path.
+    import numpy as np
+
+    source = magnitude if isinstance(value.magnitude, (np.generic, np.ndarray)) else value.magnitude
+    try:
+        if ureg.get_base_units(value.units)[1] != ureg.get_base_units(target)[1]:
+            raise ValueError("different base units")
+        try:
+            converted = Q_(source, value.units).to(target).magnitude
+        except TypeError:
+            # Exact magnitude types that do not mix with offset units.
+            converted = Q_(magnitude, value.units).to(target).magnitude
+    except (pint.PintError, ArithmeticError, ValueError) as exc:
+        raise ValueError(f"{name} requires units convertible to {unit!r}, got {_describe(value)}") from exc
+    return finite(name, converted)
