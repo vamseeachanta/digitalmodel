@@ -18,17 +18,17 @@ from typing import Optional
 import math
 
 
-@dataclass
+@dataclass(init=False)
 class SimplifiedCatenaryInput:
     """Input parameters for simplified catenary calculations.
 
     Use one of three methods:
-    1. Angle-based: angle_deg + vertical_distance
+    1. Angle-based: angle_from_vertical_deg + vertical_distance
     2. Force-based: force + weight_per_length + vertical_distance
     3. Distance-based: horizontal_distance + vertical_distance (not yet implemented)
     """
     # Angle-based method
-    angle_deg: Optional[float] = None  # Angle from horizontal (q) [degrees]
+    angle_deg: Optional[float] = None  # Legacy storage for the angle from vertical [degrees]
     vertical_distance: Optional[float] = None  # Vertical distance (d) [m]
 
     # Force-based method
@@ -37,6 +37,35 @@ class SimplifiedCatenaryInput:
 
     # Distance-based (not implemented)
     horizontal_distance: Optional[float] = None  # Horizontal distance (X) [m]
+
+    def __init__(
+        self,
+        angle_deg: Optional[float] = None,
+        vertical_distance: Optional[float] = None,
+        force: Optional[float] = None,
+        weight_per_length: Optional[float] = None,
+        horizontal_distance: Optional[float] = None,
+        *,
+        angle_from_vertical_deg: Optional[float] = None,
+    ) -> None:
+        if angle_from_vertical_deg is None:
+            angle_from_vertical_deg = angle_deg
+        elif angle_deg is not None and angle_deg != angle_from_vertical_deg:
+            raise ValueError("angle_deg and angle_from_vertical_deg must agree")
+        self.angle_deg = angle_from_vertical_deg
+        self.vertical_distance = vertical_distance
+        self.force = force
+        self.weight_per_length = weight_per_length
+        self.horizontal_distance = horizontal_distance
+
+    @property
+    def angle_from_vertical_deg(self) -> Optional[float]:
+        """Fairlead departure angle measured from vertical [degrees]."""
+        return self.angle_deg
+
+    @angle_from_vertical_deg.setter
+    def angle_from_vertical_deg(self, value: Optional[float]) -> None:
+        self.angle_deg = value
 
 
 @dataclass
@@ -305,7 +334,7 @@ def solve_catenary_dict(data: dict) -> dict:
     Args:
         data: Dictionary with keys:
               - For force-based: 'F', 'w', 'd'
-              - For angle-based: 'q', 'd'
+              - For angle-based: 'angle_from_vertical_deg' (legacy 'q'), 'd'
               - For distance-based: 'X', 'd' (raises NotImplementedError)
 
     Returns:
@@ -322,6 +351,9 @@ def solve_catenary_dict(data: dict) -> dict:
         173.205...
     """
     solver = SimplifiedCatenarySolver()
+    angle_from_vertical_deg = data.get("angle_from_vertical_deg")
+    if angle_from_vertical_deg is None:
+        angle_from_vertical_deg = data.get("q")
 
     # Determine which method to use.
     if data.get("F") is not None:
@@ -344,16 +376,19 @@ def solve_catenary_dict(data: dict) -> dict:
         # Distance-based (not implemented)
         raise NotImplementedError("X-based calculation not implemented yet")
 
-    elif data.get("q") is not None:
+    elif angle_from_vertical_deg is not None:
         # Angle-based method
         result = solver.solve_from_angle(
-            angle_deg=data["q"],
+            angle_deg=angle_from_vertical_deg,
             vertical_distance=data["d"]
         )
         data.update({
             "S": result.arc_length,
             "X": result.horizontal_distance,
-            "BendRadius": result.bend_radius
+            "BendRadius": result.bend_radius,
+            # The datum of 'q' travels with the record, so a rounded or
+            # re-used geometry record is never re-interpreted.
+            "q_reference_axis": "vertical",
         })
         return data
 
@@ -363,6 +398,39 @@ def solve_catenary_dict(data: dict) -> dict:
         )
 
 
+# Stored lengths match a datum when within half a millimetre (records kept to
+# three decimals in metres, or at full precision).
+_LEGACY_GEOMETRY_ABS_TOL_M = 0.0005
+
+
+def _legacy_geometry_angle_from_vertical(solver, data):
+    """Datum of 'q' in a geometry record saved without 'q_reference_axis'.
+
+    Returns the angle from vertical when the stored span and arc length fit
+    'q' from vertical, None when they fit 'q' from horizontal, and raises when
+    they fit neither (both fit only where the two angles coincide, at 45 deg).
+    """
+    def fits(angle_from_vertical):
+        try:
+            geometry = solver.solve_from_angle(angle_from_vertical, data["d"])
+        except (TypeError, ValueError):
+            return False
+        return (math.isclose(geometry.horizontal_distance, data["X"],
+                             rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M)
+                and math.isclose(geometry.arc_length, data["S"],
+                                 rel_tol=1e-9, abs_tol=_LEGACY_GEOMETRY_ABS_TOL_M))
+
+    q = data["q"]
+    if fits(q):
+        return q
+    if fits(90.0 - q):
+        return None
+    raise ValueError(
+        "The stored X and S fit neither datum for q within 0.0005 m; supply "
+        "angle_from_vertical_deg or q_reference_axis."
+    )
+
+
 def calculate_forces_dict(data: dict) -> dict:
     """Dictionary wrapper for force calculation.
 
@@ -370,7 +438,16 @@ def calculate_forces_dict(data: dict) -> dict:
         data: Dictionary with keys:
               - 'weightPerUnitLength': Weight per unit length [N/m]
               - 'S': Arc length [m]
-              - 'q': Angle from horizontal [degrees]
+              - 'angle_from_vertical_deg': Fairlead angle in a geometry result
+              - 'q_reference_axis': 'vertical' or 'horizontal', the datum of
+                'q'; geometry results write 'vertical'
+              - Legacy 'q' without an axis: from horizontal for a standalone
+                force input. A record that also carries 'd', 'X' and
+                'BendRadius' takes the datum whose span and arc length match
+                the stored 'X' and 'S' within 0.0005 m (records stored to
+                millimetres or better); a record matching neither raises
+                ValueError and needs 'angle_from_vertical_deg' or
+                'q_reference_axis'.
 
     Returns:
         Updated dictionary with Fv, F, Fh added
@@ -383,10 +460,28 @@ def calculate_forces_dict(data: dict) -> dict:
     """
     solver = SimplifiedCatenarySolver()
 
+    angle_from_vertical_deg = data.get("angle_from_vertical_deg")
+    axis = data.get("q_reference_axis")
+    if angle_from_vertical_deg is None and axis is not None:
+        if axis == "vertical":
+            angle_from_vertical_deg = data["q"]
+        elif axis != "horizontal":
+            raise ValueError(
+                f"q_reference_axis must be 'vertical' or 'horizontal', got {axis!r}"
+            )
+    elif angle_from_vertical_deg is None and all(
+        data.get(key) is not None for key in ("d", "X", "BendRadius")
+    ):
+        angle_from_vertical_deg = _legacy_geometry_angle_from_vertical(solver, data)
+    if angle_from_vertical_deg is not None:
+        angle_from_horizontal_deg = 90.0 - angle_from_vertical_deg
+    else:
+        angle_from_horizontal_deg = data["q"]
+
     Fv, F, Fh = solver.calculate_forces(
         weight_per_length=data["weightPerUnitLength"],
         arc_length=data["S"],
-        angle_deg=data["q"]
+        angle_deg=angle_from_horizontal_deg
     )
 
     data.update({"Fv": Fv, "F": F, "Fh": Fh})
