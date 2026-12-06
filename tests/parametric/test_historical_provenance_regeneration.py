@@ -17,7 +17,8 @@ def publication(tmp_path, tmp_path_factory, monkeypatch):
     assert tmp_path.resolve().is_relative_to(tmp_path_factory.getbasetemp().resolve())
     for name in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE",
                  "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES",
-                 "GIT_CONFIG_PARAMETERS", "GITHUB_REF", "GITHUB_EVENT_PATH"):
+                 "GIT_CONFIG_PARAMETERS", "CI", "GITHUB_ACTIONS", "GITHUB_REF",
+                 "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GITHUB_REPOSITORY", "example/repository")
     monkeypatch.setenv("GIT_CONFIG_COUNT", "1")
@@ -132,6 +133,36 @@ def test_regeneration_verifies_pr_head(publication, monkeypatch, checkout, expli
     assert_publication(case, case["head"], "pr-head", **options)
 
 
+@pytest.mark.parametrize(("detached", "environment"), [
+    (True, {}),
+    (True, {"GITHUB_REF": "refs/tags/release"}),
+    (False, {"GITHUB_REF": "refs/heads/feature"}),
+    (False, {"GITHUB_ACTIONS": "true"}),
+    (False, {"CI": "true"}),
+    (False, {"GITHUB_EVENT_NAME": "push"}),
+    (False, {"GITHUB_EVENT_PATH": "event.json"}),
+])
+def test_implicit_head_requires_local_feature_branch(
+    publication, monkeypatch, detached, environment,
+):
+    case = publication
+    if detached:
+        case["git"]("update-ref", "--no-deref", "HEAD", case["head"])
+    for name, value in environment.items():
+        monkeypatch.setenv(name, value)
+    with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+        history.verify_git(case["row"], case["root"])
+
+    case["git"]("update-ref", "refs/remotes/origin/main", case["head"])
+    assert_publication(case, case["head"], "retained")
+
+
+def test_detached_local_checkout_accepts_explicit_head(publication):
+    case = publication
+    case["git"]("update-ref", "--no-deref", "HEAD", case["head"])
+    assert_publication(case, case["head"], "pr-head", pr_head=case["head"])
+
+
 def test_regeneration_verifies_pr_head_ancestor(publication):
     case = publication
     case["write"]("unrelated.txt", b"Unrelated PR follow-up.\n")
@@ -240,6 +271,30 @@ def test_regeneration_verifies_retained_after_merge(publication, method):
     assert_publication(case, merged, "retained")
 
 
+@pytest.mark.parametrize("artifact", ["grid.parquet", "surrogate.json", "validation.json"])
+def test_artifact_only_update_is_retained_after_squash(publication, artifact):
+    case = publication
+    git = case["git"]
+    base = case["head"]
+    git("update-ref", "refs/heads/main", base)
+    git("update-ref", "refs/remotes/origin/main", base)
+    path = "atlases/toy/publication/" + artifact
+    data = b"Revised artifact bytes.\n"
+    case["write"](path, data)
+    case["row"]["artifacts"][path] = history.sha256(data)
+    head = case["publish"](case["row"], "Update one artifact and its digest", base)
+    assert set(git("diff", "--name-only", base, head).splitlines()) == {path, history.INDEX}
+    assert_publication(case, head, "pr-head")
+
+    squash = case["commit"]("Squash artifact update", base)
+    assert squash != head
+    assert git("rev-parse", squash + "^{tree}") == git("rev-parse", head + "^{tree}")
+    git("update-ref", "refs/heads/main", squash)
+    git("update-ref", "refs/remotes/origin/main", squash)
+    git("symbolic-ref", "HEAD", "refs/heads/main")
+    assert_publication(case, squash, "retained")
+
+
 def test_regeneration_prefers_retained_publication(publication, monkeypatch):
     case = publication
     case["git"]("update-ref", "refs/remotes/origin/main", case["head"])
@@ -342,11 +397,25 @@ def test_regeneration_rejects_local_head_outside_checkout(publication):
 
 def test_regeneration_rejects_ci_merge_only_publication(publication, monkeypatch):
     case = publication
-    # The matching tree exists in the synthetic merge, outside the real PR head.
-    head = case["git"]("commit-tree", case["git"]("rev-parse", case["base"] + "^{tree}"),
-                       "-p", case["base"], data=b"PR without publication\n")
+    # The head has the row, but only the synthetic merge has the matching tree.
+    path = "atlases/toy/publication/grid.parquet"
+    grid = (case["root"] / path).read_bytes()
+    case["write"](path, b"Different grid at the PR head.\n")
+    head = case["commit"]("PR without matching artifacts", case["base"])
+    case["write"](path, grid)
     ci_checkout(case, monkeypatch, "merge", head=head)
     with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+        history.verify_git(case["row"], case["root"])
+
+
+def test_regeneration_requires_inventory_at_event_head(publication, monkeypatch):
+    case = publication
+    # Only the publication ancestor and the synthetic merge carry the row.
+    case["write"](history.INDEX, b'{"atlases": []}\n')
+    head = case["commit"]("Remove row from feature inventory", case["head"])
+    case["write"](history.INDEX, json.dumps({"atlases": [case["row"]]}).encode())
+    ci_checkout(case, monkeypatch, "merge", head=head)
+    with pytest.raises(history.EvidenceError, match="committed inventory"):
         history.verify_git(case["row"], case["root"])
 
 

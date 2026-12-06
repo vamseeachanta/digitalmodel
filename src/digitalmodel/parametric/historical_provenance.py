@@ -496,7 +496,7 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
             raise EvidenceError("Recorded publication is outside retained history")
         candidates = [published]
     else:
-        paths = [manifest, *(_relative(name) for name in record["sources"])]
+        paths = [_relative(name) for name in (*record["artifacts"], *record["sources"])]
         commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
         candidates = [sha for sha in commits.decode("ascii").splitlines()
                       if _ancestor(root, sha, retained)]
@@ -504,6 +504,11 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
         if publication == "pr-head":
             if published or pr_head is None:
                 break
+            if _inventory_at(root, pr_head).get(manifest) != record:
+                raise EvidenceError(
+                    "No committed publication matches regeneration evidence: "
+                    "entry does not match the committed inventory at the pull request head"
+                )
             commits = _git(root, "rev-list", "--reverse", pr_head, "--not", retained)
             candidates = commits.decode("ascii").splitlines()
         for revision in candidates:
@@ -535,7 +540,12 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
             except EvidenceError:
                 branch = ""
             default_branch = "refs/heads/" + retained_ref.rsplit("/", 1)[-1]
-            if branch != default_branch and os.environ.get("GITHUB_REF") != default_branch:
+            ci_ref = os.environ.get("GITHUB_REF")
+            local_feature = branch.startswith("refs/heads/") and not any(
+                os.environ.get(key) for key in
+                ("CI", "GITHUB_ACTIONS", "GITHUB_REF", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH")
+            )
+            if branch != default_branch and ci_ref != default_branch and (pr_head or local_feature):
                 head = _commit(root, pr_head or "HEAD")
                 if not _ancestor(root, head, revision):
                     raise EvidenceError("Pull request head is outside the current checkout ancestry")

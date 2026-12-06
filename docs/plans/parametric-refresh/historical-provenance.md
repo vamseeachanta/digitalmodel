@@ -21,6 +21,7 @@ qualification of the engineering methods or proof of a historical execution.
 | 3 | 2026-10-25 | Bind regenerated source and artifact bytes before publication, resolving the first matching committed publication without replacing historical entries. |
 | 7 | 2026-11-12 | Add retained publication evidence for nine omitted computed atlases and reconcile the inventory totals. |
 | 8 | 2026-12-04 | Verify regeneration publications against authenticated pull-request head ancestry before squash or rebase integration, and report publication retention. |
+| 9 | 2026-12-05 | Require the committed PR inventory for a PR-only match, limit implicit heads to local feature branches, and include artifact-only changes in the retained search. |
 
 ## Inventory and interpretation
 
@@ -242,22 +243,23 @@ fingerprint and four artifact digests. Build the source map with
 `verify_sources`, and record the exact generated artifact digests. Add a new
 entry; preserve every historical entry and artifact.
 
-The trusted record remains subject to review. Verification searches commits
-in `HEAD` ancestry that changed the manifest or its sources, oldest first, and accepts only
-a commit whose source bytes reconstruct the fingerprint and whose artifact
-bytes match every digest. Both selection fields together are rejected. Old
-records continue to require their pinned revision in `origin/main` ancestry.
-Regeneration records use the reviewed branch's retained `HEAD` ancestry so they
-can be checked before merge. The result reports the resolved full source
-revision; the manifest's original `code_version` is preserved.
+The trusted record remains subject to review. Verification searches retained
+commits in `HEAD` ancestry that changed any recorded artifact or source, oldest
+first. The selected commit must match every digest and reproduce the fingerprint.
+Old records continue to require their pinned revision in `origin/main` ancestry.
+Both selection fields together are rejected. The result reports the full source
+revision and preserves the manifest's original `code_version`.
 
 For `first-matching-artifact-publication` records only, retained publications
 take priority. When none matches, verification also searches the authenticated
 pull-request head and its ancestors outside the retained ref, under any merge
 policy and without a policy request. Every artifact digest, source digest and
-reconstructed fingerprint shall match at the selected revision. CI event and
-explicit-head authentication remain required; a local feature checkout defaults
-to `HEAD`. The result reports `publication: pr-head` before integration or
+reconstructed fingerprint shall match at the selected revision. A PR-only match
+also requires the supplied row to equal the inventory row committed at the PR
+head. An implicit `HEAD` is available only on an attached local feature branch
+outside CI. A detached checkout or tag run requires retained evidence unless an
+explicit or authenticated PR head is supplied. The result reports
+`publication: pr-head` before integration or
 `publication: retained` when retained history supplies the matching bytes,
 including after squash or rebase integration. The record binds those bytes
 without a self-referential commit ID. Historical `source_revision` entries and
