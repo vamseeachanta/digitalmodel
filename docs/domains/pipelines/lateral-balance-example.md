@@ -13,6 +13,7 @@ design inputs nor DNV qualification.
 | Initial | 2026-10-27 | Added synthetic force balances and independent tests to illustrate the existing lateral API. |
 | 1 | 2026-10-27 | Replaced assumed inputs with cited textbook values and added the acceptance criterion to the output. |
 | 2 | 2026-12-05 | Printed demand and capacity now match the lateral ratio the API checks when lift is nonzero (#4277 item 49). Sourced results are unchanged. |
+| 3 | 2026-12-05 | Distinguished the API denominator from the maximum static friction available under upward lift. |
 
 ## Force balance basis
 
@@ -35,21 +36,23 @@ For nonnegative horizontal load magnitude H, upward lift L, submerged weight W,
 friction coefficient mu and explicit safety factor gamma:
 
 ```text
-Static friction capacity R = mu * W
+API denominator R = mu * W
 Demand D = gamma * (H + mu * L)
 Utilisation U = D / R
 Accepted by this lateral balance when U <= 1.000
 ```
 
-The example prints R and D as these two sides of the API ratio, so D/R
-reproduces the printed utilisation. With L = 0, as in every sourced case,
-R = mu * W and D = gamma * H, which is the static friction balance of
-equation 6.1.
+While contact is maintained, the normal force per unit length is W − L
+and the maximum static friction is mu × (W − L). The API accounts for lift
+in the numerator. For W = 100 N/m, L = 20 N/m and mu = 0.5, the maximum
+static friction is 40.0 N/m and the API denominator is 50.0 N/m.
+With H = 32 N/m and gamma = 1.25, the factored demand is 52.5 N/m,
+giving U = 1.05. In the sourced cases L = 0 and gamma = 1, so R equals
+the maximum static friction and D equals the horizontal load.
 
 Resistance and demand are forces per unit length in N/m. Friction, safety
 factor and utilisation are dimensionless. Passive soil resistance is zero by
-construction. Capacity is the maximum static friction, not the friction actually
-mobilized below that limit. The unity boundary is the existing API criterion.
+construction. The unity boundary is the existing API criterion.
 No standard text, tables or coefficient values are used.
 
 ## Sourced inputs and unit mapping

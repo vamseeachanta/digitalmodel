@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE_DIR = REPO_ROOT / "examples" / "structural" / "wall_thickness_quickcheck"
@@ -97,6 +98,11 @@ def test_published_nonstandard_minimum_passes_at_published_precision(branch):
     published = module.run_from_cache()["selection"][branch][
         "nonstandard_minimum_wall_mm"
     ]
+    workflow = REPO_ROOT / "examples" / "workflows" / "wall-thickness-quickcheck"
+    config = yaml.safe_load((workflow / "input.yml").read_text(encoding="utf-8"))
+    cache = workflow / config["wall_thickness"]["quickcheck"]["cache"]
+    workflow_selection = json.loads(cache.read_text(encoding="utf-8"))["selection"][branch]
+    assert workflow_selection["nonstandard_minimum_wall_mm"] == published
     assert module.find_nonstandard_minimum(include_propagation) == published
     assert module.engine_wall_passes(published, include_propagation)
     assert not module.engine_wall_passes(
