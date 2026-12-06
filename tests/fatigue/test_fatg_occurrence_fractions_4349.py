@@ -2,8 +2,7 @@
 
 Each fraction is finite and in [0, 1]. An omitted fraction means a full year and
 is allowed only for a single sea state. The total is at most 1 within the
-one-sided FATG 0.001 excess cap. Literal damages come from the base revision
-with explicit fractions, before this change.
+one-sided FATG 0.001 excess cap.
 """
 
 import math
@@ -14,14 +13,14 @@ from digitalmodel.fatg_spectral_fatigue.workflow import router
 from digitalmodel.fatigue.fatg import FatgSeaState, fatg_annual_damage
 from tests.fatigue.test_fatg_workflow import OMEGA, RAO
 
-# Independent check: use test_fatg.GOLDEN_SIGMAS for the response stresses,
-# then sum n/N over the three blocks and three headings in uniform mode.
-# Here n = seconds_per_year * occurrence / (3 * tz), and N is evaluated
-# from each block-and-heading stress with curve F. The blocks and general
-# heading cosines are those in test_fatg._fatg_run, independently of the
-# production damage functions. This gives both pins to relative 1e-12.
-ONE_STATE_FULL_YEAR = 1.134663164171911     # hs 3, tz 5, occurrence 1.0
-FIRST_TWO_STATES = 4.2264729455591485      # (3, 5, 0.55) + (8, 7, 0.35)
+# Frozen Miner sums for uniform exposure on the test_fatg.GOLDEN_SIGMAS stresses.
+# Each state contributes math.fsum of n * S**3 / 10**18.2845 (curve F), with
+# n = 31536000 * occurrence / (3 * tz) cycles per block and heading.
+# S is the reference stress times a block factor (1.271, 0.59, 0.28) and a
+# general-member heading factor (1, cos(pi/4), cos(7*pi/16)). These angles
+# use math.pi. The legacy rounded pi changes both sums by 9.5e-11 relative.
+ONE_STATE_FULL_YEAR = 1.1346631641719116  # hs 3, tz 5, occurrence 1.0
+FIRST_TWO_STATES = 4.226472945559152      # (3, 5, 0.55) + (8, 7, 0.35)
 STATES = [(3.0, 5.0), (8.0, 7.0), (15.0, 9.5)]
 
 
@@ -93,12 +92,15 @@ def test_totals_up_to_one_within_tolerance_are_accepted(tmp_path, fractions):
 
 @pytest.mark.parametrize("entry_point", ["kernel", "router"])
 @pytest.mark.parametrize(
-    "value", [True, False, "abc", "0.5", None, 10**400],
-    ids=["true", "false", "text", "numeric-string", "none", "oversized-integer"],
+    "value", [True, False, "abc", "0.5", None, 10**400, 10**4300],
+    ids=[
+        "true", "false", "text", "numeric-string", "none", "oversized-integer",
+        "exceeds-decimal-digit-limit",
+    ],
 )
 def test_occurrence_type_errors_are_labelled(tmp_path, entry_point, value):
     label = "occurrence_fraction" if entry_point == "router" else "occurrence"
-    with pytest.raises(ValueError, match=rf"sea_states\[0\].{label}"):
+    with pytest.raises(ValueError, match=rf"sea_states\[0\]\.{label}\b"):
         if entry_point == "kernel":
             kernel([value])
         else:
@@ -148,7 +150,7 @@ def test_partial_year_damage_ratio_and_exposure_summary(tmp_path):
     assert partial["annual_damage"] / full["annual_damage"] == pytest.approx(0.25)
     assert full["occurrence_fraction_total"] == 1.0
     assert partial["occurrence_fraction_total"] == 0.25
-    with open(partial["summary_csv"], newline="") as stream:
+    with open(partial["summary_csv"], newline="", encoding="utf-8") as stream:
         row = next(csv.DictReader(stream))
     assert float(row["occurrence_fraction_total"]) == 0.25
 

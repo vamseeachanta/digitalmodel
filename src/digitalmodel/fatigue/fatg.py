@@ -343,7 +343,7 @@ def validate_occurrence(occurrence: object, label: str = "occurrence") -> float:
         or not isinstance(occurrence, Real)
         or not 0.0 <= occurrence <= 1.0
     ):
-        raise ValueError(f"{label} must be a finite fraction in [0, 1]; got {occurrence!r}")
+        raise ValueError(f"{label} must be a finite fraction in [0, 1]")
     # Bounds also reject NaN and infinity without overflowing on large integers.
     return float(occurrence)
 
