@@ -29,7 +29,7 @@ Example:
         analyze_metocean(record)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/metocean-data/configs/
+    Uses tests/fixtures/data_procurement/metocean_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -94,7 +94,7 @@ class MetoceanClient:
 
         Example:
             client = MetoceanClient.from_config(
-                "specs/modules/data-procurement/metocean-data/configs/example_config.yml"
+                "tests/fixtures/data_procurement/metocean_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
@@ -129,8 +129,8 @@ class MetoceanClient:
             self.clients['Open-Meteo'] = OpenMeteoClient()
             logger.info("Initialized Open-Meteo client")
 
-        # GEBCO
-        if 'GenericRAO' not in apis or apis.get('GEBCO', {}).get('enabled', True):
+        # GEBCO: on by default (get_bathymetry needs it); `GEBCO: {enabled: false}` turns it off
+        if apis.get('GEBCO', {}).get('enabled', True):
             self.clients['GEBCO'] = GEBCOClient()
             logger.info("Initialized GEBCO client")
 
