@@ -29,15 +29,14 @@ def _axis_summary(ax: Any) -> str:
 def _summarize(atlas: Atlas) -> dict[str, Any]:
     prov = atlas.provenance
     kind = prov.get("kind", "computed")
+    measured = atlas.validation_available  # #2118: bare zero is not measured
+    err = f"{atlas.max_rel_error:.3f}" if measured else "unavailable"
     if kind == "library":
         solver = prov.get("solver", {})
-        err = "library"
         provenance = f"{solver.get('name', '?')} {solver.get('version', '?')}"
         if solver.get("licensed") is False:
             provenance += " (STUB)"
     else:
-        max_err = atlas.validation.get("max_rel_error")
-        err = f"{max_err:.3f}" if max_err is not None else "n/a"
         standards = ",".join(s.get("id", "") for s in prov.get("standards", [])) or "—"
         provenance = f"{prov.get('code_version', '?')} · {standards}"
     return {
