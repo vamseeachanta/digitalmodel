@@ -29,7 +29,7 @@ Example:
     yaml_output = client.to_orcaflex_vessel(vessel, raos)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/vessel-systems/configs/
+    Uses tests/fixtures/data_procurement/vessel_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -90,7 +90,7 @@ class VesselClient:
 
         Example:
             client = VesselClient.from_config(
-                "specs/modules/data-procurement/vessel-systems/configs/example_config.yml"
+                "tests/fixtures/data_procurement/vessel_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
@@ -398,9 +398,9 @@ class VesselClient:
                 'RadiusOfGyrationAboutY': hydrostatics['radii_of_gyration']['pitch'],
                 'RadiusOfGyrationAboutZ': hydrostatics['radii_of_gyration']['yaw'],
                 'GM': hydrostatics['gm_metacentric_height'],
-                'NaturalRollPeriod': periods['roll'],
-                'NaturalPitchPeriod': periods['pitch'],
-                'NaturalHeavePeriod': periods['heave'],
+                'NaturalRollPeriod': float(periods['roll']),
+                'NaturalPitchPeriod': float(periods['pitch']),
+                'NaturalHeavePeriod': float(periods['heave']),
             }
         }
 
@@ -416,8 +416,8 @@ class VesselClient:
             for record in self.clients['GenericRAO'].stream_raos_orcaflex(raos):
                 orcaflex_vessel['VesselRAOs']['RAOData'].append({
                     'Motion': record['motion'].capitalize(),
-                    'WaveDirection': record['wave_direction'],
-                    'Frequency': record['frequency'],
+                    'WaveDirection': float(record['wave_direction']),
+                    'Frequency': float(record['frequency']),
                     'Amplitude': float(record['amplitude']),
                     'Phase': float(record['phase'])
                 })
