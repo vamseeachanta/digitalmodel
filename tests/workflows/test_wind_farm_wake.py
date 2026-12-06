@@ -88,7 +88,8 @@ def test_zero_baseline_reports_no_improvement(monkeypatch):
     assert design["wake_analysis"]["wake_loss_percent"] == 0
     assert result["baseline_wake_loss_percent"] == 0
     assert result["new_wake_loss_percent"] == 0
-    assert result["wake_loss_reduction"] == "0%"
+    assert result["wake_loss_reduction"] == "relative reduction undefined"
+    assert result["wake_loss_change_percentage_points"] == 0
     assert result["aep_increase_gwh"] == 0
     assert result["optimization_status"] == "no_improvement"
     assert result["reduction_basis"] == "zero_baseline"
@@ -112,18 +113,38 @@ def test_optimization_recalculates_actual_layouts_and_preserves_inputs(monkeypat
     assert result["turbine_repositioning"] == "1 turbines relocated"
     assert result["layout"][1].x == pytest.approx(800)
     assert design["layout"][1].x == 700
+    assert designer.generate_documentation()["executive_summary"]["total_capacity"] == "10 MW"
     assert result["baseline_analysis"]["net_aep_gwh"] + result["aep_increase_gwh"] == pytest.approx(result["optimized_analysis"]["net_aep_gwh"])
 
 
 def test_optimization_uses_recorded_parameters(monkeypatch):
     params = wind_farm.AIWindFarmDesigner()._parse_wind_farm_requirements("")
-    params["wind_conditions"]["primary_direction"] = 45
+    params["wind_conditions"]["primary_direction"] = 135
     designer, design = make_design(monkeypatch, [turbine("SW", 0, 0), turbine("NE", 700, 700)], params)
     assert design["design_params"] is params
     monkeypatch.setattr(designer, "_parse_wind_farm_requirements", lambda description: pytest.fail("Parameters must come from design history"))
     result = designer.optimize_layout("wake")
-    assert result["baseline_wake_loss_percent"] == pytest.approx(2.5)
-    assert result["aep_increase_gwh"] == pytest.approx(2 * 5 * 8760 * 0.45 / 1000 * 0.025)
+    assert result["baseline_wake_loss_percent"] == 0
+    assert result["new_wake_loss_percent"] == 0
+    assert result["aep_increase_gwh"] == 0
+
+
+def test_equal_capped_neighbour_totals_leave_energy_unchanged(monkeypatch):
+    params = wind_farm.AIWindFarmDesigner()._parse_wind_farm_requirements("")
+    params["wind_conditions"]["primary_direction"] = 61
+    coordinates = [(800, 1400), (0, 1100), (500, 1200), (900, 1300), (500, 900)]
+    layout = [turbine(str(i), x, y) for i, (x, y) in enumerate(coordinates)]
+    designer, _ = make_design(monkeypatch, layout, params)
+
+    result = designer.optimize_layout("wake")
+
+    # Capped counts [0, 3, 2, 0, 1] and [0, 2, 2, 0, 2] each give 6 × 5 / 5 percent.
+    assert result["candidate_disposition"] == "evaluated"
+    assert result["baseline_wake_loss_percent"] == result["new_wake_loss_percent"] == 6
+    assert result["optimization_status"] == "no_improvement"
+    assert result["wake_loss_change_percentage_points"] == 0
+    assert result["aep_increase_gwh"] == 0
+    assert result["baseline_analysis"]["net_aep_gwh"] == result["optimized_analysis"]["net_aep_gwh"]
 
 
 def test_worsening_candidate_reports_signed_change(monkeypatch):
@@ -138,11 +159,12 @@ def test_worsening_candidate_reports_signed_change(monkeypatch):
     assert result["new_wake_loss_percent"] == pytest.approx(2.5)
     assert result["aep_increase_gwh"] == pytest.approx(-2 * 5 * 8760 * 0.45 / 1000 * 0.025)
     assert result["optimization_status"] == "worsened"
-    assert result["wake_loss_reduction"] == "0%"
+    assert result["wake_loss_reduction"] == "relative reduction undefined"
+    assert result["wake_loss_change_percentage_points"] == pytest.approx(2.5)
     assert result["reduction_basis"] == "zero_baseline"
 
 
-@pytest.mark.parametrize("x,y", [(15000 * 7 / 8, 0), (14000, 0), (0, 10000), (-1, 0)])
+@pytest.mark.parametrize("x,y", [(15000 * 7 / 8, 0), (14000, 0)])
 def test_candidate_outside_site_retains_baseline(monkeypatch, x, y):
     designer, design = make_design(monkeypatch, [turbine("edge", x, y)])
     result = designer.optimize_layout("wake")
@@ -150,6 +172,31 @@ def test_candidate_outside_site_retains_baseline(monkeypatch, x, y):
     assert result["candidate_disposition"] == "outside_site_baseline_retained"
     assert result["aep_increase_gwh"] == 0
     assert result["turbine_repositioning"] == "0 turbines relocated"
+
+
+@pytest.mark.parametrize("x,y", [(15000, 0), (0, 10000), (-1, 0), (0, -1)])
+def test_optimization_rejects_stored_layout_outside_site(monkeypatch, x, y):
+    designer, design = make_design(monkeypatch, [turbine("edge", 0, 0)])
+    design["layout"][0].x, design["layout"][0].y = x, y
+    with pytest.raises(ValueError, match="baseline layout.*outside.*site"):
+        designer.optimize_layout("wake")
+    assert (design["layout"][0].x, design["layout"][0].y) == (x, y)
+
+
+@pytest.mark.parametrize("ratings", [(8, 8), (5, 8)])
+def test_wake_analysis_enforces_identical_five_mw_turbines(monkeypatch, ratings):
+    layout = [turbine("SW", 0, 0), turbine("NE", 700, 700)]
+    for item, rating in zip(layout, ratings):
+        item.power_rating = rating
+    with pytest.raises(ValueError, match="power_rating.*5 MW"):
+        make_design(monkeypatch, layout)
+
+
+def test_design_rejects_conflicting_recorded_rating(monkeypatch):
+    params = wind_farm.AIWindFarmDesigner()._parse_wind_farm_requirements("")
+    params["turbine_rating"] = 8
+    with pytest.raises(ValueError, match="turbine_rating.*5 MW"):
+        make_design(monkeypatch, params=params)
 
 
 @pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), -float("inf"), "", None])
@@ -270,13 +317,14 @@ def test_demo_values_energy_gain_in_mwh(demo_case, capsys):
     # The demonstration assumes identical 5 MW turbines and gross CF = 0.45.
     gross_gwh = len(layout) * 5 * 8760 * 0.45 / 1000
     expected_gain = gross_gwh * (baseline_loss - candidate_loss)
-    # $65/MWh is the stated demonstration price, not an external standard.
+    # The demonstration values the signed energy change at an assumed $65/MWh.
     expected_value = expected_gain * 1000 * 65
 
     result = wind_farm.demonstrate_ai_native_wind_farm_design()
     output = capsys.readouterr().out
 
     assert result["aep_optimization_value"] == pytest.approx(expected_value)
+    assert "Assumed valuation input: $65/MWh" in output
     assert f"AEP Optimization Value: ${expected_value:,.0f}/year" in output
     assert f"25-Year AEP Value: ${expected_value * 25:,.0f}" in output
     expected_time_value = (200 - 4) * 150 * 8
@@ -291,7 +339,22 @@ def test_demo_formats_signed_energy_change(demo_case, capsys):
     output = capsys.readouterr().out
 
     assert f"AEP Optimization: {expected_gain:+g} GWh/year" in output
+    assert f"AEP Change: {expected_gain:+g} GWh/year (positive is an energy gain)" in output
     assert "AEP Optimization: +-" not in output
+
+
+def test_demo_reports_relative_and_absolute_loss_changes(demo_case, capsys):
+    _, baseline_loss, candidate_loss = demo_case
+    wind_farm.demonstrate_ai_native_wind_farm_design()
+    output = capsys.readouterr().out
+
+    if baseline_loss == 0:
+        reduction = "relative reduction undefined"
+    else:
+        reduction = "100%"
+    points = (candidate_loss - baseline_loss) * 100
+    comparison = f"{reduction} ({points:+g} percentage points)"
+    assert output.count(comparison) == 2
 
 
 def test_demo_achievements_use_computed_baseline(demo_case, capsys):
@@ -323,6 +386,22 @@ def test_demo_default_achievements_use_net_capacity_factor(monkeypatch, capsys):
 
     assert f"{expected_cf:.1%} net capacity factor with 500 MW total capacity" in output
     assert "100-turbine baseline layout with 4.3% wake loss" in output
+
+
+def test_site_area_and_density_follow_recorded_dimensions(monkeypatch, capsys):
+    designer = wind_farm.AIWindFarmDesigner()
+    params = designer._parse_wind_farm_requirements("")
+    params["site_dimensions"] = {"length": 10000, "width": 10000}
+    monkeypatch.setattr(wind_farm.AIWindFarmDesigner, "_parse_wind_farm_requirements",
+                        lambda self, description: params)
+    monkeypatch.setattr(wind_farm.time, "sleep", lambda seconds: None)
+    designer.design_wind_farm_from_description("")
+    summary = designer.generate_documentation()["layout_summary"]
+    assert summary["site_area"] == "100 km²"
+    assert summary["turbine_density"] == "1.0 turbines/km²"
+
+    wind_farm.demonstrate_ai_native_wind_farm_design()
+    assert "Site Area: 100 km²" in capsys.readouterr().out
 
 
 def test_demo_rejects_empty_layout_before_reporting(monkeypatch):
@@ -386,7 +465,8 @@ def test_description_remains_demo_input_and_records_used_parameters(monkeypatch,
     designer = wind_farm.AIWindFarmDesigner()
     design = designer.design_wind_farm_from_description(description)
     assert design["design_params"]["site_dimensions"] == {"length": 15000, "width": 10000}
-    assert design["wake_analysis"] == designer._perform_wake_analysis(design["layout"], design["design_params"])
+    # 100 turbines × 5 MW × 8,760 hours × 0.45 / 1,000 = 1,971 GWh gross.
+    assert design["wake_analysis"]["net_aep_gwh"] == pytest.approx(1971 * 0.957)
 
 
 @pytest.mark.parametrize("distance,expected_percent", [(0, 0), (999, 2.5), (1000, 0)])
