@@ -102,26 +102,33 @@ def test_invalid_frequency(analysis, tmp_path, frequency):
     histogram_setup(analysis)
     if frequency is not None:
         (tmp_path / "A.out").write_text(f"5. Fundamental natural frequency is {frequency}(Hz)\n")
-    try:
-        histogram = analysis.get_yearly_histogram_object_from_viv_run(0)
-    except ValueError as exc:
-        assert "frequency" in str(exc) and "A.out" in str(exc)
-    else:
-        pytest.fail(f"unqualified frequency produced {histogram.iloc[:, 1].tolist()} cycles/year")
+    with pytest.raises(ValueError, match=r"frequency.*A\.out"):
+        analysis.get_viv_fundamental_natural_frequency(0)
 
 
-def test_one_hz_histogram(analysis, tmp_path):
+@pytest.mark.parametrize("rms_pa, viv_counts, combined_counts", [
+    (500_000, [0, 63_115_200, 0], [0, 63_115_202, 0, 0]),
+    (1_000_000, [0, 0, 63_115_200], [0, 2, 63_115_200, 0]),
+])
+def test_one_hz_histogram(analysis, tmp_path, rms_pa, viv_counts, combined_counts):
     histogram_setup(analysis)
-    (tmp_path / "A.out").write_text("5. Fundamental natural frequency is 1(Hz)\n")
+    analysis.cfg["histogram"]["shear7"].update(range=[0, 3000], bins=1000)
+    analysis.viv_plt_df_array[0]["RMS Stress"] = rms_pa
+    (tmp_path / "A.out").write_text(
+        "5. Fundamental natural frequency is 1(Hz)\n"
+        "the number of modes above cutoff is: 1\nThese modes are:\n1\n\n"
+        "Mode No.  Location (x/L)  damage rate  upcrossing frequency (Hz)\n"
+        "----------------------------------------------------------------\n"
+        "1  1.000  0.184E-02  1\n\n"
+    )
     result = analysis.get_yearly_histogram_object_from_viv_run(0)
-    # RMS 0.5 gives sinusoidal range sqrt(2), with two half cycles per second.
     label = analysis.histogram_labels[0]
-    assert result[label].tolist() == [0, 63_115_200, 0]
+    assert result[label].tolist() == viv_counts
     analysis.viv_cummulative_histograms = result
-    analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
-    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], label: [0, 2, 0]})
+    analysis.cfg["histogram"]["wave"] = {"range": [0, 3000]}
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], label: [0, 2, 0]})
     analysis.get_combined_histograms()
-    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0]
+    assert analysis.combined_histograms[label].tolist() == combined_counts
 
 
 def test_mismatched_grids(analysis):
@@ -184,8 +191,25 @@ def test_combined_bins(analysis):
         analysis.viv_cummulative_histograms.index = index
         analysis.get_combined_histograms()
         assert analysis.combined_histograms.to_dict("list") == {
-            "bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [4, 7, 10],
+            "bins": [0, 1000, 2000, 3000], "zero": [0, 0, 0, 0], "pipe": [4, 7, 10, 0],
         }
+
+
+def test_combined_terminal_edge_uses_declared_partial_bin(analysis):
+    analysis.cfg["histogram"] = {"wave": {"range": [0, 25]}, "shear7": {"range": [0, 25]}}
+    wave = pd.DataFrame({"pipe": [0, 1, 2], "bins": [0, 10, 20]}, index=[1, 2, 3])
+    wave.index.name = "source_row"
+    viv = pd.DataFrame({"bins": [0, 10, 20], "pipe": [3, 4, 5]})
+    analysis.wave_cummulative_histograms = wave
+    analysis.viv_cummulative_histograms = viv
+    analysis.get_combined_histograms()
+    pd.testing.assert_index_equal(analysis.combined_histograms.index[:-1], wave.index)
+    assert analysis.combined_histograms.index.is_unique
+    assert list(analysis.combined_histograms.columns) == ["pipe", "bins"]
+    assert analysis.combined_histograms.to_dict("list") == {
+        "pipe": [3, 5, 7, 0], "bins": [0, 10, 20, 25],
+    }
+    assert analysis.combined_histograms["pipe"].sum() == wave["pipe"].sum() + viv["pipe"].sum()
 
 
 def test_shipped_combined_histogram_config(analysis, pytestconfig):
@@ -200,8 +224,8 @@ def test_shipped_combined_histogram_config(analysis, pytestconfig):
 
     analysis.get_combined_histograms()
 
-    assert analysis.combined_histograms["bins"].tolist() == list(bins)
-    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins]
+    assert analysis.combined_histograms["bins"].tolist() == [*bins, shear7["range"][1]]
+    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins] + [0]
 
 
 @pytest.mark.parametrize("extra_in", ["wave", "viv"])
@@ -223,10 +247,25 @@ def test_mismatched_bins(analysis):
         analysis.get_combined_histograms()
 
 
-@pytest.mark.parametrize("wave_settings", [{"range": [0, 30]}, {}], ids=["mismatch", "missing"])
-def test_combined_bins_require_matching_upper_edge(analysis, wave_settings):
+@pytest.mark.parametrize("wave_settings, message", [
+    ({"range": [0, 30]}, "incompatible upper edges"),
+    ({}, r"histogram\.wave\.range"),
+    ({"range": [0]}, r"histogram\.wave\.range"),
+    ({"range": [0, None]}, r"histogram\.wave\.range"),
+])
+def test_combined_bins_require_matching_upper_edge(analysis, wave_settings, message):
     analysis.cfg["histogram"] = {"wave": wave_settings, "shear7": {"range": [0, 25]}}
     counts = pd.DataFrame({"bins": [0, 10, 20], "pipe": [0, 0, 1]})
+    analysis.wave_cummulative_histograms = counts
+    analysis.viv_cummulative_histograms = counts.copy()
+    with pytest.raises(ValueError, match=message):
+        analysis.get_combined_histograms()
+
+
+@pytest.mark.parametrize("upper", [2000, 1999, float("inf"), "3000"])
+def test_combined_terminal_edge_must_close_a_finite_interval(analysis, upper):
+    analysis.cfg["histogram"] = {s: {"range": [0, upper]} for s in ("wave", "shear7")}
+    counts = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 1]})
     analysis.wave_cummulative_histograms = counts
     analysis.viv_cummulative_histograms = counts.copy()
     with pytest.raises(ValueError, match="upper edge"):
@@ -276,3 +315,68 @@ def test_shared_boundary(analysis, report):
     else:
         analysis.tabulate_viv_results()
         assert [table["max_damage_rate"].tolist() for table in analysis.viv_tables] == [[9, 9], [9, 9]]
+
+
+# --- Optional histogram stress_unit contract (#4349, desk ruling 5 Dec) ---
+
+def _combine_with_units(analysis, wave_unit, shear7_unit):
+    wave = {"range": [0, 3000]}
+    shear7 = {"range": [0, 3000]}
+    if wave_unit is not None:
+        wave["stress_unit"] = wave_unit
+    if shear7_unit is not None:
+        shear7["stress_unit"] = shear7_unit
+    analysis.cfg["histogram"] = {"wave": wave, "shear7": shear7}
+    analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [1, 0, 0]})
+    analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 2]})
+    analysis.get_combined_histograms()
+    return analysis.combined_histograms["pipe"].tolist()
+
+
+def _unit_warnings(caplog):
+    return [r for r in caplog.records if "assumes kPa" in r.getMessage()]
+
+
+def test_declared_kpa_combines_without_warning(analysis, caplog):
+    with caplog.at_level("WARNING"):
+        assert _combine_with_units(analysis, "kPa", "kPa") == [1, 0, 2, 0]
+    assert _unit_warnings(caplog) == []
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit, declared", [
+    ("Pa", "Pa", "Pa"), ("MPa", "MPa", "MPa"), (None, "MPa", "MPa"), ("Pa", None, "Pa"),
+])
+def test_declared_non_kpa_units_are_rejected(analysis, wave_unit, shear7_unit, declared):
+    # BS 7910 reads the bins as kPa: Pa bins would be read 1000x too high in
+    # stress and MPa bins 1000x too low. Conversion is out of scope.
+    with pytest.raises(ValueError, match=f"BS 7910, which reads kPa bins; declared {declared}"):
+        _combine_with_units(analysis, wave_unit, shear7_unit)
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit", [("MPa", "kPa"), ("kPa", "Pa")])
+def test_mismatched_declared_stress_units_are_rejected(analysis, wave_unit, shear7_unit):
+    with pytest.raises(ValueError, match=f"stress units differ.*wave {wave_unit}.*shear7 {shear7_unit}"):
+        _combine_with_units(analysis, wave_unit, shear7_unit)
+
+
+@pytest.mark.parametrize("bad", ["psi", "kpa", "", 1000, True])
+def test_unsupported_stress_unit_is_rejected(analysis, bad):
+    with pytest.raises(ValueError, match="stress_unit"):
+        _combine_with_units(analysis, bad, "kPa")
+
+
+@pytest.mark.parametrize("wave_unit, shear7_unit", [(None, "kPa"), ("kPa", None), (None, None)])
+def test_undeclared_stress_unit_warns_once(analysis, caplog, wave_unit, shear7_unit):
+    with caplog.at_level("WARNING"):
+        assert _combine_with_units(analysis, wave_unit, shear7_unit) == [1, 0, 2, 0]
+    assert len(_unit_warnings(caplog)) == 1
+
+
+def test_shipped_config_declares_shear7_kpa_only(pytestconfig):
+    # The repo's SHEAR7 writer is SI (N/m**2 S-N data) and divides RMS stress
+    # by 1000, so its bins are kPa. The wave model's units are not in the repo.
+    config_file = (pytestconfig.rootpath / "config" / "fatigue_analysis"
+                   / "fatigue_analysis_py_combined_histograms_1.yml")
+    histogram = yaml.safe_load(config_file.read_text(encoding="utf-8"))["histogram"]
+    assert histogram["shear7"]["stress_unit"] == "kPa"
+    assert "stress_unit" not in histogram["wave"]
