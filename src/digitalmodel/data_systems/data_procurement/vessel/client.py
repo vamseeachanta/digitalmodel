@@ -363,7 +363,9 @@ class VesselClient:
             vessel: Vessel data dict
             raos: RAO data (optional)
             hydrostatics: Hydrostatic properties (optional, calculated if not provided)
-            draft: Operating draft
+            draft: Operating draft in metres. Defaults to the draft recorded in
+                hydrostatics, then to the vessel draft or 20 m. An explicit draft
+                and supplied hydrostatics should describe the same loading condition.
 
         Returns:
             OrcaFlex vessel YAML string (in-memory, not saved)
@@ -376,7 +378,11 @@ class VesselClient:
         """
         import yaml
 
-        draft = draft or vessel.get('draft', 20.0)
+        vessel_draft = vessel.get('draft', 20.0)
+        if draft is None and hydrostatics is not None:
+            draft = hydrostatics.get('draft', vessel_draft)
+        else:
+            draft = draft or vessel_draft
 
         # Calculate hydrostatics if not provided
         if hydrostatics is None:

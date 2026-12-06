@@ -5,8 +5,10 @@ from the code under test.
 """
 
 import math
+from unittest.mock import patch
 
 import pytest
+import yaml
 
 from digitalmodel.data_systems.data_procurement.vessel.client import VesselClient
 
@@ -52,3 +54,14 @@ def test_heave_period_falls_back_to_vessel_draft_without_hydro_draft(client):
     hydro.pop("draft", None)
     periods = client.calculate_natural_periods(VLCC, hydro)
     assert periods["heave"] == pytest.approx(13.307, abs=1e-3)
+
+
+def test_export_uses_operating_draft_for_both_draft_and_heave_period(client):
+    hydro = client.calculate_hydrostatics(VLCC, draft=12.0)
+    # Read the numeric fields at the YAML boundary before NumPy scalars gain tags.
+    with patch("yaml.dump", wraps=yaml.dump) as dump:
+        client.to_orcaflex_vessel(VLCC, hydrostatics=hydro)
+
+    exported = dump.call_args.args[0]["Vessel"]
+    assert exported["Draft"] == 12.0
+    assert exported["NaturalHeavePeriod"] == pytest.approx(9.828, abs=1e-3)
