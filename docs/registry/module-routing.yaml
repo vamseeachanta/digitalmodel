@@ -305,6 +305,12 @@ modules:
     owner_wiki: docs/domains/fire_safety/technical-safety-screens.html
     key_tests: [tests/technical_safety/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#technical_safety
+  - module: thermal
+    entry_point: src/digitalmodel/thermal/
+    maturity: development
+    owner_wiki: src/digitalmodel/thermal/README.md
+    key_tests: [tests/thermal/test_lumped_network.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#thermal
   - module: mooring_resilience
     entry_point: src/digitalmodel/mooring_resilience/
     submodules:
