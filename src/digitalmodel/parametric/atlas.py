@@ -286,3 +286,45 @@ class Atlas:
             validation=validation,
             provenance=manifest.get("provenance", {}),
         )
+
+    # -- validation evidence (#2118) -------------------------------------
+    # Kept at the end of the class so line anchors into this file do not move.
+    @property
+    def validation_unavailable_reason(self) -> str | None:
+        """Why held-out validation evidence is unavailable, or None if present.
+
+        Evidence is present only with the generator's ``max_rel_error`` metric,
+        a finite non-negative real error and a positive integer ``n_holdout``
+        (booleans rejected). An explicit ``status: unavailable`` overrides the
+        numeric fields. Present evidence does not mean validation passed.
+        """
+        import numbers  # local: a module import would move line anchors
+        from collections.abc import Mapping
+
+        v = self.validation
+        if not isinstance(v, Mapping):
+            return "validation record is not a mapping"
+        if v.get("status") == "unavailable":
+            return "validation status is unavailable"
+        if v.get("metric") != "max_rel_error":
+            return f"no recognized validation metric (metric={v.get('metric')!r})"
+        err = v.get("max_rel_error")
+        if (isinstance(err, (bool, np.timedelta64, np.datetime64))
+                or not isinstance(err, numbers.Real)):
+            return f"max_rel_error is not a finite non-negative number ({err!r})"
+        try:
+            numeric_error = float(err)
+        except (OverflowError, TypeError, ValueError):
+            return "max_rel_error cannot be represented as a finite float"
+        if not math.isfinite(numeric_error) or err < 0:
+            return f"max_rel_error is not a finite non-negative number ({err!r})"
+        n = v.get("n_holdout")
+        if (isinstance(n, (bool, np.timedelta64, np.datetime64))
+                or not isinstance(n, numbers.Integral) or n <= 0):
+            return f"no positive held-out sample count (n_holdout={n!r})"
+        return None
+
+    @property
+    def validation_available(self) -> bool:
+        """True when held-out validation evidence exists (see the reason)."""
+        return self.validation_unavailable_reason is None
