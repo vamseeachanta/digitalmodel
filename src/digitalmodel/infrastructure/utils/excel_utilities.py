@@ -1,3 +1,36 @@
+from contextlib import contextmanager, suppress
+from traceback import clear_frames
+
+
+def _close_xlsx_writer(writer):
+    # pandas releases its own handles only after serialization succeeds.
+    with writer._handles:
+        try:
+            writer.close()
+        except Exception as save_error:
+            # openpyxl's save traceback holds the unfinished ZIP archive.
+            # Release it while it can still finalize against the open output.
+            clear_frames(save_error.__traceback__)
+            raise
+
+
+@contextmanager
+def open_xlsx_writer(filename):
+    """Save completed sheets and release the output even when saving fails."""
+    import pandas as pd
+
+    writer = pd.ExcelWriter(filename, engine="openpyxl")
+    try:
+        yield writer
+    except BaseException:
+        # Attempt to save partial output without replacing the write error.
+        with suppress(Exception):
+            _close_xlsx_writer(writer)
+        raise
+    else:
+        _close_xlsx_writer(writer)
+
+
 class ReadFromExcel():
 
     def from_xlsx(self, cfg, file_index=0):
