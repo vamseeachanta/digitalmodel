@@ -23,19 +23,32 @@ else:
 
 # Options that stop a run early or replay a subset; the reports then omit unexecuted nodes.
 EARLY_STOP = {"-x", "--exitfirst", "--maxfail", "--sw", "--stepwise", "--sw-skip", "--stepwise-skip",
-              "--sw-reset", "--stepwise-reset", "--lf", "--last-failed"}
+              "--sw-reset", "--stepwise-reset", "--lf", "--last-failed", "--setup-only", "--collect-only"}
 # Short options whose value may follow without a space (-rx, -kx): later letters are not flags.
 SHORT_WITH_VALUE = set("ckmnoprW")
 # Loaded into the run with -p: records the effective options after pytest has merged its
 # configuration file, PYTEST_ADDOPTS and the command line (-x resolves to maxfail=1).
 OPTIONS_PLUGIN = """\
 import json, os
+calls = {}
+
+
+def pytest_runtest_logreport(report):
+    if report.when == "call":
+        calls[report.nodeid] = report.outcome
+
+
+def pytest_sessionfinish(session):
+    if not hasattr(session.config, "workerinput"):
+        with open(os.environ["COVERAGE_GATE_CALLS"], "w", encoding="utf-8") as stream:
+            json.dump(calls, stream)
 
 
 def pytest_configure(config):
     if hasattr(config, "workerinput"):
         return
-    flags = {"stepwise": "--sw", "stepwise_skip": "--sw-skip", "stepwise_reset": "--sw-reset", "lf": "--lf"}
+    flags = {"stepwise": "--sw", "stepwise_skip": "--sw-skip", "stepwise_reset": "--sw-reset", "lf": "--lf",
+             "setuponly": "--setup-only", "collectonly": "--collect-only"}
     found = [flag for name, flag in flags.items() if getattr(config.option, name, False)]
     if getattr(config.option, "maxfail", 0):
         found.append(f"--maxfail={config.option.maxfail}")
@@ -97,16 +110,20 @@ def collect(args):
     if cov_plugin:
         if not any(arg == "--cov" or arg.startswith("--cov=") for arg in pytest_args):
             pytest_args.append("--cov")
-        command = py + ["pytest", *pytest_args, f"--cov-report=json:{cov}", "--cov-fail-under=0"]
+        command = py + ["pytest", *pytest_args, "--cov-fail-under=0"]
     else:
         command = py + ["coverage", "run", "--parallel-mode", "-m", "pytest", *pytest_args]
     record = dict(commit=sha, **tree, command=command, python_version=platform.python_version(),
                   obligation=args.obligation, pytest_exit_code=None, complete=False)
     write_json(dest / "env.json", record)
     with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        if cov_plugin:
+            command.append(f"--cov-report=json:{Path(tmp) / 'collector-coverage.json'}")
         options = Path(tmp) / "options.json"
+        calls = Path(tmp) / "calls.json"
         (Path(tmp) / "coverage_gate_options.py").write_text(OPTIONS_PLUGIN, encoding="utf-8")
         env = dict(os.environ, COVERAGE_FILE=str(Path(tmp) / ".coverage"), COVERAGE_GATE_OPTIONS=str(options),
+                   COVERAGE_GATE_CALLS=str(calls),
                    PYTHONPATH=os.pathsep.join(filter(None, [tmp, os.environ.get("PYTHONPATH")])))
         try:
             code = subprocess.run(command, env=env).returncode
@@ -114,14 +131,32 @@ def collect(args):
             code = 2
         record["pytest_exit_code"] = code
         write_json(dest / "env.json", record)
-        if not cov_plugin and code in (0, 1):
-            subprocess.run(py + ["coverage", "combine", tmp], env=env, check=True)
-            subprocess.run(py + ["coverage", "json", "--fail-under=0", "-o", cov], env=env, check=True)
+        coverage_status = None
+        if code in (0, 1):
+            from coverage import Coverage
+            if not cov_plugin:
+                subprocess.run(py + ["coverage", "combine", tmp], env=env, check=True)
+            # Preserve configured report omissions and exclude the temporary collector itself.
+            config = next((arg.split("=", 1)[1] for arg in pytest_args if arg.startswith("--cov-config=")), True)
+            if "--cov-config" in pytest_args:
+                config = pytest_args[pytest_args.index("--cov-config") + 1]
+            omit = [*(Coverage(config_file=config).get_option("report:omit") or []),
+                    str(Path(tmp) / "coverage_gate_options.py")]
+            coverage_status = subprocess.run(py + ["coverage", "json", *(["--rcfile=" + str(config)] if config is not True else []),
+                                 "--fail-under=0", "--omit=" + ",".join(omit), "-o", cov], env=env).returncode
+            if coverage_status:
+                print("coverage report generation failed; run is incomplete", file=sys.stderr)
         # A missing options record means the screen did not run; treat the run as incomplete.
         stops = json.loads(options.read_text(encoding="utf-8")) if options.is_file() else None
+        if stops is None:
+            print("pytest options record is missing; run is incomplete", file=sys.stderr)
         if stops:
             print(f"pytest configuration enabled early-stop or replay option: {' '.join(stops)}", file=sys.stderr)
-        record["complete"] = code in (0, 1) and xml.is_file() and cov.is_file() and stops == []
+        record["call_outcomes"] = read_json(calls) if calls.is_file() else None
+        if record["call_outcomes"] is None:
+            print("pytest call-phase record is missing; run is incomplete", file=sys.stderr)
+        record["complete"] = (code in (0, 1) and xml.is_file() and cov.is_file() and stops == []
+                              and record["call_outcomes"] is not None and coverage_status == 0)
     write_json(dest / "env.json", record)
     return code if code else int(not record["complete"])
 
@@ -163,8 +198,12 @@ def sample(values):
     return ", ".join(f"`{value}`" for value in values[:12]) + tail
 
 
-def read_nodes(path, issues, side):
+def read_nodes(path, issues, side, call_outcomes=None):
     nodes, teardown = {}, set()
+    if call_outcomes is not None and (not isinstance(call_outcomes, dict)
+            or any(not isinstance(node, str) or state not in ("passed", "failed", "skipped")
+                   for node, state in call_outcomes.items())):
+        raise ValueError(f"{path}: invalid call-phase record")
     if path.stat().st_size == 0:
         issues["empty baseline" if side == "before" else "empty after run"].add(str(path))
         return nodes
@@ -173,10 +212,13 @@ def read_nodes(path, issues, side):
         raise ValueError(f"{path}: expected JUnit")
     for suite in root.iter("testsuite"):
         cases = suite.findall("testcase")
-        merged, doubled = len(teardown), 0
+        call_failures = set()
+        merged, extra, ambiguous = 0, 0, 0
         for case in cases:
             tags = [t.tag for t in case if t.tag not in ("system-out", "system-err", "properties")]
-            if tags not in ([], ["skipped"], ["error"], ["failure"]):
+            combined_skip_error = (tags == ["skipped", "error"]
+                                   and (case.find("error").get("message") or "").startswith("failed on teardown"))
+            if tags not in ([], ["skipped"], ["error"], ["failure"]) and not combined_skip_error:
                 raise ValueError(f"{path}: ambiguous testcase outcome {tags}")
             skip, error = case.find("skipped"), case.find("error")
             if skip is not None and skip.get("message") == "collection skipped" and case.get("file"):
@@ -191,24 +233,39 @@ def read_nodes(path, issues, side):
                 reason = (skip.get("message") or (skip.text or "").strip()) if skip is not None else ""
             if node in nodes:
                 # pytest adds a second testcase for a teardown error after a reported call.
-                if (node in teardown or tags != ["error"]
+                if (node not in call_failures or node in teardown or tags != ["error"]
                         or not (error.get("message") or "").startswith("failed on teardown")):
                     raise ValueError(f"{path}: duplicate node {node}")
                 nodes[node] = ("failed", "")
                 teardown.add(node)
+                merged += 1
                 continue
             if error is not None and error.get("message") == "collection failure":
                 issues["collection error"].add(node)
-            if error is not None and (error.get("message") or "").startswith("failed on teardown"):
-                doubled += 1
+            standalone_teardown = (error is not None
+                                   and (error.get("message") or "").startswith("failed on teardown"))
+            if combined_skip_error:
+                extra += 1  # Both the skipped call and teardown error contribute to pytest's total.
+            elif standalone_teardown or skip is not None:
+                if call_outcomes is None:
+                    ambiguous += 1  # XML alone cannot establish a preceding passed call.
+                elif call_outcomes.get(node) == "passed":
+                    extra += 1
+            if tags == ["failure"]:
+                call_failures.add(node)
             if skip is not None and (not isinstance(reason, str) or not reason):
                 raise ValueError(f"{path}: missing skip reason for {node}")
-            state = "skipped" if skip is not None else "failed" if tags else "passed"
+            state = "failed" if error is not None or "failure" in tags else "skipped" if skip is not None else "passed"
+            if state == "failed":
+                reason = ""
             nodes[node] = (state, reason)
-        # pytest counts a call failure and its teardown error as one test but writes two testcases;
-        # it counts a passed call and its teardown error as two tests but writes one testcase.
+        # A paired failure counts once. A passed call hidden by a teardown outcome adds one.
+        # Fresh phase evidence fixes the total; legacy XML permits only the native range.
+        minimum = len(cases) - merged + extra
+        if suite.get("tests") not in {str(n) for n in range(minimum, minimum + ambiguous + 1)}:
+            raise ValueError(f"{path}: JUnit tests total disagrees")
         counts = Counter(t.tag for case in cases for t in case)
-        for key, n in [("tests", len(cases) - (len(teardown) - merged) + doubled), ("errors", counts["error"]),
+        for key, n in [("errors", counts["error"]),
                        ("failures", counts["failure"]), ("skipped", counts["skipped"])]:
             if suite.get(key) != str(n):
                 raise ValueError(f"{path}: JUnit {key} total disagrees")
@@ -245,7 +302,7 @@ def evidence(folder, side, args, required, issues):
         raise ValueError(f"{record}: invalid environment record")
     if early_stop_options(meta["command"]):
         issues["incomplete run"].add(str(record))
-    nodes = read_nodes(xml, issues, side)
+    nodes = read_nodes(xml, issues, side, meta.get("call_outcomes"))
     if code in (0, 1) and bool(code) != any(state == "failed" for state, _ in nodes.values()):
         issues["pytest exit disagrees with XML"].add(str(xml))
     coverage = read_json(cov)
@@ -376,7 +433,7 @@ def compare(args):
         rows.insert(1, ["---"] * len(rows[0]))
         lines.extend("| " + " | ".join(str(cell).replace("|", "\\|") for cell in row) + " |" for row in rows)
     lines.extend(["", *(f"- {r}: {sample(issues[r])}" for r in reasons), *notes])
-    args.report.write_text("\n".join(lines).rstrip() + "\n")
+    args.report.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     return code if reasons else 0
 
 
@@ -407,7 +464,8 @@ def main():
             known, _ = locator.parse_known_args(sys.argv[2:])
             if known.report:
                 try:
-                    known.report.write_text(f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n")
+                    known.report.write_text(f"Coverage gate at {known.commit[:8]}: FAIL (invalid usage)\n",
+                                            encoding="utf-8")
                 except OSError as error:
                     parser.exit(2, f"{error}\n")
         raise

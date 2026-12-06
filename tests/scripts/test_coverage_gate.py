@@ -1,6 +1,7 @@
 """Exercise coverage collection and comparison with small, independent evidence changes."""
 
 import json
+import runpy
 import os
 import shutil
 import subprocess
@@ -8,16 +9,20 @@ import sys
 from collections import defaultdict
 from hashlib import sha256
 from pathlib import Path
+from types import SimpleNamespace
 from xml.etree import ElementTree
 
 import pytest
 
-from scripts.ci.coverage_gate import read_nodes
-
-
 GATE = Path(__file__).resolve().parents[2] / "scripts/ci/coverage_gate.py"
 FIXTURES = Path(__file__).parent / "fixtures/coverage_gate"
 SHA = "a" * 40
+
+# Resolve the script's sibling imports without depending on pytest's entry point.
+with pytest.MonkeyPatch.context() as imports:
+    imports.syspath_prepend(str(GATE.parent))
+    gate = SimpleNamespace(**runpy.run_path(str(GATE)))
+read_nodes = gate.read_nodes
 
 
 def fixture_process(command, *, env=None, **kwargs):
@@ -82,7 +87,9 @@ def test_compare(case, reason, tmp_path):
             flags.extend(["--" + name, manifest])
     report = tmp_path / "report.md"
     code = run("compare", "--before", before, "--after", after, "--kind", kind,
-               "--commit", SHA, "--report", report, *flags)
+               "--commit", SHA, "--report", report, *flags,
+               env=dict(os.environ, PYTHONUTF8="0", PYTHONCOERCECLOCALE="0", LC_ALL="C")
+               if case == "report-chars" else None)
     assert code == (2 if reason == "invalid input" else int(reason is not None))
     content = report.read_text()
     headline = content.splitlines()[0]
@@ -144,6 +151,71 @@ def test_teardown_rejects_impossible_suite_total(tmp_path, phase, total):
         read_nodes(report, defaultdict(set), "after")
 
 
+@pytest.mark.parametrize("first", ["failure", "passed"])
+def test_teardown_requires_same_suite_call_failure(tmp_path, first):
+    root = ElementTree.Element("testsuites")
+    identity = dict(classname="test_pair", name="test_after_pass", file="test_pair.py")
+    suite = ElementTree.SubElement(root, "testsuite", tests="1", failures=str(int(first == "failure")),
+                                   errors="0", skipped="0")
+    call = ElementTree.SubElement(suite, "testcase", identity)
+    if first == "failure":
+        ElementTree.SubElement(call, "failure", message="assert False")
+    suite = ElementTree.SubElement(root, "testsuite", tests="0", failures="0", errors="1", skipped="0")
+    case = ElementTree.SubElement(suite, "testcase", identity)
+    ElementTree.SubElement(case, "error", message="failed on teardown with RuntimeError")
+    report = tmp_path / "junit.xml"
+    ElementTree.ElementTree(root).write(report, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate node"):
+        read_nodes(report, defaultdict(set), "after")
+
+
+def test_teardown_does_not_merge_earlier_pass(tmp_path):
+    tree = ElementTree.parse(FIXTURES / "teardown/before/py/junit.xml")
+    tree.find(".//failure").clear()
+    tree.find(".//testcase").remove(tree.find(".//failure"))
+    report = tmp_path / "junit.xml"
+    tree.write(report, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate node"):
+        read_nodes(report, defaultdict(set), "after")
+
+
+@pytest.mark.parametrize("phase, expected", [
+    ("setup-only", {"test_pair.py::test_after_pass": ("failed", "")}),
+    ("mixed-skip", {"test_pair.py::test_double": ("failed", ""),
+                    "test_pair.py::test_skip_at_teardown": ("skipped", "optional")}),
+    ("skip-error", {"test_pair.py::test_skip_in_call": ("failed", "")}),
+])
+def test_native_teardown_totals(phase, expected):
+    assert read_nodes(FIXTURES / "teardown-phases" / f"{phase}.xml", defaultdict(set), "after") == expected
+
+
+@pytest.mark.parametrize("called, total", [(True, "1"), (False, "2")])
+def test_call_phase_evidence_rejects_wrong_native_total(tmp_path, called, total):
+    tree = ElementTree.parse(FIXTURES / "teardown-phases/after-pass.xml")
+    tree.find("testsuite").set("tests", total)
+    report = tmp_path / "junit.xml"
+    tree.write(report, encoding="utf-8")
+    calls = {"test_pair.py::test_after_pass": "passed"} if called else {}
+    with pytest.raises(ValueError, match="JUnit tests total disagrees"):
+        read_nodes(report, defaultdict(set), "after", calls)
+
+
+def test_collect_diagnoses_missing_options(tmp_path, monkeypatch, capsys):
+    namespace = gate.collect.__globals__
+    monkeypatch.setitem(namespace, "tree_record", lambda _: {})
+    monkeypatch.setitem(namespace, "find_spec", lambda _: True)
+    monkeypatch.setattr(gate.subprocess, "check_output", lambda *a, **k: SHA)
+    def child(command, **kwargs):
+        dest = tmp_path / "py"
+        (dest / "junit.xml").write_text("<testsuites/>", encoding="utf-8")
+        (dest / "coverage.json").write_text('{"files": {}}', encoding="utf-8")
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr(gate.subprocess, "run", child)
+    assert gate.collect(SimpleNamespace(env="py", pytest=["--"], out=tmp_path,
+                                       overlay=[], obligation="pre-merge")) == 1
+    assert "options record is missing" in capsys.readouterr().err
+
+
 EARLY_STOP = [["-x"], ["-qx"], ["--exitfirst"], ["--maxfail=2"], ["--maxfail", "2"], ["--sw"],
               ["--stepwise-skip"], ["--lf"], ["--last-failed"]]
 
@@ -189,9 +261,10 @@ def test_collect_screens_config_early_stop(tmp_path, body, executed, pytest_code
         assert all(suite.get(key) == "0" for key in ("errors", "failures", "skipped"))
         coverage = json.loads((evidence / "coverage.json").read_text(encoding="utf-8"))
         assert coverage["files"]["test_pair.py"]["executed_lines"]
+        assert not any("coverage_gate_options" in key for key in coverage["files"])
     record = json.loads((evidence / "env.json").read_text(encoding="utf-8"))
     assert record["pytest_exit_code"] == pytest_code and record["complete"] is False
-    assert result.returncode == 1
+    assert result.returncode == 1, result.stderr + result.stdout
     assert "early-stop or replay option: --maxfail=1" in result.stderr
 
 
@@ -234,6 +307,8 @@ def test_collect(bound_caller):
     assert sorted(record["changed_paths"]) == sorted(paths)
     assert record["overlay"] == {p: git(tmp_path, "hash-object", "--", p) for p in paths}
     assert record["complete"] is True and record["pytest_exit_code"] == 0
+    assert record["call_outcomes"] == {"inputs/test_pair.py::test_one": "passed",
+                                        "inputs/test_pair.py::test_two": "passed"}
     assert record["obligation"] == "pre-merge" and record["python_version"]
     assert "inputs/test_pair.py" in record["command"]
     assert len(ElementTree.parse(evidence / "junit.xml").findall(".//testcase")) == 2
@@ -261,3 +336,32 @@ def test_collect(bound_caller):
                "--closure", selected, "--pr-path-nodes", selected, "--nightly-path-nodes", empty,
                "--touched-modules", empty) == 0, report.read_text(encoding="utf-8")
     assert "| py | 2 | 2 | 2 | 0 | 0 |" in report.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("setup_only", [False, True])
+@pytest.mark.parametrize("outcome", ["error", "skip", "skip-error"])
+def test_collect_native_phase_evidence(tmp_path, setup_only, outcome):
+    checkout(tmp_path)
+    (tmp_path / ".coveragerc").write_text("[run]\nsource = .\n", encoding="utf-8")
+    finalizer = 'pytest.skip("optional")' if outcome == "skip" else 'raise RuntimeError("teardown")'
+    call = 'pytest.skip("optional")' if outcome == "skip-error" else "pass"
+    (tmp_path / "test_pair.py").write_text(
+        f"import pytest\ndef resource():\n    yield\n    {finalizer}\n"
+        "resource = pytest.fixture(resource)\n"
+        f"def test_one(resource): {call}\n", encoding="utf-8")
+    if setup_only:
+        (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = --setup-only\n", encoding="utf-8")
+    flags = []
+    result = fixture_process([sys.executable, GATE, "collect", "--env", "py", "--out", "reports", "--",
+                              "test_pair.py", "-q", *flags], cwd=tmp_path,
+                             env=dict(os.environ, COVERAGE_RCFILE=str(tmp_path / ".coveragerc")),
+                             capture_output=True, text=True)
+    evidence = tmp_path / "reports/py"
+    record = json.loads((evidence / "env.json").read_text(encoding="utf-8"))
+    assert record["complete"] is (not setup_only), result.stderr
+    expected_calls = {} if setup_only else {"test_pair.py::test_one": "skipped" if outcome == "skip-error" else "passed"}
+    assert record["call_outcomes"] == expected_calls
+    state = "skipped" if outcome == "skip" else "failed"
+    assert read_nodes(evidence / "junit.xml", defaultdict(set), "after", expected_calls) == {
+        "test_pair.py::test_one": (state, "optional" if state == "skipped" else "")}
+    assert result.returncode == (1 if setup_only or state == "failed" else 0)
