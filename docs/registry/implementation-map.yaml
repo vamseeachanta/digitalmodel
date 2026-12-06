@@ -26988,8 +26988,8 @@ families:
     what: Applies existing empirical anchor-efficiency tables.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 81a46b8935d52bf19bcf53f3090e2366e7454a05f04b28aa11e626e90d115da8
-    body_sha256: db1d1f9434c7128f12f40351d01b13f13a9ecedb361c18759f984efe7062a044
+    file_sha256: 7ab62218affc7c24dc623f1959143c9670bd12b83fdc83cba2e9745be2258075
+    body_sha256: f5cbbb1c969ba33efa2508561a69a199232b0a58d5619ef028df2a1c311fa2a1
   - path: src/digitalmodel/geotechnical/anchors.py
     symbol: suction_anchor_capacity
     line: 158
@@ -26997,8 +26997,8 @@ families:
     what: Combines caisson shaft and reverse tip bearing resistance.
     relation: independent
     module: geotechnical/anchors.py
-    file_sha256: 81a46b8935d52bf19bcf53f3090e2366e7454a05f04b28aa11e626e90d115da8
-    body_sha256: 1d47ff7e9bd3e78f29fd555954b7254d956930b21cd5cf4e4c7a0fcc66fe2dc6
+    file_sha256: 7ab62218affc7c24dc623f1959143c9670bd12b83fdc83cba2e9745be2258075
+    body_sha256: 89751789c2b6750ecb38c2dfee7777f361c022fa928796dccf82060b7205d16b
   - path: src/digitalmodel/geotechnical/mudmat.py
     symbol: bearing_capacity_factors
     line: 54
