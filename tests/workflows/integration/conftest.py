@@ -21,7 +21,9 @@ import yaml
 # Add the repository src to the Python path (tests/workflows/integration -> repo root is
 # parents[3]). Without -c the nested pytest.ini becomes rootdir and tests/conftest.py is
 # not loaded, so this insert is what makes the package importable in that mode.
-sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
+repo_src = str(Path(__file__).resolve().parents[3] / "src")
+sys.path[:] = [entry for entry in sys.path if entry != repo_src]
+sys.path.insert(0, repo_src)
 
 # Import test data generator
 try:
