@@ -1,14 +1,18 @@
-"""Exercise the public command line with small, independent evidence changes."""
+"""Exercise coverage collection and comparison with small, independent evidence changes."""
 
 import json
 import os
 import shutil
 import subprocess
 import sys
+from collections import defaultdict
+from hashlib import sha256
 from pathlib import Path
 from xml.etree import ElementTree
 
 import pytest
+
+from scripts.ci.coverage_gate import read_nodes
 
 
 GATE = Path(__file__).resolve().parents[2] / "scripts/ci/coverage_gate.py"
@@ -16,8 +20,18 @@ FIXTURES = Path(__file__).parent / "fixtures/coverage_gate"
 SHA = "a" * 40
 
 
+def fixture_process(command, *, env=None, **kwargs):
+    inherited = os.environ if env is None else env
+    local = {key: value for key, value in inherited.items() if not key.startswith("GIT_")}
+    return subprocess.run(command, env=local, **kwargs)
+
+
 def run(*args, **kwargs):
-    return subprocess.run([sys.executable, GATE, *args], **kwargs).returncode
+    return fixture_process([sys.executable, GATE, *args], **kwargs).returncode
+
+
+def git(cwd, *args):
+    return fixture_process(["git", *args], cwd=cwd, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
 CASES = [
@@ -102,6 +116,34 @@ def test_usage_error(tmp_path):
     assert report.read_text().splitlines()[0] == f"Coverage gate at {SHA[:8]}: FAIL (invalid usage)"
 
 
+def test_teardown_after_passing_call():
+    report = FIXTURES / "teardown-phases/after-pass.xml"
+    assert read_nodes(report, defaultdict(set), "after") == {"test_pair.py::test_after_pass": ("failed", "")}
+
+
+def test_call_in_another_suite_after_teardown_is_a_duplicate(tmp_path):
+    tree = ElementTree.parse(FIXTURES / "teardown-phases/after-pass.xml")
+    identity = tree.find(".//testcase").attrib
+    other_suite = ElementTree.SubElement(tree.getroot(), "testsuite", tests="1", failures="1", errors="0", skipped="0")
+    call = ElementTree.SubElement(other_suite, "testcase", identity)
+    ElementTree.SubElement(call, "failure", message="assert False")
+    report = tmp_path / "junit.xml"
+    tree.write(report, encoding="utf-8")
+    with pytest.raises(ValueError, match="duplicate node test_pair.py::test_after_pass"):
+        read_nodes(report, defaultdict(set), "after")
+
+
+@pytest.mark.parametrize("phase", ["after-pass", "setup-only", "mixed-skip"])
+@pytest.mark.parametrize("total", ["0", "4"])
+def test_teardown_rejects_impossible_suite_total(tmp_path, phase, total):
+    tree = ElementTree.parse(FIXTURES / "teardown-phases" / f"{phase}.xml")
+    tree.find("testsuite").set("tests", total)
+    report = tmp_path / "junit.xml"
+    tree.write(report, encoding="utf-8")
+    with pytest.raises(ValueError, match="JUnit tests total disagrees"):
+        read_nodes(report, defaultdict(set), "after")
+
+
 EARLY_STOP = [["-x"], ["-qx"], ["--exitfirst"], ["--maxfail=2"], ["--maxfail", "2"], ["--sw"],
               ["--stepwise-skip"], ["--lf"], ["--last-failed"]]
 
@@ -114,37 +156,68 @@ def test_collect_refuses_early_stop(option, addopts, tmp_path):
     if addopts:
         env["PYTEST_ADDOPTS"] = " ".join(option)
         option = []
-    result = subprocess.run([sys.executable, GATE, "collect", "--env", "py", "--out", "reports", "--",
-                             "inputs", *option], cwd=tmp_path, env=env, capture_output=True, text=True)
+    result = fixture_process([sys.executable, GATE, "collect", "--env", "py", "--out", "reports", "--",
+                              "inputs", *option], cwd=tmp_path, env=env, capture_output=True, text=True)
     assert result.returncode == 2
     assert "early-stop or replay option" in result.stderr
     assert not (tmp_path / "reports").exists()
 
 
 def checkout(path):
-    subprocess.run(["git", "clone", "-q", "--shared", "--no-checkout", "--single-branch",
-                    "--no-tags", str(GATE.parents[2]), str(path)], check=True)
-    subprocess.run(["git", "sparse-checkout", "set", "--no-cone", "/README.md"], cwd=path, check=True)
-    subprocess.run(["git", "checkout", "-q", "HEAD"], cwd=path, check=True)
+    git(path.parent, "clone", "-q", "--shared", "--no-checkout", "--single-branch",
+        "--no-tags", GATE.parents[2], path)
+    git(path, "sparse-checkout", "set", "--no-cone", "/README.md")
+    git(path, "checkout", "-q", "HEAD")
 
 
-def test_collect_screens_config_early_stop(tmp_path):
+@pytest.mark.parametrize("body, executed, pytest_code", [("assert 0", 1, 1), ("pass", 2, 0)],
+                         ids=["stopped-on-failure", "all-passed"])
+def test_collect_screens_config_early_stop(tmp_path, body, executed, pytest_code):
     checkout(tmp_path)
     (tmp_path / "pytest.ini").write_text("[pytest]\naddopts = -x\n", encoding="utf-8")
-    (tmp_path / "test_pair.py").write_text("def test_one(): assert 0\ndef test_two(): assert 0\n", encoding="utf-8")
-    env = dict(os.environ)
+    (tmp_path / "test_pair.py").write_text(f"def test_one(): {body}\ndef test_two(): {body}\n", encoding="utf-8")
+    config = tmp_path / ".coveragerc"
+    config.write_text("[run]\nsource = .\n", encoding="utf-8")
+    env = dict(os.environ, COVERAGE_RCFILE=str(config))
     env.pop("PYTEST_ADDOPTS", None)
-    result = subprocess.run([sys.executable, GATE, "collect", "--env", "py", "--out", "reports", "--",
-                             "test_pair.py", "-q"], cwd=tmp_path, env=env, capture_output=True, text=True)
+    result = fixture_process([sys.executable, GATE, "collect", "--env", "py", "--out", "reports", "--",
+                              "test_pair.py", "-q"], cwd=tmp_path, env=env, capture_output=True, text=True)
     evidence = tmp_path / "reports/py"
-    assert len(ElementTree.parse(evidence / "junit.xml").findall(".//testcase")) == 1
+    suite = ElementTree.parse(evidence / "junit.xml").find(".//testsuite")
+    assert len(suite.findall("testcase")) == executed
+    if pytest_code == 0:
+        assert all(suite.get(key) == "0" for key in ("errors", "failures", "skipped"))
+        coverage = json.loads((evidence / "coverage.json").read_text(encoding="utf-8"))
+        assert coverage["files"]["test_pair.py"]["executed_lines"]
     record = json.loads((evidence / "env.json").read_text(encoding="utf-8"))
-    assert record["pytest_exit_code"] == 1 and record["complete"] is False
+    assert record["pytest_exit_code"] == pytest_code and record["complete"] is False
     assert result.returncode == 1
     assert "early-stop or replay option: --maxfail=1" in result.stderr
 
 
-def test_collect(tmp_path):
+@pytest.fixture
+def bound_caller(tmp_path, monkeypatch):
+    caller = tmp_path / "caller"
+    checkout(caller)
+    git(caller, "sparse-checkout", "set", "--no-cone", "/LICENSE")
+    (caller / "LICENSE").write_text("caller edit\n", encoding="utf-8")
+    git_dir = caller / ".git"
+    index = git_dir / "index"
+    protected = [index, git_dir / "config", git_dir / "info/sparse-checkout", caller / "LICENSE"]
+    if (git_dir / "config.worktree").exists():
+        protected.append(git_dir / "config.worktree")
+    original = {path: sha256(path.read_bytes()).digest() for path in protected}
+    for name, value in {"GIT_DIR": git_dir, "GIT_COMMON_DIR": git_dir, "GIT_INDEX_FILE": index,
+                        "GIT_WORK_TREE": caller}.items():
+        monkeypatch.setenv(name, str(value))
+    yield tmp_path / "subject"
+    for path, digest in original.items():
+        assert sha256(path.read_bytes()).digest() == digest, path.name
+    assert not (caller / "README.md").exists()
+
+
+def test_collect(bound_caller):
+    tmp_path = bound_caller
     checkout(tmp_path)
     (tmp_path / "README.md").write_text("overlay\n")
     (tmp_path / "inputs").mkdir()
@@ -156,11 +229,10 @@ def test_collect(tmp_path):
                cwd=tmp_path, env=dict(os.environ, COVERAGE_RCFILE=str(tmp_path / extra))) == 0
     evidence = tmp_path / "reports/py"
     record = json.loads((evidence / "env.json").read_text())
-    head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True).strip()
+    head = git(tmp_path, "rev-parse", "HEAD")
     assert record["commit"] == head and record["clean"] is False
     assert sorted(record["changed_paths"]) == sorted(paths)
-    assert record["overlay"] == {p: subprocess.check_output(["git", "hash-object", "--", p],
-                                                            cwd=tmp_path, text=True).strip() for p in paths}
+    assert record["overlay"] == {p: git(tmp_path, "hash-object", "--", p) for p in paths}
     assert record["complete"] is True and record["pytest_exit_code"] == 0
     assert record["obligation"] == "pre-merge" and record["python_version"]
     assert "inputs/test_pair.py" in record["command"]
