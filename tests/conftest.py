@@ -128,7 +128,8 @@ collect_ignore = [
     # does not fix it: that class takes a data handler, not CSV paths, and has
     # no scale_time_series / select_reference_seastate / scaling_factors;
     # 9 of 16 fail with that repoint.
-    str(_tests_dir / "structural/fatigue_apps/test_load_scaling.py"),    # digitalmodel.subsea.pipeline.on_bottom_stability moved to
+    str(_tests_dir / "structural/fatigue_apps/test_load_scaling.py"),
+    # digitalmodel.subsea.pipeline.on_bottom_stability moved to
     # digitalmodel.subsea.on_bottom_stability and its API was redesigned
     # (generalized_stability_number, stability_check, full_stability_assessment
     # are gone). Its expected safety factors were computed with the old method;
@@ -155,12 +156,9 @@ collect_ignore = [
     # Fails at import: `from src.mcp.orcawave.core.integrated_server import ...`
     # -- same removed tree, but at module level so it kills collection.
     str(_tests_dir / "workflows/orcawave/test_integration.py"),
-    # `markitdown` is a real PyPI distribution that no extra installs. Until
-    # #1923 this entry hid a different bug: tests/workflows/standalone/ had no
-    # __init__.py, so the test package WAS `markitdown` and shadowed the real
-    # distribution. That is fixed; the honest blocker is the undeclared
-    # dependency, plus 3 tests patching 'markitdown.MarkItDown' rather than the
-    # name converter.py bound at import.
+    # Without the markitdown extra, the converter fails to import. With the
+    # extra installed, three tests patch markitdown.MarkItDown after converter.py
+    # has already bound the class in its own namespace.
     str(_tests_dir / "workflows/standalone/markitdown/test_converter.py"),
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under

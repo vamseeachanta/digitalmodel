@@ -32,16 +32,19 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
+MARKITDOWN_CONVERTER = "tests/workflows/standalone/markitdown/test_converter.py"
 
-# Modules that collect cleanly (with the [test] extra installed) yet stay in
-# collect_ignore because their tests fail at run time.  Each key must be a live
-# collect_ignore entry; each value is the measured blocker.
+# These modules collect when their dependencies are available. Each key names
+# a live collect_ignore entry and its value records the runtime failure.
 COLLECTS_BUT_RED = {
     "tests/workflows/orcawave/test_com_connection.py": (
         "4 of 9 fail on stale @patch targets 'api.orcawave_com...'"
     ),
     "tests/workflows/orcawave/test_end_to_end.py": (
         "3 of 11 fail importing the removed src.mcp.orcawave tree"
+    ),
+    MARKITDOWN_CONVERTER: (
+        "3 tests patch markitdown.MarkItDown after converter.py imported the class"
     ),
     "tests/hydrodynamics/hull_library/test_hull_library_expansion.py": (
         "WRK-110 hull profiles, panels and catalog entries are not in data/"
@@ -69,16 +72,19 @@ def pytest_sessionfinish(session, exitstatus):
 '''
 
 
-def _collect_ignore_entries() -> list[str]:
+def _collect_ignore_entries(root: Path = ROOT) -> list[str]:
     """Load ``collect_ignore`` from tests/conftest.py as root-relative paths."""
-    conftest = ROOT / "tests" / "conftest.py"
+    conftest = root / "tests" / "conftest.py"
     spec = importlib.util.spec_from_file_location("_dm1923_tests_conftest", conftest)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     entries = list(getattr(module, "collect_ignore", []))
     assert entries, "tests/conftest.py defines no collect_ignore entries"
-    return [Path(entry).resolve().relative_to(ROOT).as_posix() for entry in entries]
+    return [
+        (conftest.parent / entry).resolve().relative_to(root).as_posix()
+        for entry in entries
+    ]
 
 
 def _collect(entries: list[str], work: Path) -> tuple[dict, str]:
@@ -108,6 +114,27 @@ def test_ledger_names_live_entries():
     entries = set(_collect_ignore_entries())
     stale = sorted(set(COLLECTS_BUT_RED) - entries)
     assert not stale, f"COLLECTS_BUT_RED names paths not in collect_ignore: {stale}"
+
+
+def test_ignore_paths_are_relative_to_the_declaring_conftest(tmp_path, monkeypatch):
+    tests = tmp_path / "tests"
+    tests.mkdir()
+    (tests / "conftest.py").write_text(
+        "from pathlib import Path\n"
+        "collect_ignore = ['nested/test_a.py', Path(__file__).with_name('test_b.py')]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(tmp_path)
+    assert _collect_ignore_entries(tmp_path) == ["tests/nested/test_a.py", "tests/test_b.py"]
+
+
+def test_markitdown_exclusion_when_extra_is_importable(tmp_path):
+    # Collection needs the import only. No document conversion runs in the probe.
+    (tmp_path / "markitdown.py").write_text("MarkItDown = object\n", encoding="utf-8")
+    result, output = _collect([MARKITDOWN_CONVERTER], tmp_path)
+    assert result["items"].get(MARKITDOWN_CONVERTER, 0) > 0, output
+    if MARKITDOWN_CONVERTER in _collect_ignore_entries():
+        assert MARKITDOWN_CONVERTER in COLLECTS_BUT_RED
 
 
 def test_every_collect_ignore_entry_is_still_needed(tmp_path):
