@@ -183,6 +183,9 @@ def _occurrence_fractions(sea_states: list[dict[str, Any]], location_id: str) ->
         value = state.get("occurrence_fraction", 1.0)
         if isinstance(value, bool) or not isinstance(value, (Real, Decimal)):
             raise ValueError(f"{label} must be a finite number in [0, 1]")
+        # Conversion can round an out-of-range Decimal to 1.0 or -0.0.
+        if isinstance(value, Decimal) and (not value.is_finite() or not 0 <= value <= 1):
+            raise ValueError(f"{label} must be a finite number in [0, 1]")
         try:
             fraction = float(value)
         except (TypeError, ValueError, OverflowError) as exc:

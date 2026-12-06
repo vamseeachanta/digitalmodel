@@ -3,6 +3,7 @@
 import math
 import csv
 from decimal import Decimal
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -10,7 +11,7 @@ from scipy.integrate import quad, trapezoid
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.rao_spectral_fatigue.workflow import router as rao_router
-from digitalmodel.spectral_fatigue.workflow import router as spectral_router
+from digitalmodel.spectral_fatigue.workflow import METHODS, router as spectral_router
 from digitalmodel.structural.fatigue.scatter_fatigue import SeaStateEntry, scatter_fatigue_damage
 from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
 
@@ -23,10 +24,12 @@ GRID_MAX = 2.0 / (2 * math.pi)
 
 
 def run_workflow(tmp_path, workflow, fractions, band=(0.0, 0.5), gains=(1.0, 1.0),
-                 periods=None, second_location=None):
+                 periods=None, second_location=None, state_inputs=None):
     states = []
     for i, fraction in enumerate(fractions):
-        if workflow == RAO:
+        if state_inputs is not None:
+            state = dict(state_inputs[i])
+        elif workflow == RAO:
             state = {"wave_spectrum": {"Hs": 4.0, "Tp": periods[i] if periods else 10.0}}
         else:
             state = {"frequency_Hz": [0.04, 0.10, 0.20], "stress_psd_MPa2_Hz": [40, 1800, 120]}
@@ -58,6 +61,7 @@ def run_workflow(tmp_path, workflow, fractions, band=(0.0, 0.5), gains=(1.0, 1.0
     (OMITTED, OMITTED), (0.25, OMITTED), (0.0, OMITTED), (0.5, 0.5, 0.25),
     (0.0, 0.0), (True,), (False, 1.0), ("0.5", 0.5), (np.bool_(True),),
     (-0.25, 1.25), (1.25,), (math.nan,), (math.inf,), (-math.inf,), (None,),
+    (Decimal("1.00000000000000001"),), (Decimal("-1e-400"), 1),
 ])
 def test_invalid_exposure(tmp_path, workflow, fractions):
     with pytest.raises(ValueError, match="occurrence_fraction"):
@@ -116,8 +120,8 @@ def test_each_location_has_its_own_year(tmp_path, workflow):
         run_workflow(tmp_path, workflow, [1.0], second_location=[0.5, 0.75])
 
 
-def scatter(states):
-    f = np.linspace(0.01, 0.5, 200)
+def scatter(states, frequencies=None):
+    f = np.linspace(0.01, 0.5, 200) if frequencies is None else np.asarray(frequencies)
     return scatter_fatigue_damage(
         states, np.ones_like(f), PowerLawSNCurve(name="TestSN", A=1e12, m=3), f,
         method="narrow_band", wave_spectrum_func=lambda freq, hs, tp: np.ones_like(freq),
@@ -128,6 +132,7 @@ def scatter(states):
     (-0.25, 1.25), (math.nan, 1.0), (math.inf, 0), (-math.inf, 1),
     (0.5, 0.502), (0.5, 0.498), (0.5, 0.4989), (0.5, 0.5011),
     (True, 0), (False, 1), (np.bool_(True), 0), ("0.5", 0.5), (object(), 0.5),
+    (Decimal("1.00000000000000001"), 0), (Decimal("-1e-400"), 1),
 ])
 def test_invalid_complete_scatter(probabilities):
     first, calm = probabilities
@@ -205,7 +210,7 @@ def test_rao_band_and_gain_must_be_finite(tmp_path, band, gains):
 # Decimal weights on both paths (#4453 P3). Decimal("NaN") and Decimal("sNaN")
 # raise decimal.InvalidOperation, not ValueError, when compared with 0 and 1,
 # so the scatter path needs its is_finite() guard to report them.
-DECIMAL_NON_FINITE = [Decimal("NaN"), Decimal("Infinity"), Decimal("sNaN")]
+DECIMAL_NON_FINITE = [Decimal("NaN"), Decimal("Infinity"), Decimal("-Infinity"), Decimal("sNaN")]
 
 
 @pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
@@ -213,7 +218,33 @@ def test_workflow_accepts_decimal_weight(tmp_path, workflow):
     def damage(weights):
         return run_workflow(tmp_path, workflow, weights)["locations"][0]["annual_damage"]
 
-    assert damage([Decimal("0.5"), Decimal("0.5")]) == pytest.approx(damage([0.5, 0.5]), rel=1e-15)
+    assert damage([Decimal("0.5"), Decimal("0.5")]) == damage([0.5, 0.5])
+
+
+@pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
+def test_decimal_shares_weight_distinct_state_damages(tmp_path, workflow, monkeypatch):
+    # Unit-width flat PSDs give the specified stress variances directly.
+    # With unit RAO gain, stress variance equals wave variance (Hs**2 / 16).
+    if workflow == RAO:
+        inputs = [
+            {"wave_spectrum": {"Hs": 4 * math.sqrt(variance), "Tp": 10}}
+            for variance in (1, 3)
+        ]
+    else:
+        inputs = [
+            {"frequency_Hz": [0.0, 1.0], "stress_psd_MPa2_Hz": [variance, variance]}
+            for variance in (1, 3)
+        ]
+
+    def synthetic_damage(moments, slope, intercept, duration):
+        return SimpleNamespace(damage_per_year=2 * moments.m0)
+
+    monkeypatch.setitem(METHODS, "narrow_band", synthetic_damage)
+    result = run_workflow(
+        tmp_path, workflow, [Decimal("0.25"), Decimal("0.75")], state_inputs=inputs,
+    )
+    # The synthetic full-year damages are 2 and 6, giving 1/4 * 2 + 3/4 * 6 = 5.
+    assert result["locations"][0]["annual_damage"] == pytest.approx(5.0)
 
 
 @pytest.mark.parametrize("workflow", [SPECTRAL, RAO])
@@ -224,10 +255,19 @@ def test_workflow_rejects_non_finite_decimal_weight(tmp_path, workflow, weight):
 
 
 def test_scatter_accepts_decimal_probability():
-    result = scatter([SeaStateEntry(4, 10, Decimal("0.5")), SeaStateEntry(0, 10, 0.5)])
+    def active_and_calm(share):
+        return scatter([SeaStateEntry(4, 10, share), SeaStateEntry(0, 10, 0.5)],
+                       frequencies=[0.125, 0.375])
+
+    result = active_and_calm(Decimal("0.5"))
     assert result.per_sea_state[0]["probability"] == 0.5
-    assert result.total_damage == pytest.approx(
-        scatter([SeaStateEntry(4, 10, 0.5), SeaStateEntry(0, 10, 0.5)]).total_damage, rel=1e-15)
+    assert result.total_damage == active_and_calm(0.5).total_damage
+    # A unit PSD over 1/4 Hz gives stress range 1. The S-N cutoff limits
+    # the allowable cycles to 1e7 at that range (the power law gives 1e12).
+    # The two-bin RMS frequency is sqrt((1**2 + 3**2) / 2) / 8 Hz.
+    full_damage = (25 * 365.25 * 86400) * (math.sqrt(5) / 8) / 1e7
+    assert result.total_damage == pytest.approx(0.5 * full_damage, rel=1e-12)
+    assert result.per_sea_state[1]["damage"] == 0.0
 
 
 @pytest.mark.parametrize("probability", DECIMAL_NON_FINITE, ids=str)
