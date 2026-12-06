@@ -115,7 +115,7 @@ Verification command: `uv run pytest tests/solvers/orcaflex/modular_generator/te
 
 ## Out of scope and still blocked
 
-- `_CAN = 1.0` (`:55`), steel density 7.85 and modulus 212e6 kPa (`:117-118`), the connector OD 1.8 m / ID 1.5 m, bending stiffness, axial stiffness, GJ and normal Cd 1.2 (`:151-160`), and the connector defaults in `build_line_types` (`:91-92`) are outside the ruling and remain literals. A follow-up issue will list them for a basis ruling.
+- `_CAN = 1.0` (`:55`), steel density 7.85 and modulus 212e6 kPa (`:117-118`), the connector OD 1.8 m / ID 1.5 m, bending stiffness, axial stiffness, GJ and normal Cd 1.2 (`:151-160`), and the connector defaults in `build_line_types` (`:91-92`) are outside the ruling and remain literals. They are listed for a basis ruling in #4644.
 - Wave period default 8 s and other metocean defaults (`:319-329`) and the uniform 0.5 m segment length (`:240`) are outside the ruling.
 - `JumperInstallationSpec` still defaults water density to 1.025 (`jumper_installation_schema.py:65-67`); that schema is not on the conversion path and is outside this change.
 - The M-profile orientation (`:17-22`) remains an assumption pending GA verification (#480, #481); the PLET-PLEM geometry still mirrors MF-PLET.

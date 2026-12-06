@@ -101,7 +101,7 @@ Existing tests to update in the same change:
 ## Out of scope and still blocked
 
 - A cited source and applicability range (hull type, loading condition) for the gyration coefficients and the 0.65 block coefficient. Until one is held, the label stays.
-- `parametric_spec_generator.generate_diffraction_spec` (`:285-287`) still estimates mass, centre of gravity and radii when no override is given. Making that path follow the same default is a separate change and will be raised as a follow-up issue. It is not reached from `diffraction resolve`.
+- `parametric_spec_generator.generate_diffraction_spec` (`:285-287`) still estimates mass, centre of gravity and radii when no override is given. Making that path follow the same default is a separate change, tracked in #4645. It is not reached from `diffraction resolve`.
 - Whether the LLM authoring path (`spec_author`) should require explicit inertia, which would need new `AuthoredIntent` fields. Follow-up.
 - An `--inertia-tensor` CLI input for `explicit` mode. The library accepts a tensor through `partial_spec`; the CLI exposes radii only.
 - Issue acceptance items on frequency and heading options and on dry-run packaging. These are covered by existing commands and are not part of this ruling.

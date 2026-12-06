@@ -78,7 +78,7 @@ It does not add a solver run, a result reader or a CLI command. The plan superse
    - `unit_system`;
    - `phase_convention`;
    or when labels repeat. These are caller errors, not verdicts.
-7. **Report**. `ConvergenceReport` will provide `to_dict()` (JSON-serialisable; echoes the criteria, with tolerances absent shown as `null`) and `to_rows()`. Each row will hold quantity, component, pair labels, measure, tolerance (`"not given"` when absent) and verdict, for tabular output.
+7. **Report**. `ConvergenceReport` will provide `to_dict()` (JSON-serialisable; echoes the criteria, with tolerances absent shown as `null`) and `to_rows()`. Each row will hold quantity, component, pair labels, measure, tolerance (`"not given"` when absent) and verdict, for tabular output. Every output (the dict, each row and the module's text summary) will state the measure by name: `measure_definition = "relative max change between successive variants"`, because the measure is a plan-chosen definition and not a ruled criterion.
 8. **Callers affected**. None on main: the module is new, and `convergence_study_schema.py` is only read from, not changed. Its private `_UniqueKeySafeLoader` will be imported. If review prefers, it can be made public as `UniqueKeySafeLoader` in the same change, with the schema module keeping the old name as an alias.
 
 ## Tests, red then green
@@ -102,6 +102,7 @@ All tests are new, in `tests/hydrodynamics/diffraction/test_convergence_compare.
 | `test_outlier_flagged_by_caller_rule` | Variants 100, 110, 140 with `max_growth_ratio=1.0` flag the second pair (0.2143 > 0.0909). |
 | `test_grid_or_convention_mismatch_raises` | Differing frequencies, headings, `unit_system` or `phase_convention` raise `ValueError`. |
 | `test_report_round_trips_to_json` | `json.dumps(report.to_dict())` succeeds; absent tolerances appear as `null`. |
+| `test_every_output_states_the_measure` | `to_dict()["measure_definition"]` and every row's `measure_definition` equal "relative max change between successive variants". |
 | `test_compare_module_is_solver_free` | Importing the module in a fresh process imports no runner module and touches no file. Modelled on `test_study_schema_import_and_expansion_are_solver_free` (`tests/hydrodynamics/diffraction/test_convergence_study_schema.py:308-312`). |
 
 Existing schema tests (`test_convergence_study_schema.py`) are not modified and will stay green.
@@ -109,6 +110,7 @@ Existing schema tests (`test_convergence_study_schema.py`) are not modified and 
 ## Acceptance criteria
 
 - No convergence tolerance or outlier threshold has a default anywhere in the new module.
+- Every output states the measure as "relative max change between successive variants".
 - With no tolerance for a quantity, the report gives the measures and the verdict `NOT_EVALUATED`; it never gives `CONVERGED`.
 - With a caller tolerance, the verdict follows the documented measure and rule, and the report echoes the tolerance used.
 - Excitation is always `NOT_EVALUATED` until #611 lands an excitation field.
@@ -140,6 +142,6 @@ Not ruled:
 - The measure is a definition chosen here (relative L-infinity change between successive variants). A reviewer may require a different norm or a comparison against the finest variant. Making the measure caller-selectable would be a later change; the report states the definition in use.
 - The successive-pair rule assumes the caller declares mesh variants from coarse to fine. The module cannot check refinement order, because panel counts are not part of `DiffractionResults`. The docstring will state the assumption.
 - Constant synthetic fixtures do not exercise frequency-dependent behaviour. A fixture with varying values per frequency will be added if review asks for it.
-- The same defect class (an uncited default tolerance, and a zero-denominator fallback) exists in `src/digitalmodel/solvers/mystran/convergence.py:32` and `:52`. It is outside this issue and will be raised as a follow-up.
+- The same defect class (an uncited default tolerance, and a zero-denominator fallback) exists in `src/digitalmodel/solvers/mystran/convergence.py:32` and `:52`. It is outside this issue and is tracked in #4646.
 
 Generated with Claude Code
