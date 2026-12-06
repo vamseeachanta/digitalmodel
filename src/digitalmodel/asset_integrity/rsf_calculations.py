@@ -11,6 +11,8 @@ from __future__ import annotations
 import csv
 import math
 from datetime import date, timedelta
+from decimal import Context, Decimal, Overflow, localcontext
+from numbers import Integral
 from pathlib import Path
 from typing import Literal
 
@@ -118,6 +120,13 @@ def check_ffs_level1(
     }
 
 
+def _as_decimal(value: float) -> Decimal:
+    """Convert numeric scalars without rounding integer inputs through a float."""
+    if isinstance(value, Integral):
+        return Decimal(int(value))
+    return Decimal.from_float(float(value))
+
+
 def remaining_life(
     t_current: float,
     t_minimum: float,
@@ -129,16 +138,53 @@ def remaining_life(
     """Remaining life projection to minimum allowable thickness.
 
     Args:
-        t_current: Current measured wall thickness.
-        t_minimum: Minimum allowable wall thickness (code limit).
-        corrosion_rate_in_per_yr: Annual metal loss rate (positive = thinning).
-        model: "linear" (constant rate) or "power_law" (accelerating).
-        power_law_exponent: n in rate(t) = rate_0 * t^n; 1.0 = linear.
+        t_current: Current measured wall thickness (inches).
+        t_minimum: Minimum allowable wall thickness, code limit (inches).
+        corrosion_rate_in_per_yr: Metal loss rate, positive = thinning
+            (inches/year). For ``power_law``, k is the rate one year after
+            inspection, in inches/year.
+        model: "linear" (constant rate) or "power_law".
+        power_law_exponent: n > 0 in the power-law loss history. Time t is
+            measured from the inspection. The loss rate is
+            k * (t / (1 year))^(n-1), and cumulative loss is
+            (k * (1 year) / n) * (t / (1 year))^n. With numerical t in
+            years and margin in inches, t = (n * margin / k)^(1/n).
+            Thus n = 1 is linear, n > 1 accelerates and 0 < n < 1
+            decelerates. Coefficients fitted from installation require
+            elapsed exposure age and cannot be restarted at inspection.
         reference_date: Inspection date; defaults to today.
 
     Returns:
-        dict with remaining_years, inspection_date (ISO str), half_life_date.
+        dict with remaining_years, inspection_date (ISO str), half_life_date
+        and already_below_minimum. A date beyond the calendar range is None.
+        Dates truncate the full and half remaining times to whole days
+        using 365 days/year.
+
+    Raises:
+        ValueError: Numeric inputs are empty, non-finite or outside their
+            domain, the model is unknown, or positive life is outside the
+            positive finite float range.
     """
+    if model not in ("linear", "power_law"):
+        raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
+    values = {
+        "t_current": t_current,
+        "t_minimum": t_minimum,
+        "corrosion_rate_in_per_yr": corrosion_rate_in_per_yr,
+    }
+    if model == "power_law":
+        values["power_law_exponent"] = power_law_exponent
+    for name, value in values.items():
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"{name} must be a finite number")
+    if t_current < 0 or t_minimum < 0:
+        raise ValueError("t_current and t_minimum must be non-negative")
+    if model == "power_law" and power_law_exponent <= 0:
+        raise ValueError("power_law_exponent must be positive")
     if corrosion_rate_in_per_yr <= 0:
         raise ValueError("corrosion_rate_in_per_yr must be positive")
     if t_current < t_minimum:
@@ -151,34 +197,38 @@ def remaining_life(
 
     thickness_margin = t_current - t_minimum
 
-    if model == "linear":
+    life_error = "remaining_years is outside the positive finite float range"
+    if thickness_margin == 0:
+        remaining_years = 0.0
+    elif model == "linear" or power_law_exponent == 1.0:
         remaining_years = thickness_margin / corrosion_rate_in_per_yr
-    elif model == "power_law":
-        # Integrate: dt/dτ = -rate_0 * τ^n → solve for τ when margin consumed
-        n = power_law_exponent
-        if abs(n - 1.0) < 1e-6:
-            remaining_years = thickness_margin / corrosion_rate_in_per_yr
-        else:
-            # Numerical estimate: iterative accumulation
-            yr = 0.0
-            step = 0.1
-            accumulated = 0.0
-            while accumulated < thickness_margin and yr < 1000:
-                rate = corrosion_rate_in_per_yr * (yr + step) ** (n - 1)
-                accumulated += rate * step
-                yr += step
-            remaining_years = yr
     else:
-        raise ValueError(f"Unknown model: {model!r}. Use 'linear' or 'power_law'.")
+        n = _as_decimal(power_law_exponent)
+        margin = _as_decimal(thickness_margin)
+        rate = _as_decimal(corrosion_rate_in_per_yr)
+        # Raising the loss ratio to 1/n amplifies its relative error by 1/n.
+        # Retain 34 significant digits plus the digits lost when n is small.
+        with localcontext(Context(prec=34 + max(0, -n.adjusted()))):
+            loss_ratio = n * margin / rate
+            try:
+                remaining_years = float(loss_ratio ** (1 / n))
+            except Overflow as error:
+                raise ValueError(life_error) from error
+    if not math.isfinite(remaining_years) or (thickness_margin > 0 and remaining_years == 0):
+        raise ValueError(life_error)
 
     ref = reference_date or date.today()
-    inspection_date = ref + timedelta(days=int(remaining_years * 365))
-    half_life_date = ref + timedelta(days=int(remaining_years * 365 / 2))
+
+    def projected(years: float) -> str | None:
+        try:
+            return (ref + timedelta(days=int(years * 365))).isoformat()
+        except OverflowError:
+            return None
 
     return {
         "remaining_years": remaining_years,
-        "inspection_date": inspection_date.isoformat(),
-        "half_life_date": half_life_date.isoformat(),
+        "inspection_date": projected(remaining_years),
+        "half_life_date": projected(remaining_years / 2),
         "already_below_minimum": False,
     }
 
