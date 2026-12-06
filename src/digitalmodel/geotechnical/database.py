@@ -1,6 +1,6 @@
 """Load the research-note transcription without inferring engineering inputs."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 import re
 from types import MappingProxyType
@@ -10,7 +10,7 @@ import pint
 import yaml
 
 from digitalmodel.units import Q_, ureg
-from .database_schema import ParameterRow, Quantity, Source, UnitValue, freeze
+from .database_schema import Dataset, ParameterRow, Quantity, Source, UnitValue, freeze
 
 DEFAULT_PATH = Path(__file__).resolve().parents[3] / "data/geotechnical/geotech_database.yaml"
 LOOKUP_FIELDS = ("soil_unit", "parameter", "site_or_region", "source_id", "confidence_grade")
@@ -37,6 +37,8 @@ class Database:
     gaps: tuple
     excluded: tuple
     indexes: Mapping
+    datasets: Mapping[str, Dataset] = field(
+        default_factory=lambda: MappingProxyType({}))
 
     def lookup(self, field: str, value: str) -> tuple[ParameterRow, ...]:
         if field not in self.indexes:
@@ -162,10 +164,15 @@ def load_database(data=DEFAULT_PATH) -> Database:
     rows = _unique(data["parameters"], lambda e: ParameterRow.from_entry(e, sources), "row_id")
     quantities = tuple(_quantity(row, *part) for row in rows.values() for part in _split(row))
     indexes = {}
-    for field in LOOKUP_FIELDS:
+    for name in LOOKUP_FIELDS:
         index = {}
         for row in rows.values():
-            index.setdefault(getattr(row, field), []).append(row)
-        indexes[field] = freeze(index)
+            index.setdefault(getattr(row, name), []).append(row)
+        indexes[name] = freeze(index)
+    datasets = MappingProxyType({})
+    if "datasets" in data:  # optional; a present section must be a list
+        if not isinstance(data["datasets"], list):
+            raise ValueError("datasets section must be a list")
+        datasets = _unique(data["datasets"], lambda e: Dataset.from_entry(e, sources), "dataset_id")
     return Database(sources, rows, quantities, freeze(data["meta"]), freeze(data["gaps"]),
-                    freeze(data["excluded"]), freeze(indexes))
+                    freeze(data["excluded"]), freeze(indexes), datasets)

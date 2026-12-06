@@ -7,6 +7,7 @@ from typing import Mapping
 LICENCES = frozenset({"BY", "NS", "CO"})
 GRADES = frozenset({"A", "B", "C"})
 REDISTRIBUTION = frozenset({"yes", "cite-only", "no", "not-stated"})
+DATASET_READINESS = frozenset({"metadata_only"})
 
 
 def required(entry: Mapping, names: tuple[str, ...]) -> None:
@@ -119,3 +120,48 @@ class Quantity:
         if self.si is None:
             raise ValueError(f"SI unavailable: {self.unavailable_reason}")
         return self.si
+
+
+@dataclass(frozen=True)
+class Dataset:
+    """Discovery metadata for an open dataset; never a soil-design input.
+
+    Citation and reuse terms come from the linked source by reference, so they
+    are not copied into a second record. Readiness stays ``metadata_only``
+    until source files and applicability are verified separately.
+    """
+
+    dataset_id: str
+    source_id: str
+    content: str
+    format: str
+    access_route: str
+    readiness: str
+    source: Source
+    size_description: str | None = None
+
+    @property
+    def citation(self) -> str:
+        return self.source.citation
+
+    @property
+    def reuse_terms(self) -> str:
+        return self.source.reuse_terms
+
+    @classmethod
+    def from_entry(cls, entry: Mapping, sources: Mapping) -> "Dataset":
+        if not isinstance(entry, Mapping):
+            raise ValueError("dataset entry must be a mapping")
+        names = tuple(f.name for f in fields(cls) if f.name not in ("source", "size_description"))
+        unknown = set(entry) - set(names) - {"size_description"}
+        if unknown:
+            raise ValueError(f"unknown dataset fields {sorted(unknown)}")
+        required(entry, names)
+        if "size_description" in entry:
+            required(entry, ("size_description",))
+        if entry["readiness"] not in DATASET_READINESS:
+            raise ValueError("unsupported dataset readiness")
+        if entry["source_id"] not in sources:
+            raise ValueError(f"unknown source {entry['source_id']!r}")
+        return cls(**{name: entry[name] for name in names}, source=sources[entry["source_id"]],
+                   size_description=entry.get("size_description"))

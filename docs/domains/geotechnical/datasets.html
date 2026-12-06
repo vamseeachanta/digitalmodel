@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geotechnical open-dataset metadata</title>
+<style>body{max-width:64rem;margin:2rem auto;padding:0 1rem;font:1rem/1.6 system-ui;color:#182c3b}pre{overflow:auto;background:#f1f4f6;padding:1rem}table{border-collapse:collapse}th,td{padding:.4rem;border:1px solid #bbb}</style></head>
+<body><main>
+<h1>Geotechnical open-dataset metadata</h1>
+<p>The geotechnical database carries an optional <code>datasets</code> section of discovery metadata.
+Each record names an open dataset, links to an existing source by its ID and states its content,
+format and access route. Records are <code>metadata_only</code>: they are not soil-design inputs,
+and no numeric profile is ingested from them.</p>
+<h2>Revision history</h2>
+<table><thead><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr></thead>
+<tbody><tr><td>1</td><td>2026-12-06</td><td>Add the datasets section with one record (issue 1205) so open
+datasets can be found by a stable ID without copying source terms.</td></tr></tbody></table>
+<p>Table 1. Guide revision history.</p>
+<h2>Lookup</h2>
+<pre><code class="language-python">from digitalmodel.geotechnical.database import load_database
+
+db = load_database()
+record = db.datasets["usgs-open-cpt"]
+assert record.source_id == "S11" and record.readiness == "metadata_only"
+print(record.access_route, record.citation, record.reuse_terms)
+</code></pre>
+<p>Citation and reuse terms are read from the linked source record (S11), not stored twice.
+An unknown dataset ID raises <code>KeyError</code>. A file without the section loads with an
+empty, read-only mapping.</p>
+<h2>Evidence and limits</h2>
+<ul>
+<li>The record is taken from sections 4 and 6 of the October 2026 research note on issue 1205.
+No fresh upstream retrieval is claimed.</li>
+<li>The dataset size is recorded as "not stated", the research note's words. No dataset counts
+or measured values are transcribed.</li>
+<li>No source files are retained, so no file digests are recorded. No downloader is provided.</li>
+<li>Linking a dataset to a source does not change that source's read status or reuse terms,
+and does not grant permission to use the data.</li>
+<li>Moving a record beyond <code>metadata_only</code> requires a separate, source-qualified task
+that retains and verifies the source files and their engineering applicability.</li>
+</ul>
+<p>Generated with Claude Code</p>
+</main></body>
+</html>
