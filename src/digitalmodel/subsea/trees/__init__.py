@@ -15,9 +15,14 @@ is supplied by the new modules. They do not qualify an API design. Their
 screening limits, SI coefficient requirement and mandatory capacities are
 recorded in the module docstrings. A handoff is data, not a network solution.
 
+Field wiring delivered: ``digitalmodel.subsea.field`` passes ``flow_handoff``
+results through supplied jumper losses to the manifold gathering and pressure
+balance screens and on to a proposed flowline inlet.
+
 Deferred: full FEA / API 6A PSL/PR material qualification, combined bending and
-external-pressure checks, and tree-to-connector/manifold/flowline network wiring.
-Gas and transient multiphase network simulation remain outside this core.
+external-pressure checks, and jumper mechanics derived from tree and manifold
+hub geometry (issue 2006). Gas and transient multiphase network simulation
+remain outside this core.
 """
 
 from digitalmodel.subsea.trees.design_checks import (
