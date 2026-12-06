@@ -34,6 +34,7 @@ Configuration:
 """
 
 import logging
+from collections.abc import Mapping
 from typing import Dict, Any, Iterator, Optional, List
 from datetime import datetime
 from pathlib import Path
@@ -111,7 +112,16 @@ class MetoceanClient:
         # ERA5
         if 'ERA5' in apis and apis['ERA5'].get('enabled', False):
             api_config = apis['ERA5']
-            auth_config = api_config.get('authentication', {})
+            # A null `authentication:` is treated like an omitted one (no key, no client).
+            auth_config = api_config.get('authentication')
+            if auth_config is None:
+                auth_config = {}
+            elif not isinstance(auth_config, Mapping):
+                # Type only: the value can be a substituted API key.
+                raise ValueError(
+                    "apis.ERA5.authentication must be a mapping or empty, "
+                    f"got {type(auth_config).__name__}"
+                )
 
             if auth_config.get('key'):
                 self.clients['ERA5'] = ERA5Client(
