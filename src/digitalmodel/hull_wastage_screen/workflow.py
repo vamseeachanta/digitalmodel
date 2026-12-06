@@ -1,5 +1,4 @@
 """Durable offline workflow and HTML hull-structure wastage analysis."""
-from copy import deepcopy
 from datetime import date
 from html import escape
 import json
@@ -82,9 +81,10 @@ def router(cfg):
             raise ValueError("Supply either elements or elements_csv, never both")
         imported = read_elements_csv(block["elements_csv"], block.get("rule_family"),
                                      base_dir=_config_directory(cfg))
-        cfg = deepcopy(cfg)
-        block = cfg["hull_wastage_screen"]
-        block["elements"] = imported["elements"]
+        # Copy without mutating the caller. type(cfg)(...) keeps the engine's
+        # AttributeDict attribute access, which deepcopy does not rebuild.
+        cfg = type(cfg)(cfg)
+        block = cfg["hull_wastage_screen"] = {**block, "elements": imported["elements"]}
         ingestion = imported["provenance"]
     result = assess(block)
     if ingestion is not None:
