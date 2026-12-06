@@ -13,6 +13,7 @@ sign correction as separate work, so signed yaw is unresolved in this test.
 import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.propeller_rudder import (
@@ -47,15 +48,16 @@ def test_direct_bollard_force_matches_momentum_balance(advance, n):
     lift = 500.0 * velocity**2 * math.pi * math.radians(10.0)
     result = forces(V_s=advance, n=n)
     assert result.F_sway == pytest.approx(-lift, rel=1e-12, abs=0.0)
-    assert result.F_surge == pytest.approx(-lift * math.sin(math.radians(10.0)), rel=1e-12)
+    assert result.F_surge == pytest.approx(
+        -lift * math.sin(math.radians(10.0)), rel=1e-12, abs=0.0
+    )
     # Magnitude only: signed yaw is unresolved (module docstring).
     assert abs(result.F_yaw) == pytest.approx(3.0 * lift, rel=1e-12, abs=0.0)
     assert result.method == "actuator_disk_flat_plate"
 
 
-@pytest.mark.parametrize("n", [0.0, 1e-13])
-def test_stationary_engine_off_has_exactly_zero_force(n):
-    result = forces(n=n)
+def test_stationary_engine_off_has_exactly_zero_force():
+    result = forces(n=0.0)
     assert (result.F_surge, result.F_sway, result.F_yaw) == (0.0, 0.0, 0.0)
 
 
@@ -75,10 +77,20 @@ def test_engine_off_moving_rudder_retains_freestream_load():
     )
 
 
-@pytest.mark.parametrize("n", [1e-12, 0.5, 2.0])
+@pytest.mark.parametrize("n", [1e-13, 1e-12, 0.5, 2.0])
 def test_bollard_force_scales_with_shaft_speed_squared(n):
     lift = 500.0 * (1.0 + 1.0 / math.sqrt(2.0))**2 * n**2 * math.pi**2 / 18.0
     assert forces(n=n).F_sway == pytest.approx(-lift, rel=1e-12, abs=0.0)
+
+
+@pytest.mark.parametrize("coeffs", [(math.pi / 8.0, 0.0), np.array([math.pi / 8.0, 0.0])])
+def test_ahead_force_with_finite_polynomial_coefficients(coeffs):
+    # At 2 m/s and 1 rev/s, disk induction is sqrt(2)-1 m/s.
+    # At x=R the rudder-plane speed therefore simplifies to 2+1/sqrt(2) m/s.
+    rudder_speed = 2.0 + 1.0 / math.sqrt(2.0)
+    lift = 500.0 * rudder_speed**2 * math.pi * math.radians(10.0)
+    result = forces(V_s=2.0, vessel=replace(VESSEL, kt_coeffs=coeffs))
+    assert result.F_sway == pytest.approx(-lift, rel=1e-12, abs=0.0)
 
 
 def test_full_wake_uses_zero_advance_positive_thrust_limit():
@@ -138,7 +150,7 @@ def test_direct_forces_reject_nonfinite_and_empty_scalars(argument, value):
 
 @pytest.mark.parametrize("argument,value", [
     ("V_s", -1.0), ("n", -1.0), ("vessel.D", 0.0), ("vessel.D", -1.0),
-    ("vessel.rho", 0.0), ("vessel.rho", -1.0), ("vessel.w", -0.1),
+    ("vessel.rho", 0.0), ("vessel.rho", -1.0),
     ("vessel.w", 1.1), ("rudder.area", -1.0), ("rudder.aspect_ratio", 0.0),
     ("rudder.aspect_ratio", -1.0), ("rudder.x_R", -1.0),
 ])

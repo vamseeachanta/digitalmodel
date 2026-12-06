@@ -98,6 +98,20 @@ def test_actuator_disk_sweep_hand_values(synthetic_input):
     assert row["method"] == "actuator_disk_flat_plate"
 
 
+def test_validated_sweep_with_negative_wake_fraction(synthetic_input):
+    synthetic_input["propulsion"]["wake_fraction_w"] = -0.1
+    config = validate_propeller_rudder_input(synthetic_input)
+    row, = run_propeller_rudder_sweep(config)["rows"]
+
+    # V_A = 4*(1+0.1) = 4.4 m/s. For T = 4500*pi N and A = pi m²,
+    # T/(2*rho*A) = 2.25 m²/s² = u_d*(V_A+u_d) at the disk.
+    disk_induction = (math.sqrt(4.4**2 + 9.0) - 4.4) / 2.0
+    rudder_speed = 4.4 + disk_induction * (1.0 + 1.0 / math.sqrt(2.0))
+    # With area 3 m², C_L = pi²/6 and cos(60°) = 1/2, sway is -q*pi²/4.
+    q_rudder = 500.0 * rudder_speed**2
+    assert row["F_sway_N"] == pytest.approx(-q_rudder * math.pi**2 / 4.0, rel=REL_TOL)
+
+
 @pytest.mark.parametrize("speed_units", ["m/s", "kn"])
 def test_sweep_cartesian_cases_and_units(synthetic_input, speed_units):
     """Each chosen 2-speed x 3-shaft-speed x 3-angle case must occur once.
