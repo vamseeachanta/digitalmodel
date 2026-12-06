@@ -6,6 +6,7 @@ import re
 
 from digitalmodel.structural.pipe_capacity.api_std_2rd import (
     APIStd2RDCollapseInverse,
+    is_finite_real,
     resolve_pressure_value as _resolve_pressure_value,
 )
 from digitalmodel.units import Q_
@@ -100,22 +101,32 @@ class DNVWallThickness:
 
     def _get_temperature_derating(self):
         try:
-            return float(
-                self.cfg["Design"][self.load_condition_index]["Material"][
-                    "temperature_derating"
-                ][self.pipe_flag][self.specification_code]
-            )
+            value = self.cfg["Design"][self.load_condition_index]["Material"][
+                "temperature_derating"
+            ][self.pipe_flag][self.specification_code]
         except KeyError:
             return 1.0
+        return float(value) if isinstance(value, str) else value
+
+    def _get_material_strength(self, field, *, for_sizing=False):
+        strength = self.cfg[self.pipe_flag]["Material"][field]
+        if isinstance(strength, str):
+            strength = float(strength)
+        alpha_u = self.design_factors["internal_pressure"]["alpha_u"]
+        derating = self._get_temperature_derating()
+        if for_sizing:
+            inputs = (
+                (field, strength),
+                ("temperature derating", derating),
+                ("strength factor", alpha_u),
+            )
+            for name, value in inputs:
+                if not is_finite_real(value) or value <= 0:
+                    raise ValueError(f"DNV sizing requires a finite, positive {name}")
+        return float(strength) * alpha_u * float(derating)
 
     def _get_material_strengths(self):
-        alpha_u = self.design_factors["internal_pressure"]["alpha_u"]
-        temp_derating = self._get_temperature_derating()
-        smys = float(self.cfg[self.pipe_flag]["Material"]["SMYS"])
-        smus = float(self.cfg[self.pipe_flag]["Material"]["SMUS"])
-        fy = smys * alpha_u * temp_derating
-        fu = smus * alpha_u * temp_derating
-        return fy, fu
+        return self._get_material_strength("SMYS"), self._get_material_strength("SMUS")
 
     def _get_material_modulus(self):
         material = self.cfg[self.pipe_flag]["Material"]
@@ -167,7 +178,8 @@ class DNVWallThickness:
         return self._pressure_containment_allowable(thickness) + p_external
 
     def get_burst_minimum_thickness(self):
-        fy, fu = self._get_material_strengths()
+        fy = self._get_material_strength("SMYS", for_sizing=True)
+        fu = self._get_material_strength("SMUS", for_sizing=True)
         if not all(math.isfinite(s) and s > 0 for s in (fy, fu)):
             raise ValueError("Burst sizing requires finite, positive yield and ultimate strengths")
         fcb = min(fy, fu / 1.15)
@@ -262,11 +274,11 @@ class DNVWallThickness:
         gamma_sc = self.design_factors["collapse_propagation"]["gamma_sc"]
         alpha_fab = self.design_factors["collapse_propagation"]["alpha_fab"]
         D = self._get_nominal_od()
-        fy, _ = self._get_material_strengths()
+        fy = self._get_material_strength("SMYS", for_sizing=True)
         if not math.isfinite(fy) or fy <= 0.0:
             raise ValueError("Propagation sizing requires a finite, positive yield strength")
         # Supported sizing domain excludes a fabrication strength enhancement.
-        if not math.isfinite(alpha_fab) or not 0.0 < alpha_fab <= 1.0:
+        if not is_finite_real(alpha_fab) or not 0.0 < alpha_fab <= 1.0:
             raise ValueError("Propagation sizing requires 0 < fabrication factor <= 1")
         target = p_delta * gamma_m * gamma_sc
         if target <= 0.0:
@@ -543,8 +555,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
-            pressure = dnv.get_burst_pressure(thickness)
             minimum_thickness = dnv.get_burst_minimum_thickness()
+            pressure = dnv.get_burst_pressure(thickness)
 
         return minimum_thickness, pressure
 
@@ -843,6 +855,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
         # The elastic/plastic collapse allowance tends to zero with the wall.
+        self._validate_collapse_wall(pipe_flag, thickness)
         if thickness == 0:
             return 0.0
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
@@ -882,8 +895,8 @@ class PipeCapacity(APIStd2RDCollapseInverse):
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
-            pressure = dnv.get_propagation_pressure(thickness)
             minimum_thickness = dnv.get_propagation_minimum_thickness()
+            pressure = dnv.get_propagation_pressure(thickness)
 
         return minimum_thickness, pressure
 

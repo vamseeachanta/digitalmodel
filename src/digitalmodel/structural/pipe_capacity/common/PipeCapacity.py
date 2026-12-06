@@ -563,6 +563,7 @@ class PipeCapacity(APIStd2RDCollapseInverse):
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
         # The elastic/plastic collapse allowance tends to zero with the wall.
+        self._validate_collapse_wall(pipe_flag, thickness)
         if thickness == 0:
             return 0.0
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][

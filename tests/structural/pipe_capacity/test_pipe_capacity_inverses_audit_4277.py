@@ -73,6 +73,26 @@ def test_api_collapse_zero_demand(collapse):
     assert allowable == 0.0
 
 
+@pytest.mark.parametrize("wall", [False, True, -0.5, math.nan, math.inf, None, "0",
+                                  math.nextafter(6.0, math.inf)])
+def test_api_collapse_rejects_invalid_forward_wall(collapse, wall):
+    with pytest.raises(ValueError):
+        collapse.external_pressure_specification_code_based_evaluation(0, PIPE, API, wall)
+
+
+def test_api_collapse_corroded_wall(collapse):
+    collapse.cfg["basename"] = "Result"
+    geometry = collapse.cfg[PIPE]["Geometry"]
+    geometry["Corrosion_Allowance"] = geometry["Design_WT"]
+    collapse.external_pressure(PIPE, API, 0)
+    results = collapse.cfg["Result"][PIPE]["external_pressure"][API]
+    assert results["Design_WT_Max_Pressure"]["With Corrosion Allowance"] == 0.0
+
+    geometry["Corrosion_Allowance"] += 0.5
+    with pytest.raises(ValueError):
+        collapse.external_pressure(PIPE, API, 0)
+
+
 def test_api_collapse_fluid_column_demand(collapse):
     collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = {
         "fluid_density": 0.037, "fluid_column": 300.0
@@ -80,6 +100,15 @@ def test_api_collapse_fluid_column_demand(collapse):
     required = collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
     recovered = collapse.evaluate_collapse_pressure_API_STD_2RD(PIPE, API, 0, required)
     assert recovered == pytest.approx(0.037 * 300.0 * 12, rel=1e-10)
+
+
+@pytest.mark.parametrize("column", [-300.0, 0.0])
+def test_api_collapse_rejects_negative_density(collapse, column):
+    collapse.cfg["Design"][0]["ExternalPressure"][PIPE] = {
+        "fluid_density": -0.037, "fluid_column": column
+    }
+    with pytest.raises(ValueError):
+        collapse.evaluate_collapse_minimum_thickness_API_STD_2RD(PIPE, API, 0)
 
 
 @pytest.mark.parametrize("field", ["fluid_density", "fluid_column"])
@@ -165,6 +194,7 @@ def test_api_collapse_invalid_demand(collapse, demand):
 @pytest.mark.parametrize("demand", [1000.0, 0.0])
 @pytest.mark.parametrize(("field", "value"), [
     ("SMYS", 0.0), ("SMYS", -1.0), ("SMUS", 0.0), ("SMUS", math.nan),
+    ("SMYS", True), ("SMUS", True),
 ])
 def test_dnv_burst_rejects_invalid_resistance(demand, field, value):
     cfg = _make_dnv_cfg(p_internal=demand, p_external=0.0)
@@ -177,6 +207,7 @@ def test_dnv_burst_rejects_invalid_resistance(demand, field, value):
 @pytest.mark.parametrize(("strength", "factor"), [
     (0.0, 1.0), (-1.0, 1.0), (65000.0, 0.0), (65000.0, -1.0), (65000.0, math.inf),
     (65000.0, 1.5), (65000.0, math.nextafter(1.0, math.inf)),
+    (65000.0, True), (65000.0, False), (True, 1.0),
 ])
 def test_dnv_propagation_rejects_invalid_resistance(demand, strength, factor):
     cfg = _make_dnv_cfg(p_external=demand, smys=strength, design_factors_overrides={
@@ -193,12 +224,53 @@ def test_dnv_valid_resistance_zero_demand():
     assert dnv.get_propagation_minimum_thickness() == 0.0
 
 
-@pytest.mark.parametrize("factor", [0.85, 0.93, 1.0])
-def test_dnv_propagation_supported_fabrication_factors(factor):
+@pytest.mark.parametrize("demand", [0.0, 1000.0])
+def test_dnv_burst_dispatch_rejects_missing_strength(demand):
+    cfg = _make_dnv_cfg(p_internal=demand, p_external=0.0, smus=None)
+    with pytest.raises(ValueError):
+        CustomCapacity(cfg).internal_pressure_specification_code_based_evaluation(0, PIPE, DNV, 0.5)
+
+
+@pytest.mark.parametrize("demand", [0.0, 1000.0])
+def test_dnv_propagation_dispatch_rejects_missing_factor(demand):
+    cfg = _make_dnv_cfg(p_external=demand, design_factors_overrides={
+        DNV: {"collapse_propagation": {"alpha_fab": None}}
+    })
+    with pytest.raises(ValueError):
+        CustomCapacity(cfg).collapse_propagation_specification_code_based_evaluation(0, PIPE, DNV, 0.5)
+
+
+@pytest.mark.parametrize("demand", [0.0, 1000.0])
+@pytest.mark.parametrize("mode", ["burst", "propagation"])
+@pytest.mark.parametrize(("sign", "derating", "alpha_u"), [
+    (-1, -1.0, 0.96), (-1, 1.0, -0.96), (1, -1.0, -0.96),
+    (1, True, 0.96), (1, 1.0, True),
+])
+def test_dnv_sizing_rejects_invalid_raw_resistance(demand, mode, sign, derating, alpha_u):
+    cfg = _make_dnv_cfg(
+        smys=sign * 65000.0, smus=sign * 77000.0, temp_derating=derating,
+        p_internal=demand if mode == "burst" else 0.0,
+        p_external=demand if mode == "propagation" else 0.0,
+        design_factors_overrides={DNV: {"internal_pressure": {"alpha_u": alpha_u}}},
+    )
+    dnv = DNVWallThickness(cfg, PIPE, 0, DNV)
+    with pytest.raises(ValueError):
+        if mode == "burst":
+            dnv.get_burst_minimum_thickness()
+        else:
+            dnv.get_propagation_minimum_thickness()
+
+
+@pytest.mark.parametrize(("factor", "expected_wall"), [
+    (0.85, 0.5125324564280021), (0.93, 0.4944196962077068), (1.0, 0.4802738522926826),
+])
+def test_dnv_propagation_supported_fabrication_factors(factor, expected_wall):
+    # Independent evaluation of the documented propagation inverse, in inches:
+    # 12.75 * (500 * 1.15 * 1.046 / (35 * 65000 * 0.96 * factor)) ** (2/5).
     cfg = _make_dnv_cfg(p_external=500.0, design_factors_overrides={
         DNV: {"collapse_propagation": {"alpha_fab": factor}}
     })
     dnv = DNVWallThickness(cfg, PIPE, 0, DNV)
     required = dnv.get_propagation_minimum_thickness()
-    assert required > 0.0
+    assert required == pytest.approx(expected_wall, rel=1e-12)
     assert dnv.get_propagation_pressure(required) == pytest.approx(500.0)

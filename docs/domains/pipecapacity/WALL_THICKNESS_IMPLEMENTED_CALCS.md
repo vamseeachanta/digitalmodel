@@ -118,14 +118,18 @@ P_e = F_d \cdot P_c
 ```
 
 **Steps (collapse minimum thickness):**
-1. Resolve external pressure, rejecting Boolean pressure and fluid-column fields.
+1. Resolve external pressure. A fluid-column input requires finite, nonnegative
+   density before multiplication by the column height. Boolean fields are rejected.
 2. Validate finite real inputs: positive `D`, `SMYS`, `E` and `F_d`, with
-   `-1 < nu < 0.5` for the supported isotropic elastic domain. Boolean and
-   nonnumeric inputs are rejected before sizing, including at zero demand.
+   `-1 < nu < 0.5` for the supported isotropic elastic domain. For positive
+   `E`, positive shear modulus `G = E / (2(1 + nu))` requires `nu > -1`,
+   and positive bulk modulus `K = E / (3(1 - 2nu))` requires `nu < 0.5`.
+   Boolean and nonnumeric inputs are rejected before sizing, including at zero demand.
    Each dispatch validates through the inverse before evaluating the forward
    allowance, so malformed inputs cannot bypass the consistent `ValueError`.
-3. Return zero wall for zero demand; each of the three forward implementations
-   returns zero allowance at zero wall, so the zero-demand round trip is defined.
+3. Return zero wall for zero demand. Each forward calculation requires a finite,
+   non-Boolean wall in `[0, D/2]`, including after corrosion allowance is deducted.
+   A remaining wall of zero gives zero allowance.
 4. For positive demand, bisect each implementation's forward allowance between
    `math.ulp(D)` and `D/2`, retaining the upper wall whose allowance meets demand.
    The shared implementation is `APIStd2RDCollapseInverse` in
@@ -359,14 +363,16 @@ P = \frac{2 t \, \sigma_{allow}}{D} + P_o
 **Code reference:** `src/digitalmodel/modules/pipe_capacity/custom/PipeCapacity.py`  
 Class: `DNVWallThickness`
 
-The propagation inverse supports a finite fabrication factor with
+The propagation inverse supports a finite, non-Boolean fabrication factor with
 `0 < alpha_fab <= 1`, excluding fabrication strength enhancement before handling
 zero demand. This is an enforced numerical input domain, not a qualified
 manufacturing-route table. Applicability to the selected 2013 edition and the
 fabrication route remains unverified; no route is inferred from the factor.
 
 **Steps (material strength):**
-1. Derate strengths using `alpha_u` and temperature derating.
+1. Check the raw yield strength, `alpha_u` and temperature derating before
+   multiplication for burst and propagation sizing. Burst sizing also checks the
+   raw ultimate strength. Each required input must be finite, positive and non-Boolean.
 2. Compute containment strength.
 
 **Equations:**

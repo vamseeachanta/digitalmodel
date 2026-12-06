@@ -4,6 +4,16 @@ import math
 from numbers import Real
 
 
+def is_finite_real(value):
+    """Return whether a non-Boolean real is finite in the calculation precision."""
+    if isinstance(value, bool) or not isinstance(value, Real):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def resolve_pressure_value(value):
     if value is None:
         raise ValueError("A pressure value is required")
@@ -14,7 +24,10 @@ def resolve_pressure_value(value):
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
         if any(isinstance(value[field], bool) for field in ("fluid_density", "fluid_column")):
             raise ValueError("Boolean fluid-column fields are invalid")
-        pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
+        density = float(value["fluid_density"])
+        if not math.isfinite(density) or density < 0:
+            raise ValueError("Fluid density must be finite and nonnegative")
+        pressure = density * float(value["fluid_column"]) * 12.0
     else:
         pressure = float(value)
     if not math.isfinite(pressure):
@@ -23,6 +36,13 @@ def resolve_pressure_value(value):
 
 
 class APIStd2RDCollapseInverse:
+    def _validate_collapse_wall(self, pipe_flag, thickness):
+        diameter = self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
+        if not is_finite_real(diameter) or diameter <= 0:
+            raise ValueError("Collapse allowance requires a finite, positive OD")
+        if not is_finite_real(thickness) or not 0 <= thickness <= diameter / 2:
+            raise ValueError("Collapse allowance requires a finite wall between zero and OD/2")
+
     def _validate_collapse_inputs(self, pipe_flag, specification_code, load_condition_index):
         """Validate the geometry and isotropic elastic domain before sizing."""
         pipe = self.cfg[pipe_flag]
@@ -36,16 +56,11 @@ class APIStd2RDCollapseInverse:
             "Poisson ratio": material["Poissionsratio"],
         }
         for name, value in values.items():
-            if isinstance(value, bool) or not isinstance(value, Real):
-                raise ValueError(f"Collapse sizing requires a finite real {name}")
-            try:
-                finite = math.isfinite(value)
-            except OverflowError as exc:
-                raise ValueError(f"Collapse sizing requires a finite real {name}") from exc
-            if not finite:
+            if not is_finite_real(value):
                 raise ValueError(f"Collapse sizing requires a finite real {name}")
             if name != "Poisson ratio" and value <= 0:
                 raise ValueError(f"Collapse sizing requires a positive {name}")
+        # For E > 0, G = E / (2(1 + nu)) > 0 and K = E / (3(1 - 2nu)) > 0.
         if not -1 < values["Poisson ratio"] < 0.5:
             raise ValueError("Collapse sizing requires -1 < Poisson ratio < 0.5")
         return values["OD"]
