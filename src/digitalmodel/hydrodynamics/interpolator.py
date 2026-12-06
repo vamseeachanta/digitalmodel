@@ -88,7 +88,7 @@ class CoefficientsInterpolator:
             raise ValueError("No RAO data loaded. Call load_raos() first.")
 
         # Find nearest direction
-        dir_idx = np.argmin(np.abs(self.rao_data.directions - direction))
+        dir_idx = np.argmin(self.rao_data.direction_distances(direction))
 
         # Extract RAO at this direction
         rao_amp = self.rao_data.amplitudes[:, dir_idx, dof.value]
@@ -198,13 +198,15 @@ class CoefficientsInterpolator:
             amplitudes_interp[:, :, dof.value] = amp
             phases_interp[:, :, dof.value] = phase
 
-        return RAOData(
+        result = RAOData(
             frequencies=target_frequencies,
             directions=target_directions,
             amplitudes=amplitudes_interp,
             phases=phases_interp,
             vessel_name=self.rao_data.vessel_name
         )
+        result.rotation_unit = self.rao_data.rotation_unit
+        return result
 
     def frequency_interpolation(
         self,
@@ -285,10 +287,11 @@ class CoefficientsInterpolator:
             raise ValueError("No RAO data loaded")
 
         # Find closest direction
-        dir_idx = np.argmin(np.abs(self.rao_data.directions - direction))
+        distances = self.rao_data.direction_distances(direction)
+        dir_idx = np.argmin(distances)
         actual_dir = self.rao_data.directions[dir_idx]
 
-        if abs(actual_dir - direction) > tolerance:
+        if distances[dir_idx] > tolerance:
             raise ValueError(
                 f"No direction within tolerance {tolerance}°. "
                 f"Closest is {actual_dir:.1f}°"
