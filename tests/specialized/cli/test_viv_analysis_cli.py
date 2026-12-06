@@ -4,88 +4,114 @@ ABOUTME: Tests natural frequency calculations and VIV susceptibility screening v
 """
 
 import pytest
-import json
-from pathlib import Path
+from math import pi, sqrt
 from unittest.mock import patch, MagicMock
 
-pytest.importorskip(
-    "tests.cli.conftest",
-    reason="module tests.cli.conftest not available"
-)
+from digitalmodel.subsea.viv_analysis import FluidProperties, get_material
 from digitalmodel.subsea.viv_analysis.cli import cli
-from tests.cli.conftest import assert_cli_success, assert_cli_failure, assert_json_output, assert_output_contains
+from tests.specialized.cli.conftest import (
+    assert_cli_success, assert_cli_failure, assert_json_output, assert_output_contains,
+)
 
 
 class TestNaturalFreqCommand:
     """Tests for the 'natural-freq' command"""
 
-    @patch('digitalmodel.subsea.viv_analysis.cli.FrequencyCalculator')
-    @patch('digitalmodel.subsea.viv_analysis.cli.get_material')
-    def test_basic_natural_frequency(self, mock_get_material, mock_calculator, cli_runner):
-        """Test basic natural frequency calculation"""
-        mock_material = MagicMock()
-        mock_get_material.return_value = mock_material
-
-        mock_calc_instance = MagicMock()
-        mock_calculator.return_value = mock_calc_instance
-
-        # Mock frequency results for 5 modes
-        mock_results = []
-        for i in range(1, 6):
-            mock_result = MagicMock()
-            mock_result.mode_number = i
-            mock_result.frequency = 0.15 * i  # Hz
-            mock_result.period = 1.0 / (0.15 * i)  # seconds
-            mock_results.append(mock_result)
-
-        mock_calc_instance.calculate_multiple_modes.return_value = mock_results
-
+    @pytest.mark.parametrize('n_modes', [1, 6])
+    def test_basic_natural_frequency(self, cli_runner, temp_output_dir, n_modes):
+        """Exercise real CLI physics at the supported mode-count boundaries."""
+        length, diameter, thickness = 50.0, 0.5, 0.02
+        output_file = temp_output_dir / 'analytical_frequencies.json'
         result = cli_runner.invoke(cli, [
             'natural-freq',
-            '--length', '50.0',
-            '--diameter', '0.5',
-            '--thickness', '0.02'
+            '--length', str(length),
+            '--diameter', str(diameter),
+            '--thickness', str(thickness),
+            '--material', 'steel',
+            '--boundary', 'pinned-pinned',
+            '--n-modes', str(n_modes),
+            '--output', str(output_file),
         ])
 
         assert_cli_success(result)
-        assert_output_contains(result,
-            'Natural Frequencies',
-            'Mode 1:',
-            'Mode 2:',
-            'Hz'
+        data = assert_json_output(output_file, ['member', 'frequencies'])
+        assert data['member'] == {
+            'length': length, 'diameter': diameter, 'thickness': thickness,
+            'material': 'steel', 'boundary': 'pinned-pinned',
+        }
+
+        # For w=sin(n*pi*x/L), EI*w''''=mu*omega**2*w gives
+        # f_n=n**2*pi/(2*L**2)*sqrt(EI/mu). Section integration gives
+        # A=pi*(ro**2-ri**2), I=pi*(ro**4-ri**4)/4.
+        # Basis: frequency_calculator.py:70-71,143-148; models.py:42,98-100.
+        # Material/fluid inputs come from the CLI's configured models; no
+        # calculator, eigenvalue table or section-property method is used here.
+        material = get_material('steel')
+        fluid = FluidProperties()
+        outer_radius = diameter / 2
+        inner_radius = outer_radius - thickness
+        area = pi * (outer_radius**2 - inner_radius**2)
+        inertia = pi * (outer_radius**4 - inner_radius**4) / 4
+        mass = material.density * area + (
+            fluid.density * fluid.added_mass_coefficient * pi * outer_radius**2
         )
+        fundamental = pi / (2 * length**2) * sqrt(
+            material.youngs_modulus * 1e6 * inertia / mass
+        )
+        assert [row['mode'] for row in data['frequencies']] == list(range(1, n_modes + 1))
+        for mode, row in enumerate(data['frequencies'], start=1):
+            expected_frequency = mode**2 * fundamental
+            # CLI JSON rounds frequencies and periods to four decimals.
+            assert row['frequency_hz'] == pytest.approx(expected_frequency, rel=0, abs=5e-5)
+            assert row['period_s'] == pytest.approx(1 / expected_frequency, rel=0, abs=5e-5)
+            assert f'Mode {mode}: {expected_frequency:.4f} Hz' in result.output
 
-    @patch('digitalmodel.subsea.viv_analysis.cli.FrequencyCalculator')
-    @patch('digitalmodel.subsea.viv_analysis.cli.get_material')
-    def test_natural_freq_multiple_modes(self, mock_get_material, mock_calculator, cli_runner):
-        """Test natural frequency with custom number of modes"""
-        mock_material = MagicMock()
-        mock_get_material.return_value = mock_material
+    @pytest.mark.parametrize('option,argument_name', [
+        ('--length', 'Length'),
+        ('--diameter', 'Diameter'),
+        ('--thickness', 'Wall thickness'),
+    ])
+    @pytest.mark.parametrize('value', ['0', '-1', 'nan', 'inf', ''])
+    def test_natural_freq_rejects_invalid_geometry(
+        self, cli_runner, temp_output_dir, option, argument_name, value,
+    ):
+        output_file = temp_output_dir / 'invalid_frequencies.json'
+        options = {'--length': '50', '--diameter': '0.5', '--thickness': '0.02'}
+        options[option] = value
+        args = ['natural-freq', '--output', str(output_file)]
+        for name, supplied_value in options.items():
+            args.extend([name, supplied_value])
+        result = cli_runner.invoke(cli, args)
 
-        mock_calc_instance = MagicMock()
-        mock_calculator.return_value = mock_calc_instance
+        assert_cli_failure(result, expected_exit_code=2 if value == '' else 1)
+        assert (option if value == '' else argument_name) in result.output
+        assert not output_file.exists()
 
-        # 10 modes
-        mock_results = []
-        for i in range(1, 11):
-            mock_result = MagicMock()
-            mock_result.mode_number = i
-            mock_result.frequency = 0.12 * i
-            mock_result.period = 1.0 / (0.12 * i)
-            mock_results.append(mock_result)
+    def test_natural_freq_rejects_thickness_at_radius(self, cli_runner, temp_output_dir):
+        output_file = temp_output_dir / 'solid_section.json'
+        result = cli_runner.invoke(cli, [
+            'natural-freq', '--length', '50', '--diameter', '0.5',
+            '--thickness', '0.25', '--output', str(output_file),
+        ])
+        assert_cli_failure(result, expected_exit_code=1)
+        assert 'Wall thickness' in result.output
+        assert 'less than the radius' in result.output
+        assert not output_file.exists()
 
-        mock_calc_instance.calculate_multiple_modes.return_value = mock_results
-
+    def test_natural_freq_rejects_unsupported_mode_count(self, cli_runner, tmp_path):
+        output_file = tmp_path / 'frequencies.json'
         result = cli_runner.invoke(cli, [
             'natural-freq',
             '--length', '60.0',
             '--diameter', '0.6',
             '--thickness', '0.025',
-            '--n-modes', '10'
+            '--n-modes', '10',
+            '--output', str(output_file),
         ])
 
-        assert_cli_success(result)
-        assert 'Mode 10:' in result.output
+        assert_cli_failure(result, expected_exit_code=1)
+        assert 'Mode number must be between 1 and 6' in result.output
+        assert not output_file.exists()
 
     @patch('digitalmodel.subsea.viv_analysis.cli.FrequencyCalculator')
     @patch('digitalmodel.subsea.viv_analysis.cli.get_material')
