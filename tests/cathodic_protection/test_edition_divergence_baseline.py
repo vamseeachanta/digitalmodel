@@ -3,7 +3,7 @@
 Re-baselined for #2207: both code paths now draw their numbers from the cited
 ``b401_tables`` / ``f103_tables`` modules, so these tests pin the agreed
 cross-path contract (splash 0 A/m2, Table 10-4 Cat I, F103 Table A.1 FBE) and
-the resistance formulas that intentionally still differ.
+the mounting-specific resistance formulas.
 """
 
 from __future__ import annotations
@@ -71,13 +71,10 @@ def test_baseline_submerged_density_agrees_across_paths():
 
 
 def test_baseline_flush_anode_resistance_is_table_10_7_short_flush():
-    """The flush wrapper is B401 Table 10-7 short flush (0.315 rho / sqrt(A)), not McCoy.
+    """At L = 0.60 m and W = 0.30 m the spreadsheet specimen is short flush.
 
-    Re-baselined for #2211: at L = 2 m, W = 0.3 m (A = 0.6 m2) and
-    rho = 0.30 ohm-m, R_flush = 0.315 * 0.30 / sqrt(0.6) = 0.12200 ohm, and
-    the stand-off Dwight value at r = 0.15 m is 0.07106 ohm (ratio 1.717).
-    The former 1.8702 ratio was the half-space slender-body expression the
-    review found in neither standard.
+    The wrapper uses its exposed face area L × W. A cylindrical stand-off
+    of the same length and radius 0.15 m falls on the long-form boundary.
     """
     from digitalmodel.cathodic_protection.dnv_rp_b401 import (
         anode_resistance_slender_standoff,
@@ -85,7 +82,7 @@ def test_baseline_flush_anode_resistance_is_table_10_7_short_flush():
     )
 
     rho_ohm_m = 0.30
-    length_m = 2.0
+    length_m = 0.60
     radius_m = 0.15
     width_m = 0.30
     inch = 0.0254
@@ -96,22 +93,22 @@ def test_baseline_flush_anode_resistance_is_table_10_7_short_flush():
             rho_ohm_m * 100.0,  # ohm-m -> ohm-cm
             length_m / inch,
             width_m / inch,
-            1.0,  # height: not used by the Table 10-7 short flush form
+            1.0,  # height [in]: with the width it selects long or short flush
             radius_m / inch,  # equivalent radius: not used
             edition=_EDITION,
         )
 
-    # Dwight: rho/(2 pi L) * (ln(4L/r) - 1) = 0.023873 * 2.9766 = 0.07106 ohm
+    # L = 4r is the long stand-off boundary.
     assert r_dwight == pytest.approx(
         (rho_ohm_m / (2.0 * math.pi * length_m)) * (math.log(4.0 * length_m / radius_m) - 1.0)
     )
-    # Table 10-7 short flush: 0.315 * 0.30 / sqrt(2.0 * 0.3) = 0.12200 ohm
+    # L < 4W selects the exposed-area formula for this flush specimen.
     assert r_flush == pytest.approx(0.315 * rho_ohm_m / math.sqrt(length_m * width_m), rel=1e-9)
-    assert r_flush / r_dwight == pytest.approx(1.717, rel=1e-3)
+    assert r_flush / r_dwight == pytest.approx(1.57906, rel=1e-5)
 
 
-def test_baseline_internal_router_dwight_divergence():
-    """Legacy router equals the package Dwight formula; the sacrificial helper still diverges."""
+def test_baseline_internal_router_mounting_formulas():
+    """The legacy and package routes use the same formula for each mounting."""
     from digitalmodel.cathodic_protection.dnv_rp_b401 import anode_resistance_slender_standoff
     from digitalmodel.infrastructure.base_solvers.hydrodynamics.cp_DNV_RP_B401_2021 import (
         _b401_anode_resistance,
@@ -131,12 +128,16 @@ def test_baseline_internal_router_dwight_divergence():
             "anode": {"type": "stand_off", "length_m": length_m, "radius_m": radius_m},
         }
     )
-    r_sacrificial = anode_resistance_flush(rho=rho_ohm_m, L=length_m, r=radius_m)
 
     # Same Table 10-7 long slender stand-off formula: ln(4L/r) - 1
     assert r_router == pytest.approx(r_package, rel=1e-12)
-    # Sacrificial helper uses ln(2L/r) - 1: (ln 53.33 - 1) / (ln 26.67 - 1) = 1.3036
-    assert r_router / r_sacrificial == pytest.approx(1.303, rel=5e-3)
+    flush = {"type": "flush_mounted", "length_m": length_m, "width_m": 0.30, "thickness_m": 0.0254}
+    r_flush = _b401_anode_resistance({
+        "environment": {"seawater_resistivity_ohm_m": rho_ohm_m}, "anode": flush,
+    })
+    r_sacrificial = anode_resistance_flush(rho=rho_ohm_m, L=length_m, width_m=0.30, thickness_m=0.0254)
+    assert r_flush == pytest.approx(r_sacrificial)
+    assert r_flush == pytest.approx(rho_ohm_m / (length_m + 0.30))
 
 
 def test_baseline_coating_category_schema_divergence():
