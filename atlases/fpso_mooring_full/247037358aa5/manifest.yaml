@@ -1,0 +1,39 @@
+atlas_id: 247037358aa5
+basename: fpso_mooring_full
+physics: linear
+response: max_line_tension_N
+axes:
+- name: Hs
+  scale: linear
+  grid:
+  - 2.0
+  - 3.0
+  - 4.0
+  - 5.0
+- name: Tp
+  scale: linear
+  grid:
+  - 9.0
+  - 11.0
+  - 13.0
+- name: water_depth_m
+  scale: linear
+  grid:
+  - 500.0
+  - 1000.0
+  - 1500.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.02710572057172345
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: fpso_mooring_full
+  code_version: source-sha256:44f6244dca6da18619f4e6f7c0a0ee44565798bb7b353d64d341fdd9ff92d2ff
+  standards:
+  - id: DNV-OS-E301
+    edition: 2018-07
+  response_kwargs: {}
+  workflow_id: fpso-mooring-full
+  content_fingerprint: 247037358aa524787db28d4517306bb785dbf8a847fd94f974da9f68bfaf2abb
+  input_template_sha256: ceea81634767e673c67557e4f904d0b999990d1216b630c2ec71af2e1529024a

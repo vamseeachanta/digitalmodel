@@ -110,8 +110,12 @@ class FPSOMooringWorkflow:
 
     def _output(self, loads, summary: dict, results: list) -> dict:
         return _json_safe({
+            "analysis_type": "prescribed_offset",
+            # Compatibility key: this is a scalar screening sum, not a vector residual.
+            "environmental_residual_kN": loads.total_force,
+            "environmental_load_basis": "scalar sum; loads assumed co-directional",
             "environmental_loads": asdict(loads),
-            "summary": summary,
+            "summary": {**summary, "status_basis": "prescribed-offset line check"},
             "line_results": [asdict(result) for result in results],
         })
 
