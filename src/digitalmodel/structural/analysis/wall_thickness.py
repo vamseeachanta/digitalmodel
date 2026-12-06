@@ -125,7 +125,9 @@ class PipeGeometry:
     @property
     def t1(self) -> float:
         """Corroded, fabrication-reduced wall thickness per DNV-ST-F101."""
-        return self.t2 * (1 - self.fabrication_tolerance)
+        self.validate_remaining_wall()
+        # t1 = t - t_fab - t_corr with t_fab = f x nominal t (pressure containment).
+        return self.wall_thickness * (1 - self.fabrication_tolerance) - self.corrosion_allowance
 
     @property
     def t2(self) -> float:

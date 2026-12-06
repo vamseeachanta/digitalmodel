@@ -26,8 +26,9 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     _E_STEEL,
     _NU_STEEL,
-    dnv_wall_thickness,
-    dnv_pressure_containment_check,
+    dnv_burst_resistance as dnv_burst_resistance,
+    dnv_pressure_containment_check as dnv_pressure_containment_check,
+    dnv_wall_thickness as dnv_wall_thickness,
     api_water_pressure,
     api_collapse_pressure,
     api_external_collapse_check,
@@ -311,9 +312,10 @@ class WallThicknessSizingWorkflow:
         mat = MATERIAL_LIBRARY[grade]
         p_water = api_water_pressure(depth=depth)
 
+        # Burst uses the full incidental pressure. Depth supplies the collapse load.
+        p_li = p_d * GAMMA_INC
         t_min_dnv = dnv_wall_thickness(
-            p_d=p_d, p_e=p_water, D=D, mat=mat,
-            safety_class=safety_class,
+            p_d=p_d, p_e=0.0, D=D, mat=mat, safety_class=safety_class,
             t_corr=t_corr, fab_tol_pct=fab_tol,
         )
         t_min_collapse = _min_wt_for_api_collapse(
@@ -324,8 +326,8 @@ class WallThicknessSizingWorkflow:
         governing = "collapse" if t_min_collapse > t_min_dnv else "burst"
 
         dnv_cont = dnv_pressure_containment_check(
-            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=mat,
-            safety_class=safety_class,
+            p_li=p_li, D=D, t_nom=t_min, mat=mat, safety_class=safety_class,
+            t_fab_neg=fab_tol, t_corr=t_corr,
         )
         api_collapse_result = api_external_collapse_check(
             depth=depth, D=D, t=t_min, SMYS=mat.SMYS
