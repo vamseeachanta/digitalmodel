@@ -2,7 +2,10 @@
 
 import configparser
 
-from custom.DNV_OS_F101.AttributeDict import AttributeDict
+if __package__:
+    from .AttributeDict import AttributeDict
+else:  # Bare ConfigurationManager import in the same legacy layout.
+    from custom.DNV_OS_F101.AttributeDict import AttributeDict
 
 
 class ConfigurationManager:
@@ -13,8 +16,10 @@ class ConfigurationManager:
     def get_project_config(self):
         cf = configparser.ConfigParser()
         cf.optionxform = str
-        # cf.read(os.path.join((abspath(dirname(dirname(__file__)))), 'config.ini'))
-        cf.read(self.fileName)
+        with open(self.fileName, encoding="utf-8") as source:
+            cf.read_file(source)
+        if not cf.sections():
+            raise ValueError(f"No configuration sections in {self.fileName}")
         return cf
 
     def represents_int(self, s):
