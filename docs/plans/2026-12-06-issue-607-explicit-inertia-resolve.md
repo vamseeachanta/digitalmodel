@@ -65,7 +65,7 @@ The plan applies this to the `diffraction resolve` command and to the library fu
    - A `MissingInertiaError` will use the existing `[ERROR]` exit-1 path (`cli.py:682-684`), and no output file will be written.
 6. **Coefficients stay behind the opt-in**: `estimate_radii_of_gyration_from_dimensions` and the `KXX/KYY/KZZ` constants will be reached from `resolve` only when `estimate_inertia` is true. A comment at `parametric_spec_generator.py:58` will record "no source; reachable from resolve only under estimate_inertia". The constants and functions themselves will not change.
 7. **Other callers**:
-   - `spec_author.intent_to_resolver_inputs` (`spec_author.py:339-345`) will pass `estimate_inertia=True` explicitly, because `AuthoredIntent` has no inertia fields. It will append the open question "Inertia is an uncited estimate; supply mass, centre of gravity and radii of gyration." This keeps the authoring path working and visibly labelled. Whether that path should also require explicit inertia is left to a follow-up (see Out of scope).
+   - `spec_author.author_spec` (`spec_author.py:492`, the user-facing entry point that calls `intent_to_resolver_inputs` at `:519`) will gain `estimate_inertia: bool = False` and pass it through `intent_to_resolver_inputs` (`:339-345`) to the resolver. Because `AuthoredIntent` has no inertia fields, the authoring path will raise `MissingInertiaError` unless the caller opts in. With the opt-in, it will append the open question "Inertia is an uncited estimate; supply mass, centre of gravity and radii of gyration." The authoring CLI and the `examples/workflows/spec-authoring-llm/README.md` call will expose the same opt-in. Estimation is never switched on by the authoring path itself.
    - The package docstring example (`__init__.py:18-25`) will show explicit inertia through `partial_spec`.
 8. **Tutorial** (`docs/domains/diffraction/tutorials/mesh-to-spec.md:53-57`, `:65-86`). The documented command will add `--mass 82000 --cog 5 0 -1 --radii-of-gyration 1.291 2.944 3.109`. The radii will be shown as the closed-form radii of a uniform solid box of 10 m x 4 m x 2 m (k = sqrt((a^2 + b^2)/12)), labelled as synthetic demonstration inputs, not vessel properties. The paragraphs at `:75-86` will be rewritten for the new default and the opt-in.
 
@@ -79,6 +79,7 @@ The plan applies this to the `diffraction resolve` command and to the library fu
 | `test_resolve_help_lists_minimum_physical_inputs` (same file) | `resolve --help` does not mention mass, centre of gravity or radii of gyration. | Help names all three, plus water depth, and the opt-in. |
 | `test_resolve_without_inertia_raises_by_default` (`tests/hydrodynamics/diffraction/test_resolver.py`) | `resolve(ResolverInputs(mesh_file=..., water_depth=50.0))` returns a spec. | Raises `MissingInertiaError` naming the three fields. |
 | `test_partial_inertia_does_not_fill_the_rest` (same file) | A partial spec with mass only gets centre of gravity and radii estimated. | Raises naming `centre_of_gravity` and `radii_of_gyration`. |
+| `test_author_spec_requires_inertia_opt_in` (`tests/hydrodynamics/diffraction/test_spec_author.py`) | `author_spec` resolves with estimated inertia and no opt-in. | Without `estimate_inertia=True`, `author_spec` raises `MissingInertiaError`; with it, the uncited-estimate open question is present. |
 | `test_estimate_inertia_opt_in_labels_records` (same file) | `estimate_inertia=True` is ignored as an unknown key, so the ledger basis lacks `uncited estimate` and the spec has no tag. | Every inertia ledger record and the spec tag carry the label. |
 | `test_gyration_coefficients_unreachable_without_opt_in` (same file) | With `estimate_radii_of_gyration_from_dimensions` monkeypatched to raise `AssertionError`, a resolve without inertia calls it and raises `AssertionError`. | Raises `MissingInertiaError` before any estimator; with explicit inertia, no estimator is called. |
 
@@ -102,7 +103,7 @@ Existing tests to update in the same change:
 
 - A cited source and applicability range (hull type, loading condition) for the gyration coefficients and the 0.65 block coefficient. Until one is held, the label stays.
 - `parametric_spec_generator.generate_diffraction_spec` (`:285-287`) still estimates mass, centre of gravity and radii when no override is given. Making that path follow the same default is a separate change, tracked in #4645. It is not reached from `diffraction resolve`.
-- Whether the LLM authoring path (`spec_author`) should require explicit inertia, which would need new `AuthoredIntent` fields. Follow-up.
+- New `AuthoredIntent` inertia fields, so an authored intent could carry explicit inertia. Follow-up; until then the authoring path requires the explicit opt-in.
 - An `--inertia-tensor` CLI input for `explicit` mode. The library accepts a tensor through `partial_spec`; the CLI exposes radii only.
 - Issue acceptance items on frequency and heading options and on dry-run packaging. These are covered by existing commands and are not part of this ruling.
 

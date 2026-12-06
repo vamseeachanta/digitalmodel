@@ -59,8 +59,8 @@ Open pull requests: none touches these files (open PRs 4564, 4598, 4604 and 4606
 
    ```yaml
    modular_conversion:
-     cdn_coated: <float>        # required, > 0
-     cdn_kitted: <float>        # required, > 0
+     cdn_coated: <float>        # required, >= 0
+     cdn_kitted: <float>        # required, >= 0
      cdz: <float>               # required, >= 0
      poisson_ratio: <float>     # required, finite
      hub_clearance_m: <float>   # required, >= 0 and below water depth
@@ -70,7 +70,7 @@ Open pull requests: none touches these files (open PRs 4564, 4598, 4604 and 4606
 4. Same file `:89-95`: `build_line_types` gains a required keyword-only argument `inputs: ConversionInputs` with no default. `:119`, `:158` use `inputs.poisson_ratio`; `:126` and `:160` use `inputs.cdz`; `:144` uses `inputs.cdn_coated`; `:146-147` use `inputs.cdn_kitted`. Callers affected: `jumper_to_modular_spec.py:332` and `test_gom_tieback_jumper_pipeline.py:135`.
 5. Same file `:224-232`: water depth becomes `_required_number(spec, "environment.water.depth", minimum=0, exclusive=True)`; `end_a_z = -(water_depth - inputs.hub_clearance_m)`.
 6. Same file `:300-318`: density becomes `_required_number(spec, "environment.water.density", minimum=0, exclusive=True)`; normal stiffness becomes `_required_number(spec, "environment.seabed.stiffness.normal", minimum=0)`; shear stiffness becomes the caller value when `environment.seabed.stiffness.shear` is present (validated finite and non-negative) and `0.0` otherwise.
-7. Same file `:290-294`: the generated description will state that the hydrodynamic coefficients, Poisson ratio and hub clearance are caller inputs and that the M-profile orientation remains an assumption pending GA verification (#480). `jumper_input.py:80-85` overwrites the metadata, so retained outputs are not affected by this text.
+7. Same file `:290-294`: the generated description will state that the hydrodynamic coefficients, Poisson ratio and hub clearance are caller inputs, that the 5.0 m fixture value is an unverified assumption pending GA verification (#480, #481), and that the M-profile orientation remains an assumption pending GA verification (#480). `jumper_input.py:80-85` overwrites the metadata, so retained outputs are not affected by this text.
 8. Module docstring `:1-25`: record the required inputs and the shear rule.
 9. Fixture update, `docs/domains/orcaflex/subsea/jumper/installation/gom_tieback_mf_plet/spec.yml` and `gom_tieback_plet_plem/spec.yml`: add the `modular_conversion` block with `cdn_coated: 2.4`, `cdn_kitted: 3.6`, `cdz: 0.008`, `poisson_ratio: 0.293`, `hub_clearance_m: 5.0`, preceded by the comment "Caller-supplied project inputs for this model. Values are carried from the extracted model docs/domains/orcaflex/jumper/plet_to_plem/spec.yml (LineTypes) and the earlier converter; no published source is cited." No shear stiffness will be added, so both models take shear 0 under the ruling.
 10. Retained outputs: regenerate `generated/jumper-a` and `generated/jumper-b` with `python -m digitalmodel.marine_ops.installation.jumper_input generate <spec> <dir> --name jumper-a|jumper-b`. The only expected value change is `SeabedShearStiffness: 1000.0` to `0.0` in both `includes/03_environment.yml` files; `20_generic_objects.yml`, `01_general.yml`, `master.yml` and `inputs/parameters.yml` are expected to be value-identical, and the implementation will confirm this by YAML value comparison before committing.
@@ -119,6 +119,7 @@ Verification command: `uv run pytest tests/solvers/orcaflex/modular_generator/te
 - Wave period default 8 s and other metocean defaults (`:319-329`) and the uniform 0.5 m segment length (`:240`) are outside the ruling.
 - `JumperInstallationSpec` still defaults water density to 1.025 (`jumper_installation_schema.py:65-67`); that schema is not on the conversion path and is outside this change.
 - The M-profile orientation (`:17-22`) remains an assumption pending GA verification (#480, #481); the PLET-PLEM geometry still mirrors MF-PLET.
+- A second water density, `jumper_lift.py:36` `SEAWATER_DENSITY_KG_M3 = 1025.0`, still sizes the smeared coatings (`:282-286`, `:320`); it is tracked with the other remaining literals in #4644.
 - Historical corpus reports under `docs/reports/` that record digests of the retained models are records of earlier runs and will not be regenerated.
 
 ## Risks

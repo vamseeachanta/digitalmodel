@@ -38,7 +38,7 @@ It does not add a solver run, a result reader or a CLI command. The plan superse
 
 ## Proposed change
 
-1. **New module** `src/digitalmodel/hydrodynamics/diffraction/convergence_compare.py`. It will import only `numpy`, `pydantic`, `yaml`, `output_schemas` and the YAML loader from `convergence_study_schema`. It will open no files, detect no solver and will not be imported by the package `__init__`.
+1. **New module** `src/digitalmodel/hydrodynamics/diffraction/convergence_compare.py`. It will import only `numpy`, `pydantic` and `yaml` by package name. `output_schemas.py` (standard library and numpy only) and the YAML loader in `convergence_study_schema.py` will be loaded by file path relative to the module's own location, through `importlib.util.spec_from_file_location` under private module names, as `test_convergence_study_schema.py` loads the schema; the `digitalmodel.hydrodynamics.diffraction` package `__init__`, which imports the runner modules, therefore never runs. Because a file-loaded class differs from the package class, inputs will be validated by attribute (duck typing), not `isinstance`, so `DiffractionResults` built through the package import are accepted. The module will open no data files, detect no solver and will not be imported by the package `__init__`.
 2. **Criteria model** (in that module):
    - `ConvergenceQuantity` enum with `ADDED_MASS`, `DAMPING`, `EXCITATION` and `RAO`.
    - `OutlierRule`, a frozen model with one required field, `max_growth_ratio`: a strict, finite float above zero.
@@ -103,7 +103,9 @@ All tests are new, in `tests/hydrodynamics/diffraction/test_convergence_compare.
 | `test_grid_or_convention_mismatch_raises` | Differing frequencies, headings, `unit_system` or `phase_convention` raise `ValueError`. |
 | `test_report_round_trips_to_json` | `json.dumps(report.to_dict())` succeeds; absent tolerances appear as `null`. |
 | `test_every_output_states_the_measure` | `to_dict()["measure_definition"]` and every row's `measure_definition` equal "relative max change between successive variants". |
-| `test_compare_module_is_solver_free` | Importing the module in a fresh process imports no runner module and touches no file. Modelled on `test_study_schema_import_and_expansion_are_solver_free` (`tests/hydrodynamics/diffraction/test_convergence_study_schema.py:308-312`). |
+| `test_measure_is_ratio_of_maxima_not_other_norms` | Frequency-varying fixture: one added-mass diagonal over two frequencies, coarse variant [10, 1], fine variant [11, 2]. Stated measure max|dQ| / max|Q_fine| = 1/11 = 0.090909. Other definitions give different values: maximum of per-frequency ratios 1/2 = 0.5, L2 ratio sqrt(2)/sqrt(125) = 0.126491, coarse-variant denominator 1/10 = 0.1. The test asserts 0.090909 and that it differs from each alternative. |
+| `test_package_built_results_are_accepted` | `DiffractionResults` created through the package import are accepted by the file-loaded comparer (duck typing). |
+| `test_compare_module_is_solver_free` | Loading the module by file path in a fresh process leaves no `digitalmodel.` module and no `OrcFxAPI` module in `sys.modules`, and touches no file. Modelled on `test_study_schema_import_and_expansion_are_solver_free` (`tests/hydrodynamics/diffraction/test_convergence_study_schema.py:308-312`). |
 
 Existing schema tests (`test_convergence_study_schema.py`) are not modified and will stay green.
 
@@ -141,7 +143,7 @@ Not ruled:
 
 - The measure is a definition chosen here (relative L-infinity change between successive variants). A reviewer may require a different norm or a comparison against the finest variant. Making the measure caller-selectable would be a later change; the report states the definition in use.
 - The successive-pair rule assumes the caller declares mesh variants from coarse to fine. The module cannot check refinement order, because panel counts are not part of `DiffractionResults`. The docstring will state the assumption.
-- Constant synthetic fixtures do not exercise frequency-dependent behaviour. A fixture with varying values per frequency will be added if review asks for it.
+- Constant fixtures cannot tell the stated measure from other norms; the frequency-varying fixture below separates them.
 - The same defect class (an uncited default tolerance, and a zero-denominator fallback) exists in `src/digitalmodel/solvers/mystran/convergence.py:32` and `:52`. It is outside this issue and is tracked in #4646.
 
 Generated with Claude Code
