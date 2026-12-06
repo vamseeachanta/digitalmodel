@@ -1,14 +1,15 @@
 """Steady, constant-property thermal resistance networks in SI units.
 
-Equation references below use Bergman, Lavine, Incropera and DeWitt,
-Fundamentals of Heat and Mass Transfer, 7th ed. (Wiley, 2011).
+Chapter and equation numbers refer to Fundamentals of Heat and Mass Transfer,
+7th ed. Chapters 3, 7 and 8 cover resistance networks, plates and ducts.
 Resistances are in K/W. Lengths are in m, areas in m2, thermal conductivity
 in W/(m K), and convection coefficients in W/(m2 K).
 """
 
 from dataclasses import dataclass
 from math import fsum, isfinite, log, log1p, pi, sqrt, tanh
-from typing import Literal
+from numbers import Integral
+from typing import Literal, SupportsIndex
 
 
 @dataclass(frozen=True)
@@ -35,13 +36,13 @@ def _resistances(values: tuple[float, ...]) -> None:
 
 
 def series_resistance(*resistances: float) -> float:
-    """Return R = sum(R_i) for successive elements at equal heat flow (Bergman et al., 7th ed., ch. 3)."""
+    """Return R = sum(R_i) for successive elements at equal heat flow (ch. 3)."""
     _resistances(resistances)
     return fsum(resistances)
 
 
 def parallel_resistance(*resistances: float) -> float:
-    """Return 1/sum(1/R_i) for paths between the same two nodes (Bergman et al., 7th ed., ch. 3)."""
+    """Return 1/sum(1/R_i) for paths between the same two nodes (ch. 3)."""
     _resistances(resistances)
     smallest = min(resistances)
     if smallest == 0:
@@ -50,7 +51,7 @@ def parallel_resistance(*resistances: float) -> float:
 
 
 def plane_wall_resistance(thickness: float, conductivity: float, area: float) -> float:
-    """Return L/(k A) for 1D conduction through a uniform wall (Bergman et al., 7th ed., ch. 3)."""
+    """Return L/(k A) for 1D conduction through a uniform wall (ch. 3)."""
     _positive(thickness=thickness, conductivity=conductivity, area=area)
     return thickness / (conductivity * area)
 
@@ -58,7 +59,7 @@ def plane_wall_resistance(thickness: float, conductivity: float, area: float) ->
 def cylinder_resistance(
     inner_radius: float, outer_radius: float, conductivity: float, length: float
 ) -> float:
-    """Return ln(r_o/r_i)/(2 pi k L) for radial shell conduction (Bergman et al., 7th ed., ch. 3)."""
+    """Return ln(r_o/r_i)/(2 pi k L) for radial shell conduction (ch. 3)."""
     _positive(inner_radius=inner_radius, conductivity=conductivity, length=length)
     if not isfinite(outer_radius) or outer_radius <= inner_radius:
         raise ValueError("outer_radius must be finite and greater than inner_radius")
@@ -70,7 +71,7 @@ def cylinder_resistance(
 def fin_efficiency(
     height: float, width: float, thickness: float, conductivity: float, h: float
 ) -> float:
-    """Return eta = tanh(m H)/(m H) for a straight adiabatic-tip fin (Bergman et al., 7th ed., ch. 3).
+    """Return eta = tanh(m H)/(m H) for a straight adiabatic-tip fin (ch. 3).
 
     Here m = sqrt(h P/(k A_c)), P = 2(w+t) and A_c = w t. H is measured
     from the isothermal base to the tip. All four lateral faces see the
@@ -85,7 +86,7 @@ def fin_efficiency(
 
 
 def fin_array_resistance(
-    fin_count: int,
+    fin_count: SupportsIndex,
     exposed_base_area: float,
     height: float,
     width: float,
@@ -93,27 +94,32 @@ def fin_array_resistance(
     conductivity: float,
     h: float,
 ) -> float:
-    """Return 1/[h (A_b + N eta P H)] for identical fins (Bergman et al., 7th ed., ch. 3, fin arrays).
+    """Return 1/[h (A_b + N eta P H)] for identical fins (ch. 3, fin arrays).
 
     A_b is the exposed base area after subtracting all fin footprints.
     P H is each fin's lateral area. Tips are insulated, and the base and
     fins share a uniform h. Dimensions and properties follow fin_efficiency.
-    A zero fin count gives the bare-base resistance, 1/(h A_b).
+    N is a nonnegative integral scalar. Zero gives the bare-base
+    resistance, 1/(h A_b).
     """
-    if isinstance(fin_count, bool) or not isinstance(fin_count, int) or fin_count < 0:
+    if (
+        isinstance(fin_count, bool)
+        or not isinstance(fin_count, Integral)
+        or fin_count < 0
+    ):
         raise ValueError("fin_count must be a nonnegative integer")
     if not isfinite(exposed_base_area) or exposed_base_area < 0:
         raise ValueError("exposed_base_area must be finite and nonnegative")
     effective_area = exposed_base_area
     if fin_count:
         eta = fin_efficiency(height, width, thickness, conductivity, h)
-        effective_area += fin_count * eta * 2 * (width + thickness) * height
+        effective_area += int(fin_count) * eta * 2 * (width + thickness) * height
     _positive(effective_area=effective_area, h=h)
     return 1 / (h * effective_area)
 
 
 def node_temperature(ambient: float, heat_load: float, resistance: float) -> float:
-    """Return T_node = T_ambient + Q R (Bergman et al., 7th ed., ch. 3, thermal circuit).
+    """Return T_node = T_ambient + Q R (ch. 3, thermal circuit).
 
     Q in W is positive for heat rejected to the ambient. Temperatures may
     be in K or degrees C on the same scale. Use bulk-fluid temperature in
@@ -137,7 +143,7 @@ def _check(name: str, value: float, low: float, high: float | None = None) -> st
 def _duct_aspect_ratio(
     conductivity: float, hydraulic_diameter: float, length: float
 ) -> str:
-    """Check L/Dh >= 10 as a turbulent entry-length screen (Bergman et al., 7th ed., ch. 8)."""
+    """Check L/Dh >= 10 as a turbulent entry-length screen (ch. 8)."""
     _positive(
         conductivity=conductivity, hydraulic_diameter=hydraulic_diameter, length=length
     )
@@ -153,7 +159,7 @@ def dittus_boelter(
     *,
     fluid_mode: Literal["heating", "cooling"],
 ) -> ConvectionResult:
-    """Dittus-Boelter: Nu = 0.023 Re^0.8 Pr^n, h = Nu k/Dh (Bergman et al., 7th ed., ch. 8).
+    """Return Nu = 0.023 Re^0.8 Pr^n and h = Nu k/Dh (ch. 8).
 
     For fully developed flow in a smooth duct with modest property changes,
     use bulk-fluid properties, Re_Dh >= 10000, 0.6 <= Pr <= 160, L/Dh >= 10.
@@ -181,7 +187,7 @@ def gnielinski(
     hydraulic_diameter: float,
     length: float,
 ) -> ConvectionResult:
-    """Gnielinski: Nu = (f/8)(Re-1000)Pr/[1+12.7 sqrt(f/8)(Pr^(2/3)-1)] (Bergman et al., 7th ed., ch. 8).
+    """Return Nu = (f/8)(Re-1000)Pr/[1+12.7 sqrt(f/8)(Pr^(2/3)-1)] (ch. 8).
 
     Use the smooth-duct Darcy factor f = (0.790 ln(Re) - 1.64)^-2 and
     h = Nu k/Dh with bulk-fluid properties. Require fully developed flow,
@@ -208,7 +214,7 @@ def gnielinski(
 def flat_plate_laminar(
     reynolds: float, prandtl: float, conductivity: float, length: float
 ) -> ConvectionResult:
-    """Laminar isothermal plate: mean Nu_L = 0.664 Re_L^0.5 Pr^(1/3) (Bergman et al., 7th ed., ch. 7).
+    """Return mean Nu_L = 0.664 Re_L^0.5 Pr^(1/3) for an isothermal plate (ch. 7).
 
     Mean h = Nu_L k/L. Use film-temperature properties and Re_L based on
     free-stream speed and streamwise length. Assume zero pressure gradient,
@@ -229,16 +235,16 @@ def flat_plate_laminar(
 def flat_plate_turbulent(
     reynolds: float, prandtl: float, conductivity: float, length: float
 ) -> ConvectionResult:
-    """Isothermal plate: mean Nu_L = (0.037 Re_L^0.8 - 871) Pr^(1/3) (Bergman et al., 7th ed., ch. 7).
+    """Return mean Nu_L = (0.037 Re_L^0.8 - 871) Pr^(1/3) (sec. 7.2.3, Eq. 7.38).
 
     The average includes a laminar leading edge and transition at Re_x = 5e5.
     Use film-temperature properties, free-stream speed and zero pressure
-    gradient. The implemented range is 5e5 <= Re_L <= 1e7, 0.6 <= Pr <= 60.
+    gradient. Table 7.7 gives 5e5 <= Re_L <= 1e8 and 0.6 <= Pr <= 60.
     Mean h = Nu_L k/L.
     """
     _positive(conductivity=conductivity, length=length)
     checks = (
-        _check("Re", reynolds, 500_000, 10_000_000),
+        _check("Re", reynolds, 500_000, 100_000_000),
         _check("Pr", prandtl, 0.6, 60),
     )
     nu = (0.037 * reynolds**0.8 - 871) * prandtl ** (1 / 3)

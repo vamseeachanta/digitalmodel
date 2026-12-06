@@ -8,6 +8,8 @@ Ten straight fins divide a shrouded duct into eleven identical channels, each 5 
 
 Each fin is 1 mm thick with conductivity 200 W/(m K). The model treats the tips as insulated, all lateral fin faces as exposed, and the base as isothermal. The exposed base area between fins is `11 x 0.005 x 0.200 = 0.011 m2`. Take 25 deg C as the representative bulk-fluid temperature, 100 W as the heat rejected, and 0.20 K/W as an assumed junction-to-base resistance.
 
+For an interface specified by an area-specific contact resistance (m²·K/W), divide that value by the contact area (m²) before passing it to `series_resistance`. For example, 0.0002 m²·K/W across 0.001 m² contributes 0.20 K/W.
+
 ```pycon
 >>> from digitalmodel.thermal import lumped_network as net
 >>> dh = 4 * (0.005 * 0.025) / (2 * (0.005 + 0.025))
@@ -30,4 +32,4 @@ The hand calculation gives a fin efficiency of 0.7485 and an effective convectio
 
 For an external isothermal plate, the two plate functions return length-average coefficients using film-temperature properties. The turbulent function includes a laminar leading edge with transition at a local Reynolds number of 500,000.
 
-The equations follow Bergman, Lavine, Incropera and DeWitt, *Fundamentals of Heat and Mass Transfer*, 7th ed. (Wiley, 2011), chapters 3, 7 and 8. Each calculation documents its equation.
+The equations follow *Fundamentals of Heat and Mass Transfer*, 7th ed., chapters 3, 7 and 8. The mixed-plate correlation and its range are given in section 7.2.3, Eq. 7.38 and Table 7.7.

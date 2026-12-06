@@ -1,7 +1,10 @@
 """Independent scalar and system hand checks for steady thermal networks."""
 
+import doctest
 import math
+from pathlib import Path
 
+import numpy as np
 import pytest
 
 from digitalmodel.thermal import lumped_network as net
@@ -58,6 +61,7 @@ def test_gnielinski_uses_darcy_factor_and_natural_log():
     [
         (net.flat_plate_laminar, 10_000, 58.95683),
         (net.flat_plate_turbulent, 1_000_000, 1299.48495),
+        (net.flat_plate_turbulent, 20_000_000, 21998.14),
     ],
 )
 def test_mean_isothermal_plate(correlation, reynolds, expected):
@@ -97,7 +101,7 @@ def test_finned_duct_base_and_junction():
         (lambda: net.flat_plate_laminar(500_001, 1, 1, 1), "Re"),
         (lambda: net.flat_plate_laminar(1000, 0.59, 1, 1), "Pr"),
         (lambda: net.flat_plate_turbulent(499_999, 1, 1, 1), "Re"),
-        (lambda: net.flat_plate_turbulent(10_000_001, 1, 1, 1), "Re"),
+        (lambda: net.flat_plate_turbulent(100_000_001, 1, 1, 1), "Re"),
         (lambda: net.flat_plate_turbulent(1_000_000, 61, 1, 1), "Pr"),
         (lambda: net.flat_plate_turbulent(math.nan, 1, 1, 1), "Re"),
     ],
@@ -132,13 +136,28 @@ def test_invalid_physical_inputs(call, field):
         lambda: net.dittus_boelter(10_000, 160, 1, 1, 10, fluid_mode="cooling"),
         lambda: net.gnielinski(3000, 0.5, 1, 1, 10),
         lambda: net.gnielinski(5_000_000, 2000, 1, 1, 10),
+        lambda: net.flat_plate_laminar(26, 1, 1, 1),
         lambda: net.flat_plate_laminar(500_000, 0.6, 1, 1),
         lambda: net.flat_plate_turbulent(500_000, 0.6, 1, 1),
-        lambda: net.flat_plate_turbulent(10_000_000, 60, 1, 1),
+        lambda: net.flat_plate_turbulent(100_000_000, 60, 1, 1),
     ],
 )
 def test_inclusive_correlation_limits(call):
     assert call().nusselt > 0
+
+
+@pytest.mark.parametrize("count", [np.int64(2), np.uint32(2)])
+def test_integral_scalar_fin_count(count):
+    geometry = (0.01, 0.025, 0.2, 0.001, 200, 25)
+    assert net.fin_array_resistance(count, *geometry) == net.fin_array_resistance(
+        2, *geometry
+    )
+
+
+@pytest.mark.parametrize("count", [True, np.bool_(False), np.int64(-1)])
+def test_boolean_and_negative_fin_counts_are_rejected(count):
+    with pytest.raises(ValueError, match="fin_count"):
+        net.fin_array_resistance(count, 1, 1, 1, 1, 1, 1)
 
 
 def test_unfinned_base():
@@ -158,3 +177,10 @@ def test_plate_requires_positive_reynolds():
 def test_laminar_plate_rejects_boundary_layer_as_thick_as_plate_length(reynolds):
     with pytest.raises(ValueError, match="Re"):
         net.flat_plate_laminar(reynolds, 1, 1, 1)
+
+
+def test_readme_worked_example():
+    readme = Path(net.__file__).with_name("README.md")
+    result = doctest.testfile(str(readme), module_relative=False, encoding="utf-8")
+    assert result.attempted >= 8
+    assert result.failed == 0
