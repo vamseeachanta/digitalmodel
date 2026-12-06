@@ -27,6 +27,8 @@ The limit state function is:
 
 where N_allowable = A * S^(-m) from the S-N curve. Uncertainty is modelled
 through lognormal random variables on stress range and S-N intercept (A).
+Only single-slope PowerLawSNCurve inputs are supported; bilinear and
+multi-slope inputs raise ValueError rather than extrapolating one branch.
 
 For the FORM approximation, in log-space the limit state becomes linear
 and the reliability index beta can be computed analytically as:
@@ -41,7 +43,7 @@ import numpy as np
 from scipy.stats import norm
 from typing import Dict, Optional, Union
 
-from .sn_curves import SNCurveBase
+from .sn_curves import PowerLawSNCurve, SNCurveBase
 
 __all__ = [
     "failure_probability",
@@ -49,6 +51,12 @@ __all__ = [
     "sensitivity_analysis",
     "monte_carlo_fatigue",
 ]
+
+
+def _require_single_slope(sn_curve: SNCurveBase) -> None:
+    """Reject multi-segment curves in the single-slope reliability model."""
+    if not isinstance(sn_curve, PowerLawSNCurve) or sn_curve.m2 is not None:
+        raise ValueError("Reliability methods require a single-slope PowerLawSNCurve")
 
 
 def reliability_index(pf: float) -> float:
@@ -115,6 +123,7 @@ def failure_probability(
     dict
         Keys: pf, beta, safety_margin_mean, safety_margin_std.
     """
+    _require_single_slope(sn_curve)
     A = sn_curve.A
     m = sn_curve.m
 
@@ -209,6 +218,7 @@ def sensitivity_analysis(
         ``first_order``: dict with keys ``stress`` and ``sn``.
         ``n_evaluations``: total number of model evaluations.
     """
+    _require_single_slope(sn_curve)
     rng = np.random.default_rng(seed)
     k = 2  # number of input variables
 
@@ -316,6 +326,7 @@ def monte_carlo_fatigue(
         percentiles : dict — p5, p25, p50, p75, p95 of fatigue life
     """
     rng = np.random.default_rng(seed)
+    _require_single_slope(sn_curve)
     A = sn_curve.A
     m = sn_curve.m
 

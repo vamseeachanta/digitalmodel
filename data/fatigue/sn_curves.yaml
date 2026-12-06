@@ -62,10 +62,8 @@ standards:
         A: 3900000000000.0
         m: 3.0
         fatigue_limit: 100.0
-      C:
-        A: 1000000000000.0
-        m: 3.0
-        fatigue_limit: 63.0
+      # BS 7608:2014+A1:2015, clause 16.2, Table 18. Parameters live in sn_library.
+      C: {curve_id: "BS7608:C:air"}
       D:
         A: 390000000000.0
         m: 3.0

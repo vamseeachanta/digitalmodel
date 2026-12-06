@@ -325,7 +325,7 @@ def test_non_dnv_bilinear_set_is_what_the_switch_test_covers():
 @pytest.mark.parametrize("r", _non_dnv_bilinear(), ids=lambda r: r.curve_id)
 def test_non_dnv_bilinear_switch(r):
     """Check both APIs immediately below, at and above the governing switch."""
-    knee_cycles = {"BS7608:W1:air": 5e7, "BS7608:S1:air": 1e8}
+    knee_cycles = {"BS7608:C:air": 5e7, "BS7608:W1:air": 5e7, "BS7608:S1:air": 1e8}
     switch = r.endurance_limit
     if r.curve_id in knee_cycles:
         switch = 10 ** ((r.log_a1 - math.log10(knee_cycles[r.curve_id])) / r.m1)

@@ -52,10 +52,13 @@ References
 
 import math
 from enum import Enum
+from pathlib import Path
 from typing import Dict, List, Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
+
+from digitalmodel.citations.schema import Citation, validate_citation
 
 from . import c203_sn_tables as c203
 from .c203_editions import (
@@ -69,6 +72,8 @@ from .c203_editions import (
 # ---------------------------------------------------------------------------
 # Pydantic models
 # ---------------------------------------------------------------------------
+
+BS7608_BASIS_ROOT = Path(__file__).parent / "basis"
 
 class Environment(str, Enum):
     """Fatigue environment categories."""
@@ -110,7 +115,7 @@ class SNCurveRecord(BaseModel):
         states it. For DNV-RP-C203 this is the tabulated fatigue limit at
         1e7 cycles, which for seawater with CP lies on the second segment,
         below the 1e6-cycle knee. ``None`` for curves with no fatigue limit.
-        DNV-RP-C203 and BS 7608 W1/S1 in air switch at :attr:`knee_stress`.
+        DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at :attr:`knee_stress`.
     thickness_ref : float
         Reference thickness for thickness correction (mm).
     thickness_exponent : float
@@ -135,6 +140,22 @@ class SNCurveRecord(BaseModel):
     note: str = ""
 
     # Convenience helpers ------------------------------------------------
+
+    def get_citations(self) -> tuple[Citation, ...]:
+        """Return validated Class C reference metadata, not clause qualification."""
+        if self.curve_id != "BS7608:C:air":
+            return ()
+        citation = Citation(
+            code_id="BS-7608",
+            publisher="BSI",
+            revision=self.standard_edition,
+            section="Clause 16.2, Table 18; clause 16.4, variable-amplitude loading",
+            wiki_path="wikis/bs-7608.md",
+            source_sibling="generic",
+            note=self.note,
+        )
+        validate_citation(citation, repo_root=BS7608_BASIS_ROOT)
+        return (citation,)
 
     @property
     def knee_stress(self) -> Optional[float]:
@@ -168,7 +189,9 @@ class SNCurveRecord(BaseModel):
             if S >= S_s:  N = 10^(log_a1) · S^(-m1)
             else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
 
-        Single-slope curves use the first segment throughout.
+        DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at the knee stress.
+        Other bilinear curves switch at the stated endurance limit. Single-slope
+        curves use the first segment throughout.
         """
         return _bilinear_cycles(
             stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress
@@ -207,7 +230,7 @@ def _switch_stress(
 ) -> Optional[float]:
     """Stress at which a bilinear curve changes segment, or ``None``.
 
-    DNV-RP-C203 and BS 7608 W1/S1 in air switch at the stress calculated
+    DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air switch at the stress calculated
     from the transition count. Other curves switch at the stated endurance
     limit, and use a single slope when none is stated. For those standards the
     stored endurance limit is rounded and log a1 is rounded to 3 decimals, so
@@ -216,7 +239,7 @@ def _switch_stress(
     """
     if m2 is None or log_a2 is None:
         return None
-    if standard in _KNEE_SWITCH_STANDARDS or curve_id in {"BS7608:W1:air", "BS7608:S1:air"}:
+    if standard in _KNEE_SWITCH_STANDARDS or curve_id in {"BS7608:C:air", "BS7608:W1:air", "BS7608:S1:air"}:
         return _knee_stress(log_a1, m1, m2, log_a2, n_knee)
     return endurance_limit
 
@@ -415,15 +438,17 @@ def _build_api_curves() -> List[SNCurveRecord]:
 def _build_bs7608_curves() -> List[SNCurveRecord]:
     """BS 7608:2014 — 10 classes × 2 environments = 20 curves.
 
-    W1 and S1 in air use the mean-minus-two-SD design values from
-    BS 7608:2014+A1:2015, clause 16.2, Table 18, as reported by
-    Im and Choung (2021), section 4.3, Eq. (9), Table 9.
+    In-air Class C uses clause 16.2, Table 18 of the amended edition, with the
+    clause 16.4 variable-amplitude knee at 5e7 cycles. W1 and S1 in air use the
+    mean-minus-two-SD design values from BS 7608:2014+A1:2015, clause 16.2,
+    Table 18, as reported by Im and Choung (2021), section 4.3, Eq. (9), Table 9.
+    Other records retain their original table labels.
     Classes: B, C, D, E, F, F2, G, G2, W1, S1.
     """
     ND = 1e7
     raw = {
         "B":  {"m1": 4.0, "log_a1": 15.00, "m2": 5.0, "log_a2": 17.01},
-        "C":  {"m1": 3.5, "log_a1": 13.6262, "m2": 5.0, "log_a2": 16.4654},
+        "C":  {"m1": 3.5, "log_a1": 13.6262, "m2": 5.5, "n_knee": 5e7},  # clause 16.4
         "D":  {"m1": 3.0, "log_a1": 12.18, "m2": 5.0, "log_a2": 15.63},
         "E":  {"m1": 3.0, "log_a1": 12.02, "m2": 5.0, "log_a2": 15.37},
         "F":  {"m1": 3.0, "log_a1": 11.80, "m2": 5.0, "log_a2": 15.00},
@@ -449,14 +474,17 @@ def _build_bs7608_curves() -> List[SNCurveRecord]:
         out.append(SNCurveRecord(
             curve_id=f"BS7608:{cls}:air",
             standard="BS 7608",
-            standard_edition="2014",
+            standard_edition="2014+A1:2015" if cls == "C" else "2014",
             curve_class=cls,
             environment="air",
             m1=p["m1"], log_a1=p["log_a1"],
             m2=p["m2"], log_a2=log_a2,
             n_transition=n_knee,
             endurance_limit=round(sd, 2),
-            note=(f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
+            note=("BS 7608:2014+A1:2015, clause 16.2, Table 18, Class C; "
+                  "clause 16.4, variable-amplitude loading"
+                  if cls == "C" else
+                  f"BS 7608:2014+A1:2015, clause 16.2, Table 18, Class {cls}"
                   if cls in {"W1", "S1"} else f"BS 7608 Table 1, Class {cls}"),
         ))
         m_corrosion, log_a_corrosion = corrosion.get(cls, (p["m1"], p["log_a1"] - 0.3))
