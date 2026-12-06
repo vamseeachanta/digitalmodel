@@ -121,7 +121,9 @@ def test_one_hz_histogram(analysis, tmp_path):
     analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
     analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], label: [0, 2, 0]})
     analysis.get_combined_histograms()
-    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0]
+    # The last row is the zero-count upper edge (#4609).
+    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0, 0]
+    assert analysis.combined_histograms["bins"].tolist() == [0, 1, 2, 3]
 
 
 def test_mismatched_grids(analysis):
@@ -184,7 +186,7 @@ def test_combined_bins(analysis):
         analysis.viv_cummulative_histograms.index = index
         analysis.get_combined_histograms()
         assert analysis.combined_histograms.to_dict("list") == {
-            "bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [4, 7, 10],
+            "bins": [0, 1000, 2000, 3000], "zero": [0, 0, 0, 0], "pipe": [4, 7, 10, 0],
         }
 
 
@@ -200,8 +202,8 @@ def test_shipped_combined_histogram_config(analysis, pytestconfig):
 
     analysis.get_combined_histograms()
 
-    assert analysis.combined_histograms["bins"].tolist() == list(bins)
-    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins]
+    assert analysis.combined_histograms["bins"].tolist() == [*bins, shear7["range"][1]]
+    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins] + [0]
 
 
 @pytest.mark.parametrize("extra_in", ["wave", "viv"])
