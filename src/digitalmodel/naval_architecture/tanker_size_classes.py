@@ -22,6 +22,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from importlib import resources
+from math import isfinite
+from numbers import Real
 from pathlib import Path
 from typing import Any, Iterable, Mapping
 
@@ -34,6 +36,7 @@ __all__ = [
     "TankerSizeClassDatabase",
     "get_tanker_size_class",
     "load_tanker_size_classes",
+    "parse_tanker_size_classes",
     "tanker_classes_for_dwt",
 ]
 
@@ -49,7 +52,22 @@ CLASS_QUANTITY_FIELDS = (
     "scantling_draft_m",
     "cargo_capacity_bbl",
 )
-_REQUIRED_UNITS = CLASS_QUANTITY_FIELDS
+CANAL_QUANTITY_FIELDS = (
+    "loa_m",
+    "beam_m",
+    "draft_tfw_m",
+    "cross_section_m2",
+    "example_max_draft_at_beam_50m_m",
+)
+_REQUIRED_UNITS = tuple(dict.fromkeys(CLASS_QUANTITY_FIELDS + CANAL_QUANTITY_FIELDS))
+
+
+def _validate_keys(raw: Any, allowed: Iterable[str], where: str) -> None:
+    if not isinstance(raw, Mapping):
+        raise ValueError(f"{where}: expected a mapping")
+    unknown = raw.keys() - set(allowed)
+    if unknown:
+        raise ValueError(f"{where}: unknown keys {sorted(unknown, key=str)}")
 
 
 @dataclass(frozen=True)
@@ -149,8 +167,15 @@ class TankerSizeClassDatabase:
         kinds: Iterable[str] = KINDS,
         include_assumed: bool = False,
     ) -> list[str]:
-        if dwt is None or not dwt > 0:
-            raise ValueError(f"dwt must be a positive number of tonnes, got {dwt!r}")
+        if (
+            isinstance(dwt, bool)
+            or not isinstance(dwt, Real)
+            or not isfinite(dwt)
+            or dwt <= 0
+        ):
+            raise ValueError(
+                f"dwt must be a positive finite real number of tonnes, got {dwt!r}"
+            )
         kinds = tuple(kinds)
         return [
             c.key
@@ -178,6 +203,9 @@ def _parse_quantity(
 ) -> Quantity:
     if not isinstance(raw, Mapping):
         raise ValueError(f"{where}: quantity must be a mapping")
+    _validate_keys(
+        raw, ("min", "max", "kind", "status", "source", "scheme", "locator", "note"), where
+    )
     try:
         lo = float(raw["min"])
         hi = float(raw["max"])
@@ -230,8 +258,13 @@ def _parse_sourced_text(
 ) -> Mapping[str, Any]:
     if not isinstance(raw, Mapping) or not str(raw.get("text") or "").strip():
         raise ValueError(f"{where}: text is required")
+    _validate_keys(raw, ("text", "source", "status", "limit_ref", "locator", "note"), where)
     source = raw.get("source")
     status = raw.get("status", "SOURCED")
+    if status not in STATUSES:
+        raise ValueError(f"{where}: status must be one of {STATUSES}, got {status!r}")
+    if status == "ASSUMED" and source is not None:
+        raise ValueError(f"{where}: ASSUMED value must not cite a source")
     if status == "SOURCED" and source not in sources:
         raise ValueError(f"{where}: cites unknown source {source!r}")
     limit_ref = raw.get("limit_ref")
@@ -269,23 +302,39 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
     schemes = meta.get("schemes") or {}
 
     sources: dict[str, SourceRef] = {}
-    for raw in payload.get("sources") or []:
+    for index, raw in enumerate(payload.get("sources") or []):
+        where = f"sources[{index}]"
+        _validate_keys(
+            raw,
+            (
+                "id", "title", "publisher", "author", "year", "date", "document",
+                "url", "accessed", "note",
+            ),
+            where,
+        )
         for key in ("id", "title", "publisher", "year", "url"):
             if not raw.get(key):
                 raise ValueError(f"source {raw.get('id')!r}: {key} is required")
         if raw["id"] in sources:
             raise ValueError(f"duplicate source id {raw['id']!r}")
+        try:
+            year = int(raw["year"])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{where}: year must be an integer") from exc
         sources[raw["id"]] = SourceRef(
             id=raw["id"],
             title=raw["title"],
             publisher=raw["publisher"],
-            year=int(raw["year"]),
+            year=year,
             url=raw["url"],
             note=str(raw.get("note") or ""),
         )
 
     canal_limits: dict[str, dict[str, Any]] = {}
     for limit_key, raw_limit in (payload.get("canal_limits") or {}).items():
+        _validate_keys(
+            raw_limit, ("name",) + CANAL_QUANTITY_FIELDS, f"canal_limits.{limit_key}"
+        )
         parsed: dict[str, Any] = {"name": raw_limit.get("name", limit_key)}
         for name, value in raw_limit.items():
             if name == "name":
@@ -297,11 +346,25 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
 
     classes: list[TankerSizeClass] = []
     seen: set[str] = set()
-    for raw in payload.get("classes") or []:
+    lookup_names: dict[str, str] = {}
+    for index, raw in enumerate(payload.get("classes") or []):
+        _validate_keys(
+            raw,
+            (
+                "key", "name", "aliases", "cargo", "afra_band",
+                "governing_constraint", "typical_trades", "notes",
+            ) + CLASS_QUANTITY_FIELDS,
+            f"classes[{index}]",
+        )
         key = raw.get("key")
         if not key or key in seen:
             raise ValueError(f"class key missing or duplicated: {key!r}")
         seen.add(key)
+        for lookup_name in (key, *(raw.get("aliases") or ())):
+            normalized = lookup_name.strip().lower()
+            if normalized in lookup_names and lookup_names[normalized] != key:
+                raise ValueError(f"duplicate class key or alias: {lookup_name!r}")
+            lookup_names[normalized] = key
         quantities = {
             name: _parse_quantity_list(raw.get(name), f"{key}.{name}", sources, schemes)
             for name in CLASS_QUANTITY_FIELDS
@@ -366,7 +429,9 @@ def tanker_classes_for_dwt(
     Bands are half-open ``[min, max)``. Single-value entries are ignored. Several
     classes may match because sources and naming schemes overlap (for example
     Aframax and LR2). Pass ``scheme="afra_scale"`` or ``"man_2021_table1"`` to
-    restrict to one non-overlapping scheme.
+    restrict to one non-overlapping scheme. Uppermost endpoints (550,000 t for
+    AFRA and 320,000 t for MAN Table 1) are excluded. MAN Table 1 also has a gap
+    from 165,000 t up to 200,000 t.
     """
 
     return load_tanker_size_classes().classes_for_dwt(

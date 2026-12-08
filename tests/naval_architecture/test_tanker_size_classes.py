@@ -231,7 +231,8 @@ class TestDwtLookup:
 class TestCanalLimits:
     def _one(self, db, limit, field):
         values = db.canal_limits[limit][field]
-        return values[0]
+        assert len(values) == 1, (limit, field)
+        return next(iter(values))
 
     def test_panama_limits_from_acp_notice(self, db):
         beam = self._one(db, "panamax_locks", "beam_m")
@@ -267,3 +268,171 @@ class TestCanalLimits:
         beam = vlcc.quantities["beam_m"][0].min
         draft = vlcc.quantities["scantling_draft_m"][0].min
         assert beam * draft > area_limit
+
+
+class TestReviewRegressions:
+    def test_only_tanker_governing_loa_is_numeric_limit(self, db):
+        values = db.canal_limits["panamax_locks"]["loa_m"]
+        assert len(values) == 1
+        assert {(q.min, q.max, q.locator) for q in values} == {
+            (289.6, 289.6, "2.a(1)(a)")
+        }
+        assert "950 feet" in values[0].note
+        assert "294.43 m (966 feet)" in values[0].note
+        assert "294.13 m (965 feet)" in values[0].note
+
+    def test_former_suez_section_is_context_only(self, db):
+        values = db.canal_limits["suez_canal"]["cross_section_m2"]
+        assert {(q.min, q.max) for q in values} == {(1005.0, 1005.0)}
+        assert "820 m2" in values[0].note
+        for _, name, q in db.all_quantities():
+            if q.source == "man_2021_tankers" and name in (
+                "cross_section_m2", "example_max_draft_at_beam_50m_m"
+            ):
+                assert "not current transit limits" in q.note
+
+    @pytest.mark.parametrize("block", ["governing_constraint", "typical_trades"])
+    @pytest.mark.parametrize("status", ["sourced", "VERIFIED", "typo", None])
+    def test_text_rejects_unknown_status(self, raw_payload, block, status):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"][0][block]["status"] = status
+        with pytest.raises(ValueError, match="status must be"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("block", ["governing_constraint", "typical_trades"])
+    def test_assumed_text_cannot_cite_source(self, raw_payload, block):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"][0][block]["status"] = "ASSUMED"
+        with pytest.raises(ValueError, match="ASSUMED value must not cite a source"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize(
+        ("path", "old_key", "typo"),
+        [
+            (("classes", 0), "beam_m", "beam"),
+            (("classes", 0, "dwt_t", 0), "scheme", "schem"),
+            (("sources", 0), "publisher", "publiser"),
+            (("canal_limits", "panamax_locks"), "beam_m", "beam"),
+            (("classes", 0, "governing_constraint"), "source", "sorce"),
+        ],
+    )
+    def test_unknown_keys_rejected(self, raw_payload, path, old_key, typo):
+        bad = copy.deepcopy(raw_payload)
+        target = bad
+        for key in path:
+            target = target[key]
+        target[typo] = target.pop(old_key)
+        with pytest.raises(ValueError, match=f"unknown keys.*{typo}"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.fixture
+    def assumed_yaml(self, raw_payload, tmp_path):
+        # A small caller-supplied YAML fixture with one source-free assumed band.
+        payload = {
+            "meta": copy.deepcopy(raw_payload["meta"]),
+            "classes": [{
+                "key": "assumed_band",
+                "dwt_t": [{"min": 10000, "max": 20000,
+                           "kind": "typical", "status": "ASSUMED"}],
+                "governing_constraint": {"text": "Not established.", "status": "ASSUMED"},
+                "typical_trades": {"text": "Not established.", "status": "ASSUMED"},
+            }],
+        }
+        path = tmp_path / "assumed.yml"
+        path.write_text(yaml.safe_dump(payload), encoding="utf-8")
+        return path
+
+    @pytest.mark.parametrize("include_assumed", [False, True])
+    def test_assumed_band_opt_in(self, assumed_yaml, include_assumed):
+        loaded = load_tanker_size_classes(assumed_yaml)
+        assert loaded.classes_for_dwt(15000, include_assumed=include_assumed) == (
+            ["assumed_band"] if include_assumed else []
+        )
+        assert loaded.classes_for_dwt(15000) == []
+
+    @pytest.mark.parametrize(
+        ("path", "value", "message"),
+        [
+            (("classes", 0, "dwt_t", 0, "kind"), "other", "kind must be"),
+            (("classes", 0, "dwt_t", 0, "scheme"), "other", "unknown scheme"),
+            (("classes", 0, "dwt_t", 0, "status"), "other", "status must be"),
+            (("classes", 0, "dwt_t", 0, "min"), 0, "values must be positive"),
+            (("classes", 0, "dwt_t", 0, "max"), -1, "values must be positive"),
+            (("classes", 0, "dwt_t", 0, "min"), "bad", "numeric min and max"),
+            (("classes", 0, "dwt_t", 0), None, "quantity must be a mapping"),
+            (("classes", 0, "dwt_t"), {}, "expected a list"),
+            (("classes", 0, "dwt_t"), None, "at least one dwt_t"),
+            (("classes", 1, "key"), "ulcc", "key missing or duplicated"),
+            (("sources", 1, "id"), "eia_2014_afra", "duplicate source id"),
+            (("meta", "units"), {}, "meta.units missing"),
+            (("classes", 0, "governing_constraint", "limit_ref"), "other", "unknown limit_ref"),
+            (("classes", 0, "governing_constraint", "text"), " ", "text is required"),
+            (("classes", 0, "governing_constraint", "source"), "other", "unknown source"),
+            (("sources", 0), "bad", "sources\\[0\\].*mapping"),
+            (("classes", 0), "bad", "classes\\[0\\].*mapping"),
+            (("canal_limits", "panamax_locks"), "bad", "panamax_locks.*mapping"),
+            (("sources", 0, "year"), "bad", "sources\\[0\\].*year"),
+        ],
+    )
+    def test_invalid_payloads(self, raw_payload, path, value, message):
+        bad = copy.deepcopy(raw_payload)
+        target = bad
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+        with pytest.raises(ValueError, match=message):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("key", ["id", "title", "publisher", "year", "url"])
+    def test_source_required_fields(self, raw_payload, key):
+        bad = copy.deepcopy(raw_payload)
+        del bad["sources"][0][key]
+        with pytest.raises(ValueError, match=f"{key} is required"):
+            parse_tanker_size_classes(bad)
+
+    def test_missing_numeric_endpoint(self, raw_payload):
+        bad = copy.deepcopy(raw_payload)
+        del bad["classes"][0]["dwt_t"][0]["max"]
+        with pytest.raises(ValueError, match="numeric min and max"):
+            parse_tanker_size_classes(bad)
+
+    def test_missing_dwt_field(self, raw_payload):
+        bad = copy.deepcopy(raw_payload)
+        del bad["classes"][0]["dwt_t"]
+        with pytest.raises(ValueError, match="at least one dwt_t"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("payload", [None, [], "bad", 1])
+    def test_non_mapping_payload(self, payload):
+        with pytest.raises(ValueError, match="YAML mapping"):
+            parse_tanker_size_classes(payload)
+
+    def test_broken_yaml_caller_path(self, tmp_path):
+        path = tmp_path / "broken.yml"
+        path.write_text("classes: [", encoding="utf-8")
+        with pytest.raises(yaml.YAMLError):
+            load_tanker_size_classes(path)
+
+    @pytest.mark.parametrize("name", ["draft_tfw_m", "example_max_draft_at_beam_50m_m", "cross_section_m2"])
+    def test_canal_units_required(self, raw_payload, name):
+        assert name in raw_payload["meta"]["units"]
+        bad = copy.deepcopy(raw_payload)
+        del bad["meta"]["units"][name]
+        with pytest.raises(ValueError, match="meta.units missing"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("alias", ["VLCC", "vlcc", "lr2"])
+    def test_alias_collisions_rejected(self, raw_payload, alias):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"][0]["aliases"].append(alias)
+        with pytest.raises(ValueError, match="duplicate class key or alias"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("dwt", ["100000", True, None, float("inf"), -float("inf")])
+    def test_non_real_or_nonfinite_dwt(self, db, dwt):
+        with pytest.raises(ValueError, match="positive finite real"):
+            db.classes_for_dwt(dwt)
+
+    @pytest.mark.parametrize(("scheme", "dwt"), [("afra_scale", 550000), ("man_2021_table1", 320000)])
+    def test_uppermost_edge_excluded(self, db, scheme, dwt):
+        assert db.classes_for_dwt(dwt, scheme=scheme) == []
