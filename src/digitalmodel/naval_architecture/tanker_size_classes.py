@@ -155,7 +155,7 @@ class TankerSizeClassDatabase:
     def get(self, key: str) -> TankerSizeClass:
         wanted = key.strip().lower()
         for record in self.classes:
-            if record.key == wanted or wanted in (a.lower() for a in record.aliases):
+            if record.key.lower() == wanted or wanted in (a.lower() for a in record.aliases):
                 return record
         raise KeyError(f"unknown tanker size class: {key!r}")
 
@@ -176,7 +176,16 @@ class TankerSizeClassDatabase:
             raise ValueError(
                 f"dwt must be a positive finite real number of tonnes, got {dwt!r}"
             )
-        kinds = tuple(kinds)
+        if scheme is not None and scheme not in self.meta.get("schemes", {}):
+            raise ValueError(f"unknown scheme {scheme!r}")
+        if isinstance(kinds, str):
+            raise ValueError("kinds must be an iterable of kinds, not a string")
+        try:
+            kinds = tuple(kinds)
+        except TypeError as exc:
+            raise ValueError("kinds must be an iterable of kinds") from exc
+        if any(kind not in KINDS for kind in kinds):
+            raise ValueError(f"unknown kind; kinds must be drawn from {KINDS}")
         return [
             c.key
             for c in self.classes
@@ -206,11 +215,14 @@ def _parse_quantity(
     _validate_keys(
         raw, ("min", "max", "kind", "status", "source", "scheme", "locator", "note"), where
     )
-    try:
-        lo = float(raw["min"])
-        hi = float(raw["max"])
-    except (KeyError, TypeError, ValueError) as exc:
-        raise ValueError(f"{where}: numeric min and max are required") from exc
+    for endpoint in ("min", "max"):
+        value = raw.get(endpoint)
+        if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value):
+            raise ValueError(
+                f"{where}: numeric min and max must be finite, non-boolean real numbers"
+            )
+    lo = float(raw["min"])
+    hi = float(raw["max"])
     if not lo > 0 or not hi > 0:
         raise ValueError(f"{where}: values must be positive, got {lo}..{hi}")
     if lo > hi:
@@ -294,12 +306,28 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
 
     if not isinstance(payload, Mapping):
         raise ValueError("tanker size class data must be a YAML mapping")
-    meta = payload.get("meta") or {}
-    units = meta.get("units") or {}
+    _validate_keys(payload, ("meta", "sources", "canal_limits", "classes"), "payload")
+    meta = payload.get("meta", {})
+    _validate_keys(
+        meta,
+        ("schema_version", "description", "curated", "lookup_limits", "units",
+         "kinds", "statuses", "schemes"),
+        "meta",
+    )
+    units = meta.get("units", {})
+    if not isinstance(units, Mapping):
+        raise ValueError("meta.units: expected a mapping")
     missing_units = [u for u in _REQUIRED_UNITS if not units.get(u)]
     if missing_units:
         raise ValueError(f"meta.units missing entries for {missing_units}")
-    schemes = meta.get("schemes") or {}
+    schemes = meta.get("schemes", {})
+    if not isinstance(schemes, Mapping):
+        raise ValueError("meta.schemes: expected a mapping")
+    for name, expected in (("kinds", KINDS), ("statuses", STATUSES)):
+        if name in meta and meta[name] != list(expected):
+            raise ValueError(f"meta.{name} must match {list(expected)}")
+    if not payload.get("classes"):
+        raise ValueError("at least one class is required")
 
     sources: dict[str, SourceRef] = {}
     for index, raw in enumerate(payload.get("sources") or []):
@@ -360,7 +388,12 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
         if not key or key in seen:
             raise ValueError(f"class key missing or duplicated: {key!r}")
         seen.add(key)
-        for lookup_name in (key, *(raw.get("aliases") or ())):
+        aliases = raw.get("aliases", [])
+        if not isinstance(aliases, list) or any(
+            not isinstance(alias, str) or not alias.strip() for alias in aliases
+        ):
+            raise ValueError(f"{key}: aliases must be a list of non-empty strings")
+        for lookup_name in (key, *aliases):
             normalized = lookup_name.strip().lower()
             if normalized in lookup_names and lookup_names[normalized] != key:
                 raise ValueError(f"duplicate class key or alias: {lookup_name!r}")
@@ -375,7 +408,7 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
             TankerSizeClass(
                 key=key,
                 name=str(raw.get("name") or key),
-                aliases=tuple(raw.get("aliases") or ()),
+                aliases=tuple(aliases),
                 cargo=str(raw.get("cargo") or ""),
                 afra_band=str(raw.get("afra_band") or ""),
                 quantities=quantities,
@@ -401,7 +434,10 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
 
 
 def load_tanker_size_classes(path: str | Path | None = None) -> TankerSizeClassDatabase:
-    """Load the packaged table, or a caller-supplied YAML file with the same schema."""
+    """Load the packaged table, or a caller-supplied YAML file with the same schema.
+
+    Schema errors raise ``ValueError``; malformed YAML propagates ``yaml.YAMLError``.
+    """
 
     if path is None:
         resource = resources.files(_DATA_PACKAGE).joinpath(_DATA_FILE)
@@ -431,7 +467,8 @@ def tanker_classes_for_dwt(
     Aframax and LR2). Pass ``scheme="afra_scale"`` or ``"man_2021_table1"`` to
     restrict to one non-overlapping scheme. Uppermost endpoints (550,000 t for
     AFRA and 320,000 t for MAN Table 1) are excluded. MAN Table 1 also has a gap
-    from 165,000 t up to 200,000 t.
+    from 165,000 t up to 200,000 t. Unknown schemes or kinds, and a bare string
+    for ``kinds``, raise ``ValueError`` rather than returning a scheme gap.
     """
 
     return load_tanker_size_classes().classes_for_dwt(

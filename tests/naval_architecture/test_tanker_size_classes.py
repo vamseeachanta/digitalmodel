@@ -436,3 +436,125 @@ class TestReviewRegressions:
     @pytest.mark.parametrize(("scheme", "dwt"), [("afra_scale", 550000), ("man_2021_table1", 320000)])
     def test_uppermost_edge_excluded(self, db, scheme, dwt):
         assert db.classes_for_dwt(dwt, scheme=scheme) == []
+
+
+class TestInputValidation:
+    @pytest.mark.parametrize(
+        ("path", "old_key", "typo"),
+        [
+            ((), "classes", "class"),
+            ((), "classes", "Classes"),
+            ((), "canal_limits", "canal_limit"),
+            (("meta",), "schemes", "scheme"),
+        ],
+    )
+    def test_caller_file_rejects_unknown_keys(
+        self, raw_payload, tmp_path, path, old_key, typo
+    ):
+        bad = copy.deepcopy(raw_payload)
+        target = bad
+        for key in path:
+            target = target[key]
+        target[typo] = target.pop(old_key)
+        file = tmp_path / "unknown-key.yml"
+        file.write_text(yaml.safe_dump(bad), encoding="utf-8")
+        with pytest.raises(ValueError, match=f"unknown keys.*{typo}"):
+            load_tanker_size_classes(file)
+
+    @pytest.mark.parametrize("path", [("meta",), ("meta", "units"), ("meta", "schemes")])
+    @pytest.mark.parametrize("value", [[], ["bad"], "bad", None])
+    def test_metadata_requires_mappings(self, raw_payload, path, value):
+        bad = copy.deepcopy(raw_payload)
+        target = bad
+        for key in path[:-1]:
+            target = target[key]
+        target[path[-1]] = value
+        with pytest.raises(ValueError, match=rf"{'.'.join(path)}: expected a mapping"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("value", [[], None])
+    def test_classes_cannot_be_empty(self, raw_payload, value):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"] = value
+        with pytest.raises(ValueError, match="at least one class"):
+            parse_tanker_size_classes(bad)
+
+    def test_classes_cannot_be_missing(self, raw_payload):
+        bad = copy.deepcopy(raw_payload)
+        del bad["classes"]
+        with pytest.raises(ValueError, match="at least one class"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("lookup", ["database", "wrapper"])
+    @pytest.mark.parametrize(
+        ("kwargs", "message"),
+        [
+            ({"scheme": "afra"}, "unknown scheme"),
+            ({"kinds": ("limits",)}, "unknown kind"),
+            ({"kinds": "limit"}, "kinds.*string"),
+            ({"kinds": None}, "kinds.*iterable"),
+        ],
+    )
+    def test_lookup_rejects_invalid_filters(self, db, lookup, kwargs, message):
+        function = db.classes_for_dwt if lookup == "database" else tanker_classes_for_dwt
+        with pytest.raises(ValueError, match=message):
+            function(100_000, **kwargs)
+
+    def test_lookup_accepts_generator_and_empty_kinds(self, db):
+        assert db.classes_for_dwt(100_000, kinds=(k for k in ["limit"])) == ["lr2"]
+        assert db.classes_for_dwt(100_000, kinds=()) == []
+
+    @pytest.mark.parametrize("aliases", ["VLCC", [1], [None], [""], ["  "], None])
+    def test_aliases_require_list_of_nonempty_strings(self, raw_payload, aliases):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"][0]["aliases"] = aliases
+        with pytest.raises(ValueError, match="aliases.*list of non-empty strings"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("endpoint", ["min", "max"])
+    @pytest.mark.parametrize("value", [True, False, "100", float("inf"), -float("inf"), float("nan")])
+    def test_quantity_endpoints_require_finite_real_numbers(
+        self, raw_payload, endpoint, value
+    ):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"][0]["dwt_t"][0][endpoint] = value
+        with pytest.raises(ValueError, match="numeric min and max.*finite.*real"):
+            parse_tanker_size_classes(bad)
+
+    def test_uppercase_key_without_alias_is_found(self, raw_payload):
+        payload = copy.deepcopy(raw_payload)
+        payload["classes"][0].update(key="ULCC", aliases=[])
+        loaded = parse_tanker_size_classes(payload)
+        assert loaded.get("ULCC").key == "ULCC"
+        assert loaded.get("ulcc").key == "ULCC"
+
+    @pytest.mark.parametrize("name", ["kinds", "statuses"])
+    @pytest.mark.parametrize("value", [["typo"], "bad", None])
+    def test_metadata_declarations_match_constants(self, raw_payload, name, value):
+        bad = copy.deepcopy(raw_payload)
+        bad["meta"][name] = value
+        with pytest.raises(ValueError, match=rf"meta.{name}.*must match"):
+            parse_tanker_size_classes(bad)
+
+    def test_metadata_declarations_are_optional(self, raw_payload):
+        payload = copy.deepcopy(raw_payload)
+        del payload["meta"]["kinds"]
+        del payload["meta"]["statuses"]
+        assert len(parse_tanker_size_classes(payload).classes) == len(EXPECTED_CLASSES)
+
+    @pytest.mark.parametrize("key", ["lr1", "panamax"])
+    def test_governing_text_uses_limit_reference(self, db, key):
+        constraint = db.get(key).governing_constraint
+        assert constraint["limit_ref"] == "panamax_locks"
+        assert not any(character.isdigit() for character in constraint["text"])
+
+    def test_missing_optional_schemes_rejects_unknown_lookup(self, raw_payload):
+        payload = copy.deepcopy(raw_payload)
+        del payload["meta"]["schemes"]
+        for record in payload["classes"]:
+            for quantities in CLASS_QUANTITY_FIELDS:
+                for quantity in record.get(quantities, []):
+                    quantity.pop("scheme", None)
+        loaded = parse_tanker_size_classes(payload)
+        with pytest.raises(ValueError, match="unknown scheme"):
+            loaded.classes_for_dwt(100_000, scheme="afra")

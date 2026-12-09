@@ -1,7 +1,7 @@
 # Oil tanker size classes: deadweight bands, typical principal dimensions,
 # governing constraints and typical trades.
 #
-# Curated 2026-12-08 (TANKERCLS1) from public sources only:
+# Curated 2026-12-08 from public sources only:
 #   - U.S. EIA (2014) AFRA scale article and chart (deadweight bands, barrels)
 #   - MAN Energy Solutions (2021) "Propulsion trends in tankers", Table 1 and text
 #   - Panama Canal Authority (2026) OP Notice to Shipping N-1-2026 (lock limits)
@@ -278,7 +278,7 @@ classes:
       - {min: 345000, max: 615000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Motor gasoline."}
       - {min: 310000, max: 550000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Light sweet crude oil."}
     governing_constraint:
-      text: "Panama Canal original locks beam (32.3 m) for most designs."
+      text: "Panama Canal original locks beam for most designs; see the referenced limits."
       source: man_2021_tankers
       limit_ref: panamax_locks
     typical_trades:
@@ -305,7 +305,7 @@ classes:
          note: "Scantling draught; Panama transit draught is limited to 12.04 m TFW."}
     cargo_capacity_bbl: []
     governing_constraint:
-      text: "Panama Canal original locks: beam 32.31 m, LOA 289.6 m, draught 12.04 m TFW."
+      text: "Panama Canal original locks beam, length and transit draught; see the referenced limits."
       source: acp_n1_2026
       limit_ref: panamax_locks
     typical_trades:
