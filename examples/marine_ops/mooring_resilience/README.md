@@ -21,6 +21,11 @@ Traffic-light: **GREEN** all util < 0.8 and fatigue margin > 2; **AMBER** util
 0.8-1.0 or margin 1-2; **RED** util > 1.0 or margin < 1; **ESCALATE** outside
 atlas coverage.
 
+The foundation table covers sealed caissons in uniform clay under undrained
+vertical uplift only. Comparing line tension with this capacity does not
+establish resistance to inclined or horizontal anchor load; a separate
+combined-load assessment is required.
+
 ## Baseline unit
 
 12-line spread, 120 mm studless chain (MBL 15000 kN, area

@@ -44,7 +44,7 @@ def test_drag_capacity_matches_published_curves(model, soil, figure_kips):
     """8% covers the reading of a logarithmic chart and the drawn line position."""
     result = drag_anchor_capacity(100 * KN_PER_KIP - 0.01, soil, model)
     assert result.holding_capacity_kn / KN_PER_KIP == pytest.approx(figure_kips, rel=0.08)
-    assert result.notes == []
+    assert not any("extrapolated" in note for note in result.notes)
 
 
 @pytest.mark.parametrize("model,soil,expected_kn", [
@@ -160,3 +160,63 @@ def test_suction_mechanisms_swap_where_plug_friction_equals_plug_base_bearing():
     at_swap = suction_anchor_capacity(5.0, 9 * 4.92 / 2.6, 40.0)
     assert at_swap.plug_uplift_capacity_kn == pytest.approx(
         at_swap.wall_pullout_capacity_kn, rel=1e-9)
+
+
+@pytest.mark.parametrize("soil,limit_kn", [("sand", 90.0), ("stiff_clay", 90.0),
+                                         ("soft_clay", 100 * 4.4482216152605)])
+def test_bruce_cast_warns_beyond_its_own_curve(soil, limit_kn):
+    at_limit = drag_anchor_capacity(limit_kn, soil, "bruce_cast")
+    beyond = drag_anchor_capacity(limit_kn + 0.01, soil, "bruce_cast")
+    assert not any("extrapolated" in note for note in at_limit.notes)
+    assert any("extrapolated" in note for note in beyond.notes)
+
+
+@pytest.mark.parametrize("model,soil", [
+    (model, soil) for model, groups in DRAG_ANCHOR_POWER_LAW.items()
+    for soil, group in [("soft_clay", "soft"), ("sand", "hard")]
+    if groups[group] is not None
+])
+def test_every_drag_curve_carries_its_own_boundary(model, soil):
+    from digitalmodel.geotechnical.anchors import DRAG_ANCHOR_SOIL_GROUP
+
+    curve = DRAG_ANCHOR_POWER_LAW[model][DRAG_ANCHOR_SOIL_GROUP[soil]]
+    at_limit = drag_anchor_capacity(curve.max_weight_kn, soil, model)
+    beyond = drag_anchor_capacity(curve.max_weight_kn + 0.01, soil, model)
+    assert not any("extrapolated" in note for note in at_limit.notes)
+    assert any("extrapolated" in note for note in beyond.notes)
+
+
+def test_stiff_clay_names_the_handbook_strength_limit():
+    result = drag_anchor_capacity(50.0, "stiff_clay", "bruce_cast")
+    assert any("very stiff to hard clay" in note for note in result.notes)
+    assert not any("very stiff to hard clay" in note for note in
+                   drag_anchor_capacity(50.0, "sand", "bruce_cast").notes)
+
+
+def test_explorer_stops_bruce_cast_bars_beyond_the_curve():
+    import importlib.util
+    from pathlib import Path
+
+    script = Path(__file__).resolve().parents[2] / "scripts/capabilities/build_anchor_holding_explorer.py"
+    spec = importlib.util.spec_from_file_location("anchor_explorer", script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    study = module.build_study()
+    for soil in ("sand", "stiff_clay"):
+        points = study["series"][f"{soil}|bruce_cast"]
+        assert all(point["h"] is not None for point in points if point["w"] <= 90.0)
+        assert all(point["h"] is None for point in points if point["w"] > 90.0)
+        assert all("extrapolated" in " ".join(point["notes"])
+                   for point in points if point["w"] > 90.0)
+    assert "beyond published curve" in module._HTML
+
+
+def test_heavy_bruce_cast_in_sand_is_marked_extrapolated():
+    result = drag_anchor_capacity(400.0, "sand", "bruce_cast")
+    assert any("extrapolated" in note for note in result.notes)
+
+
+@pytest.mark.parametrize("weight,has_dashes", [(85.0, False), (85.01, True)])
+def test_bruce_cast_soft_clay_marks_the_dashed_curve(weight, has_dashes):
+    result = drag_anchor_capacity(weight, "soft_clay", "bruce_cast")
+    assert any("dashed" in note for note in result.notes) == has_dashes

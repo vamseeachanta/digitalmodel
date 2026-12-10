@@ -1,5 +1,5 @@
 # ABOUTME: Shallow-foundation (mudmat) bearing-capacity screening calculator.
-# ABOUTME: Brinch Hansen / DNV-RP-C212 general bearing capacity + sliding check.
+# ABOUTME: Mixed bearing-capacity factors with Hansen load inclination and sliding.
 """Mudmat (shallow foundation) bearing-capacity screening.
 
 Pure calculator for the general bearing-capacity equation with shape, depth,
@@ -19,6 +19,13 @@ Load-inclination factors (Brinch Hansen 1970), for a horizontal load H at base l
     drained:   iq     = (1 - 0.5*H/(V + A'*c'*cot(phi)))**5
                igamma = (1 - 0.7*H/(V + A'*c'*cot(phi)))**5
                ic     = iq - (1 - iq)/(Nc*tan(phi))
+
+The drained factors form a mixed set: the shape factors use the Vesic form
+(sc = 1 + (B'/L')*Nq/Nc, sq = 1 + (B'/L')*tan(phi), sgamma = 1 - 0.4*B'/L')
+and do not depend on inclination. The bearing and inclination factors above
+use Hansen. This is not the full Hansen method; deeply embedded bases can give
+higher capacity than a consistent Hansen set. No comparison with the complete
+DNV method is established here.
 
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
 Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity".

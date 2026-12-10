@@ -15,6 +15,8 @@ traffic-light:
 3. **Foundation utilization** -- damaged peak vs anchor holding capacity from
    the ``anchor_capacity`` atlas, with a geotechnical safety factor. The atlas
    holds the lower of two suction-caisson uplift mechanisms, not their sum.
+   This is undrained vertical uplift only; comparing line tension with this
+   capacity does not establish resistance to inclined or horizontal anchor load.
 4. **Fatigue margin** -- closed-form DNV chain T-N life vs design life
    (screening proxy; the ``mooring_fatigue`` atlas is the higher-fidelity path).
 

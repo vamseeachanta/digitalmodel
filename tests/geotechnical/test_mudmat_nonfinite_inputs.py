@@ -269,7 +269,11 @@ def test_config_nonpositive_sliding_capacity_screening(
     design = result["design"]
     assert summary["design"] == design
     assert result["result"]["sliding_capacity_kn"] <= 0.0
-    assert design["sliding_utilization"] == (float("inf") if horizontal > 0 else 0.0)
+    if horizontal > 0:
+        assert design["sliding_utilization"] is None
+        assert "zero or negative" in design["sliding_utilization_reason"]
+    else:
+        assert design["sliding_utilization"] == 0.0
     assert design["screening_status"] == ("fail" if horizontal > 0 else "pass")
     assert cfg["screening_status"] == design["screening_status"]
     if horizontal > 0:

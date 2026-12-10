@@ -28,7 +28,7 @@ def _write_summary(
     directory = _resolve_dir(cfg, output_cfg.get("directory", default_directory))
     directory.mkdir(parents=True, exist_ok=True)
     summary_path = directory / output_cfg.get("summary_json", default_filename)
-    summary_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+    summary_path.write_text(json.dumps(payload, indent=2, allow_nan=False), encoding="utf-8")
     cfg.setdefault("outputs", {})["directory"] = str(directory)
     cfg["outputs"]["summary_json"] = str(summary_path)
     return summary_path
@@ -280,11 +280,22 @@ class MudmatBearingCapacityWorkflow:
             "factor_of_safety": fos,
             "allowable_vertical_capacity_kn": allowable_v,
             "allowable_sliding_capacity_kn": allowable_h,
-            "bearing_utilization": bearing_util,
-            "sliding_utilization": sliding_util,
+            "bearing_utilization": bearing_util if isfinite(bearing_util) else None,
+            "sliding_utilization": sliding_util if isfinite(sliding_util) else None,
             "governing_check": governing,
             "screening_status": "pass" if passes else "fail",
         }
+        if not isfinite(bearing_util):
+            design["bearing_utilization_reason"] = (
+                "Base slides; bearing capacity is zero and utilization is undefined."
+                if slides else
+                "Allowable bearing capacity is zero; utilization is undefined."
+            )
+        if not isfinite(sliding_util):
+            design["sliding_utilization_reason"] = (
+                "Sliding resistance is zero or negative under a positive horizontal load; "
+                "utilization is undefined."
+            )
         payload = {
             **workflow_cfg,
             "standard": result.standard,

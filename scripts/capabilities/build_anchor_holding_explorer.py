@@ -31,7 +31,7 @@ _OUT_DIR = _REPO / "docs" / "api" / "structural"
 
 _SOILS = ["sand", "soft_clay", "stiff_clay"]
 _ANCHORS = ["stevpris_mk3", "stevpris_mk5", "bruce_cast", "bruce_ffts"]
-# 50 .. 425 kN: the published curves end at 100 kips (445 kN).
+# 50 .. 425 kN: each curve retains its own plotted limit.
 _WEIGHT_KN = [round(50.0 + 25.0 * i, 0) for i in range(0, 16)]
 
 
@@ -44,8 +44,11 @@ def build_study() -> dict:
             pts = []
             for w in _WEIGHT_KN:
                 r = drag_anchor_capacity(anchor_weight_kn=w, soil_type=s, anchor_type=a)
-                pts.append({"w": w, "h": round(r.holding_capacity_kn, 0),
-                            "e": round(r.efficiency, 1)})
+                curve = DRAG_ANCHOR_POWER_LAW[a][DRAG_ANCHOR_SOIL_GROUP[s]]
+                beyond = w > curve.max_weight_kn
+                pts.append({"w": w, "h": None if beyond else round(r.holding_capacity_kn, 0),
+                            "e": None if beyond else round(r.efficiency, 1),
+                            "notes": r.notes})
             series[f"{s}|{a}"] = pts
     return {
         "meta": {
@@ -110,7 +113,7 @@ anchor weight (in air) to compare anchor models. Every value comes from
 clay that gave too much capacity for most of these anchors, and the error grew with anchor weight.
 In stiff clay, the old Bruce values were mostly too low. For example, a 200 kN Stevpris in soft clay was shown holding 6,000 kN. The corrected value is
 {mk3} kN for the MK3 model and {mk5} kN for the MK5. The page now uses the published Navy curves,
-names the exact anchor model, and stops at 425 kN because the curves end at 445 kN. The old page
+names the exact anchor model, and omits bars beyond each curve's plotted limit. The old page
 also named the wrong DNV document: DNV-RP-E302 is for plate anchors, and DNV-RP-E301 is the one
 for drag (fluke) anchors. Please do not use values saved from the old page.</p>
 </div>
@@ -159,10 +162,12 @@ function render(){
     if(!ser) return `<div class="row"><div class="name">${lab(a)}</div>
       <div class="none">no published value in this soil</div><div></div></div>`;
     const p = ser[idx];
+    if(p.h === null) return `<div class="row"><div class="name">${lab(a)}</div>
+      <div class="none">beyond published curve</div><div class="foot">${p.notes.join('; ')}</div></div>`;
     const pct = (p.h/MX*100).toFixed(1);
     return `<div class="row"><div class="name">${lab(a)}</div>
       <div class="track"><div class="fill" style="width:${pct}%"></div></div>
-      <div class="uval">${p.h.toLocaleString()} kN, ratio ${p.e}</div></div>`;
+      <div class="uval">${p.h.toLocaleString()} kN, ratio ${p.e}<div class="foot">${p.notes.join('; ')}</div></div></div>`;
   }).join('');
 }
 selS.value = M.soils.includes('soft_clay') ? 'soft_clay' : M.soils[0];

@@ -1278,8 +1278,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["holding_capacity_kn"] == pytest.approx(2092.8, rel=1e-3)
         assert result["efficiency"] == pytest.approx(17.44, rel=1e-3)
         assert design["allowable_holding_kn"] == pytest.approx(1395.2, rel=1e-3)
-        # The 2000 kN demand passed only with the overstated ratio used before
-        # December 2026.
+        # The ambiguous old model name is now MK3: allowable 1395 kN < 2000 kN.
+        # MK5 at the same weight would provide 2612 kN allowable and pass.
         assert design["status"] == "FAIL"
     elif workflow["id"] == "nodal-analysis-ipr-vlp":
         block = cfg["production"]["nodal_analysis"]
@@ -1300,8 +1300,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["suction_anchor"]["total_capacity_kn"] == pytest.approx(
             9283.9, rel=1e-5
         )
-        # Both demands passed only with the overstated capacities used before
-        # December 2026: 2000 kN against 1395 kN, and 9000 kN against 6189 kN.
+        # MK3 gives 1395 kN allowable < 2000 kN; MK5 would pass at this weight.
+        # The corrected suction mechanism gives 6189 kN allowable < 9000 kN.
         assert cfg["anchor_capacity"]["design"]["status"] == "FAIL"
     elif workflow["id"] == "pile-capacity":
         result = cfg["pile_capacity"]["result"]

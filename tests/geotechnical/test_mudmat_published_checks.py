@@ -11,7 +11,9 @@ Sources:
 The module uses the Brinch Hansen (1970) factors, so these are independent checks.
 """
 
+import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -178,3 +180,30 @@ def test_workflow_uses_horizontal_load_in_bearing_and_names_sliding(tmp_path):
     sliding = run(400.0)
     assert sliding["governing_check"] == "sliding"
     assert sliding["screening_status"] == "fail"
+
+
+@pytest.mark.parametrize("condition", ["undrained", "drained"])
+def test_sliding_summary_is_strict_json_with_unavailable_utilization(tmp_path, condition):
+    cfg = {"_config_dir_path": tmp_path, "mudmat_bearing_capacity": {
+        "foundation": {"width_B_m": 4.0, "length_L_m": 8.0},
+        "soil": {"condition": condition, "submerged_unit_weight_kN_m3": 6.0,
+                 "undrained_shear_strength_kpa": 10.0, "friction_angle_deg": 0.0},
+        "loads": {"vertical_kN": 500.0, "horizontal_kN": 400.0}}}
+    block = MudmatBearingCapacityWorkflow().router(cfg)["mudmat_bearing_capacity"]
+
+    def reject_nonfinite(value):
+        raise ValueError(f"Non-finite JSON constant: {value}")
+
+    saved = json.loads(Path(block["summary_json"]).read_text(encoding="utf-8"),
+                       parse_constant=reject_nonfinite)
+    design = saved["design"]
+    assert design == block["design"]
+    assert design["bearing_utilization"] is None
+    assert "slides" in design["bearing_utilization_reason"]
+    assert design["governing_check"] == "sliding"
+    assert design["screening_status"] == "fail"
+    if condition == "drained":
+        assert design["sliding_utilization"] is None
+        assert "zero" in design["sliding_utilization_reason"]
+    else:
+        assert design["sliding_utilization"] == pytest.approx(2.5)

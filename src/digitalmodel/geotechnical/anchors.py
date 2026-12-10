@@ -24,37 +24,123 @@ import math
 # One kip (1000 lbf) in kN.
 KN_PER_KIP = 4.4482216152605
 
-# Handbook limits for Equation 7-2: valid from 200 lb; curves drawn to 100 kips.
+# Handbook lower limit for Equation 7-2 and the chart-wide upper weight.
 MIN_DRAG_ANCHOR_WEIGHT_KN = 0.2 * KN_PER_KIP
 MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN = 100.0 * KN_PER_KIP
 
-# (m, b) in H = m * W**b, with H and W in kips: anchor model -> handbook soil group.
+
+@dataclass(frozen=True)
+class DragAnchorCurve:
+    """Power-law coefficients and plotted weight limits for one soil pair.
+
+    Limits retain the existing figure readings: the chart edge is 100 kips;
+    Bruce cast in hard soil ends at approximately 90 kN, and its soft-soil
+    curve becomes dashed at approximately 85 kN. These are plot readings,
+    not independent validation of the coefficients or model applicability.
+    """
+
+    m: float
+    b: float
+    max_weight_kn: float
+    dashed_from_weight_kn: float | None = None
+
+
+# H = m * W**b, with H and W in kips: anchor model -> handbook soil group.
 # NAVFAC SP-2209-OCN, Table 7.5-1. None: the handbook gives no value.
-DRAG_ANCHOR_POWER_LAW: dict[str, dict[str, tuple[float, float] | None]] = {
-    "boss": {"soft": (24.1, 0.94), "hard": (31.0, 0.94)},
-    "bruce_cast": {"soft": (3.9, 0.92), "hard": (39.6, 0.80)},
-    "bruce_ffts": {"soft": (30.0, 0.92), "hard": (34.4, 0.94)},
-    "bruce_ffts_mk4": {"soft": (42.5, 0.92), "hard": None},
-    "bruce_twin_shank": {"soft": (22.7, 0.92), "hard": (24.1, 0.94)},
-    "danforth": {"soft": (10.5, 0.92), "hard": (20.0, 0.80)},
-    "flipper_delta": {"soft": (16.7, 0.92), "hard": None},
-    "gs_ac14": {"soft": (10.5, 0.92), "hard": (20.0, 0.80)},
-    "hook": {"soft": (22.7, 0.92), "hard": (15.9, 0.80)},
-    "lwt": {"soft": (10.5, 0.92), "hard": (20.0, 0.80)},
-    "moorfast": {"soft": (10.5, 0.92), "hard": (15.9, 0.80)},  # hard: 28 deg fluke
-    "navmoor": {"soft": (24.1, 0.94), "hard": (31.0, 0.80)},
-    "offdrill_ii": {"soft": (10.5, 0.92), "hard": (15.9, 0.80)},  # hard: 28 deg fluke
-    "stato": {"soft": (24.1, 0.94), "hard": (28.7, 0.94)},  # hard: 30 deg fluke
-    "stevdig": {"soft": (16.7, 0.92), "hard": (46.0, 0.80)},
-    "stevfix": {"soft": (22.7, 0.92), "hard": (46.0, 0.80)},
-    "stevin": {"soft": (16.7, 0.92), "hard": (26.2, 0.80)},
-    "stevmud": {"soft": (30.0, 0.92), "hard": None},  # not suitable in hard soil
-    "stevpris_mk3": {"soft": (22.7, 0.92), "hard": (24.1, 0.94)},
-    "stevpris_mk5": {"soft": (42.5, 0.92), "hard": None},
-    "stockless_fixed_fluke": {"soft": (5.5, 0.92), "hard": (11.1, 0.80)},
+DRAG_ANCHOR_POWER_LAW: dict[str, dict[str, DragAnchorCurve | None]] = {
+    "boss": {
+        "soft": DragAnchorCurve(24.1, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(31.0, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "bruce_cast": {
+        "soft": DragAnchorCurve(3.9, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN, 85.0),
+        "hard": DragAnchorCurve(39.6, 0.80, 90.0),
+    },
+    "bruce_ffts": {
+        "soft": DragAnchorCurve(30.0, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(34.4, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "bruce_ffts_mk4": {
+        "soft": DragAnchorCurve(42.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": None,
+    },
+    "bruce_twin_shank": {
+        "soft": DragAnchorCurve(22.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(24.1, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "danforth": {
+        "soft": DragAnchorCurve(10.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(20.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "flipper_delta": {
+        "soft": DragAnchorCurve(16.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": None,
+    },
+    "gs_ac14": {
+        "soft": DragAnchorCurve(10.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(20.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "hook": {
+        "soft": DragAnchorCurve(22.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(15.9, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "lwt": {
+        "soft": DragAnchorCurve(10.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(20.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "moorfast": {
+        "soft": DragAnchorCurve(10.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(15.9, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },  # hard: 28 deg fluke
+    "navmoor": {
+        "soft": DragAnchorCurve(24.1, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(31.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "offdrill_ii": {
+        "soft": DragAnchorCurve(10.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(15.9, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },  # hard: 28 deg fluke
+    "stato": {
+        "soft": DragAnchorCurve(24.1, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(28.7, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },  # hard: 30 deg fluke
+    "stevdig": {
+        "soft": DragAnchorCurve(16.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(46.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "stevfix": {
+        "soft": DragAnchorCurve(22.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(46.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "stevin": {
+        "soft": DragAnchorCurve(16.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(26.2, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "stevmud": {
+        "soft": DragAnchorCurve(30.0, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": None,
+    },  # not suitable in hard soil
+    "stevpris_mk3": {
+        "soft": DragAnchorCurve(22.7, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(24.1, 0.94, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "stevpris_mk5": {
+        "soft": DragAnchorCurve(42.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": None,
+    },
+    "stockless_fixed_fluke": {
+        "soft": DragAnchorCurve(5.5, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(11.1, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
     # hard: 35 deg fluke angle; the next row is the same anchor at 48 deg.
-    "stockless_movable_fluke": {"soft": (2.9, 0.92), "hard": (11.1, 0.80)},
-    "stockless_movable_fluke_48deg": {"soft": None, "hard": (7.0, 0.80)},
+    "stockless_movable_fluke": {
+        "soft": DragAnchorCurve(2.9, 0.92, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+        "hard": DragAnchorCurve(11.1, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
+    "stockless_movable_fluke_48deg": {
+        "soft": None,
+        "hard": DragAnchorCurve(7.0, 0.80, MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN),
+    },
 }
 
 # The handbook uses one set of curves for sand and for very stiff to hard clay.
@@ -188,7 +274,8 @@ def drag_anchor_capacity(
       safety.
     - The equation applies to anchors of 200 lb (0.89 kN) or more.
     - The curves are drawn up to 100 kips (445 kN). Some stop earlier or are
-      dashed: check Figures 7.5-1 and 7.5-2 before using a heavy anchor.
+      dashed: individual plotted limits accompany the coefficients. Check
+      Figures 7.5-1 and 7.5-2 before using a heavy anchor.
     - One set of curves covers sand and very stiff to hard clay.
 
     DNV-RP-E301, Design and Installation of Fluke Anchors, is the DNV practice for
@@ -235,14 +322,26 @@ def drag_anchor_capacity(
             f"No published holding capacity for {anchor_type!r} in {soil_type!r}"
         )
 
-    m, b = parameters
-    holding_capacity = m * (anchor_weight_kn / KN_PER_KIP) ** b * KN_PER_KIP
+    holding_capacity = (
+        parameters.m * (anchor_weight_kn / KN_PER_KIP) ** parameters.b * KN_PER_KIP
+    )
 
     notes = []
-    if anchor_weight_kn > MAX_PLOTTED_DRAG_ANCHOR_WEIGHT_KN:
+    if anchor_weight_kn > parameters.max_weight_kn:
         notes.append(
-            "anchor weight is above 100 kips (445 kN), the end of the published "
-            "curves: extrapolated value"
+            f"anchor weight is above {parameters.max_weight_kn:.1f} kN, "
+            "the end of this published curve: extrapolated value"
+        )
+    if (parameters.dashed_from_weight_kn is not None
+            and anchor_weight_kn > parameters.dashed_from_weight_kn):
+        notes.append(
+            f"published curve is dashed above {parameters.dashed_from_weight_kn:.1f} kN; "
+            "capacity is less certain"
+        )
+    if soil_type == "stiff_clay":
+        notes.append(
+            "handbook hard-soil curves cover very stiff to hard clay; "
+            "applicability to merely stiff clay is not established"
         )
 
     return DragAnchorResult(

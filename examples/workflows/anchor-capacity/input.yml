@@ -1,3 +1,5 @@
+# Expected FAIL: MK3 allowable 1395 kN < 2000 kN; MK5 at this weight would pass.
+# Suction allowable 6189 kN < 9000 kN with the governing uplift mechanism.
 basename: anchor_capacity
 
 default:

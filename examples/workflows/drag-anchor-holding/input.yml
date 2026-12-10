@@ -1,3 +1,5 @@
+# Expected FAIL: explicit MK3 allowable 1395 kN < 2000 kN demand.
+# The old ambiguous model name also covered MK5, which would pass at this weight.
 basename: geotechnical
 
 default:

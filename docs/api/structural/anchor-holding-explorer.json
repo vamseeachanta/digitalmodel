@@ -46,820 +46,1146 @@
       {
         "w": 50.0,
         "h": 1042.0,
-        "e": 20.8
+        "e": 20.8,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 1526.0,
-        "e": 20.3
+        "e": 20.3,
+        "notes": []
       },
       {
         "w": 100.0,
         "h": 1999.0,
-        "e": 20.0
+        "e": 20.0,
+        "notes": []
       },
       {
         "w": 125.0,
         "h": 2466.0,
-        "e": 19.7
+        "e": 19.7,
+        "notes": []
       },
       {
         "w": 150.0,
         "h": 2927.0,
-        "e": 19.5
+        "e": 19.5,
+        "notes": []
       },
       {
         "w": 175.0,
         "h": 3383.0,
-        "e": 19.3
+        "e": 19.3,
+        "notes": []
       },
       {
         "w": 200.0,
         "h": 3836.0,
-        "e": 19.2
+        "e": 19.2,
+        "notes": []
       },
       {
         "w": 225.0,
         "h": 4285.0,
-        "e": 19.0
+        "e": 19.0,
+        "notes": []
       },
       {
         "w": 250.0,
         "h": 4731.0,
-        "e": 18.9
+        "e": 18.9,
+        "notes": []
       },
       {
         "w": 275.0,
         "h": 5175.0,
-        "e": 18.8
+        "e": 18.8,
+        "notes": []
       },
       {
         "w": 300.0,
         "h": 5616.0,
-        "e": 18.7
+        "e": 18.7,
+        "notes": []
       },
       {
         "w": 325.0,
         "h": 6055.0,
-        "e": 18.6
+        "e": 18.6,
+        "notes": []
       },
       {
         "w": 350.0,
         "h": 6491.0,
-        "e": 18.5
+        "e": 18.5,
+        "notes": []
       },
       {
         "w": 375.0,
         "h": 6926.0,
-        "e": 18.5
+        "e": 18.5,
+        "notes": []
       },
       {
         "w": 400.0,
         "h": 7359.0,
-        "e": 18.4
+        "e": 18.4,
+        "notes": []
       },
       {
         "w": 425.0,
         "h": 7791.0,
-        "e": 18.3
+        "e": 18.3,
+        "notes": []
       }
     ],
     "sand|bruce_cast": [
       {
         "w": 50.0,
         "h": 1220.0,
-        "e": 24.4
+        "e": 24.4,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 1688.0,
-        "e": 22.5
+        "e": 22.5,
+        "notes": []
       },
       {
         "w": 100.0,
-        "h": 2125.0,
-        "e": 21.2
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 125.0,
-        "h": 2540.0,
-        "e": 20.3
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 150.0,
-        "h": 2939.0,
-        "e": 19.6
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 175.0,
-        "h": 3325.0,
-        "e": 19.0
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 200.0,
-        "h": 3700.0,
-        "e": 18.5
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 225.0,
-        "h": 4065.0,
-        "e": 18.1
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 250.0,
-        "h": 4423.0,
-        "e": 17.7
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 275.0,
-        "h": 4773.0,
-        "e": 17.4
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 300.0,
-        "h": 5117.0,
-        "e": 17.1
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 325.0,
-        "h": 5456.0,
-        "e": 16.8
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 350.0,
-        "h": 5789.0,
-        "e": 16.5
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 375.0,
-        "h": 6117.0,
-        "e": 16.3
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 400.0,
-        "h": 6441.0,
-        "e": 16.1
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       },
       {
         "w": 425.0,
-        "h": 6762.0,
-        "e": 15.9
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value"
+        ]
       }
     ],
     "sand|bruce_ffts": [
       {
         "w": 50.0,
         "h": 1488.0,
-        "e": 29.8
+        "e": 29.8,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 2178.0,
-        "e": 29.0
+        "e": 29.0,
+        "notes": []
       },
       {
         "w": 100.0,
         "h": 2854.0,
-        "e": 28.5
+        "e": 28.5,
+        "notes": []
       },
       {
         "w": 125.0,
         "h": 3520.0,
-        "e": 28.2
+        "e": 28.2,
+        "notes": []
       },
       {
         "w": 150.0,
         "h": 4178.0,
-        "e": 27.9
+        "e": 27.9,
+        "notes": []
       },
       {
         "w": 175.0,
         "h": 4830.0,
-        "e": 27.6
+        "e": 27.6,
+        "notes": []
       },
       {
         "w": 200.0,
         "h": 5475.0,
-        "e": 27.4
+        "e": 27.4,
+        "notes": []
       },
       {
         "w": 225.0,
         "h": 6116.0,
-        "e": 27.2
+        "e": 27.2,
+        "notes": []
       },
       {
         "w": 250.0,
         "h": 6753.0,
-        "e": 27.0
+        "e": 27.0,
+        "notes": []
       },
       {
         "w": 275.0,
         "h": 7386.0,
-        "e": 26.9
+        "e": 26.9,
+        "notes": []
       },
       {
         "w": 300.0,
         "h": 8016.0,
-        "e": 26.7
+        "e": 26.7,
+        "notes": []
       },
       {
         "w": 325.0,
         "h": 8642.0,
-        "e": 26.6
+        "e": 26.6,
+        "notes": []
       },
       {
         "w": 350.0,
         "h": 9266.0,
-        "e": 26.5
+        "e": 26.5,
+        "notes": []
       },
       {
         "w": 375.0,
         "h": 9886.0,
-        "e": 26.4
+        "e": 26.4,
+        "notes": []
       },
       {
         "w": 400.0,
         "h": 10505.0,
-        "e": 26.3
+        "e": 26.3,
+        "notes": []
       },
       {
         "w": 425.0,
         "h": 11121.0,
-        "e": 26.2
+        "e": 26.2,
+        "notes": []
       }
     ],
     "soft_clay|stevpris_mk3": [
       {
         "w": 50.0,
         "h": 935.0,
-        "e": 18.7
+        "e": 18.7,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 1358.0,
-        "e": 18.1
+        "e": 18.1,
+        "notes": []
       },
       {
         "w": 100.0,
         "h": 1770.0,
-        "e": 17.7
+        "e": 17.7,
+        "notes": []
       },
       {
         "w": 125.0,
         "h": 2173.0,
-        "e": 17.4
+        "e": 17.4,
+        "notes": []
       },
       {
         "w": 150.0,
         "h": 2570.0,
-        "e": 17.1
+        "e": 17.1,
+        "notes": []
       },
       {
         "w": 175.0,
         "h": 2961.0,
-        "e": 16.9
+        "e": 16.9,
+        "notes": []
       },
       {
         "w": 200.0,
         "h": 3348.0,
-        "e": 16.7
+        "e": 16.7,
+        "notes": []
       },
       {
         "w": 225.0,
         "h": 3732.0,
-        "e": 16.6
+        "e": 16.6,
+        "notes": []
       },
       {
         "w": 250.0,
         "h": 4111.0,
-        "e": 16.4
+        "e": 16.4,
+        "notes": []
       },
       {
         "w": 275.0,
         "h": 4488.0,
-        "e": 16.3
+        "e": 16.3,
+        "notes": []
       },
       {
         "w": 300.0,
         "h": 4862.0,
-        "e": 16.2
+        "e": 16.2,
+        "notes": []
       },
       {
         "w": 325.0,
         "h": 5234.0,
-        "e": 16.1
+        "e": 16.1,
+        "notes": []
       },
       {
         "w": 350.0,
         "h": 5603.0,
-        "e": 16.0
+        "e": 16.0,
+        "notes": []
       },
       {
         "w": 375.0,
         "h": 5970.0,
-        "e": 15.9
+        "e": 15.9,
+        "notes": []
       },
       {
         "w": 400.0,
         "h": 6335.0,
-        "e": 15.8
+        "e": 15.8,
+        "notes": []
       },
       {
         "w": 425.0,
         "h": 6699.0,
-        "e": 15.8
+        "e": 15.8,
+        "notes": []
       }
     ],
     "soft_clay|stevpris_mk5": [
       {
         "w": 50.0,
         "h": 1751.0,
-        "e": 35.0
+        "e": 35.0,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 2543.0,
-        "e": 33.9
+        "e": 33.9,
+        "notes": []
       },
       {
         "w": 100.0,
         "h": 3313.0,
-        "e": 33.1
+        "e": 33.1,
+        "notes": []
       },
       {
         "w": 125.0,
         "h": 4068.0,
-        "e": 32.5
+        "e": 32.5,
+        "notes": []
       },
       {
         "w": 150.0,
         "h": 4811.0,
-        "e": 32.1
+        "e": 32.1,
+        "notes": []
       },
       {
         "w": 175.0,
         "h": 5544.0,
-        "e": 31.7
+        "e": 31.7,
+        "notes": []
       },
       {
         "w": 200.0,
         "h": 6269.0,
-        "e": 31.3
+        "e": 31.3,
+        "notes": []
       },
       {
         "w": 225.0,
         "h": 6986.0,
-        "e": 31.1
+        "e": 31.1,
+        "notes": []
       },
       {
         "w": 250.0,
         "h": 7697.0,
-        "e": 30.8
+        "e": 30.8,
+        "notes": []
       },
       {
         "w": 275.0,
         "h": 8403.0,
-        "e": 30.6
+        "e": 30.6,
+        "notes": []
       },
       {
         "w": 300.0,
         "h": 9103.0,
-        "e": 30.3
+        "e": 30.3,
+        "notes": []
       },
       {
         "w": 325.0,
         "h": 9799.0,
-        "e": 30.2
+        "e": 30.2,
+        "notes": []
       },
       {
         "w": 350.0,
         "h": 10490.0,
-        "e": 30.0
+        "e": 30.0,
+        "notes": []
       },
       {
         "w": 375.0,
         "h": 11178.0,
-        "e": 29.8
+        "e": 29.8,
+        "notes": []
       },
       {
         "w": 400.0,
         "h": 11861.0,
-        "e": 29.7
+        "e": 29.7,
+        "notes": []
       },
       {
         "w": 425.0,
         "h": 12542.0,
-        "e": 29.5
+        "e": 29.5,
+        "notes": []
       }
     ],
     "soft_clay|bruce_cast": [
       {
         "w": 50.0,
         "h": 161.0,
-        "e": 3.2
+        "e": 3.2,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 233.0,
-        "e": 3.1
+        "e": 3.1,
+        "notes": []
       },
       {
         "w": 100.0,
         "h": 304.0,
-        "e": 3.0
+        "e": 3.0,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 125.0,
         "h": 373.0,
-        "e": 3.0
+        "e": 3.0,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 150.0,
         "h": 441.0,
-        "e": 2.9
+        "e": 2.9,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 175.0,
         "h": 509.0,
-        "e": 2.9
+        "e": 2.9,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 200.0,
         "h": 575.0,
-        "e": 2.9
+        "e": 2.9,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 225.0,
         "h": 641.0,
-        "e": 2.8
+        "e": 2.8,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 250.0,
         "h": 706.0,
-        "e": 2.8
+        "e": 2.8,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 275.0,
         "h": 771.0,
-        "e": 2.8
+        "e": 2.8,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 300.0,
         "h": 835.0,
-        "e": 2.8
+        "e": 2.8,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 325.0,
         "h": 899.0,
-        "e": 2.8
+        "e": 2.8,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 350.0,
         "h": 963.0,
-        "e": 2.8
+        "e": 2.8,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 375.0,
         "h": 1026.0,
-        "e": 2.7
+        "e": 2.7,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 400.0,
         "h": 1088.0,
-        "e": 2.7
+        "e": 2.7,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       },
       {
         "w": 425.0,
         "h": 1151.0,
-        "e": 2.7
+        "e": 2.7,
+        "notes": [
+          "published curve is dashed above 85.0 kN; capacity is less certain"
+        ]
       }
     ],
     "soft_clay|bruce_ffts": [
       {
         "w": 50.0,
         "h": 1236.0,
-        "e": 24.7
+        "e": 24.7,
+        "notes": []
       },
       {
         "w": 75.0,
         "h": 1795.0,
-        "e": 23.9
+        "e": 23.9,
+        "notes": []
       },
       {
         "w": 100.0,
         "h": 2339.0,
-        "e": 23.4
+        "e": 23.4,
+        "notes": []
       },
       {
         "w": 125.0,
         "h": 2872.0,
-        "e": 23.0
+        "e": 23.0,
+        "notes": []
       },
       {
         "w": 150.0,
         "h": 3396.0,
-        "e": 22.6
+        "e": 22.6,
+        "notes": []
       },
       {
         "w": 175.0,
         "h": 3914.0,
-        "e": 22.4
+        "e": 22.4,
+        "notes": []
       },
       {
         "w": 200.0,
         "h": 4425.0,
-        "e": 22.1
+        "e": 22.1,
+        "notes": []
       },
       {
         "w": 225.0,
         "h": 4932.0,
-        "e": 21.9
+        "e": 21.9,
+        "notes": []
       },
       {
         "w": 250.0,
         "h": 5434.0,
-        "e": 21.7
+        "e": 21.7,
+        "notes": []
       },
       {
         "w": 275.0,
         "h": 5931.0,
-        "e": 21.6
+        "e": 21.6,
+        "notes": []
       },
       {
         "w": 300.0,
         "h": 6426.0,
-        "e": 21.4
+        "e": 21.4,
+        "notes": []
       },
       {
         "w": 325.0,
         "h": 6917.0,
-        "e": 21.3
+        "e": 21.3,
+        "notes": []
       },
       {
         "w": 350.0,
         "h": 7405.0,
-        "e": 21.2
+        "e": 21.2,
+        "notes": []
       },
       {
         "w": 375.0,
         "h": 7890.0,
-        "e": 21.0
+        "e": 21.0,
+        "notes": []
       },
       {
         "w": 400.0,
         "h": 8373.0,
-        "e": 20.9
+        "e": 20.9,
+        "notes": []
       },
       {
         "w": 425.0,
         "h": 8853.0,
-        "e": 20.8
+        "e": 20.8,
+        "notes": []
       }
     ],
     "stiff_clay|stevpris_mk3": [
       {
         "w": 50.0,
         "h": 1042.0,
-        "e": 20.8
+        "e": 20.8,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 75.0,
         "h": 1526.0,
-        "e": 20.3
+        "e": 20.3,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 100.0,
         "h": 1999.0,
-        "e": 20.0
+        "e": 20.0,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 125.0,
         "h": 2466.0,
-        "e": 19.7
+        "e": 19.7,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 150.0,
         "h": 2927.0,
-        "e": 19.5
+        "e": 19.5,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 175.0,
         "h": 3383.0,
-        "e": 19.3
+        "e": 19.3,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 200.0,
         "h": 3836.0,
-        "e": 19.2
+        "e": 19.2,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 225.0,
         "h": 4285.0,
-        "e": 19.0
+        "e": 19.0,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 250.0,
         "h": 4731.0,
-        "e": 18.9
+        "e": 18.9,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 275.0,
         "h": 5175.0,
-        "e": 18.8
+        "e": 18.8,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 300.0,
         "h": 5616.0,
-        "e": 18.7
+        "e": 18.7,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 325.0,
         "h": 6055.0,
-        "e": 18.6
+        "e": 18.6,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 350.0,
         "h": 6491.0,
-        "e": 18.5
+        "e": 18.5,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 375.0,
         "h": 6926.0,
-        "e": 18.5
+        "e": 18.5,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 400.0,
         "h": 7359.0,
-        "e": 18.4
+        "e": 18.4,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 425.0,
         "h": 7791.0,
-        "e": 18.3
+        "e": 18.3,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       }
     ],
     "stiff_clay|bruce_cast": [
       {
         "w": 50.0,
         "h": 1220.0,
-        "e": 24.4
+        "e": 24.4,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 75.0,
         "h": 1688.0,
-        "e": 22.5
+        "e": 22.5,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 100.0,
-        "h": 2125.0,
-        "e": 21.2
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 125.0,
-        "h": 2540.0,
-        "e": 20.3
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 150.0,
-        "h": 2939.0,
-        "e": 19.6
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 175.0,
-        "h": 3325.0,
-        "e": 19.0
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 200.0,
-        "h": 3700.0,
-        "e": 18.5
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 225.0,
-        "h": 4065.0,
-        "e": 18.1
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 250.0,
-        "h": 4423.0,
-        "e": 17.7
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 275.0,
-        "h": 4773.0,
-        "e": 17.4
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 300.0,
-        "h": 5117.0,
-        "e": 17.1
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 325.0,
-        "h": 5456.0,
-        "e": 16.8
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 350.0,
-        "h": 5789.0,
-        "e": 16.5
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 375.0,
-        "h": 6117.0,
-        "e": 16.3
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 400.0,
-        "h": 6441.0,
-        "e": 16.1
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 425.0,
-        "h": 6762.0,
-        "e": 15.9
+        "h": null,
+        "e": null,
+        "notes": [
+          "anchor weight is above 90.0 kN, the end of this published curve: extrapolated value",
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       }
     ],
     "stiff_clay|bruce_ffts": [
       {
         "w": 50.0,
         "h": 1488.0,
-        "e": 29.8
+        "e": 29.8,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 75.0,
         "h": 2178.0,
-        "e": 29.0
+        "e": 29.0,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 100.0,
         "h": 2854.0,
-        "e": 28.5
+        "e": 28.5,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 125.0,
         "h": 3520.0,
-        "e": 28.2
+        "e": 28.2,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 150.0,
         "h": 4178.0,
-        "e": 27.9
+        "e": 27.9,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 175.0,
         "h": 4830.0,
-        "e": 27.6
+        "e": 27.6,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 200.0,
         "h": 5475.0,
-        "e": 27.4
+        "e": 27.4,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 225.0,
         "h": 6116.0,
-        "e": 27.2
+        "e": 27.2,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 250.0,
         "h": 6753.0,
-        "e": 27.0
+        "e": 27.0,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 275.0,
         "h": 7386.0,
-        "e": 26.9
+        "e": 26.9,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 300.0,
         "h": 8016.0,
-        "e": 26.7
+        "e": 26.7,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 325.0,
         "h": 8642.0,
-        "e": 26.6
+        "e": 26.6,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 350.0,
         "h": 9266.0,
-        "e": 26.5
+        "e": 26.5,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 375.0,
         "h": 9886.0,
-        "e": 26.4
+        "e": 26.4,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 400.0,
         "h": 10505.0,
-        "e": 26.3
+        "e": 26.3,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       },
       {
         "w": 425.0,
         "h": 11121.0,
-        "e": 26.2
+        "e": 26.2,
+        "notes": [
+          "handbook hard-soil curves cover very stiff to hard clay; applicability to merely stiff clay is not established"
+        ]
       }
     ]
   }
