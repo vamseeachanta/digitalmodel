@@ -7,6 +7,8 @@ current profiles, natural frequencies, and VIV susceptibility results.
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
 from enum import Enum
+import math
+from numbers import Real
 import numpy as np
 
 
@@ -52,6 +54,10 @@ class MaterialProperties:
         return self.youngs_modulus * 1e6
 
 
+class _ImplicitLengthFactor(float):
+    """Numeric reporting default whose provenance survives dataclass copies."""
+
+
 @dataclass
 class TubularMember:
     """Tubular member geometry and properties."""
@@ -65,9 +71,18 @@ class TubularMember:
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
     def __post_init__(self) -> None:
-        self._custom_effective_length_factor = self.effective_length_factor is not None
-        if self.effective_length_factor is None:
-            self.effective_length_factor = (
+        factor = self.effective_length_factor
+        self._custom_effective_length_factor = (
+            factor is not None and not isinstance(factor, _ImplicitLengthFactor)
+        )
+        if self._custom_effective_length_factor:
+            if (not isinstance(factor, Real) or isinstance(factor, bool)
+                    or not math.isfinite(factor) or factor <= 0):
+                raise ValueError("effective_length_factor must be finite and positive")
+        else:
+            # Keep the numeric reporting convention, but do not turn an omitted
+            # factor into an explicit correction when dataclasses.replace copies it.
+            self.effective_length_factor = _ImplicitLengthFactor(
                 2.0 if self.boundary_condition == BoundaryCondition.CANTILEVER else 1.0
             )
 
@@ -105,8 +120,8 @@ class FluidProperties:
 class CurrentProfile:
     """Current velocity profile with depth."""
     profile_type: CurrentProfileType
-    surface_velocity: float          # m/s
-    reference_depth: float = 0.0     # m (surface)
+    surface_velocity: float          # m/s; surface velocity and power-law reference velocity
+    reference_depth: float = 0.0     # m; zero selects the legacy 1 m power-law reference
 
     # For power law: V(z) = V_surface * (z / z_ref)^exponent
     power_exponent: float = 0.143    # Typical 1/7th power law
@@ -122,6 +137,12 @@ class CurrentProfile:
         """
         Calculate current velocity at given depth.
 
+        For POWER_LAW, the defined zero-depth convention returns
+        surface_velocity for every finite power_exponent, including negative
+        exponents: the field is the surface velocity. At positive depths,
+        surface_velocity is also the velocity at a positive reference_depth;
+        a zero reference_depth selects the legacy 1 m reference.
+
         Args:
             depth: Depth below surface (m, positive down)
 
@@ -132,11 +153,30 @@ class CurrentProfile:
             return self.surface_velocity
 
         elif self.profile_type == CurrentProfileType.POWER_LAW:
-            if depth <= 0:
+            for name, value in (
+                ("depth", depth), ("reference_depth", self.reference_depth),
+                ("surface_velocity", self.surface_velocity),
+                ("power_exponent", self.power_exponent),
+            ):
+                if (not isinstance(value, Real) or isinstance(value, bool)
+                        or not math.isfinite(value)):
+                    raise ValueError(f"{name} must be finite")
+                if name != "power_exponent" and value < 0:
+                    raise ValueError(f"{name} must be nonnegative")
+            # U(z_ref)=U_ref for every positive reference depth. The zero
+            # reference sentinel retains the existing 1 m default.
+            z_ref = self.reference_depth if self.reference_depth > 0 else 1.0
+            if depth == 0:
+                # Defined zero-depth convention: the field is the surface
+                # velocity, returned for every finite exponent, including p<0.
                 return self.surface_velocity
-            # V(z) = V_surface * (z/z_ref)^n, typically z_ref = 1m
-            z_ref = max(self.reference_depth, 1.0)
-            return self.surface_velocity * (depth / z_ref) ** self.power_exponent
+            try:
+                velocity = self.surface_velocity * (depth / z_ref) ** self.power_exponent
+            except OverflowError as exc:
+                raise ValueError("power-law velocity must be finite") from exc
+            if not math.isfinite(velocity):
+                raise ValueError("power-law velocity must be finite")
+            return velocity
 
         elif self.profile_type == CurrentProfileType.LINEAR:
             return self.surface_velocity + self.velocity_gradient * depth
