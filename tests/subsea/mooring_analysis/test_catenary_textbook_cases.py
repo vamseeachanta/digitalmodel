@@ -263,11 +263,22 @@ def test_stiffness_accepts_liftoff_boundary():
     assert stiffness.vertical_stiffness == pytest.approx(8.904309978496795, rel=REL)
 
 
-def test_cli_rejects_grounded_stiffness_beyond_liftoff(tmp_path):
+@pytest.mark.parametrize(
+    "length, weight, tension_args",
+    [
+        # s = 458.258 m > L = 300 m.
+        ("300", "100", ["--horizontal-tension", "981"]),
+        # w = 1.42245 kN/m, L = 500 m: lift-off at a = (L^2 - h^2)/(2h) = 1200 m,
+        # T = w*(a + h) = 1849.185 kN. T = 2000 kN needs s = 520.773 m > L.
+        ("500", "145", ["--fairlead-tension", "2000"]),
+    ],
+    ids=["horizontal_tension", "fairlead_tension"],
+)
+def test_cli_rejects_grounded_stiffness_beyond_liftoff(tmp_path, length, weight, tension_args):
     out = tmp_path / "invalid.json"
     result = CliRunner().invoke(cli, [
-        "catenary", "--water-depth", "100", "--line-length", "300",
-        "--line-weight", "100", "--horizontal-tension", "981", "-o", str(out),
+        "catenary", "--water-depth", "100", "--line-length", length,
+        "--line-weight", weight, *tension_args, "-o", str(out),
     ])
     assert result.exit_code != 0
     assert "suspended arc exceeds line length" in result.output
