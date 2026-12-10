@@ -468,6 +468,18 @@ def test_meshing_path_filters_are_preserved() -> None:
     assert ".github/workflows/gmsh-meshing-tests.yml" in triggers["pull_request"]["paths"]
 
 
+def test_meshing_job_keeps_the_host_uv_cache() -> None:
+    """Self-hosted meshing jobs share ~/.cache/uv-ci with the domain gates.
+
+    They neither upload nor prune it. Hosted (fork) jobs keep the GitHub cache and the
+    action's default directory (an empty input).
+    """
+    steps = load_workflow("gmsh-meshing-tests.yml")["jobs"]["focused-tests"]["steps"]
+    (options,) = [step["with"] for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    for environment, expected in (("self-hosted", (False, "~/.cache/uv-ci")), ("github-hosted", (True, ""))):
+        context = {"runner": {"environment": environment}}
+        assert tuple(rendered(options[key], context) for key in ("enable-cache", "cache-local-path")) == expected
+
 def repository_checkouts(filename: str) -> list[tuple[dict, int]]:
     """Locate repository checkouts, including heads held in forks."""
     return [
