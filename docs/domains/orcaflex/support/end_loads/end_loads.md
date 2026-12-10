@@ -18,7 +18,7 @@ Incidentally, I noticed that your Statics settings on the General data form were
 ![alt text](image.png)
 If we can be of any further assistance, please let us know.
 Best wishes,
-Louise
+<vendor support engineer>
 
  
 T :  +44(0)1229 584742
@@ -29,12 +29,12 @@ W:  www.orcina.com
 
 ________________________________________
 From: Vamsee Achanta [email removed]
-Sent: 11 February 2025 16:30
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]; [email removed] [email removed]; Bram Weisman [email removed]
+Cc: <client engineer> [email removed]; [email removed] [email removed]; <client engineer> [email removed]
 Subject: RE: Vessel Loads | In Vessel Coordinate System 
  
-Louise,
+<vendor support engineer>,
  
 Thank you for the prompt response. Please find attached the .dat file. The time  is : 6918.25s
  
@@ -48,9 +48,9 @@ Vamsee
  
  
 From: Orcina [email removed]
-Sent: Tuesday, February 11, 2025 8:16 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]; [email removed]; Bram Weisman [email removed]
+Cc: <client engineer> [email removed]; [email removed]; <client engineer> [email removed]
 Subject: Re: Vessel Loads | In Vessel Coordinate System
  
 Dear Vamsee,
@@ -58,7 +58,7 @@ Dear Vamsee,
 Thanks for getting back to us about your query. In order to give you specific, useful advice on this, please could you send us your .dat file (and tell us which simulation time produced the results below) and we'll be able to take a look?
  
 Best wishes,
-Louise
+<vendor support engineer>
  
  
  
@@ -69,12 +69,12 @@ W:  www.orcina.com
  
 ________________________________________
 From: Vamsee Achanta [email removed]
-Sent: 11 February 2025 09:06
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]; [email removed] [email removed]; Bram Weisman [email removed]
+Cc: <client engineer> [email removed]; [email removed] [email removed]; <client engineer> [email removed]
 Subject: RE: Vessel Loads | In Vessel Coordinate System
  
-Dear Louise,
+Dear <vendor support engineer>,
  
 I am extracting end Lx, Ly, Lz forces. I am also extracting tension at End B (same side). However, the values at the same time seem to not match. See details below.
  
@@ -96,9 +96,9 @@ Thank you,
 Vamsee
  
 From: Orcina [email removed]
-Sent: Tuesday, November 26, 2024 5:31 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]; [email removed]
+Cc: <client engineer> [email removed]; [email removed]
 Subject: Re: Vessel Loads | In Vessel Coordinate System
  
 Dear Vamsee,
@@ -116,7 +116,7 @@ If I have understood your question correctly, selecting line end results for you
 I hope this has helped, but if not, please feel free to contact us again with your model.
  
 Best wishes,
-Louise Wilkin
+<vendor support engineer>
  
  
 T :  +44(0)1229 584742
@@ -127,9 +127,9 @@ W:  www.orcina.com
  
 ________________________________________
 From: Vamsee Achanta [email removed]
-Sent: 25 November 2024 20:00
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]; [email removed] [email removed]
+Cc: <client engineer> [email removed]; [email removed] [email removed]
 Subject: Vessel Loads | In Vessel Coordinate System
  
 Dear Support Representative,

@@ -18,13 +18,13 @@ It might be that this is all you need to adapt into your own code. Otherwise, if
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
 
 ====================
 
 a contractor Classification - General Use
 From: <name> <email>
-Sent: Sunday, March 24, 2024 10:50 PM
+Sent: [date removed]
 To: Orcina <email>
 Subject: YML FIles | Tilde or null or None
 

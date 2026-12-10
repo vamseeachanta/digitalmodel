@@ -85,26 +85,29 @@ def test_an_unknown_database_reference_is_rejected(inventory, tmp_path):
         builder.load_inventory(_write(broken, tmp_path))
 
 
-def test_excluded_folders_record_every_provenance_field_as_not_stated(inventory):
+def test_excluded_folders_record_own_work_and_unstated_remaining_fields(inventory):
     for item in inventory["excluded_model_folders"]["paths"]:
         fields = builder.provenance_fields(ROOT / item / "PROVENANCE.md")
-        for field in builder.PROVENANCE_FIELDS:
+        assert set(fields) == set(builder.PROVENANCE_FIELDS), item
+        assert fields["Origin class"] == "own work", item
+        assert "own work" in fields["Source statement"], item
+        for field in ("Date", "Basis", "Permitted use"):
             assert fields[field].startswith("not stated"), (item, field)
 
 
 def test_a_single_stated_provenance_field_is_detected(tmp_path):
     source = ROOT / "docs/domains/orcaflex/risers/production/PROVENANCE.md"
     text = source.read_text(encoding="utf-8").replace(
-        "## Origin class\n\nnot stated", "## Origin class\n\npublic benchmark", 1)
+        "## Basis\n\nnot stated", "## Basis\n\npublic benchmark", 1)
     path = tmp_path / "PROVENANCE.md"
     path.write_text(text, encoding="utf-8")
     fields = builder.provenance_fields(path)
-    assert fields["Origin class"] == "public benchmark"
+    assert fields["Basis"] == "public benchmark"
     assert fields["Date"].startswith("not stated")
 
 
-@pytest.mark.parametrize("field", ["Origin class", "Source statement", "Date", "Basis", "Permitted use"])
-def test_load_inventory_rejects_any_stated_provenance_field(inventory, tmp_path, monkeypatch, field):
+@pytest.mark.parametrize("field", ["Date", "Basis", "Permitted use"])
+def test_load_inventory_rejects_any_newly_stated_provenance_field(inventory, tmp_path, monkeypatch, field):
     folder = tmp_path / "models"
     folder.mkdir()
     source = ROOT / "docs/domains/orcaflex/risers/production/PROVENANCE.md"

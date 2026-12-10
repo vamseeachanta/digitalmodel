@@ -12,7 +12,7 @@ o	Simple pipelay operation onto a 2D profiled seabed. This could be developed fu
 I hope you find this information useful.
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
  
 T :  +44(0)1229 584742
@@ -23,7 +23,7 @@ W:  www.orcina.com
 
 
 From: Vamsee Achanta [email removed] 
-Sent: 29 October 2024 11:22
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcaFlex | Pipeline Analysis Capabilities
 

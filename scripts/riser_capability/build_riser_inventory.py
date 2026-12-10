@@ -25,6 +25,8 @@ STATUS_TEXT = {
     "absent": "no calculation in the repository",
 }
 PROVENANCE_FIELDS = ("Origin class", "Source statement", "Date", "Basis", "Permitted use")
+# Origin is recorded (own work); the folders stay excluded while these are unstated.
+UNSTATED_FIELDS = ("Date", "Basis", "Permitted use")
 ISSUES_URL = "https://github.com/vamseeachanta/digitalmodel/issues/"
 PATH_KEYS = ("modules", "tests", "example_inputs", "public_solver_examples", "worked_configurations")
 
@@ -63,7 +65,7 @@ def load_inventory(path: Path = SOURCE) -> dict:
             raise ValueError(f"database path does not exist: {row['path']}")
     for item in data["excluded_model_folders"]["paths"]:
         fields = provenance_fields(ROOT / item / "PROVENANCE.md")
-        for field in PROVENANCE_FIELDS:
+        for field in UNSTATED_FIELDS:
             if not fields.get(field, "").startswith("not stated"):
                 raise ValueError(f"{item}: PROVENANCE.md field '{field}' is no longer 'not stated'; revise the exclusion")
     return data

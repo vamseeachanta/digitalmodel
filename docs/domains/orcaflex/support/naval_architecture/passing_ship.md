@@ -5,19 +5,19 @@ Your understanding of OrcaWave is correct. It is a diffraction program used to c
 OrcaWave can be used to provide OrcaFlex with vessel type data such load RAOs, displacement RAOs, added mass and damping, mean drift loads and full QTFs. If you want to model other effects such as wind loading, current loading or additional damping, the user must provide the coefficients.
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
 T :  +44(0)1229 584742
 E :  [email removed]
 W:  <www.orcina.com>
 
 From: Vamsee Achanta [email removed]
-Sent: 04 November 2024 21:33
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaWave | Multibody Analysis
 
-Max,
+<vendor support engineer>,
 
 A friendly follow-up to close out this support question.
 
@@ -29,24 +29,24 @@ Please confirm our understanding.
 Thank you,
 Vamsee
 
-From: Scott McClure [email removed]
-Sent: Wednesday, October 30, 2024 11:26 AM
+From: <client engineer> [email removed]
+Sent: [date removed]
 To: Orcina [email removed]; Vamsee Achanta [email removed]
 Subject: RE: OrcaWave | Multibody Analysis
 
-Max,
+<vendor support engineer>,
 
 I am not sure I fully understand your last sentence.
 I assume OrcaFlex can handle current flow using predefined current coefficients for an array of relative headings and is then capable of analyzing the system response to that current?
 Do you mean that OrcaFlex cannot determine the coefficients themselves? I think that is what you are really saying here. Please confirm.
 
 Thanks,
-Scott
+<client engineer>
 
 From: Orcina [email removed]
-Sent: Wednesday, October 30, 2024 10:59 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaWave | Multibody Analysis
 
 Dear Vamsee,
@@ -58,16 +58,16 @@ When you run a multibody diffraction analysis, you should expect to report exten
 OrcaWave/OrcaFlex are not capable of calculating fluid loading coefficients for bodies in a flow field. Instead, OrcaFlex is typically used take that loading coefficients and analyse the system response when subjected to various environmental load cases.
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
 T :  +44(0)1229 584742
 E :  [email removed]
 W:  <www.orcina.com>
 
 From: Vamsee Achanta [email removed]
-Sent: 30 October 2024 03:27
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: OrcaWave | Multibody Analysis
 
 Dear Support Representative,
