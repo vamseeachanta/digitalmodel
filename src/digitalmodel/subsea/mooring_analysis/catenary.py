@@ -195,8 +195,10 @@ class CatenaryAnalyzer:
         """
         Calculate horizontal and vertical stiffness of mooring line.
 
-        Stiffness includes both geometric (catenary shape change) and
-        elastic (material stretch) components.
+        Horizontal stiffness combines geometric and elastic components in
+        series. Vertical stiffness is the exact inextensible dV/dz at fixed
+        anchor reach and total line length; it excludes elastic coupling.
+        Both derivatives assume a grounded line, including the lift-off limit.
 
         Args:
             line: Line properties
@@ -204,6 +206,10 @@ class CatenaryAnalyzer:
 
         Returns:
             StiffnessResult with stiffness components
+
+        Raises:
+            ValueError: If the grounded configuration is outside its domain,
+                including a suspended arc longer than the total line.
         """
         w = line.weight_water * self.g / 1000.0
         a = catenary_result.catenary_parameter
@@ -216,6 +222,11 @@ class CatenaryAnalyzer:
             raise ValueError(
                 "Geometric stiffness requires a positive vertical span, "
                 "catenary parameter and suspended length"
+            )
+
+        if s > line.length:
+            raise ValueError(
+                "Grounded stiffness is undefined: suspended arc exceeds line length"
             )
 
         # Geometric stiffness of the grounded line at fixed rise z and total
@@ -239,13 +250,11 @@ class CatenaryAnalyzer:
         else:
             k_horizontal = 0.0
 
-        # Vertical stiffness (simplified)
-        # For catenary: k_vertical ≈ k_horizontal * tan²(θ)
-        if catenary_result.fairlead_angle > 0:
-            tan_angle = np.tan(np.radians(catenary_result.fairlead_angle))
-            k_vertical = k_horizontal * tan_angle**2
-        else:
-            k_vertical = 0.0
+        # At fixed anchor reach X and length L, dX/dz = -z/s at fixed a,
+        # hence da/dz = z/(s*D), where D = dX/da. Differentiating V = w*s
+        # gives dV/dz = w*(z+a)/s + (w/D)*(z/s)**2. This is inextensible;
+        # the series-combined horizontal stiffness does not enter here.
+        k_vertical = w * (z + a) / s + k_geom * (z / s)**2
 
         return StiffnessResult(
             horizontal_stiffness=k_horizontal,
@@ -262,7 +271,8 @@ class CatenaryAnalyzer:
         """
         Check if line touches down on seabed for given horizontal distance.
 
-        The vertical span is the analyzer's water depth. The touchdown limit is
+        The vertical span is the analyzer's water depth; this method has no
+        vertical_height override. The touchdown limit is
         lift-off, where the whole line is suspended (s = L).
 
         Args:
@@ -271,17 +281,20 @@ class CatenaryAnalyzer:
 
         Returns:
             Dictionary with touchdown status, the lift-off horizontal tension
-            ('liftoff_horizontal_tension'; 'min_horizontal_tension' carries the
+            ('liftoff_horizontal_tension'; deprecated 'min_horizontal_tension' carries the
             same value for compatibility and is the largest H that keeps
             touchdown) and the maximum reach with touchdown.
 
         Raises:
-            ValueError: If the line is buoyant or not longer than the span
+            ValueError: If the line is buoyant or not longer than the span,
+                or the horizontal distance is negative.
         """
         w = line.weight_water * self.g / 1000.0
         z = self.water_depth
         L = line.length
 
+        if horizontal_distance < 0:
+            raise ValueError("Horizontal distance must be non-negative")
         if w <= 0:
             raise ValueError("Touchdown catenary requires positive submerged weight")
         if not z > 0:

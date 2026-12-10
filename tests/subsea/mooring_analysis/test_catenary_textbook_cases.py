@@ -1,4 +1,4 @@
-"""Hand-value regressions for the grounded (touchdown) catenary, AIECO1 phase 0.
+"""Hand-value regressions for grounded catenary geometry and stiffness.
 
 Textbook relations for a uniform, inextensible line rising a vertical span h
 from a horizontal seabed tangent, with catenary parameter a = H/w
@@ -183,6 +183,7 @@ def test_cli_catenary_reports_textbook_values(tmp_path):
     }
     stiffness = json.loads(out.read_text())["stiffness"]
     assert stiffness["geometric"] == pytest.approx(137.54, abs=0.005)
+    assert stiffness["vertical"] == pytest.approx(8.90, abs=0.005)
 
 
 def test_cli_catenary_target_fairlead_tension():
@@ -194,3 +195,85 @@ def test_cli_catenary_target_fairlead_tension():
     assert result.exit_code == 0, result.output
     assert "Horizontal Tension:    981.00 kN" in result.output
     assert "Horizontal Distance:   443.57 m" in result.output
+
+
+@pytest.mark.parametrize(
+    "a, h, expected",
+    [
+        (1000.0, 100.0, 8.904309978496795),
+        (100.0, 100.0, 3.148078147710102),
+        (400.0, 50.0, 7.992877724538574),
+        (2000.0, 1500.0, 3.535211987171930),
+    ],
+    ids=IDS,
+)
+def test_vertical_stiffness_matches_hand_value_and_fixed_reach_difference(a, h, expected):
+    """dV/dz at fixed X and L; hand values evaluated with Decimal at 60 digits.
+
+    X=L-s+a*acosh(1+z/a), V=w*s. Implicit differentiation gives
+    da/dz=z/(s*D), D=acosh(1+z/a)-2z/s, hence
+    dV/dz=w*(z+a)/s+(w/D)*(z/s)**2.
+    """
+    line = _line()
+    analyzer = CatenaryAnalyzer(water_depth=h)
+    result = analyzer.solve_catenary(line, W * a)
+    stiffness = analyzer.calculate_stiffness(line, result)
+    assert stiffness.vertical_stiffness == pytest.approx(expected, rel=REL)
+
+    # Independent oracle: solve the reach constraint at each perturbed height,
+    # then difference the vertical force. No stiffness formula enters the solve.
+    target_reach = _grounded_reach(W * a, h, line.length)
+
+    def vertical_force(height):
+        low, high = 0.5 * a, 2.0 * a
+        for _ in range(80):
+            trial = (low + high) / 2
+            if _grounded_reach(W * trial, height, line.length) < target_reach:
+                low = trial
+            else:
+                high = trial
+        trial = (low + high) / 2
+        assert _grounded_reach(W * trial, height, line.length) == pytest.approx(
+            target_reach, abs=1e-9,
+        )
+        suspended = sqrt(height * (height + 2 * trial))
+        assert suspended < line.length
+        return W * suspended
+
+    dz = 1e-4 * h
+    numerical = (vertical_force(h + dz) - vertical_force(h - dz)) / (2 * dz)
+    assert stiffness.vertical_stiffness == pytest.approx(numerical, rel=1e-6)
+
+
+def test_stiffness_rejects_arc_longer_than_line():
+    """Grounded derivatives require enough total length for the suspended arc."""
+    analyzer = CatenaryAnalyzer(water_depth=100.0)
+    line = _line(length=300.0)
+    result = analyzer.solve_catenary(line, horizontal_tension=981.0)
+    with pytest.raises(ValueError, match="suspended arc exceeds line length"):
+        analyzer.calculate_stiffness(line, result)
+
+
+def test_stiffness_accepts_liftoff_boundary():
+    """The grounded derivative remains defined on the s=L boundary."""
+    analyzer = CatenaryAnalyzer(water_depth=100.0)
+    line = _line(length=sqrt(210000.0))
+    result = analyzer.solve_catenary(line, horizontal_tension=981.0)
+    stiffness = analyzer.calculate_stiffness(line, result)
+    assert stiffness.vertical_stiffness == pytest.approx(8.904309978496795, rel=REL)
+
+
+def test_cli_rejects_grounded_stiffness_beyond_liftoff(tmp_path):
+    out = tmp_path / "invalid.json"
+    result = CliRunner().invoke(cli, [
+        "catenary", "--water-depth", "100", "--line-length", "300",
+        "--line-weight", "100", "--horizontal-tension", "981", "-o", str(out),
+    ])
+    assert result.exit_code != 0
+    assert "suspended arc exceeds line length" in result.output
+    assert not out.exists()
+
+
+def test_touchdown_rejects_negative_horizontal_distance():
+    with pytest.raises(ValueError, match="non-negative"):
+        CatenaryAnalyzer(water_depth=100.0).check_touchdown(_line(), -1.0)

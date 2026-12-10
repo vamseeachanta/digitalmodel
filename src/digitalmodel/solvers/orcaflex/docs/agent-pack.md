@@ -901,7 +901,6 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `CatenaryAnalyzer.solve_for_horizontal_tension` [src/digitalmodel/subsea/mooring_analysis/catenary.py:L121-L176] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `CatenaryAnalyzer.calculate_stiffness` [src/digitalmodel/subsea/mooring_analysis/catenary.py:L178-L238] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `CatenaryAnalyzer.check_touchdown` [src/digitalmodel/subsea/mooring_analysis/catenary.py:L240-L298] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
-| `CatenaryAnalyzer.check_touchdown.s_from_a` [src/digitalmodel/subsea/mooring_analysis/catenary.py:L264-L268] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `catenary_analysis` [src/digitalmodel/subsea/mooring_analysis/cli.py:L50-L142] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `MooringDesigner.analyze_line_tension` [src/digitalmodel/subsea/mooring_analysis/designer.py:L126-L207] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
 | `_catinb` [src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L339-L414] | Mapped: Evaluates catenary geometry, stretch or restoring response | independent | not checked | none |
