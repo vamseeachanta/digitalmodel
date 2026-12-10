@@ -33,8 +33,10 @@ def test_selection_and_full_trace_match_independent_arithmetic(sizing, inputs):
     assert result.scope == "centred-unembedded-undrained screening"
     assert result.selected is result.evaluations[1]
     assert result.width_candidates_m == (1, 2, 3)
-    for width, row in zip([1, 2, 3], result.evaluations, strict=True):
-        pressure = 10 * (math.pi + 2) * 1.2
+    # Load inclination 0.5 + 0.5*sqrt(1 - 10/(10*width**2)) for the 10 kN demand.
+    inclination = [0.5, 0.5 + 0.5 * math.sqrt(3 / 4), 0.5 + 0.5 * math.sqrt(8 / 9)]
+    for width, factor, row in zip([1, 2, 3], inclination, result.evaluations, strict=True):
+        pressure = 10 * (math.pi + 2) * 1.2 * factor
         assert row.width_b_m == row.length_l_m == width
         assert row.q_ult_kpa == pytest.approx(pressure)
         assert row.vertical_capacity_kn == pytest.approx(pressure * width**2)
@@ -61,8 +63,9 @@ def test_bearing_and_sliding_control_and_no_candidate(
 
 
 def test_single_candidate_exact_boundary_and_aspect_ratio(sizing, inputs):
-    # Independent rectangular shape factor: 1 + 0.2 * (2/4).
-    vertical = 10 * (math.pi + 2) * 1.1 * 8 / 2
+    # Independent rectangular shape factor: 1 + 0.2 * (2/4). Half the 80 kN sliding
+    # resistance is used, so the inclination factor is 0.5 + 0.5*sqrt(1/2).
+    vertical = 10 * (math.pi + 2) * 1.1 * (0.5 + 0.5 * math.sqrt(0.5)) * 8 / 2
     inputs.update(width_candidates_m=[2], aspect_ratio=2,
                   vertical_load_kn=vertical, horizontal_load_kn=40)
     result = sizing.size_mudmat(**inputs)
@@ -149,7 +152,8 @@ def test_every_candidate_is_called_with_explicit_scope(sizing, inputs, monkeypat
                                   embedment_depth_m=0, moment_knm=0,
                                   condition="undrained", vertical_load_kn=100,
                                   submerged_unit_weight_kn_m3=8,
-                                  undrained_shear_strength_kpa=10)
+                                  undrained_shear_strength_kpa=10,
+                                  horizontal_load_kn=10)
 
 
 @pytest.mark.parametrize("changes", [
@@ -175,12 +179,13 @@ def test_documented_calls(sizing, tmp_path, monkeypatch):
     assert namespace["infeasible"].status == "NO_CANDIDATE"
 
 
-@pytest.mark.parametrize("weight,factor,width", [(0, 2, 2), (8, 0.5, 1)])
+@pytest.mark.parametrize("weight,factor,width", [(0, 2, 2), (8, 0.5, 2)])
 def test_zero_unit_weight_and_positive_factor_below_one(sizing, inputs, weight,
                                                        factor, width):
     inputs.update(submerged_unit_weight_kn_m3=weight, factor_of_safety=factor)
     result = sizing.size_mudmat(**inputs)
     assert result.selected.width_b_m == width
     assert result.selected.allowable_sliding_kn == 10 * width**2 / factor
+    inclination = 0.5 + 0.5 * math.sqrt(1 - 1 / width**2)
     assert result.selected.allowable_vertical_kn == pytest.approx(
-        10 * (math.pi + 2) * 1.2 * width**2 / factor)
+        10 * (math.pi + 2) * 1.2 * inclination * width**2 / factor)

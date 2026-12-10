@@ -49,23 +49,25 @@ class TestAnchors:
     def test_drag_anchor_soft_clay(self):
         from digitalmodel.geotechnical.anchors import drag_anchor_capacity
         result = drag_anchor_capacity(
-            anchor_weight_kn=100.0, soil_type="soft_clay", anchor_type="stevpris"
+            anchor_weight_kn=100.0, soil_type="soft_clay", anchor_type="stevpris_mk3"
         )
-        assert result.holding_capacity_kn == pytest.approx(3000.0)
-        assert result.efficiency == 30.0
-        assert result.standard == "DNV-RP-E302"
+        # Hand: 100 kN = 22.481 kips; 22.7 * 22.481**0.92 = 397.8 kips = 1769.6 kN.
+        assert result.holding_capacity_kn == pytest.approx(1769.6, rel=1e-3)
+        assert result.efficiency == pytest.approx(17.70, abs=0.02)
+        assert result.standard == "NAVFAC SP-2209-OCN"
 
     def test_drag_anchor_sand(self):
         from digitalmodel.geotechnical.anchors import drag_anchor_capacity
         result = drag_anchor_capacity(
-            anchor_weight_kn=50.0, soil_type="sand", anchor_type="bruce"
+            anchor_weight_kn=50.0, soil_type="sand", anchor_type="bruce_cast"
         )
-        assert result.holding_capacity_kn == pytest.approx(50.0 * 38.0)
+        # Hand: 50 kN = 11.240 kips; 39.6 * 11.240**0.80 = 274.4 kips = 1220.4 kN.
+        assert result.holding_capacity_kn == pytest.approx(1220.4, rel=1e-3)
 
     def test_drag_anchor_invalid_soil_type(self):
         from digitalmodel.geotechnical.anchors import drag_anchor_capacity
         with pytest.raises(ValueError, match="Unknown soil type"):
-            drag_anchor_capacity(anchor_weight_kn=100, soil_type="gravel", anchor_type="stevpris")
+            drag_anchor_capacity(anchor_weight_kn=100, soil_type="gravel", anchor_type="stevpris_mk3")
 
     def test_drag_anchor_invalid_anchor_type(self):
         from digitalmodel.geotechnical.anchors import drag_anchor_capacity
@@ -75,7 +77,7 @@ class TestAnchors:
     def test_drag_anchor_zero_weight_raises(self):
         from digitalmodel.geotechnical.anchors import drag_anchor_capacity
         with pytest.raises(ValueError):
-            drag_anchor_capacity(anchor_weight_kn=0, soil_type="sand", anchor_type="stevpris")
+            drag_anchor_capacity(anchor_weight_kn=0, soil_type="sand", anchor_type="stevpris_mk3")
 
     def test_suction_anchor_positive_capacity(self):
         from digitalmodel.geotechnical.anchors import suction_anchor_capacity
@@ -85,12 +87,14 @@ class TestAnchors:
         assert result.reverse_end_bearing_kn > 0
         assert result.standard == "DNV-RP-E303"
 
-    def test_suction_anchor_components_sum(self):
+    def test_suction_anchor_total_is_the_weaker_mechanism(self):
         from digitalmodel.geotechnical.anchors import suction_anchor_capacity
         result = suction_anchor_capacity(diameter_m=5.0, length_m=15.0, su_kpa=20.0)
         assert result.total_capacity_kn == pytest.approx(
             result.skin_friction_kn + result.reverse_end_bearing_kn
         )
+        assert result.total_capacity_kn <= result.plug_uplift_capacity_kn
+        assert result.total_capacity_kn <= result.wall_pullout_capacity_kn
 
     def test_suction_anchor_zero_diameter_raises(self):
         from digitalmodel.geotechnical.anchors import suction_anchor_capacity

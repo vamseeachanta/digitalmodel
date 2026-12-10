@@ -12,7 +12,7 @@ anchor_capacity:
     id: registry_anchor_capacity_e305
     description: Drag-anchor and suction-caisson capacity screen over existing anchor calculators
   drag_anchor:
-    anchor_type: stevpris
+    anchor_type: stevpris_mk3
     soil_type: soft_clay
     weight_kn: 120.0
     design:

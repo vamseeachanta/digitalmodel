@@ -3,7 +3,8 @@
 """Finite-grid screening using the existing undrained mudmat calculator.
 
 Units are m, kPa, kN and kN/m3. No engineering factor is selected internally.
-The scope excludes embedment, moments, inclination and drained conditions.
+The horizontal load also lowers the bearing capacity (load inclination).
+The scope excludes embedment, moments and drained conditions.
 """
 
 from collections.abc import Sequence
@@ -71,6 +72,7 @@ def _evaluate(width: float, length: float, vertical: float, horizontal: float,
         condition="undrained", submerged_unit_weight_kn_m3=unit_weight,
         vertical_load_kn=vertical, moment_knm=0.0,
         undrained_shear_strength_kpa=strength,
+        horizontal_load_kn=horizontal,
     )
     allowable_vertical = capacity.vertical_capacity_kn / factor
     allowable_sliding = capacity.sliding_capacity_kn / factor
@@ -104,7 +106,8 @@ def size_mudmat(
     condition, embedment or moment keywords raise TypeError.
 
     Both ultimate capacities are divided by the supplied factor, matching the
-    existing workflow. Equality meets a demand. Selection establishes this
+    existing workflow. The vertical capacity is the value available while the
+    horizontal demand acts, and is zero where the base slides. Equality meets a demand. Selection establishes this
     screen only, with no interpolation, optimum claim or full design acceptance.
     """
     aspect = _number("aspect_ratio", aspect_ratio, 1, False)

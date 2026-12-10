@@ -12,9 +12,9 @@ geotechnical:
   drag_anchor:
     case:
       id: registry_drag_anchor_holding
-      description: DNV-RP-E302 / API RP 2SK empirical drag-anchor holding capacity in soft clay
+      description: US Navy (NAVFAC SP-2209-OCN) power-law drag-anchor holding capacity in soft clay
     anchor:
-      anchor_type: stevpris
+      anchor_type: stevpris_mk3
       soil_type: soft_clay
       weight_kn: 120.0
     design:

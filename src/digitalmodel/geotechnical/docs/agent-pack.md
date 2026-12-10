@@ -12,6 +12,29 @@
 | Status | DRAFT; independent clearance pending |
 
 
+## Current anchor and mudmat methods (10 December 2026)
+
+The dated audit tables below describe the earlier implementations of these
+functions. Their line references and method descriptions are superseded here.
+
+- `drag_anchor_capacity` uses H = m W^b from NAVFAC SP-2209-OCN, *Handbook for
+  Marine Geotechnical Engineering* (2012), Equation 7-2 and Table 7.5-1. It needs
+  an exact anchor model and raises `ValueError` where the handbook has no value.
+  It replaced fixed capacity-to-weight ratios with no confirmed source. DNV-RP-E301
+  is the DNV practice for fluke anchors and is not implemented; DNV-RP-E302 covers
+  plate anchors.
+- `suction_anchor_capacity` returns the lower of plug uplift and wall pull-out,
+  with the governing mechanism named. It previously added inner friction to
+  full-base end bearing, which cannot act together.
+- `mudmat_bearing_capacity` takes `horizontal_load_kn` and applies the Brinch
+  Hansen (1970) load-inclination factors. The drained cohesion depth factor now
+  divides by Nc tan(phi).
+- Tests against the handbook's printed examples, closed-form plasticity solutions
+  and hand calculations are in `tests/geotechnical/test_anchor_published_checks.py`
+  and `tests/geotechnical/test_mudmat_published_checks.py`.
+- Clause text was not checked against a licensed copy of any DNV document.
+
+
 ## Current scour qualification
 
 The workflow and legacy functions report sediment-motion diagnostics. A separate
