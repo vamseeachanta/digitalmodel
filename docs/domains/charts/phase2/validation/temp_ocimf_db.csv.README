@@ -33,7 +33,8 @@ This CSV is generator output from `OCIMFDatabase.create_sample_database()` —
 
 - The 2D RBF thin-plate-spline interpolator on this small sample can return
   unphysical extrapolations outside the data hull (e.g., CYw = -3.56 in
-  digitalmodel#556 — the real Cyw range from MEG3 Annex A is [-1.165, -0.006]).
+  digitalmodel#556; reference: OCIMF *Mooring Equipment Guidelines*,
+  3rd edition (2008), Annex A).
 - Schema (`vessel_type, displacement, heading, ...`) uses displacement as the
   secondary axis; real OCIMF uses **WD/T ratio (water-depth/draft)**.
 - Vessel-class taxonomy is tanker size classes (VLCC/Suezmax/Aframax); real MEG3 partitions

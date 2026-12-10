@@ -19,6 +19,10 @@ The data rows have no column-header row. Skip the leading `#` lines:
 `numpy.loadtxt(path, delimiter=",", comments="#")` or
 `pandas.read_csv(path, comment="#", header=None, names=["heading_deg", "coefficient"])`.
 
+For the synthetic table, both `OCIMFDatabase` loaders support uncompressed
+text paths. Their `read_coefficient_csv()` helpers also accept text streams.
+Binary handles and compressed paths are not supported.
+
 ## Per-file status
 
 | File | Quantity (from name and curve) | Status | Probable parent (not verified) |
@@ -81,11 +85,12 @@ no digitisation of the OCIMF tanker wind figures (see
 ## Other observations
 
 - `Long_lWindCylBow.csv` and `Long_lWindConvBowBal.csv` share their end
-  values: −0.866 at 180° and a maximum of 0.632. The cylindrical-bow file is
+  value at 180° and their maximum. The cylindrical-bow file is
   therefore probably the ballast condition. This is not established.
 - `WINDWAY` in `LNGC-WINDWAYPRISM.csv` is read as `WINDYAW`. The values are
   yaw-moment magnitudes, and the file matches A19.
 - The regression test is
   `tests/marine_ops/marine_engineering/environmental_loading/test_ocimf_data_provenance.py`.
   It requires every CSV in this folder, and the synthetic
-  `temp_ocimf_db.csv`, to carry a source line or a label.
+  `temp_ocimf_db.csv`, to carry a SYNTHETIC or UNSOURCED label. Citation-only
+  headers are not accepted until a source is verified.

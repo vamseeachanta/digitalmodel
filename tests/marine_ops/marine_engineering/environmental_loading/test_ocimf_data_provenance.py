@@ -1,4 +1,4 @@
-"""Every in-repo OCIMF coefficient data file carries a source line or a label.
+"""Every in-repo OCIMF coefficient data file carries a provenance label.
 
 digitalmodel#4650: the digitised curves under ``OCIMF Raw`` and the synthetic
 ``temp_ocimf_db.csv`` must state their provenance in the data file itself. A
@@ -6,6 +6,7 @@ reader of the file then sees the status without a sidecar. The tests also
 check that the coefficient loaders still read labelled files.
 """
 
+import importlib
 import io
 import re
 from pathlib import Path
@@ -19,10 +20,10 @@ SYNTHETIC_TABLE = (
     REPO_ROOT / "docs" / "domains" / "charts" / "phase2" / "validation" / "temp_ocimf_db.csv"
 )
 
-# A cited file carries "# SOURCE: <document, edition, table/figure>"; a file
-# without a citable basis carries "# SOURCE STATUS: SYNTHETIC|UNSOURCED".
+# No file has a verified citation. Require a status label until a real source
+# and its citation requirements are established; a placeholder is not evidence.
 PROVENANCE_LINE = re.compile(
-    r"^#\s*(SOURCE:\s*\S|SOURCE STATUS:\s*(SYNTHETIC|UNSOURCED)\b|SYNTHETIC\b)"
+    r"^#\s*(SOURCE STATUS:\s*(SYNTHETIC|UNSOURCED)\b|SYNTHETIC\b)"
 )
 
 RAW_FILES = sorted(RAW_DIR.glob("*.csv"))
@@ -49,16 +50,24 @@ def test_raw_folder_holds_the_known_files():
 @pytest.mark.parametrize(
     "path", RAW_FILES + [SYNTHETIC_TABLE], ids=lambda p: p.name
 )
-def test_ocimf_data_file_carries_source_or_label(path):
+def test_ocimf_data_file_carries_status_label(path):
     header = _leading_comments(path)
     assert any(PROVENANCE_LINE.match(line) for line in header), (
-        f"{path.name} has no '# SOURCE:' line or SYNTHETIC/UNSOURCED label "
+        f"{path.name} has no SYNTHETIC/UNSOURCED label "
         f"in its leading comment block"
     )
 
 
 def test_synthetic_table_is_labelled_synthetic():
     assert any("SYNTHETIC" in line for line in _leading_comments(SYNTHETIC_TABLE))
+
+
+@pytest.mark.parametrize(
+    "line", ["# SOURCE: ?", "# SOURCE:", "# SOURCE: Example guideline, 2008"]
+)
+def test_source_line_cannot_replace_a_status_label(line):
+    """Citation-only headers remain unsupported until a source is verified."""
+    assert PROVENANCE_LINE.match(line) is None
 
 
 @pytest.mark.parametrize("path", RAW_FILES, ids=lambda p: p.name)
@@ -71,7 +80,7 @@ def test_raw_curve_still_reads_as_two_numeric_columns(path):
 
 @pytest.mark.parametrize("module_name", LOADER_MODULES)
 def test_database_loads_labelled_synthetic_table(module_name):
-    module = pytest.importorskip(module_name)
+    module = importlib.import_module(module_name)
     database = module.OCIMFDatabase(str(SYNTHETIC_TABLE))
     assert len(database.data) == 117
     assert list(database.data.columns[:3]) == ["vessel_type", "displacement", "heading"]
@@ -80,7 +89,7 @@ def test_database_loads_labelled_synthetic_table(module_name):
 @pytest.mark.parametrize("module_name", LOADER_MODULES)
 def test_reader_skips_only_leading_comment_lines(module_name):
     """A '#' inside a data field is data, not a comment."""
-    module = pytest.importorskip(module_name)
+    module = importlib.import_module(module_name)
     text = (
         "# SOURCE STATUS: SYNTHETIC - test vector\n"
         "#   second header line\n"

@@ -59,7 +59,7 @@ Routing rule: [workspace-hub:.claude/rules/codes-standards-data-routing.md §4](
 
 | Artifact | Path | Role |
 |---|---|---|
-| Synthetic sample CSV | `docs/domains/charts/phase2/validation/temp_ocimf_db.csv` | 118-row VLCC test fixture (NOT real corpus) — see companion `temp_ocimf_db.csv.README` |
+| Synthetic sample CSV | `docs/domains/charts/phase2/validation/temp_ocimf_db.csv` | 117 data rows, VLCC/Suezmax/Aframax, SYNTHETIC label header (NOT real corpus) — see companion `temp_ocimf_db.csv.README` |
 | Interactive HTML explorer | `docs/domains/charts/phase2/ocimf/ocimf_coefficient_explorer.html` | Visualizes the real corpus, 15 interactive Plotly figures |
 | Cross-project prompt template | `docs/domains/charts/phase2/ocimf/PROMPT_TEMPLATE.md` | Reusable LLM prompt for retrieving coefficients in another project |
 | Build script | `scripts/python/digitalmodel/ocimf/build_coefficient_explorer.py` | Generates the HTML explorer from the real corpus |
