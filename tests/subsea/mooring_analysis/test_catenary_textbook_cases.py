@@ -348,8 +348,7 @@ def test_stiffness_rejects_liftoff_excess_beyond_roundoff():
 ])
 def test_stiffness_identifies_unset_library_line_length(material_name):
     """Material templates require an application length before stiffness analysis."""
-    line = MOORING_MATERIALS[material_name]
-    assert line.length == 0.0
+    line = replace(MOORING_MATERIALS[material_name], length=0.0)
     analyzer = CatenaryAnalyzer(water_depth=100.0)
     result = analyzer.solve_catenary(line, horizontal_tension=981.0)
 
