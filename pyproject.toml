@@ -313,6 +313,8 @@ digitalmodel = [
     "base_configs/**/*.deck",
     "hydrodynamics/aqwa/docs/damping-basis.md",
     "data_systems/data/*.yml",
+    # Deckhand server: annual BSEE production table and its provenance.
+    "deckhand_server/data/bsee_annual_production.*",
     # Dynacard classifier artefacts read at inference (default and shape-only).
     "marine_ops/artificial_lift/dynacard/data/*.json",
     "marine_ops/artificial_lift/dynacard/data/*.json.gz",
