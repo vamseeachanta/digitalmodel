@@ -21,14 +21,17 @@ instead of 443.568 m for a = 1000 m, h = 100 m.
 """
 
 import json
-from math import acosh, atan, degrees, sqrt
+from dataclasses import replace
+from math import acosh, atan, degrees, inf, isfinite, nextafter, sqrt
 
 import pytest
 from click.testing import CliRunner
 
 from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer
 from digitalmodel.subsea.mooring_analysis.cli import cli
-from digitalmodel.subsea.mooring_analysis.models import LineType, MooringLineProperties
+from digitalmodel.subsea.mooring_analysis.models import (
+    MOORING_MATERIALS, LineType, MooringLineProperties,
+)
 
 W = 0.981  # kN/m, from 100 kg/m * 9.81 m/s^2 / 1000
 REL = 1e-9
@@ -288,3 +291,76 @@ def test_cli_rejects_grounded_stiffness_beyond_liftoff(tmp_path, length, weight,
 def test_touchdown_rejects_negative_horizontal_distance():
     with pytest.raises(ValueError, match="non-negative"):
         CatenaryAnalyzer(water_depth=100.0).check_touchdown(_line(), -1.0)
+
+
+@pytest.mark.parametrize(
+    "depth, length_factor, weight",
+    [
+        (100.0, 20.0, 100.0),
+        (731.2, 1.5, 145.0),
+        (731.2, 20.3, 145.0),
+        (0.7, 1.01, 27.5),
+    ],
+)
+def test_stiffness_accepts_touchdown_tension_round_trip(depth, length_factor, weight):
+    """A reported lift-off tension remains usable through both public methods."""
+    line = replace(_line(depth * length_factor), weight_water=weight)
+    analyzer = CatenaryAnalyzer(water_depth=depth)
+    limit = analyzer.check_touchdown(line, horizontal_distance=0.0)
+    result = analyzer.solve_catenary(line, limit["liftoff_horizontal_tension"])
+
+    assert result.arc_length == pytest.approx(line.length, rel=2e-15)
+    stiffness = analyzer.calculate_stiffness(line, result)
+    assert isfinite(stiffness.geometric_stiffness)
+    assert stiffness.geometric_stiffness > 0.0
+    assert isfinite(stiffness.vertical_stiffness)
+    assert stiffness.vertical_stiffness > 0.0
+
+
+def test_stiffness_accepts_one_ulp_liftoff_roundoff():
+    """One representable length above lift-off is numerical roundoff."""
+    line = _line(length=2000.0)
+    analyzer = CatenaryAnalyzer(water_depth=100.0)
+    limit = analyzer.check_touchdown(line, horizontal_distance=0.0)
+    result = analyzer.solve_catenary(line, limit["liftoff_horizontal_tension"])
+    rounded = replace(result, arc_length=nextafter(line.length, inf))
+    reference = analyzer.calculate_stiffness(line, replace(result, arc_length=line.length))
+
+    stiffness = analyzer.calculate_stiffness(line, rounded)
+    assert stiffness.geometric_stiffness == reference.geometric_stiffness
+    assert stiffness.vertical_stiffness == pytest.approx(reference.vertical_stiffness, rel=REL)
+
+
+def test_stiffness_rejects_liftoff_excess_beyond_roundoff():
+    """A relative tension excess of 1e-8 exceeds the rounding allowance."""
+    line = _line(length=2000.0)
+    analyzer = CatenaryAnalyzer(water_depth=100.0)
+    limit = analyzer.check_touchdown(line, horizontal_distance=0.0)
+    result = analyzer.solve_catenary(line, limit["liftoff_horizontal_tension"] * (1 + 1e-8))
+
+    assert result.arc_length > line.length
+    with pytest.raises(ValueError, match="suspended arc exceeds line length"):
+        analyzer.calculate_stiffness(line, result)
+
+
+@pytest.mark.parametrize("material_name", [
+    "chain_r3_84", "chain_r3_102", "chain_r4_84", "wire_76",
+])
+def test_stiffness_identifies_unset_library_line_length(material_name):
+    """Material templates require an application length before stiffness analysis."""
+    line = MOORING_MATERIALS[material_name]
+    assert line.length == 0.0
+    analyzer = CatenaryAnalyzer(water_depth=100.0)
+    result = analyzer.solve_catenary(line, horizontal_tension=981.0)
+
+    with pytest.raises(ValueError, match="Line length is not set.*positive"):
+        analyzer.calculate_stiffness(line, result)
+
+
+def test_stiffness_rejects_negative_total_line_length():
+    line = _line(length=-1.0)
+    analyzer = CatenaryAnalyzer(water_depth=100.0)
+    result = analyzer.solve_catenary(line, horizontal_tension=981.0)
+
+    with pytest.raises(ValueError, match="positive total line length"):
+        analyzer.calculate_stiffness(line, result)

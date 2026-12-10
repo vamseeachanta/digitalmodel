@@ -199,6 +199,7 @@ class CatenaryAnalyzer:
         series. Vertical stiffness is the exact inextensible dV/dz at fixed
         anchor reach and total line length; it excludes elastic coupling.
         Both derivatives assume a grounded line, including the lift-off limit.
+        A relative arc-length allowance of 1e-12 covers roundoff at lift-off.
 
         Args:
             line: Line properties
@@ -209,7 +210,8 @@ class CatenaryAnalyzer:
 
         Raises:
             ValueError: If the grounded configuration is outside its domain,
-                including a suspended arc longer than the total line.
+                including an unset or nonpositive line length, or a suspended
+                arc longer than the total line beyond the rounding allowance.
         """
         w = line.weight_water * self.g / 1000.0
         a = catenary_result.catenary_parameter
@@ -224,7 +226,12 @@ class CatenaryAnalyzer:
                 "catenary parameter and suspended length"
             )
 
-        if s > line.length:
+        if not line.length > 0:
+            raise ValueError(
+                "Line length is not set: specify a positive total line length"
+            )
+
+        if s > line.length * (1 + 1e-12):
             raise ValueError(
                 "Grounded stiffness is undefined: suspended arc exceeds line length"
             )
