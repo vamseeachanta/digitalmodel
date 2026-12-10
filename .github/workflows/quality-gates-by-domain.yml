@@ -336,10 +336,12 @@ jobs:
     # Shards run on our own runners (forks: the shard's hosted runner). capabilities stays
     # on its hosted runner: Playwright installs Chromium system packages with root. workflows
     # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
-    # work root outside every Git checkout.
+    # work root outside every Git checkout. marine-engineering stays hosted: capytaine 3.0.0
+    # has no Linux aarch64 wheel, and its source build needs a Fortran compiler the ARM64
+    # self-hosted runners lack (#4588).
     # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
     # which is present on the X64 runners, so they go to X64.
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
