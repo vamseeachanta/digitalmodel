@@ -10,10 +10,22 @@ import tempfile
 
 import pytest
 
-# Skip entire module if GMT system library is not available
+def _gmt_library_loads() -> bool:
+    """True when the GMT command and its shared library (libgmt) both load."""
+    if shutil.which("gmt") is None:
+        return False
+    try:
+        import pygmt  # noqa: F401  (import loads libgmt)
+    except Exception:  # pygmt raises GMTCLibNotFoundError when libgmt is missing
+        return False
+    return True
+
+
+# Skip entire module if the GMT system library is not available. A runner can
+# have the gmt command on PATH but no loadable libgmt.so, so check both.
 pytestmark = pytest.mark.skipif(
-    shutil.which("gmt") is None,
-    reason="GMT system library not installed (sudo apt-get install gmt gmt-gshhg-low)",
+    not _gmt_library_loads(),
+    reason="GMT system library not installed or libgmt not loadable (sudo apt-get install gmt gmt-gshhg-low)",
 )
 
 
