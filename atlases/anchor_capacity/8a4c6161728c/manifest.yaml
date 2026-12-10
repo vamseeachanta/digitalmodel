@@ -1,0 +1,44 @@
+atlas_id: 8a4c6161728c
+basename: anchor_capacity
+physics: linear
+response: capacity_kN
+axes:
+- name: diameter_m
+  scale: linear
+  grid:
+  - 2.0
+  - 3.5
+  - 5.0
+  - 6.5
+  - 8.0
+- name: length_m
+  scale: linear
+  grid:
+  - 10.0
+  - 15.0
+  - 20.0
+  - 25.0
+  - 30.0
+- name: su_kpa
+  scale: linear
+  grid:
+  - 20.0
+  - 40.0
+  - 60.0
+  - 80.0
+  - 100.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 0.028704530386740375
+  threshold: 0.1
+  passes: true
+provenance:
+  basename: anchor_capacity
+  code_version: ed74ae49e
+  standards:
+  - id: DNV-RP-E303
+    edition: '2005'
+  response_kwargs: {}
+  workflow_id: anchor-capacity
+  content_fingerprint: 8a4c6161728c2d172abfa09369003b39cbf600b25611e3da54f4d88aaf9cf718
+  input_template_sha256: b9ae7c50f74007aa6f7cb4af1c7b4b772d31edaaa57f9449cabdaf89027c1704

@@ -26985,7 +26985,7 @@ families:
     symbol: drag_anchor_capacity
     line: 110
     kind: function
-    what: Applies existing empirical anchor-efficiency tables.
+    what: Applies the US Navy handbook power law by anchor model and soil.
     relation: independent
     module: geotechnical/anchors.py
     file_sha256: 81a46b8935d52bf19bcf53f3090e2366e7454a05f04b28aa11e626e90d115da8
@@ -26994,7 +26994,7 @@ families:
     symbol: suction_anchor_capacity
     line: 158
     kind: function
-    what: Combines caisson shaft and reverse tip bearing resistance.
+    what: Returns the weaker of two caisson uplift mechanisms.
     relation: independent
     module: geotechnical/anchors.py
     file_sha256: 81a46b8935d52bf19bcf53f3090e2366e7454a05f04b28aa11e626e90d115da8

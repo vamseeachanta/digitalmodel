@@ -51,6 +51,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/`](../atlases/) | The atlas collection stores versioned engineering response grids, interpolation models and validation records. | — | — |
 | [`atlases/anchor_capacity/`](../atlases/anchor_capacity/) | This family groups lookup tables for anchor holding capacity. | — | — |
 | [`atlases/anchor_capacity/597341b1f32b/`](../atlases/anchor_capacity/597341b1f32b/) | The grid and surrogate tabulate anchor holding capacity for code revision 2a9f5e4a9 alongside the validation record. | — | — |
+| [`atlases/anchor_capacity/8a4c6161728c/`](../atlases/anchor_capacity/8a4c6161728c/) | The grid and surrogate tabulate anchor holding capacity for code revision ed74ae49e alongside the validation record. | — | — |
 | [`atlases/anchor_capacity/c8f67ad7b69c/`](../atlases/anchor_capacity/c8f67ad7b69c/) | The grid and surrogate tabulate anchor holding capacity for code revision a3a67b4b alongside the validation record. | — | — |
 | [`atlases/code_check/`](../atlases/code_check/) | This family groups lookup tables for riser code-check utilisation. | — | — |
 | [`atlases/code_check/23c33b5a2782/`](../atlases/code_check/23c33b5a2782/) | The grid and surrogate tabulate riser code-check utilisation for code revision a3a67b4b alongside the validation record. | — | — |
@@ -99,6 +100,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/mudmat_bearing_capacity/3e49b0580be0/`](../atlases/mudmat_bearing_capacity/3e49b0580be0/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 36e21ae6e alongside the validation record. | — | — |
 | [`atlases/mudmat_bearing_capacity/4ab9337f5f3b/`](../atlases/mudmat_bearing_capacity/4ab9337f5f3b/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 0cefe0c8 alongside the validation record. | — | — |
 | [`atlases/mudmat_bearing_capacity/857c35d04107/`](../atlases/mudmat_bearing_capacity/857c35d04107/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 7207ec61 alongside the validation record. | — | — |
+| [`atlases/mudmat_bearing_capacity/d13b181053b8/`](../atlases/mudmat_bearing_capacity/d13b181053b8/) | The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision ed74ae49e alongside the validation record. | — | — |
 | [`atlases/orcaflex_library/`](../atlases/orcaflex_library/) | This library holds a synthetic placeholder for maximum effective line tension. | — | — |
 | [`atlases/orcaflex_library/c198e029c428/`](../atlases/orcaflex_library/c198e029c428/) | The synthetic grid illustrates lookup of maximum effective line tension pending a licensed solver run. | — | — |
 | [`atlases/pile_capacity/`](../atlases/pile_capacity/) | This family groups lookup tables for pile capacity. | — | — |
