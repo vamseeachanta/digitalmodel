@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en" data-theme="light"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Drag-anchor holding-capacity explorer — digitalmodel</title>
+<title>Drag-anchor holding-capacity explorer | digitalmodel</title>
 <link rel="stylesheet" href="../_assets/brand.css">
 <style>
  :root{--soft:#f4f8fc}
@@ -22,22 +22,33 @@
         border-radius:8px;background:#fff;color:var(--ink)}
  input[type=range]{flex:1;min-width:220px;accent-color:var(--teal)}
  .wval{font-family:ui-monospace,Menlo,monospace;font-weight:700;color:var(--teal);font-size:16px;min-width:80px}
- .row{display:grid;grid-template-columns:130px 1fr 130px;align-items:center;gap:10px;margin:9px 0}
+ .row{display:grid;grid-template-columns:130px 1fr 190px;align-items:center;gap:10px;margin:9px 0}
  .row .name{font-size:12.5px;font-weight:700;color:var(--ink);text-align:right}
  .track{position:relative;background:var(--soft);border:1px solid var(--line);border-radius:7px;height:26px;overflow:hidden}
  .fill{position:absolute;top:0;left:0;height:100%;border-radius:6px 0 0 6px;
        background:linear-gradient(90deg,var(--teal),var(--navy));transition:width .12s}
- .glab{position:absolute;left:8px;top:50%;transform:translateY(-50%);font-size:11px;font-weight:600;
-       color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.25)}
  .uval{font-family:ui-monospace,Menlo,monospace;font-size:13px;font-weight:700;text-align:right;color:var(--navy)}
  .foot{color:var(--muted);font-size:12.5px;margin-top:8px}.foot a{color:var(--teal)}
  .cap{font-size:12px;color:var(--muted);margin:2px 0 8px}
+ .fix{border-left:4px solid var(--teal);font-size:13.5px}
+ .fix h2{font-size:15px;color:var(--navy);margin-bottom:4px}
+ .none{font-size:12.5px;color:var(--muted)}
 </style></head><body>
-<h1>Drag-anchor holding capacity &mdash; explorer</h1>
-<p class="sub">Ultimate holding capacity of drag-embedment anchors on the DNV-RP-E302 efficiency
-method &mdash; the seabed side of a mooring problem, sizing the anchors the mooring-resilience
-screen assumes. Pick a seabed soil and drag the anchor (dry) weight to compare anchor types.
-Every value is a live <code>drag_anchor_capacity</code> evaluation.</p>
+<h1>Drag-anchor holding capacity: explorer</h1>
+<p class="sub">Ultimate holding capacity of drag anchors from the US Navy <i>Handbook for Marine
+Geotechnical Engineering</i> (NAVFAC SP-2209-OCN, February 2012). Pick a seabed soil and drag the
+anchor weight (in air) to compare anchor models. Every value comes from
+<code>drag_anchor_capacity</code>. No factor of safety is included.</p>
+<div class="panel fix" id="correction">
+<h2>Corrected on 10 December 2026</h2>
+<p>Earlier versions of this page multiplied the anchor weight by one fixed number. In sand and soft
+clay that gave too much capacity for most of these anchors, and the error grew with anchor weight.
+In stiff clay, the old Bruce values were mostly too low. For example, a 200 kN Stevpris in soft clay was shown holding 6,000 kN. The corrected value is
+3,348 kN for the MK3 model and 6,269 kN for the MK5. The page now uses the published Navy curves,
+names the exact anchor model, and stops at 425 kN because the curves end at 445 kN. The old page
+also named the wrong DNV document: DNV-RP-E302 is for plate anchors, and DNV-RP-E301 is the one
+for drag (fluke) anchors. Please do not use values saved from the old page.</p>
+</div>
 <div class="spec" id="spec"></div>
 
 <div class="panel">
@@ -47,21 +58,25 @@ Every value is a live <code>drag_anchor_capacity</code> evaluation.</p>
     <input type="range" id="w" min="0" max="0" step="1">
     <span class="wval" id="wval"></span>
   </div>
-  <div class="cap">Ultimate holding capacity by anchor type (bar = kN); efficiency = holding / weight.</div>
+  <div class="cap">Ultimate holding capacity by anchor model (bar = kN); ratio = holding / weight at this weight.</div>
   <div id="bars"></div>
+  <div class="cap">The handbook uses one set of curves for sand and for very stiff to hard clay, so
+  those two choices give the same values. For the Bruce cast anchor, the handbook draws a dashed
+  line above about 85 kN in soft clay, and its sand curve stops at about 90 kN: heavier values are
+  less certain.</div>
 </div>
 
 <p class="foot">Built by <code>scripts/capabilities/build_anchor_holding_explorer.py</code> from
 <code>src/digitalmodel/geotechnical/anchors.py</code>. Regenerate to refresh.
-&mdash; <a href="https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/geotechnical/anchors.py">engine source &rarr;</a></p>
+<a href="https://github.com/vamseeachanta/digitalmodel/blob/main/src/digitalmodel/geotechnical/anchors.py">engine source &rarr;</a></p>
 
 <script>
-const DATA = {"meta":{"soils":["sand","soft_clay","stiff_clay"],"anchors":["stevpris","bruce"],"efficiency":{"sand|stevpris":40.0,"sand|bruce":38.0,"soft_clay|stevpris":30.0,"soft_clay|bruce":28.0,"stiff_clay|stevpris":20.0,"stiff_clay|bruce":18.0},"weight_kn":[50.0,75.0,100.0,125.0,150.0,175.0,200.0,225.0,250.0,275.0,300.0,325.0,350.0,375.0,400.0,425.0,450.0,475.0,500.0],"standard":"DNV-RP-E302 (drag-embedment anchors)","labels":{"soft_clay":"soft clay","stiff_clay":"stiff clay","sand":"sand","stevpris":"Stevpris","bruce":"Bruce"}},"series":{"sand|stevpris":[{"w":50.0,"h":2000.0},{"w":75.0,"h":3000.0},{"w":100.0,"h":4000.0},{"w":125.0,"h":5000.0},{"w":150.0,"h":6000.0},{"w":175.0,"h":7000.0},{"w":200.0,"h":8000.0},{"w":225.0,"h":9000.0},{"w":250.0,"h":10000.0},{"w":275.0,"h":11000.0},{"w":300.0,"h":12000.0},{"w":325.0,"h":13000.0},{"w":350.0,"h":14000.0},{"w":375.0,"h":15000.0},{"w":400.0,"h":16000.0},{"w":425.0,"h":17000.0},{"w":450.0,"h":18000.0},{"w":475.0,"h":19000.0},{"w":500.0,"h":20000.0}],"sand|bruce":[{"w":50.0,"h":1900.0},{"w":75.0,"h":2850.0},{"w":100.0,"h":3800.0},{"w":125.0,"h":4750.0},{"w":150.0,"h":5700.0},{"w":175.0,"h":6650.0},{"w":200.0,"h":7600.0},{"w":225.0,"h":8550.0},{"w":250.0,"h":9500.0},{"w":275.0,"h":10450.0},{"w":300.0,"h":11400.0},{"w":325.0,"h":12350.0},{"w":350.0,"h":13300.0},{"w":375.0,"h":14250.0},{"w":400.0,"h":15200.0},{"w":425.0,"h":16150.0},{"w":450.0,"h":17100.0},{"w":475.0,"h":18050.0},{"w":500.0,"h":19000.0}],"soft_clay|stevpris":[{"w":50.0,"h":1500.0},{"w":75.0,"h":2250.0},{"w":100.0,"h":3000.0},{"w":125.0,"h":3750.0},{"w":150.0,"h":4500.0},{"w":175.0,"h":5250.0},{"w":200.0,"h":6000.0},{"w":225.0,"h":6750.0},{"w":250.0,"h":7500.0},{"w":275.0,"h":8250.0},{"w":300.0,"h":9000.0},{"w":325.0,"h":9750.0},{"w":350.0,"h":10500.0},{"w":375.0,"h":11250.0},{"w":400.0,"h":12000.0},{"w":425.0,"h":12750.0},{"w":450.0,"h":13500.0},{"w":475.0,"h":14250.0},{"w":500.0,"h":15000.0}],"soft_clay|bruce":[{"w":50.0,"h":1400.0},{"w":75.0,"h":2100.0},{"w":100.0,"h":2800.0},{"w":125.0,"h":3500.0},{"w":150.0,"h":4200.0},{"w":175.0,"h":4900.0},{"w":200.0,"h":5600.0},{"w":225.0,"h":6300.0},{"w":250.0,"h":7000.0},{"w":275.0,"h":7700.0},{"w":300.0,"h":8400.0},{"w":325.0,"h":9100.0},{"w":350.0,"h":9800.0},{"w":375.0,"h":10500.0},{"w":400.0,"h":11200.0},{"w":425.0,"h":11900.0},{"w":450.0,"h":12600.0},{"w":475.0,"h":13300.0},{"w":500.0,"h":14000.0}],"stiff_clay|stevpris":[{"w":50.0,"h":1000.0},{"w":75.0,"h":1500.0},{"w":100.0,"h":2000.0},{"w":125.0,"h":2500.0},{"w":150.0,"h":3000.0},{"w":175.0,"h":3500.0},{"w":200.0,"h":4000.0},{"w":225.0,"h":4500.0},{"w":250.0,"h":5000.0},{"w":275.0,"h":5500.0},{"w":300.0,"h":6000.0},{"w":325.0,"h":6500.0},{"w":350.0,"h":7000.0},{"w":375.0,"h":7500.0},{"w":400.0,"h":8000.0},{"w":425.0,"h":8500.0},{"w":450.0,"h":9000.0},{"w":475.0,"h":9500.0},{"w":500.0,"h":10000.0}],"stiff_clay|bruce":[{"w":50.0,"h":900.0},{"w":75.0,"h":1350.0},{"w":100.0,"h":1800.0},{"w":125.0,"h":2250.0},{"w":150.0,"h":2700.0},{"w":175.0,"h":3150.0},{"w":200.0,"h":3600.0},{"w":225.0,"h":4050.0},{"w":250.0,"h":4500.0},{"w":275.0,"h":4950.0},{"w":300.0,"h":5400.0},{"w":325.0,"h":5850.0},{"w":350.0,"h":6300.0},{"w":375.0,"h":6750.0},{"w":400.0,"h":7200.0},{"w":425.0,"h":7650.0},{"w":450.0,"h":8100.0},{"w":475.0,"h":8550.0},{"w":500.0,"h":9000.0}]}};
+const DATA = {"meta":{"soils":["sand","soft_clay","stiff_clay"],"anchors":["stevpris_mk3","stevpris_mk5","bruce_cast","bruce_ffts"],"weight_kn":[50.0,75.0,100.0,125.0,150.0,175.0,200.0,225.0,250.0,275.0,300.0,325.0,350.0,375.0,400.0,425.0],"standard":"NAVFAC SP-2209-OCN, Equation 7-2 and Table 7.5-1","corrected":"2026-12-10","labels":{"soft_clay":"soft clay","stiff_clay":"stiff clay","sand":"sand","stevpris_mk3":"Stevpris MK3","stevpris_mk5":"Stevpris MK5","bruce_cast":"Bruce cast","bruce_ffts":"Bruce FFTS"}},"series":{"sand|stevpris_mk3":[{"w":50.0,"h":1042.0,"e":20.8},{"w":75.0,"h":1526.0,"e":20.3},{"w":100.0,"h":1999.0,"e":20.0},{"w":125.0,"h":2466.0,"e":19.7},{"w":150.0,"h":2927.0,"e":19.5},{"w":175.0,"h":3383.0,"e":19.3},{"w":200.0,"h":3836.0,"e":19.2},{"w":225.0,"h":4285.0,"e":19.0},{"w":250.0,"h":4731.0,"e":18.9},{"w":275.0,"h":5175.0,"e":18.8},{"w":300.0,"h":5616.0,"e":18.7},{"w":325.0,"h":6055.0,"e":18.6},{"w":350.0,"h":6491.0,"e":18.5},{"w":375.0,"h":6926.0,"e":18.5},{"w":400.0,"h":7359.0,"e":18.4},{"w":425.0,"h":7791.0,"e":18.3}],"sand|bruce_cast":[{"w":50.0,"h":1220.0,"e":24.4},{"w":75.0,"h":1688.0,"e":22.5},{"w":100.0,"h":2125.0,"e":21.2},{"w":125.0,"h":2540.0,"e":20.3},{"w":150.0,"h":2939.0,"e":19.6},{"w":175.0,"h":3325.0,"e":19.0},{"w":200.0,"h":3700.0,"e":18.5},{"w":225.0,"h":4065.0,"e":18.1},{"w":250.0,"h":4423.0,"e":17.7},{"w":275.0,"h":4773.0,"e":17.4},{"w":300.0,"h":5117.0,"e":17.1},{"w":325.0,"h":5456.0,"e":16.8},{"w":350.0,"h":5789.0,"e":16.5},{"w":375.0,"h":6117.0,"e":16.3},{"w":400.0,"h":6441.0,"e":16.1},{"w":425.0,"h":6762.0,"e":15.9}],"sand|bruce_ffts":[{"w":50.0,"h":1488.0,"e":29.8},{"w":75.0,"h":2178.0,"e":29.0},{"w":100.0,"h":2854.0,"e":28.5},{"w":125.0,"h":3520.0,"e":28.2},{"w":150.0,"h":4178.0,"e":27.9},{"w":175.0,"h":4830.0,"e":27.6},{"w":200.0,"h":5475.0,"e":27.4},{"w":225.0,"h":6116.0,"e":27.2},{"w":250.0,"h":6753.0,"e":27.0},{"w":275.0,"h":7386.0,"e":26.9},{"w":300.0,"h":8016.0,"e":26.7},{"w":325.0,"h":8642.0,"e":26.6},{"w":350.0,"h":9266.0,"e":26.5},{"w":375.0,"h":9886.0,"e":26.4},{"w":400.0,"h":10505.0,"e":26.3},{"w":425.0,"h":11121.0,"e":26.2}],"soft_clay|stevpris_mk3":[{"w":50.0,"h":935.0,"e":18.7},{"w":75.0,"h":1358.0,"e":18.1},{"w":100.0,"h":1770.0,"e":17.7},{"w":125.0,"h":2173.0,"e":17.4},{"w":150.0,"h":2570.0,"e":17.1},{"w":175.0,"h":2961.0,"e":16.9},{"w":200.0,"h":3348.0,"e":16.7},{"w":225.0,"h":3732.0,"e":16.6},{"w":250.0,"h":4111.0,"e":16.4},{"w":275.0,"h":4488.0,"e":16.3},{"w":300.0,"h":4862.0,"e":16.2},{"w":325.0,"h":5234.0,"e":16.1},{"w":350.0,"h":5603.0,"e":16.0},{"w":375.0,"h":5970.0,"e":15.9},{"w":400.0,"h":6335.0,"e":15.8},{"w":425.0,"h":6699.0,"e":15.8}],"soft_clay|stevpris_mk5":[{"w":50.0,"h":1751.0,"e":35.0},{"w":75.0,"h":2543.0,"e":33.9},{"w":100.0,"h":3313.0,"e":33.1},{"w":125.0,"h":4068.0,"e":32.5},{"w":150.0,"h":4811.0,"e":32.1},{"w":175.0,"h":5544.0,"e":31.7},{"w":200.0,"h":6269.0,"e":31.3},{"w":225.0,"h":6986.0,"e":31.1},{"w":250.0,"h":7697.0,"e":30.8},{"w":275.0,"h":8403.0,"e":30.6},{"w":300.0,"h":9103.0,"e":30.3},{"w":325.0,"h":9799.0,"e":30.2},{"w":350.0,"h":10490.0,"e":30.0},{"w":375.0,"h":11178.0,"e":29.8},{"w":400.0,"h":11861.0,"e":29.7},{"w":425.0,"h":12542.0,"e":29.5}],"soft_clay|bruce_cast":[{"w":50.0,"h":161.0,"e":3.2},{"w":75.0,"h":233.0,"e":3.1},{"w":100.0,"h":304.0,"e":3.0},{"w":125.0,"h":373.0,"e":3.0},{"w":150.0,"h":441.0,"e":2.9},{"w":175.0,"h":509.0,"e":2.9},{"w":200.0,"h":575.0,"e":2.9},{"w":225.0,"h":641.0,"e":2.8},{"w":250.0,"h":706.0,"e":2.8},{"w":275.0,"h":771.0,"e":2.8},{"w":300.0,"h":835.0,"e":2.8},{"w":325.0,"h":899.0,"e":2.8},{"w":350.0,"h":963.0,"e":2.8},{"w":375.0,"h":1026.0,"e":2.7},{"w":400.0,"h":1088.0,"e":2.7},{"w":425.0,"h":1151.0,"e":2.7}],"soft_clay|bruce_ffts":[{"w":50.0,"h":1236.0,"e":24.7},{"w":75.0,"h":1795.0,"e":23.9},{"w":100.0,"h":2339.0,"e":23.4},{"w":125.0,"h":2872.0,"e":23.0},{"w":150.0,"h":3396.0,"e":22.6},{"w":175.0,"h":3914.0,"e":22.4},{"w":200.0,"h":4425.0,"e":22.1},{"w":225.0,"h":4932.0,"e":21.9},{"w":250.0,"h":5434.0,"e":21.7},{"w":275.0,"h":5931.0,"e":21.6},{"w":300.0,"h":6426.0,"e":21.4},{"w":325.0,"h":6917.0,"e":21.3},{"w":350.0,"h":7405.0,"e":21.2},{"w":375.0,"h":7890.0,"e":21.0},{"w":400.0,"h":8373.0,"e":20.9},{"w":425.0,"h":8853.0,"e":20.8}],"stiff_clay|stevpris_mk3":[{"w":50.0,"h":1042.0,"e":20.8},{"w":75.0,"h":1526.0,"e":20.3},{"w":100.0,"h":1999.0,"e":20.0},{"w":125.0,"h":2466.0,"e":19.7},{"w":150.0,"h":2927.0,"e":19.5},{"w":175.0,"h":3383.0,"e":19.3},{"w":200.0,"h":3836.0,"e":19.2},{"w":225.0,"h":4285.0,"e":19.0},{"w":250.0,"h":4731.0,"e":18.9},{"w":275.0,"h":5175.0,"e":18.8},{"w":300.0,"h":5616.0,"e":18.7},{"w":325.0,"h":6055.0,"e":18.6},{"w":350.0,"h":6491.0,"e":18.5},{"w":375.0,"h":6926.0,"e":18.5},{"w":400.0,"h":7359.0,"e":18.4},{"w":425.0,"h":7791.0,"e":18.3}],"stiff_clay|bruce_cast":[{"w":50.0,"h":1220.0,"e":24.4},{"w":75.0,"h":1688.0,"e":22.5},{"w":100.0,"h":2125.0,"e":21.2},{"w":125.0,"h":2540.0,"e":20.3},{"w":150.0,"h":2939.0,"e":19.6},{"w":175.0,"h":3325.0,"e":19.0},{"w":200.0,"h":3700.0,"e":18.5},{"w":225.0,"h":4065.0,"e":18.1},{"w":250.0,"h":4423.0,"e":17.7},{"w":275.0,"h":4773.0,"e":17.4},{"w":300.0,"h":5117.0,"e":17.1},{"w":325.0,"h":5456.0,"e":16.8},{"w":350.0,"h":5789.0,"e":16.5},{"w":375.0,"h":6117.0,"e":16.3},{"w":400.0,"h":6441.0,"e":16.1},{"w":425.0,"h":6762.0,"e":15.9}],"stiff_clay|bruce_ffts":[{"w":50.0,"h":1488.0,"e":29.8},{"w":75.0,"h":2178.0,"e":29.0},{"w":100.0,"h":2854.0,"e":28.5},{"w":125.0,"h":3520.0,"e":28.2},{"w":150.0,"h":4178.0,"e":27.9},{"w":175.0,"h":4830.0,"e":27.6},{"w":200.0,"h":5475.0,"e":27.4},{"w":225.0,"h":6116.0,"e":27.2},{"w":250.0,"h":6753.0,"e":27.0},{"w":275.0,"h":7386.0,"e":26.9},{"w":300.0,"h":8016.0,"e":26.7},{"w":325.0,"h":8642.0,"e":26.6},{"w":350.0,"h":9266.0,"e":26.5},{"w":375.0,"h":9886.0,"e":26.4},{"w":400.0,"h":10505.0,"e":26.3},{"w":425.0,"h":11121.0,"e":26.2}]}};
 const M = DATA.meta, W = M.weight_kn, LAB = M.labels;
 const lab = k => LAB[k] || k;
 const spec = document.getElementById('spec');
-spec.innerHTML = [['Standard', M.standard], ['Anchor types', M.anchors.length],
-  ['Soils', M.soils.length], ['Weight range', W[0]+'–'+W[W.length-1]+' kN']]
+spec.innerHTML = [['Source', M.standard], ['Anchor models', M.anchors.length],
+  ['Soils', M.soils.length], ['Weight range', W[0]+' to '+W[W.length-1]+' kN']]
   .map(([k,v])=>`<span><b>${k}</b> ${v}</span>`).join('');
 const selS = document.getElementById('soil');
 M.soils.forEach(s=>selS.add(new Option(lab(s), s)));
@@ -76,13 +91,13 @@ function render(){
   document.getElementById('wval').textContent = w.toLocaleString()+' kN';
   document.getElementById('bars').innerHTML = M.anchors.map(a=>{
     const key = s+'|'+a, ser = DATA.series[key];
-    if(!ser) return '';
-    const p = ser[idx], e = M.efficiency[key];
+    if(!ser) return `<div class="row"><div class="name">${lab(a)}</div>
+      <div class="none">no published value in this soil</div><div></div></div>`;
+    const p = ser[idx];
     const pct = (p.h/MX*100).toFixed(1);
     return `<div class="row"><div class="name">${lab(a)}</div>
-      <div class="track"><div class="fill" style="width:${pct}%"></div>
-      <div class="glab">${p.h.toLocaleString()} kN &middot; eff ${e}</div></div>
-      <div class="uval">${p.h.toLocaleString()} kN</div></div>`;
+      <div class="track"><div class="fill" style="width:${pct}%"></div></div>
+      <div class="uval">${p.h.toLocaleString()} kN, ratio ${p.e}</div></div>`;
   }).join('');
 }
 selS.value = M.soils.includes('soft_clay') ? 'soft_clay' : M.soils[0];

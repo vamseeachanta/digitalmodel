@@ -191,7 +191,7 @@ def _pile_capacity_kn(point: dict[str, Any]) -> float:
 
 
 def _suction_anchor_capacity_kn(point: dict[str, Any]) -> float:
-    """DNV-RP-E303 suction-caisson holding capacity (kN) — geometry/soil only."""
+    """Suction-caisson capacity (kN) of the governing mechanism: geometry/soil only."""
     from digitalmodel.geotechnical.anchors import suction_anchor_capacity
 
     result = suction_anchor_capacity(
@@ -498,6 +498,7 @@ def _mudmat_bearing_utilisation(point: dict[str, Any]) -> float:
         vertical_load_kn=applied_v,
         moment_knm=0.0,
         undrained_shear_strength_kpa=float(point["undrained_shear_strength_kpa"]),
+        horizontal_load_kn=applied_h,
     )
     allowable_v = result.vertical_capacity_kn / fos
     allowable_h = result.sliding_capacity_kn / fos

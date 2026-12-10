@@ -13,7 +13,8 @@ traffic-light:
 2. **Damaged tension utilization** -- one-line-failure peak (intact peak scaled
    by a redistribution factor) vs MBL, with the (lower) damaged safety factor.
 3. **Foundation utilization** -- damaged peak vs anchor holding capacity from
-   the ``anchor_capacity`` atlas, with a geotechnical safety factor.
+   the ``anchor_capacity`` atlas, with a geotechnical safety factor. The atlas
+   holds the lower of two suction-caisson uplift mechanisms, not their sum.
 4. **Fatigue margin** -- closed-form DNV chain T-N life vs design life
    (screening proxy; the ``mooring_fatigue`` atlas is the higher-fidelity path).
 

@@ -897,7 +897,7 @@ workflows:
     runtime: offline
   - id: drag-anchor-holding
     basename: geotechnical
-    title: DNV-RP-E302 / API RP 2SK empirical drag-anchor holding capacity
+    title: US Navy (NAVFAC SP-2209-OCN) power-law drag-anchor holding capacity
     input: examples/workflows/drag-anchor-holding/input.yml
     outputs:
       - examples/workflows/drag-anchor-holding/results/input.yml
@@ -915,7 +915,7 @@ workflows:
     runtime: offline
   - id: anchor-capacity
     basename: anchor_capacity
-    title: Anchor drag + suction holding capacity screen (DNV-RP-E302 / E303)
+    title: Anchor drag + suction holding capacity screen (NAVFAC SP-2209-OCN / DNV-RP-E303)
     input: examples/workflows/anchor-capacity/input.yml
     outputs:
       - examples/workflows/anchor-capacity/results/input.yml

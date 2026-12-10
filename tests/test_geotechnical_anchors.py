@@ -1,6 +1,6 @@
-# ABOUTME: Tests for anchor holding capacity — DNV-RP-E302 / API RP 2SK.
+# ABOUTME: Tests for anchor holding capacity (NAVFAC SP-2209-OCN, DNV-RP-E303).
 # ABOUTME: Covers drag anchors (soft clay, sand, stiff clay) and suction anchors (clay).
-"""Tests for anchor holding capacity — DNV-RP-E302 / API RP 2SK."""
+"""Tests for anchor holding capacity (NAVFAC SP-2209-OCN, DNV-RP-E303)."""
 import pytest
 import math
 
@@ -12,7 +12,7 @@ class TestDragAnchorCapacity:
         result = drag_anchor_capacity(
             anchor_weight_kn=120.0,
             soil_type="soft_clay",
-            anchor_type="stevpris",
+            anchor_type="stevpris_mk3",
         )
         assert result.holding_capacity_kn > 0
         assert result.holding_capacity_kn > result.anchor_weight_kn
@@ -24,12 +24,12 @@ class TestDragAnchorCapacity:
         result_sand = drag_anchor_capacity(
             anchor_weight_kn=120.0,
             soil_type="sand",
-            anchor_type="stevpris",
+            anchor_type="stevpris_mk3",
         )
         result_clay = drag_anchor_capacity(
             anchor_weight_kn=120.0,
             soil_type="soft_clay",
-            anchor_type="stevpris",
+            anchor_type="stevpris_mk3",
         )
         assert result_sand.efficiency > result_clay.efficiency
 
@@ -38,12 +38,12 @@ class TestDragAnchorCapacity:
         light = drag_anchor_capacity(
             anchor_weight_kn=50.0,
             soil_type="sand",
-            anchor_type="stevpris",
+            anchor_type="stevpris_mk3",
         )
         heavy = drag_anchor_capacity(
             anchor_weight_kn=200.0,
             soil_type="sand",
-            anchor_type="stevpris",
+            anchor_type="stevpris_mk3",
         )
         assert heavy.holding_capacity_kn > light.holding_capacity_kn
 
@@ -53,7 +53,7 @@ class TestDragAnchorCapacity:
             drag_anchor_capacity(
                 anchor_weight_kn=100.0,
                 soil_type="rock",
-                anchor_type="stevpris",
+                anchor_type="stevpris_mk3",
             )
 
     def test_zero_weight_raises(self):
@@ -62,7 +62,7 @@ class TestDragAnchorCapacity:
             drag_anchor_capacity(
                 anchor_weight_kn=0.0,
                 soil_type="sand",
-                anchor_type="stevpris",
+                anchor_type="stevpris_mk3",
             )
 
 
