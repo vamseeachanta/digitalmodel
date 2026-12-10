@@ -299,6 +299,12 @@ modules:
     owner_wiki: docs/domains/fire_safety/foam-system-sizing.md
     key_tests: [tests/fire_safety/test_foam_system_sizing.py, tests/fire_safety/test_foam_criteria_library.py]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#foam_system
+  - module: deckhand_server
+    entry_point: src/digitalmodel/deckhand_server/
+    maturity: development
+    owner_wiki: src/digitalmodel/deckhand_server/README.md
+    key_tests: [tests/deckhand_server/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#deckhand_server
   - module: technical_safety
     entry_point: src/digitalmodel/technical_safety/
     maturity: development
