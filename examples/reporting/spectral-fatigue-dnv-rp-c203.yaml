@@ -25,11 +25,12 @@ scope:
     - "Weld improvement techniques"
   limitations:
     - "Single S-N curve slope assumed (no bilinear correction)"
+    - "October 2011 Tables 2-1 and 2-2 give a class D first-branch CP-to-air intercept ratio of 10^(11.764 - 12.164), about 0.398. The CP slope changes from 3 to 5 at one million cycles."
     - "Results valid for Gaussian narrow-band stress processes only"
 
 design_basis:
   codes:
-    - "DNV-RP-C203 (2021) -- Fatigue design of offshore steel structures"
+    - "DNV-RP-C203 (October 2011 tables) -- S-N library reference"
     - "DNV-ST-F101 (2021) -- Submarine pipeline systems"
   design_life: "25 years (typical offshore platform)"
   safety_class: "medium"
@@ -48,13 +49,13 @@ inputs:
     symbol: "C"
     value: "DNV D"
     unit: "-"
-    source: "DNV-RP-C203 Table 2-1"
-    notes: "In air, single-slope: log(A) = 11.764, m = 3.0"
+    source: "Illustrative single-slope D-curve"
+    notes: "Example input: log10(A) = 11.75815, m = 3.0"
   - name: "S-N Curve Intercept"
     symbol: "A"
     value: 5.73e11
     unit: "MPa^3 cycles"
-    source: "DNV-RP-C203 Table 2-1"
+    source: "Illustrative single-slope intercept"
   - name: "S-N Curve Slope"
     symbol: "m"
     value: 3.0
@@ -98,7 +99,7 @@ methodology:
 
     where nu_0 is the zero-crossing rate, sigma = sqrt(m0), and
     Gamma is the gamma function.
-  standard: "DNV-RP-C203 (2021) Section 5 -- Simplified fatigue analysis"
+  standard: "DNV-RP-C203 (2021) Section 5 for the method. Library S-N values verified against the October 2011 tables."
   equations:
     - id: "spectral_moments"
       name: "Spectral Moment"
@@ -125,7 +126,7 @@ calculations:
   - step: 1
     description: "S-N curve verification"
     detail: |
-      DNV-RP-C203 D-curve in air:
+      Illustrative single-slope D-curve in air:
         A = 5.73e11 MPa^3 cycles, m = 3.0
         At S = 100 MPa:  N = 5.73e11 / 100^3 = 573,000 cycles
         At S = 200 MPa:  N = 5.73e11 / 200^3 = 71,625 cycles
@@ -160,11 +161,11 @@ calculations:
   - step: 4
     description: "Seawater environment adjustments"
     detail: |
-      Seawater + cathodic protection (DNV-RP-C203 Table 2-2):
+      Seawater with cathodic protection (illustrative single-slope model):
         A_sw_cp = A_air * 0.87 = 4.985e11
-        CAFL retained (CP suppresses corrosion below CAFL).
+        The example retains the in-air fatigue limit.
 
-      Seawater free-corrosion (DNV-RP-C203 Cl. 2.4.3):
+      Seawater with free corrosion (illustrative single-slope model):
         A_sw_free = A_air * 0.72 = 4.126e11
         CAFL removed (no fatigue limit in corrosive environment).
 
@@ -201,19 +202,19 @@ outputs:
     symbol: "k_{CP}"
     value: 0.87
     unit: "-"
-    notes: "Per DNV-RP-C203 Table 2-2"
+    notes: "Illustrative multiplier on the example intercept"
   - name: "SW free-corrosion factor"
     symbol: "k_{FC}"
     value: 0.72
     unit: "-"
-    notes: "Per DNV-RP-C203 Cl. 2.4.3"
+    notes: "Illustrative multiplier on the example intercept"
 
 assumptions:
   - "Stress PSD is Gaussian narrow-band (conservative upper bound)"
   - "Single-slope S-N curve (DNV D class, in-air basis)"
   - "No thickness correction applied"
   - "Zero-crossing rate derived from spectral moments m0 and m2"
-  - "Seawater correction factors per DNV-RP-C203 Table 2-2"
+  - "Seawater intercept multipliers are illustrative assumptions for the single-slope example"
 
 results:
   - name: "D-curve cycles at 100 MPa"
@@ -231,14 +232,14 @@ results:
   - name: "SW+CP reduction factor"
     value: 0.87
     unit: "-"
-    acceptance: "Per DNV-RP-C203 Table 2-2"
+    acceptance: "Matches the illustrative CP multiplier in step 4"
   - name: "SW free-corrosion factor"
     value: 0.72
     unit: "-"
-    acceptance: "Per DNV-RP-C203 Cl. 2.4.3"
+    acceptance: "Matches the illustrative free-corrosion multiplier in step 4"
 
 references:
-  - "DNV-RP-C203 (2021) -- Fatigue design of offshore steel structures"
+  - "DNV-RP-C203 (October 2011 tables) -- S-N library reference"
   - "DNV-ST-F101 (2021) -- Submarine pipeline systems"
   - "DNVGL-OS-E301 (2021) -- Position mooring"
   - "Dirlik, T. (1985) -- Application of computers in fatigue analysis, PhD thesis, Warwick"
@@ -254,7 +255,7 @@ verification:
 conclusions:
   adequacy: "Fatigue life exceeds 25-year design life with DFF=3.0 for all S-N curve classes assessed"
   governing_check: "Narrow-band damage rate at sigma=40 MPa governs (conservative upper bound)"
-  compliance_statement: "Analysis compliant with DNV-RP-C203 (2021) Section 5"
+  compliance_statement: "The illustrative single-slope inputs differ from the October 2011 D-curve in air. Later-edition compliance is unverified."
 
 validation:
   method: "Comparison against analytical closed-form solutions and published worked examples"

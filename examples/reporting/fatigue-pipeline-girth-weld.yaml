@@ -17,7 +17,7 @@ inputs:
     symbol: "C"
     value: "DNV D"
     unit: "-"
-    source: "DNV-RP-C203 Table 2-1"
+    source: "DNV-RP-C203 (October 2011), Table 2-2"
     notes: "Seawater with cathodic protection"
   - name: "Stress Concentration Factor"
     symbol: "SCF"
@@ -56,7 +56,7 @@ methodology:
     distribution fitted to long-term hydrodynamic analysis. The S-N curve
     is selected per DNV-RP-C203 for seawater with cathodic protection.
     Stress ranges are multiplied by the SCF before entering the S-N lookup.
-  standard: "DNV-RP-C203 (2021)"
+  standard: "DNV-RP-C203 (October 2011 tables)"
   equations:
     - id: 1
       name: "S-N Curve"
@@ -101,27 +101,26 @@ methodology:
 outputs:
   - name: "Total Unfactored Damage"
     symbol: "D"
-    value: 0.15
+    value: 4.921
     unit: "-"
     notes: "Sum of n_i/N_i across all stress blocks"
   - name: "Factored Damage"
     symbol: "D_{factored}"
-    value: 0.45
+    value: 14.76
     unit: "-"
-    pass_fail: "pass"
+    pass_fail: "fail"
     limit: 1.0
-    notes: "D * DFF = 0.15 * 3.0"
+    notes: "D * DFF"
   - name: "Calculated Fatigue Life"
     symbol: "T_{calc}"
-    value: 133.3
+    value: 4.06
     unit: "years"
-    notes: "T_d / D = 20 / 0.15"
+    pass_fail: "fail"
+    notes: "T_d / D, compared with the minimum required life"
   - name: "Minimum Required Life"
     symbol: "T_{req}"
     value: 60.0
     unit: "years"
-    pass_fail: "pass"
-    limit: 60.0
     notes: "T_d * DFF = 20 * 3.0"
 
 assumptions:
@@ -132,7 +131,7 @@ assumptions:
   - "Mean stress effects are neglected (conservative)"
 
 references:
-  - "DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures"
+  - "DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures"
   - "DNV-OS-F101 (2021) — Submarine Pipeline Systems"
   - "BS 7608:2014 — Fatigue Design and Assessment of Steel Structures"
 
@@ -148,8 +147,8 @@ charts:
     y_scale: log
     datasets:
       - label: "DNV D Curve"
-        data: [[10, 1.58e9], [20, 1.97e8], [50, 1.26e7], [100, 1.58e6],
-               [200, 1.97e5], [500, 1.26e4]]
+        data: [[10, 40364539297], [20, 1261391853], [50, 12916653],
+               [83.432131, 1000000], [100, 580764], [200, 72596], [500, 4646]]
         color: "#0f766e"
       - label: "Applied Stress Ranges"
         data: [[30, 5.0e7], [50, 1.0e7], [80, 2.5e6], [120, 8.0e5]]
@@ -170,9 +169,9 @@ charts:
 
 data_tables:
   - id: "damage_contributors"
-    title: "Top Damage Contributors"
+    title: "Damage by Stress Range Bin"
     columns:
-      - name: "Stress Range"
+      - name: "Nominal Stress Range"
         unit: "MPa"
       - name: "Cycles Applied"
         unit: "-"
@@ -183,11 +182,13 @@ data_tables:
       - name: "Cumulative Damage"
         unit: "-"
     rows:
-      - [80, 1.0e5, 2.5e6, 0.040, 0.040]
-      - [70, 3.0e5, 4.1e6, 0.073, 0.113]
-      - [60, 8.0e5, 7.2e6, 0.111, 0.224]
-      - [50, 2.0e6, 1.26e7, 0.159, 0.383]
-      - [40, 5.0e6, 2.5e7, 0.200, 0.583]
-      - [30, 1.2e7, 5.6e7, 0.214, 0.797]
-      - [20, 2.5e7, 1.97e8, 0.127, 0.924]
-      - [10, 5.0e7, 1.58e9, 0.032, 0.956]
+      - [10, 50000000, 5315494887, 0.009406, 0.009406]
+      - [20, 25000000, 166109215, 0.150503, 0.159910]
+      - [30, 12000000, 21874465, 0.548585, 0.708495]
+      - [40, 5000000, 5190913, 0.963222, 1.671716]
+      - [50, 2000000, 1700958, 1.175808, 2.847524]
+      - [60, 800000, 796659, 1.004194, 3.851718]
+      - [70, 300000, 501686, 0.597983, 4.449701]
+      - [80, 100000, 336091, 0.297539, 4.747240]
+      - [90, 30000, 236047, 0.127093, 4.874333]
+      - [100, 8000, 172078, 0.046490, 4.920824]

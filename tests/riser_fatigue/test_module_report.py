@@ -131,6 +131,18 @@ def test_rebuild_is_deterministic_and_committed_page_is_current(built, tmp_path)
     assert json.loads((REPORT / "changes.json").read_text(encoding="utf-8")) == module.CHANGES
 
 
+def test_limitations_name_the_touchdown_metadata_edition(built):
+    """PR 4273 review: the touchdown result metadata now names the October
+    2011 tables, so the page must not say it names the 2021 edition."""
+    from digitalmodel.riser_fatigue.touchdown import TouchdownFatigueResult
+
+    _, _, html = built
+    limitations = html.split('<section id="s7">', 1)[1].split("</section>", 1)[0]
+    assert TouchdownFatigueResult().standard.startswith("DNV-RP-C203 (October 2011")
+    assert "metadata names the 2021 edition" not in limitations
+    assert "October 2011 edition of DNV-RP-C203" in limitations
+
+
 def test_chart_demands_and_limit_come_from_calculation(built):
     _, record, html = built
     for index, segment in enumerate(record["result"]["segments"]):
