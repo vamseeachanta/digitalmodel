@@ -192,17 +192,26 @@ def test_zero_residual_variance_has_explicit_inference(slope):
     For b!=0 the two-sided Student tail tends to zero as s tends to zero;
     for b=0, t=0/0 is undefined and this API reports NaN explicitly. These
     are limiting/algebraic cases, not evidence of measured zero uncertainty.
+
+    The fit is BLAS-dependent: some platforms leave SSE at rounding level
+    (s = 3.1e-16 on the self-hosted CI runner), so the assertions allow 1e-12 absolute.
+    The code deliberately applies no residual threshold (see
+    docs/regression-uncertainty.md); the exact-zero branch is asserted
+    exactly whenever the fit is exact.
     """
     x = np.array([-1., -1., 1., 1.])
     # Turn numerical warnings into failures, independently of global filters.
     with np.errstate(divide="raise", invalid="raise"):
         result = StatisticalAnalysisService().perform_linear_regression(x, slope * x)
-    assert result.std_error == 0
-    assert result.confidence_intervals["slope"] == (slope, slope)
-    assert result.confidence_intervals["intercept"] == (0., 0.)
+    tol = pytest.approx
+    assert result.std_error == tol(0, abs=1e-12)
+    assert result.confidence_intervals["slope"] == tol((slope, slope), abs=1e-12)
+    assert result.confidence_intervals["intercept"] == tol((0., 0.), abs=1e-12)
     if slope:
-        assert result.p_value == 0
-        assert result.r_squared == 1
+        assert result.p_value == tol(0, abs=1e-12)
+        if result.std_error == 0:
+            assert result.p_value == 0
+        assert result.r_squared == tol(1, abs=1e-12)
     else:
         assert math.isnan(result.p_value)
         assert math.isnan(result.r_squared)
