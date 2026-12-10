@@ -3,10 +3,16 @@
 This CSV is generator output from `OCIMFDatabase.create_sample_database()` —
 **not** the real published OCIMF MEG3/MEG4 coefficient corpus.
 
-- 118 rows
-- VLCC class only
+- 117 data rows (3 sample vessels x 3 displacements x 13 headings) under one column-header row
+- Sample vessel types VLCC, Suezmax and Aframax (all generated; none is a real hull)
 - Displacement-axis (legacy; real OCIMF uses WD/T ratio)
 - Used for test fixtures and module demos
+- The file itself opens with two `# SYNTHETIC SAMPLE DATA` comment lines
+  (digitalmodel#4650). `OCIMFDatabase` skips leading `#` lines; other readers
+  need `pd.read_csv(path, comment="#")` or `skiprows=2`.
+- `validate_phase2.py` writes its regenerated copy to
+  `docs/charts/phase2/validation/` by default, not to this folder, so a rerun
+  does not overwrite this labelled copy.
 
 ## For the real corpus, see
 
@@ -30,7 +36,7 @@ This CSV is generator output from `OCIMFDatabase.create_sample_database()` —
   digitalmodel#556 — the real Cyw range from MEG3 Annex A is [-1.165, -0.006]).
 - Schema (`vessel_type, displacement, heading, ...`) uses displacement as the
   secondary axis; real OCIMF uses **WD/T ratio (water-depth/draft)**.
-- Vessel-class taxonomy is single (VLCC); real MEG3 partitions
+- Vessel-class taxonomy is tanker size classes (VLCC/Suezmax/Aframax); real MEG3 partitions
   Tanker Loaded / Tanker Ballast 40%T / Gas Carrier Prismatic / Gas Carrier Spherical.
 
 ## Replacement path

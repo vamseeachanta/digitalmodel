@@ -1,3 +1,8 @@
+# SOURCE STATUS: UNSOURCED - digitised curve; originating document, edition and figure not recorded (git history before 2026-11-22 archived; no reader in the repository).
+# Quantity: LNG carrier wind yaw moment coefficient Cxyw, prismatic tanks ('WINDWAY' in the name is read as 'WINDYAW').
+# Columns (no header row): heading_deg, coefficient (dimensionless); signs as digitised, not normalised.
+# Probable parent (not verified against the publication): OCIMF MEG3 (2008) Annex A Figure A19, gas carrier Cxyw, prismatic tank; see README.md for the comparison; max |diff| 0.025 at 10-deg stations.
+# Provenance notes: README.md in this folder (digitalmodel#4650).
 180.36697247706422, -0.0003809523809523707
 168.62385321100916, -0.023619047619046873
 159.44954128440367, -0.035428571428570144

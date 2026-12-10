@@ -1,3 +1,8 @@
+# SOURCE STATUS: UNSOURCED - digitised curve; originating document, edition and figure not recorded (git history before 2026-11-22 archived; no reader in the repository).
+# Quantity: LNG carrier longitudinal wind force coefficient Cxw, prismatic tanks.
+# Columns (no header row): heading_deg, coefficient (dimensionless); signs as digitised, not normalised.
+# Probable parent (not verified against the publication): OCIMF MEG3 (2008) Annex A Figure A17, gas carrier Cxw, prismatic tank; see README.md for the comparison; max |diff| 0.083 at 10-deg stations.
+# Provenance notes: README.md in this folder (digitalmodel#4650).
 179.30232558139537, -1.0144578313253012
 167.67441860465118, -0.9662650602409637
 159.53488372093025, -0.9036144578313254

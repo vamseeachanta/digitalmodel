@@ -29,6 +29,7 @@ unphysical extrapolations outside the sample hull (cf. #556).
 """
 
 from dataclasses import dataclass, field
+import io
 from typing import Tuple, Optional, Dict, List
 from typing import TextIO, Union
 from pathlib import Path
@@ -270,6 +271,27 @@ class _CoefficientInterpolator:
         return clipped
 
 
+def read_coefficient_csv(source: Union[str, Path, TextIO]) -> pd.DataFrame:
+    """Read a coefficient CSV, skipping leading '#' provenance header lines.
+
+    Only lines before the column header are skipped, so a '#' inside a data
+    field (for example a vessel name) is preserved. A path that is not an
+    existing local file is passed to pandas unchanged, keeping its error
+    behaviour (FileNotFoundError) and URL support.
+    """
+    if hasattr(source, 'read'):
+        text = source.read()
+    elif Path(source).is_file():
+        text = Path(source).read_text(encoding='utf-8-sig')
+    else:
+        return pd.read_csv(source)
+    lines = text.splitlines(keepends=True)
+    skip = 0
+    while skip < len(lines) and lines[skip].lstrip().startswith('#'):
+        skip += 1
+    return pd.read_csv(io.StringIO(''.join(lines[skip:])))
+
+
 class OCIMFDatabase:
     """
     OCIMF coefficient database with 2D interpolation.
@@ -289,9 +311,12 @@ class OCIMFDatabase:
 
         CSV Format:
             vessel_type, displacement, heading, CXw, CYw, CMw, CXc, CYc, CMc, ...
+
+            Leading lines starting with '#' (provenance or SYNTHETIC labels)
+            are skipped; see read_coefficient_csv().
         """
         self.csv_path = None if hasattr(csv_path, 'read') else Path(csv_path)
-        self.data = pd.read_csv(csv_path)
+        self.data = read_coefficient_csv(csv_path)
         self._validate_data()
         self._setup_interpolators()
 

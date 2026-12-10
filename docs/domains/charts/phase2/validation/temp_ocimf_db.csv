@@ -1,3 +1,5 @@
+# SYNTHETIC SAMPLE DATA - not OCIMF published coefficients. Generator output of create_sample_database() (marine_ops environmental_loading ocimf.py); see temp_ocimf_db.csv.README.
+# Not for design use. Published OCIMF MEG3/MEG4 corpus routing: docs/data/OCIMF_CORPUS_README.md. Label added for digitalmodel#4650.
 vessel_type,displacement,heading,CXw,CYw,CMw,CXc,CYc,CMc,vessel_name,loa,beam,draft
 VLCC,250000,0.0,0.9500000000000001,0.0,0.0,1.05,0.0,0.0,Sample VLCC 1,330,60,20.0
 VLCC,250000,15.0,0.9193332436601616,0.2458780928473947,0.12499999999999999,1.0159258262890682,0.25881904510252074,0.13999999999999999,Sample VLCC 1,330,60,20.0
