@@ -8,10 +8,20 @@ and Motion Sickness Incidence (MSI) per ISO 2631-1.
 from typing import Dict, List, Optional
 
 import numpy as np
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    model_serializer,
+    model_validator,
+)
 import warnings
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
+_THREE_HOURS_S = 10800.0
+_LEGACY_MAXIMA = ("most_probable_maximum", "expected_maximum")
 
 
 # ---------------------------------------------------------------------------
@@ -54,18 +64,82 @@ class ShortTermStatistics(BaseModel):
 
     rms: float = Field(..., description="RMS response")
     mean_zero_crossing_period: float = Field(..., description="Tz in seconds")
-    most_probable_maximum_3hr: float = Field(
+    duration_s: float = Field(
         ...,
-        description="Most probable maximum in 3-hour sea state",
+        description="Exposure duration (s) of the maximum statistics",
     )
-    expected_maximum_3hr: float = Field(
+    most_probable_maximum: float = Field(
         ...,
-        description="Expected maximum in 3-hour sea state",
+        description="Most probable maximum over duration_s",
+    )
+    expected_maximum: float = Field(
+        ...,
+        description="Expected maximum over duration_s",
     )
     spectral_bandwidth: float = Field(
         ...,
         description="Bandwidth parameter epsilon",
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _read_legacy_three_hour_keys(cls, data):
+        # Records serialized before duration_s existed carry the maxima under the
+        # _3hr names. The old writer used those names for every exposure, so the
+        # names do not establish the duration: the caller supplies duration_s.
+        if not isinstance(data, dict):
+            return data
+        legacy = [
+            name for name in _LEGACY_MAXIMA
+            if name not in data and f"{name}_3hr" in data
+        ]
+        if not legacy:
+            return data
+        if "duration_s" not in data:
+            raise ValueError(
+                "Record carries the maxima under the _3hr names and has no "
+                "duration_s. Those names were written for every exposure, so "
+                "the duration is unknown; supply duration_s to load it."
+            )
+        data = dict(data)
+        for name in legacy:
+            data[name] = data[f"{name}_3hr"]
+        return data
+
+    @model_serializer(mode="wrap")
+    def _write_legacy_three_hour_keys(self, handler, info: SerializationInfo):
+        # Keep the serialized 3-hour contract for 3-hour exposures. The _3hr keys
+        # follow include and exclude as if they were fields.
+        data = handler(self)
+        if isinstance(data, dict) and self.duration_s == _THREE_HOURS_S:
+            for name in _LEGACY_MAXIMA:
+                key = f"{name}_3hr"
+                if info.include is not None and key not in info.include:
+                    continue
+                if info.exclude is not None and key in info.exclude:
+                    continue
+                data[key] = getattr(self, name)
+        return data
+
+    def _three_hour_alias(self, value: float, name: str) -> float:
+        if self.duration_s != _THREE_HOURS_S:
+            raise ValueError(
+                f"{name}_3hr is defined only for a 3-hour exposure; these "
+                f"statistics are for {self.duration_s} s. Use {name}."
+            )
+        return value
+
+    @property
+    def most_probable_maximum_3hr(self) -> float:
+        """Compatibility alias, valid only when duration_s is 10800 s."""
+        return self._three_hour_alias(
+            self.most_probable_maximum, "most_probable_maximum"
+        )
+
+    @property
+    def expected_maximum_3hr(self) -> float:
+        """Compatibility alias, valid only when duration_s is 10800 s."""
+        return self._three_hour_alias(self.expected_maximum, "expected_maximum")
 
 
 class ScatterCell(BaseModel):
@@ -179,6 +253,8 @@ def short_term_statistics(
     Args:
         response: Response spectrum with moments.
         duration_s: Duration of sea state in seconds (default 3 hours).
+            The maxima use N = duration_s / Tz cycles and are reported
+            with this duration.
 
     Returns:
         ShortTermStatistics.
@@ -211,8 +287,9 @@ def short_term_statistics(
         significant_double_amplitude=float(4 * sigma),
         rms=float(sigma),
         mean_zero_crossing_period=float(tz),
-        most_probable_maximum_3hr=float(mp_max),
-        expected_maximum_3hr=float(e_max),
+        duration_s=float(duration_s),
+        most_probable_maximum=float(mp_max),
+        expected_maximum=float(e_max),
         spectral_bandwidth=float(epsilon),
     )
 
