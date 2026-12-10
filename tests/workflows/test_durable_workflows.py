@@ -1278,7 +1278,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["holding_capacity_kn"] == pytest.approx(2092.8, rel=1e-3)
         assert result["efficiency"] == pytest.approx(17.44, rel=1e-3)
         assert design["allowable_holding_kn"] == pytest.approx(1395.2, rel=1e-3)
-        assert design["status"] == "PASS"
+        # The 2000 kN demand passed only with the overstated ratio used before
+        # December 2026.
+        assert design["status"] == "FAIL"
     elif workflow["id"] == "nodal-analysis-ipr-vlp":
         block = cfg["production"]["nodal_analysis"]
         op = block["operating_point"]
