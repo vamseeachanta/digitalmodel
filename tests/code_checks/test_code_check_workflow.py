@@ -82,6 +82,17 @@ def test_api_2sk_requires_finite_line_capacity(tmp_path, capacity):
     assert not list(tmp_path.glob("*.csv"))
 
 
+def test_api_2sk_rejects_boolean_line_capacity_before_writing_csv(tmp_path):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": yaml.safe_load("mbl_kN: true\nmax_tension_kN: 0.5"),
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="mbl_kN"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
 @pytest.mark.parametrize(
     "measurement", ["max_tension_kN: false", "maximum_tension_kN: true"]
 )
