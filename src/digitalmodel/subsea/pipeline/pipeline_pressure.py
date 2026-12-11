@@ -156,6 +156,27 @@ def _validate_safety_class(safety_class: str) -> None:
         )
 
 
+def _validate_sizing_allowances(
+    t_corr: float, fab_tol_pct: float,
+) -> tuple[float, float]:
+    """Normalize sizing allowances and reject values that could credit steel."""
+    corrosion_error = "t_corr (corrosion_allowance_m) must be finite and >= 0"
+    tolerance_error = "fab_tol_pct must be finite and satisfy 0 <= fab_tol_pct < 100"
+    try:
+        t_corr = float(t_corr)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(corrosion_error) from exc
+    if not math.isfinite(t_corr) or t_corr < 0.0:
+        raise ValueError(corrosion_error)
+    try:
+        fab_tol_pct = float(fab_tol_pct)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(tolerance_error) from exc
+    if not math.isfinite(fab_tol_pct) or not 0.0 <= fab_tol_pct < 100.0:
+        raise ValueError(tolerance_error)
+    return t_corr, fab_tol_pct
+
+
 # ---------------------------------------------------------------------------
 # DNV-ST-F101: wall thickness sizing
 # ---------------------------------------------------------------------------
@@ -171,12 +192,13 @@ def dnv_wall_thickness(
 ) -> float:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    Derived from the limit state check p_d <= p_b / (gamma_inc * gamma_m * gamma_SC)
-    where p_b = 2 * (t/D) * SMYS_T * alpha_U::
+    Derived from the limit state check (DNV-ST-F101 Eq. 5.6)
+    p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC), with p_li = gamma_inc * p_d,
+    p_b = 2 * (t1/D) * SMYS * alpha_U and t1 = t * (1 - fab_tol_pct/100) - t_corr::
 
-        t_nom_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC
+        t_nom_bare = max(gamma_inc * p_d - p_e, 0) * D * gamma_m * gamma_SC
                      / (2 * SMYS * alpha_U)
-        t_min      = t_nom_bare / (1 - fab_tol_pct/100) + t_corr
+        t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
@@ -186,22 +208,26 @@ def dnv_wall_thickness(
         D:             Nominal outside diameter [m].
         mat:           Pipeline material.
         safety_class:  ``"low"``, ``"normal"``, or ``"high"``.
-        t_corr:        Corrosion allowance [m]. Default 0.001 m (1 mm).
-        fab_tol_pct:   Negative fabrication tolerance [%]. Default 12.5 %.
+        t_corr:        Finite, nonnegative corrosion allowance [m]. Default 0.001 m.
+        fab_tol_pct:   Finite negative fabrication tolerance magnitude [%],
+                       in [0, 100). Default 12.5 %.
 
     Returns:
         Minimum nominal wall thickness t_min [m].
 
     Raises:
-        ValueError: If safety_class is invalid.
+        ValueError: If safety_class or either sizing allowance is invalid.
     """
     _validate_safety_class(safety_class)
+    t_corr, fab_tol_pct = _validate_sizing_allowances(t_corr, fab_tol_pct)
     gsc = GAMMA_SC[safety_class]
 
-    numerator = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc
+    # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
+    numerator = max(p_d * GAMMA_INC - p_e, 0.0) * D * GAMMA_M * gsc
     t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
-    # Account for fabrication tolerance and corrosion allowance
-    t_min = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
+    # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
+    # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
+    t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
     return t_min
 
 
