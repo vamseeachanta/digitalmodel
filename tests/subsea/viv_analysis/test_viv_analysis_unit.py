@@ -442,7 +442,9 @@ class TestVIVFatigueCalculator:
         """Test stress range calculation from VIV amplitude"""
         A_D = 0.5  # Amplitude as ratio of diameter
 
-        stress_range = fatigue_calculator.calculate_stress_range(A_D, basic_riser)
+        stress_range = fatigue_calculator.calculate_stress_range(
+            member=basic_riser, viv_amplitude_ratio=A_D,
+        )
 
         assert stress_range > 0
         # Stress should be in reasonable range (MPa)
@@ -513,14 +515,10 @@ class TestVIVFatigueCalculator:
             stress_ranges, frequencies, durations, sn_curve="DNV-D"
         )
 
-        assert total_damage > 0
-        # Should be sum of individual damages
-        individual_damages = [
-            fatigue_calculator.calculate_damage(s, f, d, "DNV-D")
-            for s, f, d in zip(stress_ranges, frequencies, durations)
-        ]
-        expected = sum(individual_damages)
-        assert abs(total_damage - expected) < 1e-9
+        # D-curve endurance at 30, 45 and 60 MPa, calculated independently
+        # on the two S-N branches. Miner fractions use cycles / endurance.
+        expected = 1080 / 166_109_215.2 + 1440 / 21_874_464.6 + 1800 / 6_753_769.7
+        assert total_damage == pytest.approx(expected, rel=1e-8)
 
     def test_sn_curve_selection(self, fatigue_calculator):
         """Test different S-N curve selections"""
