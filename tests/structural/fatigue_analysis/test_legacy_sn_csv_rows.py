@@ -9,6 +9,7 @@ import pytest
 from digitalmodel.infrastructure.base_solvers.fatigue._legacy_sn_csv import (
     load_curve_data,
 )
+from digitalmodel.infrastructure.base_solvers.fatigue.fatigue_analysis import FatigueAnalysis
 
 
 ARCHIVE = (
@@ -30,6 +31,62 @@ BILINEAR = {
 
 def load_rows(*rows):
     return load_curve_data(StringIO(pd.DataFrame(rows).to_csv(index=False)))
+
+
+def test_identical_branches_coalesce():
+    row = {**BILINEAR, "Log a2~": 1e12, "m2": 3}
+    curve = load_rows(row).iloc[0]
+    assert curve["# of Slopes"] == 1
+    assert FatigueAnalysis().get_cycles_to_failure(curve, 80) == pytest.approx(1_953_125)
+
+    third = {
+        **row, "# of Slopes": 3, "Log a3~": 1e14, "m3": 5,
+        "Transfer Stress 2 (Mpa)": 10, "Transfer Cycles 2": 1e9,
+    }
+    curve = load_rows(third).iloc[0]
+    assert curve["# of Slopes"] == 2
+    assert curve["Transfer Stress 1 (Mpa)"] == 10
+    assert FatigueAnalysis().get_cycles_to_failure(curve, 5) == pytest.approx(1e14 / 5**5)
+
+
+def test_parallel_branches_within_knee_tolerance_are_excluded():
+    assert load_rows({**BILINEAR, "Log a2~": 1.0001e12, "m2": 3}).empty
+
+
+def test_extra_branch_beyond_declared_count_is_excluded():
+    third = {
+        **BILINEAR, "Log a3~": 1e15, "m3": 4,
+        "Transfer Cycles 2": 1e11, "Transfer Stress 2 (Mpa)": 10,
+    }
+    assert load_rows(third).empty
+
+
+def test_checkpoint_decodes_slope_six():
+    row = {
+        **BILINEAR, "Log a2~": 1e18, "m2": 1000000,
+        "Low Stress Range(Mpa)": 1, "N - Low Stress Range": 1e18,
+    }
+    curve = load_rows(row).iloc[0]
+    assert curve["m2"] == 6
+    assert FatigueAnalysis().get_cycles_to_failure(curve, 80) == pytest.approx(1e18 / 80**6)
+
+
+def test_missing_row_count_defaults_only_for_simple_curve():
+    simple = {"Curve Label": "simple", "a1": 1e12, "m1": 3}
+    curves = load_rows(simple, {**simple, "Curve Label": "ambiguous", "m2": 5}, BILINEAR)
+    assert curves["Curve Label"].tolist() == ["simple", "bilinear"]
+    assert curves.iloc[0]["# of Slopes"] == 1
+    assert FatigueAnalysis().get_cycles_to_failure(curves.iloc[0], 80) == 1_953_125
+
+
+@pytest.mark.parametrize("code", ["DNV", " dNv "])
+def test_dnv_material_check_ignores_code_case_and_space(code, caplog):
+    row = {
+        **BILINEAR, "Code": code, "Year": 2011, "Curve": "C2",
+        "Environment": "In Air", "Material": "Titanium",
+    }
+    assert load_rows(row).empty
+    assert "Titanium" in caplog.text
 
 
 def test_class_c_completion_rejects_incompatible_material(caplog):

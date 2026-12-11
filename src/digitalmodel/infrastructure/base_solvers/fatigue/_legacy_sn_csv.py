@@ -10,16 +10,18 @@ import pandas as pd
 # intercepts to three decimals (see fatigue/c203_sn_tables.py). The knee
 # agreement tolerance is one unit in that final decimal, in log10 cycles.
 _LOG_TOLERANCE = 0.001
-_BRANCH_FIELDS = {
-    "Log a2~", "m2", "Transfer Cycles 1", "Transfer Stress 1 (Mpa)",
-    "Log a3~", "m3", "Transfer Cycles 2", "Transfer Stress 2 (Mpa)",
-    "Log a4~", "m4", "Transfer Cycles 3",
-}
+_BRANCH_COLUMNS = (
+    ("Log a2~", "m2", "Transfer Cycles 1", "Transfer Stress 1 (Mpa)"),
+    ("Log a3~", "m3", "Transfer Cycles 2", "Transfer Stress 2 (Mpa)"),
+    ("Log a4~", "m4", "Transfer Cycles 3", "CAFL (Mpa)"),
+)
+# CAFL also describes the fatigue limit on curves with fewer than four branches.
+_BRANCH_FIELDS = set().union(*_BRANCH_COLUMNS) - {"CAFL (Mpa)"}
 
 
-def _has_branch_values(row):
+def _has_branch_values(row, fields=_BRANCH_FIELDS):
     """Distinguish branch values from archive blank, zero and '-' placeholders."""
-    for field in _BRANCH_FIELDS.intersection(row):
+    for field in fields.intersection(row):
         value = row[field]
         if pd.isna(value) or value == "-":
             continue
@@ -95,8 +97,17 @@ def _cite_verified_2011_curve(row):
     row["Reference"] = f"DNV-RP-C203 October 2011, {c203_sn_table(table_key, '2011')}"
 
 
-def _normalize(row):
-    if row.get("Code") != "DnV":
+def has_legacy_checkpoint(row):
+    """The archive repeats its linear second intercept as the life at 1 MPa."""
+    return (
+        row.get("Low Stress Range(Mpa)") == 1
+        and row.get("N - Low Stress Range") == row.get("Log a2~")
+        and pd.notna(row.get("Log a2~"))
+    )
+
+
+def normalize_curve(row):
+    if str(row.get("Code")).strip().casefold() != "dnv":
         return _normalize_branches(row)
     if pd.isna(row.get("Curve")) and pd.isna(row.get("Reference")):
         raise ValueError("missing DNV curve class and reference")
@@ -105,19 +116,22 @@ def _normalize(row):
     material = row.get("Material")
     if pd.notna(material) and str(material).strip().casefold() not in ("carbon steel", "steel"):
         raise ValueError(f"material {material!r} is incompatible with 2011 C203 steel curves")
-    if row.get("Curve") == "C" and row.get("Environment") in ("In Air", "Seawater CP"):
+    verified_c = row.get("Curve") == "C" and row.get("Environment") in ("In Air", "Seawater CP")
+    if verified_c:
         _use_verified_class_c(row)
-    _normalize_branches(row)
+    _normalize_branches(row, decode_checkpoint=not verified_c)
     _cite_verified_2011_curve(row)
     return row
 
 
-def _normalize_branches(row):
-    count = _positive(row, "# of Slopes")
+def _normalize_branches(row, *, decode_checkpoint=True):
+    count = 1 if pd.isna(row.get("# of Slopes")) else _positive(row, "# of Slopes")
     if count not in (1, 2, 3, 4):
         raise ValueError("# of Slopes must be an integer from 1 to 4")
     count = int(count)
-    if count >= 2 and _positive(row, "m2") == 100000:
+    if count >= 2 and (
+        _positive(row, "m2") == 100000 or (decode_checkpoint and has_legacy_checkpoint(row))
+    ):
         if count > 2:
             raise ValueError("encoded m2 is unverified before a later active branch")
         # Archive evidence: docs/domains/legacy/sn_curves/Cal/fatigue_data.csv,
@@ -140,31 +154,28 @@ def _normalize_branches(row):
             return row
     else:
         row["m1"] = _positive(row, "m1")
-    previous_log_a = math.log10(row["a1"])
+    previous_a = row["a1"]
+    previous_slope = row["m1"]
     try:
         row["Log a1~"] = float(row.get("Log a1~"))
     except (ValueError, TypeError):
         raise ValueError("Log a1~ must be numeric") from None
     if not math.isclose(
-        row["Log a1~"], previous_log_a, rel_tol=0, abs_tol=_LOG_TOLERANCE
+        row["Log a1~"], math.log10(previous_a), rel_tol=0, abs_tol=_LOG_TOLERANCE
     ):
         raise ValueError("Log a1~ disagrees with a1")
     previous_knee = 0
-    for branch in range(2, 5):
-        log_field = f"Log a{branch}~"
-        slope_field = f"m{branch}"
-        cycles_field = f"Transfer Cycles {branch - 1}"
-        stress_field = (
-            "CAFL (Mpa)" if branch == 4 else f"Transfer Stress {branch - 1} (Mpa)"
-        )
+    retained = 1
+    for branch, fields in enumerate(_BRANCH_COLUMNS, start=2):
         if branch > count:
-            for field in (log_field, slope_field, cycles_field, stress_field):
-                if field in row and field != "CAFL (Mpa)":
-                    row[field] = math.nan
+            if _has_branch_values(row, _BRANCH_FIELDS.intersection(fields)):
+                raise ValueError(f"branch {branch} contains fields beyond the declared count")
             continue
 
         # Despite their headings the archive stores A2 through A4 in linear units.
-        log_a = math.log10(_positive(row, log_field))
+        log_field, slope_field, cycles_field, stress_field = fields
+        a = _positive(row, log_field)
+        log_a = math.log10(a)
         slope = _positive(row, slope_field)
         cycles = _positive(row, cycles_field)
         stress = _positive(row, stress_field)
@@ -173,21 +184,23 @@ def _normalize_branches(row):
         # Evaluate both power laws at the stated stress in log space.
         log_stress = math.log10(stress)
         log_lives = (
-            previous_log_a - row[f"m{branch - 1}"] * log_stress,
+            math.log10(previous_a) - previous_slope * log_stress,
             log_a - slope * log_stress,
             math.log10(cycles),
         )
         if max(log_lives) - min(log_lives) > _LOG_TOLERANCE:
             raise ValueError(f"branches {branch - 1} and {branch} fail the stated knee")
-        row.update(
-            {
-                log_field: log_a,
-                slope_field: slope,
-                cycles_field: cycles,
-                stress_field: stress,
-            }
-        )
-        previous_log_a, previous_knee = log_a, cycles
+        if slope == previous_slope:
+            if a != previous_a:
+                raise ValueError("equal slopes have different intercepts")
+        else:
+            row.update(zip(_BRANCH_COLUMNS[retained - 1], (log_a, slope, cycles, stress)))
+            retained += 1
+        previous_a, previous_slope, previous_knee = a, slope, cycles
+    row["# of Slopes"] = retained
+    for fields in _BRANCH_COLUMNS[retained - 1:]:
+        for field in _BRANCH_FIELDS.intersection(fields, row):
+            row[field] = math.nan
     return row
 
 
@@ -201,7 +214,7 @@ def load_curve_data(source):
     records = []
     for row in frame.to_dict("records"):
         try:
-            records.append(_normalize(row))
+            records.append(normalize_curve(row))
         except ValueError as exc:
             logging.getLogger(__name__).warning(
                 "Excluded S-N curve %r: %s", row.get("Curve Label"), exc

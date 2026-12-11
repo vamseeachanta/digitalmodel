@@ -34,6 +34,12 @@ def test_c2_cycles(path, stress_mpa, cycles):
     assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
 
 
+def test_raw_archive_c2_cycles():
+    rows = pd.read_csv(CATALOG)
+    row = rows[rows["Curve Label"] == "DnV 2005 C2 Seawater CP"].to_dict("records")[0]
+    assert FatigueAnalysis().get_cycles_to_failure(row, 80) == pytest.approx(2_087_133.789)
+
+
 def test_workflow_damage():
     cfg = yaml.safe_load((WORKFLOW / "input.yml").read_text())
     cfg["fatigue_data"]["io"] = str(ROOT / cfg["fatigue_data"]["io"])

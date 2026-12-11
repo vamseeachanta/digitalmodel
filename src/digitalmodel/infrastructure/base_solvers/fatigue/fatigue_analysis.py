@@ -3,7 +3,7 @@ from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
 from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
-from ._legacy_sn_csv import load_curve_data
+from ._legacy_sn_csv import has_legacy_checkpoint, load_curve_data, normalize_curve
 
 wwy = WorkingWithYAML()
 tsa = TimeSeriesAnalysis()
@@ -145,7 +145,8 @@ class FatigueAnalysis:
             fatigue_curve: S-N curve parameters from a CSV row or a single
                 power law with 'a1' and 'm1'. Slopes are used as magnitudes.
                 Multi-slope records use decoded slopes and log10 intercepts
-                for branches 2 onward, as returned by load_curve_data.
+                for branches 2 onward. Raw archive rows are recognized by
+                their 1 MPa checkpoint and decoded before evaluation.
             s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
@@ -153,6 +154,8 @@ class FatigueAnalysis:
 
         """
         stress = float(s)
+        if fatigue_curve.get("# of Slopes", 1) > 1 and has_legacy_checkpoint(fatigue_curve):
+            fatigue_curve = normalize_curve(dict(fatigue_curve))
         a = fatigue_curve["a1"]
         m = abs(fatigue_curve["m1"])
         slope_count = fatigue_curve.get("# of Slopes", 1)
