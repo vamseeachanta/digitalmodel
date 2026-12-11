@@ -241,14 +241,14 @@ class TestMetoceanClientIntegration:
     @pytest.fixture
     def client(self):
         """Create MetoceanClient from config."""
-        config_path = Path(__file__).parent.parent.parent / \
-                      'specs/modules/data-procurement/metocean-data/configs/example_config.yml'
+        config_path = Path(__file__).resolve().parents[2] / \
+                      'fixtures/data_procurement/metocean_example_config.yml'
 
-        if not config_path.exists():
-            pytest.skip(f"Config not found: {config_path}")
+        assert config_path.is_file(), f"Required test config not found: {config_path}"
 
         return MetoceanClient.from_config(str(config_path))
 
+    @pytest.mark.network
     def test_automatic_provider_selection(self, client):
         """Test automatic provider fallback mechanism."""
         # Query recent data (should use Open-Meteo or NOAA)
@@ -267,6 +267,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Auto-selected provider, received {len(records)} records")
 
+    @pytest.mark.network
     def test_bathymetry_integration(self, client):
         """Test bathymetry query through unified client."""
         location = {"lat": 29.5, "lon": -88.5}
@@ -278,6 +279,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Bathymetry query: {depth:.1f} m")
 
+    @pytest.mark.network
     def test_quality_control_streaming(self, client):
         """Test quality control on streaming data."""
         start_date = datetime.now() - timedelta(days=1)
@@ -304,6 +306,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ QC passed {len(qc_records)} records (streaming)")
 
+    @pytest.mark.network
     def test_orcaflex_streaming(self, client):
         """Test streaming to OrcaFlex format (in-memory)."""
         start_date = datetime.now() - timedelta(days=1)
@@ -328,17 +331,14 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Generated {len(yaml_blocks)} OrcaFlex YAML blocks (in-memory)")
 
-    def test_zero_storage_architecture(self, client):
+    @pytest.mark.network
+    def test_zero_storage_architecture(self, client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
 
         This test ensures NO data files are saved during streaming.
         """
-        # Clean any existing cache/data directories
-        for dir_path in [Path('./cache'), Path('./data'), Path('./metocean_data')]:
-            if dir_path.exists():
-                import shutil
-                shutil.rmtree(dir_path)
+        monkeypatch.chdir(tmp_path)
 
         # Query significant amount of data
         start_date = datetime.now() - timedelta(days=30)
@@ -354,28 +354,8 @@ class TestMetoceanClientIntegration:
             if record_count >= 100:
                 break
 
-        # Verify NO data files created
-        assert not Path('./cache').exists(), "Should not create cache directory"
-        assert not Path('./data').exists(), "Should not create data directory"
-        assert not Path('./metocean_data').exists(), "Should not save metocean files"
-
-        # Verify NO large files in any directory
-        import os
-
-        for root, dirs, files in os.walk('.'):
-            for file in files:
-                file_path = Path(root) / file
-
-                # Skip Python files, configs, etc.
-                if file.endswith(('.py', '.yml', '.yaml', '.md', '.txt')):
-                    continue
-
-                # Any data file should be < 1MB (no large datasets)
-                if file_path.exists():
-                    size_mb = file_path.stat().st_size / (1024 * 1024)
-                    assert size_mb < 1, f"Found large file: {file_path} ({size_mb:.2f} MB)"
-
-        print(f"✓ VERIFIED: Processed {record_count} records with ZERO storage footprint")
+        assert record_count > 0, "The storage check requires streamed records"
+        assert list(tmp_path.iterdir()) == []
 
 
 class TestStreamingPerformance:

@@ -29,7 +29,7 @@ Example:
         analyze_metocean(record)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/metocean-data/configs/
+    Uses tests/fixtures/data_procurement/metocean_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -94,7 +94,7 @@ class MetoceanClient:
 
         Example:
             client = MetoceanClient.from_config(
-                "specs/modules/data-procurement/metocean-data/configs/example_config.yml"
+                "tests/fixtures/data_procurement/metocean_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
