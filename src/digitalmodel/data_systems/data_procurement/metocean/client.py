@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 # ABOUTME: Unified metocean data procurement client across multiple FREE APIs
 # ABOUTME: Automatic provider selection, fallbacks, and streaming date-based queries
 
@@ -43,6 +46,10 @@ from ..common.stream_handler import StreamHandler
 from .api_clients import ERA5Client, NOAAClient, OpenMeteoClient, GEBCOClient
 
 logger = logging.getLogger(__name__)
+
+
+class ProviderFailures(ExceptionGroup[Exception]):
+    """Causes of an exhausted metocean query, in provider attempt order."""
 
 
 class MetoceanClient:
@@ -183,7 +190,7 @@ class MetoceanClient:
             providers_to_try = [self.primary_provider] + self.fallback_providers
 
         # Try providers in sequence until one succeeds
-        last_error = None
+        errors = []
 
         for provider_name in providers_to_try:
             if provider_name not in self.clients:
@@ -208,12 +215,13 @@ class MetoceanClient:
                 return
 
             except Exception as e:
-                last_error = e
+                errors.append(e)
                 logger.warning(f"{provider_name} failed: {e}, trying next provider")
                 continue
 
-        # All providers failed
-        raise RuntimeError(f"All metocean providers failed. Last error: {last_error}")
+        last_error = errors[-1] if errors else None
+        cause = ProviderFailures("Metocean provider failures", errors) if errors else None
+        raise RuntimeError(f"All metocean providers failed. Last error: {last_error}") from cause
 
     def get_bathymetry(self, location: Dict[str, float]) -> float:
         """
