@@ -1279,6 +1279,7 @@ name = "digitalmodel"
 version = "2.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "anyio" },
     { name = "assetutilities" },
     { name = "beautifulsoup4" },
     { name = "click" },
@@ -1300,6 +1301,7 @@ dependencies = [
     { name = "lxml" },
     { name = "markupsafe" },
     { name = "matplotlib" },
+    { name = "mcp" },
     { name = "munch" },
     { name = "numpy" },
     { name = "openpyxl" },
@@ -1482,6 +1484,7 @@ docs = [
 requires-dist = [
     { name = "aiofiles", marker = "extra == 'async'", specifier = ">=23.0.0,<25.0.0" },
     { name = "aiohttp", marker = "extra == 'test'", specifier = ">=3.9.0,<4.0.0" },
+    { name = "anyio", specifier = ">=4.5,<5" },
     { name = "assetutilities", git = "https://github.com/vamseeachanta/assetutilities.git?tag=v0.2.1" },
     { name = "asyncpg", marker = "extra == 'async'", specifier = ">=0.29.0,<1.0.0" },
     { name = "bandit", marker = "extra == 'dev'", specifier = "==1.7.5" },
@@ -1531,6 +1534,7 @@ requires-dist = [
     { name = "markitdown", marker = "extra == 'markitdown'", specifier = ">=0.0.1,<0.1.0" },
     { name = "markupsafe", specifier = ">=2.1.0" },
     { name = "matplotlib", specifier = ">=3.7.0,<4.0.0" },
+    { name = "mcp", specifier = ">=1.12.4,<2" },
     { name = "matplotlib", marker = "extra == 'fowt'", specifier = "==3.10.9" },
     { name = "memory-profiler", marker = "extra == 'test'", specifier = "==0.61.0" },
     { name = "meshio", marker = "extra == 'mesh'", specifier = ">=5.3.0,<6.0.0" },

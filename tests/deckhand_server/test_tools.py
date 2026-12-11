@@ -36,7 +36,43 @@ def test_fatigue_matches_hand_calculation(call, valid_calls):
     assert result["pass_fail"] == "PASS"
     assert result["sn_curve"]["log10_a1"] == 11.855
     assert result["sn_curve"]["slope_change_cycles"] == 1e7
-    assert "DNV-RP-C203 (2021) Table 2-1 (S-N curve)" in payload["method"]["references"]
+    assert "DNV-RP-C203 (2011) Table 2-1 (S-N curve)" in payload["method"]["references"]
+
+
+def test_fatigue_uses_2011_class_c_thickness_basis(call, valid_calls):
+    arguments = valid_calls["sn_fatigue_life"] | {
+        "detail_class": "C",
+        "thickness_mm": 100,
+        "design_life_years": 1,
+        "stress_histogram": [{"stress_range_mpa": 100, "cycles": 2_500_000}],
+    }
+    payload = _result(call, "sn_fatigue_life", arguments)
+    result = payload["result"]
+    assert result["miner_damage_over_design_life"] == pytest.approx(1.194, abs=0.0005)
+    assert result["pass_fail"] == "FAIL"
+    assert result["sn_curve"]["thickness_exponent_k"] == 0.15
+    curve, thickness = payload["method"]["references"]
+    assert "DNV-RP-C203 (2011) Table 2-1" in curve
+    assert "DNV-RP-C203 (2011) Eq. (2.4.3)" in thickness
+
+
+def test_fatigue_refuses_governing_b1_cap(call, valid_calls):
+    arguments = valid_calls["sn_fatigue_life"] | {
+        "detail_class": "C",
+        "design_life_years": 1,
+        "stress_histogram": [{"stress_range_mpa": 500, "cycles": 25_000}],
+    }
+    assert "B1" in _refusal(call, "sn_fatigue_life", arguments)
+
+
+def test_fatigue_empty_bin_does_not_trigger_low_cycle_check(call, valid_calls):
+    arguments = valid_calls["sn_fatigue_life"]
+    baseline = _result(call, "sn_fatigue_life", arguments)
+    arguments["stress_histogram"].append({"stress_range_mpa": 500, "cycles": 0})
+    payload = _result(call, "sn_fatigue_life", arguments)
+    for key in ("miner_damage_over_design_life", "fatigue_life_years", "pass_fail"):
+        assert payload["result"][key] == baseline["result"][key]
+    assert payload["warnings"] == baseline["warnings"]
 
 
 def test_fatigue_thickness_seawater_and_damage_limit(call, valid_calls):
@@ -165,7 +201,7 @@ def test_anode_design_reproduces_the_repository_hand_case(call, valid_calls):
     assert result["number_of_anodes_by_case"] == {
         "mass": 487,
         "initial_current": 506,
-        "final_current": 443,
+        "final_current": 475,
     }
     assert (result["number_of_anodes"], result["governing_case"]) == (506, "initial")
 
@@ -192,6 +228,57 @@ def _flange() -> dict:
     }
 
 
+def test_stand_off_final_current_uses_depleted_length(call, valid_calls):
+    name = "cathodic_protection_anode_design"
+    args = valid_calls[name] | {"final_current_density_ma_m2": 200}
+    result = _result(call, name, args)["result"]
+    assert result["current_demand_a"]["final"] == 1600
+    assert (result["number_of_anodes"], result["governing_case"]) == (731, "final")
+
+
+def test_stand_off_clearance_applies_to_both_output_checks(call, valid_calls):
+    name = "cathodic_protection_anode_design"
+    args = dict(valid_calls[name])
+    free = _result(call, name, args)["result"]["one_anode"]
+    close = _result(call, name, args | {"stand_off_clearance_m": 0.20})["result"]
+    assert close["number_of_anodes_by_case"]["initial_current"] == 658
+    for phase in ("initial", "final"):
+        key = f"{phase}_resistance_ohm"
+        assert close["one_anode"][key] == pytest.approx(1.3 * free[key], abs=2e-6)
+    del args["stand_off_clearance_m"]
+    assert "clearance" in _refusal(call, name, args)
+    assert "clearance" in _refusal(call, name, args | {"stand_off_clearance_m": 0.14})
+
+
+def test_short_flush_resistances_use_wetted_faces_and_back_area(call):
+    args = _flange() | {"b401_edition": "2010", "anode_length_m": 0.2, "anode_width_m": 0.2}
+    result = _result(call, "cathodic_protection_anode_design", args)["result"]
+    for phase, area in (("initial", 0.12), ("final", 0.04)):
+        assert result["one_anode"][f"{phase}_resistance_ohm"] == pytest.approx(
+            0.315 * 0.25 / math.sqrt(area), abs=1e-6
+        )
+
+
+def test_short_flush_utilisation_requires_a_qualified_override(call):
+    name = "cathodic_protection_anode_design"
+    args = _flange() | {
+        "b401_edition": "2010", "surface_area_m2": 30, "design_life_years": 10,
+        "anode_length_m": 0.2, "anode_width_m": 0.2,
+        "initial_coating_breakdown_factor": 1, "mean_coating_breakdown_factor": 1,
+        "final_coating_breakdown_factor": 1,
+    }
+    del args["anode_utilisation_factor"]
+    for inputs in (args, args | {"anode_utilisation_factor": 0.9}):
+        result = _result(call, name, inputs)["result"]
+        assert result["number_of_anodes_by_case"]["mass"] == 17
+    qualified = args | {
+        "anode_utilisation_factor": 0.9,
+        "anode_utilisation_basis": "Owner-qualified insert design, drawing A17",
+    }
+    result = _result(call, name, qualified)["result"]
+    assert result["number_of_anodes_by_case"]["mass"] == 15
+
+
 def test_anode_design_for_a_flange(call):
     """Mass: 6 x 0.1 x 0.2 = 0.12 A for 20 years at 2000 Ah/kg and 0.85."""
     payload = _result(call, "cathodic_protection_anode_design", _flange())
@@ -206,6 +293,10 @@ def test_anode_design_for_a_flange(call):
         0.25 / (2 * 0.3), abs=1e-6
     )
     assert result["standard"] == "DNV-RP-B401 (May 2021)"
+    final_width = 2 * math.sqrt(2 * 1.5 / (math.pi * 0.45 * 2750))
+    assert result["one_anode"]["final_resistance_ohm"] == pytest.approx(
+        0.25 / (0.45 + final_width), abs=1e-6
+    )
     flange_notes = [a for a in payload["assumptions"] if a.startswith("Flange:")]
     assert len(flange_notes) == 3
     assert any("seal capacity of the flange are not checked" in a for a in flange_notes)
@@ -391,6 +482,15 @@ def test_bsee_lookup_by_lease_and_years_without_production(call):
     assert [row["year"] for row in rows] == list(range(2005, 2025))
     assert rows[0]["oil_bbl"] == 0
     assert rows[-1]["oil_bbl"] == 10_010_908
+
+
+def test_bsee_lookup_refuses_missing_archive_year(call, valid_calls, monkeypatch):
+    from digitalmodel.deckhand_server.bsee import load_table
+
+    monkeypatch.delitem(load_table().sources, 2024)
+    arguments = valid_calls["bsee_production_lookup"] | {"last_year": 2025}
+    reason = _refusal(call, "bsee_production_lookup", arguments)
+    assert "missing archive coverage for 2024" in reason
 
 
 def test_bsee_lookup_flags_a_part_year(call, valid_calls):

@@ -17,6 +17,23 @@ PATH = f"/{TOKEN}/mcp"
 HEADERS = {"accept": "application/json, text/event-stream"}
 
 
+def test_one_connection_limit_allows_the_current_connection(monkeypatch, commit):
+    import uvicorn
+
+    from digitalmodel.deckhand_server.__main__ import main
+
+    monkeypatch.setenv("DECKHAND_PATH_TOKEN", TOKEN)
+    monkeypatch.setenv("DECKHAND_BUILD_COMMIT", commit)
+    monkeypatch.setenv("DECKHAND_MAX_HTTP_CONNECTIONS", "1")
+    monkeypatch.setattr("digitalmodel.deckhand_server.logs.configure_logging", lambda: None)
+    monkeypatch.setattr("logging.captureWarnings", lambda enabled: None)
+    options = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: options.update(kwargs))
+    assert main(["--transport", "http"]) == 0
+    # Uvicorn includes the just-accepted socket when it tests >= limit.
+    assert options["limit_concurrency"] == 2
+
+
 def _rpc(method: str, params: dict, request_id: int = 1) -> dict:
     return {"jsonrpc": "2.0", "id": request_id, "method": method, "params": params}
 

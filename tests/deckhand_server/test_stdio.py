@@ -171,13 +171,14 @@ def stdio_session(tmp_path_factory):
             return name, instructions, tools, answer, refused
 
     name, instructions, tools, answer, refused = asyncio.run(session())
+    (process_log,) = log_file.parent.glob("deckhand-calls.*.log")
     return {
         "name": name,
         "instructions": instructions,
         "tools": tools,
         "answer": answer,
         "refused": refused,
-        "log": log_file.read_text(encoding="utf-8"),
+        "log": process_log.read_text(encoding="utf-8"),
     }
 
 

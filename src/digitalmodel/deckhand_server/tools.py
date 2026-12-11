@@ -17,14 +17,18 @@ from typing import Any
 from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeSizingInput,
     AnodeType,
+    anode_shape,
     design_cp_system,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AnodeEnvironment,
     AnodeMaterial,
     anode_capacity,
+    anode_resistance_citation,
     citation_label,
+    depleted_length_fraction,
     design_driving_voltage,
+    utilisation_factor,
 )
 from digitalmodel.cathodic_protection.dnv_rp_b401 import (
     ANODE_DENSITY_ALZNI,
@@ -45,6 +49,7 @@ from digitalmodel.fatigue.c203_sn_tables import (
     N_KNEE_AIR,
     N_KNEE_SEAWATER_CP,
 )
+from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.fatigue.weld_fatigue_quickcheck import (
     StressBin,
     weld_fatigue_quickcheck,
@@ -128,19 +133,26 @@ def sn_fatigue_life(data: models.FatigueInput) -> Outcome:
         block_years=data.histogram_period_years,
         allowable_damage=data.allowable_damage,
     )
-    allowable = check.bins["allowable_cycles"]
+    active = check.bins.loc[check.bins["cycles"] > 0]
+    allowable = active["allowable_cycles"]
     if allowable.min() < MIN_ALLOWABLE_CYCLES:
         raise RefusedInput(
             "a stress range gives fewer than 1e4 allowable cycles; low-cycle "
             "fatigue is outside this S-N screen"
         )
+    if data.environment != "free_corrosion" and data.detail_class != "B1":
+        # B1 has k = 0, so its limit uses the nominal stress at every thickness.
+        b1 = get_sn_curve("B1", data.environment)
+        b1_cycles = b1.cycles(active["nominal_stress_range"].to_numpy())
+        if ((b1_cycles < LOW_CYCLE_CAP_CYCLES) & (b1_cycles < allowable)).any():
+            raise RefusedInput("the B1 low-cycle cap governs a populated stress bin")
     warnings = []
     if allowable.min() < LOW_CYCLE_CAP_CYCLES:
         warnings.append(
-            "A stress range gives fewer than 1e5 allowable cycles. The low-cycle cap "
-            "of DNV-RP-C203 in that range is not applied, so its damage may be "
-            "understated."
+            "A populated bin gives fewer than 1e5 allowable cycles. "
+            "The B1 low-cycle cap does not reduce its allowable life."
         )
+    edition = DNV_RP_C203_VERIFIED_EDITION
     return Outcome(
         result={
             "pass_fail": check.pass_fail,
@@ -172,12 +184,8 @@ def sn_fatigue_life(data: models.FatigueInput) -> Outcome:
             "period to the design life."
         ),
         references=[
-            f"{c203_label()} {c203_sn_table(data.environment)} (S-N curve)",
-            f"{c203_label()} Sec. 2.4 (S-N curves and thickness effect)",
-            "Curve values verified against "
-            f"{c203_label(DNV_RP_C203_VERIFIED_EDITION)} "
-            f"{c203_sn_table(data.environment, DNV_RP_C203_VERIFIED_EDITION)}; whether "
-            "the later edition tabulates the same values is not established here",
+            f"{c203_label(edition)} {c203_sn_table(data.environment, edition)} (S-N curve)",
+            f"{c203_label(edition)} Eq. (2.4.3) (thickness effect)",
         ],
         assumptions=[
             "The stress ranges are already those the detail class calls for (nominal "
@@ -189,7 +197,8 @@ def sn_fatigue_life(data: models.FatigueInput) -> Outcome:
             "Welded steel details other than tubular joints; the T curve and the 32 mm "
             "reference thickness are not covered.",
             "Thickness 3 to 200 mm; stress range up to 1000 MPa; at least 1e4 "
-            "allowable cycles per bin (Deckhand input limits).",
+            "allowable cycles per populated bin. Bins governed by the B1 low-cycle "
+            "cap are outside this screen.",
         ],
         warnings=warnings,
     )
@@ -252,6 +261,7 @@ def weather_window(data: models.WeatherWindowInput) -> Outcome:
 def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     """Current demand, anode mass and anode count to DNV-RP-B401."""
     edition = data.b401_edition
+    exposed_area = None
     if data.anode_type == "stand_off":
         radius = data.anode_equivalent_radius_m
         alloy_radius = equivalent_radius_from_mass(
@@ -260,7 +270,9 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
         fits = alloy_radius <= radius * 1.001
     else:
         radius = data.anode_width_m / 2.0
-        volume = data.anode_length_m * data.anode_width_m * data.anode_thickness_m
+        back_area = data.anode_length_m * data.anode_width_m
+        volume = back_area * data.anode_thickness_m
+        exposed_area = back_area + 2 * data.anode_thickness_m * (data.anode_length_m + data.anode_width_m)
         fits = data.anode_net_mass_kg <= volume * ANODE_DENSITY_ALZNI * 1.001
     if not fits:
         raise RefusedInput(
@@ -270,6 +282,15 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
         AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEAWATER, edition
     )
     voltage = design_driving_voltage(AnodeMaterial.ALUMINIUM, edition)
+    kind = AnodeType(data.anode_type)
+    shape = anode_shape(kind, data.anode_length_m, radius, data.anode_width_m, data.anode_thickness_m)
+    table_factor = utilisation_factor(shape, edition)
+    factor = table_factor.value
+    warnings = []
+    if data.anode_utilisation_basis is not None:
+        factor = data.anode_utilisation_factor
+    elif data.anode_utilisation_factor is not None and data.anode_utilisation_factor != factor:
+        warnings.append(f"The shape-specific utilisation factor {factor:g} applies because no override basis was supplied.")
     design = design_cp_system(
         AnodeSizingInput(
             surface_area_m2=data.surface_area_m2,
@@ -280,7 +301,9 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
             initial_current_density_mA_m2=data.initial_current_density_ma_m2,
             final_current_density_mA_m2=data.final_current_density_ma_m2,
             design_life_years=data.design_life_years,
-            anode_type=AnodeType(data.anode_type),
+            anode_type=kind,
+            stand_off_clearance_m=data.stand_off_clearance_m,
+            anode_exposed_area_m2=exposed_area,
             anode_length_m=data.anode_length_m,
             anode_radius_m=radius,
             anode_width_m=data.anode_width_m,
@@ -288,14 +311,14 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
             anode_net_mass_kg=data.anode_net_mass_kg,
             resistivity_ohm_m=data.seawater_resistivity_ohm_m,
             anode_capacity_Ah_kg=capacity.value,
-            utilization_factor=data.anode_utilisation_factor,
+            utilization_factor=factor,
             driving_voltage_V=voltage.value,
         ),
         edition=edition,
     )
     assumptions = [
         "Aluminium-based anodes in seawater at ambient temperature.",
-        "The depleted anode keeps its length and is a cylinder of the remaining alloy.",
+        "Depleted dimensions follow the mounting geometry. Anode insert volume is neglected.",
         "Current densities and coating breakdown factors are taken as given; the tool "
         "does not check them against the tables of the edition.",
         "All anodes are electrically continuous with the whole area, and no current "
@@ -338,6 +361,7 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
                 "final_current_output_a": design.final_anode_current_output_A,
             },
             "anode_capacity_ah_per_kg": capacity.value,
+            "anode_utilisation_factor": factor,
             "design_driving_voltage_v": voltage.value,
             "standard": design.standard,
         },
@@ -352,8 +376,13 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
             "editions)",
             f"{citation_label(capacity.citation)} (anode capacity)",
             f"{citation_label(voltage.citation)} (design driving voltage)",
+            citation_label(anode_resistance_citation(edition)),
+            citation_label(depleted_length_fraction(edition).citation),
+            citation_label(table_factor.citation),
+            *([data.anode_utilisation_basis] if data.anode_utilisation_basis else []),
         ],
         assumptions=assumptions,
+        warnings=warnings,
         validity_range=[
             "Galvanic anodes, stand-off or flush-mounted. Bracelet anodes, pipelines "
             "to DNV-RP-F103, buried steel and impressed current are not covered.",
@@ -486,13 +515,16 @@ def bsee_production_lookup(data: models.BseeLookupInput) -> Outcome:
     first, last = min(table.sources), max(table.sources)
     if data.first_year < first or data.last_year > last:
         raise RefusedInput(f"the data on file covers {first} to {last}")
+    years = range(data.first_year, data.last_year + 1)
+    missing = [str(year) for year in years if year not in table.sources]
+    if missing:
+        raise RefusedInput(f"missing archive coverage for {', '.join(missing)}")
     totals = table.annual_totals(data.lookup_by, data.code)
     if totals is None:
         raise RefusedInput(
             f"no production is on file for this {data.lookup_by} code from {first} to "
             f"{last}; check the code and lookup_by"
         )
-    years = range(data.first_year, data.last_year + 1)
     rows = []
     for year in years:
         oil, gas, water = totals.get(year, (0, 0, 0))

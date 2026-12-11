@@ -16,9 +16,8 @@ Usage, from the repository root:
     .venv/Scripts/python scripts/deckhand/client_config.py skill-zip --out <file.zip>
 
 ``--key`` sets the tester key written in the call log (0 = internal tests,
-1 to 5 = pilot testers). ``--log`` sets the call log file; the default is
-``deckhand-calls.log`` at the repository root, which ``.gitignore`` already
-covers through ``*.log``.
+1 to 5 = pilot testers). ``--log`` sets the call log base name. The default writes
+``deckhand-calls.<pid>.log`` at the repository root, one file per server process.
 """
 
 from __future__ import annotations

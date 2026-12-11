@@ -6,6 +6,9 @@ import asyncio
 import io
 import json
 import logging
+import os
+import subprocess
+import sys
 import threading
 import time
 
@@ -16,7 +19,12 @@ from digitalmodel.deckhand_server import logs
 from digitalmodel.deckhand_server.envelope import NOTICE, input_hash
 from digitalmodel.deckhand_server.limits import CallGate, LimitReached, RateWindow
 from digitalmodel.deckhand_server.server import build_server
-from digitalmodel.deckhand_server.settings import Limits, Settings, SettingsError
+from digitalmodel.deckhand_server.settings import (
+    Limits,
+    Settings,
+    SettingsError,
+    StdioSettings,
+)
 from digitalmodel.deckhand_server.tools import TOOLS
 
 TOOL_NAMES = [
@@ -332,6 +340,48 @@ def test_log_has_one_line_per_call_and_no_inputs(call, valid_calls, log_stream):
             "status",
         }
     assert calls[0]["input_hash"] == input_hash("sn_fatigue_life", good)
+
+
+def test_concurrent_log_writers_keep_both_records_at_rollover(tmp_path, log_stream):
+    base = tmp_path / "calls.log"
+    env = dict(
+        os.environ,
+        DECKHAND_LOG_FILE=str(base),
+        DECKHAND_BUILD_COMMIT="abcdef0",
+        DECKHAND_LOG_MAX_BYTES="10000",
+    )
+    settings = StdioSettings.from_env(env)
+    logs.configure_logging(log_stream, settings.log_file, settings.log_max_bytes)
+    try:
+        logs.log_call(writer="parent")
+        child = subprocess.run(
+            [sys.executable, "-c", """
+from digitalmodel.deckhand_server import logs
+from digitalmodel.deckhand_server.settings import StdioSettings
+settings = StdioSettings.from_env()
+logs.configure_logging(log_file=settings.log_file, max_bytes=settings.log_max_bytes)
+for sequence in range(2):
+    logs.log_call(writer="child", sequence=sequence, padding="x" * 6000)
+"""],
+            env=env, capture_output=True, check=True, timeout=30,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        assert b"Logging error" not in child.stderr
+    finally:
+        for handler in logging.getLogger().handlers:
+            handler.close()
+
+    records = [
+        json.loads(line)
+        for file in tmp_path.glob("calls*")
+        for line in file.read_text(encoding="utf-8").splitlines()
+    ]
+    assert sorted((r["writer"], r.get("sequence", 0)) for r in records) == [
+        ("child", 0),
+        ("child", 1),
+        ("parent", 0),
+    ]
+    assert len(list(tmp_path.glob("*.log"))) == 2
 
 
 def test_library_records_lose_message_and_traceback(log_stream):

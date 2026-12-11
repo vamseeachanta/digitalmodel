@@ -128,8 +128,8 @@ checkout's git files; `DECKHAND_BUILD_COMMIT` overrides it.
 | Variable | Default | Meaning |
 |---|---|---|
 | `DECKHAND_TESTER_KEY` | 0 | Number written with every call in the log: 0 for internal tests, 1 to 5 for the pilot testers |
-| `DECKHAND_LOG_FILE` | none | Also write the call log to this file; its folder must exist. `*.log` is git-ignored |
-| `DECKHAND_LOG_MAX_BYTES` | 1000000 | The log file rotates at this size and keeps two old files |
+| `DECKHAND_LOG_FILE` | none | Base path for per-process logs. For example, `calls.log` produces `calls.<pid>.log`. The folder must exist |
+| `DECKHAND_LOG_MAX_BYTES` | 1000000 | Each process rotates its log at this size and keeps two old files |
 | `DECKHAND_BUILD_COMMIT` | from git | Commit reported in every result |
 | `DECKHAND_CALLS_PER_MINUTE` | 60 | Tool calls in any 60 s |
 | `DECKHAND_MAX_CONCURRENT_CALLS` | 4 | Calculations at the same time |
@@ -187,7 +187,7 @@ For the skill to load in these runs, run them from a folder that holds
 Then read the log:
 
 ```bash
-grep '"event": "call"' deckhand-calls.log
+grep '"event": "call"' deckhand-calls.*.log*
 ```
 
 **In the apps.** After step 3, ask the question in three new chats in Claude Desktop and

@@ -46,6 +46,7 @@ VALID_CALLS = {
         "anode_net_mass_kg": 200,
         "anode_length_m": 2.0,
         "anode_equivalent_radius_m": 0.1076,
+        "stand_off_clearance_m": 0.30,
         "anode_utilisation_factor": 0.9,
     },
     "decline_and_eur": {
