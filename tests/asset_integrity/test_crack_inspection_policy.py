@@ -189,3 +189,54 @@ def test_documented_synthetic_example():
     exec(compile(unescape(code), "documented example", "exec"), namespace)
     assert namespace["result"]["remaining_life_years"] == pytest.approx(1)
     assert namespace["result"]["next_inspection_interval_years"] == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize(
+    "cycles_per_year, allowance_mm, cap, expected_interval",
+    [
+        # 1000000 cycles / 1000000 cycles/yr = 1.0 yr; 1.0 mm / 1.0 mm/yr = 1.0 yr.
+        (1000000, 1.0, 10.0, 0.5),  # half-life governs
+        (1000000, 1.0, 0.3, 0.3),  # cap governs
+        # 1000000 cycles / 100000 cycles/yr = 10.0 yr; 10.0 mm / 1.0 mm/yr = 10.0 yr.
+        (100000, 10.0, 10.0, 5.0),  # half-life governs
+        (100000, 10.0, 3.0, 3.0),  # cap governs
+    ],
+)
+def test_interval_matches_metal_loss_half_life_and_cap(
+    inputs, cycles_per_year, allowance_mm, cap, expected_interval
+):
+    """Divisor 2 and an equal cap reproduce min(life / 2, cap) of plan_inspection."""
+    from digitalmodel.asset_integrity.inspection_planning import plan_inspection
+
+    inputs.update(cycles_per_year=cycles_per_year, policy_cap_years=cap)
+    crack = planning.plan_crack_inspection(**inputs)
+    metal = plan_inspection(
+        current_mm=10.0 + allowance_mm,
+        required_mm=10.0,
+        code_max_interval_years=cap,
+        corrosion_rate=1.0,
+    )
+    assert crack["remaining_life_years"] == pytest.approx(metal.remaining_life_years)
+    assert crack["next_inspection_interval_years"] == pytest.approx(
+        metal.next_inspection_interval_years
+    )
+    assert crack["next_inspection_interval_years"] == pytest.approx(expected_interval)
+
+
+def test_unbounded_life_semantics_differ_deliberately(inputs):
+    """Zero metal loss selects the cap; crack arrest before target never does."""
+    from digitalmodel.asset_integrity.inspection_planning import plan_inspection
+
+    metal = plan_inspection(
+        current_mm=11.0,
+        required_mm=10.0,
+        code_max_interval_years=10.0,
+        corrosion_rate=0.0,
+    )
+    assert metal.remaining_life_years is None
+    assert metal.next_inspection_interval_years == 10.0
+    inputs["table"] = [[0.001, 5], [0.002, 1]]  # interior arrest at 0.00175 m
+    crack = planning.plan_crack_inspection(**inputs)
+    assert crack["remaining_life_years"] is None
+    assert crack["next_inspection_interval_years"] is None
+    assert crack["status"] == "REVIEW_REQUIRED"
