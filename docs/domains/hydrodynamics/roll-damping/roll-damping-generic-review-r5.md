@@ -18,7 +18,7 @@ Earlier revisions and the internal review record are in Appendix E.
 
 ### 1.1 Purpose
 
-A diffraction solver such as OrcaWave or AQWA gives only the wave (radiation) part of roll damping. Near the roll natural period of a ship or barge, the viscous parts govern the response, and they must be added as an external damping. This report gives the methods that estimate them, checks our calculator against published numbers and measurements, and states which method and which damping value to use for each type of hull and condition. It is a generic report: a project applies it in its own project document.
+A diffraction solver such as OrcaWave or AQWA gives only the wave (radiation) part of roll damping. Near the roll natural period of a ship or barge, the viscous parts govern the response, and they must be added as an external damping. This report gives the methods that estimate them, checks the digitalmodel calculator against published numbers and measurements, and states which method and which damping value to use for each type of hull and condition. It is a generic report: a project applies it in its own project document.
 
 ### 1.2 Key results
 
@@ -30,7 +30,7 @@ The roll damping of a generic barge at 10 deg roll is shown by method in Figure 
 - The result is most sensitive to the assumed roll inertia: a 10 % change in kxx changes the percentage by 17 % to 23 % (sensitivity factor -1.7 to -2.3). Amplitude and linearisation frequency follow with a factor of 1.0;
 - The published practice band for a sharp-bilge barge without keels is about 6 % to 13 % of critical total damping at 5 to 10 deg for B/T 4 to 6, rising to about 18 % at 15 deg (Journée fit, G at the waterline; Gu and Day 10.6 % from a 15 deg release at B/T 6). ABS gives 10 % viscous as a default when no data exist; no other code gives a number;
 - Ikeda-family barge formulas overestimate damping on wide, shallow, high-KG hulls above B/T about 8 (Kjaer et al. 2024). There a test or CFD is needed;
-- The online survey of 12 Nov 2026 added eight entries to the method landscape (marked † in Table 5.2). One is in common use for barges and not yet in our tools: the Robinson and Stoddart bilge vortex-shedding model built into AQWA;
+- The online survey of 12 Nov 2026 added eight entries to the method landscape (marked † in Table 5.2). One is in common use for barges and not yet in digitalmodel: the Robinson and Stoddart bilge vortex-shedding model built into AQWA;
 - The benchmark data, the acceptance bands and the recommendation matrix are kept as maintained tables in digitalmodel `data/roll_damping/` (PR #3966, open) and in the wiki (PR #1016, open), not only in this report.
 
 {{FIG:methods}}
@@ -167,7 +167,7 @@ The hulls, data, assumed values and acceptance criteria are given in this sectio
 
 ### 4.2 Data status
 
-All data in this report are public or our own calculation. The hulls are given in Section 4.3, the benchmark data in Section 4.3.2, the assumed values in Section 4.4 and the acceptance criteria in Section 4.5.
+All data in this report are public or calculated with digitalmodel. The hulls are given in Section 4.3, the benchmark data in Section 4.3.2, the assumed values in Section 4.4 and the acceptance criteria in Section 4.5.
 
 - **Held and used:** Chakrabarti (2001) (publisher copyright, private copy); ITTC 7.5-02-07-04.5 (2011, 2021, 2024; free copies); Journée and Massie (2001); the 31 held studies of the literature database; the class and code documents of Table 4.1 except where stated.
 - **Not obtained** (no free copy; no sign-in, form or paywall used): Himeno (1981); Ikeda, Himeno and Tanaka (1978a, b); Ikeda (1984); Ikeda, Fujiwara and Katayama (1993); Kawahara, Maekawa and Ikeda (2009), used through ITTC; Kato (1965); Tanaka (1957-1961); Miller (1974); Schmitke (1978); Standing (1991); Robinson and Stoddart (1986); Jung, Chang and Jo (2006). The online survey read some through citing papers or documentation (Table 5.2 says which).
@@ -190,10 +190,10 @@ Two hulls are used to show sizes and sensitivity; neither is a design case. The 
 
 Twenty-one measured or fitted values are held in digitalmodel `data/roll_damping/benchmark_cases.csv`. Four are compared in this revision (the Kim bare hull at 5, 10 and 15 deg, and Gu and Day), giving seven graded verdicts and three brackets; the Journée fit is compared as a bracket through the B/T sweep. The keel, Kjaer and CFD rows are held for the next comparisons:
 
-- Kim, Kim and Ha (2015): box barge model, L 1.00 m, B 0.25 m, T 0.08 m (B/T 3.1), bilge radius 25 mm (R/B 0.10), bare and with three keel sizes; damping 1.0 % to 14.9 % total at 5 to 15 deg (Tables 3-6, pp. 466-467; our evaluation of the published fit);
+- Kim, Kim and Ha (2015): box barge model, L 1.00 m, B 0.25 m, T 0.08 m (B/T 3.1), bilge radius 25 mm (R/B 0.10), bare and with three keel sizes; damping 1.0 % to 14.9 % total at 5 to 15 deg (Tables 3-6, pp. 466-467; evaluated here from the published fit);
 - Gu and Day (2015): 2-D sharp rectangle, B 0.30 m, T 0.05 m (B/T 6), released from 15 deg; 10.6 % total from the experiment and 10.3 % from CFD (p. 5);
 - Kjaer, Shao and Walther (2024): barge-like installation vessel, B/T 8.2 at 1:80; about 5.3 % total in the lowest-KG condition (Table 5, p. 6);
-- Journée (1991) in Journée and Massie (2001) eq. 7.174: rectangular barges with G at the waterline, B/T up to 10; 6.4 % to 17.0 % total at 5 and 10 deg for B/T 4 to 8 (our evaluation, φa in radians).
+- Journée (1991) in Journée and Massie (2001) eq. 7.174: rectangular barges with G at the waterline, B/T up to 10; 6.4 % to 17.0 % total at 5 and 10 deg for B/T 4 to 8 (evaluated here, φa in radians).
 
 All are total decay damping and include the wave part.
 
@@ -287,7 +287,7 @@ The software, the methods and their assumptions, the method landscape and the ch
 
 The methods, guidance and practice found in the literature review and the online survey of 12 Nov 2026 are listed in Table 5.2. The verification level of each is stated: opened (full text read), abstract, or citation only.
 
-| Method or document | Source | Estimates | Barges | In our tools |
+| Method or document | Source | Estimates | Barges | In digitalmodel |
 |---|---|---|---|---|
 | Ikeda component method | Ikeda, Himeno and Tanaka (1978); Himeno (1981); ITTC 7.5-02-07-04.5 (2011, 2021, 2024); Chakrabarti (2001) (opened, ITTC and paper) | Five components, linear equivalent, zero speed and speed | Sectional eddy fails for sharp barges | Calculator |
 | Sharp-cornered barge eddy | Ikeda, Fujiwara and Katayama (1993), via Chakrabarti eq. 35 and ITTC (opened via both) | Eddy part, zero speed | Yes, sharp bilge | Calculator |
@@ -543,12 +543,12 @@ For the ship, a KG change moves the natural frequency, and the coefficients scal
 
 | Case | Damping, % critical | Source |
 |---|---|---|
-| Rounded-bilge box (R/B 0.10, B/T 3.1), bare, 5-15 deg, model scale | 1.0 to 1.3 | Kim et al. 2015, Table 3, p. 466 (our evaluation) |
+| Rounded-bilge box (R/B 0.10, B/T 3.1), bare, 5-15 deg, model scale | 1.0 to 1.3 | Kim et al. 2015, Table 3, p. 466 (evaluated here) |
 | Same box with bilge keels, small to large, 5-15 deg | 2.6 to 14.9 | Kim et al. 2015, Tables 4-6 |
 | Sharp rectangle B/T 6, bare, 15 deg release, model scale | about 10 | Gu and Day 2015, p. 5 |
 | Barge-like vessel B/T 8.2, bare, lowest-KG condition, 7 deg release | about 5.3; other conditions lower | Kjaer et al. 2024, Table 5, p. 6; p. 7 |
 | Same vessel, full scale | 62 % to 90 % below model scale | Kjaer et al. 2024, p. 14 |
-| Rectangular barges, G at the waterline | B/T 4: 6.4 and 10.8; B/T 6: 9.0 and 13.4; B/T 8: 12.7 and 17.0 at 5 and 10 deg | Journée and Massie eq. 7.174 (our evaluation) |
+| Rectangular barges, G at the waterline | B/T 4: 6.4 and 10.8; B/T 6: 9.0 and 13.4; B/T 8: 12.7 and 17.0 at 5 and 10 deg | Journée and Massie eq. 7.174 (evaluated here) |
 | Ship models generally, zero speed | 5 to 15 | Smith 2019, p. 1 |
 | Class default when no data | 10 (viscous) | ABS DLA Guides |
 
@@ -658,7 +658,7 @@ The internal naval architecture mentor review is still needed before any outward
 | 8 | Add bar charts where calculations permit | Bar charts: Figures 1.1, 6.1, 6.2, 6.4, C.1 |
 | 9 | Research online for any other leading method to add | Online survey of 12 Nov 2026; Table 5.2 adds eight entries, marked † |
 | 10 | Recommend which method applies where, as a matrix, with the right roll damping per scenario | Table 6.4 (13 scenarios), also kept as `method_matrix.csv` |
-| 11 | Is the weakness of our practice or of a method, and how to work around it | Table 6.3 classes each weakness (method, practice, evidence, source) with its workaround |
+| 11 | Is the weakness one of practice or of the method, and how to work around it | Table 6.3 classes each weakness (method, practice, evidence, source) with its workaround |
 | 12 | Separate the project completely; one generic layer and one project document | No project name, hull or value in this report; the illustrative barge is the generic hull-library barge |
 | 13 | Keep the applicability section generic; project documents refer to this report | The project applicability section is removed; Section 3.3 states how a project document uses this report |
 
