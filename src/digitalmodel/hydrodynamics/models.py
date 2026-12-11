@@ -291,6 +291,9 @@ class RAOData:
 
     vessel_name: str = "Vessel"
 
+    # Absent for legacy inputs. Only a declared deg/m basis requires conversion.
+    rotation_unit: Optional[str] = field(default=None, init=False)
+
     def __post_init__(self):
         """Validate RAO data structure"""
         n_freq = len(self.frequencies)
@@ -310,6 +313,11 @@ class RAOData:
                 f"expected {expected_shape}"
             )
 
+    def direction_distances(self, direction: float) -> np.ndarray:
+        """Return the shortest angular distance in degrees to each RAO heading."""
+        delta = np.asarray(self.directions, dtype=float) - direction
+        return np.abs((delta + 180.0) % 360.0 - 180.0)
+
     def get_rao(self, frequency: float, direction: float, dof: MatrixDOF) -> Tuple[float, float]:
         """
         Get RAO amplitude and phase for specific conditions
@@ -321,7 +329,7 @@ class RAOData:
         freq_idx = np.argmin(np.abs(self.frequencies - frequency))
 
         # Find nearest direction
-        dir_idx = np.argmin(np.abs(self.directions - direction))
+        dir_idx = np.argmin(self.direction_distances(direction))
 
         amplitude = self.amplitudes[freq_idx, dir_idx, dof.value]
         phase = self.phases[freq_idx, dir_idx, dof.value]
