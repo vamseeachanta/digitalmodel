@@ -4,9 +4,12 @@
 
 import importlib.util
 import json
+import os
+import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
+from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts/orcaflex/prepare_legacy_library.py"
@@ -163,6 +166,29 @@ def test_resume_cache_is_invalidated_when_starting_shape_validator_changes(tmp_p
     changed = module.validation_cache_path(cache, item)
     assert changed != original
     assert not changed.exists()
+
+
+def test_committed_inventory_count_and_urls_match_source_revision():
+    module = implementation()
+    output = ROOT / "docs/domains/orcaflex/library/legacy-round-trip"
+    inventory = json.loads((output / "inventory.json").read_bytes())
+    ref = inventory["source_ref"]
+    folders = [f"docs/domains/orcaflex/{group}" for group in module.inspection.LIBRARY_GROUPS]
+    listing = subprocess.check_output(
+        ["git", "ls-tree", "-r", "-z", "--name-only", ref, "--", *folders], cwd=ROOT,
+        env={key: value for key, value in os.environ.items()
+             if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")},
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    inputs = {path for path in listing.decode().split("\0")
+              if Path(path).suffix.lower() in (".yml", ".yaml", ".dat")}
+    source_count = len(inputs)
+    assert source_count == inventory["counts"]["library_inputs"]
+    assert all(item["path"] in inputs for item in inventory["inputs"])
+    for item in inventory["inputs"]:
+        assert item["source_url"] == (
+            f"https://api.github.com/repositories/590299785/contents/{quote(item['path'])}?ref={ref}"
+        )
 
 
 def test_committed_records_cover_models_and_match_manifest_digests():

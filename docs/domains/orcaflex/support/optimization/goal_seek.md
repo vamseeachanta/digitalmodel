@@ -5,9 +5,11 @@ Dear Vamsee
 Yes we have some examples that use the fsolve module from the scipy optimize toolbox to iterate through some design variables until a certain target has been reached.
 <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.fsolve.html>
 
-The most recent of these was from our 2018 UGM where this tool was used to change the pipe length in order to meet a certain clearance from a roller support on the vessel. The models and pdf which discuss the python script can be downloaded from here.
+For the 0.2 m roller clearance example, extract [Orcina's 2018 Python automation package](https://www.orcina.com/wp-content/uploads/ugm/Python-Automation-2018.zip). Set the working directory to `4. Stinger tip clearance`, which contains `E01 Explicit Geometry Stinger.dat`, and run `FinalRollerClearance.py` from there.
 
-There is also an older example from our 2013 UGM that uses the same fsolve module to adjust a line length in order to get a towed fish buoy to sit at a certain depth for statics. The files and documents from this example can be downloaded here. Please note this script was written in Python 2, so would need some minor adjustment to run in Python 3.
+For the towed fish depth example, extract [Orcina's 2013 Python automation package](https://www.orcina.com/wp-content/uploads/ugm/Python-automation-2013.zip). Set the working directory to `3. Optimisation`, which contains `Towed Fish.dat`, and run `TowedFish.py` from there. This script was written for Python 2 and needs adjustment to run under Python 3.
+
+To use the [repository scripts](../../../../../scripts/python/digitalmodel/analysis/), invoke the script by its full path after changing into the model directory.
 
 Both of these examples work by running through iterative static solves. For your first case that you mention below you would need to run dynamics and check for a threshold etc being exceeded before resetting the wave height and increasing it. This is more of an iterative approach (so simply changing wave height and rerunning) so could be done without fsolve say.
 

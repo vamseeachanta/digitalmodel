@@ -65,6 +65,10 @@ def load_inventory(path: Path = SOURCE) -> dict:
             raise ValueError(f"database path does not exist: {row['path']}")
     for item in data["excluded_model_folders"]["paths"]:
         fields = provenance_fields(ROOT / item / "PROVENANCE.md")
+        if fields.get("Origin class") != "own work":
+            raise ValueError(f"{item}: PROVENANCE.md field 'Origin class' must record own work")
+        if fields.get("Source statement") != "recorded as own work by the repository owner's decision of 10 December 2026":
+            raise ValueError(f"{item}: PROVENANCE.md field 'Source statement' must support the cited ownership decision")
         for field in UNSTATED_FIELDS:
             if not fields.get(field, "").startswith("not stated"):
                 raise ValueError(f"{item}: PROVENANCE.md field '{field}' is no longer 'not stated'; revise the exclusion")

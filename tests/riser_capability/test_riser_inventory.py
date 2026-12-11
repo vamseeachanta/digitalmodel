@@ -106,15 +106,25 @@ def test_a_single_stated_provenance_field_is_detected(tmp_path):
     assert fields["Date"].startswith("not stated")
 
 
-@pytest.mark.parametrize("field", ["Date", "Basis", "Permitted use"])
-def test_load_inventory_rejects_any_newly_stated_provenance_field(inventory, tmp_path, monkeypatch, field):
+@pytest.mark.parametrize(("field", "replacement"), [
+    ("Date", "public benchmark"),
+    ("Basis", "public benchmark"),
+    ("Permitted use", "public benchmark"),
+    ("Origin class", "third-party"),
+    ("Source statement", None),
+    ("Source statement", "not recorded as own work"),
+])
+def test_load_inventory_rejects_unsupported_provenance(inventory, tmp_path, field, replacement):
     folder = tmp_path / "models"
     folder.mkdir()
     source = ROOT / "docs/domains/orcaflex/risers/production/PROVENANCE.md"
     lines = source.read_text(encoding="utf-8").splitlines()
     index = lines.index(f"## {field}")
     body = next(i for i in range(index + 1, len(lines)) if lines[i].strip())
-    lines[body] = "public benchmark"
+    if replacement is None:
+        del lines[index:body + 1]
+    else:
+        lines[body] = replacement
     (folder / "PROVENANCE.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     changed = copy.deepcopy(inventory)
     changed["excluded_model_folders"]["paths"] = [str(folder)]

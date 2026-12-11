@@ -146,7 +146,7 @@ structural:
     # Owner decision 1c (2026-12-11): the FDAS name is public and left the
     # hashed list, but its workbook sets (FDAS_V20, FDAS_V30, ...) and the
     # e-mail review notes live in the private llm-wiki-fdas repository.
-    pattern: '(?i)(?<![A-Za-z0-9])FDAS_V[0-9]+(?![0-9])|email-review/reviewed/[^\s''"]*fdas'
+    pattern: '(?i)(?<![A-Za-z0-9])FDAS_V[0-9]+(?![0-9])|email-review[/\\]reviewed[/\\][^\t\r\n''"]*fdas'
     severity: block
     message: >-
       FDAS workbook set or e-mail note. These files live in the private
