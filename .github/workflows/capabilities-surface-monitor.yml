@@ -1,0 +1,55 @@
+# Capabilities surface monitor (#1881, follow-up to #1637)
+#
+# Fetches the census's canonical_surface once and compares its section census
+# with docs/capability-map/capabilities-sections.yml. Scheduled and manual only:
+# it never runs on pull requests or pushes, so it cannot be a required check and
+# never marks unrelated pull requests. Drift, an unrecognized page shape and an
+# unreachable page are reported (job summary, warning annotation, JSON artifact),
+# not failed. Only a broken census file or script fails the run.
+name: Capabilities surface monitor
+
+on:
+  schedule:
+    - cron: '41 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  surface-census:
+    name: Capabilities surface census report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: astral-sh/setup-uv@v5
+      - name: Fetch and compare the published surface
+        shell: bash
+        run: |
+          set -euo pipefail
+          report="$RUNNER_TEMP/capabilities-surface-report.json"
+          uv run --no-project --with pyyaml \
+            python scripts/capabilities/compare_capabilities_surface.py --fetch > "$report"
+          status=$(jq -r .status "$report")
+          {
+            echo "## Capabilities surface census: \`$status\`"
+            echo
+            echo '```json'
+            jq '{status, canonical_surface, expected_count, observed_count, fetch, mismatches, diagnostics: (.diagnostics // {} | {reasons, navigation, section_ids})}' "$report"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "$status" != "match" ]; then
+            echo "::warning title=Capabilities surface ${status}::The published capabilities page does not match capabilities-sections.yml; see the job summary and the capabilities-surface-report artifact."
+          fi
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capabilities-surface-report
+          path: ${{ runner.temp }}/capabilities-surface-report.json
+          if-no-files-found: ignore
+          retention-days: 30
