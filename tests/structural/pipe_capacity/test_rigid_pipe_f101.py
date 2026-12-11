@@ -282,6 +282,28 @@ def test_displacement_governing_criterion(pi, pmin, strain, criterion, margin, p
     assert pipe.localBucklingCombinedLoadingDisplacementControlledCriterion == criterion
 
 
+@pytest.mark.parametrize("pi, pmin", [(3, 0), (0, 0), (3, 0.3)])
+def test_compressive_strain_entered_negative_matches_its_magnitude(pi, pmin):
+    # A compressive strain written as -0.00125 previously fed a negative base to
+    # eq. 5.31's 0.8 power (complex result, TypeError). The criterion uses the
+    # strain magnitude: |gamma_F x gamma_C x eps| = 1.2 x 0.00125 either sign.
+    results = []
+    for strain in (0.00125, -0.00125):
+        pipe = make_pipe(internal=pi, minimumInternal=pmin, external=0.3)
+        set_loads(pipe, strain={"functional": strain})
+        pipe.localBucklingCombinedLoadingDisplacementControlled(OD / 36, "Seamless", "operation")
+        results.append((
+            pipe.localBucklingCombinedLoadingDisplacementControlledCriterion,
+            pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin,
+            pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass,
+        ))
+    (crit_pos, margin_pos, pass_pos), (crit_neg, margin_neg, pass_neg) = results
+    assert isinstance(margin_neg, float)
+    assert crit_neg == crit_pos
+    assert margin_neg == pytest.approx(margin_pos, abs=1e-12)
+    assert pass_neg is pass_pos
+
+
 def test_displacement_overlap_withholds_verdict_at_d_over_t_45():
     pipe = make_pipe(internal=3, minimumInternal=0, external=0.3)
     set_loads(pipe, strain={"functional": 0.00125})

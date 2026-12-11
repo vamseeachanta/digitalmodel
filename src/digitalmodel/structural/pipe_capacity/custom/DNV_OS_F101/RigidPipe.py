@@ -647,7 +647,10 @@ class DNVOSF101Pipe(RigidPipe):
         alphagw = self._strainCapacityCoefficient("alphagw")
         gammac = self.Parameters.conditionLoadEffectFactors.values[conditionEffect]
         # Eq. 4.7 with the same Table 4-4 combinations as the load-controlled check.
-        esd = max(self._designLoadEffects("strain", limitState, gammac))
+        # D608/D609 use the compressive strain magnitude; a strain entered as a
+        # negative (compressive) number enters by magnitude, as bending does, so
+        # eq. 5.31's 0.8 power never sees a negative base.
+        esd = max(abs(e) for e in self._designLoadEffects("strain", limitState, gammac))
 
         criteria = {}
         if checkD608:
