@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
+from fractions import Fraction
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -29,6 +30,7 @@ from digitalmodel.cathodic_protection.reference_electrodes import (
 )
 
 _MA_PER_A: float = 1000.0
+_SPACING_REL_TOL = 1e-12
 
 
 class PipelineEnvironment(str, Enum):
@@ -152,6 +154,19 @@ def pipeline_current_demand(
     )
 
 
+def _required_anodes(quantity: float, capacity: float) -> int:
+    """Ceil a positive ratio, correcting only exact supplied decimal equality."""
+    ratio = quantity / capacity
+    if not math.isfinite(ratio):
+        raise ValueError("Anode sizing ratio must be finite")
+    count = math.ceil(ratio)
+    # Binary division can put an exact decimal ratio just above an integer.
+    # Compare the supplied decimal quantities without a shortfall tolerance.
+    if count > 1 and Fraction(str(quantity)) <= (count - 1) * Fraction(str(capacity)):
+        return count - 1
+    return count
+
+
 def anode_spacing(
     pipeline_length_m: float,
     current_demand_A: float,
@@ -181,7 +196,37 @@ def anode_spacing(
     -------
     AnodeSpacingResult
         Spacing, count, and current per anode.
+
+    Raises
+    ------
+    ValueError
+        If an input is not a finite scalar, or if positive demand is supplied
+        and the minimum spacing exceeds the maximum, or if positive demand
+        is specified for a nonpositive pipeline length
+        or cannot be met within the specified spacing limits.
     """
+    inputs = dict(
+        pipeline_length_m=pipeline_length_m,
+        current_demand_A=current_demand_A,
+        anode_current_output_A=anode_current_output_A,
+        min_spacing_m=min_spacing_m,
+        max_spacing_m=max_spacing_m,
+    )
+    for name, value in inputs.items():
+        label = "minimum spacing (min_spacing_m)" if name == "min_spacing_m" else name
+        try:
+            value = float(value)
+        except (TypeError, ValueError, OverflowError):
+            raise ValueError(f"{label} must be a finite scalar") from None
+        if not math.isfinite(value):
+            raise ValueError(f"{label} must be a finite scalar")
+        inputs[name] = value
+    pipeline_length_m = inputs["pipeline_length_m"]
+    current_demand_A = inputs["current_demand_A"]
+    anode_current_output_A = inputs["anode_current_output_A"]
+    min_spacing_m = inputs["min_spacing_m"]
+    max_spacing_m = inputs["max_spacing_m"]
+
     if current_demand_A <= 0:
         return AnodeSpacingResult(
             anode_spacing_m=max_spacing_m,
@@ -189,16 +234,32 @@ def anode_spacing(
             current_per_anode_A=0.0,
         )
 
-    n_anodes = max(1, math.ceil(current_demand_A / anode_current_output_A))
-    spacing = pipeline_length_m / n_anodes
+    if min_spacing_m > max_spacing_m:
+        raise ValueError("min_spacing_m must be less than or equal to max_spacing_m")
+    if anode_current_output_A <= 0:
+        raise ValueError("Anode output must be positive for positive current demand")
+    if max_spacing_m <= 0:
+        raise ValueError("Maximum spacing must be positive")
+    if pipeline_length_m <= 0:
+        raise ValueError("Pipeline length must be positive")
 
-    # Clamp to min/max
-    spacing = max(min_spacing_m, min(spacing, max_spacing_m))
-    n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
-    current_per_anode = current_demand_A / n_anodes
+    n_anodes = max(
+        1,
+        _required_anodes(current_demand_A, anode_current_output_A),
+        _required_anodes(pipeline_length_m, max_spacing_m),
+    )
+    spacing = min(pipeline_length_m / n_anodes, max_spacing_m)
+    if n_anodes >= 2 and spacing < min_spacing_m and not math.isclose(
+        spacing, min_spacing_m, rel_tol=_SPACING_REL_TOL
+    ):
+        raise ValueError(
+            f"{n_anodes} required anodes give {spacing:g} m pitch, "
+            f"below the minimum spacing of {min_spacing_m:g} m"
+        )
+    current_per_anode = float(Fraction(str(current_demand_A)) / n_anodes)
 
     return AnodeSpacingResult(
-        anode_spacing_m=spacing,
+        anode_spacing_m=max(spacing, min_spacing_m),
         number_of_anodes=n_anodes,
         current_per_anode_A=current_per_anode,
     )
@@ -397,9 +458,16 @@ def calculate_anode_spacing(
     -------
     tuple[float, int]
         (anode_spacing_m, number_of_anodes)
+
+    Raises
+    ------
+    ValueError
+        If positive current demand is supplied with nonpositive anode output.
     """
-    if total_current_demand_A <= 0 or anode_output_A <= 0:
+    if total_current_demand_A <= 0:
         return (max_spacing_m, 1)
+    if anode_output_A <= 0:
+        raise ValueError("Anode output must be positive for positive current demand")
 
     n_anodes = max(1, math.ceil(total_current_demand_A / anode_output_A))
     spacing = pipeline_length_m / n_anodes
