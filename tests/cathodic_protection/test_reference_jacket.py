@@ -452,7 +452,7 @@ def test_published_presentation_uses_one_decimal_and_upward_bound():
     from digitalmodel.cathodic_protection.report_adapters import anode_design_report
     from digitalmodel.reporting.spec import TableBlock, TextBlock
 
-    cfg = run_cathodic_protection(yaml.safe_load(FORM.with_name("published_jacket_84m.yml").read_text()))
+    cfg = run_cathodic_protection(yaml.safe_load(FORM.with_name("published_jacket_84m.yml").read_text(encoding="utf-8")))
     spec = anode_design_report(cfg)
     summary = next(b.markdown for b in spec.sections[0].blocks if isinstance(b, TextBlock))
     assert "within 0.1%" in summary
