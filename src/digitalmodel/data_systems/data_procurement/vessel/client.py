@@ -281,6 +281,15 @@ class VesselClient:
             vessel: Vessel data dict (from get_vessel)
             draft: Operating draft (uses vessel draft if not specified)
 
+        Displacement basis (#4349, team call, reversible): DWT / 0.85 is the
+        displacement at the design (DWT) draft only. The design draft is the
+        deepest of ``vessel['drafts']`` when listed, else the larger of the
+        stored ``vessel['draft']`` (when above 0; parsers store a missing
+        draft as 0.0) and the operating draft. Cb is taken at the design draft and the
+        submerged volume at the operating draft T is Cb L B T, so displacement
+        falls with draft. Cwp = min(Cb + 0.06, 1). ValueError is raised when
+        Cb is still above 1.
+
         Returns:
             Hydrostatic properties dict:
                 - displacement: tonnes
@@ -299,21 +308,45 @@ class VesselClient:
             print(f"GM: {hydro['gm_metacentric_height']:.2f} m")
         """
         draft = draft or vessel.get('draft', 20.0)
+        if not draft > 0:
+            # Parsers store a missing draft as 0.0; with no operating draft the
+            # submerged volume would be 0 (ZeroDivisionError in BM).
+            raise ValueError(
+                f"{vessel.get('name', 'vessel')}: operating draft {draft!r} m is not positive; "
+                "pass draft= or set vessel['draft'] above 0"
+            )
         loa = vessel['length']
         beam = vessel['beam']
         depth = vessel.get('depth', draft * 1.5)  # Estimate if not available
         dwt = vessel.get('dwt', 0)
 
-        # Calculate displacement (simplified)
-        # Displacement ≈ DWT / 0.85 (assuming 85% cargo capacity)
-        displacement = dwt / 0.85 if dwt > 0 else loa * beam * draft * 0.85 * 1.025
+        if dwt > 0:
+            # Displacement ≈ DWT / 0.85 at the design (DWT) draft only (#4349).
+            drafts = vessel.get('drafts')
+            if drafts:
+                design_draft = max(drafts)
+            else:
+                # A stored draft of 0 or less is missing (parsers store 0.0).
+                stored = vessel.get('draft') or 0.0
+                design_draft = max(stored, draft) if stored > 0 else draft
+            box = loa * beam * design_draft
+            cb = (dwt / 0.85 / 1.025) / box if box > 0 else 0.8
+            submerged_volume = cb * loa * beam * draft  # m³, scales with draft
+            displacement = submerged_volume * 1.025  # tonnes (seawater density)
+        else:
+            design_draft = draft
+            displacement = loa * beam * draft * 0.85 * 1.025
+            submerged_volume = displacement / 1.025  # m³ (seawater density)
+            cb = submerged_volume / (loa * beam * draft) if loa * beam * draft > 0 else 0.8
 
-        # Block coefficient
-        submerged_volume = displacement / 1.025  # m³ (seawater density)
-        cb = submerged_volume / (loa * beam * draft) if loa * beam * draft > 0 else 0.8
-
-        # Waterplane coefficient (typical relationship to Cb)
-        cwp = cb + 0.06
+        # Waterplane coefficient (typical relationship to Cb), at most 1
+        cwp = min(cb + 0.06, 1.0)
+        if cb > 1:
+            raise ValueError(
+                f"{vessel.get('name', 'vessel')}: design draft {float(design_draft):.1f} m gives "
+                f"Cb {cb:.4f} and Cwp {cwp:.4f}; Cb above 1 is not a hull "
+                "(DWT too large for L x B x design draft)"
+            )
 
         # Vertical center of buoyancy (Morrish / Normand approximation)
         kb = morrish_kb(draft, cb, cwp)
