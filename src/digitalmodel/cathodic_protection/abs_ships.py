@@ -198,9 +198,15 @@ def _driving_voltage(
     return delta_e, protection
 
 
+def _exposed_area(value: Any, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive finite number")
+    return _positive(value, name)
+
+
 def _resistances(
     inputs: Mapping[str, Any], utilisation: float, net_mass: float
-) -> tuple[float, float, dict[str, float] | None]:
+) -> tuple[float, float, dict[str, float] | None, str | None]:
     anode = _mapping(inputs.get("anode"))
     physical = _mapping(anode.get("physical_properties"))
     geometry = _mapping(anode.get("geometry"))
@@ -209,10 +215,36 @@ def _resistances(
         _mapping(seawater.get("resistivity")).get("input"), "seawater resistivity"
     )
     if str(geometry.get("type", "long_flush")) == "short_flush":
-        resistance = kernel.short_flush_or_bracelet(
-            rho, _positive(geometry.get("exposed_area_m2"), "exposed_area_m2")
+        area = _exposed_area(geometry.get("exposed_area_m2"), "exposed_area_m2")
+        final_input = geometry.get("final_exposed_area_m2")
+        constant_area = geometry.get("constant_exposed_area", False)
+        if not isinstance(constant_area, bool):
+            raise ValueError("constant_exposed_area must be a boolean")
+        if final_input is None:
+            if not constant_area:
+                raise ValueError(
+                    "short_flush requires final_exposed_area_m2 or constant_exposed_area: true"
+                )
+            final_area = area
+        else:
+            final_area = _exposed_area(final_input, "final_exposed_area_m2")
+        if final_area > area:
+            raise ValueError(
+                "The short-flush depletion model requires final_exposed_area_m2 "
+                "to be less than or equal to exposed_area_m2"
+            )
+        if constant_area and final_area != area:
+            raise ValueError(
+                "constant_exposed_area requires final_exposed_area_m2 to equal exposed_area_m2"
+            )
+        return (
+            kernel.short_flush_or_bracelet(rho, area),
+            kernel.short_flush_or_bracelet(rho, final_area),
+            None,
+            "Short-flush resistance uses a project-specified constant exposed area."
+            if constant_area
+            else "The short-flush depletion model assumes exposed area cannot increase.",
         )
-        return resistance, resistance, None
     length = _positive(geometry.get("length_m", physical.get("mean_length")), "length")
     width = _positive(geometry.get("width_m", physical.get("width")), "width")
     density = _positive(anode.get("anode_density"), "anode_density")
@@ -234,6 +266,7 @@ def _resistances(
         initial,
         rho / (final.length_m + final.equivalent_width_m),
         asdict(final),
+        None,
     )
 
 
@@ -337,7 +370,9 @@ def design_abs_ships(
     )
     physical = _mapping(anode.get("physical_properties"))
     net_mass = _positive(physical.get("net_weight"), "net mass")
-    initial_r, final_r, depleted = _resistances(inputs, utilisation, net_mass)
+    initial_r, final_r, depleted, area_assumption = _resistances(
+        inputs, utilisation, net_mass
+    )
     outputs = {
         "initial": kernel.anode_current_output(delta_e, initial_r),
         "final": kernel.anode_current_output(delta_e, final_r),
@@ -349,7 +384,7 @@ def design_abs_ships(
     checks = _checks(selected, counts, layout)
     cited = _citation_values(potential, capacity, protection)
     _validate_citations(cited, citation_repo_root)
-    return build_result(
+    result = build_result(
         demand,
         coating,
         life,
@@ -369,6 +404,9 @@ def design_abs_ships(
         delta_e,
         cited,
     )
+    if area_assumption:
+        result["model_assumptions"].append(area_assumption)
+    return result
 
 
 __all__ = ["USE_STATUS", "depleted_long_flush", "design_abs_ships"]
