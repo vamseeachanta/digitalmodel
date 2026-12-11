@@ -5,9 +5,20 @@
 GTM Demo Report Template
 =========================
 
-Shared report builder used by all 5 GTM demos. Produces self-contained HTML
-files with embedded Plotly charts, digitalmodel branding, and print-friendly
-CSS for PDF export.
+Shared report builder used by the GTM demos. Produces single-file HTML reports
+with embedded Plotly chart data, digitalmodel branding, and print-friendly CSS
+for PDF export.
+
+plotly.js delivery is chosen with the keyword-only ``plotly_js`` argument:
+
+* ``"cdn"`` (default): the head loads plotly.js 2.32.0 from cdn.plot.ly and the
+  Inter web font from fonts.googleapis.com. The document needs network access
+  to draw charts. The output is unchanged from the template before the
+  argument existed, so committed reports keep their bytes.
+* ``"inline"``: the head embeds the installed plotly.js bundle once (about
+  3.6 MB) and omits the web-font links; text falls back to the local fonts in
+  the CSS font stack. The document makes no external script, link or font
+  request.
 
 Usage::
 
@@ -252,6 +263,27 @@ body {
 """ % COLORS
 
 
+# ── plotly.js delivery ───────────────────────────────────────────────────────
+
+PLOTLY_JS_MODES = ("cdn", "inline")
+
+# Head assets of the "cdn" mode, byte-for-byte as rendered before the
+# plotly_js argument existed; the indentation continues the <head> block.
+_CDN_HEAD_ASSETS = (
+    '<link rel="preconnect" href="https://fonts.googleapis.com">\n'
+    '    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700'
+    '&display=swap" rel="stylesheet">\n'
+    '    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>'
+)
+
+
+def _inline_head_assets() -> str:
+    """One inline <script> carrying the installed plotly.js bundle."""
+    from digitalmodel.reporting.figures import inline_plotlyjs
+
+    return f'<script type="text/javascript">{inline_plotlyjs()}</script>'
+
+
 # ── Builder ──────────────────────────────────────────────────────────────────
 
 class GTMReportBuilder:
@@ -268,7 +300,13 @@ class GTMReportBuilder:
         case_description: str | None = None,
         timestamp_label: str = "Generated",
         disclaimer: str | None = None,
+        plotly_js: str = "cdn",
     ):
+        if not isinstance(plotly_js, str) or plotly_js not in PLOTLY_JS_MODES:
+            raise ValueError(
+                f"plotly_js must be one of {PLOTLY_JS_MODES}, got {plotly_js!r}"
+            )
+        self.plotly_js = plotly_js
         self.title = title
         self.subtitle = subtitle
         self.demo_id = demo_id
@@ -477,15 +515,17 @@ class GTMReportBuilder:
         if self.code_refs:
             codes_footer = "<strong>References:</strong> " + " · ".join(self.code_refs)
 
+        head_assets = (
+            _inline_head_assets() if self.plotly_js == "inline" else _CDN_HEAD_ASSETS
+        )
+
         html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{self.title} — digitalmodel</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    {head_assets}
     <style>{_CSS}</style>
 </head>
 <body>
