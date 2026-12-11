@@ -19,12 +19,12 @@ Based on this you should change your YAML to set gamma before Tp, like so:
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed] 
-Sent: 23 December 2024 10:02
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: OrcaFlex | Tp | not reading accurately?
 
 Dear Support Representative,

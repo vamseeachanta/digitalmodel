@@ -56,7 +56,7 @@ Reference:
 
 ### Communications
 
-Alex,
+<vendor support engineer>,
 
 Thank you for response. Looks like the software is diverges in dat and worbbench routes.  Sometimes working in dat files has significant advantages eg. Working with external-force has many manual steps, easier batch processing, more version control  etc.
 
@@ -69,8 +69,8 @@ b/ .dat to workbench: After I prepare my .dat file (eg. Simple run)
 Thank you,
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Friday, May 31, 2024 8:03 AM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: AQWA | .DAT and WB
 
@@ -82,13 +82,13 @@ c. There is not a method to do this.
 
 In general, once you start working with the input file directly, you are relegated to working outside of Workbench.
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
 From: Vamsee Achanta [email removed]
-Sent: Friday, May 31, 2024 7:24 AM
+Sent: [date removed]
 To: support [email removed]
 Subject: AQWA | .DAT and WB
 

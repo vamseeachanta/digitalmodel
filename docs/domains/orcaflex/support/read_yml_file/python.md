@@ -38,10 +38,10 @@ As a final aside, we're currently working on a development that will allow 3D se
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed] 
-Sent: 11 March 2025 16:48
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: YML File | Read Using Python
 

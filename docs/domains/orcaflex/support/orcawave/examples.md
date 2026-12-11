@@ -6,9 +6,9 @@
 =========================================
 
 From: Orcina [email removed]
-Sent: Thursday, October 24, 2024 9:39 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaFlex Vessel Data | AQWA vs. OrcaWave Interface
 
 Vamsee
@@ -31,7 +31,7 @@ But there is also a more discursive document here: <https://www.orcina.com/resou
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 =========================================
 

@@ -15,12 +15,12 @@ There are many Python optimisation tools available, fsolve was one we happened t
 
 Best Regards
 
-Ian Dooley
+<vendor support engineer>
 
 ====================
 
 From: <name> <email>
-Sent: Saturday, March 23, 2024 6:56 AM
+Sent: [date removed]
 To: Orcina <email>
 Subject: OrcaFlex | Goal Seek Analysis
 

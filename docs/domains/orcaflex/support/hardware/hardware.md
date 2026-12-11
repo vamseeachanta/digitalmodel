@@ -136,7 +136,7 @@ Powered by
 Powered by
 
 
-### Communications - David Heffernan
+### Communications - <vendor support engineer>
 
 Vamsee
 
@@ -152,13 +152,13 @@ If this is not specified then the total number of logical processors as reported
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 
 From: Vamsee Achanta [email removed] 
-Sent: 18 April 2025 12:06
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]; Bram Weisman [email removed]
+Cc: <client engineer> [email removed]; <client engineer> [email removed]
 Subject: RE: Go-by Hardware Configurations
 
 Also is it better to directly get CPU which only allows 1 thread per core so it is a no brainer and no need to fiddle with anything?
@@ -169,9 +169,9 @@ Thank you,
 Vamsee
 
 From: Vamsee Achanta 
-Sent: Friday, April 18, 2025 5:50 AM
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: Go-by Hardware Configurations
 
 On the hyperthreading (2 threads per core) subject, did you find that 1 thread per core is faster? 
@@ -179,9 +179,9 @@ On the hyperthreading (2 threads per core) subject, did you find that 1 thread p
 Also, does Orcaflex automatically switch it off (or) is there a setting that we can use to switch it off in OrcaFlex or can be done in OS level?
 
 From: Orcina [email removed] 
-Sent: Friday, April 18, 2025 4:21 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: Go-by Hardware Configurations
 
 Vamsee
@@ -201,12 +201,12 @@ We can't actually offer specific guidance on machine choice because the field is
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed] 
-Sent: 18 April 2025 00:27
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: Go-by Hardware Configurations
 
 Dear Support Team,
@@ -219,7 +219,7 @@ Thank you very much,
 Vamsee
 
 From: Vamsee Achanta 
-Sent: Thursday, April 17, 2025 5:14 PM
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: Go-by Hardware Configurations
 

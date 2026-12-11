@@ -1,6 +1,6 @@
 
 From: Orcina [email removed]
-Sent: Thursday, December 5, 2024 6:19 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: OrcaFlex Vs. OrcaWave
 
@@ -16,10 +16,10 @@ It's not inconceivable that there may be some point in the future, as the progra
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed]
-Sent: 05 December 2024 12:00
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcaFlex Vs. OrcaWave
 
