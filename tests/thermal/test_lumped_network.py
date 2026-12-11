@@ -24,6 +24,16 @@ def test_network_and_signed_temperature_rise():
     assert net.node_temperature(20, 0, 3) == 20
 
 
+def test_fixed_width_heat_load_and_resistance():
+    assert net.node_temperature(25, np.int8(50), np.int8(3)) == 175
+
+
+def test_fixed_width_conductivity_and_area():
+    assert net.plane_wall_resistance(0.02, np.uint8(200), np.uint8(2)) == pytest.approx(
+        0.00005
+    )
+
+
 def test_ideal_thermal_contact():
     assert net.parallel_resistance(0, 2) == 0
     assert net.series_resistance(0, 2) == 2
@@ -32,6 +42,21 @@ def test_ideal_thermal_contact():
 def test_rectangular_fin_at_unit_dimensionless_length():
     # Cross section 0.01 x 0.01 m, perimeter 0.04 m, m = 10/m.
     assert net.fin_efficiency(0.1, 0.01, 0.01, 100, 25) == pytest.approx(0.761594)
+
+
+def test_fin_and_array_reject_large_transverse_biot_number():
+    fin = (0.025, 0.020, 0.004, 15, 5000)
+    with pytest.raises(ValueError, match="Biot"):
+        net.fin_efficiency(*fin)
+    with pytest.raises(ValueError, match="Biot"):
+        net.fin_array_resistance(1, 0.01, *fin)
+
+
+def test_fin_transverse_biot_limit_is_exclusive():
+    # A unit square has A_c/P = 1/4, so h = 0.4 gives Bi = 0.1 at k = 1.
+    assert net.fin_efficiency(1, 1, 1, 1, math.nextafter(0.4, 0)) > 0
+    with pytest.raises(ValueError, match="Biot"):
+        net.fin_efficiency(1, 1, 1, 1, 0.4)
 
 
 @pytest.mark.parametrize(
@@ -54,6 +79,18 @@ def test_gnielinski_uses_darcy_factor_and_natural_log():
     assert result.h_w_m2k == pytest.approx(7188.795)
     assert result.correlation == "Gnielinski"
     assert len(result.validity) == 3
+
+
+@pytest.mark.parametrize(
+    ("correlation", "kwargs"),
+    [(net.dittus_boelter, {"fluid_mode": "heating"}), (net.gnielinski, {})],
+)
+def test_duct_aspect_ratio_allows_one_rounding_step(correlation, kwargs):
+    result = correlation(20_000, 0.7, 0.026, 0.0105, 0.105, **kwargs)
+    assert result.nusselt > 0
+    two_steps_below = math.nextafter(math.nextafter(10, 0), 0)
+    with pytest.raises(ValueError, match="L/Dh"):
+        correlation(20_000, 0.7, 0.026, 1, two_steps_below, **kwargs)
 
 
 @pytest.mark.parametrize(
@@ -136,7 +173,7 @@ def test_invalid_physical_inputs(call, field):
         lambda: net.dittus_boelter(10_000, 160, 1, 1, 10, fluid_mode="cooling"),
         lambda: net.gnielinski(3000, 0.5, 1, 1, 10),
         lambda: net.gnielinski(5_000_000, 2000, 1, 1, 10),
-        lambda: net.flat_plate_laminar(26, 1, 1, 1),
+        lambda: net.flat_plate_laminar(math.nextafter(100, math.inf), 1, 1, 1),
         lambda: net.flat_plate_laminar(500_000, 0.6, 1, 1),
         lambda: net.flat_plate_turbulent(500_000, 0.6, 1, 1),
         lambda: net.flat_plate_turbulent(100_000_000, 60, 1, 1),
@@ -168,15 +205,10 @@ def test_unfinned_base():
         net.fin_array_resistance(0, 0, 1, 1, 1, 1, 25)
 
 
-def test_plate_requires_positive_reynolds():
-    with pytest.raises(ValueError, match="25 < Re"):
-        net.flat_plate_laminar(0, 1, 1, 1)
-
-
-@pytest.mark.parametrize("reynolds", [1, 25])
-def test_laminar_plate_rejects_boundary_layer_as_thick_as_plate_length(reynolds):
+@pytest.mark.parametrize("reynolds", [0, 1, 25, 26, 100])
+def test_laminar_plate_rejects_low_reynolds(reynolds):
     with pytest.raises(ValueError, match="Re"):
-        net.flat_plate_laminar(reynolds, 1, 1, 1)
+        net.flat_plate_laminar(reynolds, 0.7, 0.026, 0.01)
 
 
 def test_readme_worked_example():

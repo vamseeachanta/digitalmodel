@@ -7,7 +7,7 @@ in W/(m K), and convection coefficients in W/(m2 K).
 """
 
 from dataclasses import dataclass
-from math import fsum, isfinite, log, log1p, pi, sqrt, tanh
+from math import fsum, isfinite, log, log1p, nextafter, pi, sqrt, tanh
 from numbers import Integral
 from typing import Literal, SupportsIndex
 
@@ -53,7 +53,7 @@ def parallel_resistance(*resistances: float) -> float:
 def plane_wall_resistance(thickness: float, conductivity: float, area: float) -> float:
     """Return L/(k A) for 1D conduction through a uniform wall (ch. 3)."""
     _positive(thickness=thickness, conductivity=conductivity, area=area)
-    return thickness / (conductivity * area)
+    return float(thickness) / (float(conductivity) * float(area))
 
 
 def cylinder_resistance(
@@ -75,12 +75,17 @@ def fin_efficiency(
 
     Here m = sqrt(h P/(k A_c)), P = 2(w+t) and A_c = w t. H is measured
     from the isothermal base to the tip. All four lateral faces see the
-    same h and fluid temperature. The cross section is isothermal.
+    same h and fluid temperature. Treating the cross section as isothermal
+    requires a transverse Biot number h A_c/(k P) below 0.1.
     """
     _positive(
         height=height, width=width, thickness=thickness, conductivity=conductivity, h=h
     )
+    width, thickness = float(width), float(thickness)
     perimeter = 2 * (width + thickness)
+    biot = float(h) * (width / perimeter) * (thickness / float(conductivity))
+    if biot >= 0.1:
+        raise ValueError(f"transverse Biot number must be below 0.1, got {biot:g}")
     m_height = height * sqrt(h * perimeter / (conductivity * width * thickness))
     return tanh(m_height) / m_height
 
@@ -129,7 +134,7 @@ def node_temperature(ambient: float, heat_load: float, resistance: float) -> flo
     for name, value in (("ambient", ambient), ("heat_load", heat_load)):
         if not isfinite(value):
             raise ValueError(f"{name} must be finite")
-    return ambient + heat_load * resistance
+    return float(ambient) + float(heat_load) * float(resistance)
 
 
 def _check(name: str, value: float, low: float, high: float | None = None) -> str:
@@ -147,7 +152,7 @@ def _duct_aspect_ratio(
     _positive(
         conductivity=conductivity, hydraulic_diameter=hydraulic_diameter, length=length
     )
-    return _check("L/Dh", length / hydraulic_diameter, 10)
+    return _check("L/Dh", length / hydraulic_diameter, nextafter(10, 0))
 
 
 def dittus_boelter(
@@ -218,14 +223,13 @@ def flat_plate_laminar(
 
     Mean h = Nu_L k/L. Use film-temperature properties and Re_L based on
     free-stream speed and streamwise length. Assume zero pressure gradient,
-    Re_L <= 5e5 and Pr >= 0.6. The laminar boundary-layer estimate
-    delta99/L = 5/sqrt(Re_L) reaches unity at Re_L = 25. Require delta99 < L
-    as a necessary screen for the thin-layer assumption.
+    100 < Re_L <= 5e5 and Pr >= 0.6. The lower limit screens out cases
+    where the boundary-layer estimate delta99/L = 5/sqrt(Re_L) is at least 0.5.
     """
     _positive(conductivity=conductivity, length=length)
-    if not 25 < reynolds <= 500_000:
-        raise ValueError(f"Re={reynolds!r} outside validity range (25 < Re <= 500000)")
-    checks = (f"Re={reynolds:g} (25 < Re <= 500000)", _check("Pr", prandtl, 0.6))
+    if not 100 < reynolds <= 500_000:
+        raise ValueError(f"Re={reynolds!r} outside validity range (100 < Re <= 500000)")
+    checks = (f"Re={reynolds:g} (100 < Re <= 500000)", _check("Pr", prandtl, 0.6))
     nu = 0.664 * sqrt(reynolds) * prandtl ** (1 / 3)
     return ConvectionResult(
         "Flat plate, laminar", nu, nu * conductivity / length, checks
