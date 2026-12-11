@@ -78,6 +78,21 @@ def test_zero_fraction_state_contributes_nothing(tmp_path):
         FIRST_TWO_STATES, rel=1e-12)
 
 
+@pytest.mark.parametrize("dtype", ["float32", "float64", "int64"])
+def test_kernel_accepts_numpy_scalar_fractions(dtype):
+    # Scatter tables read from hindcast files often carry float32/int64 scalars;
+    # the base revision accepted them and the value is unchanged.
+    np = pytest.importorskip("numpy")
+    fraction = np.dtype(dtype).type(1)
+    assert kernel([fraction]).annual_damage == pytest.approx(ONE_STATE_FULL_YEAR, rel=1e-12)
+
+
+def test_kernel_still_rejects_numpy_bool_fraction():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError, match="occurrence"):
+        kernel([np.bool_(True)])
+
+
 @pytest.mark.parametrize("fractions", [(0.55, 0.35, 0.1009), (0.5, 0.5), (0.25,)])
 def test_totals_up_to_one_within_tolerance_are_accepted(tmp_path, fractions):
     # 1.0009 sits inside the +/-0.001 scatter tolerance; a partial year is allowed.
