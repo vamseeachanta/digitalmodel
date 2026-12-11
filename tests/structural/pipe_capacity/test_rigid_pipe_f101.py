@@ -7,6 +7,7 @@ combination (item 22), the check's own pass flag and demand/resistance pair
 (item 57). Values come from the module's own ``DNV-OS-F101.ini``.
 """
 
+import importlib.util
 import logging
 import math
 import shutil
@@ -72,6 +73,10 @@ def test_default_configuration_loads_from_any_working_directory():
 
 
 def test_default_constructor_from_built_wheel(tmp_path):
+    # The build backend comes from the "test" extra; environments installed
+    # without it (e.g. "pip install -e ." plus pytest) cannot build the wheel.
+    if importlib.util.find_spec("setuptools") is None:
+        pytest.skip("wheel build needs the 'test' extra (setuptools)")
     root = Path(__file__).resolve().parents[3]
     project = tmp_path / "project"
     shutil.copytree(root / "src", project / "src", ignore=shutil.ignore_patterns(
