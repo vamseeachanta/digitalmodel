@@ -41,16 +41,14 @@ from typing import List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
 from digitalmodel.structural.fatigue.sn_curves import (
     StandardSNCurves,
-    ThicknessCorrection,
+    _apply_standard_thickness,
 )
 from digitalmodel.structural.fatigue.damage_accumulation import LinearDamageAccumulation
 
 logger = logging.getLogger(__name__)
-
-# Reference thickness for thickness correction (DNV-RP-C203 default)
-_REFERENCE_THICKNESS_MM = 25.0
 
 # Columns in the results DataFrame
 RESULT_COLS = [
@@ -77,7 +75,7 @@ def run_sweep(
     curves: List[Tuple[str, str]],
     thickness_values: List[float],
     dff_values: List[float],
-    reference_thickness_mm: float = _REFERENCE_THICKNESS_MM,
+    reference_thickness_mm: float = T_REF_WELDED_MM,
 ) -> pd.DataFrame:
     """Run a Cartesian-product fatigue parametric sweep.
 
@@ -93,14 +91,14 @@ def run_sweep(
         S-N curves to include, e.g. ``[("DNV", "D"), ("API", "X")]``.
         Invalid combinations are skipped with a warning.
     thickness_values : list of float
-        Wall thicknesses in mm. Values equal to ``reference_thickness_mm``
-        apply no correction; others are corrected per DNV thickness exponent
-        (default 0.25).
+        Wall thicknesses in mm. Above the reference thickness, DNV welded
+        details use the exponent for their class. Thinner DNV details get no credit.
     dff_values : list of float
         Design fatigue factors. DFF scales the damage: a component passes
         when ``damage * dff <= 1.0``.
     reference_thickness_mm : float, default 25.0
-        Reference thickness for thickness correction.
+        Reference thickness for thickness correction. Tabulated non-tubular
+        DNV curves require 25 mm.
 
     Returns
     -------
@@ -122,13 +120,7 @@ def run_sweep(
             logger.warning("Skipping unknown curve %s-%s", standard, curve_class)
             continue
 
-        # Thickness correction (no-op when thickness == reference)
-        if abs(thickness - reference_thickness_mm) > 1e-6:
-            curve = ThicknessCorrection.apply_thickness_effect(
-                base_curve, thickness, reference_thickness_mm
-            )
-        else:
-            curve = base_curve
+        curve = _apply_standard_thickness(base_curve, thickness, reference_thickness_mm)
 
         # Apply SCF to stress histogram
         eff_histogram = histogram.copy()
@@ -173,7 +165,7 @@ def compute_sensitivity(
     curves: List[Tuple[str, str]],
     thickness_values: List[float],
     dff_values: List[float],
-    reference_thickness_mm: float = _REFERENCE_THICKNESS_MM,
+    reference_thickness_mm: float = T_REF_WELDED_MM,
 ) -> pd.DataFrame:
     """One-at-a-time sensitivity analysis for tornado chart.
 
@@ -209,12 +201,7 @@ def compute_sensitivity(
             base = StandardSNCurves.get_curve(standard, curve_class)
         except ValueError:
             return np.nan
-        if abs(thickness - reference_thickness_mm) > 1e-6:
-            crv = ThicknessCorrection.apply_thickness_effect(
-                base, thickness, reference_thickness_mm
-            )
-        else:
-            crv = base
+        crv = _apply_standard_thickness(base, thickness, reference_thickness_mm)
         eff = histogram.copy()
         eff["range"] = histogram["range"] * scf
         r = LinearDamageAccumulation().calculate_damage(eff, crv)
@@ -355,20 +342,29 @@ def generate_sweep_report(
             Path(output_path).write_text(html, encoding="utf-8")
         return html
 
-    # Derive parameter lists from results for sensitivity
-    scf_values = sorted(results["scf"].unique().tolist())
-    curves = [
-        (r["standard"], r["curve_class"])
-        for _, r in results[["standard", "curve_class"]]
-        .drop_duplicates()
-        .iterrows()
-    ]
-    thickness_values = sorted(results["thickness_mm"].unique().tolist())
-    dff_values = sorted(results["dff"].unique().tolist())
+    _validate_histogram(histogram)
+    axes = {
+        "scf": "SCF", "curve_label": "S-N Curve",
+        "thickness_mm": "Thickness (mm)", "dff": "DFF",
+    }
+    at_baseline = pd.DataFrame(index=results.index)
+    for column in axes:
+        values = results[column].drop_duplicates()
+        if column != "curve_label":
+            values = values.sort_values()
+        at_baseline[column] = results[column] == values.iloc[len(values) // 2]
 
-    sensitivity_df = compute_sensitivity(
-        histogram, scf_values, curves, thickness_values, dff_values
-    )
+    sensitivity = []
+    finite_damage = np.isfinite(results["dff_adjusted_damage"])
+    for column, label in axes.items():
+        rows = results.loc[finite_damage & at_baseline.drop(columns=column).all(axis=1)]
+        if not rows.empty:
+            sensitivity.append(_sensitivity_row(
+                label, rows["dff_adjusted_damage"].tolist(), rows[column].astype(str).tolist()
+            ))
+    sensitivity_df = pd.DataFrame(sensitivity)
+    if not sensitivity_df.empty:
+        sensitivity_df = sensitivity_df.sort_values("sensitivity", ascending=False)
 
     tornado_json = _build_tornado_json(sensitivity_df)
     scatter_json = _build_scatter_json(results)
