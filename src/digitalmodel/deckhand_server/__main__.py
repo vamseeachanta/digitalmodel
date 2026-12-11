@@ -1,4 +1,10 @@
-"""Run the Deckhand server: ``python -m digitalmodel.deckhand_server``."""
+"""Run Deckhand Tools: ``python -m digitalmodel.deckhand_server``.
+
+The default is the local stdio server that Claude Code, Claude Desktop and
+Codex start themselves as a child process. It opens no port and needs no
+address, token, tunnel or account. ``--transport http`` keeps the HTTP server
+of the 10 Dec build for a later public endpoint; the pilot does not use it.
+"""
 
 from __future__ import annotations
 
@@ -7,34 +13,74 @@ import logging
 import secrets
 import sys
 
-from digitalmodel.deckhand_server.settings import Settings, SettingsError
+from digitalmodel.deckhand_server.settings import (
+    Settings,
+    SettingsError,
+    StdioSettings,
+)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """Parse the command line and serve until stopped."""
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python -m digitalmodel.deckhand_server",
-        description="Deckhand: read-only engineering screening tools over MCP.",
+        description="Deckhand Tools: read-only engineering screening tools over MCP.",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "http"),
+        default="stdio",
+        help="stdio (default): started by the assistant's client on this machine; "
+        "http: a server on --host and --port, not used by the pilot",
     )
     parser.add_argument(
         "--host",
         default="127.0.0.1",
-        help="address to listen on (default: this machine only)",
+        help="http only: address to listen on (default: this machine only)",
     )
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=8765, help="http only")
     parser.add_argument(
         "--new-token",
         action="store_true",
-        help="print a new value for DECKHAND_PATH_TOKEN and exit",
+        help="http only: print a new value for DECKHAND_PATH_TOKEN and exit",
     )
-    args = parser.parse_args(argv)
-    if args.new_token:
-        print(secrets.token_urlsafe(32))
-        return 0
+    return parser
+
+
+def _run_stdio() -> int:
+    # Keep the real standard output for the protocol, then send everything
+    # else that would print there to standard error, before any library loads.
+    real_stdout = sys.stdout
+    sys.stdout = sys.stderr
+    try:
+        return _serve_stdio(real_stdout.buffer)
+    finally:
+        sys.stdout = real_stdout
+
+
+def _serve_stdio(protocol_out) -> int:
+    try:
+        settings = StdioSettings.from_env()
+    except SettingsError as error:
+        print(f"Deckhand Tools did not start: {error}", file=sys.stderr)
+        return 2
+
+    import anyio
+
+    from digitalmodel.deckhand_server.logs import configure_logging
+    from digitalmodel.deckhand_server.server import build_server, serve_stdio
+
+    server = build_server(settings.limits, settings.build_commit, settings.tester_key)
+    configure_logging(log_file=settings.log_file, max_bytes=settings.log_max_bytes)
+    logging.captureWarnings(True)  # a warning text may repeat an input value
+    anyio.run(serve_stdio, server, protocol_out)
+    return 0
+
+
+def _run_http(args: argparse.Namespace) -> int:
     try:
         settings = Settings.from_env()
     except SettingsError as error:
-        print(f"Deckhand did not start: {error}", file=sys.stderr)
+        print(f"Deckhand Tools did not start: {error}", file=sys.stderr)
         return 2
 
     # Imported here so that --new-token and a settings error answer at once.
@@ -60,6 +106,17 @@ def main(argv: list[str] | None = None) -> int:
         ws="none",
     )
     return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Parse the command line and serve until stopped."""
+    args = _parser().parse_args(argv)
+    if args.new_token:
+        print(secrets.token_urlsafe(32))
+        return 0
+    if args.transport == "http":
+        return _run_http(args)
+    return _run_stdio()
 
 
 if __name__ == "__main__":

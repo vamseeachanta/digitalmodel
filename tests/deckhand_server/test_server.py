@@ -43,7 +43,7 @@ def test_server_offers_the_five_read_only_tools_and_nothing_else(commit):
             )
 
     name, tools, resources, templates, prompts = asyncio.run(listing())
-    assert name == "Deckhand"
+    assert name == "Deckhand Tools"
     assert [tool.name for tool in tools] == TOOL_NAMES
     assert (resources, templates, prompts) == ([], [], [])
     for tool in tools:
@@ -263,7 +263,7 @@ def test_command_line_refuses_to_start_without_settings(monkeypatch, capsys):
     from digitalmodel.deckhand_server.__main__ import main
 
     monkeypatch.delenv("DECKHAND_PATH_TOKEN", raising=False)
-    assert main([]) == 2
+    assert main(["--transport", "http"]) == 2
     assert "did not start" in capsys.readouterr().err
 
 
@@ -325,6 +325,7 @@ def test_log_has_one_line_per_call_and_no_inputs(call, valid_calls, log_stream):
         assert set(line) == {
             "time",
             "event",
+            "key",
             "tool",
             "input_hash",
             "duration_ms",

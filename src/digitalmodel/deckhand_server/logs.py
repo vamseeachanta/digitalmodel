@@ -1,9 +1,10 @@
 """Logging that cannot carry a caller's inputs.
 
-Deckhand writes one JSON line per tool call: tool, input hash, time and status.
-Library records are reduced to logger, level and exception type, because
-validation and exception messages can repeat the rejected input. Lines go to
-standard error only; the container runtime keeps and rotates the file.
+Deckhand Tools writes one JSON line per tool call: tester key, tool, input hash,
+time and status. Library records are reduced to logger, level and exception
+type, because validation and exception messages can repeat the rejected input.
+Lines go to standard error, which the client that started the server keeps, and
+optionally to one size-capped, rotating file.
 """
 
 from __future__ import annotations
@@ -12,6 +13,8 @@ import json
 import logging
 import sys
 from datetime import datetime, timezone
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from typing import Any, TextIO
 
 CALL_LOGGER = logging.getLogger("digitalmodel.deckhand_server.calls")
@@ -63,13 +66,33 @@ class ScrubbingFormatter(logging.Formatter):
         return json.dumps(line)
 
 
-def configure_logging(stream: TextIO | None = None) -> None:
-    """Send every logger of the process through the scrubbing formatter."""
-    handler = logging.StreamHandler(stream or sys.stderr)
-    handler.setFormatter(ScrubbingFormatter())
-    handler.addFilter(_is_worth_writing)
+def configure_logging(
+    stream: TextIO | None = None,
+    log_file: Path | None = None,
+    max_bytes: int = 1_000_000,
+    backup_count: int = 2,
+) -> None:
+    """Send every logger of the process through the scrubbing formatter.
+
+    Lines go to standard error. With ``log_file`` they also go to that file,
+    which rotates at ``max_bytes`` and keeps ``backup_count`` old files, so the
+    log has a fixed ceiling on disk (Appendix D.1 of the design review).
+    """
+    handlers: list[logging.Handler] = [logging.StreamHandler(stream or sys.stderr)]
+    if log_file is not None:
+        handlers.append(
+            RotatingFileHandler(
+                log_file,
+                maxBytes=max_bytes,
+                backupCount=backup_count,
+                encoding="utf-8",
+            )
+        )
+    for handler in handlers:
+        handler.setFormatter(ScrubbingFormatter())
+        handler.addFilter(_is_worth_writing)
     root = logging.getLogger()
-    root.handlers[:] = [handler]
+    root.handlers[:] = handlers
     root.setLevel(logging.WARNING)
     for name in list(logging.Logger.manager.loggerDict):
         logger = logging.getLogger(name)

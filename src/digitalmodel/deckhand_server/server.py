@@ -1,13 +1,17 @@
-"""Build the Deckhand MCP server and its HTTP application."""
+"""Build the Deckhand Tools MCP server, for stdio or for HTTP."""
 
 from __future__ import annotations
 
 import json
 import time
 from collections.abc import Awaitable, Callable
-from typing import Any
+from io import TextIOWrapper
+from typing import Any, BinaryIO
 
+import anyio
 from fastmcp import FastMCP
+from mcp.server.lowlevel import NotificationOptions
+from mcp.server.stdio import stdio_server
 from fastmcp.exceptions import ToolError
 from fastmcp.tools.tool import Tool, ToolResult
 from pydantic import ValidationError
@@ -25,11 +29,13 @@ from digitalmodel.deckhand_server.logs import log_call
 from digitalmodel.deckhand_server.settings import Limits, Settings
 from digitalmodel.deckhand_server.tools import TOOLS, RefusedInput, ToolSpec
 
-SERVER_NAME = "Deckhand"
+SERVER_NAME = "Deckhand Tools"
 INSTRUCTIONS = (
-    "Read-only engineering screening tools. Ask the user for a missing input; do not "
-    "guess it. Report the warnings, assumptions and method references with the "
-    f'numbers, and show this notice word for word: "{NOTICE}"'
+    "Read-only engineering screening tools from AceEngineer. Ask the user for a "
+    "missing input; do not guess it. Report the warnings, assumptions and method "
+    "references with the numbers. For a production lookup give the oil, gas and "
+    "water totals together, with the source file and its retrieval date. Show this "
+    f'notice word for word: "{NOTICE}"'
 )
 _MAX_REPORTED_ERRORS = 10
 
@@ -62,7 +68,7 @@ def _describe(error: ValidationError) -> str:
 
 
 def _make_handler(
-    spec: ToolSpec, gate: CallGate, version: str, commit: str
+    spec: ToolSpec, gate: CallGate, version: str, commit: str, tester_key: int
 ) -> Callable[[dict[str, Any]], Awaitable[ToolResult]]:
     async def handle(arguments: dict[str, Any]) -> ToolResult:
         started = time.perf_counter()
@@ -102,6 +108,7 @@ def _make_handler(
             ) from None
         finally:
             log_call(
+                key=tester_key,
                 tool=spec.name,
                 input_hash=digest,
                 duration_ms=round((time.perf_counter() - started) * 1000, 1),
@@ -111,8 +118,12 @@ def _make_handler(
     return handle
 
 
-def build_server(limits: Limits, build_commit: str) -> FastMCP:
-    """Create the server with its five tools, and nothing else."""
+def build_server(limits: Limits, build_commit: str, tester_key: int = 0) -> FastMCP:
+    """Create the server with its five tools, and nothing else.
+
+    ``tester_key`` is the number written with every call in the log: 0 for
+    internal tests, 1 to 5 for the pilot testers (Appendix L.5).
+    """
     load_table()  # a missing or altered data file stops the server here
     server: FastMCP = FastMCP(
         name=SERVER_NAME,
@@ -138,10 +149,28 @@ def build_server(limits: Limits, build_commit: str) -> FastMCP:
                     "idempotentHint": True,
                     "openWorldHint": spec.open_world,
                 },
-                handler=_make_handler(spec, gate, package_version(), build_commit),
+                handler=_make_handler(
+                    spec, gate, package_version(), build_commit, tester_key
+                ),
             )
         )
     return server
+
+
+async def serve_stdio(server: FastMCP, protocol_out: BinaryIO) -> None:
+    """Serve one client over standard input and output until it disconnects.
+
+    ``protocol_out`` is the real standard output, taken before anything else
+    ran. The caller points ``sys.stdout`` at standard error, so a library that
+    prints cannot corrupt the protocol stream.
+    """
+    writer = anyio.wrap_file(TextIOWrapper(protocol_out, encoding="utf-8"))
+    async with stdio_server(stdout=writer) as (read_stream, write_stream):
+        await server._mcp_server.run(
+            read_stream,
+            write_stream,
+            server._mcp_server.create_initialization_options(NotificationOptions()),
+        )
 
 
 def build_http_app(settings: Settings) -> HttpGuard:

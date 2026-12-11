@@ -72,7 +72,7 @@ def test_initialize_list_and_call_without_a_session(exchange, valid_calls):
         assert response.headers["content-type"] == "application/json"
         assert "mcp-session-id" not in response.headers
     opening, listing, answer = (response.json()["result"] for response in responses)
-    assert opening["serverInfo"]["name"] == "Deckhand"
+    assert opening["serverInfo"]["name"] == "Deckhand Tools"
     assert len(listing["tools"]) == 5
     assert answer["isError"] is False
     assert answer["structuredContent"]["result"]["pass_fail"] == "PASS"
