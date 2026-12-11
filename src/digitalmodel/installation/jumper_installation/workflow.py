@@ -16,6 +16,7 @@ from digitalmodel.installation.jumper_installation.calculations import (
     run_parametric_sweep,
     status_from_utils,
 )
+from digitalmodel.installation.jumper_installation.metrology import _reject_boolean, check_metrology
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -33,6 +34,8 @@ def router(cfg: dict) -> dict:
     summary_json = output_dir / f"{_input_stem(cfg)}_jumper_installation_summary.json"
     rows = [_case_row(result) for result in results]
     summary = _summary(results, rows, cases_csv, summary_json, config)
+    if settings.get("metrology") is not None:
+        summary["metrology"] = check_metrology(settings["metrology"], config=config)
     _write_cases_csv(cases_csv, rows)
     _write_summary_json(summary_json, summary, results)
 
@@ -222,7 +225,7 @@ def _float(settings: dict[str, Any], name: str) -> float:
     value = settings.get(name)
     if value is None:
         raise ValueError(f"jumper_installation {name} is required")
-    value = float(value)
+    value = float(_reject_boolean(value))
     if not math.isfinite(value):
         raise ValueError(f"jumper_installation {name} must be finite")
     return value
