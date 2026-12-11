@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import os
 import platform
+import re
 import shutil
 import subprocess
 import time
@@ -292,6 +293,45 @@ elif platform.system() == "Linux":
         "/opt/orcina/orcawave/orcawave",
         "/usr/local/bin/orcawave",
     ]
+
+# OrcaFlex 11.x ships OrcaWave inside the combined version folder,
+# <Program Files (x86)>\Orcina\OrcaFlex\<version>\ (#4181).
+_COMBINED_INSTALL_ROOTS: list[Path] = []
+if platform.system() == "Windows":
+    _COMBINED_INSTALL_ROOTS = [
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"))
+        / "Orcina"
+        / "OrcaFlex",
+    ]
+
+
+_VERSION_FOLDER = re.compile(r"[0-9]+(?:\.[0-9]+)*")
+
+
+def _version_key(folder: Path) -> tuple[int, ...]:
+    return tuple(int(p) for p in folder.name.split("."))
+
+
+def _combined_install_candidates(roots: list[Path]) -> list[Path]:
+    """OrcaWave64.exe then OrcaWave.exe per version folder, newest first.
+
+    Only dotted decimal folder names (``11.6``) count as version folders, so a
+    ``Backup`` or other folder under the root does not displace ``PATH``.
+    """
+    candidates: list[Path] = []
+    for root in roots:
+        try:
+            versions = [
+                d
+                for d in root.iterdir()
+                if d.is_dir() and _VERSION_FOLDER.fullmatch(d.name)
+            ]
+        except OSError:
+            continue
+        for version_dir in sorted(versions, key=_version_key, reverse=True):
+            candidates.append(version_dir / "OrcaWave64.exe")
+            candidates.append(version_dir / "OrcaWave.exe")
+    return candidates
 
 
 # ---------------------------------------------------------------------------
@@ -894,7 +934,8 @@ class OrcaWaveRunner:
         Search order:
         1. RunConfig.executable_path (explicit)
         2. ORCAWAVE_PATH environment variable
-        3. Standard Orcina install paths
+        3. Standard Orcina install paths, then the combined OrcaFlex
+           version folders (OrcaWave64.exe preferred, newest version first)
         4. shutil.which("orcawave")
         """
         if self._config.executable_path is not None:
@@ -910,6 +951,10 @@ class OrcaWaveRunner:
 
         for std_path in _STANDARD_PATHS:
             p = Path(std_path)
+            if p.exists():
+                return p
+
+        for p in _combined_install_candidates(_COMBINED_INSTALL_ROOTS):
             if p.exists():
                 return p
 
