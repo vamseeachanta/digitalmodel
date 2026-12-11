@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Landing string axial force ledger: method note (issue 3946, first slice)</title></head>
+<body>
+<h1>Landing string axial force ledger: method note</h1>
+<p>Module: <code>src/digitalmodel/drilling_riser/landing_string.py</code>. Tests: <code>tests/drilling_riser/test_landing_string.py</code>. The module docstring holds the full equation set, units and sign convention.</p>
+<h2>Method</h2>
+<p>A vertical, piecewise-uniform string hangs from the hook with sections listed top to bottom. Depth <code>z</code> is positive downward from the string top, where both fluid columns start. Effective tension <code>Te = Tw - p_i A_i + p_o A_o</code> rises from the bottom boundary (payload effective force plus overpull) by <code>g (rho_s A_s + rho_i A_i - rho_o A_o) L</code> per section. True wall tension <code>Tw</code>, axial stress <code>Tw / A_s</code> and the axial-force stretch <code>sum (Tw_top + Tw_bottom)/2 L/(E A_s)</code> follow. The hook load is <code>Tw(0) - p_s A_i(0)</code>. Overpull reacts at the string bottom (landed hanger or stuck point). The payload shall be supplied as an effective force; any other load basis is rejected.</p>
+<p>All densities, gravity, modulus, pressure and forces are explicit inputs, each with a unit, a status (<code>cited</code> or <code>assumed</code>) and a source. No defaults exist.</p>
+<h2>Independent comparators</h2>
+<table>
+<tr><th>Result</th><th>Comparator (math only)</th><th>Tolerance</th></tr>
+<tr><td>Stretch in air</td><td><code>P L/(E A) + w L^2/(2 E A)</code></td><td>relative 1e-12</td></tr>
+<tr><td>Hook load in fluid</td><td><code>W_air - rho_o g V_displaced + P_eff + overpull</code></td><td>relative 1e-12</td></tr>
+<tr><td>Wall tension, two sections with pressure</td><td>Steel weight marched upward with hydrostatic shoulder forces (pressure-area method)</td><td>relative 1e-12</td></tr>
+<tr><td>Hand value: A_s = 0.01 m², L = 100 m, rho_s = 1000 kg/m³, E = 1e9 Pa, end load 1000 N, in air</td><td>Hook load 10806.65 N; stretch 0.05903325 m</td><td>relative 1e-12 and 1e-9</td></tr>
+</table>
+<p><em>Table 1. Comparators in the test file; the tolerances cover floating-point summation only and are not design criteria.</em></p>
+<h2>Not established</h2>
+<ul>
+<li>Pressure-driven Poisson strain: the stretch is the axial-force contribution only; total pressurized-string elongation is not established.</li>
+<li>Thick-wall (Lamé) hoop stress, von Mises stress and utilisation against yield times an allowable ratio: no criterion is evaluated in this slice.</li>
+<li>Slip-crush capacity: not established; no slip geometry or slip-crush method is held in the repository.</li>
+<li>Dynamic heave loads: not established; the calculation is static and holds no vessel motion or compensator input.</li>
+<li>Shear and seal operations in the BOP: not established; no shear-ram or seal-element data are held.</li>
+<li>Worked configurations (1000 m, 2000 m and 3000 m water depth), wall-thickness sensitivity and the builder with a <code>--check</code> mode remain later slices of issue 3946.</li>
+</ul>
+<h2>Sources</h2>
+<ol>
+<li>OpenStax, University Physics Volume 1, first edition (2016): section 12.3 (equations 12.34 and 12.36), section 14.1 (pressure) and section 14.4 (Archimedes' principle).</li>
+<li>NIST, standard acceleration of gravity, exact conventional value 9.80665 m/s², used by the tests as an explicit input.</li>
+</ol>
+<h2>Reproduce</h2>
+<pre>PYTHONPATH=src uv run python -m pytest tests/drilling_riser/test_landing_string.py -q</pre>
+</body>
+</html>
