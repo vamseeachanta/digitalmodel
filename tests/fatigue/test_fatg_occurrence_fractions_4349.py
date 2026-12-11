@@ -82,6 +82,20 @@ def test_zero_fraction_state_contributes_nothing(tmp_path):
             FIRST_TWO_STATES, rel=1e-12)
 
 
+@pytest.mark.parametrize("scalar", ["float32", "int64", "float64"])
+def test_kernel_accepts_numpy_scalar_fraction(scalar):
+    # Main accepted NumPy scalar occurrences; a float32/int64 1 is a full year.
+    np = pytest.importorskip("numpy")
+    result = kernel([getattr(np, scalar)(1)])
+    assert result.annual_damage == pytest.approx(ONE_STATE_FULL_YEAR, rel=1e-6)
+
+
+def test_kernel_rejects_numpy_bool_fraction():
+    np = pytest.importorskip("numpy")
+    with pytest.raises(ValueError, match="occurrence"):
+        kernel([np.bool_(True)])
+
+
 @pytest.mark.parametrize("fractions", [(0.55, 0.35, 0.1009), (0.5, 0.5), (0.25,)])
 def test_totals_up_to_one_within_tolerance_are_accepted(tmp_path, fractions):
     # 1.0009 sits inside the 0.001 tolerance; a partial year is allowed but warns.
