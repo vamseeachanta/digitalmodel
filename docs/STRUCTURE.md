@@ -182,8 +182,10 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/line_pipe/`](../data/line_pipe/) | Catalogs line pipe records with their schema and sources. | — | — |
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
+| [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coating, insulation and VIV suppression records with their schema and sources. | — | — |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
+| [`data/riser_joints/`](../data/riser_joints/) | Catalogs riser flex, stress and keel joint records with their schema and sources. | — | — |
 | [`data/riser_tensioners/`](../data/riser_tensioners/) | Catalogs riser tensioner records with their schema and sources. | — | — |
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
 | [`data/ship_structure_reference/`](../data/ship_structure_reference/) | Stores elastic reference inputs, research schemas and source metadata for ship structures. | — | — |
