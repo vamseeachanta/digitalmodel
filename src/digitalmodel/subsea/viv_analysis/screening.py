@@ -27,12 +27,22 @@ from .validation import (
 logger = logging.getLogger(__name__)
 
 
+def _band_direction(vr_min: float, vr_max: float) -> str:
+    """Direction whose ``LOCK_IN_RANGES`` band equals [vr_min, vr_max]."""
+    for key in ("cross_flow", "in_line"):
+        if (vr_min, vr_max) == LOCK_IN_RANGES[key]:
+            return key.replace("_", "-")
+    return "unspecified (caller band)"
+
+
 class VIVScreening:
     """
-    VIV susceptibility screening per design codes.
+    VIV susceptibility screening against one reduced-velocity band.
 
-    Implements reduced velocity criteria and lock-in detection
-    per DNV-RP-C205, DNV-RP-F105, and API RP 2A.
+    The verdict compares V_r against one lock-in band, default [4, 8],
+    which is the cross-flow band of ``LOCK_IN_RANGES``. The in-line band is
+    not checked, so a "safe" status does not clear in-line lock-in.
+    ``design_code`` is recorded only; it does not select the band.
     """
 
     def __init__(
@@ -45,7 +55,8 @@ class VIVScreening:
 
         Args:
             fluid: Fluid properties
-            design_code: Design code for criteria
+            design_code: Recorded design code; it does not change the
+                lock-in band or the direction checked
         """
         self.fluid = fluid or FluidProperties()
         self.design_code = design_code
@@ -173,7 +184,11 @@ class VIVScreening:
         vr_max: float = 8.0
     ) -> VIVScreeningResult:
         """
-        Screen tubular member for VIV susceptibility.
+        Screen tubular member against one lock-in band (cross-flow by default).
+
+        Only the band [vr_min, vr_max] is checked; ``details['direction']``
+        names the ``LOCK_IN_RANGES`` direction it matches. With the default
+        band, in-line lock-in is not screened.
 
         Args:
             member: Tubular member
@@ -245,6 +260,7 @@ class VIVScreening:
                 'frequency_ratio': f_s / f_n if f_n > 0 else 0.0,
                 'reynolds_number': shedding_result.reynolds_number,
                 'vr_range': (vr_min, vr_max),
+                'direction': _band_direction(vr_min, vr_max),
                 'lock_in_margin': margin
             }
         )
