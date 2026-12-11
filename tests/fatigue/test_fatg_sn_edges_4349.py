@@ -67,6 +67,16 @@ def test_kernel_takes_numbers_only(value):
         kernel([value])
 
 
+@pytest.mark.parametrize("dtype", ["float64", "float32", "int64"])
+def test_kernel_accepts_numpy_scalar_fractions(dtype):
+    # Base revision accepted any real scalar; a float32/int64 scatter column
+    # must give the same full-year damage as the Python float.
+    import numpy as np
+
+    value = np.dtype(dtype).type(1)
+    assert kernel([value]).annual_damage == pytest.approx(1.134663164171911, rel=1e-12)
+
+
 def test_router_converts_numeric_string(tmp_path):
     assert run(tmp_path, ["1.0"])["annual_damage"] == pytest.approx(1.134663164171911, rel=1e-12)
 

@@ -56,6 +56,7 @@ Validated against a line-by-line transliteration of the legacy Fortran
 from __future__ import annotations
 
 import math
+import numbers
 import warnings
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
@@ -346,7 +347,7 @@ structural scatter path's probability-sum tolerance (#4420)."""
 def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
     if (
         isinstance(occurrence, bool)
-        or not isinstance(occurrence, (int, float))
+        or not isinstance(occurrence, numbers.Real)  # numpy scalars register here
         or not math.isfinite(occurrence)
         or not 0.0 <= occurrence <= 1.0
     ):
