@@ -33,8 +33,11 @@ stress RAO  ×  Bretschneider wave spectrum  ×  wave scatter table
    cycles of its heading group. Cycle counts use the zero-upcrossing
    period: `n = T·occurrence/Tz` with `T = 31 536 000 s/yr`.
 3. **Directional spreading**: cycles are split over 0°/±45°/90° heading
-   groups by a fixed spreading matrix applied to input percentages
-   `(p0, p45, p90)`, with per-heading stress reduction factors. Presets:
+   groups by a fixed spreading matrix applied to input weights
+   `(p0, p45, p90)`, fractions summing to 1 within 0.001. The legacy matrix
+   does not conserve cycles: with a unit sum the heading groups together
+   carry 0.75 to 1.5 times the base count. Per-heading stress reduction
+   factors apply. Presets:
    - `general` (original program): factors `(1, cos 45°, cos 78.75°)` —
      the 90° factor is "theoretically 0 but that would not be
      conservative" per the source comments;
