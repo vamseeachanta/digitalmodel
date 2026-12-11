@@ -159,7 +159,13 @@ def ad_flat_plate_forces(
     """Actuator-disk + flat-plate rudder forces.
 
     Computes slipstream velocity via actuator-disk theory, then applies
-    flat-plate lift/drag to the rudder in that inflow.
+    flat-plate lift/drag to the rudder in that inflow. Positive thrust retains
+    finite induced flow at zero advance. Nonpositive thrust uses freestream
+    without acceleration, as in actuator_disk_velocity.
+
+    Astern ship/shaft speeds are unsupported. Inputs must be finite, D, rho
+    and aspect_ratio positive, area and x_R nonnegative, and w <= 1.
+    The thrust polynomial must be nonempty with finite coefficients.
 
     Args:
         V_s: ship speed [m/s]
@@ -170,26 +176,68 @@ def ad_flat_plate_forces(
 
     Returns:
         RudderForces in ship-fixed axes.
+
+    Raises:
+        ValueError: an input is empty, non-finite or outside the supported domain.
     """
+    for name, value in (
+        ("V_s", V_s), ("n", n), ("delta_deg", delta_deg),
+        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho), ("vessel.w", vessel.w),
+        ("rudder.area", rudder.area), ("rudder.aspect_ratio", rudder.aspect_ratio),
+        ("rudder.x_R", rudder.x_R), ("rudder.gamma_deg", rudder.gamma_deg),
+    ):
+        try:
+            finite = math.isfinite(value)
+        except (TypeError, ValueError, OverflowError):
+            finite = False
+        if not finite:
+            raise ValueError(f"{name} must be a finite scalar")
+    for name, value in (
+        ("V_s", V_s), ("n", n), ("rudder.area", rudder.area), ("rudder.x_R", rudder.x_R),
+    ):
+        if value < 0.0:
+            raise ValueError(f"{name} must be nonnegative")
+    for name, value in (
+        ("vessel.D", vessel.D), ("vessel.rho", vessel.rho),
+        ("rudder.aspect_ratio", rudder.aspect_ratio),
+    ):
+        if value <= 0.0:
+            raise ValueError(f"{name} must be positive")
+    if vessel.w > 1.0:
+        raise ValueError("vessel.w must be at most 1")
+    try:
+        valid_coeffs = len(vessel.kt_coeffs) > 0 and all(
+            math.isfinite(c) for c in vessel.kt_coeffs
+        )
+    except (TypeError, ValueError, OverflowError):
+        valid_coeffs = False
+    if not valid_coeffs:
+        raise ValueError("vessel.kt_coeffs must be nonempty and finite")
+
     gamma = math.radians(rudder.gamma_deg)
     V_A = V_s * (1.0 - vessel.w)
     R = vessel.D / 2.0
     # Rudder located ~0.5D behind propeller disc (typical)
     x_prop_rudder = 0.5 * vessel.D
 
-    if abs(n) < 1e-12 or abs(V_A) < 1e-12:
+    if n == 0.0:
         # Engine-off: rudder sees ship-speed inflow only
-        V_R = max(abs(V_s * (1.0 - vessel.w)), 1e-12)
+        V_R = V_A
     else:
         J = V_A / (n * vessel.D)
         K_T = kt_from_poly(J, vessel.kt_coeffs)
         T = vessel.rho * n**2 * vessel.D**4 * K_T
 
-        A_disc = math.pi / 4.0 * vessel.D**2
-        V_A_sq = V_A**2 if abs(V_A) > 1e-12 else 1e-12
-        C_T = T / (0.5 * vessel.rho * V_A_sq * A_disc)
-
-        V_R = actuator_disk_velocity(V_A, C_T, x_prop_rudder, R)
+        if T <= 0.0:
+            V_R = V_A
+        elif V_A == 0.0:
+            V_R = _bollard_slipstream_velocity(T, vessel.rho, vessel.D, x_prop_rudder)
+        else:
+            # Far-wake speed from momentum balance, without division by V_A^2.
+            A_disc = math.pi / 4.0 * vessel.D**2
+            far_wake_speed = math.hypot(V_A, math.sqrt(2.0 * T / (vessel.rho * A_disc)))
+            contraction = 1.0 + x_prop_rudder / math.hypot(x_prop_rudder, R)
+            V_R = V_A + 0.5 * (far_wake_speed - V_A) * contraction
 
     C_L = flat_plate_rudder_cl(delta_deg, rudder.aspect_ratio)
     # Small-angle drag: C_D ≈ C_L * sin(alpha) (induced drag)
@@ -284,7 +332,9 @@ def driveoff_sweep(
     Astern quadrants are excluded. Engine-off omits propeller drag/windmilling;
     braking reports the primary increment as computed. At bollard the fallback
     force is not evaluated and the axial velocity uses its finite thrust limit.
-    Bollard uses abs(V_A) < 1e-12, matching the fallback's inflow guard.
+    For a turning shaft the sweep reports bollard when abs(V_A) < 1e-12 m/s.
+    The direct actuator-disk force model uses its bollard limit only at
+    V_A == 0 with positive thrust.
     """
     if not math.isfinite(V_s) or V_s < 0.0:
         raise ValueError("V_s must be finite and nonnegative")
