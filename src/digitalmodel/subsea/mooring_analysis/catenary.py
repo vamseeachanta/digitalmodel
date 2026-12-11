@@ -300,6 +300,8 @@ class CatenaryAnalyzer:
         z = self.water_depth
         L = line.length
 
+        if not np.all(np.isfinite((horizontal_distance, z, L, w))):
+            raise ValueError("Touchdown requires finite distance, depth, length and submerged weight")
         if horizontal_distance < 0:
             raise ValueError("Horizontal distance must be non-negative")
         if w <= 0:

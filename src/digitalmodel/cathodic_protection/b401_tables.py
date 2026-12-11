@@ -883,6 +883,15 @@ def utilisation_factor(shape: AnodeShape, edition: Edition | None = None) -> Cit
     )
 
 
+def depleted_length_fraction(edition: Edition) -> CitedValue:
+    """Length remaining for slender stand-off and long flush anodes."""
+    section = "4.9" if edition == "2021" else "7.9"
+    return CitedValue(
+        value=0.90, units=UNITS_DIMENSIONLESS,
+        citation=_cite(f"Sec. {section}.4-{section}.6", "depleted anode geometry", edition),
+    )
+
+
 def anode_resistance_citation(edition: Edition | None = None) -> Citation:
     """Citation for the edition-specific anode resistance formula table."""
     ed = normalize_edition(edition, stacklevel=3)

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
@@ -74,12 +75,13 @@ def configure_logging(
 ) -> None:
     """Send every logger of the process through the scrubbing formatter.
 
-    Lines go to standard error. With ``log_file`` they also go to that file,
-    which rotates at ``max_bytes`` and keeps ``backup_count`` old files, so the
-    log has a fixed ceiling on disk (Appendix D.1 of the design review).
+    Each process writes to standard error and, when configured, to a log
+    named with its PID. Each log rotates at ``max_bytes`` and keeps
+    ``backup_count`` old files.
     """
     handlers: list[logging.Handler] = [logging.StreamHandler(stream or sys.stderr)]
     if log_file is not None:
+        log_file = log_file.with_name(f"{log_file.stem}.{os.getpid()}{log_file.suffix}")
         handlers.append(
             RotatingFileHandler(
                 log_file,

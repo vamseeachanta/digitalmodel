@@ -10,6 +10,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from digitalmodel.cathodic_protection._kernels import PROXIMITY_FACTOR_MIN_DISTANCE_M
+
 #: Longest Hs series accepted: 12.5 days hourly, or about 37 days at 3 hours.
 MAX_HS_POINTS = 300
 
@@ -152,8 +154,17 @@ class AnodeDesignInput(StrictInput):
         ge=0.5, le=2000, description="Net alloy mass of one anode [kg]"
     )
     anode_length_m: float = Field(ge=0.05, le=5, description="Anode length [m]")
-    anode_utilisation_factor: float = Field(
-        ge=0.5, le=0.9, description="Anode utilisation factor for the anode shape"
+    anode_utilisation_factor: float | None = Field(
+        default=None, ge=0.5, le=0.9,
+        description="Anode utilisation override, subject to anode_utilisation_basis",
+    )
+    anode_utilisation_basis: str | None = Field(
+        default=None, min_length=1, max_length=256, pattern=r"\S",
+        description="Reference to qualification of the design-specific utilisation factor",
+    )
+    stand_off_clearance_m: float | None = Field(
+        default=None, ge=PROXIMITY_FACTOR_MIN_DISTANCE_M, le=1e6,
+        description="Required for stand-off anodes: clearance from the protected steel [m]",
     )
     anode_equivalent_radius_m: float | None = Field(
         default=None, ge=0.01, le=0.5, description="Stand-off only: radius [m]"
@@ -183,11 +194,17 @@ class AnodeDesignInput(StrictInput):
                     "a stand_off anode needs anode_equivalent_radius_m, without "
                     "anode_width_m or anode_thickness_m"
                 )
+            if self.stand_off_clearance_m is None:
+                raise ValueError("a stand_off anode needs stand_off_clearance_m")
+        elif self.stand_off_clearance_m is not None:
+            raise ValueError("stand_off_clearance_m applies only to stand_off anodes")
         elif radius is not None or None in section:
             raise ValueError(
                 "a flush_mount anode needs anode_width_m and anode_thickness_m, "
                 "without anode_equivalent_radius_m"
             )
+        if self.anode_utilisation_basis is not None and self.anode_utilisation_factor is None:
+            raise ValueError("anode_utilisation_basis needs anode_utilisation_factor")
         return self
 
 

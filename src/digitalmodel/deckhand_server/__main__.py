@@ -106,7 +106,8 @@ def _run_http(args: argparse.Namespace) -> int:
         access_log=False,  # an access log would record the secret path
         log_config=None,
         server_header=False,
-        limit_concurrency=settings.limits.max_http_connections,
+        # Uvicorn includes the current connection in its >= limit check.
+        limit_concurrency=settings.limits.max_http_connections + 1,
         timeout_keep_alive=5,
         timeout_graceful_shutdown=5,
         ws="none",

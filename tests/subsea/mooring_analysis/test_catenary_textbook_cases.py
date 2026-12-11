@@ -288,6 +288,17 @@ def test_cli_rejects_grounded_stiffness_beyond_liftoff(tmp_path, length, weight,
     assert not out.exists()
 
 
+@pytest.mark.parametrize("field", ["distance", "depth", "length", "weight"])
+@pytest.mark.parametrize("value", [float("nan"), inf, -inf])
+def test_touchdown_rejects_nonfinite_measurements(field, value):
+    inputs = dict(distance=1500.0, depth=100.0, length=2000.0, weight=100.0)
+    inputs[field] = value
+    line = replace(_line(inputs["length"]), weight_water=inputs["weight"])
+    analyzer = CatenaryAnalyzer(water_depth=inputs["depth"])
+    with pytest.raises(ValueError, match="finite"):
+        analyzer.check_touchdown(line, inputs["distance"])
+
+
 def test_touchdown_rejects_negative_horizontal_distance():
     with pytest.raises(ValueError, match="non-negative"):
         CatenaryAnalyzer(water_depth=100.0).check_touchdown(_line(), -1.0)
