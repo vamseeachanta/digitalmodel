@@ -40,7 +40,8 @@ outputs:
   - name: "Reynolds number"
     symbol: "Re"
     unit: "-"
-    test_expected: 555555.556
+    # Re = V*D/nu = 1.0*0.5/1.35e-6; 555555.556 corresponds to V=1.5.
+    test_expected: 370370.370
     tolerance: 1.0e-3
 worked_examples:
   - description: "Strouhal shedding frequency — smooth cylinder D=0.5 m, V=1.0 m/s, St=0.2"
