@@ -97,7 +97,8 @@ def run_sweep(
         Design fatigue factors. DFF scales the damage: a component passes
         when ``damage * dff <= 1.0``.
     reference_thickness_mm : float, default 25.0
-        Reference thickness for thickness correction.
+        Reference thickness for thickness correction. Tabulated non-tubular
+        DNV curves require 25 mm.
 
     Returns
     -------
@@ -341,20 +342,29 @@ def generate_sweep_report(
             Path(output_path).write_text(html, encoding="utf-8")
         return html
 
-    # Derive parameter lists from results for sensitivity
-    scf_values = sorted(results["scf"].unique().tolist())
-    curves = [
-        (r["standard"], r["curve_class"])
-        for _, r in results[["standard", "curve_class"]]
-        .drop_duplicates()
-        .iterrows()
-    ]
-    thickness_values = sorted(results["thickness_mm"].unique().tolist())
-    dff_values = sorted(results["dff"].unique().tolist())
+    _validate_histogram(histogram)
+    axes = {
+        "scf": "SCF", "curve_label": "S-N Curve",
+        "thickness_mm": "Thickness (mm)", "dff": "DFF",
+    }
+    at_baseline = pd.DataFrame(index=results.index)
+    for column in axes:
+        values = results[column].drop_duplicates()
+        if column != "curve_label":
+            values = values.sort_values()
+        at_baseline[column] = results[column] == values.iloc[len(values) // 2]
 
-    sensitivity_df = compute_sensitivity(
-        histogram, scf_values, curves, thickness_values, dff_values
-    )
+    sensitivity = []
+    finite_damage = np.isfinite(results["dff_adjusted_damage"])
+    for column, label in axes.items():
+        rows = results.loc[finite_damage & at_baseline.drop(columns=column).all(axis=1)]
+        if not rows.empty:
+            sensitivity.append(_sensitivity_row(
+                label, rows["dff_adjusted_damage"].tolist(), rows[column].astype(str).tolist()
+            ))
+    sensitivity_df = pd.DataFrame(sensitivity)
+    if not sensitivity_df.empty:
+        sensitivity_df = sensitivity_df.sort_values("sensitivity", ascending=False)
 
     tornado_json = _build_tornado_json(sensitivity_df)
     scatter_json = _build_scatter_json(results)

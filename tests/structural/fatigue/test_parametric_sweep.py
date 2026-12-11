@@ -245,8 +245,8 @@ class TestThicknessCorrection:
         ("B1", 15.117, 4.0, 0.0),
         ("D", 12.164, 3.0, 0.20),
     ])
-    @pytest.mark.parametrize("reference", [25.0, 32.0])
-    def test_welded_detail_damage_and_sensitivity(self, cls, log_a, m, k, reference):
+    def test_welded_detail_damage_and_sensitivity(self, cls, log_a, m, k):
+        reference = 25.0
         histogram = pd.DataFrame({"range": [200.0], "count": [10000.0]})
         thicknesses = [10.0, reference, 50.0]
         args = (histogram, [1.0], [("DNV", cls)], thicknesses, [1.0])
@@ -265,6 +265,16 @@ class TestThicknessCorrection:
         df_other = run_sweep(simple_histogram, [1.0], [("DNV", "D")], [26.0], [1.0])
         # Different thickness → different damage
         assert df_ref.iloc[0]["damage"] != pytest.approx(df_other.iloc[0]["damage"])
+
+    def test_class_d_plate_requires_25_mm_reference(self):
+        histogram = pd.DataFrame({"range": [200.0], "count": [170_000]})
+        args = (histogram, [1.0], [("DNV", "D")], [32.0], [1.0])
+        row = run_sweep(*args).iloc[0]
+        assert row["damage"] == pytest.approx(1.0811, abs=0.00005)
+        assert not row["passes_dff"]
+        for calculate in (run_sweep, compute_sensitivity):
+            with pytest.raises(ValueError, match="25 mm"):
+                calculate(*args, reference_thickness_mm=32.0)
 
     def test_same_thickness_same_damage(self, simple_histogram):
         df1 = run_sweep(simple_histogram, [1.5], [("DNV", "D")], [25.0], [2.0])
@@ -336,6 +346,16 @@ class TestComputeSensitivity:
 # ---------------------------------------------------------------------------
 
 class TestGenerateSweepReport:
+    def test_thickness_bar_matches_sweep_with_nondefault_reference(self):
+        histogram = pd.DataFrame({"range": [200.0], "count": [170_000]})
+        results = run_sweep(histogram, [1.0, 1.5], [("API", "X")], [25.0, 32.0],
+                            [1.0, 2.0], reference_thickness_mm=32.0)
+        html = generate_sweep_report(histogram, results)
+        chart, _ = json.JSONDecoder().raw_decode(html.split("Plotly.newPlot('tornado', ", 1)[1])
+        trace = chart["data"][0]
+        damage = results.loc[(results.scf == 1.5) & (results.dff == 2.0), "dff_adjusted_damage"]
+        assert trace["x"][trace["y"].index("Thickness (mm)")] == pytest.approx(damage.max() - damage.min())
+
     def _run(self, histogram, scf, curves, thickness, dff):
         results = run_sweep(histogram, scf, curves, thickness, dff)
         return generate_sweep_report(histogram, results)

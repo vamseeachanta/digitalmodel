@@ -869,12 +869,14 @@ class _DefaultThicknessExponent(float):
 _DEFAULT_THICKNESS_EXPONENT = _DefaultThicknessExponent(0.25)
 
 
-def _validate_thicknesses(actual: float, reference: float) -> None:
+def _validate_thicknesses(curve: PowerLawSNCurve, actual: float, reference: float) -> None:
     for thickness in (actual, reference):
         if thickness is None or not np.isfinite(thickness):
             raise ValueError("Actual and reference thickness must be finite")
         if thickness <= 0:
             raise ValueError("Thickness must be positive")
+    if curve._dnv_thickness_exponent is not None and reference != _c203.T_REF_WELDED_MM:
+        raise ValueError("Tabulated non-tubular DNV curves require a 25 mm reference thickness")
 
 
 class ThicknessCorrection:
@@ -908,7 +910,7 @@ class ThicknessCorrection:
         PowerLawSNCurve
             Thickness-corrected S-N curve
         """
-        _validate_thicknesses(actual_thickness, reference_thickness)
+        _validate_thicknesses(base_curve, actual_thickness, reference_thickness)
 
         # Thickness correction factor
         class_exponent = base_curve._dnv_thickness_exponent
@@ -1079,7 +1081,7 @@ def _apply_standard_thickness(
     curve: PowerLawSNCurve, thickness: float, reference_thickness: float,
 ) -> PowerLawSNCurve:
     """Use the Table 2-1 exponent for DNV non-tubular welded details."""
-    _validate_thicknesses(thickness, reference_thickness)
+    _validate_thicknesses(curve, thickness, reference_thickness)
     if thickness == reference_thickness:
         return curve
     if curve._dnv_thickness_exponent is not None and thickness < reference_thickness:

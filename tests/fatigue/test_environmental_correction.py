@@ -124,6 +124,12 @@ class TestApplyToSN:
         with pytest.raises(ValueError, match="Table 2-1"):
             apply_environment_to_sn(15.117, 3.0, None, inp)
 
+    @pytest.mark.parametrize("temperature, cycles", [(100.0, 486_407), (200.0, 397_487)])
+    def test_free_corrosion_temperature_adjusted_life(self, temperature, cycles):
+        inp = EnvironmentInput(environment="free_corrosion", detail_class="D", temperature=temperature)
+        curve = apply_environment_to_sn(12.164, 3.0, 52.63, inp)
+        assert 10**curve["log_a"] / 100**curve["m"] == pytest.approx(cycles, abs=0.5)
+
     @pytest.mark.parametrize("detail", c203.CLASSES)
     @pytest.mark.parametrize("branch", [1, 2])
     @pytest.mark.parametrize("precision", [float, np.float32])

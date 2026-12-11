@@ -561,7 +561,7 @@ class TestWalkerCorrection:
 
 
 class TestThicknessCorrection:
-    @pytest.mark.parametrize("reference", [np.float64(-1.0), np.float64(0.0), None])
+    @pytest.mark.parametrize("reference", [np.float64(-1.0), np.float64(0.0), None, 32.0])
     def test_direct_correction_rejects_invalid_reference(self, dnv_d_curve, reference):
         with pytest.raises(ValueError, match="(?i)thickness"):
             ThicknessCorrection.apply_thickness_effect(dnv_d_curve, 50.0, reference)

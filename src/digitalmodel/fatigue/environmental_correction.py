@@ -23,11 +23,13 @@ References
 """
 
 import math
+from dataclasses import asdict
 from typing import Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
 
+from digitalmodel.citations import Citation
 from . import c203_sn_tables as c203
 
 
@@ -167,6 +169,19 @@ def temperature_derating_factor(
 # Main environment correction
 # ---------------------------------------------------------------------------
 
+def _environment_temperature_factor(inp: EnvironmentInput) -> float:
+    if inp.environment.lower() != "free_corrosion":
+        return temperature_derating_factor(inp.temperature, standard="DNV")
+    t = inp.temperature
+    if t <= 100.0:
+        return 1.0
+    # DNV-RP-C203 (October 2011), Eq. (1.2.1), for the Table 2-3 curve.
+    factor = 1.0376 - 0.239e-3 * t - 1.372e-6 * t * t
+    if not factor > 0.0:
+        raise ValueError("Free-corrosion temperature gives a nonpositive or undefined DNV factor")
+    return factor
+
+
 def environment_correction(
     inp: EnvironmentInput,
 ) -> EnvironmentResult:
@@ -234,7 +249,7 @@ def environment_correction(
         desc += f"; {zone} zone penalty (×{z_factor})"
 
     # Temperature derating
-    t_factor = temperature_derating_factor(inp.temperature, standard="DNV")
+    t_factor = _environment_temperature_factor(inp)
     if t_factor < 1.0:
         # Temperature affects allowable stress range, hence life as S^m
         life_f *= t_factor ** 3.0  # assuming m=3
@@ -295,9 +310,11 @@ def apply_environment_to_sn(
             raise ValueError(f"Expected a Table 2-1 air intercept and slope for {detail}")
         new_log_a = c203.FREE_CORROSION[detail].log_a
         m = c203.M_FREE_CORROSION
+        # Eq. (1.2.2) uses the slope of the free-corrosion curve.
+        new_log_a += m * math.log10(_environment_temperature_factor(inp))
         factor_key = "legacy_life_factor_estimate"
     else:
-        new_log_a = log_a + result.log_a_adjustment
+        new_log_a = round(log_a + result.log_a_adjustment, 4)
 
     if endurance_limit is not None:
         new_el = endurance_limit * result.endurance_limit_factor
@@ -306,11 +323,19 @@ def apply_environment_to_sn(
     else:
         new_el = None
 
-    return {
-        "log_a": round(new_log_a, 4),
+    curve = {
+        "log_a": new_log_a,
         "m": m,
         "endurance_limit": round(new_el, 2) if new_el is not None else None,
         "environment": inp.environment,
         factor_key: result.life_factor,
         "description": result.description,
     }
+    if inp.environment.lower() == "free_corrosion" and inp.temperature > 100.0:
+        curve["citations"] = [asdict(Citation(
+            code_id="DNV-RP-C203", publisher="DNV", revision="2011-10",
+            section="1.2.2, equations (1.2.1) and (1.2.2)",
+            wiki_path="wikis/marine-engineering/wiki/papers/"
+                      "dnv-rp-c203-2011-fatigue-design-of-offshore-steel-structure.md",
+        ))]
+    return curve
