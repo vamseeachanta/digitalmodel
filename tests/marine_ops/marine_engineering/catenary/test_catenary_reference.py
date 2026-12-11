@@ -215,14 +215,6 @@ def test_superseded_answers_fail_geometry_and_touchdown_diagnosis(reference):
     assert a * (cosh(x / a) - 1) > d
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Issue 2050: solver enforces arc_length + H*L/EA = L; the independent "
-        "elastic reference uses unstretched L and full tension-dependent strain."
-    ),
-)
 def test_solver_against_reconciled_fixture(reference):
     from digitalmodel.marine_ops.marine_analysis.catenary import (
         CatenaryInput,
