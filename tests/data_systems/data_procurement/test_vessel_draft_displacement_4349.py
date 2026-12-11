@@ -122,6 +122,15 @@ def test_stored_draft_zero_is_missing(client):
     assert hydro["gm_metacentric_height"] == pytest.approx(2.9994175474760176, rel=1e-9)
 
 
+def test_stored_draft_zero_without_operating_draft_raises_clearly(client):
+    # A parser-stored 0.0 draft and no draft= gave ZeroDivisionError in BM (V = Cb L B 0).
+    vessel = dict(VLCC_STORED, draft=0.0)
+    with pytest.raises(ValueError, match=r"Test VLCC: operating draft 0\.0 m is not positive"):
+        client.calculate_hydrostatics(vessel)
+    with pytest.raises(ValueError, match=r"operating draft 0\.0 m is not positive"):
+        client.to_orcaflex_vessel(vessel)
+
+
 def test_operating_draft_deeper_than_stored_draft_is_the_design_draft(client):
     hydro = client.calculate_hydrostatics(dict(VLCC_STORED, draft=10.0), draft=20.0)
     assert hydro["block_coefficient"] == pytest.approx(0.8995111157086125, rel=1e-9)

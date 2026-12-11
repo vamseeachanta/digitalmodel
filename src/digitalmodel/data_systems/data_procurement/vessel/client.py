@@ -308,6 +308,13 @@ class VesselClient:
             print(f"GM: {hydro['gm_metacentric_height']:.2f} m")
         """
         draft = draft or vessel.get('draft', 20.0)
+        if not draft > 0:
+            # Parsers store a missing draft as 0.0; with no operating draft the
+            # submerged volume would be 0 (ZeroDivisionError in BM).
+            raise ValueError(
+                f"{vessel.get('name', 'vessel')}: operating draft {draft!r} m is not positive; "
+                "pass draft= or set vessel['draft'] above 0"
+            )
         loa = vessel['length']
         beam = vessel['beam']
         depth = vessel.get('depth', draft * 1.5)  # Estimate if not available
