@@ -209,8 +209,8 @@ class TestPipeMaterial:
 class TestDnvWallThickness:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    t_min = (p_d - p_e) * D / (2 * SMYS * gamma_SC * gamma_m * alpha_U)
-    plus corrosion allowance and fabrication tolerance.
+    t_bare = (gamma_inc * p_d - p_e) * D * gamma_SC * gamma_m / (2 * SMYS * alpha_U)
+    t_min  = (t_bare + t_corr) / (1 - fab_tol_pct/100)
     """
 
     def test_returns_positive_thickness(self, x65):
@@ -306,7 +306,7 @@ class TestDnvWallThickness:
         # to another sizing or resistance function for the reference value.
         bare = 20.0 * 0.5 * GAMMA_INC * GAMMA_M * GAMMA_SC["normal"]
         bare /= 2.0 * x65.SMYS * ALPHA_U
-        expected = bare / (1.0 - tolerance / 100.0) + t_corr
+        expected = (bare + t_corr) / (1.0 - tolerance / 100.0)
         result = dnv_wall_thickness(
             20.0, 0.0, 0.5, x65, t_corr=t_corr, fab_tol_pct=tolerance,
         )
@@ -314,9 +314,31 @@ class TestDnvWallThickness:
 
     @pytest.mark.parametrize("pressure", [0.0, 10.0])
     def test_zero_net_pressure_returns_only_allowance(self, x65, pressure):
+        # Net pressure p_li - p_e = gamma_inc * p_d - p_e is zero here.
         assert dnv_wall_thickness(
-            pressure, pressure, 0.5, x65, t_corr=0.004, fab_tol_pct=12.5,
-        ) == pytest.approx(0.004)
+            pressure, pressure * GAMMA_INC, 0.5, x65, t_corr=0.004, fab_tol_pct=12.5,
+        ) == pytest.approx(0.004 / (1.0 - 0.125))
+
+    @pytest.mark.parametrize("p_d, p_e", [(10.0, 10.5), (20.0, 5.0275)])
+    def test_external_pressure_credited_once_per_eq_5_6(self, x65, p_d, p_e):
+        # DNV-ST-F101 Eq. 5.6: p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC),
+        # p_li = gamma_inc * p_d. p_e is not multiplied by gamma_inc.
+        bare = (GAMMA_INC * p_d - p_e) * 0.5 * GAMMA_M * GAMMA_SC["normal"]
+        bare /= 2.0 * x65.SMYS * ALPHA_U
+        result = dnv_wall_thickness(p_d, p_e, 0.5, x65, t_corr=0.0, fab_tol_pct=0.0)
+        assert bare > 0.0
+        assert result == pytest.approx(bare)
+
+    @pytest.mark.parametrize("t_corr, tolerance", [(0.001, 12.5), (0.004, 8.0)])
+    def test_sized_wall_leaves_bare_wall_after_allowances(self, x65, t_corr, tolerance):
+        # t1 = t * (1 - tol) - t_corr (dnv_burst_resistance definition) must
+        # recover the bare pressure-containment wall exactly.
+        bare = dnv_wall_thickness(20.0, 5.0, 0.3239, x65, t_corr=0.0, fab_tol_pct=0.0)
+        t_nom = dnv_wall_thickness(
+            20.0, 5.0, 0.3239, x65, t_corr=t_corr, fab_tol_pct=tolerance,
+        )
+        t1 = t_nom * (1.0 - tolerance / 100.0) - t_corr
+        assert t1 == pytest.approx(bare)
 
     def test_invalid_safety_class_raises(self, x65):
         with pytest.raises(ValueError):
@@ -325,7 +347,7 @@ class TestDnvWallThickness:
             )
 
     def test_combined_allowances_formula(self, x65):
-        """With corrosion and fabrication: t_req = t_bare + t_corr + fab_fraction * t_bare."""
+        """With corrosion and fabrication: t_req = (t_bare + t_corr) / (1 - fab_fraction)."""
         p_d, p_e, D = 15.0, 1.0, 0.508
         t_corr = 0.003
         fab_tol_pct = 12.5
@@ -338,8 +360,8 @@ class TestDnvWallThickness:
             p_d=p_d, p_e=p_e, D=D, mat=x65,
             safety_class="normal", t_corr=t_corr, fab_tol_pct=fab_tol_pct,
         )
-        # t_min_nominal = t_bare / (1 - fab_tol_pct/100) + t_corr
-        expected = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
+        # t_min_nominal = (t_bare + t_corr) / (1 - fab_tol_pct/100)
+        expected = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
         assert result == pytest.approx(expected, rel=1e-5)
 
 

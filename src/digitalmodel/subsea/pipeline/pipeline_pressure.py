@@ -189,12 +189,13 @@ def dnv_wall_thickness(
 ) -> float:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    Derived from the limit state check p_d <= p_b / (gamma_inc * gamma_m * gamma_SC)
-    where p_b = 2 * (t/D) * SMYS_T * alpha_U::
+    Derived from the limit state check (DNV-ST-F101 Eq. 5.6)
+    p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC), with p_li = gamma_inc * p_d,
+    p_b = 2 * (t1/D) * SMYS * alpha_U and t1 = t * (1 - fab_tol_pct/100) - t_corr::
 
-        t_nom_bare = max(p_d - p_e, 0) * D * gamma_inc * gamma_m * gamma_SC
+        t_nom_bare = max(gamma_inc * p_d - p_e, 0) * D * gamma_m * gamma_SC
                      / (2 * SMYS * alpha_U)
-        t_min      = t_nom_bare / (1 - fab_tol_pct/100) + t_corr
+        t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
@@ -218,10 +219,12 @@ def dnv_wall_thickness(
     t_corr, fab_tol_pct = _validate_sizing_allowances(t_corr, fab_tol_pct)
     gsc = GAMMA_SC[safety_class]
 
-    numerator = max(p_d - p_e, 0.0) * D * GAMMA_INC * GAMMA_M * gsc
+    # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
+    numerator = max(p_d * GAMMA_INC - p_e, 0.0) * D * GAMMA_M * gsc
     t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
-    # Account for fabrication tolerance and corrosion allowance
-    t_min = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
+    # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
+    # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
+    t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
     return t_min
 
 
