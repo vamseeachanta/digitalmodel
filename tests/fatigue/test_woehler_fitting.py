@@ -172,3 +172,21 @@ class TestDesignCurve:
     def test_50pct_returns_near_original(self, mean_curve):
         dc = design_curve(mean_curve, failure_probability=0.5)
         pd.testing.assert_series_equal(dc, mean_curve)
+
+    @pytest.mark.parametrize("ts", [1.44, np.nan])
+    def test_endurance_limit_lowered_without_k_2(self, mean_curve, ts):
+        # Fitted curves carry no k_2: SD is an endurance limit with scatter TS.
+        median = mean_curve.drop("k_2")
+        median["TS"] = ts
+        dc = design_curve(median, failure_probability=0.023)
+        reference = median.copy()
+        reference["TS"] = ts if np.isfinite(ts) else median["TN"] ** (1 / 3)
+        expected = WoehlerCurve(reference).transform_to_failure_probability(0.023)
+        assert dc["SD"] == pytest.approx(float(expected.SD), rel=1e-12)
+        assert dc["ND"] == pytest.approx(float(expected.ND), rel=1e-12)
+        # 45 MPa lies between the 2.3 % and median endurance limits.
+        assert np.isfinite(WoehlerCurve(dc).cycles(45.0))
+        assert np.isinf(WoehlerCurve(median).cycles(45.0))
+        std_log_n = np.log10(median["TN"]) / (2 * norm.ppf(0.9))
+        shift = np.log10(WoehlerCurve(dc).cycles(100.0) / WoehlerCurve(median).cycles(100.0))
+        assert shift == pytest.approx(norm.ppf(0.023) * std_log_n, abs=1e-12)

@@ -255,6 +255,8 @@ def design_curve(
 
     Life at fixed stress is assumed log-normal. Scaling the knee life ND
     at fixed knee stress SD shifts log10(N) equally on both branches.
+    Without a finite k_2, SD is an endurance limit and is also lowered by
+    the load-direction scatter TS.
 
     Parameters
     ----------
@@ -267,7 +269,8 @@ def design_curve(
     Returns
     -------
     pd.Series
-        Design curve parameters with adjusted ND and failure_probability.
+        Design curve parameters with adjusted ND and failure_probability
+        (and SD when k_2 is not finite).
     """
     if failure_probability <= 0 or failure_probability >= 1:
         raise ValueError("failure_probability must be between 0 and 1 (exclusive).")
@@ -296,6 +299,20 @@ def design_curve(
     delta_log_n = z * std_log_n  # negative => fewer cycles allowed
 
     result["ND"] *= 10**delta_log_n
+
+    k_2 = result.get("k_2", np.inf)
+    if not np.isfinite(k_2):
+        # SD is an endurance limit (pyLife: k_2 missing => infinite life
+        # below SD). Its scatter is in load direction (TS); move the knee
+        # along the shifted finite-life branch, as pyLife's
+        # transform_to_failure_probability does.
+        TS = result.get("TS", np.nan)
+        if np.isnan(TS) or TS <= 1.0:
+            TS = TN ** (1.0 / result["k_1"])
+        sd_ratio = 10 ** (z * np.log10(TS) / (2.0 * stats.norm.ppf(0.9)))
+        result["SD"] *= sd_ratio
+        result["ND"] *= sd_ratio ** -result["k_1"]
+
     result["failure_probability"] = failure_probability
 
     return result
