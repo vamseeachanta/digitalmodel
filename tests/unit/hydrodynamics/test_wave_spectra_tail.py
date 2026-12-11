@@ -221,7 +221,7 @@ def test_rao_spectral_fatigue_legacy_grid_golden():
     from digitalmodel.rao_spectral_fatigue.workflow import _stress_psd_from_rao
     from digitalmodel.fatigue.spectral_fatigue import compute_spectral_moments, dirlik_damage
 
-    freq, psd = _stress_psd_from_rao(
+    freq, psd, _ = _stress_psd_from_rao(
         [0, 0.05, 0.1, 0.2, 0.3], [5, 20, 10, 2, 0],
         {"type": "jonswap", "Hs": 3.5, "Tp": 6.0, "gamma": 3.3}, "synthetic")
     damage = dirlik_damage(compute_spectral_moments(np.array(freq), np.array(psd)),
