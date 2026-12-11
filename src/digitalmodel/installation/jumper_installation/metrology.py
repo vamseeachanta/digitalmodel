@@ -10,8 +10,16 @@ from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, StringConstr
 
 
 def _reject_boolean(value):
-    if isinstance(value, (bool, np.bool_)):
+    if isinstance(value, (bool, np.bool_)) or (
+        isinstance(value, np.ndarray) and value.dtype == np.bool_
+    ):
         raise ValueError("A measurement cannot be a boolean")
+    return value
+
+
+def _ordered_triple(value):
+    if isinstance(value, (set, frozenset)):
+        raise ValueError("Expected an ordered east, north, up triple")
     return value
 
 
@@ -26,7 +34,9 @@ class _Input(BaseModel):
 
 
 class _Pose(_Input):
-    position_m: tuple[Measurement, Measurement, Measurement]
+    position_m: Annotated[
+        tuple[Measurement, Measurement, Measurement], BeforeValidator(_ordered_triple)
+    ]
     heading_deg: Measurement
     inclination_deg: Annotated[Measurement, Field(ge=0, le=180)]
 
@@ -35,7 +45,9 @@ class _Pose(_Input):
 
 
 class _Hub(_Pose):
-    sigma_position_m: tuple[NonNegative, NonNegative, NonNegative]
+    sigma_position_m: Annotated[
+        tuple[NonNegative, NonNegative, NonNegative], BeforeValidator(_ordered_triple)
+    ]
     sigma_heading_deg: NonNegative
     sigma_inclination_deg: NonNegative
     angular_tolerance_deg: Annotated[Positive, Field(le=180)]
@@ -111,8 +123,8 @@ def _geometry(spec, ends, axes):
     legs = rise / axes[:, 2]
     shoulders = feet + legs[:, None] * axes
     baseline = feet[1, :2]
-    if np.dot(shoulders[1, :2] - shoulders[0, :2], baseline) <= 0:
-        raise ValueError("End and shoulder spans must be nonzero and in A to B order")
+    if not baseline.any() or np.array_equal(shoulders[0, :2], shoulders[1, :2]):
+        raise ValueError("End and shoulder spans must be nonzero")
 
     vertices = [feet[0], shoulders[0]]
     if spec.shape == "M":
@@ -163,6 +175,19 @@ def _errors(ends, end_axes, hubs):
     return distance_mm, angle_deg
 
 
+def _batch_exceedance_counts(spec, hubs, ends, end_axes, cutoff_mm, cutoff_deg):
+    sigma = np.array([(*hub.sigma_position_m, hub.sigma_heading_deg, hub.sigma_inclination_deg)
+                      for hub in spec.hubs])
+    rng = np.random.default_rng(spec.seed)
+    batch_size = 8192
+    for start in range(0, spec.samples, batch_size):
+        size = min(batch_size, spec.samples - start)
+        draws = rng.normal(hubs, sigma, size=(size, 2, 5))
+        distances, angles = _errors(ends, end_axes, draws)
+        exceeds = (distances > cutoff_mm) | (angles > cutoff_deg)
+        yield exceeds.sum(axis=0), np.count_nonzero(exceeds.any(axis=1))
+
+
 def check_metrology(settings: dict, config=None) -> dict:
     """Check fixed A/B end poses against survey means and Gaussian realisations.
 
@@ -196,19 +221,14 @@ def check_metrology(settings: dict, config=None) -> dict:
         for i, label in enumerate(("A", "B"))
     ]
 
-    sigma = np.array([(*hub.sigma_position_m, hub.sigma_heading_deg, hub.sigma_inclination_deg)
-                      for hub in spec.hubs])
-    rng = np.random.default_rng(spec.seed)
-    counts = np.zeros(2, dtype=int)
+    counts = [0, 0]
     either_count = 0
-    batch_size = 8192
-    for start in range(0, spec.samples, batch_size):
-        size = min(batch_size, spec.samples - start)
-        draws = rng.normal(hubs, sigma, size=(size, 2, 5))
-        distances, angles = _errors(ends, end_axes, draws)
-        exceeds = (distances > cutoff_mm) | (angles > cutoff_deg)
-        counts += exceeds.sum(axis=0)
-        either_count += int(np.count_nonzero(exceeds.any(axis=1)))
+    for batch_counts, batch_either in _batch_exceedance_counts(
+        spec, hubs, ends, end_axes, cutoff_mm, cutoff_deg
+    ):
+        for i, count in enumerate(batch_counts):
+            counts[i] += int(count)
+        either_count += int(batch_either)
     return {
         "geometry": geometry,
         "connectors": connectors,
@@ -216,8 +236,8 @@ def check_metrology(settings: dict, config=None) -> dict:
         "monte_carlo": {
             "seed": spec.seed,
             "samples": spec.samples,
-            "connector_exceedances": counts.tolist(),
-            "connector_probabilities": (counts / spec.samples).tolist(),
+            "connector_exceedances": counts,
+            "connector_probabilities": [count / spec.samples for count in counts],
             "either_exceedances": either_count,
             "either_probability": either_count / spec.samples,
         },

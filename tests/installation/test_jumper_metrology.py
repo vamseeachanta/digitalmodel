@@ -2,6 +2,7 @@
 
 import json
 import math
+from itertools import repeat
 from pathlib import Path
 from statistics import NormalDist
 
@@ -10,7 +11,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
-from digitalmodel.installation.jumper_installation import workflow
+from digitalmodel.installation.jumper_installation import metrology, workflow
 from digitalmodel.installation.jumper_installation.metrology import check_metrology
 
 
@@ -41,6 +42,14 @@ def test_u_tilted_survey_and_unequal_legs(survey):
     assert geometry["bend_angles_deg"] == pytest.approx([90, 53.13010235])
     assert all(end["position_error_mm"] == 0 for end in result["connectors"])
     assert result["monte_carlo"]["either_exceedances"] == 0
+
+
+def test_skew_u_with_backward_crown_projection(survey):
+    survey["hubs"][0].update(pose(0, 0, 0, 45, 45))
+    survey["hubs"][1].update(pose(3, 0, 0))
+    geometry = check_metrology(survey)["geometry"]
+    assert geometry["minimum_nonadjacent_distance_m"] == pytest.approx(3 / math.sqrt(2))
+    assert geometry["required_clearance_m"] == pytest.approx(0.4)
 
 
 def test_m_trough_and_deflection_angles(survey):
@@ -75,6 +84,26 @@ def test_equality_with_nonzero_datum_and_angular_limit(survey):
     assert result["monte_carlo"]["either_exceedances"] == 0
     survey["shop_ends"][1]["position_m"][0] += 0.000001
     assert check_metrology(survey)["monte_carlo"]["either_probability"] == 1
+
+
+def test_connector_counts_cross_int32_boundary(survey, monkeypatch):
+    survey["samples"] = 2**31
+    survey["hubs"][0]["position_tolerance_mm"] = 20
+    survey["shop_ends"] = [pose(0, 0.025, 0), pose(6, 0, 1)]
+    sample_batches = metrology._batch_exceedance_counts
+
+    def identical_batches(*args):
+        # Zero uncertainty makes every draw identical. Reuse one real batch.
+        counts, either = next(sample_batches(*args))
+        assert either == 8192
+        return repeat((counts, either), survey["samples"] // 8192)
+
+    monkeypatch.setattr(metrology, "_batch_exceedance_counts", identical_batches)
+    risk = check_metrology(survey)["monte_carlo"]
+    assert risk["connector_exceedances"] == [2**31, 0]
+    assert risk["connector_probabilities"] == [1.0, 0.0]
+    assert risk["either_exceedances"] == 2**31
+    assert risk["either_probability"] == 1.0
 
 
 def test_seeded_union_against_one_sigma_normal_tail(survey):
@@ -180,6 +209,14 @@ def test_invalid_survey(survey, update):
         check_metrology(survey)
 
 
+@pytest.mark.parametrize("field", ["position_m", "sigma_position_m"])
+@pytest.mark.parametrize("collection", [set, frozenset])
+def test_rejects_unordered_triples(survey, field, collection):
+    survey["hubs"][0][field] = collection([2.0, 3.0, 1.0])
+    with pytest.raises(ValidationError, match=field):
+        check_metrology(survey)
+
+
 @pytest.mark.parametrize("enabled", [True, False])
 def test_workflow_readback(survey, tmp_path, enabled):
     root = Path(__file__).resolve().parents[2]
@@ -244,7 +281,7 @@ def test_requires_connector_limit_basis(survey, basis):
 
 
 @pytest.mark.parametrize("field", ["angular_tolerance_deg", "position_tolerance_mm"])
-@pytest.mark.parametrize("value", [np.bool_(True), np.bool_(False)])
+@pytest.mark.parametrize("value", [np.bool_(True), np.bool_(False), np.array(True)])
 def test_rejects_numpy_boolean_limits(survey, field, value):
     survey["hubs"][0][field] = value
     with pytest.raises(ValidationError, match="boolean"):
