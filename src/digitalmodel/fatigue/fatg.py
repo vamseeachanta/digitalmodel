@@ -59,6 +59,7 @@ Validated against a line-by-line transliteration of the legacy Fortran
 from __future__ import annotations
 
 import math
+import numbers
 import sys
 import warnings
 from dataclasses import dataclass, field
@@ -390,14 +391,15 @@ def warn_partial_year(total: float, label: str, stacklevel: int = 1) -> None:
         frame.f_lineno,
         module=frame.f_globals.get("__name__", "<unknown>"),
         registry=None,
-        module_globals=frame.f_globals,
+        # No module_globals: a notebook or ``python -c`` namespace without a
+        # __spec__.loader makes warn_explicit raise instead of warn.
     )
 
 
 def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
     if (
         isinstance(occurrence, bool)
-        or not isinstance(occurrence, (int, float))
+        or not isinstance(occurrence, numbers.Real)  # numpy scalars included
         or not math.isfinite(occurrence)
         or not 0.0 <= occurrence <= 1.0
     ):
@@ -409,7 +411,7 @@ def validate_occurrences(
 ) -> float:
     """Exposure rules for a scatter table (#4349, same as #4420).
 
-    Each fraction is an int or float, finite and in [0, 1]. The total is
+    Each fraction is a real number (not bool), finite and in [0, 1]. The total is
     positive and at most one year plus ``OCCURRENCE_TOTAL_TOLERANCE``. The
     tolerance is one-sided: it admits rounded tables slightly above one, and
     any total below one is accepted as a partial year. Fractions are not
