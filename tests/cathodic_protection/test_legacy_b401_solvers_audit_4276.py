@@ -216,6 +216,22 @@ def test_spreadsheet_flush_wrapper_long_case_value():
     assert _wrapper_flush(2.0, 0.30, 0.0254) == pytest.approx(0.130435, abs=5e-7)
 
 
+# H_in was unused before #4393, so a placeholder 0 must not select the short
+# formula: the calc-009 24 x 5 in anode would give 0.35095 ohm, not 0.420853 ohm.
+@pytest.mark.parametrize(
+    ("L_m", "W_m", "H_m"),
+    [
+        (0.6096, 0.127, 0.0),
+        (0.6096, 0.127, -0.0635),
+        (0.6096, 0.127, math.nan),
+        (-0.6096, -0.127, 0.0635),
+    ],
+)
+def test_spreadsheet_flush_wrapper_rejects_invalid_dimensions(L_m, W_m, H_m):
+    with pytest.raises(ValueError, match="_in must be a positive finite number"):
+        _wrapper_flush(L_m, W_m, H_m, rho=0.31)
+
+
 # #4349 leftover of #4393: the deprecation guidance must name a replacement that
 # gives the same long-flush result, not the short flush formula alone.
 def test_flush_wrapper_deprecation_names_the_long_flush_replacement():

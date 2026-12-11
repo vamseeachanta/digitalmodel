@@ -430,10 +430,11 @@ def flush_anode_resistance(
     _ = normalize_edition(edition, stacklevel=3)
     _ = r_eq_in  # accepted for signature compatibility, not used
     rho = rho_ohm_cm * _OHM_CM_TO_OHM_M
+    for name, value in (("L_a_in", L_a_in), ("W_in", W_in), ("H_in", H_in)):
+        kernel._require_positive(name, value)
     length_m, width_m, height_m = (v * _INCH_M for v in (L_a_in, W_in, H_in))
     if (
-        height_m > 0.0
-        and length_m >= kernel.FLUSH_LENGTH_RATIO * width_m
+        length_m >= kernel.FLUSH_LENGTH_RATIO * width_m
         and length_m >= kernel.FLUSH_LENGTH_RATIO * height_m
     ):
         return kernel.long_flush(rho, length_m, width_m, height_m)
