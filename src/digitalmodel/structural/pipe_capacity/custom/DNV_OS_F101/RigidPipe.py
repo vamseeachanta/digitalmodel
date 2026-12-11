@@ -272,7 +272,8 @@ class DNVOSF101Pipe(RigidPipe):
             raise ValueError(f"Unknown safety class {safetyClass!r}. Expected low, medium or high.")
 
         thickness = self.thickness1[operatingCondition]
-        self.pressureContainmentResistance(thickness)
+        # Assign rather than call: a prior call replaces the method with its float result.
+        self.pressureContainmentResistance = self._burstResistance(thickness)
         # DNV-OS-F101 (2013) Sec.5 D 201 Eq. (5.6); Tables 5-2, 5-3, 5-9.
         gamma_m = self.Parameters.materialResistanceFactors[limitState]
         gamma_sc = self.Parameters.pressureContainment.safetyClass[safetyClass]

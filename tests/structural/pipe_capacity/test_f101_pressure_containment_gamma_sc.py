@@ -123,6 +123,30 @@ def test_separate_test_pressure_check(temperature, plt, ph, margin):
     assert pipe.testPressureburstCheckPass is True
 
 
+def test_repeated_pressure_containment_matches_fresh_pipe():
+    # Second call on one pipe (installation then operation) previously raised
+    # TypeError: the first call replaced the resistance method with a float.
+    pipe = make_pipe(25)
+    pipe.corrosionAllowance = 0.2
+    pipe.DNVThickness()
+    pipe.pressureContainment("installation")
+    pipe.pressureContainment("operation")
+
+    fresh = make_pipe(25)
+    fresh.corrosionAllowance = 0.2
+    fresh.DNVThickness()
+    fresh.pressureContainment("operation")
+    # t1 = 0.625 - 0.1 - 0.2 = 0.325 in; eq. 5.8, 5.9 with fy = 62.4 ksi:
+    # pb = 2 x 0.325 / 41.675 x 62.4 x 2 / sqrt(3) = 1.123807 ksi.
+    assert pipe.pressureContainmentResistance == pytest.approx(1.123807, rel=1e-6)
+    assert pipe.incidentPressureContainmentLimits == pytest.approx(
+        fresh.incidentPressureContainmentLimits, rel=1e-12, abs=0.0
+    )
+    assert pipe.incidentPressureburstcheckMargin == pytest.approx(
+        fresh.incidentPressureburstcheckMargin, rel=1e-12, abs=0.0
+    )
+
+
 def test_rejects_unknown_safety_class():
     pipe = make_pipe(25)
     with pytest.raises((KeyError, ValueError), match="safety class.*extreme"):
