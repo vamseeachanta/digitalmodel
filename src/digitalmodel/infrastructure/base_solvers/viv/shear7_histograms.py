@@ -12,7 +12,6 @@ import statistics
 
 import numpy as np
 import pandas as pd
-from assetutilities.common.data import ReadData
 
 
 def shear7_cycles_per_year(io):
@@ -239,9 +238,16 @@ class Shear7HistogramMixin:
         return shear7_cycles_per_year(io)
 
     def get_wave_cummulative_histograms(self):
-        read_data = ReadData()
-        cfg_temp = {"files": {"from_xlsx": [self.cfg["histogram"]["wave"]]}}
-        self.wave_cummulative_histograms = read_data.from_xlsx(cfg_temp)
+        # assetutilities ReadData has no from_xlsx (AttributeError); read the
+        # sheet as the legacy ReadData.from_xlsx did.
+        wave_cfg = self.cfg["histogram"]["wave"]
+        self.wave_cummulative_histograms = pd.read_excel(
+            wave_cfg["io"],
+            sheet_name=wave_cfg["sheet_name"],
+            skiprows=wave_cfg["skiprows"],
+            skipfooter=wave_cfg["skipfooter"],
+            index_col=wave_cfg["index_col"],
+        )
 
     def get_combined_histograms(self):
         wave = self.wave_cummulative_histograms
