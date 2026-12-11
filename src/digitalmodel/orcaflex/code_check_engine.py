@@ -23,7 +23,7 @@ from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -279,6 +279,13 @@ class APIRP2SKInput(BaseModel):
     """
     mbl_kN: float = Field(..., gt=0.0, allow_inf_nan=False, description="Minimum breaking load (kN)")
     condition: LoadCondition = LoadCondition.EXTREME
+
+    @field_validator("mbl_kN", mode="before")
+    @classmethod
+    def _reject_boolean_mbl(cls, value):
+        if isinstance(value, (bool, np.bool_)):
+            raise ValueError("mbl_kN must be numeric, got a boolean")
+        return value
 
     def required_safety_factor(self) -> float:
         """Required safety factor per API RP 2SK Table 1.
