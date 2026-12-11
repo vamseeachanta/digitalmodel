@@ -13,7 +13,6 @@ import statistics
 
 import numpy as np
 import pandas as pd
-from assetutilities.common.data import ReadData
 
 
 def shear7_cycles_per_year(io):
@@ -291,6 +290,9 @@ class Shear7HistogramMixin:
         return shear7_cycles_per_year(io)
 
     def get_wave_cummulative_histograms(self):
+        # assetutilities' ReadData has no from_xlsx; this ReadData does (#4438).
+        from digitalmodel.infrastructure.utils.data import ReadData
+
         read_data = ReadData()
         cfg_temp = {"files": {"from_xlsx": [self.cfg["histogram"]["wave"]]}}
         self.wave_cummulative_histograms = read_data.from_xlsx(cfg_temp)

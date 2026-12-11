@@ -149,6 +149,22 @@ def test_unbinnable_stress_raises(run, rms_kpa):
         yearly(analysis)
 
 
+@pytest.mark.parametrize("cls", [FatigueAnalysisComponents, VIVFatigueAnalysisComponents])
+def test_wave_cumulative_histogram_is_read_from_xlsx(tmp_path, cls):
+    # #4438 review: the shared chain called assetutilities ReadData.from_xlsx,
+    # which does not exist (AttributeError); the legacy class read this sheet before.
+    sheet = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [4.0, 2.0, 0.0]})
+    io = tmp_path / "wave.xlsx"
+    sheet.to_excel(io, sheet_name="cummulative_histograms")
+    analysis = cls({"default": {}, "histogram": {"wave": {
+        "io": str(io), "sheet_name": "cummulative_histograms",
+        "skiprows": 0, "skipfooter": 0, "index_col": 0, "range": [0, 3000],
+        "stress_unit": "kPa",
+    }}})
+    analysis.get_wave_cummulative_histograms()
+    pd.testing.assert_frame_equal(analysis.wave_cummulative_histograms, sheet, check_dtype=False)
+
+
 def test_combined_histograms_reject_mismatched_bins(run):
     analysis, _ = run
     analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
