@@ -188,7 +188,7 @@ class DNVOSF101Pipe(RigidPipe):
             - self.fy_temp
         ) * self.Parameters.materialStrengthFactors.Normally
 
-        if specifiedMinimumYieldStrength is not None:
+        if specifiedMinimumTensileStrength is not None:
             self.Parameters.materialProperties.specifiedMinimumTensileStrength = (
                 specifiedMinimumTensileStrength
             )
@@ -225,16 +225,26 @@ class DNVOSF101Pipe(RigidPipe):
         values come from temperatureDeratingValues (Figure 2, C-Mn).
 
         Uses the de-rated values from updateStrengthValues when available;
-        otherwise SMYS and SMTS times alpha_U (Table 5-4) without de-rating.
+        otherwise (SMYS - fy,temp) and (SMTS - fu,temp) times alpha_U
+        (Table 5-4), with fy,temp/fu,temp from temperatureDeratingValues or,
+        if that was not called, from loadPressure.fluidTemperature.
         """
         alphaU = self.Parameters.materialStrengthFactors.Normally
         props = self.Parameters.materialProperties
         fy = getattr(self, "minimumYieldStrength", None)
         fu = getattr(self, "minimumTensileStrength", None)
+        if fy is None or fu is None:
+            fyTemp = getattr(self, "fy_temp", None)
+            fuTemp = getattr(self, "fu_temp", None)
+            if fyTemp is None or fuTemp is None:
+                fyTemp = fuTemp = (
+                    _c_mn_yield_derating_mpa(self.Parameters.loadPressure.fluidTemperature)
+                    / _MPA_PER_KSI
+                )
         if fy is None:
-            fy = props.specifiedMinimumYieldStrength * alphaU
+            fy = (props.specifiedMinimumYieldStrength - fyTemp) * alphaU
         if fu is None:
-            fu = props.specifiedMinimumTensileStrength * alphaU
+            fu = (props.specifiedMinimumTensileStrength - fuTemp) * alphaU
         return fy, fu
 
     def pressureContainmentResistance(self, thickness=None):
@@ -266,9 +276,10 @@ class DNVOSF101Pipe(RigidPipe):
     ):
         thickness = self.thickness1[operatingCondition]
         self.pressureContainmentResistance(thickness)
+        # Eq. 5.6: pb(t1) / (gamma_m gamma_SC,PC), gamma_SC,PC from Table 5-3.
         quantity1 = (
             self.pressureContainmentResistance
-            / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
+            / self.Parameters.pressureContainment.safetyClass[safetyClass]
             / self.Parameters.materialResistanceFactors[limitState]
         )
         quantity2 = (
@@ -291,7 +302,13 @@ class DNVOSF101Pipe(RigidPipe):
             self.incidentPressureburstCheckPass = False
 
         LHS = self.Parameters.loadPressure.plt - self.Parameters.loadPressure.external
-        RHS = min(quantity1, self.Parameters.loadPressure.ph)
+        # Test-pressure check keeps its legacy resistance basis (pb / alpha_spt / gamma_m).
+        testResistance = (
+            self.pressureContainmentResistance
+            / self.Parameters.pressureTestSafetyFactors.system[safetyClass]
+            / self.Parameters.materialResistanceFactors[limitState]
+        )
+        RHS = min(testResistance, self.Parameters.loadPressure.ph)
         self.testPressureburstCheckMargin = (RHS - LHS) / RHS
         if LHS <= RHS:
             self.testPressureburstCheckPass = True

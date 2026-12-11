@@ -303,13 +303,19 @@ def test_incidental_and_test_pressure_margins_are_kept_separately():
     p = pipe.Parameters.loadPressure
     system = pipe.Parameters.pressureTestSafetyFactors.system["high"]
     mill = pipe.Parameters.pressureTestSafetyFactors.mill["high"]
+    # Eq. 5.6: pb(t1) / (gamma_m gamma_SC,PC) for the incidental check.
+    incidental_resistance = (
+        pipe.pressureContainmentResistance
+        / pipe.Parameters.pressureContainment.safetyClass["high"]
+        / pipe.Parameters.materialResistanceFactors["ULS"]
+    )
     resistance = (
         pipe.pressureContainmentResistance
         / system
         / pipe.Parameters.materialResistanceFactors["ULS"]
     )
     incidental_capacity = min(
-        resistance,
+        incidental_resistance,
         p.plt / system - p.external,
         p.ph * pipe.Parameters.materialStrengthFactors.Normally / mill,
     )
@@ -747,3 +753,59 @@ def test_unknown_pressure_unit_rejected_on_load(monkeypatch):
     pressure_config(monkeypatch, "bar")
     with pytest.raises(ValueError, match=r"loadPressure.*bar"):
         make_pipe()
+
+
+# #4451 review fixes ----------------------------------------------------------------
+
+
+def test_incidental_burst_uses_pressure_containment_safety_class_factor():
+    # DNV-OS-F101 (Oct 2013) eq. 5.6, pli - pe <= min(pb(t1) / (gamma_m gamma_SC,PC), ...);
+    # gamma_SC,PC(high) = 1.308 (Table 5-3). pb = 6.265506 ksi, so the first
+    # term is 6.265506 / 1.308 / 1.15 = 4.165341 ksi. With plt and ph large it
+    # governs: pli 4.5 ksi gives margin (4.165341 - 4.5) / 4.165341 = -0.080344
+    # (fail). The system-test factor 1.05 in its place gave 5.188824, +0.132752.
+    pipe = make_pipe(pli=4.5, external=0, plt=100, ph=100)
+    pipe.pressureContainment("operation")
+    assert pipe.incidentPressureburstcheckMargin == pytest.approx(-0.080344, rel=1e-5)
+    assert pipe.incidentPressureburstCheckPass is False
+
+
+@pytest.mark.parametrize("call_derating", [False, True])
+def test_characteristic_strength_fallback_is_temperature_derated(call_derating):
+    # No updateStrengthValues at 150 C: Figure 2 de-rating 50 MPa = 7.251887 ksi
+    # still applies, fy = (65 - 7.251887) x 0.96 = 55.438189 ksi;
+    # pb = 2 x 0.5 / 11.5 x fy x 2 / sqrt(3) = 5.566479 ksi and eq. 5.16
+    # ppr = 35 x fy x 1.00 x (0.5/12)^2.5 = 0.687621 ksi (6.265506 and 0.773971
+    # without de-rating).
+    pipe = rp.DNVOSF101Pipe(12, 0.5)
+    if call_derating:
+        pipe.temperatureDeratingValues(150)
+    else:
+        pipe.Parameters.loadPressure.fluidTemperature = 150
+    pipe.updateOvality()
+    pipe.pressureContainmentResistance(0.5)
+    assert pipe.pressureContainmentResistance == pytest.approx(5.566479, rel=1e-6)
+    pipe.propagationBuckling(0.5, "Seamless")
+    assert pipe.propagationPressure == pytest.approx(0.687621, rel=1e-6)
+
+
+def test_update_strength_values_sets_each_strength_independently():
+    # Eq. 5.4, 5.5 at 25 C (no de-rating), alpha_U = 0.96.
+    pipe = make_pipe()
+    pipe.updateStrengthValues(70)  # SMTS unchanged: fu = 77 x 0.96 = 73.92
+    assert pipe.minimumYieldStrength == pytest.approx(70 * 0.96)
+    assert pipe.minimumTensileStrength == pytest.approx(73.92)
+    pipe.updateStrengthValues(None, 80)  # fu = 80 x 0.96 = 76.8
+    assert pipe.minimumYieldStrength == pytest.approx(70 * 0.96)
+    assert pipe.minimumTensileStrength == pytest.approx(76.8)
+
+
+def test_uls_combination_a_includes_interference_with_gamma_f():
+    # Eq. 4.5: Msd = MF gF gc + ME gE + MI gF gc + MA gA gc. Interference
+    # moment 100 kN.m alone: combination a 1.2 x 100 = 120 kN.m governs over
+    # b 1.1 x 100 = 110. (1.449 x 120 / (1.073846 x 466.198))^2 = 0.120635
+    # (0.101367 when combination a dropped MI).
+    pipe = make_pipe(internal=0, external=0)
+    set_loads(pipe, moment={"interference": 100.0}, tension={})
+    assert 1 - load_controlled(pipe) == pytest.approx(0.120635, rel=1e-5)
+    assert pipe.Msd == pytest.approx(120.0)
