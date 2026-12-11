@@ -2,6 +2,7 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.well import hydrostatics
@@ -188,6 +189,14 @@ def test_nonempty_return_line_vacuum_boundary():
         formation_pressure_pa=1100000, initial_drill_pipe_pa=-3257.5
     )
     assert 101325 + result.sound.kill_line_pa == pytest.approx(1)
+
+
+def test_unsigned_bleed_pressure_rejects_overbalance():
+    tube = UTube([FluidLayer(1000, 100)], [FluidLayer(1000, 100)])
+    with pytest.raises(ValueError, match="positive initial underbalance"):
+        tube.negative_pressure_test(
+            formation_pressure_pa=1_000_000, initial_drill_pipe_pa=np.uint32(50_000)
+        )
 
 
 def test_nonzero_bleed_underbalance_boundary():

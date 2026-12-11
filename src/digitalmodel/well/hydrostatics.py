@@ -92,7 +92,7 @@ def unit_conversion_sidecar() -> dict[str, UnitConversion]:
 def _finite(value: float, name: str) -> float:
     if not isfinite(value):
         raise ValueError(f"{name} must be finite")
-    return value
+    return float(value)
 
 
 @dataclass(frozen=True)
