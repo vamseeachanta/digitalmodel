@@ -1,0 +1,98 @@
+# Viscous roll damping screening of the hull-library generic barge.
+# Input to digitalmodel.hydrodynamics.roll_damping_screening:
+#
+#   python -m digitalmodel.hydrodynamics.roll_damping_screening \
+#       examples/hydrodynamics/roll_damping/generic_barge_screening.yml \
+#       --out results.json --citation-root <knowledge-base clone> \
+#       [--note examples/hydrodynamics/roll_damping/generic_barge_screening_note.md --html note.html]
+#
+# Hull: data/hull_library/profiles/generic_barge.yaml (L 100 m, B 30 m, box,
+# C_B 1.0) at the 5.0 m draught and KG 7.0 m of the generic roll damping report
+# (docs/domains/hydrodynamics/roll-damping/, illustrative barge). Synthetic data
+# only: no project, vessel or client values.
+#
+# Quantities: SI numbers, or "<number> <unit>" strings (m, ft, in, mm); in a
+# case or the grid, {factor: f} scales the base value in its own unit.
+schema: roll_damping_screening/1
+title: Generic barge, viscous roll damping screening (example)
+
+environment:
+  rho: 1025.0          # kg/m3
+  nu: 1.19e-6          # m2/s
+  g: 9.80665           # m/s2
+
+hull:
+  length: 100.0        # m, generic_barge.yaml length_bp
+  beam: 30.0           # m, generic_barge.yaml beam
+  draft: 5.0           # m, generic report illustrative condition (B/T 6.0)
+  block_coefficient: 1.0   # generic_barge.yaml; or give displaced_volume (m3)
+
+mass:
+  kg: 7.0              # m, generic report illustrative condition
+  gm: box              # GM of a rectangular box at the base KG; or a length
+  kxx: 10.5            # m, 0.35 B, assumed
+  added_inertia_fraction: 0.25   # A44 / I44, assumed
+
+appendages:            # sharp bilge, no keels
+  bilge_keel_breadth: 0.0
+  bilge_keel_length: 0.0
+  bilge_radius: 0.0
+
+base:
+  roll_amplitude_deg: 10.0
+
+amplitude_sweep_deg: [2, 4, 5, 6, 8, 10, 12, 15]
+
+sensitivity_grid:      # full factorial: 3 x 3 x 2 x 3 = 54 combinations
+  kg: [{factor: 0.9}, {factor: 1.0}, {factor: 1.1}]
+  kxx: [{factor: 0.85}, {factor: 1.0}, {factor: 1.15}]
+  roll_amplitude_deg: [5.0, 10.0]
+  added_inertia_fraction: [0.15, 0.25, 0.40]
+
+cases:                 # each is a set of overrides of the base
+  kg_m10: {kg: {factor: 0.9}}
+  kg_p10: {kg: {factor: 1.1}}
+  kxx_m10: {kxx: {factor: 0.9}}
+  kxx_p10: {kxx: {factor: 1.1}}
+  a015: {added_inertia_fraction: 0.15}
+  a040: {added_inertia_fraction: 0.40}
+  bk03: {bilge_keel_breadth: 0.3, bilge_keel_length: {fraction_of_length: 0.5}}
+  bk06: {bilge_keel_breadth: 0.6, bilge_keel_length: {fraction_of_length: 0.5}}
+
+rounded_bilge_sectional:   # sectional Ikeda eddy part at the base amplitude and frequency
+  bilge_radii: [0.05, 0.3, 0.6, 1.0]   # m
+
+targets:
+  damping_pct: 10.0    # e.g. a class default viscous damping when no data exist
+  roll_period_s: 8.0   # back-solve kxx for this roll natural period
+
+report:
+  title: Generic barge roll damping screening
+  figures:
+    amp:
+      type: line
+      title: Generic barge, eq. 35 + friction, against a 10 % target
+      xlabel: Roll amplitude (deg)
+      ylabel: Viscous damping (% of critical)
+      xrange: [0, 15]
+      yrange: [0, 32]
+      width: 760
+      height: 330
+      band: [9.9, 10.1, "target: 10 %"]
+      series:
+        - {name: "kxx 10.5 m (0.35 B)", mapping: amplitude_sweep, style: 1, label_dy: -10}
+        - {name: "kxx for T_n 8 s", mapping: target_roll_period.amplitude_sweep, style: 2, label_dy: 20}
+    cases:
+      type: hbar
+      title: "Generic barge: viscous roll damping by case (% of critical)"
+      xlabel: Damping (% of critical)
+      xrange: [0, 40]
+      left: 330
+      rows:
+        - {label: "Base: KG 7.0 m, kxx 10.5 m, 10 deg", value: base.pct_critical, style: sv-s1}
+        - {label: Base at 5 deg, value: amplitude_sweep.5, style: sv-s1}
+        - {label: "kxx for T_n 8 s, 10 deg", value: target_roll_period.case.pct_critical, style: sv-s1}
+        - {label: "KG +10 %, 10 deg", value: cases.kg_p10.pct_critical, style: sv-s1}
+        - {label: "Rounded bilge R 0.6 m, sectional formula", value: rounded_bilge_sectional_pct.0.6 m, style: sv-s4}
+        - {label: Bilge keel 0.3 m over 0.5 L, value: cases.bk03.pct_critical, style: sv-s2}
+        - {label: Target, value: 10.0, style: sv-s3}

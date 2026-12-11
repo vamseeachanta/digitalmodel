@@ -1,0 +1,1351 @@
+{
+ "schema": "roll_damping_screening.results/1",
+ "title": "Generic barge, viscous roll damping screening (example)",
+ "hull": {
+  "length_m": 100.0,
+  "beam_m": 30.0,
+  "draft_m": 5.0,
+  "block_coefficient": 1.0,
+  "displaced_volume_m3": 15000.0,
+  "B_over_T": 6.0,
+  "kg0_m": 7.0,
+  "gm0_m": 10.5,
+  "rho": 1025.0,
+  "nu": 1.19e-06,
+  "g": 9.80665
+ },
+ "base": {
+  "pct_critical": 19.211624833826814,
+  "eddy_pct": 19.145712606030067,
+  "friction_pct": 0.06591222779674827,
+  "bilge_keel_pct": 0.0,
+  "B44_MNms": 703.7339614489871,
+  "components_MNms": {
+   "friction": 2.4144065677184168,
+   "eddy": 701.3195548812687,
+   "bilge_keel": 0.0
+  },
+  "critical_MNms": 3663.0632106134485,
+  "Tn_s": 7.268908241490805,
+  "wn_rad_s": 0.8643918864342338,
+  "GM_m": 10.5,
+  "inputs": {
+   "kg": "7 m",
+   "kg_m": 7.0,
+   "kxx": "10.5 m",
+   "kxx_m": 10.5,
+   "added_inertia_fraction": 0.25,
+   "roll_amplitude_deg": 10.0,
+   "bilge_keel_breadth": "0 m",
+   "bilge_keel_breadth_m": 0.0,
+   "bilge_keel_length": "0 m",
+   "bilge_keel_length_m": 0.0,
+   "bilge_radius": "0 m",
+   "bilge_radius_m": 0.0
+  },
+  "flags": []
+ },
+ "amplitude_sweep": {
+  "2": 3.860021795911051,
+  "4": 7.69922454252016,
+  "5": 9.618359734180926,
+  "6": 11.537289981523447,
+  "8": 15.374688782252052,
+  "10": 19.211624833826814,
+  "12": 23.048210915222818,
+  "15": 28.80258272079068
+ },
+ "grid": [
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 13.78460402046974,
+   "Tn_s": 5.738094075643414
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 12.682409272583227,
+   "Tn_s": 5.982376619935792
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 11.32428913751793,
+   "Tn_s": 6.331152314190911
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 27.537055757989226,
+   "Tn_s": 5.738094075643414
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 25.33478456699862,
+   "Tn_s": 5.982376619935792
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 22.621198864894023,
+   "Tn_s": 6.331152314190911
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 9.961174200868257,
+   "Tn_s": 6.750698912521663
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 9.164721692275647,
+   "Tn_s": 7.038090141100932
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 8.18333334180469,
+   "Tn_s": 7.448414487283425
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 19.89768955019622,
+   "Tn_s": 6.750698912521663
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 18.306403911111722,
+   "Tn_s": 7.038090141100932
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 16.345657118910093,
+   "Tn_s": 7.448414487283425
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 7.533318811951074,
+   "Tn_s": 7.763303749399912
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 6.931005947172458,
+   "Tn_s": 8.093803662266073
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 6.188834528644,
+   "Tn_s": 8.565676660375939
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 15.04699606420546,
+   "Tn_s": 7.763303749399912
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 13.843656703435938,
+   "Tn_s": 8.093803662266073
+  },
+  {
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 12.36092673128079,
+   "Tn_s": 8.565676660375939
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 14.466795125327682,
+   "Tn_s": 5.926278078383568
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 13.310075949317069,
+   "Tn_s": 6.178572005267185
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 11.884768681568872,
+   "Tn_s": 6.538785993377052
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 28.898562046275163,
+   "Tn_s": 5.926278078383568
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 26.587432992682597,
+   "Tn_s": 6.178572005267185
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 23.739712203687844,
+   "Tn_s": 6.538785993377052
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 10.454216568192422,
+   "Tn_s": 6.972091856921846
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 9.618359734180926,
+   "Tn_s": 7.268908241490805
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 8.588415607267722,
+   "Tn_s": 7.692689403973002
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 20.881573450628988,
+   "Tn_s": 6.972091856921846
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 19.211624833826814,
+   "Tn_s": 7.268908241490805
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 17.153948966012692,
+   "Tn_s": 7.692689403973002
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 7.906239344920992,
+   "Tn_s": 8.017905635460123
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 7.274123991661582,
+   "Tn_s": 8.359244477714427
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 6.495228453518566,
+   "Tn_s": 8.846592814568952
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 15.791087337438034,
+   "Tn_s": 8.017905635460123
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 14.528258490289781,
+   "Tn_s": 8.359244477714427
+  },
+  {
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 12.972224983883166,
+   "Tn_s": 8.846592814568952
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 15.21474407869442,
+   "Tn_s": 6.134280595467134
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 13.99824340616907,
+   "Tn_s": 6.395429620127566
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 12.499271180453759,
+   "Tn_s": 6.76828652090953
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 30.391383577639253,
+   "Tn_s": 6.134280595467134
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 27.960895787542913,
+   "Tn_s": 6.395429620127566
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "8.925 m",
+    "kxx_m": 8.924999999999999,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 24.966100875384004,
+   "Tn_s": 6.76828652090953
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 10.9947801333546,
+   "Tn_s": 7.2168007005495705
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 10.115720014600514,
+   "Tn_s": 7.524034847208902
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 9.032538970111375,
+   "Tn_s": 7.962690024599447
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 21.960346189530547,
+   "Tn_s": 7.2168007005495705
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 20.20414680298092,
+   "Tn_s": 7.524034847208902
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 18.040192266458995,
+   "Tn_s": 7.962690024599447
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 8.315100415407118,
+   "Tn_s": 8.299320805632007
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 7.65030951480707,
+   "Tn_s": 8.652640074290238
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 5.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 6.831149614756752,
+   "Tn_s": 9.157093528289364
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 16.606937492685386,
+   "Tn_s": 8.299320805632007
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 15.278881077227194,
+   "Tn_s": 8.652640074290238
+  },
+  {
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "12.075 m",
+    "kxx_m": 12.075,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "pct_critical": 13.642473623700708,
+   "Tn_s": 9.157093528289364
+  }
+ ],
+ "grid_range_pct": [
+  6.188834528644,
+  30.391383577639253
+ ],
+ "grid_Tn_range_s": [
+  5.738094075643414,
+  9.157093528289364
+ ],
+ "cases": {
+  "kg_m10": {
+   "pct_critical": 18.306403911111722,
+   "eddy_pct": 18.246204081632655,
+   "friction_pct": 0.06019982947907002,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 692.567033639212,
+   "components_MNms": {
+    "friction": 2.2774771894221795,
+    "eddy": 690.2895564497899,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 3783.1954162162556,
+   "Tn_s": 7.038090141100932,
+   "wn_rad_s": 0.8927401015350934,
+   "GM_m": 11.2,
+   "inputs": {
+    "kg": "6.3 m",
+    "kg_m": 6.3,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "kg_p10": {
+   "pct_critical": 20.20414680298092,
+   "eddy_pct": 20.132134710674393,
+   "friction_pct": 0.07201209230652385,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 714.9955136278626,
+   "components_MNms": {
+    "friction": 2.5484037226715994,
+    "eddy": 712.4471099051909,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 3538.855268673717,
+   "Tn_s": 7.524034847208902,
+   "wn_rad_s": 0.8350818988445251,
+   "GM_m": 9.799999999999999,
+   "inputs": {
+    "kg": "7.7 m",
+    "kg_m": 7.700000000000001,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "kxx_m10": {
+   "pct_critical": 23.716273778406887,
+   "eddy_pct": 23.636682229666743,
+   "friction_pct": 0.07959154874014612,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 781.8678897346681,
+   "components_MNms": {
+    "friction": 2.623939866591988,
+    "eddy": 779.2439498680762,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 3296.756889552104,
+   "Tn_s": 6.542017417341726,
+   "wn_rad_s": 0.9604354293713707,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "9.45 m",
+    "kxx_m": 9.450000000000001,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "kxx_p10": {
+   "pct_critical": 15.878492684811663,
+   "eddy_pct": 15.822902980190136,
+   "friction_pct": 0.05558970462152852,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 639.8031463310122,
+   "components_MNms": {
+    "friction": 2.239914620767885,
+    "eddy": 637.5632317102443,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 4029.3695316747935,
+   "Tn_s": 7.995799065639886,
+   "wn_rad_s": 0.7858108058493034,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "11.55 m",
+    "kxx_m": 11.55,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "a015": {
+   "pct_critical": 20.881573450628988,
+   "eddy_pct": 20.810557180467466,
+   "friction_pct": 0.07101627016152341,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 733.6713275446224,
+   "components_MNms": {
+    "friction": 2.495147280441313,
+    "eddy": 731.1761802641811,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 3513.486803469415,
+   "Tn_s": 6.972091856921846,
+   "wn_rad_s": 0.9011908385776188,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.15,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "a040": {
+   "pct_critical": 17.153948966012692,
+   "eddy_pct": 17.094386255383988,
+   "friction_pct": 0.059562710628705474,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 664.9937109047568,
+   "components_MNms": {
+    "friction": 2.3090209753454705,
+    "eddy": 662.6846899294113,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 3876.6217167972004,
+   "Tn_s": 7.692689403973002,
+   "wn_rad_s": 0.8167735595739174,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.4,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "bk03": {
+   "pct_critical": 30.253162041563286,
+   "eddy_pct": 19.145712606030067,
+   "friction_pct": 0.06591222779674827,
+   "bilge_keel_pct": 11.041537207736466,
+   "B44_MNms": 1108.1924487917772,
+   "components_MNms": {
+    "friction": 2.4144065677184168,
+    "eddy": 701.3195548812687,
+    "bilge_keel": 404.45848734278997
+   },
+   "critical_MNms": 3663.0632106134485,
+   "Tn_s": 7.268908241490805,
+   "wn_rad_s": 0.8643918864342338,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0.3 m",
+    "bilge_keel_breadth_m": 0.3,
+    "bilge_keel_length": "50 m",
+    "bilge_keel_length_m": 50.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  },
+  "bk06": {
+   "pct_critical": 34.44768473977548,
+   "eddy_pct": 19.145712606030067,
+   "friction_pct": 0.06591222779674827,
+   "bilge_keel_pct": 15.23605990594867,
+   "B44_MNms": 1261.8404666108188,
+   "components_MNms": {
+    "friction": 2.4144065677184168,
+    "eddy": 701.3195548812687,
+    "bilge_keel": 558.1065051618317
+   },
+   "critical_MNms": 3663.0632106134485,
+   "Tn_s": 7.268908241490805,
+   "wn_rad_s": 0.8643918864342338,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "10.5 m",
+    "kxx_m": 10.5,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0.6 m",
+    "bilge_keel_breadth_m": 0.6,
+    "bilge_keel_length": "50 m",
+    "bilge_keel_length_m": 50.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": []
+  }
+ },
+ "rounded_bilge_sectional_pct": {
+  "0.05 m": 11.646019967648451,
+  "0.3 m": 11.121258001204795,
+  "0.6 m": 9.764180742270177,
+  "1 m": 4.353748714497712
+ },
+ "target_damping": {
+  "damping_pct": 10.0,
+  "amplitude_deg": 5.205181803463353,
+  "B44_MNms": 366.3063210613449,
+  "basis": "amplitude: eddy part taken as linear in amplitude from the base case; B44: target percentage of the base critical damping"
+ },
+ "target_roll_period": {
+  "roll_period_s": 8.0,
+  "kxx": 11.55606828554107,
+  "kxx_unit": "m",
+  "kxx_m": 11.55606828554107,
+  "kxx_over_B": 0.3852022761847023,
+  "case": {
+   "pct_critical": 15.861827187820456,
+   "eddy_pct": 15.806289599116862,
+   "friction_pct": 0.05553758870359366,
+   "bilge_keel_pct": 0.0,
+   "B44_MNms": 639.4674269587068,
+   "components_MNms": {
+    "friction": 2.2389904093172737,
+    "eddy": 637.2284365493896,
+    "bilge_keel": 0.0
+   },
+   "critical_MNms": 4031.486532962126,
+   "Tn_s": 8.000000000000002,
+   "wn_rad_s": 0.7853981633974482,
+   "GM_m": 10.5,
+   "inputs": {
+    "kg": "7 m",
+    "kg_m": 7.0,
+    "kxx": "11.5561 m",
+    "kxx_m": 11.55606828554107,
+    "added_inertia_fraction": 0.25,
+    "roll_amplitude_deg": 10.0,
+    "bilge_keel_breadth": "0 m",
+    "bilge_keel_breadth_m": 0.0,
+    "bilge_keel_length": "0 m",
+    "bilge_keel_length_m": 0.0,
+    "bilge_radius": "0 m",
+    "bilge_radius_m": 0.0
+   },
+   "flags": [],
+   "amplitude_for_target_deg": 6.3044439216173815
+  },
+  "amplitude_sweep": {
+   "2": 3.187555336856745,
+   "4": 6.357210000085036,
+   "5": 7.941648234289716,
+   "6": 9.52591541220255,
+   "8": 12.69406441625642,
+   "10": 15.861827187820456,
+   "12": 19.029297857600223,
+   "15": 23.780080431727875
+  }
+ }
+}
