@@ -8,6 +8,7 @@ revision with explicit fractions, before this change.
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.fatg_spectral_fatigue.workflow import router
@@ -80,6 +81,22 @@ def test_zero_fraction_state_contributes_nothing(tmp_path):
     with pytest.warns(UserWarning, match="partial year"):
         assert run(tmp_path, [0.55, 0.35, 0.0])["annual_damage"] == pytest.approx(
             FIRST_TWO_STATES, rel=1e-12)
+
+
+@pytest.mark.parametrize("make", [np.float32, np.float64, np.int64, int])
+def test_kernel_accepts_numpy_real_fractions(make):
+    # The base accepted NumPy reals; full-year single state, base literal damage.
+    states = [FatgSeaState(hs=3.0, tz=5.0, occurrence=make(1))]
+    result = fatg_annual_damage(OMEGA, RAO, states, sn_curve="F", member_type="general")
+    assert result.annual_damage == pytest.approx(ONE_STATE_FULL_YEAR, rel=1e-12)
+
+
+@pytest.mark.parametrize("flag", [True, np.bool_(True)])
+def test_kernel_rejects_boolean_fraction(flag):
+    with pytest.raises(ValueError, match="occurrence"):
+        fatg_annual_damage(
+            OMEGA, RAO, [FatgSeaState(hs=3.0, tz=5.0, occurrence=flag)], sn_curve="F"
+        )
 
 
 @pytest.mark.parametrize("fractions", [(0.55, 0.35, 0.1009), (0.5, 0.5), (0.25,)])
