@@ -425,7 +425,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
             u[j] = xh + ue
             if has_spring:
                 stretch = _spring_stretch(hj, sk1, rsp, brspr)
-                u[j] = xh + stretch * sp / 100.0
+                u[j] += stretch * sp / 100.0  # in series with the segment stretch
             p[j] = 0.0
         else:
             # fully suspended: vertical pull on the anchor
@@ -435,7 +435,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
             u[j] = xh + s1 * hj / ea
             if has_spring:
                 stretch = _spring_stretch(hj, sk1, rsp, brspr)
-                u[j] = xh + stretch * sp / 100.0
+                u[j] += stretch * sp / 100.0  # in series with the segment stretch
             z[j] = 0.0
             slope = (-s1 + za * _func1(y) / y) / (2.0 * c)
             va = hj * slope
