@@ -2,7 +2,6 @@
 
 import logging
 
-from digitalmodel.units import Q_
 from ..common.update_deep import update_deep_dictionary
 
 
@@ -46,18 +45,12 @@ class MaterialProperties():
 
     def temperatureDerating(self, data):
         if data['Code'] == "Other":
-            if data['temperature'] > 50 and data['temperature'] <= 100:
-                data['S'] = data['S'] - (25 - 0) / (100 - 50) * (
-                    data['temperature'] - 50) * Q_(1, 'MPa').to('psi').magnitude
-                data['U'] = data['U'] - (25 - 0) / (100 - 50) * (
-                    data['temperature'] - 50) * Q_(1, 'MPa').to('psi').magnitude
-            elif data['temperature'] > 100:
-                data['S'] = data['S'] - (25 + (68 - 25) / (200 - 100) *
-                                         (data['temperature'] - 100)) * Q_(1, 'MPa').to('psi').magnitude
-                data['U'] = data['U'] - (25 + (68 - 25) / (200 - 100) *
-                                         (data['temperature'] - 100)) * Q_(1, 'MPa').to('psi').magnitude
-
-            return data
+            # No replacement curve is established for this selector (#4349).
+            raise NotImplementedError(
+                "temperature de-rating for Code 'Other' is not implemented because the "
+                "former curve has no documented source; see DNV-OS-F101 (October 2013), "
+                "Figure 2 for C-Mn de-rating. No replacement calculation is provided."
+            )
         if "ASME" in data['Code']:
             data['temperature_derating'] = 1
             return data
