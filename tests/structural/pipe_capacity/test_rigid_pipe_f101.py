@@ -330,6 +330,43 @@ def test_incidental_and_test_pressure_margins_are_kept_separately():
     assert pipe.testPressureburstCheckPass is True
 
 
+def test_pressure_containment_can_be_checked_for_each_condition():
+    # Installation (t1 = 0.5 in) then operation (t1 = 0.5 - 0.1 = 0.4 in) on one pipe.
+    # Eq. 5.6 wall limit pb(t1) / (gamma_m gamma_SC) = pb / (1.15 x 1.308):
+    # 0.5 in: 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) / 1.5042 = 4.165341 ksi;
+    # 0.4 in: 2 x 0.4 / 11.6 x 62.4 x 2 / sqrt(3) / 1.5042 = 3.303546 ksi.
+    pipe = rp.DNVOSF101Pipe(OD, WALL)
+    pipe.updateThicknessFabricationTolerance(0.0)
+    pipe.updateCorrosionAllowance(0.1)
+    pipe.updateOvality()
+    pipe.temperatureDeratingValues()
+    pipe.updateStrengthValues()
+    pipe.DNVThickness()
+    pipe.pressureContainment("installation")
+    assert pipe.incidentPressureContainmentLimits["wall"] == pytest.approx(4.165341, rel=1e-6)
+    pipe.pressureContainment("operation")
+    assert pipe.incidentPressureContainmentLimits["wall"] == pytest.approx(3.303546, rel=1e-6)
+
+
+def test_update_strength_values_yield_only_keeps_tensile_strength():
+    # SMYS 70 ksi alone: fy = 70 x 0.96 = 67.2 ksi; SMTS stays 77, fu = 73.92 ksi.
+    pipe = make_pipe()
+    pipe.updateStrengthValues(70)
+    assert pipe.minimumYieldStrength == pytest.approx(67.2)
+    assert pipe.minimumTensileStrength == pytest.approx(73.92)
+
+
+def test_update_strength_values_tensile_only_reaches_burst_strength():
+    # SMTS 60 ksi alone: fu = 60 x 0.96 = 57.6 ksi; eq. 5.9 fcb = min(62.4,
+    # 57.6 / 1.15) = 50.086957 ksi; eq. 5.8 pb = 2 x 0.5 / 11.5 x 50.086957 x
+    # 2 / sqrt(3) = 5.029168 ksi (6.265506 if the SMTS input is ignored).
+    pipe = make_pipe()
+    pipe.updateStrengthValues(specifiedMinimumTensileStrength=60)
+    assert pipe.minimumTensileStrength == pytest.approx(57.6)
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(5.029168, rel=1e-6)
+
+
 # Item 57 -----------------------------------------------------------------------
 
 

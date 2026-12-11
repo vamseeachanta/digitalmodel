@@ -164,7 +164,7 @@ class DNVOSF101Pipe(RigidPipe):
             - self.fy_temp
         ) * self.Parameters.materialStrengthFactors.Normally
 
-        if specifiedMinimumYieldStrength is not None:
+        if specifiedMinimumTensileStrength is not None:
             self.Parameters.materialProperties.specifiedMinimumTensileStrength = (
                 specifiedMinimumTensileStrength
             )
@@ -244,7 +244,9 @@ class DNVOSF101Pipe(RigidPipe):
             raise ValueError(f"Unknown safety class {safetyClass!r}. Expected low, medium or high.")
 
         thickness = self.thickness1[operatingCondition]
-        self.pressureContainmentResistance(thickness)
+        # The method stores its result under its own name on the instance;
+        # call it through the class so a second check does not call a float.
+        type(self).pressureContainmentResistance(self, thickness)
         # DNV-OS-F101 (2013) Sec.5 D 201 Eq. (5.6); Tables 5-2, 5-3, 5-9.
         gamma_m = self.Parameters.materialResistanceFactors[limitState]
         gamma_sc = self.Parameters.pressureContainment.safetyClass[safetyClass]
