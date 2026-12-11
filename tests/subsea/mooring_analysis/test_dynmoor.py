@@ -764,6 +764,19 @@ def test_pile_span_includes_current_extensions(j):
     assert _pile_table().u[j] == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("j", [10, 49], ids=["grounded", "suspended"])
+def test_anchor_span_adds_spring_to_segment_stretch(j):
+    segment = DynmoorSegment("none", 100, 1, 1, 1000, 1)
+    spring = NonlinearSpring(10, 1, 1, 10, 2, 30)
+    plain = build_line_table(DynmoorLineType(segment, water_depth_ft=50))
+    sprung = build_line_table(DynmoorLineType(segment, spring=spring, water_depth_ft=50))
+    h = 1000 * (j / 49) ** 2
+    assert (plain.z[j] > 0) == (j == 10)
+    # Calibrations (1%, 100 lb) and (2%, 300 lb) give H = 50 e (e + 1).
+    spring_percent = math.sqrt(0.25 + h / 50) - 0.5
+    assert sprung.u[j] == pytest.approx(plain.u[j] + 10 * spring_percent / 100)
+
+
 def _stiff_line_table(depth=80, strength=10):
     return build_line_table(DynmoorLineType(
         DynmoorSegment("none", 100, 1, 1, 1e12, strength), water_depth_ft=depth,
