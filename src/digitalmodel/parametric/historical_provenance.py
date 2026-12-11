@@ -19,6 +19,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Mapping
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path, PurePosixPath
 from typing import Callable
@@ -51,7 +52,8 @@ def sha256(data: bytes) -> str:
 
 def _relative(name: str) -> str:
     path = PurePosixPath(name)
-    if (not name or path.is_absolute() or "\\" in name
+    # NUL is rejected here; subprocess and open() raise a bare ValueError for it.
+    if (not name or "\x00" in name or path.is_absolute() or "\\" in name
             or ".." in path.parts or path.as_posix() != name):
         raise EvidenceError("Evidence path must be a normalized relative path")
     return name
@@ -482,6 +484,9 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
         raise EvidenceError("Ambiguous source publication")
     if record["source_publication"] != "first-matching-artifact-publication":
         raise EvidenceError("Unsupported source publication selection")
+    artifacts = record.get("artifacts")
+    if not isinstance(artifacts, Mapping):
+        raise EvidenceError("Atlas artifact inventory must be a mapping")
     manifest = _relative(record["manifest"])
     try:
         published = legacy_evidence.publication_revision(root, record)
@@ -494,7 +499,9 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
             raise EvidenceError("Recorded publication is outside retained history")
         candidates = [published]
     else:
-        paths = [manifest, *(_relative(name) for name in record["sources"])]
+        # A new grid, surrogate or validation file can be the only change.
+        paths = [manifest, *(_relative(name) for name in record["sources"]),
+                 *(_relative(name) for name in artifacts)]
         commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
         candidates = (sha for sha in commits.decode("ascii").splitlines()
                       if _ancestor(root, sha, retained))

@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import json
 import subprocess
+from functools import partial
 from pathlib import Path
 from urllib.error import URLError
 
@@ -682,6 +684,66 @@ def test_regeneration_selection_cannot_bypass_pinned_retention(repository):
     row["source_publication"] = "first-matching-artifact-publication"
     with pytest.raises(history.EvidenceError, match="Ambiguous source publication"):
         history.verify_git(row, case["root"])
+
+
+def test_publication_search_sees_retained_artifact_only_update(repository):
+    # A retained regeneration that rewrites only an artifact (no manifest or
+    # source change) is still a matching publication for the search.
+    case = repository("retained")
+    git, root = case["git"], case["root"]
+    git("checkout", "-f", "main")
+    row = copy.deepcopy(case["row"])
+    source = row.pop("source_revision")
+    row["source_publication"] = "first-matching-artifact-publication"
+    grid = next(name for name in row["artifacts"] if name.endswith("/grid.parquet"))
+    data = b"regenerated grid bytes\n"
+    (root / grid).write_bytes(data)
+    update = case["commit"]("Grid-only regeneration", case["base"])
+    git("update-ref", "refs/heads/main", update)
+    git("update-ref", "refs/remotes/origin/main", update)
+    git("reset", "-q", "--hard", "main")
+    row["artifacts"][grid] = hashlib.sha256(data).hexdigest()
+    assert update != source
+    result = history.verify_git(row, root)
+    assert result["status"] == "VERIFIED"
+    assert result["source_revision"] == update
+    assert result["working_tree_drift"] == []
+
+
+@pytest.mark.parametrize("field", ["artifacts", "sources"])
+def test_publication_search_rejects_nul_evidence_key(repository, field):
+    # A NUL in a recorded key must reject the row, not escape as a bare
+    # ValueError from the git log argument list and stop the CLI.
+    case = repository("retained")
+    row = copy.deepcopy(case["row"])
+    del row["source_revision"]
+    row["source_publication"] = "first-matching-artifact-publication"
+    folder = row["manifest"].rsplit("/", 1)[0]
+    row[field][f"{folder}/x\x00y"] = "0" * 64
+    with pytest.raises(history.EvidenceError, match="normalized relative path"):
+        history.verify_git(row, case["root"])
+
+
+@pytest.mark.parametrize("artifacts", [[1], None])
+def test_cli_continues_after_malformed_regeneration_artifacts(
+    repository, tmp_path, monkeypatch, capsys, artifacts,
+):
+    case = repository("retained")
+    row = case["row"]
+    del row["source_revision"]
+    row["source_publication"] = "first-matching-artifact-publication"
+    index = tmp_path / "index.json"
+    index.write_text(
+        json.dumps({"atlases": [{**row, "artifacts": artifacts}, row]}), encoding="utf-8",
+    )
+    monkeypatch.setattr(history, "verify_git", partial(history.verify_git, root=case["root"]))
+
+    assert history.main(["--index", str(index)]) == 1
+    rejected, verified = map(json.loads, capsys.readouterr().out.splitlines())
+    assert rejected["status"] == "REJECTED"
+    assert "artifact inventory" in rejected["reason"]
+    assert verified["status"] == "VERIFIED"
+    assert verified["source_revision"] == case["source"]
 
 
 def test_publication_search_rejects_source_only_on_feature_branch(repository):
