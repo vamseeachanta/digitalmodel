@@ -659,17 +659,26 @@ class TestResponsePSDCalculator:
         assert psd_resp[idx_res] > psd_resp[idx_far] * 10
 
     def test_transfer_function_interpolation_for_mismatched_lengths(self):
-        """When transfer function array length differs, interpolation occurs."""
+        """A power gain on the 500-point input grid is interpolated to 300 output bins.
+
+        The source and target counts differ, so the interpolation branch runs.
+        The gain 1 + 0.1 f is affine, so linear interpolation is exact and the
+        expected response PSD is 1 + 0.1 f at each output frequency. A copied
+        or reindexed gain cannot satisfy this (#4275 item 41).
+        """
         calc = ResponsePSDCalculator()
         freq_in = np.linspace(0.1, 50, 500)
         psd_in = np.ones_like(freq_in)
-        # Provide a shorter TF array; the code will interpolate
-        H_short = np.ones(300) * 2.0
-        freq_resp = np.linspace(0.1, 50, 300)
+        gain_squared_in = 1.0 + 0.1 * freq_in
+        freq_resp = np.linspace(0.5, 45.0, 300)
         freq_out, psd_out = calc.calculate_response_psd(
-            freq_in, psd_in, H_short, response_frequency=freq_resp
+            freq_in, psd_in, gain_squared_in, response_frequency=freq_resp
         )
-        np.testing.assert_allclose(psd_out, 2.0, rtol=0.1)
+        np.testing.assert_allclose(freq_out, freq_resp)
+        np.testing.assert_allclose(psd_out, 1.0 + 0.1 * freq_resp, rtol=1e-12)
+        # Independent intermediate values: f = 0.5 Hz and f = 45 Hz.
+        assert psd_out[0] == pytest.approx(1.05, rel=1e-12)
+        assert psd_out[-1] == pytest.approx(5.5, rel=1e-12)
 
 
 class TestSDOFTransferFunction:
