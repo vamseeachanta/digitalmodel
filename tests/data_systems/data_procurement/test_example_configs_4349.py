@@ -281,6 +281,39 @@ def test_scheduled_capability_run_opts_in_with_marker(request, monkeypatch):
     assert shared_conftest(request).network_tests_opted_in(config) is True
 
 
+def vlcc_hydrostatics():
+    """Built-in VLCC (L 330 m, B 58 m, D 30 m, DWT 300 000 t) at T = 20 m."""
+    client = VesselClient.from_config(str(CONFIG_DIR / "vessel_example_config.yml"))
+    vessel = {"name": "VLCC", "length": 330.0, "beam": 58.0, "depth": 30.0,
+              "draft": 20.0, "dwt": 300000}
+    return client, vessel, client.calculate_hydrostatics(vessel, draft=20.0)
+
+
+def test_vlcc_displacement_is_reported_in_tonnes():
+    # DWT / 0.85 = 352 941 t, consistent with the 350 000 t table displacement.
+    _, _, hydro = vlcc_hydrostatics()
+    assert hydro["displacement"] == pytest.approx(300000 / 0.85)
+
+
+def test_vlcc_hydrostatics_use_morrish_kb_and_give_positive_gm():
+    # Cb = 344 333 m³ / (330 * 58 * 20) = 0.8995, Cwp = 0.9595.
+    # Morrish KB = 20 * (5/6 - 0.8995 / (3 * 0.9595)) = 10.417 m;
+    # GM = KB + BM - KG = 10.417 + 15.583 - 23.000 = 2.999 m.
+    _, _, hydro = vlcc_hydrostatics()
+    assert hydro["kb_center_buoyancy"] == pytest.approx(10.4169, abs=1e-3)
+    assert hydro["gm_metacentric_height"] == pytest.approx(2.9994, abs=1e-3)
+
+
+def test_vlcc_natural_periods_use_radius_over_root_g_gm():
+    # Roll: 2π * 22.04 / sqrt(9.81 * 2.9994) = 25.53 s.
+    # Pitch: GML ≈ BML = 330² / (12 * 0.8995 * 20) = 504.4 m;
+    #        2π * 82.5 / sqrt(9.81 * 504.4) = 7.37 s.
+    client, vessel, hydro = vlcc_hydrostatics()
+    periods = client.calculate_natural_periods(vessel, hydro)
+    assert periods["roll"] == pytest.approx(25.529, abs=1e-2)
+    assert periods["pitch"] == pytest.approx(7.369, abs=1e-2)
+
+
 def test_orcaflex_yaml_structure_is_not_network_marked():
     """It builds YAML from GenericRAO and MooringClient tables only; no request is made."""
     path = REPO_ROOT / "tests" / "workflows" / "integration" / "test_complete_workflow.py"

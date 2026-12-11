@@ -276,8 +276,9 @@ class VesselClient:
         # Waterplane coefficient (typical relationship to Cb)
         cwp = cb + 0.06
 
-        # Vertical center of buoyancy
-        kb = draft * (0.5 - cb / 6)
+        # Vertical center of buoyancy (Morrish): KB = T * (5/6 - Cb / (3 * Cwp));
+        # a box (Cb = Cwp = 1) gives KB = T/2.
+        kb = draft * (5.0 / 6.0 - cb / (3.0 * cwp))
 
         # Vertical center of gravity (estimated)
         kg = draft + (depth - draft) * 0.3  # Typical for cargo vessels
@@ -293,7 +294,7 @@ class VesselClient:
         kzz = 0.25 * loa   # Yaw
 
         return {
-            'displacement': displacement / 1000,  # tonnes
+            'displacement': displacement,  # tonnes (DWT/0.85, or volume * 1.025 t/m³)
             'block_coefficient': cb,
             'waterplane_coefficient': cwp,
             'midship_coefficient': cb / cwp if cwp > 0 else 0.98,
@@ -333,11 +334,16 @@ class VesselClient:
         draft = vessel.get('draft', 20.0)
 
         # Natural periods (simplified formulas)
-        # Roll: T = 2π * sqrt(Kxx / (g * GM))
-        t_roll = 2 * np.pi * np.sqrt(kxx / (9.81 * gm)) if gm > 0 else 12.0
+        # Roll: T = 2π * Kxx / sqrt(g * GM)
+        t_roll = 2 * np.pi * kxx / np.sqrt(9.81 * gm) if gm > 0 else 12.0
 
-        # Pitch: T = 2π * sqrt(Kyy / (g * 0.25 * LOA))
-        t_pitch = 2 * np.pi * np.sqrt(kyy / (9.81 * vessel['length'] * 0.25))
+        # Pitch: T = 2π * Kyy / sqrt(g * GML), with GML ≈ BML = I_L / ∇.
+        # Rectangular waterplane I_L = B * L³ / 12 (as for I_T) and
+        # ∇ = Cb * L * B * T give BML = L² / (12 * Cb * T).
+        loa = vessel['length']
+        cb = hydrostatics.get('block_coefficient') or 0.8
+        gml = loa**2 / (12 * cb * draft)
+        t_pitch = 2 * np.pi * kyy / np.sqrt(9.81 * gml)
 
         # Heave: T = 2π * sqrt(draft / (g * 0.5))
         t_heave = 2 * np.pi * np.sqrt(draft / (9.81 * 0.5))
