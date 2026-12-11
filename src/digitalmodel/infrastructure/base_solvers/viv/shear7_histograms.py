@@ -13,7 +13,8 @@ import statistics
 
 import numpy as np
 import pandas as pd
-from assetutilities.common.data import ReadData
+# assetutilities' ReadData has no from_xlsx; this one reads the wave sheet.
+from digitalmodel.infrastructure.utils.data import ReadData
 
 
 def shear7_cycles_per_year(io):

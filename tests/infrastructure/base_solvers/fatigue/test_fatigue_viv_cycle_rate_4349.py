@@ -149,6 +149,24 @@ def test_unbinnable_stress_raises(run, rms_kpa):
         yearly(analysis)
 
 
+@pytest.mark.parametrize("cls", [FatigueAnalysisComponents, VIVFatigueAnalysisComponents])
+def test_wave_cummulative_histograms_read_the_xlsx(run, cls):
+    # The shared chain must read the wave sheet; assetutilities' ReadData has no
+    # from_xlsx, so the mixin raised AttributeError before reading any bins.
+    analysis, _ = run
+    path = analysis.cfg["Shear7_sets"][0]["io"].replace("run.plt", "wave.xlsx")
+    expected = pd.DataFrame({"bins": [0, 1, 2], "pipe": [4.0, 5.0, 6.0]})
+    expected.to_excel(path, sheet_name="cummulative_histograms")
+    analysis.cfg["histogram"]["wave"] = {
+        "io": path, "sheet_name": "cummulative_histograms", "skiprows": 0,
+        "skipfooter": 0, "index_col": 0, "stress_unit": "kPa", "range": [0, 3],
+    }
+    cls.get_wave_cummulative_histograms(analysis)
+    pd.testing.assert_frame_equal(
+        analysis.wave_cummulative_histograms.reset_index(drop=True), expected,
+        check_dtype=False)
+
+
 def test_combined_histograms_reject_mismatched_bins(run):
     analysis, _ = run
     analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
