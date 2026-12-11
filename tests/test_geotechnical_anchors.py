@@ -69,45 +69,40 @@ def test_suction_anchor_geometry_domain(wall_thickness_m, suction_inputs):
 
 
 def test_suction_anchor_zero_thickness_limit(suction_inputs):
-    """Accept the zero-wall limit, without qualifying a constructible caisson.
-
-    The synthetic hand case with t=0 has Di=D=4 m, outer and inner areas
-    each 24*pi m^2 and base area 4*pi m^2. Skin = 0.5*10*48*pi = 240*pi kN;
-    end bearing = 3*10*4*pi = 120*pi kN; total = 360*pi kN.
-    """
+    """At zero thickness both mechanisms give 240*pi kN for these inputs."""
     from digitalmodel.geotechnical.anchors import suction_anchor_capacity
 
     suction_inputs["wall_thickness_m"] = 0.0
     result = suction_anchor_capacity(**suction_inputs)
-    assert result.skin_friction_kn == pytest.approx(240.0 * math.pi)
-    assert result.reverse_end_bearing_kn == pytest.approx(120.0 * math.pi)
-    assert result.total_capacity_kn == pytest.approx(360.0 * math.pi)
+    assert result.plug_uplift_capacity_kn == pytest.approx(240.0 * math.pi)
+    assert result.wall_pullout_capacity_kn == pytest.approx(240.0 * math.pi)
+    assert result.total_capacity_kn == pytest.approx(240.0 * math.pi)
     assert result.standard == "DNV-RP-E303"
 
 
-def test_suction_anchor_components_hand_calculation(suction_inputs):
-    """Independent hand calculation using assumed synthetic inputs only.
-
-    Choose D=4 m, L=6 m, Su=10 kPa, alpha=0.5, Nc=3 and t=0.5 m.
-    These are arithmetic test inputs, not qualified empirical design factors.
-    Di = 4 - 2*0.5 = 3 m.
-    Outer skin area = pi*4*6 = 24*pi m^2.
-    Inner skin area = pi*3*6 = 18*pi m^2.
-    Base area = pi*4^2/4 = 4*pi m^2.
-    Outer skin = 0.5*10*24*pi = 120*pi kN.
-    Inner skin = 0.5*10*18*pi = 90*pi kN.
-    Skin friction = 210*pi kN; end bearing = 3*10*4*pi = 120*pi kN.
-    Total = (210 + 120)*pi = 330*pi kN.
+@pytest.mark.parametrize(
+    "length, mechanism, friction, bearing, plug, wall",
+    [
+        (6.0, "plug_uplift", 120.0, 120.0, 240.0, 262.5),
+        (3.0, "wall_pullout", 105.0, 52.5, 180.0, 157.5),
+    ],
+)
+def test_suction_anchor_components_hand_calculation(
+    suction_inputs, length, mechanism, friction, bearing, plug, wall
+):
+    """For D=4 and Di=3, friction per metre is 20*pi outside and 15*pi inside.
+    Full-base and rim bearing are respectively 120*pi and 52.5*pi kN.
     """
     from digitalmodel.geotechnical.anchors import suction_anchor_capacity
 
+    suction_inputs["length_m"] = length
     result = suction_anchor_capacity(**suction_inputs)
-    assert result.skin_friction_kn == pytest.approx(210.0 * math.pi)
-    assert result.reverse_end_bearing_kn == pytest.approx(120.0 * math.pi)
-    assert result.total_capacity_kn == pytest.approx(330.0 * math.pi)
-    assert result.total_capacity_kn == pytest.approx(
-        result.skin_friction_kn + result.reverse_end_bearing_kn
-    )
+    assert result.governing_mechanism == mechanism
+    assert result.plug_uplift_capacity_kn == pytest.approx(plug * math.pi)
+    assert result.wall_pullout_capacity_kn == pytest.approx(wall * math.pi)
+    assert result.skin_friction_kn == pytest.approx(friction * math.pi)
+    assert result.reverse_end_bearing_kn == pytest.approx(bearing * math.pi)
+    assert result.total_capacity_kn == pytest.approx((friction + bearing) * math.pi)
     assert result.standard == "DNV-RP-E303"
 
 

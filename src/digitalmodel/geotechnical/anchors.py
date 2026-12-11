@@ -4,7 +4,7 @@
 
 Implements:
 - drag_anchor_capacity: empirical holding capacity for drag anchors
-- suction_anchor_capacity: skin friction + reverse end bearing for suction caissons
+- suction_anchor_capacity: lower of plug uplift and wall pull-out in clay
 - check_anchor_fos: capacity-to-demand comparison with a caller-selected criterion
 
 Ratio checks do not verify standard acceptance factors.
@@ -53,11 +53,21 @@ class DragAnchorResult:
 
 @dataclass
 class SuctionAnchorResult:
-    """Result of suction anchor capacity calculation."""
+    """Result of suction anchor capacity calculation.
+
+    ``total_capacity_kn`` is the lower of ``plug_uplift_capacity_kn`` and
+    ``wall_pullout_capacity_kn``. ``skin_friction_kn`` and
+    ``reverse_end_bearing_kn`` are the two parts of that governing mechanism, so
+    they add up to the total. ``governing_mechanism`` is ``"plug_uplift"`` or
+    ``"wall_pullout"``.
+    """
 
     total_capacity_kn: float
     skin_friction_kn: float
     reverse_end_bearing_kn: float
+    governing_mechanism: str
+    plug_uplift_capacity_kn: float
+    wall_pullout_capacity_kn: float
     standard: str = "DNV-RP-E303"
 
 
@@ -163,12 +173,27 @@ def suction_anchor_capacity(
     nc: float = 9.0,
     wall_thickness_m: float = DEFAULT_WALL_THICKNESS_M,
 ) -> SuctionAnchorResult:
-    """Suction anchor (caisson) capacity in clay per DNV-RP-E303.
+    """Undrained uplift capacity of a suction caisson in uniform clay.
 
-    Total = skin friction (outer + inner) + reverse end bearing.
-    - Outer skin friction: alpha * Su * pi * D * L
-    - Inner skin friction: alpha * Su * pi * (D - 2t) * L
-    - Reverse end bearing: Nc * Su * pi/4 * D^2
+    Reference, by title only: DNV-RP-E303, Geotechnical Design and Installation of
+    Suction Anchors in Clay. The capacity is that of the governing (weakest)
+    mechanism. Two mechanisms are checked, with Di = D - 2t:
+
+    - Plug uplift: the soil plug comes up with the caisson.
+      alpha*Su*pi*D*L + Nc*Su*pi/4*D**2
+      (outer friction + reverse end bearing on the full base)
+    - Wall pull-out: the caisson slides out and leaves the plug behind.
+      alpha*Su*pi*(D + Di)*L + Nc*Su*pi/4*(D**2 - Di**2)
+      (outer and inner friction + end bearing on the steel rim)
+
+    Inner friction and full-base end bearing cannot act together: if the plug moves
+    with the wall there is no slip on the inner face, and if the wall slips past the
+    plug the base is not lifted. This function added them before December 2026.
+
+    Limits: the top is sealed and loading is short enough to stay undrained. With an
+    open top the plug can stay behind or lift without suction at the base, which is
+    not checked here. Caisson and plug weights are not included. Inclined or
+    horizontal load is not covered.
 
     Args:
         diameter_m: Outer diameter (m).
@@ -181,7 +206,7 @@ def suction_anchor_capacity(
             a limiting geometry, not a constructible caisson design.
 
     Returns:
-        SuctionAnchorResult with total, skin friction, and reverse end bearing.
+        SuctionAnchorResult with both capacities and the governing components.
 
     Raises:
         ValueError: If any scalar is nonfinite; diameter, length, strength or
@@ -206,16 +231,25 @@ def suction_anchor_capacity(
             "Wall thickness too large for given diameter"
         )
 
-    outer_skin = alpha * su_kpa * math.pi * diameter_m * length_m
-    inner_skin = alpha * su_kpa * math.pi * inner_diameter * length_m
-    skin_friction = outer_skin + inner_skin
+    outer_friction = alpha * su_kpa * math.pi * diameter_m * length_m
+    inner_friction = alpha * su_kpa * math.pi * inner_diameter * length_m
+    base_bearing = nc * su_kpa * math.pi / 4.0 * diameter_m ** 2
+    rim_bearing = nc * su_kpa * math.pi / 4.0 * (diameter_m ** 2 - inner_diameter ** 2)
 
-    reverse_end_bearing = (
-        nc * su_kpa * math.pi / 4.0 * diameter_m ** 2
-    )
+    plug_uplift = outer_friction + base_bearing
+    wall_pullout = outer_friction + inner_friction + rim_bearing
+
+    if plug_uplift <= wall_pullout:
+        mechanism, friction, bearing = "plug_uplift", outer_friction, base_bearing
+    else:
+        mechanism = "wall_pullout"
+        friction, bearing = outer_friction + inner_friction, rim_bearing
 
     return SuctionAnchorResult(
-        total_capacity_kn=skin_friction + reverse_end_bearing,
-        skin_friction_kn=skin_friction,
-        reverse_end_bearing_kn=reverse_end_bearing,
+        total_capacity_kn=min(plug_uplift, wall_pullout),
+        skin_friction_kn=friction,
+        reverse_end_bearing_kn=bearing,
+        governing_mechanism=mechanism,
+        plug_uplift_capacity_kn=plug_uplift,
+        wall_pullout_capacity_kn=wall_pullout,
     )
