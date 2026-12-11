@@ -24,7 +24,7 @@ A diffraction solver such as OrcaWave or AQWA gives only the wave (radiation) pa
 
 The roll damping of a generic barge at 10 deg roll is shown by method in Figure 1.1. The findings are summarized below:
 
-- The bilge shape decides the method. The sharp-cornered barge formula (Ikeda, Fujiwara and Katayama 1993; Chakrabarti 2001 eq. 35) is 35 % above a measured sharp rectangle (B/T 6) at its 15 deg release amplitude [[A]] and 10 % below it at 10 deg. On a rounded-bilge box (R/T 0.31) it is 6 to 14 times the measurement [[R]], while the sectional Ikeda formula stays below the measured total and within 0.6 percentage points of it [[G]];
+- The bilge shape decides the method. For the 0.90 m sharp rectangle at B/T 6, the sharp-cornered barge formula (Ikeda, Fujiwara and Katayama 1993, Chakrabarti 2001 eq. 35) gives 8.59 % at 10 deg and 12.88 % at 15 deg with the roll axis at the waterline. The 10.6 % decay fit spans declining amplitudes and remains ungraded. On a rounded-bilge box (R/T 0.31) it is 6 to 14 times the measurement [[R]], while the sectional Ikeda formula stays below the measured total and within 0.6 percentage points of it [[G]];
 - Of the paper's ten printed numbers, three are reproduced within their bands [[G]] and one is close [[A]]. The six others [[R]] lack the inputs the paper does not print, or show its misprinted eq. 25;
 - On the generic barge (L 100 m, B/T 6.0, sharp bilge, no keels), the viscous damping by eq. 35 is 19.2 % of critical at 10 deg, 9.6 % at 5 deg and 28.8 % at 15 deg. It is proportional to roll amplitude. Above 10 % it carries the house warning for resonant roll;
 - The result is most sensitive to the assumed roll inertia: a 10 % change in kxx changes the percentage by 17 % to 23 % (sensitivity factor -1.7 to -2.3). Amplitude and linearisation frequency follow with a factor of 1.0;
@@ -105,7 +105,7 @@ This section gives the results with their criteria, the conclusions and the way 
 #### 3.1.1 Benchmarks
 
 - Reproduction of the paper (Table 6.1): rows 1, 2 and 4 are green, row 5 amber, rows 3 and 6 to 10 red. Row 3 is red by design: it shows the misprint in eq. 25. Rows 6 to 10 lack inputs the paper does not print.
-- Measured barges (Table 6.2): on the sharp rectangle eq. 35 is amber (+35 %) at the 15 deg release amplitude, the one condition that matches the test; at 10 deg it is 10 % below (a bracket, not graded). On the rounded-bilge box the sectional formula is green at all three amplitudes: it stays below the measured total, as an eddy part must; eq. 35 is red at all amplitudes.
+- Measured barges (Table 6.2): on the sharp rectangle eq. 35 gives 12.88 % at 15 deg for the assumed waterline axis. The 10.6 % experimental decay fit has no matched-amplitude grade. On the rounded-bilge box the sectional prediction stays below the measured total at all three amplitudes (green under the one-sided criterion). Eq. 35 exceeds the red threshold at each amplitude.
 - Eq. 35 is 13 % to 43 % above Journée and Massie's barge decay fit across B/T 3 to 10 with G at the waterline. It is a bracket, not graded: the fit's model inertia is not known.
 
 #### 3.1.2 Illustrative hulls
@@ -121,7 +121,7 @@ This section gives the results with their criteria, the conclusions and the way 
 
 ### 3.2 Conclusions
 
-- For a sharp-cornered barge without keels at zero speed and B/T up to about 8, eq. 35 is the method with the best evidence: at the release amplitude of the one sharp-rectangle measurement found (B/T 6, 15 deg) it is 35 % above, inside the 50 % amber band of Table 4.3, and at 10 deg it is 10 % below. The comparison is of the eddy part against total damping, so the agreement is on the high side.
+- For a sharp-cornered barge without keels at zero speed and B/T up to about 8, eq. 35 provides an estimate of eddy damping. The B/T 6 rectangle supplies a decay-fit reference for total damping. An amplitude-specific measurement or the same decay fit applied to a predicted roll history is needed to grade the comparison.
 - For a barge with a clearly rounded bilge (tested at R/T 0.31), eq. 35 must not be used: it is 6 to 14 times the measured damping. The sectional formula stays below the measured total and within 0.6 percentage points of it. No test covers a small radius between a sharp corner and R/T 0.31.
 - At B/T 6 and 10 deg the eq. 35 value on the generic barge (19.2 % viscous) lies above the practice band of about 6 % to 13 % total and above the ABS default of 10 %. It is the amplitude: at 5 deg eq. 35 gives 9.6 %, inside the band. A frequency-domain value must therefore be iterated on the amplitude of the governing sea state.
 - The percentage of critical is only as good as the roll inertia behind it (factor about -2 on kxx). An absolute B44 with its stated inertia is the transferable quantity.
@@ -188,7 +188,7 @@ Two hulls are used to show sizes and sensitivity; neither is a design case. The 
 
 #### 4.3.2 Benchmark data
 
-Twenty-one measured or fitted values are held in digitalmodel `data/roll_damping/benchmark_cases.csv`. Four are compared in this revision (the Kim bare hull at 5, 10 and 15 deg, and Gu and Day), giving seven graded verdicts and three brackets; the Journée fit is compared as a bracket through the B/T sweep. The keel, Kjaer and CFD rows are held for the next comparisons:
+Twenty-one measured or fitted values are held in digitalmodel `data/roll_damping/benchmark_cases.csv`. Four are compared in this revision (the Kim bare hull at 5, 10 and 15 deg, and Gu and Day), giving six graded Kim comparisons and four ungraded Gu and Day predictions; the Journée fit is compared as a bracket through the B/T sweep. The keel, Kjaer and CFD rows are held for the next comparisons:
 
 - Kim, Kim and Ha (2015): box barge model, L 1.00 m, B 0.25 m, T 0.08 m (B/T 3.1), bilge radius 25 mm (R/B 0.10), bare and with three keel sizes; damping 1.0 % to 14.9 % total at 5 to 15 deg (Tables 3-6, pp. 466-467; evaluated here from the published fit);
 - Gu and Day (2015): 2-D sharp rectangle, B 0.30 m, T 0.05 m (B/T 6), released from 15 deg; 10.6 % total from the experiment and 10.3 % from CFD (p. 5);
@@ -210,8 +210,8 @@ All are total decay damping and include the wave part.
 | Paper reproduction: roll inertia | 2 m (B² + D²)/12 | – | "Roll mass coefficient 2.0" and "simple formula of a rectangular box" (p. 928) | row 8: 2.6 in place of 2.0 gives the printed 14 % |
 | Paper reproduction: KG | equal to the draught | – | Stated for the ship (p. 928) | Fig. 5 C_R 110.7 to 128.0 for OG -20 ft to +5 ft |
 | Journée and Massie φa unit | radians | – | Degrees give κ = 5 at 10 deg | – |
-| Gu and Day roll axis | at the waterline (also 25 mm above) | – | Not stated in Gu and Day (2015) | 10 deg: -10 % or +6 % |
-| Gu and Day inputs | I′ 0.364 kg m², ω_n 6.746 rad/s, b 0.503 (CFD) and 0.519 (test) kg m s, section 0.3 m wide, 0.05 m draught | – | Gu and Day (2015) pp. 4-5; no length is given, so the values are taken per metre of a 2-D section. With G at the waterline, C/ω_n² is 0.404 kg m² per metre, 11 % above I′; the test KG is not given (Jung et al. 2006 not obtained) | If I′ applies to a shorter section, eq. 35 falls by up to 11 % |
+| Gu and Day roll axis | at the waterline (also 25 mm above) | – | Not stated in Gu and Day (2015) | Eq. 35 at 10 deg gives 8.59 % or 10.14 % of critical, respectively |
+| Gu and Day inputs | I′ 0.364 kg m², ω_n 6.746 rad/s, b 0.503 (CFD) and 0.519 (test) kg m s, model length 0.90 m, beam 0.30 m, draught 0.05 m | – | [Ju (2017), §7.2.1 and Table 7.2](https://stax.strath.ac.uk/downloads/2z10wq47t?locale=en#page=121) gives the Jung model dimensions and dry inertia of 0.236 kg m². [Gu and Day (2015), §4.4](https://www.shipstab.org/files/Proceedings/STAB/STAB2015/Papers/10.3-3-Gu.pdf#page=4) gives the added inertia of 0.128 kg m² | Eq. 35 uses the 0.90 m span with the whole-model virtual inertia |
 | Kim et al. inputs | KG 7.7 cm, GM 2.96 cm, T_n 1.2 s | – | Kim et al. (2015) text p. 463, Table 1 p. 464, Table 3 | – |
 | Paper reproduction: derrick barge | L 400 ft, B 120 ft, C_B 0.923, ρ 1.99 slug/ft³, ω 0.5 rad/s | – | Paper's derrick-barge example as read in revision 4 | – |
 | Paper reproduction: container model | L 1.75 m, B 0.254 m, T 0.095 m, C_B 0.571, keel 4.5 mm over 0.25 L | – | Paper's container-ship model as read in revision 4 | – |
@@ -366,19 +366,19 @@ The calculator against measured barge damping is given in Table 6.2 and Figure 6
 | Same, 10 deg, sectional formula | 1.2 % | 0.82 % | -31 % (below the total) | [[G]] |
 | Same, 15 deg, sectional formula | 1.3 % | 1.24 % | -5 % (below the total) | [[G]] |
 | Same box, 5 / 10 / 15 deg, eq. 35 | 1.0 / 1.2 / 1.3 % | 6.2 / 12.5 / 18.7 % | 6 to 14 times | [[R]] |
-| Gu and Day (2015), sharp rectangle B/T 6, roll axis at the waterline, 15 deg (release amplitude), eq. 35 | 10.6 % (15 deg release) | 14.3 % | +35 % | [[A]] |
-| Same, 10 deg | 10.6 % | 9.5 % | -10 % | bracket, not graded |
-| Same, roll axis 25 mm above the waterline, 10 / 15 deg | 10.6 % | 11.3 / 16.9 % | +6 % / +59 % | bracket, not graded |
+| Gu and Day (2015), sharp rectangle B/T 6, roll axis at the waterline, 15 deg (release amplitude), eq. 35 | 10.6 % (decay fit) | 12.88 % | – | ungraded (decay fit) |
+| Same, 10 deg | 10.6 % (decay fit) | 8.59 % | – | ungraded (decay fit) |
+| Same, roll axis 25 mm above the waterline, 10 / 15 deg | 10.6 % (decay fit) | 10.14 / 15.21 % | – | ungraded (decay fit) |
 | Journée and Massie fit, generic barge, G at the waterline, B/T 3 / 6 / 10, 10 deg | 9.9 / 13.4 / 21.7 % | 14.2 / 16.8 / 24.5 % | +43 % / +25 % / +13 % | bracket, not graded (model inertia unknown) |
 
 ***Table 6.2 – Calculator eddy part against measured total barge damping, graded one-sided (Table 4.3) where the condition matches the test; deviations against the tabulated values to one decimal, [17]-[20], [study script]***
 
 {{FIG:benchmarks}}
 
-***Figure 6.2 – Deviation of the calculator from measured barge damping, coloured by verdict***
+***Figure 6.2 – Deviation of the calculator from the amplitude-specific Kim measurements, coloured by verdict. Table 6.2 lists the ungraded Gu and Day decay comparison***
 
-- **Rounded bilge (Kim et al.):** the sectional formula is the right model. Its eddy part stays below the measured total at every amplitude, as it must; the remainder (0.59, 0.38 and 0.06 points at 5, 10 and 15 deg) is the wave and friction part, which a solver run would supply. Eq. 35 does not apply to a bilge radius of this size (R/T 0.31).
-- **Sharp corner (Gu and Day):** the verdict is given at the one matching condition, the 15 deg release amplitude with the roll axis at the waterline: the eddy part alone is 35 % above the measured total, amber. A decay test averages over a falling amplitude, so eq. 35 at 10 deg (10 % below) and at 15 deg bracket the measurement. The roll-axis height of the test is not in the source summary; with the axis 25 mm higher, eq. 35 is above the measurement at both amplitudes.
+- **Rounded bilge (Kim et al.):** the sectional formula is the right model. The residual between measured total and predicted eddy damping is 0.59, 0.38 and 0.06 percentage points at 5, 10 and 15 deg, respectively. It remains unallocated because the eddy-model error is unknown. Radiation damping requires an independent diffraction calculation, and skin friction requires a separate estimate. Eq. 35 does not apply to a bilge radius of this size (R/T 0.31).
+- **Sharp corner (Gu and Day):** the waterline-axis prediction at 15 deg is 12.88 % of critical. This is 21.5 % above the 10.6 % experimental decay fit on a purely numerical basis. The experiment began at 15 deg, and the fit to successive swings covers decreasing amplitudes. Grading requires a predicted decay reduced by the same fit or an amplitude-specific measurement. The test roll-axis height is also unconfirmed. [Gu and Day (2015), Figs. 6–7 and eqs. 10–11](https://www.shipstab.org/files/Proceedings/STAB/STAB2015/Papers/10.3-3-Gu.pdf#page=4)
 - **Barge decay fit (Journée and Massie):** eq. 35's eddy part alone exceeds the fitted total by 13 % to 43 %, most at small B/T. Part of the gap is the inertia basis: the fit carries the models' true inertia, the calculator an assumed one (kxx 0.35 B, A44 0.25 I). The B/T sweep is shown in Figure 6.3.
 
 {{FIG:bt}}

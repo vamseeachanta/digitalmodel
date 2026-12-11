@@ -93,6 +93,6 @@ report:
         - {label: Base at 5 deg, value: amplitude_sweep.5, style: sv-s1}
         - {label: "kxx for T_n 8 s, 10 deg", value: target_roll_period.case.pct_critical, style: sv-s1}
         - {label: "KG +10 %, 10 deg", value: cases.kg_p10.pct_critical, style: sv-s1}
-        - {label: "Rounded bilge R 0.6 m, sectional formula", value: rounded_bilge_sectional_pct.0.6 m, style: sv-s4}
+        - {label: "Rounded bilge R 0.6 m, sectional eddy only", value: rounded_bilge_sectional_pct.0.6 m, style: sv-s4}
         - {label: Bilge keel 0.3 m over 0.5 L, value: cases.bk03.pct_critical, style: sv-s2}
         - {label: Target, value: 10.0, style: sv-s3}

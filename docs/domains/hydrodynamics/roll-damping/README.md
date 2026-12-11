@@ -20,7 +20,7 @@ Regenerate `study.json` (the knowledge-base root resolves the calculator citatio
 and holds the Q6 table of the four container-ship reproduction rows):
 
 ```
-python examples/hydrodynamics/roll_damping/generic_roll_damping_study.py --out study.json --wiki-root <knowledge-base clone>
+python examples/hydrodynamics/roll_damping/generic_roll_damping_study.py --out docs/domains/hydrodynamics/roll-damping/study.json --wiki-root <knowledge-base clone>
 ```
 
 ## Project use

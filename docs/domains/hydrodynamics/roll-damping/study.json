@@ -220,22 +220,22 @@
    {
     "OG": 0.0,
     "amp": 10,
-    "zeta_pct": 9.539072039072037
+    "zeta_pct": 8.585164835164834
    },
    {
     "OG": 0.0,
     "amp": 15,
-    "zeta_pct": 14.308608058608053
+    "zeta_pct": 12.877747252747248
    },
    {
     "OG": -0.025,
     "amp": 10,
-    "zeta_pct": 11.268028846153845
+    "zeta_pct": 10.14122596153846
    },
    {
     "OG": -0.025,
     "amp": 15,
-    "zeta_pct": 16.902043269230766
+    "zeta_pct": 15.211838942307688
    }
   ]
  },
@@ -322,53 +322,41 @@
    "case": "Gu and Day 2015 rectangle B/T 6, 10 deg, OG 0.0 m",
    "method": "eq. 35 sharp corner",
    "graded": false,
+   "colour": "not graded",
    "basis": "calculated eddy part only; measured total decay damping",
    "measured": 10.6,
-   "calculated": 9.539072039072037,
-   "deviation_pct": -10.008754348377003,
-   "colour": "bracket",
-   "one_sided": true,
-   "green_max_pct": 20.0,
-   "amber_max_pct": 50.0
+   "calculated": 8.585164835164834,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
   },
   {
    "case": "Gu and Day 2015 rectangle B/T 6, 15 deg, OG 0.0 m",
    "method": "eq. 35 sharp corner",
-   "graded": true,
+   "graded": false,
+   "colour": "not graded",
    "basis": "calculated eddy part only; measured total decay damping",
    "measured": 10.6,
-   "calculated": 14.308608058608053,
-   "deviation_pct": 34.98686847743446,
-   "colour": "amber",
-   "one_sided": true,
-   "green_max_pct": 20.0,
-   "amber_max_pct": 50.0
+   "calculated": 12.877747252747248,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
   },
   {
    "case": "Gu and Day 2015 rectangle B/T 6, 10 deg, OG -0.025 m",
    "method": "eq. 35 sharp corner",
    "graded": false,
+   "colour": "not graded",
    "basis": "calculated eddy part only; measured total decay damping",
    "measured": 10.6,
-   "calculated": 11.268028846153845,
-   "deviation_pct": 6.302158925979673,
-   "colour": "bracket",
-   "one_sided": true,
-   "green_max_pct": 20.0,
-   "amber_max_pct": 50.0
+   "calculated": 10.14122596153846,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
   },
   {
    "case": "Gu and Day 2015 rectangle B/T 6, 15 deg, OG -0.025 m",
    "method": "eq. 35 sharp corner",
    "graded": false,
+   "colour": "not graded",
    "basis": "calculated eddy part only; measured total decay damping",
    "measured": 10.6,
-   "calculated": 16.902043269230766,
-   "deviation_pct": 59.453238388969496,
-   "colour": "bracket",
-   "one_sided": true,
-   "green_max_pct": 20.0,
-   "amber_max_pct": 50.0
+   "calculated": 15.211838942307688,
+   "reason": "15 deg was the release angle; the measured damping is a decay fit across successive swings."
   }
  ],
  "illustrative": {

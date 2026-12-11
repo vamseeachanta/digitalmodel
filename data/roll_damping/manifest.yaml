@@ -11,7 +11,7 @@ tables:
     rows: 16
   method_matrix:
     file: method_matrix.csv
-    sha256: 86b9cd15cc02a0f252d9780ddf6b944470c679cb94bb572f62377796e70089a1
+    sha256: 502b7f190595c56bbb6829714f0674526438a907a7f5c49a107fa28199c8e358
     rows: 13
   wiki_tables:
     file: wiki_tables.csv
