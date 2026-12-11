@@ -1,6 +1,7 @@
 """Workflow-level tests for the ``dynmoor_mooring`` routed basename."""
 
 import csv
+import math
 from pathlib import Path
 
 import pytest
@@ -90,6 +91,43 @@ def test_router_static_outputs(tmp_path):
     assert float(offsets[0]["restoring_surge_kips"]) == pytest.approx(0.0, abs=1e-6)
     # positive surge offset -> negative (restoring) surge force
     assert float(offsets[1]["restoring_surge_kips"]) < 0.0
+
+
+def test_exported_vertical_anchor_pull_on_sloped_bed(tmp_path):
+    cfg = _base_config(tmp_path)
+    settings = cfg["dynmoor_mooring"]
+    settings["offsets"] = []
+    settings["lines"] = [dict(settings["lines"][0], pretension_percent=50)]
+    lt = settings["line_types"][0]
+    lt.update(vertical_distance_anchor_to_fairlead_ft=80, bottom_slope_deg=5,
+              bottom_friction_percent=0)
+    lt["segments"][0].update(material="none", length_ft=100, weight_air_lb_ft=10,
+                             area_in2=1, modulus_ksi=1000, breaking_strength_kips=2)
+    router(cfg)
+    rows = _read_csv(tmp_path / "results" / "dynmoor_mooring_dynmoor_line_tables.csv")
+
+    # Independent free-span equilibrium at the prescribed final row load.
+    length, depth, weight = 100.0, 80.0, 10.0
+    horizontal = 2_000.0
+    vertical = weight / 2 * (
+        depth * math.sqrt(1 + 4 * horizontal**2 / (weight**2 * (length**2 - depth**2)))
+        - length
+    )
+    assert float(rows[-1]["vertical_anchor_pull_kips"]) == pytest.approx(vertical / 1000)
+
+    # Independent touchdown geometry at prescribed row 11 horizontal load.
+    horizontal = 2_000 * (10 / 49)**2
+    angle = math.radians(5)
+    rise = depth - length * math.sin(angle)
+    hanging = (rise * math.sin(angle) + math.sqrt(
+        rise**2 + 2 * rise * horizontal / weight * math.cos(angle)
+    )) / math.cos(angle)**2
+    grounded = length - hanging
+    tangent = horizontal / math.cos(angle) - grounded * weight * math.sin(angle)
+    assert grounded > 0 and tangent > 0
+    assert float(rows[10]["vertical_anchor_pull_kips"]) == pytest.approx(
+        tangent * math.sin(angle) / 1000
+    )
 
 
 def test_router_passing_ship(tmp_path):
