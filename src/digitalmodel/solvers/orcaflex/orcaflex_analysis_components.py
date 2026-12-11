@@ -775,15 +775,19 @@ class OrcaFlexAnalysis():
         return columns
 
     def generate_cummulative_histograms(self):
+        import numpy as np
         import pandas as pd
 
         self.all_histogram_file_dfs = []
         self.probability_array = []
         self.simulation_duration_array = []
         self.file_label_array = []
-        bins = list(
-            range(self.cfg['default']['rain_flow']['range'][0], self.cfg['default']['rain_flow']['range'][1],
-                  self.cfg['default']['rain_flow']['bins']))
+        # 'bins' is a bin count, as in np.histogram(bins=n, range=...) for each run: label bin starts.
+        # Counts come from post_process_histograms, which reads default.Analysis.rain_flow.
+        rain_flow = self.cfg['default'].get('Analysis', {}).get('rain_flow') or self.cfg['default']['rain_flow']
+        rain_flow_range = rain_flow['range']
+        no_of_bins = rain_flow['bins']
+        bins = list(np.linspace(rain_flow_range[0], rain_flow_range[1], no_of_bins + 1)[:-1])
         cummulative_histogram_df = pd.DataFrame(bins, columns=['bins'])
         for time_series_index in range(0, len(self.HistogramAllFiles[0])):
             label = self.histogram_labels[time_series_index]
