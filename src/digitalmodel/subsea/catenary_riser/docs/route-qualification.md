@@ -75,7 +75,10 @@ point loads, current or finite stiffness. Use a separately qualified model for s
 conditions. The modern simple solver rejects ambiguous force inputs, floating
 uniform lines and infeasible geometry; force solutions that exceed available
 length retain `converged=False`. A supplied force may change the requested span,
-which remains an explicit warning. The CLI refuses unconverged output.
+which remains an explicit warning. The CLI refuses unconverged output:
+`workflow.analyze_simple` raises `ValueError` before the `simple` command writes
+a file. That service adds no solver or route; it constructs the configuration,
+calls the simple analyzer once and keeps the CLI JSON presentation.
 
 ## Bounded convention reconciliation
 
