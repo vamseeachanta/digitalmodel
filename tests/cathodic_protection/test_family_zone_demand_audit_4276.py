@@ -19,7 +19,7 @@ PHASES = ("initial", "mean", "final")
 
 
 def _audit_case(*families):
-    inputs = yaml.safe_load(JACKET.read_text())["inputs"]
+    inputs = yaml.safe_load(JACKET.read_text(encoding="utf-8"))["inputs"]
     structure = inputs["structure"]
     template = structure["zones"][0]
     structure["zones"] = [

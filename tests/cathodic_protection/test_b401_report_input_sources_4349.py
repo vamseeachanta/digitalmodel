@@ -16,7 +16,7 @@ JACKET = (
 
 
 def _references():
-    cfg = yaml.safe_load(JACKET.read_text())
+    cfg = yaml.safe_load(JACKET.read_text(encoding="utf-8"))
     # Without verification evidence or report geometry the report uses the
     # generic References table (the published-verification layout has its own).
     structure = cfg["inputs"]["structure"]
