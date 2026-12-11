@@ -19,7 +19,6 @@ Critical: NO MOCKS - uses real component databases and calculations.
 import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
-import shutil
 import numpy as np
 
 from digitalmodel.data_procurement import MetoceanClient, VesselClient, MooringClient
@@ -32,7 +31,7 @@ class TestCompleteWorkflow:
     def metocean_client(self):
         """Create MetoceanClient for testing."""
         config_path = Path(__file__).parent.parent.parent / \
-                     'specs/modules/data-procurement/metocean-data/configs/example_config.yml'
+                     'fixtures/data_procurement/metocean_example_config.yml'
 
         return MetoceanClient.from_config(str(config_path))
 
@@ -40,7 +39,7 @@ class TestCompleteWorkflow:
     def vessel_client(self):
         """Create VesselClient for testing."""
         config_path = Path(__file__).parent.parent.parent / \
-                     'specs/modules/data-procurement/vessel-systems/configs/example_config.yml'
+                     'fixtures/data_procurement/vessel_example_config.yml'
 
         return VesselClient.from_config(str(config_path))
 
@@ -49,6 +48,7 @@ class TestCompleteWorkflow:
         """Create MooringClient for testing."""
         return MooringClient()
 
+    @pytest.mark.network
     def test_fpso_mooring_integration(self, metocean_client, vessel_client, mooring_client):
         """
         Test complete FPSO mooring design workflow.
@@ -177,7 +177,7 @@ class TestCompleteWorkflow:
 
         assert 'NonlinearStiffness' in orcaflex_yaml, "Should include nonlinear stiffness"
 
-    def test_zero_storage_verification(self, mooring_client):
+    def test_zero_storage_verification(self, mooring_client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
 
@@ -185,12 +185,14 @@ class TestCompleteWorkflow:
         - No data files created
         - No large files anywhere
         - Repository data only
+
+        Runs in an empty temporary working directory and deletes nothing, so a
+        run from the checkout root cannot touch the tracked data/ tree.
         """
-        # Clean any existing data directories
+        monkeypatch.chdir(tmp_path)
         test_dirs = [Path('./data'), Path('./mooring_data'), Path('./output')]
         for dir_path in test_dirs:
-            if dir_path.exists():
-                shutil.rmtree(dir_path)
+            assert not dir_path.exists(), f"{dir_path} present before the run"
 
         # Design mooring (should not create files)
         mooring_line = mooring_client.design_mooring_line(
