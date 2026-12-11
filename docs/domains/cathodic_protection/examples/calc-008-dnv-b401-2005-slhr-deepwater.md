@@ -145,11 +145,13 @@ and CAT III f_ci / f_cm / f_cf = 0.020 / 0.152 / 0.284 at 22 yr, where the sourc
 440 / 220 / 220 mA/m² (project-specific, Table 4.9) with CBF 0.02 / 0.11 / 0.20. The code
 returns buoyancy tank I_initial / I_mean / I_final = 3.06 / 10.86 / 29.00 A (source 8.99 /
 24.70 / 44.92 A) and URA 1.19 / 4.21 / 11.24 A (source 3.54 / 9.62 / 17.47 A), a net anode
-mass for the two zones of 1 614.12 kg (source 2 645 + 1 030 kg) and 14 AFA1190 anodes with
-`governing_case` "mass" (`recommended_anode_count` 14; count by final current 12; source 24 +
-10). The initial anode resistance from the route, 0.0724 Ω, matches the tabulated 0.072 Ω; the
-route does not apply the 1.3 stand-off factor. Provenance flag for the 2005 edition:
-`verified-2011-tables`. The tabulated source values are left as extracted.
+mass for the two zones of 1 614.12 kg (source 2 645 + 1 030 kg) and 14 AFA1190 anodes on
+the mass basis (source 24 + 10). At the tabled initial and depleted dimensions, the router
+gives 0.07244 Ω fresh and 0.10548 Ω final. The counts are 2 by initial current and 17 by
+final current. Final output governs at 17 anodes for these two zones under the router's
+unadjusted stand-off resistance. The source specifies the 1.3 proximity factor for its
+150–300 mm clearance. Provenance flag for the 2005 edition:
+`verified-2005-tables`. The tabulated source values are left as extracted.
 
 ### Current Demand per Structural Unit (14" Water Injection Riser — Table 5.7)
 | Structural Unit | Initial (A) | Mean (A) | Final (A) | Net Mass (kg) |
@@ -261,7 +263,8 @@ cfg = {
             "type": "stand_off",       # router token for the long slender stand-off anode
             "length": 1.530,           # m (initial)
             "length_m": 1.530,         # router key
-            "length_final": 1.377,     # m (−10% per DNV-RP-B401 §7.9.4)
+            "final_length_m": 1.377,   # final row, Anode Resistance and Current Output
+            "final_radius_m": 0.032,
             "width": 0.184,            # m
             "depth": 0.159,            # m
             "radius_m": 0.095,         # router key; initial equivalent radius (source table)

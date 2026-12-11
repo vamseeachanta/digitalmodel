@@ -165,11 +165,13 @@ with contingency) as a `buried` zone. The values come from DNV-RP-B401 Tables 10
 tabulated source values. The code returns seawater-zone mean currents of 5.545 A (foundation)
 and 0.186 A (hatch covers), a buried-zone current of 28.204 A, totals of 29.995 / 33.935 /
 44.533 A (initial / mean / final; source 12.101 A main structure + 0.073 A hatch covers), a net
-anode mass of 4 721.3 kg (source 1 291.25 + 3.78 kg) and 74 FM-65 anodes with `governing_case`
-"mass" (`recommended_anode_count` 74; count by final current 25), against the source's 88 FM-65
-+ 16 FM-02. The FM-65 resistance from the route is 0.1357 Ω against the tabulated 0.273 Ω:
-the route applies the Dwight stand-off formula to `flush_mounted` anodes rather than the
-long-flush ρ / (2S) formula. Provenance flag for the 2017 edition: `inherited-2011-unverified`.
+anode mass of 4 721.3 kg (source 1 291.25 + 3.78 kg) and 74 FM-65 anodes on the mass
+basis, against the source's 88 FM-65 + 16 FM-02. The FM-65 dimensions give a fresh
+long-flush resistance of 0.2729 Ω, matching the tabulated 0.273 Ω, and an initial current
+requirement of 33 anodes. The source reports final resistance of 0.339 Ω without depleted
+FM-65 dimensions. The router leaves final output, governing case and recommended count
+unevaluated. Provenance flag for the 2017 edition:
+`verified-2017-tables`.
 The tabulated source values are left as extracted.
 
 ## CP Protection Philosophy
@@ -233,11 +235,13 @@ cfg = {
                  "area_m2": 1410.2, "coating_category": "bare"},
             ],
         },
-        # Router anode (FM-65 long flush-mounted; r = cross-section perimeter / 2 pi)
+        # FM-65 long flush-mounted anode, dimensions from the foundation specification.
         "anode": {
             "type": "flush_mounted",
             "length_m": 0.950,
-            "radius_m": 0.1025,
+            "width_m": 0.186,
+            "thickness_m": 0.136,
+            "radius_m": 0.1025,        # retained equivalent radius, unused for flush resistance
             "material": "aluminium",
             "utilization_factor": 0.85,
             "individual_anode_mass_kg": 64.04,
