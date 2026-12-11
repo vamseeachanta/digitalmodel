@@ -90,6 +90,9 @@ def test_zero_stress_needs_no_rate(run):
     assert yearly(analysis) == [0, 0, 0]
 
 
+# read_shear7_viv_plt_files imports utils/data.py, whose legacy '\d' path literals
+# emit SyntaxWarning on first compile; pytest.ini turns that into an error.
+@pytest.mark.filterwarnings("ignore::SyntaxWarning")
 @pytest.mark.parametrize("empty_stack", [False, True])
 def test_empty_stress_profile_is_not_a_sampled_zero(run, empty_stack):
     analysis, report = run
