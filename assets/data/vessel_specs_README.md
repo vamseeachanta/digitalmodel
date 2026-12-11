@@ -62,6 +62,15 @@ not establish compliance with those delays. The intervals above describe recorde
 observations, not measured request-start spacing.
 Follow-up: `scripts/fetch_vessel_specs.py` must honor advertised crawl delays
 before further collection. Historical observations are retained without alteration.
+Helper update (2026-12-05): before each later same-site request, the helper now
+pauses for the greater of the configured three-second pause and the crawl delay
+that the site's retrieved robots policy assigns to its User-Agent, retries included.
+The longest delay across matching named groups applies. Wildcard groups supply
+the delay when no named group matches. Fractional seconds are rounded up exactly.
+Long waits are split into intervals of at most one day until the full delay has
+elapsed. An unreadable, negative or non-finite delay anywhere in the policy
+stops the site. The updated helper has been tested with offline transports and
+simulated waits. Live retrieval remains untested.
 
 The committed `scripts/fetch_vessel_specs.py` reads source URLs and human
 statements from the manifest and emits the same manifest structure, with new
