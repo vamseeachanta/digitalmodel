@@ -1,8 +1,8 @@
 """
 Update Baltic CALM Buoy Moorings for 10m Water Depth with Proper Catenary Geometry
 
-This script calculates proper catenary anchor positions for mooring lines using
-actual catenary equations rather than simplified approximations.
+Anchor coordinates require a closed geometry with touchdown on the bottom
+chain. The shipped pretension cannot support the suspended top chain and clump.
 
 Configuration:
 - Water depth: 10m
@@ -12,11 +12,8 @@ Configuration:
 - Bottom chain: 25m length (from clump weight to anchor)
 - Total line length: 45m (15 + 5 + 25)
 
-Catenary calculation accounts for:
-- Chain weight in water (submerged weight)
-- Clump weight concentrated mass
-- Proper suspended catenary between fairlead and touchdown point
-- Seabed layback from touchdown to anchor
+The closed-form calculation covers uniform chain. A finite clump needs a load
+model before its projection and the anchor reach can be calculated.
 """
 
 import os
@@ -67,71 +64,45 @@ def calculate_catenary_anchor_position(
     clump_weight_total,
     pretension=10.0  # kN, initial tension at fairlead
 ):
+    """Return reach, touchdown projection and straight seabed layback, in metres.
+
+    Pretension is the total fairlead tension in kN. Only the bottom chain may
+    rest on the bed. Uniform chain admits a closed-form touchdown solution.
+    The finite clump is described as both a concentrated load and a weighted
+    line section, so its suspended geometry requires a specified load model.
     """
-    Calculate anchor position using proper catenary equations for 3-segment mooring.
+    if not all(math.isfinite(value) for value in (
+        fairlead_depth, water_depth, top_chain_length, clump_length,
+        bottom_chain_length, chain_weight_per_meter, clump_weight_total, pretension,
+    )):
+        raise ValueError("Catenary inputs must be finite")
+    drop = water_depth + fairlead_depth
+    if drop <= 0 or chain_weight_per_meter <= 0 or pretension <= 0:
+        raise ValueError("Drop, chain weight per metre and pretension must be positive")
+    if min(top_chain_length, clump_length, bottom_chain_length, clump_weight_total) < 0:
+        raise ValueError("Segment lengths and clump weight must be nonnegative")
 
-    Approach:
-    1. Top segment (fairlead to clump): Suspended catenary with fairlead tension
-    2. Clump weight: Concentrated mass adds to tension
-    3. Bottom segment: Catenary from clump to touchdown, then straight layback on seabed
+    minimum_vertical_load = top_chain_length * chain_weight_per_meter + clump_weight_total
+    if pretension < minimum_vertical_load:
+        raise ValueError(
+            f"Fairlead pretension {pretension:g} kN cannot support the suspended "
+            f"top chain and clump ({minimum_vertical_load:g} kN)"
+        )
+    if clump_length or clump_weight_total:
+        raise ValueError("A clump load model is required for segmented closure")
 
-    Returns:
-        horizontal_offset: Total horizontal distance from fairlead to anchor (meters)
-        touchdown_point: Horizontal distance to touchdown point (meters)
-        seabed_layback: Length of chain on seabed (meters)
-    """
-
-    # Vertical distances
-    fairlead_z = fairlead_depth  # -1.5m
-    seabed_z = -water_depth  # -10m
-    vertical_drop = abs(fairlead_z - seabed_z)  # 11.5m
-
-    # For shallow water with scope > 3.5:1, expect significant seabed contact
-    # Simplified approach: Assume bottom chain has seabed contact
-
-    # Estimate suspended length and seabed layback
-    # Rule of thumb for shallow water: suspended length ≈ 1.5 * vertical drop
-    suspended_length_estimate = min(1.5 * vertical_drop, top_chain_length + clump_length + bottom_chain_length * 0.5)
-    seabed_layback = max(0, bottom_chain_length - (suspended_length_estimate - top_chain_length - clump_length))
-
-    # For catenary with seabed contact, horizontal span approximation:
-    # h ≈ sqrt(2 * L * H / w) where L=suspended length, H=horizontal tension, w=weight/length
-
-    # Estimate horizontal tension (typically 50-150 kN for this configuration)
-    H_estimated = pretension + clump_weight_total + chain_weight_per_meter * (top_chain_length + bottom_chain_length/2)
-
-    # Top segment horizontal span (fairlead to clump)
-    if top_chain_length > 0 and chain_weight_per_meter > 0:
-        h_top = (H_estimated / chain_weight_per_meter) * math.sinh(chain_weight_per_meter * top_chain_length / H_estimated)
-    else:
-        h_top = top_chain_length  # Straight line approximation
-
-    # Clump weight (concentrated, minimal horizontal contribution)
-    h_clump = 0  # Assume clump drops vertically
-
-    # Bottom segment - suspended portion
-    suspended_bottom = bottom_chain_length - seabed_layback
-    if suspended_bottom > 0 and chain_weight_per_meter > 0:
-        h_bottom_suspended = (H_estimated / chain_weight_per_meter) * math.sinh(chain_weight_per_meter * suspended_bottom / H_estimated)
-    else:
-        h_bottom_suspended = 0
-
-    # Seabed layback (straight line on seabed)
-    h_seabed = seabed_layback
-
-    # Total horizontal offset
-    horizontal_offset = h_top + h_clump + h_bottom_suspended + h_seabed
-
-    # For 10m depth with 45m line, expect 25-35m horizontal offset
-    # Apply sanity check
-    if horizontal_offset < 20 or horizontal_offset > 40:
-        # Use fallback calculation based on scope ratio
-        # Target scope 3.5:1 to 4.5:1 for shallow water
-        horizontal_offset = vertical_drop * 3.5  # Conservative estimate
-
-    touchdown_point = h_top + h_clump + h_bottom_suspended
-
-    return horizontal_offset, touchdown_point, seabed_layback
+    # At horizontal touchdown T_fairlead - H = w * drop and S² = drop * (drop + 2H/w).
+    horizontal_tension = pretension - chain_weight_per_meter * drop
+    if horizontal_tension < 0:
+        raise ValueError("Fairlead pretension is insufficient for the vertical drop")
+    a = horizontal_tension / chain_weight_per_meter
+    suspended = math.sqrt(drop * (drop + 2 * a))
+    suspended_bottom = suspended - top_chain_length
+    if not 0 <= suspended_bottom <= bottom_chain_length:
+        raise ValueError("Touchdown lies outside the available bottom chain")
+    touchdown = a * math.asinh(suspended / a) if a else 0.0
+    layback = bottom_chain_length - suspended_bottom
+    return touchdown + layback, touchdown, layback
 
 
 def generate_mooring_line_yaml(line_number, azimuth_deg, horizontal_offset):
@@ -212,12 +183,12 @@ def update_mooring_lines():
     print("=" * 80)
     print(f"Water depth: {WATER_DEPTH}m")
     print(f"Fairlead depth: {FAIRLEAD_DEPTH}m below waterline")
-    print(f"Vertical drop: {abs(FAIRLEAD_DEPTH) + WATER_DEPTH:.1f}m")
+    vertical_drop = WATER_DEPTH + FAIRLEAD_DEPTH
+    print(f"Vertical drop: {vertical_drop:.1f}m")
     print(f"Top chain length: {TOP_CHAIN_LENGTH}m")
     print(f"Clump weight segment: {CLUMP_WEIGHT_LENGTH}m (5 mT total)")
     print(f"Bottom chain length: {BOTTOM_CHAIN_LENGTH}m")
     print(f"Total line length: {TOTAL_LINE_LENGTH}m")
-    print(f"Scope ratio: {TOTAL_LINE_LENGTH / (abs(FAIRLEAD_DEPTH) + WATER_DEPTH):.2f}:1")
     print("-" * 80)
     print(f"Chain submerged weight: {CHAIN_WEIGHT_SUBMERGED:.4f} kN/m")
     print(f"Clump submerged weight: {CLUMP_WEIGHT_SUBMERGED:.2f} kN")
@@ -236,6 +207,7 @@ def update_mooring_lines():
     )
 
     print(f"\nCatenary Analysis Results:")
+    print(f"  Scope ratio: {TOTAL_LINE_LENGTH / vertical_drop:.2f}:1")
     print(f"  Horizontal offset (fairlead to anchor): {horizontal_offset:.2f}m")
     print(f"  Touchdown point (fairlead to touchdown): {touchdown_pt:.2f}m")
     print(f"  Seabed layback: {seabed_layback:.2f}m")
