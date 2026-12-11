@@ -37,6 +37,7 @@ Hs in the RAO's wave-height unit; Tz in seconds).
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,7 @@ from digitalmodel.fatigue.fatg import (
     FATG_SN_CURVES,
     FatgSeaState,
     fatg_annual_damage,
+    validate_occurrences,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -153,15 +155,15 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
     if not isinstance(raw, list) or not raw:
         raise ValueError("fatg_spectral_fatigue sea_states must be a non-empty list")
     states: list[FatgSeaState] = []
+    occurrences: list[float] = []
     for index, item in enumerate(raw):
         if not isinstance(item, dict):
             raise ValueError(f"sea_states[{index}] must be a mapping")
         label = f"sea_states[{index}]"
         hs = _positive_float(item, "hs", f"{label}.hs")
         tz = _positive_float(item, "tz", f"{label}.tz")
-        occurrence = _positive_float(
-            item, "occurrence_fraction", f"{label}.occurrence_fraction"
-        )
+        occurrence = _occurrence_fraction(item, label, len(raw))
+        occurrences.append(occurrence)
         spreading = None
         if item.get("spreading") is not None:
             spread = item["spreading"]
@@ -175,7 +177,31 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
         states.append(
             FatgSeaState(hs=hs, tz=tz, occurrence=occurrence, spreading=spreading)
         )
+    validate_occurrences(occurrences, "occurrence_fraction")
     return states
+
+
+def _occurrence_fraction(item: dict[str, Any], label: str, n_states: int) -> float:
+    """Fraction of the year in one sea state (#4349, same rules as #4420).
+
+    An omitted fraction means a full year and is allowed only for a single
+    sea state; a multi-state table needs every fraction stated.
+    """
+    name = f"fatg_spectral_fatigue {label}.occurrence_fraction"
+    if "occurrence_fraction" not in item:
+        if n_states == 1:
+            return 1.0
+        raise ValueError(f"{name} is required when there is more than one sea state")
+    value = item["occurrence_fraction"]
+    if value is None or isinstance(value, bool):
+        raise ValueError(f"{name} must be a finite fraction in [0, 1]; got {value!r}")
+    try:
+        value = float(value)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} must be a finite fraction in [0, 1]; got {value!r}") from exc
+    if not math.isfinite(value) or not 0.0 <= value <= 1.0:
+        raise ValueError(f"{name} must be a finite fraction in [0, 1]; got {value!r}")
+    return value
 
 
 def _positive_float(
@@ -186,8 +212,8 @@ def _positive_float(
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"fatg_spectral_fatigue {label} must be finite and positive; got {value!r}")
     return value
 
 
@@ -196,8 +222,10 @@ def _non_negative_float(source: dict[str, Any], name: str, label: str) -> float:
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value < 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be non-negative")
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(
+            f"fatg_spectral_fatigue {label} must be finite and non-negative; got {value!r}"
+        )
     return value
 
 

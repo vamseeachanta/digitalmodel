@@ -56,6 +56,7 @@ Validated against a line-by-line transliteration of the legacy Fortran
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, field
 from typing import Optional, Sequence
 
@@ -160,10 +161,10 @@ def fatg_significant_stress_range(
     The legacy deck always used 18 points; any length >= 2 is accepted.
     """
     _validate_rao(omega, stress_rao)
-    if hs < 0.0:
-        raise ValueError("hs must be non-negative")
-    if tz <= 0.0:
-        raise ValueError("tz must be positive")
+    if not math.isfinite(hs) or hs < 0.0:
+        raise ValueError(f"hs must be finite and non-negative; got {hs!r}")
+    if not math.isfinite(tz) or tz <= 0.0:
+        raise ValueError(f"tz must be finite and positive; got {tz!r}")
 
     st4 = 1.0 / tz**4
     st2 = 1400.0 * st4
@@ -192,16 +193,17 @@ def fatg_heading_cycles(
     (legacy uniform mode) every heading group carries the same full count
     ``T*occurrence/(3*Tz)`` -- conservative by construction.
     """
-    if tz <= 0.0:
-        raise ValueError("tz must be positive")
-    if occurrence <= 0.0:
-        raise ValueError("occurrence must be positive")
+    if not math.isfinite(tz) or tz <= 0.0:
+        raise ValueError(f"tz must be finite and positive; got {tz!r}")
+    _check_occurrence(occurrence)
     base = seconds_per_year * occurrence / tz / 3.0
     if spreading is None:
         return (base, base, base)
     p0, p45, p90 = spreading
-    if min(p0, p45, p90) < 0.0:
-        raise ValueError("spreading percentages must be non-negative")
+    if not all(math.isfinite(p) for p in (p0, p45, p90)) or min(p0, p45, p90) < 0.0:
+        raise ValueError(
+            f"spreading percentages must be finite and non-negative; got {spreading!r}"
+        )
     return tuple(
         base * (row[0] * p0 + row[1] * p45 + row[2] * p90)
         for row in FATG_SPREADING_MATRIX
@@ -273,6 +275,7 @@ def fatg_annual_damage(
     direction_factors = FATG_DIRECTION_FACTOR_PRESETS[preset]
     if not sea_states:
         raise ValueError("sea_states must be non-empty")
+    validate_occurrences([state.occurrence for state in sea_states])
 
     results: list[FatgSeaStateResult] = []
     total = 0.0
@@ -309,6 +312,40 @@ def fatg_annual_damage(
         life_used_percent_10yr=total * 1000.0,
         sea_states=results,
     )
+
+
+OCCURRENCE_TOTAL_TOLERANCE = 1e-3
+"""Allowed excess of the occurrence total over one year, matching the
+structural scatter path's probability-sum tolerance (#4420)."""
+
+
+def _check_occurrence(occurrence: float, label: str = "occurrence") -> None:
+    if (
+        isinstance(occurrence, bool)
+        or not isinstance(occurrence, numbers.Real)
+        or not math.isfinite(occurrence)
+        or not 0.0 <= occurrence <= 1.0
+    ):
+        raise ValueError(f"{label} must be a finite fraction in [0, 1]; got {occurrence!r}")
+
+
+def validate_occurrences(occurrences: Sequence[float], label: str = "occurrence") -> None:
+    """Exposure rules for a scatter table (#4349, same as #4420).
+
+    Each fraction is finite and in [0, 1]; the total is positive and at most
+    one year within ``OCCURRENCE_TOTAL_TOLERANCE``. Fractions are not
+    normalised: a total below one is a partial year.
+    """
+    for index, occurrence in enumerate(occurrences):
+        _check_occurrence(occurrence, f"sea_states[{index}].{label}")
+    total = math.fsum(occurrences)
+    if total <= 0.0:
+        raise ValueError(f"{label} total is zero; no exposure to assess")
+    if total > 1.0 + OCCURRENCE_TOTAL_TOLERANCE:
+        raise ValueError(
+            f"{label} total {total!r} exceeds one year "
+            f"(tolerance {OCCURRENCE_TOTAL_TOLERANCE})"
+        )
 
 
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:
