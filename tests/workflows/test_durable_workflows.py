@@ -123,9 +123,12 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["code"] == ("DNV-ST-F201" if f201 else "API-STD-2RD")
         assert len(result["cases"]) == 4
         assert result["governing_case"] == "survival_1000yr"
-        assert result["governing_check"] == "combined"
+        # F201 survival: t1 = 22.225 * 0.875 - 3 = 16.446875 mm, p_b = 38.089 MPa,
+        # p_b / (1.15 * 1.138) = 29.104 MPa, (38 - 12) / 29.104 = 0.8933, above
+        # the combined check's 0.8746 (which uses t2), so pressure containment governs.
+        assert result["governing_check"] == ("pressure_containment" if f201 else "combined")
         assert result["max_utilisation"] == pytest.approx(
-            0.8745815315359612 if f201 else 1.29133127215775, rel=1e-12)
+            0.8933401780337311 if f201 else 1.29133127215775, rel=1e-12)
         assert result["screening_status"] == ("pass" if f201 else "fail")
         assert cfg["screening_status"] == result["overall_status"].lower() == result["screening_status"]
         assert [row["max_utilisation"] for row in result["cases"]] == sorted(

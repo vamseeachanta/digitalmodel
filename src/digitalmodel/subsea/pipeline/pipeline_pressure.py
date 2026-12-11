@@ -156,6 +156,23 @@ def _validate_safety_class(safety_class: str) -> None:
         )
 
 
+def _containment_resistance_factor(safety_class: str) -> float:
+    """Resistance divisor for p_li <= p_b(t1) * alpha_U / (gamma_m * gamma_SC).
+
+    Single source for the sizing inverse, the public check and the workflow.
+    """
+    _validate_safety_class(safety_class)
+    return GAMMA_M * GAMMA_SC[safety_class] / ALPHA_U
+
+
+def _nominal_wall(t_bare: float, t_corr: float, fab_tol_pct: float) -> float:
+    return (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
+
+
+def _burst_strength(mat: PipeMaterial, temp_derating: float = 0.0) -> float:
+    return min(mat.SMYS - temp_derating, 0.9 * (mat.SMTS - temp_derating))
+
+
 # ---------------------------------------------------------------------------
 # DNV-ST-F101: wall thickness sizing
 # ---------------------------------------------------------------------------
@@ -171,12 +188,12 @@ def dnv_wall_thickness(
 ) -> float:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    Derived from the limit state check p_d <= p_b / (gamma_inc * gamma_m * gamma_SC)
-    where p_b = 2 * (t/D) * SMYS_T * alpha_U::
+    Derived from p_net <= p_b * alpha_U / (gamma_m * gamma_SC)::
 
-        t_nom_bare = (p_d - p_e) * D * gamma_inc * gamma_m * gamma_SC
-                     / (2 * SMYS * alpha_U)
-        t_min      = t_nom_bare / (1 - fab_tol_pct/100) + t_corr
+        p_net      = gamma_inc * p_d - p_e
+        t_nom_bare = p_net * D * gamma_m * gamma_SC
+                     / (2 * min(SMYS, 0.9 * SMTS) * alpha_U)
+        t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
 
@@ -195,14 +212,16 @@ def dnv_wall_thickness(
     Raises:
         ValueError: If safety_class is invalid.
     """
-    _validate_safety_class(safety_class)
-    gsc = GAMMA_SC[safety_class]
+    resistance_factor = _containment_resistance_factor(safety_class)
+    p_net = GAMMA_INC * p_d - p_e
+    t_bare = p_net * resistance_factor * D / (2.0 * _burst_strength(mat))
+    t_nom = _nominal_wall(t_bare, t_corr, fab_tol_pct)
 
-    numerator = (p_d - p_e) * D * GAMMA_INC * GAMMA_M * gsc
-    t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
-    # Account for fabrication tolerance and corrosion allowance
-    t_min = t_bare / (1.0 - fab_tol_pct / 100.0) + t_corr
-    return t_min
+    # The algebraic inverse can round below the strict forward limit.
+    if D > 0 and t_corr >= 0 and 0 <= fab_tol_pct < 100 and 0 < p_net < math.inf:
+        while dnv_burst_resistance(D, t_nom, mat, fab_tol_pct, t_corr) / resistance_factor < p_net:
+            t_nom = math.nextafter(t_nom, math.inf)
+    return t_nom
 
 
 # ---------------------------------------------------------------------------
@@ -236,12 +255,8 @@ def dnv_burst_resistance(
     Returns:
         Burst resistance p_b [MPa].
     """
-    smys_derating = mat.SMYS - temp_derating
-    smts_derating = mat.SMTS - temp_derating
-    smys_t = min(smys_derating, 0.9 * smts_derating)
-
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    return 2.0 * (t1 / D) * smys_t
+    return 2.0 * (t1 / D) * _burst_strength(mat, temp_derating)
 
 
 # ---------------------------------------------------------------------------
@@ -258,12 +273,15 @@ def dnv_pressure_containment_check(
 ) -> dict[str, object]:
     """Check local incidental pressure against allowable burst resistance.
 
-    Condition (DNV-ST-F101 Section 5.4.2.1)::
+    Condition (DNV-ST-F101 Section 5, pressure containment)::
 
-        p_li <= p_b(t1) / gamma_inc
+        p_li <= p_b(t1) * alpha_U / (gamma_m * gamma_SC)
+
+    Apply gamma_inc to the internal design pressure before subtracting any
+    credited external pressure, as in :func:`dnv_wall_thickness`.
 
     Args:
-        p_li:          Local incidental pressure [MPa].
+        p_li:          Local incidental pressure [MPa], less any credited external pressure.
         D:             Nominal outside diameter [m].
         t_nom:         Nominal wall thickness [m].
         mat:           Pipeline material.
@@ -276,12 +294,16 @@ def dnv_pressure_containment_check(
         - ``pass`` (bool): True when criterion is satisfied.
         - ``utilization`` (float): p_li / p_b_allowable.
         - ``p_b`` (float): Burst resistance [MPa].
-        - ``p_b_allowable`` (float): p_b / gamma_inc [MPa].
+        - ``p_b_allowable`` (float): p_b * alpha_U / (gamma_m * gamma_SC) [MPa].
     """
-    _validate_safety_class(safety_class)
+    resistance_factor = _containment_resistance_factor(safety_class)
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    p_b_allowable = p_b / GAMMA_INC
+    return _containment_result(p_li, p_b, resistance_factor)
+
+
+def _containment_result(p_li: float, p_b: float, resistance_factor: float) -> dict[str, object]:
+    p_b_allowable = p_b / resistance_factor
     utilization = p_li / p_b_allowable if p_b_allowable > 0.0 else float("inf")
 
     return {
