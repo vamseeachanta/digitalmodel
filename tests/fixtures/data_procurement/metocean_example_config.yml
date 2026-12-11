@@ -1,0 +1,13 @@
+# Credential-free example for tests serving MetoceanClient.from_config.
+# NOAA, Open-Meteo and GEBCO use the loaders' no-auth form; credentials are omitted.
+version: "1.0"
+data_source: metocean
+apis:
+  primary: NOAA
+  fallback: [Open-Meteo]
+  NOAA:
+    enabled: true
+  Open-Meteo:
+    enabled: true
+  GEBCO:
+    enabled: true

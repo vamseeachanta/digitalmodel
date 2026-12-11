@@ -124,8 +124,9 @@ class GenericRAOClient(BaseAPIClient):
         Initialize Generic RAO client.
 
         Args:
-            rao_database_path: Path to RAO database directory
-                              Default: specs/modules/data-procurement/vessel-systems/data/generic_raos/
+            rao_database_path: Optional directory recorded by the client. Vessel
+                lookups use built-in particulars, which also supply the dimensions
+                for the generic RAO calculations.
             **kwargs: Additional BaseAPIClient arguments
         """
         auth_config = {'method': 'none'}  # Repository data, no authentication

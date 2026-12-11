@@ -29,7 +29,7 @@ Example:
     yaml_output = client.to_orcaflex_vessel(vessel, raos)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/vessel-systems/configs/
+    Uses tests/fixtures/data_procurement/vessel_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -90,7 +90,7 @@ class VesselClient:
 
         Example:
             client = VesselClient.from_config(
-                "specs/modules/data-procurement/vessel-systems/configs/example_config.yml"
+                "tests/fixtures/data_procurement/vessel_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
@@ -250,6 +250,7 @@ class VesselClient:
                 - block_coefficient: Cb
                 - waterplane_coefficient: Cwp
                 - gm_metacentric_height: m
+                - gml_longitudinal_metacentric_height: m
                 - kb_center_buoyancy: m from keel
                 - kg_center_gravity: m from keel
                 - radii_of_gyration: dict (roll, pitch, yaw)
@@ -287,17 +288,23 @@ class VesselClient:
         bm = i_t / submerged_volume  # Metacentric radius
         gm = kb + bm - kg
 
+        # Longitudinal metacentric height (same rectangular-waterplane simplification)
+        i_l = (beam * loa**3) / 12
+        bml = i_l / submerged_volume
+        gml = kb + bml - kg
+
         # Radii of gyration (as fraction of dimensions)
         kxx = 0.38 * beam  # Roll
         kyy = 0.25 * loa   # Pitch
         kzz = 0.25 * loa   # Yaw
 
         return {
-            'displacement': displacement / 1000,  # tonnes
+            'displacement': displacement,  # tonnes
             'block_coefficient': cb,
             'waterplane_coefficient': cwp,
             'midship_coefficient': cb / cwp if cwp > 0 else 0.98,
             'gm_metacentric_height': gm,
+            'gml_longitudinal_metacentric_height': gml,
             'kb_center_buoyancy': kb,
             'kg_center_gravity': kg,
             'bm_metacentric_radius': bm,
@@ -333,11 +340,14 @@ class VesselClient:
         draft = vessel.get('draft', 20.0)
 
         # Natural periods (simplified formulas)
-        # Roll: T = 2π * sqrt(Kxx / (g * GM))
-        t_roll = 2 * np.pi * np.sqrt(kxx / (9.81 * gm)) if gm > 0 else 12.0
+        # Roll: T = 2π * Kxx / sqrt(g * GM)  (added mass neglected)
+        t_roll = 2 * np.pi * kxx / np.sqrt(9.81 * gm) if gm > 0 else 12.0
 
-        # Pitch: T = 2π * sqrt(Kyy / (g * 0.25 * LOA))
-        t_pitch = 2 * np.pi * np.sqrt(kyy / (9.81 * vessel['length'] * 0.25))
+        # Pitch: T = 2π * Kyy / sqrt(g * GML)  (added mass neglected)
+        gml = hydrostatics.get('gml_longitudinal_metacentric_height')
+        if gml is None:
+            gml = self.calculate_hydrostatics(vessel, draft)['gml_longitudinal_metacentric_height']
+        t_pitch = 2 * np.pi * kyy / np.sqrt(9.81 * gml)
 
         # Heave: T = 2π * sqrt(draft / (g * 0.5))
         t_heave = 2 * np.pi * np.sqrt(draft / (9.81 * 0.5))
@@ -379,7 +389,7 @@ class VesselClient:
             hydrostatics = self.calculate_hydrostatics(vessel, draft)
 
         # Calculate natural periods
-        periods = self.calculate_natural_periods(vessel, hydrostatics)
+        periods = self.calculate_natural_periods({**vessel, 'draft': draft}, hydrostatics)
 
         # Build OrcaFlex vessel definition
         orcaflex_vessel = {
@@ -398,9 +408,9 @@ class VesselClient:
                 'RadiusOfGyrationAboutY': hydrostatics['radii_of_gyration']['pitch'],
                 'RadiusOfGyrationAboutZ': hydrostatics['radii_of_gyration']['yaw'],
                 'GM': hydrostatics['gm_metacentric_height'],
-                'NaturalRollPeriod': periods['roll'],
-                'NaturalPitchPeriod': periods['pitch'],
-                'NaturalHeavePeriod': periods['heave'],
+                'NaturalRollPeriod': float(periods['roll']),
+                'NaturalPitchPeriod': float(periods['pitch']),
+                'NaturalHeavePeriod': float(periods['heave']),
             }
         }
 
@@ -416,8 +426,8 @@ class VesselClient:
             for record in self.clients['GenericRAO'].stream_raos_orcaflex(raos):
                 orcaflex_vessel['VesselRAOs']['RAOData'].append({
                     'Motion': record['motion'].capitalize(),
-                    'WaveDirection': record['wave_direction'],
-                    'Frequency': record['frequency'],
+                    'WaveDirection': float(record['wave_direction']),
+                    'Frequency': float(record['frequency']),
                     'Amplitude': float(record['amplitude']),
                     'Phase': float(record['phase'])
                 })
