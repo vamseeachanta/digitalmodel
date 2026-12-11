@@ -71,7 +71,7 @@ mooring-analysis catenary \
 # Catenary analysis with target fairlead tension
 mooring-analysis catenary \
     --water-depth 100 \
-    --line-length 500 \
+    --line-length 600 \
     --line-weight 145 \
     --fairlead-tension 2000 \
     --output catenary_result.json
