@@ -79,13 +79,13 @@ outputs:
   - name: "Submerged weight (bare)"
     symbol: "W_s_bare"
     unit: "N/m"
-    test_expected: 217.0
-    tolerance: 4.3
+    test_expected: 127.640
+    tolerance: 0.01
   - name: "Submerged weight (concrete coated)"
     symbol: "W_s_coated"
     unit: "N/m"
-    test_expected: 2074.0
-    tolerance: 41.5
+    test_expected: 1985.526
+    tolerance: 0.01
   - name: "Keulegan-Carpenter number"
     symbol: "KC"
     unit: "-"
@@ -99,8 +99,8 @@ outputs:
   - name: "Generalized stability number (bare)"
     symbol: "G_s"
     unit: "-"
-    test_expected: 0.206
-    tolerance: 0.004
+    test_expected: 0.12100
+    tolerance: 1.0e-5
 worked_examples:
   - description: "Scenario 1 — 12-inch bare pipe FAILS stability (too light)"
     inputs:
@@ -117,7 +117,7 @@ worked_examples:
       KC: 37.05
       M: 0.5
     use_as_test: true
-  - description: "Scenario 2 — 12-inch pipe + 75mm concrete coating PASSES (SF ~ 2.07)"
+  - description: "Scenario 2: 12-inch pipe + 75mm concrete coating PASSES (SF ~ 1.952)"
     inputs:
       D: 0.3239
       t_steel: 0.0127
@@ -129,8 +129,8 @@ worked_examples:
       rho_concrete: 3040.0
     outputs:
       pass: true
-      stability_factor: 2.07
-      W_s: 2074.0
+      stability_factor: 1.952
+      W_s: 1985.526
       D_hydro: 0.4739
     use_as_test: true
   - description: "Required stability number at KC=37.1, M=0.5"

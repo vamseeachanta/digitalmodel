@@ -291,9 +291,10 @@ def generate_mt_report(
         smts = material.smts
         for cond in conditions:
             f_d_cond = cond["f_d"]
-            lim = next(c for c in capacity_limits if c["name"] == cond["name"])
-            T_neg_si = lim["T_neg_kN"] * 1e3
-            T_pos_si = lim["T_pos_kN"] * 1e3
+            tensions, _ = envelopes[cond["name"]]
+            if not tensions:
+                continue
+            T_neg_si, T_pos_si = tensions[0], tensions[-1]
 
             m1_T, m1_M = _trace_envelope_method1(
                 D, t, A, smys, smts, f_d_cond, p_net,
@@ -456,41 +457,57 @@ def _find_limit_bisection(
         search_sign: +1 for positive direction, -1 for negative.
 
     Returns:
-        Limit value in SI units (N or N-m), signed per search_sign.
+        Limit value in SI units (N or N-m), signed per search_sign, or NaN
+        when no utilisation <= 1.0 exists along the searched direction
+        (empty envelope, e.g. hoop stress above 2/sqrt(3) of the allowable).
+
+    The upper bracket end, 1.5x the allowable stress, always has utilisation
+    of at least 1.299. Utilisation is convex in the varied load, so if the
+    zero end already exceeds 1.0 the search moves the lower end to the
+    minimum along the direction and bisects only a real bracket.
+
+    A moment limit is the bracket midpoint (within 50 N-m of the root). A
+    tension limit is the feasible bracket end (utilisation <= 1.0, within
+    100 N below the root): envelope tracing starts at the tension limits,
+    and a tip on the failing side would make the moment search there
+    report an empty (NaN) limit.
     """
     sigma_allow = f_d * smys
 
-    if vary == "M":
-        hi = sigma_allow * Z * 1.5
-        lo = 0.0
-        for _ in range(100):
-            mid = (lo + hi) / 2
-            M_test = mid * search_sign
-            util = _von_mises_util_single(T_fixed, M_test, A, Z, sigma_h, sigma_allow)
-            if util < 1.0:
-                lo = mid
-            else:
-                hi = mid
-            if hi - lo < 100:  # 100 N-m tolerance
-                break
-        return (lo + hi) / 2 * search_sign
+    if vary not in ("M", "T"):
+        raise ValueError(f"vary must be 'T' or 'M', got '{vary}'")
 
-    elif vary == "T":
-        hi = sigma_allow * A * 1.5
-        lo = 0.0
-        for _ in range(100):
-            mid = (lo + hi) / 2
-            T_test = mid * search_sign
-            util = _von_mises_util_single(T_test, M_fixed, A, Z, sigma_h, sigma_allow)
-            if util < 1.0:
-                lo = mid
-            else:
-                hi = mid
-            if hi - lo < 100:  # 100 N tolerance
-                break
-        return (lo + hi) / 2 * search_sign
+    def _util(value: float) -> float:
+        if vary == "M":
+            return _von_mises_util_single(
+                T_fixed, value * search_sign, A, Z, sigma_h, sigma_allow
+            )
+        return _von_mises_util_single(
+            value * search_sign, M_fixed, A, Z, sigma_h, sigma_allow
+        )
 
-    raise ValueError(f"vary must be 'T' or 'M', got '{vary}'")
+    lo = 0.0
+    if not _util(lo) < 1.0:
+        # At fixed moment the worst fibre stress is minimised at T/A = h/2,
+        # projected onto the searched half-axis. At fixed tension M = 0 is best.
+        if vary == "T":
+            lo = max(0.0, search_sign * A * sigma_h / 2)
+        minimum = _util(lo)
+        if minimum == 1.0:
+            return lo * search_sign
+        if not minimum < 1.0:
+            return math.nan
+
+    hi = sigma_allow * (Z if vary == "M" else A) * 1.5
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        if _util(mid) < 1.0:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 100:
+            break
+    return ((lo + hi) / 2 if vary == "M" else lo) * search_sign
 
 
 def _compute_capacity_limits(
@@ -538,7 +555,8 @@ def _trace_envelope(
 ) -> Tuple[List[float], List[float]]:
     """Trace the allowable bending envelope at util=1.0.
 
-    Sweeps tension from T_neg to T_pos and bisects for M_allow at each T.
+    A missing directional limit can place both tips on the other half-axis.
+    At zero moment the axial stress limits are symmetric about sigma_h / 2.
 
     Returns:
         (T_values, M_values) lists in SI units (N, N-m).
@@ -546,9 +564,16 @@ def _trace_envelope(
     T_values = []
     M_values = []
 
+    if math.isnan(T_neg) and math.isnan(T_pos):
+        return T_values, M_values
+    if math.isnan(T_neg):
+        T_neg = A * sigma_h - T_pos
+    elif math.isnan(T_pos):
+        T_pos = A * sigma_h - T_neg
+
     for i in range(n_points + 1):
         frac = i / n_points
-        T = T_neg + frac * (T_pos - T_neg)
+        T = T_neg + frac * (T_pos - T_neg) if i < n_points else T_pos
 
         M_allow = _find_limit_bisection(
             A, Z, sigma_h, smys, f_d,
@@ -1240,11 +1265,15 @@ def _build_html(
 
     # Envelope data table (sample every N-th point for readability)
     envelope_table_html = ""
-    if envelopes:
-        cond_names = [c["name"] for c in conditions]
-        # Use ~20 rows: sample every 10th point from the 201-point envelope
-        first_key = cond_names[0]
-        n_total = len(envelopes[first_key][0])
+    # The condition intervals are nested. Sample the widest feasible interval
+    # and evaluate every condition at the tension shown in that row.
+    tension_grid = max(
+        (tensions for tensions, _ in (envelopes or {}).values() if tensions),
+        key=lambda tensions: tensions[-1] - tensions[0],
+        default=[],
+    )
+    if tension_grid:
+        n_total = len(tension_grid)
         step = max(1, n_total // 20)
         indices = list(range(0, n_total, step))
         if indices[-1] != n_total - 1:
@@ -1252,22 +1281,26 @@ def _build_html(
 
         # Header row
         hdr_cells = "<th>Tension (kN)</th>"
-        for name in cond_names:
+        for condition in conditions:
+            name = condition["name"]
             hdr_cells += f"<th>{name}<br>M<sub>allow</sub> (kN&middot;m)</th>"
         envelope_table_html += (
             f"<table><thead><tr>{hdr_cells}</tr></thead><tbody>"
         )
 
-        # Use the first condition's T values as the common T axis
-        T_ref = envelopes[first_key][0]
         for idx in indices:
-            T_kN = T_ref[idx] / 1e3
-            row = f"<td>{T_kN:.0f}</td>"
-            for name in cond_names:
-                M_kNm = envelopes[name][1][idx] / 1e3
-                row += f"<td>{M_kNm:.1f}</td>"
+            tension = tension_grid[idx]
+            row = f"<td>{tension / 1e3:.0f}</td>"
+            for condition in conditions:
+                moment = _find_limit_bisection(
+                    A, Z, sigma_h, material.smys, condition["f_d"], tension, 0.0, "M",
+                )
+                value = f"{moment / 1e3:.1f}" if math.isfinite(moment) else "Infeasible"
+                row += f"<td>{value}</td>"
             envelope_table_html += f"<tr>{row}</tr>"
         envelope_table_html += "</tbody></table>"
+    elif envelopes:
+        envelope_table_html = "<p>No feasible tension for any operating condition.</p>"
 
     # Pressure sensitivity table
     ps_table_html = ""

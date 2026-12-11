@@ -458,6 +458,27 @@ class TestPlotPhaseTMInteraction:
         fig = plot_phase_tm_interaction(pipe, phases, codes)
         assert isinstance(fig, go.Figure)
 
+    @pytest.mark.parametrize(
+        "other", [DesignCode.API_STD_2RD, DesignCode.DNV_ST_F201]
+    )
+    def test_unsupported_code_cell_is_not_given_f101_grid(self, other):
+        """#4277 item 37: a cell headed API STD 2RD (or F201) showed the
+        DNV-ST-F101 combined-loading grid. Only the F101 cells carry traces
+        now (contour, unity line, operating point: 3 per cell); the other
+        cells carry a note naming the code."""
+        pipe = make_pipe()
+        phases = create_standard_phases(water_depth=500.0, design_pressure=10e6)
+        fig = plot_phase_tm_interaction(
+            pipe, phases, [DesignCode.DNV_ST_F101, other], n_points=20
+        )
+        assert len(fig.data) == 3 * len(phases)
+        notes = [
+            a.text for a in fig.layout.annotations
+            if "No T-M envelope" in (a.text or "")
+        ]
+        assert len(notes) == len(phases)
+        assert all(other.value in text for text in notes)
+
     def test_custom_n_points(self):
         pipe = make_pipe()
         phases = create_standard_phases(water_depth=500.0, design_pressure=10e6)
