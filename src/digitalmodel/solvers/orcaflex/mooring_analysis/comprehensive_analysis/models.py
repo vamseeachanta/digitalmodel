@@ -128,10 +128,18 @@ class StiffnessMatrix:
     
     @property
     def is_positive_definite(self) -> bool:
-        """Check if matrix is positive definite."""
-        if self.eigenvalues is not None:
-            return np.all(self.eigenvalues > 0)
-        return False
+        """Check if the full (symmetric) matrix is positive definite.
+
+        The stored eigenvalues belong to the translational block only, so a
+        negative translation-rotation direction is checked on the matrix itself.
+        """
+        matrix = np.asarray(self.matrix, dtype=float)
+        if not np.isfinite(matrix).all():
+            return False
+        try:
+            return bool(np.all(np.linalg.eigvalsh((matrix + matrix.T) / 2) > 0))
+        except np.linalg.LinAlgError:
+            return False
     
     @property
     def principal_stiffnesses(self) -> Optional[Tuple[float, float, float]]:
