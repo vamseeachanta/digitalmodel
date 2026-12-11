@@ -1,4 +1,4 @@
-atlas_id: 7da77f2436f0
+atlas_id: 0680442602d9
 basename: anchor_capacity
 physics: linear
 response: capacity_kN
@@ -29,16 +29,16 @@ axes:
   - 100.0
 validation:
   metric: max_rel_error
-  max_rel_error: 0.014468316173791268
+  max_rel_error: 0.028704530386740375
   threshold: 0.1
   passes: true
 provenance:
   basename: anchor_capacity
-  code_version: 6ff58772d
+  code_version: d371937a7
   standards:
   - id: DNV-RP-E303
     edition: '2005'
   response_kwargs: {}
   workflow_id: anchor-capacity
-  content_fingerprint: 7da77f2436f0356cad612a8b7c2751e9178675c139f3b44448bdc55b8064c58c
+  content_fingerprint: 0680442602d9b917aea3a7706b0bba407c7eaaf89ae318d27a90b1d588cb89c4
   input_template_sha256: 3b395a57b22dfe2ee3d6413aa17c8f9a4ed7f5f5b44d81b8444fa6b612447af0
