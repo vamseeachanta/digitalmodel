@@ -161,7 +161,7 @@ def test_interactive_force_traces_from_raw_history(tmp_path, monkeypatch, filena
 
     # Run the report's cylinder section up to the unrelated mesh animation.
     path = SCRIPT.parents[2] / "report_build/upgrade_reports.py"
-    source = path.read_text().split("# forceCoeffs history (full run)\n", 1)[1]
+    source = path.read_text(encoding="utf-8").split("# forceCoeffs history (full run)\n", 1)[1]
     source = source.split("# vorticity animation", 1)[0]
     namespace = dict(SP=tmp_path, np=np, json=json, Path=Path, sys=sys, __file__=str(path),
                      BLUE="blue", RED="red", r4=list, display=lambda *_: "unavailable",
@@ -186,12 +186,12 @@ def test_report_consumers_render_shedding_result(strouhal, error, expected, cons
     namespace = {"cyl": cyl, "rows": [], "Path": Path}
     if consumer == "summary":
         path = root / "docs/reports/2026-10-09-compute-program/build_reports.py"
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         nodes = [n for n in tree.body if isinstance(n, ast.FunctionDef)]
         nodes += [n for n in tree.body if isinstance(n, ast.If) and ast.unparse(n.test) == "cyl"]
     else:
         path = root / "docs/api/cfd/report_build/upgrade_reports.py"
-        tree = ast.parse(path.read_text())
+        tree = ast.parse(path.read_text(encoding="utf-8"))
         house = runpy.run_path(str(path.with_name("house.py")))
         namespace.update(
             plot_div=house["plot_div"], BLUE="#000000", RED="#ffffff",
