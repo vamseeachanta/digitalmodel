@@ -15,11 +15,13 @@ References:
 import numpy as np
 import pandas as pd
 from typing import Dict, Optional, Tuple, List
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import json
 import logging
 from math import log10
+from pathlib import Path
 
-from digitalmodel.citations.schema import Citation
+from digitalmodel.citations.schema import Citation, validate_citation
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +47,26 @@ class SNCurveParameters:
         """Get coefficient A2"""
         return 10 ** self.log_a2 if self.log_a2 is not None else self.a1
 
+    @property
+    def transition_cycles(self) -> Optional[float]:
+        """Return the intersection of the two laws, allowing a 1% rounded knee."""
+        if self.threshold is None:
+            return None
+        if self.log_a2 is None or self.m2 is None:
+            raise ValueError("A bilinear threshold requires both log_a2 and m2")
+        if not (self.threshold > 0 and self.m1 > 0 and self.m2 > 0):
+            raise ValueError("The knee and both slopes must be positive")
+        if self.m1 == self.m2:
+            if self.log_a1 == self.log_a2:
+                return self.threshold
+            raise ValueError("Parallel S-N branches cannot intersect at the knee")
+
+        log_stress = (self.log_a2 - self.log_a1) / (self.m2 - self.m1)
+        log_cycles = self.log_a1 - self.m1 * log_stress
+        if not abs(log_cycles - log10(self.threshold)) <= log10(1.01):
+            raise ValueError("S-N branch intersection differs from the supplied knee by more than 1%")
+        return 10 ** log_cycles
+
 
 def _abs_curve(name, a, c, nq):
     """ABS Guide, June 2020, Tables 1 and 2. Stress range in MPa."""
@@ -58,30 +80,17 @@ _ABS_CURVES = {
     'ABS_F_CP': _abs_curve("ABS F in Seawater with CP", 2.52e11, 9.97e14, 1.01e6),
 }
 
-# The printed A, C and NQ are rounded independently. Switch at the intersection
-# of the two printed laws to avoid a small life reversal at the nominal NQ.
-# Key by parameters so dictionary callers and copies use the same transition.
-_ABS_JOIN_CYCLES = {}
-for _curve in _ABS_CURVES.values():
-    _join_stress = (_curve.a2 / _curve.a1) ** (1 / (_curve.m2 - _curve.m1))
-    _key = (_curve.log_a1, _curve.m1, _curve.log_a2, _curve.m2, _curve.threshold)
-    _ABS_JOIN_CYCLES[_key] = _curve.a1 / _join_stress ** _curve.m1
-
-
-def _segment_threshold(log_a1, m1, log_a2, m2, threshold):
-    return _ABS_JOIN_CYCLES.get((log_a1, m1, log_a2, m2, threshold), threshold)
-
-
 class FatigueDamageCalculator:
     """
     Calculates fatigue damage using S-N curves and Miner's rule
     """
     
+    CITATION_ROOT = Path(__file__).parent
     CURVE_CITATIONS = {
         key: Citation(
             code_id="abs-gui-115-fatigue-offshore", publisher="American Bureau of Shipping",
             revision="June 2020", section=section,
-            wiki_path="wikis/engineering-standards/wiki/standards/abs-gui-115-fatigue-offshore.md",
+            wiki_path="wikis/abs-gui-115-fatigue-offshore-2020.md",
             source_sibling="generic",
         )
         for key, section in (
@@ -123,12 +132,21 @@ class FatigueDamageCalculator:
             design_life_years: Design life in years for fatigue assessment
         """
         self.sn_curve = sn_curve or self.CURVES['ABS_E_AIR']
+        for key, preset in _ABS_CURVES.items():
+            if self.sn_curve == preset:
+                validate_citation(self.CURVE_CITATIONS[key], repo_root=self.CITATION_ROOT)
+                break
         self.scf = scf
         self.design_life_years = design_life_years
         self.damage_results = []
         
         logger.info(f"Initialized fatigue calculator with {self.sn_curve.name} curve, SCF={scf}")
     
+    def save_curve_parameters(self, results_file: Path) -> None:
+        """Save the curve used for nominal stress ranges beside its results CSV."""
+        parameters = {**asdict(self.sn_curve), "scf": self.scf}
+        results_file.with_suffix(".sn.json").write_text(json.dumps(parameters, indent=2), encoding="utf-8")
+
     def cycles_to_failure(self, stress_range: float) -> float:
         """
         Calculate number of cycles to failure for a given stress range
@@ -144,12 +162,9 @@ class FatigueDamageCalculator:
         
         curve = self.sn_curve
         n_failure = curve.a1 * (stress ** -curve.m1)
-        if curve.threshold and curve.m2:
-            knee = _segment_threshold(
-                curve.log_a1, curve.m1, curve.log_a2, curve.m2, curve.threshold,
-            )
-            if n_failure >= knee:
-                return curve.a2 * (stress ** -curve.m2)
+        knee = curve.transition_cycles
+        if knee is not None and n_failure >= knee:
+            return curve.a2 * (stress ** -curve.m2)
 
         return n_failure
     

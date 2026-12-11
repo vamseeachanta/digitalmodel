@@ -296,6 +296,10 @@ class TestReferenceSeaStateProcessor:
         with open(output_path / "analysis_summary.json") as f:
             summary = json.load(f)
         assert summary['overall_fatigue_life'] == 25.0
+        curve = json.loads((output_path / "fatigue_analysis_results.sn.json").read_text())
+        assert curve["log_a1"] == processor.fatigue_calculator.sn_curve.log_a1
+        assert curve["threshold"] == processor.fatigue_calculator.sn_curve.threshold
+        assert curve["scf"] == processor.fatigue_calculator.scf
 
 
 class TestProcessingIntegration:

@@ -173,6 +173,13 @@ class TestDesignCurve:
         dc = design_curve(mean_curve, failure_probability=0.5)
         pd.testing.assert_series_equal(dc, mean_curve)
 
+    def test_endurance_limit_with_independent_stress_scatter(self, mean_curve):
+        median = mean_curve.drop("k_2")
+        median["TS"] = 2.0
+        dc = design_curve(median, failure_probability=0.023)
+        assert dc["SD"] == pytest.approx(30.68, abs=0.005)
+        assert WoehlerCurve(dc).cycles(37.0) == pytest.approx(12_236_375, abs=1)
+
     @pytest.mark.parametrize("k_2", [None, np.inf])
     def test_endurance_limit_lowered_without_finite_k2(self, k_2):
         # Hand check: std = log10(3) / 2.5631 = 0.18615, z(0.023) = -1.9954,

@@ -320,6 +320,7 @@ digitalmodel = [
     "data_systems/data/steel_shapes_provenance.yaml",
     "foam_system/data/*.yml",
     "code_checks/storage_tanks/wikis/engineering-standards/*.md",
+    "structural/fatigue_apps/wikis/abs-gui-115-fatigue-offshore-2020.md",
     "technical_safety/data/*.yml",
     "orcaflex/data/*.yml",
     "subsea/cross_sections/fixtures/*.yml",

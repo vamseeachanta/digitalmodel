@@ -256,8 +256,8 @@ def design_curve(
     Life at fixed stress is assumed log-normal. With a finite second
     slope k_2, scaling the knee life ND at fixed knee stress SD shifts
     log10(N) equally on both branches. Without one (k_2 absent or
-    infinite, as in pyLife fits), SD is lowered by 10^(delta/k_1) at fixed
-    ND, so the finite branch shifts once and the endurance limit drops.
+    infinite, as in pyLife fits), pyLife shifts the endurance limit using
+    TS and adjusts ND to preserve the finite-life shift given by TN.
 
     Parameters
     ----------
@@ -270,7 +270,7 @@ def design_curve(
     Returns
     -------
     pd.Series
-        Design curve parameters with adjusted ND (finite k_2) or SD
+        Design curve parameters with adjusted ND (finite k_2) or SD and ND
         (k_2 absent or infinite) and failure_probability.
     """
     if failure_probability <= 0 or failure_probability >= 1:
@@ -288,6 +288,12 @@ def design_curve(
         result["failure_probability"] = failure_probability
         return result
 
+    if not np.isfinite(result.get("k_2", np.inf)):
+        from pylife.materiallaws.woehlercurve import WoehlerCurve
+
+        curve = WoehlerCurve(result).transform_to_failure_probability(failure_probability)
+        return curve.to_pandas()
+
     # Standard deviation in log10(N) from scattering range TN
     # TN = 10^(2 * t_quantile * std_log_N) for 10%/90% => std = log10(TN) / (2*1.282)
     # More precisely: std_log_N = log10(TN) / (2 * norm.ppf(0.9))
@@ -299,13 +305,7 @@ def design_curve(
     # Shift in log10(N) space (from 50% median)
     delta_log_n = z * std_log_n  # negative => fewer cycles allowed
 
-    k_2 = result.get("k_2", np.inf)
-    if np.isfinite(k_2):
-        result["ND"] *= 10**delta_log_n
-    else:
-        # Endurance limit (k_2 absent or infinite): lower SD at fixed ND,
-        # which shifts the finite branch by delta_log_n once.
-        result["SD"] *= 10 ** (delta_log_n / result["k_1"])
+    result["ND"] *= 10**delta_log_n
     result["failure_probability"] = failure_probability
 
     return result

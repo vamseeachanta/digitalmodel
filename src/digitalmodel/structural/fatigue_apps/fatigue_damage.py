@@ -33,7 +33,6 @@ import json
 
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
-    _segment_threshold,
 )
 
 # Set up logging
@@ -75,7 +74,7 @@ class SNCurve:
                 "m1": abs_e.m1,
                 "log_a2": abs_e.log_a2,
                 "m2": abs_e.m2,
-                "threshold_cycles": abs_e.threshold,
+                "threshold_cycles": abs_e.transition_cycles,
                 "endurance_limit": 0.0,  # Table 1 continues below the knee with slope 5.
                 "description": "ABS E curve in air"
             },
@@ -141,11 +140,7 @@ class SNCurve:
             return float('inf')
         
         # Calculate threshold stress
-        N_threshold = _segment_threshold(
-            self.parameters['log_a1'], self.parameters['m1'],
-            self.parameters.get('log_a2'), self.parameters.get('m2'),
-            self.parameters['threshold_cycles'],
-        )
+        N_threshold = self.parameters['threshold_cycles']
         S_threshold = 10 ** ((self.parameters['log_a1'] - np.log10(N_threshold)) / self.parameters['m1'])
         
         # Bi-linear S-N curve

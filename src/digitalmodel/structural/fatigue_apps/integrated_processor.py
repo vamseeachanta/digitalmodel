@@ -179,7 +179,8 @@ class ProductionDataHandler:
 class IntegratedFatigueProcessor:
     """Integrated processor with rainflow counting and fatigue damage calculation"""
     
-    def __init__(self, data_handler: ProductionDataHandler):
+    def __init__(self, data_handler: ProductionDataHandler, sn_curve: Optional[SNCurveParameters] = None,
+                 scf: float = 1.0, design_life_years: float = 20.0):
         self.data_handler = data_handler
         self.base_wind_speed = 10.0  # m/s
         self.base_hs = 0.5  # m
@@ -188,12 +189,11 @@ class IntegratedFatigueProcessor:
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)  # 0.01% gate
         self.stress_converter = TensionToStressConverter("input/tension_range_to_stress_range_function.csv")
         
-        # Initialize fatigue calculator with ABS E in Air curve
-        self.sn_curve = replace(FatigueDamageCalculator.CURVES['ABS_E_AIR'])
+        self.sn_curve = replace(sn_curve or FatigueDamageCalculator.CURVES['ABS_E_AIR'])
         self.fatigue_calculator = FatigueDamageCalculator(
             sn_curve=self.sn_curve,
-            scf=1.0,
-            design_life_years=20.0
+            scf=scf,
+            design_life_years=design_life_years
         )
         
         # Load fatigue conditions
@@ -357,18 +357,19 @@ class IntegratedFatigueProcessor:
             'occurrence_pct': condition.occurrence
         }
 
-def main(data_path=None):
+def main(data_path=None, *, processor=None, output_path="output"):
     """Main execution function with integrated fatigue analysis"""
     logger.info("=" * 60)
     logger.info("INTEGRATED FATIGUE ANALYSIS WITH RAINFLOW & DAMAGE")
     logger.info("=" * 60)
     
     # Initialize handlers
-    data_handler = ProductionDataHandler(base_path=data_path, sample_timesteps=1000)
-    processor = IntegratedFatigueProcessor(data_handler)
+    if processor is None:
+        processor = IntegratedFatigueProcessor(ProductionDataHandler(base_path=data_path, sample_timesteps=1000))
+    data_handler = processor.data_handler
     
     # Create output directories
-    output_base = Path("output")
+    output_base = Path(output_path)
     output_base.mkdir(exist_ok=True)
     
     # Results storage
@@ -437,6 +438,7 @@ def main(data_path=None):
         results_df = pd.DataFrame(all_results)
         results_file = output_base / "integrated_fatigue_results.csv"
         results_df.to_csv(results_file, index=False)
+        processor.fatigue_calculator.save_curve_parameters(results_file)
         
         # Calculate weighted overall fatigue life
         if config_summary:

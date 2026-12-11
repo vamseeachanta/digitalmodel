@@ -13,17 +13,41 @@ from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
 
 @pytest.mark.parametrize(
     ("stress_range", "expected_cycles"),
-    [(25.0, 3_200_000), (50.0, 100_000), (100.0, 125_000)],
+    [(25.0, 32_000_000), (50.0, 1_000_000), (100.0, 125_000)],
 )
 def test_bilinear_cycle_threshold(stress_range, expected_cycles):
     # At SCF 2 the effective stresses are 50, 100 and 200 MPa.
-    # Distinct branch values at equality expose a change from >= to >.
     curve = SNCurveParameters(
         name="Synthetic", log_a1=12.0, m1=3.0,
-        log_a2=15.0, m2=5.0, threshold=1e6,
+        log_a2=16.0, m2=5.0, threshold=1e6,
     )
     calculator = FatigueDamageCalculator(curve, scf=2.0)
     assert calculator.cycles_to_failure(stress_range) == pytest.approx(expected_cycles)
+
+
+def test_inconsistent_bilinear_knee_rejected():
+    with pytest.raises(ValueError, match="knee"):
+        curve = SNCurveParameters("Synthetic", 12.0, 3.0, 15.0, 5.0, 1e6)
+        FatigueDamageCalculator(curve, scf=2).cycles_to_failure(50)
+
+
+def test_dnv_d_air_life_decreases_across_rounded_knee():
+    curve = FatigueDamageCalculator.CURVES["DNV_D_AIR"]
+    life = FatigueDamageCalculator(curve).cycles_to_failure
+    assert life(52.64) > life(52.65)
+    join = (curve.a2 / curve.a1) ** (1 / (curve.m2 - curve.m1))
+    assert life(join * 0.99999) == pytest.approx(curve.a2 / (join * 0.99999)**5)
+    assert life(join * 1.00001) == pytest.approx(curve.a1 / (join * 1.00001)**3)
+
+
+@pytest.mark.parametrize("missing", ["log_a2", "m2"])
+def test_plot_rejects_incomplete_bilinear_parameters(tmp_path, missing):
+    from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+    parameters = dict(log_a1=12, m1=3, log_a2=16, m2=5, threshold=1e6)
+    del parameters[missing]
+    with pytest.raises(ValueError, match=missing):
+        FatigueVisualizer(tmp_path).plot_sn_curve(parameters, np.array([50.0]))
 
 
 def assert_abs_knee(life, a, c, nq, sq):
@@ -78,9 +102,10 @@ def test_sn_plot_matches_calculator_on_both_branches(tmp_path):
     from matplotlib import pyplot as plt
     from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
 
-    calculator = FatigueDamageCalculator()
+    calculator = FatigueDamageCalculator(scf=1.5)
     stresses = np.array([25, 200])
-    figure = FatigueVisualizer(tmp_path).plot_sn_curve(asdict(calculator.sn_curve), stresses)
+    parameters = {**asdict(calculator.sn_curve), "scf": calculator.scf}
+    figure = FatigueVisualizer(tmp_path).plot_sn_curve(parameters, stresses)
     try:
         axes = figure.axes[0]
         line = axes.lines[0]
@@ -94,16 +119,21 @@ def test_sn_plot_matches_calculator_on_both_branches(tmp_path):
         plt.close(figure)
 
 
-def test_visualization_driver_uses_abs_e_air(tmp_path):
+def test_visualization_driver_requires_explicit_curve_for_legacy_run(tmp_path):
     from digitalmodel.structural.fatigue_apps import visualizer
 
-    (tmp_path / "fatigue_analysis_results.csv").write_text("max_stress_range\n200\n")
+    (tmp_path / "fatigue_analysis_results.csv").write_text("max_stress_range\n100\n")
     (tmp_path / "analysis_summary.json").write_text("{}")
     with patch.object(visualizer, "FatigueVisualizer", autospec=True) as visualizer_type:
-        visualizer.generate_all_visualizations(str(tmp_path), str(tmp_path))
+        with pytest.raises(ValueError, match="explicit"):
+            visualizer.generate_all_visualizations(str(tmp_path), str(tmp_path))
+        visualizer_type.return_value.plot_sn_curve.assert_not_called()
+        # The pre-PR run used this branch throughout the plotted stress range.
+        legacy = {"name": "Legacy ABS E", "log_a1": 11.170, "m1": 5}
+        visualizer.generate_all_visualizations(str(tmp_path), str(tmp_path), legacy)
     plot = visualizer_type.return_value.plot_sn_curve
     plot.assert_called_once()
     parameters, stresses = plot.call_args.args
-    assert list(stresses) == [200]
+    assert list(stresses) == [100]
     calculator = FatigueDamageCalculator(SNCurveParameters(**parameters))
-    assert_abs_knee(calculator.cycles_to_failure, 1.04e12, 2.30e15, 1e7, 47.0)
+    assert calculator.cycles_to_failure(100) == pytest.approx(14.79, abs=0.01)
