@@ -68,6 +68,19 @@ def test_stdio_refuses_to_start_outside_a_checkout_without_a_commit(tmp_path):
         StdioSettings.from_env({}, root=tmp_path)
 
 
+def test_check_lists_the_tools_and_exits(monkeypatch, capsys):
+    from digitalmodel.deckhand_server.__main__ import main
+
+    monkeypatch.setenv("DECKHAND_BUILD_COMMIT", SHA)
+    monkeypatch.setenv("DECKHAND_TESTER_KEY", "2")
+    monkeypatch.delenv("DECKHAND_LOG_FILE", raising=False)
+    assert main(["--check"]) == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["server"] == "Deckhand Tools"
+    assert len(report["tools"]) == 5
+    assert (report["commit"], report["tester_key"]) == (SHA, 2)
+
+
 # --- Commit from the checkout ----------------------------------------------------
 
 

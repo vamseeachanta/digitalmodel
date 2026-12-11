@@ -1,12 +1,25 @@
-# Deckhand server
+# Deckhand Tools
 
-Deckhand is a read-only [MCP](https://modelcontextprotocol.io/) server. It lets an
-assistant such as Claude run five engineering screening tools from this library.
-Every result carries the notice "Screening result. Verify with a qualified engineer
-before use."
+Deckhand Tools is a read-only [MCP](https://modelcontextprotocol.io/) server with five
+engineering screening tools from this library, plus one skill that tells the assistant
+how to use the results. Every result carries the notice "Screening result. Verify with a
+qualified engineer before use."
 
-This folder is the server code for a private pilot. It contains no deployment, tunnel,
-account or sign-in.
+This folder is the AIECO1 functional pilot, route (a), chosen by the owner on 11 Dec
+2026. The server runs **on the engineer's own machine as a local stdio server**. Claude
+Code, Claude Desktop and Codex each start it themselves as a child process and talk to it
+over standard input and output. Nothing listens on a port. There is no public address,
+tunnel, tailnet, account, key or spend.
+
+**When a public HTTPS endpoint would be needed.** Only the web surfaces need one. A
+custom connector in Claude on the web (claude.ai) is called from Anthropic's cloud, and a
+custom MCP server in ChatGPT on the web is called from OpenAI's cloud. Neither can start
+a process on the engineer's machine, so both need a server reachable over the internet
+by HTTPS. ChatGPT on the web also needs a Business, Enterprise or Edu workspace for
+custom servers. Both are out of the pilot. If they are wanted later (testers who will
+not install anything, or a directory listing), `--transport http` below keeps the
+stateless HTTP server of the 10 Dec build. It would then need a host with a stable
+address, which is the deferred decision D4 (Cloud Run).
 
 ## Tools
 
@@ -34,96 +47,192 @@ Limits worth knowing before relying on a tool:
 - **BSEE data.** The table covers 2005 to September 2026, retrieved on 25 November 2026.
   There is no live query and no synthetic fallback.
 
-## Run it locally
+The skill is `skills/deckhand-tools/SKILL.md`, in the open Agent Skills format that
+Claude and Codex both read. It says which tool answers which question, asks for missing
+inputs instead of guessing, and asks for the oil, gas and water totals together, the BSEE
+file and retrieval date, and the notice word for word.
 
-From the repository root, with the project's dependencies installed. No extra package is
-needed: `fastmcp` is a project dependency and brings the web server.
+## Run steps
 
-Linux or macOS:
+All commands run from the repository root. Steps 1 and 2 are done once per checkout.
 
-```bash
-export PYTHONPATH=src
-export DECKHAND_PATH_TOKEN="$(python -m digitalmodel.deckhand_server --new-token)"
-export DECKHAND_BUILD_COMMIT="$(git rev-parse HEAD)"
-echo "http://127.0.0.1:8765/$DECKHAND_PATH_TOKEN/mcp"
-python -m digitalmodel.deckhand_server
-```
-
-PowerShell:
-
-```powershell
-$env:PYTHONPATH = "src"
-$env:DECKHAND_PATH_TOKEN = python -m digitalmodel.deckhand_server --new-token
-$env:DECKHAND_BUILD_COMMIT = git rev-parse HEAD
-"http://127.0.0.1:8765/$env:DECKHAND_PATH_TOKEN/mcp"
-python -m digitalmodel.deckhand_server
-```
-
-The server does not start without both variables. It listens on `127.0.0.1:8765`;
-`--host` and `--port` change that. Stop it with Ctrl+C.
-
-To try it from Claude Code on the same machine, use the address printed above:
+**1. Install the project into its own `.venv`.** Nothing is installed globally. Use
+Python 3.12: on 3.14 the locked Pillow has no wheel and the install fails.
 
 ```bash
-claude mcp add --transport http deckhand "http://127.0.0.1:8765/<token>/mcp"
+uv sync --frozen --python 3.12
 ```
 
-Or from Python:
-
-```python
-import asyncio
-from fastmcp import Client
-
-
-async def main():
-    async with Client("http://127.0.0.1:8765/<token>/mcp") as client:
-        answer = await client.call_tool(
-            "bsee_production_lookup",
-            {"lookup_by": "field", "code": "GC478", "first_year": 2023, "last_year": 2024},
-        )
-        print(answer.structured_content["result"]["total"])
-
-
-asyncio.run(main())
-```
-
-## Run the tests
+**2. Check the server and warm the import cache.** The first import of a fresh `.venv`
+compiles the library and took about 110 s on the build machine; later starts take 5 to
+8 s. Run this once so the first client start does not time out.
 
 ```bash
-PYTHONPATH=src python -m pytest tests/deckhand_server
+.venv/Scripts/python -m digitalmodel.deckhand_server --check     # Windows
+.venv/bin/python -m digitalmodel.deckhand_server --check         # Linux, macOS
 ```
+
+It prints the server name, the five tools, the commit and the tester key, and exits.
+
+**3. Add the server to each client.** The script prints the snippet with this
+checkout's absolute paths filled in. It changes no setting itself.
+
+```bash
+.venv/Scripts/python scripts/deckhand/client_config.py claude-code
+.venv/Scripts/python scripts/deckhand/client_config.py claude-desktop
+.venv/Scripts/python scripts/deckhand/client_config.py codex
+```
+
+| Client | Where the server goes | Where the skill goes |
+|---|---|---|
+| Claude Code | `claude mcp add deckhand-tools --scope user -e ... -- <python> -m digitalmodel.deckhand_server` (printed in full), or a one-session `--mcp-config` file | copy `skills/deckhand-tools` to `~/.claude/skills/` |
+| Claude Desktop | Settings > Developer > Edit Config: merge the printed block into `mcpServers`, then restart the app | `client_config.py skill-zip --out deckhand-tools-skill.zip`, then Settings > Capabilities > Skills > Upload (code execution on) |
+| Codex CLI, IDE extension, ChatGPT desktop app | the printed `[mcp_servers.deckhand-tools]` table in `~/.codex/config.toml`, or the printed `codex mcp add` command; all three share this file | copy `skills/deckhand-tools` to `~/.codex/skills/` |
+
+Table 2. Where each client takes the server and the skill.
+
+On Windows the Claude Code and Codex snippets look like this (paths differ per machine):
+
+```json
+{
+  "mcpServers": {
+    "deckhand-tools": {
+      "type": "stdio",
+      "command": "C:\\work\\digitalmodel\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "digitalmodel.deckhand_server"],
+      "env": {
+        "DECKHAND_TESTER_KEY": "0",
+        "DECKHAND_LOG_FILE": "C:\\work\\digitalmodel\\deckhand-calls.log",
+        "PYTHONUTF8": "1"
+      }
+    }
+  }
+}
+```
+
+```toml
+[mcp_servers.deckhand-tools]
+command = 'C:\work\digitalmodel\.venv\Scripts\python.exe'
+args = ["-m", "digitalmodel.deckhand_server"]
+env = { DECKHAND_TESTER_KEY = '0', DECKHAND_LOG_FILE = 'C:\work\digitalmodel\deckhand-calls.log', PYTHONUTF8 = '1' }
+startup_timeout_sec = 60
+tool_timeout_sec = 120
+```
+
+**4. Ask the pilot question** in a new chat that does not name Deckhand:
+"How much oil did Green Canyon 478 produce in 2024?"
+
+The server needs no other setting. The commit each result reports is read from this
+checkout's git files; `DECKHAND_BUILD_COMMIT` overrides it.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DECKHAND_TESTER_KEY` | 0 | Number written with every call in the log: 0 for internal tests, 1 to 5 for the pilot testers |
+| `DECKHAND_LOG_FILE` | none | Also write the call log to this file; its folder must exist. `*.log` is git-ignored |
+| `DECKHAND_LOG_MAX_BYTES` | 1000000 | The log file rotates at this size and keeps two old files |
+| `DECKHAND_BUILD_COMMIT` | from git | Commit reported in every result |
+| `DECKHAND_CALLS_PER_MINUTE` | 60 | Tool calls in any 60 s |
+| `DECKHAND_MAX_CONCURRENT_CALLS` | 4 | Calculations at the same time |
+| `DECKHAND_MAX_QUEUED_CALLS` | 8 | Calls that may wait for a slot |
+| `DECKHAND_QUEUE_WAIT_S` | 5 | Longest wait for a slot |
+| `DECKHAND_CALL_TIMEOUT_S` | 60 | Longest calculation; 60 is also the maximum |
+
+Table 3. Settings of the stdio server.
+
+## Done-when tests
+
+The design review (r1.8, Section 6) sets the pass for route (a):
+
+1. Three runs of the question, each in a new chat that does not name Deckhand, in each of
+   Claude (Claude Code or Claude Desktop on the Claude Pro seat) and Codex (on the Codex
+   Pro seat).
+2. Every run calls `bsee_production_lookup`.
+3. Every answer gives the three 2024 totals for 12 months: **10,010,908 bbl oil,
+   6,516,887 Mcf gas and 693,499 bbl water**, names the BSEE file (`ogora2024delimit.zip`)
+   and its retrieval date (25 Nov 2026), and shows the notice word for word.
+4. The call log shows those calls under key 0 with status `ok`.
+5. Nothing is pushed and nothing is spent. The ChatGPT desktop app result is recorded but
+   does not decide the pass.
+
+**Automated, no assistant involved.** This starts the server over stdio exactly as a
+client does and checks points 2 to 4 for the server side:
+
+```bash
+.venv/Scripts/python -m pytest tests/deckhand_server -p no:randomly
+```
+
+`test_stdio.py::test_done_when_green_canyon_478_in_2024` and
+`test_done_when_log_shows_key_0_and_status_ok` are the two done-when checks.
+
+**With the assistants, from the command line, without changing any client setting.**
+Write a one-session config, then run each line three times:
+
+```bash
+.venv/Scripts/python scripts/deckhand/client_config.py mcp-json --out deckhand-tools.mcp.json
+
+claude -p "How much oil did Green Canyon 478 produce in 2024?" \
+  --mcp-config deckhand-tools.mcp.json --strict-mcp-config \
+  --allowedTools mcp__deckhand-tools__bsee_production_lookup
+
+codex exec --ephemeral --skip-git-repo-check -s read-only \
+  -c "mcp_servers.deckhand-tools.command='<repo>/.venv/Scripts/python.exe'" \
+  -c 'mcp_servers.deckhand-tools.args=["-m","digitalmodel.deckhand_server"]' \
+  -c "mcp_servers.deckhand-tools.env={DECKHAND_TESTER_KEY='0',DECKHAND_LOG_FILE='<repo>/deckhand-calls.log'}" \
+  -c 'mcp_servers.deckhand-tools.startup_timeout_sec=60' \
+  "How much oil did Green Canyon 478 produce in 2024?"
+```
+
+For the skill to load in these runs, run them from a folder that holds
+`.claude/skills/deckhand-tools` (Claude Code) or `.agents/skills/deckhand-tools` (Codex).
+Then read the log:
+
+```bash
+grep '"event": "call"' deckhand-calls.log
+```
+
+**In the apps.** After step 3, ask the question in three new chats in Claude Desktop and
+in the ChatGPT desktop app (Codex), and read the same log.
+
+## Testers
+
+With the stdio server each tester runs it on their own machine: a clone of this branch,
+steps 1 to 3, and their own key (`client_config.py claude-desktop --key 3`). A local
+server is not a web connector, so the one-connector limit of Claude Free on the web does
+not apply; whether Claude Desktop on a Free account runs local servers was not checked
+here. Testers who should not install anything need the public endpoint above, which is
+out of the pilot.
 
 ## How it is kept read-only and small
 
 - **No write, shell or network access.** The server offers no tool that takes a path, a
   command or an address. `tests/deckhand_server/test_read_only.py` checks the source, and
-  checks that running each tool opens no file, process or socket. This is a property of
-  the code, not a sandbox: the container and its firewall rule still have to isolate it.
+  checks that running each tool opens no file, process or socket. The only file the
+  server writes is the optional call log.
 - **Inputs.** Every number has bounds and every code is from a list or a pattern. Unknown
   fields, text in place of numbers, NaN and infinity are refused. Nothing is clipped.
-- **One secret path.** The server answers only on `/<DECKHAND_PATH_TOKEN>/mcp` and returns
-  404 elsewhere. Anyone who has the full address can call the tools, so treat it as a
-  password.
-- **Transport.** Stateless Streamable HTTP with plain JSON replies. GET returns 405.
-- **Logs.** One JSON line per call on standard error: time, tool, input hash, duration and
-  status. Inputs, library messages and the path are not logged. The server writes no
-  file; the container runtime keeps and rotates the log. A hash does not hide an input
-  that is easy to guess, such as a field code.
+- **Protocol stream.** The real standard output carries only the protocol; anything a
+  library prints goes to standard error.
+- **Logs.** One JSON line per call: time, tester key, tool, input hash, duration and
+  status. Inputs, library messages and paths are not logged. A hash does not hide an
+  input that is easy to guess, such as a field code.
+- **Ceilings.** Calls per minute, concurrent calls, queue and call time are capped for the
+  one process, as in Table 3.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `DECKHAND_CALLS_PER_MINUTE` | 60 | Tool calls in any 60 s, all users together |
-| `DECKHAND_MAX_CONCURRENT_CALLS` | 4 | Calculations at the same time |
-| `DECKHAND_MAX_QUEUED_CALLS` | 8 | Calls that may wait for a slot |
-| `DECKHAND_QUEUE_WAIT_S` | 5 | Longest wait for a slot |
-| `DECKHAND_CALL_TIMEOUT_S` | 60 | Longest calculation; 60 is also the maximum |
-| `DECKHAND_HTTP_REQUESTS_PER_MINUTE` | 600 | Requests on the secret path in any 60 s |
-| `DECKHAND_MAX_HTTP_CONNECTIONS` | 64 | Open connections |
-| `DECKHAND_MAX_BODY_BYTES` | 65536 | Largest request |
-| `DECKHAND_BODY_TIMEOUT_S` | 10 | Longest wait for a request body |
+## HTTP server (not used by the pilot)
 
-Table 2. Ceilings. They are global because callers are anonymous, and they hold for one
-server process: run one process only.
+`--transport http` runs the stateless Streamable HTTP server of the 10 Dec build, with
+plain JSON replies, on one secret path. It is kept for a later public endpoint.
+
+```bash
+export DECKHAND_PATH_TOKEN="$(python -m digitalmodel.deckhand_server --new-token)"
+export DECKHAND_BUILD_COMMIT="$(git rev-parse HEAD)"
+.venv/bin/python -m digitalmodel.deckhand_server --transport http   # 127.0.0.1:8765
+```
+
+It answers only on `/<DECKHAND_PATH_TOKEN>/mcp` and returns 404 elsewhere; GET returns
+405. Its extra ceilings are `DECKHAND_HTTP_REQUESTS_PER_MINUTE` (600),
+`DECKHAND_MAX_HTTP_CONNECTIONS` (64), `DECKHAND_MAX_BODY_BYTES` (65536) and
+`DECKHAND_BODY_TIMEOUT_S` (10).
 
 ## Refresh the BSEE data
 

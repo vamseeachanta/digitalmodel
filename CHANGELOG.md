@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and a BSEE production lookup. The tools call existing functions; no
   calculation result changes. The BSEE table (2005 to September 2026) is cut
   from public OGOR-A files by `scripts/deckhand/build_bsee_annual.py`.
+- deckhand_server: renamed Deckhand Tools. It now runs by default as a local
+  stdio server that Claude Code, Claude Desktop and Codex start themselves (no
+  port, address or tunnel); `--transport http` keeps the HTTP server. Call log
+  lines carry a tester key and can also go to a size-capped rotating file.
+  Adds the pilot skill, `--check`, and `scripts/deckhand/client_config.py` for
+  the client snippets and the skill ZIP.
+- subsea.mooring_analysis: the catenary no longer swaps the horizontal and
+  vertical coordinates; tests now check textbook relations.
 
 - ansys: scalar PRNSOL parsing now requires the requested component in the
   NODE header instead of falling back to the last column. The default `SEQV`

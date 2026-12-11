@@ -39,6 +39,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--port", type=int, default=8765, help="http only")
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="stdio: load the server once, print its name, tools, commit and tester "
+        "key, and exit (also warms the import cache before a client starts it)",
+    )
+    parser.add_argument(
         "--new-token",
         action="store_true",
         help="http only: print a new value for DECKHAND_PATH_TOKEN and exit",
@@ -116,7 +122,37 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.transport == "http":
         return _run_http(args)
+    if args.check:
+        return _check()
     return _run_stdio()
+
+
+def _check() -> int:
+    try:
+        settings = StdioSettings.from_env()
+    except SettingsError as error:
+        print(f"Deckhand Tools did not start: {error}", file=sys.stderr)
+        return 2
+    import asyncio
+    import json
+
+    from digitalmodel.deckhand_server.server import build_server
+
+    server = build_server(settings.limits, settings.build_commit, settings.tester_key)
+    tools = asyncio.run(server.get_tools())
+    print(
+        json.dumps(
+            {
+                "server": server.name,
+                "tools": sorted(tools),
+                "commit": settings.build_commit,
+                "tester_key": settings.tester_key,
+                "log_file": str(settings.log_file) if settings.log_file else None,
+            },
+            indent=2,
+        )
+    )
+    return 0
 
 
 if __name__ == "__main__":
