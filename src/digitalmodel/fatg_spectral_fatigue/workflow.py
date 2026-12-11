@@ -142,10 +142,30 @@ def _rao(settings: dict[str, Any]) -> tuple[list[float], list[float]]:
     stress = rao.get("stress_per_wave_height")
     if not isinstance(omega, list) or not isinstance(stress, list):
         raise ValueError(
-            "fatg_spectral_fatigue rao needs list omega_rad_per_s and "
-            "stress_per_wave_height"
+            "fatg_spectral_fatigue rao.omega_rad_per_s and "
+            "rao.stress_per_wave_height must both be lists"
         )
-    return [float(v) for v in omega], [float(v) for v in stress]
+    omega = [float(v) for v in omega]
+    stress = [float(v) for v in stress]
+    if len(omega) != len(stress) or len(omega) < 2:
+        raise ValueError(
+            "fatg_spectral_fatigue rao.omega_rad_per_s and "
+            "rao.stress_per_wave_height must be equal-length (>= 2)"
+        )
+    if any(b <= a for a, b in zip(omega, omega[1:])):
+        raise ValueError(
+            "fatg_spectral_fatigue rao.omega_rad_per_s must be strictly increasing"
+        )
+    if omega[0] <= 0.0:
+        raise ValueError(
+            "fatg_spectral_fatigue rao.omega_rad_per_s must be positive (rad/s)"
+        )
+    if any(v < 0.0 for v in stress):
+        raise ValueError(
+            "fatg_spectral_fatigue rao.stress_per_wave_height ordinates must be "
+            "non-negative"
+        )
+    return omega, stress
 
 
 def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:

@@ -27,15 +27,20 @@ Algorithm (faithful to the Fortran arithmetic):
    ``(1.271, 0.59, 0.28) * sigma_s``, each carrying one third of the
    cycles of its wave-heading group.
 
-3. **Directional spreading**: cycles are distributed over three heading
-   groups (0deg, +/-45deg, 90deg to the primary direction) through a fixed
-   spreading matrix applied to the input percentages ``(p0, p45, p90)``::
+3. **Directional spreading**: the per-block cycle count of each of three
+   heading groups (0deg, +/-45deg, 90deg to the primary direction) is the
+   base count ``T * occurrence / (3 Tz)`` weighted through a fixed
+   spreading matrix applied to the input fractions ``(p0, p45, p90)``
+   (fractions, not percentages; typically summing to 1)::
 
        n0   ~ 0.475*p0 + 0.5*p45 + 0.025*p90
        n45  ~ 0.25 *p0 + 0.5*p45 + 0.25 *p90
        n90  ~ 0.025*p0 + 0.5*p45 + 0.475*p90
 
-   and per-heading stress reduction factors are applied (member-type
+   The legacy matrix does not conserve cycles: its column sums are
+   0.75/1.5/0.75, so fractions summing to 1 give a heading total between
+   0.75x and 1.5x the base count.  Per-heading stress reduction
+   factors are then applied (member-type
    presets below).  With ``spreading=None`` the program's uniform mode is
    reproduced: every heading group carries the full cycle count
    ``T * occurrence / (3 Tz)`` per block (deliberately conservative).
@@ -114,9 +119,9 @@ class FatgSeaState:
     """One row of the wave scatter table.
 
     ``occurrence`` is the fraction of the year spent in this sea state.
-    ``spreading = (p0, p45, p90)`` are the directional percentages of the
-    legacy input deck (typically summing to 1); ``None`` selects the
-    program's uniform (no-spreading-input) mode.
+    ``spreading = (p0, p45, p90)`` are the directional fractions of the
+    legacy input deck (fractions, not percentages; typically summing to 1);
+    ``None`` selects the program's uniform (no-spreading-input) mode.
     """
 
     hs: float
@@ -187,8 +192,11 @@ def fatg_heading_cycles(
 ) -> tuple[float, float, float]:
     """Cycles per year *per stress block* in each heading group (0/45/90).
 
-    With ``spreading`` given, the fixed spreading matrix distributes the
-    sea state's cycles over the heading groups. With ``spreading=None``
+    With ``spreading`` given (fractions, not percentages), each heading
+    group's count is the base count ``T*occurrence/(3*Tz)`` weighted by its
+    spreading-matrix row. The legacy matrix does not conserve cycles:
+    fractions summing to 1 give a heading total of 0.75x to 1.5x the base
+    count. With ``spreading=None``
     (legacy uniform mode) every heading group carries the same full count
     ``T*occurrence/(3*Tz)`` -- conservative by construction.
     """
@@ -201,7 +209,7 @@ def fatg_heading_cycles(
         return (base, base, base)
     p0, p45, p90 = spreading
     if min(p0, p45, p90) < 0.0:
-        raise ValueError("spreading percentages must be non-negative")
+        raise ValueError("spreading fractions must be non-negative")
     return tuple(
         base * (row[0] * p0 + row[1] * p45 + row[2] * p90)
         for row in FATG_SPREADING_MATRIX
