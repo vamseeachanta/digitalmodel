@@ -84,6 +84,8 @@ class AnodeFamily(BaseModel):
                 )
             if self.final_exposed_area_m2 > self.exposed_area_m2:
                 raise ValueError("final bracelet exposed area cannot exceed fresh area")
+        if self.final_length_m is not None and self.final_length_m > self.length_m:
+            raise ValueError("final length cannot exceed fresh length")
         return self
 
 
@@ -126,12 +128,17 @@ def _radii(family: AnodeFamily, utilization: float) -> tuple[float, float]:
     initial = family.radius_m or kernel.equivalent_radius_from_mass(
         family.individual_mass_kg, family.length_m, family.density_kg_m3
     )
+    final_length = family.final_length_m or family.length_m
     if family.radius_m is not None:
-        final = family.radius_m * (1.0 - utilization) ** 0.5
+        remaining_area_fraction = (1.0 - utilization) * family.length_m / final_length
+        final = initial * remaining_area_fraction**0.5
+    elif utilization == 1.0:
+        # Preserve the mass-based helper's fresh-radius fallback at full depletion.
+        final = initial
     else:
         final = depleted_equivalent_radius(
             family.individual_mass_kg,
-            family.length_m,
+            final_length,
             utilization,
             family.density_kg_m3,
         )
