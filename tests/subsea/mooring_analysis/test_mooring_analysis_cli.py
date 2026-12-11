@@ -54,14 +54,20 @@ class TestCLICatenary:
             assert data['catenary']['horizontal_tension'] == 1000.0
 
     def test_catenary_fairlead_tension(self, tmp_path):
-        """Test catenary with target fairlead tension"""
+        """Test catenary with target fairlead tension.
+
+        w = 145*9.81/1000 = 1.42245 kN/m, h = 100 m, T = w*(a + h) = 2000 kN:
+        a = 1306.025 m, H = T - w*h = 1857.755 kN and
+        s = sqrt(h^2 + 2*a*h) = 520.773 m. The line must be longer than s to
+        stay grounded; L = 600 m leaves 79.227 m on the seabed.
+        """
         output = tmp_path / "catenary_result.json"
 
         result = subprocess.run(
             [
                 "mooring-analysis", "catenary",
                 "--water-depth", "100",
-                "--line-length", "500",
+                "--line-length", "600",
                 "--line-weight", "145",
                 "--fairlead-tension", "2000",
                 "--output", str(output)
@@ -77,6 +83,10 @@ class TestCLICatenary:
             data = json.load(f)
             assert data['solve_method'] == 'fairlead_tension'
             assert abs(data['catenary']['fairlead_tension'] - 2000.0) < 10.0
+            # The inverse solve stops within 0.01 kN of the target tension.
+            assert data['catenary']['horizontal_tension'] == pytest.approx(1857.755, abs=0.02)
+            assert data['catenary']['arc_length'] == pytest.approx(520.773, abs=0.02)
+            assert data['catenary']['grounded_length'] == pytest.approx(79.227, abs=0.02)
 
     def test_catenary_missing_tension(self):
         """Test error when no tension specified"""
