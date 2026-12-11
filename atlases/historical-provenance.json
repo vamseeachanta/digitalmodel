@@ -3177,12 +3177,12 @@
       }
     },
     {
-      "manifest": "atlases/anchor_capacity/7da77f2436f0/manifest.yaml",
+      "manifest": "atlases/anchor_capacity/0680442602d9/manifest.yaml",
       "workflow_id": "anchor-capacity",
-      "recorded_code_version": "6ff58772d",
-      "source_publication": "first-matching-artifact-publication",
+      "recorded_code_version": "d371937a7",
+      "source_revision": "d371937a74adc699157264f60140b19a07313c25",
       "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "7da77f2436f0356cad612a8b7c2751e9178675c139f3b44448bdc55b8064c58c",
+      "content_fingerprint": "0680442602d9b917aea3a7706b0bba407c7eaaf89ae318d27a90b1d588cb89c4",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -3241,13 +3241,13 @@
         "src/digitalmodel/parametric/refresh.py": "7ef51cf7f729c4081cb3c1f3e486c958b2422eb7c116f0d5c735aaa4162a0c93",
         "src/digitalmodel/parametric/generate.py": "5b0447c62beaffcdbd936816f49f062357232a8b1f8cdbaf101a20563fc69028",
         "examples/workflows/anchor-capacity/input.yml": "3b395a57b22dfe2ee3d6413aa17c8f9a4ed7f5f5b44d81b8444fa6b612447af0",
-        "src/digitalmodel/geotechnical/anchors.py": "7ab62218affc7c24dc623f1959143c9670bd12b83fdc83cba2e9745be2258075"
+        "src/digitalmodel/geotechnical/anchors.py": "7da9da95c704a8a4537163bfaf06f8a796e5c976b3826295015cec637af5b09a"
       },
       "artifacts": {
-        "atlases/anchor_capacity/7da77f2436f0/manifest.yaml": "7203a10b3467c7c0efbdb5bf8a930f72b2e9b33b8c32b159e7cfe7bd8767994b",
-        "atlases/anchor_capacity/7da77f2436f0/grid.parquet": "9fab5a58e3510be686db14ae8e9d5e00deef5f1089f0af4aa6152310c9f0415e",
-        "atlases/anchor_capacity/7da77f2436f0/surrogate.json": "29674391121fd036b48485f2617fa6fcfc55e941048a0d6efb1880af4498b484",
-        "atlases/anchor_capacity/7da77f2436f0/validation.json": "7075ae5f67b930bb9d3809d285b87216d2b554e2ecadc7969d6b1c344a93a03e"
+        "atlases/anchor_capacity/0680442602d9/manifest.yaml": "e2af55f48cca2a16ddd68e7354d2e4defcfa5067118d20c30b7c39383800b8fe",
+        "atlases/anchor_capacity/0680442602d9/grid.parquet": "a2585d65761504384f2af790fe6b4bed9fe8bdeca8eb1ec737014e5da490379e",
+        "atlases/anchor_capacity/0680442602d9/surrogate.json": "0bf02ddf5c2905cec6ef1b9ce07c9c2a36bb91ec56cd36d94a2084cf5dfd4d53",
+        "atlases/anchor_capacity/0680442602d9/validation.json": "286a2482f399b532e8fcba908458e55bef69d69a839259a6926023b8cc8dd363"
       }
     },
     {

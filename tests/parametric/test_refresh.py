@@ -56,6 +56,10 @@ def test_committed_anchor_atlas_matches_scalar_basis():
     assert atlas.validation["threshold"] == threshold
     assert atlas.max_rel_error <= threshold
 
+    reviewed_point = atlas.grid.set_index(["diameter_m", "length_m", "su_kpa"])
+    assert reviewed_point.at[(5.0, 20.0, 60.0), atlas.response] == pytest.approx(
+        22855.0, abs=0.5
+    )
     for row in atlas.grid.to_dict("records"):
         point = {axis.name: row[axis.name] for axis in atlas.axes}
         capacity = suction_anchor_capacity(**point).total_capacity_kn
@@ -69,13 +73,7 @@ def test_committed_anchor_atlas_matches_scalar_basis():
 
 
 def test_committed_anchor_atlas_has_reconstructable_provenance():
-    """The active regenerated atlas retains its source and artifact digests.
-
-    This intentionally brittle check binds the complete registry bytes, even
-    though only the anchor row contributes to the content fingerprint. Any
-    registry edit before merge requires refreshing this record's registry digest
-    from the merge-time tree while retaining first-matching-artifact-publication.
-    """
+    """Reconstruct the anchor fingerprint from its pinned source commit."""
     from digitalmodel.parametric import historical_provenance as history
     from digitalmodel.parametric.atlas import Atlas
 
@@ -85,7 +83,8 @@ def test_committed_anchor_atlas_has_reconstructable_provenance():
     records = json.loads(index.read_text(encoding="utf-8"))["atlases"]
     record = next((row for row in records if row["manifest"] == manifest), None)
     assert record is not None, manifest
-    fingerprint = history.verify_sources(record, history.archive_reader(refresh.REPO_ROOT))
+    read = history.git_reader(refresh.REPO_ROOT, record["source_revision"])
+    fingerprint = history.verify_sources(record, read)
     assert fingerprint == atlas.provenance["content_fingerprint"]
     history.verify_artifacts(record, refresh.REPO_ROOT)
 
