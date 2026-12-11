@@ -1,5 +1,5 @@
 {
-  "revision": "4",
+  "revision": "5",
   "history": [
     {
       "revision": "0",
@@ -25,8 +25,13 @@
       "revision": "4",
       "date": "2026-10-18",
       "change": "Separate module coverage from standard qualification for every comparison limit state; record unevaluated source gaps and the evidence needed to resolve them."
+    },
+    {
+      "revision": "5",
+      "date": "2026-12-04",
+      "change": "API STD 2RD Method 1 reports unbounded utilisation when pressure alone exceeds the interaction limit."
     }
   ],
-  "criteria_sha256": "644f15e3d4f459a52c01a4a528ed424a5683a4424de1d9069708771ec597f527",
-  "criteria_recorded_at": "2026-10-16T08:02:05Z"
+  "criteria_sha256": "e4a537a7748bd3cfb837ecef042a5c5b9a8c018fdd8e604a2b6d5f68f484ef87",
+  "criteria_recorded_at": "2026-12-05T19:19:37Z"
 }
