@@ -20,6 +20,14 @@ class BoundaryCondition(Enum):
     TENSION_CONTROLLED = "tension-controlled"  # For risers with tension
 
 
+def canonical_boundary_condition(condition: object) -> Optional[BoundaryCondition]:
+    """Resolve a VIV boundary enum by its exact value across model imports."""
+    try:
+        return BoundaryCondition(getattr(condition, "value", None))
+    except ValueError:
+        return None
+
+
 class CurrentProfileType(Enum):
     """Types of current velocity profiles."""
     UNIFORM = "uniform"
@@ -64,12 +72,32 @@ class TubularMember:
     effective_length_factor: Optional[float] = None
     top_tension: Optional[float] = None  # N (for tension-controlled members like risers)
 
-    def __post_init__(self) -> None:
-        self._custom_effective_length_factor = self.effective_length_factor is not None
-        if self.effective_length_factor is None:
-            self.effective_length_factor = (
-                2.0 if self.boundary_condition == BoundaryCondition.CANTILEVER else 1.0
-            )
+    def __setstate__(self, state: dict) -> None:
+        """Migrate the override flag stored by historical member pickles.
+
+        A false flag records a boundary default; a true flag retains the numeric
+        override. Without a flag, a numeric factor is ambiguous and is retained
+        as explicit input. Historical flags that lost explicit-default intent
+        cannot recover it during restoration.
+        """
+        restored = state.copy()
+        if restored.pop("_custom_effective_length_factor", None) is False:
+            restored["effective_length_factor"] = None
+        self.__dict__.update(restored)
+
+    @property
+    def resolved_effective_length_factor(self) -> float:
+        """Explicit span multiplier or the legacy API boundary default.
+
+        The 2.0 cantilever / 1.0 otherwise mapping is the legacy API convention
+        retained from TubularMember.__post_init__ in this file at 5d3f3c9f9.
+        It is independent of the beam eigenvalues: only an explicit input scales
+        a beam mode's physical span.
+        """
+        if self.effective_length_factor is not None:
+            return self.effective_length_factor
+        boundary = canonical_boundary_condition(self.boundary_condition)
+        return 2.0 if boundary == BoundaryCondition.CANTILEVER else 1.0
 
     @property
     def inner_diameter(self) -> float:

@@ -176,7 +176,8 @@ class TestTubularMember:
 
     def test_effective_length_factor(self, basic_riser):
         """Test effective length factor for boundary conditions"""
-        assert basic_riser.effective_length_factor == 1.0
+        assert basic_riser.effective_length_factor is None
+        assert basic_riser.resolved_effective_length_factor == 1.0
 
         cantilever = TubularMember(
             name="Test",
@@ -186,7 +187,8 @@ class TestTubularMember:
             material=STEEL_CARBON,
             boundary_condition=BoundaryCondition.CANTILEVER
         )
-        assert cantilever.effective_length_factor == 2.0
+        assert cantilever.effective_length_factor is None
+        assert cantilever.resolved_effective_length_factor == 2.0
 
 
 # ============================================================================
@@ -442,7 +444,9 @@ class TestVIVFatigueCalculator:
         """Test stress range calculation from VIV amplitude"""
         A_D = 0.5  # Amplitude as ratio of diameter
 
-        stress_range = fatigue_calculator.calculate_stress_range(A_D, basic_riser)
+        stress_range = fatigue_calculator.calculate_stress_range(
+            member=basic_riser, viv_amplitude_ratio=A_D,
+        )
 
         assert stress_range > 0
         # Stress should be in reasonable range (MPa)
