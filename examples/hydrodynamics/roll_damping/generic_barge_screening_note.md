@@ -30,7 +30,7 @@ Figure 3.2. The numbers are in `generic_barge_screening.results.json`.
 ***Figure 3.2 – Generic barge: viscous roll damping by case, 10 deg unless stated***
 
 - The base damping of 19.2 % of critical at 10 deg exceeds a 10 % target; the target
-  corresponds to a roll amplitude of 5.2 deg on the base inertia (eddy part taken as
-  linear in amplitude).
+  corresponds to a roll amplitude of 5.2 deg when total viscous damping is solved
+  at the base inertia.
 - The result depends on the assumed inertia: kxx +10 % lowers it to 15.9 %.
 - Each input marked assumed is to be confirmed before a value is quoted.

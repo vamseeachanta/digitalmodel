@@ -14,7 +14,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import re
+from html import escape
 from pathlib import Path
 
 from digitalmodel.hydrodynamics.roll_damping_report import build, deviation_chart, hbar, line_chart
@@ -41,11 +43,19 @@ def fig_methods():
 
 def fig_reproduction():
     rows = []
+    ungraded = []
     for r in S["reproduction_verdicts"]:
         cm = re.search(r"C_M (0\.\d+)", r["item"])
         label = f"Row {r['row']}" + (f" (C_M {cm.group(1)})" if cm else "") + ": " + r["item"].split(" (")[0]
-        rows.append((label[:58], r["deviation_pct"], r["colour"]))
-    return deviation_chart(rows, "Calculator against the numbers printed in Chakrabarti (2001)", 10, 25)
+        deviation = r.get("deviation_pct")
+        if type(deviation) in (int, float) and math.isfinite(deviation):
+            rows.append((label[:58], deviation, r["colour"]))
+        else:
+            ungraded.append(label)
+    chart = deviation_chart(rows, "Calculator against the numbers printed in Chakrabarti (2001)", 10, 25)
+    if ungraded:
+        chart += "<figcaption>Ungraded rows omitted: " + escape("; ".join(ungraded)) + ".</figcaption>"
+    return chart
 
 
 def fig_benchmarks():
@@ -134,7 +144,7 @@ def main() -> None:
     ap.add_argument("--md", type=Path, default=REPORT)
     ap.add_argument("--title", default="Viscous roll damping analysis")
     args = ap.parse_args()
-    build(args.md, args.out, FIGS, args.title)
+    build(args.md, args.out, FIGS, args.title, source_paths=(HERE / "study.json", HERE / "fig-schematic.svg"))
 
 
 if __name__ == "__main__":

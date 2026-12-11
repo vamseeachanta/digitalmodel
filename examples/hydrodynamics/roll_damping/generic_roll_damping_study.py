@@ -247,10 +247,12 @@ def literature() -> dict:
         out["kim2015"].append(dict(
             amp=deg, eq35_pct=100 * eq35 / (2 * w * total_inertia),
             sectional_pct=100 * sect / (2 * w * total_inertia)))
-    B2, T2, I2, W2 = 0.30, 0.05, 0.364, 6.746
+    # Jung model length: Ju (2017), Table 7.2. Gu and Day (2015), §4.4,
+    # give the virtual inertia for the complete model.
+    L2, B2, T2, I2, W2 = 0.90, 0.30, 0.05, 0.364, 6.746
     for og in (0.0, -0.025):
         for deg in (10, 15):
-            b = rc.barge_eddy_damping(rho, 1.0, B2, T2, og, math.radians(deg), W2)
+            b = rc.barge_eddy_damping(rho, L2, B2, T2, og, math.radians(deg), W2)
             out["gu_day2015"].append(dict(OG=og, amp=deg, zeta_pct=100 * b / (2 * I2 * W2)))
     return out
 
@@ -262,8 +264,7 @@ def grade_benchmarks(lit: dict) -> list[dict]:
     total decay damping, which also holds the wave (radiation) and friction
     parts. The quantity is therefore ``partial_vs_measured_total``, which
     grades only an excess over the measurement. A verdict is given only where
-    the condition matches the test (amplitude and roll axis); other rows are
-    kept as a bracket with their deviation and ``graded`` False.
+    the damping reference is resolved at the modelled amplitude.
     """
     cases = {c.case_id: c for c in load_benchmark_cases()}
     basis = "calculated eddy part only; measured total decay damping"
@@ -276,13 +277,11 @@ def grade_benchmarks(lit: dict) -> list[dict]:
                              basis=basis, measured=meas, calculated=r[key], **v))
     meas_gd = cases["gu-day2015-rect-15deg"].damping_pct
     for r in lit["gu_day2015"]:
-        graded = r["amp"] == 15 and r["OG"] == 0.0  # release amplitude, axis at the waterline
-        v = verdict("partial_vs_measured_total", r["zeta_pct"], meas_gd)
-        if not graded:
-            v["colour"] = "bracket"
         rows.append(dict(case=f"Gu and Day 2015 rectangle B/T 6, {r['amp']} deg, OG {r['OG']} m",
-                         method="eq. 35 sharp corner", graded=graded, basis=basis, measured=meas_gd,
-                         calculated=r["zeta_pct"], **v))
+                         method="eq. 35 sharp corner", graded=False, colour="not graded",
+                         basis=basis, measured=meas_gd, calculated=r["zeta_pct"],
+                         reason="15 deg was the release angle; the measured damping is a "
+                                "decay fit across successive swings."))
     return rows
 
 

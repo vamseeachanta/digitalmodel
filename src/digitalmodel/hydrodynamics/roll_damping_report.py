@@ -22,12 +22,17 @@ chart helpers do not.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import json
 import math
 import re
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional, Sequence
+
+if TYPE_CHECKING:
+    from digitalmodel.reporting.provenance import Provenance
+
 
 STYLE = """
 <style>
@@ -81,13 +86,19 @@ def svg_open(w: float, h: float, label: str) -> list[str]:
 
 def nice_ticks(lo: float, hi: float, n: int = 5) -> list[float]:
     raw = (hi - lo) / n
+    if raw == 0 and lo < hi:  # subnormal span
+        return [lo, hi]
     mag = 10 ** math.floor(math.log10(raw))
+    if not mag:
+        return [lo, hi]
     step = min((s * mag for s in (1, 2, 2.5, 5, 10) if s * mag >= raw), default=mag * 10)
-    v = math.floor(lo / step) * step
+    precision = max(10, 1 - math.floor(math.log10(step)))
+    start = math.floor(lo / step) * step
     out = []
-    while v <= hi + 1e-9:
-        out.append(round(v, 10))
-        v += step
+    for i in range(n + 2):
+        tick = round(start + i * step, precision)
+        if lo <= tick <= hi and (not out or tick > out[-1]):
+            out.append(tick)
     return out
 
 
@@ -114,6 +125,8 @@ def hbar(rows: Sequence[tuple], title: str, xlab: str, xr: tuple[float, float], 
         out.append(f'<line class="sv-axis sv-dash" x1="{X(v):.1f}" y1="{top}" x2="{X(v):.1f}" y2="{bottom}"/>')
         out.append(f'<text class="sv-muted" x="{X(v) + 4:.1f}" y="{bottom - 4}">{esc(name)}</text>')
     for i, (label, v, cls, tip) in enumerate(rows):
+        if cls not in ("sv-s1", "sv-s2", "sv-s3", "sv-s4"):
+            raise ValueError("bar style must be sv-s1 through sv-s4")
         yc = top + i * row_h + row_h / 2
         out.append(f'<text class="sv-ink" x="{left - 8}" y="{yc + 4:.1f}" text-anchor="end">{esc(label)}</text>')
         x1, x2 = sorted((X(0), X(max(xr[0], min(xr[1], v)))))
@@ -196,6 +209,8 @@ def line_chart(series: Sequence[tuple], xlab: str, ylab: str, title: str, xr: tu
     out.append(f'<text class="sv-muted" x="{(left + w - right) / 2:.1f}" y="{h - 10}" text-anchor="middle">{esc(xlab)}</text>')
     out.append(f'<text class="sv-muted" transform="translate(14 {(top + h - bottom) / 2:.1f}) rotate(-90)" text-anchor="middle">{esc(ylab)}</text>')
     for name, pts, cls, dash, lab_dy in series:
+        if type(cls) is not int or not 1 <= cls <= 4:
+            raise ValueError("line style must be an integer from 1 through 4")
         d = " ".join(f"{'M' if i == 0 else 'L'}{X(a):.1f},{Y(b):.1f}" for i, (a, b) in enumerate(pts))
         out.append(f'<path class="sv-l{cls}{" sv-dash" if dash else ""}" d="{d}"/>')
         for a, b in pts:
@@ -209,8 +224,22 @@ def line_chart(series: Sequence[tuple], xlab: str, ylab: str, title: str, xr: tu
 # --------------------------------------------------------------------------
 # Page
 # --------------------------------------------------------------------------
-def render_html(text: str, figures: Mapping[str, Callable[[], str]], title: str) -> str:
+def _provenance() -> Provenance:
+    from digitalmodel.reporting._metadata import package_code_edition
+    from digitalmodel.reporting.provenance import Provenance
+
+    return Provenance(code_edition=package_code_edition(), units_system="SI", validated_path="screening")
+
+
+def _digest(content: bytes) -> str:
+    return "sha256:" + hashlib.sha256(content).hexdigest()
+
+
+def render_html(text: str, figures: Mapping[str, Callable[[], str]], title: str, *,
+                provenance: Optional[Provenance] = None) -> str:
     """Markdown with ``{{FIG:name}}`` and verdict tags to a self-contained HTML page."""
+    from digitalmodel.reporting.provenance import provenance_block
+
     try:
         import markdown
     except ImportError as exc:  # pragma: no cover - depends on the environment
@@ -224,6 +253,8 @@ def render_html(text: str, figures: Mapping[str, Callable[[], str]], title: str)
         figs[key] = figures[key]()
         return f"\n\nFIGPLACE{key}END\n\n"
 
+    if provenance is None:
+        provenance = _provenance().add("spec", "Markdown source", digest=_digest(text.encode("utf-8")))
     text = re.sub(r"\{\{FIG:(\w+)\}\}", place, text)
     body = markdown.markdown(text, extensions=["tables", "sane_lists", "attr_list"])
     for key, svg in figs.items():
@@ -231,13 +262,29 @@ def render_html(text: str, figures: Mapping[str, Callable[[], str]], title: str)
     body = (body.replace("[[G]]", '<span class="v v-g">Green</span>')
                 .replace("[[A]]", '<span class="v v-a">Amber</span>')
                 .replace("[[R]]", '<span class="v v-r">Red</span>'))
+    body += "\n" + provenance_block(provenance.require())
     return (f'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n'
             f"<title>{esc(title)}</title>\n<style>{CSS}</style></head><body class=\"hs-doc\"><main>\n{body}\n</main></body></html>\n")
 
 
-def build(md_path: Path, out_path: Path, figures: Mapping[str, Callable[[], str]], title: str) -> str:
+def build(md_path: Path, out_path: Path, figures: Mapping[str, Callable[[], str]], title: str, *,
+          source_paths: Sequence[Path] = (), results: Optional[Mapping] = None) -> str:
     """Write the HTML page of ``md_path`` to ``out_path`` and return it."""
-    page = render_html(Path(md_path).read_text(encoding="utf-8"), figures, title)
+    md_path = Path(md_path)
+    provenance = _provenance()
+    content = md_path.read_bytes()
+    provenance.add("file", md_path.name, digest=_digest(content))
+    for item in source_paths:
+        path = Path(item)
+        identifier = path.name if path.parent == md_path.parent else path.as_posix()
+        provenance.add("file", identifier, digest=_digest(path.read_bytes()))
+    text = content.decode("utf-8")
+    if results is not None:
+        payload = json.dumps(results, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        provenance.add("workflow_results", "Screening results (canonical JSON)", digest=_digest(payload))
+        provenance.add("spec", "Calculation inputs", digest="sha256:" + results["calculation_input_sha256"])
+        text += "\n\n" + _flagged_values(results)
+    page = render_html(text, figures, title, provenance=provenance)
     Path(out_path).write_text(page, encoding="utf-8", newline="\n")
     print(f"wrote {out_path} ({len(page)} bytes, {page.count('<figure>')} figures)")
     return page
@@ -310,10 +357,36 @@ def figures_from_input(data: Mapping, results: Mapping) -> dict[str, Callable[[]
     return {name: (lambda s=spec: figure_from_spec(s, results)) for name, spec in figs.items()}
 
 
-def build_note(data: Mapping, results: Mapping, md_path: Path, out_path: Path, title: Optional[str] = None) -> str:
+def _flagged_values(results: Mapping) -> str:
+    rows = []
+    for name, case in (("Base sweep", results), ("Target-period sweep", results.get("target_roll_period", {}))):
+        for amplitude, flags in case.get("amplitude_sweep_flags", {}).items():
+            if flags:
+                rows.append((f"{name}, {amplitude} deg", case["amplitude_sweep"][amplitude], flags))
+    for index, row in enumerate(results.get("grid", []), start=1):
+        if row["flags"]:
+            rows.append((f"Grid row {index}", row["pct_critical"], row["flags"]))
+    if not rows:
+        return ""
+    return (
+        "<h2>Screening flags</h2>\n<table><thead><tr><th>Case</th>"
+        "<th>Damping (% of critical)</th><th>Flags</th></tr></thead><tbody>"
+        + "".join(f"<tr><td>{esc(label)}</td><td>{value:.4g}</td><td>{esc(', '.join(flags))}</td></tr>"
+                  for label, value, flags in rows)
+        + "</tbody></table>"
+    )
+
+
+def build_note(data: Mapping, results: Mapping, md_path: Path, out_path: Path, title: Optional[str] = None, *,
+               source_paths: Sequence[Path] = ()) -> str:
     """Build a project note's HTML from its screening input, results and text."""
+    from digitalmodel.hydrodynamics.roll_damping_screening import calculation_input_digest
+
+    if results.get("calculation_input_sha256") != calculation_input_digest(data):
+        raise ValueError("calculation input digest missing or mismatched; regenerate results from this input")
     title = title or (data.get("report") or {}).get("title") or data.get("title") or "Roll damping"
-    return build(md_path, out_path, figures_from_input(data, results), title)
+    return build(md_path, out_path, figures_from_input(data, results), title,
+                 source_paths=source_paths, results=results)
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -328,7 +401,7 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     data = load_input(args.input)
     results = json.loads(args.results.read_text(encoding="utf-8"))
-    build_note(data, results, args.note, args.out, args.title)
+    build_note(data, results, args.note, args.out, args.title, source_paths=(args.input, args.results))
     return 0
 
 

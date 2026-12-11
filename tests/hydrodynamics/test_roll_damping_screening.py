@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import runpy
 from pathlib import Path
 
 import pytest
@@ -89,11 +90,10 @@ def test_roll_period_back_solve_hits_the_target(results):
 def test_target_damping_amplitude_and_b44(results):
     t, b = results["target_damping"], results["base"]
     assert t["B44_MNms"] == pytest.approx(t["damping_pct"] / 100 * b["critical_MNms"], rel=1e-15)
-    # eddy part linear in amplitude; friction is not, so the check is approximate
     data = rs.load_input(EXAMPLE)
     hull, base = rs.build_hull(data)
     r = rs.run_case(hull, dict(base, roll_amplitude_deg=t["amplitude_deg"]), CITATION_ROOT)
-    assert r["pct_critical"] == pytest.approx(t["damping_pct"], rel=2e-3)
+    assert r["pct_critical"] == pytest.approx(t["damping_pct"], rel=1e-10)
 
 
 def test_grid_is_full_factorial_and_contains_the_base(results):
@@ -219,3 +219,16 @@ def test_unknown_figure_in_text_is_an_error():
     pytest.importorskip("markdown")
     with pytest.raises(KeyError, match="not defined"):
         rr.render_html("{{FIG:missing}}", {}, "t")
+
+
+def test_reproduction_figure_without_q6(monkeypatch):
+    study = runpy.run_path(str(EXAMPLE_DIR / "generic_roll_damping_study.py"))
+    monkeypatch.setenv("LLM_WIKI_PATH", str(CITATION_ROOT))
+    rows = study["reproduction_verdicts"](study["reproduction"](None))
+    builder = runpy.run_path(str(STUDY.with_name("build_report.py")))
+    monkeypatch.setitem(builder["S"], "reproduction_verdicts", rows)
+    figure = builder["fig_reproduction"]()
+    chart, caption = figure.split("<figcaption>")
+    assert chart.count('rx="3"><title>') == 8
+    assert "Ungraded" in caption and "Row 9" in caption and "Row 10" in caption
+    assert "C_M 0.95" in caption and "C_M 0.99" in caption

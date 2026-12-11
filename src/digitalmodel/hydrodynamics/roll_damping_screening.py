@@ -16,7 +16,7 @@ studies a project document needs, all from one YAML input:
   (:func:`~digitalmodel.hydrodynamics.roll_damping_components.eddy_damping_section`)
   over a list of bilge radii, at the base amplitude and frequency;
 * targets: the roll amplitude at which the base damping equals a target
-  percentage of critical (eddy part taken as linear in amplitude), the B44 that
+  percentage of critical, the B44 that
   the target implies on the base inertia, and the kxx that gives a target roll
   period, with that case and its amplitude sweep.
 
@@ -42,6 +42,7 @@ base (``--citation-root``; without it the citation resolver's search order,
 from __future__ import annotations
 
 import argparse
+import hashlib
 import itertools
 import json
 import math
@@ -174,6 +175,13 @@ def load_input(path: Path) -> dict:
     return dict(data)
 
 
+def calculation_input_digest(data: Mapping) -> str:
+    """Identify the calculation inputs independently of YAML layout and report styling."""
+    inputs = {key: value for key, value in data.items() if key not in {"report", "title", "sources"}}
+    encoded = json.dumps(inputs, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
 def build_hull(data: Mapping) -> tuple[Hull, dict]:
     """Return the hull and the base values of the variables."""
     env = data.get("environment", {}) or {}
@@ -231,8 +239,13 @@ def build_hull(data: Mapping) -> tuple[Hull, dict]:
 
 def _keel_length(name: str, raw: Any, hull: Hull, base: Optional[Quantity] = None) -> Quantity:
     if isinstance(raw, Mapping) and set(raw) == {"fraction_of_length"}:
-        return Quantity(_number(f"{name}.fraction_of_length", raw["fraction_of_length"]) * hull.length.si, "m")
-    return parse_length(name, raw, base)
+        fraction = _number(f"{name}.fraction_of_length", raw["fraction_of_length"])
+        length = Quantity(fraction * hull.length.si, "m")
+    else:
+        length = parse_length(name, raw, base)
+    if not 0 <= length.si <= hull.length.si:
+        raise ScreeningInputError(f"{name}: {length.label()} is outside [0, {hull.length.si:g}] m")
+    return length
 
 
 def apply_overrides(where: str, base: dict, overrides: Mapping, hull: Hull) -> dict:
@@ -256,7 +269,10 @@ def _state(hull: Hull, p: Mapping) -> dict:
     vol = hull.block_coefficient * hull.length.si * hull.beam.si * hull.draft.si
     m = hull.rho * vol
     gm = hull.gm0 - (p["kg"].si - hull.kg0.si)
-    inertia = m * p["kxx"].si ** 2
+    kxx = p["kxx"].si
+    if not math.isfinite(kxx) or kxx <= 0:
+        raise ScreeningInputError(f"kxx must be finite and positive, got {kxx!r} m")
+    inertia = m * kxx ** 2
     added = p["added_inertia_fraction"] * inertia
     stiff = hull.rho * hull.g * vol * gm
     if gm <= 0:
@@ -307,14 +323,49 @@ def describe(p: Mapping) -> dict:
 
 
 def _sweep(hull, p, amplitudes, citation_root) -> dict:
-    return {f"{a:g}": run_case(hull, dict(p, roll_amplitude_deg=a), citation_root)["pct_critical"]
-            for a in amplitudes}
+    values, flags = {}, {}
+    for amplitude in amplitudes:
+        key = str(float(amplitude)).removesuffix(".0")
+        case = run_case(hull, dict(p, roll_amplitude_deg=amplitude), citation_root)
+        values[key] = case["pct_critical"]
+        flags[key] = case["flags"]
+    return {"amplitude_sweep": values, "amplitude_sweep_flags": flags}
+
+
+def _target_amplitude(hull, p, target, reference_pct, citation_root) -> float:
+    """Bisect the total-damping response on the calculator's open amplitude interval."""
+    reference = p["roll_amplitude_deg"]
+    if reference_pct == target:
+        return reference
+    lower, upper = (0.0, reference) if target < reference_pct else (reference, math.degrees(rc.MAX_AMPLITUDE))
+    for _ in range(64):
+        amplitude = (lower + upper) / 2
+        if amplitude == lower or amplitude == upper:
+            break
+        try:
+            case = run_case(hull, dict(p, roll_amplitude_deg=amplitude), citation_root)
+        except rc.OutsideEmpiricalDomainError:
+            # The keel formula may cease to be dissipative before the angular limit.
+            if amplitude > reference:
+                upper = amplitude
+            else:
+                lower = amplitude
+            continue
+        damping = case["pct_critical"]
+        if math.isclose(damping, target, rel_tol=1e-12):
+            return amplitude
+        if damping < target:
+            lower = amplitude
+        else:
+            upper = amplitude
+    raise ScreeningInputError(f"targets.damping_pct: {target:g}% is unreachable over the supported amplitudes")
 
 
 def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
     """Run every study the input asks for and return the results mapping."""
     hull, base = build_hull(data)
-    out: dict[str, Any] = {"schema": RESULTS_SCHEMA, "title": data.get("title", "")}
+    out: dict[str, Any] = {"schema": RESULTS_SCHEMA, "title": data.get("title", ""),
+                           "calculation_input_sha256": calculation_input_digest(data)}
     out["hull"] = dict(
         length_m=hull.length.si, beam_m=hull.beam.si, draft_m=hull.draft.si,
         block_coefficient=hull.block_coefficient, displaced_volume_m3=hull.displaced_volume,
@@ -325,7 +376,7 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
 
     amps = [_number("amplitude_sweep_deg", a) for a in data.get("amplitude_sweep_deg", []) or []]
     if amps:
-        out["amplitude_sweep"] = _sweep(hull, base, amps, citation_root)
+        out.update(_sweep(hull, base, amps, citation_root))
 
     grid_in = data.get("sensitivity_grid")
     if grid_in:
@@ -337,7 +388,7 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         for combo in itertools.product(*[vals for _, vals in axes]):
             p = dict(base, **{k: v for (k, _), v in zip(axes, combo)})
             r = run_case(hull, p, citation_root)
-            grid.append(dict(inputs=r["inputs"], pct_critical=r["pct_critical"], Tn_s=r["Tn_s"]))
+            grid.append(dict(inputs=r["inputs"], pct_critical=r["pct_critical"], Tn_s=r["Tn_s"], flags=r["flags"]))
         out["grid"] = grid
         out["grid_range_pct"] = [min(g["pct_critical"] for g in grid), max(g["pct_critical"] for g in grid)]
         out["grid_Tn_range_s"] = [min(g["Tn_s"] for g in grid), max(g["Tn_s"] for g in grid)]
@@ -369,14 +420,16 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         target = _number("targets.damping_pct", target)
         out["target_damping"] = dict(
             damping_pct=target,
-            amplitude_deg=base["roll_amplitude_deg"] * target / b["pct_critical"],
+            amplitude_deg=_target_amplitude(hull, base, target, b["pct_critical"], citation_root),
             B44_MNms=target / 100 * b["critical_MNms"],
-            basis="amplitude: eddy part taken as linear in amplitude from the base case; "
+            basis="amplitude: total viscous damping solved at the base inertia; "
                   "B44: target percentage of the base critical damping",
         )
     period = targets.get("roll_period_s")
     if period is not None:
         period = _number("targets.roll_period_s", period)
+        if period <= 0:
+            raise ScreeningInputError(f"targets.roll_period_s must be positive, got {period!r} s")
         s = _state(hull, base)
         unit = base["kxx"].unit
         k = math.sqrt(s["stiff"] * (period / (2 * math.pi)) ** 2
@@ -384,11 +437,11 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         p = dict(base, kxx=Quantity(k, unit))
         case = run_case(hull, p, citation_root)
         if target is not None:
-            case["amplitude_for_target_deg"] = base["roll_amplitude_deg"] * target / case["pct_critical"]
+            case["amplitude_for_target_deg"] = _target_amplitude(hull, p, target, case["pct_critical"], citation_root)
         tp = dict(roll_period_s=period, kxx=k, kxx_unit=unit, kxx_m=p["kxx"].si,
                   kxx_over_B=p["kxx"].si / hull.beam.si, case=case)
         if amps:
-            tp["amplitude_sweep"] = _sweep(hull, p, amps, citation_root)
+            tp.update(_sweep(hull, p, amps, citation_root))
         out["target_roll_period"] = tp
     return out
 

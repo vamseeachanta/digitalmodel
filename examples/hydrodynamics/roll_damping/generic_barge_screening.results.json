@@ -1,6 +1,7 @@
 {
  "schema": "roll_damping_screening.results/1",
  "title": "Generic barge, viscous roll damping screening (example)",
+ "calculation_input_sha256": "7735e4dee0b661e06b81df0c5e701c26a648b488e26e0ebbe4d420345e5f370c",
  "hull": {
   "length_m": 100.0,
   "beam_m": 30.0,
@@ -55,6 +56,20 @@
   "12": 23.048210915222818,
   "15": 28.80258272079068
  },
+ "amplitude_sweep_flags": {
+  "2": [],
+  "4": [],
+  "5": [],
+  "6": [],
+  "8": [],
+  "10": [],
+  "12": [
+   "amplitude_above_paper_examples"
+  ],
+  "15": [
+   "amplitude_above_paper_examples"
+  ]
+ },
  "grid": [
   {
    "inputs": {
@@ -72,7 +87,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 13.78460402046974,
-   "Tn_s": 5.738094075643414
+   "Tn_s": 5.738094075643414,
+   "flags": []
   },
   {
    "inputs": {
@@ -90,7 +106,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 12.682409272583227,
-   "Tn_s": 5.982376619935792
+   "Tn_s": 5.982376619935792,
+   "flags": []
   },
   {
    "inputs": {
@@ -108,7 +125,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 11.32428913751793,
-   "Tn_s": 6.331152314190911
+   "Tn_s": 6.331152314190911,
+   "flags": []
   },
   {
    "inputs": {
@@ -126,7 +144,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 27.537055757989226,
-   "Tn_s": 5.738094075643414
+   "Tn_s": 5.738094075643414,
+   "flags": []
   },
   {
    "inputs": {
@@ -144,7 +163,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 25.33478456699862,
-   "Tn_s": 5.982376619935792
+   "Tn_s": 5.982376619935792,
+   "flags": []
   },
   {
    "inputs": {
@@ -162,7 +182,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 22.621198864894023,
-   "Tn_s": 6.331152314190911
+   "Tn_s": 6.331152314190911,
+   "flags": []
   },
   {
    "inputs": {
@@ -180,7 +201,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 9.961174200868257,
-   "Tn_s": 6.750698912521663
+   "Tn_s": 6.750698912521663,
+   "flags": []
   },
   {
    "inputs": {
@@ -198,7 +220,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 9.164721692275647,
-   "Tn_s": 7.038090141100932
+   "Tn_s": 7.038090141100932,
+   "flags": []
   },
   {
    "inputs": {
@@ -216,7 +239,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 8.18333334180469,
-   "Tn_s": 7.448414487283425
+   "Tn_s": 7.448414487283425,
+   "flags": []
   },
   {
    "inputs": {
@@ -234,7 +258,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 19.89768955019622,
-   "Tn_s": 6.750698912521663
+   "Tn_s": 6.750698912521663,
+   "flags": []
   },
   {
    "inputs": {
@@ -252,7 +277,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 18.306403911111722,
-   "Tn_s": 7.038090141100932
+   "Tn_s": 7.038090141100932,
+   "flags": []
   },
   {
    "inputs": {
@@ -270,7 +296,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 16.345657118910093,
-   "Tn_s": 7.448414487283425
+   "Tn_s": 7.448414487283425,
+   "flags": []
   },
   {
    "inputs": {
@@ -288,7 +315,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 7.533318811951074,
-   "Tn_s": 7.763303749399912
+   "Tn_s": 7.763303749399912,
+   "flags": []
   },
   {
    "inputs": {
@@ -306,7 +334,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 6.931005947172458,
-   "Tn_s": 8.093803662266073
+   "Tn_s": 8.093803662266073,
+   "flags": []
   },
   {
    "inputs": {
@@ -324,7 +353,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 6.188834528644,
-   "Tn_s": 8.565676660375939
+   "Tn_s": 8.565676660375939,
+   "flags": []
   },
   {
    "inputs": {
@@ -342,7 +372,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 15.04699606420546,
-   "Tn_s": 7.763303749399912
+   "Tn_s": 7.763303749399912,
+   "flags": []
   },
   {
    "inputs": {
@@ -360,7 +391,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 13.843656703435938,
-   "Tn_s": 8.093803662266073
+   "Tn_s": 8.093803662266073,
+   "flags": []
   },
   {
    "inputs": {
@@ -378,7 +410,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 12.36092673128079,
-   "Tn_s": 8.565676660375939
+   "Tn_s": 8.565676660375939,
+   "flags": []
   },
   {
    "inputs": {
@@ -396,7 +429,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 14.466795125327682,
-   "Tn_s": 5.926278078383568
+   "Tn_s": 5.926278078383568,
+   "flags": []
   },
   {
    "inputs": {
@@ -414,7 +448,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 13.310075949317069,
-   "Tn_s": 6.178572005267185
+   "Tn_s": 6.178572005267185,
+   "flags": []
   },
   {
    "inputs": {
@@ -432,7 +467,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 11.884768681568872,
-   "Tn_s": 6.538785993377052
+   "Tn_s": 6.538785993377052,
+   "flags": []
   },
   {
    "inputs": {
@@ -450,7 +486,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 28.898562046275163,
-   "Tn_s": 5.926278078383568
+   "Tn_s": 5.926278078383568,
+   "flags": []
   },
   {
    "inputs": {
@@ -468,7 +505,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 26.587432992682597,
-   "Tn_s": 6.178572005267185
+   "Tn_s": 6.178572005267185,
+   "flags": []
   },
   {
    "inputs": {
@@ -486,7 +524,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 23.739712203687844,
-   "Tn_s": 6.538785993377052
+   "Tn_s": 6.538785993377052,
+   "flags": []
   },
   {
    "inputs": {
@@ -504,7 +543,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 10.454216568192422,
-   "Tn_s": 6.972091856921846
+   "Tn_s": 6.972091856921846,
+   "flags": []
   },
   {
    "inputs": {
@@ -522,7 +562,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 9.618359734180926,
-   "Tn_s": 7.268908241490805
+   "Tn_s": 7.268908241490805,
+   "flags": []
   },
   {
    "inputs": {
@@ -540,7 +581,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 8.588415607267722,
-   "Tn_s": 7.692689403973002
+   "Tn_s": 7.692689403973002,
+   "flags": []
   },
   {
    "inputs": {
@@ -558,7 +600,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 20.881573450628988,
-   "Tn_s": 6.972091856921846
+   "Tn_s": 6.972091856921846,
+   "flags": []
   },
   {
    "inputs": {
@@ -576,7 +619,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 19.211624833826814,
-   "Tn_s": 7.268908241490805
+   "Tn_s": 7.268908241490805,
+   "flags": []
   },
   {
    "inputs": {
@@ -594,7 +638,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 17.153948966012692,
-   "Tn_s": 7.692689403973002
+   "Tn_s": 7.692689403973002,
+   "flags": []
   },
   {
    "inputs": {
@@ -612,7 +657,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 7.906239344920992,
-   "Tn_s": 8.017905635460123
+   "Tn_s": 8.017905635460123,
+   "flags": []
   },
   {
    "inputs": {
@@ -630,7 +676,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 7.274123991661582,
-   "Tn_s": 8.359244477714427
+   "Tn_s": 8.359244477714427,
+   "flags": []
   },
   {
    "inputs": {
@@ -648,7 +695,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 6.495228453518566,
-   "Tn_s": 8.846592814568952
+   "Tn_s": 8.846592814568952,
+   "flags": []
   },
   {
    "inputs": {
@@ -666,7 +714,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 15.791087337438034,
-   "Tn_s": 8.017905635460123
+   "Tn_s": 8.017905635460123,
+   "flags": []
   },
   {
    "inputs": {
@@ -684,7 +733,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 14.528258490289781,
-   "Tn_s": 8.359244477714427
+   "Tn_s": 8.359244477714427,
+   "flags": []
   },
   {
    "inputs": {
@@ -702,7 +752,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 12.972224983883166,
-   "Tn_s": 8.846592814568952
+   "Tn_s": 8.846592814568952,
+   "flags": []
   },
   {
    "inputs": {
@@ -720,7 +771,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 15.21474407869442,
-   "Tn_s": 6.134280595467134
+   "Tn_s": 6.134280595467134,
+   "flags": []
   },
   {
    "inputs": {
@@ -738,7 +790,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 13.99824340616907,
-   "Tn_s": 6.395429620127566
+   "Tn_s": 6.395429620127566,
+   "flags": []
   },
   {
    "inputs": {
@@ -756,7 +809,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 12.499271180453759,
-   "Tn_s": 6.76828652090953
+   "Tn_s": 6.76828652090953,
+   "flags": []
   },
   {
    "inputs": {
@@ -774,7 +828,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 30.391383577639253,
-   "Tn_s": 6.134280595467134
+   "Tn_s": 6.134280595467134,
+   "flags": []
   },
   {
    "inputs": {
@@ -792,7 +847,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 27.960895787542913,
-   "Tn_s": 6.395429620127566
+   "Tn_s": 6.395429620127566,
+   "flags": []
   },
   {
    "inputs": {
@@ -810,7 +866,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 24.966100875384004,
-   "Tn_s": 6.76828652090953
+   "Tn_s": 6.76828652090953,
+   "flags": []
   },
   {
    "inputs": {
@@ -828,7 +885,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 10.9947801333546,
-   "Tn_s": 7.2168007005495705
+   "Tn_s": 7.2168007005495705,
+   "flags": []
   },
   {
    "inputs": {
@@ -846,7 +904,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 10.115720014600514,
-   "Tn_s": 7.524034847208902
+   "Tn_s": 7.524034847208902,
+   "flags": []
   },
   {
    "inputs": {
@@ -864,7 +923,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 9.032538970111375,
-   "Tn_s": 7.962690024599447
+   "Tn_s": 7.962690024599447,
+   "flags": []
   },
   {
    "inputs": {
@@ -882,7 +942,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 21.960346189530547,
-   "Tn_s": 7.2168007005495705
+   "Tn_s": 7.2168007005495705,
+   "flags": []
   },
   {
    "inputs": {
@@ -900,7 +961,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 20.20414680298092,
-   "Tn_s": 7.524034847208902
+   "Tn_s": 7.524034847208902,
+   "flags": []
   },
   {
    "inputs": {
@@ -918,7 +980,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 18.040192266458995,
-   "Tn_s": 7.962690024599447
+   "Tn_s": 7.962690024599447,
+   "flags": []
   },
   {
    "inputs": {
@@ -936,7 +999,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 8.315100415407118,
-   "Tn_s": 8.299320805632007
+   "Tn_s": 8.299320805632007,
+   "flags": []
   },
   {
    "inputs": {
@@ -954,7 +1018,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 7.65030951480707,
-   "Tn_s": 8.652640074290238
+   "Tn_s": 8.652640074290238,
+   "flags": []
   },
   {
    "inputs": {
@@ -972,7 +1037,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 6.831149614756752,
-   "Tn_s": 9.157093528289364
+   "Tn_s": 9.157093528289364,
+   "flags": []
   },
   {
    "inputs": {
@@ -990,7 +1056,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 16.606937492685386,
-   "Tn_s": 8.299320805632007
+   "Tn_s": 8.299320805632007,
+   "flags": []
   },
   {
    "inputs": {
@@ -1008,7 +1075,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 15.278881077227194,
-   "Tn_s": 8.652640074290238
+   "Tn_s": 8.652640074290238,
+   "flags": []
   },
   {
    "inputs": {
@@ -1026,7 +1094,8 @@
     "bilge_radius_m": 0.0
    },
    "pct_critical": 13.642473623700708,
-   "Tn_s": 9.157093528289364
+   "Tn_s": 9.157093528289364,
+   "flags": []
   }
  ],
  "grid_range_pct": [
@@ -1295,9 +1364,9 @@
  },
  "target_damping": {
   "damping_pct": 10.0,
-  "amplitude_deg": 5.205181803463353,
+  "amplitude_deg": 5.198874094658095,
   "B44_MNms": 366.3063210613449,
-  "basis": "amplitude: eddy part taken as linear in amplitude from the base case; B44: target percentage of the base critical damping"
+  "basis": "amplitude: total viscous damping solved at the base inertia; B44: target percentage of the base critical damping"
  },
  "target_roll_period": {
   "roll_period_s": 8.0,
@@ -1335,7 +1404,7 @@
     "bilge_radius_m": 0.0
    },
    "flags": [],
-   "amplitude_for_target_deg": 6.3044439216173815
+   "amplitude_for_target_deg": 6.299262864586126
   },
   "amplitude_sweep": {
    "2": 3.187555336856745,
@@ -1346,6 +1415,20 @@
    "10": 15.861827187820456,
    "12": 19.029297857600223,
    "15": 23.780080431727875
+  },
+  "amplitude_sweep_flags": {
+   "2": [],
+   "4": [],
+   "5": [],
+   "6": [],
+   "8": [],
+   "10": [],
+   "12": [
+    "amplitude_above_paper_examples"
+   ],
+   "15": [
+    "amplitude_above_paper_examples"
+   ]
   }
  }
 }
