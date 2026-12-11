@@ -23,6 +23,8 @@ def _resolve_pressure_value(value):
     if isinstance(value, dict):
         if value.get("fluid_density") is None or value.get("fluid_column") is None:
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
+        if isinstance(value["fluid_density"], bool) or isinstance(value["fluid_column"], bool):
+            raise ValueError("Column pressure inputs must not be Boolean")
         pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
     else:
         pressure = float(value)

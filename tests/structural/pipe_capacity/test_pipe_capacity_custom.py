@@ -1148,6 +1148,7 @@ class TestCollapsePropagationAPIRP1111:
     @pytest.mark.parametrize(("external", "pressure_psi"), [
         (1000, 1000), ({"fluid_density": 0.1, "fluid_column": 2500 / 3}, 1000),
         (0, 0), ({"fluid_density": 0.1, "fluid_column": 0}, 0),
+        ({"fluid_density": 0, "fluid_column": 2500 / 3}, 0),
     ])
     def test_propagation_wall_reproduces_external_pressure(self, external, pressure_psi):
         cfg = _make_api_rp_1111_cfg(od=12, smys=65000, Fp=0.8, p_external=external)
@@ -1159,10 +1160,20 @@ class TestCollapsePropagationAPIRP1111:
         forward = pc.evaluate_collapse_propagation_pressure_API_RP_1111(
             "Outer_Pipe", "API RP 1111-2009", 0, t_min
         )
+        # The pressure law is from API RP 1111 (4th ed., 2009),
+        # 4.3.2.3 "Propagating Buckles", specifically 4.3.2.3.2.
+        # 0.615307 in (inches) from t = OD (p/(24 Fp SMYS))^(1/2.4), with
+        # OD = 12 in, p = 1000 psi, SMYS = 65000 psi and Fp = 0.8 as a test input.
         assert t_min == pytest.approx(0.615307 if pressure_psi else 0.0)
         assert forward == pytest.approx(pressure_psi)
 
-    @pytest.mark.parametrize("external", [None, -1, {"fluid_density": 0.1}, False, True])
+    @pytest.mark.parametrize("external", [
+        None, -1, {"fluid_density": 0.1}, False, True,
+        {"fluid_density": True, "fluid_column": 2500 / 3},
+        {"fluid_density": False, "fluid_column": 2500 / 3},
+        {"fluid_density": 0.1, "fluid_column": True},
+        {"fluid_density": 0.1, "fluid_column": False},
+    ])
     def test_propagation_rejects_invalid_external_pressure(self, external):
         cfg = _make_api_rp_1111_cfg(p_external=external)
         cfg["Design"][0]["Load Condition"]["Outer_Pipe"] = "collapse_propagation"
