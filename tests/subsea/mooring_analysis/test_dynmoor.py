@@ -19,7 +19,9 @@ Sources of truth
 
 2. **Transliteration oracles**: line-by-line Python transliterations of
    the Fortran arithmetic (kept below with the original variable names),
-   compared to the library at rel 1e-12.
+   compared to the library at rel 1e-12. For fully suspended CATINB
+   anchor components, vertical equilibrium replaces the legacy angle
+   calculation in both the binary comparison and the oracle.
 
 Tolerances
 ----------
@@ -47,8 +49,12 @@ from digitalmodel.subsea.mooring_analysis.dynmoor import (
     DynmoorLineType,
     DynmoorSegment,
     Fender,
+    NonlinearSpring,
     WindArea,
+    _stretc,
+    _sub,
     anchor_holding_power,
+    anchor_position,
     anchor_pull,
     build_line_table,
     build_wind_model,
@@ -57,6 +63,7 @@ from digitalmodel.subsea.mooring_analysis.dynmoor import (
     parship_forces,
     passing_ship_sweep,
     pership_forces,
+    qinter_table,
     restoring_force,
     solve_pretension,
     static_wind_force,
@@ -73,6 +80,12 @@ def _tol_exe(value: float, rel: float = 6e-5) -> float:
 
 def _tol_pas(value: float) -> float:
     return 0.06 + 1e-4 * abs(value)
+
+
+def _suspended_fairlead_tension(h, length, rise, weight):
+    """Uniform catenary between two supports, from arc length and rise."""
+    chord_width = math.sqrt(length**2 - rise**2)
+    return weight * rise / 2 + length * math.hypot(weight / 2, h / chord_width)
 
 
 # ---------------------------------------------------------------------------
@@ -230,6 +243,12 @@ class TestCatinbVsLegacyBinary:
             assert table.total_length_ft - table.z[j] == pytest.approx(
                 susp, abs=_tol_exe(susp)
             )
+            if susp == 1000.0:
+                # The binary applied trigonometry to the bottom tangent as an angle.
+                horizontal = 500_000 * (j / 49) ** 2
+                weight = 60 * 0.87
+                total = _suspended_fairlead_tension(horizontal, 1000, 100, weight)
+                vp = (math.sqrt(total**2 - horizontal**2) - weight * 1000) / 1000
             assert table.p[j] / 1000.0 == pytest.approx(vp, abs=_tol_exe(vp))
 
     def test_pretension_summary(self):
@@ -305,7 +324,7 @@ class TestPassingShipVsLegacyBinary:
 
 
 def _catinb_oracle(BRKM, S1, W, EA, ZA, ALPHA, FRIC):
-    """Subroutine CATINB, line by line (no nonlinear spring)."""
+    """Subroutine CATINB without a spring, with suspended anchor equilibrium."""
     N = 50
     FAC = N - 1.0
     BRKMP = BRKM * 1000.0
@@ -362,11 +381,9 @@ def _catinb_oracle(BRKM, S1, W, EA, ZA, ALPHA, FRIC):
             XH = 2.0 * C * FUNC2(Y)
             U[J] = XH + S1 * H[J] / EA
             Z[J] = 0.0
-            SLOPE = (-S1 + ZA * FUNC1(Y) / Y) / (2.0 * C)
-            ANGLE = SLOPE - C1
-            TB = H[J] / math.cos(SLOPE)
-            HA[J] = TB * math.cos(ANGLE)
-            P[J] = TB * math.sin(ANGLE)
+            VA = math.sqrt(T[J]**2 - H[J]**2) - W * S1
+            HA[J] = H[J] * CC + VA * SS
+            P[J] = VA * CC - H[J] * SS
     Z[1] = (S1 - ZA) / (1.0 - SS)
     U[1] = Z[1] * CC
     T[1] = W * (ZA - Z[1] * SS)
@@ -614,7 +631,8 @@ class TestTablesAndStatics:
     def test_interp_slack_and_off_table(self):
         table = build_line_table(CASE_A_TYPE)
         assert interp_table(table, 0.0) == (table.h[0], table.t[0])
-        assert interp_table(table, 1.0e6) == (table.h[-1], table.t[-1])
+        with pytest.raises(ValueError, match="excursion"):
+            interp_table(table, 1.0e6)
 
     def test_anchor_pull_zero_when_grounded(self):
         table = build_line_table(CASE_A_TYPE)
@@ -679,6 +697,260 @@ class TestTablesAndStatics:
             300000.0 * (49.0 / (49.0 / 0.8165)) ** 2, rel=1e-12
         )
         assert all(b > a for a, b in zip(table.u, table.u[1:]))
+
+
+@pytest.mark.parametrize(
+    ("first_length", "grounded", "ground_extension"),
+    [
+        (40, 20, 10 * 10 / 2000),                  # triangle in segment 1
+        (20, 25, (10 + 5) * 5 / 2000 + 5 * 5 / 2000),  # crosses joint
+        (20, 40, 10 * 10 / 2000),                  # triangle in segment 2
+    ],
+)
+def test_grounded_stretch_integral(first_length, grounded, ground_extension):
+    stretch, pull = _sub(first_length, 100 - first_length, 40, 1, 1,
+                         1000, 1000, 1000, 10, grounded)
+    suspended_extension = (140 - grounded) * 10 / 1000
+    assert (stretch, pull) == pytest.approx((suspended_extension + ground_extension, 0))
+
+
+@pytest.mark.parametrize("bed_angle", [0, 5])
+def test_suspended_anchor_components(bed_angle):
+    line_type = DynmoorLineType(DynmoorSegment("none", 100, 10, 1, 1000, 2),
+                                water_depth_ft=80, bottom_slope_deg=bed_angle)
+    table = build_line_table(line_type)
+    h = 2000
+    tension = _suspended_fairlead_tension(h, 100, 80, 10)
+    vertical = math.sqrt(tension**2 - h**2) - 10 * 100
+    angle = math.radians(bed_angle)
+    assert (table.ha[-1], table.p[-1]) == pytest.approx((
+        h * math.cos(angle) + vertical * math.sin(angle),
+        vertical * math.cos(angle) - h * math.sin(angle),
+    ))
+
+
+def _pile_table():
+    return build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 1, 1, 1000, 1),
+        water_depth_ft=40, pile_height_ft=20,
+        spring=NonlinearSpring(10, 1, 1, 10, 2, 30),
+    ))
+
+
+@pytest.mark.parametrize("j", [0, 6, 10])
+def test_signed_pile_reaction(j):
+    h = 1000 * (0.8165 * j / 49) ** 2
+    if j == 10:  # Fully suspended, sagging below both supports.
+        total = _suspended_fairlead_tension(h, 100, 40, 1)
+        vertical = math.sqrt(total**2 - h**2) - 100
+    else:  # The bed supports the grounded portion; only the pile-side leg hangs.
+        vertical = -math.sqrt(20**2 + 2 * h * 20)
+    assert _pile_table().p[j] == pytest.approx(vertical)
+
+
+@pytest.mark.parametrize("j", [0, 6, 49])
+def test_pile_span_includes_current_extensions(j):
+    h = 1000 * (0.8165 * j / 49) ** 2
+    if j == 0:
+        geometry = 100 - 20 - 60
+    elif j == 6:
+        legs = [math.sqrt(y**2 + 2 * h * y) for y in (20, 60)]
+        geometry = 100 - sum(legs) + sum(h * math.asinh(s / h) for s in legs)
+    else:
+        geometry = 2 * h * math.asinh(math.sqrt(100**2 - 40**2) / (2 * h))
+    # Calibrations (1%, 100 lb) and (2%, 300 lb) give H = 50 e (e + 1).
+    spring_percent = math.sqrt(0.25 + h / 50) - 0.5
+    expected = geometry + 100 * h / 1_000_000 + 10 * spring_percent / 100
+    assert _pile_table().u[j] == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("j", [10, 49], ids=["grounded", "suspended"])
+def test_anchor_span_adds_spring_to_segment_stretch(j):
+    segment = DynmoorSegment("none", 100, 1, 1, 1000, 1)
+    spring = NonlinearSpring(10, 1, 1, 10, 2, 30)
+    plain = build_line_table(DynmoorLineType(segment, water_depth_ft=50))
+    sprung = build_line_table(DynmoorLineType(segment, spring=spring, water_depth_ft=50))
+    h = 1000 * (j / 49) ** 2
+    assert (plain.z[j] > 0) == (j == 10)
+    # Calibrations (1%, 100 lb) and (2%, 300 lb) give H = 50 e (e + 1).
+    spring_percent = math.sqrt(0.25 + h / 50) - 0.5
+    assert sprung.u[j] == pytest.approx(plain.u[j] + 10 * spring_percent / 100)
+
+
+def _stiff_line_table(depth=80, strength=10):
+    return build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 1, 1, 1e12, strength), water_depth_ft=depth,
+    ))
+
+
+@pytest.mark.parametrize("broken", [True, False], ids=["broken", "intact"])
+def test_max_line_uses_active_total_tension(broken):
+    first = _stiff_line_table()
+    second = first if broken else _stiff_line_table(depth=96, strength=5)
+    anchors = [(first.u[13 if broken else 12], 0), (second.u[12], 0)]
+    result = restoring_force(
+        [DynmoorLine(k, 0, 0, 0, 0) for k in (1, 2)],
+        [first, second], anchors, 0, 0, 0, broken=[1] if broken else [],
+    )
+    # H at row index 12 is breaking strength times (12/49)^2.
+    t1 = _suspended_fairlead_tension(10_000 * (12 / 49)**2, 100, 80, 1)
+    t2 = _suspended_fairlead_tension(5_000 * (12 / 49)**2, 100, 96, 1)
+    assert result.total_tensions_lb == pytest.approx([0, t1] if broken else [t1, t2])
+    assert result.max_tension_line == 2
+
+
+def test_broken_lines_have_no_governing_line():
+    result = restoring_force([DynmoorLine(1, 0, 0, 0, 0)], [_stiff_line_table()],
+                             [(120, 0)], 0, 0, 0, broken=[1])
+    assert result.total_tensions_lb == [0]
+    assert result.max_tension_line is None
+
+
+@pytest.mark.parametrize("lookup", [interp_table, qinter_table])
+def test_excursion_past_table_endpoint(lookup):
+    table = _stiff_line_table()
+    distance = 2 * table.u[-1]
+    assert math.hypot(distance, 80) > 100
+    with pytest.raises(ValueError, match="excursion"):
+        lookup(table, distance)
+
+
+@pytest.mark.parametrize("x, y, bearing", [(200, 50, 30), (300, -50, 25), (200, 50, 45)])
+def test_restoring_force_at_rotated_table_endpoint(x, y, bearing):
+    table = _stiff_line_table()
+    line = DynmoorLine(1, x, y, bearing, 0)
+    anchor = anchor_position(line, table.u[-1])
+    result = restoring_force([line], [table], [anchor], 0, 0, 0)
+    assert result.horizontal_tensions_lb == [10_000]
+    with pytest.raises(ValueError, match="excursion"):
+        restoring_force([line], [table], [anchor], -1e-8, 0, 0)
+
+
+@pytest.mark.parametrize("lookup", [interp_table, qinter_table])
+@pytest.mark.parametrize("x, y, bearing", [(300, -50, 25), (200, 50, 30)])
+def test_lookup_at_rotated_table_endpoint(lookup, x, y, bearing):
+    table = _stiff_line_table()
+    anchor = anchor_position(DynmoorLine(1, x, y, bearing, 0), table.u[-1])
+    span = table.span_from_coordinates((x, y), anchor)
+    assert lookup(table, span) == lookup(table, table.u[-1])
+    with pytest.raises(ValueError, match="excursion"):
+        lookup(table, table.span_from_coordinates((x - 1e-8, y), anchor))
+
+
+def test_vertical_pull_after_row_edit():
+    table = build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 10, 1, 1000, 2), water_depth_ft=80,
+    ))
+    table.p[-1] = 2500.0
+    vertical_lb, _ = anchor_pull(table, table.h[-1])
+    _, vertical_kips = qinter_table(table, table.u[-1])
+    assert (vertical_lb, vertical_kips) == pytest.approx((2500, 2.5))
+
+
+@pytest.mark.parametrize(("row", "bed_angle"), [(10, 5), (49, 5), (11, 25)],
+                         ids=["grounded", "suspended", "grounded-cutoff"])
+def test_sloped_bed_vertical_anchor_lookups(row, bed_angle):
+    length, depth, weight, strength = 100.0, 80.0, 10.0, 2_000.0
+    angle = math.radians(bed_angle)
+    table = build_line_table(DynmoorLineType(
+        DynmoorSegment("none", length, weight, 1, 1000, strength / 1000),
+        water_depth_ft=depth, bottom_slope_deg=bed_angle,
+    ))
+    horizontal = strength * (row / 49)**2
+    if row == 49:
+        # Free-span equilibrium from prescribed load, geometry and line weight.
+        vertical = weight / 2 * (
+            depth * math.sqrt(1 + 4 * horizontal**2 / (weight**2 * (length**2 - depth**2)))
+            - length
+        )
+        grounded = 0.0
+        assert table.p[row] == pytest.approx(
+            vertical * math.cos(angle) - horizontal * math.sin(angle)
+        )
+    else:
+        # The touchdown tangent follows the bed; solve the rise equation.
+        rise = depth - length * math.sin(angle)
+        hanging = (rise * math.sin(angle) + math.sqrt(
+            rise**2 + 2 * rise * horizontal / weight * math.cos(angle)
+        )) / math.cos(angle)**2
+        grounded = length - hanging
+        tangent = horizontal / math.cos(angle) - grounded * weight * math.sin(angle)
+        vertical = tangent * math.sin(angle)
+        assert grounded > 0 and tangent > 0
+        assert table.p[row] == 0
+    assert anchor_pull(table, horizontal) == pytest.approx((vertical, grounded))
+    assert qinter_table(table, table.u[row]) == pytest.approx((grounded, vertical / 1000))
+
+
+def test_partially_loaded_grounded_stretch_on_slope():
+    angle = math.radians(25)
+    cosine, sine = math.cos(angle), math.sin(angle)
+    length, grounded, weight, horizontal, ea = 100, 25, 10, 80, 1_000_000
+    tangent = horizontal / cosine
+    loaded_length = tangent / (weight * sine)
+    assert loaded_length < grounded
+    # Triangular bed tension gives elongation along the slope; project onto x.
+    ground_extension = tangent * loaded_length / (2 * ea) * cosine
+    free_extension = horizontal * (length - grounded) / ea
+    assert _stretc(horizontal, length, weight, grounded, ea, sine, cosine) == pytest.approx(
+        (ground_extension + free_extension, 0)
+    )
+
+
+def test_restoring_force_at_zero_span_retains_total_tension():
+    table = _stiff_line_table()
+    result = restoring_force(
+        [DynmoorLine(1, 200, 50, 0, 0)], [table], [(200, 50)], 0, 0, 0,
+    )
+    assert (result.surge_lb, result.sway_lb, result.yaw_lb_ft) == (0, 0, 0)
+    assert result.horizontal_tensions_lb == [0]
+    assert result.total_tensions_lb == [80]
+    assert result.max_tension_line == 1
+
+
+def test_excursion_endpoints_and_slack():
+    table = _stiff_line_table()
+    tension = _suspended_fairlead_tension(10000, 100, 80, 1)
+    vertical = math.sqrt(tension**2 - 10000**2) - 100
+    assert interp_table(table, table.u[-1]) == pytest.approx((10000, tension))
+    assert qinter_table(table, table.u[-1]) == pytest.approx((0, vertical / 1000))
+    assert interp_table(table, 0) == (0, 80)
+    assert qinter_table(table, 0) == (20, 0)
+
+
+@pytest.mark.parametrize("slot", [0, 1, 2])
+def test_minimum_nonzero_breaking_strength(slot):
+    segments = [DynmoorSegment(length_ft=100, breaking_strength_kips=750)] * 3
+    segments[slot] = DynmoorSegment(length_ft=100, breaking_strength_kips=500)
+    assert DynmoorLineType(*segments).brkm_kips == 500
+
+
+@pytest.mark.parametrize("line_type", [
+    # Leading inactive slot: legacy BRKM started from segment1 and returned 0.
+    DynmoorLineType(
+        DynmoorSegment(length_ft=0, breaking_strength_kips=0),
+        DynmoorSegment(length_ft=100, breaking_strength_kips=500),
+        DynmoorSegment(length_ft=0, breaking_strength_kips=0),
+    ),
+    # Trailing inactive slots and an inactive zero-strength spring.
+    DynmoorLineType(
+        DynmoorSegment(length_ft=100, breaking_strength_kips=500),
+        spring=NonlinearSpring(length_ft=0, breaking_strength_kips=0, ep1=0, p1=0, ep2=0, p2=0),
+    ),
+], ids=["leading-zero", "trailing-zeros"])
+def test_inactive_zero_strength_slots_around_active_segment(line_type):
+    assert line_type.brkm_kips == 500
+
+
+def test_missing_active_segment_strength():
+    from digitalmodel.dynmoor_mooring.workflow import _line_type
+
+    cfg = {"segments": [
+            {"length_ft": 100, "weight_air_lb_ft": 1, "breaking_strength_kips": 500},
+            {"length_ft": 100, "weight_air_lb_ft": 1},
+    ], "vertical_distance_anchor_to_fairlead_ft": 80}
+    with pytest.raises(ValueError, match=r"segment2.*breaking_strength_kips"):
+        build_line_table(_line_type(cfg, 0))
 
 
 class TestFendersAndWind:
