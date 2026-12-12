@@ -145,7 +145,8 @@ def sn_fatigue_life(data: models.FatigueInput) -> Outcome:
         # B1 has k = 0, so its limit uses the nominal stress at every thickness.
         b1 = get_sn_curve("B1", data.environment)
         b1_cycles = b1.cycles(active["nominal_stress_range"].to_numpy())
-        if ((b1_cycles < LOW_CYCLE_CAP_CYCLES) & (b1_cycles < allowable)).any():
+        # Class C in air crosses B1 at about 1.04e5 cycles, above the 1e5 cap.
+        if (b1_cycles < allowable).any():
             raise RefusedInput("the B1 low-cycle cap governs a populated stress bin")
     warnings = []
     if allowable.min() < LOW_CYCLE_CAP_CYCLES:
@@ -237,7 +238,7 @@ def weather_window(data: models.WeatherWindowInput) -> Outcome:
         ),
         references=[
             "DNV-OS-H101 / DNV-ST-N001, Marine operations (weather windows)",
-            "Noble Denton 0027/ND, Guidelines for marine operations",
+            "Noble Denton 0027/ND, Guidelines for marine lifting and lowering operations",
         ],
         assumptions=[
             "Each point holds for one time step.",
@@ -294,9 +295,12 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     table_factor = utilisation_factor(shape, edition)
     factor = table_factor.value
     warnings = []
-    if data.anode_utilisation_basis is not None:
+    if data.anode_utilisation_basis is not None or (
+        data.anode_utilisation_factor is not None and data.anode_utilisation_factor <= factor
+    ):
+        # A factor at or below the table value needs no basis: it only adds mass.
         factor = data.anode_utilisation_factor
-    elif data.anode_utilisation_factor is not None and data.anode_utilisation_factor != factor:
+    elif data.anode_utilisation_factor is not None:
         warnings.append(f"The shape-specific utilisation factor {factor:g} applies because no override basis was supplied.")
     design = design_cp_system(
         AnodeSizingInput(

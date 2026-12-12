@@ -65,6 +65,19 @@ def test_fatigue_refuses_governing_b1_cap(call, valid_calls):
     assert "B1" in _refusal(call, "sn_fatigue_life", arguments)
 
 
+def test_fatigue_refuses_b1_cap_between_1e5_and_class_c_crossover(call, valid_calls):
+    """Class C in air crosses B1 at 335 MPa, about 1.04e5 cycles."""
+    arguments = valid_calls["sn_fatigue_life"] | {
+        "detail_class": "C",
+        "design_life_years": 1,
+        "stress_histogram": [{"stress_range_mpa": 338.0, "cycles": 1_000}],
+    }
+    assert 10 ** (15.117 - 4 * math.log10(338.0)) >= 1e5
+    assert "B1" in _refusal(call, "sn_fatigue_life", arguments)
+    arguments["stress_histogram"] = [{"stress_range_mpa": 334.0, "cycles": 1_000}]
+    _result(call, "sn_fatigue_life", arguments)
+
+
 def test_fatigue_empty_bin_does_not_trigger_low_cycle_check(call, valid_calls):
     arguments = valid_calls["sn_fatigue_life"]
     baseline = _result(call, "sn_fatigue_life", arguments)
@@ -282,6 +295,18 @@ def test_short_flush_utilisation_requires_a_qualified_override(call):
     }
     result = _result(call, name, qualified)["result"]
     assert result["number_of_anodes_by_case"]["mass"] == 15
+
+
+def test_utilisation_below_table_factor_applies_without_basis(call, valid_calls):
+    """A lower factor than the table's 0.90 adds mass, so it needs no basis."""
+    name = "cathodic_protection_anode_design"
+    table = _result(call, name, valid_calls[name])
+    lower = _result(call, name, valid_calls[name] | {"anode_utilisation_factor": 0.80})
+    assert lower["result"]["anode_utilisation_factor"] == 0.80
+    assert lower["result"]["required_total_net_anode_mass_kg"] == pytest.approx(
+        table["result"]["required_total_net_anode_mass_kg"] * 0.90 / 0.80, abs=0.01
+    )
+    assert lower["warnings"] == table["warnings"]
 
 
 def test_anode_design_for_a_flange(call):
