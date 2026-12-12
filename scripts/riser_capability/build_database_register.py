@@ -1,6 +1,7 @@
 """Generate the input register for #3954; --check verifies committed bytes."""
 from __future__ import annotations
 
+import ast
 import csv
 import hashlib
 import importlib.util
@@ -36,16 +37,41 @@ INPUTS = (
     ("Metocean", "data/vessels/processed/metocean_criteria.csv", "", "rows"),
     ("Standards crosswalk", "data/riser_database/standards_crosswalk.csv", "", "rows"),
     ("Vessels (drillship basis)", "data/vessels/processed/drillship_basis.json", "dimensions_m", "drillship dimension rows"),
+    ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
+    ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
+    ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
+    *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
+        "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
+        "install__rao", "support__metocean", "support__particulars", "tanker__particulars", "tanker__rao")),
+    *(("Vessels", f"data/vessels/sources/{name}.json", "sources", "source entries")
+      for name in ("floating", "install", "support", "tanker")),
+    ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN", "NPS outside-diameter entries"),
+    ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "SCHEDULE_WT_IN",
+     "NPS-schedule wall-thickness entries"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "BILINEAR", "S-N classes (air, seawater with CP)"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/c203_sn_tables.py", "FREE_CORROSION", "S-N classes (free corrosion)"),
+    ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "FATG_SN_CURVES", "S-N curves"),
 )
+# Category, directory, count unit, member suffixes excluded by name. One direct member is one file.
 LIBRARIES = (
-    ("OrcaFlex line types", "docs/domains/orcaflex/library/line_types/"),
-    ("OrcaFlex buoy types", "docs/domains/orcaflex/library/buoy_types/"),
+    ("Line pipe and tubulars", "config/pipe/", "pipe configuration files", (".bat",)),
+    ("OrcaFlex line types", "docs/domains/orcaflex/library/line_types/", "type-definition files", ()),
+    ("OrcaFlex buoy types", "docs/domains/orcaflex/library/buoy_types/", "type-definition files", ()),
 )
-DEFERRED = (
-    "config/pipe/*.yml", "data/vessels/ (remaining members)",
-    "src/digitalmodel/fatigue/ (including __init__.py)", "src/digitalmodel/materials/line_pipe.py",
-)
+# Every file under data/vessels/ is a counted input or one of these documentation files.
+VESSEL_ROOT = "data/vessels/"
+VESSEL_METADATA = ("data/vessels/COVERAGE.md", "data/vessels/README.md", "data/vessels/SCHEMA.yaml",
+                   "data/vessels/SOURCES_INVENTORY.md", "data/vessels/processed/PROVENANCE_REPORT.md")
+# Every public module-level literal table in these sources is counted in INPUTS or listed here.
+CODE_ROOTS = ("src/digitalmodel/fatigue/", "src/digitalmodel/materials/line_pipe.py")
+NON_CATALOGUE = {
+    "src/digitalmodel/fatigue/c203_editions.py": ("DNV_RP_C203_SN_TABLES",),
+    "src/digitalmodel/fatigue/counting_contract.py": ("CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES"),
+    "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
+}
+DEFERRED = ()
 OUTPUT = "docs/domains/risers/riser-input-database-register"
+STANDARD = re.compile(r"\b(?:API|ASME|DNV|ISO|BS|ABS)[- ][A-Z0-9][\w.-]*\w")
 
 
 def input_file(root: Path, relative: str) -> Path:
@@ -75,7 +101,17 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         count = inventory.record_count(path)
         with path.open(encoding="utf-8", newline="") as stream:
             fields = next(csv.reader(stream))
-        provenance = ", ".join(k for k in ("source_path", "wiki_path", "code_id", "n_citations", "registry_revision") if k in fields) or "none"
+        provenance = ", ".join(k for k in ("source_path", "wiki_path", "code_id", "n_citations", "registry_revision",
+                                           "primary_url") if k in fields) or "none"
+    elif path.suffix == ".py":
+        count, provenance = literal_table(root, relative, selector)
+    elif selector in ("records", "sources") and path.name != "data.json":
+        entries = array(read_json(root, relative)[selector], selector)
+        count = len(entries)
+        key = "citations" if selector == "records" else "url"
+        cited = sum(1 for entry in entries if isinstance(entry, dict) and entry.get(key))
+        if cited:
+            provenance = f"{key} on {cited} of {count} entries"
     elif selector == "records":
         records = array(read_json(root, relative)["records"], selector)
         count = inventory.record_count(path)
@@ -124,34 +160,94 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
     return count, provenance, status
 
 
+def literal_tables(root: Path, relative: str) -> dict[str, ast.expr]:
+    """Public upper-case module-level dict, list, tuple and set literals; the code is never imported."""
+    tables = {}
+    for node in ast.parse(input_file(root, relative).read_text(encoding="utf-8")).body:
+        targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
+        for target in targets:
+            if (isinstance(target, ast.Name) and re.fullmatch(r"[A-Z][A-Z0-9_]*", target.id)
+                    and isinstance(node.value, (ast.Dict, ast.List, ast.Tuple, ast.Set))):
+                tables[target.id] = node.value
+    return tables
+
+
+def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
+    """Count one literal table; a mapping of mappings counts its inner entries."""
+    table = literal_tables(root, relative).get(name)
+    if table is None:
+        raise ValueError(f"{relative}: {name} is not a module-level literal table")
+    items = table.values if isinstance(table, ast.Dict) else table.elts
+    if isinstance(table, ast.Dict) and items and all(isinstance(item, ast.Dict) for item in items):
+        count = sum(len(item.keys) for item in items)
+    else:
+        count = len(items)
+    docstring = ast.get_docstring(ast.parse(input_file(root, relative).read_text(encoding="utf-8"))) or ""
+    cited = sorted(set(STANDARD.findall(docstring)))
+    return count, "module docstring cites " + ", ".join(cited) if cited else "none"
+
+
+def check_roots(root: Path) -> None:
+    """Stop when a file or code table under a covered root has no counting rule."""
+    counted = {relative for _, relative, _, _ in INPUTS}
+    folder = root / VESSEL_ROOT
+    for path in sorted(p for p in folder.rglob("*") if p.is_file()) if folder.is_dir() else ():
+        name = path.relative_to(root).as_posix()
+        if name not in counted and name not in VESSEL_METADATA:
+            raise ValueError(f"{name}: unclassified file under {VESSEL_ROOT}")
+    declared = {(relative, selector) for _, relative, selector, _ in INPUTS if relative.endswith(".py")}
+    for code_root in CODE_ROOTS:
+        base = root / code_root
+        if not base.resolve().is_relative_to(root.resolve()):
+            raise ValueError(f"{code_root}: path resolves outside the repository")
+        if not code_root.endswith("/"):
+            members = [input_file(root, code_root)]
+        elif base.is_dir():
+            members = sorted(base.iterdir(), key=lambda p: p.name)
+        else:
+            raise ValueError(f"{code_root}: required source directory is missing")
+        for member in members:
+            name = member.relative_to(root).as_posix()
+            if member.is_dir() and member.name in ("docs", "__pycache__"):
+                continue
+            if member.suffix != ".py" or not member.is_file():
+                raise ValueError(f"{name}: unclassified member of {code_root}")
+            for table in literal_tables(root, name):
+                if (name, table) not in declared and table not in NON_CATALOGUE.get(name, ()):
+                    raise ValueError(f"{name}: unclassified literal table {table}")
+
+
 def library_rows(root: Path) -> list[dict]:
     """Count direct type-definition files; detect labels without evaluating YAML."""
     label = re.compile(
         r"^\s*(?:#\s*)?[\"']?((?:sources?|citations?|provenance)"
         r"(?:[_ -](?:ids?|keys?|references?))?)[\"']?\s*:\s*\S", re.I | re.M)
     rows = []
-    for category, relative in LIBRARIES:
+    for category, relative, unit, excluded in LIBRARIES:
         folder = root / relative
         if not folder.resolve().is_relative_to(root.resolve()):
             raise ValueError(f"{relative}: path resolves outside the repository")
         if not folder.is_dir():
             raise ValueError(f"{relative}: required library directory is missing")
-        members = sorted(folder.iterdir())
+        members = sorted(folder.iterdir(), key=lambda p: p.name)  # Ordinal order on every platform.
         if not members:
             raise ValueError(f"{relative}: library directory is empty")
         for member in members:
             name = member.relative_to(root).as_posix()
             path = input_file(root, name)
+            if path.suffix in excluded:
+                continue
             if path.suffix != ".yml":
                 raise ValueError(f"{name}: unexpected library member; expected direct .yml file")
             mechanisms = sorted({m.group(1).lower() for m in label.finditer(path.read_text(encoding="utf-8"))})
             rows.append(dict(category=category, path=name, format="yml", selector="",
-                             count=1, unit="type-definition files", provenance=", ".join(mechanisms) or "none",
+                             count=1, unit=unit, provenance=", ".join(mechanisms) or "none",
                              status="populated", issue=None))
     return rows
 
 
 def build_register(root: Path = ROOT) -> dict:
+    check_roots(root)
     rows = []
     for category, relative, selector, unit in INPUTS:
         try:
@@ -169,7 +265,9 @@ def build_register(root: Path = ROOT) -> dict:
 
 
 def render(register: dict) -> dict[str, bytes]:
-    lines = ["# Riser input-database register", "", "Part of #3954: single-file inputs and line-type and buoy-type libraries.", "",
+    lines = ["# Riser input-database register", "",
+             "#3954: single-file inputs, `config/pipe/`, `data/vessels/`, the line-type and buoy-type libraries",
+             "and the literal tables in `src/digitalmodel/fatigue/` and `src/digitalmodel/materials/line_pipe.py`.", "",
              "Generated by `scripts/riser_capability/build_database_register.py`; counts are recomputed.",
              "Population only: engineering qualification, standards verification and source redistribution rights",
              "are not established. Empty means zero records; seeded means all catalogue rows are synthetic;",
@@ -177,9 +275,14 @@ def render(register: dict) -> dict[str, bytes]:
              "Library rows count one direct `.yml` member as one type-definition file; YAML models and includes",
              "are not evaluated. Library population states file presence only; model validity and engineering",
              "suitability are not established. Provenance labels are detected without copying source values.", "",
+             "Source rows count the entries of a public module-level literal table, read with `ast` without",
+             "importing the module; a mapping of mappings counts its inner entries. The provenance mechanism is",
+             "the standard designations named in the module docstring. S-N curves, SCFs and DFFs that the",
+             "fatigue package constructs in functions are not counted; counting them requires executing the code.", "",
              "## Revision history", "",
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
-             "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |", "",
+             "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
+             "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
@@ -190,9 +293,14 @@ def render(register: dict) -> dict[str, bytes]:
                  row["status"], row["provenance"], issue]
         lines.append("| " + " | ".join(cells) + " |")
     lines += ["", "Table 2. Computed counts and detected provenance mechanisms for the covered inputs.", "",
-              "`data/drilling_rigs/README.md` is excluded as metadata.", "",
+              "`data/drilling_rigs/README.md` is excluded as metadata.",
+              "Documentation under `data/vessels/` is excluded: " + ", ".join(f"`{p}`" for p in VESSEL_METADATA) + ".",
+              "Launch scripts in `config/pipe/` (`.bat`) and the `docs/` folder of `src/digitalmodel/fatigue/` are excluded.",
+              "Code tables that are not S-N, SCF or DFF records are excluded: "
+              + "; ".join(f"`{p}` " + ", ".join(f"`{n}`" for n in names) for p, names in NON_CATALOGUE.items()) + ".",
+              "Any other file or literal table under a covered root stops generation.", "",
               "## Not yet counted (remaining scope of #3954)", ""]
-    lines += [f"- `{path}`" for path in register["not_yet_counted"]]
+    lines += [f"- `{path}`" for path in register["not_yet_counted"]] or ["None."]
     lines += ["", "## Reproduce", "", "```bash", "export MPLCONFIGDIR=$(mktemp -d)",
               "PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py",
               "PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py --check",
