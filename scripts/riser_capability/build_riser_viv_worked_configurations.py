@@ -12,6 +12,7 @@ import csv
 import json
 import math
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -80,7 +81,8 @@ def variant(cfg, name, profile, factor):
         "current_envelope_m_s": [result["current_envelope_m_s"]["minimum"],
                                  result["current_envelope_m_s"]["maximum"]],
         "screening_status": result["screening_status"],
-        "escalation_reasons": reasons.split("; ") if reasons else [],
+        # The T4 reason text itself contains "; ", so split only before a reason code.
+        "escalation_reasons": re.split(r"; (?=T\d+:)", reasons) if reasons else [],
         "screening_damage_rate_per_year": result["screening_damage_rate_per_year"],
         "cf_lock_in_modes": cf, "il_lock_in_modes": il, "excited_mode_count": len(excited),
         "highest_excited_mode": excited[-1] if excited else None,
@@ -161,7 +163,6 @@ def lines_ref(key):
 def render_report(data, cfg):
     v_all, s = data["variants"], cfg["viv_screening"]["structure"]
     env = cfg["viv_screening"]["environment"]
-    weight = s["length_m"] * s["mass_per_length_kg_m"] * 9.80665
     inputs = [("Length", s["length_m"], "m", "assumed", "issue 3952 scope"),
               ("Outer diameter", s["outer_diameter_m"], "m", "assumed", "riser-viv-screening example"),
               ("Inner diameter", s["inner_diameter_m"], "m", "assumed", "riser-viv-screening example"),
@@ -182,7 +183,15 @@ def render_report(data, cfg):
                 v["excited_mode_count"], v["highest_excited_mode"], f"{v['highest_excited_frequency_Hz']:.4f}",
                 "; ".join(r.split(":")[0] for r in v["escalation_reasons"]) or "none") for v in v_all]
     base = [v for v in v_all if v["tension_factor"] == 1.0]
-    last = max(max(i + 1 for i, x in enumerate(v["modes"]["Vr_hi"]) if x >= 1.0) for v in base) + 1
+    n_modes = cfg["viv_screening"]["n_modes"]
+    last = max(max((i + 1 for i, x in enumerate(v["modes"]["Vr_hi"]) if x >= 1.0), default=0) for v in base) + 1
+    covered = last <= n_modes
+    last = min(last, n_modes)
+    t4 = [f"{v['profile']} at factor {v['tension_factor']:g}" for v in v_all
+          if any(r.startswith("T4") for r in v["escalation_reasons"])]
+    coverage = ("Modal coverage check T4 is\nabsent in every variant because the last checked mode has `Vr_hi` below 1."
+                if not t4 else "Modal coverage check T4 is\npresent for " + ", ".join(t4)
+                + f"; the last checked mode has `Vr_hi` of at least 1, so modes above {n_modes} are not screened.")
     per_mode = []
     for i in range(last):
         n, f = i + 1, base[0]["modes"]["f_n_Hz"][i]
@@ -202,9 +211,11 @@ def render_report(data, cfg):
 
 Issue 3952, first slice. The existing router `digitalmodel.viv_screening.workflow.router` screens a
 generic 1524 m line for three current profiles and three tensions. The case is synthetic and is not an
-actual drilling riser. A uniform effective tension of {s['effective_tension_N']:.0f} N is below
-{s['length_m']:g} m x {s['mass_per_length_kg_m']:g} kg/m x 9.80665 m/s2 = {weight:.0f} N, so this idealisation does not represent a top-tensioned
-drilling riser stack-up; it illustrates the screening arithmetic only. The uniform effective tension
+actual drilling riser. A uniform effective tension of {s['effective_tension_N']:.0f} N is applied over the full
+{s['length_m']:g} m; the along-length change of effective tension by submerged weight is not modelled. The
+submerged weight is not established: the {s['mass_per_length_kg_m']:g} kg/m input includes added mass, which carries no
+weight, and steel, contents and buoyancy masses are not supplied. This idealisation therefore does not
+represent a top-tensioned drilling riser stack-up; it illustrates the screening arithmetic only. The uniform effective tension
 stands in for top tension in the issue's sensitivity. No regional metocean claim is made. The TTR and
 straight SCR-section cases of issue 3952 are not part of this slice.
 
@@ -229,11 +240,12 @@ mode-shape weighting are not resolved by this workflow.
 {table(["Profile", "Tension (N)", "Envelope (m/s)", "Status", "CF modes", "IL modes", "Excited count", "Highest excited mode", "Its f_n (Hz)", "Escalation"],
        results, "Table 3. Screening results per variant; excited means CF or IL lock-in.")}
 Escalation reasons as returned: {'; '.join(base[0]['escalation_reasons'])}. Every variant escalates; the
-workflow names a SHEAR7/VIVANA-class detailed analysis as the next step. Modal coverage check T4 is
-absent in every variant because the last checked mode has `Vr_hi` below 1.
+workflow names a SHEAR7/VIVANA-class detailed analysis as the next step. {coverage}
 
 {table(["Mode", "f_n beam (Hz)", "f_n string (Hz)", f"Vr {base[0]['profile']}", "Flags", f"Vr {base[1]['profile']} / slab", "Flags"],
-       per_mode, f"Table 4. Per-mode results at base tension for modes 1-{last}; higher modes have Vr_hi below 1 for every profile. All {cfg['viv_screening']['n_modes']} modes are in the JSON.")}
+       per_mode, f"Table 4. Per-mode results at base tension for modes 1-{last}; "
+       + ("higher modes have Vr_hi below 1 for every profile. " if covered else "")
+       + f"All {n_modes} modes are in the JSON.")}
 ## Comparators
 
 The pinned-pinned tensioned-beam closed form `f_n = n/(2L) sqrt(T/m + (n pi/L)^2 EI/m)` is evaluated with
@@ -248,7 +260,7 @@ ratio is reported without a pass limit.
 
 {table(["Profile", "Tension factor", "Excited count", "Change (%)", "Highest excited f_n (Hz)", "Change (%)"],
        sensitivity, "Table 6. Tension sensitivity against the base tension of the same profile.")}
-The highest excited mode is always IL-locked at the top of the IL band, `Vr = 1`, so its frequency is
+The highest excited mode is always IL-locked near the lower edge of the IL band, `Vr = 1.0`, so its frequency is
 bounded by `U_max/D` = {ceiling * s['outer_diameter_m']:g}/{s['outer_diameter_m']} = {ceiling:.4f} Hz for every tension; tension changes
 move it only by the discrete mode spacing. The excited-mode count changes because the mode spacing scales
 with `sqrt(T)`.

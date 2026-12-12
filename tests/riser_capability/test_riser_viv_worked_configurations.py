@@ -132,6 +132,34 @@ def test_report_states_criterion_source_and_fatigue_status():
             assert re.match(r"Table \d+\. ", blocks[i + 1])
 
 
+def test_report_weight_and_il_band_edge_statements():
+    report = " ".join((OUTPUT / "viv-drilling-screening.md").read_text(encoding="utf-8").split())
+    # 180 kg/m includes added mass, which has no weight; length x m x g is not the riser weight.
+    assert "9.80665" not in report
+    assert "submerged weight is not established" in report
+    # Vr = 1.0 is the lower edge of the inclusive IL band [1.0, 3.5].
+    assert "top of the IL band" not in report
+    assert "lower edge of the IL band, `Vr = 1.0`" in report
+
+
+def test_changed_current_keeps_t4_reason_whole_and_report_states_coverage(builder, cfg):
+    changed = json.loads(json.dumps(cfg))
+    for profile in [changed["viv_screening"]["environment"]["current"]["profile"],
+                    *changed["worked_configuration"]["current_profiles"].values()]:
+        for point in profile:
+            point["speed_m_s"] = 0.32 if point["speed_m_s"] == 0.25 else point["speed_m_s"]
+    data = builder.rounded(builder.build_results(changed))
+    t4 = ("T4: modal coverage incomplete; last checked Vr_hi has not "
+          "fallen below both CF and IL lock-in bands")
+    assert any(t4 in v["escalation_reasons"] for v in data["variants"])
+    for v in data["variants"]:
+        assert all(re.match(r"T\d+: ", r) for r in v["escalation_reasons"])
+    report = builder.render_report(data, changed)  # Vr_hi >= 1 at the last mode raised IndexError
+    assert "absent in every variant" not in report
+    assert "Modal coverage check T4 is\npresent for" in report
+    assert "higher modes have Vr_hi below 1" not in report
+
+
 def test_svg_uses_current_color_without_background(cfg):
     svg = (OUTPUT / "figures/viv-drilling-1524m.svg").read_text(encoding="utf-8")
     root = ET.fromstring(svg)

@@ -2,9 +2,11 @@
 
 Issue 3952, first slice. The existing router `digitalmodel.viv_screening.workflow.router` screens a
 generic 1524 m line for three current profiles and three tensions. The case is synthetic and is not an
-actual drilling riser. A uniform effective tension of 1200000 N is below
-1524 m x 180 kg/m x 9.80665 m/s2 = 2690160 N, so this idealisation does not represent a top-tensioned
-drilling riser stack-up; it illustrates the screening arithmetic only. The uniform effective tension
+actual drilling riser. A uniform effective tension of 1200000 N is applied over the full
+1524 m; the along-length change of effective tension by submerged weight is not modelled. The
+submerged weight is not established: the 180 kg/m input includes added mass, which carries no
+weight, and steel, contents and buoyancy masses are not supplied. This idealisation therefore does not
+represent a top-tensioned drilling riser stack-up; it illustrates the screening arithmetic only. The uniform effective tension
 stands in for top tension in the issue's sensitivity. No regional metocean claim is made. The TTR and
 straight SCR-section cases of issue 3952 are not part of this slice.
 
@@ -143,7 +145,7 @@ Table 5. Independent comparators per variant.
 
 Table 6. Tension sensitivity against the base tension of the same profile.
 
-The highest excited mode is always IL-locked at the top of the IL band, `Vr = 1`, so its frequency is
+The highest excited mode is always IL-locked near the lower edge of the IL band, `Vr = 1.0`, so its frequency is
 bounded by `U_max/D` = 0.25/0.2731 = 0.9154 Hz for every tension; tension changes
 move it only by the discrete mode spacing. The excited-mode count changes because the mode spacing scales
 with `sqrt(T)`.
