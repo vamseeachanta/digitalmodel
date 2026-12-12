@@ -111,7 +111,8 @@ class MetoceanClient:
         # ERA5
         if 'ERA5' in apis and apis['ERA5'].get('enabled', False):
             api_config = apis['ERA5']
-            auth_config = api_config.get('authentication', {})
+            # A blank YAML ``authentication:`` loads as None.
+            auth_config = api_config.get('authentication') or {}
 
             if auth_config.get('key'):
                 self.clients['ERA5'] = ERA5Client(

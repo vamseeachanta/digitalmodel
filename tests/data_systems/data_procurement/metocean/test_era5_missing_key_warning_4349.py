@@ -20,8 +20,16 @@ def _config(era5):
         {"enabled": True, "authentication": {"key": ""}},
         {"enabled": True, "authentication": {}},
         {"enabled": True},
+        # YAML ``authentication:`` with no value (e.g. key line commented out)
+        {"enabled": True, "authentication": None},
     ],
-    ids=["wrong-field", "empty-key", "empty-mapping", "no-authentication"],
+    ids=[
+        "wrong-field",
+        "empty-key",
+        "empty-mapping",
+        "no-authentication",
+        "null-authentication",
+    ],
 )
 def test_enabled_era5_without_key_logs_warning(era5, caplog):
     with caplog.at_level(logging.WARNING, logger=LOGGER):
