@@ -154,10 +154,17 @@ class OrcaFlexModelGenerator:
 
         # Add segments
         for seg in line.segments:
+            if (not isinstance(seg.length, Real) or not isfinite(seg.length)
+                    or round(seg.length, 2) <= 0):
+                raise ValueError(
+                    f"{line.line_id}: segment length must be finite and positive "
+                    "at the exported precision (m)"
+                )
             line_data['LineType'].append(self._get_line_type_name(seg))
             line_data['Length'].append(round(seg.length, 2))
-            # Target segment length: ~20 segments per line section
-            target_seg_length = min(10.0, seg.length / 20)
+            # Target segment length: ~20 segments per line section, floored at the
+            # exported precision so a short section never exports a zero target.
+            target_seg_length = max(0.01, min(10.0, seg.length / 20))
             line_data['TargetSegmentLength'].append(round(target_seg_length, 2))
 
         return line_data
