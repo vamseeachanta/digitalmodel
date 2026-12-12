@@ -205,6 +205,38 @@ class TestLogging:
 
 class TestAnalysisExecution:
     """Test analysis execution"""
+
+    @pytest.mark.parametrize(("curve_key", "workers"), [("ABS_E_CP", 1), ("ABS_F_CP", 2)])
+    def test_selected_curve_used_for_damage_and_plot(self, tmp_path, monkeypatch, curve_key, workers):
+        from concurrent.futures import ThreadPoolExecutor
+        from dataclasses import asdict
+        from digitalmodel.structural.fatigue_apps import parallel_processor, visualizer
+        from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import FatigueDamageCalculator
+
+        monkeypatch.chdir(tmp_path)
+        # Run worker tasks in process so this regression also runs in restricted CI.
+        monkeypatch.setattr(parallel_processor, "ProcessPoolExecutor", ThreadPoolExecutor)
+        for ref, peak in [("wind_000deg", 1600), ("wave_000deg_Tp193cs", 0)]:
+            folder = tmp_path / "fsts_l015" / ref
+            folder.mkdir(parents=True)
+            (folder / "Strut1.csv").write_text(f"time,Vessel End Effective\n0,0\n1,{peak}\n2,0\n")
+        monkeypatch.setattr(sys, "argv", [
+            "prog", "-d", str(tmp_path), "-o", "results", "--configs", "fsts_l015",
+            "--struts", "1", "--sn-curve", curve_key, "--scf", "2", "--parallel", str(workers),
+        ])
+        assert run_analysis(parse_arguments())
+        results = pd.read_csv("results/fatigue_analysis_results.csv")
+        first = results.loc[results["condition_id"] == 1].iloc[0]
+        # One full cycle at 100 MPa nominal and 200 MPa effective stress.
+        curve = FatigueDamageCalculator.CURVES[curve_key]
+        assert first.max_stress_range == pytest.approx(100.0)
+        assert first.damage == pytest.approx(200.0**curve.m1 / curve.a1)
+
+        with patch.object(visualizer, "FatigueVisualizer", autospec=True) as plotter:
+            visualizer.generate_all_visualizations("results", "plots")
+        params, stresses = plotter.return_value.plot_sn_curve.call_args.args
+        assert params == {**asdict(curve), "scf": 2}
+        assert list(stresses) == list(results["max_stress_range"])
     
     def test_sample_mode_execution(self, tmp_path):
         """Test execution in sample mode"""

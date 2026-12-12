@@ -11,7 +11,7 @@ import pandas as pd
 import logging
 from pathlib import Path
 from typing import Dict, List, Tuple, Optional
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .strut_foundation_processor import ProductionDataHandler, LoadScaler, FatigueCondition, SeaState
 from .rainflow_counter import RainflowCounter
@@ -42,14 +42,7 @@ class IntegratedFatigueProcessorWithNaming:
             self.stress_converter = TensionToStressConverter()
         
         # Initialize fatigue calculator with ABS E in Air S-N curve
-        self.sn_curve = SNCurveParameters(
-            name="ABS E in Air",
-            log_a1=12.018,
-            m1=3.0,
-            log_a2=11.170,
-            m2=5.0,
-            threshold=1e6
-        )
+        self.sn_curve = replace(FatigueDamageCalculator.CURVES['ABS_E_AIR'])
         
         self.fatigue_calculator = FatigueDamageCalculator(
             sn_curve=self.sn_curve,
