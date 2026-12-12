@@ -156,7 +156,10 @@ class AnodeDesignInput(StrictInput):
     anode_length_m: float = Field(ge=0.05, le=5, description="Anode length [m]")
     anode_utilisation_factor: float | None = Field(
         default=None, ge=0.5, le=0.9,
-        description="Anode utilisation override, subject to anode_utilisation_basis",
+        description=(
+            "Anode utilisation override; a value above the shape's table factor "
+            "needs anode_utilisation_basis"
+        ),
     )
     anode_utilisation_basis: str | None = Field(
         default=None, min_length=1, max_length=256, pattern=r"\S",

@@ -46,7 +46,8 @@ Limits worth knowing before relying on a tool:
   fit. For harmonic decline that function returns a fixed r-squared of 0.8, so the tool
   reports no r-squared.
 - **Fatigue.** Tubular joints are not covered. Bins below 1e4 allowable cycles are
-  refused; bins below 1e5 carry a warning.
+  refused, as are bins where the B1 curve gives fewer cycles than the detail class;
+  bins below 1e5 carry a warning.
 - **BSEE data.** The table covers 2005 to September 2026, retrieved on 25 November 2026.
   There is no live query and no synthetic fallback.
 
