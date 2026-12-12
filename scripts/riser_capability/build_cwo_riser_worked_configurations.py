@@ -18,6 +18,7 @@ import json
 import math
 from pathlib import Path
 import re
+import shlex
 import sys
 
 import yaml
@@ -54,7 +55,8 @@ def _scr_builder():
 
 def validate_input(document):
     """Every consumed value is explicit; every criterion input carries a unit, a status and a source."""
-    if not re.fullmatch(r"[a-z0-9][a-z0-9-]*", str(document.get("case_id", ""))):
+    case_id = document.get("case_id")
+    if not isinstance(case_id, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", case_id):
         raise ValueError("case_id must be lower-case letters, digits and hyphens")
     if not document.get("data_basis"):
         raise ValueError("data_basis is required")
@@ -66,7 +68,8 @@ def validate_input(document):
         raise ValueError(f"consumed spec fields must be explicit: {missing}")
     for name, unit in CRITERIA_INPUTS.items():
         item = criteria.get(name)
-        if not isinstance(item, dict) or not isinstance(item.get("value"), (int, float)):
+        if (not isinstance(item, dict) or not isinstance(item.get("value"), (int, float))
+                or isinstance(item.get("value"), bool)):
             raise ValueError(f"criteria.{name} needs a numeric value")
         if item.get("unit") != unit or item.get("status") not in STATUSES or not item.get("source"):
             raise ValueError(f"criteria.{name} needs unit {unit}, status cited|assumed and a source")
@@ -90,6 +93,7 @@ def ledger(spec):
         if group == "upper":
             out["rotary_n"] = tension
             tension -= spec["rotary_mass_kg"] * G  # rotary body rides on the string (free along z)
+            z = spec["rotary_z_m"]  # the reference restarts here within the model's closure tolerance
         elif group == "riser":
             out["edp_bottom_n"] = tension
     out["stack_bottom_n"] = tension
@@ -114,6 +118,9 @@ def criteria_checks(spec, criteria, reference):
     values = [("top_tension_within_rating", spec["tensioners"]["total_vertical_tension_n"], rating, "<="),
               ("effective_tension_stress_joint_base", reference["stress_joint_base_n"], floor, ">"),
               ("effective_tension_edp_connector", reference["edp_bottom_n"], floor, ">")]
+    release = spec.get("edp_release")
+    if release is not None and release["anti_recoil_tension_n"] is not None:
+        values.append(("anti_recoil_tension_within_rating", release["anti_recoil_tension_n"], rating, "<="))
     checks = {}
     for name, computed, limit, relation in values:
         margin = limit["value"] - computed if relation == "<=" else computed - limit["value"]
@@ -124,12 +131,35 @@ def criteria_checks(spec, criteria, reference):
     return checks
 
 
+def _reference_model(spec, rating_n):
+    """Translate only model rating exceedances into report criteria; preserve all other validation."""
+    from pydantic import ValidationError
+    from digitalmodel.drilling_riser.global_model.open_water import OpenWaterRiserSpec, TopTension
+
+    tensioners = TopTension.model_validate(spec.get("tensioners"))
+    if tensioners.rated_total_n is not None and tensioners.rated_total_n != rating_n:
+        raise ValueError("spec.tensioners.rated_total_n must match criteria.tensioner_rating_n")
+    try:
+        return OpenWaterRiserSpec.model_validate(spec)
+    except ValidationError as exc:
+        errors = exc.errors()
+        if (tensioners.rated_total_n is None or len(errors) != 1 or errors[0]["loc"] != ()
+                or errors[0]["type"] != "value_error"
+                or not re.fullmatch(r"Value error, (top tension|EDP release \(anti-recoil\) tension) "
+                                    r".+ N exceeds the rated .+ N", errors[0]["msg"])):
+            raise
+        # The rating is evaluated below with its signed margin. Revalidate the full
+        # spec without that reporting limit so geometry and field errors still raise.
+        return OpenWaterRiserSpec.model_validate({
+            **spec, "tensioners": tensioners.model_dump(exclude={"rated_total_n"})})
+
+
 def build_result(document):
     """Tension reference from the code under test, its independent comparator and the criteria."""
-    from digitalmodel.drilling_riser.global_model.open_water import OpenWaterRiserSpec, tension_references
+    from digitalmodel.drilling_riser.global_model.open_water import tension_references
 
     validate_input(document)
-    model = OpenWaterRiserSpec.model_validate(document["spec"])
+    model = _reference_model(document["spec"], document["criteria"]["tensioner_rating_n"]["value"])
     spec = model.model_dump()  # numbers as validated (YAML reads 1.2e6 as a string; pydantic coerces it)
     ref = tension_references(model)
     chain = [{"group": group, **link} for group in ("upper", "riser", "stack") for link in ref[f"{group}_chain"]]
@@ -150,6 +180,7 @@ def _table(head, rows, caption):
 def render_html(result, input_name):
     n = lambda v: format(v, ".6g")  # noqa: E731
     case = result["case_id"]
+    input_argument = html.escape(shlex.quote(str(input_name)))
     parts = [f"<!DOCTYPE html>\n<html lang=\"en\">\n<head><meta charset=\"utf-8\"><title>C/WO riser {case}: "
              "tension slice</title></head>\n<body>\n",
              f"<h1>Open-water C/WO riser {html.escape(case)}: effective tension (first slice)</h1>\n",
@@ -167,15 +198,18 @@ def render_html(result, input_name):
                     [(k, n(c["computed_n"]), c["criterion"]["relation"], n(c["criterion"]["limit_n"]),
                       n(c["margin_n"]), c["criterion"]["basis"], c["status"]) for k, c in result["criteria"].items()],
                     "Table 3: criteria; limits are caller inputs with their status and source."),
+             "<p>The criterion rating is the single rating source; an optional spec rating must match it. "
+             "The initial top tension and any explicit EDP anti-recoil command are checked against this rating. "
+             "The command check does not establish the EDP release response.</p>\n",
              "<h2>Not established in this slice</h2>\n<ul>\n",
              *(f"<li>{html.escape(k)}: not established; missing evidence: {html.escape(v)}.</li>\n"
                for k, v in result["not_established"].items()),
              "</ul>\n<h2>Not covered</h2>\n<ul>\n",
              *(f"<li>{html.escape(t)}</li>\n" for t in result["not_covered"]),
              "</ul>\n<h2>Reproduce</h2>\n<pre>PYTHONPATH=src python scripts/riser_capability/"
-             f"build_cwo_riser_worked_configurations.py --input {html.escape(input_name)} --output-dir OUT\n"
+             f"build_cwo_riser_worked_configurations.py --input {input_argument} --output-dir OUT\n"
              "PYTHONPATH=src python scripts/riser_capability/build_cwo_riser_worked_configurations.py "
-             f"--input {html.escape(input_name)} --output-dir OUT --check</pre>\n",
+             f"--input {input_argument} --output-dir OUT --check</pre>\n",
              "<h2>Run-it-yourself prompt</h2>\n<p>Run the builder on the input above, then recompute the effective "
              "tension at the stress-joint base and the EDP connector by hand from the section masses, bore contents "
              "and wetted displaced volumes; compare with Table 2 and state any difference with its criterion.</p>\n"
@@ -186,10 +220,11 @@ def render_html(result, input_name):
 def build_outputs(input_path):
     document = yaml.safe_load(Path(input_path).read_text(encoding="utf-8"))
     result = build_result(document)
-    rounded = _scr_builder().round_values(result)
+    round_values = _scr_builder().round_values
+    rounded = {key: value if key == "inputs" else round_values(value) for key, value in result.items()}
     stem = f"{result['case_id']}-tension-slice"
     return {Path(f"{stem}.json"): json.dumps(rounded, indent=2, sort_keys=True, allow_nan=False) + "\n",
-            Path(f"{stem}.html"): render_html(result, Path(input_path).name)}
+            Path(f"{stem}.html"): render_html(result, str(input_path))}
 
 
 def main(argv):

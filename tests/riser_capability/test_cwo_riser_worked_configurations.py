@@ -1,9 +1,11 @@
 """C/WO riser worked configurations, tension-only first slice (#3945): values, comparator, criteria, --check."""
 
 import importlib.util
+import html
 import json
 import math
 from pathlib import Path
+import shlex
 import subprocess
 import sys
 
@@ -152,3 +154,107 @@ def test_yaml_exponent_without_sign_is_read_as_the_validated_number(builder, tmp
 def test_no_argument_run_is_refused_until_committed_cases_exist(tmp_path):
     run = _run(cwd=tmp_path)
     assert run.returncode == 2 and "not established" in run.stderr
+
+
+def test_comparator_uses_rotary_datum_within_upper_closure_tolerance(builder):
+    doc = case_document()
+    doc["spec"]["upper"][0]["length_m"] = 4.0005
+    result = builder.build_result(doc)
+    assert {row["status"] for row in result["comparators"].values()} == {"pass"}
+
+
+def test_saved_inputs_replay_the_unrounded_rating_violation(builder, tmp_path):
+    doc = case_document(rating_n=1199999.6)
+    case = tmp_path / "case.yml"
+    case.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    saved = json.loads(builder.build_outputs(case)[Path("cwo-synthetic-300m-tension-slice.json")])
+    assert saved["inputs"] == doc
+    replay = builder.build_result(saved["inputs"])["criteria"]["top_tension_within_rating"]
+    recorded = saved["criteria"]["top_tension_within_rating"]
+    assert replay["status"] == recorded["status"] == "violation"
+    assert replay["margin_n"] == pytest.approx(-0.4)
+    assert replay["margin_n"] == pytest.approx(recorded["margin_n"])
+
+
+@pytest.mark.parametrize("name", ["tensioner_rating_n", "minimum_effective_tension_n"])
+@pytest.mark.parametrize("value", [True, False])
+def test_yaml_boolean_criterion_is_rejected(builder, name, value):
+    doc = case_document()
+    doc["criteria"][name]["value"] = value
+    doc = yaml.safe_load(yaml.safe_dump(doc))
+    with pytest.raises(ValueError, match="needs a numeric value"):
+        builder.build_result(doc)
+
+
+@pytest.mark.parametrize("rating_n, status", [(1.0e6, "violation"), (1.5e6, "pass")])
+def test_matching_spec_rating_reports_the_signed_margin(builder, rating_n, status):
+    doc = case_document(rating_n=rating_n,
+                        tensioners={"total_vertical_tension_n": 1.2e6, "rated_total_n": str(rating_n)})
+    original = json.dumps(doc, sort_keys=True)
+    result = builder.build_result(doc)
+    row = result["criteria"]["top_tension_within_rating"]
+    assert row["status"] == status
+    assert row["margin_n"] == pytest.approx(rating_n - 1.2e6)
+    assert json.dumps(doc, sort_keys=True) == original
+    assert {row["status"] for row in result["comparators"].values()} == {"pass"}
+
+
+@pytest.mark.parametrize("rating_n", [1.0e6, 2.0e6])
+def test_conflicting_spec_and_criterion_ratings_are_rejected(builder, rating_n):
+    doc = case_document(tensioners={"total_vertical_tension_n": 1.2e6, "rated_total_n": rating_n})
+    with pytest.raises(ValueError, match="rated_total_n must match criteria.tensioner_rating_n"):
+        builder.build_result(doc)
+
+
+@pytest.mark.parametrize("length, match", [(4.002, "upper sections end"), (-1.0, "greater than 0")])
+def test_rating_violation_does_not_mask_invalid_geometry(builder, length, match):
+    doc = case_document(rating_n=1.0e6,
+                        tensioners={"total_vertical_tension_n": 1.2e6, "rated_total_n": 1.0e6})
+    doc["spec"]["upper"][0]["length_m"] = length
+    with pytest.raises(ValueError, match=match):
+        builder.build_result(doc)
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+def test_reproduction_commands_preserve_and_quote_input_path(builder, tmp_path, monkeypatch, absolute):
+    monkeypatch.chdir(tmp_path)
+    case = Path("inputs") / "case A's & B.yml"
+    case.parent.mkdir()
+    case.write_text(yaml.safe_dump(case_document()), encoding="utf-8")
+    if absolute:
+        case = case.resolve()
+    outputs = builder.build_outputs(case)
+    text = outputs[Path("cwo-synthetic-300m-tension-slice.html")]
+    commands = html.unescape(text.split("<pre>")[1].split("</pre>")[0]).splitlines()
+    assert len(commands) == 2
+    for command in commands:
+        args = shlex.split(command)
+        assert args[args.index("--input") + 1] == str(case)
+        assert args[args.index("--input") + 2] == "--output-dir"
+
+
+def test_numeric_case_id_is_rejected_before_rendering(builder):
+    doc = case_document()
+    doc["case_id"] = 123
+    with pytest.raises(ValueError, match="case_id"):
+        builder.build_result(doc)
+
+
+@pytest.mark.parametrize("command_n, status", [(1.25e6, "pass"), (1.3e6, "violation")])
+def test_anti_recoil_command_has_its_own_rating_margin(builder, command_n, status):
+    doc = case_document(rating_n=1.25e6, edp_release={"anti_recoil_tension_n": command_n})
+    result = builder.build_result(doc)
+    assert result["criteria"]["top_tension_within_rating"]["status"] == "pass"
+    row = result["criteria"]["anti_recoil_tension_within_rating"]
+    assert row["status"] == status
+    assert row["margin_n"] == pytest.approx(1.25e6 - command_n)
+    assert row["computed_n"] == command_n
+    assert "edp_release: not established" in builder.render_html(result, "case.yml")
+
+
+def test_model_anti_recoil_rating_error_is_reported(builder):
+    doc = case_document(rating_n=1.25e6, edp_release={"anti_recoil_tension_n": 1.3e6},
+                        tensioners={"total_vertical_tension_n": 1.2e6, "rated_total_n": 1.25e6})
+    row = builder.build_result(doc)["criteria"]["anti_recoil_tension_within_rating"]
+    assert row["status"] == "violation"
+    assert row["margin_n"] == pytest.approx(-50000.0)
