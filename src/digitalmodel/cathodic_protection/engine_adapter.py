@@ -700,6 +700,10 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         u_source = f"{u_cv.citation.section} ({shape.value})"
         req_cited.append(u_cv)
     else:
+        if isinstance(u_in, bool):
+            raise ValueError(
+                "inputs.anode.utilization_factor must be a number, not a boolean"
+            )
         u = float(u_in)
         if not 0.0 < u <= 1.0:
             raise ValueError(
@@ -1055,6 +1059,10 @@ def _run_f103(
     if u_in is not None:
         # design_bracelet_cp fixes u at the Table 10-8 bracelet value; an
         # explicit input re-sizes the mass and the mass-based count.
+        if isinstance(u_in, bool):
+            raise ValueError(
+                "inputs.anode.utilization_factor must be a number, not a boolean"
+            )
         u = float(u_in)
         if not 0.0 < u <= 1.0:
             raise ValueError(
