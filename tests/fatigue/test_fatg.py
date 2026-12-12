@@ -328,3 +328,17 @@ class TestValidation:
     def test_rejects_empty_scatter(self):
         with pytest.raises(ValueError):
             fatg_annual_damage(OMEGA, RAO, [])
+
+    @pytest.mark.parametrize("log10_a", [math.nan, math.inf, -math.inf])
+    def test_rejects_non_finite_log10_a(self, log10_a):
+        # NaN previously returned a NaN annual damage; +inf reported a
+        # misleading "accumulated zero damage"
+        with pytest.raises(ValueError, match="log10_a must be finite"):
+            fatg_annual_damage(
+                OMEGA, RAO, SEA_STATES, sn_curve=None, log10_a=log10_a
+            )
+
+    @pytest.mark.parametrize("slope", [math.nan, math.inf, 0.0, -3.0])
+    def test_rejects_non_finite_or_non_positive_slope(self, slope):
+        with pytest.raises(ValueError, match="slope must be finite and positive"):
+            fatg_annual_damage(OMEGA, RAO, SEA_STATES, sn_curve="F", slope=slope)

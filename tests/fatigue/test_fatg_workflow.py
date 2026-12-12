@@ -1,6 +1,7 @@
 """Workflow (router) tests for the fatg_spectral_fatigue basename."""
 
 import csv
+import math
 
 import pytest
 
@@ -146,6 +147,51 @@ def test_router_rejects_bad_inputs(tmp_path):
     del missing_dff["fatg_spectral_fatigue"]["dff"]
     with pytest.raises(ValueError):
         router(missing_dff)
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, "nan", "inf"])
+@pytest.mark.parametrize("key", ["design_life_years", "dff"])
+def test_router_rejects_non_finite_life_inputs(tmp_path, key, value):
+    # NaN previously gave a NaN margin and inf a zero margin, both reported
+    # as a screening result instead of an input error
+    with pytest.raises(ValueError, match=f"{key} must be finite and positive"):
+        router(_cfg(tmp_path, **{key: value}))
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf])
+def test_router_rejects_non_finite_log10_a(tmp_path, value):
+    with pytest.raises(ValueError, match="sn_curve.log10_a must be finite"):
+        router(_cfg(tmp_path, sn_curve={"log10_a": value, "slope": 3.0}))
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf])
+def test_router_rejects_non_finite_slope(tmp_path, value):
+    # NaN previously gave a NaN damage and inf a ZeroDivisionError
+    with pytest.raises(ValueError, match="sn_curve.slope must be finite"):
+        router(_cfg(tmp_path, sn_curve={"log10_a": 18.2845, "slope": value}))
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf])
+def test_router_rejects_non_finite_spreading(tmp_path, value):
+    # NaN previously gave a NaN damage and inf a zero fatigue life, both
+    # reported as a "fail" screening result instead of an input error
+    cfg = _cfg(tmp_path)
+    cfg["fatg_spectral_fatigue"]["sea_states"][0]["spreading"]["p0"] = value
+    with pytest.raises(ValueError, match=r"spreading\.p0 must be finite"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf])
+@pytest.mark.parametrize("key", ["omega_rad_per_s", "stress_per_wave_height"])
+def test_router_rejects_non_finite_rao(tmp_path, key, value):
+    # NaN previously gave a NaN damage; an infinite stress ordinate raised
+    # ZeroDivisionError
+    values = list(OMEGA if key == "omega_rad_per_s" else RAO)
+    values[3] = value
+    rao = {"omega_rad_per_s": list(OMEGA), "stress_per_wave_height": list(RAO)}
+    rao[key] = values
+    with pytest.raises(ValueError, match="rao .* must be finite"):
+        router(_cfg(tmp_path, rao=rao))
 
 
 def test_engine_registers_basename():

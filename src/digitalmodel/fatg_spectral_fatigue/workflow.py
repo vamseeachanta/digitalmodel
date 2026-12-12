@@ -37,6 +37,7 @@ Hs in the RAO's wave-height unit; Tz in seconds).
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 from typing import Any
 
@@ -122,8 +123,10 @@ def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float
     if isinstance(sn, dict):
         log10_a = _positive_float(sn, "log10_a", "sn_curve.log10_a")
         slope = float(sn.get("slope", 3.0))
-        if slope <= 0.0:
-            raise ValueError("fatg_spectral_fatigue sn_curve.slope must be positive")
+        if not math.isfinite(slope) or slope <= 0.0:
+            raise ValueError(
+                "fatg_spectral_fatigue sn_curve.slope must be finite and positive"
+            )
         return None, log10_a, slope
     name = str(sn).strip().upper()
     if name not in FATG_SN_CURVES:
@@ -145,7 +148,14 @@ def _rao(settings: dict[str, Any]) -> tuple[list[float], list[float]]:
             "fatg_spectral_fatigue rao needs list omega_rad_per_s and "
             "stress_per_wave_height"
         )
-    return [float(v) for v in omega], [float(v) for v in stress]
+    omega_values = [float(v) for v in omega]
+    stress_values = [float(v) for v in stress]
+    if not all(math.isfinite(v) for v in omega_values + stress_values):
+        raise ValueError(
+            "fatg_spectral_fatigue rao omega_rad_per_s and stress_per_wave_height "
+            "must be finite"
+        )
+    return omega_values, stress_values
 
 
 def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
@@ -186,8 +196,8 @@ def _positive_float(
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"fatg_spectral_fatigue {label} must be finite and positive")
     return value
 
 
@@ -196,8 +206,10 @@ def _non_negative_float(source: dict[str, Any], name: str, label: str) -> float:
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value < 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be non-negative")
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(
+            f"fatg_spectral_fatigue {label} must be finite and non-negative"
+        )
     return value
 
 
