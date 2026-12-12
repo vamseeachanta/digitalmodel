@@ -54,6 +54,16 @@ def test_class_c_equivalent_stress_reproduces_spectral_damage_rate(method):
     )
 
 
+@pytest.mark.parametrize("method", [DirlikMethod, TovoBenasciuttiMethod])
+def test_equivalent_stress_for_one_segment_without_transitions(method):
+    from digitalmodel.structural.fatigue.analysis import MultislopeSNCurve
+
+    curve = MultislopeSNCurve("one segment", [3.0], [1e12], [])
+    result = method().calculate_damage_rate(np.array([1., 2.]), np.array([400., 400.]), curve)
+    expected = (1e12 * result.damage_rate / result.expected_cycles_per_second) ** (1 / 3)
+    assert result.equivalent_stress == pytest.approx(expected)
+
+
 def _make_narrowband_psd(center_freq_hz=5.0, bandwidth_hz=0.2,
                          amplitude=100.0, n_points=2048):
     """Create a narrow-band Gaussian PSD centred at *center_freq_hz*."""
