@@ -1,7 +1,7 @@
 """
 Validation script for catenary solver implementation.
 
-Validates against Excel "Poly Mooring" reference case and
+Validates the "Poly Mooring" input set against the independent elastic fixture and
 demonstrates basic usage.
 """
 
@@ -25,26 +25,26 @@ except ImportError:
 
 def validate_excel_reference_case():
     """
-    Validate against Excel "Poly Mooring" reference case.
+    Validate the "Poly Mooring" input set against the independent elastic answer.
 
-    Excel Reference Values:
-    - Length: 1000 m
-    - Horizontal span: 800 m
-    - Vertical span: 100 m
-    - Weight per length: 1962 N/m (76mm chain in water)
-    - EA stiffness: 64e9 N
+    Inputs (tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml):
+    L = 1000 m, horizontal span 800 m, vertical span 100 m, w = 1962 N/m,
+    EA = 64e9 N. Targets are that fixture's worked example (NREL/TP-500-41958
+    Eqs. 2-35, 2-41): H = 671,447.442 N, V_fairlead = 1,100,067.363 N,
+    T_fairlead = 1,288,793.960 N. The former spreadsheet answers (785,000 N,
+    196,200 N, 809,000 N) are superseded there: 196,200 N is w times the rise,
+    not V_anchor + wL. Tolerance: 1% per tension component.
 
-    Expected Results (±1% accuracy):
-    - Horizontal tension: ~785,000 N
-    - Vertical tension: ~196,200 N
-    - Total tension: ~809,000 N
-    - Elongation: ~12.3 m
+    Elongation is printed but not compared: the solver reports H*L/EA
+    (0.0105 m) where the fixture gives 0.0135918 m (issue 4278 item 1).
+
+    Returns True when all three tensions are within 1% of the targets.
     """
     print("=" * 70)
-    print("CATENARY SOLVER VALIDATION - Excel Reference Case")
+    print("CATENARY SOLVER VALIDATION - Independent Elastic Reference Case")
     print("=" * 70)
 
-    # Define input parameters from Excel reference
+    # Input parameters of the reconciled reference fixture
     params = CatenaryInput(
         length=1000,           # m
         horizontal_span=800,   # m
@@ -79,32 +79,32 @@ def validate_excel_reference_case():
     print(f"  Elastic elongation:            {results.elongation:>12.2f} m")
     print(f"  Touchdown distance:            {results.touchdown_distance if results.touchdown_distance else 'N/A'}")
 
-    # Validate against Excel reference
-    excel_H = 785_000
-    excel_V = 196_200
-    excel_T = 809_000
+    # Independent elastic answer (fixture worked example, use_as_test: true)
+    ref_H = 671_447.442408
+    ref_V = 1_100_067.363321
+    ref_T = 1_288_793.960166
 
     print("\n" + "=" * 70)
-    print("VALIDATION AGAINST EXCEL REFERENCE (±1% tolerance)")
+    print("VALIDATION AGAINST INDEPENDENT REFERENCE (±1% tolerance)")
     print("=" * 70)
 
-    H_error = abs(results.horizontal_tension - excel_H) / excel_H * 100
-    V_error = abs(results.vertical_tension_fairlead - excel_V) / excel_V * 100
-    T_error = abs(results.total_tension_fairlead - excel_T) / excel_T * 100
+    H_error = abs(results.horizontal_tension - ref_H) / ref_H * 100
+    V_error = abs(results.vertical_tension_fairlead - ref_V) / ref_V * 100
+    T_error = abs(results.total_tension_fairlead - ref_T) / ref_T * 100
 
     print(f"\nHorizontal Tension:")
     print(f"  Python:    {results.horizontal_tension:>12,.0f} N")
-    print(f"  Excel:     {excel_H:>12,.0f} N")
+    print(f"  Reference: {ref_H:>12,.0f} N")
     print(f"  Error:     {H_error:>12.3f}%  {'✓ PASS' if H_error < 1.0 else '✗ FAIL'}")
 
     print(f"\nVertical Tension:")
     print(f"  Python:    {results.vertical_tension_fairlead:>12,.0f} N")
-    print(f"  Excel:     {excel_V:>12,.0f} N")
+    print(f"  Reference: {ref_V:>12,.0f} N")
     print(f"  Error:     {V_error:>12.3f}%  {'✓ PASS' if V_error < 1.0 else '✗ FAIL'}")
 
     print(f"\nTotal Tension:")
     print(f"  Python:    {results.total_tension_fairlead:>12,.0f} N")
-    print(f"  Excel:     {excel_T:>12,.0f} N")
+    print(f"  Reference: {ref_T:>12,.0f} N")
     print(f"  Error:     {T_error:>12.3f}%  {'✓ PASS' if T_error < 1.0 else '✗ FAIL'}")
 
     # Overall validation
@@ -112,7 +112,7 @@ def validate_excel_reference_case():
 
     print("\n" + "=" * 70)
     if all_pass:
-        print("✓ VALIDATION SUCCESSFUL - All results within ±1% of Excel")
+        print("✓ VALIDATION SUCCESSFUL - All tensions within ±1% of reference")
     else:
         print("✗ VALIDATION FAILED - Results exceed ±1% tolerance")
     print("=" * 70)
@@ -206,18 +206,23 @@ def test_physical_properties():
     tests_passed.append(elongation_ok)
     print(f"3. Elastic Elongation (e = H*L/EA):     {'✓ PASS' if elongation_ok else '✗ FAIL'}")
 
-    # Test 4: Arc length
+    # Test 4: Arc length between the endpoints, low point anywhere:
+    # s = sqrt(Y^2 + (2a sinh(X/(2a)))^2); a*sinh(X/a) holds only with the low point at the anchor
     a = results.catenary_parameter
-    arc_length = a * np.sinh(params.horizontal_span / a)
+    arc_length = np.hypot(params.vertical_span, 2.0 * a * np.sinh(params.horizontal_span / (2.0 * a)))
     total_length = arc_length + results.elongation
     length_ok = abs(total_length - params.length) / params.length < 1e-3
     tests_passed.append(length_ok)
     print(f"4. Total Length (s + e = L):            {'✓ PASS' if length_ok else '✗ FAIL'}")
 
-    # Test 5: Tension monotonicity
-    monotonic_ok = np.all(np.diff(results.tension_distribution) >= 0)
+    # Test 5: T = H cosh(u/a) is convex on the uniform u grid (an interior low point is allowed);
+    # samples run anchor to fairlead, so the end samples must equal the end tensions
+    T = results.tension_distribution
+    monotonic_ok = bool(np.all(np.diff(T, 2) >= -1e-9 * results.horizontal_tension)) and bool(
+        np.isclose(T[0], results.total_tension_anchor, rtol=1e-9)
+        and np.isclose(T[-1], results.total_tension_fairlead, rtol=1e-9))
     tests_passed.append(monotonic_ok)
-    print(f"5. Tension Monotonicity:                {'✓ PASS' if monotonic_ok else '✗ FAIL'}")
+    print(f"5. Tension Convex (min at low point):   {'✓ PASS' if monotonic_ok else '✗ FAIL'}")
 
     all_tests_pass = all(tests_passed)
     print("\n" + "=" * 70)
@@ -254,13 +259,13 @@ def main():
         print("+" + "=" * 68 + "+")
 
         print("\nTest Results:")
-        print(f"  Excel Reference Validation:  {'PASS' if excel_pass else 'FAIL'}")
+        print(f"  Reference Case Validation:   {'PASS' if excel_pass else 'FAIL'}")
         print(f"  Physical Property Tests:     {'PASS' if physics_pass else 'FAIL'}")
 
         if excel_pass and physics_pass:
             print("\n>> ALL VALIDATIONS SUCCESSFUL")
             print("  Implementation meets specification requirements")
-            print("  Results within +-1% of Excel reference")
+            print("  Tensions within +-1% of the independent reference")
             return 0
         else:
             print("\n>> VALIDATION FAILED")
