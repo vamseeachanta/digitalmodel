@@ -5,21 +5,19 @@ engineering screening tools from this library, plus one skill that tells the ass
 how to use the results. Every result carries the notice "Screening result. Verify with a
 qualified engineer before use."
 
-This folder is the AIECO1 functional pilot, route (a), chosen by the owner on 11 Dec
-2026. The server runs **on the engineer's own machine as a local stdio server**. Claude
+The server runs **locally as a stdio child process**. Claude
 Code, Claude Desktop and Codex each start it themselves as a child process and talk to it
 over standard input and output. Nothing listens on a port. There is no public address,
-tunnel, tailnet, account, key or spend.
+tunnel or server credential.
 
 **When a public HTTPS endpoint would be needed.** Only the web surfaces need one. A
 custom connector in Claude on the web (claude.ai) is called from Anthropic's cloud, and a
 custom MCP server in ChatGPT on the web is called from OpenAI's cloud. Neither can start
 a process on the engineer's machine, so both need a server reachable over the internet
-by HTTPS. ChatGPT on the web also needs a Business, Enterprise or Edu workspace for
-custom servers. Both are out of the pilot. If they are wanted later (testers who will
+by HTTPS. Web connectors are outside this pilot. If they are wanted later (testers who will
 not install anything, or a directory listing), `--transport http` below keeps the
 stateless HTTP server of the 10 Dec build. It would then need a host with a stable
-address, which is the deferred decision D4 (Cloud Run).
+address; hosting is outside this pilot.
 
 ## Tools
 
@@ -38,6 +36,11 @@ Limits worth knowing before relying on a tool:
 - **Flanges.** `cathodic_protection_anode_design` takes `component: "flange"`. The user
   supplies the exposed area of both flanges and their bolting; the tool calculates no
   flange geometry. It does not check flange strength, bolt load or leak tightness.
+- **Anode geometry.** Cathodic-protection sizing retains the library's full-length
+  depleted-cylinder approximation for every mounting geometry. A depleted flush
+  anode is not re-shaped as a semi-cylinder. Stand-off inputs requiring a proximity
+  correction are refused; the tool does not silently return an uncorrected result.
+  Edition-specific qualification of alternative depleted geometry is deferred.
 - **Decline.** Hyperbolic decline is not offered.
   `ProductionForecast.arps_decline_analysis` returns fixed guesses for it instead of a
   fit. For harmonic decline that function returns a fixed r-squared of 0.8, so the tool
@@ -141,11 +144,10 @@ Table 3. Settings of the stdio server.
 
 ## Done-when tests
 
-The design review (r1.8, Section 6) sets the pass for route (a):
+The local stdio acceptance criteria are:
 
 1. Three runs of the question, each in a new chat that does not name Deckhand, in each of
-   Claude (Claude Code or Claude Desktop on the Claude Pro seat) and Codex (on the Codex
-   Pro seat).
+   Claude Code or Claude Desktop, and in Codex, with local MCP access available.
 2. Every run calls `bsee_production_lookup`.
 3. Every answer gives the three 2024 totals for 12 months: **10,010,908 bbl oil,
    6,516,887 Mcf gas and 693,499 bbl water**, names the BSEE file (`ogora2024delimit.zip`)
@@ -197,9 +199,8 @@ in the ChatGPT desktop app (Codex), and read the same log.
 
 With the stdio server each tester runs it on their own machine: a clone of this branch,
 steps 1 to 3, and their own key (`client_config.py claude-desktop --key 3`). A local
-server is not a web connector, so the one-connector limit of Claude Free on the web does
-not apply; whether Claude Desktop on a Free account runs local servers was not checked
-here. Testers who should not install anything need the public endpoint above, which is
+server uses local MCP access; client eligibility is not established by these tests.
+Testers who should not install anything need the public endpoint above, which is
 out of the pilot.
 
 ## How it is kept read-only and small

@@ -1,8 +1,9 @@
 """The five pilot tools.
 
 Each tool maps its validated inputs onto existing digitalmodel functions and
-states the basis of the answer. No engineering method is defined here: the
-arithmetic in this file is unit conversion, summing and selection.
+states the basis of the answer. Adapter arithmetic includes unit conversion,
+flush-anode exposed area, mass-versus-geometry validation and monthly EUR
+integration. Calculation assumptions and unsupported inputs are reported.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from digitalmodel.cathodic_protection._kernels import resistance_proximity_factor
 from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeSizingInput,
     AnodeType,
@@ -26,7 +28,6 @@ from digitalmodel.cathodic_protection.b401_tables import (
     anode_capacity,
     anode_resistance_citation,
     citation_label,
-    depleted_length_fraction,
     design_driving_voltage,
     utilisation_factor,
 )
@@ -263,6 +264,12 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     edition = data.b401_edition
     exposed_area = None
     if data.anode_type == "stand_off":
+        clearance = data.stand_off_clearance_m
+        if clearance is None or resistance_proximity_factor(clearance) != 1.0:
+            raise RefusedInput(
+                "stand_off_clearance_m requires a proximity correction that is not "
+                "implemented by this screening tool"
+            )
         radius = data.anode_equivalent_radius_m
         alloy_radius = equivalent_radius_from_mass(
             data.anode_net_mass_kg, data.anode_length_m, edition=edition
@@ -302,7 +309,6 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
             final_current_density_mA_m2=data.final_current_density_ma_m2,
             design_life_years=data.design_life_years,
             anode_type=kind,
-            stand_off_clearance_m=data.stand_off_clearance_m,
             anode_exposed_area_m2=exposed_area,
             anode_length_m=data.anode_length_m,
             anode_radius_m=radius,
@@ -318,7 +324,8 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     )
     assumptions = [
         "Aluminium-based anodes in seawater at ambient temperature.",
-        "Depleted dimensions follow the mounting geometry. Anode insert volume is neglected.",
+        "Depleted resistance retains the library approximation: a full-length equivalent cylinder "
+        "of the remaining alloy, for every mounting geometry. Anode insert volume is neglected.",
         "Current densities and coating breakdown factors are taken as given; the tool "
         "does not check them against the tables of the edition.",
         "All anodes are electrically continuous with the whole area, and no current "
@@ -377,13 +384,14 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
             f"{citation_label(capacity.citation)} (anode capacity)",
             f"{citation_label(voltage.citation)} (design driving voltage)",
             citation_label(anode_resistance_citation(edition)),
-            citation_label(depleted_length_fraction(edition).citation),
             citation_label(table_factor.citation),
             *([data.anode_utilisation_basis] if data.anode_utilisation_basis else []),
         ],
         assumptions=assumptions,
         warnings=warnings,
         validity_range=[
+            "Stand-off clearances requiring a proximity correction are refused.",
+            "Flush-mounted depleted geometry is an approximation; no semi-cylinder re-shape is applied.",
             "Galvanic anodes, stand-off or flush-mounted. Bracelet anodes, pipelines "
             "to DNV-RP-F103, buried steel and impressed current are not covered.",
             "Seawater resistivity 0.1 to 1.0 ohm m; utilisation factor 0.5 to 0.9 "

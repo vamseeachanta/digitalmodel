@@ -63,7 +63,7 @@ class CallGate:
         if not self._rate.allow():
             raise LimitReached(
                 "rate_limited",
-                "Deckhand is at its calls-per-minute limit, which all users share. "
+                "This server process is at its calls-per-minute limit. "
                 "Try again in a minute.",
             )
 

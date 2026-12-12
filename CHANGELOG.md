@@ -12,8 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - deckhand_server: add Deckhand, a read-only MCP server for the pilot, with five
   screening tools: S-N fatigue life, weather window, cathodic protection anode
   design (including flanged joints), exponential or harmonic decline with EUR,
-  and a BSEE production lookup. The tools call existing functions; no
-  calculation result changes. The BSEE table (2005 to September 2026) is cut
+  and a BSEE production lookup. The tools call existing functions. The
+  cathodic-protection calculation retains the full-length depleted-cylinder
+  approximation; geometry and proximity corrections are deferred. Close-clearance
+  inputs requiring a proximity correction are refused by the server. For the
+  repository hand case, the final-current count is restored from 475 to 443;
+  the governing initial-current count remains 506. The BSEE
+  table (2005 to September 2026) is cut
   from public OGOR-A files by `scripts/deckhand/build_bsee_annual.py`.
 - deckhand_server: renamed Deckhand Tools. It now runs by default as a local
   stdio server that Claude Code, Claude Desktop and Codex start themselves (no

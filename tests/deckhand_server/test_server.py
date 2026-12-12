@@ -177,6 +177,32 @@ def test_calls_per_minute_counts_refused_calls_and_all_tools(call, valid_calls):
     assert "calls-per-minute limit" in answers[2][1]
 
 
+@pytest.mark.parametrize("invalid_limit", ["1.5", True, None])
+def test_type_invalid_call_is_logged_once_and_counts_toward_limit(
+    call, valid_calls, log_stream, invalid_limit
+):
+    """Exercise protocol schema rejection with otherwise complete arguments."""
+    name = "weather_window"
+    invalid = valid_calls[name] | {"hs_limit_m": invalid_limit}
+    answers = call(
+        (name, invalid),
+        (name, valid_calls[name]),
+        (name, valid_calls[name]),
+        limits=Limits(calls_per_minute=2),
+    )
+    assert [is_error for is_error, _ in answers] == [True, False, True]
+    assert "hs_limit_m" in answers[0][1]
+    calls = [
+        json.loads(line) for line in log_stream.getvalue().splitlines()
+        if json.loads(line).get("event") == "call"
+    ]
+    assert [(entry["tool"], entry["status"]) for entry in calls] == [
+        (name, "invalid_input"), (name, "ok"), (name, "rate_limited")
+    ]
+    assert calls[0]["input_hash"] == input_hash(name, invalid)
+    assert all("inputs" not in entry for entry in calls)
+
+
 def test_gate_queues_then_turns_calls_away():
     async def scenario():
         gate = CallGate(

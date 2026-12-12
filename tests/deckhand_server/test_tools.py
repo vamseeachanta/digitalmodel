@@ -201,7 +201,7 @@ def test_anode_design_reproduces_the_repository_hand_case(call, valid_calls):
     assert result["number_of_anodes_by_case"] == {
         "mass": 487,
         "initial_current": 506,
-        "final_current": 475,
+        "final_current": 443,
     }
     assert (result["number_of_anodes"], result["governing_case"]) == (506, "initial")
 
@@ -228,35 +228,40 @@ def _flange() -> dict:
     }
 
 
-def test_stand_off_final_current_uses_depleted_length(call, valid_calls):
+def test_stand_off_final_current_retains_full_length(call, valid_calls):
     name = "cathodic_protection_anode_design"
     args = valid_calls[name] | {"final_current_density_ma_m2": 200}
     result = _result(call, name, args)["result"]
     assert result["current_demand_a"]["final"] == 1600
-    assert (result["number_of_anodes"], result["governing_case"]) == (731, "final")
+    assert (result["number_of_anodes"], result["governing_case"]) == (682, "final")
 
 
-def test_stand_off_clearance_applies_to_both_output_checks(call, valid_calls):
+def test_stand_off_clearance_refuses_unimplemented_proximity_correction(call, valid_calls):
     name = "cathodic_protection_anode_design"
     args = dict(valid_calls[name])
-    free = _result(call, name, args)["result"]["one_anode"]
-    close = _result(call, name, args | {"stand_off_clearance_m": 0.20})["result"]
-    assert close["number_of_anodes_by_case"]["initial_current"] == 658
-    for phase in ("initial", "final"):
-        key = f"{phase}_resistance_ohm"
-        assert close["one_anode"][key] == pytest.approx(1.3 * free[key], abs=2e-6)
+    _result(call, name, args)
+    assert "proximity correction" in _refusal(
+        call, name, args | {"stand_off_clearance_m": 0.20}
+    )
     del args["stand_off_clearance_m"]
     assert "clearance" in _refusal(call, name, args)
     assert "clearance" in _refusal(call, name, args | {"stand_off_clearance_m": 0.14})
 
 
-def test_short_flush_resistances_use_wetted_faces_and_back_area(call):
+def test_short_flush_discloses_full_length_depleted_cylinder(call):
     args = _flange() | {"b401_edition": "2010", "anode_length_m": 0.2, "anode_width_m": 0.2}
-    result = _result(call, "cathodic_protection_anode_design", args)["result"]
-    for phase, area in (("initial", 0.12), ("final", 0.04)):
-        assert result["one_anode"][f"{phase}_resistance_ohm"] == pytest.approx(
-            0.315 * 0.25 / math.sqrt(area), abs=1e-6
-        )
+    payload = _result(call, "cathodic_protection_anode_design", args)
+    result = payload["result"]
+    assert result["one_anode"]["initial_resistance_ohm"] == pytest.approx(
+        0.315 * 0.25 / math.sqrt(0.12), abs=1e-6
+    )
+    remaining_mass = args["anode_net_mass_kg"] * (1 - result["anode_utilisation_factor"])
+    radius = math.sqrt(remaining_mass / (math.pi * args["anode_length_m"] * 2750))
+    final_area = args["anode_length_m"] * 2 * radius
+    assert result["one_anode"]["final_resistance_ohm"] == pytest.approx(
+        0.315 * 0.25 / math.sqrt(final_area), abs=1e-6
+    )
+    assert any("full-length equivalent cylinder" in note for note in payload["assumptions"])
 
 
 def test_short_flush_utilisation_requires_a_qualified_override(call):
@@ -273,7 +278,7 @@ def test_short_flush_utilisation_requires_a_qualified_override(call):
         assert result["number_of_anodes_by_case"]["mass"] == 17
     qualified = args | {
         "anode_utilisation_factor": 0.9,
-        "anode_utilisation_basis": "Owner-qualified insert design, drawing A17",
+        "anode_utilisation_basis": "qualification reference Q-1",
     }
     result = _result(call, name, qualified)["result"]
     assert result["number_of_anodes_by_case"]["mass"] == 15
@@ -293,9 +298,9 @@ def test_anode_design_for_a_flange(call):
         0.25 / (2 * 0.3), abs=1e-6
     )
     assert result["standard"] == "DNV-RP-B401 (May 2021)"
-    final_width = 2 * math.sqrt(2 * 1.5 / (math.pi * 0.45 * 2750))
+    final_width = 2 * math.sqrt(1.5 / (math.pi * 0.5 * 2750))
     assert result["one_anode"]["final_resistance_ohm"] == pytest.approx(
-        0.25 / (0.45 + final_width), abs=1e-6
+        0.25 / (0.5 + final_width), abs=1e-6
     )
     flange_notes = [a for a in payload["assumptions"] if a.startswith("Flange:")]
     assert len(flange_notes) == 3
