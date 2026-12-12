@@ -246,10 +246,12 @@ class VesselClient:
 
         Returns:
             Hydrostatic properties dict:
+                - draft: m (draft these properties were computed at)
                 - displacement: tonnes
                 - block_coefficient: Cb
                 - waterplane_coefficient: Cwp
                 - gm_metacentric_height: m
+                - gm_longitudinal: m
                 - kb_center_buoyancy: m from keel
                 - kg_center_gravity: m from keel
                 - radii_of_gyration: dict (roll, pitch, yaw)
@@ -287,20 +289,28 @@ class VesselClient:
         bm = i_t / submerged_volume  # Metacentric radius
         gm = kb + bm - kg
 
+        # Longitudinal metacentric height (same rectangular-waterplane simplification)
+        i_l = (beam * loa**3) / 12  # Longitudinal moment of inertia (simplified)
+        bm_l = i_l / submerged_volume
+        gm_l = kb + bm_l - kg
+
         # Radii of gyration (as fraction of dimensions)
         kxx = 0.38 * beam  # Roll
         kyy = 0.25 * loa   # Pitch
         kzz = 0.25 * loa   # Yaw
 
         return {
-            'displacement': displacement / 1000,  # tonnes
+            'draft': draft,
+            'displacement': displacement,  # tonnes
             'block_coefficient': cb,
             'waterplane_coefficient': cwp,
             'midship_coefficient': cb / cwp if cwp > 0 else 0.98,
             'gm_metacentric_height': gm,
+            'gm_longitudinal': gm_l,
             'kb_center_buoyancy': kb,
             'kg_center_gravity': kg,
             'bm_metacentric_radius': bm,
+            'bm_longitudinal_radius': bm_l,
             'radii_of_gyration': {
                 'roll': kxx,
                 'pitch': kyy,
@@ -315,10 +325,12 @@ class VesselClient:
 
         Args:
             vessel: Vessel data dict
-            hydrostatics: Hydrostatic properties (from calculate_hydrostatics)
+            hydrostatics: Hydrostatic properties (from calculate_hydrostatics);
+                its 'draft' entry, when present, sets the heave draft
 
         Returns:
-            Natural periods dict (seconds):
+            Natural periods dict (seconds); roll and pitch are dry, uncoupled
+            estimates (no added inertia):
                 - roll: Roll period
                 - pitch: Pitch period
                 - heave: Heave period
@@ -330,22 +342,28 @@ class VesselClient:
         gm = hydrostatics['gm_metacentric_height']
         kxx = hydrostatics['radii_of_gyration']['roll']
         kyy = hydrostatics['radii_of_gyration']['pitch']
-        draft = vessel.get('draft', 20.0)
+        draft = hydrostatics.get('draft', vessel.get('draft', 20.0))
 
         # Natural periods (simplified formulas)
-        # Roll: T = 2π * sqrt(Kxx / (g * GM))
-        t_roll = 2 * np.pi * np.sqrt(kxx / (9.81 * gm)) if gm > 0 else 12.0
+        # Roll (dry, uncoupled, no added inertia): T = 2π * Kxx / sqrt(g * GM)
+        t_roll = 2 * np.pi * kxx / np.sqrt(9.81 * gm) if gm > 0 else 12.0
 
-        # Pitch: T = 2π * sqrt(Kyy / (g * 0.25 * LOA))
-        t_pitch = 2 * np.pi * np.sqrt(kyy / (9.81 * vessel['length'] * 0.25))
+        # Pitch (dry, uncoupled, no added inertia): T = 2π * Kyy / sqrt(g * GM_L)
+        gm_l = hydrostatics.get('gm_longitudinal')
+        if gm_l is None:
+            gm_l = self.calculate_hydrostatics(vessel, draft)['gm_longitudinal']
+        if gm_l <= 0:
+            raise ValueError(f"Longitudinal GM must be positive, got {gm_l} m")
+        t_pitch = 2 * np.pi * kyy / np.sqrt(9.81 * gm_l)
 
         # Heave: T = 2π * sqrt(draft / (g * 0.5))
         t_heave = 2 * np.pi * np.sqrt(draft / (9.81 * 0.5))
 
+        # Plain floats so YAML export carries numbers, not NumPy object tags
         return {
-            'roll': t_roll,
-            'pitch': t_pitch,
-            'heave': t_heave
+            'roll': float(t_roll),
+            'pitch': float(t_pitch),
+            'heave': float(t_heave)
         }
 
     def to_orcaflex_vessel(self, vessel: Dict[str, Any],
@@ -359,7 +377,9 @@ class VesselClient:
             vessel: Vessel data dict
             raos: RAO data (optional)
             hydrostatics: Hydrostatic properties (optional, calculated if not provided)
-            draft: Operating draft
+            draft: Operating draft in metres. Defaults to the draft recorded in
+                hydrostatics, then to the vessel draft or 20 m. An explicit draft
+                and supplied hydrostatics should describe the same loading condition.
 
         Returns:
             OrcaFlex vessel YAML string (in-memory, not saved)
@@ -372,7 +392,11 @@ class VesselClient:
         """
         import yaml
 
-        draft = draft or vessel.get('draft', 20.0)
+        vessel_draft = vessel.get('draft', 20.0)
+        if draft is None and hydrostatics is not None:
+            draft = hydrostatics.get('draft', vessel_draft)
+        else:
+            draft = draft or vessel_draft
 
         # Calculate hydrostatics if not provided
         if hydrostatics is None:
