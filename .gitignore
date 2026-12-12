@@ -669,7 +669,6 @@ docs/reports/abstracted-hulls/*
 /docs/domains/orcaflex/risers/production/slwr/TopTension_Sensitivity/SLWR_16OD_SE2000_HE2300_BF_2p5_GA2_Driving.yml
 /docs/domains/orcaflex/risers/production/slwr/WaveHeight/SLWR_16OD_SE1200_HE1500_HS_10_GA2_Driving.yml
 /docs/domains/orcaflex/risers/production/slwr/WaveHeight/SLWR_16OD_SE1200_HE1500_HS_12_GA2_Driving.yml
-/docs/domains/orcaflex/training/hulls/monolithic/NeptuneBatchTestCase.yml
 /docs/domains/orcawave/L00_validation_wamit/3.1/benchmark/qtf_sum_freq_surge.html
 /docs/domains/pipelines/plem/image.png
 
