@@ -528,6 +528,19 @@ class TestInputValidation:
         assert loaded.get("ULCC").key == "ULCC"
         assert loaded.get("ulcc").key == "ULCC"
 
+    @pytest.mark.parametrize("key", [123, True, ["ulcc"], "  "])
+    def test_class_key_must_be_nonempty_string(self, raw_payload, key):
+        bad = copy.deepcopy(raw_payload)
+        bad["classes"][0]["key"] = key
+        with pytest.raises(ValueError, match="key missing or duplicated"):
+            parse_tanker_size_classes(bad)
+
+    @pytest.mark.parametrize("query", ["ulcc-x", " ULCC-X ", "ULCC-X"])
+    def test_padded_alias_is_found(self, raw_payload, query):
+        payload = copy.deepcopy(raw_payload)
+        payload["classes"][0]["aliases"] = [" ULCC-X "]
+        assert parse_tanker_size_classes(payload).get(query).key == "ulcc"
+
     @pytest.mark.parametrize("name", ["kinds", "statuses"])
     @pytest.mark.parametrize("value", [["typo"], "bad", None])
     def test_metadata_declarations_match_constants(self, raw_payload, name, value):
