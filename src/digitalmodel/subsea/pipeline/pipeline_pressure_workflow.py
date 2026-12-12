@@ -26,6 +26,7 @@ from digitalmodel.subsea.pipeline.pipeline_pressure import (
     PipeMaterial,
     _E_STEEL,
     _NU_STEEL,
+    _nonnegative,
     _validate_sizing_allowances,
     dnv_wall_thickness,
     dnv_pressure_containment_check,
@@ -226,7 +227,7 @@ def _min_wt_for_api_collapse(
         return p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
     if _util(hi) > 1.0:
-        return hi
+        raise ValueError("No feasible wall meets the API collapse requirement")
 
     for _ in range(max_iter):
         mid = (lo + hi) / 2.0
@@ -281,8 +282,8 @@ class WallThicknessSizingWorkflow:
         """Execute sizing workflow and return results dict.
 
         Raises:
-            ValueError: If corrosion_allowance_m is not finite and nonnegative,
-                or fab_tol_pct is not finite and in [0, 100).
+            ValueError: For invalid dimensions, pressure, depth, allowances,
+                or if no feasible wall meets the sizing criteria.
 
         Returns:
             Dict with keys: ``t_min_m``, ``t_min_dnv_m``, ``t_min_collapse_m``,
@@ -291,9 +292,9 @@ class WallThicknessSizingWorkflow:
             ``dnv_external_collapse``, ``dnv_propagating_buckle``.
         """
         cfg = self._cfg
-        D = float(cfg["outer_diameter_m"])
-        p_d = float(cfg["design_pressure_MPa"])
-        depth = float(cfg["depth_m"])
+        D = _nonnegative(cfg["outer_diameter_m"], "outer_diameter_m")
+        p_d = _nonnegative(cfg["design_pressure_MPa"], "design_pressure_MPa")
+        depth = _nonnegative(cfg["depth_m"], "depth_m")
         grade = str(cfg["material"])
         safety_class = str(cfg.get("safety_class", "normal"))
         t_corr, fab_tol = _validate_sizing_allowances(
@@ -330,7 +331,7 @@ class WallThicknessSizingWorkflow:
         governing = "collapse" if t_min_collapse > t_min_dnv else "burst"
 
         dnv_cont = dnv_pressure_containment_check(
-            p_li=p_d * GAMMA_INC, D=D, t_nom=t_min, mat=mat,
+            p_li=p_d * GAMMA_INC, p_e=p_water, D=D, t_nom=t_min, mat=mat,
             safety_class=safety_class, t_corr=t_corr, t_fab_neg=fab_tol,
         )
         api_collapse_result = api_external_collapse_check(

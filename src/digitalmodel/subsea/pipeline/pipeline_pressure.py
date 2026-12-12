@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.code_checks.dnv_os_f101 import pressure_containment_resistance
 from digitalmodel.materials import legacy_pipeline_material_library_mpa
 
 
@@ -25,7 +26,7 @@ from digitalmodel.materials import legacy_pipeline_material_library_mpa
 # Design constants — DNV-ST-F101 (2021)
 # ---------------------------------------------------------------------------
 
-#: Safety class resistance factors (DNV-ST-F101 Table 5-3)
+#: Pressure containment factors (DNV-ST-F101 Table 5-2, normal = medium)
 GAMMA_SC: dict[str, float] = {
     "low": 1.046,
     "normal": 1.138,
@@ -35,10 +36,10 @@ GAMMA_SC: dict[str, float] = {
 #: Material resistance factor (DNV-ST-F101 Section 5.3)
 GAMMA_M: float = 1.15
 
-#: Incidental-to-design pressure ratio (DNV-ST-F101 Section 5.2)
+#: Incidental-to-design pressure ratio (DNV-ST-F101 Table 3-1)
 GAMMA_INC: float = 1.1
 
-#: Material strength / usage factor (DNV-ST-F101 Section 5.3)
+#: Material strength factor without supplementary requirement U (Table 5-3)
 ALPHA_U: float = 0.96
 
 # ---------------------------------------------------------------------------
@@ -153,25 +154,41 @@ def _validate_safety_class(safety_class: str) -> None:
         )
 
 
+def _nonnegative(value: float, name: str) -> float:
+    """Accept numeric configuration strings, but never YAML booleans."""
+    error = f"{name} must be finite and >= 0"
+    if isinstance(value, bool):
+        raise ValueError(error)
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(error) from exc
+    if not math.isfinite(value) or value < 0:
+        raise ValueError(error)
+    return value
+
+
 def _validate_sizing_allowances(
     t_corr: float, fab_tol_pct: float,
 ) -> tuple[float, float]:
     """Normalize sizing allowances and reject values that could credit steel."""
-    corrosion_error = "t_corr (corrosion_allowance_m) must be finite and >= 0"
-    tolerance_error = "fab_tol_pct must be finite and satisfy 0 <= fab_tol_pct < 100"
-    try:
-        t_corr = float(t_corr)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(corrosion_error) from exc
-    if not math.isfinite(t_corr) or t_corr < 0.0:
-        raise ValueError(corrosion_error)
-    try:
-        fab_tol_pct = float(fab_tol_pct)
-    except (TypeError, ValueError, OverflowError) as exc:
-        raise ValueError(tolerance_error) from exc
-    if not math.isfinite(fab_tol_pct) or not 0.0 <= fab_tol_pct < 100.0:
-        raise ValueError(tolerance_error)
+    t_corr = _nonnegative(t_corr, "t_corr (corrosion_allowance_m)")
+    fab_tol_pct = _nonnegative(fab_tol_pct, "fab_tol_pct (t_fab_neg)")
+    if fab_tol_pct >= 100.0:
+        raise ValueError("fab_tol_pct (t_fab_neg) must be < 100")
     return t_corr, fab_tol_pct
+
+
+def _burst_coefficient(mat: PipeMaterial, temp_derating: float = 0.0) -> float:
+    """Coefficient of t1/(D-t1) in DNV-ST-F101 (2021) Eq. 5.9 [MPa]."""
+    temp_derating = _nonnegative(temp_derating, "temp_derating")
+    if not temp_derating < mat.SMYS <= mat.SMTS < math.inf:
+        raise ValueError("Burst requires finite strengths and positive derated yield")
+    # Evaluate the shared F101 expression at unit ratio t1/(D-t1) = 1.
+    return pressure_containment_resistance(
+        diameter=2.0, t=1.0, f_y=(mat.SMYS - temp_derating) * ALPHA_U,
+        f_u=(mat.SMTS - temp_derating) * ALPHA_U,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -189,12 +206,12 @@ def dnv_wall_thickness(
 ) -> float:
     """Minimum required wall thickness per DNV-ST-F101 pressure containment limit state.
 
-    Derived from the limit state check (DNV-ST-F101 Eq. 5.6)
+    Derived from the burst term of DNV-ST-F101 (2021) Eq. 5.7:
     p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC), with p_li = gamma_inc * p_d,
-    p_b = 2 * (t1/D) * SMYS * alpha_U and t1 = t * (1 - fab_tol_pct/100) - t_corr::
+    p_b = K * t1 / (D - t1) and t1 = t * (1 - fab_tol_pct/100) - t_corr::
 
-        t_nom_bare = max(gamma_inc * p_d - p_e, 0) * D * gamma_m * gamma_SC
-                     / (2 * SMYS * alpha_U)
+        demand     = max(gamma_inc * p_d - p_e, 0) * gamma_m * gamma_SC
+        t_nom_bare = D * demand / (K + demand)
         t_min      = (t_nom_bare + t_corr) / (1 - fab_tol_pct/100)
 
     A higher safety class (larger gamma_SC) requires a thicker wall.
@@ -210,22 +227,35 @@ def dnv_wall_thickness(
                        in [0, 100). Default 12.5 %.
 
     Returns:
-        Minimum nominal wall thickness t_min [m].
+        Burst-only nominal requirement [m]. The selected wall must also
+        leave a positive bore and meet the collapse requirement.
 
     Raises:
-        ValueError: If safety_class or either sizing allowance is invalid.
+        ValueError: For invalid pressure, diameter, strength, class or allowances.
     """
     _validate_safety_class(safety_class)
     t_corr, fab_tol_pct = _validate_sizing_allowances(t_corr, fab_tol_pct)
-    gsc = GAMMA_SC[safety_class]
-
-    # Only the incidental internal pressure carries gamma_inc; p_e is credited once.
-    numerator = max(p_d * GAMMA_INC - p_e, 0.0) * D * GAMMA_M * gsc
-    t_bare = numerator / (2.0 * mat.SMYS * ALPHA_U)
-    # Invert t1 = t * (1 - fab_tol_pct/100) - t_corr (as in dnv_burst_resistance):
-    # the mill tolerance applies to the whole nominal wall, corrosion allowance included.
-    t_min = (t_bare + t_corr) / (1.0 - fab_tol_pct / 100.0)
-    return t_min
+    D = _nonnegative(D, "D")
+    if D == 0:
+        raise ValueError("D must be positive")
+    net = max(_nonnegative(p_d, "p_d") * GAMMA_INC - _nonnegative(p_e, "p_e"), 0.0)
+    factor = GAMMA_M * GAMMA_SC[safety_class]
+    demand = net * factor
+    coefficient = _burst_coefficient(mat)
+    t_bare = D * demand / (coefficient + demand)
+    retained = 1.0 - fab_tol_pct / 100.0
+    t_min = (t_bare + t_corr) / retained
+    if not math.isfinite(t_min):
+        raise ValueError("Nonfinite burst wall requirement")
+    if net == 0 or t_min >= D / 2:
+        return t_min
+    # Round upward by a few ulps if needed, keeping the check strict at unity.
+    for _ in range(8):
+        t1 = t_min * retained - t_corr
+        if coefficient * t1 / (D - t1) / factor >= net:
+            return t_min
+        t_min = math.nextafter(t_min, math.inf)
+    raise ValueError("Cannot resolve a wall at the burst pressure limit")
 
 
 # ---------------------------------------------------------------------------
@@ -240,13 +270,13 @@ def dnv_burst_resistance(
     t_corr: float = 0.0,
     temp_derating: float = 0.0,
 ) -> float:
-    """Burst resistance p_b(t1) per DNV-ST-F101 Eq. (5.4).
+    """Burst resistance p_b(t1) per DNV-ST-F101 (2021) Eq. 5.9.
 
     Formula::
 
-        smys_t = min(SMYS, 0.9 * SMTS) - temp_derating
+        f_cb   = alpha_U * min(SMYS - temp_derating, (SMTS - temp_derating) / 1.15)
         t1     = t_nom * (1 - t_fab_neg/100) - t_corr
-        p_b    = 2 * (t1 / D) * smys_t
+        p_b    = (4 / sqrt(3)) * f_cb * t1 / (D - t1)
 
     Args:
         D:             Nominal outside diameter [m].
@@ -259,12 +289,14 @@ def dnv_burst_resistance(
     Returns:
         Burst resistance p_b [MPa].
     """
-    smys_derating = mat.SMYS - temp_derating
-    smts_derating = mat.SMTS - temp_derating
-    smys_t = min(smys_derating, 0.9 * smts_derating)
-
+    D = _nonnegative(D, "D")
+    t_nom = _nonnegative(t_nom, "t_nom")
+    PipeGeometry(D, t_nom)
+    t_corr, t_fab_neg = _validate_sizing_allowances(t_corr, t_fab_neg)
     t1 = t_nom * (1.0 - t_fab_neg / 100.0) - t_corr
-    return 2.0 * (t1 / D) * smys_t
+    if t1 <= 0:
+        raise ValueError("Allowances must leave positive effective wall thickness")
+    return _burst_coefficient(mat, temp_derating) * t1 / (D - t1)
 
 
 # ---------------------------------------------------------------------------
@@ -277,16 +309,20 @@ def dnv_pressure_containment_check(
     t_nom: float,
     mat: PipeMaterial,
     safety_class: str = "normal",
+    *,
+    p_e: float = 0.0,
     **kwargs: float,
 ) -> dict[str, object]:
     """Check local incidental pressure against allowable burst resistance.
 
-    Condition (DNV-ST-F101 Section 5.4.2.1)::
+    Burst term only (DNV-ST-F101 2021 Eq. 5.7). Mill and system test
+    limits require separate checks::
 
-        p_li <= p_b(t1) / gamma_inc
+        p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC)
 
     Args:
         p_li:          Local incidental pressure [MPa].
+        p_e:           External pressure at the same location [MPa].
         D:             Nominal outside diameter [m].
         t_nom:         Nominal wall thickness [m].
         mat:           Pipeline material.
@@ -297,15 +333,16 @@ def dnv_pressure_containment_check(
     Returns:
         Dict with keys:
         - ``pass`` (bool): True when criterion is satisfied.
-        - ``utilization`` (float): p_li / p_b_allowable.
+        - ``utilization`` (float): max(p_li - p_e, 0) / p_b_allowable.
         - ``p_b`` (float): Burst resistance [MPa].
-        - ``p_b_allowable`` (float): p_b / gamma_inc [MPa].
+        - ``p_b_allowable`` (float): allowable differential pressure [MPa].
     """
     _validate_safety_class(safety_class)
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    p_b_allowable = p_b / GAMMA_INC
-    utilization = p_li / p_b_allowable if p_b_allowable > 0.0 else float("inf")
+    p_b_allowable = p_b / (GAMMA_M * GAMMA_SC[safety_class])
+    net = max(_nonnegative(p_li, "p_li") - _nonnegative(p_e, "p_e"), 0.0)
+    utilization = net / p_b_allowable if p_b_allowable > 0.0 else float("inf")
 
     return {
         "pass": utilization <= 1.0,
@@ -768,15 +805,16 @@ from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
     dnv_combined_loading_check,
 )
 
-# API RP 1111 internal pressure / combined loading + config workflow
-from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (  # noqa: E402
-    DF_BURST,
-    api_burst_pressure,
-    api_internal_pressure_check,
-    api_combined_loading_check,
-    WallThicknessSizingWorkflow,
-    run_sizing_from_yaml,
-)
+# The workflow imports this module, so resolve its re-exports on first use.
+def __getattr__(name: str):
+    if name in {
+        "DF_BURST", "api_burst_pressure", "api_internal_pressure_check",
+        "api_combined_loading_check", "WallThicknessSizingWorkflow", "run_sizing_from_yaml",
+    }:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
+
+        return getattr(pipeline_pressure_workflow, name)
+    raise AttributeError(name)
 
 __all__ = [
     # Constants
