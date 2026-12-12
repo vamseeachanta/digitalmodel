@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = "scripts/riser_capability/build_database_register.py"
 OUTPUTS = [f"docs/domains/risers/riser-input-database-register.{ext}" for ext in ("md", "json")]
-DEFERRED = set()
+DEFERRED = {"src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)"}
 
 
 @pytest.fixture(scope="module")
@@ -69,7 +69,7 @@ def test_paths_inventory_absences_and_deferred_scope(builder):
     inventory = yaml.safe_load((ROOT / "data/riser_capability/riser_types.yml").read_text())
     for row in rows:
         if row["path"]:
-            assert (ROOT / row["path"]).is_file()
+            assert (ROOT / row["path"]).is_dir() if row["path"] == "config/pipe/" else (ROOT / row["path"]).is_file()
             assert row["format"] and row["unit"]
     for database in inventory["databases"]:
         assert sum(r["path"] == database["path"] for r in rows) == 1
@@ -194,8 +194,10 @@ def test_all_register_dependencies_select_subsea(builder, monkeypatch):
     for path in list(paths):
         if path.endswith("/data.json"):
             paths.update(Path(path).with_name(n).as_posix() for n in ("schema.json", "sources.yml"))
+    routes = detector.load_src_routes()
+    assert routes
     for path in paths:
-        assert "subsea" in {d.name for d in detector.touched_domains([path], domains)}, path
+        assert "subsea" in {d.name for d in detector.touched_domains([path], domains, src_routes=routes)}, path
 
 
 LIBRARIES = ("docs/domains/orcaflex/library/line_types/", "docs/domains/orcaflex/library/buoy_types/")
@@ -317,6 +319,8 @@ def test_vessel_root_is_fully_classified_and_recounted(builder):
                 assert row["count"] == len(list(csv.DictReader(stream))), path
         elif row["selector"] in ("records", "sources"):
             assert row["count"] == len(json.loads((ROOT / path).read_text(encoding="utf-8"))[row["selector"]]), path
+    metocean = counted["data/vessels/raw/support__metocean.json"]
+    assert (metocean["category"], metocean["unit"], metocean["count"]) == ("Metocean", "metocean records", 7)
     assert counted["data/vessels/processed/particulars.csv"]["count"] == 42
     assert counted["data/vessels/sources/install.json"]["provenance"] == "url on 16 of 17 entries"
 
@@ -324,21 +328,26 @@ def test_vessel_root_is_fully_classified_and_recounted(builder):
 def test_config_pipe_counts_yaml_and_excludes_launch_scripts(builder):
     rows = [r for r in builder.build_register()["rows"] if r["path"] and r["path"].startswith("config/pipe/")]
     expected = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT / "config/pipe").glob("*.yml"))
-    assert [r["path"] for r in rows] == expected and len(expected) == 35
-    assert all(r["count"] == 1 and r["unit"] == "pipe configuration files" for r in rows)
+    assert len(rows) == 1 and len(expected) == 35
+    assert rows[0]["path"] == "config/pipe/"
+    assert rows[0]["count"] == len(expected)
+    assert rows[0]["unit"] == "pipe configuration files"
+    for content in builder.render(builder.build_register()).values():
+        for path in expected:
+            assert Path(path).name not in content.decode()
     assert sorted(p.suffix for p in (ROOT / "config/pipe").iterdir() if p.suffix != ".yml") == [".bat"] * 3
 
 
 def test_code_table_count_follows_the_source(builder, inputs):
     path = inputs / "src/digitalmodel/fatigue/fatg.py"
-    text = path.read_text(encoding="utf-8")
-    assert text.count('    "T": 18.64786,\n') == 1
-    path.write_text(text.replace('    "T": 18.64786,\n', '    "T": 18.64786,\n    "X": 1.0,\n'), encoding="utf-8")
+    path.write_text("FATG_SN_CURVES = {'a': 1, 'b': 2}\n", encoding="utf-8")
+    assert builder.literal_table(inputs, path.relative_to(inputs).as_posix(), "FATG_SN_CURVES")[0] == 2
+    path.write_text("FATG_SN_CURVES = {'a': 1, 'b': 2, 'c': 3}\n", encoding="utf-8")
     row = next(r for r in builder.build_register(inputs)["rows"] if r["selector"] == "FATG_SN_CURVES")
-    assert row["count"] == 4
+    assert row["count"] == 3
 
 
-@pytest.mark.parametrize("defect", ["vessel_file", "code_table", "code_member", "missing_table", "pipe_member"])
+@pytest.mark.parametrize("defect", ["vessel_file", "code_table", "lowercase_table", "code_member", "missing_table", "pipe_member"])
 def test_unclassified_members_stop_generation(builder, inputs, defect):
     (inputs / "data/vessels/README.md").write_text("documentation\n")
     (inputs / "config/pipe/launch.bat").write_text("rem launch\n")
@@ -346,10 +355,11 @@ def test_unclassified_members_stop_generation(builder, inputs, defect):
     if defect == "vessel_file":
         (inputs / "data/vessels/raw/new__layer.json").write_text('{"records": []}\n')
         expected = "data/vessels/raw/new__layer.json: unclassified"
-    elif defect == "code_table":
+    elif defect in {"code_table", "lowercase_table"}:
         with (inputs / "src/digitalmodel/fatigue/c203_sn_tables.py").open("a", encoding="utf-8") as stream:
-            stream.write("\nNEW_TABLE = {'A': 1.0}\n")
-        expected = "c203_sn_tables.py: unclassified literal table NEW_TABLE"
+            name = "new_curves" if defect == "lowercase_table" else "NEW_TABLE"
+            stream.write(f"\n{name} = {{'a': 1}}\n")
+        expected = f"c203_sn_tables.py: unclassified literal table {name}"
     elif defect == "code_member":
         (inputs / "src/digitalmodel/fatigue/notes.txt").write_text("notes\n")
         expected = "src/digitalmodel/fatigue/notes.txt: unclassified"
@@ -368,9 +378,58 @@ def test_list_of_record_mappings_counts_records_not_fields(builder, inputs, monk
     """Only a mapping of mappings counts inner entries; a list of two 3-field records is 2 records."""
     path = inputs / "src/digitalmodel/fatigue/fatg.py"
     with path.open("a", encoding="utf-8") as stream:
-        stream.write('\nRECORD_LIST = [{"class": "B1", "m": 4.0, "log_a": 15.117},'
-                     ' {"class": "B2", "m": 4.0, "log_a": 14.885}]\n')
+        stream.write('\nRECORD_LIST = [{"k": 1}, {"k": 2}]\n')
     monkeypatch.setattr(builder, "INPUTS", builder.INPUTS + (
         ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "RECORD_LIST", "S-N curves"),))
     row = next(r for r in builder.build_register(inputs)["rows"] if r["selector"] == "RECORD_LIST")
     assert row["count"] == 2
+
+
+@pytest.mark.parametrize("entries", [[None], [{"citations": [{}]}],
+    [{"citations": [""]}], [{"citations": [" "]}], [{"citations": [1]}],
+    [{"citations": "reference"}]])
+def test_invalid_raw_records_fail_without_replacing_outputs(builder, inputs, entries):
+    assert builder.main([], inputs) == 0
+    before = {p: (inputs / p).read_bytes() for p in OUTPUTS}
+    path = inputs / "data/vessels/raw/support__metocean.json"
+    path.write_text(json.dumps({"records": entries}))
+    with pytest.raises(ValueError, match="support__metocean.json"):
+        builder.main([], inputs)
+    assert before == {p: (inputs / p).read_bytes() for p in OUTPUTS}
+
+
+@pytest.mark.parametrize("entries,status,provenance", [
+    ([], "empty", "none"),
+    ([{"status": "synthetic"}], "seeded", "none"),
+    ([{"citations": ["reference", {"id": "reference"}]}], "populated", "citations on 1 of 1 entries"),
+])
+def test_raw_population_and_citations(builder, inputs, entries, status, provenance):
+    relative = "data/vessels/raw/support__metocean.json"
+    (inputs / relative).write_text(json.dumps({"records": entries}))
+    assert builder.count_input(inputs, relative, "records") == (len(entries), provenance, status)
+
+
+@pytest.mark.parametrize("literal", [
+    "{'A': 1, 'A': 2}", "{'outer': {'A': 1, 'A': 2}}",
+    "{key: 1}", "{'outer': {key: 1}}", "{**other}",
+    "{1: 1, True: 2}",
+])
+def test_literal_dictionary_keys_must_be_constant_and_unique(builder, tmp_path, literal):
+    (tmp_path / "table.py").write_text(f"TABLE = {literal}\n")
+    with pytest.raises(ValueError, match="dictionary key"):
+        builder.literal_table(tmp_path, "table.py", "TABLE")
+
+
+@pytest.mark.parametrize("standard", ["API RP 2RD", "API Spec 5L", "DNV-RP-C203", "ASME B36.10M"])
+def test_standard_designations_keep_all_tokens(builder, tmp_path, standard):
+    (tmp_path / "table.py").write_text(f'"""Reference: {standard}."""\nTABLE = {{"a": 1}}\n')
+    assert builder.literal_table(tmp_path, "table.py", "TABLE") == (1, f"module docstring cites {standard}")
+
+
+def test_schedule_aliases_are_reported_with_independent_recount(builder):
+    from digitalmodel.materials.line_pipe import SCHEDULE_WT_IN
+
+    aliases = sum(key in {"STD", "XS", "XXS"} for table in SCHEDULE_WT_IN.values() for key in table)
+    assert aliases == 79
+    text = builder.render(builder.build_register())[OUTPUTS[0]].decode()
+    assert "including STD/XS/XXS designation keys" in text

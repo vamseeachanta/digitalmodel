@@ -40,9 +40,10 @@ INPUTS = (
     ("Vessels", "data/vessels/processed/crane_summary.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/particulars.csv", "", "rows"),
     ("Vessels", "data/vessels/processed/rao_datasets.csv", "", "rows"),
+    ("Metocean", "data/vessels/raw/support__metocean.json", "records", "metocean records"),
     *(("Vessels", f"data/vessels/raw/{name}.json", "records", "vessel records") for name in (
         "floating__particulars", "floating__rao", "install__crane_deck", "install__particulars",
-        "install__rao", "support__metocean", "support__particulars", "tanker__particulars", "tanker__rao")),
+        "install__rao", "support__particulars", "tanker__particulars", "tanker__rao")),
     *(("Vessels", f"data/vessels/sources/{name}.json", "sources", "source entries")
       for name in ("floating", "install", "support", "tanker")),
     ("Line pipe and tubulars", "src/digitalmodel/materials/line_pipe.py", "NPS_OD_IN", "NPS outside-diameter entries"),
@@ -69,9 +70,9 @@ NON_CATALOGUE = {
     "src/digitalmodel/fatigue/counting_contract.py": ("CONTRACT_EXACT", "CONTRACT_SIGNALS", "COUNTING_SCAN_PACKAGES"),
     "src/digitalmodel/fatigue/fatg.py": ("FATG_BLOCK_FACTORS", "FATG_DIRECTION_FACTOR_PRESETS", "FATG_SPREADING_MATRIX"),
 }
-DEFERRED = ()
+DEFERRED = ("src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)",)
 OUTPUT = "docs/domains/risers/riser-input-database-register"
-STANDARD = re.compile(r"\b(?:API|ASME|DNV|ISO|BS|ABS)[- ][A-Z0-9][\w.-]*\w")
+STANDARD = re.compile(r"\b(?:API|ASME|DNV|ISO|BS|ABS)[- ](?:(?:RP|Spec|TR|STD) +)?[A-Z0-9][\w.-]*\w")
 
 
 def input_file(root: Path, relative: str) -> Path:
@@ -107,9 +108,18 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
         count, provenance = literal_table(root, relative, selector)
     elif selector in ("records", "sources") and path.name != "data.json":
         entries = array(read_json(root, relative)[selector], selector)
+        for entry in entries:
+            if not isinstance(entry, dict):
+                raise ValueError(f"{selector} entry must be a mapping")
+            if selector == "records":
+                for citation in array(entry.get("citations", []), "citations"):
+                    if not ((isinstance(citation, dict) and citation)
+                            or (isinstance(citation, str) and citation.strip())):
+                        raise ValueError("citation must be a non-empty mapping or string")
+        records = entries if selector == "records" else None
         count = len(entries)
         key = "citations" if selector == "records" else "url"
-        cited = sum(1 for entry in entries if isinstance(entry, dict) and entry.get(key))
+        cited = sum(1 for entry in entries if entry.get(key))
         if cited:
             provenance = f"{key} on {cited} of {count} entries"
     elif selector == "records":
@@ -161,12 +171,12 @@ def count_input(root: Path, relative: str, selector: str) -> tuple[int, str, str
 
 
 def literal_tables(root: Path, relative: str) -> dict[str, ast.expr]:
-    """Public upper-case module-level dict, list, tuple and set literals; the code is never imported."""
+    """Public module-level dict, list, tuple and set literals; the code is never imported."""
     tables = {}
     for node in ast.parse(input_file(root, relative).read_text(encoding="utf-8")).body:
         targets = node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []
         for target in targets:
-            if (isinstance(target, ast.Name) and re.fullmatch(r"[A-Z][A-Z0-9_]*", target.id)
+            if (isinstance(target, ast.Name) and not target.id.startswith("_")
                     and isinstance(node.value, (ast.Dict, ast.List, ast.Tuple, ast.Set))):
                 tables[target.id] = node.value
     return tables
@@ -177,6 +187,15 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     table = literal_tables(root, relative).get(name)
     if table is None:
         raise ValueError(f"{relative}: {name} is not a module-level literal table")
+    for node in ast.walk(table):
+        if isinstance(node, ast.Dict):
+            keys = set()
+            for key in node.keys:
+                if not isinstance(key, ast.Constant):
+                    raise ValueError(f"{relative}: {name} dictionary key must be constant")
+                if key.value in keys:
+                    raise ValueError(f"{relative}: {name} duplicate dictionary key")
+                keys.add(key.value)
     items = table.values if isinstance(table, ast.Dict) else table.elts
     if isinstance(table, ast.Dict) and items and all(isinstance(item, ast.Dict) for item in items):
         count = sum(len(item.keys) for item in items)
@@ -232,6 +251,7 @@ def library_rows(root: Path) -> list[dict]:
         members = sorted(folder.iterdir(), key=lambda p: p.name)  # Ordinal order on every platform.
         if not members:
             raise ValueError(f"{relative}: library directory is empty")
+        library = []
         for member in members:
             name = member.relative_to(root).as_posix()
             path = input_file(root, name)
@@ -240,9 +260,16 @@ def library_rows(root: Path) -> list[dict]:
             if path.suffix != ".yml":
                 raise ValueError(f"{name}: unexpected library member; expected direct .yml file")
             mechanisms = sorted({m.group(1).lower() for m in label.finditer(path.read_text(encoding="utf-8"))})
-            rows.append(dict(category=category, path=name, format="yml", selector="",
-                             count=1, unit=unit, provenance=", ".join(mechanisms) or "none",
-                             status="populated", issue=None))
+            library.append(dict(category=category, path=name, format="yml", selector="",
+                                count=1, unit=unit, provenance=", ".join(mechanisms) or "none",
+                                status="populated", issue=None))
+        if relative == "config/pipe/":
+            mechanisms = sorted({row["provenance"] for row in library if row["provenance"] != "none"})
+            rows.append(dict(category=category, path=relative, format="yml", selector="",
+                             count=len(library), unit=unit, provenance=", ".join(mechanisms) or "none",
+                             status="populated" if library else "empty", issue=None))
+        else:
+            rows.extend(library)
     return rows
 
 
@@ -276,13 +303,17 @@ def render(register: dict) -> dict[str, bytes]:
              "are not evaluated. Library population states file presence only; model validity and engineering",
              "suitability are not established. Provenance labels are detected without copying source values.", "",
              "Source rows count the entries of a public module-level literal table, read with `ast` without",
-             "importing the module; a mapping of mappings counts its inner entries. The provenance mechanism is",
+             "importing the module; a mapping of mappings counts its inner entries. Schedule counts include",
+             "designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.",
+             "The pipe configuration directory has one aggregate row; member filenames are omitted.",
+             "The provenance mechanism is",
              "the standard designations named in the module docstring. S-N curves, SCFs and DFFs that the",
              "fatigue package constructs in functions are not counted; counting them requires executing the code.", "",
              "## Revision history", "",
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
              "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
-             "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |", "",
+             "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |",
+             "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]

@@ -13,7 +13,10 @@ are not evaluated. Library population states file presence only; model validity 
 suitability are not established. Provenance labels are detected without copying source values.
 
 Source rows count the entries of a public module-level literal table, read with `ast` without
-importing the module; a mapping of mappings counts its inner entries. The provenance mechanism is
+importing the module; a mapping of mappings counts its inner entries. Schedule counts include
+designation keys, including STD/XS/XXS designation keys; these can alias numbered schedules.
+The pipe configuration directory has one aggregate row; member filenames are omitted.
+The provenance mechanism is
 the standard designations named in the module docstring. S-N curves, SCFs and DFFs that the
 fatigue package constructs in functions are not counted; counting them requires executing the code.
 
@@ -23,6 +26,7 @@ fatigue package constructs in functions are not counted; counting them requires 
 | --- | --- | --- |
 | 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |
 | 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |
+| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |
 
 Table 1. Register revision history.
 
@@ -49,12 +53,12 @@ Table 1. Register revision history.
 | Vessels | `data/vessels/processed/crane_summary.csv` | csv | 11 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/particulars.csv` | csv | 42 | rows | populated | n_citations | none |
 | Vessels | `data/vessels/processed/rao_datasets.csv` | csv | 26 | rows | populated | primary_url | none |
+| Metocean | `data/vessels/raw/support__metocean.json` | json | 7 | metocean records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/floating__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/floating__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
 | Vessels | `data/vessels/raw/install__crane_deck.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
 | Vessels | `data/vessels/raw/install__particulars.json` | json | 10 | vessel records | populated | citations on 10 of 10 entries | none |
 | Vessels | `data/vessels/raw/install__rao.json` | json | 11 | vessel records | populated | citations on 11 of 11 entries | none |
-| Vessels | `data/vessels/raw/support__metocean.json` | json | 7 | vessel records | populated | citations on 7 of 7 entries | none |
 | Vessels | `data/vessels/raw/support__particulars.json` | json | 8 | vessel records | populated | citations on 8 of 8 entries | none |
 | Vessels | `data/vessels/raw/tanker__particulars.json` | json | 12 | vessel records | populated | citations on 12 of 12 entries | none |
 | Vessels | `data/vessels/raw/tanker__rao.json` | json | 4 | vessel records | populated | citations on 4 of 4 entries | none |
@@ -67,41 +71,7 @@ Table 1. Register revision history.
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (air, seawater with CP) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/c203_sn_tables.py` | py | 14 | S-N classes (free corrosion) | populated | module docstring cites DNV-RP-C203 | none |
 | S-N, SCF, DFF | `src/digitalmodel/fatigue/fatg.py` | py | 3 | S-N curves | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_10000ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_10000ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_2500ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_2500ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_5000ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_5000ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_8000ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_06OD_1000in_8000ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_10in_gas_matterhorn_p3_Code_30CFR250.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_10in_gas_matterhorn_p3_Code_B318_2016.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_10in_matterhorn_p4_Code_30CFR250_PR_Sens.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_10in_matterhorn_p4_Code_B314_2016_PR_Sens.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_12in_GI_HammerHead.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_12in_gas_Nansen_Code_B318_2016.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_10000ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_10000ft_mid_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_10000ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_2500ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_2500ft_mid_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_2500ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_5000ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_5000ft_mid_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_5000ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_8000ft_lower_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_8000ft_mid_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_8000ft_upper_riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_0875in_Drilling_Riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_21OD_1in_Drilling_Riser.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_6OD_1000in_CK_line.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_8in_k2.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_8in_oil_matterhorn_p4_Code_30CFR250.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_8in_oil_matterhorn_p4_Code_30CFR250_PR_Sens.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_8in_oil_matterhorn_p4_Code_B314_2016.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_8in_oil_matterhorn_p4_Code_B314_2016_PR_Sens.yml` | yml | 1 | pipe configuration files | populated | none | none |
-| Line pipe and tubulars | `config/pipe/pipe_py_vm_stress_validation.yml` | yml | 1 | pipe configuration files | populated | none | none |
+| Line pipe and tubulars | `config/pipe/` | yml | 35 | pipe configuration files | populated | none | none |
 | OrcaFlex line types | `docs/domains/orcaflex/library/line_types/chain_120mm_r4.yml` | yml | 1 | type-definition files | populated | none | none |
 | OrcaFlex line types | `docs/domains/orcaflex/library/line_types/chain_120mm_r4_stud.yml` | yml | 1 | type-definition files | populated | none | none |
 | OrcaFlex line types | `docs/domains/orcaflex/library/line_types/chain_76mm_r4.yml` | yml | 1 | type-definition files | populated | none | none |
@@ -169,7 +139,7 @@ Any other file or literal table under a covered root stops generation.
 
 ## Not yet counted (remaining scope of #3954)
 
-None.
+- `src/digitalmodel/fatigue/ (function-built S-N, SCF and DFF catalogues)`
 
 ## Reproduce
 
