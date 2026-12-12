@@ -183,7 +183,10 @@ def signal_budget(
     received = launch - alpha * length - fixed
     margin = received - threshold
     reach = max(0.0, (launch - fixed - threshold - required) / alpha)
-    return SignalBudget(received, margin, margin >= required, reach)
+    # Inclusive limit with a 1e-9 dB rounding allowance, so that a run at the
+    # reported max_length_km is not failed by floating-point residue.
+    passes = margin >= required - 1e-9
+    return SignalBudget(received, margin, passes, reach)
 
 
 @dataclass(frozen=True)

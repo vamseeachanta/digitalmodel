@@ -149,6 +149,25 @@ def test_signal_budget_fails_beyond_reach_and_loss_is_linear_in_length():
     )
 
 
+def test_signal_budget_passes_at_its_own_reported_reach():
+    # reach = (15.1 - 7.6 + 59.9 - 4.5) / 1.33 = 47.293 km; at that length the
+    # floating-point margin is 4.499999999999993 dB against 4.5 dB required.
+    case = {
+        **BUDGET,
+        "launch_level_db": 15.1,
+        "attenuation_db_per_km": 1.33,
+        "fixed_loss_db": 7.6,
+        "receiver_threshold_db": -59.9,
+        "required_margin_db": 4.5,
+    }
+    reach = signal_budget(**case).max_length_km
+    assert reach == pytest.approx(62.9 / 1.33)
+    at_reach = signal_budget(**{**case, "length_km": reach})
+    assert at_reach.margin_db == pytest.approx(4.5)
+    assert at_reach.passes is True
+    assert signal_budget(**{**case, "length_km": reach + 0.01}).passes is False
+
+
 def test_signal_budget_reach_floors_at_zero():
     result = signal_budget(**{**BUDGET, "fixed_loss_db": 40.0, "length_km": 0.0})
     assert result.max_length_km == 0.0 and not result.passes
