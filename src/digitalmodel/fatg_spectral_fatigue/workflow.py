@@ -123,8 +123,10 @@ def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float
     if isinstance(sn, dict):
         log10_a = _positive_float(sn, "log10_a", "sn_curve.log10_a")
         slope = float(sn.get("slope", 3.0))
-        if slope <= 0.0:
-            raise ValueError("fatg_spectral_fatigue sn_curve.slope must be positive")
+        if not (math.isfinite(slope) and slope > 0.0):
+            raise ValueError(
+                "fatg_spectral_fatigue sn_curve.slope must be finite and positive"
+            )
         return None, log10_a, slope
     name = str(sn).strip().upper()
     if name not in FATG_SN_CURVES:

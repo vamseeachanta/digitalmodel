@@ -194,8 +194,8 @@ def fatg_heading_cycles(
     """
     if not (math.isfinite(tz) and tz > 0.0):
         raise ValueError("tz must be finite and positive")
-    if occurrence <= 0.0:
-        raise ValueError("occurrence must be positive")
+    if not (math.isfinite(occurrence) and occurrence > 0.0):
+        raise ValueError("occurrence must be finite and positive")
     base = seconds_per_year * occurrence / tz / 3.0
     if spreading is None:
         return (base, base, base)
@@ -314,6 +314,8 @@ def fatg_annual_damage(
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:
     if len(omega) != len(stress_rao) or len(omega) < 2:
         raise ValueError("omega and stress_rao must be equal-length (>= 2)")
+    if not all(math.isfinite(v) for v in (*omega, *stress_rao)):
+        raise ValueError("omega and stress_rao must be finite")
     if any(b <= a for a, b in zip(omega, omega[1:])):
         raise ValueError("omega must be strictly increasing")
     if omega[0] <= 0.0:

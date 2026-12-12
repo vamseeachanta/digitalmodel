@@ -351,3 +351,20 @@ class TestValidation:
         # NaN slips past `< 0` / `<= 0` guards and yields a NaN life.
         with pytest.raises(ValueError, match="finite"):
             fatg_annual_damage(OMEGA, RAO, [make_state(bad)])
+
+    @pytest.mark.parametrize("bad", [math.nan, math.inf])
+    def test_rejects_non_finite_occurrence(self, bad):
+        # NaN occurrence passed the `<= 0` guard and returned a NaN life.
+        state = FatgSeaState(hs=3.0, tz=6.0, occurrence=bad)
+        with pytest.raises(ValueError, match="finite"):
+            fatg_annual_damage(OMEGA, RAO, [state])
+
+    @pytest.mark.parametrize("bad", [math.nan, math.inf])
+    @pytest.mark.parametrize("which", ["omega", "rao"])
+    def test_rejects_non_finite_rao_ordinate(self, which, bad):
+        # An interior NaN passed the monotonic / sign checks and gave NaN life.
+        omega, rao = list(OMEGA), list(RAO)
+        (omega if which == "omega" else rao)[5] = bad
+        state = FatgSeaState(hs=3.0, tz=6.0, occurrence=0.5)
+        with pytest.raises(ValueError, match="finite"):
+            fatg_annual_damage(omega, rao, [state])
