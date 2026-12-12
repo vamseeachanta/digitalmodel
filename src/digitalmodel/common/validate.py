@@ -133,6 +133,9 @@ def _whole_unit_expression(unit: str) -> bool:
             continue
         if kind == "OP" and token.string in _UNIT_OPERATORS:
             continue
+        if kind == "OP" and token.string == "%":
+            # The registry's default preprocessor rewrites "%" as " percent ".
+            continue
         return False
     return True
 
