@@ -124,6 +124,27 @@ class TestCLIModular2Spec:
         namespace = runpy.run_path(namespace["__file__"], run_name="__main__")
         assert namespace["spec"]["pipeline"]["name"] == line_name
 
+    @pytest.mark.parametrize("line_name", [
+        "Line \N{EM DASH} A", "Line \N{LATIN CAPITAL LETTER A WITH ACUTE}",
+    ])
+    def test_generator_cli_validates_utf8_spec_with_cp1252_default(
+        self, spec_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+        line_name: str,
+    ):
+        from digitalmodel.solvers.orcaflex.modular_generator.cli import validate_spec
+
+        spec = yaml.safe_load(spec_file.read_bytes())
+        spec["pipeline"]["name"] = line_name
+        source = tmp_path / "spec.yml"
+        source.write_text(
+            yaml.safe_dump(spec, allow_unicode=True, sort_keys=False),
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(builtins, "open", partial(builtins.open, encoding="cp1252"))
+        validated = validate_spec(source)
+        assert validated is not None
+        assert validated.pipeline.name == line_name
+
     def test_extracted_spec_is_utf8_with_cp1252_default(
         self, a01_master_file: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
     ):
