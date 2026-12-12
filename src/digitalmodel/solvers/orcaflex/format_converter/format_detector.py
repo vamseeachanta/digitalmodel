@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
-import yaml
+from ..yaml_utils import load_yaml_document
 
 
 class FormatType(str, Enum):
@@ -61,8 +61,7 @@ def detect_format(path: Path) -> FormatType:
     if not path.is_file():
         raise ValueError(f"Path '{path}' does not exist")
 
-    with open(path) as f:
-        data = yaml.safe_load(f)
+    data = load_yaml_document(path)
 
     if data is None:
         raise ValueError(f"File '{path}' is empty or invalid YAML")
