@@ -130,9 +130,21 @@ def hand_check(row, od, m):
     p_y = 2 * smys * t / od
     p_c = p_el * p_y / math.hypot(p_el, p_y)
     t_y, m_y = smys * math.pi / 4 * (od**2 - inner**2), math.pi / 4 * smys * (od - t)**2 * t
+    demand = abs(row["effective_tension_n"]) / t_y + abs(row["bending_moment_nm"]) / m_y
+    # Net pressure above F_d p_b leaves no interaction capacity: unbounded demand, as in the strategy.
+    arg = 0.64 - (p_net / p_b)**2
+    combined = demand / math.sqrt(arg) if arg > 0 else (math.inf if demand > 0 else 0.0)
     return {"burst": p_net / (0.8 * p_b), "collapse": row["external_pressure_pa"] / (0.6 * p_c),
-            "combined": (abs(row["effective_tension_n"]) / t_y + abs(row["bending_moment_nm"]) / m_y)
-            / math.sqrt(0.64 - (p_net / p_b)**2)}
+            "combined": combined}
+
+
+def relative_difference(actual, expected):
+    """Equal values (including equal infinities) differ by 0; a non-finite gap is infinite."""
+    if actual == expected:
+        return 0.0
+    if not math.isfinite(actual - expected):
+        return math.inf
+    return abs(actual - expected) / (abs(expected) or 1.0)
 
 
 def build_results():
@@ -146,7 +158,7 @@ def build_results():
         rows = [row for step in static["sensitivity"] for row in screen_wall(inputs, step, od, folder)]
     material = {k: value(v) for k, v in inputs["material"].items() if k != "grade"}
     # Zero expected values (collapse at a surface hang-off) compare by absolute difference.
-    difference = max(abs(row[f"{c}_utilisation"] - expected) / (abs(expected) or 1.0) for row in rows
+    difference = max(relative_difference(row[f"{c}_utilisation"], expected) for row in rows
                      for c, expected in hand_check(row, od, material).items())
     sensitivity = []
     for step in static["sensitivity"]:
@@ -166,7 +178,12 @@ def build_results():
 
 
 def round_values(item):
-    """Six significant figures; integers, strings and dicts unchanged in shape."""
+    """Six significant figures; integers, strings and dicts unchanged in shape.
+
+    Non-finite values use the engine's named strings ("Infinity", "-Infinity", "NaN").
+    """
+    if isinstance(item, float) and not math.isfinite(item):
+        return "NaN" if math.isnan(item) else ("Infinity" if item > 0 else "-Infinity")
     if isinstance(item, float):
         return float(format(item, ".6g")) if item else 0.0
     if isinstance(item, dict):
@@ -189,7 +206,8 @@ def dump_json(data):
 
 def render_svg(sensitivity):
     """Hand-written bar chart; currentColor strokes and no background fill."""
-    top = max(1.0, *(s["governing_utilisation"] for s in sensitivity))
+    # An unbounded utilisation is drawn to the axis top and labelled inf.
+    top = max(1.0, *(s["governing_utilisation"] for s in sensitivity if math.isfinite(s["governing_utilisation"])))
     lines = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" role="img" aria-labelledby="title desc">',
              '<title id="title">scr-1000m-8in: governing API STD 2RD utilisation per wall step</title>',
              '<desc id="desc">Bar height is the governing utilisation over 24 load cases of each wall; '
@@ -201,7 +219,7 @@ def render_svg(sensitivity):
              '<text x="70" y="305" stroke="none">0</text>',
              '<text x="20" y="30" stroke="none">Governing utilisation (1), percentage change against base wall</text>']
     for i, step in enumerate(sensitivity):
-        x, height = 140 + 160 * i, 240 * step["governing_utilisation"] / top
+        x, height = 140 + 160 * i, 240 * min(step["governing_utilisation"], top) / top
         lines += [f'<rect x="{x}" y="{300 - height:.3f}" width="90" height="{height:.3f}" fill-opacity="0.35"/>',
                   f'<text x="{x - 10}" y="{292 - height:.3f}" stroke="none">'
                   f'{step["governing_utilisation"]:.3f} ({step["change_percent"]:+.1f} %)</text>',

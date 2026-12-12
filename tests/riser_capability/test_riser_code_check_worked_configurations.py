@@ -135,6 +135,27 @@ def test_report_and_chart(results):
     assert len(root.findall(".//{http://www.w3.org/2000/svg}rect")) == 3
 
 
+def test_net_pressure_above_combined_domain_reports_violation(builder, tmp_path, monkeypatch):
+    # 60 MPa at hang-off: thinner wall p_b = 0.45*(448+531) MPa*ln(219.075/187.325) = 68.98 MPa,
+    # p_net/p_b = 0.870 > F_d = 0.80, so burst = 60/(0.8*68.98) = 1.087 and combined is unbounded.
+    data = yaml.safe_load(INPUT.read_text(encoding="utf-8"))
+    data["pressure"]["design_internal_pressure"]["value"] = 60e6
+    edited = tmp_path / "code-check.yml"
+    edited.write_text(yaml.safe_dump(data), encoding="utf-8")
+    monkeypatch.setattr(builder, "INPUT", edited)
+    results = builder.build_results()
+    row = next(r for r in results["rows"] if r["wall_step"] == "thinner" and r["location"] == "hang-off")
+    assert row["burst_utilisation"] == pytest.approx(60e6 / (0.8 * 0.45 * 979e6 * math.log(0.219075 / 0.187325)),
+                                                     rel=1e-12)
+    assert row["combined_utilisation"] == math.inf and row["status"] == "violation"
+    assert results["sensitivity"][0]["governing_utilisation"] == math.inf
+    assert results["comparator"]["status"] == "pass"
+    assert '"combined_utilisation": "Infinity"' in builder.dump_json(results)
+    assert "not within" in builder.render_report(results)
+    assert len(ET.fromstring(builder.render_svg(results["sensitivity"])).findall(
+        ".//{http://www.w3.org/2000/svg}rect")) == 3
+
+
 def test_check_mode_passes_and_detects_drift(builder, tmp_path):
     completed = subprocess.run([sys.executable, "-B", str(SCRIPT), "--check"], cwd=ROOT,
                                capture_output=True, text=True, check=False)
