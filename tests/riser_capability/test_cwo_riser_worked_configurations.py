@@ -137,6 +137,18 @@ def test_cli_writes_deterministic_outputs_and_check_detects_drift(builder, tmp_p
     assert drift.returncode == 1 and "tension-slice.html" in drift.stdout
 
 
+def test_yaml_exponent_without_sign_is_read_as_the_validated_number(builder, tmp_path):
+    """PyYAML (YAML 1.1) reads ``1.2e6`` as a string; the comparator and criteria use the validated float."""
+    text = yaml.safe_dump(case_document(), sort_keys=False)
+    text = text.replace("total_vertical_tension_n: 1200000.0", "total_vertical_tension_n: 1.2e6")
+    assert "1.2e6" in text
+    case = tmp_path / "case.yml"
+    case.write_text(text, encoding="utf-8")
+    data = json.loads(builder.build_outputs(case)[Path("cwo-synthetic-300m-tension-slice.json")])
+    assert data["criteria"]["top_tension_within_rating"]["margin_n"] == pytest.approx(3.0e5)
+    assert {c["status"] for c in data["comparators"].values()} == {"pass"}
+
+
 def test_no_argument_run_is_refused_until_committed_cases_exist(tmp_path):
     run = _run(cwd=tmp_path)
     assert run.returncode == 2 and "not established" in run.stderr

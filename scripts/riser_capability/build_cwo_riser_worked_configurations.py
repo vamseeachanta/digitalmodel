@@ -129,13 +129,15 @@ def build_result(document):
     from digitalmodel.drilling_riser.global_model.open_water import OpenWaterRiserSpec, tension_references
 
     validate_input(document)
-    ref = tension_references(OpenWaterRiserSpec.model_validate(document["spec"]))
+    model = OpenWaterRiserSpec.model_validate(document["spec"])
+    spec = model.model_dump()  # numbers as validated (YAML reads 1.2e6 as a string; pydantic coerces it)
+    ref = tension_references(model)
     chain = [{"group": group, **link} for group in ("upper", "riser", "stack") for link in ref[f"{group}_chain"]]
     reference = {k: v for k, v in ref.items() if not k.endswith("_chain")}
     return {"tier": "SCREEN", "slice": "tension-only first slice", "issue": 3945, "case_id": document["case_id"],
             "data_basis": document["data_basis"], "inputs": document, "tension_reference": reference,
-            "effective_tension_chain": chain, "comparators": compare(reference, ledger(document["spec"])),
-            "criteria": criteria_checks(document["spec"], document["criteria"], reference),
+            "effective_tension_chain": chain, "comparators": compare(reference, ledger(spec)),
+            "criteria": criteria_checks(spec, document["criteria"], reference),
             "not_established": NOT_ESTABLISHED, "not_covered": list(NOT_COVERED)}
 
 
