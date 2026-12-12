@@ -237,3 +237,45 @@ def test_class_c_damage_rejects_conflicting_type():
     cycles = pd.DataFrame({"range": [40.0], "count": [1.0]})
     with pytest.raises(ValueError, match="BS7608:C:air.*bilinear"):
         FatigueDamageCalculator().calculate_damage(cycles, params)
+
+
+@pytest.mark.parametrize("ranges", [
+    pd.Series([pd.NaT]),
+    pd.Series([pd.Timestamp("2020-01-01")]),
+    pd.Series([pd.Timedelta(40, unit="ns")]),
+    pd.Series([40, True], dtype=object),
+    pd.Series([40 + 3j]),
+    pd.Series([-40.0]),
+], ids=["missing-date", "timestamp", "timedelta", "boolean", "complex", "negative"])
+def test_damage_rejects_nonphysical_ranges(ranges):
+    cycles = pd.DataFrame({"range": ranges, "count": 1.0})
+    calculator = FatigueDamageCalculator()
+    with pytest.raises(ValueError, match="stress range"):
+        calculator.calculate_damage(cycles, {"curve_id": "BS7608:C:air"})
+    assert calculator.damage_history == []
+
+
+@pytest.mark.parametrize("extra", [{}, {"fatigue_limit": "78.2"}])
+def test_nonlinear_damage_resolves_class_c_parameters(extra):
+    cycles = pd.DataFrame({"range": [40.0], "count": [1.0]})
+    damage = FatigueDamageCalculator("nonlinear").calculate_damage(
+        cycles, {"curve_id": "BS7608:C:air", **extra},
+    )
+    expected = (1.0 / 159169047.232) ** (0.4 * 40.0 / 78.2)
+    assert damage["total_damage"] == pytest.approx(expected, rel=1e-10)
+
+
+def test_nonlinear_damage_zero_stress_bin():
+    cycles = pd.DataFrame({"range": [0.0], "count": [1.0]})
+    damage = FatigueDamageCalculator("nonlinear").calculate_damage(
+        cycles, {"curve_id": "BS7608:C:air"},
+    )
+    assert damage["total_damage"] == 0.0
+
+
+def test_damage_checks_class_c_parameters_with_empty_histogram():
+    cycles = pd.DataFrame({"range": [], "count": []})
+    with pytest.raises(ValueError, match="BS7608:C:air"):
+        FatigueDamageCalculator().calculate_damage(
+            cycles, {"curve_id": "BS7608:C:air", "m": 3.0},
+        )

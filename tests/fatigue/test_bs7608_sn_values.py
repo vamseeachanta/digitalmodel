@@ -2,10 +2,59 @@
 
 import math
 
+import numpy as np
 import pytest
 
 from digitalmodel.fatigue.sn_library import get_library_curve
 from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
+from digitalmodel.signal_processing.signal_analysis.fatigue.curves import SNCurve
+
+
+@pytest.mark.parametrize("selector", ["catalog", "api", "signal"])
+def test_class_c_missing_range_preserved(selector):
+    record = get_library_curve("BS7608:C:air")
+    ranges = [40.0, np.nan, 0.0]
+    if selector == "catalog":
+        result = record.cycles(ranges)
+    elif selector == "api":
+        result = calculate_endurance(get_curve(record.curve_id), ranges)
+    else:
+        result = SNCurve("bilinear", curve_id=record.curve_id).get_allowable_cycles(ranges)
+    np.testing.assert_allclose(result, [159169047.232, np.nan, np.inf], rtol=1e-10)
+
+
+@pytest.mark.parametrize("selector", ["catalog", "api", "signal", "inverse"])
+def test_class_c_calculation_requires_basis(monkeypatch, tmp_path, selector):
+    from digitalmodel.citations.schema import CitationResolutionError
+    from digitalmodel.fatigue import sn_library
+
+    record = get_library_curve("BS7608:C:air")
+    curve = SNCurve("bilinear", curve_id=record.curve_id)
+    api_curve = get_curve(record.curve_id)
+    monkeypatch.setattr(sn_library, "BS7608_BASIS_ROOT", tmp_path)
+    with pytest.raises(CitationResolutionError, match="page_missing"):
+        if selector == "api":
+            calculate_endurance(api_curve, 40.0)
+        elif selector == "signal":
+            curve.get_allowable_cycles(40.0)
+        elif selector == "inverse":
+            curve.get_stress_range(5e7)
+        else:
+            record.cycles(40.0)
+
+
+def test_class_c_signal_isolated_from_catalog_edits(monkeypatch):
+    record = get_library_curve("BS7608:C:air")
+    curve = SNCurve("bilinear", curve_id=record.curve_id)
+    monkeypatch.setattr(record, "log_a1", record.log_a1 - 1)
+    life = curve.get_allowable_cycles(120.0)
+    assert life == pytest.approx(2233909.82821, rel=1e-10)
+    assert curve.get_stress_range(life) == pytest.approx(120.0)
+
+
+def test_named_signal_class_c_rejects_conflicting_standard_parameters():
+    with pytest.raises(ValueError, match="Conflicting.*BS7608:C:air"):
+        SNCurve("standard", standard="BS", **{"class": "C", "m": 3.0})
 
 
 # BS 7608:2014+A1:2015, clause 16.2, Table 18: mean minus two SD.

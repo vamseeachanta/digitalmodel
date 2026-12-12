@@ -561,6 +561,17 @@ class TestWalkerCorrection:
 
 
 class TestThicknessCorrection:
+    def test_class_c_basis_survives_thickness_correction(self, tmp_path):
+        from digitalmodel.citations.schema import CitationResolutionError
+
+        base = get_bs_curve("C")
+        corrected = ThicknessCorrection.apply_thickness_effect(base, actual_thickness=50)
+        assert corrected.citations == base.citations
+        assert corrected.citation_root == base.citation_root
+        corrected.citation_root = tmp_path
+        with pytest.raises(CitationResolutionError):
+            corrected.get_allowable_cycles(40.0)
+
     def test_reference_thickness_no_change(self, dnv_d_curve):
         """At reference thickness (25 mm), correction factor = 1."""
         corrected = ThicknessCorrection.apply_thickness_effect(
@@ -787,6 +798,12 @@ class TestConvenienceFunctions:
     def test_get_api_curve(self):
         curve = get_api_curve("X")
         assert isinstance(curve, PowerLawSNCurve)
+
+    def test_missing_class_c_range_propagates(self):
+        curve = get_bs_curve("C")
+        assert np.isnan(curve.get_allowable_cycles(np.nan))
+        np.testing.assert_allclose(curve.get_allowable_cycles([40.0, np.nan, 0.0]),
+                                   [159169047.232, np.nan, np.inf], rtol=1e-10)
 
     def test_get_bs_curve(self):
         curve = get_bs_curve("D")

@@ -44,6 +44,16 @@ from digitalmodel.structural.fatigue.sn_curves import (
 # Helpers / Fixtures
 # ---------------------------------------------------------------------------
 
+@pytest.mark.parametrize("method", [DirlikMethod, TovoBenasciuttiMethod])
+def test_class_c_equivalent_stress_reproduces_spectral_damage_rate(method):
+    curve = StandardSNCurves.get_curve("BS", "C")
+    result = method().calculate_damage_rate(np.array([1., 2.]), np.array([400., 400.]), curve)
+    equivalent_life = curve.get_allowable_cycles(result.equivalent_stress)
+    assert result.expected_cycles_per_second / equivalent_life == pytest.approx(
+        result.damage_rate, rel=1e-10, abs=0,
+    )
+
+
 def _make_narrowband_psd(center_freq_hz=5.0, bandwidth_hz=0.2,
                          amplitude=100.0, n_points=2048):
     """Create a narrow-band Gaussian PSD centred at *center_freq_hz*."""

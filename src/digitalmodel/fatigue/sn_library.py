@@ -193,6 +193,7 @@ class SNCurveRecord(BaseModel):
         Other bilinear curves switch at the stated endurance limit. Single-slope
         curves use the first segment throughout.
         """
+        self.get_citations()
         return _bilinear_cycles(
             stress_range, self.log_a1, self.m1, self.m2, self.log_a2, self.switch_stress
         )
@@ -259,6 +260,7 @@ def _bilinear_cycles(
     S = np.atleast_1d(S)
 
     N = np.full_like(S, np.inf)
+    N[np.isnan(S)] = np.nan
     mask_pos = S > 0
 
     if s_switch is not None and m2 is not None and log_a2 is not None:

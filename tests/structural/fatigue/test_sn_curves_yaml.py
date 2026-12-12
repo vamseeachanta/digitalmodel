@@ -80,6 +80,29 @@ def _all_multislope_cases():
 class TestSNCurvesYAML:
     """Pinning tests for SN curve data integrity."""
 
+    def test_modified_legacy_class_c_is_rejected(self, tmp_path, monkeypatch):
+        path = tmp_path / "sn_curves.yaml"
+        path.write_text("standards: {BS: {curves: {C: {A: 1.0e10, m: 3, fatigue_limit: 20}}}}")
+        monkeypatch.setattr(StandardSNCurves, "_find_sn_data_file", lambda: path)
+        monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
+        monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
+        with pytest.raises(ValueError, match="BS Class C"):
+            StandardSNCurves.get_curve("BS", "C")
+
+    @pytest.mark.parametrize("bs_block", ["null", "{curves: null}"])
+    def test_empty_bs_block_keeps_other_selectors(self, tmp_path, monkeypatch, bs_block):
+        path = tmp_path / "sn_curves.yaml"
+        path.write_text(
+            f"standards:\n  BS: {bs_block}\n  API:\n    curves:\n"
+            "      X: {A: 1.0e+12, m: 3, fatigue_limit: 0}\n"
+        )
+        monkeypatch.setattr(StandardSNCurves, "_find_sn_data_file", lambda: path)
+        monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
+        monkeypatch.setattr(StandardSNCurves, "API_CURVES", StandardSNCurves.API_CURVES.copy())
+        monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
+        assert StandardSNCurves.get_curve("API", "X").get_allowable_cycles(100) == pytest.approx(1e6)
+        assert StandardSNCurves.get_curve("BS", "C").m == 3.5
+
     @pytest.fixture
     def yaml_data(self):
         with open(YAML_PATH) as f:
