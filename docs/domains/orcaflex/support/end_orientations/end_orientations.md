@@ -11,10 +11,10 @@ The easiest way to accomplish this is to fix the lines to the global frame, inpu
 If you want to do this yourself, I recommend you look up Euler rotation matrices.
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 ====================
 
-**2024-03-20**
+**[date removed]**
 
 I have a Host vessel and an Installation vessel and an angle between them w.r.t global directions.
 

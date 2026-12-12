@@ -1,9 +1,9 @@
 
 
 From: Orcina [email removed]
-Sent: Tuesday, November 26, 2024 3:38 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]; [email removed]
+Cc: <client engineer> [email removed]; [email removed]
 Subject: RE: OrcaFlex | Startup Scripts
 
 Dear Vamsee,
@@ -21,16 +21,16 @@ If there are other settings that you would want to make, I expect that we can he
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
 
 T :  +44(0)1229 584742
 E :  [email removed]
 W:  <www.orcina.com>
 
 From: Vamsee Achanta [email removed]
-Sent: 26 November 2024 03:50
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]; [email removed]
+Cc: <client engineer> [email removed]; [email removed]
 Subject: OrcaFlex | Startup Scripts
 
 Dear Support Representative,

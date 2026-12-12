@@ -15,10 +15,10 @@ schema_version: 1
 tracker_issue: 3942
 excluded_model_folders:
   reason: >-
-    The PROVENANCE.md file in each folder records the origin class, source
-    statement, date, basis and permitted use as not stated. These models are not
-    used as worked configurations or comparators until the origin is established
-    (issue 3956).
+    The PROVENANCE.md file in each folder records the models as own work, by the
+    repository owner's decision of 10 December 2026, and the date, basis and
+    permitted use as not stated. These models are not used as worked
+    configurations or comparators until those are established (issue 3956).
   paths:
     - docs/domains/orcaflex/risers/completion
     - docs/domains/orcaflex/risers/disconnect

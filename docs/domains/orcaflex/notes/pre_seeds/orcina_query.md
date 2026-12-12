@@ -8,15 +8,15 @@ When user-specified seeds is checked, you have to provide them. We don't recomme
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed] 
-Sent: 21 February 2025 13:28
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaFlex | Environment JONSWAP | Seed
 
-David,
+<vendor support engineer>,
 
 
 Please see screenshot below. 
@@ -33,9 +33,9 @@ Thank you again,
 Vamsee
 
 From: Orcina [email removed] 
-Sent: Friday, February 21, 2025 7:22 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaFlex | Environment JONSWAP | Seed
 
 Vamsee
@@ -44,12 +44,12 @@ I'm afraid I do not understand the question you are asking. Would you be able to
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed] 
-Sent: 21 February 2025 13:17
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: OrcaFlex | Environment JONSWAP | Seed
 
 Dear Support Representative,

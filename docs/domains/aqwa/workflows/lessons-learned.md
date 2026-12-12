@@ -39,65 +39,65 @@ Either positions can be
 
 #### Communications - Shared Topology Usage
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 1:27 PM
-To: Bram Weisman [email removed]; Vamsee Achanta [email removed]
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
+To: <client engineer> [email removed]; Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Aqwa does not have this Prime Mesh method functionality.
 
-Shared Topology is a way to share nodes across geometric topology that is coincident, rather than using contact or joints. This is separate from physics and applies to all physics. In the case Bram is talking about, ST is provided by the Prime Mesh method, so you don?t use ST in SpaceClaim.
+Shared Topology is a way to share nodes across geometric topology that is coincident, rather than using contact or joints. This is separate from physics and applies to all physics. In the case <client engineer> is talking about, ST is provided by the Prime Mesh method, so you don?t use ST in SpaceClaim.
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
-From: Bram Weisman [email removed]
-Sent: Thursday, May 9, 2024 1:13 PM
-To: Vamsee Achanta [email removed]; Alex Austin [email removed]
+From: <client engineer> [email removed]
+Sent: [date removed]
+To: Vamsee Achanta [email removed]; <vendor support engineer> [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Vamsee,
 
 If you are meshing in ANSYS Mechanical, there is another solution that can overcome lack of shared topology and (perhaps more importantly) inaccuracies (e.g. gaps or overlaps) in the geometry: ?Batch Connections? (pre 2024) or ?Automatic (PrimeMesh)? in 2024.  Shared topology isn?t necessary anymore.
 
-Alex,
+<vendor support engineer>,
 
 Do you see a clear advantage to Shared Topology?
 
 Thanks,
 
-Bram
+<client engineer>
 
 From: Vamsee Achanta [email removed]
-Sent: Thursday, May 9, 2024 1:07 PM
-To: Alex Austin [email removed]
-Cc: Bram Weisman [email removed]
+Sent: [date removed]
+To: <vendor support engineer> [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Thank you ? like the confidence of the single line answer.
 
 What does Share Topology really mean? Where do we get these high-level lessons from a  physics/fundamental point of view from SpaceClaim geometry. Was thinking SpaceClaim is a pure geometry thing but some physics is already happening there.
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 1:04 PM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 In the pier component entity in SpaceClaim, go to the properties panel and set Share Topology to Share. I will be in meetings through 2:30.
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
 From: Vamsee Achanta [email removed]
-Sent: Thursday, May 9, 2024 1:02 PM
-To: Alex Austin [email removed]
+Sent: [date removed]
+To: <vendor support engineer> [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
-Alex,
+<vendor support engineer>,
 
 My SpaceClaim model has a single component for Pier/Lid/Base. But I could not get it import into a dedicated multibody part in Workbench. This possibly led to multiple problems.
 
@@ -106,8 +106,8 @@ Please can you share the .dat file or workbench file for the recreated tutorial?
 Thank you,
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 11:49 AM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
@@ -119,7 +119,7 @@ The biggest difference I see is that the Pier bodies, including the base and lid
 
 #### Reference - Working in Workbench, .dat files
 
-Alex,
+<vendor support engineer>,
 
 Thank you very much again for the prompt response. Never even realized till your email that there are 3 AQW folders in hr_wave run.
 
@@ -127,8 +127,8 @@ This is the exact information I was looking for. Thank you again for the taking 
 
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Friday, May 10, 2024 8:32 AM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 

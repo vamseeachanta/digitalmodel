@@ -1,4 +1,4 @@
-Ian,
+<vendor support engineer>,
 
 Thank you for the prompt response. I got an idea from your example how I can handle multiple files.
 
@@ -8,7 +8,7 @@ Thank you,
 Vamsee
 
 From: Orcina <email>
-Sent: Monday, March 18, 2024 5:37 AM
+Sent: [date removed]
 To: <name> <email>
 Subject: RE: OrcaFlex | Multiple BaseFile Import
 
@@ -26,7 +26,7 @@ I’ve attached a very simple model that shows how this would work. In the zip t
 
 Best Regards
 
-Ian Dooley
+<vendor support engineer>
 
 T :  +44(0)1229 584742
 E :  <email>

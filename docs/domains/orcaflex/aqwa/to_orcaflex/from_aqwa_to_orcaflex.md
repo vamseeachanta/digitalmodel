@@ -82,9 +82,9 @@ Thank you again for the attention.
 Vamsee
 
 From: Orcina [email removed] 
-Sent: Thursday, March 20, 2025 9:23 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaFlex Vessel Data | AQWA vs. OrcaWave Interface
 
 Dear Vamsee,

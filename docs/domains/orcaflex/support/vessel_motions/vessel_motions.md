@@ -12,10 +12,10 @@ For the API this information is provided in the objectExtra parameter of any res
 
 Best regards,
 
-David Heffernan
+<vendor support engineer>
 
 From: Vamsee Achanta [email removed] 
-Sent: 05 December 2024 11:36
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcaFlex | 6DOF Transformation
 

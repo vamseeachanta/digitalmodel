@@ -32,11 +32,11 @@ I hope that something here is useful.
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
 ==============================
 
 
-Colin,
+<vendor support engineer>,
 
 I am currently working on the OrcaWave diffraction analysis and am learning the “L01 Default vessel”. 
 
@@ -66,7 +66,7 @@ I hope that something here is useful.
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
  
 T :  +44(0)1229 584742
 E :  [email removed]
@@ -77,7 +77,7 @@ W:  www.orcina.com
 ==============================
 
 From: Vamsee Achanta [email removed] 
-Sent: 13 February 2025 05:02
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcaWave | Python Scripts
 

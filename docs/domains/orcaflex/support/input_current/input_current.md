@@ -14,7 +14,7 @@ model['Environment'].SelectedCurrent = model['Environment'].ActiveCurrent # Set 
 print(model['Environment'].RefCurrentSpeed, model['Environment'].RefCurrentDirection) # Print selected current speed and direction
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
  
 T :  +44(0)1229 584742
@@ -24,7 +24,7 @@ W:  www.orcina.com
 
 
 From: Vamsee Achanta [email removed] 
-Sent: 17 December 2024 03:06
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcFXAPI | V11.5 | Ref Current Speed
 

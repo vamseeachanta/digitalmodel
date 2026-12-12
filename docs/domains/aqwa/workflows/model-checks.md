@@ -61,7 +61,7 @@ To run AQWA analysis, basic model checks need to be done to help confirm a good 
   - Refer to AQWA Reference Manual, Chapter 2
 
 - Beta feature to fix 2 structures together in a DOF using 2024R1
-  - See email from Alex Austin, DRD, subject "RE: ANSYS AQWA | Stability Run Assistance", May 20th 2024.
+  - See email from <vendor support engineer>, subject "RE: ANSYS AQWA | Stability Run Assistance", [date removed].
   - Alternatively use 2 fenders wtih high stiffness to simulate the same.
 
 ### External Force

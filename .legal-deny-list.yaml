@@ -47,7 +47,7 @@
 # =============================================================================
 
 version: "1.0"
-updated: "2026-09-25"
+updated: "2026-12-11"
 
 salt: "digitalmodel-identifier-check-v2-838ee755c8c369fc"
 
@@ -142,6 +142,16 @@ structural:
       Email address. An address at a client domain identifies both the
       engagement and the person on it.
 
+  - id: fdas-private-material
+    # Owner decision 1c (2026-12-11): the FDAS name is public and left the
+    # hashed list, but its workbook sets (FDAS_V20, FDAS_V30, ...) and the
+    # e-mail review notes live in the private llm-wiki-fdas repository.
+    pattern: '(?i)(?<![A-Za-z0-9])FDAS_V[0-9]+(?![0-9])|email-review[/\\]reviewed[/\\][^\t\r\n''"]*fdas'
+    severity: block
+    message: >-
+      FDAS workbook set or e-mail note. These files live in the private
+      llm-wiki-fdas repository; refer to them there, not here.
+
 # ---------------------------------------------------------------------------
 # Hashed names. Salted SHA-256 of the lowercased token.
 #
@@ -170,7 +180,6 @@ hashed_names:
   - 7c76b5e7b884386d435fe61324c25bd508948753f4c102a5d7767815200c0c75
   - c0ffa34f220e3bf59730fa2dbca9f4290cb120557bcbbd8fa8e20969e72028ba
   - de800a53f6f195a45eb4ae77bccfd96b0604a187481c4fc739f1f6a9ce97f384
-  - e6910418608d8b5c4419bb038bbad44df1df7aef8b441e44b17d5e3c844dd460
 
 # Hashes kept under the salt they were made with. The salt above was rotated
 # on 2026-09-25 (owner decisions C13/C16) and every name whose plaintext is
