@@ -459,6 +459,16 @@ def test_pipeline_f103_bracelet_design() -> None:
     assert status["use_status"] == USE_STATUS_CLIENT_EOR
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_f103_rejects_boolean_utilisation_override(flag: bool) -> None:
+    # float(True) is 1.0: without the check the bracelet mass is re-sized at u = 1.0
+    # instead of the Table 10-8 value 0.80.
+    cfg = _load("pipeline")
+    cfg["inputs"]["anode"]["utilization_factor"] = flag
+    with pytest.raises(ValueError, match="utilization_factor must be a number, not a boolean"):
+        run_cathodic_protection(cfg)
+
+
 def test_pipeline_f103_explicit_2010_edition_reproduces_earlier_results() -> None:
     # edition "2010" reproduces the pre-2026-09-27 default: Table 5-1 i_cm = 0.060 A/m2,
     # Table A.1 FBE a = 0.010, b = 0.0003 -> f_cm = 0.0145, f_cf = 0.019; I_cm = 1.328 A,
