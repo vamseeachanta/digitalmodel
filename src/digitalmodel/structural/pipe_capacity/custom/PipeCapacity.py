@@ -236,18 +236,35 @@ class DNVWallThickness:
         gamma_m = self.design_factors["external_pressure"]["gamma_m"]
         gamma_sc = self.design_factors["external_pressure"]["gamma_sc"]
         target = p_delta * gamma_m * gamma_sc
+        if not math.isfinite(target):
+            raise ValueError("Collapse sizing requires finite factored demand")
         if target <= 0.0:
             return 0.0
 
         D = self._get_nominal_od()
         t_min = max(1e-6, 0.001 * D)
         t_max = 0.45 * D
+        # The bisection returns t_max, so t_max must itself satisfy the
+        # forward check (#4277 item 5).
+        pc_upper = self._collapse_pressure(t_max)
+        if pc_upper is None:
+            raise ValueError(
+                "Collapse sizing requires a positive elastic modulus and yield "
+                "strength; the collapse pressure cannot be evaluated"
+            )
+        if not math.isfinite(pc_upper):
+            raise ValueError("Collapse sizing requires finite endpoint resistance")
+        if pc_upper < target:
+            raise ValueError(
+                f"No wall up to 0.45*D = {t_max:g} meets the factored collapse "
+                f"demand {target:g}; characteristic collapse pressure there is "
+                f"{pc_upper:g}"
+            )
         for _ in range(60):
             t_mid = 0.5 * (t_min + t_max)
             pc = self._collapse_pressure(t_mid)
-            if pc is None:
-                t_min = t_mid
-                continue
+            if pc is None or not math.isfinite(pc):
+                raise ValueError("Collapse sizing requires finite candidate resistance")
             if pc >= target:
                 t_max = t_mid
             else:
@@ -578,9 +595,11 @@ class PipeCapacity:
     def evaluate_burst_pressure_API_RP_1111(
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
+        # The branch follows the D/t of the wall being assessed (#4277 item 31).
         d_over_t = (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / self.cfg[pipe_flag]["Geometry"]["Design_WT"]
+            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"] / thickness
+            if thickness > 0
+            else math.inf
         )
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
@@ -621,65 +640,47 @@ class PipeCapacity:
     def evaluate_burst_minimum_thickness_API_RP_1111(
         self, pipe_flag, specification_code, load_condition_index
     ):
-        d_over_t = (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / self.cfg[pipe_flag]["Geometry"]["Design_WT"]
+        design = self.cfg["Design"][load_condition_index]
+        demand = (
+            _resolve_pressure_value(design["InternalPressure"][pipe_flag])
+            - _resolve_pressure_value(design["ExternalPressure"][pipe_flag])
         )
-        load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
-            pipe_flag
-        ]
+        if not math.isfinite(demand):
+            raise ValueError("Burst sizing requires finite pressure demand")
+        if demand <= 0.0:
+            return 0.0
+        diameter = self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
+        material = self.cfg[pipe_flag]["Material"]
+        factors = self.cfg["DesignFactors"][specification_code]
+        load_condition = design["Load Condition"][pipe_flag]
+        strength = factors[load_condition]["Fd"] * (material["SMYS"] + material["SMUS"])
+        transition = factors["D_over_T_Trasition_Ratio"]
+        if any(not math.isfinite(value) or value <= 0.0
+               for value in (diameter, strength, transition)) or transition <= 2.0:
+            raise ValueError("Burst sizing requires finite positive geometry and strength; transition > 2")
 
-        if (
-            d_over_t
-            <= self.cfg["DesignFactors"][specification_code]["D_over_T_Trasition_Ratio"]
-        ):
-            burst_by_factored_strength = (
-                (
-                    self.cfg["Design"][load_condition_index]["InternalPressure"][
-                        pipe_flag
-                    ]
-                    - self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                        pipe_flag
-                    ]
-                )
-                / 0.45
-                / self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-                / (
-                    self.cfg[pipe_flag]["Material"]["SMYS"]
-                    + self.cfg[pipe_flag]["Material"]["SMUS"]
-                )
-            )
-
-            minimum_thickness = 0.5 * (
-                self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                - self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                / math.exp(burst_by_factored_strength)
-            )
+        # Invert the inherited pressure-containment equations (API RP 1111,
+        # Sec. 4.3.1.1; coefficient basis remains unverified against edition text).
+        ratio = demand / (0.90 * strength)
+        thin_wall = diameter * (ratio / (1.0 + ratio))
+        switch_wall = diameter / transition
+        if thin_wall < switch_wall:
+            wall = thin_wall
         else:
-            burst_by_factored_strength = (
-                (
-                    self.cfg["Design"][load_condition_index]["InternalPressure"][
-                        pipe_flag
-                    ]
-                    - self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                        pipe_flag
-                    ]
-                )
-                / 0.90
-                / self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
-                / (
-                    self.cfg[pipe_flag]["Material"]["SMYS"]
-                    + self.cfg[pipe_flag]["Material"]["SMUS"]
-                )
-            )
-
-            minimum_thickness = (
-                burst_by_factored_strength
-                * self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-                / (1 + burst_by_factored_strength)
-            )
-
-        return minimum_thickness
+            thick_wall = -0.5 * diameter * math.expm1(-demand / (0.45 * strength))
+            # The thick branch starts with a small upward pressure jump.
+            # Demands within that jump are met at the transition itself.
+            wall = max(switch_wall, thick_wall)
+        # Directed rounding must preserve the forward pass criterion.
+        for _ in range(8):
+            if wall >= diameter / 2:
+                break
+            if self.evaluate_burst_pressure_API_RP_1111(
+                pipe_flag, specification_code, load_condition_index, wall
+            ) >= demand:
+                return wall
+            wall += math.ulp(diameter)
+        raise ValueError("Burst demand exceeds the finite-wall inversion range")
 
     def evaluate_burst_minimum_thickness_API_STD_2RD(
         self, pipe_flag, specification_code, load_condition_index

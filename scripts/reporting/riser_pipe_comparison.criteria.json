@@ -1,17 +1,17 @@
 {
-  "criteria_revision": "2",
+  "criteria_revision": "3",
   "comparison_kind": "repository-module outputs; standard conformity not established",
   "limit": 1.0,
   "codes": {
     "API RP 1111": {
       "code_id": "api-rp-1111",
       "title": "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)",
-      "revision": "strategy default metadata: 2015; publisher edition unqualified",
+      "revision": "5th Edition (2015); ordinal agrees with repository inventory; standard text unqualified",
       "publisher": "API",
       "source_sibling": "generic",
       "source_project": null,
       "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-      "module_sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+      "module_sha256": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
       "checks": {
         "burst": {
           "section": "Clause number and title not established",
@@ -35,7 +35,7 @@
         "_check_collapse.p_y coefficient",
         "_check_propagation.p_pr coefficient and exponent"
       ],
-      "qualification": "Module metadata only; edition label conflicts with the standards inventory; standard conformity not established"
+      "qualification": "Module metadata only; ordinal agrees with repository inventory; factors and governing clauses unverified; standard conformity not established"
     },
     "API RP 2RD": {
       "code_id": "api-rp-2rd",

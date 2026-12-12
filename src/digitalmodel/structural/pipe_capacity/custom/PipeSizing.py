@@ -77,6 +77,11 @@ class PipeSizing:
             self.cfg["Material"][material]["G"] = self.cfg["Material"][material][
                 "E"
             ] / (2 * (1 + self.cfg["Material"][material]["Poissionsratio"]))
+        # A grade absent from the table is resolved into the pipe's own
+        # material block, not the shared table (#4277 item 25).
+        grade = self.cfg["Material"][material].get("Grades", {}).get(material_grade)
+        if grade is None:
+            grade = self.cfg[pipe_flag]["Material"]
         MassPerUnitLength = (
             self.cfg[pipe_flag]["section_properties"]["pipe"]["A"]
             * self.cfg["Material"][material]["Rho"]
@@ -101,12 +106,8 @@ class PipeSizing:
                 "EA": EA,
                 "GJ": GJ,
                 "E": self.cfg["Material"][material]["E"],
-                "SMYS": self.cfg["Material"][material]["Grades"][material_grade][
-                    "SMYS"
-                ],
-                "SMUS": self.cfg["Material"][material]["Grades"][material_grade][
-                    "SMUS"
-                ],
+                "SMYS": grade["SMYS"],
+                "SMUS": grade["SMUS"],
                 "PoissonRatio": self.cfg["Material"][material]["Poissionsratio"],
             }
         )

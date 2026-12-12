@@ -1,21 +1,21 @@
 {
   "artifacts": {
     "riser-pipe-comparison.citations.json": {
-      "sha256": "960dfa1633025ac89776cf9bb32b82c9b2c76ecd00d9b275d04bcfed4868e75c",
-      "size_bytes": 24307
+      "sha256": "e267a95767afe946e8abdea8bd03a0294f5096b0cddbab11b02b17f9cde6bb86",
+      "size_bytes": 24607
     },
     "riser-pipe-comparison.html": {
-      "sha256": "6592f1fd3d31f576fb4879866253f941dca1f9cba4ba68d083d73549b9fc29b6",
-      "size_bytes": 23199
+      "sha256": "619a45d83b4772a0b2caea08423f108e4c9383795369e87d7c10a9594b81a0ba",
+      "size_bytes": 23641
     }
   },
   "basis_commit": "fcfff5631bd3535147af43f1afc9c8f6c0524ee8",
   "check_coverage": {
     "API RP 1111": {
       "burst": {
-        "edition": "strategy default metadata: 2015; publisher edition unqualified",
+        "edition": "5th Edition (2015); ordinal agrees with repository inventory; standard text unqualified",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-        "module_sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+        "module_sha256": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -24,9 +24,9 @@
         "title": "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)"
       },
       "collapse": {
-        "edition": "strategy default metadata: 2015; publisher edition unqualified",
+        "edition": "5th Edition (2015); ordinal agrees with repository inventory; standard text unqualified",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-        "module_sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+        "module_sha256": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -35,9 +35,9 @@
         "title": "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)"
       },
       "combined": {
-        "edition": "strategy default metadata: 2015; publisher edition unqualified",
+        "edition": "5th Edition (2015); ordinal agrees with repository inventory; standard text unqualified",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-        "module_sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+        "module_sha256": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
         "module_status": "NOT_IMPLEMENTED",
         "reason": "No check returned by this module; standard applicability unresolved.",
         "required_evidence": "Establish standard applicability and a sourced implementation if required.",
@@ -46,9 +46,9 @@
         "title": "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)"
       },
       "hoop": {
-        "edition": "strategy default metadata: 2015; publisher edition unqualified",
+        "edition": "5th Edition (2015); ordinal agrees with repository inventory; standard text unqualified",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-        "module_sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+        "module_sha256": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
         "module_status": "NOT_IMPLEMENTED",
         "reason": "No check returned by this module; standard applicability unresolved.",
         "required_evidence": "Establish standard applicability and a sourced implementation if required.",
@@ -57,9 +57,9 @@
         "title": "Design, Construction, Operation and Maintenance of Offshore Hydrocarbon Pipelines (Limit State Design)"
       },
       "propagation": {
-        "edition": "strategy default metadata: 2015; publisher edition unqualified",
+        "edition": "5th Edition (2015); ordinal agrees with repository inventory; standard text unqualified",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-        "module_sha256": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+        "module_sha256": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -183,14 +183,14 @@
       }
     }
   },
-  "criteria_recorded_at": "2026-10-16T08:02:05Z",
-  "criteria_revision": "2",
+  "criteria_recorded_at": "2026-12-05T20:58:27Z",
+  "criteria_revision": "3",
   "inputs": {
-    "scripts/reporting/build_riser_pipe_comparison.py": "be93e077171ad1ab6663e42da21993bf2da26b2d6b6351469783c3c9c58579d0",
-    "scripts/reporting/riser_pipe_comparison.criteria.json": "644f15e3d4f459a52c01a4a528ed424a5683a4424de1d9069708771ec597f527",
-    "scripts/reporting/riser_pipe_comparison.revisions.json": "6f0875857604f20bc69a80f16aaf8ecb7031c0ea0699d9f4250878ff0650f420",
+    "scripts/reporting/build_riser_pipe_comparison.py": "339f80af31ff98e0191a88723a7b2574132a12dc2078b6c3282b2388a3afdde7",
+    "scripts/reporting/riser_pipe_comparison.criteria.json": "3cbf8a6d524b4f40283912c7b33be3d01e957e1d93a4b16bd5daecfc10a4b7f0",
+    "scripts/reporting/riser_pipe_comparison.revisions.json": "c536b4bc3d21e6b2680cee8c3824208e22867652be5f716fcb311246d2e2709c",
     "scripts/reporting/riser_pipe_comparison.yml": "57fa40293b029da07adfdbffcf9a0b5bc9d8d002529ac775a6876ec262f62b44",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "164db4b17c166e058abc082cbf8c719bb924d7b129092acbb6bdbaa1cf2de63d",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f"
   },
@@ -269,6 +269,6 @@
       }
     }
   },
-  "revision": "4",
+  "revision": "5",
   "wall_search": "0.1 mm grid; positive wall strictly below half the outside diameter; all returned checks and supplied cases"
 }

@@ -50,30 +50,30 @@ class TestCodeEdition:
         ed = CodeEdition(
             code=DesignCode.API_RP_1111,
             edition_year=2015,
-            edition_label="4th Edition",
+            edition_label="5th Edition",
         )
         assert ed.code == DesignCode.API_RP_1111
         assert ed.edition_year == 2015
-        assert ed.edition_label == "4th Edition"
+        assert ed.edition_label == "5th Edition"
 
     def test_code_edition_display_label(self):
         ed = CodeEdition(
             code=DesignCode.API_RP_1111,
             edition_year=2015,
-            edition_label="4th Edition",
+            edition_label="5th Edition",
         )
         assert "API-RP-1111" in ed.display_label
         assert "2015" in ed.display_label
-        assert "4th Edition" in ed.display_label
+        assert "5th Edition" in ed.display_label
 
     def test_code_edition_equality(self):
-        ed1 = CodeEdition(DesignCode.API_RP_1111, 2015, "4th Edition")
-        ed2 = CodeEdition(DesignCode.API_RP_1111, 2015, "4th Edition")
+        ed1 = CodeEdition(DesignCode.API_RP_1111, 2015, "5th Edition")
+        ed2 = CodeEdition(DesignCode.API_RP_1111, 2015, "5th Edition")
         assert ed1 == ed2
 
     def test_code_edition_different_years_not_equal(self):
         ed1 = CodeEdition(DesignCode.API_RP_1111, 1999, "3rd Edition")
-        ed2 = CodeEdition(DesignCode.API_RP_1111, 2015, "4th Edition")
+        ed2 = CodeEdition(DesignCode.API_RP_1111, 2015, "5th Edition")
         assert ed1 != ed2
 
 
@@ -106,11 +106,11 @@ class TestApiRp1111Editions:
         assert "f_p" in factors
 
     def test_1999_and_2015_have_different_propagation_factor(self):
-        """API RP 1111 3rd Ed (1999) had tighter propagation factor than 4th Ed."""
+        """Inherited factor tables differ; standard-text qualification is absent."""
         s_old = ApiRp1111Strategy(edition=1999)
         s_new = ApiRp1111Strategy(edition=2015)
         assert s_old.get_edition_factors()["f_p"] != s_new.get_edition_factors()["f_p"]
-        # 3rd Ed f_p=0.72 (tighter), 4th Ed f_p=0.80 (relaxed)
+        # Compare inherited table entries without establishing their edition basis.
         assert s_old.get_edition_factors()["f_p"] < s_new.get_edition_factors()["f_p"]
 
 
@@ -248,8 +248,19 @@ class TestReportEditionDisplay:
             edition=2015,
         )
 
-        assert "4th Edition" in html
+        # Issuer catalogue: API RP 1111, 5th Ed, Sept 2015 (#4277 item 9).
+        assert "5th Edition" in html
+        assert "4th Edition" not in html
         assert "2015" in html
+
+    def test_api_rp_1111_2015_strategy_reports_fifth_edition(self):
+        from digitalmodel.structural.analysis.wall_thickness_codes.api_rp_1111 import (
+            ApiRp1111Strategy,
+        )
+
+        info = ApiRp1111Strategy(edition=2015).edition_info
+        assert info.edition_label == "5th Edition"
+        assert info.edition_year == 2015
 
     def test_mt_report_without_edition_still_works(self):
         from digitalmodel.structural.analysis.wall_thickness_mt_report import (
