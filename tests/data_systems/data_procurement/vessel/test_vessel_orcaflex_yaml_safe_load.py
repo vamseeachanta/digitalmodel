@@ -50,6 +50,15 @@ def test_orcaflex_vessel_yaml_is_safe_loadable_with_plain_numbers(vessel, draft_
         assert (row["WaveDirection"], row["Frequency"]) == (45, 0.5)
 
 
+def test_explicit_draft_sets_heave_period_written_with_it(vessel):
+    client = VesselClient({"apis": {"GenericRAO": {}}})
+    assert vessel["draft"] == 20.0
+    fields = yaml.safe_load(client.to_orcaflex_vessel(vessel, draft=15.0))["Vessel"]
+    assert fields["Draft"] == 15.0
+    # Heave estimate at the exported 15.0 m draft: 2π √(2 × 15 / 9.81) = 10.988 s.
+    assert fields["NaturalHeavePeriod"] == pytest.approx(10.988, abs=0.001)
+
+
 def test_numpy_particulars_and_supplied_hydrostatics_round_trip(vessel):
     client = VesselClient({"apis": {"GenericRAO": {}}})
     vessel = {key: np.float64(value) for key, value in vessel.items()}

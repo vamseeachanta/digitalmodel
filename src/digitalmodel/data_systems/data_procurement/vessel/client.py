@@ -379,7 +379,7 @@ class VesselClient:
             hydrostatics = self.calculate_hydrostatics(vessel, draft)
 
         # Calculate natural periods
-        periods = self.calculate_natural_periods(vessel, hydrostatics)
+        periods = self.calculate_natural_periods({**vessel, 'draft': draft}, hydrostatics)
 
         # Build OrcaFlex vessel definition
         length = float(vessel['length'])
