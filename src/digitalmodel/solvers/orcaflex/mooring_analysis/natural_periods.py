@@ -211,6 +211,13 @@ class NaturalPeriodAnalyzer:
         # Solve generalized eigenvalue problem: K*x = omega^2*M*x
         try:
             stiffness, mass = self.stiffness_matrix, self.mass_matrix
+            # Rounding-level asymmetry (K_xy = +1e-12, K_yx = -1e-12) would split
+            # a repeated surge/sway eigenvalue into a complex pair. The skew part
+            # shifts a simple eigenvalue only at second order, so solve its
+            # symmetric part. Larger asymmetry keeps the general solve below.
+            asymmetry = np.abs(stiffness - stiffness.T.conj()).max()
+            if 0 < asymmetry <= np.sqrt(np.finfo(float).eps) * np.abs(stiffness).max():
+                stiffness = (stiffness + stiffness.T.conj()) / 2
             if (
                 np.array_equal(stiffness, stiffness.T.conj())
                 and np.isfinite(stiffness).all()

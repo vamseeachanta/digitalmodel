@@ -38,6 +38,24 @@ def test_filtered_sway_instability_keeps_its_dof(scale):
     np.testing.assert_allclose(result.unstable_eigenvalues, [expected], atol=0)
 
 
+def test_rounding_asymmetry_with_equal_surge_and_sway_has_real_periods():
+    # Equal surge/sway stiffness (symmetric spread) with K_xy/K_yx noise of opposite
+    # sign: M^-1 K had a complex pair and the general solve raised ValueError.
+    stiffness = np.diag([100.0, 100.0, 1e4, 1e6, 1e6, 1e5])
+    stiffness[0, 1], stiffness[1, 0] = 1e-12, -1e-12
+    result = periods(stiffness)
+    assert result.unstable_eigenvalues == ()
+    expected = 2 * np.pi / np.sqrt(100.0 / 1000.0)
+    assert sorted([result.surge, result.sway]) == pytest.approx([expected, expected])
+
+
+def test_material_asymmetry_still_has_no_real_squared_frequency():
+    stiffness = np.diag([100.0, 100.0, 1e4, 1e6, 1e6, 1e5])
+    stiffness[0, 1], stiffness[1, 0] = 1.0, -1.0
+    with pytest.raises(ValueError, match="Complex eigenvalues"):
+        periods(stiffness)
+
+
 def test_small_unstable_mode_survives_stiff_neighbour():
     # Finding 1: -1e-8 is exact for a diagonal input, not round-off of the 1e8 mode.
     # The fixture mass matrix is 1000 I, so M^-1 K = diag(-1e-8, 1e8, 1, 2, 3, 4).
