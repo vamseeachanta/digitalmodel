@@ -111,12 +111,17 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return record
 
 
+def _reject_constant(token: str) -> Any:
+    raise ContractValidationError(f"non-finite number in inventory: {token}")
+
+
 def _parse_inventory(inventory: bytes) -> dict[str, Any]:
     if type(inventory) is not bytes:
         raise ContractValidationError("inventory must be bytes")
     try:
-        record = json.loads(inventory.decode("utf-8"), object_pairs_hook=_unique_object)
-    except (UnicodeDecodeError, ValueError) as exc:
+        record = json.loads(inventory.decode("utf-8"), object_pairs_hook=_unique_object,
+                            parse_constant=_reject_constant)
+    except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         if isinstance(exc, ContractValidationError):
             raise
         raise ContractValidationError(f"unreadable inventory: {exc}") from exc

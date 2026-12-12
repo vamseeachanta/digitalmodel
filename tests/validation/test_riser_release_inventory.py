@@ -246,6 +246,18 @@ def test_unreadable_inventory_fails(bad):
     _verify_fails(bad, _artifacts(), "inventory")
 
 
+@pytest.mark.parametrize("token", [b"NaN", b"Infinity", b"-Infinity"])
+def test_non_finite_json_constant_fails_as_contract_error(token):
+    items = _artifacts()
+    inventory = build_inventory(items, PARENT)
+    tampered = inventory.replace(b'"schema":"riser-release-inventory/1"', b'"schema":' + token)
+    _verify_fails(tampered, items, "non-finite")
+
+
+def test_deeply_nested_inventory_fails_as_contract_error():
+    _verify_fails(b"[" * 100_000 + b"]" * 100_000 + b"\n", _artifacts(), "unreadable inventory")
+
+
 # --- parent contract binding ----------------------------------------------------
 
 def test_parent_digest_from_the_validated_composition(tmp_path: Path):
