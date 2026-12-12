@@ -113,3 +113,18 @@ def test_first_outside_spreading_totals_are_rejected(tmp_path, total):
             check(spreading)
     with pytest.raises(ValueError, match="spreading.*sum"):
         router(cfg(tmp_path, spreading=spreading))
+
+
+@pytest.mark.parametrize("dtype", ["float64", "float32", "int32", "int64"])
+def test_numpy_real_spreading_is_accepted(dtype):
+    # Same rule as occurrence: numpy real scalars are fractions; the base
+    # revision accepted them and the spreading-sum check must not reject them.
+    import numpy as np
+
+    weights = (1, 0, 0) if dtype.startswith("int") else (0.6, 0.3, 0.1)
+    spreading = np.array(weights, dtype=dtype)
+    validate_spreading(spreading)
+    expected = fatg_heading_cycles(5.0, 0.5, tuple(float(p) for p in spreading))
+    assert fatg_heading_cycles(5.0, 0.5, spreading) == pytest.approx(expected, rel=1e-12)
+    with pytest.raises(ValueError, match="spreading"):
+        validate_spreading(np.array([True, False, False]))
