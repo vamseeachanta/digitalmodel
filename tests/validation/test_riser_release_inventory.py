@@ -11,9 +11,12 @@ eligibility verdict.
 
 from __future__ import annotations
 
+import builtins
 import copy
 import hashlib
+import io
 import json
+import socket
 from pathlib import Path
 
 import pytest
@@ -211,6 +214,11 @@ def _edit(inventory, fn):
     ("schema", lambda r: r.update(schema="riser-release-inventory/2"), "schema"),
     ("status", lambda r: r.update(status="release_ready"), "status"),
     ("extra-field", lambda r: r.update(release_ready=True), "field"),
+    ("files-object", lambda r: r.update(files={}), "files must be a list"),
+    ("entry-not-object", lambda r: r["files"].__setitem__(0, None), "entry fields"),
+    ("entry-key-not-string", lambda r: r["files"][0].update(key=1), "key must be a string"),
+    ("negative-size", lambda r: r["files"][0].update(bytes=-1), "size is not a byte count"),
+    ("short-digest", lambda r: r["files"][0].update(sha256="0" * 63), "64 lowercase hex"),
     ("dropped-entry", lambda r: r["files"].pop(), "missing"),
     ("renamed-key", lambda r: r["files"][0].update(key="stale/train.parquet"), "unexpected"),
     ("size", lambda r: r["files"][0].update(bytes=r["files"][0]["bytes"] + 1), "size"),
@@ -254,6 +262,21 @@ def test_non_finite_json_constant_fails_as_contract_error(token):
     _verify_fails(tampered, items, "non-finite")
 
 
+@pytest.mark.parametrize("field,value", [
+    ("bytes", b"1e400"),
+    ("status", b'"\\ud800"'),
+])
+def test_uncanonicalizable_inventory_fails_as_contract_error(field, value):
+    items = _artifacts()
+    inventory = build_inventory(items, PARENT)
+    if field == "bytes":
+        inventory = _edit(inventory, lambda r: r["files"][0].update(bytes=0))
+        tampered = inventory.replace(b'"bytes":0', b'"bytes":' + value, 1)
+    else:
+        tampered = inventory.replace(b'"status":"candidate_only"', b'"status":' + value)
+    _verify_fails(tampered, items, "unreadable inventory")
+
+
 def test_deeply_nested_inventory_fails_as_contract_error():
     _verify_fails(b"[" * 100_000 + b"]" * 100_000 + b"\n", _artifacts(), "unreadable inventory")
 
@@ -277,9 +300,19 @@ def test_parent_digest_from_the_validated_composition(tmp_path: Path):
     assert verify_inventory(inventory, items, parent) == "bytes_match"
 
 
-def test_module_exposes_no_publication_action():
-    import digitalmodel.contract_validation.riser_release_inventory as module
+def test_build_and_verify_require_no_file_or_network_access(monkeypatch):
+    items = _artifacts()
+    expected = _expected_bytes(items, PARENT)
 
-    source = Path(module.__file__).read_text(encoding="utf-8")
-    for token in ("huggingface", "requests", "urllib", "subprocess", "open(", "upload"):
-        assert token not in source
+    def forbidden(*args, **kwargs):
+        raise AssertionError("file or network access attempted")
+
+    with monkeypatch.context() as blocked:
+        for target, name in (
+            (builtins, "open"), (io, "open"), (Path, "open"),
+            (Path, "read_bytes"), (Path, "read_text"), (socket, "socket"),
+        ):
+            blocked.setattr(target, name, forbidden)
+        inventory = build_inventory(items, PARENT)
+        assert inventory == expected
+        assert verify_inventory(inventory, items, PARENT) == "bytes_match"

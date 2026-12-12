@@ -3,10 +3,10 @@
 
 """Candidate byte inventory for the riser public release (#1614, first slice).
 
-The inventory binds the exact candidate file set of the v3 parent contract
-(17 configs, one ``train`` split each, plus the dataset card) to the SHA-256
-of the validated composed parent contract. It is a pure, in-memory function of
-caller-supplied ``(key, bytes)`` pairs: no path is opened and nothing is
+The inventory binds the 17 configs of the v3 parent contract to the SHA-256
+of the validated composed parent contract. The file layout is a decision of
+this slice: one ``<config>/train.parquet`` per config plus ``README.md``.
+It is a pure, in-memory function of caller-supplied ``(key, bytes)`` pairs: no path is opened and nothing is
 published.
 
 A matching inventory proves only that the supplied bytes match. It is not a
@@ -121,13 +121,14 @@ def _parse_inventory(inventory: bytes) -> dict[str, Any]:
     try:
         record = json.loads(inventory.decode("utf-8"), object_pairs_hook=_unique_object,
                             parse_constant=_reject_constant)
+        canonical = _canonical(record)
     except (UnicodeDecodeError, ValueError, RecursionError) as exc:
         if isinstance(exc, ContractValidationError):
             raise
         raise ContractValidationError(f"unreadable inventory: {exc}") from exc
     if not isinstance(record, dict):
         raise ContractValidationError("inventory root must be an object")
-    if _canonical(record) != inventory:
+    if canonical != inventory:
         raise ContractValidationError("inventory bytes are not canonical")
     return record
 
