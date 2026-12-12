@@ -36,6 +36,9 @@ def mooring():
         "digitalmodel.solvers.orcaflex.visualization",
     )
     with patch.dict(sys.modules, {name: MagicMock() for name in dependencies}):
+        # run_module warns (an error under pytest.ini) if an earlier test imported
+        # the module; patch.dict restores the entry on exit.
+        sys.modules.pop("digitalmodel.solvers.orcaflex.mooring", None)
         return run_module("digitalmodel.solvers.orcaflex.mooring")["Mooring"]()
 
 
