@@ -521,7 +521,16 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
                     "An unchanged regeneration entry requires publication "
                     "retention on the default branch"
                 )
-            # Digest-selected publications survive a squash as matching bytes.
+            # Digest-selected publications survive a squash only as matching
+            # bytes at the head; an intermediate commit is not integrated.
+            try:
+                verify_artifacts(record, root, revision=pr_head)
+                verify_sources(record, git_reader(root, pr_head))
+            except EvidenceError:
+                raise EvidenceError(
+                    "Branch-only regeneration publication does not match the pull "
+                    "request head bytes and would not survive a squash merge"
+                ) from None
             # Pinned source revisions retain their separate merge-only policy.
         return revision
     raise EvidenceError("No committed publication matches regeneration evidence")

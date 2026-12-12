@@ -825,3 +825,20 @@ def test_regeneration_ci_rejects_unchanged_branch_only_record(repository, monkey
     _regeneration_ci_context(case, monkeypatch, False)
     with pytest.raises(history.EvidenceError, match="unchanged.*default branch"):
         history.verify_git(case["row"], case["root"])
+
+
+def test_regeneration_ci_rejects_publication_superseded_at_head(repository, monkeypatch):
+    # PR 4511 inventory: atlas bddaaf9a0a59 matched only an intermediate commit.
+    case = _branch_regeneration(repository)
+    wrapper = case["root"] / history.WRAPPER
+    wrapper.write_bytes(wrapper.read_bytes() + b"\n# Later source revision.\n")
+    head = case["commit"]("Supersede regeneration sources", case["head"])
+    case["git"]("update-ref", "refs/heads/feature", head)
+    case["head"] = head
+    # The squash of this head carries no commit with the recorded source bytes.
+    squash = case["commit"]("Squashed head", case["base"])
+    with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+        history._regeneration_revision(case["row"], case["root"], squash)
+    _regeneration_ci_context(case, monkeypatch, False)
+    with pytest.raises(history.EvidenceError, match="would not survive a squash"):
+        history.verify_git(case["row"], case["root"])
