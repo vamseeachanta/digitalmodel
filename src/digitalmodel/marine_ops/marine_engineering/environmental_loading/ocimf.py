@@ -278,6 +278,8 @@ def read_coefficient_csv(source: Union[str, Path, TextIO]) -> pd.DataFrame:
     field (for example a vessel name) is preserved. A path that is not an
     existing local file is passed to pandas unchanged, keeping its error
     behaviour (FileNotFoundError) and URL support.
+
+    Binary handles and compressed local files are not supported.
     """
     if hasattr(source, 'read'):
         text = source.read()

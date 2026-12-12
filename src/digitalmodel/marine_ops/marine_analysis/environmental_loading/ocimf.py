@@ -263,6 +263,8 @@ def read_coefficient_csv(source) -> pd.DataFrame:
     Only lines before the column header are skipped, so a '#' inside a data
     field is preserved. A path that is not an existing local file is passed to
     pandas unchanged (FileNotFoundError and URL behaviour preserved).
+
+    Binary handles and compressed local files are not supported.
     """
     if hasattr(source, 'read'):
         text = source.read()
