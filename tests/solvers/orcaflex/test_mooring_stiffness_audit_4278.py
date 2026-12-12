@@ -1,9 +1,11 @@
 """Mechanics regressions for the mooring stiffness and restoring audit."""
 
+from importlib.util import find_spec
 from runpy import run_module
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 import sys
+import warnings
 
 import numpy as np
 import pandas as pd
@@ -22,6 +24,9 @@ from digitalmodel.solvers.orcaflex.mooring_analysis.natural_periods import (
     NaturalPeriodAnalyzer,
     VesselMassProperties,
 )
+
+
+MOORING_MODULE = "digitalmodel.solvers.orcaflex.mooring"
 
 
 @pytest.fixture(scope="module")
@@ -544,3 +549,84 @@ def test_csv_cells_are_parsed_as_literals_not_evaluated(mooring, monkeypatch, tm
         row[column] = expression
         with pytest.raises(ValueError):
             mooring.calculate_mooring_stiffness_3d(pd.DataFrame([row]))
+
+
+@pytest.mark.parametrize("stored_column", ["end_Gx_force", "current_tension"])
+def test_float16_subnormal_reading_keeps_half_gap(line_stiffness, stored_column):
+    frame = pd.DataFrame([line(0.00005000, 0.0, 0.00005000, force_rounding_decimals=8)])
+    frame[stored_column] = frame[stored_column].astype(np.float16)
+    result = line_stiffness(frame)
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert result["summary"]["K_xx_total"] == pytest.approx(100, rel=0.001)
+
+
+@pytest.mark.parametrize("dtype", [float, object, "Float64"])
+@pytest.mark.parametrize(
+    ("tension", "reason"),
+    [(0.0, "non-positive tension"), (-5.0, "non-positive tension"),
+     (np.nan, "non-finite tension"), (np.inf, "non-finite tension"),
+     (-np.inf, "non-finite tension")],
+)
+def test_invalid_tension_reports_line_value_and_reason(mooring, caplog, dtype, tension, reason):
+    frame = pd.DataFrame([line(3.0, 0.0, 5.0, end_Gz_force=-4.0),
+                          line(0.0, 0.0, tension)])
+    columns = ["current_tension", "end_Gx_force", "end_Gy_force", "end_Gz_force"]
+    frame = frame.astype(dict.fromkeys(columns, dtype))
+    frame.loc[1, "ObjectName"] = "invalid-line"
+    logger = type(mooring).calculate_mooring_stiffness_3d.__globals__["logger"]
+    sink = logger.add(caplog.handler, format="{message}")
+    try:
+        result = mooring.calculate_mooring_stiffness_3d(frame)
+    finally:
+        logger.remove(sink)
+    detail = result["stiffness_df"]
+    assert_flagged_with_unknown_totals(result, row=1)
+    assert detail.loc[1, ["cos_x", "cos_y", "cos_z"]].isna().all()
+    assert detail.at[1, "invalid_tension_reason"] == reason
+    assert detail.at[0, "invalid_tension_reason"] == ""
+    records = [record for record in caplog.records if record.levelname == "WARNING"]
+    assert len(records) == 1
+    message = records[0].getMessage()
+    assert "invalid-line" in message
+    assert str(frame.at[1, "current_tension"]) in message
+    assert reason in message
+
+
+def test_fixture_restores_previously_imported_placeholder():
+    placeholder = ModuleType(MOORING_MODULE)
+    placeholder.__spec__ = find_spec(MOORING_MODULE)
+    with patch.dict(sys.modules, {MOORING_MODULE: placeholder}):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            loaded = mooring.__wrapped__()
+        assert callable(loaded.calculate_mooring_stiffness_3d)
+        assert sys.modules[MOORING_MODULE] is placeholder
+
+
+def test_float32_component_allowance_points_toward_zero(line_stiffness):
+    frame = pd.DataFrame([line(np.float32(1024.0), 0.0, 1023.9999,
+                               force_rounding_decimals=4)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+def test_float32_tension_allowance_points_toward_infinity(line_stiffness):
+    frame = pd.DataFrame([line(4096.0002, 0.0, np.float32(4096.0002),
+                               force_rounding_decimals=4)])
+    assert float(frame.at[0, "current_tension"]) == 4096.0
+    result = line_stiffness(frame)
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert result["summary"]["K_xx_total"] == pytest.approx(
+        100 * (4096.0002 / 4096.0) ** 2, rel=1e-9)
+
+
+@pytest.mark.parametrize("vertical", [{}, {"end_Gz_force": 0.0}])
+@pytest.mark.parametrize("fx", [65519.0, 65520.0])
+def test_float16_overflow_midpoint_is_excluded(line_stiffness, vertical, fx):
+    frame = pd.DataFrame([line(fx, 0.0, np.float16(65504),
+                               force_rounding_decimals=4, **vertical)])
+    result = line_stiffness(frame)
+    if fx == 65520.0:
+        assert_flagged_with_unknown_totals(result)
+    else:
+        assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+        assert result["summary"]["K_xx_total"] == pytest.approx(100 * (fx / 65504) ** 2)

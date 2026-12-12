@@ -748,10 +748,12 @@ class Mooring:
         for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
             column_dtype[column] = np.float64
             if pd.api.types.is_float_dtype(dtype):
-                column_dtype[column] = dtype.type
-                epsilon = max(epsilon, float(np.finfo(dtype.type).eps))
-            if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
-                df[column] = df[column].astype(float)
+                stored_dtype = np.dtype(getattr(dtype, 'numpy_dtype', dtype))
+                column_dtype[column] = stored_dtype.type
+                epsilon = max(epsilon, float(np.finfo(stored_dtype).eps))
+            # Preserve storage metadata while making object and nullable numeric
+            # columns use floating arithmetic, including missing tension.
+            df[column] = pd.to_numeric(df[column]).to_numpy(dtype=np.float64, na_value=np.nan)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
         # With Fz absent, the horizontal norm is a lower bound on |F|.
         force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
@@ -784,7 +786,7 @@ class Mooring:
             # finite spacing still round to it.
             below = np.abs(np.nextafter(stored, column_dtype[column](0)) - stored)
             gap = np.where(np.isinf(gap), below, gap)
-            return pd.Series(gap / 2, index=values.index)
+            return pd.Series(gap.astype(np.float64) / 2, index=values.index)
 
         z = pd.to_numeric(df['Fz']).abs()
         component = np.maximum(
@@ -792,9 +794,13 @@ class Mooring:
             (z - storage_error('Fz', z, 0)).fillna(0.0),
         )
         tension_stored = pd.to_numeric(df['T'])
-        rounded_tension = ((tension_stored + storage_error('T', tension_stored, np.inf))
-                           * scale).round()
+        tension_upper = tension_stored + storage_error('T', tension_stored, np.inf)
+        rounded_tension = (tension_upper * scale).round()
         component_exceeds_tension = (component * scale).round().gt(rounded_tension)
+        # At the finite dtype maximum the overflow midpoint is excluded: it
+        # rounds to infinity, not back to the maximum finite tension.
+        at_storage_max = tension_stored.eq(np.finfo(column_dtype['T']).max)
+        component_exceeds_tension |= at_storage_max & component.ge(tension_upper)
         exceeds_tension = horizontal_min.gt(tension_max)
         residual = df['T']**2 - horizontal_squared
         squared_roundoff = 4 * epsilon * (df['T']**2 + horizontal_squared)
@@ -809,20 +815,32 @@ class Mooring:
         inconsistent = (force_norm - df['T']).abs().gt(tolerance).where(
             df['Fz'].notna(), exceeds_tension
         ) | component_exceeds_tension
-        # A direction needs a positive, finite tension.
-        inconsistent |= ~(tension_stored.gt(0) & np.isfinite(tension_stored))
+        # A direction needs a positive, finite tension. Keep the row and its
+        # diagnostic visible instead of silently dropping it from the totals.
+        invalid_tension = ~(tension_stored.gt(0) & np.isfinite(tension_stored))
+        df['invalid_tension_reason'] = ''
+        df.loc[tension_stored.le(0), 'invalid_tension_reason'] = 'non-positive tension'
+        df.loc[~np.isfinite(tension_stored), 'invalid_tension_reason'] = 'non-finite tension'
+        for idx in df.index[invalid_tension]:
+            logger.warning(
+                "Invalid mooring tension: ObjectName={}, tension={}, reason={}",
+                df.at[idx, 'ObjectName'], df.at[idx, 'current_tension'],
+                df.at[idx, 'invalid_tension_reason'],
+            )
+        inconsistent |= invalid_tension
         residual = residual.mask(can_be_horizontal, 0.0).mask(inconsistent)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
         # Calculate direction cosines (normalized force components)
         # Small angle assumption: line orientation doesn't change significantly
-        df['cos_x'] = df['Fx'] / df['T']
-        df['cos_y'] = df['Fy'] / df['T']
-        df['cos_z'] = df['Fz'] / df['T']
+        direction_tension = df['T'].mask(invalid_tension)
+        df['cos_x'] = df['Fx'] / direction_tension
+        df['cos_y'] = df['Fy'] / direction_tension
+        df['cos_z'] = df['Fz'] / direction_tension
         df.loc[inconsistent, ['cos_x', 'cos_y', 'cos_z']] = np.nan
         cos_z_squared = (df['cos_z']**2).where(
-            df['Fz'].notna(), residual.where(residual >= 0) / df['T']**2
+            df['Fz'].notna(), residual.where(residual >= 0) / direction_tension**2
         )
         
         # Both line orientations resist surge. The signed column groups lines
@@ -893,6 +911,7 @@ class Mooring:
                             'cos_x', 'cos_y', 'cos_z', 'Fx', 'Fy', 'Fz']
         stiffness_df = df[stiffness_columns].copy()
         stiffness_df['inconsistent_force_projection'] = inconsistent
+        stiffness_df['invalid_tension_reason'] = df['invalid_tension_reason']
         stiffness_df['stiffness_basis'] = summary_dict['stiffness_basis']
         
         # Log results with directional information

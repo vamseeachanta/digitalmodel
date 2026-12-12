@@ -211,6 +211,12 @@ class NaturalPeriodAnalyzer:
         # Solve generalized eigenvalue problem: K*x = omega^2*M*x
         try:
             stiffness, mass = self.stiffness_matrix, self.mass_matrix
+            # Symmetrise rounding-level skew before a repeated eigenvalue can
+            # split into a complex pair. Material asymmetry keeps the general
+            # solve below.
+            asymmetry = np.abs(stiffness - stiffness.T.conj()).max()
+            if 0 < asymmetry <= np.sqrt(np.finfo(float).eps) * np.abs(stiffness).max():
+                stiffness = (stiffness + stiffness.T.conj()) / 2
             if (
                 np.array_equal(stiffness, stiffness.T.conj())
                 and np.isfinite(stiffness).all()
