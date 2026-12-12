@@ -9,6 +9,7 @@ Reference case (all tests unless noted):
 import math
 import pytest
 
+from digitalmodel.subsea.pipeline.free_span._bilinear_sn import get_sn_curve
 from digitalmodel.subsea.pipeline.free_span.models import (
     PipeSpanInput,
     BoundaryConditionF105,
@@ -317,10 +318,37 @@ class TestSpanFatigueDamage:
             SpanFatigueDamage(inp, 1.0, 30.0).damage_per_year()
 
     def test_curve_lookup_rejects_partial_environment_match(self):
-        from digitalmodel.subsea.pipeline.free_span._bilinear_sn import get_sn_curve
-
         with pytest.raises(ValueError, match="environment"):
             get_sn_curve("F", "seawater_free_corrosion")
+
+    @pytest.mark.parametrize("stress", [-30.0, math.nan, math.inf, -math.inf])
+    def test_curve_rejects_invalid_stress_range(self, stress):
+        with pytest.raises(ValueError, match="stress"):
+            get_sn_curve("F", "seawater_cp").get_allowable_cycles(stress)
+
+    @pytest.mark.parametrize("field", ["thickness_mm", "thickness_ref_mm", "thickness_exponent"])
+    @pytest.mark.parametrize("value", [-1.0, math.nan, math.inf])
+    def test_curve_rejects_invalid_thickness_correction(self, field, value):
+        kwargs = {"thickness_mm": 40.0, field: value}
+        with pytest.raises(ValueError, match=field):
+            get_sn_curve("F", "air", **kwargs)
+
+    @pytest.mark.parametrize("field", ["thickness_mm", "thickness_ref_mm"])
+    def test_curve_rejects_zero_thickness(self, field):
+        kwargs = {"thickness_mm": 40.0, field: 0.0}
+        with pytest.raises(ValueError, match=field):
+            get_sn_curve("F", "air", **kwargs)
+
+    def test_curve_zero_thickness_exponent_keeps_base_curve(self):
+        curve = get_sn_curve("F", "air", thickness_mm=40.0, thickness_exponent=0.0)
+        assert curve.params == get_sn_curve("F", "air").params
+
+    def test_cycle_underflow_cannot_report_infinite_life(self, ref_input):
+        with pytest.raises(ValueError, match="stress"):
+            SpanFatigueDamage(ref_input, 1.0, 1e200).fatigue_life_years()
+
+    def test_tiny_positive_cp_stress_does_not_overflow(self, ref_input):
+        assert SpanFatigueDamage(ref_input, 1.0, 1e-100).damage_per_year() == 0.0
 
     @pytest.mark.parametrize("stress", [math.nan, math.inf, -math.inf, -1.0])
     def test_invalid_stress_cannot_establish_life(self, ref_input, stress):

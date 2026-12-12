@@ -106,13 +106,21 @@ class BilinearSNCurve:
 
         Returns ``math.inf`` when *stress_mpa* ≤ CAFL.
         """
-        S = abs(stress_mpa)
+        if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
+            raise ValueError("stress range must be finite and nonnegative")
+        S = float(stress_mpa)
         if S <= self.params.fatigue_limit:
             return math.inf
         p = self.params
-        if S >= self._S_trans:
-            return p.A1 * S ** (-p.m1)
-        return p.A2 * S ** (-p.m2)
+        A, m = (p.A1, p.m1) if S >= self._S_trans else (p.A2, p.m2)
+        try:
+            cycles = A * S ** (-m)
+        except OverflowError:
+            return math.inf
+        # A zero cycle count would be interpreted as zero damage downstream.
+        if cycles == 0.0:
+            raise ValueError("stress range too large to represent allowable cycles")
+        return cycles
 
     def get_stress_range(self, cycles: float) -> float:
         """Stress range for a given cycle count (inverse)."""
@@ -202,7 +210,7 @@ def get_sn_curve(
     KeyError
         If *curve_class* is not in the DNV-RP-C203 table.
     ValueError
-        If *environment* has no supported curve.
+        If *environment* has no supported curve or thickness inputs are invalid.
     """
     key = curve_class.upper()
     env_key = environment.lower() if isinstance(environment, str) else None
@@ -223,6 +231,14 @@ def get_sn_curve(
     curve = BilinearSNCurve(params, name=f"DNV-{key}-{env_key}")
 
     # --- thickness correction ---
+    if thickness_mm is not None and (not math.isfinite(thickness_mm) or thickness_mm <= 0):
+        raise ValueError("thickness_mm must be finite and positive")
+    if not math.isfinite(thickness_ref_mm) or thickness_ref_mm <= 0:
+        raise ValueError("thickness_ref_mm must be finite and positive")
+    if thickness_exponent is not None and (
+        not math.isfinite(thickness_exponent) or thickness_exponent < 0
+    ):
+        raise ValueError("thickness_exponent must be finite and nonnegative")
     if thickness_mm is not None and thickness_mm > thickness_ref_mm:
         if thickness_exponent is None:
             thickness_exponent = _class_thickness_exponent(key)
