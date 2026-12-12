@@ -178,7 +178,7 @@ def literal_table(root: Path, relative: str, name: str) -> tuple[int, str]:
     if table is None:
         raise ValueError(f"{relative}: {name} is not a module-level literal table")
     items = table.values if isinstance(table, ast.Dict) else table.elts
-    if items and all(isinstance(item, ast.Dict) for item in items):
+    if isinstance(table, ast.Dict) and items and all(isinstance(item, ast.Dict) for item in items):
         count = sum(len(item.keys) for item in items)
     else:
         count = len(items)

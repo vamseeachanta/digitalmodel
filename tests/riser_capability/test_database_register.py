@@ -362,3 +362,15 @@ def test_unclassified_members_stop_generation(builder, inputs, defect):
         expected = "config/pipe/notes.txt: unexpected library member"
     with pytest.raises(ValueError, match=expected):
         builder.build_register(inputs)
+
+
+def test_list_of_record_mappings_counts_records_not_fields(builder, inputs, monkeypatch):
+    """Only a mapping of mappings counts inner entries; a list of two 3-field records is 2 records."""
+    path = inputs / "src/digitalmodel/fatigue/fatg.py"
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write('\nRECORD_LIST = [{"class": "B1", "m": 4.0, "log_a": 15.117},'
+                     ' {"class": "B2", "m": 4.0, "log_a": 14.885}]\n')
+    monkeypatch.setattr(builder, "INPUTS", builder.INPUTS + (
+        ("S-N, SCF, DFF", "src/digitalmodel/fatigue/fatg.py", "RECORD_LIST", "S-N curves"),))
+    row = next(r for r in builder.build_register(inputs)["rows"] if r["selector"] == "RECORD_LIST")
+    assert row["count"] == 2
