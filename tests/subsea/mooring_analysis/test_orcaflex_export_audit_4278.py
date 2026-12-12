@@ -145,6 +145,24 @@ def test_generator_keeps_smallest_exportable_segment_length():
     system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=0.005)
     line = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"][0]
     assert line["Length"] == [0.01]
+    assert line["TargetSegmentLength"] == [0.01]
+
+
+@pytest.mark.parametrize("length", [0.005, 0.05, 0.099])
+def test_generator_short_segment_target_length_is_positive(length):
+    # Below 0.1 m, length / 20 rounds to 0.00; a zero target is not a valid
+    # OrcaFlex segmentation, so the target is floored at the exported 0.01 m.
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=length)
+    line = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"][0]
+    assert line["TargetSegmentLength"] == [0.01]
+
+
+def test_generator_target_segment_length_unchanged_for_normal_sections():
+    system = _system(CHAIN_R3_84MM, CHAIN_R3_84MM)
+    system.lines[1].segments[0] = replace(CHAIN_R3_84MM, length=100.0)
+    lines = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"]
+    assert [line["TargetSegmentLength"] for line in lines] == [[10.0], [5.0]]
 
 
 def test_empty_generator_has_no_line_types():
