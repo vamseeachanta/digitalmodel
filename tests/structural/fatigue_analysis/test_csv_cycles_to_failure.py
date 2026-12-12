@@ -34,6 +34,42 @@ def test_c2_cycles(path, stress_mpa, cycles):
     assert solver.get_cycles_to_failure(curve, stress_mpa) == pytest.approx(cycles)
 
 
+@pytest.mark.parametrize("checkpoint", [True, False])
+def test_raw_workflow_row_still_uses_decoded_second_branch(checkpoint):
+    row = pd.read_csv(WORKFLOW / "fatigue_curves.csv").iloc[0].to_dict()
+    if not checkpoint:
+        del row["N - Low Stress Range"]
+    assert FatigueAnalysis().get_cycles_to_failure(row, 80) == pytest.approx(2_087_133.789)
+    assert row["m2"] == 100000
+
+
+def test_identical_branches_use_the_same_power_law():
+    curve = {"# of Slopes": 2, "a1": 1e12, "m1": 3, "Log a2~": 12, "m2": 3}
+    solver = FatigueAnalysis()
+    assert solver.get_cycles_to_failure(curve, 50) == pytest.approx(8e6)
+    with pytest.raises(ValueError, match="parallel"):
+        solver.get_cycles_to_failure({**curve, "Log a2~": 12.0001}, 50)
+
+
+def test_nearly_parallel_branches_do_not_overflow_at_finite_stress():
+    curve = {
+        "# of Slopes": 2, "a1": 1e12, "m1": 3,
+        "Log a2~": 12.00000000004, "m2": 3.0000000000001,
+    }
+    # The intersection is above 10**399 MPa. Only the low branch applies.
+    life = FatigueAnalysis().get_cycles_to_failure(curve, 50)
+    assert life == pytest.approx(10**curve["Log a2~"] / 50**curve["m2"], rel=1e-13)
+
+
+def test_raw_linear_intercept_with_plain_slope_and_no_checkpoint():
+    curve = {
+        "# of Slopes": 2, "a1": 1e12, "Log a1~": 12, "m1": 3,
+        "Log a2~": 1e16, "m2": 5, "Transfer Cycles 1": 1e6,
+        "Transfer Stress 1 (Mpa)": 100,
+    }
+    assert FatigueAnalysis().get_cycles_to_failure(curve, 50) == pytest.approx(3.2e7)
+
+
 def test_workflow_damage():
     cfg = yaml.safe_load((WORKFLOW / "input.yml").read_text())
     cfg["fatigue_data"]["io"] = str(ROOT / cfg["fatigue_data"]["io"])

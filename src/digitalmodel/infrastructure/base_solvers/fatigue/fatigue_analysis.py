@@ -1,9 +1,12 @@
+from math import isclose, log10
+from sys import float_info
+
 # Third party imports
 from assetutilities.common.yml_utilities import WorkingWithYAML
 
 # Reader imports
 from digitalmodel.signal_processing.time_series.time_series_analysis import TimeSeriesAnalysis
-from ._legacy_sn_csv import load_curve_data
+from ._legacy_sn_csv import _normalize, load_curve_data
 
 wwy = WorkingWithYAML()
 tsa = TimeSeriesAnalysis()
@@ -145,7 +148,8 @@ class FatigueAnalysis:
             fatigue_curve: S-N curve parameters from a CSV row or a single
                 power law with 'a1' and 'm1'. Slopes are used as magnitudes.
                 Multi-slope records use decoded slopes and log10 intercepts
-                for branches 2 onward, as returned by load_curve_data.
+                for branches 2 onward. Recognizable raw archive rows are
+                validated and normalized on entry.
             s: Stress range in the same units as the curve (MPa for the CSV).
 
         Returns:
@@ -153,19 +157,36 @@ class FatigueAnalysis:
 
         """
         stress = float(s)
+        if fatigue_curve.get("# of Slopes", 1) > 1 and (
+            fatigue_curve.get("m2") == 100000
+            # A linear intercept this large cannot be a finite float's log10.
+            or float(fatigue_curve["Log a2~"]) > log10(float_info.max)
+            or (
+                fatigue_curve.get("Low Stress Range(Mpa)") == 1
+                and fatigue_curve.get("N - Low Stress Range") == fatigue_curve["Log a2~"]
+            )
+        ):
+            fatigue_curve = _normalize(dict(fatigue_curve))
         a = fatigue_curve["a1"]
         m = abs(fatigue_curve["m1"])
         slope_count = fatigue_curve.get("# of Slopes", 1)
         if slope_count > 1:
+            log_stress = log10(stress)
             for branch in range(2, int(slope_count) + 1):
                 # Archive decoding belongs to the loader, including branches
                 # beyond the second. Only convert the normalized log intercept.
-                next_a = 10 ** float(fatigue_curve[f"Log a{branch}~"])
+                next_log_a = float(fatigue_curve[f"Log a{branch}~"])
+                next_a = 10 ** next_log_a
                 next_m = abs(float(fatigue_curve[f"m{branch}"]))
+                if m == next_m:
+                    if not isclose(a, next_a, rel_tol=1e-13):
+                        raise ValueError("parallel S-N branches have no intersection")
+                    continue
                 # Rounded coefficients need not meet at the tabulated knee.
                 # Switching at their intersection keeps life continuous.
-                intersection = (a / next_a) ** (1 / (m - next_m))
-                if stress >= intersection:
+                # Compare in log space so nearly parallel lines cannot overflow.
+                log_intersection = (log10(a) - next_log_a) / (m - next_m)
+                if log_stress >= log_intersection:
                     break
                 a, m = next_a, next_m
         return a * stress ** -m

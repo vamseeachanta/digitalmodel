@@ -88,7 +88,20 @@ def test_partial_class_c_header_returns_completed_record(monkeypatch):
     assert curve["a1"] == pytest.approx(10**12.592, rel=1e-12)
     assert curve["Transfer Cycles 1"] == 1e7
     assert curve["Transfer Stress 1 (Mpa)"] == pytest.approx(73.1, abs=0.02)
+    assert curve["S0 (Mpa)"] == 73.1
     assert curve["Reference"] == "DNV-RP-C203 October 2011, Table 2-1"
+
+
+@pytest.mark.parametrize("field,value", [
+    ("# of Slopes", 1), ("m1", 4), ("a1", 1e13), ("Log a1~", 13),
+    ("Transfer Cycles 1", 1e5), ("Log a2~", 1e20), ("m2", 6),
+])
+def test_class_c_completion_rejects_conflicting_values(monkeypatch, field, value):
+    row = {
+        "Curve Label": "conflict", "Code": "DnV", "Year": 2011,
+        "Curve": "C", "Environment": "In Air", "# of Slopes": 2, field: value,
+    }
+    assert read_rows(monkeypatch, row).empty
 
 
 CONTINUOUS = {
@@ -160,6 +173,21 @@ def test_third_branch_checked_at_its_own_knee(monkeypatch, caplog):
     assert "broken third" in caplog.text and "knee" in caplog.text
 
 
+def test_extra_third_branch_is_not_silently_discarded(monkeypatch):
+    bad = {
+        **CONTINUOUS, "Curve Label": "ambiguous",
+        "Transfer Cycles 2": 1e11, "Transfer Stress 2 (Mpa)": 10,
+        "Log a3~": 1e15, "m3": 4,
+    }
+    curves = read_rows(monkeypatch, bad, CONTINUOUS)
+    assert list(curves["Curve Label"]) == ["continuous"]
+
+
+def test_parallel_branches_with_no_intersection_are_excluded(monkeypatch):
+    row = {**CONTINUOUS, "Log a2~": 1.001e12, "m2": 3}
+    assert read_rows(monkeypatch, row).empty
+
+
 def test_excluded_curve_has_clear_lookup_error(monkeypatch):
     data = StringIO(pd.DataFrame([
         {**CONTINUOUS, "Curve Label": "unresolved", "Log a2~": 1e14}
@@ -212,6 +240,16 @@ def test_explicit_titanium_cannot_inherit_class_c_steel_data(monkeypatch):
     # A 2011 DnV row is verified against a C203 steel class or refused; a
     # titanium row matches no such class, with or without supplied data.
     assert read_rows(monkeypatch, titanium, supplied).empty
+
+
+@pytest.mark.parametrize("code,year", [("DNV", "2011"), ("DnV", "2011.0")])
+def test_mixed_csv_dnv_material_check_survives_text_variants(monkeypatch, code, year):
+    titanium = {
+        **CONTINUOUS, "Curve Label": "titanium", "Code": code, "Year": year,
+        "Curve": "C", "Material": "Titanium", "Environment": "In Air",
+    }
+    curves = read_rows(monkeypatch, titanium, {**CONTINUOUS, "Year": "unknown"})
+    assert list(curves["Curve Label"]) == ["continuous"]
 
 
 def test_transfer_cycles_identify_legacy_csv_without_intercept_header(monkeypatch):
@@ -293,6 +331,17 @@ def test_header_whitespace_is_stripped(monkeypatch):
     assert curves.iloc[0]["Log a2~"] == 16
 
 
+def test_empty_trailing_csv_columns_do_not_duplicate_a_named_header(monkeypatch):
+    text = pd.DataFrame([CONTINUOUS]).to_csv(index=False)
+    padded = "\n".join(line + ",," for line in text.splitlines())
+    monkeypatch.setattr(fa.wwy, "get_library_filename", lambda _: StringIO(padded))
+    curves = fa.FatigueAnalysis().get_fatigue_curve_data(config("test.csv"))
+    assert curves.iloc[0]["Log a2~"] == 16
+    monkeypatch.setattr(fa.wwy, "get_library_filename", lambda _: StringIO(padded + "4"))
+    with pytest.raises(ValueError, match="blank trailing header"):
+        fa.FatigueAnalysis().get_fatigue_curve_data(config("test.csv"))
+
+
 @pytest.mark.parametrize("header", ["Transfer Cycles 1 ", "transfer cycles 1"])
 def test_partial_legacy_header_cannot_bypass_validation(monkeypatch, header):
     row = {"Curve Label": "partial", "m1": 3, "m2": 100000, header: 1e6}
@@ -326,6 +375,19 @@ def test_duplicate_headers_are_rejected_before_pandas_renames_them(
 def test_simple_schema_without_branch_count_preserves_numeric_types(monkeypatch):
     row = {"Curve Label": "simple", "a1": 1e12, "m1": -3, "Transfer Cycles 1": 0}
     assert read_rows(monkeypatch, row).to_dict("records") == [row]
+
+
+@pytest.mark.parametrize("value", [0, "-", None])
+def test_simple_schema_without_count_allows_empty_intercept(monkeypatch, value):
+    row = {"Curve Label": "simple", "a1": 1e12, "m1": -3, "Log a2~": value}
+    assert read_rows(monkeypatch, row).iloc[0]["m1"] == -3
+
+
+@pytest.mark.parametrize("header", ["M2", " m2 "])
+def test_slope_only_header_cannot_hide_active_branch(monkeypatch, header):
+    row = {"Curve Label": "partial", "a1": 1e12, "m1": 3, header: 100000}
+    with pytest.raises(ValueError, match="header|# of Slopes"):
+        read_rows(monkeypatch, row)
 
 
 @pytest.mark.parametrize("text", ["name,a,m,,\nx,1e12,3,,\n", "curve,code,a,m\nx,y,1e12,3\n"])

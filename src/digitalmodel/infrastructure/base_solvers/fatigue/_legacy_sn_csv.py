@@ -80,19 +80,26 @@ def _use_verified_class_c(row):
     air = row["Environment"] == "In Air"
     log_a1 = record.log_a1_air if air else record.log_a1_cp
     knee = c203.N_KNEE_AIR if air else c203.N_KNEE_SEAWATER_CP
-    _check_table_stresses(row, record, log_a1, knee, allow_absent=True)
-    row.update(
-        {
-            "# of Slopes": 2,
-            "a1": 10**log_a1,
-            "Log a1~": log_a1,
-            "m1": record.m1,
-            "Transfer Cycles 1": knee,
-            "Transfer Stress 1 (Mpa)": 10 ** ((log_a1 - math.log10(knee)) / record.m1),
-            "Log a2~": 10**record.log_a2,
-            "m2": record.m2,
-        }
-    )
+    verified = {
+        "# of Slopes": 2,
+        "a1": 10**log_a1,
+        "Log a1~": log_a1,
+        "m1": record.m1,
+        "Transfer Cycles 1": knee,
+        "Transfer Stress 1 (Mpa)": 10 ** ((log_a1 - math.log10(knee)) / record.m1),
+        "Log a2~": 10**record.log_a2,
+        "m2": record.m2,
+        "S0 (Mpa)": record.fatigue_limit_mpa,
+    }
+    # Complete only missing cells until the supplied values have been checked.
+    for field, value in verified.items():
+        if pd.isna(row.get(field)):
+            row[field] = value
+    _normalize_branches(row)
+    _cite_verified_2011_curve(row)
+    row.update(verified)
+    row["Log a2~"] = record.log_a2
+    return row
 
 
 def _cite_verified_2011_curve(row):
@@ -139,17 +146,17 @@ def _normalize(row):
         and pd.isna(row.get("Reference"))
     ):
         raise ValueError("archive record has neither a curve class nor a reference")
-    if row.get("Code") != "DnV":
+    if str(row.get("Code")).strip().casefold() != "dnv":
         return _normalize_branches(row)
     if pd.isna(row.get("Curve")) and pd.isna(row.get("Reference")):
         raise ValueError("missing DNV curve class and reference")
-    if row.get("Year") not in (2011, "2011"):
+    if str(row.get("Year")).strip() not in ("2011", "2011.0"):
         return _normalize_branches(row)
     material = row.get("Material")
     if pd.notna(material) and str(material).strip().casefold() not in ("carbon steel", "steel"):
         raise ValueError(f"material {material!r} is incompatible with 2011 C203 steel curves")
     if row.get("Curve") == "C" and row.get("Environment") in ("In Air", "Seawater CP"):
-        _use_verified_class_c(row)
+        return _use_verified_class_c(row)
     _normalize_branches(row)
     _cite_verified_2011_curve(row)
     return row
@@ -201,7 +208,10 @@ def _normalize_branches(row):
             "CAFL (Mpa)" if branch == 4 else f"Transfer Stress {branch - 1} (Mpa)"
         )
         if branch > count:
-            for field in (log_field, slope_field, cycles_field, stress_field):
+            fields = (log_field, slope_field, cycles_field, stress_field)
+            if _has_branch_values({field: row.get(field) for field in fields}):
+                raise ValueError(f"branch {branch} exceeds declared slope count")
+            for field in fields:
                 if field in row and field != "CAFL (Mpa)":
                     row[field] = math.nan
             continue
@@ -209,6 +219,8 @@ def _normalize_branches(row):
         # Despite their headings the archive stores A2 through A4 in linear units.
         log_a = math.log10(_positive(row, log_field))
         slope = _positive(row, slope_field)
+        if slope == row[f"m{branch - 1}"] and log_a != previous_log_a:
+            raise ValueError(f"parallel branches at knee {branch - 1}")
         cycles = _positive(row, cycles_field)
         stress = _positive(row, stress_field)
         if cycles <= previous_knee:
@@ -245,9 +257,11 @@ def _read_frame(source):
         if position is not None:
             source.seek(position)
     folded = [field.casefold() for field in headers]
-    legacy = {field.casefold() for field in ("# of Slopes", *_BRANCH_HEADERS)}
+    legacy = {field.casefold() for field in ("# of Slopes", *_BRANCH_FIELDS)}
     if legacy.isdisjoint(folded):
         return pd.read_csv(source)  # Other schemas keep their existing headers.
+    while folded and not folded[-1]:
+        folded.pop()
     if len(folded) != len(set(folded)):
         raise ValueError("Duplicate S-N CSV header after trimming and case folding")
     expected = {field.casefold(): field for field in _CSV_HEADERS}
@@ -256,6 +270,10 @@ def _read_frame(source):
         if canonical is not None and field != canonical:
             raise ValueError(f"S-N CSV header must use {canonical!r}")
     frame = pd.read_csv(source)
+    if len(folded) < len(headers):
+        if frame.iloc[:, len(folded):].notna().any().any():
+            raise ValueError("S-N CSV data under a blank trailing header")
+        frame = frame.iloc[:, :len(folded)]
     frame.columns = frame.columns.str.strip()
     return frame
 
@@ -263,9 +281,7 @@ def _read_frame(source):
 def load_curve_data(source):
     frame = _read_frame(source)
     if "# of Slopes" not in frame.columns:
-        if "Log a2~" in frame.columns or any(
-            _has_branch_values(row) for row in frame.to_dict("records")
-        ):
+        if any(_has_branch_values(row) for row in frame.to_dict("records")):
             raise ValueError("Legacy S-N CSV requires # of Slopes")
         return frame  # Other CSV schemas retain their existing representation.
 
