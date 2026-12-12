@@ -96,6 +96,29 @@ def test_public_validator_rejects_invalid_fractions(spreading):
         validate_spreading(spreading, "custom spreading")
 
 
+@pytest.mark.parametrize("dtype, values, expected", [
+    # Base-revision counts: 2,102,400 per block times matrix row weights.
+    ("int64", (1, 0, 0), (998_640.0, 525_600.0, 52_560.0)),
+    ("int32", (1, 0, 0), (998_640.0, 525_600.0, 52_560.0)),
+    ("float32", (0.6, 0.3, 0.1), (919_800.0, 683_280.0, 446_760.0)),
+])
+def test_numpy_real_spreading_is_accepted(dtype, values, expected):
+    # Occurrence accepts numpy reals; spreading from a numpy row must too.
+    import numpy as np
+
+    spreading = tuple(np.array(values, dtype=dtype))
+    validate_spreading(spreading)
+    assert fatg_heading_cycles(5.0, 1.0, spreading) == pytest.approx(expected, rel=1e-6)
+    validate_spreading(tuple(np.array(values, dtype=np.float64)))
+
+
+def test_numpy_boolean_spreading_is_rejected():
+    import numpy as np
+
+    with pytest.raises(ValueError, match="spreading"):
+        validate_spreading((np.bool_(True), 0.0, 0.0))
+
+
 @pytest.mark.parametrize("spreading", [(0.6, 0.3, 0.099), (0.6, 0.3, 0.101)])
 def test_spreading_edges_are_inclusive(tmp_path, spreading):
     validate_spreading(spreading)
