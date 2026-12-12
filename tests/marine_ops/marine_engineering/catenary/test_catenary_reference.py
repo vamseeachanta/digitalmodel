@@ -288,6 +288,46 @@ def test_solver_tensions_close_elastic_geometry_issue_3994(stiffness):
     assert result.elongation == pytest.approx(stretch, rel=1e-9, abs=error)
 
 
+@pytest.mark.parametrize("stiffness", [1.0e8, 6.4e10], ids=["synthetic", "chain"])
+def test_touchdown_distance_lies_on_elastic_shape(stiffness):
+    """Touchdown distance is read on the stretched line, not the rigid one.
+
+    Closed-form elastic coordinates from the solver's H and anchor V locate
+    the unstretched station where the height above the anchor equals
+    ``water_depth``. With EA = 1e8 N the rigid inversion gave 240.272 m
+    against the elastic 240.807 m.
+    """
+    from digitalmodel.marine_ops.marine_analysis.catenary import (
+        CatenaryInput,
+        CatenarySolver,
+    )
+
+    inputs = CatenaryInput(
+        length=690.0,
+        horizontal_span=550.0,
+        vertical_span=400.0,
+        weight_per_length=1000.0,
+        ea_stiffness=stiffness,
+        water_depth=100.0,
+    )
+    result = CatenarySolver(tolerance=1e-12).solve(inputs)
+    weight = inputs.weight_per_length
+    horizontal = result.horizontal_tension
+    anchor = result.vertical_tension_fairlead - weight * inputs.length
+    scale = horizontal / weight
+
+    def height(s):
+        return scale * (
+            hypot(1.0, (anchor + weight * s) / horizontal) - hypot(1.0, anchor / horizontal)
+        ) + (anchor * s + 0.5 * weight * s * s) / stiffness
+
+    station = _bisect(lambda s: height(s) - inputs.water_depth, 0.0, inputs.length)
+    expected = horizontal * station / stiffness + scale * (
+        asinh((anchor + weight * station) / horizontal) - asinh(anchor / horizontal)
+    )
+    assert result.touchdown_distance == pytest.approx(expected, rel=1e-9)
+
+
 def test_elastic_elongation_by_independent_quadrature(reference):
     """Read back the elongation by integrating tension over reference length."""
     from scipy.integrate import quad

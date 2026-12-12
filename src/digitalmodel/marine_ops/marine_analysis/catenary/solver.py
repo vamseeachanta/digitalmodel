@@ -316,13 +316,27 @@ class CatenarySolver:
         # Touchdown
         touchdown = None
         if params.water_depth is not None:
-            target = params.water_depth / a + np.cosh(u_anchor / a)
+            # Elastic height above the anchor with c = cosh(u / a):
+            # a (c - c_A) [1 + H (c + c_A) / (2 EA)]; solve for c.
+            half_strain = 0.5 * H / params.ea_stiffness
+            cosh_anchor = np.cosh(u_anchor / a)
+            constant = (
+                cosh_anchor
+                + half_strain * cosh_anchor**2
+                + params.water_depth / a
+            )
+            target = 2.0 * constant / (
+                1.0 + np.sqrt(1.0 + 4.0 * half_strain * constant)
+            )
             if target >= 1.0:
                 root = a * np.arccosh(target)
                 candidates = []
                 for u_touchdown in (-root, root):
                     if u_anchor <= u_touchdown <= u_fairlead:
-                        candidates.append(u_touchdown - u_anchor)
+                        arc = a * (np.sinh(u_touchdown / a) - np.sinh(u_anchor / a))
+                        candidates.append(
+                            u_touchdown - u_anchor + H * arc / params.ea_stiffness
+                        )
                 touchdown = min(candidates) if candidates else None
 
         # Line shape
