@@ -27,7 +27,7 @@ orcaflex/mooring_design.py::check_mbl_with_safety_factor.
 The former twin at marine_analysis/environmental_loading/ocimf.py is a
 deprecated alias of this module (#1823).
 
-Current state: this module uses a synthetic 118-row sample CSV from
+Current state: this module uses a synthetic 117-row sample CSV from
 create_sample_database(); real-corpus ingestion via OCIMFExcelAdapter is
 scope-tracked at digitalmodel#563. Interpolation clips queries to the
 tabulated heading/displacement range, so it does not extrapolate; bounding

@@ -40,7 +40,7 @@ Example:
     >>> results = calc.calculate_total_forces(conditions, geometry, 250000)
 """
 
-from .ocimf import (
+from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     OCIMFCoefficients,
     OCIMFDatabase,
     EnvironmentalConditions,

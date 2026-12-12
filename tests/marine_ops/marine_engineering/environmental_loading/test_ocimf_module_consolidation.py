@@ -5,6 +5,7 @@ fix applied to one path left the other path stale.
 """
 
 import importlib
+import subprocess
 import sys
 
 import pytest
@@ -44,3 +45,21 @@ def test_twin_import_emits_deprecation_warning(monkeypatch):
     monkeypatch.delitem(sys.modules, TWIN, raising=False)
     with pytest.warns(DeprecationWarning, match="marine_engineering"):
         importlib.import_module(TWIN)
+
+
+def test_canonical_import_with_deprecation_warnings_as_errors():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            "error::DeprecationWarning",
+            "-c",
+            "from digitalmodel.marine_ops.marine_engineering.environmental_loading "
+            "import OCIMFDatabase",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
