@@ -25,6 +25,14 @@ def test_bilinear_cycle_threshold(stress_range, expected_cycles):
     assert calculator.cycles_to_failure(stress_range) == pytest.approx(expected_cycles)
 
 
+def test_bilinear_life_decreases_across_knee():
+    curve = SNCurveParameters("Synthetic", 12.0, 3.0, 16.0, 5.0, 1e6)
+    life = FatigueDamageCalculator(curve, scf=2.0).cycles_to_failure
+    assert life(50.0) == pytest.approx(1_000_000)
+    assert life(50.001) == pytest.approx(1e12 / 100.002**3)
+    assert life(50.001) < life(50.0)
+
+
 def test_inconsistent_bilinear_knee_rejected():
     with pytest.raises(ValueError, match="knee"):
         curve = SNCurveParameters("Synthetic", 12.0, 3.0, 15.0, 5.0, 1e6)
