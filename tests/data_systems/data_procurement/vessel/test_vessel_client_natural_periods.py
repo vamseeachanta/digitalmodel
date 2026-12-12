@@ -28,6 +28,14 @@ def test_to_orcaflex_vessel_heave_period_uses_passed_draft():
     assert math.isclose(HEAVE_AT_10_M, 8.9714, abs_tol=5e-4)
 
 
+def test_to_orcaflex_vessel_output_loads_with_safe_loader():
+    # Periods must be plain floats, not numpy python/object tags.
+    text = _client().to_orcaflex_vessel(dict(VESSEL), draft=10.0)
+    assert "!!python" not in text
+    vessel = yaml.safe_load(text)["Vessel"]
+    assert math.isclose(vessel["NaturalHeavePeriod"], HEAVE_AT_10_M, rel_tol=1e-12)
+
+
 def test_calculate_natural_periods_accepts_draft():
     client = _client()
     hydro = client.calculate_hydrostatics(dict(VESSEL), 10.0)

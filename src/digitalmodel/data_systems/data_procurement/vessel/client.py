@@ -344,10 +344,12 @@ class VesselClient:
         # Heave: T = 2π * sqrt(draft / (g * 0.5))
         t_heave = 2 * np.pi * np.sqrt(draft / (9.81 * 0.5))
 
+        # Plain floats: numpy scalars dump as python/object YAML tags that
+        # yaml.safe_load and OrcaFlex cannot read.
         return {
-            'roll': t_roll,
-            'pitch': t_pitch,
-            'heave': t_heave
+            'roll': float(t_roll),
+            'pitch': float(t_pitch),
+            'heave': float(t_heave)
         }
 
     def to_orcaflex_vessel(self, vessel: Dict[str, Any],
