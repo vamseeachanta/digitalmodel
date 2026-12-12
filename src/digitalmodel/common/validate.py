@@ -114,13 +114,20 @@ def _whole_unit_expression(unit: str) -> bool:
     "°", "·", superscripts and "^" as Pint does before parsing. Python 3.11 tokenizes "°", "·" and "⁻" as ERRORTOKEN and
     3.12 accepts them inside names, so tokenizing the raw string would give a
     version-dependent result. Every name must also be a Python identifier:
-    3.12 would otherwise read "m×s" as one name.
+    3.12 would otherwise read "m÷s" as one name.
+
+    The shared registry's own preprocessors run first, as in Pint's
+    ``parse_units``: they map "%" to percent, "‰" to permille and "×" to "*".
     """
     import io
     import tokenize
 
     from pint.util import string_preprocessor
 
+    from digitalmodel.units import ureg
+
+    for preprocess in ureg.preprocessors:
+        unit = preprocess(unit)
     if "," in unit:
         return False
     # Pint's first keyword-stage substitution turns "°" into "degree"
