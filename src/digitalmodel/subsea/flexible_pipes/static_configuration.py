@@ -56,7 +56,11 @@ def _quantity(inputs: dict, name: str) -> dict:
     source = entry.get("source")
     if not isinstance(source, str) or not source.strip():
         raise ValueError(f"{name} source must be a non-empty string")
-    value = float(entry.get("value", math.nan))
+    raw = entry.get("value", math.nan)
+    try:
+        value = math.nan if isinstance(raw, bool) else float(raw)
+    except (TypeError, ValueError):
+        value = math.nan
     if not math.isfinite(value) or value <= 0:
         raise ValueError(f"{name} value must be finite and positive")
     return {**entry, "value": value}

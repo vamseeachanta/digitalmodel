@@ -174,6 +174,10 @@ def test_criteria_report_limits_and_flip_on_supplied_values():
         ("source", ""),
         ("value", -1.0),
         ("value", math.nan),
+        ("value", None),
+        ("value", "heavy"),
+        ("value", [800.0]),
+        ("value", True),
     ],
 )
 def test_inputs_without_unit_status_source_or_valid_value_are_rejected(field, value):
