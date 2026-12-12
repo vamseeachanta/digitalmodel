@@ -310,6 +310,23 @@ def calculate_anode_mass(
     )
 
 
+def anode_shape(
+    kind: AnodeType, length: float, radius: float,
+    width: float | None = None, thickness: float | None = None,
+) -> AnodeShape:
+    """Classify the fresh geometry for the resistance and utilisation tables."""
+    if kind == AnodeType.STAND_OFF:
+        if length >= kernel.SLENDER_LENGTH_RATIO * radius:
+            return AnodeShape.LONG_SLENDER_STANDOFF
+        return AnodeShape.SHORT_SLENDER_STANDOFF
+    if kind == AnodeType.FLUSH_MOUNT:
+        width = width if width is not None else 2 * radius
+        thickness = thickness if thickness is not None else width
+        if length >= kernel.FLUSH_LENGTH_RATIO * max(width, thickness):
+            return AnodeShape.LONG_FLUSH
+    return AnodeShape.SHORT_FLUSH_BRACELET
+
+
 def calculate_anode_resistance(
     anode_type: AnodeType,
     length_m: float,

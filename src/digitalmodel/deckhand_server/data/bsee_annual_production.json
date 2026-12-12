@@ -1,0 +1,229 @@
+{
+ "dataset": "BSEE OGOR-A production, summed by lease, field and year",
+ "publisher": "Bureau of Safety and Environmental Enforcement (BSEE), US Department of the Interior",
+ "licence": "US federal government public data",
+ "rows": 24872,
+ "csv_sha256": "82deede80138408a119f3369b09b0ebf85942a8ac78ac8c91241c98934526a79",
+ "years": {
+  "2005": {
+   "file": "ogora2005delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2005delimit.zip",
+   "sha256": "dde7408adfaa0a050851a86306db33516a8e484d9540d80e92ed678e242a74e4",
+   "retrieved_utc": "2026-11-25T03:51:49Z",
+   "first_month": "200501",
+   "last_month": "200512",
+   "months_covered": 12,
+   "rows": 200556
+  },
+  "2006": {
+   "file": "ogora2006delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2006delimit.zip",
+   "sha256": "c37ba12045f3c83a09bc8fe24be7f6b19e4b15f9d65b6226ac379527f0457795",
+   "retrieved_utc": "2026-11-25T03:51:51Z",
+   "first_month": "200601",
+   "last_month": "200612",
+   "months_covered": 12,
+   "rows": 196933
+  },
+  "2007": {
+   "file": "ogora2007delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2007delimit.zip",
+   "sha256": "0b695d97359be53b8529014c449eb389a35a8ee1d480d9f0de3be431fdf5669f",
+   "retrieved_utc": "2026-11-25T03:51:53Z",
+   "first_month": "200701",
+   "last_month": "200712",
+   "months_covered": 12,
+   "rows": 191753
+  },
+  "2008": {
+   "file": "ogora2008delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2008delimit.zip",
+   "sha256": "bace68c4d7580219e1d6cadd95846a3e05eace0c11f9b1d8a46c77f4092701de",
+   "retrieved_utc": "2026-11-25T03:51:54Z",
+   "first_month": "200801",
+   "last_month": "200812",
+   "months_covered": 12,
+   "rows": 186894
+  },
+  "2009": {
+   "file": "ogora2009delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2009delimit.zip",
+   "sha256": "7b4577e8e361569e3e7bc2cb9ff50e596bcc9d395c80dabf667dbd6798ed3b00",
+   "retrieved_utc": "2026-11-25T03:51:57Z",
+   "first_month": "200901",
+   "last_month": "200912",
+   "months_covered": 12,
+   "rows": 175190
+  },
+  "2010": {
+   "file": "ogora2010delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2010delimit.zip",
+   "sha256": "02725b8066898d448d6cd05bd70b78c1dd93007b88e83f935b1f4392de6b36d7",
+   "retrieved_utc": "2026-11-25T03:51:59Z",
+   "first_month": "201001",
+   "last_month": "201012",
+   "months_covered": 12,
+   "rows": 163361
+  },
+  "2011": {
+   "file": "ogora2011delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2011delimit.zip",
+   "sha256": "b856d33cf82842f33fd0a1d203fc01009fed98b1e38d294811e391d854756148",
+   "retrieved_utc": "2026-11-25T03:52:01Z",
+   "first_month": "201101",
+   "last_month": "201112",
+   "months_covered": 12,
+   "rows": 152064
+  },
+  "2012": {
+   "file": "ogora2012delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2012delimit.zip",
+   "sha256": "c7ce2e9214b93ca60aea9c53a675e89622e1249a34164cbdab2ff2c2e3da90a3",
+   "retrieved_utc": "2026-11-25T03:52:02Z",
+   "first_month": "201201",
+   "last_month": "201212",
+   "months_covered": 12,
+   "rows": 141899
+  },
+  "2013": {
+   "file": "ogora2013delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2013delimit.zip",
+   "sha256": "c8e7aa351c793b8bbff315ef7a83d8ba3a8680a399a11da5b5defedf75b902f1",
+   "retrieved_utc": "2026-11-25T03:52:05Z",
+   "first_month": "201301",
+   "last_month": "201312",
+   "months_covered": 12,
+   "rows": 133597
+  },
+  "2014": {
+   "file": "ogora2014delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2014delimit.zip",
+   "sha256": "1792ae0518390563d99e499212024c458ad5031747164d66e47934c4f17940c6",
+   "retrieved_utc": "2026-11-25T03:52:07Z",
+   "first_month": "201401",
+   "last_month": "201412",
+   "months_covered": 12,
+   "rows": 125525
+  },
+  "2015": {
+   "file": "ogora2015delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2015delimit.zip",
+   "sha256": "ac5cff42c494029e6b534ceb86ec6d7a5f7e2378eec1fc286eec127bc1a11651",
+   "retrieved_utc": "2026-11-25T03:52:09Z",
+   "first_month": "201501",
+   "last_month": "201512",
+   "months_covered": 12,
+   "rows": 119594
+  },
+  "2016": {
+   "file": "ogora2016delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2016delimit.zip",
+   "sha256": "a55205533bbc77590ef61ad046ae02f6dd5805db30f0d9a3a5827b043fff7d76",
+   "retrieved_utc": "2026-11-25T03:52:11Z",
+   "first_month": "201601",
+   "last_month": "201612",
+   "months_covered": 12,
+   "rows": 113824
+  },
+  "2017": {
+   "file": "ogora2017delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2017delimit.zip",
+   "sha256": "747cdc105fc38a2a45bcd5b6531b57df4df047126d8e95ad4de49e467b1e675e",
+   "retrieved_utc": "2026-11-25T03:52:13Z",
+   "first_month": "201701",
+   "last_month": "201712",
+   "months_covered": 12,
+   "rows": 109646
+  },
+  "2018": {
+   "file": "ogora2018delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2018delimit.zip",
+   "sha256": "003d6b276ba997148daa54d92117d9de67af72fd4ceb6b28f7f842131794ccc0",
+   "retrieved_utc": "2026-11-25T03:52:15Z",
+   "first_month": "201801",
+   "last_month": "201812",
+   "months_covered": 12,
+   "rows": 106639
+  },
+  "2019": {
+   "file": "ogora2019delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2019delimit.zip",
+   "sha256": "074d113ef23a066f4f4c80001584082c1e3936d350c4b57389460c19c8c82b43",
+   "retrieved_utc": "2026-11-25T03:52:17Z",
+   "first_month": "201901",
+   "last_month": "201912",
+   "months_covered": 12,
+   "rows": 104173
+  },
+  "2020": {
+   "file": "ogora2020delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2020delimit.zip",
+   "sha256": "0275ccb21a7833a92391711830617be98aa8ac254e99198afc5f50e925b45fad",
+   "retrieved_utc": "2026-11-25T03:52:19Z",
+   "first_month": "202001",
+   "last_month": "202012",
+   "months_covered": 12,
+   "rows": 99131
+  },
+  "2021": {
+   "file": "ogora2021delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2021delimit.zip",
+   "sha256": "076a38e433eac74830ffb524da7b6da1c4ff7823f54630075f0879c088f15f41",
+   "retrieved_utc": "2026-11-25T03:52:21Z",
+   "first_month": "202101",
+   "last_month": "202112",
+   "months_covered": 12,
+   "rows": 87722
+  },
+  "2022": {
+   "file": "ogora2022delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2022delimit.zip",
+   "sha256": "cfced4c6fdea540240a4699dfa8a0c23d0952e008b23c34119364329844eda25",
+   "retrieved_utc": "2026-11-25T03:52:23Z",
+   "first_month": "202201",
+   "last_month": "202212",
+   "months_covered": 12,
+   "rows": 77602
+  },
+  "2023": {
+   "file": "ogora2023delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2023delimit.zip",
+   "sha256": "2fe009536793135af0d4f3122be4485ccc24ecf25c87562d97906557673edf51",
+   "retrieved_utc": "2026-11-25T03:52:25Z",
+   "first_month": "202301",
+   "last_month": "202312",
+   "months_covered": 12,
+   "rows": 74986
+  },
+  "2024": {
+   "file": "ogora2024delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2024delimit.zip",
+   "sha256": "7aa113ca35279aa24c10972d1f682fe0f08b875b37e243dd78eefd5121ce6ef7",
+   "retrieved_utc": "2026-11-25T03:52:26Z",
+   "first_month": "202401",
+   "last_month": "202412",
+   "months_covered": 12,
+   "rows": 62836
+  },
+  "2025": {
+   "file": "ogora2025delimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogora2025delimit.zip",
+   "sha256": "95b376d8f15982ad646e71c1a03e04ced90722858714dee193ce595b5d4a5663",
+   "retrieved_utc": "2026-11-25T03:52:28Z",
+   "first_month": "202501",
+   "last_month": "202512",
+   "months_covered": 12,
+   "rows": 58207
+  },
+  "2026": {
+   "file": "ogoradelimit.zip",
+   "source_url": "https://www.data.bsee.gov/Production/Files/ogoradelimit.zip",
+   "sha256": "4000c89cc5d07055d2a28b2b1b9578682e51a7169f2af59fd205ee6dec3cdba1",
+   "retrieved_utc": "2026-11-25T03:52:29Z",
+   "first_month": "202601",
+   "last_month": "202609",
+   "months_covered": 9,
+   "rows": 39114
+  }
+ }
+}

@@ -311,6 +311,35 @@ class TestDesignCPSystem:
         assert result.governing_case == "initial"
         assert result.mass_check_ok
 
+    @pytest.mark.parametrize("edition", ["2005", "2010", "2017", "2021"])
+    @pytest.mark.parametrize("kind", list(AnodeType))
+    def test_depleted_geometry_retains_full_length_cylinder(self, edition, kind):
+        """Pin the existing approximation independently of fresh face overrides."""
+        inp = AnodeSizingInput(
+            surface_area_m2=8000.0,
+            coating_breakdown_factor=1.0,
+            current_density_mA_m2=100.0,
+            design_life_years=25.0,
+            anode_type=kind,
+            anode_length_m=2.0,
+            anode_radius_m=0.12,
+            anode_width_m=0.2,
+            anode_thickness_m=0.1,
+            anode_exposed_area_m2=0.5,
+            anode_net_mass_kg=200.0,
+            utilization_factor=0.85,
+            resistivity_ohm_m=0.30,
+        )
+        remaining_mass = inp.anode_net_mass_kg * (1 - inp.utilization_factor)
+        radius = math.sqrt(
+            remaining_mass / (math.pi * inp.anode_length_m * inp.anode_density_kg_m3)
+        )
+        expected = calculate_anode_resistance(
+            kind, inp.anode_length_m, radius, inp.resistivity_ohm_m
+        )
+        result = design_cp_system(inp, edition=edition)
+        assert result.final_anode_resistance_ohm == round(expected, 6)
+
     def test_short_standoff_anode_uses_short_form(self):
         """L < 4r selects the Table 10-7 short slender stand-off formula."""
         from digitalmodel.cathodic_protection._kernels import short_slender_standoff
