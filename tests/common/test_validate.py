@@ -282,3 +282,14 @@ def test_glued_keyword_still_rejected_next_to_a_postfix_case(unit_ending_in_keyw
 def test_postfix_keyword_with_a_decimal_continuation_rejected(unit_ending_in_keyword, unit):
     with pytest.raises(ValueError, match="whole unit expression"):
         quantity("boundary", 1, unit)
+
+
+# The same continuation after an ordinary unit name: Pint reads "m squared.5"
+# as m**2.5, so a quantity in m**2.5 was accepted for that declared unit.
+@pytest.mark.parametrize(("unit", "value"), [
+    ("m squared.5", Q_(1, "m**2.5")), ("m cubed.5", Q_(1, "m**3.5")),
+    ("m squared.", Q_(1, "m**2")),
+])
+def test_postfix_keyword_with_a_decimal_continuation_after_any_name(unit, value):
+    with pytest.raises(ValueError, match="whole unit expression"):
+        quantity("boundary", value, unit)
