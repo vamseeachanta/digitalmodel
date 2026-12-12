@@ -370,6 +370,8 @@ class HullCatalog:
         transfers = rao_data.amplitudes[:, dir_idx, :] * np.exp(1j * phases)
         if rao_data.rotation_unit == "deg/m":
             transfers[:, 3:] *= np.deg2rad(1.0)
+        elif rao_data.rotation_unit not in (None, "rad/m"):
+            raise ValueError(f"Unsupported rotation_unit: {rao_data.rotation_unit!r}")
         rao_interp = np.empty((len(omega), 6), dtype=complex)
         for dof_idx in range(6):
             rao_interp[:, dof_idx] = self._interpolate_rao(
@@ -458,7 +460,10 @@ class HullCatalog:
         Uses linear interpolation with zero fill outside the RAO range.
         """
         if len(rao_frequencies) == 1:
-            on_sample = np.equal(target_frequencies, rao_frequencies[0])
+            # A nominal spectrum bin can differ from its decimal input by roundoff.
+            on_sample = np.isclose(
+                target_frequencies, rao_frequencies[0], rtol=4 * np.finfo(float).eps, atol=0.0
+            )
             return np.where(on_sample, rao_amplitudes[0], 0.0)
         interp_fn = interp1d(
             rao_frequencies,

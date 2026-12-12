@@ -292,7 +292,7 @@ class RAOData:
     vessel_name: str = "Vessel"
 
     # Absent for legacy inputs. Only a declared deg/m basis requires conversion.
-    rotation_unit: Optional[str] = field(default=None, init=False)
+    rotation_unit: Optional[str] = field(default=None, kw_only=True)
 
     def __post_init__(self):
         """Validate RAO data structure"""
@@ -315,7 +315,10 @@ class RAOData:
 
     def direction_distances(self, direction: float) -> np.ndarray:
         """Return the shortest angular distance in degrees to each RAO heading."""
-        delta = np.asarray(self.directions, dtype=float) - direction
+        directions = np.asarray(self.directions, dtype=float)
+        if not np.isfinite(direction) or not np.isfinite(directions).all():
+            raise ValueError("RAO headings must be finite")
+        delta = directions - direction
         return np.abs((delta + 180.0) % 360.0 - 180.0)
 
     def get_rao(self, frequency: float, direction: float, dof: MatrixDOF) -> Tuple[float, float]:

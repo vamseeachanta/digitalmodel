@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -206,3 +208,120 @@ def test_point_acceleration_single_frequency(monkeypatch):
 
     result = cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))
     assert result == pytest.approx({"vertical": 2.0, "lateral": 0.0, "longitudinal": 0.0})
+
+
+def test_single_frequency_matches_nominal_spectrum_bin():
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=3.0, peak_period=10.0)
+    omega, spectrum = cat._generate_spectrum(sea)
+    amps = np.zeros((1, 1, 6))
+    amps[0, 0, 2] = 1.0
+    rao = RAOData(np.array([0.70]), np.array([0.0]), amps, np.zeros_like(amps))
+    result = cat.compute_accelerations("synthetic_box", sea, rao, point=(0, 0, 0))
+    # The 35th 0.02 rad/s bin is stored one float above literal 0.70.
+    assert omega[34] == pytest.approx(0.70)
+    assert result["vertical"] == pytest.approx(2 * 0.70**2 * np.sqrt(spectrum[34] * 0.02))
+
+
+@pytest.mark.parametrize("method, expected", [("nearest", 0.5), ("linear", 0.5 + 1.5 / 90)])
+def test_all_dofs_wraps_heading(method, expected):
+    rao = _rao_with_direction_bias()
+    rao.directions = np.array([0.0, 135.0, 270.0])
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    result = interp.interpolate_all_dofs(np.array([0.5]), np.array([359.0, -1.0]), method)
+    assert result.amplitudes[0, :, 2] == pytest.approx([expected, expected])
+
+
+@pytest.mark.parametrize("start", [-180.0, 0.0])
+def test_closed_grid_preserves_both_endpoints(start):
+    rao = _rao_with_direction_bias()
+    rao.directions = start + np.array([0.0, 180.0, 360.0])
+    rao.amplitudes[:, -1] = rao.amplitudes[:, 0]
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    result = interp.interpolate_all_dofs(rao.frequencies, rao.directions)
+    np.testing.assert_allclose(result.amplitudes, rao.amplitudes)
+
+
+@pytest.mark.parametrize("axis", ["fixed", "frequency", "direction"])
+def test_interpolation_preserves_phase_across_wrap(axis):
+    rao = _rao_with_direction_bias()
+    rao.phases[:, :, 2] = 179.0
+    if axis == "direction":
+        rao.phases[:, 1:, 2] = -179.0
+    else:
+        rao.phases[5:, :, 2] = -179.0
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    freq = np.array([0.55])
+    if axis == "fixed":
+        _, phases = interp.interpolate_rao_1d(freq, 359.0, MatrixDOF.HEAVE, "linear")
+        phase = phases[0]
+    else:
+        result = interp.interpolate_all_dofs(freq, np.array([45.0]))
+        phase = result.phases[0, 0, 2]
+    assert phase % 360 == pytest.approx(180.0)
+
+
+def test_phase_wrap_at_one_heading_does_not_depend_on_neighbor():
+    rao = _rao_with_direction_bias()
+    rao.phases[:5, 1, 2] = 179.0
+    rao.phases[5:, 1, 2] = -179.0
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    result = interp.interpolate_all_dofs(np.array([0.55, 0.6]), np.array([90.0]))
+    assert result.phases[0, 0, 2] % 360 == pytest.approx(180.0)
+    assert result.phases[1, 0, 2] == pytest.approx(-179.0)
+
+
+def test_unsigned_phase_wrap_does_not_overflow():
+    rao = _rao_with_direction_bias()
+    rao.phases = rao.phases.astype(np.uint16)
+    rao.phases[:5, 0, 2] = 359
+    rao.phases[5:, 0, 2] = 1
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    _, phase = interp.interpolate_rao_1d(np.array([0.525]), 0.0, MatrixDOF.HEAVE, "linear")
+    assert phase[0] == pytest.approx(359.5)
+
+
+def test_all_dofs_preserves_single_sample():
+    values = np.ones((1, 1, 6))
+    rao = RAOData(np.array([1.0]), np.array([0.0]), values, values * 35.0)
+    interp = CoefficientsInterpolator()
+    interp.load_raos(rao)
+    result = interp.interpolate_all_dofs(rao.frequencies, rao.directions)
+    np.testing.assert_allclose(result.amplitudes, rao.amplitudes)
+    np.testing.assert_allclose(result.phases, rao.phases)
+
+
+@pytest.mark.parametrize("heading", [np.nan, np.inf])
+def test_invalid_heading_cannot_pass_direction_tolerance(heading):
+    interp = CoefficientsInterpolator()
+    interp.load_raos(_rao_with_direction_bias())
+    with pytest.raises(ValueError, match="finite"):
+        interp.extract_rao_at_direction(heading)
+
+
+def test_replacing_vessel_name_preserves_rotation_unit():
+    rao = RAODatabaseEntry("pilot", {}, _rao_with_direction_bias(), {"rotation_unit": "deg/m"}).rao_data
+    assert replace(rao, vessel_name="renamed").rotation_unit == "deg/m"
+
+
+def test_conflicting_rotation_units_cannot_relabel_amplitudes():
+    rao = RAODatabaseEntry("pilot", {}, _rao_with_direction_bias(), {"rotation_unit": "deg/m"}).rao_data
+    with pytest.raises(ValueError, match="rotation_unit"):
+        RAODatabaseEntry("other", {}, rao, {"rotation_unit": "rad/m"})
+
+
+def test_acceleration_rejects_unsupported_rotation_unit():
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=3.0, peak_period=10.0)
+    rao = _rao_with_direction_bias()
+    rao.amplitudes[:, :, 4] = 1.0
+    rao.rotation_unit = "deg/ft"
+    with pytest.raises(ValueError, match="rotation_unit"):
+        cat.compute_accelerations("synthetic_box", sea, rao, point=(1, 0, 0))

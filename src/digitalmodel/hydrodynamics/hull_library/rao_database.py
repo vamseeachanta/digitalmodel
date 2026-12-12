@@ -64,6 +64,8 @@ class RAODatabaseEntry:
         unit = self.metadata.get("rotation_unit")
         data_unit = getattr(self.rao_data, "rotation_unit", None)
         if unit is not None and unit != data_unit:
+            if data_unit is not None:
+                raise ValueError("Conflicting rotation_unit in metadata and RAO data")
             self.rao_data = copy(self.rao_data)
             self.rao_data.rotation_unit = unit
         elif unit is None and data_unit is not None:

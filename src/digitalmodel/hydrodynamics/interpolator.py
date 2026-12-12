@@ -56,6 +56,21 @@ class CoefficientsInterpolator:
         )
         return interpolator(target_freqs)
 
+    @classmethod
+    def _interpolate_phases(cls, axis, phases, targets, method):
+        """Interpolate degrees along the last axis, crossing the shorter arc."""
+        if len(axis) == 1:
+            return np.broadcast_to(phases, phases.shape[:-1] + np.shape(targets)).copy()
+        order = np.argsort(axis)
+        samples = np.asarray(phases, dtype=float)[..., order]
+        continuous = np.unwrap(samples, period=360.0)
+        result = cls._interpolate_values(np.asarray(axis)[order], continuous, targets, method)
+        if np.array_equal(samples, continuous):
+            return result
+        if np.min(samples) >= 0:
+            return result % 360.0
+        return (result + 180.0) % 360.0 - 180.0
+
     def load_raos(self, rao_data: RAOData) -> None:
         """
         Load RAO data for interpolation
@@ -100,7 +115,7 @@ class CoefficientsInterpolator:
             target_frequencies,
             method
         )
-        phase_interp = self._interpolate_values(
+        phase_interp = self._interpolate_phases(
             self.rao_data.frequencies,
             rao_phase,
             target_frequencies,
@@ -135,18 +150,40 @@ class CoefficientsInterpolator:
         rao_amp = self.rao_data.amplitudes[:, :, dof.value]
         rao_phase = self.rao_data.phases[:, :, dof.value]
 
+        directions = np.asarray(self.rao_data.directions, dtype=float)
+        if not directions.size:
+            raise ValueError("At least one RAO heading is required")
+        if not np.isfinite(directions).all() or not np.isfinite(target_directions).all():
+            raise ValueError("RAO headings must be finite")
+        if method == "nearest":
+            target_directions = [
+                directions[np.argmin(self.rao_data.direction_distances(d))]
+                for d in target_directions
+            ]
+        elif method == "linear":
+            if directions[0] > directions[-1]:
+                directions = directions[::-1]
+                rao_amp, rao_phase = rao_amp[:, ::-1], rao_phase[:, ::-1]
+            # Close the circular grid only across a gap shorter than half a turn.
+            span = directions[-1] - directions[0]
+            if 180.0 < span < 360.0:
+                directions = np.append(directions, directions[0] + 360.0)
+                rao_amp = np.column_stack((rao_amp, rao_amp[:, 0]))
+                rao_phase = np.column_stack((rao_phase, rao_phase[:, 0]))
+            # Use the equivalent angle nearest the middle of the covered range.
+            start = (directions[0] + directions[-1]) / 2 - 180.0
+            target_directions = np.asarray(target_directions)
+            target_directions = np.where(
+                (target_directions >= directions[0]) & (target_directions <= directions[-1]),
+                target_directions, (target_directions - start) % 360 + start,
+            )
+            if len(self.rao_data.frequencies) == len(directions) == 1:
+                method = "nearest"
+
         # Create 2D interpolators
         interp_amp = RegularGridInterpolator(
-            (self.rao_data.frequencies, self.rao_data.directions),
+            (self.rao_data.frequencies, directions),
             rao_amp,
-            method=method,
-            bounds_error=False,
-            fill_value=None
-        )
-
-        interp_phase = RegularGridInterpolator(
-            (self.rao_data.frequencies, self.rao_data.directions),
-            rao_phase,
             method=method,
             bounds_error=False,
             fill_value=None
@@ -158,7 +195,21 @@ class CoefficientsInterpolator:
 
         # Interpolate
         amp_interp = interp_amp(points).reshape(freq_grid.shape)
-        phase_interp = interp_phase(points).reshape(freq_grid.shape)
+        if method == "linear":
+            # Unwrap one axis at a time. Unwrapping the whole grid can shift
+            # just one end of a frequency interval by a full turn.
+            at_freq = self._interpolate_phases(
+                self.rao_data.frequencies, rao_phase.T, target_frequencies, method
+            )
+            phase_interp = self._interpolate_phases(
+                directions, at_freq.T, target_directions, method
+            )
+        else:
+            interp_phase = RegularGridInterpolator(
+                (self.rao_data.frequencies, directions), rao_phase,
+                method=method, bounds_error=False, fill_value=None
+            )
+            phase_interp = interp_phase(points).reshape(freq_grid.shape)
 
         return amp_interp, phase_interp
 
@@ -198,15 +249,14 @@ class CoefficientsInterpolator:
             amplitudes_interp[:, :, dof.value] = amp
             phases_interp[:, :, dof.value] = phase
 
-        result = RAOData(
+        return RAOData(
             frequencies=target_frequencies,
             directions=target_directions,
             amplitudes=amplitudes_interp,
             phases=phases_interp,
-            vessel_name=self.rao_data.vessel_name
+            vessel_name=self.rao_data.vessel_name,
+            rotation_unit=self.rao_data.rotation_unit,
         )
-        result.rotation_unit = self.rao_data.rotation_unit
-        return result
 
     def frequency_interpolation(
         self,
