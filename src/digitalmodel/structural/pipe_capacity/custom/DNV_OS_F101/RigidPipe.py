@@ -302,8 +302,10 @@ class DNVOSF101Pipe(RigidPipe):
         self.collapse(thickness, pipeFabricationMethod)
 
         if pipeCondition == "Cold":
+            # (SMYS - 0) * alpha_U, as in localBucklingCombinedLoadingLoadControlled.
             yieldStrength = (
                 self.Parameters.materialProperties.specifiedMinimumYieldStrength
+                * self.Parameters.materialStrengthFactors.Normally
             )
         else:
             yieldStrength = self.minimumYieldStrength
@@ -452,16 +454,17 @@ class DNVOSF101Pipe(RigidPipe):
             alphaP = 1 - beta
         else:
             alphaP = 1 - 3 * beta * (1 - overPressureRatio)
+        # DNV-OS-F101 Sec. 5 D600: load terms carry the product gamma_m * gamma_SC.
         LHS_Term1a = (
             self.Parameters.other.safetyClass[safetyClass]
-            / self.Parameters.materialResistanceFactors[limitState]
+            * self.Parameters.materialResistanceFactors[limitState]
             * self.Msd
             / alphaC
             / plasticMomentCapacity
         )
         LHS_Term1b = (
             self.Parameters.other.safetyClass[safetyClass]
-            / self.Parameters.materialResistanceFactors[limitState]
+            * self.Parameters.materialResistanceFactors[limitState]
             * self.Ssd
             / alphaC
             / plasticTensionCapacity
@@ -472,7 +475,7 @@ class DNVOSF101Pipe(RigidPipe):
         else:
             LHS_Term2 = (
                 self.Parameters.other.safetyClass[safetyClass]
-                / self.Parameters.materialResistanceFactors[limitState]
+                * self.Parameters.materialResistanceFactors[limitState]
                 * overPressureRatio
             )
 
@@ -571,24 +574,28 @@ class DNVOSF101Pipe(RigidPipe):
             self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
             return
 
+        gammae = self.Parameters.resistanceFactors.gammae
+        if isinstance(gammae, str):
+            gammae = ast.literal_eval(gammae)
+
         if internal_overpressure:
+            # DNV-OS-F101 Sec. 5 D605: esd <= ec / gamma_epsilon.
+            strain_capacity = ec / gammae[safetyClass]
             self.localBucklingCombinedLoadingDisplacementControlledCheckMargin = (
-                ec - esd
-            ) / ec
-            if esd <= ec:
+                strain_capacity - esd
+            ) / strain_capacity
+            if esd <= strain_capacity:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = True
             else:
                 self.localBucklingCombinedLoadingDisplacementControlledCheckPass = False
 
         else:
-            gammae = self.Parameters.resistanceFactors.gammae
-            if isinstance(gammae, str):
-                gammae = ast.literal_eval(gammae)
+            # DNV-OS-F101 Sec. 5 D606: pressure term is (pe - pmin) / (pc / (gamma_m * gamma_SC)).
             LHS = (esd / ec * gammae[safetyClass]) ** 0.8 + (
                 pExternal - self.Parameters.loadPressure.minimumInternal
             ) / self.collapsePressure * self.Parameters.other.safetyClass[
                 safetyClass
-            ] / self.Parameters.materialResistanceFactors[
+            ] * self.Parameters.materialResistanceFactors[
                 limitState
             ]
             RHS = 1
