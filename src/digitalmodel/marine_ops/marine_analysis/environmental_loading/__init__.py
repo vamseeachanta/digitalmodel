@@ -61,3 +61,12 @@ __all__ = [
 ]
 
 __version__ = '0.1.0'
+
+
+def __getattr__(name):
+    """Resolve the legacy module lazily so only alias access warns."""
+    if name == "ocimf":
+        from importlib import import_module
+
+        return import_module(f"{__name__}.ocimf")
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

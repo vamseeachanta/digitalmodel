@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from digitalmodel.citations.registry import get_ocimf_meg_reference
+from digitalmodel.citations.ocimf_meg import get_ocimf_meg_reference
 from digitalmodel.citations.schema import CitationResolutionError
 
 FIXTURES = Path(__file__).parent / "fixtures" / "knowledge"

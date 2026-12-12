@@ -59,7 +59,7 @@ Routing rule: [workspace-hub:.claude/rules/codes-standards-data-routing.md §4](
 
 | Artifact | Path | Role |
 |---|---|---|
-| Synthetic sample CSV | `docs/domains/charts/phase2/validation/temp_ocimf_db.csv` | 117-data-row VLCC test fixture (NOT real corpus) — see companion `temp_ocimf_db.csv.README` |
+| Synthetic sample CSV | `docs/domains/charts/phase2/validation/temp_ocimf_db.csv` | 117 data rows, VLCC/Suezmax/Aframax, SYNTHETIC label header — see companion `temp_ocimf_db.csv.README` |
 | Interactive HTML explorer | `docs/domains/charts/phase2/ocimf/ocimf_coefficient_explorer.html` | Visualizes the real corpus, 15 interactive Plotly figures |
 | Cross-project prompt template | `docs/domains/charts/phase2/ocimf/PROMPT_TEMPLATE.md` | Reusable LLM prompt for retrieving coefficients in another project |
 | Build script | `scripts/python/digitalmodel/ocimf/build_coefficient_explorer.py` | Generates the HTML explorer from the real corpus |
@@ -69,7 +69,7 @@ Routing rule: [workspace-hub:.claude/rules/codes-standards-data-routing.md §4](
 | Validator | `src/digitalmodel/data_systems/data_scraping/validators/validate_ocimf_data.py` | Generic CSV validator |
 | Extraction script | `src/digitalmodel/marine_ops/marine_analysis/extraction/extract_ocimf.py` | Reads an Excel workbook (Windows path hardcoded; non-portable) |
 | Tests | `tests/marine_ops/marine_engineering/environmental_loading/test_ocimf.py` | Uses synthetic sample fixture |
-| Citation registry | `src/digitalmodel/citations/registry.py` | `get_ocimf_meg_reference` for MEG3 and MEG4; no coefficient data. |
+| Citation helper | `src/digitalmodel/citations/ocimf_meg.py` | `get_ocimf_meg_reference` for MEG3 and MEG4; no coefficient data. |
 
 ## Schema mismatch summary
 

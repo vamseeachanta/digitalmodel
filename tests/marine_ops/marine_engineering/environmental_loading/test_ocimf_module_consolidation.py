@@ -16,6 +16,30 @@ TWIN_PACKAGE = "digitalmodel.marine_ops.marine_analysis.environmental_loading"
 
 
 def test_twin_module_exposes_canonical_objects():
+    # A fresh process prevents a prior alias import from binding package.ocimf.
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import importlib, sys, warnings; "
+            f"canonical = importlib.import_module({CANONICAL!r}); "
+            f"package = importlib.import_module({TWIN_PACKAGE!r}); "
+            f"assert {TWIN!r} not in sys.modules; "
+            "assert 'ocimf' not in vars(package); "
+            "warnings.simplefilter('error', DeprecationWarning); "
+            "assert getattr(package, 'missing_attribute', None) is None; "
+            "\nwith warnings.catch_warnings(record=True) as records:\n"
+            "    warnings.simplefilter('always', DeprecationWarning)\n"
+            "    assert package.ocimf is canonical\n"
+            f"assert any(str(w.message).startswith({TWIN!r} + ' is deprecated') "
+            "and w.category is DeprecationWarning for w in records)",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
     canonical = importlib.import_module(CANONICAL)
     twin = importlib.import_module(TWIN)
     package = importlib.import_module(TWIN_PACKAGE)
@@ -31,6 +55,7 @@ def test_twin_module_exposes_canonical_objects():
         "_CoefficientInterpolator",
     ):
         assert getattr(twin, name) is getattr(canonical, name), name
+    assert package.ocimf is canonical
     assert package.OCIMFDatabase is canonical.OCIMFDatabase
 
 
@@ -52,8 +77,10 @@ def test_canonical_import_with_deprecation_warnings_as_errors():
         [
             sys.executable,
             "-W",
-            "error::DeprecationWarning",
+            f"error:{TWIN} is deprecated:DeprecationWarning",
             "-c",
+            "import warnings; "
+            "warnings.warn('unrelated dependency deprecation', DeprecationWarning); "
             "from digitalmodel.marine_ops.marine_engineering.environmental_loading "
             "import OCIMFDatabase",
         ],

@@ -15890,7 +15890,7 @@ families:
     module: *adf89d469d1
     file_sha256: 9f437cb6a00aaeab97da22ea41c52e08c668cde409b27e6a226537dbc464d6ab
     body_sha256: 6e30d1946b72576255f42fb38a1bd2367e3d8f69af68f895e9d9a3d48dbe51d1
-  - path: &a4ca6bcaabe src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py
+  - path: &a4ca6bcaabe src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py
     symbol: &ac0bc803b8b OCIMFDatabase.get_coefficients
     line: 306
     kind: function
