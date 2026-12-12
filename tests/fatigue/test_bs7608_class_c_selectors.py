@@ -6,6 +6,7 @@ import pytest
 
 from digitalmodel.citations import Citation, CitationResolutionError
 from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
 from digitalmodel.signal_processing.signal_analysis.fatigue.curves import SNCurve
 from digitalmodel.signal_processing.signal_analysis.fatigue.damage import FatigueDamageCalculator
 from digitalmodel.structural.fatigue.fatigue_reliability import (
@@ -152,6 +153,7 @@ def test_conflicting_class_c_intercepts_rejected(consumer, key):
     "{curve_id: 'BS7608:D:air'}",
     "{curve_id: null, A: 1, m: 3, fatigue_limit: 63}",
     "{A: invalid, m: 3, fatigue_limit: 63}",
+    "{A: 5.0e11, m: 3, fatigue_limit: 63}",
     "{}",
 ])
 def test_invalid_yaml_class_c_entry_rejected(monkeypatch, tmp_path, entry):
@@ -162,6 +164,17 @@ def test_invalid_yaml_class_c_entry_rejected(monkeypatch, tmp_path, entry):
     monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
     with pytest.raises(ValueError, match="BS.*C"):
         get_bs_curve("C")
+
+
+@pytest.mark.parametrize("block", ["null", "{curves: null}"])
+def test_empty_bs_block_keeps_builtins_available(monkeypatch, tmp_path, block):
+    data = tmp_path / "sn_curves.yaml"
+    data.write_text(f"standards: {{BS: {block}}}")
+    monkeypatch.setattr(StandardSNCurves, "_find_sn_data_file", lambda: data)
+    monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
+    monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
+    assert StandardSNCurves.get_curve("DNV", "D").name == "DNV-D"
+    assert get_bs_curve("C").get_allowable_cycles(40.0) == pytest.approx(159169047.232)
 
 
 def test_legacy_yaml_cannot_restore_undated_class_c(monkeypatch, tmp_path):
@@ -235,9 +248,10 @@ def test_all_damage_methods_reject_invalid_ranges(method, value):
     pd.testing.assert_frame_equal(cycles, original)
 
 
-def test_numeric_string_ranges_do_not_mutate_input():
+@pytest.mark.parametrize("counts", [[1.0, 1.0], ["1.0", "1.0"]])
+def test_numeric_string_ranges_do_not_mutate_input(counts):
     params = SNCurve("standard", standard="BS", **{"class": "C"}).get_curve_parameters()
-    cycles = pd.DataFrame({"range": ["40", "60"], "count": [1.0, 1.0]})
+    cycles = pd.DataFrame({"range": ["40", "60"], "count": counts})
     original = cycles.copy(deep=True)
     damage = FatigueDamageCalculator().calculate_damage(cycles, params)
     assert damage["total_damage"] == pytest.approx(4.58492872066e-8, rel=1e-10, abs=0)
@@ -337,3 +351,99 @@ def test_class_c_damage_rejects_conflicting_type():
     cycles = pd.DataFrame({"range": [40.0], "count": [1.0]})
     with pytest.raises(ValueError, match="BS7608:C:air.*bilinear"):
         FatigueDamageCalculator().calculate_damage(cycles, params)
+
+
+def test_class_c_missing_stress_is_not_infinite_life():
+    curve_id = "BS7608:C:air"
+    stress = [0.0, np.nan, 60.0]
+    for lives in (
+        get_library_curve(curve_id).cycles(stress),
+        calculate_endurance(get_curve(curve_id), stress),
+        get_bs_curve("C").get_allowable_cycles(stress),
+        SNCurve("bilinear", curve_id=curve_id).get_allowable_cycles(stress),
+    ):
+        np.testing.assert_allclose(lives, [np.inf, np.nan, 25273804.6094], rtol=1e-10)
+
+
+@pytest.mark.parametrize("override", [
+    {"curve_id": "BS7608:C:free_corrosion"}, {"m": 3.0}, {"type": "power_law"},
+    {"environment": "free_corrosion"},
+])
+def test_standard_selector_rejects_conflicts_before_loading(override):
+    with pytest.raises(ValueError, match="BS7608:C:air"):
+        SNCurve("standard", standard="BS", **{"class": "C"}, **override)
+
+
+@pytest.mark.parametrize("column, value", [
+    ("range", -40.0), ("range", True), ("range", 40+10j),
+    ("count", -0.5), ("count", np.nan), ("count", np.inf),
+    ("count", pd.Timedelta(1, unit="ns")), ("count", False),
+    ("mean", np.nan), ("mean", pd.NA),
+])
+def test_invalid_damage_inputs_rejected_before_accumulation(column, value):
+    params = SNCurve("bilinear", curve_id="BS7608:C:air").get_curve_parameters()
+    cycles = pd.DataFrame({"range": [40.0], "count": [1.0], "mean": [0.0]})
+    cycles[column] = [value]
+    calculator = FatigueDamageCalculator()
+    with pytest.raises(ValueError, match=column):
+        calculator.calculate_damage(cycles, params, "goodman" if column == "mean" else None)
+    assert not calculator.damage_history
+
+
+@pytest.mark.parametrize("method", ["miners", "modified_miners", "nonlinear"])
+def test_unloaded_bin_adds_no_damage(method):
+    params = SNCurve("bilinear", curve_id="BS7608:C:air").get_curve_parameters()
+    cycles = pd.DataFrame({"range": [0.0], "count": [1.0]})
+    result = FatigueDamageCalculator(method).calculate_damage(cycles, params)
+    assert result["total_damage"] == 0.0
+
+
+@pytest.mark.parametrize("strength", [None, "bad", True, 0])
+def test_invalid_correction_strength_rejected(strength):
+    params = SNCurve("bilinear", curve_id="BS7608:C:air").get_curve_parameters()
+    params["ultimate_strength"] = strength
+    cycles = pd.DataFrame({"range": [40.0], "count": [0.5], "mean": [0.0]})
+    with pytest.raises(ValueError, match="strength"):
+        FatigueDamageCalculator().calculate_damage(cycles, params, "goodman")
+
+
+@pytest.mark.parametrize("method, mean", [
+    ("gerber", -1100.0), ("gerber", -1000.0), ("goodman", 1000.0), ("soderberg", 800.0),
+])
+def test_invalid_mean_correction_denominator_rejected(method, mean):
+    params = SNCurve("bilinear", curve_id="BS7608:C:air").get_curve_parameters()
+    cycles = pd.DataFrame({"range": [40.0], "count": [0.5], "mean": [mean]})
+    with pytest.raises(ValueError, match="mean"):
+        FatigueDamageCalculator().calculate_damage(cycles, params, method)
+
+
+def test_goodman_correction_keeps_distinct_cycles_with_repeated_index():
+    params = SNCurve("bilinear", curve_id="BS7608:C:air").get_curve_parameters()
+    # Corrected ranges are 44 / 1.1 = 40 and 54 / 0.9 = 60 MPa.
+    cycles = pd.DataFrame({"range": [44, 54], "count": [0.5, 1.0],
+                           "mean": [-100, 100]}, index=[0, 0])
+    result = FatigueDamageCalculator().calculate_damage(cycles, params, "goodman")
+    assert result["total_damage"] == pytest.approx(
+        0.5 / 159169047.232 + 1 / 25273804.6094, rel=1e-10, abs=0,
+    )
+
+
+@pytest.mark.parametrize("consumer", ["record", "api", "signal", "inverse", "damage"])
+def test_missing_class_c_basis_blocks_calculation(tmp_path, monkeypatch, consumer):
+    from digitalmodel.fatigue import sn_library
+
+    curve_id = "BS7608:C:air"
+    curve = SNCurve("bilinear", curve_id=curve_id)
+    monkeypatch.setattr(sn_library, "BS7608_BASIS_ROOT", tmp_path)
+    with pytest.raises(CitationResolutionError, match="page_missing"):
+        if consumer == "record":
+            get_library_curve(curve_id).cycles(40.0)
+        elif consumer == "api":
+            calculate_endurance(get_curve(curve_id), 40.0)
+        elif consumer == "signal":
+            curve.get_allowable_cycles(40.0)
+        elif consumer == "inverse":
+            curve.get_stress_range(5e7)
+        else:
+            cycles = pd.DataFrame({"range": [40.0], "count": [1.0]})
+            FatigueDamageCalculator().calculate_damage(cycles, curve.get_curve_parameters())

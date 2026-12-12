@@ -11,9 +11,26 @@ import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
 
-from .curves import resolve_bilinear_parameters
+from .curves import _bs_c, resolve_bilinear_parameters
 
 logger = logging.getLogger(__name__)
+
+
+def _cycle_values(values: pd.Series, label: str, *, signed: bool = False) -> np.ndarray:
+    """Convert real cycle data without interpreting dates as nanoseconds."""
+    invalid = (date, timedelta, np.datetime64, np.timedelta64, bool, np.bool_,
+               complex, np.complexfloating)
+    if values.isna().any() or any(isinstance(v, invalid) for v in values):
+        raise ValueError(f"A counted cycle needs a real {label}")
+    try:
+        numbers = pd.to_numeric(values, errors="raise").to_numpy(dtype=float)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"A counted cycle needs a numeric {label}") from exc
+    if not np.isfinite(numbers).all():
+        raise ValueError(f"A counted cycle needs a finite {label}")
+    if not signed and (numbers < 0).any():
+        raise ValueError(f"A counted cycle needs a non-negative {label}")
+    return numbers
 
 
 class FatigueDamageCalculator:
@@ -57,27 +74,15 @@ class FatigueDamageCalculator:
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
         if not cycles_df.empty:
-            original_ranges = cycles_df['range']
-            if (
-                pd.api.types.is_datetime64_any_dtype(original_ranges.dtype)
-                or pd.api.types.is_timedelta64_dtype(original_ranges.dtype)
-                or any(isinstance(value, (date, timedelta, np.datetime64, np.timedelta64))
-                       for value in original_ranges)
-            ):
-                raise ValueError("A counted cycle has a datetime or timedelta stress range")
-            if original_ranges.isna().any():
-                raise ValueError("A counted cycle has a missing or invalid stress range")
-            try:
-                ranges = pd.to_numeric(original_ranges, errors="raise")
-            except (TypeError, ValueError) as exc:
-                raise ValueError("A counted cycle needs a numeric stress range") from exc
-            if not np.isfinite(ranges.to_numpy(dtype=float)).all():
-                raise ValueError("A counted cycle needs a finite stress range")
-            cycles_df = cycles_df.assign(range=ranges)
-        if sn_curve.get('curve_id') == 'BS7608:C:air' and sn_curve.get('type') != 'bilinear':
-            raise ValueError("BS7608:C:air requires a bilinear curve type")
-        if sn_curve.get('type') == 'bilinear':
+            cycles_df = cycles_df.assign(
+                range=_cycle_values(cycles_df["range"], "stress range"),
+                count=_cycle_values(cycles_df["count"], "count"),
+            )
+        if sn_curve.get('curve_id') == _bs_c.curve_id:
+            if sn_curve.get('type') != 'bilinear':
+                raise ValueError("BS7608:C:air requires a bilinear curve type")
             sn_curve = resolve_bilinear_parameters(sn_curve)
+            _bs_c.get_citations()
         
         # Apply mean stress correction if specified
         if mean_stress_correction:
@@ -208,6 +213,8 @@ class FatigueDamageCalculator:
         for _, cycle in sorted_cycles.iterrows():
             stress_range = cycle['range']
             n_cycles = cycle['count']
+            if stress_range == 0 or n_cycles == 0:
+                continue  # An unloaded bin would otherwise evaluate 0 ** 0.
             
             # Calculate allowable cycles
             N_allowable = self._calculate_allowable_cycles(stress_range, sn_curve)
@@ -242,13 +249,10 @@ class FatigueDamageCalculator:
         """
         curve_type = sn_curve.get('type', 'power_law')
         
-        if sn_curve.get('curve_id') == 'BS7608:C:air':
-            from .curves import SNCurve
+        if stress_range == 0:
+            return float('inf')
 
-            params = {key: value for key, value in sn_curve.items() if key != "type"}
-            N = SNCurve(sn_curve.get("type", "bilinear"), **params).get_allowable_cycles(stress_range)
-
-        elif curve_type == 'power_law':
+        if curve_type == 'power_law':
             # N = A * S^(-m)
             A = sn_curve.get('A', 1e12)
             m = sn_curve.get('m', 3.0)
@@ -306,44 +310,23 @@ class FatigueDamageCalculator:
         pd.DataFrame
             Corrected cycles
         """
-        corrected_df = cycles_df.copy()
-        
-        # Material properties
-        S_ut = sn_curve.get('ultimate_strength', 1000)
-        S_y = sn_curve.get('yield_strength', 800)
-        
-        for idx, cycle in corrected_df.iterrows():
-            S_a = cycle['range'] / 2  # Alternating stress
-            S_m = cycle['mean']  # Mean stress
-            
-            if method == 'goodman':
-                # Modified Goodman: S_a_eq = S_a / (1 - S_m/S_ut)
-                if S_m < S_ut:
-                    S_a_eq = S_a / (1 - S_m / S_ut)
-                else:
-                    S_a_eq = float('inf')
-                    
-            elif method == 'soderberg':
-                # Soderberg: S_a_eq = S_a / (1 - S_m/S_y)
-                if S_m < S_y:
-                    S_a_eq = S_a / (1 - S_m / S_y)
-                else:
-                    S_a_eq = float('inf')
-                    
-            elif method == 'gerber':
-                # Gerber: S_a_eq = S_a / (1 - (S_m/S_ut)^2)
-                if S_m < S_ut:
-                    S_a_eq = S_a / (1 - (S_m / S_ut) ** 2)
-                else:
-                    S_a_eq = float('inf')
-                    
-            else:
-                raise ValueError(f"Unknown mean stress correction: {method}")
-            
-            # Update equivalent stress range
-            corrected_df.loc[idx, 'range'] = 2 * S_a_eq
-        
-        return corrected_df
+        if cycles_df.empty:
+            return cycles_df
+        mean = _cycle_values(cycles_df["mean"], "mean stress", signed=True)
+        if method == "soderberg":
+            strength = sn_curve.get("yield_strength", 800)
+        elif method in ("goodman", "gerber"):
+            strength = sn_curve.get("ultimate_strength", 1000)
+        else:
+            raise ValueError(f"Unknown mean stress correction: {method}")
+        strength = _cycle_values(pd.Series([strength]), "strength")[0]
+        if strength == 0:
+            raise ValueError("A mean stress correction needs a positive finite strength")
+        if np.any((np.abs(mean) if method == "gerber" else mean) >= strength):
+            raise ValueError("The mean stress correction denominator must be positive")
+        ratio = mean / strength
+        denominator = 1 - (ratio ** 2 if method == "gerber" else ratio)
+        return cycles_df.assign(range=cycles_df["range"] / denominator)
     
     def _estimate_cycles_to_failure(self, cycles_df: pd.DataFrame,
                                    sn_curve: Dict,

@@ -26,8 +26,12 @@ _BS_C_PARAMS = {
 
 def resolve_bilinear_parameters(params: Dict, expected: Optional[Dict] = None) -> Dict:
     """Bind a Class C catalogue reference to its published parameters."""
-    if params.get("curve_id") != _bs_c.curve_id:
+    if expected is None and params.get("curve_id") != _bs_c.curve_id:
         return params
+    if params.get("type", "bilinear") != "bilinear":
+        raise ValueError(f"{_bs_c.curve_id} requires a bilinear curve type")
+    if str(params.get("environment", "air")).lower() != _bs_c.environment:
+        raise ValueError(f"Conflicting environment for {_bs_c.curve_id}")
     expected = _BS_C_PARAMS if expected is None else expected
     for key, value in expected.items():
         if key not in params:
@@ -138,7 +142,7 @@ class SNCurve:
             return
         if self.curve_type != "bilinear":
             raise ValueError("BS7608:C:air requires a bilinear curve")
-        self.params = resolve_bilinear_parameters(self.params, self.BS_CURVES["C"])
+        self.params = resolve_bilinear_parameters(self.params)
 
     def _load_standard_curve(self):
         """Load parameters for standard curve"""
@@ -161,8 +165,12 @@ class SNCurve:
 
         elif standard.upper() == 'BS':
             if curve_class in self.BS_CURVES:
-                self.params.update(self.BS_CURVES[curve_class])
-                self.curve_type = 'bilinear' if curve_class == 'C' else 'power_law'
+                if curve_class == 'C':
+                    self.params = resolve_bilinear_parameters(self.params, _BS_C_PARAMS)
+                    self.curve_type = 'bilinear'
+                else:
+                    self.params.update(self.BS_CURVES[curve_class])
+                    self.curve_type = 'power_law'
             else:
                 raise ValueError(f"Unknown BS curve class: {curve_class}")
         else:
@@ -337,6 +345,8 @@ class SNCurve:
             Stress range in MPa
         """
         self._resolve_class_c_parameters()
+        if self.params.get("curve_id") == _bs_c.curve_id:
+            _bs_c.get_citations()
         n_cycles = np.asarray(n_cycles, dtype=float)
 
         if self.curve_type == 'power_law':

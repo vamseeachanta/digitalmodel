@@ -267,6 +267,8 @@ def calculate_endurance(
     >>> c = get_curve("DNV-RP-C203:D:air")
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
+    if curve.curve_id == "BS7608:C:air":
+        get_library_curve(curve.curve_id).get_citations()
     s_switch = _switch_stress(
         curve.standard,
         curve.log_a1,

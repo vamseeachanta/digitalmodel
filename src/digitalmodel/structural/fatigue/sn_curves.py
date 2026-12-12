@@ -180,6 +180,7 @@ class PowerLawSNCurve(SNCurveBase):
         if self.m2 is not None:
             # Two segments, no cut-off (DNV-RP-C203 variable amplitude).
             N = np.full_like(S, np.inf)
+            N[np.isnan(S)] = np.nan
             upper = S >= self.knee_stress
             lower = (S > 0) & ~upper
             N[upper] = self.A * S[upper] ** (-self.m)
@@ -504,12 +505,12 @@ class StandardSNCurves:
                 "StandardSNCurves.register_custom_curve(), and select it with "
                 "get_curve('CUSTOM', <name>)."
             )
-        bs_curves = standards.get("BS", {}).get("curves", {})
-        if "C" in bs_curves:
+        bs_curves = (standards.get("BS") or {}).get("curves")
+        if bs_curves is not None and "C" in bs_curves:
             entry = bs_curves["C"]
             if entry != {"curve_id": _bs_c.curve_id} and not _legacy_bs_class_c(entry):
                 raise ValueError(f"BS Class C requires curve_id {_bs_c.curve_id!r} "
-                                 "or the legacy numeric A, m and fatigue_limit fields")
+                                 "or the legacy values A=1e12, m=3, fatigue_limit=63")
             bs_curves = {**bs_curves, "C": _BS_C_PARAMS.copy()}
         # User curves under their own names; a malformed entry raises.
         custom_block = standards.get("CUSTOM") or {}
@@ -518,7 +519,7 @@ class StandardSNCurves:
         try:
             if 'API' in standards and 'curves' in standards['API']:
                 cls.API_CURVES = standards['API']['curves']
-            if 'BS' in standards and 'curves' in standards['BS']:
+            if bs_curves is not None:
                 cls.BS_CURVES = bs_curves
             if 'AWS' in standards and 'curves' in standards['AWS']:
                 cls.AWS_CURVES = standards['AWS']['curves']
@@ -1146,9 +1147,8 @@ def _legacy_bs_class_c(entry) -> bool:
         return False
     # PyYAML reads some scientific notation (e.g. 1.0e12) as a string.
     try:
-        return all(type(v) in (int, float, str) and np.isfinite(float(v))
-                   for v in entry.values())
-    except (ValueError, OverflowError):
+        return (float(entry["A"]), float(entry["m"]), float(entry["fatigue_limit"])) == (1e12, 3, 63)
+    except (TypeError, ValueError, OverflowError):
         return False
 
 
