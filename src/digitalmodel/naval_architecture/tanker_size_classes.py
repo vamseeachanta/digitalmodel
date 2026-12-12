@@ -155,7 +155,8 @@ class TankerSizeClassDatabase:
     def get(self, key: str) -> TankerSizeClass:
         wanted = key.strip().lower()
         for record in self.classes:
-            if record.key.lower() == wanted or wanted in (a.lower() for a in record.aliases):
+            names = (record.key, *record.aliases)
+            if wanted in (name.strip().lower() for name in names):
                 return record
         raise KeyError(f"unknown tanker size class: {key!r}")
 
@@ -385,7 +386,7 @@ def parse_tanker_size_classes(payload: Mapping[str, Any]) -> TankerSizeClassData
             f"classes[{index}]",
         )
         key = raw.get("key")
-        if not key or key in seen:
+        if not isinstance(key, str) or not key.strip() or key in seen:
             raise ValueError(f"class key missing or duplicated: {key!r}")
         seen.add(key)
         aliases = raw.get("aliases", [])
