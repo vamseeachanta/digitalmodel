@@ -350,7 +350,7 @@ def validate_spreading(spreading: Sequence[float], label: str = "spreading") -> 
     """
     try:
         if len(spreading) != 3 or any(
-            isinstance(p, bool) or not isinstance(p, (int, float))
+            isinstance(p, bool) or not isinstance(p, Real)
             or not math.isfinite(p) or p < 0.0 for p in spreading
         ):
             raise ValueError(f"{label} requires exactly three finite non-negative fractions")

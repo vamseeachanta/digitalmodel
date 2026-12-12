@@ -103,6 +103,19 @@ def test_spreading_edges_are_inclusive(tmp_path, spreading):
     assert router(cfg(tmp_path, spreading=spreading))["fatg_spectral_fatigue"]["annual_damage"] > 0
 
 
+@pytest.mark.parametrize("dtype", ["float64", "float32", "int64"])
+def test_numpy_real_spreading_is_accepted(dtype):
+    # Base revision accepted these; numpy reals are valid like the occurrence path.
+    import numpy as np
+
+    spreading = np.array([1, 0, 0], dtype=dtype)
+    validate_spreading(spreading)
+    assert fatg_heading_cycles(5.0, 1.0, spreading) == pytest.approx(
+        fatg_heading_cycles(5.0, 1.0, (1.0, 0.0, 0.0)), rel=1e-12)
+    with pytest.raises(ValueError, match="spreading"):
+        validate_spreading((np.bool_(True), 0, 0))
+
+
 @pytest.mark.parametrize("total", [
     math.nextafter(0.999, -math.inf), math.nextafter(1.001, math.inf),
 ])
