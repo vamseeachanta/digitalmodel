@@ -127,15 +127,7 @@ class Mooring:
     def mooring_pre_tension_analysis(self, cfg, group, file_meta_data, var_data_dict):
         output_dict = {}
         target_pre_tension_df = self.get_target_pretension(cfg, group)
-        columns = [
-            "ObjectName",
-            "Effective tension",
-            "Arc length",
-            "End GX force",
-            "End GY force",
-            "End GZ force",  # Added Z-force for 3D stiffness calculation
-        ]
-        current_var_df = var_data_dict["StaticResult"]["Line"][columns]
+        current_var_df = var_data_dict["StaticResult"]["Line"]
 
         new_arc_length = []
         target_pre_tension_df["current_tension"] = None
@@ -158,9 +150,9 @@ class Mooring:
             target_pre_tension_df.at[index, "end_Gy_force"] = current_var_df_filtered[
                 "End GY force"
             ].values[0]
-            target_pre_tension_df.at[index, "end_Gz_force"] = current_var_df_filtered[
-                "End GZ force"
-            ].values[0]
+            target_pre_tension_df.at[index, "end_Gz_force"] = current_var_df_filtered.iloc[0].get(
+                "End GZ force", np.nan
+            )
 
             line_length = self.evaluate_line_length_current(arc_length, line_length)
 
@@ -197,9 +189,12 @@ class Mooring:
             cfg, file_meta_data, target_pre_tension_df
         )
 
+        decimals = 4
         target_pre_tension_df = target_pre_tension_df.apply(
             pd.to_numeric, errors="ignore"
-        ).round(4)
+        ).round(decimals)
+        # A column, unlike DataFrame.attrs, survives the CSV written below.
+        target_pre_tension_df["force_rounding_decimals"] = decimals
         
         # Calculate 3D mooring stiffness matrix
         stiffness_results = self.calculate_mooring_stiffness_3d(
@@ -683,13 +678,13 @@ class Mooring:
     
     def calculate_mooring_stiffness_3d(self, target_pre_tension_df, cfg=None, file_meta_data=None):
         """
-        Calculate 3D mooring system stiffness matrix from pretension analysis data.
-        
-        This method calculates the full 3x3 stiffness matrix considering:
-        - Individual line axial stiffness (EA/L)
-        - Direction cosines based on force components
-        - Stiffness contributions in X, Y, Z directions
-        - Cross-coupling terms (K_xy, K_xz, K_yz)
+        Calculate the axial contribution to the 3D mooring stiffness matrix.
+
+        Each line contributes k n nᵀ at fixed direction n. The matrix and
+        period estimates omit the geometric stiffness due to changing direction.
+        Missing vertical force signs leave sign-dependent couplings unknown (NaN).
+        A measured force vector inconsistent with tension is retained and flagged.
+        Its direction and projected stiffness are unknown.
         
         Args:
             target_pre_tension_df: DataFrame containing mooring line data with columns:
@@ -742,82 +737,145 @@ class Mooring:
         # Get force components and tension
         df['Fx'] = df['end_Gx_force']
         df['Fy'] = df['end_Gy_force'] 
-        df['Fz'] = df.get('end_Gz_force', 0)  # Default to 0 if not present
+        df['Fz'] = df.get('end_Gz_force', np.nan)
         df['T'] = df['current_tension']
-        
-        # For lines with no Z-force data, calculate it from total tension
-        # Using T² = Fx² + Fy² + Fz²
-        for idx in df.index:
-            if pd.isna(df.at[idx, 'Fz']) or df.at[idx, 'Fz'] == 0:
-                T = df.at[idx, 'T']
-                Fx = df.at[idx, 'Fx']
-                Fy = df.at[idx, 'Fy']
-                Fz_squared = T**2 - Fx**2 - Fy**2
-                if Fz_squared > 0:
-                    df.at[idx, 'Fz'] = np.sqrt(Fz_squared)
-                else:
-                    df.at[idx, 'Fz'] = 0
+
+        # T² fixes Fz². Only a zero magnitude also fixes the signed component.
+        epsilon = np.finfo(float).eps
+        # Storage dtype of each column before the float64 cast.
+        column_dtype = {}
+        for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
+            column_dtype[column] = np.float64
+            if pd.api.types.is_float_dtype(dtype):
+                column_dtype[column] = dtype.type
+                epsilon = max(epsilon, float(np.finfo(dtype.type).eps))
+            if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
+                df[column] = df[column].astype(float)
+        horizontal_squared = df['Fx']**2 + df['Fy']**2
+        # With Fz absent, the horizontal norm is a lower bound on |F|.
+        force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
+        roundoff = 4 * epsilon * (force_norm + df['T'].abs())
+        precision_key = 'force_rounding_decimals'
+        decimals = pd.Series(df.get(precision_key, df.attrs.get(precision_key)), index=df.index)
+        decimals = pd.to_numeric(decimals, errors='coerce').astype(float)
+        half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
+
+        # Bound the horizontal norm over both rounded component intervals.
+        x = pd.to_numeric(df['Fx']).abs()
+        y = pd.to_numeric(df['Fy']).abs()
+        horizontal_min = np.hypot((x - half_unit).clip(lower=0), (y - half_unit).clip(lower=0))
+        horizontal_max = np.hypot(x + half_unit, y + half_unit)
+        tension_min = df['T'] - half_unit - roundoff
+        tension_max = df['T'] + half_unit + roundoff
+        # Rounding to a common precision preserves |Fx| <= T and |Fy| <= T.
+        scale = 10.0**decimals
+        # Remove each column's storage error (at most half the gap to the
+        # adjacent value of its stored dtype) in the direction that favours
+        # consistency, so float32 storage of a valid reading is not mistaken
+        # for a one-unit excess.
+        def storage_error(column, values, toward):
+            stored = values.to_numpy(dtype=column_dtype[column], na_value=np.nan)
+            # An infinite value keeps no allowance.
+            stored = np.nan_to_num(stored, nan=np.nan, posinf=0.0, neginf=0.0)
+            with np.errstate(over='ignore'):
+                gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
+            # Past the largest finite value, rounding overflows only half the
+            # gap below it away (float16 65504 to 65520), not at infinity.
+            below = np.abs(stored - np.nextafter(stored, column_dtype[column](0)))
+            gap = np.where(np.isinf(gap), below, gap)
+            return pd.Series(gap / 2, index=values.index)
+
+        z = pd.to_numeric(df['Fz']).abs()
+        component = np.maximum(
+            np.maximum(x - storage_error('Fx', x, 0), y - storage_error('Fy', y, 0)),
+            (z - storage_error('Fz', z, 0)).fillna(0.0),
+        )
+        tension_stored = pd.to_numeric(df['T'])
+        rounded_tension = ((tension_stored + storage_error('T', tension_stored, np.inf))
+                           * scale).round()
+        component_exceeds_tension = (component * scale).round().gt(rounded_tension)
+        exceeds_tension = horizontal_min.gt(tension_max)
+        residual = df['T']**2 - horizontal_squared
+        squared_roundoff = 4 * epsilon * (df['T']**2 + horizontal_squared)
+        unrounded = half_unit.eq(0)
+        exceeds_tension |= unrounded & residual.lt(-squared_roundoff)
+        can_be_horizontal = (horizontal_min.le(tension_max) & horizontal_max.ge(tension_min)).where(
+            ~unrounded, residual.abs().le(squared_roundoff)
+        )
+
+        # Retain the three-component norm tolerance for measured vertical forces.
+        tolerance = roundoff + (1 + np.sqrt(3)) * half_unit
+        inconsistent = (force_norm - df['T']).abs().gt(tolerance).where(
+            df['Fz'].notna(), exceeds_tension
+        ) | component_exceeds_tension
+        # A direction needs a positive, finite tension.
+        inconsistent |= ~(tension_stored.gt(0) & np.isfinite(tension_stored))
+        residual = residual.mask(can_be_horizontal, 0.0).mask(inconsistent)
+        df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
+        unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
         # Calculate direction cosines (normalized force components)
         # Small angle assumption: line orientation doesn't change significantly
         df['cos_x'] = df['Fx'] / df['T']
         df['cos_y'] = df['Fy'] / df['T']
         df['cos_z'] = df['Fz'] / df['T']
+        df.loc[inconsistent, ['cos_x', 'cos_y', 'cos_z']] = np.nan
+        cos_z_squared = (df['cos_z']**2).where(
+            df['Fz'].notna(), residual.where(residual >= 0) / df['T']**2
+        )
         
-        # Calculate stiffness contributions considering directionality
-        # For surge (X): Lines can pull in +X or -X, so we need signed contributions
-        # k_x = k_axial * cos²(θ_x) but with sign based on force direction
-        # Positive Fx means line resists +X motion (contributes positive stiffness)
-        # Negative Fx means line resists -X motion (contributes negative stiffness to +X)
-        
-        # Calculate directional stiffness contributions
-        # For lines pulling in +X direction (Fx > 0): positive stiffness contribution
-        # For lines pulling in -X direction (Fx < 0): negative stiffness contribution
-        df['k_x_signed'] = df['k_axial'] * df['cos_x'] * abs(df['cos_x'])  # Preserves sign of cos_x
-        df['k_x'] = df['k_axial'] * (df['cos_x'] ** 2)  # Magnitude only (for reference)
-        
-        # For sway (Y): All lines typically contribute to restoring force in same direction
+        # Both line orientations resist surge. The signed column groups lines
+        # by pull direction for plotting their directional imbalance.
+        df['k_x'] = df['k_axial'] * (df['cos_x'] ** 2)
+        df['k_x_signed'] = df['k_axial'] * df['cos_x'] * abs(df['cos_x'])
         df['k_y'] = df['k_axial'] * (df['cos_y'] ** 2)
-        
-        # For heave (Z): Standard calculation
-        df['k_z'] = df['k_axial'] * (df['cos_z'] ** 2)
+        df['k_z'] = df['k_axial'] * cos_z_squared
         
         # Calculate cross-coupling terms
         df['k_xy'] = df['k_axial'] * df['cos_x'] * df['cos_y']
         df['k_xz'] = df['k_axial'] * df['cos_x'] * df['cos_z']
         df['k_yz'] = df['k_axial'] * df['cos_y'] * df['cos_z']
+        # A known zero horizontal projection eliminates coupling for either sign.
+        df.loc[df['cos_x'].eq(0) & unknown_vertical_sign, 'k_xz'] = 0.0
+        df.loc[df['cos_y'].eq(0) & unknown_vertical_sign, 'k_yz'] = 0.0
         
-        # Calculate separate surge stiffness for +X and -X directions
-        # Lines with Fx > 0 contribute to +X stiffness
-        # Lines with Fx < 0 contribute to -X stiffness
+        # Group the axial contributions by the sign of the reference pull.
         df['k_x_positive'] = df.apply(lambda row: row['k_x'] if row['Fx'] > 0 else 0, axis=1)
         df['k_x_negative'] = df.apply(lambda row: row['k_x'] if row['Fx'] < 0 else 0, axis=1)
         
-        # Calculate total system stiffness
-        # For surge: Net stiffness considering directional contributions
-        K_xx_positive = df['k_x_positive'].sum()  # Stiffness resisting +X motion
-        K_xx_negative = df['k_x_negative'].sum()  # Stiffness resisting -X motion
-        K_xx_total = df['k_x'].sum()  # Total magnitude (traditional calculation)
-        K_xx_net = K_xx_positive - K_xx_negative  # Net directional stiffness
+        # Preserve existing sums for other inputs, but never drop a line whose
+        # measured direction failed the force balance.
+        skip_missing = not inconsistent.any()
+        K_xx_positive = df['k_x_positive'].sum(skipna=skip_missing)
+        K_xx_negative = df['k_x_negative'].sum(skipna=skip_missing)
+        K_xx_total = df['k_x'].sum(skipna=skip_missing)
         
-        K_yy_total = df['k_y'].sum()
-        K_zz_total = df['k_z'].sum()
-        K_xy_total = df['k_xy'].sum()
-        K_xz_total = df['k_xz'].sum()
-        K_yz_total = df['k_yz'].sum()
+        K_yy_total = df['k_y'].sum(skipna=skip_missing)
+        K_zz_total = df['k_z'].sum(skipna=False)
+        K_xy_total = df['k_xy'].sum(skipna=skip_missing)
+        K_xz_total = df['k_xz'].sum(skipna=False)
+        K_yz_total = df['k_yz'].sum(skipna=False)
         
         # Estimate natural periods (assuming typical LNGC mass ~10000 tonnes)
         M_vessel = 10000  # tonnes
-        T_surge = 2 * np.pi * np.sqrt(M_vessel / K_xx_total) if K_xx_total > 0 else np.inf
-        T_sway = 2 * np.pi * np.sqrt(M_vessel / K_yy_total) if K_yy_total > 0 else np.inf
-        T_heave = 2 * np.pi * np.sqrt(M_vessel / K_zz_total) if K_zz_total > 0 else np.inf
+
+        def period(stiffness):
+            if pd.isna(stiffness):
+                return np.nan
+            return 2 * np.pi * np.sqrt(M_vessel / stiffness) if stiffness > 0 else np.inf
+
+        T_surge = period(K_xx_total)
+        T_sway = period(K_yy_total)
+        T_heave = period(K_zz_total)
         
         # Create summary dictionary with directional stiffness information
         summary_dict = {
-            'K_xx_total': K_xx_total,  # Total magnitude
+            'stiffness_basis': 'axial contribution only',
+            'K_xx_total': K_xx_total,
             'K_xx_positive': K_xx_positive,  # Lines pulling in +X
             'K_xx_negative': K_xx_negative,  # Lines pulling in -X
-            'K_xx_net': K_xx_net,  # Net directional stiffness
+            'K_xx_net': K_xx_positive - K_xx_negative,
+            'K_xx_net_basis': 'directional imbalance (+X minus -X)',
             'K_yy_total': K_yy_total,
             'K_zz_total': K_zz_total,
             'K_xy_total': K_xy_total,
@@ -833,14 +891,15 @@ class Mooring:
                             'k_y', 'k_z', 'k_xy', 'k_xz', 'k_yz', 
                             'cos_x', 'cos_y', 'cos_z', 'Fx', 'Fy', 'Fz']
         stiffness_df = df[stiffness_columns].copy()
+        stiffness_df['inconsistent_force_projection'] = inconsistent
+        stiffness_df['stiffness_basis'] = summary_dict['stiffness_basis']
         
         # Log results with directional information
-        logger.info(f"3D Mooring Stiffness Matrix Calculated:")
+        logger.info("3D mooring stiffness: axial contribution only")
         logger.info(f"  Surge Stiffness Analysis:")
         logger.info(f"    K_xx_total = {K_xx_total:.2f} kN/m (Total magnitude)")
         logger.info(f"    K_xx_positive (+X lines) = {K_xx_positive:.2f} kN/m")
         logger.info(f"    K_xx_negative (-X lines) = {K_xx_negative:.2f} kN/m")
-        logger.info(f"    K_xx_net (directional) = {K_xx_net:.2f} kN/m")
         logger.info(f"  K_yy = {K_yy_total:.2f} kN/m (Sway)")
         logger.info(f"  K_zz = {K_zz_total:.2f} kN/m (Heave)")
         logger.info(f"  K_xy = {K_xy_total:.2f} kN/m (Surge-Sway coupling)")
