@@ -584,8 +584,8 @@ class FatigueAnalysisComponents():
         viz.save_and_close()
 
     def orcaflex_wave_fatigue_analysis(self):
+        import os
         import pandas as pd
-
         from digitalmodel.infrastructure.utils.data import ReadData, SaveData
         from digitalmodel.infrastructure.utils.visualization.visualizations import Visualization
         cfg = self.cfg
@@ -674,7 +674,7 @@ class FatigueAnalysisComponents():
                 print("Check dataframe for any format errors")
                 max_series = df.loc[len(df) - 1, df.columns[3:19]]
                 max_column = max_series[max_series == max_series.max()].index[0]
-                sum_of_damage = df.ix[len(df) - 1, max_column]
+                sum_of_damage = df.loc[len(df) - 1, max_column]
                 df_by_direction = pd.DataFrame()
                 for set_index in range(0, len(
                         cfg['DamageContribution']['ReadingSets'][fileIndex]['direction_sets']['sets'])):
@@ -684,7 +684,7 @@ class FatigueAnalysisComponents():
                     end_row = cfg['DamageContribution']['ReadingSets'][fileIndex]['direction_sets']['sets'][set_index][
                         'end_row']
                     column = cfg['DamageContribution']['ReadingSets'][fileIndex]['direction_sets']['columns'][set_index]
-                    df_by_direction[column] = df.ix[start_row:end_row, max_column].values / sum_of_damage * 100
+                    df_by_direction[column] = df.loc[start_row:end_row, max_column].values / sum_of_damage * 100
 
                 damage_by_direction_array.append(df_by_direction)
                 damage_by_direction_sum_array_column = cfg['DamageContribution']['ReadingSets'][fileIndex]['label']
@@ -695,9 +695,9 @@ class FatigueAnalysisComponents():
                     'file_name'] + '_damage_by_direction_' + '{0}'.format(fileIndex) + '.png'})
                 viz_data.from_df_get_plot(df_by_direction, plt_settings)
 
-        plt_settings = cfg['DamageContribution']['viz']
-        plt_settings.update({'file_name': cfg['Analysis']['result_folder'] + cfg['Analysis'][
-            'file_name'] + '_damage_by_direction' + '.png'})
-        viz_data.from_df_get_plot(damage_by_direction_summed_df, plt_settings)
+            plt_settings = cfg['DamageContribution']['viz']
+            plt_settings.update({'file_name': cfg['Analysis']['result_folder'] + cfg['Analysis'][
+                'file_name'] + '_damage_by_direction' + '.png'})
+            viz_data.from_df_get_plot(damage_by_direction_summed_df, plt_settings)
 
 
