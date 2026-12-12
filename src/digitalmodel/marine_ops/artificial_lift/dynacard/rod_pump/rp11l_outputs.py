@@ -90,7 +90,11 @@ def torque_adjustment_from_percent(percent_per_tenth: float, wrf_over_skr: float
     ``Ta = 1 + (percent / 100) * (Wrf/Skr - 0.3) / 0.1``. The reference 0.3 is
     the RP 11L chart basis (Gipson and Swaim 1980, nomenclature, PDF page 42).
     """
-    percent = _finite("percent_per_tenth", percent_per_tenth)
+    # The chart percentage may be negative (the 1988 form example has
+    # Ta = 0.997 at Wrf/Skr = 0.604), so only finiteness is required.
+    if percent_per_tenth is None or not math.isfinite(percent_per_tenth):
+        raise ValueError(f"percent_per_tenth must be finite; got {percent_per_tenth!r}")
+    percent = float(percent_per_tenth)
     ratio = _finite("wrf_over_skr", wrf_over_skr, positive=True)
     return 1.0 + (percent / 100.0) * (ratio - TORQUE_REFERENCE_WRF_OVER_SKR) / 0.1
 

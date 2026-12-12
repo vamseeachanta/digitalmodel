@@ -134,6 +134,14 @@ def test_torque_adjustment_from_percent():
     assert torque_adjustment_from_percent(4, 0.5) == pytest.approx(1.08)
 
 
+def test_torque_adjustment_accepts_negative_percent():
+    # The 1988 form example prints Ta = 0.997 at Wrf/Skr = 0.604 (above 0.3),
+    # which needs a negative chart percentage: 1 + (-0.1/100) x 3.04 = 0.99696.
+    assert torque_adjustment_from_percent(-0.1, 0.604) == pytest.approx(0.997, abs=5e-4)
+    with pytest.raises(ValueError):
+        torque_adjustment_from_percent(math.nan, 0.604)
+
+
 def test_form_constant_reproduces_printed_gipson_prhp():
     # Exhibit 3 form constant 2.53e-6 against the printed 33.74 hp.
     case = load("gipson_swaim_1980_design_chain")
