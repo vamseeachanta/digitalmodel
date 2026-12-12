@@ -168,18 +168,40 @@ def test_resume_cache_is_invalidated_when_starting_shape_validator_changes(tmp_p
     assert not changed.exists()
 
 
+def source_listing(ref, folders):
+    """Paths under ``folders`` at ``ref``, or None when ``ref`` is not in the local object store.
+
+    The recorded source_ref is a branch commit; after a squash merge it is not
+    reachable from main, so a fresh clone or a CI checkout cannot read it.
+    """
+    env = {key: value for key, value in os.environ.items()
+           if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")}
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    probe = subprocess.run(["git", "cat-file", "-e", f"{ref}^{{commit}}"], cwd=ROOT, env=env,
+                           capture_output=True, creationflags=flags)
+    if probe.returncode != 0:
+        return None
+    return subprocess.check_output(
+        ["git", "ls-tree", "-r", "-z", "--name-only", ref, "--", *folders], cwd=ROOT,
+        env=env, creationflags=flags,
+    )
+
+
+def test_source_listing_reports_an_unavailable_revision_as_none():
+    assert source_listing("0" * 40, ["docs/domains/orcaflex"]) is None
+
+
 def test_committed_inventory_count_and_urls_match_source_revision():
+    import pytest
+
     module = implementation()
     output = ROOT / "docs/domains/orcaflex/library/legacy-round-trip"
     inventory = json.loads((output / "inventory.json").read_bytes())
     ref = inventory["source_ref"]
     folders = [f"docs/domains/orcaflex/{group}" for group in module.inspection.LIBRARY_GROUPS]
-    listing = subprocess.check_output(
-        ["git", "ls-tree", "-r", "-z", "--name-only", ref, "--", *folders], cwd=ROOT,
-        env={key: value for key, value in os.environ.items()
-             if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")},
-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-    )
+    listing = source_listing(ref, folders)
+    if listing is None:
+        pytest.skip(f"source_ref {ref} is not in the local object store; fetch it to run this check")
     inputs = {path for path in listing.decode().split("\0")
               if Path(path).suffix.lower() in (".yml", ".yaml", ".dat")}
     source_count = len(inputs)
