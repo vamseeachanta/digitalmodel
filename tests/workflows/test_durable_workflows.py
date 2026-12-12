@@ -1252,7 +1252,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["environmental_loads"]["total_force"] == pytest.approx(2280.94225)
 
         summary_path = Path(cfg["outputs"]["summary_json"])
-        summary_path = case_output_path(summary_path, writer_root, output_root)
+        # FPSOMooringWorkflow writes output.summary_json relative to the cwd.
+        summary_path = case_output_path(summary_path, output_root, output_root)
         summary_json = yaml.safe_load(summary_path.read_text(encoding="utf-8"))
         assert summary_json["summary"]["critical_line"]["line_id"] == "ML1"
     elif workflow["id"] == "fpso-mooring-full":
