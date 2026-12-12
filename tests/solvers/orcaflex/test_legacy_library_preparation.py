@@ -9,7 +9,8 @@ import subprocess
 import sys
 from hashlib import sha256
 from pathlib import Path
-from urllib.parse import quote
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[3]
 SCRIPT = ROOT / "scripts/orcaflex/prepare_legacy_library.py"
@@ -38,6 +39,26 @@ def test_inventory_build_is_reproducible_and_records_provenance(tmp_path):
     assert item["record_count"] == 1
     assert item["sha256"] == sha256((library / "model.yml").read_bytes()).hexdigest()
     assert json.loads(module.encode(first)) == first
+
+
+def test_inventory_source_urls_bind_blob_bytes_without_a_reachable_ref(tmp_path):
+    module = implementation()
+    library = tmp_path / "docs/domains/orcaflex/mooring/buoy"
+    library.mkdir(parents=True)
+    content = b"# Synthetic model\r\nGeneral: {}\r\n"
+    (library / "model with spaces.yml").write_bytes(content)
+    blob = subprocess.check_output(
+        ["git", "hash-object", "--stdin"], input=content,
+        env={key: value for key, value in os.environ.items()
+             if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")},
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    ).decode().strip()
+    for ref in ("unavailable-source-revision", "another-unavailable-revision"):
+        inventory = module.build_inventory(tmp_path, ref, "2026-10-15", 123)
+        assert inventory["source_ref"] == ref
+        assert inventory["inputs"][0]["source_url"] == (
+            f"https://api.github.com/repositories/123/git/blobs/{blob}"
+        )
 
 
 def test_validator_records_invalid_models_without_emitting_source_content(tmp_path):
@@ -168,26 +189,35 @@ def test_resume_cache_is_invalidated_when_starting_shape_validator_changes(tmp_p
     assert not changed.exists()
 
 
-def test_committed_inventory_count_and_urls_match_source_revision():
+@pytest.mark.parametrize("source_ref", [None, "unavailable-source-revision"])
+def test_committed_inventory_count_and_urls_match_checked_out_tree(source_ref):
     module = implementation()
     output = ROOT / "docs/domains/orcaflex/library/legacy-round-trip"
     inventory = json.loads((output / "inventory.json").read_bytes())
-    ref = inventory["source_ref"]
+    if source_ref is not None:
+        inventory["source_ref"] = source_ref
     folders = [f"docs/domains/orcaflex/{group}" for group in module.inspection.LIBRARY_GROUPS]
     listing = subprocess.check_output(
-        ["git", "ls-tree", "-r", "-z", "--name-only", ref, "--", *folders], cwd=ROOT,
+        ["git", "ls-files", "--stage", "-z", "--", *folders], cwd=ROOT,
         env={key: value for key, value in os.environ.items()
              if key not in ("GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR")},
         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
     )
-    inputs = {path for path in listing.decode().split("\0")
-              if Path(path).suffix.lower() in (".yml", ".yaml", ".dat")}
+    inputs = {}
+    for entry in listing.decode().split("\0"):
+        if not entry:
+            continue
+        metadata, path = entry.split("\t", 1)
+        _, blob, stage = metadata.split()
+        assert stage == "0"
+        if Path(path).suffix.lower() in (".yml", ".yaml", ".dat"):
+            inputs[path] = blob
     source_count = len(inputs)
     assert source_count == inventory["counts"]["library_inputs"]
     assert all(item["path"] in inputs for item in inventory["inputs"])
     for item in inventory["inputs"]:
         assert item["source_url"] == (
-            f"https://api.github.com/repositories/590299785/contents/{quote(item['path'])}?ref={ref}"
+            f"https://api.github.com/repositories/590299785/git/blobs/{inputs[item['path']]}"
         )
 
 
