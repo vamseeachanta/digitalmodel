@@ -13,7 +13,7 @@ For a mooring line with:
 Find horizontal tension H such that the catenary:
   1. Passes through anchor at (0, 0)
   2. Passes through fairlead at (X, Y)
-  3. Has total arc length + elongation = L
+  3. Has unstretched length L, each element stretched by T / EA
 
 This solver uses the general catenary formulation where both anchor and fairlead
 may be above the catenary's low point.
@@ -132,8 +132,8 @@ class CatenarySolver:
         right of the fairlead.
 
         Midpoint identities reduce the geometry to a one-variable solve in
-        ``a = H / w``. When elastic stretch creates a second very high-tension
-        root, the first bracketed root is the physically relevant sagging line.
+        ``a = H / w``. The bracket search returns the first (lowest-tension)
+        sign change of the unstretched length residual.
 
         Returns
         -------
@@ -195,25 +195,37 @@ class CatenarySolver:
         )
 
     def _length_error_for_a(self, a: float, params: CatenaryInput) -> float:
-        """Return length error for a catenary parameter."""
+        """Return unstretched length error for a catenary parameter."""
         arc_length, _, _ = self._geometry_for_a(a, params)
         if not np.isfinite(arc_length):
             return np.inf
-
-        horizontal_tension = a * params.weight_per_length
-        elongation = horizontal_tension * params.length / params.ea_stiffness
-        return arc_length + elongation - params.length
+        return arc_length - params.length
 
     def _geometry_for_a(
         self, a: float, params: CatenaryInput
     ) -> Tuple[float, float, float]:
-        """Return arc length and signed endpoint coordinates for ``a``."""
-        half_span_over_a = params.horizontal_span / (2.0 * a)
+        """Return unstretched arc length and signed endpoint coordinates.
+
+        The elastic catenary end point is the inextensible catenary of the
+        unstretched length plus ``H L / EA`` horizontally and
+        ``L (V - w L / 2) / EA`` vertically. The inextensible part is solved
+        here on the spans reduced by those stretch terms; the returned
+        coordinates belong to that inextensible part.
+        """
+        weight = params.weight_per_length
+        stretch_factor = weight * params.length / params.ea_stiffness
+        rigid_span = params.horizontal_span - a * stretch_factor
+        if rigid_span <= 0.0:
+            return 0.0, 0.0, 0.0
+        half_span_over_a = rigid_span / (2.0 * a)
         if half_span_over_a > 350.0:
             return np.inf, -np.inf, np.inf
 
+        rigid_rise = params.vertical_span / (
+            1.0 + stretch_factor / (2.0 * np.tanh(half_span_over_a))
+        )
         sinh_half_span = np.sinh(half_span_over_a)
-        midpoint_sinh = params.vertical_span / (2.0 * a * sinh_half_span)
+        midpoint_sinh = rigid_rise / (2.0 * a * sinh_half_span)
         midpoint = np.arcsinh(midpoint_sinh)
         midpoint_cosh = np.sqrt(1.0 + midpoint_sinh**2)
 
@@ -295,26 +307,46 @@ class CatenarySolver:
         T_fairlead = np.sqrt(H**2 + V_fairlead**2)
         T_anchor = np.sqrt(H**2 + V_anchor**2)
 
-        # Elongation
-        elongation = H * params.length / params.ea_stiffness
+        # Elongation: integral of T / EA over the unstretched length.
+        elongation = 0.5 * H / params.ea_stiffness * (
+            (u_fairlead - u_anchor)
+            + 0.5 * a * (np.sinh(2.0 * u_fairlead / a) - np.sinh(2.0 * u_anchor / a))
+        )
 
         # Touchdown
         touchdown = None
         if params.water_depth is not None:
-            target = params.water_depth / a + np.cosh(u_anchor / a)
+            # Elastic height above the anchor with c = cosh(u / a):
+            # a (c - c_A) [1 + H (c + c_A) / (2 EA)]; solve for c.
+            half_strain = 0.5 * H / params.ea_stiffness
+            cosh_anchor = np.cosh(u_anchor / a)
+            constant = (
+                cosh_anchor
+                + half_strain * cosh_anchor**2
+                + params.water_depth / a
+            )
+            target = 2.0 * constant / (
+                1.0 + np.sqrt(1.0 + 4.0 * half_strain * constant)
+            )
             if target >= 1.0:
                 root = a * np.arccosh(target)
                 candidates = []
                 for u_touchdown in (-root, root):
                     if u_anchor <= u_touchdown <= u_fairlead:
-                        candidates.append(u_touchdown - u_anchor)
+                        arc = a * (np.sinh(u_touchdown / a) - np.sinh(u_anchor / a))
+                        candidates.append(
+                            u_touchdown - u_anchor + H * arc / params.ea_stiffness
+                        )
                 touchdown = min(candidates) if candidates else None
 
         # Line shape
         n_points = 100
         u = np.linspace(u_anchor, u_fairlead, n_points)
-        x = u - u_anchor
-        y = a * (np.cosh(u / a) - np.cosh(u_anchor / a))
+        s = a * (np.sinh(u / a) - np.sinh(u_anchor / a))
+        x = u - u_anchor + H * s / params.ea_stiffness
+        y = a * (np.cosh(u / a) - np.cosh(u_anchor / a)) + (
+            V_anchor * s + 0.5 * params.weight_per_length * s**2
+        ) / params.ea_stiffness
 
         # Tension distribution
         vertical_tension = H * np.sinh(u / a)
