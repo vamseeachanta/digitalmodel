@@ -21,6 +21,28 @@ This module provides visualization capabilities for:
 
 
 
+def _symmetric_stiffness_limits(ax, values, padding):
+    """Scale the axis to the known stiffness terms, including either sign."""
+    finite = np.asarray(values)[np.isfinite(values)]
+    if not finite.size:
+        return 0.
+    limit = np.max(np.abs(finite)) * padding
+    ax.set_ylim(-limit, limit)
+    return limit
+
+
+def _signed_sums(values):
+    """Sum +X and -X contributions; an unknown line could be either, so both are NaN."""
+    values = np.asarray(values, dtype=float)
+    if np.isnan(values).any():
+        return np.nan, np.nan
+    return np.sum(values[values > 0]), np.sum(values[values < 0])
+
+
+def _kn_per_m(value):
+    return "unknown" if pd.isna(value) else f"{value:.1f} kN/m"
+
+
 class MooringVisualization:
     """Visualization class for mooring analysis results."""
     
@@ -43,6 +65,7 @@ class MooringVisualization:
             stiffness_df (pd.DataFrame): Optional stiffness analysis data
             save_name (str): Base name for saved plots
         """
+        pretension_df = pretension_df.infer_objects()
         # Create figure with subplots (3x4 grid for better organization)
         fig = plt.figure(figsize=(28, 21))
         
@@ -183,6 +206,8 @@ class MooringVisualization:
             line_name = row['ObjectName']
             fx = row.get('end_Gx_force', 0)
             fz = row.get('end_Gz_force', 0)
+            if pd.isna(fz):
+                continue
             
             # Determine attachment point
             line_num = int(line_name.replace('Line', ''))
@@ -308,7 +333,7 @@ class MooringVisualization:
         fx_positive = df[df['end_Gx_force'] > 0]['end_Gx_force'].sum()
         fx_negative = df[df['end_Gx_force'] < 0]['end_Gx_force'].sum()
         fy_total = df['end_Gy_force'].sum()
-        fz_total = df['end_Gz_force'].sum()
+        fz_total = df['end_Gz_force'].sum(skipna=False)
         
         # Net forces
         fx_net = fx_positive + fx_negative
@@ -464,9 +489,11 @@ class MooringVisualization:
         bars = ax.bar(line_numbers, fz, color=colors, alpha=0.7, edgecolor='black', linewidth=1)
         
         # Set y-axis limits with some padding
-        min_force = np.min(fz) * 1.1 if np.min(fz) < 0 else np.min(fz) * 0.9
-        max_force = np.max(fz) * 1.1 if np.max(fz) > 0 else np.max(fz) * 0.9
-        ax.set_ylim(min_force, max_force)
+        measured = fz[np.isfinite(fz)]
+        if measured.size:
+            low, high = measured.min(), measured.max()
+            ax.set_ylim(low * (1.1 if low < 0 else 0.9), high * (1.1 if high > 0 else 0.9))
+        min_force, max_force = ax.get_ylim()
         
         # Add horizontal line at zero
         ax.axhline(y=0, color='black', linewidth=1, linestyle='-')
@@ -497,6 +524,8 @@ class MooringVisualization:
         summary_text = f"Sum(+Z): {fz_positive_sum:.1f} kN\n"
         summary_text += f"Sum(-Z): {fz_negative_sum:.1f} kN\n"
         summary_text += f"Net: {fz_net:.1f} kN"
+        if measured.size != len(fz):
+            summary_text = "Vertical force totals unknown"
         
         ax.text(0.02, 0.98, summary_text, transform=ax.transAxes,
                fontsize=8, verticalalignment='top',
@@ -556,6 +585,8 @@ class MooringVisualization:
         fy_neg = fy[fy < 0].sum()
         fz_pos = fz[fz > 0].sum()
         fz_neg = fz[fz < 0].sum()
+        if not np.isfinite(fz).all():
+            fz_pos = fz_neg = np.nan
         
         # Create imbalance metrics
         categories = ['X-Balance', 'Y-Balance', 'Z-Balance']
@@ -588,6 +619,8 @@ class MooringVisualization:
         
         # Add balance indicator
         for i, (cat, n) in enumerate(zip(categories, net)):
+            if not np.isfinite(n):
+                continue
             balance_pct = abs(n) / max(positive[i], negative[i]) * 100 if max(positive[i], negative[i]) > 0 else 0
             color = 'green' if balance_pct < 10 else 'orange' if balance_pct < 25 else 'red'
             ax.text(i, -max(positive + negative) * 0.1, f'{balance_pct:.1f}%',
@@ -600,7 +633,7 @@ class MooringVisualization:
         # Calculate summary statistics
         fx = pretension_df['end_Gx_force'].sum()
         fy = pretension_df['end_Gy_force'].sum()
-        fz = pretension_df['end_Gz_force'].sum()
+        fz = pretension_df['end_Gz_force'].sum(skipna=False)
         f_total = np.sqrt(fx**2 + fy**2 + fz**2)
         
         # Build summary text
@@ -642,6 +675,8 @@ class MooringVisualization:
             stiffness_summary_df (pd.DataFrame): System stiffness summary
             save_name (str): Base name for saved plots
         """
+        # The in-memory line calculation can return numeric columns with object dtype.
+        stiffness_analysis_df = stiffness_analysis_df.infer_objects()
         # Create figure with subplots (3x4 grid matching force layout)
         fig = plt.figure(figsize=(28, 21))
         
@@ -733,8 +768,7 @@ class MooringVisualization:
         
         # Set symmetric y-axis limits
         all_values = np.concatenate([k_x_signed, k_y])
-        max_abs_stiffness = np.max(np.abs(all_values)) * 1.1  # Add 10% padding
-        ax.set_ylim(-max_abs_stiffness, max_abs_stiffness)
+        max_abs_stiffness = _symmetric_stiffness_limits(ax, all_values, 1.1)
         
         # Add horizontal line at zero
         ax.axhline(y=0, color='black', linewidth=1, linestyle='-')
@@ -760,14 +794,13 @@ class MooringVisualization:
                            fontsize=6, rotation=90 if abs(height) > 50 else 0)
         
         # Calculate and display summary statistics
-        kx_positive = np.sum(k_x_signed[k_x_signed > 0])
-        kx_negative = np.sum(k_x_signed[k_x_signed < 0])
+        kx_positive, kx_negative = _signed_sums(k_x_signed)
         ky_total = np.sum(k_y)
         
-        summary_text = f"Kx(+): {kx_positive:.1f} kN/m\n"
-        summary_text += f"Kx(-): {abs(kx_negative):.1f} kN/m\n"
-        summary_text += f"Kx(net): {kx_positive + kx_negative:.1f} kN/m\n"
-        summary_text += f"Ky(total): {ky_total:.1f} kN/m"
+        summary_text = f"Kx(+): {_kn_per_m(kx_positive)}\n"
+        summary_text += f"Kx(-): {_kn_per_m(abs(kx_negative))}\n"
+        summary_text += f"Kx(net): {_kn_per_m(kx_positive + kx_negative)}\n"
+        summary_text += f"Ky(total): {_kn_per_m(ky_total)}"
         
         ax.text(0.02, 0.98, summary_text, transform=ax.transAxes,
                fontsize=8, verticalalignment='top',
@@ -914,11 +947,20 @@ class MooringVisualization:
         # Get force magnitudes and stiffness
         force_mag = np.sqrt(df['Fx'].values**2 + df['Fy'].values**2 + df['Fz'].values**2)
         k_axial = df['k_axial'].values
+        valid = np.isfinite(force_mag) & np.isfinite(k_axial)
+        force_mag = force_mag[valid]
+        k_axial = k_axial[valid]
         
         # Color by X-direction
-        colors = ['red' if f > 0 else 'blue' for f in df['Fx'].values]
+        colors = ['red' if f > 0 else 'blue' for f in df['Fx'].values[valid]]
         
-        scatter = ax.scatter(force_mag, k_axial, c=colors, alpha=0.6, s=50, edgecolors='black')
+        ax.scatter(force_mag, k_axial, c=colors, alpha=0.6, s=50, edgecolors='black')
+        ax.set_xlabel('Force Magnitude [kN]')
+        ax.set_ylabel('Axial Stiffness [kN/m]')
+        ax.set_title('Stiffness vs Force Correlation')
+        ax.grid(True, alpha=0.3)
+        if len(force_mag) < 2 or np.ptp(force_mag) == 0:
+            return
         
         # Add trend line
         z = np.polyfit(force_mag, k_axial, 1)
@@ -926,10 +968,6 @@ class MooringVisualization:
         x_trend = np.linspace(force_mag.min(), force_mag.max(), 100)
         ax.plot(x_trend, p(x_trend), "k--", alpha=0.5, label=f'Trend: k = {z[0]:.2f}F + {z[1]:.1f}')
         
-        ax.set_xlabel('Force Magnitude [kN]')
-        ax.set_ylabel('Axial Stiffness [kN/m]')
-        ax.set_title('Stiffness vs Force Correlation')
-        ax.grid(True, alpha=0.3)
         ax.legend()
         
         # Add R-squared
@@ -952,8 +990,7 @@ class MooringVisualization:
         bars = ax.bar(line_numbers, k_x_signed, color=colors, alpha=0.7, edgecolor='black', linewidth=1)
         
         # Set symmetric y-axis limits
-        max_abs_stiff = np.max(np.abs(k_x_signed)) * 1.1
-        ax.set_ylim(-max_abs_stiff, max_abs_stiff)
+        max_abs_stiff = _symmetric_stiffness_limits(ax, k_x_signed, 1.1)
         
         # Add horizontal line at zero
         ax.axhline(y=0, color='black', linewidth=1, linestyle='-')
@@ -977,13 +1014,12 @@ class MooringVisualization:
                        fontsize=7, rotation=90 if abs(stiff) > 50 else 0)
         
         # Add summary text
-        kx_positive = np.sum(k_x_signed[k_x_signed > 0])
-        kx_negative = np.sum(k_x_signed[k_x_signed < 0])
+        kx_positive, kx_negative = _signed_sums(k_x_signed)
         kx_net = kx_positive + kx_negative
         
-        summary_text = f"Sum(+X): {kx_positive:.1f} kN/m\n"
-        summary_text += f"Sum(-X): {kx_negative:.1f} kN/m\n"
-        summary_text += f"Net: {kx_net:.1f} kN/m"
+        summary_text = f"Sum(+X): {_kn_per_m(kx_positive)}\n"
+        summary_text += f"Sum(-X): {_kn_per_m(kx_negative)}\n"
+        summary_text += f"Net: {_kn_per_m(kx_net)}"
         
         ax.text(0.02, 0.98, summary_text, transform=ax.transAxes,
                fontsize=8, verticalalignment='top',
@@ -1005,8 +1041,7 @@ class MooringVisualization:
         bars = ax.bar(line_numbers, k_y, color=colors, alpha=0.7, edgecolor='black', linewidth=1)
         
         # Set symmetric y-axis limits
-        max_abs_stiff = np.max(np.abs(k_y)) * 1.1
-        ax.set_ylim(-max_abs_stiff, max_abs_stiff)
+        max_abs_stiff = _symmetric_stiffness_limits(ax, k_y, 1.1)
         
         # Add horizontal line at zero
         ax.axhline(y=0, color='black', linewidth=1, linestyle='-')
@@ -1058,9 +1093,13 @@ class MooringVisualization:
         bars = ax.bar(line_numbers, k_z, color=colors, alpha=0.7, edgecolor='black', linewidth=1)
         
         # Set y-axis limits with padding
-        min_stiff = np.min(k_z) * 1.1 if np.min(k_z) < 0 else np.min(k_z) * 0.9
-        max_stiff = np.max(k_z) * 1.1 if np.max(k_z) > 0 else 0
-        ax.set_ylim(min_stiff, max_stiff * 1.2)
+        measured = k_z[np.isfinite(k_z)]
+        min_stiff = max_stiff = 0.
+        if measured.size:
+            low, high = measured.min(), measured.max()
+            min_stiff = low * (1.1 if low < 0 else 0.9)
+            max_stiff = max(high, 0) * 1.1
+            ax.set_ylim(min_stiff, max_stiff * 1.2)
         
         # Add horizontal line at zero
         ax.axhline(y=0, color='black', linewidth=1, linestyle='-')
@@ -1141,13 +1180,16 @@ class MooringVisualization:
         bars = ax.bar(categories, values, color=colors, alpha=0.7, edgecolor='black')
         
         # Set symmetric y-axis
-        max_abs = np.max(np.abs(values)) * 1.2
-        ax.set_ylim(-max_abs, max_abs)
+        known = np.isfinite(values)
+        _symmetric_stiffness_limits(ax, values, 1.2)
         ax.axhline(y=0, color='black', linewidth=1)
         
         # Add value labels
         for bar, val in zip(bars, values):
             height = bar.get_height()
+            if not np.isfinite(val):
+                ax.text(bar.get_x() + bar.get_width()/2., 0, 'Unknown', ha='center', va='bottom')
+                continue
             ax.text(bar.get_x() + bar.get_width()/2., height,
                    f'{val:.1f}', ha='center',
                    va='bottom' if val > 0 else 'top',
@@ -1158,6 +1200,9 @@ class MooringVisualization:
         ax.grid(True, alpha=0.3, axis='y')
         
         # Add interpretation text
+        if not known.all():
+            ax.text(0.5, 0.95, 'Coupling strength unknown', transform=ax.transAxes, ha='center')
+            return
         coupling_strength = np.mean(np.abs(values)) / np.mean([summary.get('K_xx_total', 1), 
                                                                summary.get('K_yy_total', 1)])
         interpretation = "Weak" if coupling_strength < 0.1 else "Moderate" if coupling_strength < 0.3 else "Strong"
