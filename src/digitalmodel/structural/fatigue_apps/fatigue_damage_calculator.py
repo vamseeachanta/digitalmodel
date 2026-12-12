@@ -17,7 +17,7 @@ import pandas as pd
 from typing import Dict, Optional, Tuple, List
 from dataclasses import dataclass
 import logging
-from math import log10
+from math import isfinite, log10
 from functools import lru_cache
 from pathlib import Path
 
@@ -114,6 +114,14 @@ def _segment_threshold(log_a1, m1, log_a2, m2, threshold):
     return join_cycles
 
 
+def _validate_spectrum(stress_ranges, cycle_counts):
+    if np.shape(stress_ranges) != np.shape(cycle_counts) or np.ndim(stress_ranges) != 1:
+        raise ValueError("Expected one cycle count per stress range.")
+    for name, values in (("stress_ranges", stress_ranges), ("cycle_counts", cycle_counts)):
+        if not np.all(np.isfinite(values)) or np.any(np.asarray(values) < 0):
+            raise ValueError(f"{name} must be finite and nonnegative.")
+
+
 class FatigueDamageCalculator:
     """
     Calculates fatigue damage using S-N curves and Miner's rule
@@ -172,16 +180,31 @@ class FatigueDamageCalculator:
         Returns:
             Number of cycles to failure
         """
-        # Apply stress concentration factor
-        stress = stress_range * self.scf
+        if not isfinite(self.scf) or self.scf <= 0:
+            raise ValueError("scf must be finite and positive.")
+        stress = float(stress_range) * self.scf
+        if not isfinite(stress) or stress < 0:
+            raise ValueError("Stress range must be finite and nonnegative.")
         
         curve = self.sn_curve
-        if curve.threshold is not None:
+        if not isfinite(curve.log_a1):
+            raise ValueError("log_a1 must be finite.")
+        if not isfinite(curve.m1) or curve.m1 <= 0:
+            raise ValueError("m1 must be finite and positive.")
+        if curve.threshold:
+            if not isfinite(curve.threshold) or curve.threshold < 0:
+                raise ValueError("threshold must be finite and nonnegative.")
             for field in ("log_a2", "m2"):
                 if getattr(curve, field) is None:
                     raise KeyError(field)
+            if not isfinite(curve.log_a2):
+                raise ValueError("log_a2 must be finite.")
+            if not isfinite(curve.m2) or curve.m2 <= 0:
+                raise ValueError("m2 must be finite and positive.")
+        if stress == 0:
+            return float("inf")
         n_failure = curve.a1 * (stress ** -curve.m1)
-        if curve.threshold and curve.m2:
+        if curve.threshold:
             knee = _segment_threshold(
                 curve.log_a1, curve.m1, curve.log_a2, curve.m2, curve.threshold,
             )
@@ -204,8 +227,7 @@ class FatigueDamageCalculator:
         Returns:
             Total fatigue damage (dimensionless)
         """
-        if len(stress_ranges) == 0:
-            return 0.0
+        _validate_spectrum(stress_ranges, cycle_counts)
         
         total_damage = 0.0
         damage_contributions = []
@@ -258,6 +280,13 @@ class FatigueDamageCalculator:
         Returns:
             Dictionary with fatigue life results
         """
+        if not isfinite(time_duration) or time_duration <= 0:
+            raise ValueError("time_duration must be finite and positive.")
+        if not 0 <= occurrence_weight <= 1:
+            raise ValueError("occurrence_weight must be between 0 and 1.")
+        if not isfinite(self.design_life_years) or self.design_life_years <= 0:
+            raise ValueError("design_life_years must be finite and positive.")
+
         # Calculate damage
         damage = self.calculate_damage(stress_ranges, cycle_counts, time_duration)
         

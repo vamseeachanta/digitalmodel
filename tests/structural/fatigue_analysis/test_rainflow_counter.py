@@ -23,6 +23,16 @@ class TestRainflowCounter:
         counter_with_gate = RainflowCounter(gate_value=10.0)
         assert counter_with_gate.gate_value == 10.0
     
+    def test_flat_peak_retains_full_cycle(self):
+        counter = RainflowCounter()
+        ranges, counts = counter.count_cycles(np.array([0, 800, 800, 0]))
+        np.testing.assert_array_equal(ranges, [800])
+        np.testing.assert_array_equal(counts, [1])
+
+    def test_missing_sample_cannot_erase_peak(self):
+        with pytest.raises(ValueError, match="finite"):
+            RainflowCounter().count_cycles(np.array([0, np.nan, 800, 0]))
+
     def test_simple_sine_wave(self):
         """Test with simple sinusoidal loading"""
         # Create perfect sine wave

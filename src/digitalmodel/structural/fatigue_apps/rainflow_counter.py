@@ -16,7 +16,7 @@ References:
 import numpy as np
 import pandas as pd
 from typing import Tuple, List, Optional, Dict, Any
-from digitalmodel.structural.rainflow_cycles import RainflowCycle, count_reversals
+from digitalmodel.structural.rainflow_cycles import RainflowCycle, count_cycles, count_reversals
 import logging
 
 logger = logging.getLogger(__name__)
@@ -51,12 +51,8 @@ class RainflowCounter:
         """
         logger.info(f"Starting rainflow counting on {len(time_series)} data points")
         
-        # Extract peaks and valleys (reversals)
-        reversals, reversal_indices = self._extract_reversals(time_series)
-        logger.debug(f"Extracted {len(reversals)} reversal points")
-        
-        # Perform rainflow counting
-        self.cycles = self._rainflow_algorithm(reversals, reversal_indices)
+        # The shared kernel collapses plateaux before identifying reversals.
+        self.cycles = count_cycles(time_series)
         if self.gate_value is not None:
             self.cycles = [
                 cycle for cycle in self.cycles

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.citations.schema import CitationResolutionError
@@ -26,6 +27,65 @@ def test_bilinear_cycle_threshold(stress_range, expected_cycles):
     )
     calculator = FatigueDamageCalculator(curve, scf=2.0)
     assert calculator.cycles_to_failure(stress_range) == pytest.approx(expected_cycles)
+
+
+def test_zero_threshold_retains_single_slope():
+    curve = SNCurveParameters("single", log_a1=12, m1=3, threshold=0)
+    assert FatigueDamageCalculator(curve).cycles_to_failure(100) == pytest.approx(1e6)
+
+
+def test_integer_spectrum_and_integer_scf():
+    curve = SNCurveParameters("custom", 12, 3, 15, 5, 1e6)
+    calculator = FatigueDamageCalculator(curve, scf=2)
+    assert calculator.calculate_damage(np.array([100]), np.array([1])) == pytest.approx(1 / 125000)
+
+
+@pytest.mark.parametrize("duration, occurrence", [(0, 100), (200, np.nan), (200, -1)])
+def test_legacy_annualization_rejects_invalid_exposure(tmp_path, duration, occurrence):
+    from digitalmodel.structural.fatigue_apps.fatigue_damage import (
+        FatigueDamageCalculator as LegacyCalculator,
+    )
+    with pytest.raises(ValueError):
+        LegacyCalculator(output_dir=tmp_path).calculate_annual_damage(0.01, duration, occurrence)
+
+
+@pytest.mark.parametrize("field, value", [
+    ("threshold", np.nan), ("threshold", -1), ("log_a2", np.nan),
+    ("m2", 0), ("m2", -5), ("m1", np.inf), ("log_a1", np.nan),
+])
+def test_invalid_curve_cannot_silently_select_a_branch(field, value):
+    curve = SNCurveParameters("custom", 12, 3, 15, 5, 1e6)
+    setattr(curve, field, value)
+    with pytest.raises(ValueError, match=field):
+        FatigueDamageCalculator(curve).cycles_to_failure(25)
+
+
+def test_zero_stress_has_infinite_life():
+    assert FatigueDamageCalculator().cycles_to_failure(0.0) == np.inf
+
+
+@pytest.mark.parametrize("ranges, counts", [
+    ([25, 200], [1]), ([np.nan], [1]), ([-10], [1]), ([200], [np.nan]),
+    ([200], [-1]), ([np.inf], [1]),
+])
+@pytest.mark.parametrize("legacy", [False, True])
+def test_damage_rejects_invalid_spectrum(ranges, counts, legacy, tmp_path):
+    from digitalmodel.structural.fatigue_apps.fatigue_damage import (
+        FatigueDamageCalculator as LegacyCalculator,
+    )
+    calculator = LegacyCalculator(output_dir=tmp_path) if legacy else FatigueDamageCalculator()
+    with pytest.raises(ValueError):
+        calculator.calculate_damage(np.array(ranges), np.array(counts))
+
+
+@pytest.mark.parametrize("scf, years, duration, weight", [
+    (0, 20, 200, 1), (np.nan, 20, 200, 1), (1, 0, 200, 1),
+    (1, 20, 0, 1), (1, 20, -1, 1), (1, 20, 200, np.nan), (1, 20, 200, 50),
+])
+def test_invalid_life_inputs_cannot_pass_check(scf, years, duration, weight):
+    with pytest.raises(ValueError):
+        calculator = FatigueDamageCalculator(scf=scf, design_life_years=years)
+        calculator.calculate_fatigue_life(np.array([200.]), np.array([1.]), duration, weight)
 
 
 def assert_abs_knee(life, a, c, nq, sq):
@@ -110,6 +170,72 @@ def test_abs_e_air_consumers(preset, tmp_path, monkeypatch):
         processor = IntegratedFatigueProcessorWithNaming(handler, str(tmp_path))
         life = processor.fatigue_calculator.cycles_to_failure
     assert_abs_knee(life, 1.04e12, 2.30e15, 1e7, 47.0)
+
+
+@pytest.fixture
+def named_processor(tmp_path, monkeypatch):
+    from digitalmodel.structural.fatigue_apps.integrated_processor_with_naming import (
+        IntegratedFatigueProcessorWithNaming,
+    )
+    monkeypatch.chdir(tmp_path)
+    config = SimpleNamespace(weight=100, description="test")
+    handler = SimpleNamespace(configurations={"test": config})
+    return IntegratedFatigueProcessorWithNaming(handler, str(tmp_path))
+
+
+@pytest.mark.parametrize("sea_states", [False, True])
+def test_strut_life_uses_summed_condition_damage(named_processor, sea_states):
+    processor = named_processor
+    if sea_states:
+        method, single = processor.process_configuration_with_sea_states, "process_single_sea_state"
+    else:
+        method, single = processor.process_configuration, "process_single_condition"
+    def condition_result(config, condition, strut, save):
+        damage = {1: [0.01, 0.01], 2: [0.015, 0], 3: [0, 0]}[strut][condition.id - 1]
+        return dict(strut=strut, annual_damage=damage,
+                    fatigue_life_years=1 / damage if damage else np.inf)
+
+    conditions = [SimpleNamespace(id=i) for i in (1, 2)]
+    with patch.object(processor, single, side_effect=condition_result):
+        _, result = method("test", [1, 2, 3], conditions, False)
+    assert result["min_fatigue_life"] == pytest.approx(50)
+    assert result["critical_strut"] == "Strut1"
+    assert result["strut_lives"]["Strut3"] == np.inf
+
+
+def test_missing_occurrence_cannot_give_infinite_life(tmp_path, monkeypatch):
+    from digitalmodel.structural.fatigue_apps.integrated_processor import IntegratedFatigueProcessor
+
+    monkeypatch.chdir(tmp_path)
+    tension = np.array([0, 400, 0])
+    handler = SimpleNamespace(load_strut_data=lambda *args: (None, tension))
+    processor = IntegratedFatigueProcessor(handler)
+    condition = processor.fatigue_conditions[0]
+    condition.occurrence = np.nan
+    with patch.object(processor, "select_closest_reference", return_value="ref"):
+        with pytest.raises(ValueError, match="occurrence"):
+            processor.process_fatigue_condition("test", condition, 1)
+
+
+def test_named_processor_rejects_missing_occurrence(named_processor):
+    tension = np.array([0, 400, 0])
+    condition = SimpleNamespace(id=1, occurrence=np.nan)
+    with patch.object(named_processor.load_scaler, "process_fatigue_condition",
+                      return_value=(tension, {})):
+        with pytest.raises(ValueError, match="occurrence"):
+            named_processor.process_single_condition("test", condition, 1, False)
+
+
+def test_damage_export_per_cycle_by_stress(named_processor):
+    processor = named_processor
+    tension = np.array([0, 400, 0, 800, 0])
+    metadata = dict(wind_scale_factor=1, wave_scale_factor=1)
+    with patch.object(processor.load_scaler, "process_fatigue_condition",
+                      return_value=(tension, metadata)):
+        processor.process_single_condition("test", SimpleNamespace(id=1, occurrence=100), 1)
+    rows = pd.read_csv(processor.namers["test"].get_damage_filename(1, 1))
+    assert set(rows.Stress_Range_MPa) == {100, 200}
+    np.testing.assert_allclose(rows.Damage_Per_Cycle, rows.Stress_Range_MPa**3 / 1.04e12)
 
 
 def test_sn_plot_matches_calculator_on_both_branches(tmp_path):

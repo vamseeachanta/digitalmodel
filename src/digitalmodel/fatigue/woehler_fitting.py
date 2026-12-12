@@ -251,10 +251,12 @@ def design_curve(
     fitted_params: pd.Series,
     failure_probability: float = 0.023,
 ) -> pd.Series:
-    """Shift a median (50%) S-N curve to a target failure probability.
+    """Shift an S-N curve from its stated probability (default 50%) to a target.
 
     Life at fixed stress is assumed log-normal. Scaling the knee life ND
     at fixed knee stress SD shifts log10(N) equally on both branches.
+    A shifted bilinear curve uses TS=1 to keep SD fixed when pyLife
+    evaluates the curve at another probability.
     Without a finite k_2, SD is an endurance limit and is also lowered by
     the load-direction scatter TS.
 
@@ -272,30 +274,23 @@ def design_curve(
         Design curve parameters with adjusted ND and failure_probability
         (and SD when k_2 is not finite).
     """
-    if failure_probability <= 0 or failure_probability >= 1:
+    source_probability = fitted_params.get("failure_probability", 0.5)
+    if not 0 < failure_probability < 1 or not 0 < source_probability < 1:
         raise ValueError("failure_probability must be between 0 and 1 (exclusive).")
 
     result = fitted_params.copy()
     TN = result.get("TN", np.nan)
 
-    if np.isnan(TN) or TN <= 1.0:
-        warnings.warn(
-            "TN scatter not available or invalid; returning unshifted curve.",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-        result["failure_probability"] = failure_probability
-        return result
+    if not np.isfinite(TN) or TN < 1.0:
+        raise ValueError("TN must be finite and at least 1.")
 
     # Standard deviation in log10(N) from scattering range TN
     # TN = 10^(2 * t_quantile * std_log_N) for 10%/90% => std = log10(TN) / (2*1.282)
     # More precisely: std_log_N = log10(TN) / (2 * norm.ppf(0.9))
     std_log_n = np.log10(TN) / (2.0 * stats.norm.ppf(0.9))
 
-    # Quantile shift for target failure probability
-    z = stats.norm.ppf(failure_probability)  # negative for prob < 0.5
-
-    # Shift in log10(N) space (from 50% median)
+    # Shift relative to the input curve, including a previously selected design.
+    z = stats.norm.ppf(failure_probability) - stats.norm.ppf(source_probability)
     delta_log_n = z * std_log_n  # negative => fewer cycles allowed
 
     result["ND"] *= 10**delta_log_n
@@ -307,11 +302,16 @@ def design_curve(
         # along the shifted finite-life branch, as pyLife's
         # transform_to_failure_probability does.
         TS = result.get("TS", np.nan)
-        if np.isnan(TS) or TS <= 1.0:
+        if np.isnan(TS):
             TS = TN ** (1.0 / result["k_1"])
+            result["TS"] = TS
+        if not np.isfinite(TS) or TS < 1.0:
+            raise ValueError("TS must be finite and at least 1.")
         sd_ratio = 10 ** (z * np.log10(TS) / (2.0 * stats.norm.ppf(0.9)))
         result["SD"] *= sd_ratio
         result["ND"] *= sd_ratio ** -result["k_1"]
+    elif failure_probability != source_probability:
+        result["TS"] = 1.0
 
     result["failure_probability"] = failure_probability
 

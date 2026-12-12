@@ -34,6 +34,7 @@ import json
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
     FatigueDamageCalculator as CurveCalculator,
     _segment_threshold,
+    _validate_spectrum,
 )
 
 # Set up logging
@@ -204,8 +205,7 @@ class FatigueDamageCalculator:
         Returns:
             Accumulated damage value
         """
-        if len(stress_ranges) == 0:
-            return 0.0
+        _validate_spectrum(stress_ranges, cycle_counts)
         
         total_damage = 0.0
         
@@ -233,6 +233,11 @@ class FatigueDamageCalculator:
         Returns:
             Annual damage value
         """
+        if not np.isfinite(duration_seconds) or duration_seconds <= 0:
+            raise ValueError("duration_seconds must be finite and positive.")
+        if not 0 <= occurrence_percentage <= 100:
+            raise ValueError("occurrence_percentage must be between 0 and 100.")
+
         # Scale to annual basis
         repetitions_per_year = self.seconds_per_year / duration_seconds
         annual_damage = damage * repetitions_per_year

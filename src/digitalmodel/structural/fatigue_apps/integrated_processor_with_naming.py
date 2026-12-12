@@ -124,14 +124,14 @@ class IntegratedFatigueProcessorWithNaming:
         stress_ranges = self.stress_converter.convert_to_stress(tension_ranges)
         
         # Step 4: Calculate damage
-        damage = self.fatigue_calculator.calculate_damage(stress_ranges, cycle_counts)
-        weighted_damage = damage * (condition.occurrence / 100.0)
-        
-        # Scale to annual damage
-        seconds_per_year = 365.25 * 24 * 3600
-        sample_seconds = len(effective_tension) * 0.1  # 0.1s timestep
-        annual_damage = weighted_damage * (seconds_per_year / sample_seconds)
-        fatigue_life = 1 / annual_damage if annual_damage > 0 else float('inf')
+        life = self.fatigue_calculator.calculate_fatigue_life(
+            stress_ranges, cycle_counts, time_duration=len(effective_tension) * 0.1,
+            occurrence_weight=condition.occurrence / 100.0,
+        )
+        damage = life['damage']
+        weighted_damage = life['weighted_damage']
+        annual_damage = life['annual_damage']
+        fatigue_life = life['fatigue_life_years']
         
         # Save damage results if requested
         if save_intermediate and len(stress_ranges) > 0:
@@ -139,7 +139,10 @@ class IntegratedFatigueProcessorWithNaming:
             df_damage = pd.DataFrame({
                 'Stress_Range_MPa': stress_ranges,
                 'Cycle_Count': cycle_counts,
-                'Damage_Per_Cycle': damage / np.sum(cycle_counts) if np.sum(cycle_counts) > 0 else 0,
+                'Damage_Per_Cycle': [
+                    1 / self.fatigue_calculator.cycles_to_failure(stress)
+                    for stress in stress_ranges
+                ],
                 'Total_Damage': damage,
                 'Weighted_Damage': weighted_damage,
                 'Annual_Damage': annual_damage,
@@ -204,10 +207,8 @@ class IntegratedFatigueProcessorWithNaming:
             summary_file = namer.get_summary_filename()
             
             # Group by strut to find critical strut
-            strut_summary = df_results.groupby('strut').agg({
-                'annual_damage': 'sum',
-                'fatigue_life_years': 'min'
-            }).reset_index()
+            strut_summary = df_results.groupby('strut', as_index=False)['annual_damage'].sum()
+            strut_summary['fatigue_life_years'] = 1.0 / strut_summary['annual_damage']
             
             # Find critical strut
             critical_strut_idx = strut_summary['fatigue_life_years'].idxmin()
@@ -268,10 +269,8 @@ class IntegratedFatigueProcessorWithNaming:
             summary_file = namer.get_summary_filename()
             
             # Group by strut to find critical strut
-            strut_summary = df_results.groupby('strut').agg({
-                'annual_damage': 'sum',
-                'fatigue_life_years': 'min'
-            }).reset_index()
+            strut_summary = df_results.groupby('strut', as_index=False)['annual_damage'].sum()
+            strut_summary['fatigue_life_years'] = 1.0 / strut_summary['annual_damage']
             
             # Find critical strut
             critical_strut_idx = strut_summary['fatigue_life_years'].idxmin()

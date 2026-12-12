@@ -165,13 +165,51 @@ class TestDesignCurve:
 
     def test_invalid_probability_raises(self, mean_curve):
         with pytest.raises(ValueError, match="between 0 and 1"):
+            design_curve(mean_curve, failure_probability=np.nan)
+        with pytest.raises(ValueError, match="between 0 and 1"):
             design_curve(mean_curve, failure_probability=0.0)
         with pytest.raises(ValueError, match="between 0 and 1"):
             design_curve(mean_curve, failure_probability=1.0)
 
+    @pytest.mark.parametrize("field, value", [
+        ("failure_probability", np.nan), ("TN", np.nan), ("TN", np.inf), ("TS", np.inf),
+    ])
+    def test_invalid_fit_cannot_be_labelled_as_design(self, mean_curve, field, value):
+        median = mean_curve.drop("k_2")
+        median[field] = value
+        with pytest.raises(ValueError, match=field):
+            design_curve(median)
+
     def test_50pct_returns_near_original(self, mean_curve):
         dc = design_curve(mean_curve, failure_probability=0.5)
         pd.testing.assert_series_equal(dc, mean_curve)
+
+    @pytest.mark.parametrize("k2", [5.0, np.inf])
+    def test_reselecting_probability_does_not_shift_twice(self, mean_curve, k2):
+        mean_curve["k_2"] = k2
+        design = design_curve(mean_curve, 0.023)
+        pd.testing.assert_series_equal(design_curve(design, 0.023), design)
+        restored = design_curve(design, 0.5)
+        assert restored["SD"] == pytest.approx(mean_curve["SD"])
+        assert restored["ND"] == pytest.approx(mean_curve["ND"])
+
+    def test_pylife_restores_both_branches_of_fixed_knee_design(self, mean_curve):
+        design = design_curve(mean_curve, 0.023)
+        stresses = np.array([25., 60., 100.])
+        np.testing.assert_allclose(
+            WoehlerCurve(design).cycles(stresses, failure_probability=0.5),
+            WoehlerCurve(mean_curve).cycles(stresses),
+        )
+        assert mean_curve["TS"] == 1.44
+
+    @pytest.mark.parametrize("tn, ts", [(3.0, 1.0), (1.0, 1.44)])
+    def test_zero_scatter_in_one_direction(self, mean_curve, tn, ts):
+        median = mean_curve.drop("k_2")
+        median["TN"], median["TS"] = tn, ts
+        expected = WoehlerCurve(median.copy()).transform_to_failure_probability(0.023)
+        design = design_curve(median)
+        assert design["SD"] == pytest.approx(float(expected.SD))
+        assert design["ND"] == pytest.approx(float(expected.ND))
 
     @pytest.mark.parametrize("ts", [1.44, np.nan])
     def test_endurance_limit_lowered_without_k_2(self, mean_curve, ts):
@@ -184,6 +222,9 @@ class TestDesignCurve:
         expected = WoehlerCurve(reference).transform_to_failure_probability(0.023)
         assert dc["SD"] == pytest.approx(float(expected.SD), rel=1e-12)
         assert dc["ND"] == pytest.approx(float(expected.ND), rel=1e-12)
+        assert WoehlerCurve(dc).cycles(100., failure_probability=0.5) == pytest.approx(
+            WoehlerCurve(reference).cycles(100.)
+        )
         # 45 MPa lies between the 2.3 % and median endurance limits.
         assert np.isfinite(WoehlerCurve(dc).cycles(45.0))
         assert np.isinf(WoehlerCurve(median).cycles(45.0))

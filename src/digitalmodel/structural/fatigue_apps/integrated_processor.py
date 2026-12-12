@@ -320,26 +320,10 @@ class IntegratedFatigueProcessor:
         # Convert tension ranges to stress ranges
         stress_ranges = np.array([self.stress_converter.convert_to_stress(t) for t in tension_ranges])
         
-        # Calculate fatigue damage
-        damage = 0.0
-        for stress_range, cycles in zip(stress_ranges, cycle_counts):
-            if stress_range > 0:
-                # Calculate cycles to failure
-                n_failure = self.fatigue_calculator.cycles_to_failure(stress_range)
-                # Accumulate damage
-                damage += cycles / n_failure
-        
-        # Weight by occurrence percentage
-        weighted_damage = damage * (condition.occurrence / 100.0)
-        
-        # Scale to annual damage
-        # Sample represents 100 seconds of data, need to scale to full year
-        seconds_per_year = 365.25 * 24 * 3600
-        sample_seconds = min_len * 0.1  # 0.1s timestep
-        annual_damage = weighted_damage * (seconds_per_year / sample_seconds)
-        
-        # Calculate fatigue life
-        fatigue_life = 1.0 / annual_damage if annual_damage > 0 else float('inf')
+        life = self.fatigue_calculator.calculate_fatigue_life(
+            stress_ranges, cycle_counts, time_duration=min_len * 0.1,
+            occurrence_weight=condition.occurrence / 100.0,
+        )
         
         return {
             'config': config_name,
@@ -350,10 +334,10 @@ class IntegratedFatigueProcessor:
             'min_tension': float(np.min(effective_tension)),
             'mean_tension': float(np.mean(effective_tension)),
             'max_stress_range': float(np.max(stress_ranges)) if len(stress_ranges) > 0 else 0,
-            'damage': damage,
-            'weighted_damage': weighted_damage,
-            'annual_damage': annual_damage,
-            'fatigue_life_years': fatigue_life,
+            'damage': life['damage'],
+            'weighted_damage': life['weighted_damage'],
+            'annual_damage': life['annual_damage'],
+            'fatigue_life_years': life['fatigue_life_years'],
             'occurrence_pct': condition.occurrence
         }
 
