@@ -2,7 +2,15 @@
 
 ## Summary
 
-The worked case `scr-1000m-8in` is screened with the unchanged engine `run_riser_screening` (code `API-STD-2RD`) for 3 walls, 4 static offsets, 3 load scenarios and 2 locations (72 rows). Criterion: utilisation ≤ 1.0 for burst, collapse and combined checks, with the design factors of Table 2 applied inside each utilisation. The base wall (18.263 mm) gives a governing utilisation of 0.492582 (combined, case `far/survival/hang-off`) against the limit 1.0. Every row is within the limit. Inputs are generic and assumed for demonstration; the load multipliers are example values, not code load factors. Results are a screening tier only.
+The worked case `scr-1000m-8in` is screened with the unchanged engine `run_riser_screening` (code `API-STD-2RD`) for 3 walls, 4 static offsets, 3 load scenarios and 2 locations (72 rows). Criterion: utilisation ≤ 1.0 for burst, collapse and combined checks, with the design factors of Table 2 applied inside each utilisation. The base wall (18.263 mm) gives a governing utilisation of 0.492582 (combined, case `far/survival/hang-off`) against the limit 1.0. 0 of 72 rows exceed the limit 1.0. Inputs are generic and assumed for demonstration; the load multipliers are example values, not code load factors. Results are a screening tier only.
+
+## Revision history
+
+| Revision | Date | Change and reason |
+| --- | --- | --- |
+| 1 | 2026-12-12 | Units and the pressure datum are checked; the configured limit and exceedance count are applied consistently. Retained JSON keeps calculation precision. |
+
+Table R1. Report revision history.
 
 ## Inputs
 
@@ -43,7 +51,7 @@ Table 1. Inputs with unit, status and source. The static results keep their unif
 | first-yield moment M_y = (pi/4) SMYS (OD - t)^2 t | formula | `api_std_2rd.py:60` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
 | utilisation limit 1.0 | 1 | `riser_case_screening.py:116` (src/digitalmodel/subsea/riser/riser_case_screening.py) |
 
-Table 2. Factors applied by the registered API STD 2RD strategy. The strategy applies the same factors to every case; the scenario name is a label and does not select a limit-state factor. The code carries no clause number for these factors, so none is restated here.
+Table 2. Factors applied by the registered API STD 2RD strategy. The strategy applies the same factors to every case; the scenario name is a label and does not select a limit-state factor. The code carries no clause number for these factors, so none is restated here. The engine status uses its fixed limit 1.0; this report classifies the engine utilisations against the configured limit in Table 1.
 
 ## Burst and collapse
 
@@ -56,7 +64,7 @@ Table 2. Factors applied by the registered API STD 2RD strategy. The strategy ap
 | thicker | 22.225 | hang-off | 0 | 20 | 0 | 0.250238 | 0 |
 | thicker | 22.225 | touchdown | 1000 | 28.3357 | 10.0518 | 0.228765 | 0.187649 |
 
-Table 3. Pressure checks per wall and location; limit 1.0. Pressures are not scaled by the load multiplier, so these values hold for every offset and scenario.
+Table 3. Pressure checks per wall and location; limit 1.0. Pressures are not scaled by the load multiplier, and internal content head is measured from the hang-off depth. These values hold for every offset and scenario.
 
 ## Combined tension and moment
 
@@ -97,7 +105,7 @@ Table 4. Linear interaction (|T|/T_y + |M|/M_y)/F_d_corr per case and location; 
 | base | 18.263 | 0.492582 | far/survival/hang-off | combined | 0.0 |
 | thicker | 22.225 | 0.489831 | far/survival/hang-off | combined | -0.6 |
 
-Table 5. Governing utilisation over 24 cases per wall and its change against the base wall. Static tensions and weight change with each wall, as recorded in the static results.
+Table 5. Governing utilisation over 24 cases per wall and its change against the base wall. Static tensions and weight change with each wall, as recorded in the static results. A percentage is n/a when the base utilisation is unbounded or zero.
 
 ![Wall sensitivity bar chart](figures/code-check-scr-1000m-wall-sensitivity.svg)
 

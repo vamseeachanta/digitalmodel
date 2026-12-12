@@ -12,7 +12,7 @@
 <text x="130" y="325" stroke="none">thinner</text>
 <text x="130" y="345" stroke="none">15.875 mm</text>
 <rect x="300" y="181.780" width="90" height="118.220" fill-opacity="0.35"/>
-<text x="290" y="173.780" stroke="none">0.493 (+0.0 %)</text>
+<text x="290" y="173.780" stroke="none">0.493 (0.0 %)</text>
 <text x="290" y="325" stroke="none">base</text>
 <text x="290" y="345" stroke="none">18.263 mm</text>
 <rect x="460" y="182.441" width="90" height="117.559" fill-opacity="0.35"/>

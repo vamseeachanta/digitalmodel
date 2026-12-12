@@ -10,7 +10,7 @@ Section loads are derived with the cable equilibrium of the static builder
 (build_scr_slwr_worked_configurations.py lines 13-16 and 86-87): hang-off uses
 T = Ttop and kappa = w*H/Ttop**2; touchdown uses T = H and kappa = w/H.
 M = E*I*kappa with I = pi/64*(OD**4 - ID**4). The scenario multiplier scales T
-and M only. Pressures at depth z: pi = p_design + rho_content*g*z and
+and M only. Pressures at depth z: pi = p_design + rho_content*g*(z-z_hangoff) and
 pe = rho_seawater*g*z. Static effective tension enters the combined check
 without a pressure end force, which is the engine convention.
 """
@@ -56,6 +56,25 @@ def value(entry):
     return entry["value"]
 
 
+def validate_units(inputs):
+    """Reject incompatible declared units before any screening calculation."""
+    fields = {
+        "material.smys": "Pa", "material.smts": "Pa", "material.youngs_modulus": "Pa",
+        "material.poissons_ratio": "1", "corrosion_allowance": "m",
+        "pressure.design_internal_pressure": "Pa", "pressure.content_density": "kg/m3",
+        "pressure.seawater_density": "kg/m3", "pressure.gravity": "m/s2",
+        "utilisation_limit": "1",
+        **{f"locations.{name}.depth": "m" for name in inputs["locations"]},
+        **{f"scenarios.{name}.load_multiplier": "1" for name in inputs["scenarios"]},
+    }
+    for field, unit in fields.items():
+        entry = inputs
+        for key in field.split("."):
+            entry = entry[key]
+        if entry.get("unit") != unit:
+            raise ValueError(f"{field}: expected unit {unit}, got {entry.get('unit')!r}")
+
+
 def offset_label(offset):
     if isinstance(offset, dict):
         return "cross"
@@ -65,6 +84,7 @@ def offset_label(offset):
 def load_cases(inputs, step, od):
     """Build named load cases for one wall from the static offset rows."""
     pressure, g = inputs["pressure"], value(inputs["pressure"]["gravity"])
+    hang_off_depth = value(inputs["locations"]["hang-off"]["depth"])
     inner = od - 2 * step["wall_thickness_m"]
     stiffness = value(inputs["material"]["youngs_modulus"]) * math.pi / 64 * (od**4 - inner**4)
     weight, cases = step["submerged_weight_n_m"], []
@@ -81,7 +101,7 @@ def load_cases(inputs, step, od):
                     "offset": offset_label(row["offset_m"]), "offset_m": row["offset_m"], "scenario": scenario,
                     "load_multiplier": factor, "location": location, "depth_m": depth,
                     "internal_pressure": value(pressure["design_internal_pressure"])
-                    + value(pressure["content_density"]) * g * depth,
+                    + value(pressure["content_density"]) * g * (depth - hang_off_depth),
                     "external_pressure": value(pressure["seawater_density"]) * g * depth,
                     "static_tension_n": tension, "curvature_per_m": curvature,
                     "effective_tension": factor * tension, "bending_moment": factor * stiffness * curvature})
@@ -115,7 +135,7 @@ def screen_wall(inputs, step, od, folder):
                     **{f"{c}_utilisation": result["checks"][c] for c in CHECKS},
                     "combined_corrected_design_factor": result["details"]["combined"]["f_d_corrected"],
                     "governing_check": result["governing_check"], "max_utilisation": result["max_utilisation"],
-                    "status": "pass" if result["max_utilisation"] <= 1.0 else "violation"})
+                    "status": "pass" if result["max_utilisation"] <= value(inputs["utilisation_limit"]) else "violation"})
         rows.append(row)
     return rows
 
@@ -149,6 +169,7 @@ def relative_difference(actual, expected):
 
 def build_results():
     inputs = yaml.safe_load((ROOT / INPUT).read_text(encoding="utf-8"))
+    validate_units(inputs)
     static = next(c for c in json.loads((ROOT / inputs["static_results"]).read_text(encoding="utf-8"))["cases"]
                   if c["case_id"] == inputs["case_id"])
     if value(inputs["locations"]["touchdown"]["depth"]) != static["inputs"]["water_depth_m"]:
@@ -166,8 +187,9 @@ def build_results():
         sensitivity.append({"wall_step": step["wall_step"], "wall_thickness_m": step["wall_thickness_m"],
                             "governing_utilisation": governing["max_utilisation"],
                             "governing_case": governing["name"], "governing_check": governing["governing_check"]})
+    base = next(s for s in sensitivity if s["wall_step"] == "base")["governing_utilisation"]
     for step in sensitivity:
-        step["change_percent"] = 100 * (step["governing_utilisation"] / sensitivity[1]["governing_utilisation"] - 1)
+        step["change_percent"] = 100 * (step["governing_utilisation"] / base - 1) if math.isfinite(base) and base else None
     return {"tier": "SCREEN", "issue": 3951, "case_id": inputs["case_id"], "code": inputs["code"],
             "source_results": inputs["static_results"], "outer_diameter_m": od, "inputs": inputs,
             "factors": [dict(zip(("name", "value", "file", "line", "text"), f)) for f in FACTORS],
@@ -178,14 +200,12 @@ def build_results():
 
 
 def round_values(item):
-    """Six significant figures; integers, strings and dicts unchanged in shape.
+    """Retain numeric precision; integers, strings and dicts unchanged in shape.
 
     Non-finite values use the engine's named strings ("Infinity", "-Infinity", "NaN").
     """
     if isinstance(item, float) and not math.isfinite(item):
         return "NaN" if math.isnan(item) else ("Infinity" if item > 0 else "-Infinity")
-    if isinstance(item, float):
-        return float(format(item, ".6g")) if item else 0.0
     if isinstance(item, dict):
         return {k: round_values(v) for k, v in item.items()}
     if isinstance(item, list):
@@ -204,25 +224,31 @@ def dump_json(data):
     return text + "\n}\n"
 
 
-def render_svg(sensitivity):
+def percentage_label(value):
+    """An unbounded or zero base has no defined percentage comparison."""
+    return "n/a" if value is None else (format(value, "+.1f") if round(value, 1) else "0.0")
+
+
+def render_svg(sensitivity, limit=1.0):
     """Hand-written bar chart; currentColor strokes and no background fill."""
     # An unbounded utilisation is drawn to the axis top and labelled inf.
-    top = max(1.0, *(s["governing_utilisation"] for s in sensitivity if math.isfinite(s["governing_utilisation"])))
+    top = max(1.0, limit, *(s["governing_utilisation"] for s in sensitivity if math.isfinite(s["governing_utilisation"])))
     lines = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 380" role="img" aria-labelledby="title desc">',
              '<title id="title">scr-1000m-8in: governing API STD 2RD utilisation per wall step</title>',
              '<desc id="desc">Bar height is the governing utilisation over 24 load cases of each wall; '
-             'the dashed line is the utilisation limit 1.0.</desc>',
+             f'the dashed line is the utilisation limit {limit}.</desc>',
              '<g fill="currentColor" stroke="currentColor" font-family="sans-serif" font-size="15">',
              '<path d="M90 300 V50 M90 300 H600" fill="none" stroke-width="1.5"/>',
-             f'<path d="M90 {300 - 240 / top:.3f} H600" fill="none" stroke-dasharray="6 6"/>',
-             f'<text x="96" y="{294 - 240 / top:.3f}" stroke="none">Utilisation limit 1.0</text>',
+             f'<path d="M90 {300 - 240 * limit / top:.3f} H600" fill="none" stroke-dasharray="6 6"/>',
+             f'<text x="96" y="{294 - 240 * limit / top:.3f}" stroke="none">Utilisation limit {limit}</text>',
              '<text x="70" y="305" stroke="none">0</text>',
              '<text x="20" y="30" stroke="none">Governing utilisation (1), percentage change against base wall</text>']
     for i, step in enumerate(sensitivity):
         x, height = 140 + 160 * i, 240 * min(step["governing_utilisation"], top) / top
         lines += [f'<rect x="{x}" y="{300 - height:.3f}" width="90" height="{height:.3f}" fill-opacity="0.35"/>',
                   f'<text x="{x - 10}" y="{292 - height:.3f}" stroke="none">'
-                  f'{step["governing_utilisation"]:.3f} ({step["change_percent"]:+.1f} %)</text>',
+                  f'{step["governing_utilisation"]:.3f} ({percentage_label(step["change_percent"])}'
+                  f'{" %" if step["change_percent"] is not None else ""})</text>',
                   f'<text x="{x - 10}" y="325" stroke="none">{step["wall_step"]}</text>',
                   f'<text x="{x - 10}" y="345" stroke="none">{step["wall_thickness_m"] * 1000:.3f} mm</text>']
     return "\n".join(lines + ["</g>", "</svg>"]) + "\n"
@@ -232,17 +258,25 @@ def render_report(data):
     """Markdown report; captions below tables via the static report helper."""
     table, n = sibling("worked_configuration_report").table, lambda x: format(x, ".6g")
     inputs, rows, steps = data["inputs"], data["rows"], data["sensitivity"]
+    limit = value(inputs["utilisation_limit"])
+    exceedances = sum(r["status"] == "violation" for r in rows)
     base = next(s for s in steps if s["wall_step"] == "base")
     text = ("# SCR 1000 m worked configuration: API STD 2RD load-case screen\n\n## Summary\n\n"
             f"The worked case `{data['case_id']}` is screened with the unchanged engine "
             "`run_riser_screening` (code `API-STD-2RD`) for 3 walls, 4 static offsets, 3 load scenarios and "
-            "2 locations (72 rows). Criterion: utilisation ≤ 1.0 for burst, collapse and combined checks, with the "
+            f"2 locations (72 rows). Criterion: utilisation ≤ {limit} for burst, collapse and combined checks, with the "
             "design factors of Table 2 applied inside each utilisation. The base wall "
             f"({base['wall_thickness_m'] * 1000:.3f} mm) gives a governing utilisation of "
             f"{n(base['governing_utilisation'])} ({base['governing_check']}, case `{base['governing_case']}`) "
-            f"against the limit 1.0. Every row is {'within' if all(r['status'] == 'pass' for r in rows) else 'not within'} "
-            "the limit. Inputs are generic and assumed for demonstration; the load multipliers are example values, "
-            "not code load factors. Results are a screening tier only.\n\n## Inputs\n\n")
+            f"against the limit {limit}. {exceedances} of {len(rows)} rows exceed the limit {limit}. "
+            "Inputs are generic and assumed for demonstration; the load multipliers are example values, "
+            "not code load factors. Results are a screening tier only.\n\n"
+            "## Revision history\n\n")
+    text += table(["Revision", "Date", "Change and reason"],
+                  [["1", "2026-12-12", "Units and the pressure datum are checked; the configured limit and "
+                    "exceedance count are applied consistently. Retained JSON keeps calculation precision."]],
+                  "Table R1. Report revision history.")
+    text += "## Inputs\n\n"
     entries = [(f"Material {k}", v) for k, v in inputs["material"].items() if k != "grade"]
     entries += [("Corrosion allowance", inputs["corrosion_allowance"])]
     entries += [(k.replace("_", " ").capitalize(), v) for k, v in inputs["pressure"].items()]
@@ -264,15 +298,17 @@ def render_report(data):
          for f in data["factors"]],
         "Table 2. Factors applied by the registered API STD 2RD strategy. The strategy applies the same factors to "
         "every case; the scenario name is a label and does not select a limit-state factor. The code carries no "
-        "clause number for these factors, so none is restated here.")
+        "clause number for these factors, so none is restated here. The engine status uses its fixed limit 1.0; "
+        "this report classifies the engine utilisations against the configured limit in Table 1.")
     cells = [[s, f"{s_t * 1000:.3f}", loc, n(r["depth_m"]), n(r["internal_pressure_pa"] / 1e6),
               n(r["external_pressure_pa"] / 1e6), n(r["burst_utilisation"]), n(r["collapse_utilisation"])]
              for s, s_t in ((s["wall_step"], s["wall_thickness_m"]) for s in steps) for loc in ("hang-off", "touchdown")
              for r in [next(r for r in rows if r["wall_step"] == s and r["location"] == loc)]]
     text += "## Burst and collapse\n\n" + table(
         ["Wall step", "Wall (mm)", "Location", "Depth (m)", "p_i (MPa)", "p_e (MPa)", "Burst (1)", "Collapse (1)"], cells,
-        "Table 3. Pressure checks per wall and location; limit 1.0. Pressures are not scaled by the load multiplier, "
-        "so these values hold for every offset and scenario.")
+        f"Table 3. Pressure checks per wall and location; limit {limit}. Pressures are not scaled by the load multiplier, "
+        "and internal content head is measured from the hang-off depth. "
+        "These values hold for every offset and scenario.")
     cells = []
     for r in (r for r in rows if r["wall_step"] == "base"):
         same = [x for x in rows if x["name"] == r["name"]]
@@ -281,18 +317,19 @@ def render_report(data):
     text += "## Combined tension and moment\n\n" + table(
         ["Offset", "Scenario", "Location", "Multiplier", "T base (kN)", "M base (kN·m)",
          *[f"Combined {s['wall_step']} (1)" for s in steps]], cells,
-        "Table 4. Linear interaction (|T|/T_y + |M|/M_y)/F_d_corr per case and location; limit 1.0. "
+        f"Table 4. Linear interaction (|T|/T_y + |M|/M_y)/F_d_corr per case and location; limit {limit}. "
         "T is static effective tension without pressure end force (engine convention); the moment M = EIκ, with "
         "second moment of area π(OD⁴ − ID⁴)/64, is derived.")
     text += "## Wall sensitivity\n\n" + table(
         ["Wall step", "Wall (mm)", "Governing utilisation (1)", "Governing case", "Check", "Change against base (%)"],
         [[s["wall_step"], f"{s['wall_thickness_m'] * 1000:.3f}", n(s["governing_utilisation"]), s["governing_case"],
-          s["governing_check"], format(s["change_percent"], "+.1f") if round(s["change_percent"], 1) else "0.0"]
+          s["governing_check"], percentage_label(s["change_percent"])]
          for s in steps],
         "Table 5. Governing utilisation over 24 cases per wall and its change against the base wall. Static tensions "
-        "and weight change with each wall, as recorded in the static results.")
+        "and weight change with each wall, as recorded in the static results. A percentage is n/a when the base "
+        "utilisation is unbounded or zero.")
     text += (f"![Wall sensitivity bar chart]({FIGURE})\n\nFigure 1. Governing utilisation per wall step; dashed line "
-             "is the limit 1.0.\n\n![scr-1000m-8in elevation schematic](figures/scr-1000m-8in.svg)\n\nFigure 2. "
+             f"is the limit {limit}.\n\n![scr-1000m-8in elevation schematic](figures/scr-1000m-8in.svg)\n\nFigure 2. "
              "Zero-offset elevation of the case from the static worked configuration; the labelled hang-off and "
              "touchdown points are the two screened locations.\n\n")
     comp = data["comparator"]
@@ -339,7 +376,7 @@ def build_outputs():
     data = build_results()
     return {OUTPUT / "code-check-scr-1000m-results.json": dump_json(data),
             OUTPUT / "code-check-scr-1000m.md": render_report(data),
-            OUTPUT / FIGURE: render_svg(data["sensitivity"])}
+            OUTPUT / FIGURE: render_svg(data["sensitivity"], limit=value(data["inputs"]["utilisation_limit"]))}
 
 
 def write_or_check(outputs, root=ROOT, check=False):

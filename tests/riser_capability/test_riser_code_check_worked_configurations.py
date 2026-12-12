@@ -151,7 +151,8 @@ def test_net_pressure_above_combined_domain_reports_violation(builder, tmp_path,
     assert results["sensitivity"][0]["governing_utilisation"] == math.inf
     assert results["comparator"]["status"] == "pass"
     assert '"combined_utilisation": "Infinity"' in builder.dump_json(results)
-    assert "not within" in builder.render_report(results)
+    count = sum(r["status"] == "violation" for r in results["rows"])
+    assert f"{count} of 72 rows exceed the limit 1.0" in builder.render_report(results)
     assert len(ET.fromstring(builder.render_svg(results["sensitivity"])).findall(
         ".//{http://www.w3.org/2000/svg}rect")) == 3
 
@@ -165,3 +166,103 @@ def test_check_mode_passes_and_detects_drift(builder, tmp_path):
     first = tmp_path / next(iter(outputs))
     first.write_text(first.read_text(encoding="utf-8") + " ", encoding="utf-8")
     assert builder.write_or_check(outputs, root=tmp_path, check=True) == 1
+
+
+@pytest.fixture
+def edited_inputs(builder, tmp_path, monkeypatch):
+    data = yaml.safe_load(INPUT.read_text(encoding="utf-8"))
+    edited = tmp_path / "code-check.yml"
+    monkeypatch.setattr(builder, "INPUT", edited)
+
+    def build():
+        edited.write_text(yaml.safe_dump(data), encoding="utf-8")
+        return builder.build_results()
+
+    return data, build
+
+
+@pytest.mark.parametrize("field", [
+    "material.smys", "material.smts", "material.youngs_modulus", "material.poissons_ratio",
+    "corrosion_allowance", "pressure.design_internal_pressure", "pressure.content_density",
+    "pressure.seawater_density", "pressure.gravity", "locations.hang-off.depth",
+    "locations.touchdown.depth", "scenarios.operating.load_multiplier",
+    "scenarios.extreme.load_multiplier", "scenarios.survival.load_multiplier", "utilisation_limit",
+])
+def test_rejects_wrong_unit_for_every_consumed_input(edited_inputs, field):
+    data, build = edited_inputs
+    entry = data
+    for key in field.split("."):
+        entry = entry[key]
+    entry["unit"] = "MPa"  # In particular, 60 with unit MPa cannot be read as 60 Pa.
+    if field == "pressure.design_internal_pressure":
+        entry["value"] = 60
+    with pytest.raises(ValueError, match=field):
+        build()
+
+
+def test_content_head_uses_hang_off_datum(edited_inputs):
+    data, build = edited_inputs
+    data["locations"]["hang-off"]["depth"]["value"] = 100
+    rows = build()["rows"]
+    assert {r["internal_pressure_pa"] for r in rows if r["location"] == "hang-off"} == {20e6}
+    touchdown = {r["internal_pressure_pa"] for r in rows if r["location"] == "touchdown"}
+    assert touchdown == {27_502_087.25}
+    assert {r["external_pressure_pa"] for r in rows if r["location"] == "hang-off"} == {1_005_181.625}
+
+
+def test_configured_limit_controls_status_report_and_chart(builder, edited_inputs):
+    data, build = edited_inputs
+    data["utilisation_limit"]["value"] = 0.4
+    results = build()
+    for row in results["rows"]:
+        assert row["status"] == ("pass" if row["max_utilisation"] <= 0.4 else "violation")
+    count = sum(r["max_utilisation"] > 0.4 for r in results["rows"])
+    report = builder.render_report(results)
+    assert f"{count} of 72 rows exceed the limit 0.4" in report
+    assert "limit 1.0" not in report.split("## Design factors")[0]
+    assert "Utilisation limit 0.4" in builder.render_svg(results["sensitivity"], limit=0.4)
+
+
+def test_mixed_outcome_summary_counts_exceedances(builder, edited_inputs):
+    data, build = edited_inputs
+    data["scenarios"]["survival"]["load_multiplier"]["value"] = 4
+    results = build()
+    assert sum(r["status"] == "violation" for r in results["rows"]) == 12
+    assert "12 of 72 rows exceed the limit 1.0" in builder.render_report(results)
+
+
+def test_base_wall_lookup_is_independent_of_static_order(builder, tmp_path, monkeypatch):
+    static = json.loads(STATIC.read_text(encoding="utf-8"))
+    case = next(c for c in static["cases"] if c["case_id"] == "scr-1000m-8in")
+    case["sensitivity"] = case["sensitivity"][1:] + case["sensitivity"][:1]
+    copied = tmp_path / "static.json"
+    copied.write_text(json.dumps(static), encoding="utf-8")
+    data = yaml.safe_load(INPUT.read_text(encoding="utf-8"))
+    data["static_results"] = str(copied)
+    edited = tmp_path / "code-check.yml"
+    edited.write_text(yaml.safe_dump(data), encoding="utf-8")
+    monkeypatch.setattr(builder, "INPUT", edited)
+    results = builder.build_results()
+    base = next(s for s in results["sensitivity"] if s["wall_step"] == "base")
+    for step in results["sensitivity"]:
+        assert step["change_percent"] == pytest.approx(
+            100 * (step["governing_utilisation"] / base["governing_utilisation"] - 1), abs=1e-12)
+
+
+def test_unbounded_base_has_no_percentage_comparison(builder, edited_inputs):
+    data, build = edited_inputs
+    data["pressure"]["design_internal_pressure"]["value"] = 100e6
+    results = build()
+    assert all(s["change_percent"] is None for s in results["sensitivity"])
+    report = builder.render_report(results)
+    svg = builder.render_svg(results["sensitivity"])
+    assert "n/a" in report and "n/a" in svg
+    assert "nan" not in report.lower() and "nan" not in svg.lower()
+
+
+def test_retained_json_preserves_utilisation_agreement(builder, results):
+    saved = json.loads(builder.dump_json(results))
+    for retained, original in zip(saved["rows"], results["rows"]):
+        for check in ("burst", "collapse", "combined"):
+            key = f"{check}_utilisation"
+            assert retained[key] == pytest.approx(original[key], rel=1e-9, abs=1e-15)
