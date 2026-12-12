@@ -148,6 +148,46 @@ def test_router_rejects_bad_inputs(tmp_path):
         router(missing_dff)
 
 
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        ("hs",),
+        ("tz",),
+        ("spreading", "p0"),
+        ("spreading", "p45"),
+        ("spreading", "p90"),
+    ],
+)
+def test_router_rejects_non_finite_sea_state_values(tmp_path, path, bad):
+    cfg = _cfg(tmp_path)
+    target = cfg["fatg_spectral_fatigue"]["sea_states"][0]
+    for key in path[:-1]:
+        target = target[key]
+    target[path[-1]] = bad
+    with pytest.raises(ValueError, match="finite"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+def test_router_rejects_non_finite_sn_slope(tmp_path, bad):
+    # NaN slope passed `slope <= 0` and reported a NaN life and margin.
+    cfg = _cfg(tmp_path, sn_curve={"log10_a": 18.2845, "slope": bad})
+    with pytest.raises(ValueError, match="finite"):
+        router(cfg)
+
+
+@pytest.mark.parametrize("bad", ["nan", "inf"])
+@pytest.mark.parametrize("key", ["omega_rad_per_s", "stress_per_wave_height"])
+def test_router_rejects_non_finite_rao(tmp_path, key, bad):
+    cfg = _cfg(tmp_path)
+    values = list(cfg["fatg_spectral_fatigue"]["rao"][key])
+    values[5] = bad
+    cfg["fatg_spectral_fatigue"]["rao"][key] = values
+    with pytest.raises(ValueError, match="finite"):
+        router(cfg)
+
+
 def test_engine_registers_basename():
     """The engine dispatch table includes basename fatg_spectral_fatigue.
 

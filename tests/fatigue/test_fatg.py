@@ -328,3 +328,43 @@ class TestValidation:
     def test_rejects_empty_scatter(self):
         with pytest.raises(ValueError):
             fatg_annual_damage(OMEGA, RAO, [])
+
+    @pytest.mark.parametrize("bad", [math.nan, math.inf])
+    @pytest.mark.parametrize(
+        "make_state",
+        [
+            lambda bad: FatgSeaState(hs=bad, tz=6.0, occurrence=0.5),
+            lambda bad: FatgSeaState(hs=3.0, tz=bad, occurrence=0.5),
+            lambda bad: FatgSeaState(
+                hs=3.0, tz=6.0, occurrence=0.5, spreading=(bad, 0.3, 0.2)
+            ),
+            lambda bad: FatgSeaState(
+                hs=3.0, tz=6.0, occurrence=0.5, spreading=(0.5, bad, 0.2)
+            ),
+            lambda bad: FatgSeaState(
+                hs=3.0, tz=6.0, occurrence=0.5, spreading=(0.5, 0.3, bad)
+            ),
+        ],
+        ids=["hs", "tz", "p0", "p45", "p90"],
+    )
+    def test_rejects_non_finite_sea_state(self, make_state, bad):
+        # NaN slips past `< 0` / `<= 0` guards and yields a NaN life.
+        with pytest.raises(ValueError, match="finite"):
+            fatg_annual_damage(OMEGA, RAO, [make_state(bad)])
+
+    @pytest.mark.parametrize("bad", [math.nan, math.inf])
+    def test_rejects_non_finite_occurrence(self, bad):
+        # NaN occurrence passed the `<= 0` guard and returned a NaN life.
+        state = FatgSeaState(hs=3.0, tz=6.0, occurrence=bad)
+        with pytest.raises(ValueError, match="finite"):
+            fatg_annual_damage(OMEGA, RAO, [state])
+
+    @pytest.mark.parametrize("bad", [math.nan, math.inf])
+    @pytest.mark.parametrize("which", ["omega", "rao"])
+    def test_rejects_non_finite_rao_ordinate(self, which, bad):
+        # An interior NaN passed the monotonic / sign checks and gave NaN life.
+        omega, rao = list(OMEGA), list(RAO)
+        (omega if which == "omega" else rao)[5] = bad
+        state = FatgSeaState(hs=3.0, tz=6.0, occurrence=0.5)
+        with pytest.raises(ValueError, match="finite"):
+            fatg_annual_damage(omega, rao, [state])

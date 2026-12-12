@@ -160,10 +160,10 @@ def fatg_significant_stress_range(
     The legacy deck always used 18 points; any length >= 2 is accepted.
     """
     _validate_rao(omega, stress_rao)
-    if hs < 0.0:
-        raise ValueError("hs must be non-negative")
-    if tz <= 0.0:
-        raise ValueError("tz must be positive")
+    if not (math.isfinite(hs) and hs >= 0.0):
+        raise ValueError("hs must be finite and non-negative")
+    if not (math.isfinite(tz) and tz > 0.0):
+        raise ValueError("tz must be finite and positive")
 
     st4 = 1.0 / tz**4
     st2 = 1400.0 * st4
@@ -192,16 +192,16 @@ def fatg_heading_cycles(
     (legacy uniform mode) every heading group carries the same full count
     ``T*occurrence/(3*Tz)`` -- conservative by construction.
     """
-    if tz <= 0.0:
-        raise ValueError("tz must be positive")
-    if occurrence <= 0.0:
-        raise ValueError("occurrence must be positive")
+    if not (math.isfinite(tz) and tz > 0.0):
+        raise ValueError("tz must be finite and positive")
+    if not (math.isfinite(occurrence) and occurrence > 0.0):
+        raise ValueError("occurrence must be finite and positive")
     base = seconds_per_year * occurrence / tz / 3.0
     if spreading is None:
         return (base, base, base)
     p0, p45, p90 = spreading
-    if min(p0, p45, p90) < 0.0:
-        raise ValueError("spreading percentages must be non-negative")
+    if not all(math.isfinite(p) and p >= 0.0 for p in (p0, p45, p90)):
+        raise ValueError("spreading percentages must be finite and non-negative")
     return tuple(
         base * (row[0] * p0 + row[1] * p45 + row[2] * p90)
         for row in FATG_SPREADING_MATRIX
@@ -314,6 +314,8 @@ def fatg_annual_damage(
 def _validate_rao(omega: Sequence[float], stress_rao: Sequence[float]) -> None:
     if len(omega) != len(stress_rao) or len(omega) < 2:
         raise ValueError("omega and stress_rao must be equal-length (>= 2)")
+    if not all(math.isfinite(v) for v in (*omega, *stress_rao)):
+        raise ValueError("omega and stress_rao must be finite")
     if any(b <= a for a, b in zip(omega, omega[1:])):
         raise ValueError("omega must be strictly increasing")
     if omega[0] <= 0.0:
