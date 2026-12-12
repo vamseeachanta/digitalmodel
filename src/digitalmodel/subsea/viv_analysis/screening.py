@@ -73,8 +73,10 @@ def _profile_pieces(profile: CurrentProfile, length: float) -> list:
     zs = [0.0, *knots, length]
     pieces = []
     for z0, z1 in zip(zs[:-1], zs[1:]):
-        v0 = speed_at(z0)
-        v1 = speed_at(z1)
+        # One-sided limits at interior knots: a repeated custom depth is a
+        # step, and its two sides must not be bridged by one linear piece.
+        v0 = speed_at(z0 if z0 == 0.0 else np.nextafter(z0, z1))
+        v1 = speed_at(z1 if z1 == length else np.nextafter(z1, z0))
         if v0 == v1:
             pieces.append((z0, z1, v0, v1, None))
         else:

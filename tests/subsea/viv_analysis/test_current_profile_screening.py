@@ -109,6 +109,25 @@ def test_custom_profile_peak_between_samples_reports_lock_in(screening, member):
     assert interval == pytest.approx((24.5, 25.5), abs=1e-9)
 
 
+def test_custom_step_profile_does_not_bridge_the_step(screening, member):
+    """Repeated knot depth 25 m: V_r 2 above it and 10 from it down. No depth
+    reaches the band [4, 8]; joining V_r 2 at 0 m to 10 at 25 m reported
+    lock-in at V_r 6 between 6.25 and 18.75 m, where the speed is V_r 2."""
+    scale = SPEED_PER_UNIT_VR
+    profile = CurrentProfile(
+        profile_type=CurrentProfileType.CUSTOM,
+        surface_velocity=2.0 * scale,
+        depths=[0.0, 25.0, 25.0, 50.0],
+        velocities=[2.0 * scale, 2.0 * scale, 10.0 * scale, 10.0 * scale],
+    )
+    result = screening.screen_with_current_profile(member, profile)
+    assert result.lock_in_status == "safe"
+    assert result.reduced_velocity in (
+        pytest.approx(2.0, rel=1e-9), pytest.approx(10.0, rel=1e-9)
+    )
+    assert result.details["lock_in_depth_intervals"] == []
+
+
 def _power_law(reference_depth):
     # V(0) = V_r 10 at the surface; below it V_r 10 * z / z_ref (exponent 1).
     return CurrentProfile(
