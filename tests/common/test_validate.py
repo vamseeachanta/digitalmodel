@@ -254,6 +254,16 @@ def test_common_units_are_accepted_as_targets(value, unit, expected):
     assert quantity("boundary", 2, unit) == 2.0  # a bare scalar already has the target unit
 
 
+# Pint's registry preprocessors map "%" to percent and "‰" to permille before
+# parsing, so these registered symbols are whole unit expressions (#4521 review P2).
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.5, "dimensionless"), "%", 50.0), (Q_(0.5, "dimensionless"), "‰", 500.0),
+    (Q_(1, "kN/percent"), "kN/%", 1.0), (Q_(1, "percent**2"), "sq %", 1.0),
+])
+def test_percent_and_permille_symbols_are_accepted(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
 # Pint's "sq", "square" and "cubic" rules have no leading word boundary and its
 # "squared" and "cubed" rules no trailing one, so a keyword that touches a
 # letter or digit on its outer side changes the unit: "ksq m" is km**2,

@@ -136,6 +136,9 @@ def _whole_unit_expression(unit: str) -> bool:
 
     from pint.util import string_preprocessor
 
+    # Pint's registry preprocessors run first and register "%" and "‰" as
+    # spaced names (pint 0.25.3 facets/plain/registry.py:261-264).
+    unit = unit.replace("\N{PER MILLE SIGN}", " permille ").replace("%", " percent ")
     if "," in unit:
         return False
     # Pint's first keyword-stage substitution turns "°" into "degree"
