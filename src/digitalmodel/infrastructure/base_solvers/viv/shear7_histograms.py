@@ -15,9 +15,10 @@ from numbers import Real
 
 import numpy as np
 import pandas as pd
-from assetutilities.common.data import ReadData
 
 from digitalmodel.common.histogram_stress_unit import require_bs7910_bins, stress_unit_of
+# assetutilities' ReadData has no from_xlsx; the wave histogram read needs this one.
+from digitalmodel.infrastructure.utils.data import ReadData
 
 
 def shear7_cycles_per_year(io):
