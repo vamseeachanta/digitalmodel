@@ -5,6 +5,7 @@ Extends the existing pipeline_cp module with potential criteria checks,
 soil resistivity corrections, and end-to-end design workflow.
 """
 
+import math
 
 import pytest
 
@@ -197,3 +198,34 @@ class TestDesignPipelineCP:
         assert result.number_of_anodes >= 1
         assert result.anode_spacing_m > 0
         assert result.protection_criteria.is_protected is True
+
+    def test_anode_count_is_current_only_and_life_charge_not_evaluated(self):
+        """Issue #4276 item 34: the count does not establish design-life charge.
+
+        1,000 m2 (D = 1/pi m, L = 1,000 m) in seawater at 100 mA/m2 and
+        f_c = 0.10 gives 10 A; 0.5 A per anode gives 20 anodes at 50 m for any
+        life. The charge I * 8,760 * T is 87,600 Ah at 1 year and 2,190,000 Ah
+        at 25 years; no alloy mass or capacity is an input, so the life check
+        is reported as not evaluated.
+        """
+        results = {}
+        for life in (1.0, 25.0):
+            params = PipelineCPInput(
+                outer_diameter_m=1.0 / math.pi,
+                wall_thickness_m=0.0127,
+                length_m=1000.0,
+                environment=PipelineEnvironment.SUBMERGED_SEAWATER,
+                coating_breakdown_factor=0.10,
+                soil_resistivity_ohm_m=50.0,
+                design_life_years=life,
+            )
+            results[life] = design_pipeline_cp(input_params=params, anode_output_A=0.5)
+
+        for life, expected_Ah in ((1.0, 87_600.0), (25.0, 2_190_000.0)):
+            result = results[life]
+            assert result.current_demand_A == pytest.approx(10.0)
+            assert result.number_of_anodes == 20
+            assert result.anode_spacing_m == pytest.approx(50.0)
+            assert result.design_life_years == pytest.approx(life)
+            assert result.required_charge_Ah == pytest.approx(expected_Ah)
+            assert result.design_life_charge_check == "NOT_EVALUATED"

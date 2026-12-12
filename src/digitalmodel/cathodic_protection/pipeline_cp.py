@@ -315,7 +315,11 @@ class PipelineDesignResult(BaseModel):
         ..., description="Effective bare area after coating breakdown [m²]"
     )
     number_of_anodes: int = Field(
-        ..., description="Number of anodes required"
+        ...,
+        description=(
+            "Number of anodes required by current output and spacing only; "
+            "alloy charge for the design life is not checked"
+        ),
     )
     anode_spacing_m: float = Field(
         ..., description="Anode spacing along pipeline [m]"
@@ -325,6 +329,23 @@ class PipelineDesignResult(BaseModel):
     )
     protection_criteria: CriteriaResult = Field(
         ..., description="Protection criteria assessment"
+    )
+    design_life_years: Optional[float] = Field(
+        default=None, description="Design life of the input [years]"
+    )
+    required_charge_Ah: Optional[float] = Field(
+        default=None,
+        description=(
+            "Charge to deliver the current demand over the design life, "
+            "I * 8760 * T [A·h]"
+        ),
+    )
+    design_life_charge_check: str = Field(
+        default="NOT_EVALUATED",
+        description=(
+            "Anode charge adequacy for the design life. NOT_EVALUATED: anode "
+            "mass, electrochemical capacity and utilisation are not inputs"
+        ),
     )
 
 
@@ -484,6 +505,11 @@ def design_pipeline_cp(
     Combines current demand, anode spacing, soil correction, and
     protection criteria into a single design result.
 
+    The anode count meets current output and spacing only. It does not
+    depend on ``design_life_years``: anode mass, capacity and utilisation
+    are not inputs, so the result reports the charge ``I * 8760 * T`` and
+    marks the design-life charge check ``NOT_EVALUATED``.
+
     Parameters
     ----------
     input_params : PipelineCPInput
@@ -536,4 +562,9 @@ def design_pipeline_cp(
         anode_spacing_m=round(spacing, 2),
         soil_resistivity_correction_factor=round(k_soil, 4),
         protection_criteria=criteria,
+        design_life_years=input_params.design_life_years,
+        required_charge_Ah=(
+            i_demand * kernel.HOURS_PER_YEAR * input_params.design_life_years
+        ),
+        design_life_charge_check="NOT_EVALUATED",
     )
