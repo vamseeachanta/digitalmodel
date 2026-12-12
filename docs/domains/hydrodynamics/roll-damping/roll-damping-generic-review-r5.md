@@ -50,7 +50,7 @@ The governing guidance is ITTC Recommended Procedure 7.5-02-07-04.5 (2024) for t
 
 ### 2.1 Background
 
-The owner asked for an evaluation of Chakrabarti's empirical roll damping method and its sources on 11 Nov 2026, and for a literature review of other roll damping studies on the same day. Both were issued as separate review copies. On 12 Nov 2026 the owner asked for one generic, holistic roll damping report that is updated as data arrive, with each project's use kept in a separate project document. This revision 5 is that report.
+The evaluation of Chakrabarti's empirical roll damping method and its sources, and a literature review of other roll damping studies, were requested on 11 Nov 2026. Both were issued as separate review copies. On 12 Nov 2026 a combined generic report was requested, to be updated as data arrive, with each application kept in a separate document. Revision 5 combines the evaluation and literature review.
 
 Roll damping enters every frequency-domain motion analysis of a ship-shaped or barge hull. It sets the roll response at resonance, and with it the motion criteria, the accelerations on deck cargo and the seafastening loads. The method in this report applies from concept screening through detailed design and into operations, when a hull carries new cargo or works at a new draught.
 
@@ -171,7 +171,7 @@ All data in this report are public or calculated with digitalmodel. The hulls ar
 
 - **Held and used:** Chakrabarti (2001) (publisher copyright, private copy); ITTC 7.5-02-07-04.5 (2011, 2021, 2024; free copies); Journée and Massie (2001); the 31 held studies of the literature database; the class and code documents of Table 4.1 except where stated.
 - **Not obtained** (no free copy; no sign-in, form or paywall used): Himeno (1981); Ikeda, Himeno and Tanaka (1978a, b); Ikeda (1984); Ikeda, Fujiwara and Katayama (1993); Kawahara, Maekawa and Ikeda (2009), used through ITTC; Kato (1965); Tanaka (1957-1961); Miller (1974); Schmitke (1978); Standing (1991); Robinson and Stoddart (1986); Jung, Chang and Jo (2006). The online survey read some through citing papers or documentation (Table 5.2 says which).
-- **Database:** the literature bibliography (79 studies) and reported values (36 rows) are kept in the wiki dataset `naval-architecture/datasets/roll-damping-literature-2026-11` (llm-wiki PR #1016, open). The public benchmark subset, acceptance bands and recommendation matrix are in digitalmodel `data/roll_damping/` (PR #3966, open) [16].
+- **Database:** the literature bibliography (79 studies) and reported values (36 rows) are kept in a privately held literature dataset. The public benchmark subset, acceptance bands and recommendation matrix are in digitalmodel `data/roll_damping/` (PR #3966, open) [16].
 
 ### 4.3 System
 
@@ -202,7 +202,7 @@ All are total decay damping and include the wave part.
 | Item | Value | Unit | Reason | Sensitivity |
 |---|---|---|---|---|
 | Roll inertia, generic barge | kxx = 0.35 B = 10.5 | m | Typical for a loaded barge; no mass data | factor -1.7 to -2.3 (Appendix C) |
-| Roll added inertia | 0.25 I44 (barge); 0.20 I44 (ship) | – | Solver A44 not run | 0.15 I to 0.40 I: +8.7 % to -10.7 % |
+| Roll added inertia | 0.25 I44 (barge); 0.20 I44 (ship) | – | Solver A44 not run | 0.15 I44 to 0.40 I44: +8.7 % to -10.7 % |
 | KG, generic barge | 7.0 | m | Deck cargo near deck level | factor 0.5 |
 | Roll amplitude | 10 | deg | The paper's examples | factor 1.0 |
 | Linearisation frequency | ω_n of the assumed mass | rad/s | Resonance governs | factor 1.0 |
@@ -421,7 +421,7 @@ Each weakness is classed as a weakness of the method itself, of practice in appl
 | 3 | Forward speed and current: eq. 36 halves the eddy part where 0.04 ωL/U = 1; no test basis for current | Method and evidence | Fig. 6: barge total falls from about 16.5 % to 6 % by Fn 0.1 | Use zero-speed damping with its basis stated; apply the speed factors only with a test |
 | 4 | Amplitude dependence: an equivalent linear coefficient holds for one amplitude | Practice | Eddy part doubles from 5 to 10 deg | Iterate the amplitude with the RAO in the governing sea state; in irregular seas use stochastic linearisation; in time domain use the quadratic form B2 = (3π/8) B_E0/(ω φa) |
 | 5 | Linearisation frequency: the coefficients scale with ω, critical damping does not | Practice | ±20 % in ω gives ±20 % in the percentage | Evaluate at ω_n from the solver's A44(ω_n) |
-| 6 | Percentage basis: the percentage needs I + A44 | Practice | kxx ±10 % gives -17 % to +23 % | Report the absolute B44 with the stated I and A44; take A44 from the solver; ask for mass data |
+| 6 | Percentage basis: the percentage needs I44 + A44 | Practice | kxx ±10 % gives -17 % to +23 % | Report the absolute B44 with the stated I44 and A44; take A44 from the solver; ask for mass data |
 | 7 | Validity range: about 5 deg, 2-D tests, conventional forms, no interaction between parts | Method | Values above 10 deg are extrapolation | The calculator flags amplitudes above 10 deg; treat results as screening; test or CFD for design |
 | 8 | Wide, shallow, high-KG hulls: Ikeda-family barge formulas overestimate | Evidence | Kjaer et al. (2024): "significantly overestimated" at B/T 8.2 | Upper bound only; test or CFD |
 | 9 | Model-scale data may overstate full scale | Evidence | Kjaer et al. (2024): 62 % to 90 % lower at full scale | For sharp edges, scale effects are small (DNV-RP-C205 10.9.2.2); for rounded bilges treat model data as an upper bound |
@@ -559,8 +559,8 @@ Leads not used (search snippets only): a jacket-transport barge study with 3 % a
 ## Appendix B Verification and further checks
 
 - **Calculator tests:** 73 on main (PR #3925, component and domain suites); PR #3966 adds 50. With the component and domain suites, 123 pass at PR #3966 head 1dc6aa50d; head fe57174ea changes only one source title in `sources.csv` and its manifest digest.
-- **Citations:** `barge_roll_damping` resolves its citations against the wiki source page before it returns; the study ran with the wiki at main plus the dataset of llm-wiki PR #1016 (open), which holds the Q6 table it reads.
-- **Second-provider code reviews:** PR #3925 passed at c1efdb34 before merge. PR #3966 and the wiki PR are under review (Appendix E).
+- **Citations:** `barge_roll_damping` resolves its citations against the wiki source page before it returns; the study used a privately held literature dataset containing the Q6 table it reads.
+- **Second-provider code reviews:** PR #3925 passed at c1efdb34 before merge. PR #3966 is under review (Appendix E).
 
 | Item | Paper (2001) | ITTC 2011 | ITTC 2024 | Effect, and form used in the calculator |
 |---|---|---|---|---|
@@ -633,23 +633,23 @@ The sensitivity factor is the percent change in the percentage of critical for a
 | Review | Result | Action |
 |---|---|---|
 | Technical reviewer (numbers and provenance), 12 Nov 2026 | FAIL: 25 findings (6 wrong, 6 unverified, 13 minor) | All generic findings applied in this revision, among them the practice band (6 % to 13 %), the survey count (eight entries marked †), the direction of the eq. 35 and Journée comparison, the benchmark count, one-sided shading in Figure 6.2, bar bases in Figure 1.1 and the inputs added to Table 4.2; the project-specific findings were applied in the separate project note |
-| Codex second-provider review, digitalmodel PR #3966 | Runs 1 to 6 FAIL, all findings fixed; run 7 at 1dc6aa50d PASS, no findings | Run 8 on the source-title commit fe57174ea: PASS, no findings |
-| Codex second-provider review, llm-wiki PR #1016 | Run 4 PASS with one P3 nit (fixed) | – |
-| Codex second-provider review, fleet-ops PR #271 (sensitivity register) | PASS | – |
+| Calculation review, digitalmodel PR #3966 | Six reviews identified findings; all were addressed; no findings at 1dc6aa50d | No findings on the source-title commit fe57174ea |
+| Literature dataset review | One minor finding was addressed | Dataset held privately |
+| Sensitivity register review | No findings recorded | Register held privately |
 | Review gate run 1, 12 Nov 2026 | FAIL: 10 findings across both documents (survey list, section pointer and weakness classes, wiki status, Koop 2022 reference, Gu and Day 11 %, CST stamps; project note: prompts appendix, reference wording, KG rounding) | All applied in this revision; run 2 FAIL on one line (a project code in this table), fixed |
 
 ***Table E.2 – Internal reviews of revision 5***
 
 The internal naval architecture mentor review is still needed before any outward use.
 
-### E.3 Owner comments of 12 Nov 2026 and what changed
+### E.3 Review comments of 12 Nov 2026 and what changed
 
-| # | Comment (summary of his words) | Change in revision 5 |
+| # | Comment (summary) | Change in revision 5 |
 |---|---|---|
 | General (evaluation) | A full roll damping analysis report, updated as more information and data are found | One generic living report; update log E.1; way forward 3.3 |
 | General (literature review) | Review together with the evaluation; make the generic report flow as one comprehensive, holistic report | The two documents combined into the standard report sections; the literature digest in Section 5.2.5, Table 6.2, Table A.2 and Appendix F |
 | 1 | Separate bullet for the non-reproduced values; find how to reproduce them, or add a way forward | Own bullets in Section 6.1 and 3.1.1; reproduction way forward per item in Section 3.3; reproduction command in Section 5.4 |
-| 2 | No human review needed; reviews only for final reports | The review request is removed; no actions for the owner in this report |
+| 2 | No human review needed; reviews only for final reports | The review request is removed; no review actions are assigned in this report |
 | 3 | Open a separate project report for the project questions; keep this an independent roll damping report | All project data and questions moved to a separate project document; none remain here |
 | 4 | Make the scaling paragraph into bullet points | Section 5.2.3 is bullets, one per component |
 | 5 | Maintain the tables and databases in the right ecosystem location | digitalmodel `data/roll_damping/` (PR #3966); wiki dataset (literature database); C1 and C2 tables indexed from the public repository |
@@ -662,7 +662,7 @@ The internal naval architecture mentor review is still needed before any outward
 | 12 | Separate the project completely; one generic layer and one project document | No project name, hull or value in this report; the illustrative barge is the generic hull-library barge |
 | 13 | Keep the applicability section generic; project documents refer to this report | The project applicability section is removed; Section 3.3 states how a project document uses this report |
 
-***Table E.3 – Owner comments of 12 Nov 2026 and the changes made***
+***Table E.3 – Review comments of 12 Nov 2026 and the changes made***
 
 ### E.4 Writing rules applied
 

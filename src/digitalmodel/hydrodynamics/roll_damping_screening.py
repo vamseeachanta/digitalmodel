@@ -34,6 +34,12 @@ Usage::
         --out results.json [--citation-root <wiki clone>] \\
         [--note note.md --html note.html]
 
+``gm: box`` (also the default) assumes a rectangular waterplane and KB = T/2;
+BM uses the stated displaced volume. These assumptions are recorded in
+``hull.gm_basis``. A specified GM is used without those assumptions.
+Calculator warnings are recorded with their category and message for each
+reported case, sweep value and rounded section, including CLI JSON output.
+
 Every damping result resolves its citations fail-closed against the knowledge
 base (``--citation-root``; without it the citation resolver's search order,
 ``LLM_WIKI_PATH`` first).
@@ -106,6 +112,17 @@ def _number(name: str, raw: Any) -> float:
     return raw
 
 
+def _positive_number(name: str, raw: Any) -> float:
+    value = _number(name, raw)
+    if value <= 0:
+        raise ScreeningInputError(f"{name}: must be positive, got {value!r}")
+    return value
+
+
+def _warning_messages(caught) -> list[str]:
+    return [f"{item.category.__name__}: {item.message}" for item in caught]
+
+
 def parse_length(name: str, raw: Any, base: Optional[Quantity] = None) -> Quantity:
     """Parse ``12.5`` (m), ``"41 ft"`` or, given ``base``, ``{factor: f}``."""
     if isinstance(raw, Mapping):
@@ -155,6 +172,7 @@ class Hull:
     block_coefficient: float
     kg0: Quantity
     gm0: float  # GM at kg0, m
+    gm_basis: str
 
     @property
     def displaced_volume(self) -> float:
@@ -204,32 +222,40 @@ def build_hull(data: Mapping) -> tuple[Hull, dict]:
         added = _number("mass.added_inertia_fraction", mass["added_inertia_fraction"])
     except KeyError as exc:
         raise ScreeningInputError(f"input: missing {exc.args[0]!r}") from None
+    for name, quantity in (("length", length), ("beam", beam), ("draft", draft)):
+        _positive_number(f"hull.{name}", quantity.si)
     if ("displaced_volume" in hull) == ("block_coefficient" in hull):
         raise ScreeningInputError("hull: give exactly one of displaced_volume (m3) and block_coefficient")
     if "displaced_volume" in hull:
-        cb = _number("hull.displaced_volume", hull["displaced_volume"]) / (length.si * beam.si * draft.si)
+        cb = _positive_number("hull.displaced_volume", hull["displaced_volume"]) / (length.si * beam.si * draft.si)
     else:
-        cb = _number("hull.block_coefficient", hull["block_coefficient"])
+        cb = _positive_number("hull.block_coefficient", hull["block_coefficient"])
+    if cb > 1:
+        field = "displaced_volume" if "displaced_volume" in hull else "block_coefficient"
+        raise ScreeningInputError(f"hull.{field}: implied block_coefficient must be at most 1")
     gm_raw = mass.get("gm", "box")
     if gm_raw == "box":
         t, b = draft.si, beam.si
-        gm0 = t / 2.0 + b * b / (12.0 * t) - kg.si
+        volume = cb * length.si * b * t
+        gm0 = t / 2.0 + length.si * b**3 / (12.0 * volume) - kg.si
+        gm_basis = "rectangular waterplane BM = L*B^3/(12*V); assumed KB = T/2"
     else:
         gm0 = parse_length("mass.gm", gm_raw).si
-    if gm0 <= 0:
+        gm_basis = "specified GM at base KG"
+    if not math.isfinite(gm0) or gm0 <= 0:
         raise ScreeningInputError(f"mass: GM at the base KG must be positive, got {gm0!r} m")
 
     h = Hull(
-        rho=_number("environment.rho", env.get("rho", 1025.0)),
-        nu=_number("environment.nu", env.get("nu", 1.19e-6)),
-        g=_number("environment.g", env.get("g", rc.STANDARD_GRAVITY)),
-        length=length, beam=beam, draft=draft, block_coefficient=cb, kg0=kg, gm0=gm0,
+        rho=_positive_number("environment.rho", env.get("rho", 1025.0)),
+        nu=_positive_number("environment.nu", env.get("nu", 1.19e-6)),
+        g=_positive_number("environment.g", env.get("g", rc.STANDARD_GRAVITY)),
+        length=length, beam=beam, draft=draft, block_coefficient=cb, kg0=kg, gm0=gm0, gm_basis=gm_basis,
     )
     base = dict(
         kg=kg,
         kxx=kxx,
         added_inertia_fraction=added,
-        roll_amplitude_deg=_number("base.roll_amplitude_deg", base_in.get("roll_amplitude_deg", 10.0)),
+        roll_amplitude_deg=_positive_number("base.roll_amplitude_deg", base_in.get("roll_amplitude_deg", 10.0)),
         bilge_keel_breadth=parse_length("appendages.bilge_keel_breadth", app.get("bilge_keel_breadth", 0.0)),
         bilge_keel_length=_keel_length("appendages.bilge_keel_length", app.get("bilge_keel_length", 0.0), h),
         bilge_radius=parse_length("appendages.bilge_radius", app.get("bilge_radius", 0.0)),
@@ -272,6 +298,12 @@ def _state(hull: Hull, p: Mapping) -> dict:
     kxx = p["kxx"].si
     if not math.isfinite(kxx) or kxx <= 0:
         raise ScreeningInputError(f"kxx must be finite and positive, got {kxx!r} m")
+    fraction = _number("added_inertia_fraction", p["added_inertia_fraction"])
+    if fraction <= -1:
+        raise ScreeningInputError("added_inertia_fraction: must be greater than -1")
+    amplitude = _positive_number("roll_amplitude_deg", p["roll_amplitude_deg"])
+    if amplitude >= math.degrees(rc.MAX_AMPLITUDE):
+        raise ScreeningInputError("roll_amplitude_deg: must be below 45 degrees")
     inertia = m * kxx ** 2
     added = p["added_inertia_fraction"] * inertia
     stiff = hull.rho * hull.g * vol * gm
@@ -284,13 +316,15 @@ def _state(hull: Hull, p: Mapping) -> dict:
 def run_case(hull: Hull, p: Mapping, citation_root: Optional[Path] = None) -> dict:
     """Viscous roll damping of one case at its roll natural frequency."""
     s = _state(hull, p)
-    parts = rc.barge_roll_damping(
-        rho=hull.rho, nu=hull.nu, length=hull.length.si, beam=hull.beam.si, draft=hull.draft.si,
-        kg=p["kg"].si, amplitude=math.radians(p["roll_amplitude_deg"]), omega=s["wn"],
-        block_coefficient=hull.block_coefficient, bilge_keel_breadth=p["bilge_keel_breadth"].si,
-        bilge_keel_length=p["bilge_keel_length"].si, bilge_radius=p["bilge_radius"].si,
-        gravity=hull.g, citation_root=citation_root,
-    )
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        parts = rc.barge_roll_damping(
+            rho=hull.rho, nu=hull.nu, length=hull.length.si, beam=hull.beam.si, draft=hull.draft.si,
+            kg=p["kg"].si, amplitude=math.radians(p["roll_amplitude_deg"]), omega=s["wn"],
+            block_coefficient=hull.block_coefficient, bilge_keel_breadth=p["bilge_keel_breadth"].si,
+            bilge_keel_length=p["bilge_keel_length"].si, bilge_radius=p["bilge_radius"].si,
+            gravity=hull.g, citation_root=citation_root,
+        )
     crit = critical_damping(s["stiff"], s["inertia"], s["added"])
     return dict(
         pct_critical=100 * parts.total / crit,
@@ -306,6 +340,7 @@ def run_case(hull: Hull, p: Mapping, citation_root: Optional[Path] = None) -> di
         GM_m=s["gm"],
         inputs=describe(p),
         flags=list(parts.flags),
+        warnings=_warning_messages(caught),
     )
 
 
@@ -323,13 +358,15 @@ def describe(p: Mapping) -> dict:
 
 
 def _sweep(hull, p, amplitudes, citation_root) -> dict:
-    values, flags = {}, {}
+    values, flags, messages = {}, {}, {}
     for amplitude in amplitudes:
         key = str(float(amplitude)).removesuffix(".0")
         case = run_case(hull, dict(p, roll_amplitude_deg=amplitude), citation_root)
         values[key] = case["pct_critical"]
         flags[key] = case["flags"]
-    return {"amplitude_sweep": values, "amplitude_sweep_flags": flags}
+        messages[key] = case["warnings"]
+    return {"amplitude_sweep": values, "amplitude_sweep_flags": flags,
+            "amplitude_sweep_warnings": messages}
 
 
 def _target_amplitude(hull, p, target, reference_pct, citation_root) -> float:
@@ -370,7 +407,7 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         length_m=hull.length.si, beam_m=hull.beam.si, draft_m=hull.draft.si,
         block_coefficient=hull.block_coefficient, displaced_volume_m3=hull.displaced_volume,
         B_over_T=hull.beam.si / hull.draft.si, kg0_m=hull.kg0.si, gm0_m=hull.gm0,
-        rho=hull.rho, nu=hull.nu, g=hull.g,
+        rho=hull.rho, nu=hull.nu, g=hull.g, gm_basis=hull.gm_basis,
     )
     b = out["base"] = run_case(hull, base, citation_root)
 
@@ -388,7 +425,8 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         for combo in itertools.product(*[vals for _, vals in axes]):
             p = dict(base, **{k: v for (k, _), v in zip(axes, combo)})
             r = run_case(hull, p, citation_root)
-            grid.append(dict(inputs=r["inputs"], pct_critical=r["pct_critical"], Tn_s=r["Tn_s"], flags=r["flags"]))
+            grid.append(dict(inputs=r["inputs"], pct_critical=r["pct_critical"], Tn_s=r["Tn_s"],
+                             flags=r["flags"], warnings=r["warnings"]))
         out["grid"] = grid
         out["grid_range_pct"] = [min(g["pct_critical"] for g in grid), max(g["pct_critical"] for g in grid)]
         out["grid_Tn_range_s"] = [min(g["Tn_s"] for g in grid), max(g["Tn_s"] for g in grid)]
@@ -406,21 +444,32 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         L, B, T = hull.length.si, hull.beam.si, hull.draft.si
         og = T - base["kg"].si
         amp = math.radians(base["roll_amplitude_deg"])
-        sect = {}
+        sect, messages = {}, {}
         for raw in rb["bilge_radii"]:
             r = parse_length("rounded_bilge_sectional.bilge_radii", raw)
             sigma = 1 - (4 - math.pi) * r.si**2 / (2 * B * T)
-            sect[r.label()] = 100 * L * rc.eddy_damping_section(hull.rho, B, T, sigma, og, r.si, amp, s["wn"]) / crit
+            with warnings.catch_warnings(record=True) as caught:
+                warnings.simplefilter("always")
+                sect[r.label()] = 100 * L * rc.eddy_damping_section(
+                    hull.rho, B, T, sigma, og, r.si, amp, s["wn"]) / crit
+            messages[r.label()] = _warning_messages(caught)
         out["rounded_bilge_sectional_pct"] = sect
+        out["rounded_bilge_sectional_warnings"] = messages
+        out["rounded_bilge_sectional_basis"] = (
+            "midship sectional eddy damping times full length; assumes a prismatic hull; "
+            "for block_coefficient < 1 this may overstate eddy damping")
 
     targets = data.get("targets") or {}
     _check_keys("targets", targets, {"damping_pct", "roll_period_s"})
     target = targets.get("damping_pct")
     if target is not None:
         target = _number("targets.damping_pct", target)
+        amplitude = _target_amplitude(hull, base, target, b["pct_critical"], citation_root)
+        target_case = run_case(hull, dict(base, roll_amplitude_deg=amplitude), citation_root)
         out["target_damping"] = dict(
             damping_pct=target,
-            amplitude_deg=_target_amplitude(hull, base, target, b["pct_critical"], citation_root),
+            amplitude_deg=amplitude,
+            warnings=target_case["warnings"],
             B44_MNms=target / 100 * b["critical_MNms"],
             basis="amplitude: total viscous damping solved at the base inertia; "
                   "B44: target percentage of the base critical damping",
@@ -461,9 +510,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     if (args.note is None) != (args.html is None):
         ap.error("--note and --html go together")
     data = load_input(args.input)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        res = screening(data, args.citation_root)
+    res = screening(data, args.citation_root)
     args.out.write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(f"wrote {args.out}: base {res['base']['pct_critical']:.2f} % of critical, "
           f"T_n {res['base']['Tn_s']:.2f} s")

@@ -21,7 +21,6 @@ STUDY = REPO / "docs" / "domains" / "hydrodynamics" / "roll-damping" / "study.js
 # Vendored frontmatter-only wiki fixtures (shared with tests/citations/).
 CITATION_ROOT = Path(__file__).resolve().parents[1] / "citations" / "fixtures"
 
-pytestmark = pytest.mark.filterwarnings("ignore")
 
 
 @pytest.fixture(scope="module")
