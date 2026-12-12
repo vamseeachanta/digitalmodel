@@ -118,6 +118,17 @@ def test_quantity_errors_identify_the_boundary(value, unit, error):
         quantity("boundary", value, unit)
 
 
+def test_quantity_accepts_a_1000_character_unit():
+    assert quantity("length", 2, "m".ljust(1000)) == 2.0
+
+
+def test_quantity_rejects_a_1001_character_unit_before_parsing(monkeypatch):
+    monkeypatch.setattr("digitalmodel.common.validate._whole_unit_expression", pytest.fail)
+    with pytest.raises(ValueError) as error:
+        quantity("span", 2, "m".ljust(1001))
+    assert str(error.value) == "span unit string is longer than 1000 characters"
+
+
 def test_interval_flags_are_boolean():
     with pytest.raises(TypeError, match="offset.*low_inclusive"):
         in_range("offset", 0, 0, 1, low_inclusive="false")
@@ -241,6 +252,16 @@ def test_pint_preprocessed_forms_are_accepted_on_every_version(value, unit, expe
 def test_common_units_are_accepted_as_targets(value, unit, expected):
     assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
     assert quantity("boundary", 2, unit) == 2.0  # a bare scalar already has the target unit
+
+
+# Pint's registry preprocessors map "%" to percent and "‰" to permille before
+# parsing, so these registered symbols are whole unit expressions (#4521 review P2).
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.5, "dimensionless"), "%", 50.0), (Q_(0.5, "dimensionless"), "‰", 500.0),
+    (Q_(1, "kN/percent"), "kN/%", 1.0), (Q_(1, "percent**2"), "sq %", 1.0),
+])
+def test_percent_and_permille_symbols_are_accepted(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
 
 
 # Pint's "sq", "square" and "cubic" rules have no leading word boundary and its
