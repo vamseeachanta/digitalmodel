@@ -161,6 +161,35 @@ def test_invalid_inputs_are_rejected(uplift, loads, match):
         tether_reaction(uplift, loads)
 
 
+@pytest.mark.parametrize(
+    "volume,mass,density,gravity",
+    [
+        (100, 200_000, 1025, -9.80665),  # (rho V - m) < 0 and g < 0 gave +956 kN
+        (-600, -1_000_000, 1025, 9.80665),  # negative V and m gave +3776 kN
+        (600, 200_000, -1025, -9.80665),
+        (600, -1.0, 1025, 9.80665),
+        (math.nan, 200_000, 1025, 9.80665),
+    ],
+)
+def test_net_uplift_rejects_nonphysical_inputs(volume, mass, density, gravity):
+    with pytest.raises(ValueError, match="must be"):
+        net_uplift_from_volume(volume, mass, density, gravity)
+
+
+def test_one_shot_iterator_of_loads_gives_the_same_results_as_a_list():
+    # A generator was consumed by the name check, so the loads summed to zero and
+    # the tether was reported vertical at T = U = 4000 kN instead of 1811.077 kN.
+    result = tether_reaction(UPLIFT, (load for load in LOADS))
+    assert result.tension_n == pytest.approx(math.sqrt(3_280_000) * KN, rel=1e-12)
+    cases = screen_tether_cases(
+        UPLIFT, iter(LOADS), min_tension_ratio=0.40, max_inclination_deg=10.0
+    )
+    assert len(cases) == 1 + len(LOADS)
+    assert cases[5]["inclination_deg"] == pytest.approx(14.744, abs=5e-4)
+    rows = uplift_sensitivity(UPLIFT, iter(LOADS), fraction=0.10)
+    assert rows[2]["tension_n"] == pytest.approx(2209.072 * KN, abs=0.5)
+
+
 @pytest.mark.parametrize("ratio,angle", [(0.0, 10.0), (0.5, 0.0), (0.5, 90.0)])
 def test_invalid_limits_are_rejected(ratio, angle):
     with pytest.raises(ValueError, match="limit"):

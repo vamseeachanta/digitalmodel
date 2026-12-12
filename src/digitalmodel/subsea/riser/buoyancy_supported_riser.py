@@ -58,6 +58,15 @@ def net_uplift_from_volume(
     gravity_m_s2: float,
 ) -> float:
     """Net uplift, N: (rho V - m) g. Raises ValueError if it is not positive."""
+    for label, value in (
+        ("displaced volume", displaced_volume_m3),
+        ("water density", water_density_kg_m3),
+        ("gravity", gravity_m_s2),
+    ):
+        if not (math.isfinite(value) and value > 0.0):
+            raise ValueError(f"{label} must be positive and finite, got {value}")
+    if not (math.isfinite(buoy_mass_kg) and buoy_mass_kg >= 0.0):
+        raise ValueError(f"buoy mass must be non-negative and finite, got {buoy_mass_kg}")
     uplift = (water_density_kg_m3 * displaced_volume_m3 - buoy_mass_kg) * gravity_m_s2
     if not (math.isfinite(uplift) and uplift > 0.0):
         raise ValueError(f"net uplift must be positive and finite, got {uplift} N")
@@ -68,7 +77,8 @@ def tether_reaction(uplift_n: float, loads: Sequence[AttachmentLoad]) -> TetherR
     """Close the force polygon on the buoy for the supplied uplift and loads."""
     if not (math.isfinite(uplift_n) and uplift_n > 0.0):
         raise ValueError(f"net uplift must be positive and finite, got {uplift_n} N")
-    names = [load.name for load in loads]
+    loads = tuple(loads)  # iterated several times; a one-shot iterator would drop loads
+    names =[load.name for load in loads]
     if len(set(names)) != len(names):
         raise ValueError("attachment load names must be unique")
     for load in loads:
@@ -131,6 +141,7 @@ def screen_tether_cases(
         raise ValueError("tension ratio limit must be positive and finite")
     if not 0.0 < max_inclination_deg < 90.0:
         raise ValueError("inclination limit must lie between 0 and 90 deg")
+    loads = tuple(loads)
     cases = [
         _case(
             "intact",
@@ -165,7 +176,8 @@ def uplift_sensitivity(
     """Tension and inclination at uplift x (1 - f, 1, 1 + f), percentage change against base."""
     if not 0.0 < fraction < 1.0:
         raise ValueError("sensitivity fraction must lie between 0 and 1")
-    base = tether_reaction(uplift_n, loads)
+    loads = tuple(loads)
+    base =tether_reaction(uplift_n, loads)
     rows = []
     for factor in (1.0 - fraction, 1.0, 1.0 + fraction):
         reaction = tether_reaction(uplift_n * factor, loads)
