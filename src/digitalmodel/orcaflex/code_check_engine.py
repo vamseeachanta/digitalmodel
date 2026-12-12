@@ -4,7 +4,7 @@ Implements:
 - API STD 2RD riser utilisation (combined tension + bending; the check and
   its classes keep the historical API RP 2RD names)
 - DNV-OS-F201 combined loading criteria (load-controlled & displacement-controlled)
-- API RP 2SK mooring safety factors (intact, damaged, transient)
+- API RP 2SK dynamic mooring tension limits (intact, damaged)
 - Utilisation calculation along arc length
 
 Does NOT require OrcFxAPI — works on load arrays directly.
@@ -19,11 +19,14 @@ References:
 """
 
 import math
+from decimal import Decimal
 from enum import Enum
-from typing import Dict, List, Optional, Tuple
+from typing import ClassVar, Dict, List, Optional, Tuple
 
 import numpy as np
 from pydantic import BaseModel, Field, field_validator
+
+from digitalmodel.citations import Citation, validate_citation
 
 
 # ---------------------------------------------------------------------------
@@ -272,50 +275,66 @@ def check_dnv_os_f201(
 # API RP 2SK — Mooring safety factors
 # ---------------------------------------------------------------------------
 
+_API_2SK_TENSION = Citation(
+    code_id="api-rp-2sk", publisher="API", revision="3e-2005-r2008",
+    section="Section 7.2, Table 5", source_sibling="generic",
+    wiki_path="wikis/engineering-standards/wiki/standards/api-rp-2sk.md",
+)
+
+
+def _mooring_load(value, name: str) -> float:
+    """Check the scalar before conversion can discard a boolean or imaginary part."""
+    if isinstance(value, np.ndarray) and value.ndim == 0 and not np.ma.is_masked(value):
+        value = value.item()
+    if not np.isscalar(value) or isinstance(value, (bool, np.bool_, complex, np.complexfloating)):
+        raise ValueError(f"{name} must be a real numeric scalar")
+    try:
+        return float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{name} must be a real numeric scalar") from exc
+
+
 class APIRP2SKInput(BaseModel):
     """Input for API RP 2SK mooring safety factor check.
 
-    Reference: API RP 2SK Section 6.2, Table 1.
+    Reference: API RP 2SK (2005) Section 7.2, Table 5, dynamic analysis.
     """
     mbl_kN: float = Field(..., gt=0.0, allow_inf_nan=False, description="Minimum breaking load (kN)")
     condition: LoadCondition = LoadCondition.EXTREME
 
     @field_validator("mbl_kN", mode="before")
     @classmethod
-    def _reject_boolean_mbl(cls, value):
-        if isinstance(value, (bool, np.bool_)):
-            raise ValueError("mbl_kN must be numeric, got a boolean")
-        return value
+    def _validate_mbl(cls, value):
+        return _mooring_load(value, "mbl_kN")
+
+    def dynamic_limits(self) -> Tuple[float, float]:
+        """Return allowable tension in kN and the tabulated equivalent SF."""
+        if self.condition == LoadCondition.TEMPORARY:
+            raise ValueError("API RP 2SK (2005) Table 5 has no temporary/transient limit")
+        validate_citation(_API_2SK_TENSION)
+        # Apply the decimal percentage before converting the limit to binary64.
+        mbl = Decimal(str(self.mbl_kN))
+        if self.condition == LoadCondition.ACCIDENTAL:
+            return float(mbl * Decimal("0.80")), 1.25
+        return float(mbl * Decimal("0.60")), 1.67
 
     def required_safety_factor(self) -> float:
-        """Required safety factor per API RP 2SK Table 1.
-
-        Dynamic analysis (quasi-static not used here):
-        - Intact (operating): 1.67
-        - Intact (extreme): 1.67
-        - Damaged (extreme): 1.25
-        - Transient: 1.05
-        """
-        sf_map = {
-            LoadCondition.OPERATING: 1.67,
-            LoadCondition.EXTREME: 1.67,
-            LoadCondition.ACCIDENTAL: 1.25,
-            LoadCondition.TEMPORARY: 1.05,
-        }
-        return sf_map.get(self.condition, 1.67)
+        """Rounded equivalent factor for reporting. The tension limit governs."""
+        return self.dynamic_limits()[1]
 
     def max_allowable_tension(self) -> float:
         """Maximum allowable line tension (kN)."""
-        return self.mbl_kN / self.required_safety_factor()
+        return self.dynamic_limits()[0]
 
 
 class MooringCodeCheckResult(BaseModel):
     """Result of mooring code check."""
+    citation: ClassVar[Citation] = _API_2SK_TENSION
     line_name: str = Field(..., description="Mooring line identifier")
     max_tension_kN: float = Field(..., description="Maximum tension (kN)")
     mbl_kN: float = Field(..., description="Minimum breaking load (kN)")
     safety_factor: float = Field(..., description="Achieved safety factor")
-    required_sf: float = Field(..., description="Required safety factor")
+    required_sf: float = Field(..., description="Rounded equivalent SF from Table 5")
     utilisation: float = Field(..., description="Utilisation (max_T / allowable_T)")
     pass_: bool = Field(..., alias="pass", description="Pass/fail")
 
@@ -337,17 +356,16 @@ def check_mooring_api_2sk(
     Returns:
         MooringCodeCheckResult.
 
-    Reference: API RP 2SK Section 6.2.
+    Reference: API RP 2SK (2005) Section 7.2, Table 5, dynamic analysis.
     """
-    if isinstance(max_tension_kN, (bool, np.bool_)):
-        raise ValueError("max_tension_kN must be numeric, got a boolean")
+    max_tension_kN = _mooring_load(max_tension_kN, "max_tension_kN")
     if not math.isfinite(max_tension_kN) or max_tension_kN < 0:
         raise ValueError("max_tension_kN must be finite and nonnegative")
     inp = APIRP2SKInput(mbl_kN=mbl_kN, condition=condition)
-    required_sf = inp.required_safety_factor()
+    mbl_kN = inp.mbl_kN
+    allowable, required_sf = inp.dynamic_limits()
     achieved_sf = float("inf") if max_tension_kN == 0 else mbl_kN / max_tension_kN
-    allowable = inp.max_allowable_tension()
-    utilisation = max_tension_kN / allowable if allowable > 0 else 0.0
+    utilisation = max_tension_kN / allowable
 
     return MooringCodeCheckResult(
         line_name=line_name,
@@ -355,8 +373,8 @@ def check_mooring_api_2sk(
         mbl_kN=round(mbl_kN, 1),
         safety_factor=round(achieved_sf, 3),
         required_sf=required_sf,
-        utilisation=round(utilisation, 4),
-        **{"pass": achieved_sf >= required_sf},
+        utilisation=utilisation,
+        **{"pass": max_tension_kN <= allowable},
     )
 
 

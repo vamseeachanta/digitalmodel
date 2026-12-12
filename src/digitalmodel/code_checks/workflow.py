@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import re
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +15,7 @@ from digitalmodel.orcaflex.code_check_engine import (
     APIRP2SKInput,
     CodeStandard,
     DNVOSF201Input,
+    MooringCodeCheckResult,
     check_api_rp_2rd,
     check_dnv_os_f201,
     check_mooring_api_2sk,
@@ -42,6 +44,8 @@ def router(cfg: dict) -> dict:
         "results": [_strip_code(row) for row in rows],
         "results_csv": _display_path(csv_path),
     }
+    if code == CodeStandard.API_RP_2SK:
+        cfg["code_check"]["citations"] = [asdict(MooringCodeCheckResult.citation)]
     return cfg
 
 
@@ -115,11 +119,12 @@ def _run_api_rp_2sk(inputs: dict[str, Any]) -> list[dict[str, Any]]:
         raise ValueError("code_check inputs.mbl_kN is required")
     line = APIRP2SKInput(**_model_input_fields(APIRP2SKInput, inputs))
     line_name = str(inputs.get("line_name", "Line-1"))
-    max_tension_kN = _required_float(
+    max_tension_kN = _first_value(
         inputs,
         ("max_tension_kN", "maximum_tension_kN", "tension_kN"),
-        "max_tension_kN",
     )
+    if max_tension_kN is None:
+        raise ValueError("code_check inputs.max_tension_kN is required")
     result = check_mooring_api_2sk(
         line_name=line_name,
         max_tension_kN=max_tension_kN,
@@ -215,19 +220,6 @@ def _float_array(value: Any) -> np.ndarray:
     else:
         values = np.array([value], dtype=float)
     return values.astype(float)
-
-
-def _required_float(
-    inputs: dict[str, Any],
-    aliases: tuple[str, ...],
-    display_name: str,
-) -> float:
-    value = _first_value(inputs, aliases)
-    if value is None:
-        raise ValueError(f"code_check inputs.{display_name} is required")
-    if isinstance(value, (bool, np.bool_)):
-        raise ValueError(f"code_check inputs.{display_name} must be numeric, got a boolean")
-    return float(value)
 
 
 def _first_value(inputs: dict[str, Any], aliases: tuple[str, ...]) -> Any:

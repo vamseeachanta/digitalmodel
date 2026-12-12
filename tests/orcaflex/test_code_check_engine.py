@@ -1,6 +1,7 @@
 """Tests for digitalmodel.orcaflex.code_check_engine module."""
 
 import math
+from decimal import Decimal
 
 import numpy as np
 import pytest
@@ -111,6 +112,50 @@ class TestAPIRP2SK:
     def test_input_requires_breaking_load(self):
         with pytest.raises(ValidationError, match="mbl_kN"):
             APIRP2SKInput()
+
+    @pytest.mark.parametrize(
+        "condition, limit",
+        [(LoadCondition.EXTREME, 600), (LoadCondition.OPERATING, 600),
+         (LoadCondition.ACCIDENTAL, 800)],
+    )
+    def test_dynamic_tension_limits(self, condition, limit):
+        line = APIRP2SKInput(mbl_kN=1000, condition=condition)
+        assert line.max_allowable_tension() == limit
+        for tension in (limit - 1, limit, limit + 0.1):
+            result = check_mooring_api_2sk("ML1", tension, 1000, condition)
+            assert result.pass_ is (tension <= limit)
+            assert result.utilisation == pytest.approx(tension / limit, abs=0.00005)
+            assert result.citation.section == "Section 7.2, Table 5"
+
+    def test_decimal_limit_is_inclusive_without_a_tolerance(self):
+        limit = 4140.6  # 60% of 6901 kN
+        assert check_mooring_api_2sk("ML1", limit, 6901).pass_ is True
+        above = check_mooring_api_2sk("ML1", math.nextafter(limit, math.inf), 6901)
+        assert above.pass_ is False
+        assert above.utilisation > 1
+
+    def test_no_transient_criterion_in_table_5(self):
+        with pytest.raises(ValueError, match="temporary"):
+            check_mooring_api_2sk("ML1", 900, 1000, LoadCondition.TEMPORARY)
+
+    @pytest.mark.parametrize(
+        "tension, capacity",
+        [(3000.0, "7000"), ("3000", 7000), (Decimal("3000"), 7000.0),
+         (3000.0, Decimal("7000")), (np.float16(3000), np.float16(7000))],
+    )
+    def test_uses_normalized_loads(self, tension, capacity):
+        result = check_mooring_api_2sk("ML1", tension, capacity)
+        assert result.mbl_kN == 7000.0
+        assert result.max_tension_kN == 3000.0
+        assert result.safety_factor == 2.333
+        assert result.pass_ is True
+
+    @pytest.mark.parametrize("value", [np.array(True), np.complex128(1+9000j)])
+    def test_rejects_non_real_loads(self, value):
+        with pytest.raises(ValueError, match="mbl_kN"):
+            APIRP2SKInput(mbl_kN=value)
+        with pytest.raises(ValueError, match="max_tension_kN"):
+            check_mooring_api_2sk("ML1", value, 7000.0)
 
     def test_mooring_check_passes(self):
         """Low tension relative to MBL should pass."""

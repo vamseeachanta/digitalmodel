@@ -1,6 +1,7 @@
 import math
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 import yaml
@@ -108,6 +109,22 @@ def test_api_2sk_rejects_boolean_tension_before_writing_csv(tmp_path, measuremen
 
 
 @pytest.mark.parametrize(
+    "field, value",
+    [("mbl_kN", np.array(True)), ("tension_kN", np.array(False)),
+     ("tension_kN", np.complex128(1+9000j)), ("tension_kN", [3800])],
+)
+def test_api_2sk_rejects_invalid_loads_before_csv(tmp_path, field, value):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {"mbl_kN": 7000, "tension_kN": 0.5, field: value},
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match=field):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize(
     "tension, safety_factor, passes", [(3800.0, 1.0, False), (0, math.inf, True)]
 )
 def test_api_2sk_checks_supplied_line_capacity(tmp_path, tension, safety_factor, passes):
@@ -119,3 +136,5 @@ def test_api_2sk_checks_supplied_line_capacity(tmp_path, tension, safety_factor,
     summary = router({"code_check": settings})["code_check"]
     assert summary["governing_result"]["safety_factor"] == safety_factor
     assert summary["pass"] is passes
+    assert summary["citations"][0]["code_id"] == "api-rp-2sk"
+    assert "citation" not in pd.read_csv(summary["results_csv"]).columns
