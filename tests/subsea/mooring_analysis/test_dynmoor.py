@@ -942,6 +942,141 @@ def test_inactive_zero_strength_slots_around_active_segment(line_type):
     assert line_type.brkm_kips == 500
 
 
+def test_table_with_empty_anchor_segment():
+    segment = DynmoorSegment("none", 100, 1, 1, 1000, 1)
+    table = build_line_table(DynmoorLineType(DynmoorSegment(), segment, water_depth_ft=40))
+    assert table.h[-1] == 1000
+    assert table.t[-1] == pytest.approx(_suspended_fairlead_tension(1000, 100, 40, 1))
+    assert table.z[0] == 60
+
+
+@pytest.mark.parametrize("weight", [0, float("nan")])
+def test_active_segment_requires_weight(weight):
+    with pytest.raises(ValueError, match="weight"):
+        build_line_table(DynmoorLineType(
+            DynmoorSegment("none", 100, weight, 1, 1000, 1), water_depth_ft=40,
+        ))
+
+
+@pytest.mark.parametrize("rise,pile", [(100, 0), (110, 20), (-40, 30)])
+def test_infeasible_attachment_geometry(rise, pile):
+    with pytest.raises(ValueError, match="geometry"):
+        build_line_table(DynmoorLineType(
+            DynmoorSegment("none", 100, 1, 1, 1000, 1),
+            water_depth_ft=rise, pile_height_ft=pile,
+        ))
+
+
+@pytest.mark.parametrize("j", [10, 40])
+def test_pile_above_fairlead(j):
+    lt = DynmoorLineType(DynmoorSegment("none", 100, 1, 1, 1000, 1),
+                         water_depth_ft=-40, pile_height_ft=60)
+    table = build_line_table(lt)
+    h = table.h[j]
+    # Reflect the 40 ft rise case, exchanging the two supports.
+    upper = _suspended_fairlead_tension(h, 100, 40, 1)
+    pile_pull = -math.sqrt(upper**2 - h**2)
+    fairlead_vertical = pile_pull + 100
+    assert table.p[j] == pytest.approx(pile_pull)
+    assert table.t[j] == pytest.approx(math.hypot(h, fairlead_vertical))
+    line = DynmoorLine(1, 0, 0, 0, table.t[j] / 10)
+    assert solve_pretension(line, lt, table).fairlead_angle_deg == pytest.approx(
+        math.degrees(math.atan2(fairlead_vertical, h))
+    )
+
+
+def test_anchor_lookups_after_pile_lift_off():
+    table = _pile_table()
+    assert table.z[6] > 0 and table.z[7] == table.z[8] == 0
+    assert anchor_pull(table, (table.h[7] + table.h[8]) / 2)[1] == 0
+    assert qinter_table(table, (table.u[7] + table.u[8]) / 2)[0] == 0
+
+
+@pytest.mark.parametrize("slope", [0, 1])
+def test_no_downward_anchor_pull_before_lift_off(slope):
+    table = build_line_table(DynmoorLineType(
+        DynmoorSegment("none", 100, 1, 1, 1000, 10), water_depth_ft=90,
+        bottom_slope_deg=slope,
+    ))
+    assert table.z[1] > 0 and table.z[2] == 0
+    midpoint = table.vertical_anchor_pull_lb[1] / 2
+    assert anchor_pull(table, table.h[1] / 2)[0] == pytest.approx(midpoint)
+    assert qinter_table(table, (table.u[0] + table.u[1]) / 2)[1] == pytest.approx(midpoint / 1000)
+
+
+def test_short_active_third_segment_retains_weight_and_stiffness():
+    lower = DynmoorSegment("none", 100, 1, 1, 1000, 1)
+    upper = DynmoorSegment("none", 4, 2, 1, 1000, 1)
+    table = build_line_table(DynmoorLineType(lower, lower, upper, water_depth_ft=40))
+    # Even a straight line with horizontal extension H*L/EA cannot span farther.
+    assert table.u[-1] <= 204 * (1 + 1000 / 1_000_000)
+    assert table.t[0] == 4 * 2 + 36 * 1
+
+
+@pytest.mark.parametrize("load", [-1, 10001, math.nan, math.inf])
+def test_anchor_pull_rejects_out_of_range_load(load):
+    with pytest.raises(ValueError, match="horizontal"):
+        anchor_pull(_stiff_line_table(), load)
+
+
+@pytest.mark.parametrize("index", [0, -1])
+def test_pretension_at_table_ends(index):
+    lt = DynmoorLineType(DynmoorSegment("none", 100, 1, 1, 1000, 1),
+                         water_depth_ft=40, pile_height_ft=20)
+    table = build_line_table(lt)
+    sol = solve_pretension(DynmoorLine(1, 0, 0, 0, table.t[index] / 10), lt, table)
+    assert sol.horizontal_distance_ft == pytest.approx(table.u[index])
+    assert sol.horizontal_tension_lb == pytest.approx(table.h[index])
+    if index == 0:
+        assert sol.fairlead_angle_deg == 90
+
+
+def test_pile_pretension_near_slack_uses_linear_table_foot():
+    lt = DynmoorLineType(DynmoorSegment("none", 100, 1, 1, 1000, 100),
+                         water_depth_ft=0, pile_height_ft=60)
+    table = build_line_table(lt)
+    target = (table.t[1] + table.t[2]) / 2
+    sol = solve_pretension(DynmoorLine(1, 0, 0, 0, target / 1000), lt, table)
+    assert sol.horizontal_tension_lb == pytest.approx((table.h[1] + table.h[2]) / 2)
+    assert interp_table(table, sol.horizontal_distance_ft) == pytest.approx(
+        (sol.horizontal_tension_lb, target)
+    )
+
+
+@pytest.mark.parametrize("second_load", [20, 20 + 2e-12, 19.8])
+def test_spring_extension_follows_calibration_from_zero(second_load):
+    segment = DynmoorSegment("none", 100, 1, 1, 1000, 1)
+    spring = NonlinearSpring(10, 1, 1, 10, 2, second_load)
+    plain = build_line_table(DynmoorLineType(segment, water_depth_ft=40))
+    sprung = build_line_table(DynmoorLineType(segment, water_depth_ft=40, spring=spring))
+    quadratic = (second_load - 20) / 2
+    for j in (10, 49):
+        strain = (sprung.u[j] - plain.u[j]) * 100 / spring.length_ft
+        assert 0 < strain < 12
+        assert quadratic * strain**2 + (10 - quadratic) * strain == pytest.approx(
+            100 * (j / 49)**2
+        )
+
+
+def test_linear_spring_with_two_segments():
+    seg = DynmoorSegment("none", 100, 1, 1, 1000, 1)
+    spring = NonlinearSpring(10, 1, 1, 10, 2, 20)
+    plain = build_line_table(DynmoorLineType(seg, seg, water_depth_ft=40))
+    sprung = build_line_table(DynmoorLineType(seg, seg, water_depth_ft=40, spring=spring))
+    assert sprung.u[-1] - plain.u[-1] == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("strength,rise", [(10, 40), (100, 95)])
+def test_pretension_span_stays_in_bracket(strength, rise):
+    lt = DynmoorLineType(DynmoorSegment("none", 100, 1, 1, 1000, strength),
+                         water_depth_ft=rise, pile_height_ft=60)
+    table = build_line_table(lt)
+    target = (table.t[3] + table.t[4]) / 2
+    sol = solve_pretension(DynmoorLine(1, 0, 0, 0, target / (10 * strength)), lt, table)
+    assert table.u[3] < sol.horizontal_distance_ft < table.u[4]
+    assert interp_table(table, sol.horizontal_distance_ft)[1] == pytest.approx(target, rel=1e-3)
+
+
 def test_missing_active_segment_strength():
     from digitalmodel.dynmoor_mooring.workflow import _line_type
 
