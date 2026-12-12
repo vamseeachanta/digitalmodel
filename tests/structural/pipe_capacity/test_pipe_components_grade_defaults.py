@@ -81,6 +81,22 @@ def test_missing_grade_is_local_and_aliases_survive_both_pipes_and_calls(
             assert material["SMUS"] == material["SMTS"] == material["TensileStrength"] == 77000
 
 
+def test_missing_grade_reaches_real_pipe_sizing_with_explicit_strengths(monkeypatch):
+    # The grade is no longer written into the shared table, so PipeSizing
+    # must read the pipe's resolved strengths instead of raising KeyError.
+    for name in ("MaterialProperties", "PipeCapacity"):
+        monkeypatch.setattr(pipe_components, name, _NoOp)
+    cfg = _cfg(grades={})
+    cfg["Outer_Pipe"]["Geometry"] = {"Nominal_OD": 12.0, "Nominal_ID": None, "Design_WT": 0.5}
+    cfg["Inner_Pipe"] = None
+    cfg["Material"]["Steel"].update({"Rho": 0.284, "Poissionsratio": 0.3, "G": 11538462})
+    pipe_components.PipeComponents().evaluate_pipe_capacity(cfg)
+    section = cfg["Outer_Pipe"]["section_properties"]["pipe"]
+    assert section["SMYS"] == 65000
+    assert section["SMUS"] == 77000
+    assert cfg["Material"]["Steel"]["Grades"] == {}
+
+
 def test_conflicting_explicit_tensile_aliases_are_rejected(stub_evaluators):
     cfg = _cfg(grades={})
     cfg["Outer_Pipe"]["Material"]["SMTS"] = 80000
