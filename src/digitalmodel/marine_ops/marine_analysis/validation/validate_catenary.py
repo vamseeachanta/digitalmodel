@@ -206,9 +206,10 @@ def test_physical_properties():
     tests_passed.append(elongation_ok)
     print(f"3. Elastic Elongation (e = H*L/EA):     {'✓ PASS' if elongation_ok else '✗ FAIL'}")
 
-    # Test 4: Arc length
+    # Test 4: Arc length between the endpoints, low point anywhere:
+    # s = sqrt(Y^2 + (2a sinh(X/(2a)))^2); a*sinh(X/a) holds only with the low point at the anchor
     a = results.catenary_parameter
-    arc_length = a * np.sinh(params.horizontal_span / a)
+    arc_length = np.hypot(params.vertical_span, 2.0 * a * np.sinh(params.horizontal_span / (2.0 * a)))
     total_length = arc_length + results.elongation
     length_ok = abs(total_length - params.length) / params.length < 1e-3
     tests_passed.append(length_ok)

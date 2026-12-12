@@ -77,6 +77,21 @@ def test_tension_check_admits_interior_low_point(capsys):
     assert "PASS" in line
 
 
+def test_length_check_uses_general_arc_length(capsys):
+    """Check 4 must use the arc between the endpoints, not a*sinh(X/a).
+
+    For L=900 m, X=750 m, rise 95 m the low point is interior; a*sinh(X/a)
+    = 1432.9 m (low point at the anchor), while
+    sqrt(Y^2 + (2a sinh(X/2a))^2) + HL/EA = 900.000 m. With checks 4 and 5
+    both correct the physical-property suite passes.
+    """
+    assert validate_catenary.test_physical_properties() is True
+    (line,) = [
+        ln for ln in capsys.readouterr().out.splitlines() if ln.startswith("4. ")
+    ]
+    assert "PASS" in line
+
+
 def test_tension_check_rejects_reversed_profile(monkeypatch, capsys):
     """Samples read fairlead to anchor stay convex but swap the end loads.
 
