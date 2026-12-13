@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship-dimensions template provenance and review correction</title>
+<style>
+body { max-width: 72rem; margin: 2rem auto; padding: 0 1rem; color: #182735;
+       background: #fafafa; font: 1rem/1.6 system-ui, sans-serif; }
+h1, h2 { line-height: 1.25; }
+table { border-collapse: collapse; width: 100%; background: white; }
+td, th { border: 1px solid #b9c4cb; padding: .5rem; text-align: left; }
+code { overflow-wrap: anywhere; }
+caption { caption-side: bottom; text-align: left; padding-top: .5rem; }
+a { color: #005c92; }
+</style>
+<main>
+<h1>Ship-dimensions template provenance and review correction</h1>
+<p>13 November 2026. Scope: local remediation of
+<a href="https://github.com/vamseeachanta/digitalmodel/pull/4055">PR 4055</a>
+at reviewed head <code>150c239eda1e78f7edf9d006a855e6ee97c7efd7</code>, under
+<a href="https://github.com/vamseeachanta/digitalmodel/issues/461">issue 461</a>.
+Execution mode: single-lane. This report corrects the upstream-search conclusion;
+it does not close the issue or establish readiness of the vessel data.</p>
+
+<h2>Search result and source qualification</h2>
+<p>The generator exists. Comments 5 through 10 on issue 461 record its wrapper,
+implementation and generated output. The public wrapper and module were read at
+workspace-hub revision <code>f24b2b82ccc5c9da9aab4c4e941668116e9ce254</code>;
+their bytes were also matched against an available checkout. The wrapper targets
+<code>data/doc-intelligence/ship-dimensions.yaml</code>. The module emits an
+<code>entries</code> list, nested <code>dimensions</code>, null dimension values
+and <code>entry_status: pending</code>. No generator was executed and no output
+artifact was regenerated or independently qualified during this remediation.</p>
+<table>
+<thead><tr><th>Source at pinned revision</th><th>SHA-256</th></tr></thead>
+<tbody>
+<tr><td><a href="https://github.com/vamseeachanta/workspace-hub/blob/f24b2b82ccc5c9da9aab4c4e941668116e9ce254/scripts/data/doc-intelligence/generate-ship-dimension-template.py">Generator wrapper</a></td><td><code>fa5183350938185b126b50d6e30e4c36d4a7f50280886106b77abf6edbfcd8cf</code></td></tr>
+<tr><td><a href="https://github.com/vamseeachanta/workspace-hub/blob/f24b2b82ccc5c9da9aab4c4e941668116e9ce254/scripts/data/doc_intelligence/generate_ship_dimension_template.py">Generator implementation</a></td><td><code>697849c726cbb942e70bb60c1bfb760c76286f6f006744397f761c93a37c4617</code></td></tr>
+</tbody>
+<caption>Table 1. Inspected source bytes; these digests establish provenance of the schema comparison.</caption>
+</table>
+<p>The available digitalmodel tracked files, Git history and branch names were
+searched for ship-dimension artifacts. They contain the template, loader, tests
+and plans, without a matching generator or a WRK-1339 branch. That bounded result
+does not establish upstream absence. The existing source catalog and domain
+database index were checked for ship-dimension and ship-plan metadata; no exact
+entry was identified in those inspected indexes. No replacement catalog or
+engineering dataset was created.</p>
+
+<h2>Canonical contract and schema crosswalk</h2>
+<p>The approved issue-461 plan's direct-adoption decision is retained:
+<code>data/ship_dimensions_template.yaml</code> is the canonical Phase 1
+manual-curation artifact for digitalmodel. The workspace-hub generator and its
+output schema are superseded for this workflow and are not a second canonical
+input. This is documentation of the digitalmodel decision; the upstream repository
+was not changed. Its <code>entries[].dimensions</code> values require manual
+mapping to flat <code>vessels[]</code> entries:</p>
+<table>
+<thead><tr><th>Upstream dimension</th><th>Canonical dimension</th><th>Units</th></tr></thead>
+<tbody>
+<tr><td><code>length_overall_ft</code></td><td><code>loa_ft</code></td><td>ft</td></tr>
+<tr><td><code>beam_ft</code></td><td><code>beam_ft</code></td><td>ft</td></tr>
+<tr><td><code>draft_ft</code></td><td><code>draft_ft</code></td><td>ft</td></tr>
+<tr><td><code>depth_ft</code></td><td><code>depth_ft</code></td><td>ft</td></tr>
+<tr><td><code>displacement_lt</code></td><td><code>displacement_lt</code></td><td>LT</td></tr>
+<tr><td><code>speed_kts</code></td><td><code>speed_kt</code></td><td>kt</td></tr>
+</tbody>
+<caption>Table 2. Manual key mapping; no unit conversion is implied.</caption>
+</table>
+<p><code>hull_number</code> maps to <code>hull_id</code> and remains an accepted
+validator alias. A valid name and principal dimensions are required before an
+upstream pending skeleton passes validation. Pending status does not establish
+verification and is not automatically promoted to draft or verified.</p>
+<p>Complete manual entry requires exactly the six dimensions listed above under
+the <a href="../plans/2026-05-05-issue-463-ship-dimensions-manual-curation.md">issue-463 plan</a>.
+The runtime validator requires only <code>hull_id</code> (or its alias),
+<code>name</code>, <code>loa_ft</code>, <code>beam_ft</code> and <code>draft_ft</code>;
+it does not enforce completeness or validate depth and speed. Waterline length
+remains optional. The older issue-461 plan's schema sketch is not evidence of
+compliance with the downstream six-dimension acceptance criterion.</p>
+
+<h2>Remediation plan and defect checks</h2>
+<p>The correction will preserve all vessel payload bytes and runtime code. Tests
+will first expose missing depth, the incomplete completeness contract, incomplete
+validator-required documentation, missing upstream provenance and the missing
+hull-number alias. The header will then be corrected, and the focused loader and
+registry suites will be rerun with licensed-API imports forbidden. Review will
+check for accidental data changes, altered validator requirements, unsupported
+source claims and an invented speed convention.</p>
+<p>The resulting checks recorded 21 baseline passes, then 5 expected failures and
+21 passes before the header correction, followed by 26 passes, zero failures,
+zero skips and zero deselections. The added all-entry smoke test passed for all
+10 vessels. Every run selected <code>-m "not solver"</code>, used a writable
+temporary <code>MPLCONFIGDIR</code>, and loaded zero OrcFxAPI modules. These
+results establish loader/validator compatibility, not source verification or
+manual completeness. No test, gate or threshold was relaxed.</p>
+<p>The vessel payload is byte-identical and parsed-equal to the reviewed head;
+its SHA-256 after the <code>vessels:</code> delimiter is
+<code>2513ba9b19b5f2f192c6f04295ef8f6552a3aa980456d152c3f8ef67756b5a4d</code>.
+The changed test module contains 279 lines, below the 400-line limit.
+No independent provider was invoked under the files-only job restriction;
+second-provider acceptance remains pending.</p>
+
+<h2>Open findings and publication boundary</h2>
+<ul>
+<li>P3 speed convention: design, trial, maximum or sustained speed is an open
+question in the approved issue-463 plan. The header exposes this limitation;
+selection remains pending a domain decision.</li>
+<li>P3 existing data: the BB-42 identity/comment conflict and Liberty displacement
+basis remain unverified. No hull ID, annotation or numeric value was changed.
+Corrections require source-backed curation under
+<a href="https://github.com/vamseeachanta/digitalmodel/issues/463">issue 463</a>.</li>
+<li>P2/P3 PR description: a replacement body will accompany the local handoff,
+correcting the search conclusion and distinguishing original implementation
+scope from this remediation, with provider attribution aligned to the work.</li>
+<li>Nothing was pushed or posted. Issue-461 plan steps 1, 5 and 7 still require
+the authorized publishing workflow to post search evidence, update downstream
+references and record the unblock; issue 461 remains open.</li>
+</ul>
+</main>
+</html>

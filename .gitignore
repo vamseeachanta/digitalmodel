@@ -19,7 +19,6 @@
 /requirements-*.txt
 
 # Prevent temporary files in root
-/FIX-NOTE.md
 /atlases/.refresh-*/
 /tmp*
 /temp*
@@ -270,10 +269,8 @@ reports/
 !docs/reports/
 docs/reports/*
 !docs/reports/orcaflex-smoke-artifact-freshness.html
-!docs/reports/solver-proof-inventory.json
-!docs/reports/solver-proof-completeness.html
 !docs/reports/2026-09-13-ansys-evidence-stage-a.html
-!docs/reports/2026-11-21-orcaflex-refactor-survey.md
+!docs/reports/2026-11-13-pr-4055-template-provenance.html
 # BEGIN shared module-report retention rules
 # Open the parent and exclude module directories before named exceptions.
 !/docs/reports/modules/
@@ -287,47 +284,11 @@ docs/reports/*
 !/docs/reports/modules/gis/report.html
 !/docs/reports/modules/gis/sources.json
 
-# Retain only the deterministic parachute module report deliverables.
-!/docs/reports/modules/parachute/
-/docs/reports/modules/parachute/*
-!/docs/reports/modules/parachute/index.html
-!/docs/reports/modules/parachute/changes.json
-!/docs/reports/modules/parachute/results.json
-!/docs/reports/modules/parachute/manifest.json
-!/docs/reports/modules/parachute/README.md
-
 # Retain the normalized-section example source; generated output stays ignored.
 !/docs/reports/modules/passing_ship/
 /docs/reports/modules/passing_ship/*
 !/docs/reports/modules/passing_ship/build_worked_example.py
 !/docs/reports/modules/passing_ship/README.md
-
-# Fender design generic method report: report, workbook, results and charts.
-!/docs/reports/modules/fender_design/
-/docs/reports/modules/fender_design/*
-!/docs/reports/modules/fender_design/fender-design-generic.md
-!/docs/reports/modules/fender_design/fender-design-generic.html
-!/docs/reports/modules/fender_design/fender-design-generic.xlsx
-!/docs/reports/modules/fender_design/results.json
-!/docs/reports/modules/fender_design/workbook-input-checks.md
-!/docs/reports/modules/fender_design/charts/
-/docs/reports/modules/fender_design/charts/*
-!/docs/reports/modules/fender_design/charts/cm_methods.png
-!/docs/reports/modules/fender_design/charts/database_coverage.png
-!/docs/reports/modules/fender_design/charts/database_sizes.png
-!/docs/reports/modules/fender_design/charts/guide_codes.svg
-!/docs/reports/modules/fender_design/charts/guide_summary.svg
-!/docs/reports/modules/fender_design/charts/methods.png
-!/docs/reports/modules/fender_design/charts/sizes.png
-!/docs/reports/modules/fender_design/charts/sweep_berthing_angle_deg.png
-!/docs/reports/modules/fender_design/charts/sweep_contact_x_over_lbp.png
-!/docs/reports/modules/fender_design/charts/sweep_cs.png
-!/docs/reports/modules/fender_design/charts/sweep_displacement_t.png
-!/docs/reports/modules/fender_design/charts/sweep_factor.png
-!/docs/reports/modules/fender_design/charts/sweep_velocity_m_s.png
-!/docs/reports/modules/fender_design/charts/sweep_water_depth_m.png
-!/docs/reports/modules/fender_design/charts/tornado.png
-!/docs/reports/modules/fender_design/charts/velocity_methods.png
 
 !/docs/reports/modules/pipe_capacity/
 /docs/reports/modules/pipe_capacity/*
@@ -345,15 +306,6 @@ docs/reports/*
 !/docs/reports/modules/vesselseakeeping/index.html
 !/docs/reports/modules/vesselseakeeping/changes.json
 !/docs/reports/modules/vesselseakeeping/manifest.json
-
-# Reproducible scalar capping-stack report; retain only these deliverables.
-!/docs/reports/modules/capping_stack/
-/docs/reports/modules/capping_stack/*
-!/docs/reports/modules/capping_stack/index.html
-!/docs/reports/modules/capping_stack/changes.json
-!/docs/reports/modules/capping_stack/results.json
-!/docs/reports/modules/capping_stack/manifest.json
-!/docs/reports/modules/capping_stack/README.md
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -681,6 +633,4 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/
 /scripts/reports/*
 !/scripts/reports/build_vessel_seakeeping_module_report.py
-!/scripts/reports/build_capping_stack_module_report.py
-!/scripts/reports/build_parachute_module_report.py
 !/docs/reports/
