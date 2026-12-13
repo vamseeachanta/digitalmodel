@@ -59,6 +59,14 @@ def validate_data(data: dict) -> None:
     require(data.get("head_seas_band_deg") == [-15, 15], "Expected head-seas sector plus or minus 15 degrees")
     require(type(data.get("illustrative")) is bool, "Expected illustrative flag")
     require(data["illustrative"], "Only illustrative data are supported pending reviewed results ingestion")
+    require(data.get("data_status") == "SYNTHETIC", "Expected SYNTHETIC status")
+    for key in ("generator", "seed", "units", "assumptions", "limitations", "decision",
+                "rights", "ai_use", "responsibility"):
+        require(isinstance(data.get("provenance", {}).get(key), str)
+                and bool(data["provenance"][key].strip()), f"Missing provenance {key}")
+    period = data.get("animation", {}).get("period_seconds")
+    require(type(period) in (int, float) and math.isfinite(period) and period > 0,
+            "Expected a positive playback period")
     for key in ("source", "revision", "condition_basis"):
         require(isinstance(data.get(key), str) and bool(data[key].strip()), f"Missing {key}")
     if data["illustrative"]:
@@ -114,6 +122,9 @@ def build(data_path: Path = DATA, output_dir: Path | None = None,
         "@@SOURCE@@": escape(data["source"]),
         "@@CONDITION_BASIS@@": escape(data["condition_basis"]),
         "@@NOTICE@@": "Invented numbers for interaction demonstration; no operational limit is established.",
+        "@@PROVENANCE@@": "".join(
+            f"<p><strong>{escape(key.replace('_', ' '))}:</strong> {escape(value)}</p>"
+            for key, value in data["provenance"].items()),
     }
     text = TEMPLATE.read_text(encoding="utf-8")
     # A single substitution pass prevents data text from being treated as a placeholder.
@@ -130,6 +141,10 @@ def build(data_path: Path = DATA, output_dir: Path | None = None,
         key = path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name
         digests[key] = hashlib.sha256(path.read_bytes()).hexdigest()
     manifest = {"revision": data["revision"], "illustrative": data["illustrative"],
+                "data_status": data["data_status"], "provenance": data["provenance"],
+                "method": "Exact lookup on the supplied signed heading grid; no interpolation or extrapolation",
+                "parameters": {"head_seas_band_deg": data["head_seas_band_deg"],
+                               "animation": data["animation"]},
                 "records": sum(value is not None for stage in data["stages"]
                                for values in stage["limits_m"].values() for value in values),
                 "sha256": digests}

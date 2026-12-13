@@ -18,5 +18,10 @@
     "revision": "4",
     "date": "2026-10-20",
     "change": "Makes both following-seas endpoint labels share one sample and rejects contradictory limits; corrects the illustrative status sentence."
+  },
+  {
+    "revision": "5",
+    "date": "2026-10-22",
+    "change": "Add deliberate heading playback, stage tabs, reduced-motion handling and explicit synthetic provenance; retain gaps and unapproved status."
   }
 ]

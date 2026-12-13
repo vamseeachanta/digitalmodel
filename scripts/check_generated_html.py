@@ -134,7 +134,8 @@ GENERATORS = (
     ),
     Generator(
         "scripts/capabilities/build_installation_heading_explorer.py",
-        ("docs/api/installation/installation-heading-explorer.html",),
+        ("docs/api/installation/installation-heading-explorer.html",
+         "docs/api/installation/installation-heading-explorer.manifest.json"),
         inputs=(
             "scripts/capabilities/installation_heading/limits.json",
             "scripts/capabilities/installation_heading/revisions.json",
@@ -253,6 +254,17 @@ GENERATORS = (
         ("--results", "docs/domains/asset-integrity/surface-crack-calculix-results.json",
          "--output", "docs/domains/asset-integrity/surface-crack-calculix-spike-2026-10-11.html"),
         inputs=("docs/domains/asset-integrity/surface-crack-calculix-results.json",),
+    ),
+    Generator(
+        "scripts/capabilities/build_uncertainty_forecasts.py",
+        ("docs/domains/asset-integrity/uncertainty-fan.html",
+         "docs/domains/asset-integrity/uncertainty-fan.manifest.json",
+         "docs/domains/asset-integrity/uncertainty-ranges.html",
+         "docs/domains/asset-integrity/uncertainty-ranges.manifest.json"),
+        inputs=(
+            "scripts/capabilities/uncertainty_forecasts/workflow.json",
+            "scripts/capabilities/uncertainty_forecasts/page.html.template",
+        ),
     ),
 )
 

@@ -134,8 +134,8 @@ def test_two_builds_manifest_revision_and_self_containment(builder, tmp_path, mo
     for relative, digest in manifest["sha256"].items():
         target = page if relative == builder.PAGE_REL else ROOT / relative
         assert hashlib.sha256(target.read_bytes()).hexdigest() == digest
-    assert 'min="-180" max="180" step="15"' in text
-    assert 'id="play"' not in text and 'id="pause"' not in text
+    assert 'min="-180" max="180" step="1"' in text
+    assert 'id="play"' in text and '>Play</button>' in text
     assert 'id="theme"' in text
     assert 'station-keeping tolerance ±15°' in text
     assert 'illustrative until heading-resolved results land' in text
@@ -199,7 +199,7 @@ for (const baseline of [null, 0]) {
     subprocess.run(["node", "-e", pure + checks], check=True, env=os.environ.copy())
     assert 'setInterval' not in script and 'clearInterval' not in script
     assert 'nextHeading' not in script
-    assert 'visibilitychange' not in script and 'reducedMotion' not in script
+    assert 'visibilitychange' in script and 'reducedMotion' in script
     assert 'autoplay' not in script
     assert 'addEventListener("input"' in script
     assert 'addEventListener("change"' in script
@@ -231,7 +231,7 @@ const assert = require('node:assert/strict');
 class Node {
   constructor(value = '') {
     this.value = value; this.textContent = ''; this.attributes = {};
-    this.style = {}; this.className = ''; this.children = [];
+    this.style = {}; this.className = ''; this.children = []; this.listeners = {};
     this.classList = {toggle: (name, enabled) => {
       this.className = enabled ? name : '';
     }};
@@ -239,7 +239,8 @@ class Node {
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
-  addEventListener() {}
+  addEventListener(name, callback) { this.listeners[name] = callback; }
+  focus() { this.focused = true; }
 }
 const nodes = new Map();
 const getNode = id => {
@@ -254,7 +255,16 @@ const document = {
   createElement: () => new Node(), createTextNode: text => text,
   documentElement: {dataset: {}}, addEventListener() {}
 };
-const window = {matchMedia: () => ({matches: false, addEventListener() {}})};
+const preferences = new Map();
+const window = {matchMedia: query => {
+  if (!preferences.has(query)) preferences.set(query, {matches:false, listeners:{},
+    addEventListener(name, callback) { this.listeners[name] = callback; }});
+  return preferences.get(query);
+}};
+let pendingFrame = null;
+function requestAnimationFrame(callback) { pendingFrame = callback; return 1; }
+function cancelAnimationFrame() { pendingFrame = null; }
+function tick(timestamp) { const callback = pendingFrame; pendingFrame = null; callback(timestamp); }
 '''
     expected = ("allowable Hs: no data; head-seas percentage unavailable." if hs is None
                 else f"allowable Hs {hs:.1f} m, {100 * hs / 3.6:.1f} % of the head-seas limit")
@@ -290,6 +300,29 @@ getNode('heading').value = '0'; render();
 assert.equal(getNode('readout').textContent, 'allowable Hs 2.4 m, 100.0 % of the head-seas limit');
 getNode('size').value = 'large'; render();
 assert.equal(getNode('readout').textContent, 'allowable Hs 1.6 m, 100.0 % of the head-seas limit');
+// Issue #2696: stage tabs support arrows/Home/End and share the readout state.
+getNode('stage-tabs').children[0].listeners.keydown({{key:'End', preventDefault() {{}}}});
+assert.equal(getNode('stage').value, String(DATA.stages.length - 1));
+assert.equal(getNode('stage-tabs').children[DATA.stages.length - 1].focused, true);
+getNode('stage-tabs').children[0].listeners.click();
+assert.ok(getNode('selection').textContent.includes('In air'));
+// No motion before a deliberate click. Pause holds selection and cancels frames.
+assert.equal(playing, false); assert.equal(pendingFrame, null);
+getNode('play').listeners.click(); tick(1000); tick(3000);
+assert.equal(getNode('heading').value, '90');
+assert.equal(getNode('silhouette').attributes.transform, 'rotate(-90)');
+tick(5000); assert.equal(getNode('heading').value, '180');
+tick(7000); assert.equal(getNode('heading').value, '90');
+getNode('play').listeners.click();
+assert.equal(playing, false); assert.equal(pendingFrame, null);
+getNode('play').listeners.click();
+preferences.get('(prefers-reduced-motion: reduce)').listeners.change();
+assert.equal(playing, false); assert.equal(pendingFrame, null);
+// Manual unsampled selection shows no data, with no interpolated edge marker.
+getNode('heading').value = '7'; getNode('heading').listeners.input();
+assert.ok(getNode('readout').textContent.includes('no data'));
+assert.equal(getNode('dot').attributes.visibility, 'hidden');
+
 """
     subprocess.run(["node", "-e", "const DATA = " + json.dumps(data) + ";\n" +
                     f"const HEADING = {heading};\n" + setup + script + checks],
@@ -311,5 +344,59 @@ def test_generator_registered(builder):
     from scripts import check_generated_html as checker
     entries = [entry for entry in checker.GENERATORS if entry.script.endswith('build_installation_heading_explorer.py')]
     assert len(entries) == 1
-    assert entries[0].outputs == (builder.PAGE_REL,)
+    assert entries[0].outputs == (builder.PAGE_REL, builder.PAGE_REL.replace('.html', '.manifest.json'))
     assert checker.validate_registry(ROOT) == []
+
+
+def test_animation_contract_and_provenance(builder, tmp_path):
+    """Issue #2696 (2026), animation, reduced motion and provenance criteria."""
+    builder.build(output_dir=tmp_path)
+    page = (tmp_path / builder.PAGE_NAME).read_text(encoding='utf-8')
+    for token in ('requestAnimationFrame', 'prefers-reduced-motion', 'reducedMotion',
+                  'id="play"', 'id="stage-tabs"', 'role="tablist"',
+                  'id="silhouette"', 'id="wave-arrow"', 'SYNTHETIC', 'maintainer', 'AI'):
+        assert token in page
+    manifest = json.loads((tmp_path / builder.MANIFEST_NAME).read_text())
+    assert manifest['data_status'] == 'SYNTHETIC'
+    for key in ('generator', 'seed', 'units', 'assumptions', 'limitations', 'decision', 'rights'):
+        assert key in manifest['provenance']
+    script = re.search(r'<script id="chart-script">(.*?)</script>', page, re.S)[1]
+    assert 'let playing = false' in script  # No autoplay, even without reduced motion.
+    assert 'reducedMotion.addEventListener("change", pause)' in script
+    assert 'setAttribute("transform", `rotate(${-heading})`)' in script
+
+
+def test_animation_hand_calculations(builder, tmp_path):
+    """Issue #2696 hand examples: 100*1.5/2=75.0; missing/zero unavailable.
+
+    A triangle wave with synthetic period 8 seconds is 0,90,180,90,0
+    at elapsed times 0,2,4,6,8 seconds. Playback settings are UI inputs.
+    """
+    import shutil
+    if shutil.which('node') is None:
+        pytest.skip('Node is not installed; JavaScript checks unavailable')
+    builder.build(output_dir=tmp_path)
+    page = (tmp_path / builder.PAGE_NAME).read_text(encoding='utf-8')
+    script = re.search(r'<script id="chart-script">(.*?)</script>', page, re.S)[1]
+    path = tmp_path / 'heading.js'
+    path.write_text(script, encoding='utf-8')
+    subprocess.run(['node', '--check', str(path)], check=True)
+    pure = script.split('// DOM wiring')[0]
+    subprocess.run(['node', '-e', pure + r'''
+const assert = require('node:assert/strict');
+assert.ok(readout(1.5, 2.0).includes('75.0 %'));
+for (const baseline of [null, 0]) assert.ok(readout(1.5, baseline).includes('unavailable'));
+assert.ok(readout(null, 2).includes('unavailable'));
+assert.deepEqual([0,2,4,6,8].map(t => sweepHeading(t, 8)), [0,90,180,90,0]);
+'''], check=True, env=os.environ.copy())
+
+
+def test_heading_public_wording(builder, tmp_path):
+    from scripts.legal import check_identifiers as gate
+
+    builder.build(output_dir=tmp_path)
+    findings, scanned, _, uninspectable = gate.check(
+        [str(tmp_path / builder.PAGE_NAME)], gate.load_rules(),
+    )
+    assert scanned == 1
+    assert not findings and not uninspectable

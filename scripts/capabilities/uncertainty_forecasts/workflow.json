@@ -1,0 +1,51 @@
+{
+  "revision": "1",
+  "date": "2026-10-22",
+  "status": "SYNTHETIC",
+  "parameter_basis": "All numeric inputs below are invented demonstration choices, not measured values, engineering limits or literature coefficients. Grid, coverage and percentile requirements follow issues #2695 and #2696 (2026).",
+  "record": {
+    "generator": "numpy.random.Generator(PCG64(seed)); thickness = initial_mm + loss_mm_per_year * (year - start_year) + independent Normal(0, noise_mm)",
+    "seed": 2695,
+    "start_year": 2018,
+    "end_year": 2026,
+    "initial_mm": 10.0,
+    "loss_mm_per_year": -0.35,
+    "noise_mm": 0.15
+  },
+  "forecast": {
+    "end_year": 2050,
+    "step_years": 0.25,
+    "threshold_mm": 6.0,
+    "coverage": 0.9,
+    "paths": 2048,
+    "seed": 2696,
+    "quantiles": [0.05, 0.95],
+    "jitter_mm2": 1e-10,
+    "round_decimals": 6
+  },
+  "gp": {
+    "prior_mean_mm": 5.0,
+    "amplitude_mm": 2.0,
+    "length_years": 8.0,
+    "noise_mm": 0.15
+  },
+  "risk": {
+    "cutoffs_years": [5.0, 10.0],
+    "consequence": 2,
+    "likelihood_assumption": "Likelihood assumption: synthetic ordinal row 3 if mean crossing is within 5 years after the record boundary; row 2 if within 10 years; row 1 otherwise. A missing mean crossing is NOT_EVALUATED. These are invented teaching cutoffs; no validated mapping from remaining life to likelihood exists.",
+    "consequence_assumption": "Consequence assumption: fixed synthetic column 2 (medium) for both methods; consequence is not inferred from thickness. Matrix and cell movement are SYNTHETIC and ILLUSTRATIVE."
+  },
+  "provenance": {
+    "rights": "Original synthetic inputs and original chart layout; repository MIT licence. Sources supply equations only; no external dataset or chart is copied.",
+    "responsibility": "maintainer",
+    "ai_use": "AI-assisted code and explanatory text; agentic work automates deterministic regeneration and checks. OLS and GP are statistical models, not measured AI forecast performance.",
+    "units": "calendar year; wall thickness in mm; covariance in mm squared",
+    "decision": "Identify evidence needed before choosing a next inspection; no operational interval or real risk reclassification is established.",
+    "assumptions": "Independent Gaussian reading noise with known synthetic standard deviation; constant straight-line loss or a stationary squared-exponential GP with a fixed constant prior; fixed hyperparameters; no process change.",
+    "limitations": "Short record, no held-out future inspections, no rolling-origin validation, no empirical interval calibration, no hyperparameter uncertainty and no qualified threshold. Remaining life is not probability of failure.",
+    "sources": [
+      "NIST/SEMATECH e-Handbook of Statistical Methods, section 4.4.3.1, Linear Least Squares Regression; public page read 2026-10-22.",
+      "Rasmussen and Williams, Gaussian Processes for Machine Learning (2006), chapter 2, equations 2.22-2.24, 2.30-2.31 and Algorithm 2.1; public chapter read 2026-10-22."
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "revision": "4",
+  "revision": "5",
   "illustrative": true,
   "source": "Illustrative data: invented positive-heading numbers retained from revision 2; negative-heading samples are not supplied except the equivalent -180/+180-degree endpoint. No solver or measured results; no port/starboard symmetry is assumed.",
   "headings_deg": [
@@ -384,5 +384,21 @@
       }
     }
   ],
-  "condition_basis": "Not supplied: synthetic interaction demonstration only; no Tp or operating condition establishes an installation limit."
+  "condition_basis": "Not supplied: synthetic interaction demonstration only; no Tp or operating condition establishes an installation limit.",
+  "data_status": "SYNTHETIC",
+  "provenance": {
+    "generator": "Explicit lookup-table generator: committed invented values are emitted unchanged; no random sampling.",
+    "seed": "Not applicable to the explicit lookup generator; values are deterministic committed inputs.",
+    "units": "Hs in metres; relative wave heading in degrees.",
+    "assumptions": "Issue #2696 (2026) supplies the signed 15-degree grid and inclusive -15 to +15-degree station-keeping premise. Negative headings are port. No symmetry, interpolation or extrapolation.",
+    "limitations": "Heading-resolved qualified results and a Tp/condition basis are missing. Only head seas is the intended basis; other headings are not approved. Illustrative until heading-resolved results land.",
+    "decision": "Identify heading-resolved evidence needed to retain the head-seas installation basis; no operational limit established.",
+    "rights": "Original synthetic explicit values and original layout under the repository MIT licence; no external dataset or chart copied.",
+    "ai_use": "AI-assisted code and text; agentic work automates deterministic generation and checks, not an installation approval.",
+    "responsibility": "maintainer"
+  },
+  "animation": {
+    "period_seconds": 8,
+    "basis": "Synthetic UI choice: one full outward and return sweep in 8 seconds; issue #2696 (2026) supplies endpoints 0 and 180 degrees. No physical response is modelled."
+  }
 }

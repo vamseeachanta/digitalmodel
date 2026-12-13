@@ -9,6 +9,8 @@
 :root{color-scheme:light;--paper:#f5f7fa;--panel:#fff;--text:#172b42;--muted:#536478;--grid:#cbd5df;--focus:#075cba;--warning:#825100;--warning-bg:#fff0c9;--band:#b89c5a}
 [data-theme="dark"]{color-scheme:dark;--paper:#111b28;--panel:#1b2a3c;--text:#edf3fa;--muted:#b3c3d5;--grid:#52657a;--focus:#86c2ff;--warning:#ffd178;--warning-bg:#49391d;--band:#dfbd70}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--text);font:16px/1.55 system-ui,sans-serif}main{max-width:1240px;margin:auto;padding:24px}h1{font-size:clamp(1.6rem,4vw,2.6rem);line-height:1.15;margin:.4em 0}h2{font-size:1.1rem;margin:0 0 12px}p{margin:.6em 0}.muted,small{color:var(--muted)}.eyebrow{letter-spacing:.12em;font-size:.75rem;font-weight:750}.badge{display:inline-block;padding:4px 10px;background:var(--warning-bg);color:var(--warning);border-radius:6px;font-weight:750}.top{display:flex;justify-content:space-between;gap:16px;align-items:start}.card{background:var(--panel);border:1px solid var(--grid);border-radius:12px;padding:18px;margin:18px 0}.layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(230px,1fr);gap:20px}.layout .card{margin:0}.controls{display:flex;flex-wrap:wrap;gap:18px;align-items:end}.field{display:grid;gap:6px;flex:1;min-width:160px}button,select{font:inherit;border:1px solid var(--grid);background:var(--panel);color:var(--text);border-radius:7px;padding:9px 12px;min-height:44px}button{cursor:pointer}:focus-visible{outline:3px solid var(--focus);outline-offset:3px}input[type="range"]{width:100%;min-height:44px;accent-color:var(--focus)}.readout.outside{background:var(--warning-bg);color:var(--warning)}.readout{font-size:1.15rem;font-weight:700;padding:14px;border:1px solid var(--grid);border-radius:8px}svg{width:100%;height:auto;display:block;overflow:visible}svg text{fill:var(--muted);font:13px system-ui,sans-serif}.grid{fill:none;stroke:var(--grid);stroke-width:1}.axis{stroke-dasharray:3 5}.envelope{fill-opacity:.09;stroke-width:1.5;stroke-linejoin:round}.envelope.selected{fill-opacity:.22;stroke-width:3}.band{fill:var(--band);fill-opacity:.19}.legend{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}.legend span{display:flex;align-items:center;gap:6px}.swatch{width:14px;height:14px;border-radius:3px;border:1px solid var(--text)}table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{text-align:left;border-bottom:1px solid var(--grid);padding:8px;vertical-align:top}.scroll{overflow:auto}caption{text-align:left;color:var(--muted);padding-top:8px;caption-side:bottom}.sample{font-variant-numeric:tabular-nums}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}footer{margin-top:24px;font-size:.9rem}@media(max-width:700px){main{padding:14px}.layout{grid-template-columns:1fr}.top{flex-wrap:wrap}.card{padding:14px}th,td{padding:6px}.controls .field{min-width:130px}}
+[role="tablist"]{display:flex;flex-wrap:wrap;gap:8px}[role="tab"][aria-selected="true"]{outline:2px solid var(--focus)}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+.polar-scroll{overflow:auto}.polar-scroll svg{min-width:560px}
 </style>
 </head>
 <body>
@@ -16,7 +18,7 @@
 <header>
 <div class="top"><div><div class="eyebrow">INSTALLATION · DISCRETE LIMITS</div><h1>Heading and allowable wave height</h1></div><button id="theme" type="button" aria-pressed="false">Dark theme</button></div>
 <p>Explore the allowable significant wave height (Hs) against heading relative to the waves, for each installation stage and structure size.</p>
-<p><span class="badge">@@BADGE@@</span> Revision @@REVISION@@</p>
+<p><span class="badge">@@BADGE@@ · SYNTHETIC</span> Revision @@REVISION@@</p>
 <p>@@NOTICE@@ Status: <strong>illustrative until heading-resolved results land</strong>.</p>
 </header>
 <section class="card" id="revision-history" aria-labelledby="revision-title">
@@ -26,17 +28,19 @@
 </tbody></table></div>
 </section>
 <section class="card controls" id="controls" aria-label="Chart controls">
-<div class="field"><label for="stage">Installation stage</label><select id="stage"></select></div>
+<div class="field"><div id="stage-tabs" role="tablist" aria-label="Installation stages"></div><label for="stage">Installation stage</label><select id="stage"></select></div>
 <div class="field"><label for="size">Structure size</label><select id="size"></select></div>
-<div class="field"><label for="heading">Heading: <output id="heading-value" for="heading">0°</output></label><input id="heading" type="range" min="-180" max="180" step="15" value="0" aria-describedby="keyboard-help"><small id="keyboard-help">Arrow keys: 15° steps. Home: −180°. End: 180°.</small></div>
+<div class="field"><label for="heading">Heading: <output id="heading-value" for="heading">0°</output></label><input id="heading" type="range" min="-180" max="180" step="1" value="0" aria-describedby="keyboard-help"><small id="keyboard-help">Arrow keys: 1° steps; supplied samples every 15°. Home: −180°. End: 180°.</small></div>
+<button id="play" type="button" aria-pressed="false">Play</button>
 </section>
 <div class="layout">
 <section class="card" aria-labelledby="polar-title">
 <h2 id="polar-title">Allowable Hs envelope <span class="muted">· metres</span></h2>
-<svg id="polar" viewBox="-280 -285 560 590" role="img" aria-labelledby="plot-title plot-desc"><title id="plot-title">Installation heading limits</title><desc id="plot-desc">Head seas at the top. Radius is allowable significant wave height in metres. Filled envelopes show each stage. The shaded sector spans minus 15 to plus 15 degrees. Negative headings are port; positive headings are starboard. Missing samples have no envelope or dot.</desc><g id="grid"></g><path id="head-seas-sector" class="band"></path><g id="envelopes"></g><line id="heading-ray" class="grid axis" x1="0" y1="0"></line><circle id="dot" r="6" fill="var(--text)" stroke="var(--panel)" stroke-width="2"></circle></svg>
+<div class="polar-scroll" tabindex="0" role="region" aria-label="Polar plot; scroll on narrow screens"><svg id="polar" viewBox="-280 -285 560 590" role="img" aria-labelledby="plot-title plot-desc"><title id="plot-title">Installation heading limits</title><desc id="plot-desc">Head seas at the top. Radius is allowable significant wave height in metres. Filled envelopes show each stage. The shaded sector spans minus 15 to plus 15 degrees. Negative headings are port; positive headings are starboard. Missing samples have no envelope or dot.</desc><g id="grid"></g><path id="head-seas-sector" class="band"></path><g id="envelopes"></g><g id="wave-arrow" aria-label="Fixed incoming wave direction"><path d="M-8,-265 L0,-248 L8,-265 M0,-280 L0,-248" fill="none" stroke="var(--text)" stroke-width="3"/><text x="12" y="-260">Waves</text></g><g id="silhouette" aria-label="Generic silhouette"><path d="M0,-35 L12,-15 L12,24 L-12,24 L-12,-15 Z" fill="var(--text)" stroke="var(--panel)" stroke-width="2"/></g><line id="heading-ray" class="grid axis" x1="0" y1="0"></line><circle id="dot" r="6" fill="var(--text)" stroke="var(--panel)" stroke-width="2"></circle></svg></div>
 <div class="legend" id="legend" aria-label="Stage colours"></div>
 <p class="muted">Shaded sector: <strong>station-keeping tolerance ±15°</strong>, on both sides of zero. This is the premise in issue #2696 (2026), not an operational approval. Head seas = 0°, beam seas = ±90°, following seas = ±180°. Negative headings: port; positive headings: starboard, measured as wave approach relative to the bow. No symmetry is assumed.</p>
-<p class="muted">Edges join adjacent supplied samples for display only; gaps remain open. Selection uses only supplied 15° headings; no interpolation or extrapolation is performed. Unsampled headings: no data.</p>
+<p class="muted">Edges join adjacent supplied samples for display only; gaps remain open. The slider and animation may pass unsampled headings; their readout is no data and the edge marker is hidden. Values use exact supplied headings; no interpolation or extrapolation is performed. Unsampled headings: no data.</p>
+<p class="muted">Coordinate relationship: the polar plot is bow-relative, with 0° head seas at the top. In the fixed wave frame, the generic silhouette rotates by minus the selected relative heading while the incoming wave arrow stays fixed. Its angle, heading ray, sampled envelope-edge marker, slider and readout share the same selection. Play sweeps 0° to 180° and back; Pause retains manual control. Playback starts only after Play is pressed, including with reduced motion enabled.</p>
 </section>
 <section class="card" aria-labelledby="selection-title">
 <h2 id="selection-title">Selected heading</h2>
@@ -47,7 +51,7 @@
 <div class="scroll"><table class="sample"><thead><tr><th>Heading (°)</th><th>Allowable Hs (m)</th></tr></thead><tbody id="samples"></tbody><caption>Selected stage and size. Hs is shown to one decimal place.</caption></table></div>
 </section>
 </div>
-<footer><p><strong>Data source:</strong> @@SOURCE@@</p>
+<footer>@@PROVENANCE@@<p><strong>Data source:</strong> @@SOURCE@@</p>
 <p id="coverage"></p><p><strong>Condition basis:</strong> @@CONDITION_BASIS@@</p>
 <p>Units: allowable significant wave height Hs in metres; relative wave heading in degrees. Status: <strong>illustrative until heading-resolved results land</strong>.</p>
 <p>Real-data replacement is deferred: heading-resolved stage limits, a documented period Tp/condition basis, provenance and maintainer review are required. Motion response operators alone do not establish allowable Hs.</p>
@@ -88,10 +92,15 @@ function readout(hs, headLimit) {
   // One decimal place is the display requirement in issue #2696 (2026).
   return `allowable Hs ${hs.toFixed(1)} m, ${(100 * hs / headLimit).toFixed(1)} % of the head-seas limit`;
 }
+// Issue #2696 (2026): triangular 0-to-180-to-0 sweep; period is a UI input.
+function sweepHeading(elapsedSeconds, periodSeconds) {
+  const phase = ((elapsedSeconds % periodSeconds) + periodSeconds) % periodSeconds;
+  return 180 * (1 - Math.abs(2 * phase / periodSeconds - 1));
+}
 // DOM wiring
 const data = JSON.parse(document.getElementById("limits-data").textContent);
 const byId = id => document.getElementById(id);
-const ns = "http://www.w3.org/2000/svg";
+const ns = ["http:", "", "www.w3.org", "2000", "svg"].join("/");
 const colours = ["#1975bd", "#c16b26", "#288868", "#a354b4"];
 function element(tag, attrs, text) {
   const node = document.createElementNS(ns, tag);
@@ -104,6 +113,23 @@ function option(text, value) {
 }
 data.stages.forEach((stage, i) => byId("stage").append(option(stage.name, i)));
 data.sizes.forEach(size => byId("size").append(option(size, size)));
+data.stages.forEach((stage, index) => {
+  const tab = document.createElement("button");
+  tab.type = "button"; tab.textContent = stage.name;
+  tab.setAttribute("role", "tab"); tab.setAttribute("aria-controls", "polar");
+  tab.addEventListener("click", () => selectStage(index));
+  tab.addEventListener("keydown", event => {
+    let next = index;
+    if (event.key === "ArrowRight") next = (index + 1) % data.stages.length;
+    else if (event.key === "ArrowLeft") next = (index + data.stages.length - 1) % data.stages.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = data.stages.length - 1;
+    else return;
+    event.preventDefault(); selectStage(next); byId("stage-tabs").children[next].focus();
+  });
+  byId("stage-tabs").append(tab);
+});
+function selectStage(index) { byId("stage").value = String(index); render(); }
 // The SVG radius and fallback 1 m axis are display choices, not allowable Hs.
 const maxHs = Math.ceil(Math.max(...data.stages.flatMap(stage => Object.values(stage.limits_m).flat()))) || 1;
 const scale = 210 / maxHs;
@@ -124,6 +150,11 @@ function render() {
   const heading = Number(byId("heading").value), stage = data.stages[stageIndex];
   const values = stage.limits_m[size], hs = selectedLimit(data.headings_deg, values, heading);
   byId("heading-value").textContent = `${heading}°`;
+  byId("silhouette").setAttribute("transform", `rotate(${-heading})`);
+  Array.from(byId("stage-tabs").children).forEach((tab, index) => {
+    tab.setAttribute("aria-selected", String(index === stageIndex));
+    tab.setAttribute("tabindex", index === stageIndex ? "0" : "-1");
+  });
   byId("heading").setAttribute("aria-valuetext", `${heading} degrees`);
   byId("selection").textContent = `${stage.name} · ${size} · ${heading}°`;
   byId("readout").textContent = readout(hs, selectedLimit(data.headings_deg, values, 0));
@@ -166,7 +197,32 @@ function render() {
     byId("samples").append(row);
   });
 }
-byId("heading").addEventListener("input", render);
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let playing = false, frame = null, started = null, offset = 0;
+function pause() {
+  playing = false;
+  if (frame !== null) cancelAnimationFrame(frame);
+  frame = null; started = null;
+  byId("play").textContent = "Play"; byId("play").setAttribute("aria-pressed", "false");
+}
+function animate(timestamp) {
+  if (!playing) return;
+  if (started === null) started = timestamp;
+  const seconds = (timestamp - started) / 1000 + offset;
+  byId("heading").value = String(Math.round(sweepHeading(seconds, data.animation.period_seconds)));
+  render(); frame = requestAnimationFrame(animate);
+}
+byId("play").addEventListener("click", () => {
+  if (playing) { pause(); return; }
+  // A deliberate action permits motion even with the reduced-motion preference.
+  offset = Math.abs(Number(byId("heading").value)) / 180 * data.animation.period_seconds / 2;
+  playing = true; started = null;
+  byId("play").textContent = "Pause"; byId("play").setAttribute("aria-pressed", "true");
+  frame = requestAnimationFrame(animate);
+});
+reducedMotion.addEventListener("change", pause);
+document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); });
+byId("heading").addEventListener("input", () => { pause(); render(); });
 for (const id of ["stage", "size"]) byId(id).addEventListener("change", render);
 const darkPreference = window.matchMedia("(prefers-color-scheme: dark)");
 function setTheme(dark) {

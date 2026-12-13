@@ -1,12 +1,35 @@
 {
+  "data_status": "SYNTHETIC",
   "illustrative": true,
+  "method": "Exact lookup on the supplied signed heading grid; no interpolation or extrapolation",
+  "parameters": {
+    "animation": {
+      "basis": "Synthetic UI choice: one full outward and return sweep in 8 seconds; issue #2696 (2026) supplies endpoints 0 and 180 degrees. No physical response is modelled.",
+      "period_seconds": 8
+    },
+    "head_seas_band_deg": [
+      -15,
+      15
+    ]
+  },
+  "provenance": {
+    "ai_use": "AI-assisted code and text; agentic work automates deterministic generation and checks, not an installation approval.",
+    "assumptions": "Issue #2696 (2026) supplies the signed 15-degree grid and inclusive -15 to +15-degree station-keeping premise. Negative headings are port. No symmetry, interpolation or extrapolation.",
+    "decision": "Identify heading-resolved evidence needed to retain the head-seas installation basis; no operational limit established.",
+    "generator": "Explicit lookup-table generator: committed invented values are emitted unchanged; no random sampling.",
+    "limitations": "Heading-resolved qualified results and a Tp/condition basis are missing. Only head seas is the intended basis; other headings are not approved. Illustrative until heading-resolved results land.",
+    "responsibility": "maintainer",
+    "rights": "Original synthetic explicit values and original layout under the repository MIT licence; no external dataset or chart copied.",
+    "seed": "Not applicable to the explicit lookup generator; values are deterministic committed inputs.",
+    "units": "Hs in metres; relative wave heading in degrees."
+  },
   "records": 168,
-  "revision": "4",
+  "revision": "5",
   "sha256": {
-    "docs/api/installation/installation-heading-explorer.html": "b645b5e619849448d36a2a384715c32401d353c52c892c645df9063c2c9b2fa4",
-    "scripts/capabilities/build_installation_heading_explorer.py": "1109f3002caf8d80e2fff057160e9895c89cc9c36bec46e243af0231968c2b1b",
-    "scripts/capabilities/installation_heading/limits.json": "3b0c03c40d063decbf98107973dac47d6b6a6ec97329e04e57760b36fa3ff186",
-    "scripts/capabilities/installation_heading/page.html.template": "eba9b20f3e3cf9d13c45683eb6f3960a5813f6ef9970081866da06c00df0da66",
-    "scripts/capabilities/installation_heading/revisions.json": "aee45d13bd8bc8171835af19b494c641d6f45fb87f41ae33d5cc4910c874d87b"
+    "docs/api/installation/installation-heading-explorer.html": "202d0335964c54a345f0765884269366150a9e4dea68a7a8dda776ddf0984c2e",
+    "scripts/capabilities/build_installation_heading_explorer.py": "a278e1b65a3e7989bdc96e6319796cc24239ebda852279a8a2538ab9dd54bdfe",
+    "scripts/capabilities/installation_heading/limits.json": "b97a7ca87603a60a299f37538be494b6c9d38ab217909993f8ef5b34fa38bc91",
+    "scripts/capabilities/installation_heading/page.html.template": "353d49cb464bb787e1439ea0768b2edfe469fd80fa70e2956034fbad601508c8",
+    "scripts/capabilities/installation_heading/revisions.json": "bc0a4db38ce37b5882bfcd5bf3f678e444d3d2a0fcba78ec2ff9e71915b73069"
   }
 }

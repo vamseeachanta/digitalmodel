@@ -86,3 +86,20 @@ store instead. The shared workspace provides an implementation example at `${ACE
 ## Operational runbooks
 
 - [Detached commands over SSH](runbooks/ssh-detached-launch.md): explicit stream redirection, Linux session separation and completion checks.
+
+## Synthetic uncertainty and heading gallery
+
+The sequence supports discussion of missing evidence before an inspection or
+installation decision. All engineering values are labelled SYNTHETIC and
+ILLUSTRATIVE; no operational limit or risk reclassification is established.
+
+1. [Wall-thickness fan chart](domains/asset-integrity/uncertainty-fan.html) — OLS
+   and Gaussian-process latent bands from one dated record.
+2. [Crossing ranges and illustrative matrix](domains/asset-integrity/uncertainty-ranges.html)
+   — common threshold, censored ranges and stated ordinal assumptions.
+3. [Installation heading animation](api/installation/installation-heading-explorer.html)
+   — discrete stage limits, missing samples and the head-seas premise.
+
+[Reproduction, worked example, sources and validation checklist](../scripts/capabilities/uncertainty_forecasts/README.md)
+record the remaining limitations. Responsibility for qualified inputs and
+operational use remains with the maintainer.
