@@ -9,7 +9,7 @@ Date: 2025-01-15
 """
 
 import math
-from typing import Dict, Any, Union, Optional
+from typing import Dict, Any, Optional
 import logging
 import numpy as np
 
@@ -17,6 +17,18 @@ from digitalmodel.units import Q_
 import pandas as pd
 
 logger = logging.getLogger(__name__)
+
+
+def _require_finite(**inputs: float) -> None:
+    for name, value in inputs.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+
+
+class _BurstPressure(float):
+    """Operating burst pressure with its nominal-wall companion for hydrotest."""
+
+    uncorroded: float
 
 
 class APISTD2RDCalculations:
@@ -45,11 +57,13 @@ class APISTD2RDCalculations:
             include_corrosion: Whether to include corrosion allowance in calculation
 
         Returns:
-            Burst pressure
+            Burst pressure for the selected wall. A corroded result also carries
+            the uncorroded resistance for calculate_design_pressures.
 
         Raises:
             ValueError: If input parameters are invalid
         """
+        _require_finite(**locals())
         if outer_diameter <= 0 or inner_diameter <= 0:
             raise ValueError("Diameters must be positive")
 
@@ -66,42 +80,42 @@ class APISTD2RDCalculations:
             raise ValueError("Corrosion allowance too large")
 
         # API STD 2RD burst pressure formula
-        burst_pressure = 0.45 * (yield_strength + ultimate_strength) * math.log(outer_diameter / id_effective)
-
-        logger.debug(f"Calculated burst pressure: {burst_pressure} for OD={outer_diameter}, "
-                    f"ID_eff={id_effective}, SMYS={yield_strength}, SMUS={ultimate_strength}")
-
-        return burst_pressure
+        strength = 0.45 * (yield_strength + ultimate_strength)
+        capacity = strength * math.log(outer_diameter / id_effective)
+        if id_effective == inner_diameter:
+            return capacity
+        burst = _BurstPressure(capacity)
+        burst.uncorroded = strength * math.log(outer_diameter / inner_diameter)
+        return burst
 
     @staticmethod
     def calculate_design_pressures(
         burst_pressure: float,
-        design_factors: Dict[str, Dict[str, float]]
+        design_factors: Dict[str, Dict[str, float]],
+        *,
+        uncorroded_burst_pressure: Optional[float] = None,
     ) -> Dict[str, float]:
         """
-        Calculate design pressures based on burst pressure and design factors.
-
-        Args:
-            burst_pressure: Calculated burst pressure
-            design_factors: Dictionary containing design factors for different conditions
-
-        Returns:
-            Dictionary containing calculated design pressures
+        Apply operating factors to the design-wall burst and hydrotest to the
+        nominal-wall burst. Pass calculate_burst_pressure's corroded result
+        directly, or supply uncorroded_burst_pressure for separate scalar
+        capacities. A lone plain scalar declares the same capacity for both walls.
         """
+        if uncorroded_burst_pressure is None:
+            uncorroded_burst_pressure = (
+                burst_pressure.uncorroded if isinstance(burst_pressure, _BurstPressure) else burst_pressure
+            )
+        _require_finite(burst_pressure=burst_pressure, uncorroded_burst_pressure=uncorroded_burst_pressure)
+        factors = design_factors.get('internalPressure', {})
         pressures = {}
-
-        # Design pressure
-        if 'internalPressure' in design_factors and 'design' in design_factors['internalPressure']:
-            pressures['design'] = design_factors['internalPressure']['design'] * burst_pressure
-
-        # Accidental pressure
-        if 'internalPressure' in design_factors and 'incidentalPressure' in design_factors['internalPressure']:
-            pressures['accidental'] = design_factors['internalPressure']['incidentalPressure'] * burst_pressure
-
-        # Test pressure (no corrosion allowance)
-        if 'internalPressure' in design_factors and 'hydroStaticTest' in design_factors['internalPressure']:
-            pressures['test'] = design_factors['internalPressure']['hydroStaticTest'] * burst_pressure
-
+        for key, case, capacity in (
+            ('design', 'design', burst_pressure),
+            ('incidentalPressure', 'accidental', burst_pressure),
+            ('hydroStaticTest', 'test', uncorroded_burst_pressure),
+        ):
+            if key in factors:
+                _require_finite(**{key: factors[key]})
+                pressures[case] = factors[key] * capacity
         return pressures
 
     @staticmethod
@@ -129,6 +143,7 @@ class APISTD2RDCalculations:
         Returns:
             Dictionary containing collapse pressure components
         """
+        _require_finite(**locals())
         if any(val <= 0 for val in [outer_diameter, inner_diameter, wall_thickness,
                                    yield_strength, elastic_modulus]):
             raise ValueError("All input parameters must be positive")
@@ -188,6 +203,12 @@ class APISTD2RDCalculations:
         Returns:
             Dictionary containing Method 1 calculation results
         """
+        design_factor = design_factors['internalPressure'][limit_state]
+        _require_finite(outer_diameter=outer_diameter, inner_diameter=inner_diameter,
+                        wall_thickness=wall_thickness, yield_strength=yield_strength,
+                        burst_pressure=burst_pressure, internal_pressure=internal_pressure,
+                        external_pressure=external_pressure)
+        _require_finite(**{limit_state: design_factor})
         # Cross-sectional area
         area = (math.pi / 4) * (outer_diameter**2 - inner_diameter**2)
 
@@ -205,7 +226,6 @@ class APISTD2RDCalculations:
         pressure_diff = internal_pressure - external_pressure
         pressure_ratio = pressure_diff / burst_pressure
 
-        design_factor = design_factors['internalPressure'][limit_state]
         fd_pressure_corrected = math.sqrt(design_factor**2 - pressure_ratio**2)
 
         # Limiting values
@@ -252,6 +272,7 @@ class APISTD2RDCalculations:
         Returns:
             DataFrame containing interaction curve data
         """
+        _require_finite(**locals())
         # Create tension array
         t_array = np.linspace(-pressure_corrected_factor * yield_tension,
                              pressure_corrected_factor * yield_tension,
@@ -318,6 +339,9 @@ def calculate_utilization(
     Raises:
         ValueError: If method is not recognized
     """
+    _require_finite(applied_tension=applied_tension, applied_moment=applied_moment,
+                    yield_tension=yield_tension, yield_moment=yield_moment,
+                    pressure_corrected_factor=pressure_corrected_factor)
     if method.lower() == "method1":
         # Linear interaction (Method 1)
         tension_term = abs(applied_tension) / yield_tension
@@ -356,7 +380,7 @@ def apply_temperature_derating(
         This is a placeholder implementation. Actual derating curves
         should be based on specific material standards.
     """
-    # Placeholder implementation - actual derating would depend on material type and standard
+    _require_finite(**locals())
     if temperature_celsius <= 50:
         # No derating below 50°C
         derating_factor = 1.0
