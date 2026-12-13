@@ -1,3 +1,6 @@
+# # Copyright (c) 2024 Digital Model Project
+# # Licensed under the MIT License. See LICENSE file for details.
+
 """The marine_analysis OCIMF module is a deprecated alias of marine_engineering (#1823).
 
 Before consolidation the two modules held separate copies of every class, so a
@@ -13,6 +16,7 @@ import pytest
 CANONICAL = "digitalmodel.marine_ops.marine_engineering.environmental_loading.ocimf"
 TWIN = "digitalmodel.marine_ops.marine_analysis.environmental_loading.ocimf"
 TWIN_PACKAGE = "digitalmodel.marine_ops.marine_analysis.environmental_loading"
+ALIAS_WARNING_AS_ERROR = f"error:{TWIN} is deprecated:DeprecationWarning"
 
 
 def test_twin_module_exposes_canonical_objects():
@@ -77,7 +81,7 @@ def test_canonical_import_with_deprecation_warnings_as_errors():
         [
             sys.executable,
             "-W",
-            f"error:{TWIN} is deprecated:DeprecationWarning",
+            ALIAS_WARNING_AS_ERROR,
             "-c",
             "import warnings; "
             "warnings.warn('unrelated dependency deprecation', DeprecationWarning); "
@@ -90,3 +94,28 @@ def test_canonical_import_with_deprecation_warnings_as_errors():
         timeout=60,
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_alias_import_with_deprecation_warnings_as_errors():
+    """The filter used by the canonical-import test must reject the alias."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-W",
+            ALIAS_WARNING_AS_ERROR,
+            "-c",
+            # Parent imports install blanket warning suppression. Restore the
+            # command-line filters before testing the first alias import.
+            "import sys, warnings; filters = warnings.filters[:]; "
+            f"import {TWIN_PACKAGE}; "
+            f"assert {TWIN!r} not in sys.modules; "
+            "warnings.filters[:] = filters; "
+            f"import {TWIN}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=60,
+    )
+    assert result.returncode != 0, result.stderr
+    assert "DeprecationWarning" in result.stderr

@@ -46,7 +46,7 @@ uv run pytest tests/marine_ops/marine_engineering/environmental_loading/test_oci
 - Confirm whether 3.56 magnitude is genuinely physical or a fixture artifact — if the latter, fix the fixture instead of relaxing the assertion.
 
 ## References
-- OCIMF *Mooring Equipment Guidelines*, 4th edition (2018): wind and current force and moment coefficient figures. Citation getter: `digitalmodel.citations.registry.get_ocimf_meg_reference("MEG4", section)`; wiki target `wikis/marine-engineering/wiki/standards/ocimf-meg4.md`.
+- OCIMF *Mooring Equipment Guidelines*, 4th edition (2018): wind and current force and moment coefficient figures. Citation getter: `digitalmodel.citations.ocimf_meg.get_ocimf_meg_reference("MEG4", section)`; wiki target `wikis/marine-engineering/wiki/standards/ocimf-meg4.md`.
 - OCIMF *Mooring Equipment Guidelines*, 3rd edition (2008): coefficient figures for MEG3-bound deliverables. Citation getter: `get_ocimf_meg_reference("MEG3", section)`; wiki target `wikis/marine-engineering/wiki/standards/ocimf-meg3.md`.
 - Canonical source routing, schema mismatch table and coverage gaps: `docs/data/OCIMF_CORPUS_README.md`. The licensed PDFs and the digitized coefficient workbook are off-repo.
 - Citation contract: standards-derived coefficients carry a `Citation` sidecar that fails closed when the wiki record is missing or its frontmatter does not match.
