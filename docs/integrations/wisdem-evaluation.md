@@ -1,73 +1,76 @@
-# WISDEM plant finance evaluation
+# WISDEM plant finance — evaluation
 
-## Summary
+**Issue:** [#1690](https://github.com/vamseeachanta/digitalmodel/issues/1690)
 
-WISDEM 4.2.9 exposes a bounded finance interface for the existing floating-wind economics model. The pinned backend installed, but its import failed under the repository warning policy. Backend LCOE comparisons are **Not Evaluated**; executable integration remains deferred under #1690. No adapter, dependency extra or lock change is included.
+**Date:** 13 Nov 2026
 
-## Revision history
-
-| Revision | Date | Change and reason |
-|---|---|---|
-| 1 | 2026-11-16 | Record the pinned API and failed backend gate; defer the adapter until real-package comparisons pass. |
+**Disposition:** Not Evaluated against the required real-package criterion; executable integration is deferred.
 
 ## Overview and source
 
-WISDEM combines wind-system component design and plant economics through OpenMDAO. This evaluation covers only `PlantFinance`, rather than rotor, drivetrain or tower sizing. Source pin: release `v4.2.9`, commit `54353f00fab3861919a58ca57e161f16acc247ac`.
+WISDEM is an OpenMDAO-based wind-plant design package. The bounded evaluation concerns `PlantFinance`, rather than rotor, drivetrain or tower sizing. Release `v4.2.9`, commit `54353f00fab3861919a58ca57e161f16acc247ac`, carries the [Apache-2.0 licence](https://github.com/NLRWindSystems/WISDEM/blob/54353f00fab3861919a58ca57e161f16acc247ac/LICENSE), checked 13 Nov 2026.
 
-The [component source](https://github.com/NLRWindSystems/WISDEM/blob/v4.2.9/wisdem/plant_financese/plant_finance.py#L74-L87), [package metadata](https://github.com/NLRWindSystems/WISDEM/blob/v4.2.9/pyproject.toml) and [Apache-2.0 licence](https://github.com/NLRWindSystems/WISDEM/blob/v4.2.9/LICENSE) were retrieved on 2026-11-16, each with HTTP 200. Python >=3.11 is required. WISDEM declares unconstrained NumPy and OpenMDAO >=3.45.1; the selected OpenMDAO requires NumPy >=2.0, conflicting with this repository's NumPy <2.0 runtime constraint.
+The [pinned component source](https://github.com/NLRWindSystems/WISDEM/blob/54353f00fab3861919a58ca57e161f16acc247ac/wisdem/plant_financese/plant_finance.py#L74-L94) declares the inputs and LCOE units. Its installed source matched the pinned bytes: SHA-256 `44d82e7d6f73b2ce4d3011deb319be6cbc943d0c3a820b6d5f794e2442382685`. The [cost expression](https://github.com/NLRWindSystems/WISDEM/blob/54353f00fab3861919a58ca57e161f16acc247ac/wisdem/plant_financese/plant_finance.py#L205-L226) reduces to `(CAPEX × FCR + OPEX) / AEP` for whole-plant costs and energy.
 
-## Installation and gate
+## Installation and environment
 
-An isolated Python 3.12.3 environment was created outside the repository. Installation with binary distributions succeeded using WISDEM 4.2.9 and OpenMDAO 3.45.2. No extra is added because the runtime NumPy decision remains unresolved.
-
-The attempted gate used the following form, with `WISDEM_ENV` and `CHECK_TMP` pointing to disposable directories and the repository source on `PYTHONPATH`:
+The [release requirements](https://github.com/NLRWindSystems/WISDEM/blob/54353f00fab3861919a58ca57e161f16acc247ac/pyproject.toml) specify Python >=3.11 and OpenMDAO >=3.45.1. OpenMDAO 3.45.2 requires NumPy >=2, conflicting with the project's `numpy<2.0.0` runtime constraint. No project extra or lock change is supplied; the complete WISDEM dependency closure was installed in an isolated environment. The pytest version and asyncio plugin below match the project constraints and retain its warnings-as-errors policy.
 
 ```bash
+WISDEM_ENV="$(mktemp -d)"
+MPLCONFIGDIR="$(mktemp -d)"
+export MPLCONFIGDIR
 uv venv --python 3.12 "$WISDEM_ENV"
-uv pip install --python "$WISDEM_ENV/bin/python" --only-binary=:all: \
-  'wisdem==4.2.9' 'openmdao==3.45.2' pydantic pyyaml plotly \
-  pytest pytest-asyncio jinja2
-PYTHONPATH=src "$WISDEM_ENV/bin/python" -m pytest \
-  tests/floating_wind/test_wisdem_finance.py -m 'not solver' \
-  -q -rA -p no:cacheprovider --basetemp="$CHECK_TMP"
+uv pip install --python "$WISDEM_ENV/bin/python" \
+  "wisdem==4.2.9" "openmdao==3.45.2" pydantic pyyaml plotly \
+  "pytest>=7.4.3,<9" "pytest-asyncio==0.21.1"
 ```
 
-The provisional test file and adapter were excluded after the failure, so the final tree does not provide this test command. It records the attempted gate for later implementation.
+Recorded versions: Python 3.12.16; WISDEM 4.2.9; OpenMDAO 3.45.2; NumPy 2.5.4; SciPy 1.18.1; MoorPy 1.2.1; pytest 8.4.2. WISDEM explicitly requires `moorpy==1.2.1`.
 
-Resolved versions: Python 3.12.3, WISDEM 4.2.9, OpenMDAO 3.45.2, NumPy 2.5.5, SciPy 1.18.1 and MoorPy 1.2.1.
+## Evaluated API mapping
 
-Result: **2 failed, 10 passed**, zero skips. Both backend cases failed while importing WISDEM through its rotor code and MoorPy 1.2.1. At `moorpy/Catenary.py:845`, Python raised `SyntaxError: invalid escape sequence '\p'` under `pytest.ini`'s warnings-as-errors policy. No warning filter was relaxed. Both backend LCOE values and their relative differences remain **Not Evaluated**.
+The proposed adapter will pass values through OpenMDAO `set_val(name, value, units=unit)` and request `get_val("lcoe", units="USD/(MW*h)")`, delegating conversions to OpenMDAO. The trial wiring was checked with a recording fake; the real component was not reached.
 
-## Proposed API mapping
-
-| PlantFinance input | Economics value | OpenMDAO unit supplied |
+| Input | Project value | Supplied unit |
 |---|---|---|
-| `machine_rating` | `turbine_rating_mw` | `MW` |
-| `turbine_number` | `turbine_count` | none, discrete |
-| `tcc_per_kW` | `capex.turbine` | `USD/kW` |
-| `offset_tcc_per_kW` | explicit zero | `USD/kW` |
-| `bos_per_kW` | `capex.total_per_kw - capex.turbine` | `USD/kW` |
-| `opex_per_kW` | `opex_per_kw_year` | `USD/kW/yr` |
-| `plant_aep_in` | `annual_energy_production_mwh(econ)` | `MW*h` |
-| `fixed_charge_rate` | capital recovery factor | none |
+| `machine_rating` | Turbine rating | `MW` (native `kW`) |
+| `turbine_number` | Turbine count | None; discrete |
+| `tcc_per_kW` | Turbine CAPEX | `USD/kW` |
+| `offset_tcc_per_kW` | 0.0 | `USD/kW` |
+| `bos_per_kW` | Total CAPEX minus turbine CAPEX | `USD/kW` |
+| `opex_per_kW` | Year-1 OPEX | `USD/kW/yr` |
+| `plant_aep_in` | `annual_energy_production_mwh(econ)` | `MW*h` (native `kW*h`) |
+| `fixed_charge_rate` | Capital recovery factor | None; dimensionless |
 
-The proposed output is `lcoe` requested in `USD/(MW*h)` through OpenMDAO conversion. Upstream declares rating in kW, energy in kWh and LCOE in USD/kWh; manual scaling is unnecessary when units are supplied.
+Table 1. Proposed mapping to WISDEM 4.2.9; backend execution remains unverified.
 
-## Analytical fit and verification
+`plant_aep_in` is supplied explicitly to avoid the default 15% wake-loss fallback. The incorrectly dimensioned upstream `plant_aep` output is not read. Positive `inflation_rate` and `decomex_per_kw` were rejected by the trial mapping because these costs cannot be represented by this fixed-charge-rate comparison.
 
-Upstream lines 209-226 calculate `lcoe = C / E`, where `C = icc * fcr + c_opex` and `E` is annual plant energy divided by installed kW. This matches `compute_lcoe` only when escalation and decommissioning costs are zero and FCR is the capital recovery factor `d / (1 - (1 + d)**(-N))`.
-At zero discount, the capital recovery factor takes its limiting value of `1/N` as `d` approaches zero.
+## Cross-check and stop condition
 
-Before implementation, the provisional tests failed on the absent adapter. Afterwards, 10 tests passed and two real-package cases skipped in the environment without WISDEM. These covered the annuity identity, exact mapping, rejected escalation/decommissioning, component calls and units, lazy imports and transitive import errors. They establish the proposed wiring only; the failed real-package gate prevents adoption.
+The basis is the unchanged [public Wood/OREC YAML](../../src/digitalmodel/base_configs/modules/floating_wind_economics/floating_wind_economics.yml), SHA-256 `c13964744481826177d8304d797baedea1de70fe816764a26551ab1d35a32efe`. Both cases set OPEX escalation and decommissioning to zero through `ProjectEconomics.from_mapping`, without editing the YAML. For the first case, CRF(0.06, 25) = 0.078226718, BOS = 5,498 USD/kW and AEP = 2,168,100 MWh. The reference is 172.235763662 USD/MWh, rather than the published approximately 184 USD/MWh case that includes those costs.
 
-The proposed backend comparisons use the existing base inputs with escalation and decommissioning removed, then a second case with discount 0.08, life 20 years and capacity factor 0.45. They require agreement with `compute_lcoe` at relative tolerance `1e-9`. The original base-case YAML and its existing LCOE test remain unchanged.
+| Discount rate | Life (yr) | Capacity factor | Discounted reference (USD/MWh) | WISDEM (USD/MWh) | Relative difference |
+|---|---|---|---|---|---|
+| 0.06 | 25 | 0.50 | 172.235763661918 | Not Evaluated | Not Evaluated |
+| 0.08 | 20 | 0.45 | 238.444253702949 | Not Evaluated | Not Evaluated |
 
-The named economics, dependency-contract and repository-structure acceptance set passed both before and after this documentation change: **161 passed** at each point. The engineering-register check reported **2 files scanned, 0 findings**.
+Table 2. Existing `compute_lcoe` references; neither WISDEM result was obtained, so agreement to the required relative tolerance of 1e-9 is not established.
 
-## Known limits and later work
+The trial tests were written before the adapter. Initial collection failed on the absent module; the project-environment run then gave **15 passed, 2 skipped** (both skips: `wisdem/openmdao not installed`). The required isolated run was:
 
-- Upstream line 190 switches to turbine AEP when `plant_aep_in` is zero; line 82 defaults wake loss to 0.15. A future adapter shall supply positive net plant AEP explicitly. No passing backend detection check exists yet (#1690).
-- Upstream line 89 declares `plant_aep` with cost units. A future adapter shall read only `lcoe`; the unused energy output is not validated here.
-- The proposed mapping sets the turbine cost offset to zero and treats all non-turbine CAPEX as BOS. It assumes constant annual net production, annual OPEX in USD/kW/yr and no escalation or decommissioning term. Those excluded terms shall raise field-specific errors.
-- Resolve the upstream import failure without weakening repository checks, then restore tests and an adapter only after both pinned-backend cases pass with zero skips. Provisional mapping tests do not replace this gate.
-- A NumPy compatibility decision, dependency extra, isolated CI, component sizing, ORBIT/LandBOSSE cost models and coupling to FLORIS (#1688) or WEIS (#1692) remain later work.
+```bash
+PYTHONPATH=src "$WISDEM_ENV/bin/python" -m pytest -m "not solver" \
+  -p no:cacheprovider tests/floating_wind/test_wisdem_finance.py -q -rs
+```
+
+Its summary was **2 failed, 15 passed in 14.82s**, with zero skips. Both `test_wisdem_plant_finance_reproduces_compute_lcoe` cases failed during import: WISDEM loads its glue code, which imports MoorPy; compilation of `moorpy/Catenary.py:847` raised **`SyntaxError: invalid escape sequence '\p'`** under the repository's warnings-as-errors policy. Source-only compilation reproduced the invalid escape. No licensed solver was involved.
+
+The [approved revision 2 stop condition](https://github.com/vamseeachanta/digitalmodel/issues/1690#issuecomment-6858645617) requires the documentation-only fallback when this import fails. The trial adapter and its tests are therefore excluded from the change; the historical test command above records the experiment and does not name a shipped test file. Test thresholds and warning filters remain unchanged.
+
+## Fit and later work
+
+The existing discounted economics engine remains the consumer and reference. The fixed-charge-rate identity establishes the mapping's premise only; it does not establish a working backend integration. Adoption requires a passing fresh-environment run of both real-package cases, with zero skips and relative differences <=1e-9.
+
+Later work will resolve the upstream import blocker, repeat the required gate, decide the project NumPy 2 migration and optional dependency extra, and establish isolated CI. Rotor, drivetrain and tower sizing, ORBIT/LandBOSSE balance-of-system models, and coupling to [FLORIS #1688](https://github.com/vamseeachanta/digitalmodel/issues/1688) or [WEIS #1692](https://github.com/vamseeachanta/digitalmodel/issues/1692) remain outside this evaluation. Issue [#1690](https://github.com/vamseeachanta/digitalmodel/issues/1690) remains open.
