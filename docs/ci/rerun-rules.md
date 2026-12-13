@@ -57,7 +57,17 @@ and on `focused-tests`. `Parametric package tests` carries no draft condition
 and runs for a draft that touches its paths; it runs on a hosted runner.
 
 **R5 and R6, `main` moving.** Hosted results are not invalidated when `main`
-moves. The proposed local gate tests the head merged into the current base and
+moves. The hosted `Quality Gates` and `Quality Gates by Domain` jobs test the
+pull-request head merged into the base tip of the time they ran. The
+`protect-main` ruleset does not require an up-to-date pull request
+(`strict: false`), so a merge can land a tree no pull-request job tested. A push
+to `main` therefore still runs the touched-domain shards on Python 3.11
+(`Quality Gates by Domain`), which surfaces a conflict between two close merges
+the same day. The `Quality Gates` Python 3.11/3.12 matrix does not run on a push
+to `main` (test-time plan, fleet-ops#577 option (c)); pushes to `develop` still
+run it. The scheduled and manual `Full Matrix Sweep` runs cover all domains.
+
+The proposed local gate tests the head merged into the current base and
 names that base in its status, so a merge step can require a result for the
 base it merges into. R6 keeps that affordable: the gate records, per module,
 the merged commit of its last pass, and marks a module passed without running

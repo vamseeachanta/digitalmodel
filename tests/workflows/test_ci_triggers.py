@@ -38,7 +38,18 @@ def test_pull_request_accepts_any_base(filename: str) -> None:
     pull_request = triggers["pull_request"] or {}
     assert "branches" not in pull_request
     assert "branches-ignore" not in pull_request
-    assert triggers["push"]["branches"] == ["main", "develop"]
+
+
+@pytest.mark.parametrize(("filename", "branches"), [
+    ("quality-gates-by-domain.yml", ["main", "develop"]),
+    ("quality-gates.yml", ["develop"]),
+    ("parametric-atlas-drift.yml", ["main", "develop"]),
+    ("gmsh-meshing-tests.yml", ["main", "develop"]),
+])
+def test_gate_push_branches(filename: str, branches: list[str]) -> None:
+    workflow = load_workflow(filename)
+    triggers = workflow.get("on", workflow.get(True))
+    assert triggers["push"]["branches"] == branches
 
 
 METADATA_EDIT = "github.event.action == 'edited' && !github.event.changes.base"
@@ -56,9 +67,10 @@ EVENTS = {
 }
 
 
-def event_context(case: str, run_id: int = 101, number: int = 1, draft: bool = False) -> dict:
+def event_context(case: str, run_id: int = 101, number: int = 1, draft: bool = False,
+                  ref: str = "refs/heads/main") -> dict:
     """An expression context for one event, with every earlier job successful."""
-    github = {"workflow": "W", "run_id": run_id, "ref": "refs/heads/main", **EVENTS[case]}
+    github = {"workflow": "W", "run_id": run_id, "ref": ref, **EVENTS[case]}
     github["event"] = {**github["event"], "pull_request": {"number": number, "draft": draft}}
     return {
         "github": github,
@@ -150,7 +162,10 @@ def test_draft_condition_is_unchanged_by_the_edit_condition(filename: str, job_i
                for job in load_workflow(filename)["jobs"]}
     gated = DRAFT_GATED[filename]
     assert all(drafted[job] is False for job in gated)
-    assert job_state(filename, job_id, "push")[1] is True
+    workflow = load_workflow(filename)
+    triggers = workflow.get("on", workflow.get(True))
+    for branch in triggers["push"]["branches"]:
+        assert job_state(filename, job_id, "push", ref=f"refs/heads/{branch}")[1] is True
 
 
 @pytest.mark.parametrize("filename", GATES)
@@ -252,7 +267,7 @@ def test_branch_pushes_start_no_workflow() -> None:
 
 
 def test_pull_requests_test_one_interpreter() -> None:
-    """Pull requests run one interpreter; main and develop pushes run both."""
+    """Pull requests run one interpreter and develop pushes run both."""
     matrix = load_workflow("quality-gates.yml")["jobs"]["quality-gates"]["strategy"]["matrix"]
     assert matrix["python-version"] == (
         "${{ fromJSON(github.event_name == 'pull_request' && "
@@ -455,7 +470,8 @@ def test_non_pr_runs_are_never_cancelled(filename: str, event: str) -> None:
 )
 def test_required_check_names(filename: str, job_id: str, name: str) -> None:
     """Keep the check names consumed by branch protection stable."""
-    for case in ("push", "code update", "reopen", "base change"):
+    assert job_state(filename, job_id, "push", ref="refs/heads/develop")[0] == name
+    for case in ("code update", "reopen", "base change"):
         assert job_state(filename, job_id, case)[0] == name
 
 
@@ -731,10 +747,12 @@ def test_full_sweep_keeps_nightly_schedule() -> None:
 
 def test_push_to_main_still_runs_the_touched_domains() -> None:
     """A merge is covered by the touched-domain run; the full sweep is the nightly tier.
-    A change to shared source or dependencies still selects every shard on that push."""
+    The ruleset does not require up-to-date pull requests, so this push run is the
+    first test of the merged tree. A change to shared source or dependencies still
+    selects every shard on that push."""
     workflow = load_workflow("quality-gates-by-domain.yml")
     triggers = workflow["on"] if "on" in workflow else workflow[True]
-    assert "main" in triggers["push"]["branches"]
+    assert triggers["push"] == {"branches": ["main", "develop"]}
     text = (WORKFLOWS / "quality-gates-by-domain.yml").read_text(encoding="utf-8")
     push_arm = text[text.index('elif [ "$EVENT_NAME" = "push" ]; then'):]
     push_arm = push_arm[:push_arm.index("else")]

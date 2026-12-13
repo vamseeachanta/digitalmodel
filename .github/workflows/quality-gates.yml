@@ -5,7 +5,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
-    branches: [main, develop]
+    branches: [develop]
 
 concurrency:
   # A title or description edit gets a group of its own, so its no-op run cancels nothing.
@@ -40,13 +40,13 @@ jobs:
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
     # Pull requests run on a GitHub-hosted runner (the repository is public, so the minutes are free);
-    # pushes and schedules stay on our own runners. Setting the repository variable
+    # develop pushes stay on our own runners. Setting the repository variable
     # DM_PR_RUNNER to self-hosted routes same-repository pull requests back to them.
     runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER == 'self-hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests test one interpreter; pushes to main and develop test both.
+        # Pull requests test one interpreter; develop pushes test both.
         python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.12"]') }}
 
     steps:
