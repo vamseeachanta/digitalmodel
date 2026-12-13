@@ -62,6 +62,19 @@ def test_host_merge_preserves_omitted_and_explicit_null_fields(example, tmp_path
 
 
 @pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+def test_invalid_in_place_host_position_raises_validation_error(
+    example, tmp_path, method
+):
+    spec = ProjectInputSpec(**example)
+    generator = ModularModelGenerator.from_spec(spec)
+    spec.generic.vessels[0].initial_position[0] = "invalid"
+    output = tmp_path / "out"
+    with pytest.raises(ValidationError, match="initial_position"):
+        getattr(generator, method)(output)
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
 def test_repeat_generation_from_original_host(example, tmp_path, method):
     generator = ModularModelGenerator.from_spec(ProjectInputSpec(**example))
     generate = getattr(generator, method)
