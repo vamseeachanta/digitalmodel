@@ -1,5 +1,8 @@
 # Quality Gates by Domain
 #
+# Keep editable test environments in the job workspace. Caching a full
+# environment per checkout fills runner disks. uv still reuses cached wheels.
+#
 # This workflow is the FAST, touched-domain-gated lane: pull requests and pushes
 # dispatch only the shards their diff touches. That scoping is deliberate, but it
 # means a green result here says "the shards we ran passed", not "all shards
@@ -302,7 +305,10 @@ jobs:
 
       - name: Run harness tests
         run: |
-          uv run --no-sources --with-editable '.[test]' python -m pytest \
+          uv venv --clear --python 3.11 .venv
+          source .venv/bin/activate
+          uv pip install --no-sources -e '.[test]'
+          python -m pytest \
             tests/scripts/test_detect_touched_domains.py \
             tests/scripts/test_src_domain_routes.py \
             tests/scripts/test_select_family_tests.py \
@@ -917,8 +923,11 @@ jobs:
           EXTRAS: ${{ steps.select.outputs.extras }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          uv run --no-sources --with "assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@main" \
-            --with-editable ".[${EXTRAS}]" python scripts/ci/fast_gate.py run \
+          uv venv --clear --python 3.11 .venv
+          source .venv/bin/activate
+          uv pip install --no-sources -e ".[${EXTRAS}]" \
+            "assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@main"
+          python scripts/ci/fast_gate.py run \
             --selection reports/fast-gate/selection.json \
             --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 

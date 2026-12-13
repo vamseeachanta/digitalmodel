@@ -1,5 +1,8 @@
 # Parametric atlas drift gate (#833, epic #794)
 #
+# Keep editable test environments in the job workspace. Caching a full
+# environment per checkout fills runner disks. uv still reuses cached wheels.
+#
 # Fails the build when a COMPUTED parametric atlas is stale relative to its
 # build basis — i.e. a workflow's source, a cited standard, the input template,
 # or the parametric spec changed but the committed atlas under atlases/ was not
@@ -179,7 +182,9 @@ jobs:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v5
       - name: Test parametric package
-        run: >-
-          uv run --no-sources --with-editable '.[test]'
-          python -m pytest tests/parametric/ -q -rA -p no:cacheprovider
+        run: |
+          uv venv --clear --python 3.11 .venv
+          source .venv/bin/activate
+          uv pip install --no-sources -e '.[test]'
+          python -m pytest tests/parametric/ -q -rA -p no:cacheprovider \
           --basetemp="$RUNNER_TEMP/parametric-tests"
