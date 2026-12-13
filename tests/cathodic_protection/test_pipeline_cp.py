@@ -126,11 +126,25 @@ def test_anode_spacing_rejects_infeasible_minimum(length, demand, min_pitch, max
 
 
 def test_anode_spacing_reports_installed_pitch_when_maximum_governs():
-    result = anode_spacing(250.0, 1.0, 1.0, min_spacing_m=80.0, max_spacing_m=100.0)
+    demand, output = 1.0, 1.0
+    result = anode_spacing(250.0, demand, output, min_spacing_m=80.0, max_spacing_m=100.0)
     assert result.number_of_anodes == 3
     assert result.anode_spacing_m == pytest.approx(250.0 / 3)
     assert 80.0 <= result.anode_spacing_m <= 100.0
-    assert result.number_of_anodes * 1.0 >= 1.0
+    assert result.number_of_anodes * output >= demand
+
+
+def test_anode_spacing_when_current_demand_governs():
+    demand, output = 2.87, 0.5
+    result = anode_spacing(1000.0, demand, output, max_spacing_m=250.0)
+    assert result.number_of_anodes * output >= demand
+    assert result.number_of_anodes == 6
+
+
+def test_anode_spacing_on_short_line_with_one_anode():
+    result = anode_spacing(50.0, 0.1, 0.5)
+    assert result.number_of_anodes == 1
+    assert result.current_per_anode_A == pytest.approx(0.1)
 
 
 @pytest.mark.parametrize("output", [0.0, -1.0])

@@ -215,7 +215,7 @@ def anode_spacing(
     if length > n_anodes * _spacing_value(max_spacing_m):
         n_anodes += 1
     spacing = min(pipeline_length_m / n_anodes, max_spacing_m)
-    if length < n_anodes * _spacing_value(min_spacing_m):
+    if n_anodes >= 2 and length < n_anodes * _spacing_value(min_spacing_m):
         raise ValueError(
             f"{n_anodes} required anodes give {spacing:g} m pitch, "
             f"below the minimum spacing of {min_spacing_m:g} m"
