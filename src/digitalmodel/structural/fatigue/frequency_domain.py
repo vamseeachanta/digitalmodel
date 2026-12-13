@@ -124,6 +124,15 @@ class FrequencyDomainBase(ABC):
         """
         freq = np.asarray(frequency)
         psd_vals = np.asarray(psd)
+        if (freq.ndim != 1 or freq.size < 2 or freq.dtype.kind not in 'iuf'
+                or not np.all(np.isfinite(freq)) or np.any(freq < 0)
+                or np.any(freq[1:] <= freq[:-1])):
+            raise ValueError("frequency must be finite, non-negative and strictly increasing with at least two bins")
+        if (psd_vals.shape != freq.shape or psd_vals.dtype.kind not in 'iuf'
+                or not np.all(np.isfinite(psd_vals)) or np.any(psd_vals < 0)):
+            raise ValueError("psd must be finite, non-negative and match frequency")
+        # Preserve integer bin widths before floating-point conversion can merge bins.
+        bin_widths = np.diff(freq)
         # Trapezoid differences and sums otherwise use the input integer dtype.
         if np.issubdtype(freq.dtype, np.integer):
             freq = freq.astype(float)
@@ -138,7 +147,7 @@ class FrequencyDomainBase(ABC):
             else:
                 integrand = (2 * np.pi * freq) ** i * psd_vals
 
-            moments[f'm{i}'] = _trapezoid(integrand, freq)
+            moments[f'm{i}'] = np.sum(bin_widths * (integrand[1:] + integrand[:-1]) / 2)
 
         # Calculate derived parameters
         m0, m1, m2, m4 = moments['m0'], moments['m1'], moments['m2'], moments['m4']
@@ -198,9 +207,20 @@ def _capped_single_slope(curve):
 
 def _equivalent_range(curve, rate, damage):
     """Return the inverse-curve range and whether its target life is attainable."""
+    for argument, value in (("rate", rate), ("damage", damage)):
+        if not np.isscalar(value) or not np.isfinite(value) or value < 0:
+            raise ValueError(f"{argument} must be a finite non-negative scalar")
     if damage == 0:
         return 0.0, True
+    if rate == 0:
+        raise ValueError("rate must be positive when damage is positive")
     life = rate / damage
+    if isinstance(curve, BilinearSNCurve):
+        knee = curve.transition_stress
+        # The high-stress branch excludes the knee; the low branch includes it.
+        high_life = curve.A1 * knee ** (-curve.m1)
+        if high_life <= life < curve.get_allowable_cycles(knee):
+            return np.nan, False
     stress = curve.get_stress_range(life)
     if isinstance(curve, BilinearSNCurve) or (
             isinstance(curve, PowerLawSNCurve) and curve.m2 is not None):
