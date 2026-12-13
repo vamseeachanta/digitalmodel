@@ -1,6 +1,6 @@
 ---
 name: deckhand-tools
-description: Run offshore and subsea screening checks and US Gulf of Mexico production lookups with the Deckhand Tools server. Use when an engineer asks how much oil, gas or water a Gulf of Mexico field or lease produced (BSEE data), for the S-N fatigue life of a welded detail, whether a marine operation fits a weather window, how many cathodic protection anodes a structure needs, or for an Arps decline fit and EUR. Covers which tool to call, what to ask for, and how to report the result.
+description: Run offshore and subsea screening checks and United States Gulf of Mexico production lookups with the Deckhand Tools server. Use when an engineer asks how much oil, gas or water a Gulf of Mexico field or lease produced (BSEE data), for the S-N fatigue life of a welded detail, whether a marine operation fits a weather window, how many cathodic protection anodes a structure needs, or for an Arps decline fit and EUR. Covers which tool to call, what to ask for, and how to report the result.
 ---
 
 # Deckhand Tools
@@ -15,13 +15,13 @@ and do not adjust them afterwards.
 
 | The engineer asks about | Tool |
 |---|---|
-| Oil, gas or water produced by a US Gulf of Mexico field or lease, by year | `bsee_production_lookup` |
+| Oil, gas or water produced by a United States Gulf of Mexico field or lease, by year | `bsee_production_lookup` |
 | Fatigue life or Miner damage of a welded steel detail (DNV-RP-C203) | `sn_fatigue_life` |
 | Whether a lift, tow or other marine operation fits the wave heights given | `weather_window` |
 | Anode count or anode mass for a subsea structure or pipeline (DNV-RP-B401) | `cathodic_protection_anode_design` |
 | Decline curve fit, forecast or EUR from monthly oil rates | `decline_and_eur` |
 
-Questions the tools do not answer, such as production outside US federal waters, a
+Questions the tools do not answer, such as production outside United States federal waters, a
 flange strength check, live weather or prices, are answered without the tools, and the
 answer says that Deckhand Tools does not cover them.
 
