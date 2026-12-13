@@ -417,7 +417,8 @@ class TestConnectionTargets:
             category="reference",
             message=(
                 f"Line 'Leg1' {end} references 'MissingHost' which "
-                "is not a defined Vessel, Buoy, or built-in connection"
+                "is not a defined Vessel, 6D Buoy, 3D Buoy, Constraint, "
+                "Turbine, other Line, or built-in connection"
             ),
             file="objects.yml",
             object_name="Leg1",
@@ -425,8 +426,7 @@ class TestConnectionTargets:
 
     @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
     @pytest.mark.parametrize("section", [
-        "Vessels", "6DBuoys", "3DBuoys", "Lines", "Shapes", "Constraints",
-        "Links", "Winches",
+        "Vessels", "6DBuoys", "3DBuoys", "Lines", "Constraints", "Turbines",
     ])
     def test_scalar_line_connection_resolves_named_target(self, validator, key, section):
         files = {"objects.yml": {
@@ -435,21 +435,43 @@ class TestConnectionTargets:
         files["objects.yml"].setdefault("Lines", []).append({"Name": "Leg1", key: "host"})
         assert validator.validate_data(files) == []
 
+    @pytest.mark.parametrize("end_index", [0, 1])
+    @pytest.mark.parametrize("section", [
+        "Vessels", "6DBuoys", "3DBuoys", "Lines", "Constraints", "Turbines",
+    ])
+    def test_tabular_line_connection_resolves_named_target(self, validator, end_index, section):
+        rows = [["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0]]
+        rows[end_index][0] = "host"
+        files = {"objects.yml": {section: [{"Name": "Host"}]}}
+        files["objects.yml"].setdefault("Lines", []).append({
+            "Name": "Leg1", "Connection, ConnectionX, ConnectionY, ConnectionZ": rows,
+        })
+        assert validator.validate_data(files) == []
+
     @pytest.mark.parametrize(("key", "end"), [
         ("EndAConnection", "End A"), ("EndBConnection", "End B"),
     ])
-    @pytest.mark.parametrize("section", ["LineTypes", "VesselTypes", "WingTypes"])
-    def test_scalar_line_connection_rejects_type_target(self, validator, key, end, section):
+    @pytest.mark.parametrize("section", [
+        "LineTypes", "VesselTypes", "WingTypes", "Shapes", "Links", "Winches",
+    ])
+    @pytest.mark.parametrize("tabular", [False, True])
+    def test_line_connection_rejects_non_parent_target(self, validator, key, end, section, tabular):
+        connection = {key: "host"}
+        if tabular:
+            rows = [["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0]]
+            rows[0 if key == "EndAConnection" else 1][0] = "host"
+            connection = {"Connection, ConnectionX, ConnectionY, ConnectionZ": rows}
         files = {"objects.yml": {
             section: [{"Name": "Host"}],
-            "Lines": [{"Name": "Leg1", key: "host"}],
+            "Lines": [{"Name": "Leg1", **connection}],
         }}
         assert validator.validate_data(files) == [ValidationWarning(
             level="error",
             category="reference",
             message=(
                 f"Line 'Leg1' {end} references 'host' which "
-                "is not a defined Vessel, Buoy, or built-in connection"
+                "is not a defined Vessel, 6D Buoy, 3D Buoy, Constraint, "
+                "Turbine, other Line, or built-in connection"
             ),
             file="objects.yml",
             object_name="Leg1",
@@ -458,7 +480,7 @@ class TestConnectionTargets:
     @pytest.mark.parametrize(("key", "end"), [
         ("EndAConnection", "End A"), ("EndBConnection", "End B"),
     ])
-    @pytest.mark.parametrize("target", [["Host"], {"Name": "Host"}])
+    @pytest.mark.parametrize("target", [["Host"], {"Name": "Host"}, [], {}])
     def test_scalar_line_connection_reports_container(self, validator, key, end, target):
         files = {"objects.yml": {
             "Vessels": [{"Name": "Host"}, {"Name": str(target)}],
@@ -469,8 +491,29 @@ class TestConnectionTargets:
             category="reference",
             message=(
                 f"Line 'Leg1' {end} references '{target}' which "
-                "is not a defined Vessel, Buoy, or built-in connection"
+                "is not a defined Vessel, 6D Buoy, 3D Buoy, Constraint, "
+                "Turbine, other Line, or built-in connection"
             ),
+            file="objects.yml",
+            object_name="Leg1",
+        )]
+
+    @pytest.mark.parametrize(("key", "end"), [
+        ("EndAConnection", "End A"), ("EndBConnection", "End B"),
+    ])
+    @pytest.mark.parametrize("target", ["Leg1", "lEG1"])
+    @pytest.mark.parametrize("tabular", [False, True])
+    def test_line_connection_rejects_self(self, validator, key, end, target, tabular):
+        connection = {key: target}
+        if tabular:
+            rows = [["Fixed", 0, 0, 0], ["Anchored", 0, 0, 0]]
+            rows[0 if key == "EndAConnection" else 1][0] = target
+            connection = {"Connection, ConnectionX, ConnectionY, ConnectionZ": rows}
+        files = {"objects.yml": {"Lines": [{"Name": "Leg1", **connection}]}}
+        assert validator.validate_data(files) == [ValidationWarning(
+            level="error",
+            category="reference",
+            message=f"Line 'Leg1' {end} cannot connect to itself via '{target}'",
             file="objects.yml",
             object_name="Leg1",
         )]
