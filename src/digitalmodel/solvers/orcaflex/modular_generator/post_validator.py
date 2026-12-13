@@ -343,11 +343,10 @@ class PostGenerationValidator:
         files: dict[str, Any],
         defined: dict[str, dict[str, str]],
     ) -> list[ValidationWarning]:
-        """Check that Line connections reference existing Vessels.
+        """Check that Line connections reference existing connection targets.
 
         Inspects scalar and tabular End A / End B connections and checks
-        that any vessel-like connection target exists in the Vessels or
-        6DBuoys sections (or is a built-in keyword).
+        that each target is a connectable object (or a built-in keyword).
 
         Args:
             files: Loaded YAML files.
@@ -357,12 +356,14 @@ class PostGenerationValidator:
             List of validation warnings for missing vessel references.
         """
         warnings: list[ValidationWarning] = []
-        # All valid connection targets: any named object from any section.
-        # OrcaFlex Lines can connect to Vessels, Buoys, Constraints,
-        # Shapes, Links, FlexJoints, other Lines, etc.
-        valid_targets: set[str] = set()
-        for section_names in defined.values():
-            valid_targets.update(_object_name_key(n) for n in section_names)
+        valid_targets = {
+            _object_name_key(name)
+            for section in (
+                "Vessels", "6DBuoys", "3DBuoys", "Lines", "Shapes",
+                "Constraints", "Links", "Winches",
+            )
+            for name in defined.get(section, {})
+        }
 
         for file_name, data in files.items():
             lines = data.get("Lines")
@@ -400,8 +401,11 @@ class PostGenerationValidator:
                     if isinstance(target, (int, float)):
                         continue
                     if (
-                        target not in _BUILTIN_CONNECTIONS
-                        and _object_name_key(target) not in valid_targets
+                        not isinstance(target, str)
+                        or (
+                            target not in _BUILTIN_CONNECTIONS
+                            and _object_name_key(target) not in valid_targets
+                        )
                     ):
                         warnings.append(
                             ValidationWarning(
