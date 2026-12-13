@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import warnings
 from collections import Counter, defaultdict
 from collections.abc import Iterator
@@ -128,7 +129,15 @@ def body_digest(node: ast.AST) -> str:
             return current
 
     clean = StripDocstrings().visit(copy.deepcopy(node))
-    return hashlib.sha256(ast.dump(clean, include_attributes=False).encode()).hexdigest()
+    # Recorded digests use the Python 3.11 ast.dump form (#4588). Python 3.12 adds an
+    # empty type_params field to definitions, and 3.13 omits empty fields unless
+    # show_empty is set; both changed every digest for unchanged source.
+    for item in ast.walk(clean):
+        if getattr(item, "type_params", None) == []:
+            del item.type_params
+    options = {"show_empty": True} if sys.version_info >= (3, 13) else {}
+    dump = ast.dump(clean, include_attributes=False, **options)
+    return hashlib.sha256(dump.encode()).hexdigest()
 
 
 class Sources:

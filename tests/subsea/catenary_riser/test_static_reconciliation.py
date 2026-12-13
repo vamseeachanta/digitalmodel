@@ -153,7 +153,6 @@ def test_slwr_equilibrium_and_recorded_legacy_force_divergence(case):
 
 
 @pytest.mark.parametrize("case", SLWR_CASES, ids=lambda case: case["id"])
-@pytest.mark.xfail(strict=True, reason="#2044: legacy lazy-wave Fv exceeds equilibrium by H")
 def test_legacy_lazy_wave_vertical_force_matches_equilibrium(case):
     """Require the legacy vertical force to satisfy independent equilibrium."""
     reference = references(case)
