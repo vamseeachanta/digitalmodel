@@ -255,6 +255,40 @@ def test_in_place_host_collection_additions_survive_from_spec(
     assert field not in spec.generic.model_fields_set
 
 
+@pytest.mark.parametrize("method", ["generate", "generate_with_overrides"])
+@pytest.mark.parametrize(
+    ("field", "section", "object_type"),
+    [
+        ("vessels", "Vessels", GenericVessel),
+        ("buoys_6d", "6DBuoys", GenericBuoy6D),
+        ("buoys_3d", "3DBuoys", GenericBuoy3D),
+    ],
+)
+def test_in_place_host_properties_survive_from_spec(
+    example, tmp_path, method, field, section, object_type
+):
+    spec = ProjectInputSpec(**example)
+    spec.generic = GenericModel()
+    host = object_type(name="FPSO", connection="Free")
+    getattr(spec.generic, field).append(host)
+    generator = ModularModelGenerator.from_spec(spec)
+    for run, position in (("first", [1, 2, 3]), ("second", [4, 5, 6])):
+        host.properties["InitialPosition"] = position
+        original = spec.model_dump()
+        output = tmp_path / run
+        getattr(generator, method)(output)
+        objects = yaml.safe_load(
+            (output / "includes/20_generic_objects.yml").read_text(encoding="utf-8")
+        )
+        assert objects[section] == [
+            {"Name": "FPSO", "Connection": "Free", "InitialPosition": position}
+        ]
+        assert len(objects["Lines"]) == len(objects["Winches"]) == 4
+        assert spec.model_dump() == original
+        assert field not in spec.generic.model_fields_set
+        assert "properties" not in host.model_fields_set
+
+
 @pytest.mark.parametrize("position", ["omitted", None])
 def test_pretension_requires_line_end_position_at_input_boundary(example, position):
     leg = example["mooring"]["lines"][0]

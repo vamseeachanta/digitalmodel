@@ -7967,6 +7967,58 @@ Vessels:
   IncludeWindLoad: 'No'
   PrimaryMotionIsTreatedAs: Both low and wave frequency
   CalculateHydrostaticStiffnessAnglesBy: Orientation
+6DBuoys:
+- Name: RNA
+  BuoyType: Lumped buoy
+  Connection: Free
+  DegreesOfFreedomInStatics: All
+  InitialPosition:
+  - 0.0
+  - 0.0
+  - 144.386
+  InitialAttitude:
+  - 0
+  - 0
+  - 0.0
+  Mass: 945.7696942734005
+  MomentsOfInertia:
+  - 0
+  - 0
+  - 0
+  CentreOfMass:
+  - -7.320960005800414
+  - -0.09978881896383983
+  - 4.598014624587478
+  Volume: 0
+  CentreOfVolume:
+  - 0
+  - 0
+  - 0
+- Name: RNA inertia
+  BuoyType: Lumped buoy
+  Connection: RNA
+  InitialPosition:
+  - -7.320960005800414
+  - -0.09978881896383983
+  - 4.598014624587478
+  InitialAttitude:
+  - 2.046776551
+  - 12.751127884
+  - -0.056815012
+  Mass: 0
+  MomentsOfInertia:
+  - 489957.44111
+  - 271920.65347
+  - 282707.67676
+  CentreOfMass:
+  - 0
+  - 0
+  - 0
+  Volume: 0
+  CentreOfVolume:
+  - 0
+  - 0
+  - 0
 Lines:
 - Name: Tower
   IncludeTorsion: 'Yes'
@@ -8146,55 +8198,3 @@ Lines:
   IncludedInStatics: 'Yes'
   StaticsStep1: Catenary
   StaticsStep2: Full statics
-6DBuoys:
-- Name: RNA
-  BuoyType: Lumped buoy
-  Connection: Free
-  DegreesOfFreedomInStatics: All
-  InitialPosition:
-  - 0.0
-  - 0.0
-  - 144.386
-  InitialAttitude:
-  - 0
-  - 0
-  - 0.0
-  Mass: 945.7696942734005
-  MomentsOfInertia:
-  - 0
-  - 0
-  - 0
-  CentreOfMass:
-  - -7.320960005800414
-  - -0.09978881896383983
-  - 4.598014624587478
-  Volume: 0
-  CentreOfVolume:
-  - 0
-  - 0
-  - 0
-- Name: RNA inertia
-  BuoyType: Lumped buoy
-  Connection: RNA
-  InitialPosition:
-  - -7.320960005800414
-  - -0.09978881896383983
-  - 4.598014624587478
-  InitialAttitude:
-  - 2.046776551
-  - 12.751127884
-  - -0.056815012
-  Mass: 0
-  MomentsOfInertia:
-  - 489957.44111
-  - 271920.65347
-  - 282707.67676
-  CentreOfMass:
-  - 0
-  - 0
-  - 0
-  Volume: 0
-  CentreOfVolume:
-  - 0
-  - 0
-  - 0
