@@ -155,7 +155,9 @@ def selected_paths(command, files, ignored, root):
             if not re.fullmatch(r"[./\w-]+", operand):
                 raise ValueError(f"unresolved pytest exclusion {operand!r}")
             excludes.append(Path(operand).as_posix())
-        elif re.fullmatch(r"-(?:[qvx]+|r\w+)|--no-header|--(?:tb|basetemp|cov(?:-[\w-]+)?)=.+", arg):
+        elif arg in {"--no-header", "--durations=30", "--durations-min=0"} or re.fullmatch(
+            r"-(?:[qvx]+|r\w+)|--(?:tb|basetemp|cov(?:-[\w-]+)?)=.+", arg
+        ):
             continue
         elif arg.startswith("-") or re.search(r"[$;&|`<>]", arg):
             raise ValueError(f"unresolved pytest argument {arg!r}")

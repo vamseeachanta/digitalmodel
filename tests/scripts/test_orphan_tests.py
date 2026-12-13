@@ -26,7 +26,7 @@ def selection_tree(tmp_path):
     workflows = root / ".github/workflows"
     workflows.mkdir(parents=True)
     for name, event, command in [
-        ("harness", "push", "python -m pytest tests/test_gate.py"),
+        ("harness", "push", "python -m pytest tests/test_gate.py --durations=30 --durations-min=0"),
         ("other", "pull_request", ">-\n          python -m pytest\n          tests/other_test.py"),
         ("release", "workflow_dispatch", 'pytest tests/ -m "not slow"'),
     ]:

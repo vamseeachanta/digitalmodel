@@ -48,7 +48,8 @@ UNESTABLISHED = {
     "L8": "Static command selection is unresolved.",
 }
 SIMPLE_OPTIONS = {"-q", "-v", "-vv", "-x", "-s", "-ra", "-rA", "-rfE",
-                  "--no-header", "--disable-warnings", "--strict-markers"}
+                  "--no-header", "--disable-warnings", "--strict-markers",
+                  "--durations=30", "--durations-min=0"}
 VALUE_OPTIONS = {"-p", "--tb", "--basetemp", "--maxfail", "--color", "--import-mode"}
 UNCERTAIN_COLLECTION = re.compile(
     r"collect_ignore|pytest_(?:ignore_collect|collection|collect_file)|pytest_plugins"

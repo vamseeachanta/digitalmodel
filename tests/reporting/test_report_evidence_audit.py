@@ -54,6 +54,7 @@ def config(tree, text):
 @pytest.mark.parametrize("command, expected", [
     ("python -m pytest tests/reporting/test_alpha_report.py -q", "EXPLICIT"),
     ("pytest tests/reporting/", "EXPLICIT"),
+    ("pytest tests/reporting/ --durations=30 --durations-min=0", "EXPLICIT"),
     ("uv run --no-project python -m pytest tests/reporting", "EXPLICIT"),
     ("pytest tests/other/test_beta.py", "MISSING"),
     ("uv run --no-project --with pytest python -m pytest tests/reporting -q", "EXPLICIT"),

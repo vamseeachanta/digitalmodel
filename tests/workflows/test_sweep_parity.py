@@ -1,6 +1,7 @@
 """The daily sweep must run each PR shard's gates and their prerequisites."""
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -48,6 +49,9 @@ def shard_steps(job, domain, monkeypatch, capsys):
             exec(compile(code, "<domain gate reader>", "exec"), {})
             command = capsys.readouterr().out.strip()
             assert command, f"empty gate command for {domain}"
+            argv = shlex.split(command)
+            pytest_args = argv[argv.index("pytest") + 1:]
+            assert {"--durations=30", "--durations-min=0"}.issubset(pytest_args), domain
             step["run"] = (before, command, after)
         if name == "Upload domain artifacts":
             step["with"] = {k: v for k, v in step["with"].items() if k != "name"}
