@@ -122,7 +122,7 @@ def build_server(limits: Limits, build_commit: str, tester_key: int = 0) -> Fast
     """Create the server with its five tools, and nothing else.
 
     ``tester_key`` is the number written with every call in the log: 0 for
-    internal tests, 1 to 5 for the pilot testers (Appendix L.5).
+    internal tests; keys 1 to 5 are pilot testers.
     """
     load_table()  # a missing or altered data file stops the server here
     server: FastMCP = FastMCP(

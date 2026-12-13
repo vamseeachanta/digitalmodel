@@ -158,6 +158,13 @@ def test_weather_window_counts_by_hand(call, valid_calls):
     assert result["mean_window_hours"] == 9
 
 
+def test_weather_window_does_not_cite_lifting_and_lowering_guidelines(call, valid_calls):
+    payload = _result(call, "weather_window", valid_calls["weather_window"])
+    references = payload["method"]["references"]
+    assert references
+    assert not any("0027/ND" in reference for reference in references)
+
+
 def test_weather_window_fails_on_duration_and_on_workability(call, valid_calls):
     arguments = valid_calls["weather_window"]
     too_long = arguments | {"required_duration_hours": 12.5}
@@ -297,16 +304,47 @@ def test_short_flush_utilisation_requires_a_qualified_override(call):
     assert result["number_of_anodes_by_case"]["mass"] == 15
 
 
-def test_utilisation_below_table_factor_applies_without_basis(call, valid_calls):
-    """A lower factor than the table's 0.90 adds mass, so it needs no basis."""
+@pytest.mark.parametrize("factor", [0.5, 0.8, 0.9])
+def test_utilisation_without_basis_preserves_final_governing_count(call, valid_calls, factor):
+    """An unsupported override cannot reduce the final-current governing count."""
     name = "cathodic_protection_anode_design"
-    table = _result(call, name, valid_calls[name])
-    lower = _result(call, name, valid_calls[name] | {"anode_utilisation_factor": 0.80})
+    args = valid_calls[name] | {"final_current_density_ma_m2": 200}
+    args.pop("anode_utilisation_factor")
+    table = _result(call, name, args)
+    override = _result(call, name, args | {"anode_utilisation_factor": factor})
+    assert (table["result"]["number_of_anodes"], table["result"]["governing_case"]) == (682, "final")
+    assert override["result"] == table["result"]
+    assert any("no override basis was supplied" in warning for warning in override["warnings"])
+
+
+def test_qualified_lower_utilisation_changes_mass_and_depleted_geometry(call, valid_calls):
+    """A stated basis permits the override for both mass and final resistance."""
+    name = "cathodic_protection_anode_design"
+    args = valid_calls[name] | {"final_current_density_ma_m2": 200}
+    table = _result(call, name, args)
+    lower = _result(call, name, args | {
+        "anode_utilisation_factor": 0.80,
+        "anode_utilisation_basis": "qualification reference Q-1",
+    })
     assert lower["result"]["anode_utilisation_factor"] == 0.80
     assert lower["result"]["required_total_net_anode_mass_kg"] == pytest.approx(
         table["result"]["required_total_net_anode_mass_kg"] * 0.90 / 0.80, abs=0.01
     )
-    assert lower["warnings"] == table["warnings"]
+    remaining_radius = math.sqrt(0.2 * 200 / (math.pi * 2.0 * 2750))
+    resistance = 0.30 / (2 * math.pi * 2.0) * (math.log(8 / remaining_radius) - 1)
+    assert lower["result"]["one_anode"]["final_resistance_ohm"] == pytest.approx(resistance, abs=1e-6)
+    assert lower["result"]["number_of_anodes_by_case"]["final_current"] == math.ceil(1600 * resistance / 0.25)
+    assert not any("no override basis was supplied" in warning for warning in lower["warnings"])
+
+
+def test_anode_schema_explains_override_basis_and_proximity_refusal():
+    from digitalmodel.deckhand_server.models import AnodeDesignInput
+
+    fields = AnodeDesignInput.model_json_schema()["properties"]
+    assert "ignored" in fields["anode_utilisation_factor"]["description"]
+    assert "anode_utilisation_basis" in fields["anode_utilisation_factor"]["description"]
+    assert "refused" in fields["stand_off_clearance_m"]["description"]
+    assert "proximity correction" in fields["stand_off_clearance_m"]["description"]
 
 
 def test_anode_design_for_a_flange(call):

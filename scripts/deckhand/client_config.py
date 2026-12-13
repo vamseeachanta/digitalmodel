@@ -1,10 +1,10 @@
 """Print the client configuration for the local Deckhand Tools server, or zip the skill.
 
-The AIECO1 pilot runs Deckhand Tools as a local stdio MCP server (route (a),
-design review r1.8). Each client starts the server itself, so the configuration
+Deckhand Tools runs as a local stdio MCP server.
+Each client starts the server itself, so the configuration
 is only a command line: this checkout's Python and ``-m
 digitalmodel.deckhand_server``. This script fills in the absolute paths for this
-checkout. It changes no client configuration itself; the owner pastes or runs
+checkout. It changes no client configuration itself; the user pastes or runs
 what it prints.
 
 Usage, from the repository root:

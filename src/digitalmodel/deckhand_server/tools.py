@@ -238,7 +238,6 @@ def weather_window(data: models.WeatherWindowInput) -> Outcome:
         ),
         references=[
             "DNV-OS-H101 / DNV-ST-N001, Marine operations (weather windows)",
-            "Noble Denton 0027/ND, Guidelines for marine lifting and lowering operations",
         ],
         assumptions=[
             "Each point holds for one time step.",
@@ -295,10 +294,8 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     table_factor = utilisation_factor(shape, edition)
     factor = table_factor.value
     warnings = []
-    if data.anode_utilisation_basis is not None or (
-        data.anode_utilisation_factor is not None and data.anode_utilisation_factor <= factor
-    ):
-        # A factor at or below the table value needs no basis: it only adds mass.
+    if data.anode_utilisation_basis is not None:
+        # The factor affects mass and depleted geometry, so every override needs a basis.
         factor = data.anode_utilisation_factor
     elif data.anode_utilisation_factor is not None:
         warnings.append(f"The shape-specific utilisation factor {factor:g} applies because no override basis was supplied.")

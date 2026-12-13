@@ -98,7 +98,7 @@ def _limits_from_env(env: Mapping[str, str]) -> Limits:
 
 # --- Local stdio server --------------------------------------------------------
 
-#: Key 0 is for internal tests; keys 1 to 5 are the pilot testers (Appendix L.5).
+#: Key 0 is for internal tests; keys 1 to 5 are pilot testers.
 MAX_TESTER_KEY = 5
 DEFAULT_LOG_MAX_BYTES = 1_000_000
 REPO_ROOT = Path(__file__).resolve().parents[3]

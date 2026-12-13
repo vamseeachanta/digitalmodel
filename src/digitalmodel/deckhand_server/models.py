@@ -157,8 +157,8 @@ class AnodeDesignInput(StrictInput):
     anode_utilisation_factor: float | None = Field(
         default=None, ge=0.5, le=0.9,
         description=(
-            "Anode utilisation override; a value above the shape's table factor "
-            "needs anode_utilisation_basis"
+            "Anode utilisation override; ignored without anode_utilisation_basis. "
+            "The factor affects both required mass and depleted anode geometry."
         ),
     )
     anode_utilisation_basis: str | None = Field(
@@ -167,7 +167,12 @@ class AnodeDesignInput(StrictInput):
     )
     stand_off_clearance_m: float | None = Field(
         default=None, ge=PROXIMITY_FACTOR_MIN_DISTANCE_M, le=1e6,
-        description="Required for stand-off anodes: clearance from the protected steel [m]",
+        description=(
+            "Required for stand-off anodes: clearance from the protected steel [m]. "
+            "Values inside the proximity band are refused because the proximity "
+            "correction is not implemented; the free-distance limit applies "
+            "(DNV-RP-B401, Anode resistance, stand-off anodes)."
+        ),
     )
     anode_equivalent_radius_m: float | None = Field(
         default=None, ge=0.01, le=0.5, description="Stand-off only: radius [m]"

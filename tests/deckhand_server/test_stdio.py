@@ -1,8 +1,8 @@
-"""The local stdio server: the transport the AIECO1 pilot uses (route (a), r1.8).
+"""Start the server and exercise the local stdio transport.
 
 Claude Code, Claude Desktop and Codex start the server themselves and speak MCP
 over its standard input and output. These tests start it the same way, as a
-child process, and run the done-when question of the design review against it:
+child process, and run a production lookup question against it:
 "How much oil did Green Canyon 478 produce in 2024?"
 """
 
