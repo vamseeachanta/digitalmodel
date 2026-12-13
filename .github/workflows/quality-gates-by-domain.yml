@@ -1,7 +1,8 @@
 # Quality Gates by Domain
 #
-# Keep editable test environments in the job workspace. Caching a full
-# environment per checkout fills runner disks. uv still reuses cached wheels.
+# Test steps use the project environment (uv run --extra ...), which lives in the
+# job workspace, not --with-editable: that cached a full ~2 GB environment per
+# checkout in the runner's uv cache and filled runner disks. Wheels stay cached.
 #
 # This workflow is the FAST, touched-domain-gated lane: pull requests and pushes
 # dispatch only the shards their diff touches. That scoping is deliberate, but it
@@ -305,10 +306,7 @@ jobs:
 
       - name: Run harness tests
         run: |
-          uv venv --clear --python 3.11 .venv
-          source .venv/bin/activate
-          uv pip install --no-sources -e '.[test]'
-          python -m pytest \
+          uv run --no-sources --extra test python -m pytest \
             tests/scripts/test_detect_touched_domains.py \
             tests/scripts/test_src_domain_routes.py \
             tests/scripts/test_select_family_tests.py \
@@ -923,11 +921,12 @@ jobs:
           EXTRAS: ${{ steps.select.outputs.extras }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          uv venv --clear --python 3.11 .venv
-          source .venv/bin/activate
-          uv pip install --no-sources -e ".[${EXTRAS}]" \
-            "assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@main"
-          python scripts/ci/fast_gate.py run \
+          extra_args=()
+          IFS=',' read -ra extra_names <<< "$EXTRAS"
+          for e in "${extra_names[@]}"; do [ -n "$e" ] && extra_args+=(--extra "$e"); done
+          uv run --no-sources "${extra_args[@]}" \
+            --with "assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@main" \
+            python scripts/ci/fast_gate.py run \
             --selection reports/fast-gate/selection.json \
             --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
