@@ -1,12 +1,12 @@
 Vamsee
 
-What?s going on here is that Tz and Tp are not independent from each other. The program presents them both as variables that can be set by the user, but when you change one, the other is updated. I suggest that you try doing exactly this in the GUI.
+Tz and Tp are interdependent. Although both are exposed as user-settable variables, changing either updates the other. The relationship can be inspected in the GUI.
 
 The way that Tz and Tp are related depends on the form of the spectrum. And you are also modifying gamma, the peak enhancement factor, which affects the form of the spectrum. Note that when you modify gamma in the GUI, Tz remains unchanged, but Tp is updated.
 
 The documentation (https://www.orcina.com/webhelp/OrcaFlex/Redirector.htm?Environment,DataforJONSWAPandISSCspectra.htm) does cover this. The key text is:
 
-?If you use partially-specified parameters, you must take care with the order in which you set parameters. The relationship between Tz and Tp (or fm ) depends on ? , so if you change the value of ? OrcaFlex must update either Tz or both of {Tp,fm} . We choose the latter, keeping the value of Tz constant. Consequently, you must set ? before setting either Tp or fm .?
+With partially specified parameters, assignment order matters. The relationship between Tz and Tp (or fm) depends on the spectral parameter shown as ? in the source text. Changing that parameter updates Tp and fm while keeping Tz constant, so it must be set before either Tp or fm.
 
 Based on this you should change your YAML to set gamma before Tp, like so:
 
@@ -29,7 +29,7 @@ Subject: OrcaFlex | Tp | not reading accurately?
 
 Dear Support Representative,
 
-I used the attached input (see excerpt below). Is there any specific reason why the Tp is read as ~4.45s? Based on some spot checks Tp = 1s looks accurate.
+The attached input was used; an excerpt follows. Why is Tp read as approximately 4.45s? Spot checks indicated an expected Tp of 1s.
 
 Input:
     Wave1:

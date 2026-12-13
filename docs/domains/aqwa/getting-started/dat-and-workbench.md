@@ -35,7 +35,7 @@ Explanation
 
 ### Workbench to .dat
 
-The .dat (in workbnech files ) is created everytime we hit the solve button.
+The .dat file in a Workbench analysis is created each time the solve button is selected.
 
 ### Dat to Workbench
 
@@ -45,8 +45,8 @@ To import data from an Aqwa solver input file:
 - Create a new Workbench project and add a a Hydrodynamic Diffraction system, and any linked Hydrodynamic Response systems as required, to the Project Schematic.
 
 - Attach a geometry, or a dummy geometry, to the system and open the Aqwa editor.
-  - Can we suppress existing geometry and only keep other geometry?
-  - Spaceclaim geometry did not import properly. Explore if we can use nuetral CAD format files?
+  - Can existing geometry be suppressed while retaining the other geometry?
+  - SpaceClaim geometry did not import properly. Can a neutral CAD format be used?
   
 - Perform analysis.
 
@@ -61,10 +61,10 @@ Reference:
 Thank you for response. Looks like the software is diverges in dat and worbbench routes.  Sometimes working in dat files has significant advantages eg. Working with external-force has many manual steps, easier batch processing, more version control  etc.
 
 Now the follow up questions:
-a/ If I wish to continue to dat file route, what are my options for GUI based post processing. I could see result graphs but could not easily get timetrace animations. Is there a section or two in the aqwa manuals to gain knowledge on these routes?
+a/ For the .dat file route, what GUI-based post-processing options are available? Result graphs were accessible, but time-trace animations were difficult to obtain. Which AQWA manual sections describe these routes?
 
-b/ .dat to workbench: After I prepare my .dat file (eg. Simple run)
-  i/ Can I work in workbench i.e. open workbench, import the .dat file or copy the .dat and associated output files manually and then get the output?
+b/ .dat to Workbench: after a .dat file is prepared (e.g. a simple run):
+  i/ Can Workbench import the .dat file, or can the .dat and associated output files be copied manually to obtain the output?
 
 Thank you,
 Vamsee
@@ -94,10 +94,10 @@ Subject: AQWA | .DAT and WB
 
 Dear Support Representative,
 
-As I am working on/between AQWA .dat files and workbench files. Please help with the following:
-a/ When in workbench. If I edit the .dat file in the AQW folder, will it reflect back in the model?
-b/ If I have a AQWA .dat file and a finished  run, what is the best (shortest) way to view the results in workbench?
-c/ If I have a AQWA .dat file, what is the best (and shortest) way to load in workbench
+The following questions concern exchange between AQWA .dat files and Workbench:
+a/ Does editing the .dat file in the AQW folder update the Workbench model?
+b/ What is the shortest route to view results from a completed AQWA .dat run in Workbench?
+c/ What is the shortest route to load an AQWA .dat file into Workbench?
 
 Thank you,
 Vamsee

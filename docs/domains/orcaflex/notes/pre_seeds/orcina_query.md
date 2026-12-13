@@ -2,9 +2,9 @@ Vamsee
 
 The documentation says this: "If user specified seeds is checked then you must give a seed for each wave train; if it is not checked, seeds are chosen automatically."
 
-You are correct that if you don't check user-specified seeds, then the same seeds will be used. I used seeds plural because you may have multiple wave trains. The first wave train will always have seed 12345. The second wave train will have seed -1567012174 and so it goes on.
+If user-specified seeds are not selected, the same seeds are used. Multiple wave trains have separate seeds: the first uses 12345, the second uses -1567012174, and subsequent trains follow the same sequence.
 
-When user-specified seeds is checked, you have to provide them. We don't recommend what seeds to use. If you have multiple analyses with the same wave parameters, and the same seeds, then the sea states will be identical. If the seeds differ, then the sea states will be from a different realisation, and so will also differ.
+When user-specified seeds are selected, seed values are required. No particular values were recommended in the response. Analyses with identical wave parameters and seeds have identical sea states; different seeds produce different realisations.
 
 Best regards,
 
@@ -23,7 +23,7 @@ Please see screenshot below.
 
 Scenario 1: User Specified seed unchecked. Seem to be defaulting to a WaveSeed: 12345
 
-Scenario 2: User Specified seed checked. If my design requires to run 5 random seeds, do you have a recommendation on the user specified seeds we can be using? 
+Scenario 2: User-specified seeds selected. For a design requiring five random seeds, which seed values are recommended?
 
 If this needs more clarification, please let me know
 
@@ -40,7 +40,7 @@ Subject: RE: OrcaFlex | Environment JONSWAP | Seed
 
 Vamsee
 
-I'm afraid I do not understand the question you are asking. Would you be able to provide some more details.
+The question required additional detail before a specific response could be given.
 
 Best regards,
 
@@ -54,9 +54,9 @@ Subject: OrcaFlex | Environment JONSWAP | Seed
 
 Dear Support Representative,
 
-I am unable to reproduce the result for the default random seed selected by program. Which seed will provide me this result when specified by the user?
+The result obtained with the program-selected default seed could not be reproduced. Which user-specified seed reproduces it?
 
-Also, I am also running additional seeds as part of design. Any guidance specifying seeds when performing 5 runs, 10 runs, 20 runs etc.
+Additional seeds are required for the design. What guidance applies when specifying seeds for 5, 10 or 20 runs?
 
 Thank you very much,
 Vamsee

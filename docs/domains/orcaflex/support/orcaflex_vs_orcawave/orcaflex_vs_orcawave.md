@@ -6,13 +6,13 @@ Subject: RE: OrcaFlex Vs. OrcaWave
 
 Vamsee
 
-We don't publicise our future development plans in detail, we just have a very high level overview, available on the website.
+At the time of the correspondence, detailed future development plans were not public; only a high-level overview was available on the vendor website.
 
-I'm not really sure why the distinction between OrcaFlex and OrcaWave is important. From a technical perspective, we chose to put them in separate programs because we felt that gave a better and cleaner user experience.
+OrcaFlex and OrcaWave were implemented as separate programs to provide a simpler user interface.
 
-It also left open the possibility that we might, if sufficient users demanded it, offer OrcaWave as a standalone product. At the moment, as you know, we license OrcaFlex and OrcaWave as one commercial offer, although we tend to think of it, and describe it as OrcaFlex, even though OrcaWave is always supplied alongside OrcaFlex.
+The separation also allowed the possibility of a standalone OrcaWave offer if demand justified it. At the time of the correspondence, OrcaFlex and OrcaWave were licensed together, commonly described as OrcaFlex with OrcaWave supplied alongside it.
 
-It's not inconceivable that there may be some point in the future, as the programs gain functionality, where we decide that OrcaWave and OrcaFlex actually fit well in the same GUI. Right now, with OrcaWave being pure frequency domain diffraction / radiation analysis, we feel that the current design is right. But who knows what the future holds?
+A shared GUI remained a possible future direction as functionality developed. At the time of the correspondence, OrcaWave was a frequency-domain diffraction and radiation program, and the separate interfaces were the chosen design.
 
 Best regards,
 
@@ -25,9 +25,9 @@ Subject: OrcaFlex Vs. OrcaWave
 
 Dear Support Representative,
 
-I am in the process of preparing comprehensive documentation for my company and want to understand your products future roadmap, OrcaFlex vs. OrcaWave. Also, do you have a public backlog (both technically or high level product capabilities) so we know what is in the pipeline such as in GitHub issues?
+Product documentation required an explanation of the OrcaFlex and OrcaWave roadmap. Is a public backlog available for technical or high-level capabilities?
 
-I hear in conversations (technical and commercial) you do not distinguish between them when it comes to technical questions.
+Technical and commercial conversations appeared to treat OrcaFlex and OrcaWave together rather than distinguish them.
 
 So, commercially and technically, would Orcina combine both the products into one software in the future (or) keep them as separate softwares.
 

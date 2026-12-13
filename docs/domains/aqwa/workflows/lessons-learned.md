@@ -78,14 +78,14 @@ Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Thank you ? like the confidence of the single line answer.
 
-What does Share Topology really mean? Where do we get these high-level lessons from a  physics/fundamental point of view from SpaceClaim geometry. Was thinking SpaceClaim is a pure geometry thing but some physics is already happening there.
+What does Share Topology mean physically, and where is its role in SpaceClaim geometry explained? The initial expectation was that SpaceClaim handled geometry only, although the topology setting also affects the analysis.
 
 From: <vendor support engineer> [email removed]
 Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
-In the pier component entity in SpaceClaim, go to the properties panel and set Share Topology to Share. I will be in meetings through 2:30.
+In the pier component entity in SpaceClaim, go to the properties panel and set Share Topology to Share.
 
 <vendor support engineer>
 DRD Technology
@@ -99,9 +99,9 @@ Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 <vendor support engineer>,
 
-My SpaceClaim model has a single component for Pier/Lid/Base. But I could not get it import into a dedicated multibody part in Workbench. This possibly led to multiple problems.
+The SpaceClaim model has a single component for the pier, lid and base, but import into a dedicated multibody part in Workbench failed. This may have contributed to multiple problems.
 
-Please can you share the .dat file or workbench file for the recreated tutorial? Alternatively, can we have a brief meeting before 2:30 PM today if possible to help review where I went totally wrong.
+The .dat or Workbench file for the recreated tutorial was requested to review the model setup.
 
 Thank you,
 Vamsee
@@ -113,9 +113,9 @@ Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Vamsee,
 
-As a start, I recreated the tutorial as it outlines and was able to generate the same output on the last slide for global position RX/Y/Z.
+The tutorial was recreated as described, and the global-position RX/Y/Z output on the final slide was reproduced.
 
-The biggest difference I see is that the Pier bodies, including the base and lid, are not in a multibody part. If you look at the Pressure and Motions output, it appears the pier is bobbing in the water, which I don?t think is what you expect. I think this is simply leading to further issues downstream (hah!).
+The pier bodies, including the base and lid, are outside a multibody part. The Pressure and Motions output indicates that the pier is bobbing in the water, contrary to the intended behaviour. This may contribute to downstream issues.
 
 #### Reference - Working in Workbench, .dat files
 
@@ -123,7 +123,7 @@ The biggest difference I see is that the Pier bodies, including the base and lid
 
 Thank you very much again for the prompt response. Never even realized till your email that there are 3 AQW folders in hr_wave run.
 
-This is the exact information I was looking for. Thank you again for the taking time to write the details.
+The explanation addressed the requested model-setup details.
 
 Vamsee
 
@@ -146,6 +146,6 @@ Those are the three inputs files for the diffraction, stability, and time respon
 
 For each project:
 
-If you compare the Analysis.dat between the s01 and s03 projects, you should see small differences. For something like this, I use Notepad++ and a plugin called Compare to compare files against each other. This pointed out several differences:
+Comparison of Analysis.dat between the s01 and s03 cases shows small differences. Notepad++ with the Compare plugin identified the following differences:
 
 #### Communications - Slow Drift Problem

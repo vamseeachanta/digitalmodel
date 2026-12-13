@@ -10,14 +10,14 @@ Dear Vamsee,
 
 The default number of cores can be set using a registry entry, so there is no need for a startup script.
 
-I have mine set to 12, out of my sixteen total cores:
+The illustrated configuration uses 12 of 16 total cores:
 
 Windows Registry Editor Version 5.00
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\WOW6432Node\Orcina\OrcaFlex]
 "DefaultThreadCount"=dword:0000000c
 
-If there are other settings that you would want to make, I expect that we can help in a similar way, so please do ask.
+Other startup settings may be configurable through a similar approach; specific requirements need further assessment.
 
 Regards,
 
@@ -37,7 +37,7 @@ Dear Support Representative,
 
 Is there a way to run a start-up python scripts on the OrcaFlex opening to set some simple initial settings?
 
-For example, I want to set the number of threads to be always 0.9 * Maximum possible cores to avoid hanging the computer etc.
+For example, the intended thread count is 0.9 times the maximum available cores to retain system responsiveness.
 
 Thank you,
 Vamsee

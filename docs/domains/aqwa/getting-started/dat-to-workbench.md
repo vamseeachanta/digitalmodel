@@ -36,7 +36,7 @@ To: Vamsee Achanta [email removed]
 Cc: <client engineer> [email removed]
 Subject: RE: AQWA | Multiple Structure files imported into 1 model
 
-(FYI, I just opened the new case with Ansys ? case [number removed] for reference. I?ll share what I get from Ansys on that as I receive it, of course.)
+A new support case [number removed] was opened with Ansys; its response was pending at the time of the correspondence.
 
 Best regards,
 <vendor support engineer>
@@ -72,17 +72,17 @@ Subject: AQWA | Multiple Structure files imported into 1 model
 
 Dear Customer Service,
 
-I have run different Diffraction runs in individual files:
+Separate diffraction runs were performed in individual files:
 FST1 Structure: Draft 1.dat, Draft 2.dat, Draft 3.dat (3 RAO files)
 FST2 Structure: Draft 1, Draft 2, Draft 3 (3 RAO files)
 Connecting structures: 12 off non diffracting.
 LNGC Structure: Draft 1, Draft 2 ( 2 files)
 
-I would like to be able to import these like a lego into a single file to prepare my main model and run.
+The intended workflow is to import these components into a single file to prepare and run the main model.
 
-a/ Any easy way to import the above to construct my model from individual files above (from geometry and all the way through) without changing the structure numbering etc.
-b/ A secondary requirement is that if I can offset each individual model files. I will at least take care of the approximate right positions as I know them upfront.
-c/ I can combine in Workbench (or in .dat file) as  you see fit.
+a/ Can the individual files be imported, from geometry through analysis data, without changing structure numbering?
+b/ Can each imported model be offset? Approximate positions are known before import.
+c/ Combination in either Workbench or a .dat file is an option.
 
 Thank you,
 Vamsee

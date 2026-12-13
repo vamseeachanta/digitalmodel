@@ -1,8 +1,8 @@
 <vendor support engineer>,
 
-Thank you for the prompt response. I got an idea from your example how I can handle multiple files.
+The supplied example illustrated how multiple files could be handled.
 
-I prepared an extended example with multiple files which might be useful for someone else. And this attached example is working as expected.
+An extended example using multiple files was prepared and was reported to work as expected.
 
 Thank you,
 Vamsee

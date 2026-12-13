@@ -1,22 +1,22 @@
 Dear Vamsee,
 
-Thanks for sending your model across. I have taken a look and am happy to try to answer your question.
+The supplied model was reviewed to address the end-load question.
 
-When I ran your model (using OF 11.5b), I could not reproduce the exact numbers that you quoted at t = 6918.25s, although my results did display the same behaviour that you were questioning; namely that the force components at EndB (Lx, Ly, Lz) did not match the EndB Effective Tension.
+A run in OrcaFlex 11.5b did not reproduce the exact quoted values at t = 6918.25s, but showed the same behaviour: EndB force components (Lx, Ly, Lz) did not match EndB Effective Tension.
 
-The screen-shot below shows the results I obtained at t = 6918.25s.
+The screenshot below shows the results from that run at t = 6918.25s.
 
 ![alt text](image-1.png)
 
-I have attached a spreadsheet that confirms the following:
-•	If you take the magnitude of the "End Force" components (Lx, Ly, Lz — bottom right in the image above) we achieve 5806.81kN, which is the reported "End force" in the bottom left window.
-•	The "End force" includes tension AND the shear forces, so if you square and add each of the three numbers in the top left window above, and take the square-root of the result, we again arrive at the force of 5806.81kN.
-Thus, the answer to your question is that "End Force" includes tension and shear forces, whereas the "Effective tension" result just reports the tension. I hope that this helps to explain the apparent discrepancy you were observing.
+The attached spreadsheet confirms the following relationships:
+•	The magnitude of the End Force components (Lx, Ly, Lz, bottom right in the image) is 5806.81kN, equal to the reported End force at bottom left.
+•	End force includes tension and shear forces. The square root of the sum of squares of the three components at top left is also 5806.81kN.
+End Force includes tension and shear forces, whereas Effective tension reports tension only. This distinction explains the apparent discrepancy.
 
-Incidentally, I noticed that your Statics settings on the General data form were very different from the default values (see below). You may have good reason for this, but I found that statics solves very quickly and seemingly without problems with the default values.
+The Statics settings on the General data form differ substantially from the defaults. Although the custom settings may have a specific basis, the reviewed run solved statics quickly without apparent problems using the defaults.
  
 ![alt text](image.png)
-If we can be of any further assistance, please let us know.
+Further model-specific assistance requires the relevant model and result details.
 Best wishes,
 <vendor support engineer>
 
@@ -41,7 +41,7 @@ Thank you for the prompt response. Please find attached the .dat file. The time 
 The line is: Strut2_Body,  End B
 The attached Vessel is: FST2
  
-The detailed result I got is below. I used min/max to identify the same and they seem to happen at approximately the same time.
+The detailed results are below. Their minima and maxima appear to occur at approximately the same time.
  
 Thank you,
 Vamsee
@@ -55,7 +55,7 @@ Subject: Re: Vessel Loads | In Vessel Coordinate System
  
 Dear Vamsee,
  
-Thanks for getting back to us about your query. In order to give you specific, useful advice on this, please could you send us your .dat file (and tell us which simulation time produced the results below) and we'll be able to take a look?
+Specific advice requires the .dat file and the simulation time associated with the results below.
  
 Best wishes,
 <vendor support engineer>
@@ -76,7 +76,7 @@ Subject: RE: Vessel Loads | In Vessel Coordinate System
  
 Dear <vendor support engineer>,
  
-I am extracting end Lx, Ly, Lz forces. I am also extracting tension at End B (same side). However, the values at the same time seem to not match. See details below.
+End Lx, Ly and Lz forces and End B tension are being extracted at the same end. Their values at the same time do not appear to match; details follow.
  
 Tension at End B: 5966.4 kN
 Moment: 0
@@ -105,15 +105,15 @@ Dear Vamsee,
  
 Thank you for your question about reporting loads with respect to the vessel's coordinate system.
  
-I am not sure that I have understood exactly what you are asking, so I will give some general guidance here and if you need further assistance, it would be great if you could elaborate and also send a copy of your model so that we can help you more specifically.
+The question requires clarification. The following general guidance applies; further model-specific advice requires a copy of the model and a more detailed question.
  
-As you may have read on this help page, OrcaFlex generates results for End loads (e.g. forces and moments at a line end), and we can select how these results are reported (i.e. using axes which are either Global, Local or with respect to the line end axes):
+OrcaFlex generates end-load results, including forces and moments, in selectable axes: global, local or line-end axes, as described on the help page:
  
  
  
-If I have understood your question correctly, selecting line end results for your strut in terms of local axes (L_xyz), will give the desired results in the vessel axes. Alternatively, you could attach other objects to your vessel (e.g. Constraints or 6D buoys with zero mass) with the line connected onto them in order to extract results. We can give further guidance on this if the above information hasn't answered your query.
+For a strut, selecting local line-end axes (L_xyz) is expected to give the requested vessel-axis results if the interpretation of the question is correct. Alternatively, zero-mass constraints or 6D buoys attached to the vessel can provide connection points for result extraction. Further guidance requires confirmation of the required axes.
  
-I hope this has helped, but if not, please feel free to contact us again with your model.
+If the required result is still unclear, a copy of the model is needed for further assessment.
  
 Best wishes,
 <vendor support engineer>
@@ -134,9 +134,9 @@ Subject: Vessel Loads | In Vessel Coordinate System
  
 Dear Support Representative,
  
-I have an articulated strut attached to a ship. See schematic below.
+An articulated strut is attached to a ship, as shown in the schematic below.
  
-I am able to get the loads of the strut on the ship in global coordinate system. However, is there anyway, I can get the loads from the strut on the ship in ship coordinate system i.e. loads w.r.t the ship coordinate system? If yes, any reference documentation will be of great help.
+Strut loads on the ship are available in global coordinates. Can those loads also be extracted in ship coordinates, and which documentation describes the procedure?
  
  
  

@@ -2,7 +2,7 @@
 
 Dear Vamsee
 
-Yes we have some examples that use the fsolve module from the scipy optimize toolbox to iterate through some design variables until a certain target has been reached.
+The vendor examples use fsolve from scipy.optimize to iterate over design variables until a target is reached.
 <https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.fsolve.html>
 
 For the 0.2 m roller clearance example, extract [Orcina's 2018 Python automation package](https://www.orcina.com/wp-content/uploads/ugm/Python-Automation-2018.zip). Set the working directory to `4. Stinger tip clearance`, which contains `E01 Explicit Geometry Stinger.dat`, and run `FinalRollerClearance.py` from there.
@@ -15,7 +15,7 @@ To use the [repository scripts](../../../../../scripts/python/digitalmodel/analy
 
 Both of these examples work by running through iterative static solves. For your first case that you mention below you would need to run dynamics and check for a threshold etc being exceeded before resetting the wave height and increasing it. This is more of an iterative approach (so simply changing wave height and rerunning) so could be done without fsolve say.
 
-There are many Python optimisation tools available, fsolve was one we happened to use for our examples, but you may want to consider others.
+Many Python optimisation tools are available. The examples use fsolve; other tools may also suit the application.
 
 Best Regards
 
@@ -30,7 +30,7 @@ Subject: OrcaFlex | Goal Seek Analysis
 
 Dear Support,
 
-Do you have a good example of goal seek analysis using python. Some examples, I want to achieve are below
+A Python goal-seek example was requested for the following targets:
 
 a/ Get a parameter value (MBR) by varying wave height (WaveHeight)
 
