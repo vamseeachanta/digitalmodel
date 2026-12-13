@@ -26,9 +26,9 @@ with repository locators in the basis. Platform and sea-state labels do not
 change the single-line solution; they are not independent computations.
 
 Provided empirical MBL/static-tension ratios are recorded. Required safety
-factors and standards acceptance are not established. DNV-OS-E301, Position
-Mooring, July 2021, Section 2.2.3 is a repository registry locator for intact
-quasi-static mooring. API RP 2SK, Design and Analysis of Stationkeeping Systems
+factors and standards acceptance are not established. ABS, Guide for Position
+Mooring Systems, April 2022, Section 3/7.7, Table 3 is the repository registry
+locator for DEC mooring line factors. API RP 2SK, Design and Analysis of Stationkeeping Systems
 for Floating Structures, Section 5 is a repository module locator; the governing
 edition and clause title are not established. No licensed table values or
 standards-derived numerical factors are applied or reproduced.

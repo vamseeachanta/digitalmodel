@@ -1,4 +1,4 @@
-# Mooring static-line analysis — R3
+# Mooring static-line analysis — R4
 
 Five homogeneous static line solutions are computed at the source page's depths.
 Sixty catenary matrix entries reuse those solutions; sixty taut or hybrid entries
@@ -12,6 +12,7 @@ constrained by prescribed, assumed pretension and is not peak sea-state tension.
 | R1 | 2026-10-14 | Static catenary lines and a traceable run record are added; unsupported illustrative response values are removed. |
 | R2 | 2026-10-15 | The pinned source digest of the mooring design module is updated because merged change #2481 added a licence header and one module-docstring sentence. No numerical result changed. Python 3.11.14 replaces 3.11.15 as patch-version run metadata only. |
 | R3 | 2026-10-18 | The citation-registry source pin is refreshed after a depth-band reference getter is added. The run-record link is made relative and the website export includes the linked record archive. Static solutions and acceptance criteria remain unchanged. |
+| R4 | 2026-12-03 | The factor issuer is corrected to ABS. Quasi-static factors 2.00/1.43 replace dynamic factors 1.67/1.25 in the mooring_resilience static-equilibrium screen. This separate static-line record applies no standard factors; its source pins and citation prose are refreshed, and its outputs are regenerated. Static results and acceptance criteria remain unchanged. |
 
 The human-readable result is [report.html](report.html). Native line components,
 geometry and every matrix entry are retained in [results.json](results.json).
@@ -32,9 +33,9 @@ with repository locators in the basis. Platform and sea-state labels do not
 change the single-line solution; they are not independent computations.
 
 Provided empirical MBL/static-tension ratios are recorded. Required safety
-factors and standards acceptance are not established. DNV-OS-E301, Position
-Mooring, July 2021, Section 2.2.3 is a repository registry locator for intact
-quasi-static mooring. API RP 2SK, Design and Analysis of Stationkeeping Systems
+factors and standards acceptance are not established. ABS, Guide for Position
+Mooring Systems, April 2022, Section 3/7.7, Table 3 is the repository registry
+locator for DEC mooring line factors. API RP 2SK, Design and Analysis of Stationkeeping Systems
 for Floating Structures, Section 5 is a repository module locator; the governing
 edition and clause title are not established. No licensed table values or
 standards-derived numerical factors are applied or reproduced.
