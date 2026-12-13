@@ -176,8 +176,8 @@ def test_citation_inventory_covers_inherited_coefficients(tmp_path):
                        "_check_collapse.p_y coefficient"},
         "API STD 2RD": {"_check_burst.p_b coefficient", "_check_burst.f_d",
                         "_check_collapse.f_c", "_check_combined.p_b coefficient",
-                        "COMBINED_DESIGN_FACTOR", "_check_collapse.p_el coefficient",
-                        "_check_collapse.p_y coefficient"},
+                        "COMBINED_DESIGN_FACTOR", "_collapse_pressures.p_el coefficient",
+                        "_collapse_pressures.p_y coefficient"},
     }
     for code, symbols in expected.items():
         entries = [entry for entry in sidecar["citations"] if entry["code"] == code]

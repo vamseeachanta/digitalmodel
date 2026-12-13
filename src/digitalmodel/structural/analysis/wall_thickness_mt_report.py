@@ -37,7 +37,7 @@ from digitalmodel.structural.analysis.wall_thickness import (
     PipeMaterial,
     WallThicknessAnalyzer,
 )
-from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY
+from digitalmodel.structural.analysis.wall_thickness_codes import CODE_REGISTRY, ApiStd2rdStrategy
 
 logger = logging.getLogger(__name__)
 
@@ -296,8 +296,7 @@ def generate_mt_report(
             T_pos_si = lim["T_pos_kN"] * 1e3
 
             m1_T, m1_M = _trace_envelope_method1(
-                D, t, A, smys, smts, f_d_cond, p_net,
-                T_neg_si, T_pos_si, M_p, T_y,
+                strategy, geometry, material, loads, f_d_cond, T_neg_si, T_pos_si,
             )
             m2_T, m2_M = _trace_envelope_method2(
                 D, t, A, smys, smts, f_d_cond, p_net,
@@ -562,22 +561,18 @@ def _trace_envelope(
 
 
 def _trace_envelope_method1(
-    D: float, t: float, A: float,
-    smys: float, smts: float, f_d: float, p_net: float,
-    T_neg: float, T_pos: float, M_p: float, T_y: float,
+    strategy: ApiStd2rdStrategy, geometry: PipeGeometry, material: PipeMaterial,
+    loads: DesignLoads, f_d: float, T_neg: float, T_pos: float,
     n_points: int = 200,
 ) -> Tuple[List[float], List[float]]:
-    """API STD 2RD Method 1: Linear M-T interaction envelope.
-
-    M_limit = M_y * max(F_d_corr - |T| / T_y, 0)
-    where F_d_corr = sqrt(max(f_d^2 - (p_net/p_b)^2, 0)).
-    """
-    p_b = 0.45 * (smys + smts) * math.log(D / (D - 2 * t))
-    pressure_ratio = (p_net / p_b) if p_b > 0 else 0.0
-    F_d_corr = math.sqrt(max(f_d**2 - pressure_ratio**2, 0.0))
-
-    # M_y for thin-wall: (pi/4) * SMYS * (D-t)^2 * t
-    M_y = (math.pi / 4) * smys * (D - t) ** 2 * t
+    """Trace the Method 1 moment limit using the check's capacities for this condition."""
+    for field, tension in (("T_neg", T_neg), ("T_pos", T_pos)):
+        if not math.isfinite(tension):
+            raise ValueError(f"{field} tension must be finite")
+    _, details = strategy._check_combined(geometry, material, loads, f_d=f_d)
+    F_d_corr = details["f_d_corrected"]
+    T_y = details["yield_tension"]
+    M_y = details["yield_moment"]
 
     T_vals = []
     M_vals = []

@@ -85,6 +85,69 @@ def test_combined_external_pressure_with_tension(strategy, factors):
 
     assert results["collapse"][0] < 1.0
     assert results["combined"][0] == pytest.approx(1.085, abs=0.0005)
+    _, moments = method1_trace(
+        strategy, geometry, material, loads, loads.effective_tension, loads.effective_tension,
+    )
+    assert all(moment == 0.0 for moment in moments), moments
+
+
+def method1_trace(strategy, geometry, material, loads, t_min, t_max):
+    return _trace_envelope_method1(
+        strategy, geometry, material, loads, strategy.COMBINED_DESIGN_FACTOR,
+        t_min, t_max, n_points=2,
+    )
+
+
+@pytest.mark.parametrize("internal,external", [(20e6, 10e6), (0.0, 12e6), (10e6, 10e6), (0.0, 0.0)])
+def test_method1_envelope_boundary(strategy, geometry, material, factors, internal, external):
+    loads = DesignLoads(internal_pressure=internal, external_pressure=external)
+    utilisation, details = strategy.run_checks(geometry, material, loads, factors)["combined"]
+    assert utilisation == 0.0
+    half_yield = details["yield_tension"] / 2
+    tensions, moments = method1_trace(strategy, geometry, material, loads, -half_yield, half_yield)
+    assert tensions == [-half_yield, 0.0, half_yield]
+    assert min(moments) > 0.0
+    if internal == external:
+        assert moments[1] == pytest.approx(details["yield_moment"] * details["f_d"], rel=1e-10)
+    for tension, moment in zip(tensions, moments, strict=True):
+        point = DesignLoads(internal, external, bending_moment=moment, effective_tension=tension)
+        utilisation, _ = strategy.run_checks(geometry, material, point, factors)["combined"]
+        assert utilisation == pytest.approx(1.0, rel=1e-10)
+
+
+@pytest.mark.parametrize("field,check,capacity", [
+    ("internal_pressure", "burst", "p_b"), ("external_pressure", "collapse", "p_c"),
+])
+def test_method1_chart_pressure_limit(strategy, geometry, material, factors, field, check, capacity):
+    results = strategy.run_checks(geometry, material, DesignLoads(), factors)
+    limit = strategy.COMBINED_DESIGN_FACTOR * results[check][1][capacity]
+    for pressure in (math.nextafter(limit, 0.0), limit, math.nextafter(limit, math.inf)):
+        loads = DesignLoads(**{field: pressure})
+        _, moments = method1_trace(strategy, geometry, material, loads, 0.0, 0.0)
+        if pressure < limit:
+            assert moments[0] > 0.0
+            loads.bending_moment = moments[0]
+            expected = 1.0
+        else:
+            assert moments[0] == 0.0
+            expected = 0.0 if pressure == limit else math.inf
+        util, _ = strategy.run_checks(geometry, material, loads, factors)["combined"]
+        assert util == pytest.approx(expected, rel=1e-10)
+
+
+@pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "effective_tension"])
+def test_method1_check_nan(strategy, geometry, material, factors, field):
+    with pytest.raises(ValueError, match=field):
+        strategy.run_checks(geometry, material, DesignLoads(**{field: math.nan}), factors)
+
+
+@pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "T_neg", "T_pos"])
+def test_method1_chart_nan(strategy, geometry, material, field):
+    loads = DesignLoads(**{field: math.nan}) if field.endswith("pressure") else DesignLoads()
+    t_min = math.nan if field == "T_neg" else 0.0
+    t_max = math.nan if field == "T_pos" else 0.0
+    with pytest.raises(ValueError, match=field):
+        method1_trace(strategy, geometry, material, loads, t_min, t_max)
 
 
 @pytest.mark.parametrize("internal, external", [(60e6, 0.0), (0.0, 60e6), (0.0, 25e6)])
@@ -143,22 +206,12 @@ def test_plastic_tension_matches_area_times_smys(strategy, geometry, material):
     assert T_y_actual == pytest.approx(T_y_expected, rel=1e-10)
 
 
-def test_method1_linear_envelope_shape(geometry, material):
+def test_method1_linear_envelope_shape(strategy, geometry, material):
     """Method 1 envelope decreases linearly from M_y at T=0 to 0 at T limit."""
-    D = geometry.outer_diameter
-    t = geometry.wall_thickness
-    d_i = D - 2 * t
-    smys = material.smys
-    smts = material.smts
-    A = math.pi / 4 * (D**2 - d_i**2)
-    T_y = A * smys
-
-    p_net = 10e6  # 10 MPa net
-    f_d = 0.80
-
+    T_y = strategy.compute_plastic_tension(geometry, material)
     T_vals, M_vals = _trace_envelope_method1(
-        D, t, A, smys, smts, f_d, p_net,
-        -T_y, T_y, None, T_y, n_points=100,
+        strategy, geometry, material, DesignLoads(internal_pressure=10e6),
+        strategy.COMBINED_DESIGN_FACTOR, -T_y, T_y, n_points=100,
     )
 
     # At T=0 (middle of range), M should be maximum
@@ -204,7 +257,7 @@ def test_method2_cosine_envelope_shape(geometry, material):
         assert right_half[i + 1] <= right_half[i] + 1e-3
 
 
-def test_method2_contains_method1(geometry, material):
+def test_method2_contains_method1(strategy, geometry, material):
     """Method 2 (cosine) envelope >= Method 1 (linear) at all T values.
 
     The cosine interaction is less conservative than linear for all
@@ -224,8 +277,8 @@ def test_method2_contains_method1(geometry, material):
     f_d = 0.80
 
     T_vals_m1, M_vals_m1 = _trace_envelope_method1(
-        D, t, A, smys, smts, f_d, p_net,
-        -T_y, T_y, M_p, T_y, n_points=200,
+        strategy, geometry, material, DesignLoads(internal_pressure=p_net),
+        f_d, -T_y, T_y, n_points=200,
     )
     T_vals_m2, M_vals_m2 = _trace_envelope_method2(
         D, t, A, smys, smts, f_d, p_net,
