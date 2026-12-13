@@ -4,12 +4,12 @@
     "value": {
       "citations": [
         {
-          "code_id": "DNV-OS-E301",
-          "note": "Design factor for intact-quasi-static condition",
-          "publisher": "DNV",
-          "revision": "2021-07",
-          "section": "Section 2.2.3 (intact, quasi-static)",
-          "wiki_path": "wikis/engineering/wiki/standards/dnv-os-e301.md"
+          "code_id": "ABS-POSITION-MOORING",
+          "note": "Design factor for intact-dynamic condition",
+          "publisher": "ABS",
+          "revision": "2022-04",
+          "section": "Section 3/7.7, Table 3 (DEC, all intact, dynamic)",
+          "wiki_path": "wikis/engineering/wiki/standards/abs-position-mooring.md"
         }
       ],
       "condition": "intact",
@@ -28,13 +28,13 @@
       "safety_factor": 1.67
     }
   },
-  "result_hash": "8a1ec69407f11969d2480edc195265687516807274a02e61709680eb2d034afa",
+  "result_hash": "63af9d6919364bf6f0a1a889a936aaa862b4f9c443119df63cf846e89494d302",
   "standard_revisions": [
     {
-      "code_id": "DNV-OS-E301",
-      "publisher": "DNV",
-      "revision": "2021-07",
-      "section": "Section 2.2.3 (intact, quasi-static)"
+      "code_id": "ABS-POSITION-MOORING",
+      "publisher": "ABS",
+      "revision": "2022-04",
+      "section": "Section 3/7.7, Table 3 (DEC, all intact, dynamic)"
     }
   ]
 }

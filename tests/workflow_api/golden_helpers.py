@@ -21,8 +21,8 @@ import pytest
 
 GOLDENS = Path(__file__).resolve().parent / "goldens"
 
-# Wiki base for DNV-OS-E301 citation resolution in the mooring route. The committed
-# fixture tree is the only copy of the page in this public repo (the real wiki is the
+# Wiki base for ABS mooring citation resolution in the mooring route. The committed
+# fixture tree is the test copy of the ABS page in this public repo (the real wiki is the
 # private knowledge base). The mooring example fixture points repo_root here too.
 FIXTURE_WIKI_ROOT = Path(__file__).resolve().parents[1] / "citations" / "fixtures"
 

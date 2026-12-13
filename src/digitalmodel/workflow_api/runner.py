@@ -118,7 +118,7 @@ def build_cfg(row: dict, params: dict | None) -> dict:
 def _standard_revisions_from_payload(payload: dict) -> list:
     """Lift a DNV/API ``citations`` sidecar (in_memory payload) into provenance.
 
-    The mooring-MBL route carries a DNV-OS-E301 ``citations`` list; surface each as
+    The mooring-MBL route carries an ABS ``citations`` list; surface each as
     a ``standard_revisions`` entry. Absent/empty (e.g. standalone mode without a
     wiki tree) yields ``[]`` -- never raises.
     """

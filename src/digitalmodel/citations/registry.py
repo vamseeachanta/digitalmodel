@@ -1,6 +1,6 @@
 """Registry of citation-emitting getters for standards-derived constants.
 
-Pilot scope (#2481 D1): mooring design factors from DNV-OS-E301 and OCIMF-MEG4.
+Mooring line strength factors use ABS; anchor screening retains DNV-OS-E301.
 
 Each getter returns a CitedValue whose citation is validated before return
 (fail-closed per #2481 D2).
@@ -19,8 +19,20 @@ from digitalmodel.citations.schema import (
 
 
 class MooringCondition(str, Enum):
+    """ABS Table 3 DEC cases; damaged means one broken line at new equilibrium."""
+
+    INTACT_DYNAMIC = "intact-dynamic"
+    DAMAGED_DYNAMIC = "damaged-dynamic"
     INTACT_QUASI_STATIC = "intact-quasi-static"
     DAMAGED_QUASI_STATIC = "damaged-quasi-static"
+
+
+_ABS_POSITION_MOORING_CITATION_TEMPLATE: Final = {
+    "code_id": "ABS-POSITION-MOORING",
+    "publisher": "ABS",
+    "revision": "2022-04",
+    "wiki_path": "wikis/engineering/wiki/standards/abs-position-mooring.md",
+}
 
 
 _DNV_OS_E301_CITATION_TEMPLATE: Final = {
@@ -44,11 +56,20 @@ _EN400_CITATION_TEMPLATE: Final = {
     "wiki_path": "wikis/marine-engineering/wiki/standards/en400.md",
 }
 
-# DNV-OS-E301 Section 2.2 design load factors for mooring systems.
-# Values are industry-standard and also appear in API RP 2SK Table C-1.
+# ABS Guide for Position Mooring Systems, April 2022, Section 3/7.7, Table 3.
+# https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/position-mooring-guide-apr22.pdf
+# DEC mobile/permanent mooring: minimum breaking strength / maximum line load.
+# DNV-OS-E301 July 2021 Ch.2 Sec.2 [4.2.1]/[4.3.1], Tables 1/2 instead
+# applies separate partial factors to pretension and environmental tension.
 _MOORING_SAFETY_FACTORS: Final[dict[MooringCondition, tuple[float, str]]] = {
-    MooringCondition.INTACT_QUASI_STATIC: (1.67, "Section 2.2.3 (intact, quasi-static)"),
-    MooringCondition.DAMAGED_QUASI_STATIC: (1.25, "Section 2.2.3 (damaged, quasi-static)"),
+    MooringCondition.INTACT_DYNAMIC: (
+        1.67, "Section 3/7.7, Table 3 (DEC, all intact, dynamic)"),
+    MooringCondition.DAMAGED_DYNAMIC: (
+        1.25, "Section 3/7.7, Table 3 (DEC, one broken line at new equilibrium, dynamic)"),
+    MooringCondition.INTACT_QUASI_STATIC: (
+        2.00, "Section 3/7.7, Table 3 (DEC, all intact, quasi-static)"),
+    MooringCondition.DAMAGED_QUASI_STATIC: (
+        1.43, "Section 3/7.7, Table 3 (DEC, one broken line at new equilibrium, quasi-static)"),
 }
 
 
@@ -94,7 +115,12 @@ def get_offshore_container_factor(
 def get_mooring_safety_factor(
     condition: MooringCondition, *, repo_root: Optional[Path] = None
 ) -> CitedValue:
-    """Return the DNV-OS-E301 mooring safety factor for the given condition.
+    """Return the ABS April 2022 DEC line strength factor for the analysis type.
+
+    Damaged cases cover one broken line at new equilibrium, not the transient.
+    These are the mobile/permanent mooring rows; material-specific fibre-rope
+    criteria in Table 3 require separate checking.
+    These scalar factors do not implement the DNV partial-factor method.
 
     Fail-closed: raises CitationResolutionError if the cited wiki page is missing
     or its frontmatter no longer matches the citation.
@@ -107,7 +133,7 @@ def get_mooring_safety_factor(
     citation = Citation(
         section=section,
         note=f"Design factor for {condition.value} condition",
-        **_DNV_OS_E301_CITATION_TEMPLATE,
+        **_ABS_POSITION_MOORING_CITATION_TEMPLATE,
     )
     validate_citation(citation, repo_root=repo_root)
     return CitedValue(value=value, citation=citation, units="dimensionless")

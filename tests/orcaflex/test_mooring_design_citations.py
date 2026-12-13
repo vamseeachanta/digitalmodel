@@ -1,4 +1,4 @@
-"""Integration tests for #2685 — DNV-OS-E301 mooring citation pilot.
+"""Integration tests for #2685 — ABS-POSITION-MOORING mooring citation pilot.
 
 Plan: docs/plans/2026-05-13-issue-2685-citation-pilot-option-a-plan.md
 Covers AC2 (behavior of get_intact/damaged_safety_factor, check_mbl_with_safety_factor)
@@ -59,17 +59,17 @@ def _disable_known_clones_fallback(tmp_path, monkeypatch):
 def test_mooring_design_emits_intact_citation():
     cv = MooringLineDesign().get_intact_safety_factor(repo_root=_fixture_repo_root())
     assert cv.value == 1.67
-    assert cv.citation.code_id == "DNV-OS-E301"
-    assert cv.citation.publisher == "DNV"
-    assert cv.citation.revision == "2021-07"
-    assert "Section 2.2.3" in cv.citation.section
+    assert cv.citation.code_id == "ABS-POSITION-MOORING"
+    assert cv.citation.publisher == "ABS"
+    assert cv.citation.revision == "2022-04"
+    assert "Section 3/7.7, Table 3" in cv.citation.section
     assert cv.units == "dimensionless"
 
 
 def test_mooring_design_emits_damaged_citation():
     cv = MooringLineDesign().get_damaged_safety_factor(repo_root=_fixture_repo_root())
     assert cv.value == 1.25
-    assert cv.citation.code_id == "DNV-OS-E301"
+    assert cv.citation.code_id == "ABS-POSITION-MOORING"
 
 
 # -- AC2: behavior of check_mbl_with_safety_factor ----------------------------
@@ -83,7 +83,7 @@ def test_check_mbl_with_sf_applies_sf():
     assert r["safety_factor"] == 1.67
     assert r["condition"] == "intact"
     assert len(r["citations"]) == 1
-    assert r["citations"][0].code_id == "DNV-OS-E301"
+    assert r["citations"][0].code_id == "ABS-POSITION-MOORING"
 
     # Behavioral check: utilisation_with_sf = (max_tension * 1.67) / mbl per segment.
     for seg in ml.segments:
@@ -102,7 +102,7 @@ def test_check_mbl_with_sf_fail_closed_on_missing_wiki(tmp_path, monkeypatch):
     monkeypatch.setenv("DIGITALMODEL_REPO_ROOT", str(tmp_path))
     with pytest.raises(CitationResolutionError) as exc:
         MooringLineDesign().check_mbl_with_safety_factor(3000.0, condition="intact")
-    assert exc.value.code_id == "DNV-OS-E301"
+    assert exc.value.code_id == "ABS-POSITION-MOORING"
     assert exc.value.reason == "page_missing"
 
 
@@ -225,15 +225,15 @@ def test_invalid_condition_string_raises():
 
 
 def test_wiki_page_frontmatter_matches_template():
-    """If this test fails, the production wiki page at
-    knowledge/wikis/engineering/wiki/standards/dnv-os-e301.md has drifted from
-    the citation template — fail-closed at calc time would catch it but this
-    test gives a clear localized signal."""
+    """The ABS test fixture metadata must match the registry citation template.
+
+    Live wiki provisioning is separate; this test validates only the fixture.
+    """
     template = Citation(
-        code_id="DNV-OS-E301",
-        publisher="DNV",
-        revision="2021-07",
-        section="Section 2.2.3 (intact, quasi-static)",
-        wiki_path="wikis/engineering/wiki/standards/dnv-os-e301.md",
+        code_id="ABS-POSITION-MOORING",
+        publisher="ABS",
+        revision="2022-04",
+        section="Section 3/7.7, Table 3 (DEC, all intact, dynamic)",
+        wiki_path="wikis/engineering/wiki/standards/abs-position-mooring.md",
     )
     validate_citation(template, repo_root=_fixture_repo_root())  # raises on drift

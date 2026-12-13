@@ -1,15 +1,17 @@
-# ABOUTME: Engine router for the DNV-OS-E301 mooring MBL safety-factor pilot under a
+# ABOUTME: Engine router for the ABS DEC dynamic mooring MBL safety-factor pilot under a
 # ABOUTME: NEW basename "mooring_mbl" (workspace-hub#3285). Does NOT touch reserved "mooring".
 """Engine route for the mooring MBL safety-factor calc-citation pilot (#2685).
 
 The ``orcaflex/mooring_design.py`` ``MooringLineDesign.check_mbl_with_safety_factor``
-pilot is the live DNV-OS-E301 calc-citation surface. ``engine.py``'s existing
+pilot uses ABS April 2022 Section 3/7.7, Table 3 dynamic DEC factors.
+Input tension must be the dynamic maximum; damaged means one broken line at
+new equilibrium. ``engine.py``'s existing
 ``mooring`` basename is RESERVED for the separate ``subsea/mooring_analysis/``
 subsystem (it raises a redirect ``NotImplementedError``), so this pilot gets a NEW
 non-colliding basename ``mooring_mbl`` -- the reserved ``mooring`` arm is left
 untouched.
 
-``kind: in_memory`` -- the result (per-segment utilisation + DNV-OS-E301 citation
+``kind: in_memory`` -- the result (per-segment utilisation + ABS citation
 sidecar) is parked on ``cfg["mooring_mbl"]``. Citations are serialised to plain
 dicts so the in-memory payload is JSON-clean for the determinism hash, and the
 digitalmodel runner lifts them into ``provenance.standard_revisions``.
