@@ -345,7 +345,7 @@ class PostGenerationValidator:
     ) -> list[ValidationWarning]:
         """Check that Line connections reference existing Vessels.
 
-        Inspects End A / End B connection rows in each Line and checks
+        Inspects scalar and tabular End A / End B connections and checks
         that any vessel-like connection target exists in the Vessels or
         6DBuoys sections (or is a built-in keyword).
 
@@ -373,7 +373,14 @@ class PostGenerationValidator:
                     continue
                 line_name = line_obj.get("Name", "<unknown>")
 
-                # Find connection key (multi-column header)
+                connections = [
+                    (end_label, line_obj[key])
+                    for key, end_label in (
+                        ("EndAConnection", "End A"), ("EndBConnection", "End B")
+                    )
+                    if key in line_obj
+                ]
+                # Collect connection rows (multi-column header).
                 for key, value in line_obj.items():
                     if (
                         "Connection" in str(key)
@@ -383,34 +390,33 @@ class PostGenerationValidator:
                             continue
                         for row_idx, row in enumerate(value):
                             if isinstance(row, list) and len(row) >= 1:
-                                target = row[0]
-                                if not target:
-                                    continue
-                                # Numeric targets (int/float) are valid
-                                # OrcaFlex arc-length or node references.
-                                if isinstance(target, (int, float)):
-                                    continue
-                                if (
-                                    target not in _BUILTIN_CONNECTIONS
-                                    and _object_name_key(target) not in valid_targets
-                                ):
-                                    end_label = (
-                                        "End A" if row_idx == 0 else "End B"
-                                    )
-                                    warnings.append(
-                                        ValidationWarning(
-                                            level="error",
-                                            category="reference",
-                                            message=(
-                                                f"Line '{line_name}' {end_label} "
-                                                f"references '{target}' which "
-                                                f"is not a defined Vessel, "
-                                                f"Buoy, or built-in connection"
-                                            ),
-                                            file=file_name,
-                                            object_name=line_name,
-                                        )
-                                    )
+                                connections.append((
+                                    "End A" if row_idx == 0 else "End B", row[0]
+                                ))
+                for end_label, target in connections:
+                    if not target:
+                        continue
+                    # Numeric targets are OrcaFlex arc-length or node references.
+                    if isinstance(target, (int, float)):
+                        continue
+                    if (
+                        target not in _BUILTIN_CONNECTIONS
+                        and _object_name_key(target) not in valid_targets
+                    ):
+                        warnings.append(
+                            ValidationWarning(
+                                level="error",
+                                category="reference",
+                                message=(
+                                    f"Line '{line_name}' {end_label} "
+                                    f"references '{target}' which "
+                                    f"is not a defined Vessel, "
+                                    f"Buoy, or built-in connection"
+                                ),
+                                file=file_name,
+                                object_name=line_name,
+                            )
+                        )
 
         return warnings
 

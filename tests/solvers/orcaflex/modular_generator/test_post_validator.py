@@ -409,6 +409,35 @@ class TestDuplicateNames:
 class TestConnectionTargets:
     """Tests for broad connection target validation."""
 
+    @pytest.mark.parametrize(("key", "end"), [("EndAConnection", "End A"), ("EndBConnection", "End B")])
+    def test_scalar_line_connection_reports_missing_target(self, validator, key, end):
+        files = {"objects.yml": {"Lines": [{"Name": "Leg1", key: "MissingHost"}]}}
+        assert validator.validate_data(files) == [ValidationWarning(
+            level="error",
+            category="reference",
+            message=(
+                f"Line 'Leg1' {end} references 'MissingHost' which "
+                "is not a defined Vessel, Buoy, or built-in connection"
+            ),
+            file="objects.yml",
+            object_name="Leg1",
+        )]
+
+    @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
+    @pytest.mark.parametrize("section", ["Vessels", "6DBuoys", "3DBuoys", "Constraints"])
+    def test_scalar_line_connection_resolves_named_target(self, validator, key, section):
+        files = {"objects.yml": {
+            section: [{"Name": "Host"}],
+            "Lines": [{"Name": "Leg1", key: "host"}],
+        }}
+        assert validator.validate_data(files) == []
+
+    @pytest.mark.parametrize("key", ["EndAConnection", "EndBConnection"])
+    @pytest.mark.parametrize("target", ["Fixed", "Free", "Anchored", "(none)", "None", 1, 1.5, None, ""])
+    def test_scalar_line_connection_preserves_special_targets(self, validator, key, target):
+        files = {"objects.yml": {"Lines": [{"Name": "Leg1", key: target}]}}
+        assert validator.validate_data(files) == []
+
     @pytest.mark.parametrize(
         "validation_order",
         [
