@@ -74,16 +74,16 @@
         "Large CSV": {
           "pass_count_by_structure": {
             "Jumper-20m": 6,
-            "Jumper-40m": 0,
-            "Jumper-60m": 0,
-            "Jumper-80m": 0,
+            "Jumper-40m": 6,
+            "Jumper-60m": 6,
+            "Jumper-80m": 6,
             "Jumper-100m": 0
           },
           "max_depth_by_structure": {
             "Jumper-20m": 3000,
-            "Jumper-40m": null,
-            "Jumper-60m": null,
-            "Jumper-80m": null,
+            "Jumper-40m": 3000,
+            "Jumper-60m": 3000,
+            "Jumper-80m": 3000,
             "Jumper-100m": null
           },
           "crane_util_at_2000m": {
@@ -97,16 +97,16 @@
         "Medium CSV": {
           "pass_count_by_structure": {
             "Jumper-20m": 6,
-            "Jumper-40m": 0,
-            "Jumper-60m": 0,
-            "Jumper-80m": 0,
+            "Jumper-40m": 6,
+            "Jumper-60m": 6,
+            "Jumper-80m": 6,
             "Jumper-100m": 0
           },
           "max_depth_by_structure": {
             "Jumper-20m": 3000,
-            "Jumper-40m": null,
-            "Jumper-60m": null,
-            "Jumper-80m": null,
+            "Jumper-40m": 3000,
+            "Jumper-60m": 3000,
+            "Jumper-80m": 3000,
             "Jumper-100m": null
           },
           "crane_util_at_2000m": {
@@ -184,37 +184,37 @@
       ],
       "min_wt_by_code": {
         "DNV-ST-F101": {
-          "6in": null,
-          "8in": null,
-          "10in": null,
-          "12in": null,
-          "16in": null,
-          "20in": null
+          "6in": 8.51,
+          "8in": 10.79,
+          "10in": 13.19,
+          "12in": 15.47,
+          "16in": 19.14,
+          "20in": 23.65
         },
         "API-RP-1111": {
-          "6in": null,
-          "8in": null,
-          "10in": null,
-          "12in": null,
-          "16in": null,
-          "20in": null
+          "6in": 7.62,
+          "8in": 9.9,
+          "10in": 12.3,
+          "12in": 14.58,
+          "16in": 18.31,
+          "20in": 22.87
         },
         "PD-8010-2": {
-          "6in": null,
-          "8in": null,
-          "10in": null,
-          "12in": null,
-          "16in": null,
-          "20in": null
+          "6in": 8.57,
+          "8in": 10.9,
+          "10in": 13.3,
+          "12in": 15.58,
+          "16in": 19.31,
+          "20in": 23.87
         }
       },
       "most_conservative_code_by_pipe": {
-        "6in": null,
-        "8in": null,
-        "10in": null,
-        "12in": null,
-        "16in": null,
-        "20in": null
+        "6in": "PD-8010-2",
+        "8in": "PD-8010-2",
+        "10in": "PD-8010-2",
+        "12in": "PD-8010-2",
+        "16in": "PD-8010-2",
+        "20in": "PD-8010-2"
       },
       "weight_penalty_pct": {
         "_description": "% extra steel weight if using most conservative code vs least conservative",

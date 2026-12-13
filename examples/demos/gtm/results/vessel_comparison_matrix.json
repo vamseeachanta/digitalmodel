@@ -58,12 +58,12 @@
         "jumper_installation": {
           "_source": "demo_05_jumper_installation_results.json",
           "max_jumper_length_m_by_depth": {
-            "500m": 20,
-            "1000m": 20,
-            "1500m": 20,
-            "2000m": 20,
-            "2500m": 20,
-            "3000m": 20
+            "500m": 80,
+            "1000m": 80,
+            "1500m": 80,
+            "2000m": 80,
+            "2500m": 80,
+            "3000m": 80
           },
           "go_nogo_matrix": {
             "Jumper-20m": {
@@ -75,28 +75,28 @@
               "3000m": "GO"
             },
             "Jumper-40m": {
-              "500m": "NO_GO",
-              "1000m": "NO_GO",
-              "1500m": "NO_GO",
-              "2000m": "NO_GO",
-              "2500m": "NO_GO",
-              "3000m": "NO_GO"
+              "500m": "GO",
+              "1000m": "GO",
+              "1500m": "GO",
+              "2000m": "GO",
+              "2500m": "GO",
+              "3000m": "GO"
             },
             "Jumper-60m": {
-              "500m": "NO_GO",
-              "1000m": "NO_GO",
-              "1500m": "NO_GO",
-              "2000m": "NO_GO",
-              "2500m": "NO_GO",
-              "3000m": "NO_GO"
+              "500m": "GO",
+              "1000m": "GO",
+              "1500m": "GO",
+              "2000m": "GO",
+              "2500m": "GO",
+              "3000m": "GO"
             },
             "Jumper-80m": {
-              "500m": "NO_GO",
-              "1000m": "NO_GO",
-              "1500m": "NO_GO",
-              "2000m": "NO_GO",
-              "2500m": "NO_GO",
-              "3000m": "NO_GO"
+              "500m": "GO",
+              "1000m": "GO",
+              "1500m": "GO",
+              "2000m": "GO",
+              "2500m": "GO",
+              "3000m": "GO"
             },
             "Jumper-100m": {
               "500m": "NO_GO",
@@ -107,16 +107,16 @@
               "3000m": "NO_GO"
             }
           },
-          "cases_pass": 6,
+          "cases_pass": 24,
           "cases_total": 30,
-          "pass_rate_pct": 20.0,
-          "limiting_factor": "Tie-in alignment tolerance"
+          "pass_rate_pct": 80.0,
+          "limiting_factor": "in_air_bending"
         }
       },
       "overall_score": {
         "total_cases": 48,
-        "total_pass": 24,
-        "pass_rate_pct": 50.0,
+        "total_pass": 42,
+        "pass_rate_pct": 87.5,
         "strongest_capability": "mudmat_installation",
         "weakest_capability": "jumper_installation"
       }
@@ -171,12 +171,12 @@
         "jumper_installation": {
           "_source": "demo_05_jumper_installation_results.json",
           "max_jumper_length_m_by_depth": {
-            "500m": 20,
-            "1000m": 20,
-            "1500m": 20,
-            "2000m": 20,
-            "2500m": 20,
-            "3000m": 20
+            "500m": 80,
+            "1000m": 80,
+            "1500m": 80,
+            "2000m": 80,
+            "2500m": 80,
+            "3000m": 80
           },
           "go_nogo_matrix": {
             "Jumper-20m": {
@@ -188,28 +188,28 @@
               "3000m": "GO"
             },
             "Jumper-40m": {
-              "500m": "NO_GO",
-              "1000m": "NO_GO",
-              "1500m": "NO_GO",
-              "2000m": "NO_GO",
-              "2500m": "NO_GO",
-              "3000m": "NO_GO"
+              "500m": "GO",
+              "1000m": "GO",
+              "1500m": "GO",
+              "2000m": "GO",
+              "2500m": "GO",
+              "3000m": "GO"
             },
             "Jumper-60m": {
-              "500m": "NO_GO",
-              "1000m": "NO_GO",
-              "1500m": "NO_GO",
-              "2000m": "NO_GO",
-              "2500m": "NO_GO",
-              "3000m": "NO_GO"
+              "500m": "GO",
+              "1000m": "GO",
+              "1500m": "GO",
+              "2000m": "GO",
+              "2500m": "GO",
+              "3000m": "GO"
             },
             "Jumper-80m": {
-              "500m": "NO_GO",
-              "1000m": "NO_GO",
-              "1500m": "NO_GO",
-              "2000m": "NO_GO",
-              "2500m": "NO_GO",
-              "3000m": "NO_GO"
+              "500m": "GO",
+              "1000m": "GO",
+              "1500m": "GO",
+              "2000m": "GO",
+              "2500m": "GO",
+              "3000m": "GO"
             },
             "Jumper-100m": {
               "500m": "NO_GO",
@@ -220,16 +220,16 @@
               "3000m": "NO_GO"
             }
           },
-          "cases_pass": 6,
+          "cases_pass": 24,
           "cases_total": 30,
-          "pass_rate_pct": 20.0,
-          "limiting_factor": "Tie-in alignment tolerance"
+          "pass_rate_pct": 80.0,
+          "limiting_factor": "in_air_bending"
         }
       },
       "overall_score": {
         "total_cases": 48,
-        "total_pass": 24,
-        "pass_rate_pct": 50.0,
+        "total_pass": 42,
+        "pass_rate_pct": 87.5,
         "strongest_capability": "mudmat_installation",
         "weakest_capability": "jumper_installation"
       }
@@ -294,7 +294,7 @@
           "cases_pass": 25,
           "cases_total": 30,
           "pass_rate_pct": 83.3,
-          "limiting_factor": "tension"
+          "limiting_factor": "sagbend"
         }
       },
       "overall_score": {
@@ -365,7 +365,7 @@
           "cases_pass": 30,
           "cases_total": 30,
           "pass_rate_pct": 100.0,
-          "limiting_factor": "overbend"
+          "limiting_factor": "tension"
         }
       },
       "overall_score": {
@@ -382,9 +382,9 @@
     "csv_comparison": {
       "Large CSV vs Medium CSV": {
         "mudmat_advantage": "Large CSV has lower utilisation (20.6% vs 71.5% for 200te mudmat) but both achieve GO at all depths",
-        "jumper_advantage": "Identical \u2014 both vessels produce same go/no-go results (jumper governed by tie-in, not crane)",
+        "jumper_advantage": "Identical \u2014 both vessels produce same go/no-go results (jumper governed by in-air bending, not crane)",
         "depth_crossover_m": null,
-        "summary": "Both vessels achieve GO for all mudmat and jumper-20m cases. Large CSV provides greater safety margin (lower utilisation) for heavy structures. No depth crossover \u2014 performance is equivalent across all depths."
+        "summary": "Both vessels achieve GO for all mudmat cases and for Jumper-20m to Jumper-80m at all depths. Large CSV provides greater safety margin (lower utilisation) for heavy structures. No depth crossover \u2014 performance is equivalent across all depths."
       }
     },
     "plv_comparison": {
@@ -392,7 +392,7 @@
         "pipe_size_advantage": "Shallow Water Barge handles all pipe sizes at 7m depth; Large PLV fails at 7m for all sizes",
         "shallow_depth_advantage": "Shallow Water Barge (100.0% pass rate) outperforms Large PLV (83.3% pass rate) in shallow water",
         "cost_tradeoff": "Large PLV has higher tensioner capacity (600te vs 250te) but cannot operate at 7m depth; Shallow Water Barge is more versatile in ultra-shallow water",
-        "summary": "Shallow Water Barge dominates in shallow water with 100% GO at all depths including 7m. Large PLV fails at 7m for all pipe sizes (vessel draft limitation) but handles deeper water with higher tension capacity."
+        "summary": "Shallow Water Barge dominates in shallow water with a 100% pass rate at all depths including 7m (29 GO and 1 MARGINAL: 24in at 30m). Large PLV fails at 7m for all pipe sizes (vessel draft limitation) but handles deeper water with higher tension capacity."
       }
     }
   }
