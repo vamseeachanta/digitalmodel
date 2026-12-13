@@ -5,74 +5,74 @@ Your understanding of OrcaWave is correct. It is a diffraction program used to c
 OrcaWave can be used to provide OrcaFlex with vessel type data such load RAOs, displacement RAOs, added mass and damping, mean drift loads and full QTFs. If you want to model other effects such as wind loading, current loading or additional damping, the user must provide the coefficients.
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
 T :  +44(0)1229 584742
 E :  [email removed]
 W:  <www.orcina.com>
 
 From: Vamsee Achanta [email removed]
-Sent: 04 November 2024 21:33
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaWave | Multibody Analysis
 
-Max,
+<vendor support engineer>,
 
 A friendly follow-up to close out this support question.
 
 OrcaWave is only for diffraction analysis and can only handle variations in wave fields around bodies. Not current flow fields.
-OrcaFlex purely takes the output from OrcaWave + drag coefficients we provide. Drag coefficients responsibility is on the user.
+OrcaFlex uses OrcaWave output and user-supplied drag coefficients. The drag-coefficient basis is the user’s responsibility.
 
-Please confirm our understanding.
+Confirmation of this interpretation was requested.
 
 Thank you,
 Vamsee
 
-From: Scott McClure [email removed]
-Sent: Wednesday, October 30, 2024 11:26 AM
+From: <client engineer> [email removed]
+Sent: [date removed]
 To: Orcina [email removed]; Vamsee Achanta [email removed]
 Subject: RE: OrcaWave | Multibody Analysis
 
-Max,
+<vendor support engineer>,
 
-I am not sure I fully understand your last sentence.
-I assume OrcaFlex can handle current flow using predefined current coefficients for an array of relative headings and is then capable of analyzing the system response to that current?
-Do you mean that OrcaFlex cannot determine the coefficients themselves? I think that is what you are really saying here. Please confirm.
+The final sentence required clarification.
+Can OrcaFlex use predefined current coefficients over an array of relative headings to analyse system response to current?
+Does the limitation concern determining the coefficients themselves? Confirmation was requested.
 
 Thanks,
-Scott
+<client engineer>
 
 From: Orcina [email removed]
-Sent: Wednesday, October 30, 2024 10:59 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaWave | Multibody Analysis
 
 Dear Vamsee,
 
-OrcaWave can undertake multibody diffraction analysis. In doing so, each body is influenced by the presence of the others through wave diffraction and wave radiation. For more information, I suggest you look at our multibody example available on our website (see L03). The example shows how multibody diffraction can be used to analyse a single semi sub platform divided into several bodies. However the same ideas can also be applied to groups of independent floating objects.
+OrcaWave can perform multibody diffraction analysis, in which each body is influenced by the others through wave diffraction and radiation. Vendor example L03 illustrates a semi-submersible divided into several bodies; the same approach can also apply to independent floating objects.
 
 When you run a multibody diffraction analysis, you should expect to report extended added mass and damping matrices which capture the impact that oscillation of one body has on another member of the group. Furthermore there is potential for significant change to the load RAOs and displacement RAOs as well as the QTFs if you choose to calculate them.
 
 OrcaWave/OrcaFlex are not capable of calculating fluid loading coefficients for bodies in a flow field. Instead, OrcaFlex is typically used take that loading coefficients and analyse the system response when subjected to various environmental load cases.
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
 T :  +44(0)1229 584742
 E :  [email removed]
 W:  <www.orcina.com>
 
 From: Vamsee Achanta [email removed]
-Sent: 30 October 2024 03:27
+Sent: [date removed]
 To: Orcina [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: OrcaWave | Multibody Analysis
 
 Dear Support Representative,
 
-Can we run a multibody diffraction analysis where each body is sufficiently close to influence the flow-field around the other bodies. We would like to do the following:
+Can multibody diffraction analysis represent bodies close enough to influence the flow field around one another? The intended analysis is outlined below:
 a/ Hydrodynamic data (i.e. RAOs, QTFs etc.) for each body taking the flow-field effect (as compared to free floating body) into account?
 b/ This is a far shot which is the scope of CFD software but worth asking anyway. Is there a provision to get current coefficients/forces on each body taking the flow-field effect into account?
 
