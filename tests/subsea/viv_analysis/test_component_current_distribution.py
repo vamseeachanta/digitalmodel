@@ -1,0 +1,266 @@
+"""Synthetic probability and eigenvector regressions for VIV audit items 21, 22, 33."""
+
+from copy import deepcopy
+import importlib
+from types import SimpleNamespace
+
+import matplotlib
+import pandas as pd
+import pytest
+
+matplotlib.use("Agg")
+
+
+@pytest.fixture(params=["subsea", "infrastructure"])
+def component_class(request):
+    module = {
+        "subsea": "digitalmodel.subsea.viv_analysis.viv_analysis_components",
+        "infrastructure": (
+            "digitalmodel.infrastructure.base_solvers.viv.viv_analysis_components"
+        ),
+    }[request.param]
+    return importlib.import_module(module).VIVAnalysisComponents
+
+
+class Config(dict):
+    """Support the legacy configuration's mapping and attribute interfaces."""
+
+    def __getattr__(self, name):
+        try:
+            return self[name]
+        except KeyError as error:
+            raise AttributeError(name) from error
+
+
+@pytest.fixture
+def current_case(component_class, tmp_path, monkeypatch):
+    plotted = []
+    saved = []
+
+    class Visualization:
+        def from_df_columns(self, frame, settings):
+            # Capture the actual plotting boundary, including stale config names.
+            plotted.append((frame.copy(deep=True), deepcopy(settings)))
+
+        def add_title_and_axis_labels(self):
+            pass
+
+        def add_legend(self):
+            pass
+
+        def save_and_close(self):
+            saved.append(True)
+
+    from digitalmodel.infrastructure.utils.visualization import visualizations
+
+    monkeypatch.setattr(visualizations, "Visualization", Visualization)
+
+    settings = {
+        kind: [{
+            "title": kind,
+            "file_suffix": kind,
+            "y": ["exceedance" if kind == "non_exceedance" else "non_exceedance"],
+            "ylabel": "Exceedance (%)",
+        }]
+        for kind in ("exceedance", "non_exceedance")
+    }
+    cfg = Config(
+        current_data={"plot": settings, "from_xlsx": [{"label": "synthetic"}]},
+        Analysis={"result_folder": str(tmp_path) + "/", "file_name": "current"},
+    )
+    component = component_class(cfg)
+    # Nonsequential indices and reversed rows exercise label alignment after sorting.
+    component.current_data = [pd.DataFrame({
+        "depth": [0, 0, 10, 10],
+        "current_speed": [2., 1., .5, .25],
+        "probability": [.1, .9, .1, .9],
+        "current_profile_id": ["rare", "common", "rare", "common"],
+    }, index=[19, 3, 27, 8])]
+    return SimpleNamespace(
+        component=component, plotted=plotted, saved=saved,
+        output=tmp_path, original=deepcopy(cfg),
+    )
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+def test_current_probability_endpoints(current_case, kind):
+    case = current_case
+    getattr(case.component, "plot_current_" + kind)()
+    frame, settings = case.plotted[0]
+    # Both conventions include the observation at the threshold.
+    expected = {1.: 1., 2.: .1} if kind == "exceedance" else {1.: .9, 2.: 1.}
+    assert kind in frame.columns
+    assert frame.set_index("current_speed")[kind].to_dict() == pytest.approx(expected)
+    assert frame.current_speed.tolist() == (
+        [2., 1.] if kind == "exceedance" else [1., 2.]
+    )
+    assert settings["title"] == kind
+    assert settings["y"] == [kind]
+    assert frame[settings["y"]].columns.tolist() == [kind]
+    assert "probability" in settings["ylabel"].lower()
+    assert "%" not in settings["ylabel"]
+    assert settings["file_name"].endswith(f"current_{kind}.png")
+    exported = pd.read_csv(case.output / f"current_{kind}_0.csv")
+    pd.testing.assert_frame_equal(exported[frame.columns], frame.reset_index(drop=True))
+    assert case.component.cfg == case.original
+    assert len(case.saved) == 1
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+def test_current_tied_speeds_include_all_probability(current_case, kind):
+    case = current_case
+    case.component.current_data = [pd.DataFrame({
+        "depth": [0, 0, 0], "current_speed": [1., 2., 2.],
+        "probability": [.6, .1, .3], "current_profile_id": ["a", "b", "c"],
+    })]
+    getattr(case.component, "plot_current_" + kind)()
+    frame, _ = case.plotted[0]
+    expected = [.4, .4] if kind == "exceedance" else [1., 1.]
+    assert kind in frame.columns
+    assert frame.loc[frame.current_speed == 2., kind].tolist() == pytest.approx(expected)
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+def test_current_requested_reference_depth(current_case, kind):
+    case = current_case
+    original = case.component.current_data[0].copy(deep=True)
+    getattr(case.component, "plot_current_" + kind)(reference_depth=10)
+    frame, _ = case.plotted[0]
+    assert frame.depth.tolist() == [10, 10]
+    assert sorted(frame.current_speed) == [.25, .5]
+    exported = pd.read_csv(case.output / f"current_{kind}_0.csv")
+    assert exported.depth.tolist() == [10, 10]
+    pd.testing.assert_frame_equal(case.component.current_data[0], original)
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+def test_current_unavailable_reference_depth(current_case, kind):
+    case = current_case
+    with pytest.raises(ValueError, match="reference depth.*99"):
+        getattr(case.component, "plot_current_" + kind)(reference_depth=99)
+    assert case.plotted == []
+    assert case.saved == []
+    assert not list(case.output.glob("*.csv"))
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+@pytest.mark.parametrize("ids", [
+    ["a"], ["a", "a"], ["a", "b", "b"], ["a", None],
+], ids=["missing", "duplicate-replaces-missing", "extra-duplicate", "unknown-id"])
+def test_current_requires_one_row_per_profile(current_case, kind, ids):
+    case = current_case
+    profiles = ["a", "b", *ids]
+    case.component.current_data = [pd.DataFrame({
+        "depth": [0, 0] + [10] * len(ids),
+        "current_speed": range(len(profiles)),
+        "current_profile_id": profiles,
+        "probability": [.4 if profile == "b" else .6 for profile in profiles],
+    })]
+    with pytest.raises(ValueError, match="profile.*reference depth 10"):
+        getattr(case.component, "plot_current_" + kind)(reference_depth=10)
+    assert not list(case.output.glob("*.csv"))
+    assert not case.plotted and not case.saved
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+@pytest.mark.parametrize("invalid", ["absent-depth", "incomplete", "empty", "unloaded"])
+def test_current_invalid_second_dataset_preserves_outputs(current_case, kind, invalid):
+    case = current_case
+    case.component.cfg.current_data["from_xlsx"].append({"label": "second"})
+    data = case.component.current_data[0]
+    if invalid == "absent-depth":
+        case.component.current_data.append(data[data.depth == 0])
+    elif invalid == "incomplete":
+        case.component.current_data.append(data.iloc[:-1])
+    elif invalid == "empty":
+        case.component.current_data.append(pd.DataFrame())
+    prior = {
+        case.output / f"current_{kind}_0.csv": b"first csv",
+        case.output / f"current_{kind}_1.csv": b"second csv",
+        case.output / f"current_{kind}.png": b"prior plot",
+    }
+    for path, content in prior.items():
+        path.write_bytes(content)
+    with pytest.raises(ValueError, match="reference depth 10.*current data 1"):
+        getattr(case.component, "plot_current_" + kind)(reference_depth=10)
+    assert {path: path.read_bytes() for path in prior} == prior
+    assert not case.plotted and not case.saved
+
+
+@pytest.mark.parametrize("kind", ["exceedance", "non_exceedance"])
+@pytest.mark.parametrize("empty", ["datasets", "plot-settings", "missing-probabilities"])
+def test_current_no_distribution_to_plot(current_case, kind, empty):
+    case = current_case
+    if empty == "datasets":
+        case.component.cfg.current_data["from_xlsx"].clear()
+        case.component.current_data.clear()
+    elif empty == "plot-settings":
+        case.component.cfg.current_data["plot"][kind].clear()
+        case.component.current_data.clear()
+    else:
+        case.component.current_data[0].loc[19, "probability"] = float("nan")
+    getattr(case.component, "plot_current_" + kind)()
+    assert not case.plotted and not case.saved
+    assert not list(case.output.glob("*.csv"))
+
+
+@pytest.mark.parametrize("empty_range", [True, False], ids=["unmatched", "all-nan"])
+def test_modal_unavailable_peak_retains_frequency(component_class, tmp_path, empty_range):
+    modal_file = tmp_path / "modes.txt"
+    curvature = "2" if empty_range else "NaN"
+    modal_file.write_text(
+        "1 3\n1 6.283185307179586\n" +
+        "".join(f"1 {node} 4 5 {curvature} 6\n" for node in range(3)),
+        encoding="utf-8",
+    )
+    modal_set = {"io": str(modal_file), "label": "synthetic"}
+    if empty_range:
+        modal_set["x_by_L_range"] = [0, .5]
+    component = component_class(Config(
+        modal_sets=[modal_set],
+        model_state_information={"from_dict": {"model_length": 10., "model_start": 0.}},
+    ))
+    component.modal_analysis()
+    summary = component.ModesSummarydfArray[0]
+    assert summary["Mode Number"].tolist() == [1]
+    assert summary["Frequency"].tolist() == pytest.approx([1.])
+    assert summary[["Mode Curvature", "Mode Curvature Signed",
+                    "Mode Curvature Node Number"]].isna().all().all()
+    if empty_range:
+        assert component.ModalSolutiondfArray[0].empty
+    else:
+        assert summary["Mode Shape"].tolist() == [4.]
+
+
+def test_modal_empty_sets(component_class):
+    component = component_class(Config(modal_sets=[]))
+    component.modal_analysis()
+    assert component.ModesSummarydfArray == []
+    assert component.ModalSolutiondfArray == []
+
+
+def test_modal_peak_curvature_sign_invariance(component_class, tmp_path):
+    modal_file = tmp_path / "modes.txt"
+    # Paired eigenvectors, mixed signed extrema, ties and a zero mode.
+    curvatures = [[0., -2., 0.], [0., 2., 0.], [1., -3., 2.],
+                  [-1., 3., -2.], [-2., 2., 0.], [0., 0., 0.]]
+    lines = [f"{len(curvatures)} 3"]
+    lines.extend(f"{mode} 6.283185307179586" for mode in range(1, 7))
+    lines.extend(
+        f"{mode} {node} 0 0 {curvature} 0"
+        for mode, values in enumerate(curvatures, 1)
+        for node, curvature in enumerate(values)
+    )
+    modal_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    component = component_class(Config(
+        modal_sets=[{"io": str(modal_file), "label": "synthetic"}],
+        model_state_information={"from_dict": {"model_length": 10., "model_start": 0.}},
+    ))
+    component.modal_analysis()
+    summary = component.ModesSummarydfArray[0]
+    assert summary["Mode Curvature"].tolist() == [2., 2., 3., 3., 2., 0.]
+    assert summary["Mode Curvature Signed"].tolist() == [-2., 2., -3., 3., -2., 0.]
+    assert summary["Mode Curvature Node Number"].tolist() == [1, 1, 1, 1, 0, 0]
+    assert component.ModalSolutiondfArray[0]["Mode Curvature"].tolist() == [
+        value for values in curvatures for value in values
+    ]

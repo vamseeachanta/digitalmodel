@@ -472,30 +472,42 @@ class TestCatenarySolver:
             f"Elongation {results.elongation} should be negligible for high EA"
         )
 
+    @pytest.mark.xfail(
+        strict=True, raises=AssertionError,
+        reason="The solver adds tensile stretch to the deformed arc in its length residual.",
+    )
     def test_energy_balance(self, solver):
-        """Validate energy balance: work done by tension equals potential energy."""
-        params = CatenaryInput(
-            length=1000,
-            horizontal_span=800,
-            vertical_span=100,
-            weight_per_length=1962,
-            ea_stiffness=64e9
+        """Balance fairlead and gravity work along a proportional elastic load path."""
+        length, ea = 1000.0, 64e9  # unstretched m, axial stiffness N
+        a = 800.0  # constant H/w [m]; level supports, fixed anchor, no seabed
+        w0, w1 = 1962.0, 2 * 1962.0  # quasi-static submerged load ramp [N/m]
+
+        # For material coordinate s from midspan, V=w*s and H=w*a. Tangent
+        # angles stay fixed; horizontal stretch per unstretched metre is H/EA.
+        unstrained_span = 2 * a * np.arcsinh(length / (2 * a))
+
+        def fairlead_force(w):
+            span = unstrained_span + w * a * length / ea
+            params = CatenaryInput(length, span, 0.0, w, ea)
+            return solver.solve(params).horizontal_tension
+
+        # H is linear in w, so the trapezoid gives exact horizontal fairlead work.
+        delta_span = (w1 - w0) * a * length / ea
+        fairlead_work = 0.5 * (fairlead_force(w0) + fairlead_force(w1)) * delta_span
+        # Vertical stretch gradient is V/EA. With the ends at y=0, average
+        # (w1-w0)*((L/2)^2-s^2)/(2*EA) over s to get the mean downward motion.
+        mean_drop = (w1 - w0) * length**2 / (12 * ea)
+        gravity_work = 0.5 * (w0 + w1) * length * mean_drop
+        work = fairlead_work + gravity_work
+
+        # U = integral[(H^2 + V^2)/(2*EA)] ds over -L/2 <= s <= L/2.
+        delta_energy = (w1**2 - w0**2) * length * (a**2 + length**2 / 12) / (2 * ea)
+        residual = work - delta_energy
+        # Closed-form path and exact quadrature; 1 ppm allows for solver root tolerance.
+        assert abs(residual) <= 1e-6 * abs(delta_energy), (
+            f"external work {work:.6f} J, elastic energy change {delta_energy:.6f} J, "
+            f"residual {residual:.6f} J"
         )
-
-        results = solver.solve(params)
-
-        # Potential energy is reference-level dependent; measure above low point.
-        y_cm_approx = np.mean(results.shape_y - np.min(results.shape_y))
-
-        # Potential energy (approximate)
-        PE = params.weight_per_length * params.length * y_cm_approx
-
-        # Elastic strain energy
-        SE = 0.5 * results.horizontal_tension * results.elongation
-
-        # Work done should be positive
-        assert PE > 0, "Potential energy should be positive"
-        assert SE > 0, "Strain energy should be positive"
 
 
 class TestCatenaryPerformance:

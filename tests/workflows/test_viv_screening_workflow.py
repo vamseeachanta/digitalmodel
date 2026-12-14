@@ -2,7 +2,9 @@
 
 import copy
 import hashlib
+import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -304,3 +306,129 @@ def test_default_output_locations_are_preserved(tmp_path, screening_input):
         "input.yml", "input_viv_screening.csv", "input_viv_screening_summary.csv"
     ):
         assert (directory / name).is_file()
+
+
+def test_il_mode_beyond_requested_modes_cannot_clear_screen(tmp_path, screening_input):
+    settings = screening_input["viv_screening"]
+    structure = settings["structure"]
+    # Independent zero-tension pinned-beam solution: f_n = n^2*pi/(2L^2)*sqrt(EI/m).
+    # Solve for synthetic mass to reproduce the audit's f_1 = 0.277660 Hz.
+    inertia = math.pi * (0.5**4 - 0.4**4) / 64
+    mass = 2.07e11 * inertia * (math.pi / (2 * 60**2 * 0.277660))**2
+    structure.update(length_m=60.0, outer_diameter_m=0.5, inner_diameter_m=0.4,
+                     mass_per_length_kg_m=mass)
+    f1 = math.pi / (2 * 60**2) * math.sqrt(2.07e11 * inertia / mass)
+    speed = 15.2 * f1 * 0.5
+    settings["environment"]["current"] = {"speed_m_s": speed}
+    settings["n_modes"] = 2
+    truncated = run_input(tmp_path, screening_input)
+    rows = pd.read_csv(truncated["results_csv"])
+    assert rows["f_n_Hz"].tolist() == pytest.approx([f1, 4 * f1])
+    assert rows["Vr_hi"].tolist() == pytest.approx([15.2, 3.8])
+    assert truncated["lock_in_modes"] == []
+    # f_3 = 9 f_1, so the unexamined third mode is inside inclusive IL [1, 3.5].
+    assert 1 < speed / (9 * f1 * 0.5) < 3.5
+    assert_escalated(truncated, "T4", "modal coverage incomplete")
+    settings["n_modes"] = 3
+    assert_escalated(run_input(tmp_path, screening_input), "T4")
+    settings["n_modes"] = 4
+    complete = run_input(tmp_path, screening_input)
+    assert complete["lock_in_modes"] == [3]
+    assert complete["screening_status"] == "pass"
+    assert pd.read_csv(complete["results_csv"]).iloc[-1]["Vr_hi"] == pytest.approx(0.95)
+
+
+@pytest.mark.parametrize("vr, incomplete", [(0.0, False), (0.999999, False),
+                                           (1.0, True), (1.000001, True),
+                                           (3.5, True), (3.8, True),
+                                           (4.0, True), (8.0, True)])
+def test_modal_coverage_inclusive_boundary(vr, incomplete):
+    from digitalmodel.viv_screening.workflow import _escalation_reasons
+
+    row = {"cf_lock_in": False, "il_lock_in": False, "A_over_D": 0,
+           "f_n_Hz": 2, "Vr_hi": vr}
+    reasons = _escalation_reasons(
+        {"unit_modal_stress_MPa": 1}, [row],
+        SimpleNamespace(vortex_shedding_frequency=1, reynolds_number=1e5),
+    )
+    assert any("T4" in reason for reason in reasons) is incomplete
+
+
+@pytest.mark.parametrize("vr", [-1, float("nan"), float("inf"), -float("inf")])
+def test_modal_coverage_rejects_invalid_vr(vr):
+    from digitalmodel.viv_screening.workflow import _escalation_reasons
+
+    row = {"cf_lock_in": False, "il_lock_in": False, "A_over_D": 0,
+           "f_n_Hz": 2, "Vr_hi": vr}
+    with pytest.raises(ValueError, match="Vr_hi"):
+        _escalation_reasons({}, [row], SimpleNamespace(reynolds_number=1e5,
+                                                      vortex_shedding_frequency=1))
+
+
+def test_modal_coverage_rejects_empty_rows():
+    from digitalmodel.viv_screening.workflow import _escalation_reasons
+
+    with pytest.raises(ValueError, match="rows"):
+        _escalation_reasons({}, [], SimpleNamespace())
+
+
+@pytest.mark.parametrize("environment, table, verified_table", [
+    ("air", "Table 2-1", "Table 2-1"),
+    ("seawater_cp", "Table 2-2", "Table 2-2"),
+    ("free_corrosion", "Table 2-4", "Table 2-3"),
+])
+def test_c203_provenance_distinguishes_editions_and_tables(
+    tmp_path, screening_input, environment, table, verified_table
+):
+    screening_input["viv_screening"]["sn_curve"] = {
+        "curve": "f1", "environment": environment,
+    }
+    result = run_input(tmp_path, screening_input)
+    assert result["provenance"]["c203"] == {
+        "table_numbering_edition": "2021",
+        "coefficients_verified_edition": "2011",
+        "edition_equivalence": "unresolved",
+        "curve": "F1", "environment": environment,
+        "table": table, "verified_values_table": verified_table,
+    }
+    editions = result["provenance"]["code_editions"]
+    assert "DNV-RP-C203:2021 (table numbering)" in editions
+    assert "DNV-RP-C203:2011 (verified coefficients)" in editions
+    echo = yaml.safe_load((tmp_path / "results/input.yml").read_text(encoding="utf-8"))
+    assert echo["viv_screening"]["provenance"] == result["provenance"]
+
+
+@pytest.mark.parametrize("argument", ["curve", "environment"])
+@pytest.mark.parametrize("value", [0, -1, float("nan"), float("inf"), "", None, [], {}])
+def test_c203_provenance_rejects_invalid_selection(
+    tmp_path, screening_input, argument, value
+):
+    selection = {"curve": "F1", "environment": "seawater_cp", argument: value}
+    screening_input["viv_screening"]["sn_curve"] = selection
+    with pytest.raises(ValueError, match=argument):
+        run_input(tmp_path, screening_input)
+
+
+@pytest.mark.parametrize("count", [0, -1, float("nan"), float("inf"), [], ""])
+def test_modal_coverage_rejects_invalid_mode_count(tmp_path, screening_input, count):
+    screening_input["viv_screening"]["n_modes"] = count
+    with pytest.raises(ValueError, match="n_modes"):
+        run_input(tmp_path, screening_input)
+
+
+@pytest.mark.parametrize("speed", [float("nan"), float("inf")])
+def test_modal_coverage_rejects_nonfinite_current(tmp_path, screening_input, speed):
+    screening_input["viv_screening"]["environment"]["current"] = {"speed_m_s": speed}
+    with pytest.raises(ValueError, match="speed_m_s"):
+        run_input(tmp_path, screening_input)
+
+
+@pytest.mark.parametrize("frequency", [0, -1, float("nan"), float("inf")])
+def test_modal_coverage_rejects_invalid_frequency(
+    tmp_path, screening_input, monkeypatch, frequency
+):
+    from digitalmodel.orcaflex.viv_screening import BeamProperties
+
+    monkeypatch.setattr(BeamProperties, "natural_frequency", lambda self, mode: frequency)
+    with pytest.raises(ValueError, match="natural frequency"):
+        run_input(tmp_path, screening_input)
