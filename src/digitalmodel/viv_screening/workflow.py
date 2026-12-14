@@ -7,6 +7,11 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
+from digitalmodel.fatigue.c203_editions import (
+    DNV_RP_C203_IMPLEMENTED_EDITION,
+    DNV_RP_C203_VERIFIED_EDITION,
+    c203_sn_table,
+)
 from digitalmodel.fatigue.damage import miner_damage
 from digitalmodel.fatigue.sn_curves import get_sn_curve
 from digitalmodel.orcaflex.viv_screening import estimate_response_amplitude
@@ -15,10 +20,14 @@ from digitalmodel.viv_screening.inputs import parse_inputs
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
 DETAILED_TOOL = "SHEAR7/VIVANA-class detailed VIV analysis"
+CF_LOCK_IN_VR = (4.0, 8.0)
+IL_LOCK_IN_VR = (1.0, 3.5)
 STANDARD = (
     "DNV-RP-C205 (2019) Sec 9 reduced-velocity screening; "
     "DNV-RP-F105 (2017) Sec 4 natural frequency; "
-    "DNV-RP-C203 S-N Miner damage rate"
+    "DNV-RP-C203 S-N Miner damage rate (table numbering: "
+    f"{DNV_RP_C203_IMPLEMENTED_EDITION}; verified coefficients: "
+    f"{DNV_RP_C203_VERIFIED_EDITION}; edition equivalence unresolved)"
 )
 
 
@@ -77,8 +86,8 @@ def _mode_rows(settings: dict, beam, viv) -> list[dict]:
             )
         low = envelope["minimum"] / (frequency * beam.outer_diameter)
         high = envelope["maximum"] / (frequency * beam.outer_diameter)
-        cf = _intersection(low, high, 4.0, 8.0, 6.0)
-        il = _intersection(low, high, 1.0, 3.5, 2.25)
+        cf = _intersection(low, high, *CF_LOCK_IN_VR, 6.0)
+        il = _intersection(low, high, *IL_LOCK_IN_VR, 2.25)
         amplitude = (
             estimate_response_amplitude(
                 cf, beam.outer_diameter, viv.stability_parameter
@@ -108,6 +117,11 @@ def _mode_rows(settings: dict, beam, viv) -> list[dict]:
 
 
 def _escalation_reasons(settings: dict, rows: list[dict], viv) -> list[str]:
+    if not rows:
+        raise ValueError("viv_screening rows must be nonempty for modal coverage")
+    last_vr = rows[-1]["Vr_hi"]
+    if not math.isfinite(last_vr) or last_vr < 0:
+        raise ValueError("viv_screening Vr_hi must be finite and nonnegative")
     locked = [row for row in rows if row["cf_lock_in"] or row["il_lock_in"]]
     reasons = []
     if locked and settings["unit_modal_stress_MPa"] is None:
@@ -116,8 +130,13 @@ def _escalation_reasons(settings: dict, rows: list[dict], viv) -> list[str]:
         reasons.append("T2: cross-flow A/D exceeds 0.8 screening confidence limit")
     if len(locked) >= 3:
         reasons.append("T3: three or more unique modes locked in (CF and IL combined)")
-    if rows[-1]["f_n_Hz"] < viv.vortex_shedding_frequency:
-        reasons.append("T4: vortex shedding frequency exceeds last checked mode")
+    # Vr_hi = U_max/(f_n*D) decreases with increasing modal frequency.
+    # Strictly below both inclusive bands is required to clear higher modes.
+    if last_vr >= min(CF_LOCK_IN_VR[0], IL_LOCK_IN_VR[0]):
+        reasons.append(
+            "T4: modal coverage incomplete; last checked Vr_hi has not "
+            "fallen below both CF and IL lock-in bands"
+        )
     if not 300 <= viv.reynolds_number <= 1e7:
         reasons.append(
             "T5: Reynolds number outside workflow applicability window [300, 1e7]"
@@ -166,15 +185,33 @@ def _result_block(settings, rows, viv, locked, totals, reasons) -> dict:
             "recommended_tool": DETAILED_TOOL,
         },
         "standard": STANDARD,
-        "provenance": _provenance(),
+        "provenance": _provenance(settings["sn_curve"]),
     }
 
 
-def _provenance() -> dict:
+def _provenance(curve_settings: dict) -> dict:
+    # The router has validated this selection with get_sn_curve before use.
+    environment = curve_settings["environment"]
     return {
         "method": "Reduced-velocity lock-in screening (Vr envelope over current profile) "
         "+ narrow-band Miner damage-rate estimate",
-        "code_editions": ["DNV-RP-C205:2019", "DNV-RP-F105:2017", "DNV-RP-C203"],
+        "code_editions": [
+            "DNV-RP-C205:2019",
+            "DNV-RP-F105:2017",
+            f"DNV-RP-C203:{DNV_RP_C203_IMPLEMENTED_EDITION} (table numbering)",
+            f"DNV-RP-C203:{DNV_RP_C203_VERIFIED_EDITION} (verified coefficients)",
+        ],
+        "c203": {
+            "table_numbering_edition": DNV_RP_C203_IMPLEMENTED_EDITION,
+            "coefficients_verified_edition": DNV_RP_C203_VERIFIED_EDITION,
+            "edition_equivalence": "unresolved",
+            "curve": curve_settings["curve"].upper(),
+            "environment": environment,
+            "table": c203_sn_table(environment, DNV_RP_C203_IMPLEMENTED_EDITION),
+            "verified_values_table": c203_sn_table(
+                environment, DNV_RP_C203_VERIFIED_EDITION
+            ),
+        },
         "assumptions": [
             "single-structure uniform beam modes",
             "A/D from RP-C205 Fig 9-3 simplified curve",
