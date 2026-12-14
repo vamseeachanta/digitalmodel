@@ -373,11 +373,12 @@ def inputs_section(data, table, n):
                    for case in data["cases"]],
                   "Table 4. Assumed geometry, contents and offsets. Cross is a horizontal (x, y) vector.")
     return text + table(
-        ["Factor or formula", "Value", "Unit", "Source line"],
-        [[f["name"], "formula" if f["value"] is None else n(f["value"]), f["unit"],
+        ["Factor or formula", "Unit", "Source line"],
+        [[f["name"], f["unit"],
           f'[`{Path(f["file"]).name}:{f["line"]}`](../../../../{f["file"]}#L{f["line"]})'] for f in data["factors"]],
         "Table 5. Cited dimensionless factors and equations in the API STD 2RD strategy. All scenarios use "
-        "the same factors. The engine uses its fixed limit for status. This report applies the Table 2 limit.")
+        "the same factors. Design factors are identified by symbol and source line without reproducing their values. "
+        "The engine uses its fixed limit for status. This report applies the Table 2 limit.")
 
 
 def case_section(case, index, limit, table, n):
@@ -423,13 +424,19 @@ def render_report(data):
     exceedances = sum(r["max_utilisation"] > limit for r in rows)
     steps = [(case["case_id"], step) for case in cases for step in case["sensitivity"]]
     case_id, peak = max(steps, key=lambda pair: pair[1]["governing_utilisation"])
-    text = ("# API STD 2RD load-case screen of the worked SCR and SLWR configurations\n\n"
+    text = ('# API STD 2RD, "Dynamic Risers for Floating Production Systems": worked SCR and SLWR load-case screen\n\n'
             f"The highest utilisation is **{n(peak['governing_utilisation'])}** for {peak['governing_check']} "
             f"on `{case_id}` at {peak['wall_thickness_m'] * 1000:.3f} mm "
             f"(`{peak['governing_case']}`). {exceedances} of {len(rows)} rows exceed the limit {limit}. "
             f"The criterion is utilisation ≤ {limit} for each of burst, collapse and combined loading. "
             f"Independent arithmetic comparison status is **{comp['status']}**.\n\n"
-            "## Wall sensitivity\n\n")
+            "## Revision history\n\n")
+    text += table(
+        ["Revision", "Date", "What changed and why"],
+        [["0", "2026-12-14", "Six worked SCR and SLWR configurations replace the single-case screen."],
+         ["1", "2026-12-14", "Pressure scope, standard title and factor source references clarified to bound the screen."]],
+        "Table R1. Report issues and their basis.")
+    text += "## Wall sensitivity\n\n"
     text += table(
         ["Configuration", "Step", "Wall (mm)", "Max (1)", "Offset / scenario / location", "Check", "Change (%)"],
         [[name, s["wall_step"], f"{s['wall_thickness_m'] * 1000:.3f}", n(s["governing_utilisation"]),
@@ -457,6 +464,8 @@ depth minus the interior minimum elevation of each offset shape. The selected gr
 across the three walls, so uniform scaling of the segment weights preserves the inextensible shape.
 When external pressure exceeds internal pressure, the engine retains a negative burst utilisation.
 The collapse check uses the full external pressure.
+Combined loading is checked only at the design internal pressure plus the content head,
+including for the empty-pipe proxy with zero content density. Depressurised combined loading is not screened.
 
 """
     for index, case in enumerate(cases, 1):
@@ -466,8 +475,8 @@ The collapse check uses the full external pressure.
 The hand calculation uses the [workflow calculation note](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L350)
 and the equations in Table 5. With p_net = p_i − p_e, the checks are
 
-- Thin-wall burst uses p_b = 0.45 (SMYS + SMTS) ln(OD/ID) and utilisation p_net / (0.80 p_b).
-- Collapse uses p_el = 2E(t/OD)³ / (1 − ν²), p_y = 2 SMYS t / OD and utilisation p_e / (0.60 p_c).
+- Thin-wall burst uses p_b = 0.45 (SMYS + SMTS) ln(OD/ID) and utilisation p_net / (f_d p_b).
+- Collapse uses p_el = 2E(t/OD)³ / (1 − ν²), p_y = 2 SMYS t / OD and utilisation p_e / (f_c p_c).
 - Linear interaction uses (|T|/T_y + |M|/M_y) / F_d_corr. A positive demand at zero remaining capacity is unbounded.
 
 Across {len(rows)} rows the maximum relative difference is {comp['maximum_relative_difference']:.3g}

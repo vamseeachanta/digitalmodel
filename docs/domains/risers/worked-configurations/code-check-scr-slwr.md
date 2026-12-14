@@ -1,6 +1,15 @@
-# API STD 2RD load-case screen of the worked SCR and SLWR configurations
+# API STD 2RD, "Dynamic Risers for Floating Production Systems": worked SCR and SLWR load-case screen
 
 The highest utilisation is **0.774169** for collapse on `slwr-2500m-12in` at 21.438 mm (`near/operating/touchdown`). 0 of 540 rows exceed the limit 1.0. The criterion is utilisation ≤ 1.0 for each of burst, collapse and combined loading. Independent arithmetic comparison status is **pass**.
+
+## Revision history
+
+| Revision | Date | What changed and why |
+| --- | --- | --- |
+| 0 | 2026-12-14 | Six worked SCR and SLWR configurations replace the single-case screen. |
+| 1 | 2026-12-14 | Pressure scope, standard title and factor source references clarified to bound the screen. |
+
+Table R1. Report issues and their basis.
 
 ## Wall sensitivity
 
@@ -77,19 +86,19 @@ Table 3. Field references in [the static results](scr-slwr-results.json). The pr
 
 Table 4. Assumed geometry, contents and offsets. Cross is a horizontal (x, y) vector.
 
-| Factor or formula | Value | Unit | Source line |
-| --- | --- | --- | --- |
-| burst design factor f_d | 0.8 | 1 | [`api_std_2rd.py:95`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L95) |
-| collapse design factor f_c | 0.6 | 1 | [`api_std_2rd.py:135`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L135) |
-| combined base design factor F_d | 0.8 | 1 | [`api_std_2rd.py:38`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L38) |
-| burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID) | formula | Pa | [`api_std_2rd.py:93`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L93) |
-| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | formula | Pa | [`api_std_2rd.py:133`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L133) |
-| combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_b)²)) | formula | 1 | [`api_std_2rd.py:196`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L196) |
-| yield tension T_y = SMYS A | formula | N | [`api_std_2rd.py:188`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L188) |
-| first-yield moment M_y = (π/4) SMYS (OD − t)² t | formula | N·m | [`api_std_2rd.py:60`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L60) |
-| utilisation limit 1.0 | 1 | 1 | [`riser_case_screening.py:116`](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L116) |
+| Factor or formula | Unit | Source line |
+| --- | --- | --- |
+| burst design factor f_d | 1 | [`api_std_2rd.py:95`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L95) |
+| collapse design factor f_c | 1 | [`api_std_2rd.py:135`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L135) |
+| combined base design factor F_d | 1 | [`api_std_2rd.py:38`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L38) |
+| burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID) | Pa | [`api_std_2rd.py:93`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L93) |
+| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | Pa | [`api_std_2rd.py:133`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L133) |
+| combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_b)²)) | 1 | [`api_std_2rd.py:196`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L196) |
+| yield tension T_y = SMYS A | N | [`api_std_2rd.py:188`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L188) |
+| first-yield moment M_y = (π/4) SMYS (OD − t)² t | N·m | [`api_std_2rd.py:60`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L60) |
+| utilisation limit 1.0 | 1 | [`riser_case_screening.py:116`](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L116) |
 
-Table 5. Cited dimensionless factors and equations in the API STD 2RD strategy. All scenarios use the same factors. The engine uses its fixed limit for status. This report applies the Table 2 limit.
+Table 5. Cited dimensionless factors and equations in the API STD 2RD strategy. All scenarios use the same factors. Design factors are identified by symbol and source line without reproducing their values. The engine uses its fixed limit for status. This report applies the Table 2 limit.
 
 ## Loads and pressure by location
 
@@ -107,6 +116,8 @@ depth minus the interior minimum elevation of each offset shape. The selected gr
 across the three walls, so uniform scaling of the segment weights preserves the inextensible shape.
 When external pressure exceeds internal pressure, the engine retains a negative burst utilisation.
 The collapse check uses the full external pressure.
+Combined loading is checked only at the design internal pressure plus the content head,
+including for the empty-pipe proxy with zero content density. Depressurised combined loading is not screened.
 
 ### scr-1000m-8in
 
@@ -497,8 +508,8 @@ Table 11b. Combined utilisation at factored loads, limit 1.0. The results JSON g
 The hand calculation uses the [workflow calculation note](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L350)
 and the equations in Table 5. With p_net = p_i − p_e, the checks are
 
-- Thin-wall burst uses p_b = 0.45 (SMYS + SMTS) ln(OD/ID) and utilisation p_net / (0.80 p_b).
-- Collapse uses p_el = 2E(t/OD)³ / (1 − ν²), p_y = 2 SMYS t / OD and utilisation p_e / (0.60 p_c).
+- Thin-wall burst uses p_b = 0.45 (SMYS + SMTS) ln(OD/ID) and utilisation p_net / (f_d p_b).
+- Collapse uses p_el = 2E(t/OD)³ / (1 − ν²), p_y = 2 SMYS t / OD and utilisation p_e / (f_c p_c).
 - Linear interaction uses (|T|/T_y + |M|/M_y) / F_d_corr. A positive demand at zero remaining capacity is unbounded.
 
 Across 540 rows the maximum relative difference is 3.59e-16

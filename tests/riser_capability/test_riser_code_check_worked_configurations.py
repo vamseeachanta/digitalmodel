@@ -90,7 +90,7 @@ def test_all_walls_offsets_scenarios_and_sections(results):
 
 @pytest.mark.parametrize("case_id", IDS)
 def test_engine_matches_math_only_hand_check(results, case_id):
-    static = next(c for c in json.loads(STATIC.read_text())["cases"] if c["case_id"] == case_id)
+    static = next(c for c in json.loads(STATIC.read_text(encoding="utf-8"))["cases"] if c["case_id"] == case_id)
     case = next(c for c in results["cases"] if c["case_id"] == case_id)
     od = static["inputs"]["pipe"]["outer_diameter_m"]
     water_depth = static["inputs"]["water_depth_m"]
@@ -319,7 +319,7 @@ def test_wall_and_offset_lookup_is_independent_of_static_order(results, tmp_path
 
 
 def test_sag_depth_requires_matching_wall_geometry(builder):
-    case = next(c for c in json.loads(STATIC.read_text())["cases"] if c["case_id"] == "slwr-1500m-8in")
+    case = next(c for c in json.loads(STATIC.read_text(encoding="utf-8"))["cases"] if c["case_id"] == "slwr-1500m-8in")
     step = case["sensitivity"][0]
     step["configuration"]["sag_fraction"] = 0.2
     with pytest.raises(ValueError, match="sag depth not established"):
@@ -342,3 +342,28 @@ def test_retained_json_preserves_utilisation_agreement(builder, results):
     for retained, original in zip(saved["cases"], results["cases"], strict=True):
         assert retained["rows"] == original["rows"]
         assert retained["sensitivity"] == original["sensitivity"]
+
+
+@pytest.mark.parametrize("requirement", ["pressure", "standard", "factor_sources", "revision"])
+def test_report_states_pressure_scope_and_standard_basis(builder, results, requirement):
+    report = builder.render_report(results)
+    if requirement == "pressure":
+        section = report.split("## Loads and pressure by location\n", 1)[1].split("### ", 1)[0]
+        assert "Combined loading is checked only at the design internal pressure" in section
+        assert "including for the empty-pipe proxy" in section
+        assert "Depressurised combined loading is not screened" in section
+    elif requirement == "standard":
+        assert 'API STD 2RD, "Dynamic Risers for Floating Production Systems"' in report.splitlines()[0]
+        assert "is not established because the strategy lacks edition-specific citations" in report
+    elif requirement == "factor_sources":
+        section = report.split("| Factor or formula |", 1)[1].split("Table 5.", 1)[0]
+        assert "| Value |" not in section
+        for factor in results["factors"][:3]:
+            row = next(line for line in section.splitlines() if factor["name"] in line)
+            assert f"{factor['file'].split('/')[-1]}:{factor['line']}" in row
+            assert str(factor["value"]) not in row
+        assert "utilisation p_net / (f_d p_b)" in report
+        assert "utilisation p_e / (f_c p_c)" in report
+    else:
+        assert report.index("## Revision history") < report.index("## Wall sensitivity")
+        assert "Pressure scope, standard title and factor source references" in report
