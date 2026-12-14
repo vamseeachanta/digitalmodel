@@ -17,12 +17,18 @@ def _extract_year_from_code(specification_code):
 
 def _resolve_pressure_value(value):
     if value is None:
-        return 0.0
+        raise ValueError("A pressure value is required")
+    if isinstance(value, bool):
+        raise ValueError("A Boolean pressure is invalid")
     if isinstance(value, dict):
-        return float(value.get("fluid_density", 0.0)) * float(
-            value.get("fluid_column", 0.0)
-        ) * 12.0
-    return float(value)
+        if value.get("fluid_density") is None or value.get("fluid_column") is None:
+            raise ValueError("Column pressure requires both fluid_density and fluid_column")
+        pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
+    else:
+        pressure = float(value)
+    if not math.isfinite(pressure):
+        raise ValueError("The resolved pressure must be finite")
+    return pressure
 
 
 def _is_dnv_f101(specification_code):
@@ -136,9 +142,9 @@ class DNVWallThickness:
         design = self.cfg["Design"][self.load_condition_index]
         p_internal = _resolve_pressure_value(design["InternalPressure"][self.pipe_flag])
         p_external = _resolve_pressure_value(design["ExternalPressure"][self.pipe_flag])
-        min_internal = design.get("MinimumInternalPressure")
+        min_internal = design.get("MinimumInternalPressure", 0.0)
         if isinstance(min_internal, dict):
-            min_internal = min_internal.get(self.pipe_flag)
+            min_internal = min_internal.get(self.pipe_flag, 0.0)
         min_internal = _resolve_pressure_value(min_internal)
         return p_internal, p_external, min_internal
 
@@ -921,21 +927,11 @@ class PipeCapacity:
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
         ]
-        if (
+        Po = _resolve_pressure_value(
             self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
-            == None
-        ):
-            Po = self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag]
-        else:
-            Po = (
-                self.cfg["Design"][load_condition_index]["ExternalPressure"][pipe_flag][
-                    "fluid_density"
-                ]
-                * self.cfg["Design"][load_condition_index]["ExternalPressure"][
-                    pipe_flag
-                ]["fluid_column"]
-                * 12
-            )
+        )
+        if Po < 0.0:
+            raise ValueError("External pressure must be nonnegative for propagation sizing")
 
         Pp = Po / self.cfg["DesignFactors"][specification_code][load_condition]["Fp"]
         minimum_thickness = (
