@@ -108,6 +108,8 @@ Table 1. Capability status by riser type.
 | Flexible pipe | `data/flexible_pipe/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
 | Structural sections | `data/riser_database/structure_properties/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
 | Buoyancy modules | `data/riser_buoyancy/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
+| Coatings, insulation and vortex-induced vibration suppression | `data/riser_coatings/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
+| Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
 | Tensioners | `data/riser_tensioners/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
 | Soil | `data/soil_stiffness/data.json` | 0 | empty (schema and citation contract only) | citation_id per row resolved in sources.yml |
 | Soil | `data/geotechnical/geotech_database.yaml` | - | format not counted | source_id, locator and licence per row |
@@ -116,8 +118,6 @@ Table 1. Capability status by riser type.
 | Standards crosswalk | `data/riser_database/standards_crosswalk.csv` | 5 | populated | wiki_path and registry_revision columns |
 | Vessel response amplitude operators | `data/rao_database.parquet` | - | format not counted | sources list in data/rao_database.manifest.json |
 | Metocean | `data/vessels/processed/metocean_criteria.csv` | 7 | populated | n_citations column; citations in the raw JSON |
-| Coatings, insulation and vortex-induced vibration suppression | none | - | absent (issue [#3953](https://github.com/vamseeachanta/digitalmodel/issues/3953)) | none |
-| Flex joints, stress joints and keel joints | none | - | absent (issue [#3953](https://github.com/vamseeachanta/digitalmodel/issues/3953)) | none |
 | Current profiles by region | none | - | absent (no issue yet) | none |
 
 Table 2. Riser input databases; record counts are computed at generation.

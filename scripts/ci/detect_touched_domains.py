@@ -72,6 +72,8 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # where the folder is shared) and the excluded models' PROVENANCE.md files.
     ("data/riser_database/", ("subsea",)),
     ("data/riser_buoyancy/", ("subsea",)),
+    ("data/riser_coatings/", ("subsea",)),
+    ("data/riser_joints/", ("subsea",)),
     ("data/riser_tensioners/", ("subsea",)),
     ("data/line_pipe/", ("subsea",)),
     ("data/flexible_pipe/", ("subsea",)),

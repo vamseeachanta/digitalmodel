@@ -2,9 +2,9 @@
 
 ## Summary
 
-Six catalogues will separate reusable engineering inputs from calculation code:
-line pipe, flexible pipe, structural section properties, pipe-soil stiffness,
-riser buoyancy modules and tensioners.
+Eight catalogues separate reusable engineering inputs from calculation code.
+They cover line pipe, flexible pipe, structural section properties, pipe-soil
+stiffness, riser buoyancy modules, coatings and VIV suppression, joints and tensioners.
 The initial delivery will contain schemas, empty production files, citation
 contracts and validated loaders. Invented test fixtures will exercise the
 contracts; engineering values will require a later source and suitability review.
@@ -17,6 +17,7 @@ contracts; engineering values will require a later source and suitability review
 | 2 | 2026-10-26 | Specify citation URI validation, the numerical precision basis, soil interpretation limits and validation-error handling. |
 | 3 | 2026-11-13 | Add the empty riser buoyancy catalogue, signed force convention and explicit engineering-check dispatch (#3953). |
 | 4 | 2026-11-16 | Add the empty tensioner catalogue with finite positive capacity and stroke, nullable count and shared citation validation (#3953). |
+| 5 | 2026-12-14 | Complete the riser component catalogues with coatings and joints. Require Reynolds ranges for hydrodynamic coefficients and positive bores at both joint ends (#3953). |
 
 Table 1. Plan issue history.
 
@@ -93,6 +94,8 @@ from digitalmodel.data_systems.engineering_databases import (
     load_structure_properties,
     load_soil_stiffness,
     load_riser_buoyancy,
+    load_riser_coatings,
+    load_riser_joints,
     load_riser_tensioners,
 )
 
@@ -100,7 +103,7 @@ rows = load_line_pipe("data/line_pipe")
 rows = load_database("soil_stiffness", "data/soil_stiffness")
 ```
 
-All seven functions will accept an explicit catalogue directory. The six named
+All nine functions will accept an explicit catalogue directory. The eight named
 wrappers will select the matching schema. The directory will supply the reviewed
 schema together with its data; schema changes will require review alongside data
 changes. Successful reads will return a list of row dictionaries with a resolved
@@ -272,8 +275,6 @@ are never sources. Invented `synthetic_fixture` citations require matching
 The catalogue establishes structure and declared provenance only. Product
 performance and engineering suitability are not established; qualified source
 values and application conditions are unavailable in this empty delivery.
-Coatings and vortex-induced vibration suppression and joints remain
-later slices of #3953; population and consumer adapters are outside this slice.
 
 ## Riser tensioners
 
@@ -298,7 +299,50 @@ Permitted source classes are mill or manufacturer catalogues, public papers or
 theses, public agency reports and publishable generic design bases, subject to
 the shared source and reuse review. Standards are never sources. Synthetic
 fixtures require matching status and explicit opt-in. Product performance and
-engineering suitability remain unestablished; coatings and joints are later slices.
+engineering suitability remain unestablished because the catalogue has no cited rows.
+
+## Riser coatings, insulation and vortex-induced vibration (VIV) suppression
+
+`load_riser_coatings(directory)` reads `data/riser_coatings`. Every field is
+required. Use null for unavailable conductivity or coefficient values.
+
+| Fields | Units | Validation |
+| --- | --- | --- |
+| `kind` | text | `fbe`, `three_layer_pp`, `insulation`, `strake` or `fairing`. |
+| `thickness_m` | m | Positive thickness. |
+| `density_kg_m3` | kg/m3 | Positive density. |
+| `thermal_conductivity_w_m_k` | W/(m*K) | Positive or null. |
+| `drag_coefficient`, `added_mass_coefficient` | 1 (dimensionless) | Each is nonnegative or null. Either value requires a Reynolds range. |
+
+Table 9. Coating and VIV suppression fields in addition to shared metadata.
+
+For either non-null coefficient, include `Re=<lower>-<upper>` alongside the
+exact locator in `page` or `table`. Both bounds must be finite, positive and
+strictly increasing. Decimal and scientific notation are supported.
+Permitted sources are mill or manufacturer catalogues, public papers or theses,
+public agency reports and publishable generic design bases under the shared contract.
+
+## Riser flex, stress and keel joints
+
+`load_riser_joints(directory)` reads `data/riser_joints`. Every field is required.
+Use null for unavailable stiffness or ratings.
+
+| Fields | Units | Validation |
+| --- | --- | --- |
+| `kind` | text | `flex_joint`, `tapered_stress_joint` or `keel_joint`. |
+| `rotational_stiffness_nm_per_deg` | N*m/deg | Positive or null. |
+| `angle_rating_deg` | deg | Positive or null. |
+| `length_m`, `od_top_m`, `od_base_m` | m | Positive length and outside diameters. |
+| `wall_m` | m | Positive. Twice the wall thickness must be less than each outside diameter. |
+| `material_grade` | text | Nonblank grade designation. |
+| `tension_rating_n` | N | Positive or null. |
+
+Table 10. Joint fields in addition to shared metadata.
+
+Permitted sources are mill or manufacturer catalogues, public papers or theses,
+public agency reports and publishable generic design bases under the shared contract.
+Joint performance and coating applicability remain unestablished because both
+catalogues lack cited product data and conditions.
 
 ## Numerical validation basis
 
@@ -358,3 +402,20 @@ The production files will retain zero rows at acceptance. Source selection,
 redistribution review, population, consumer adapters and engineering qualification
 will remain explicit follow-up work; effort and row counts above will be planning
 estimates, not measured source availability.
+
+## Reproduce
+
+Run from the repository root.
+
+```bash
+PYTHONPATH=src uv run python -m pytest tests/data_systems/test_engineering_databases.py tests/data_systems/test_riser_buoyancy_catalogue.py tests/data_systems/test_riser_tensioner_catalogue.py -q
+PYTHONPATH=src uv run python -m pytest tests/riser_capability/test_riser_inventory.py tests/riser_capability/test_database_register.py -q
+PYTHONPATH=src uv run python scripts/riser_capability/build_riser_inventory.py --check
+PYTHONPATH=src uv run python scripts/riser_capability/build_database_register.py --check
+```
+
+## Run-it-yourself prompt
+
+Run the commands above. Check that the four riser component catalogues have zero
+records and empty citation mappings. Verify that synthetic rows require explicit
+opt-in and that invalid geometry and missing Reynolds ranges fail validation.

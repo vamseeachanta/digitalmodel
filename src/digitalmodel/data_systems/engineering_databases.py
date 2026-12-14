@@ -23,8 +23,10 @@ from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
-    {"line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "riser_buoyancy",
-     "riser_tensioners"}
+    {
+        "line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness",
+        "riser_buoyancy", "riser_coatings", "riser_joints", "riser_tensioners",
+    }
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
 # at most 5e-7 relative decimal rounding; 1e-6 leaves the same margin again.
@@ -75,7 +77,7 @@ def _finite(value: Any) -> None:
             _finite(item)
 
 
-def _engineering(database: str, row: dict[str, Any]) -> None:
+def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -> None:
     if database == "line_pipe":
         if 2 * row["wt_m"] >= row["od_m"]:
             raise CatalogueValidationError("wall must be less than half the OD")
@@ -95,12 +97,34 @@ def _engineering(database: str, row: dict[str, Any]) -> None:
     elif database == "riser_buoyancy":
         if row["module_id_m"] >= row["module_od_m"]:
             raise CatalogueValidationError("ID must be less than OD")
+    elif database == "riser_coatings":
+        if row["drag_coefficient"] is not None or row["added_mass_coefficient"] is not None:
+            _require_reynolds_range(citation)
+    elif database == "riser_joints":
+        if 2 * row["wall_m"] >= min(row["od_top_m"], row["od_base_m"]):
+            raise CatalogueValidationError("wall must be less than half the OD at both ends")
     elif database == "riser_tensioners":
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
     elif database == "soil_stiffness":
         _soil_relationships(row)
     else:
         raise CatalogueValidationError("no engineering checks for database")
+
+
+def _require_reynolds_range(citation: dict[str, Any]) -> None:
+    """Check the range in a single locator, without treating page numbers as bounds."""
+    number = r"\d+(?:\.\d+)?(?:e[+-]?\d+)?"
+    pattern = (
+        rf"\bRe(?:ynolds)?(?:\s+range)?(?:\s*[:=])?\s*"
+        rf"({number})\s*(?:[-–]|to)\s*({number})(?![\w.-])"
+    )
+    for locator in (citation["page"], citation["table"]):
+        match = re.search(pattern, locator or "", re.IGNORECASE)
+        if match:
+            lower, upper = map(float, match.groups())
+            if 0 < lower < upper and math.isfinite(upper):
+                return
+    raise CatalogueValidationError("coefficients require a Reynolds range in page or table")
 
 
 def _soil_relationships(row: dict[str, Any]) -> None:
@@ -232,7 +256,7 @@ def _join_rows(
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         try:
-            _engineering(database, row)
+            _engineering(database, row, citation)
         except OverflowError:
             raise CatalogueValidationError(
                 "engineering numeric values exceed supported arithmetic"
@@ -276,6 +300,20 @@ def load_riser_buoyancy(
 ) -> list[dict[str, Any]]:
     """Load buoyancy modules using their explicit catalogue directory."""
     return load_database("riser_buoyancy", directory, allow_synthetic=allow_synthetic)
+
+
+def load_riser_coatings(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load coatings, insulation and VIV suppression from a catalogue directory."""
+    return load_database("riser_coatings", directory, allow_synthetic=allow_synthetic)
+
+
+def load_riser_joints(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load flex, tapered stress and keel joints from a catalogue directory."""
+    return load_database("riser_joints", directory, allow_synthetic=allow_synthetic)
 
 
 def load_riser_tensioners(

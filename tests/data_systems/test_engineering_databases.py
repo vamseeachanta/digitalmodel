@@ -19,6 +19,8 @@ from digitalmodel.data_systems.engineering_databases import (
     load_database,
     load_flexible_pipe,
     load_line_pipe,
+    load_riser_coatings,
+    load_riser_joints,
     load_soil_stiffness,
     load_structure_properties,
 )
@@ -29,12 +31,16 @@ DIRECTORIES = {
     "flexible_pipe": ROOT / "data/flexible_pipe",
     "structure_properties": ROOT / "data/riser_database/structure_properties",
     "soil_stiffness": ROOT / "data/soil_stiffness",
+    "riser_coatings": ROOT / "data/riser_coatings",
+    "riser_joints": ROOT / "data/riser_joints",
 }
 LOADERS = {
     "line_pipe": load_line_pipe,
     "flexible_pipe": load_flexible_pipe,
     "structure_properties": load_structure_properties,
     "soil_stiffness": load_soil_stiffness,
+    "riser_coatings": load_riser_coatings,
+    "riser_joints": load_riser_joints,
 }
 ROWS = {
     "line_pipe": {
@@ -62,6 +68,17 @@ ROWS = {
         "resistance_n_per_m": [0.0, 10.0, 15.0],
         "initial_secant_stiffness_n_per_m2": 1000.0,
         "test_conditions": "invented fixture; positive resistance magnitudes",
+    },
+    "riser_coatings": {
+        "kind": "fbe", "thickness_m": 0.003, "density_kg_m3": 1000.0,
+        "thermal_conductivity_w_m_k": None, "drag_coefficient": None,
+        "added_mass_coefficient": None,
+    },
+    "riser_joints": {
+        "kind": "flex_joint", "rotational_stiffness_nm_per_deg": None,
+        "angle_rating_deg": None, "length_m": 1.0, "od_top_m": 0.4,
+        "od_base_m": 0.3, "wall_m": 0.020, "material_grade": "synthetic grade",
+        "tension_rating_n": None,
     },
 }
 CITATION = {
@@ -103,6 +120,9 @@ def test_empty_catalogue_and_schema(database):
     directory = DIRECTORIES[database]
     schema = json.loads((directory / "schema.json").read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
+    reference = json.loads((DIRECTORIES["line_pipe"] / "schema.json").read_text(encoding="utf-8"))
+    for name in ("citation", "sources"):
+        assert schema["$defs"][name] == reference["$defs"][name]
     assert LOADERS[database](directory) == []
     assert json.loads((directory / "data.json").read_text(encoding="utf-8"))["records"] == []
 
@@ -110,9 +130,11 @@ def test_empty_catalogue_and_schema(database):
 def test_synthetic_requires_explicit_opt_in(catalogue):
     with pytest.raises(CatalogueValidationError, match="synthetic"):
         save_and_load(catalogue)
+    with pytest.raises(CatalogueValidationError, match="synthetic"):
+        LOADERS[catalogue[0]](catalogue[1])
     records = save_and_load(catalogue, allow_synthetic=True)
-    assert records[0]["id"] == "fixture-1"
-    assert records[0]["citation"] == CITATION
+    assert records == [{**catalogue[2]["records"][0], "citation": CITATION}]
+    assert LOADERS[catalogue[0]](catalogue[1], allow_synthetic=True) == records
 
 
 @pytest.mark.parametrize("source_class", [
@@ -268,7 +290,7 @@ def test_synthetic_status_cannot_be_disguised(catalogue, status, source_class):
         save_and_load(catalogue, allow_synthetic=True)
 
 
-@pytest.mark.parametrize("database,changes", [
+@pytest.mark.parametrize("catalogue,changes", [
     ("line_pipe", {"wt_m": 0.2}),
     ("line_pipe", {"smts_mpa": 100.0}),
     ("flexible_pipe", {"id_m": 0.3}),
@@ -279,19 +301,94 @@ def test_synthetic_status_cannot_be_disguised(catalogue, status, source_class):
     ("soil_stiffness", {"resistance_n_per_m": [0.0, 10.0]}),
     ("soil_stiffness", {"resistance_n_per_m": [1.0, 10.0, 15.0]}),
     ("soil_stiffness", {"initial_secant_stiffness_n_per_m2": 500.0}),
-])
-def test_engineering_relationships(tmp_path, database, changes):
-    directory = tmp_path / "catalogue"
-    shutil.copytree(DIRECTORIES[database], directory)
-    data = json.loads((directory / "data.json").read_text(encoding="utf-8"))
-    row = dict(id="fixture-1", status="synthetic", citation_id="fixture-source")
-    row.update(copy.deepcopy(ROWS[database]))
-    row.update(changes)
-    data["records"] = [row]
-    sources = yaml.safe_load((directory / "sources.yml").read_text(encoding="utf-8"))
-    sources["citations"] = {"fixture-source": copy.deepcopy(CITATION)}
+    ("riser_coatings", {"kind": "unknown"}),
+    ("riser_coatings", {"thickness_m": 0}),
+    ("riser_coatings", {"density_kg_m3": 0}),
+    ("riser_coatings", {"thermal_conductivity_w_m_k": 0}),
+    ("riser_joints", {"kind": "unknown"}),
+    ("riser_joints", {"material_grade": " "}),
+    ("riser_joints", {"rotational_stiffness_nm_per_deg": 0}),
+    ("riser_joints", {"angle_rating_deg": -1}),
+    ("riser_joints", {"tension_rating_n": 0}),
+    ("riser_joints", {"length_m": 0}),
+    ("riser_joints", {"wall_m": 0}),
+    ("riser_joints", {"od_top_m": 0.040}),
+    ("riser_joints", {"od_base_m": 0.039}),
+], indirect=["catalogue"])
+def test_engineering_relationships(catalogue, changes):
+    catalogue[2]["records"][0].update(changes)
     with pytest.raises(CatalogueValidationError):
-        save_and_load((database, directory, data, sources), allow_synthetic=True)
+        save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue,units", [
+    ("riser_coatings", {
+        "thickness_m": "m", "density_kg_m3": "kg/m3", "thermal_conductivity_w_m_k": "W/(m*K)",
+        "drag_coefficient": "1", "added_mass_coefficient": "1",
+    }),
+    ("riser_joints", {
+        "rotational_stiffness_nm_per_deg": "N*m/deg", "angle_rating_deg": "deg",
+        "length_m": "m", "od_top_m": "m", "od_base_m": "m", "wall_m": "m", "tension_rating_n": "N",
+    }),
+], indirect=["catalogue"])
+def test_component_units(catalogue, units):
+    assert catalogue[2]["units"] == units
+
+
+@pytest.mark.parametrize("catalogue,field", [
+    (database, field) for database in ("riser_coatings", "riser_joints")
+    for field in ROWS[database]
+], indirect=["catalogue"])
+def test_component_fields_are_required_even_when_nullable(catalogue, field):
+    del catalogue[2]["records"][0][field]
+    with pytest.raises(CatalogueValidationError, match="required"):
+        save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["riser_coatings"], indirect=True)
+@pytest.mark.parametrize("field", ["drag_coefficient", "added_mass_coefficient"])
+@pytest.mark.parametrize("locator", [
+    "pages 1-2", "Re=10", "Re=20-10", "Re=10-10", "Re=0-10", "Re=10-1e999", "Re=1-2-3",
+])
+def test_either_coefficient_requires_a_reynolds_range(catalogue, field, locator):
+    catalogue[2]["records"][0][field] = 0.0
+    catalogue[3]["citations"]["fixture-source"]["page"] = locator
+    with pytest.raises(CatalogueValidationError, match="Reynolds range"):
+        save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["riser_coatings"], indirect=True)
+@pytest.mark.parametrize("kind", ["fbe", "three_layer_pp", "insulation", "strake", "fairing"])
+@pytest.mark.parametrize("locator,text", [
+    ("page", "p. 1, Re=1e3-2e4"), ("table", "T1, Reynolds range: 10 to 20"),
+])
+def test_coating_coefficients_and_locator(catalogue, kind, locator, text):
+    row = catalogue[2]["records"][0]
+    row.update(kind=kind, thermal_conductivity_w_m_k=0.5, drag_coefficient=0.0,
+               added_mass_coefficient=1.0)
+    catalogue[3]["citations"]["fixture-source"][locator] = text
+    assert save_and_load(catalogue, allow_synthetic=True) == [
+        {**row, "citation": {**CITATION, locator: text}}
+    ]
+
+
+@pytest.mark.parametrize("catalogue", ["riser_coatings"], indirect=True)
+@pytest.mark.parametrize("field", ["drag_coefficient", "added_mass_coefficient"])
+@pytest.mark.parametrize("value", [-1.0, float("-inf"), True, "1.0"])
+def test_invalid_coefficient_with_valid_locator(catalogue, field, value):
+    catalogue[2]["records"][0][field] = value
+    catalogue[3]["citations"]["fixture-source"]["table"] = "T1, Re=10-20"
+    with pytest.raises(CatalogueValidationError):
+        save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["riser_joints"], indirect=True)
+@pytest.mark.parametrize("kind", ["flex_joint", "tapered_stress_joint", "keel_joint"])
+def test_joint_ratings_and_positive_bore(catalogue, kind):
+    row = catalogue[2]["records"][0]
+    row.update(kind=kind, rotational_stiffness_nm_per_deg=10.0, angle_rating_deg=2.0,
+               tension_rating_n=1000.0, wall_m=0.149)
+    assert save_and_load(catalogue, allow_synthetic=True) == [{**row, "citation": CITATION}]
 
 
 @pytest.mark.parametrize("catalogue", ["structure_properties"], indirect=True)
