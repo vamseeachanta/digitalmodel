@@ -61,7 +61,8 @@ def test_item25_chain_dry_mass_from_archimedes():
     seg = replace(CHAIN_R3_84MM, length=400.0)
     line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
     expected = 145.0 / (1.0 - RHO_WATER / RHO_STEEL)  # 166.777 kg/m
-    assert line_type["MassPerUnitLength"] == pytest.approx(round(expected, 2))
+    # Exported in te/m (OrcaFlex SI: m, te, kN; #4278 item 24, PR #4339).
+    assert line_type["MassPerUnitLength"] == pytest.approx(round(expected / 1000, 6))
 
 
 @pytest.mark.parametrize("seg", [CHAIN_R3_84MM, CHAIN_R3_102MM])
@@ -70,8 +71,10 @@ def test_item25_dry_mass_reproduces_wet_mass(seg, tmp_path):
     OrcaFlexModelGenerator(_system(seg)).generate_model_yml(str(path))
     model = yaml.safe_load(path.read_text())
     line_type = model["LineTypes"][0]
-    displaced = model["Environment"]["WaterDensity"] * pi * line_type["OD"]**2 / 4
-    assert line_type["MassPerUnitLength"] - displaced == pytest.approx(seg.weight_water, abs=0.005)
+    # Native Density (te/m^3) and mass (te/m); submerged result back in kg/m.
+    displaced = model["Environment"]["Density"] * pi * line_type["OD"]**2 / 4
+    submerged = (line_type["MassPerUnitLength"] - displaced) * 1000
+    assert submerged == pytest.approx(seg.weight_water, abs=0.005)
     for key in ("OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"):
         assert line_type[key] == seg.diameter / 1000
 
@@ -85,7 +88,8 @@ def test_chain_invalid_mass_or_diameter(field, value):
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("weight_water", float_info.max), ("weight_water", 0.001), ("diameter", 0.049),
+    # 0.0001 kg/m wet gives 0.000115 kg/m dry, zero at the 1 g/m (1e-6 te/m) export precision.
+    ("weight_water", float_info.max), ("weight_water", 0.0001), ("diameter", 0.049),
 ])
 def test_chain_rejects_unrepresentable_export(field, value):
     seg = replace(CHAIN_R3_84MM, **{field: value})
@@ -96,7 +100,8 @@ def test_chain_rejects_unrepresentable_export(field, value):
 def test_small_positive_chain_at_export_precision():
     seg = replace(CHAIN_R3_84MM, diameter=0.051, weight_water=0.005)
     line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
-    assert line_type["MassPerUnitLength"] == 0.01
+    # 0.005 / (1 - 1025/7850) = 0.00575 kg/m, 0.000006 te/m at export precision.
+    assert line_type["MassPerUnitLength"] == 0.000006
     assert line_type["OuterContactDiameter"] == 0.0001
     assert 0 < line_type["OD"] < 0.001
 
@@ -105,8 +110,9 @@ def test_small_positive_chain_at_export_precision():
 def test_nonchain_nominal_displacement(seg):
     line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
     assert line_type["OD"] == seg.diameter / 1000
-    displaced = RHO_WATER * pi * line_type["OD"]**2 / 4
-    assert line_type["MassPerUnitLength"] - displaced == pytest.approx(seg.weight_water, abs=0.005)
+    displaced = RHO_WATER * pi * line_type["OD"]**2 / 4  # kg/m
+    submerged = line_type["MassPerUnitLength"] * 1000 - displaced  # te/m to kg/m
+    assert submerged == pytest.approx(seg.weight_water, abs=0.005)
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +123,7 @@ def test_nonchain_nominal_displacement(seg):
 def test_item26_generator_rejects_name_collision_with_unequal_mbl(tmp_path):
     # R3/84 and R4/84 share the name "chain_84mm" but MBL 8500 vs 9800 kN.
     gen = OrcaFlexModelGenerator(_system(CHAIN_R3_84MM, CHAIN_R4_84MM))
-    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*8500000.*9800000"):
+    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*8500\.0.*9800\.0"):
         gen.generate_model_yml(str(tmp_path / "model.yml"))
 
 
