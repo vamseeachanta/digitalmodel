@@ -287,7 +287,11 @@ class TestMooringDesigner:
         for i in range(4):
             angle = i * 90.0
             angle_rad = np.radians(angle)
-            anchor_r = 400.0
+            # #4278 item 10 (desk ruling): reach 430 m. The 500 m line with a
+            # 90 m rise has a grounded range of L - z = 410 m (H -> 0) to
+            # 489.13 m at lift-off (a = 1343.889 m). The former 400 m anchor
+            # radius gave 380 m, a slack line that passed only via a fallback.
+            anchor_r = 450.0
             fairlead_r = 20.0
 
             anchor = AnchorProperties(
