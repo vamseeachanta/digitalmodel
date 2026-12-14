@@ -140,8 +140,8 @@ def test_import_matches_inline_and_preserves_inputs(tmp_path, monkeypatch, metad
     assert result["elements"][0]["status"] == "MONITOR"
     assert result["status"] == "NOT_EVALUATED"
     output = tmp_path / "imported"
-    assert json.loads((output / "hull-wastage.json").read_text()) == result
-    assert "MONITOR" in (output / "hull-wastage.html").read_text()
+    assert json.loads((output / "hull-wastage.json").read_text(encoding="utf-8")) == result
+    assert "MONITOR" in (output / "hull-wastage.html").read_text(encoding="utf-8")
     assert path.read_bytes() == raw
     retained = {p.name: p.read_bytes() for p in output.iterdir()}
     with pytest.raises(FileExistsError):
