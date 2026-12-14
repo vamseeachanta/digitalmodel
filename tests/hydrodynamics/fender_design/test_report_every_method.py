@@ -119,7 +119,7 @@ def test_report_generated_for_every_method(tmp_path, method):
         assert not re.search(r"\d[eE][+-]\d", ln), ln
         assert not re.search(r"\d -( |\|)", ln), ln
     # assumptions in one table, each marked
-    assert "Table 14 – Assumed values" in md
+    assert "Table 23 – Assumed values" in md
     assert md.count("ASSUMED - to be confirmed") >= 5
 
 
@@ -242,8 +242,8 @@ def test_generic_report_states_the_failed_checks_and_the_solved_crossing(tmp_pat
     # margins to three significant figures (5 / 1,600 = 0.3125 %; 60 / 1,600 = 3.75 %)
     assert "design reaction 1,595 kN against the 1,600 kN limit (met, margin 0.313 %)" in flat
     assert "design reaction 1,540 kN, margin 3.75 %, hull pressure 198 kPa, margin 1.00 %" in flat
-    # revision 6: the guide; the verdict change of revision 5 is in the revision notes
-    assert md.splitlines()[0] == "# Fender design guide (revision 6)"
+    # revision 7: the guide with the project basis; the verdict change of revision 5 is in the revision notes
+    assert md.splitlines()[0] == "# Fender design guide (revision 7)"
     assert "Universal workbook" not in md and "workbook" not in md.split("## Appendix C.")[0]
     assert "Revision 5 changes a verdict of revision 4" in flat
     # Table 4: the UFC base sits on the Cg step at the quarter point; both sides are given
@@ -262,14 +262,15 @@ def test_generic_report_states_the_failed_checks_and_the_solved_crossing(tmp_pat
     assert "is 122 % above the lowest" in flat and "Table 10 – Method sensitivity" in md
     # Section 7 groups: project and design, operational, method
     for h in ("### 7.2 Project and design sensitivities", "#### 7.2.2 Neighbouring fender sizes",
-              "### 7.3 Operational uncertainties", "### 7.4 Method sensitivity", "## 8. Insights from analyses",
+              "### 7.3 Operational uncertainties", "### 7.4 Method sensitivity", "## 8. Project basis",
+              "## 9. Inputs to fix with the client and the vendor", "## 10. Insights from analyses",
               "## Appendix A. Verification", "## 2. Governing bodies and codes"):
         assert h in md, h
-    assert md.index("## Appendix A. Verification") > md.index("## 10. Sources")
+    assert md.index("## Appendix A. Verification") > md.index("## 12. Sources")
     # the database by vendor (Table 6): 4,652 rows in 6 vendors; Trelleborg 1,920 + 32 + 113 = 2,065 rows
     assert "(4,652 rows, 6 vendors, 26 fender types)" in flat
     assert "| Trelleborg Marine and Infrastructure | 2,065 |" in md
-    # Section 4.6 records the conflict with both verdicts; Table 14 carries the choice
+    # Section 4.6 records the conflict with both verdicts; Table 23 carries the choice
     assert "1.081 at 10 % (not met) and 0.973 at 0 % (met); this build takes 10 %" in flat
     assert "| Pneumatic energy tolerance 0.10 |" in md
     assert "foam tolerances" not in md                  # foam 0.10 is the printed value, not assumed
