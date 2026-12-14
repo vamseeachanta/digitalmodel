@@ -221,6 +221,12 @@ class MudmatBearingCapacityWorkflow:
         soil = workflow_cfg["soil"]
         loads = workflow_cfg["loads"]
 
+        applied_h = float(loads.get("horizontal_kN", 0.0))
+        if not isfinite(applied_h):
+            raise ValueError("horizontal_kN must be a finite number")
+        if applied_h < 0:
+            raise ValueError("horizontal_kN must be nonnegative")
+
         result = mudmat_bearing_capacity(
             width_b_m=float(foundation["width_B_m"]),
             length_l_m=float(foundation["length_L_m"]),
@@ -230,6 +236,7 @@ class MudmatBearingCapacityWorkflow:
             vertical_load_kn=float(loads["vertical_kN"]),
             moment_knm=float(loads.get("moment_kNm", 0.0)),
             eccentricity_axis=loads.get("eccentricity_axis", "B"),
+            horizontal_load_kn=applied_h,
             undrained_shear_strength_kpa=(
                 None
                 if soil.get("undrained_shear_strength_kpa") is None
@@ -250,12 +257,8 @@ class MudmatBearingCapacityWorkflow:
 
         fos = float(workflow_cfg.get("design", {}).get("factor_of_safety", 2.0))
         applied_v = float(loads["vertical_kN"])
-        applied_h = float(loads.get("horizontal_kN", 0.0))
-        for name, value in (("horizontal_kN", applied_h), ("factor_of_safety", fos)):
-            if not isfinite(value):
-                raise ValueError(f"{name} must be a finite number")
-        if applied_h < 0:
-            raise ValueError("horizontal_kN must be nonnegative")
+        if not isfinite(fos):
+            raise ValueError("factor_of_safety must be a finite number")
         if fos <= 0:
             raise ValueError("factor_of_safety must be positive")
         allowable_v = result.vertical_capacity_kn / fos
@@ -266,7 +269,11 @@ class MudmatBearingCapacityWorkflow:
             if allowable_h > 0
             else (float("inf") if applied_h > 0 else 0.0)
         )
-        governing = "bearing" if bearing_util >= sliding_util else "sliding"
+        # Above the sliding resistance the base slides and bearing is zero: name sliding.
+        slides = applied_h > max(result.sliding_capacity_kn, 0.0)
+        governing = (
+            "sliding" if slides or sliding_util > bearing_util else "bearing"
+        )
         passes = bearing_util <= 1.0 and sliding_util <= 1.0
 
         design = {

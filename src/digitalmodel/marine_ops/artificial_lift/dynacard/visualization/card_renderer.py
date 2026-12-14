@@ -174,7 +174,7 @@ def render_single_card(mode_name: str, output_path: Path, seed: int = 42) -> Pat
     svg_content = renderer.render(card, mode_name)
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(svg_content)
+    output_path.write_text(svg_content, encoding="utf-8")
     return output_path
 
 
@@ -189,7 +189,7 @@ def render_all_individual_cards(output_dir: Path, seed: int = 42) -> list[Path]:
         filename = mode_name.lower() + ".svg"
         filepath = output_dir / filename
         svg_content = renderer.render(card, mode_name)
-        filepath.write_text(svg_content)
+        filepath.write_text(svg_content, encoding="utf-8")
         paths.append(filepath)
     return paths
 
