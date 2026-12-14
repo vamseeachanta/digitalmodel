@@ -241,14 +241,14 @@ class TestMetoceanClientIntegration:
     @pytest.fixture
     def client(self):
         """Create MetoceanClient from config."""
-        config_path = Path(__file__).parent.parent.parent / \
-                      'specs/modules/data-procurement/metocean-data/configs/example_config.yml'
+        config_path = Path(__file__).resolve().parents[2] / \
+                      'fixtures/data_procurement/metocean_example_config.yml'
 
-        if not config_path.exists():
-            pytest.skip(f"Config not found: {config_path}")
+        assert config_path.is_file(), f"Required test config not found: {config_path}"
 
         return MetoceanClient.from_config(str(config_path))
 
+    @pytest.mark.network
     def test_automatic_provider_selection(self, client):
         """Test automatic provider fallback mechanism."""
         # Query recent data (should use Open-Meteo or NOAA)
@@ -267,6 +267,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Auto-selected provider, received {len(records)} records")
 
+    @pytest.mark.network
     def test_bathymetry_integration(self, client):
         """Test bathymetry query through unified client."""
         location = {"lat": 29.5, "lon": -88.5}
@@ -278,6 +279,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Bathymetry query: {depth:.1f} m")
 
+    @pytest.mark.network
     def test_quality_control_streaming(self, client):
         """Test quality control on streaming data."""
         start_date = datetime.now() - timedelta(days=1)
@@ -304,6 +306,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ QC passed {len(qc_records)} records (streaming)")
 
+    @pytest.mark.network
     def test_orcaflex_streaming(self, client):
         """Test streaming to OrcaFlex format (in-memory)."""
         start_date = datetime.now() - timedelta(days=1)
@@ -328,6 +331,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Generated {len(yaml_blocks)} OrcaFlex YAML blocks (in-memory)")
 
+    @pytest.mark.network
     def test_zero_storage_architecture(self, client):
         """
         Critical test: Verify zero storage footprint.

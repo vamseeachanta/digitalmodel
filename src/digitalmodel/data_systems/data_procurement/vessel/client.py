@@ -29,7 +29,7 @@ Example:
     yaml_output = client.to_orcaflex_vessel(vessel, raos)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/vessel-systems/configs/
+    Uses tests/fixtures/data_procurement/vessel_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -42,6 +42,23 @@ import numpy as np
 from ..common.config_loader import ConfigLoader
 from ..common.stream_handler import StreamHandler
 from .api_clients import MarineTrafficClient, ShipXplorerClient, GenericRAOClient
+
+
+def _plain_yaml_value(value: Any) -> Any:
+    """Return ``value`` with numpy scalars and arrays as built-in Python values.
+
+    yaml.dump writes numpy scalars as ``!!python/object`` tags, which
+    yaml.safe_load rejects. Containers are copied; other values pass through.
+    """
+    if isinstance(value, dict):
+        return {key: _plain_yaml_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain_yaml_value(item) for item in value]
+    if isinstance(value, np.ndarray):
+        return value.tolist()
+    if isinstance(value, np.generic):
+        return value.item()
+    return value
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +107,7 @@ class VesselClient:
 
         Example:
             client = VesselClient.from_config(
-                "specs/modules/data-procurement/vessel-systems/configs/example_config.yml"
+                "tests/fixtures/data_procurement/vessel_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
@@ -423,7 +440,8 @@ class VesselClient:
                 })
 
         # Convert to YAML
-        return yaml.dump(orcaflex_vessel, default_flow_style=False, sort_keys=False)
+        return yaml.dump(_plain_yaml_value(orcaflex_vessel),
+                         default_flow_style=False, sort_keys=False)
 
     def _detect_identifier_type(self, identifier: str) -> str:
         """
