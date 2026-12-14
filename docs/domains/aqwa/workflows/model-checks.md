@@ -50,18 +50,18 @@ To run AQWA analysis, basic model checks need to be done to help confirm a good 
 - Cut geoemtry vs No-cut geoemtry for all versions
   - Check between 18.2, 2022R2 and 2024R1
 
-- Unit definition sensitivity. SI vs US Custmary units. See below run for details
+- Unit-definition sensitivity: SI versus U.S. customary units. See the run below for details.
   - <private-data>\ld_100MPH000WD_09moors.dat
     - * Hydrodynamic Solver Unit System : U.S. Customary: lb, ft [pdl]
   - <private-data>\LIBR_NE.dat
     - * Hydrodynamic Solver Unit System : Metric: kg, m [N]
 
 - How to restart AQWA runs in most efficient manner
-  - on the restart analysis as well for the time being the best we can do is the one procedure that is in place i.e. restart 4 5 reading decks 9-20.
+  - For restart analysis, the available procedure is restart 4 5, reading decks 9–20.
   - Refer to AQWA Reference Manual, Chapter 2
 
 - Beta feature to fix 2 structures together in a DOF using 2024R1
-  - See email from Alex Austin, DRD, subject "RE: ANSYS AQWA | Stability Run Assistance", May 20th 2024.
+  - See email from <vendor support engineer>, subject "RE: ANSYS AQWA | Stability Run Assistance", [date removed].
   - Alternatively use 2 fenders wtih high stiffness to simulate the same.
 
 ### External Force
