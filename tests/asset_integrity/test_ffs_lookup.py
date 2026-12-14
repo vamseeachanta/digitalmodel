@@ -112,7 +112,7 @@ def test_write_lookup(tmp_path):
                            D_in=20.0, t_in=0.5, d_in=0.15, L_in=6.0, maop_psi=900.0)]
     lookup = build_lookup(recs)
     paths = write_lookup(lookup, tmp_path)
-    d = json.loads(open(paths["json"]).read())
+    d = json.loads(open(paths["json"], encoding="utf-8").read())
     assert set(d.keys()) >= {"meta", "lookup", "index"}
     assert len(d["index"]) == 1
     df = pd.read_csv(paths["csv"])
