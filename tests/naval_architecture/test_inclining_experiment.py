@@ -6,7 +6,7 @@ https://opennaoe.org/books/hydrostatics-stability/ch10/
 """
 
 from dataclasses import replace
-from math import nan
+from math import inf, nan, radians, tan
 
 import pytest
 
@@ -69,7 +69,8 @@ def test_uscg_ordinary_least_squares():
                 pendulums(lengths, [v * 25.4 for v in readings]),
             )
             for moves, readings in trials
-        ]
+        ],
+        max_heel_deg=3,
     )
     assert len(fit.residuals) == 21
     assert fit.slope_per_t_m * lt_t * ft_m == pytest.approx(2.3460e-6, rel=5e-5)
@@ -117,6 +118,7 @@ def test_series_60_trimmed_lightship(movements):
         DRAFTS,
         TRIMMED,
         movements,
+        max_heel_deg=3,
         deduct=(
             WeightItem("weights", 20, 10.15, 60),
             WeightItem("gear", 7.40, 8.60, 48),
@@ -157,7 +159,9 @@ def test_series_60_even_keel_table(movements):
         )
     )
     drafts = replace(DRAFTS, aft=DraftPair(3.108, 3.108))
-    result = reduce_inclining(drafts, table, movements, table_density_t_m3=1.025)
+    result = reduce_inclining(
+        drafts, table, movements, max_heel_deg=3, table_density_t_m3=1.025
+    )
     assert drafts.trim_m == pytest.approx(0.713)
     assert drafts.midship_deviation_m == pytest.approx(0)
     assert result.as_inclined.displacement_t == pytest.approx(2917.5, abs=0.1)
@@ -174,7 +178,7 @@ def tube_run(middle=0.02):
 
 
 def test_u_tube_intercept_and_plot(tmp_path):
-    fit = fit_inclining(tube_run())
+    fit = fit_inclining(tube_run(), max_heel_deg=3)
     assert fit.slope_per_t_m == pytest.approx(0.005)
     assert fit.intercept == pytest.approx(0.002)
     assert fit.r_squared == pytest.approx(1)
@@ -190,7 +194,7 @@ def test_u_tube_intercept_and_plot(tmp_path):
 
 
 def test_bad_return_to_zero_is_retained_and_flagged():
-    fit = fit_inclining(tube_run(0.12), min_r_squared=0.99)
+    fit = fit_inclining(tube_run(0.12), max_heel_deg=3, min_r_squared=0.99)
     assert not fit.passed
     assert fit.residuals[1] == pytest.approx(0.01 * 2 / 3)
 
@@ -208,7 +212,7 @@ def test_bad_return_to_zero_is_retained_and_flagged():
 )
 def test_invalid_fit(run):
     with pytest.raises(ValueError):
-        fit_inclining(run)
+        fit_inclining(run, max_heel_deg=3)
 
 
 def test_fit_screen_checks_direction_and_small_angle_range():
@@ -220,7 +224,8 @@ def test_fit_screen_checks_direction_and_small_angle_range():
             [
                 Observation((Shift(1, d),), (Pendulum(1, level),))
                 for d, level in zip(distances, levels)
-            ]
+            ],
+            max_heel_deg=3,
         )
         assert fit.r_squared == pytest.approx(1)
         assert not fit.passed
@@ -233,6 +238,7 @@ def test_bow_trim_and_retained_free_surface():
         drafts,
         hydro,
         tube_run(),
+        max_heel_deg=3,
         retained_fsm_t_m=10,
         add=(WeightItem("absent tank", 5, 2, 40, fsm_t_m=50),),
     )
@@ -251,19 +257,95 @@ def test_even_keel_table_needs_no_trim_data_and_never_extrapolates():
         )
     )
     drafts = DraftSurvey(100, DraftPair(2, 3), DraftPair(3, 2), 1.025)
-    assert reduce_inclining(drafts, table, tube_run()).lightship.lcg_m == 42.5
+    assert (
+        reduce_inclining(drafts, table, tube_run(), max_heel_deg=3).lightship.lcg_m
+        == 42.5
+    )
     with pytest.raises(ValueError, match="LCF"):
-        reduce_inclining(DRAFTS, table, tube_run())
+        reduce_inclining(DRAFTS, table, tube_run(), max_heel_deg=3)
     with pytest.raises(ValueError, match="outside"):
-        reduce_inclining(replace(drafts, aft=DraftPair(4, 4)), table, tube_run())
+        reduce_inclining(
+            replace(drafts, aft=DraftPair(4, 4)), table, tube_run(), max_heel_deg=3
+        )
 
 
 def test_invalid_survey():
     with pytest.raises(ValueError):
-        reduce_inclining(replace(DRAFTS, water_density_t_m3=0), TRIMMED, tube_run())
-    with pytest.raises(ValueError):
-        reduce_inclining(DRAFTS, TRIMMED, tube_run(), retained_fsm_t_m=-1)
+        reduce_inclining(
+            replace(DRAFTS, water_density_t_m3=0), TRIMMED, tube_run(), max_heel_deg=3
+        )
     with pytest.raises(ValueError):
         reduce_inclining(
-            DRAFTS, TRIMMED, tube_run(), deduct=(WeightItem("too much", 3000, 1, 2),)
+            DRAFTS, TRIMMED, tube_run(), max_heel_deg=3, retained_fsm_t_m=-1
         )
+    with pytest.raises(ValueError):
+        reduce_inclining(
+            DRAFTS,
+            TRIMMED,
+            tube_run(),
+            max_heel_deg=3,
+            deduct=(WeightItem("too much", 3000, 1, 2),),
+        )
+
+
+def test_fit_requires_explicit_heel_limit():
+    with pytest.raises(TypeError, match="max_heel_deg"):
+        fit_inclining(tube_run())
+
+
+def test_reduction_requires_explicit_heel_limit():
+    with pytest.raises(TypeError, match="max_heel_deg"):
+        reduce_inclining(DRAFTS, TRIMMED, tube_run())
+
+
+@pytest.mark.parametrize("limit", [0, -1, nan, inf, -inf, 90, 180])
+def test_invalid_heel_limit(limit):
+    with pytest.raises(ValueError, match="max_heel_deg"):
+        fit_inclining(tube_run(), max_heel_deg=limit)
+
+
+@pytest.mark.parametrize("limit, passed", [(1, False), (2, True), (3, True)])
+def test_caller_heel_limit_and_inclusive_boundary(limit, passed):
+    # Synthetic angles exercise the diagnostic, independent of any standard.
+    tangent = tan(radians(2))
+    run = [
+        Observation((Shift(1, d),), (Pendulum(1, level),))
+        for d, level in [(-1, -tangent), (1, 0), (1, tangent)]
+    ]
+    fit = fit_inclining(run, max_heel_deg=limit)
+    assert fit.max_heel_deg == limit
+    assert fit.r_squared == pytest.approx(1)
+    assert fit.passed is passed
+
+
+def test_heel_limit_includes_negative_initial_list():
+    run = [
+        Observation((Shift(1, d),), (Pendulum(1, level),))
+        for d, level in [(-1, -0.06), (1, -0.02), (1, 0.02)]
+    ]
+    fit = fit_inclining(run, max_heel_deg=2)
+    assert fit.r_squared == pytest.approx(1)
+    assert not fit.passed
+
+
+def test_reduction_preserves_caller_heel_limit():
+    strict = reduce_inclining(DRAFTS, TRIMMED, tube_run(), max_heel_deg=1)
+    relaxed = reduce_inclining(DRAFTS, TRIMMED, tube_run(), max_heel_deg=2)
+    assert strict.fit.max_heel_deg == 1
+    assert relaxed.fit.max_heel_deg == 2
+    assert not strict.fit.passed
+    assert relaxed.fit.passed
+    assert strict.as_inclined == relaxed.as_inclined
+    assert strict.lightship == relaxed.lightship
+
+
+def test_negative_slope_explains_starboard_sign_convention():
+    run = [
+        Observation((Shift(1, d),), (Pendulum(1, level),))
+        for d, level in [(-1, 0.02), (1, 0), (1, -0.02)]
+    ]
+    with pytest.raises(
+        ValueError,
+        match="check that positive shifts and readings are both to starboard",
+    ):
+        fit_inclining(run, max_heel_deg=3)

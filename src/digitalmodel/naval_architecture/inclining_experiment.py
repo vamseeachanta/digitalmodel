@@ -95,19 +95,24 @@ class IncliningFit:
     residuals: tuple[float, ...]
     r_squared: float
     min_r_squared: float
+    max_heel_deg: float
 
     @property
     def passed(self) -> bool:
-        """Screen for linearity, both directions and the §5.1 small-angle range."""
+        """Screen linearity, both directions and the caller's absolute heel limit."""
         return (
             self.r_squared >= self.min_r_squared
             and min(self.moments_t_m) < 0 < max(self.moments_t_m)
-            and max(map(abs, self.tangents)) <= math.tan(math.radians(4))
+            and max(map(abs, self.tangents))
+            <= math.tan(math.radians(self.max_heel_deg))
         )
 
 
 def fit_inclining(
-    observations: Sequence[Observation], *, min_r_squared: float = 0.99
+    observations: Sequence[Observation],
+    *,
+    max_heel_deg: float,
+    min_r_squared: float = 0.99,
 ) -> IncliningFit:
     """Fit tan(heel) against cumulative moment with a free intercept.
 
@@ -115,7 +120,16 @@ def fit_inclining(
     Eqs. (A-10)-(A-13), Tables A-1 and A-2. Ordinary least squares gives
     each reading equal weight. The default R² screen is an adjustable
     diagnostic chosen here, not a regulatory acceptance criterion.
+
+    max_heel_deg is the caller-selected maximum absolute observed heel,
+    including initial list, in degrees (strictly between 0 and 90). It has
+    no default; select it for the test's small-angle assumptions and the
+    applicable requirements. Passing these diagnostics does not establish
+    compliance with the guide or an authority's requirements.
     """
+    _positive(max_heel_deg=max_heel_deg)
+    if max_heel_deg >= 90:
+        raise ValueError("max_heel_deg must be less than 90 degrees")
     if not 0 <= min_r_squared <= 1:
         raise ValueError("min_r_squared must be between 0 and 1")
     if len(observations) < 3:
@@ -138,7 +152,11 @@ def fit_inclining(
     if min(moments) == max(moments):
         raise ValueError("inclining moments must vary")
     slope, intercept = linear_regression(moments, tangents)
-    _positive(slope=slope)
+    if not math.isfinite(slope) or slope <= 0:
+        raise ValueError(
+            "slope must be finite and positive; "
+            "check that positive shifts and readings are both to starboard"
+        )
     residuals = tuple(y - (intercept + slope * x) for x, y in zip(moments, tangents))
     n = len(moments)
     mean_x, mean_y = math.fsum(moments) / n, math.fsum(tangents) / n
@@ -154,6 +172,7 @@ def fit_inclining(
         residuals,
         1 - sse / syy,
         min_r_squared,
+        max_heel_deg,
     )
 
 
@@ -339,6 +358,7 @@ def reduce_inclining(
     hydrostatics: HydrostaticTable | TrimmedHydrostatics,
     observations: Sequence[Observation],
     *,
+    max_heel_deg: float,
     table_density_t_m3: float = RHO_SEAWATER_T_M3,
     retained_fsm_t_m: float = 0.0,
     add: Sequence[WeightItem] = (),
@@ -356,12 +376,15 @@ def reduce_inclining(
     Include test weights and all other temporary loads in deduct. Supply
     slack tank moments on deducted or relocated WeightItems and include
     only other as-tested slack tanks in retained_fsm_t_m. Added items were
-    absent during the test. Review result.fit.passed before use.
+    absent during the test. Supply max_heel_deg explicitly as for
+    fit_inclining, and review result.fit.passed before use.
     """
     _positive(lbp_m=drafts.lbp_m, water_density_t_m3=drafts.water_density_t_m3)
     if not math.isfinite(retained_fsm_t_m) or retained_fsm_t_m < 0:
         raise ValueError("retained_fsm_t_m must be finite and nonnegative")
-    fit = fit_inclining(observations, min_r_squared=min_r_squared)
+    fit = fit_inclining(
+        observations, max_heel_deg=max_heel_deg, min_r_squared=min_r_squared
+    )
     if isinstance(hydrostatics, HydrostaticTable):
         displacement, km, lcg = _table_condition(
             drafts, hydrostatics, table_density_t_m3
