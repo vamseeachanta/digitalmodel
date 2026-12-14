@@ -26,7 +26,7 @@ Comprehensive mooring system design and analysis for offshore floating structure
 - **Safety factor verification** (DNV-OS-E301)
   - Intact condition: SF = 1.67 (dynamic)
   - Damaged condition: SF = 1.25 (one line failed)
-  - Transient condition: SF = 1.05
+  - Transient cases raise `ValueError` pending an applicable strength criterion. Line-break cases also require peak tensions for the surviving lines.
 
 - **Environmental loading**
   - Wave drift forces (Newman approximation)
