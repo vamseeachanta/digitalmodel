@@ -12,6 +12,7 @@ arguments even when the selected drainage condition does not use them.
 | 1 | 2026-10-20 | Document the existing finite-input contract and add an executable geometry example to explain rejection before calculation. |
 | 2 | 2026-10-20 | Validate horizontal load and safety factor before summary output, collect the examples in normal tests, and identify the example values as synthetic. |
 | 3 | 2026-10-20 | Fail sliding screening when positive load has no positive resistance, check hand-derived capacities, and explain configuration coercion limits. |
+| 4 | 2026-12-10 | Add the `horizontal_load_kn` calculator argument, which lowers the bearing capacity through the load-inclination factors. |
 
 ## Input contract
 
@@ -22,7 +23,7 @@ validate finiteness. The mudmat numeric arguments are:
 - `submerged_unit_weight_kn_m3`, `undrained_shear_strength_kpa`,
   `friction_angle_deg`, `effective_cohesion_kpa`,
   `interface_friction_angle_deg`;
-- `vertical_load_kn`, `moment_knm`.
+- `vertical_load_kn`, `moment_knm`, `horizontal_load_kn` (zero or positive).
 
 The three optional arguments `undrained_shear_strength_kpa`, `friction_angle_deg`,
 and `interface_friction_angle_deg` may be `None` where the selected condition
@@ -111,8 +112,10 @@ constraint, not a design recommendation. The representative screening test
 uses a factor of 2.0, a vertical load of 100.0 kN, no moment, and a horizontal
 load of 10.0 kN. The hand-derived area is 12.0 m2; undrained sliding resistance
 is `25*12 = 300.0 kN`, and drained resistance is `100*tan(30 degrees)`, or
-57.7 kN. The corresponding utilizations are `1/15` and `sqrt(3)/5`. A separate
-regression retains acceptance of a factor of 0.5 without endorsing its use.
+57.7 kN. The corresponding sliding utilizations are `1/15` and `sqrt(3)/5`. A separate
+regression retains acceptance of a factor of 0.5 without endorsing its use. A
+horizontal load above the sliding resistance fails the screen for any factor,
+because no bearing capacity is left once the base slides.
 
 For a positive horizontal load, zero or negative sliding resistance now gives
 infinite sliding utilization and a `fail` screening status. Zero horizontal
