@@ -106,6 +106,7 @@ def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
     [
         ("pipeline", "library/templates/pipeline_installation"),
         ("riser", "library/templates/riser_catenary"),
+        # FOWT replaces the generic model, silently dropping mooring legs and host objects.
         ("fowt", "examples/fowt/oc4-deepcwind"),
     ],
     ids=["pipeline", "riser", "fowt"],
