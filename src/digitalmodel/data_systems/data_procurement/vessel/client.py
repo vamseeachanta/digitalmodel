@@ -55,6 +55,18 @@ def morrish_kb(draft: float, cb: float, cwp: float) -> float:
     return draft * (5.0 / 6.0 - cb / (3.0 * cwp))
 
 
+def operating_draft(draft: Optional[float], vessel: Dict[str, Any],
+                    default: float = 20.0) -> float:
+    """The given draft, else vessel['draft'], else ``default`` (m).
+
+    A draft of 0 or less counts as not given: parsers store a missing draft as 0.0.
+    """
+    for value in (draft, vessel.get('draft')):
+        if value is not None and value > 0:
+            return value
+    return default
+
+
 def longitudinal_gm(length: float, beam: float, volume: float, kb: float, kg: float) -> float:
     """GML = KB + BML - KG, with BML = (B L^3 / 12) / volume.
 
@@ -298,7 +310,7 @@ class VesselClient:
             hydro = client.calculate_hydrostatics(vessel, draft=20.0)
             print(f"GM: {hydro['gm_metacentric_height']:.2f} m")
         """
-        draft = draft or vessel.get('draft', 20.0)
+        draft = operating_draft(draft, vessel)
         loa = vessel['length']
         beam = vessel['beam']
         depth = vessel.get('depth', draft * 1.5)  # Estimate if not available
@@ -360,8 +372,10 @@ class VesselClient:
         Calculate natural periods for vessel.
 
         Basis of each period (uncoupled single-degree-of-freedom estimates):
-            - roll: T = 2 pi Kxx / sqrt(g GM), Kxx = 0.38 B. Dry: no added inertia.
-            - pitch: T = 2 pi Kyy / sqrt(g GML), Kyy = 0.25 L. Dry: no added inertia.
+            - roll: T = 2 pi Kxx / sqrt(g GM). Dry: no added inertia.
+            - pitch: T = 2 pi Kyy / sqrt(g GML). Dry: no added inertia.
+            Kxx and Kyy are read from hydrostatics['radii_of_gyration'] (roll, pitch);
+            0.38 B and 0.25 L are calculate_hydrostatics defaults.
             - heave: T = 2 pi sqrt(T_d / (0.5 g)), the code's form. For a wall-sided
               hull the closed form is T = 2 pi sqrt(T_d (Cb/Cwp) (1 + a) / g) with
               a = A33/M, so this form assumes (Cb/Cwp)(1 + a) = 2: a = 1 for a box,
@@ -372,7 +386,8 @@ class VesselClient:
         Args:
             vessel: Vessel data dict
             hydrostatics: Hydrostatic properties (from calculate_hydrostatics)
-            draft: Operating draft for heave, m (defaults to vessel['draft'], then 20.0)
+            draft: Operating draft for heave, m (else vessel['draft'], else 20.0;
+                   0 or less counts as not given)
 
         Returns:
             Natural periods dict (seconds):
@@ -389,8 +404,7 @@ class VesselClient:
         gm = hydrostatics['gm_metacentric_height']
         kxx = hydrostatics['radii_of_gyration']['roll']
         kyy = hydrostatics['radii_of_gyration']['pitch']
-        if draft is None:
-            draft = vessel.get('draft', 20.0)
+        draft = operating_draft(draft, vessel)
 
         # Natural periods (simplified formulas)
         # Roll: T = 2π * Kxx / sqrt(g * GM), with Kxx the roll radius of gyration.
@@ -433,7 +447,7 @@ class VesselClient:
                           hydrostatics: Dict[str, Any] = None,
                           draft: float = None) -> str:
         """
-        Convert vessel data to OrcaFlex vessel YAML (in-memory).
+        Summarise vessel data as a neutral YAML document (in-memory).
 
         The output is a neutral vessel summary; it is not an OrcaFlex text-data file
         (OrcaFlex writes vessel types as VesselTypes > Draughts > Mass). Displacement is a mass in tonnes.
@@ -442,20 +456,21 @@ class VesselClient:
             vessel: Vessel data dict
             raos: RAO data (optional)
             hydrostatics: Hydrostatic properties (optional, calculated if not provided)
-            draft: Operating draft
+            draft: Operating draft, m (else vessel['draft'], else 20.0;
+                   0 or less counts as not given)
 
         Returns:
-            OrcaFlex vessel YAML string (in-memory, not saved)
+            Neutral vessel summary as a YAML string (in-memory, not saved)
 
         Example:
             vessel = client.get_vessel("9321483")
             raos = client.get_vessel_raos("VLCC", draft=20.0)
-            yaml = client.to_orcaflex_vessel(vessel, raos)
-            # Pass directly to OrcaFlex API (no file I/O)
+            summary = client.to_orcaflex_vessel(vessel, raos)
+            # A neutral summary to map onto an OrcaFlex model; not loadable as is
         """
         import yaml
 
-        draft = draft or vessel.get('draft', 20.0)
+        draft = operating_draft(draft, vessel)
 
         # Calculate hydrostatics if not provided
         if hydrostatics is None:
