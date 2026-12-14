@@ -106,7 +106,7 @@ class TestAnodeResistance:
 
 class TestAnodeOutputCurrent:
     def test_benchmark_case(self):
-        """I = |(-1.050) - (-0.800)| / 0.5092 = 0.250 / 0.5092 = 0.4909 A."""
+        """I = (E_struct - E_anode) / R_a = ((-0.800) - (-1.050)) / 0.5092 = 0.250 / 0.5092 = 0.4909 A."""
         r_a = anode_resistance(0.25, 0.25, 0.015)
         result = anode_output_current(r_a)
         assert result == pytest.approx(0.4909, abs=0.001)
