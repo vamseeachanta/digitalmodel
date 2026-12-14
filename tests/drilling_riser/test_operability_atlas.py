@@ -7,10 +7,12 @@ escalation, the all-NaN-node guard, and the screening consumer.
 """
 from __future__ import annotations
 
+import platform
 from pathlib import Path
 from unittest import mock
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from digitalmodel.drilling_riser import operability_atlas as oa
@@ -102,8 +104,18 @@ def test_rebuild_is_byte_identical(tmp_path):
     committed_id = (_ATLAS_ROOT / oa.BASENAME / "default.txt").read_text().strip()
     assert atlas.atlas_id == committed_id  # same content fingerprint
     committed = _ATLAS_ROOT / oa.BASENAME / committed_id
-    for fname in ("grid.parquet", "surrogate.json"):
-        assert (out / fname).read_bytes() == (committed / fname).read_bytes(), fname
+    # surrogate.json holds the axes and knots only, so it is byte-identical everywhere.
+    assert (out / "surrogate.json").read_bytes() == (committed / "surrogate.json").read_bytes()
+    # Every platform: the rebuilt grid reproduces every committed node value.
+    pd.testing.assert_frame_equal(
+        pd.read_parquet(out / "grid.parquet"), pd.read_parquet(committed / "grid.parquet"),
+        check_exact=False, rtol=1e-12, atol=0.0,
+    )
+    # Byte identity holds on the x86-64 platform that built the committed atlas. Other
+    # architectures (ARM64 CI runners, #4588) can differ in the last bit of the libm
+    # results, which changes the parquet bytes but not the node values checked above.
+    if platform.machine().lower() in {"x86_64", "amd64"}:
+        assert (out / "grid.parquet").read_bytes() == (committed / "grid.parquet").read_bytes()
     # the recomputed fingerprint matches the committed provenance
     assert atlas.provenance["content_fingerprint"] == _atlas().provenance["content_fingerprint"]
     assert oa.content_fingerprint() == _atlas().provenance["content_fingerprint"]
