@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reduced from pytest 8.4.2 output (-o junit_family=xunit1): test_one fails in call and in fixture
+     teardown (two testcases, counted once), test_three passes its call and fails in teardown (one
+     testcase, counted twice), test_two is skipped and test_four passes; hostname, timestamp,
+     durations and traceback text removed. -->
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="2" failures="1" skipped="1" tests="5">
+    <testcase classname="test_pair" name="test_one" file="test_pair.py" line="9"><failure message="assert 0"/></testcase>
+    <testcase classname="test_pair" name="test_one" file="test_pair.py" line="9"><error message="failed on teardown with &quot;RuntimeError: teardown&quot;"/></testcase>
+    <testcase classname="test_pair" name="test_three" file="test_pair.py" line="17"><error message="failed on teardown with &quot;RuntimeError: teardown&quot;"/></testcase>
+    <testcase classname="test_pair" name="test_two" file="test_pair.py" line="13"><skipped type="pytest.skip" message="optional"/></testcase>
+    <testcase classname="test_pair" name="test_four" file="test_pair.py" line="21"/>
+  </testsuite>
+</testsuites>
