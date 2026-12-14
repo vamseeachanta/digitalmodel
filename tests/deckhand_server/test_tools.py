@@ -352,9 +352,10 @@ def test_anode_schema_explains_override_basis_and_proximity_refusal():
     assert "Cathodic protection design" in citation
     assert "Anode resistance" in citation
     for reference in (
-        "DNV-RP-B401, 2005 (with 2008 amendments) and October 2010, Table 10-7",
-        "DNVGL-RP-B401, June 2017, Table A-7",
-        "DNV-RP-B401, May 2021, Table 8-7",
+        "DNV-RP-B401 (2005, with 2008 amendments), Table 10-7",
+        "DNV-RP-B401 (October 2010), Table 10-7",
+        "DNVGL-RP-B401 (June 2017), Table A-7",
+        "DNV-RP-B401 (May 2021), Table 8-7",
     ):
         assert reference in citation
 

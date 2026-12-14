@@ -6,14 +6,21 @@ written here name the rule and the limit, not the value that broke it.
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Literal, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from digitalmodel.cathodic_protection._edition import Edition, standard_for_edition
 from digitalmodel.cathodic_protection._kernels import PROXIMITY_FACTOR_MIN_DISTANCE_M
+from digitalmodel.cathodic_protection.b401_tables import anode_resistance_citation
 
 #: Longest Hs series accepted: 12.5 days hourly, or about 37 days at 3 hours.
 MAX_HS_POINTS = 300
+
+_ANODE_RESISTANCE_REFERENCES = "; ".join(
+    f"{standard_for_edition(edition)}, {anode_resistance_citation(edition).section}"
+    for edition in get_args(Edition)
+)
 
 
 class StrictInput(BaseModel):
@@ -172,9 +179,7 @@ class AnodeDesignInput(StrictInput):
             "Values inside the proximity band are refused because the proximity "
             "correction is not implemented; the free-distance limit applies "
             "(Cathodic protection design, Anode resistance, stand-off anodes: "
-            "DNV-RP-B401, 2005 (with 2008 amendments) and October 2010, Table 10-7; "
-            "DNVGL-RP-B401, June 2017, Table A-7; "
-            "DNV-RP-B401, May 2021, Table 8-7)."
+            f"{_ANODE_RESISTANCE_REFERENCES})."
         ),
     )
     anode_equivalent_radius_m: float | None = Field(

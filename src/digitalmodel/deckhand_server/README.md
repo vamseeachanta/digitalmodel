@@ -58,6 +58,10 @@ file and retrieval date, and the notice word for word.
 
 ## Run steps
 
+FastMCP is constrained to `>=2.12.4,<2.13`. The server uses private FastMCP
+handlers to log schema-invalid calls; FastMCP 2.14.7 lacks the required handler
+and fails at start-up. Compatibility with later minor versions is not established.
+
 All commands run from the repository root. Steps 1 and 2 are done once per checkout.
 
 **1. Install the project into its own `.venv`.** Nothing is installed globally. Use

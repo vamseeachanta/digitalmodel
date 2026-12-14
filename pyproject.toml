@@ -36,7 +36,7 @@ dependencies = [
     "click>=8.0.0,<9.0.0",
     "colorama>=0.4.6,<1.0.0",
     "deepdiff>=6.7.0,<9.0.0",
-    "fastmcp>=2.12.4,<3.0.0",
+    "fastmcp>=2.12.4,<2.13",
     "flask>=3.0.0,<4.0.0",
     "flask-httpauth==4.8.1",
     "flask-restful==0.3.10",
