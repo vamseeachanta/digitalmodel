@@ -1,5 +1,6 @@
 """Point accelerations from the public ABS example and analytic motion cases."""
 
+import warnings
 from dataclasses import replace
 from math import pi, radians
 
@@ -33,7 +34,7 @@ SAMPLE = ABSDesign(
 def test_abs_appendix_1_table_2():
     """Reproduce all four tiers of Appendix 1, Table 2, printed page 82.
 
-    https://www.iims.org.uk/wp-content/uploads/2017/02/ABS-Container-Securing-Guide-2017_02.pdf#page=92
+    ABS, Guide for Certification of Container Securing Systems, February 2017.
     Allow one last printed digit in g for the rounded angle and period.
     """
     tiers = {
@@ -84,6 +85,31 @@ def test_harmonic_distinct_periods_gravity_and_signed_offsets():
     assert results["deck"].transverse_m_s2 == pytest.approx(0.1 * 9.81 + 0.6)
     assert results["deck"].longitudinal_m_s2 == pytest.approx(-0.2 * 9.81 - 4.8)
     assert results["deck"].vertical_m_s2 == pytest.approx(-2 + 0.4 + 4)
+
+
+@pytest.mark.parametrize("rotation", ["roll_deg", "pitch_deg", "yaw_deg"])
+def test_harmonic_warns_above_small_angle_guidance(rotation):
+    # The 22 degree roll case exceeds the documented first-order guidance.
+    with pytest.warns(UserWarning, match="10 degrees"):
+        result = harmonic_accelerations(
+            {"p": (0, 0, 0)}, **{rotation: Harmonic(22, 10)}
+        )["p"]
+    # Guidance must not clip the supplied amplitude or change the linear model.
+    expected = radians(22) * 9.81
+    if rotation == "roll_deg":
+        assert result.transverse_m_s2 == pytest.approx(expected)
+    elif rotation == "pitch_deg":
+        assert result.longitudinal_m_s2 == pytest.approx(-expected)
+    else:
+        assert result == (0, 0, 0)
+
+
+@pytest.mark.parametrize("rotation", ["roll_deg", "pitch_deg", "yaw_deg"])
+def test_harmonic_at_small_angle_limit_has_no_warning(rotation):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        harmonic_accelerations({"p": (0, 0, 0)}, **{rotation: Harmonic(10, 10)})
+    assert not caught
 
 
 def test_harmonic_phase_and_time():

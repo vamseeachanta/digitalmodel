@@ -54,7 +54,13 @@ def _point_motion(
     """Linear rigid-body transfer for displacements or their time derivatives.
 
     Forward, port, up axes with right-hand rotations in radians.
-    Journee & Massie, Offshore Hydromechanics (2001), Eqs. 8.52-8.54.
+    J.M.J. Journée and W.W. Massie, Offshore Hydromechanics, first edition,
+    Delft University of Technology, 2001, Eqs. 8.52-8.54, pp. 8-22 to 8-23.
+    https://ocw.tudelft.nl/wp-content/uploads/OffshoreHydromechanics_Journee_Massie.pdf
+
+    Equation 8.54 prints a minus sign for the roll term, unlike the plus
+    sign in its derivatives 8.57 and 8.60. The right-hand cross product
+    used here agrees with those derivatives.
     """
     surge, sway, heave = translation
     roll, pitch, yaw = rotation

@@ -2,13 +2,13 @@
 
 ABS Guide for Certification of Container Securing Systems (February 2017),
 6/3.5-3.7, pp. 49-53, gives separate design load cases including gravity.
-https://www.iims.org.uk/wp-content/uploads/2017/02/ABS-Container-Securing-Guide-2017_02.pdf
 
-For prescribed harmonics and complex RAOs use Journee & Massie, Offshore
-Hydromechanics (2001), Eqs. 8.58-8.60 and 6.80-6.82. These are first-order
+For prescribed harmonics and complex RAOs use J.M.J. Journée and W.W. Massie,
+Offshore Hydromechanics, first edition, Delft University of Technology, 2001:
+Eqs. 8.58-8.60 (p. 8-24) and 6.80-6.82 (p. 6-25). These are first-order
 accelerations felt on board. Roll and pitch project gravity onto the deck.
 The vertical response excludes static weight and second-order terms.
-https://home.hvl.no/ansatte/gste/ftp/MarinLab_files/Litteratur/Offshorehydromechanics_Ch2.pdf
+https://ocw.tudelft.nl/wp-content/uploads/OffshoreHydromechanics_Journee_Massie.pdf
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from math import cos, isfinite, radians, sin, sqrt, tau
 from typing import Literal, NamedTuple
+from warnings import warn
 
 import numpy as np
 from numpy.typing import ArrayLike
@@ -26,7 +27,7 @@ from .crane_tip_motion import _point_motion, _trapezoid, _wave_spectrum
 PointM = tuple[float, float, float]
 Points = Mapping[str, PointM]
 _ORIGIN = (0.0, 0.0, 0.0)
-_G = 9.81  # m/s²
+_G = 9.81  # m/s²; deliberate rounded gravity for harmonic and spectral cases.
 
 
 def _offsets(points: Points, centre_m: PointM) -> Iterator[tuple[str, PointM]]:
@@ -200,9 +201,24 @@ def harmonic_accelerations(
 
     Use right-hand rotations about the forward, port and up axes. Omitted
     motions are zero. The value at a given time need not be the maximum.
+    Accuracy degrades above about 10 degrees of rotational amplitude;
+    exceeding this guidance emits UserWarning without changing the result.
+    Gravity is linearised in roll and pitch, static vertical weight is
+    excluded, and centripetal and other second-order terms are omitted.
+    The guidance is not an error bound for a particular loading condition.
     """
     if not isfinite(time_s):
         raise ValueError("time_s must be finite")
+    if any(
+        angle is not None and angle.amplitude > 10
+        for angle in (roll_deg, pitch_deg, yaw_deg)
+    ):
+        warn(
+            "Rotational amplitude exceeds 10 degrees; first-order acceleration "
+            "accuracy degrades and second-order terms are omitted.",
+            UserWarning,
+            stacklevel=2,
+        )
     motion = np.zeros((6, 1))
     omega = np.zeros_like(motion)
     for i, wave in enumerate((surge_m, sway_m, heave_m, roll_deg, pitch_deg, yaw_deg)):
