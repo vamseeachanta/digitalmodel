@@ -134,19 +134,25 @@ def test_torque_adjustment_from_percent():
     assert torque_adjustment_from_percent(4, 0.5) == pytest.approx(1.08)
 
 
-@pytest.mark.parametrize("invalid_ratio", [
-    pytest.param(0.5, id="zero-ta"),
-    pytest.param(2.3, id="negative-ta"),
-])
-def test_torque_adjustment_accepts_negative_percent(invalid_ratio):
+def test_torque_adjustment_accepts_negative_percent():
     # Secondary source: Basya (2021), Tabel 2.3, printed p. 13 (PDF p. 23);
     # see the API case's citations. The percentage is back-solved from the
     # printed Ta, rounded for this arithmetic check; it is not a chart reading.
     assert torque_adjustment_from_percent(-0.1, 0.604) == pytest.approx(0.997, abs=5e-4)
+
+
+def test_torque_adjustment_rejects_non_finite_percent():
     with pytest.raises(ValueError):
         torque_adjustment_from_percent(math.nan, 0.604)
+
+
+@pytest.mark.parametrize("wrf_over_skr", [
+    pytest.param(0.5, id="zero-ta"),
+    pytest.param(2.3, id="negative-ta"),
+])
+def test_torque_adjustment_rejects_non_positive_ta(wrf_over_skr):
     with pytest.raises(ValueError, match="ta must be positive"):
-        torque_adjustment_from_percent(-50.0, invalid_ratio)
+        torque_adjustment_from_percent(-50.0, wrf_over_skr)
 
 
 def test_form_constant_reproduces_printed_gipson_prhp():
