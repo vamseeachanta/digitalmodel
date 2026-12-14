@@ -8,9 +8,16 @@ import yaml
 from digitalmodel.hull_wastage_screen.workflow import router
 
 ROOT = Path(__file__).resolve().parents[3]
+EXAMPLE = ROOT / "examples/workflows/hull-wastage-screen"
 
 
-@pytest.mark.parametrize("filename", ["test_screen.py", "test_workflow.py", "test_tm_csv.py"])
+def example_config():
+    cfg = yaml.safe_load((EXAMPLE / "input.yml").read_text())
+    cfg["_config_dir_path"] = str(EXAMPLE)
+    return cfg
+
+
+@pytest.mark.parametrize("filename", ["test_screen.py", "test_workflow.py", "test_tm_csv.py", "test_survey.py"])
 def test_focused_file_is_owned_and_in_ci_command(filename):
     """All focused files must belong to a domain and its executed command."""
     import shlex
@@ -29,23 +36,37 @@ def test_focused_file_is_owned_and_in_ci_command(filename):
 
 
 def test_example_workflow(tmp_path):
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
+    cfg = example_config()
     cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
     result = router(cfg)["hull_wastage_screen"]["result"]
-    assert result["elements"][0]["renewal_mm"] == 8.
+    assert result["elements"][0]["renewal_mm"] == pytest.approx(10.6)
     assert result["elements"][0]["status"] == "MONITOR"
-    assert result["status"] == "NOT_EVALUATED"
+    assert result["status"] == "MONITOR"
+    assert result["ingestion"]["record_count"] == 5
     saved = json.loads((tmp_path / "hull-wastage.json").read_text(encoding="utf-8"))
     assert saved == result
+    # Git may normalize CSV line endings, so compare engineering results independently of the digest.
+    reference = json.loads((EXAMPLE / "reference/hull-wastage.json").read_text(encoding="utf-8"))
+    assert reference["verdict"] == result["verdict"]
+    assert reference["elements"] == result["elements"]
+    assert reference["checks"]["global"]["modulus_ratios"] == pytest.approx(
+        result["checks"]["global"]["modulus_ratios"], rel=1e-12)
+    assert reference["checks"]["buckling"]["utilization"] == pytest.approx(
+        result["checks"]["buckling"]["utilization"], rel=1e-12)
+    assert reference["checks"]["pitting"] == result["checks"]["pitting"]
     report = (tmp_path / "hull-wastage.html").read_text(encoding="utf-8")
     assert "Hull-structure wastage analysis" in report
     assert "Revision history" in report
-    assert "NOT_EVALUATED" in report
-    assert "8.000" in report
+    assert "SUBSTANTIAL CORROSION MONITOR" in report
+    assert "Diminution (mm)" in report and "1.900" in report
+    assert "SCATTERED" in report and "plate_induced" in report
+    assert saved["ingestion"]["sha256"] in report
+    assert "10.600" in report
 
 
 def test_report_escapes_inputs(tmp_path):
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
+    from .test_screen import case
+    cfg = {"hull_wastage_screen": case()}
     cfg["hull_wastage_screen"]["elements"][0]["id"] = "<script>bad()</script>"
     cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
     router(cfg)
@@ -106,7 +127,7 @@ def test_registry_and_engine_route():
 def test_routed_arm_executes_without_solver_imports(tmp_path):
     """Execute the shipped dispatch arm; unrelated solver imports stay unexecuted."""
     import ast
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
+    cfg = example_config()
     cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
     tree = ast.parse((ROOT / "src/digitalmodel/engine.py").read_text())
     arm = next(n for n in ast.walk(tree) if isinstance(n, ast.If)
@@ -114,12 +135,12 @@ def test_routed_arm_executes_without_solver_imports(tmp_path):
     module = ast.Module(body=arm.body, type_ignores=[])
     namespace = {"cfg_base": cfg}
     exec(compile(module, "engine_dispatch_arm", "exec"), namespace)
-    assert namespace["cfg_base"]["hull_wastage_screen"]["result"]["status"] == "NOT_EVALUATED"
+    assert namespace["cfg_base"]["hull_wastage_screen"]["result"]["status"] == "MONITOR"
 
 
 def test_previous_issue_is_preserved(tmp_path):
     import pytest
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
+    cfg = example_config()
     cfg["hull_wastage_screen"]["output_dir"] = str(tmp_path)
     router(cfg)
     before = {p.name: p.read_bytes() for p in tmp_path.iterdir()}
@@ -134,7 +155,10 @@ def test_relative_output_uses_config_location(tmp_path, monkeypatch, metadata):
     config_dir.mkdir()
     other_cwd = tmp_path / "other"
     other_cwd.mkdir()
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
+    cfg = example_config()
+    del cfg["_config_dir_path"]
+    csv = cfg["hull_wastage_screen"]["elements_csv"]
+    (other_cwd if metadata == "none" else config_dir).joinpath(csv).write_bytes((EXAMPLE / csv).read_bytes())
     if metadata in {"directory", "both"}:
         cfg["_config_dir_path"] = str(config_dir)
     if metadata in {"file", "both"}:
@@ -214,19 +238,24 @@ def test_complete_engine_loads_base_config(
     input_dir.mkdir()
     caller_dir = tmp_path / "caller"
     caller_dir.mkdir()
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
+    cfg = example_config()
+    del cfg["_config_dir_path"]
+    csv = cfg["hull_wastage_screen"]["elements_csv"]
+    (input_dir / csv).write_bytes((EXAMPLE / csv).read_bytes())
     output = tmp_path / "absolute-results" if absolute_output else input_dir / "results"
     if absolute_output:
         cfg["hull_wastage_screen"]["output_dir"] = str(output)
     input_path = input_dir / "input.yml"
     input_path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
     monkeypatch.chdir(caller_dir)
+    # The programmatic engine call supplies its own input, without pytest CLI arguments.
+    monkeypatch.setattr("sys.argv", ["digitalmodel"])
     result = configured_engine(inputfile=str(input_path))
     screen = result["hull_wastage_screen"]["result"]
     assert result["default"]["log_level"] == "INFO"
     assert result["default"]["config"]["overwrite"]["output"] is True
-    assert screen["status"] == "NOT_EVALUATED"
-    assert screen["elements"][0]["renewal_mm"] == 8.
+    assert screen["status"] == "MONITOR"
+    assert screen["elements"][0]["renewal_mm"] == pytest.approx(10.6)
     assert screen["elements"][0]["status"] == "MONITOR"
     assert json.loads((output / "hull-wastage.json").read_text(encoding="utf-8")) == screen
     assert "Hull-structure wastage analysis" in (output / "hull-wastage.html").read_text(encoding="utf-8")

@@ -120,14 +120,14 @@ Frameworks: API RP 2MIM, API RP 2FSIM, API RP 2I, DNV-OS-E301, DNV-OS-E303. Chai
 
 ## 7. Ships and floating hulls (class rules)
 
-Frameworks: IACS CSR Ch 13 renewal criteria (wastage allowance, substantial-corrosion band, hull girder section modulus limits; values are inputs on #2202), IACS Rec. 84.
+CSR renewal and reserve checks use approved-plan inputs. UR Z7 supplies the separate percentage practice. Rec. 84 gives survey context and UR Z10.4 the scattered-pitting reference.
 
 | Defect / mechanism | Governing codes | Engine(s) | Tier | Status |
 |---|---|---|---|---|
-| Thickness diminution vs renewal thickness (wastage allowance, substantial-corrosion band) | IACS CSR Ch 13 | hull-wastage (#2202) | T1 | planned |
-| Buckling of thinned plates / panels | IACS CSR Ch 13, DNV-RP-C201 | plate-panel-buckling | T2 | workflow (plate metal-loss FFS on the capabilities page) |
-| Pitting intensity on plating | IACS Rec. 84 | pitting | T1 | engine |
-| Hull girder section modulus loss against class limits | IACS CSR Ch 13 | hull-girder, hull-wastage (#2202) | T2 | engine |
+| Thickness diminution vs renewal thickness (wastage allowance, substantial-corrosion band) | IACS CSR Ch 13, IACS UR Z7 | hull-wastage | T1 | live |
+| Buckling of thinned plates / panels | IACS CSR Ch 13, DNV-RP-C201 | plate-panel-buckling, hull-wastage | T2 | workflow (uniform longitudinal compression with measured plate and stiffener thicknesses) |
+| Pitting intensity on plating | IACS Rec. 84, IACS UR Z10.4 | pitting, hull-wastage | T1 | workflow (equal-area grid estimate without local pit credit) |
+| Hull girder section modulus loss against class limits | IACS CSR Ch 13 | hull-girder, hull-wastage | T2 | workflow |
 | Fatigue cracks at details | IACS CSR Ch 13, BS 7910 | sn-fatigue, crack-fad | T2 | engine |
 
 ## 8. Power boilers and high-temperature pressure parts
@@ -153,15 +153,15 @@ Data: `ffs_design_screen_catalog.yml` (owner decision D5, 2026-09-25). These are
 
 | Status | Rows |
 |---|---|
-| live | 1 |
-| workflow | 6 |
+| live | 2 |
+| workflow | 8 |
 | validated | 5 |
-| engine | 28 |
-| planned | 25 |
+| engine | 26 |
+| planned | 24 |
 | none | 13 |
 | total | 78 |
 
-1 of 78 rows are `live` today. The 13 `none` rows are the roadmap beyond the filed issues: **pipelines-midstream**: manufacturing defects in pipe body, geohazard / ground-movement strain demand, direct-assessment programme support (ECDA / ICDA region and indication ranking); **downstream-fixed-equipment**: exchanger tube bundle thinning / pitting / tube plugging limits, fired-heater tube creep, bulging, carburization, floating roof / seal / appurtenance damage; **upstream-offshore-fixed**: conductor / caisson wall loss, guide wear, fatigue; **upstream-offshore-floating**: wire rope broken wires / corrosion / diameter loss, anchor holding capacity after seabed change / drag, wellhead / conductor fatigue from riser loads; **offshore-wind**: grouted connection slippage / cracking, bolted flange preload loss, lifetime extension assessment (remaining fatigue life, load re-evaluation).
+2 of 78 rows are `live` today. The 13 `none` rows are the roadmap beyond the filed issues: **pipelines-midstream**: manufacturing defects in pipe body, geohazard / ground-movement strain demand, direct-assessment programme support (ECDA / ICDA region and indication ranking); **downstream-fixed-equipment**: exchanger tube bundle thinning / pitting / tube plugging limits, fired-heater tube creep, bulging, carburization, floating roof / seal / appurtenance damage; **upstream-offshore-fixed**: conductor / caisson wall loss, guide wear, fatigue; **upstream-offshore-floating**: wire rope broken wires / corrosion / diameter loss, anchor holding capacity after seabed change / drag, wellhead / conductor fatigue from riser loads; **offshore-wind**: grouted connection slippage / cracking, bolted flange preload loss, lifetime extension assessment (remaining fatigue life, load re-evaluation).
 
 ## Sources (public overviews consulted 2026-09-25)
 
