@@ -29,7 +29,7 @@ def test_strain_golden_and_report(tmp_path):
     assert "manual" in report.lower()
     assert "not evaluated" in report.lower()
     assert "Remaining Strength Factor" not in report
-    assert Path(result["report_path"]).read_text() == report
+    assert Path(result["report_path"]).read_text(encoding="utf-8") == report
 
 
 @pytest.mark.parametrize("params,verdict", [
