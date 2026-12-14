@@ -40,7 +40,9 @@ def client():
 def test_periods_treat_non_positive_draft_as_not_given(client, given):
     # Used to give heave 0 s (0.0) or fail on sqrt of a negative (-1.0); now falls back to 20.0 m.
     hydro = client.calculate_hydrostatics(VLCC, draft=20.0)
-    assert client.calculate_natural_periods(VLCC, hydro, draft=given)["heave"] == pytest.approx(HEAVE_20, rel=1e-12)
+    with pytest.warns(RuntimeWarning, match=r"operating draft set to 20\.0 m"):
+        periods = client.calculate_natural_periods(VLCC, hydro, draft=given)
+    assert periods["heave"] == pytest.approx(HEAVE_20, rel=1e-12)
 
 
 def test_periods_treat_stored_zero_draft_as_missing(client):
@@ -57,7 +59,8 @@ def test_hydrostatics_treat_stored_zero_draft_as_missing(client):
 
 @pytest.mark.parametrize("given", [0.0, -1.0])
 def test_writer_treats_non_positive_draft_as_not_given(client, given):
-    data = yaml.safe_load(client.to_orcaflex_vessel(dict(VLCC, draft=0.0), None, None, draft=given))
+    with pytest.warns(RuntimeWarning, match=r"operating draft set to 20\.0 m"):
+        data = yaml.safe_load(client.to_orcaflex_vessel(dict(VLCC, draft=0.0), None, None, draft=given))
     assert data["Vessel"]["Draft"] == 20.0
     assert data["Vessel"]["NaturalHeavePeriod"] == pytest.approx(HEAVE_20, rel=1e-12)
 
