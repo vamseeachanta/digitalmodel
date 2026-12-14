@@ -88,17 +88,32 @@ def _whole_unit_expression(unit: str) -> bool:
     Pint tokenizes a unit string with Python's tokenizer and discards a comment
     and some stray tokens, so a partial parse is not reported. A string with a
     comment, string literal, separator or other token fails here instead.
+
+    A comma fails first. Pint's ``string_preprocessor`` deletes commas, which
+    joins the neighbouring tokens into another unit ("m,s" is millisecond and
+    "N,m" is number_meter). The string is then passed through that
+    preprocessor, which maps "°", "·", superscripts and "^" as Pint does
+    before parsing. Python 3.11 tokenizes "°", "·" and "⁻" as ERRORTOKEN and
+    3.12 accepts them inside names, so tokenizing the raw string would give a
+    version-dependent result. Every name must also be a Python identifier:
+    3.12 would otherwise read "m×s" as one name.
     """
     import io
     import tokenize
 
+    from pint.util import string_preprocessor
+
+    if "," in unit:
+        return False
     try:
-        tokens = list(tokenize.generate_tokens(io.StringIO(unit).readline))
+        tokens = list(tokenize.generate_tokens(io.StringIO(string_preprocessor(unit)).readline))
     except (tokenize.TokenError, SyntaxError):
         return False
     for token in tokens:
         kind = tokenize.tok_name[token.type]
-        if kind in ("NAME", "NUMBER") or kind in _UNIT_LAYOUT_TOKENS:
+        if kind == "NAME" and token.string.isidentifier():
+            continue
+        if kind == "NUMBER" or kind in _UNIT_LAYOUT_TOKENS:
             continue
         if kind == "OP" and token.string in _UNIT_OPERATORS:
             continue
