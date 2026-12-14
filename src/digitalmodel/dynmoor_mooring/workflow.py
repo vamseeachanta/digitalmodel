@@ -121,7 +121,7 @@ def router(cfg: dict) -> dict:
     anchors = [(sol.anchor_x_ft, sol.anchor_y_ft) for sol in solutions]
 
     table_rows = []
-    for type_no, (lt, table) in enumerate(zip(line_types, tables), start=1):
+    for type_no, table in enumerate(tables, start=1):
         for row in range(len(table.h)):
             table_rows.append(
                 {
@@ -132,7 +132,7 @@ def router(cfg: dict) -> dict:
                     "horizontal_tension_kips": table.h[row] / 1000.0,
                     "total_tension_kips": table.t[row] / 1000.0,
                     "suspended_length_ft": table.total_length_ft - table.z[row],
-                    "vertical_anchor_pull_kips": table.p[row] / 1000.0,
+                    "vertical_anchor_pull_kips": table.vertical_anchor_pull_lb[row] / 1000.0,
                 }
             )
 
@@ -290,8 +290,9 @@ def _req_float(source: dict, name: str, label: str) -> float:
 
 
 def _segment(item: dict[str, Any]) -> DynmoorSegment:
+    material = item.get("material", "none")
     return DynmoorSegment(
-        material=str(item.get("material", "none")).lower(),
+        material=material.lower() if isinstance(material, str) else material,
         length_ft=float(item.get("length_ft", 0.0)),
         weight_air_lb_ft=float(item.get("weight_air_lb_ft", 0.0)),
         area_in2=float(item.get("area_in2", 0.0)),
