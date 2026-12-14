@@ -1,0 +1,158 @@
+"""Worked examples for the offline FFS campaign and its two category checks."""
+
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from digitalmodel.asset_integrity.ffs_campaign import run_campaign
+
+ROOT = Path(__file__).resolve().parents[2]
+INPUT = ROOT / "examples/workflows/ffs-campaign-demo/input.yml"
+REPORT = ROOT / "docs/api/ffs/ffs-campaign-demo.html"
+
+
+@pytest.fixture
+def campaign():
+    return yaml.safe_load(INPUT.read_text(encoding="utf-8"))["ffs_campaign"]
+
+
+def test_qualitative_rbi_and_interval_worked_case(campaign):
+    result = run_campaign(campaign)
+    register = result["rbi_rank_register"]
+    assert [(r["rank"], r["component_id"], r["pof_category"], r["cof_class"],
+             r["risk_score"], r["risk_band"]) for r in register] == [
+        (1, "PIPE-03", 5, "E", 25, "HIGH"),
+        (2, "PIPE-04", 5, "D", 20, "HIGH"),
+        (3, "PIPE-05", 5, "C", 15, "MEDIUM-HIGH"),
+        (4, "PIPE-02", 2, "C", 6, "MEDIUM"),
+        (5, "PIPE-01", 1, "A", 1, "LOW"),
+    ]
+    assert [r["inputs"]["remaining_life_yr"] for r in register] == pytest.approx(
+        [0, 0, 7.5, 22, 42.5], abs=1e-9
+    )
+    assert [r["recommended_interval_yr"] for r in register] == pytest.approx(
+        [0, 0, 3.75, 6, 8], abs=1e-9
+    )
+    # Incomplete coverage calls for action now, even with a passing strength screen.
+    assert [r["next_inspection_interval_yr"] for r in register] == pytest.approx(
+        [0, 0, 3.75, 0, 8], abs=1e-9
+    )
+    assert register[2]["pof_subscores"] == {
+        "rsf_margin": 1, "life_ratio": 4, "corrosion_trend_bump": 1,
+    }
+    assert register[2]["inputs"]["corrosion_rate_mm_yr"] == pytest.approx(0.3048)
+    assert register[3]["inspection_plan"]["next_inspection_interval_years"] == 8
+    assert register[4]["half_life_interval_yr"] == pytest.approx(21.25)
+    field = result["sufficiency"]
+    assert [(r["assessment_type"], r["status"], r["verdict"]) for r in field] == [
+        ("GML", "SUFFICIENT", "ACCEPT"), ("LML", "TAKE_MORE", "ACCEPT"),
+        ("LML", "ESCALATE", "REPAIR"), ("GML", "ESCALATE", "REPAIR"),
+        ("GML", "SUFFICIENT", "ACCEPT"),
+    ]
+    assert field[1]["actions"][0]["action"] == "densify_readings"
+    assert field[1]["actions"][0]["count"] == 3
+
+
+def test_repair_category_examples_are_joined_by_id_and_verdict(campaign):
+    result = run_campaign(campaign)
+    repairs = result["repair_recommendations"]
+    assert set(repairs) == {
+        r["component_id"] for r in result["sufficiency"] if r["verdict"] == "REPAIR"
+    } == {"PIPE-03", "PIPE-04"}
+    for key, defect, classes, interval in (
+        ("PIPE-03", "Type A", ["C", "D"], 3),
+        ("PIPE-04", "Type B", ["A"], 5),
+    ):
+        repair = repairs[key]
+        assert repair["iso_defect_type"] == defect
+        assert repair["candidate_classes"] == classes
+        assert set(repair["excluded"]) == set("ABCDE") - set(classes)
+        assert repair["reinspection_interval_yr"] == interval
+    # Clearing the thin spot removes the recommendation despite unchanged context.
+    campaign["components"][2]["grid"][2][2] = 0.33
+    assert set(run_campaign(campaign)["repair_recommendations"]) == {"PIPE-04"}
+
+
+def test_offline_workflow_matches_published_report():
+    from digitalmodel.workflow_api import run_workflow
+
+    envelope = run_workflow("ffs-campaign-demo", verify_reproducible=True)
+    assert envelope.status == "ok", envelope.warnings
+    assert envelope.determinism["reproducible"] is True
+    report = envelope.result["value"]["report_html"]
+    assert report.encode() == REPORT.read_bytes()
+    assert report.count("<html") == 1
+    assert "http" not in report and "<script" not in report
+    assert report.count("Composite Repair Recommendation") == 2
+    for item in ("TAKE_MORE", "Densify readings (×3)", "RBI rank register",
+                 "Next inspection", "Type A", "Type B", "3.75"):
+        assert item in report
+
+
+def test_explicit_zero_rate_and_escaped_identifiers(campaign):
+    first = campaign["components"][0]["component"]
+    first.update(component_id="<pipe&>", corrosion_rate_in_per_yr=0)
+    campaign["campaign_id"] = "<script>"
+    result = run_campaign(campaign)
+    json.dumps(result, allow_nan=False)
+    last = result["rbi_rank_register"][-1]
+    assert last["inputs"]["remaining_life_yr"] is None
+    assert last["next_inspection_interval_yr"] == 8
+    html = result["report_html"]
+    assert "&lt;pipe&amp;&gt;" in html and "&lt;script&gt;" in html
+    assert "<script>" not in html and "<pipe&>" not in html
+
+
+def test_equal_score_ranks_shortest_life_first_and_handles_mm(campaign):
+    first, second = campaign["components"][:2]
+    first["consequence_class"] = "D"
+    second["consequence_class"] = "B"
+    second["input_units"] = "mm"
+    second["grid"] = [[25.4 * x for x in row] for row in second["grid"]]
+    campaign["components"] = [first, second]
+    result = run_campaign(campaign)
+    assert [(r["component_id"], r["risk_score"]) for r in result["rbi_rank_register"]] == [
+        ("PIPE-02", 4), ("PIPE-01", 4),
+    ]
+    assert not result["repair_recommendations"]
+    assert "Composite Repair Recommendation" not in result["report_html"]
+
+
+def test_empty_or_duplicate_campaign_fails(campaign):
+    with pytest.raises(ValueError, match="components"):
+        run_campaign({**campaign, "components": []})
+    campaign["components"][1]["component"]["component_id"] = "PIPE-01"
+    with pytest.raises(ValueError, match="component_id"):
+        run_campaign(campaign)
+
+
+@pytest.mark.parametrize("rate", [None, True, -0.1, float("nan")])
+def test_missing_or_invalid_rate_cannot_be_assumed_zero(campaign, rate):
+    campaign["components"][0]["component"]["corrosion_rate_in_per_yr"] = rate
+    with pytest.raises(ValueError, match="corrosion_rate_in_per_yr"):
+        run_campaign(campaign)
+
+
+def test_unsupported_flaw_is_not_ranked(campaign):
+    campaign["components"][2]["row_spacing_in"] = 100
+    with pytest.raises(ValueError, match="PIPE-03.*ESCALATE"):
+        run_campaign(campaign)
+
+
+@pytest.mark.parametrize("reading", [True, None, 0, -0.1, float("nan"), 12.7])
+def test_invalid_readings_are_not_ranked(campaign, reading):
+    campaign["components"][0]["grid"][1][1] = reading
+    with pytest.raises(ValueError, match="grid"):
+        run_campaign(campaign)
+
+
+def test_repair_needs_explicit_operating_evidence(campaign):
+    context = campaign["components"][2]["repair_context"]
+    context["through_wall_within_repair_life"] = "false"
+    with pytest.raises(ValueError, match="must be a boolean"):
+        run_campaign(campaign)
+    del context["through_wall_within_repair_life"]
+    with pytest.raises(ValueError, match="PIPE-03.*repair_context"):
+        run_campaign(campaign)
