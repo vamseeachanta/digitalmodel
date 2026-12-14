@@ -1,5 +1,6 @@
 """Check scalar domains after conversion to float. Convert units once and keep SI internally."""
 
+import re
 from decimal import Decimal
 from math import isfinite
 from numbers import Real
@@ -78,6 +79,14 @@ def in_range(
     return number
 
 
+# Pint's string_preprocessor rewrites "sq X", "square X", "cubic X", "X squared"
+# and "X cubed" with no word boundary on the keyword's outer side, so "ksq m"
+# becomes km**2 and "m squared2" m**22. A keyword that touches a letter, digit
+# or underscore on that side is rejected (pint 0.25.3 util._subs_re_list).
+_GLUED_AREA_VOLUME_KEYWORD = re.compile(
+    r"[A-Za-z0-9_](?:sq|square|cubic)\s+[_A-Za-z]"
+    r"|[_A-Za-z][_A-Za-z0-9]*\s+(?:squared|cubed)[A-Za-z0-9_]"
+)
 _UNIT_OPERATORS = frozenset({"*", "/", "**", "^", "(", ")", "-", "+"})
 _UNIT_LAYOUT_TOKENS = frozenset({"NEWLINE", "NL", "INDENT", "DEDENT", "ENDMARKER"})
 
@@ -89,7 +98,9 @@ def _whole_unit_expression(unit: str) -> bool:
     and some stray tokens, so a partial parse is not reported. A string with a
     comment, string literal, separator or other token fails here instead.
 
-    A comma fails first. Pint's ``string_preprocessor`` deletes commas, which
+    A comma fails first, then an area or volume keyword ("sq", "square",
+    "cubic", "squared", "cubed") glued to a letter, digit or underscore on its
+    outer side, which Pint's substitution would merge into another unit. Pint's ``string_preprocessor`` deletes commas, which
     joins the neighbouring tokens into another unit ("m,s" is millisecond and
     "N,m" is number_meter). The string is then passed through that
     preprocessor, which maps "°", "·", superscripts and "^" as Pint does
@@ -104,6 +115,8 @@ def _whole_unit_expression(unit: str) -> bool:
     from pint.util import string_preprocessor
 
     if "," in unit:
+        return False
+    if _GLUED_AREA_VOLUME_KEYWORD.search(unit):
         return False
     try:
         tokens = list(tokenize.generate_tokens(io.StringIO(string_preprocessor(unit)).readline))
