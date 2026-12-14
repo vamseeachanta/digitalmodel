@@ -52,7 +52,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Build matrix
         id: matrix
@@ -84,7 +86,7 @@ jobs:
     name: sweep-tests-${{ matrix.domain }}
     needs: full-matrix
     # Same runner rule as the PR shards (domain-tests); test_sweep_parity.py keeps them equal.
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -125,7 +127,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Set up Node for source locator formatter
         if: matrix.domain == 'contracts'
@@ -173,6 +177,12 @@ jobs:
         env:
           DOMAIN_GATE_COMMAND: ${{ steps.gate.outputs.command }}
         run: |
+          # A 403 from the hosted image's Microsoft feeds blocks apt update for Chromium.
+          for source in /etc/apt/sources.list.d/*.{list,sources}; do
+            if [ -f "$source" ] && grep -Fq 'packages.microsoft.com/' "$source"; then
+              sudo -n mv "$source" "$source.disabled"
+            fi
+          done
           python - <<'PY'
           import os
           import shlex
@@ -214,7 +224,7 @@ jobs:
         run: bash tests/geotechnical/run_solver_benchmarks.sh
 
       - name: Extract shard result
-        if: always()
+        if: always() && steps.domain-gate.outcome != 'skipped'
         env:
           SHARD: ${{ matrix.domain }}
           SHARD_CONCLUSION: ${{ steps.domain-gate.outcome }}
