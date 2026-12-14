@@ -68,6 +68,11 @@ def test_four_hold_barge():
     ],
 )
 def test_abs_3_2_1_metric_length_branches(length, c1):
+    """ABS Rules for Building and Classing Steel Barges, January 2024,
+    Part 3, Chapter 2, Section 1, 3.1 "Strength Standard", printed p. 24
+    (PDF p. 29): both the below-45 m and 45-to-below-95 m branches.
+    https://ww2.eagle.org/content/dam/eagle/rules-and-guides/current/special_service/10-rules-for-building-and-classing-steel-barges-2024/10-barge-rules-jan24.pdf#page=29
+    """
     rule = abs_barge_requirements(BargeDimensions(length, 10, 4, 1), 0)
     assert rule.c1 == pytest.approx(c1)
     assert rule.k == 1
@@ -120,6 +125,17 @@ def test_governing_load_and_asymmetric_section(sign):
     assert result.bottom_utilisation == pytest.approx(required * z / inertia)
     assert result.inertia_utilisation == pytest.approx(required * 1.2 / inertia)
     assert result.utilisation == result.deck_utilisation < 1
+
+
+@pytest.mark.parametrize(
+    "breadth, expected",
+    [(10, False), (16, False), (16.004, True), (22.4, True)],
+)
+def test_breadth_depth_special_consideration(breadth, expected):
+    barge = BargeDimensions(40, breadth, 4, 1)
+    result = check_barge_strength(barge, SECTION, {"balanced": [LoadStrip(40, 1, 1)]})
+    assert result.utilisation < 1
+    assert result.special_consideration is expected
 
 
 def test_inertia_can_govern():

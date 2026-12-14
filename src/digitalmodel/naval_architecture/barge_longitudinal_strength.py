@@ -105,12 +105,17 @@ class MidshipSection:
 
 @dataclass(frozen=True)
 class BargeStrengthCheck:
-    """Demand/capacity ratios for the supplied conditions. Above one fails."""
+    """Demand/capacity ratios for the supplied conditions. Above one fails.
+
+    ``special_consideration`` flags breadth/depth above four, ABS 3-2-1/1.
+    A utilisation below one does not resolve this requirement.
+    """
 
     section: MidshipSection
     conditions: dict[str, StillWaterResult]
     governing_condition: str
     rule: BargeRequirements
+    special_consideration: bool
 
     @property
     def deck_utilisation(self) -> float:
@@ -176,4 +181,10 @@ def check_barge_strength(
 
     governing = max(results, key=peak)
     rule = abs_barge_requirements(barge, peak(governing) * G_M_S2)
-    return BargeStrengthCheck(section, results, governing, rule)
+    return BargeStrengthCheck(
+        section,
+        results,
+        governing,
+        rule,
+        special_consideration=barge.breadth_m / barge.depth_m > 4,
+    )
