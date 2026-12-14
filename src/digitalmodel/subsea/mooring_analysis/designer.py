@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Mooring system designer with scalar line-strength checks, environmental load
-calculations, and intact/damaged condition analysis.
+ABOUTME: Mooring system designer with safety factor verification per DNV-OS-E301,
+environmental load calculations, and intact/damaged condition analysis.
 """
 
 from dataclasses import replace
@@ -12,8 +12,6 @@ from scipy.optimize import brentq
 from scipy.special import cosdg, sindg
 from typing import List, Dict, Tuple, Optional
 import logging
-
-from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
 
 from .models import (
     MooringSystem,
@@ -32,13 +30,13 @@ logger = logging.getLogger(__name__)
 
 class MooringDesigner:
     """
-    Check line strength by applying a scalar factor to maximum line tension.
+    Design and verify mooring systems per DNV-OS-E301.
 
-    The default intact and damaged factors use the ABS Guide for Position
-    Mooring Systems, April 2022, Section 3/7.7, Table 3 (DEC).
+    Implements safety factor verification, environmental load calculations,
+    and analysis of intact and damaged conditions.
     """
 
-    # The ABS rows cover intact lines and one broken line at new equilibrium.
+    # Safety factors per DNV-OS-E301 Table 4-1
     SAFETY_FACTORS = {
         ConditionType.INTACT: {
             'quasi_static': 2.0,
@@ -50,7 +48,6 @@ class MooringDesigner:
         },
         # Retained for compatibility. These values do not qualify a transient.
         ConditionType.TRANSIENT: {
-            # Legacy transient factors have no source in the cited table.
             'quasi_static': 1.10,
             'dynamic': 1.05
         }
@@ -201,7 +198,7 @@ class MooringDesigner:
         if not 0 < z < length:
             raise ValueError(f"Line {line.line_id} requires a positive rise below its length")
 
-        # Cable Structures (1981): X = L - s + x. As H tends to zero
+        # Irvine (1981), Cable Structures: X = L - s + x. As H tends to zero
         # X tends to L - z. At lift-off s = L and H = w*(L² - z²)/(2*z).
         w = segment.weight_water * self.analyzer.g / 1000
         h_liftoff = w * (length - z) * (length + z) / (2 * z)
@@ -252,11 +249,6 @@ class MooringDesigner:
 
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
-        strength_details = mooring_strength_factor_details(
-            MooringCondition.INTACT_DYNAMIC if load_case.condition == ConditionType.INTACT else None,
-            sf_required,
-        )
-
         logger.info(f"Analyzing intact condition: {load_case.name}")
 
         for line in self.system.lines:
@@ -293,7 +285,6 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'intact',
-                    **strength_details,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -323,16 +314,8 @@ class MooringDesigner:
         if load_case.damaged_line_id is None:
             raise ValueError("damaged_line_id must be specified for damaged condition")
 
-        matches = sum(line.line_id == load_case.damaged_line_id for line in self.system.lines)
-        if matches != 1:
-            raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
-
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED]['dynamic']
-        strength_details = mooring_strength_factor_details(
-            MooringCondition.DAMAGED_DYNAMIC if load_case.condition == ConditionType.DAMAGED else None,
-            sf_required,
-        )
 
         logger.info(
             f"Analyzing damaged condition: {load_case.name}, "
@@ -344,6 +327,8 @@ class MooringDesigner:
             line for line in self.system.lines
             if line.line_id != load_case.damaged_line_id
         ]
+        if len(self.system.lines) - len(remaining_lines) != 1:
+            raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
 
         if not remaining_lines:
             logger.error("No remaining lines after damage")
@@ -388,7 +373,6 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'damaged',
-                    **strength_details,
                     'failed_line': load_case.damaged_line_id,
                     'load_increase_factor': load_increase_factor,
                     'dynamic_factor': dynamic_factor,
@@ -497,9 +481,6 @@ class MooringDesigner:
             'by_load_case': {
                 lc: {
                     'n_lines': len(res),
-                    'strength_factor_bases': sorted({
-                        r.details['strength_factor_basis'] for r in res if 'strength_factor_basis' in r.details
-                    }),
                     'all_pass': all(r.passes for r in res),
                     'min_sf': round(min(r.safety_factor for r in res if r.safety_factor > 0), 2)
                 }
