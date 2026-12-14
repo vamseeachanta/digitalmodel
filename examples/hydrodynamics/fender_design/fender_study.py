@@ -37,6 +37,7 @@ from build_fender_workbook import build_workbook
 from fender_case import compute, load_case, size_basis
 import fender_charts as fc
 import fender_interactive as fi
+import fender_practice as fp
 
 SWEEP_TITLES = {
     "velocity_m_s": "Berthing velocity",
@@ -563,7 +564,27 @@ def assumptions(res) -> list[tuple[str, str, str, str]]:
          "span of merchant hull forms; not a value from the cited standards"),
         (f"Reaction limit {_f(d.get('reaction_limit_kn'), 0)} kN", "reaction checks",
          yes(d.get("reaction_limit_kn") is not None), "illustrative structural limit of the generic case"),
+        (f"Angular factor {d.get('angular_factor', 1.0):.2f} at {b.berthing_angle_deg:g}°",
+         "base fender capacity (Table 9; Section 8.2)", "yes",
+         "no angular performance of the illustrative fender is given; a vendor factor at the design angle "
+         "replaces it"),
     ]
+    prac = res.case.get("practice") or {}
+    if prac.get("fender_spacing_m") is not None:
+        rows.append((f"Fender spacing {prac['fender_spacing_m']:g} m, straight hull side, angle held during the "
+                     "impact", "one fender or two (Section 8.6)", "yes",
+                     "illustrative layout of the generic case; a project takes the spacing from the berth "
+                     "layout and the hull shape from the ship's lines"))
+    der = prac.get("derating") or {}
+    if der.get("temperature_range_c"):
+        lo, hi = der["temperature_range_c"]
+        rows.append((f"Site temperature range {lo:g} to {hi:g} °C", "derating illustration (Section 8.7)", "yes",
+                     "illustrative; a project takes the site range of the fender's service"))
+    if prac.get("floating_berth"):
+        fb = prac["floating_berth"]
+        rows.append((f"Floating berth {fb['mass_t']:,.0f} t, C_m {fb['cm']:g} in sway",
+                     "equivalent-mass bound (Section 3)", "check only",
+                     "illustrative body free to move in sway; a restrained berth needs a coupled analysis"))
     return rows
 
 
@@ -910,6 +931,229 @@ def guide_values(res, cnt, summary, bodies, matrix, cdir: Path) -> dict[str, str
     return v
 
 
+def _verdict(u: float) -> str:
+    return "met" if u <= 1.0 else "not met"
+
+
+def practice_values(res) -> dict[str, str]:
+    """Template values of guide revision 7, Section 8 (project basis): every
+    number computed for the generic case by :mod:`fender_practice`."""
+    p = fp.practice_block(res)
+    v: dict[str, str] = {}
+    sel = res.selected
+    n = res.case["design"].get("fenders_in_contact", 1)
+
+    # 8.1 velocity basis and navigation conditions
+    rows = fp.velocity_bases(res)
+    v["vel_table"] = md_table(
+        ["Basis", "Condition", "As described", "Velocity (m/s)", "Design energy (kNm)",
+         "Against the selected basis (%)", "Utilisation of the base fender", "Flags"],
+        [[r.basis + (" (selected)" if r.selected else ""), r.condition, r.description,
+          f"{r.velocity_m_s:.3f}", _f(r.design_energy_knm),
+          _signed_pct((r.design_energy_knm / sel.design_energy_knm - 1.0) * 100.0),
+          _util(r.utilisation), "; ".join(r.flags) or "-"] for r in rows])
+    by = {(r.basis.startswith("PIANC WG33"), r.condition): r for r in rows}
+    b, c = by[(True, "b")], by[(True, "c")]
+    wm = by[(False, "moderate")]
+    v["vel_b_to_c_pct"] = f"{(c.design_energy_knm / b.design_energy_knm - 1.0) * 100.0:.0f}"
+    v["vel_b"], v["vel_c"] = f"{b.velocity_m_s:.3f}", f"{c.velocity_m_s:.3f}"
+    v["vel_wg211_mod_util"] = _util(wm.utilisation)
+    v["vel_sel"] = f"{sel.velocity_m_s.value:.3f}"
+    v["vel_reading_pct"] = f"{fp.velocity_reading_effect(res):.1f}"
+    v["vel_n_met"] = str(sum(1 for r in rows if r.utilisation <= 1.0))
+    v["vel_n_rows"] = str(len(rows))
+
+    # 8.2 approach angle and angular compression
+    a = fp.angular(res)
+    v["ang_angle"] = f"{a.angle_deg:g}"
+    v["ang_length"] = _f(a.fender_length_m, 1)
+    v["ang_rated_defl"] = _f(a.rated_deflection_m, 2)
+    v["ang_diff"] = _f(a.end_difference_m, 3)
+    v["ang_diff_pct"] = f"{a.end_difference_pct_of_rated:.0f}"
+    v["ang_factor"] = f"{a.angular_factor:.2f}"
+    v["ang_min_note"] = (
+        f"For the base fender the utilisation at an angular factor of 1.0 is {_util(a.utilisation_at_unit_angular)}, "
+        + ("so the energy check is met for any angular factor of at least "
+           f"{_util(a.min_angular_factor)}" if a.min_angular_factor <= 1.0 else
+           "so the energy check is not met at any angular factor; a reduction for the angle only adds to the "
+           "shortfall"))
+
+    # 8.3 berthing point and eccentricity
+    cps = fp.contact_points(res, p["contact_x_over_lbp"])
+    v["contact_table"] = md_table(
+        ["First contact from bow / LBP", "From bow (m)", "R (m)", "φ (°)", "C_e", "Design energy (kNm)",
+         "Against the base (%)", "Utilisation of the base fender"],
+        [[f"{c.x_over_lbp:.3f}" + (" (base)" if c.is_base else ""), _f(c.x_m, 1), _f(c.r_m, 2),
+          _f(c.phi_deg, 1), f"{c.ce:.3f}", _f(c.design_energy_knm),
+          _signed_pct(c.change_pct), _util(c.utilisation)] for c in cps])
+    lo_c, hi_c = cps[0], cps[-1]
+    v["contact_lo"], v["contact_hi"] = f"{lo_c.x_over_lbp:.3f}", f"{hi_c.x_over_lbp:.3f}"
+    v["contact_lo_pct"], v["contact_hi_pct"] = _signed_pct(lo_c.change_pct), _signed_pct(hi_c.change_pct)
+    third = min(cps, key=lambda c: abs(c.x_over_lbp - 1.0 / 3.0))
+    v["contact_third_pct"] = _signed_pct(third.change_pct)
+
+    # 8.4 abnormal factor
+    fr = {r.position: r for r in fp.factor_readings(res)}
+    lg, sm = fr["largest"], fr["smallest"]
+    v["fac_lo"], v["fac_hi"] = f"{lg.factor:.2f}", f"{sm.factor:.2f}"
+    v["fac_E_lo"], v["fac_E_hi"] = _f(lg.design_energy_knm), _f(sm.design_energy_knm)
+    v["fac_u_lo"], v["fac_u_hi"] = _util(lg.utilisation), _util(sm.utilisation)
+    v["fac_v_lo"], v["fac_v_hi"] = _verdict(lg.utilisation), _verdict(sm.utilisation)
+    v["fac_pct"] = f"{(sm.design_energy_knm / lg.design_energy_knm - 1.0) * 100.0:.0f}"
+    v["fac_sel"] = next((r.position for r in fr.values() if r.selected), "neither (the case gives the factor)")
+
+    # 8.5 hull pressure (catalogue rows by internal pressure) and 8.8 pneumatic rows
+    pr = fp.pneumatic_rows(res)
+    v["pneu_table"] = md_table(
+        ["Fender", "Diameter x length (mm)", "Initial internal pressure (kPa)", "Rated energy (kNm)",
+         "Rated reaction (kN)", "Hull pressure at rated deflection (kPa)",
+         "Rated energy per envelope volume (kNm/m³)"],
+        [[r.fender_id + (" (base)" if r.is_base else ""), f"{r.diameter_mm:,.0f} x {r.length_mm:,.0f}",
+          _f(r.internal_pressure_kpa, 0), _f(r.rated_energy_knm, 0), _f(r.reaction_kn, 0),
+          _f(r.hull_pressure_kpa, 0), _f(r.energy_per_volume, 1)] for r in pr]) if pr else \
+        "The illustrative catalogue holds no pneumatic rows."
+    base_p = next((r for r in pr if r.is_base), None)
+    others = [r.hull_pressure_kpa for r in pr if not r.is_base and r.hull_pressure_kpa is not None
+              and r.internal_pressure_kpa != (base_p.internal_pressure_kpa if base_p else None)]
+    v["pneu_base_kpa"] = _f(base_p.internal_pressure_kpa, 0) if base_p else "-"
+    v["pneu_base_hp"] = _f(base_p.hull_pressure_kpa, 0) if base_p else "-"
+    v["pneu_other_hp"] = f"{min(others):,.0f} to {max(others):,.0f}" if others else "-"
+    v["pneu_other_kpa"] = ", ".join(sorted({_f(r.internal_pressure_kpa, 0) for r in pr if not r.is_base
+                                             and r.internal_pressure_kpa is not None
+                                             and base_p and r.internal_pressure_kpa != base_p.internal_pressure_kpa}))
+    v["hp_design"] = _f(res.base_fender.hull_pressure_kpa * res.reaction_factor, 0) \
+        if res.base_fender.hull_pressure_kpa else "-"
+    v["hp_rated"] = _f(res.base_fender.hull_pressure_kpa, 0)
+    v["hp_half"] = _f(res.base_fender.hull_pressure_kpa / 2.0, 1) if res.base_fender.hull_pressure_kpa else "-"
+    v["hp_limit"] = _f(res.case["design"].get("hull_pressure_limit_kpa"), 0)
+
+    # 8.6 one fender or two
+    o = fp.one_or_two(res, p["fender_spacing_m"])
+    v.update(oot_s=_f(o.spacing_m, 1), oot_angle=f"{o.angle_deg:g}", oot_gap=_f(o.gap_m, 3),
+             oot_E=_f(o.design_energy_knm), oot_dE=_f(o.deflection_at_design_m, 3), oot_dr=_f(o.rated_deflection_m, 3),
+             oot_aE=_f(o.angle_two_at_design_deg, 2), oot_ar=_f(o.angle_two_at_rated_deg, 2),
+             oot_margin=_f(o.margin_m, 3), oot_margin_rated=_f(o.gap_m - (o.rated_deflection_m or 0.0), 3),
+             oot_r1=_f(o.reaction_one_kn, 0), oot_r2=_f(o.reaction_two_each_kn, 0),
+             oot_r2s=_f(o.reaction_two_sum_kn, 0), oot_u1=_util(o.utilisation_one), oot_u2=_util(o.utilisation_two),
+             oot_p=_f(o.hull_pressure_kpa, 0), oot_rf=f"{res.reaction_factor:.2f}",
+             oot_answer=("one fender takes the design energy" if o.one_fender else
+                         "the hull reaches the second fender before the first has absorbed the design energy, "
+                         "so two fenders share it"),
+             oot_cmp=("exceeds" if o.one_fender else "does not exceed"))
+    v["oot_table"] = md_table(
+        ["Fenders sharing the design energy", "Energy per fender (kNm)", "Utilisation per fender",
+         f"Reaction per fender x {res.reaction_factor:.2f} (kN)", "Sum of reactions (kN)",
+         f"Hull pressure x {res.reaction_factor:.2f} (kPa)"],
+        [["1" + (" (this geometry)" if o.one_fender else ""), _f(o.design_energy_knm), _util(o.utilisation_one),
+          _f(o.reaction_one_kn, 0), _f(o.reaction_one_kn, 0), _f(o.hull_pressure_kpa, 0)],
+         ["2" + ("" if o.one_fender else " (this geometry)"), _f(o.design_energy_knm / 2.0), _util(o.utilisation_two),
+          _f(o.reaction_two_each_kn, 0), _f(o.reaction_two_sum_kn, 0), _f(o.hull_pressure_kpa, 0)]])
+
+    # 8.7 derating
+    d = fp.derating(res, p["derating"])
+    v["der_table"] = md_table(
+        ["Term", "Base fender as the case gives it", f"Same rating as a moulded rubber fender ({d.compound} compound)",
+         "Basis"],
+        [["Rated energy (kNm) / rated reaction (kN)", f"{_f(d.rated_energy_knm, 0)} / {_f(d.rated_reaction_kn, 0)}",
+          f"{_f(d.rated_energy_knm, 0)} / {_f(d.rated_reaction_kn, 0)}", "catalogue row at rated deflection"],
+         ["Energy tolerance (on energy)", f"{d.energy_tolerance:.2f}", f"{d.rubber_tolerance:.2f}",
+          "by fender type (TFADM p. 76; Section 4.6)"],
+         ["Angular factor", f"{d.angular_factor:.2f}", f"{d.angular_factor:.2f}", "vendor data at the design angle (Section 8.2)"],
+         ["Compression time, slowest credible velocity (s)", "-",
+          f"{d.t_slow_s:.1f} at {d.v_slow_m_s:.4f} m/s", "t = d / (0.74 v), d the rated deflection"],
+         ["Velocity factor for minimum energy", "1.00", f"{d.vf_energy:.2f}",
+          "TFADM p. 35; 1.00 beyond 20 s (TFADM pp. 39-40)"],
+         ["Temperature factor for minimum energy", "1.00", f"{d.tf_energy:.3f} at {d.t_high_c:g} °C",
+          "TFADM p. 35, highest site temperature"],
+         ["Design energy capacity (kNm)", _f(d.capacity_knm), _f(d.rubber_capacity_knm), "product of the terms above"],
+         ["Reaction tolerance", f"{d.reaction_tolerance:.2f}", f"{d.rubber_tolerance:.2f}", "by fender type"],
+         ["Compression time, design velocity (s)", "-", f"{d.t_fast_s:.1f} at {d.v_fast_m_s:.4f} m/s",
+          "selected method's velocity"],
+         ["Velocity factor for maximum reaction", "1.00", f"{d.vf_reaction:.2f}", "TFADM p. 35, next lower tabulated time"],
+         ["Temperature factor for maximum reaction", "1.00", f"{d.tf_reaction:.3f} at {d.t_low_c:g} °C",
+          "TFADM p. 35, lowest site temperature"],
+         ["Design reaction (kN)", _f(d.design_reaction_kn, 0), _f(d.rubber_reaction_kn, 0), "product of the terms above"],
+         ["Energy utilisation", _util(d.utilisation_case), _util(d.utilisation_rubber), "energy per fender / capacity"]])
+    v.update(der_cap=_f(d.capacity_knm), der_cap_r=_f(d.rubber_capacity_knm), der_u=_util(d.utilisation_case),
+             der_u_r=_util(d.utilisation_rubber), der_R=_f(d.design_reaction_kn, 0), der_R_r=_f(d.rubber_reaction_kn, 0),
+             der_R_pct=_signed_pct((d.rubber_reaction_kn / d.design_reaction_kn - 1.0) * 100.0),
+             der_lo=f"{d.t_low_c:g}", der_hi=f"{d.t_high_c:g}")
+
+    # 8.8 pneumatic fenders: pressure pairs, curve consistency, ship-to-ship closing velocity
+    pp = fp.pressure_pairs()
+    v["pp_table"] = md_table(
+        ["Size D x L (mm)", "GEA / reaction / hull pressure at 50 kPa", "GEA / reaction / hull pressure at 80 kPa",
+         "Change of GEA (%)", "Change of reaction (%)", "Change of hull pressure (%)",
+         "Contact area, reaction / hull pressure, 50 / 80 kPa (m²)", "Source"],
+        [[q.size, " / ".join(_f(x, 0) for x in q.low), " / ".join(_f(x, 0) for x in q.high),
+          _signed_pct(q.energy_pct), _signed_pct(q.reaction_pct), _signed_pct(q.hull_pressure_pct),
+          f"{q.area_low_m2:.1f} / {q.area_high_m2:.1f}", q.source] for q in pp])
+    def span(xs):
+        lo, hi = f"{min(xs):.0f}", f"{max(xs):.0f}"
+        return lo if lo == hi else f"{lo} to {hi}"
+    v["pp_e"] = span([q.energy_pct for q in pp])
+    v["pp_r"] = span([q.reaction_pct for q in pp])
+    v["pp_p"] = span([q.hull_pressure_pct for q in pp])
+    cc = fp.curve_consistency(res)
+    v["cc_note"] = ("The case has no curve, so the check is not run." if cc is None else
+                    f"For the illustrative curve of the generic case the integral of the reaction over deflection, "
+                    f"scaled by the base fender, is {_f(cc.integral_knm)} kNm against the rated {_f(cc.rated_energy_knm)} kNm "
+                    f"({_signed_pct(cc.difference_pct)} %); at {cc.mid_deflection_pct:g} % deflection the curve tabulates "
+                    f"{cc.tabulated_mid_pct:g} % of the rated energy where the integral gives {cc.integral_mid_pct:.1f} %. "
+                    "The curve is fictional (shape only) and the module reads it by its energy column, so the "
+                    "difference does not change a number of this guide; on a vendor table it would be a query")
+    sts = fp.sts_closing_velocity(res.ship.displacement_t)
+    v["sts_note"] = (
+        f"For the generic ship ({_f(res.ship.displacement_t, 0)} t) that table gives {sts[0]:.2f} to {sts[1]:.2f} m/s "
+        f"(band {_f(sts[2], 0)} to {_f(sts[3], 0) if sts[3] else 'and up'} t), against the {sel.velocity_m_s.value:.3f} m/s "
+        "of the selected fixed-berth basis" if sts else
+        f"The generic ship ({_f(res.ship.displacement_t, 0)} t) falls between the bands of that table, which is not "
+        "interpolated")
+
+    # 3 floating berth: equivalent mass
+    fb = p.get("floating_berth")
+    if fb:
+        f = fp.floating_berth(res, fb["mass_t"], fb["cm"])
+        v.update(fb_mass=_f(f.berth_mass_t, 0), fb_cm=f"{f.berth_cm:.2f}", fb_ship=_f(f.ship_mass_t, 0),
+                 fb_ship_cm=f"{f.ship_cm:.3f}", fb_meq=_f(f.equivalent_mass_t, 0), fb_ratio=f"{f.energy_ratio:.3f}",
+                 fb_E_fixed=_f(f.design_energy_fixed_knm), fb_E_float=_f(f.design_energy_floating_knm))
+
+    # 8.9 sensitivity grouping: the alternative of each project choice on the generic case
+    u0 = res.energy_per_fender_knm / res.capacity_knm
+    ok = [c.fender_id for c in res.size_checks if not c.is_base and c.meets_all]
+    tol = pneumatic_tolerance_readings(res)
+    grp = [
+        ["Velocity basis (method and navigation condition)", "Project and design",
+         f"{sel.label}, {sel.velocity_m_s.value:.3f} m/s: utilisation {_util(u0)}",
+         f"PIANC WG211 (2024) moderate, {wm.velocity_m_s:.3f} m/s: utilisation {_util(wm.utilisation)}", "8.1"],
+        ["Abnormal factor reading", "Project and design",
+         f"{res.selected.factor.value:.2f}: utilisation {_util(u0)}",
+         f"{lg.factor:.2f} (largest ships): utilisation {_util(lg.utilisation)}"
+         if abs(lg.factor - res.selected.factor.value) > 1e-9 else
+         f"{sm.factor:.2f} (smallest ships): utilisation {_util(sm.utilisation)}", "8.4"],
+        ["Fenders in contact", "Project and design", f"{n}: utilisation {_util(u0)}",
+         f"2 sharing equally: utilisation {_util(u0 * n / 2.0)}; geometry gives "
+         + ("one" if o.one_fender else "two") + f" at {o.angle_deg:g}°", "8.6"],
+        ["Fender size, internal pressure or vendor", "Project and design", f"{res.base_fender.fender_id}",
+         ("meets every check: " + ", ".join(ok)) if ok else "no neighbouring size meets every check", "7.2.2"],
+    ]
+    if tol:
+        grp.append(["Pneumatic energy tolerance reading", "Project and design",
+                    f"{res.case['design'].get('energy_tolerance', 0.10) * 100:.0f} %: utilisation {_util(u0)}",
+                    "; ".join(f"{t * 100:.0f} %: {_util(u)}" for t, _, u in tol
+                              if abs(t - res.case['design'].get('energy_tolerance', 0.10)) > 1e-12), "4.6"])
+    grp += [
+        ["First-contact point", "Operational", f"{res.berth.contact_x_from_bow_m / res.ship.lbp_m:.3f} LBP from the bow",
+         f"{third.x_over_lbp:.3f} LBP: design energy {_signed_pct(third.change_pct)} %", "8.3"],
+        ["Berthing velocity on the day", "Operational", f"{sel.velocity_m_s.value:.3f} m/s",
+         "confirmed by the berthing procedure and the records of the first calls", "7.3"],
+        ["Code chosen", "Method", sel.label, "Table 10", "7.4"],
+    ]
+    v["group_table"] = md_table(["Choice or input", "Group", "Base reading (generic case)",
+                                 "Alternative (generic case)", "Section"], grp)
+    return v
+
+
 def interactive_figures(res, made, fender_label, cnt, summary, bodies, matrix, cdir: Path) -> dict[str, str]:
     """Image file name -> interactive figure for the HTML page, from the data the static charts plot."""
     out: dict[str, str] = {}
@@ -1089,6 +1333,8 @@ def main(argv=None) -> int:
             values["db_rows"] = f"{n_rows:,}"
             values["db_sources"] = n_src
         values.update(guide_values(res, cnt, summary, bodies, matrix, a.out / "charts"))
+        if res.case.get("practice"):
+            values.update(practice_values(res))
         if a.extra_values:
             values.update(json.loads(a.extra_values.read_text(encoding="utf-8")))
         render(a.template, values, a.out / f"{a.stem}.md", a.out / f"{a.stem}.html",
