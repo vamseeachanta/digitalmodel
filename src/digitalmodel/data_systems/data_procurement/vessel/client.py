@@ -354,13 +354,25 @@ class VesselClient:
         }
 
     def calculate_natural_periods(self, vessel: Dict[str, Any],
-                                  hydrostatics: Dict[str, Any]) -> Dict[str, float]:
+                                  hydrostatics: Dict[str, Any],
+                                  draft: float = None) -> Dict[str, float]:
         """
         Calculate natural periods for vessel.
+
+        Basis of each period (uncoupled single-degree-of-freedom estimates):
+            - roll: T = 2 pi Kxx / sqrt(g GM), Kxx = 0.38 B. Dry: no added inertia.
+            - pitch: T = 2 pi Kyy / sqrt(g GML), Kyy = 0.25 L. Dry: no added inertia.
+            - heave: T = 2 pi sqrt(T_d / (0.5 g)), the code's form. For a wall-sided
+              hull the closed form is T = 2 pi sqrt(T_d (Cb/Cwp) (1 + a) / g) with
+              a = A33/M, so this form assumes (Cb/Cwp)(1 + a) = 2: a = 1 for a box,
+              a = 1.133 for a VLCC with Cb/Cwp = 0.9375. It therefore includes added
+              mass while roll and pitch do not; the added-mass basis is an open
+              decision (#4349).
 
         Args:
             vessel: Vessel data dict
             hydrostatics: Hydrostatic properties (from calculate_hydrostatics)
+            draft: Operating draft for heave, m (defaults to vessel['draft'], then 20.0)
 
         Returns:
             Natural periods dict (seconds):
@@ -377,7 +389,8 @@ class VesselClient:
         gm = hydrostatics['gm_metacentric_height']
         kxx = hydrostatics['radii_of_gyration']['roll']
         kyy = hydrostatics['radii_of_gyration']['pitch']
-        draft = vessel.get('draft', 20.0)
+        if draft is None:
+            draft = vessel.get('draft', 20.0)
 
         # Natural periods (simplified formulas)
         # Roll: T = 2π * Kxx / sqrt(g * GM), with Kxx the roll radius of gyration.
@@ -422,6 +435,9 @@ class VesselClient:
         """
         Convert vessel data to OrcaFlex vessel YAML (in-memory).
 
+        The output is a neutral vessel summary; it is not an OrcaFlex text-data file
+        (OrcaFlex writes vessel types as VesselTypes > Draughts > Mass). Displacement is a mass in tonnes.
+
         Args:
             vessel: Vessel data dict
             raos: RAO data (optional)
@@ -446,7 +462,7 @@ class VesselClient:
             hydrostatics = self.calculate_hydrostatics(vessel, draft)
 
         # Calculate natural periods
-        periods = self.calculate_natural_periods(vessel, hydrostatics)
+        periods = self.calculate_natural_periods(vessel, hydrostatics, draft=draft)
 
         # Build OrcaFlex vessel definition
         orcaflex_vessel = {
