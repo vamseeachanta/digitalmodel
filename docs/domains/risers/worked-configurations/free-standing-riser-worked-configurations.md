@@ -6,16 +6,24 @@ The two single-line offset risers (SLORs) and the bundle tower each have a pinne
 
 | Case | Can | Base tension (kN) | Factor | Inclination (deg) | Nominal checks |
 | --- | --- | --- | --- | --- | --- |
-| hybrid-slor-1500m | intact | 1166.04 | 0.921919 | 1.62266 | pass |
+| hybrid-slor-1500m | intact | 1166.043 | 0.921919 | 1.62266 | pass |
 | hybrid-slor-1500m | damaged | 748.415 | 0.591726 | 2.11304 | pass |
-| hybrid-slor-2500m | intact | 1649.69 | 0.637858 | 1.92305 | pass |
+| hybrid-slor-2500m | intact | 1649.692 | 0.637858 | 1.92305 | pass |
 | hybrid-slor-2500m | damaged | 937.908 | 0.362645 | 2.53587 | pass |
-| hybrid-bundle-2000m | intact | 2796.01 | 0.471567 | 2.43774 | pass |
-| hybrid-bundle-2000m | damaged | 1391 | 0.234601 | 3.22264 | pass |
+| hybrid-bundle-2000m | intact | 2796.013 | 0.471567 | 2.43774 | pass |
+| hybrid-bundle-2000m | damaged | 1390.998 | 0.234601 | 3.22264 | pass |
 
 Table A. A pass requires all five physical criteria and independent agreement for every listed quantity. Tables 1a to 3a give the limits and comparator values.
 
 For hybrid-bundle-2000m in the damaged state, the 7.2 m can gives a base tension factor of 0.14615 (comparator 0.14615), below the assumed minimum of 0.2.
+
+## Revision history
+
+| Revision | Date | What changed and why |
+| --- | --- | --- |
+| 1 | 2026-12-14 | Stated the static simplifications and fixed base-tension decimals to make the limits and precision explicit. |
+
+Table D. Report revision history.
 
 ## Criteria and inputs
 
@@ -45,7 +53,7 @@ The jumper has span X, rise Z to the hang-off, arc length S and submerged weight
 
 For n identical lines of submerged weight p per metre, tower weight W = npL. The vertical effective tension at distance s below the can is T(s) = U − P − nps. The factor is T(L)/W. A bundle uses one equivalent drag width B and one equivalent jumper. Uniform current v towards the host gives total tower drag F = ρ Cᴅ B v² L/2. Can and jumper drag are omitted.
 
-At inclination α from vertical, a horizontal load at distance r from the base has moment arm r cos α. A vertical load has arm r sin α. Distributed drag and weight act at L/2. Equating moments gives (HL + FL/2) cos α = [(U − P)L − WL/2] sin α. Thus tan α = (H + F/2)/(U − P − W/2). A nonpositive restoring coefficient leaves inclination unestablished. The screen holds span, rise and tension at the upright geometry. It does not iterate the tower displacement against the jumper load.
+At inclination α from vertical, a horizontal load at distance r from the base has moment arm r cos α. A vertical load has arm r sin α. Distributed drag and weight act at L/2. Equating moments gives (HL + FL/2) cos α = [(U − P)L − WL/2] sin α. Thus tan α = (H + F/2)/(U − P − W/2). A nonpositive restoring coefficient leaves inclination unestablished. The screen holds span, rise and tension at the upright geometry. It does not iterate the tower displacement against the jumper load. The tower is a rigid straight column; its bending and the projection of drag onto the tilted axis are neglected.
 
 ## Independent comparisons and diameter steps
 
@@ -253,6 +261,7 @@ Table 3b. Base tension factor sensitivity. Both comparisons require agreement �
 
 ## What is not established
 
+- Static simplifications retain the upright jumper geometry, one-way inclination and a rigid tower; bending, drag projection onto the tilted axis, and can and jumper drag are omitted.
 - Dynamic response is not established without wave and host motion histories and a coupled dynamic model.
 - VIV of the tower is not established without modal properties, current profiles and a vortex-induced vibration analysis.
 - Can-tether fatigue is not established without local stress cycles, connection details and fatigue curves.

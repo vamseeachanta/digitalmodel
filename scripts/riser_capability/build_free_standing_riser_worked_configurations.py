@@ -256,7 +256,7 @@ The two single-line offset risers (SLORs) and the bundle tower each have a pinne
             metrics = data["metrics"]
             statuses = [f"{QUANTITIES[key]} {disposition(metric)}" for key, metric in metrics.items()
                         if metric["status"] != "pass"]
-            rows.append([case["case_id"], state, number(metrics["base_tension_n"]["value"] / 1000),
+            rows.append([case["case_id"], state, f"{metrics['base_tension_n']['value'] / 1000:.3f}",
                          number(metrics["base_tension_factor"]["value"]), number(metrics["inclination_deg"]["value"]),
                          ", ".join(statuses) or "pass"])
             for step in data["sensitivity"]:
@@ -273,7 +273,17 @@ The two single-line offset risers (SLORs) and the bundle tower each have a pinne
                   "Tables 1a to 3a give the limits and comparator values.")
     for exception in exceptions:
         text += exception + "\n\n"
-    text += "## Criteria and inputs\n\n"
+    text += """## Revision history
+
+| Revision | Date | What changed and why |
+| --- | --- | --- |
+| 1 | 2026-12-14 | Stated the static simplifications and fixed base-tension decimals to make the limits and precision explicit. |
+
+Table D. Report revision history.
+
+## Criteria and inputs
+
+"""
     rows = []
     for case in cases:
         for name, rule in case["criteria"].items():
@@ -299,7 +309,7 @@ The jumper has span X, rise Z to the hang-off, arc length S and submerged weight
 
 For n identical lines of submerged weight p per metre, tower weight W = npL. The vertical effective tension at distance s below the can is T(s) = U − P − nps. The factor is T(L)/W. A bundle uses one equivalent drag width B and one equivalent jumper. Uniform current v towards the host gives total tower drag F = ρ Cᴅ B v² L/2. Can and jumper drag are omitted.
 
-At inclination α from vertical, a horizontal load at distance r from the base has moment arm r cos α. A vertical load has arm r sin α. Distributed drag and weight act at L/2. Equating moments gives (HL + FL/2) cos α = [(U − P)L − WL/2] sin α. Thus tan α = (H + F/2)/(U − P − W/2). A nonpositive restoring coefficient leaves inclination unestablished. The screen holds span, rise and tension at the upright geometry. It does not iterate the tower displacement against the jumper load.
+At inclination α from vertical, a horizontal load at distance r from the base has moment arm r cos α. A vertical load has arm r sin α. Distributed drag and weight act at L/2. Equating moments gives (HL + FL/2) cos α = [(U − P)L − WL/2] sin α. Thus tan α = (H + F/2)/(U − P − W/2). A nonpositive restoring coefficient leaves inclination unestablished. The screen holds span, rise and tension at the upright geometry. It does not iterate the tower displacement against the jumper load. The tower is a rigid straight column; its bending and the projection of drag onto the tilted axis are neglected.
 
 ## Independent comparisons and diameter steps
 
@@ -312,6 +322,7 @@ The numerical criterion is absolute difference divided by max(1, absolute compar
         text += case_section(case, figures[case["case_id"]], index)
     return text + """## What is not established
 
+- Static simplifications retain the upright jumper geometry, one-way inclination and a rigid tower; bending, drag projection onto the tilted axis, and can and jumper drag are omitted.
 - Dynamic response is not established without wave and host motion histories and a coupled dynamic model.
 - VIV of the tower is not established without modal properties, current profiles and a vortex-induced vibration analysis.
 - Can-tether fatigue is not established without local stress cycles, connection details and fatigue curves.

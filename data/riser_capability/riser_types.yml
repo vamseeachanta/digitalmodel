@@ -227,6 +227,7 @@ riser_types:
     not_established: >-
       Dynamic response, tower VIV, can-tether fatigue and installation require
       motion histories, modal properties, stress cycles and deployment cases.
+      Inclination is a one-way rigid-body estimate at the upright jumper geometry.
   - id: buoyancy_supported
     name: Buoyancy-supported riser
     family: production

@@ -86,7 +86,7 @@ Table 1. Capability status by riser type.
 - Example inputs: `examples/workflows/riser-worked-configurations/hybrid-slor-1500m.yml`<br>`examples/workflows/riser-worked-configurations/hybrid-slor-2500m.yml`<br>`examples/workflows/riser-worked-configurations/hybrid-bundle-2000m.yml`
 - Public solver examples: `docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower/master.yml`
 - Input databases: none
-- Not established: Dynamic response, tower VIV, can-tether fatigue and installation require motion histories, modal properties, stress cycles and deployment cases.
+- Not established: Dynamic response, tower VIV, can-tether fatigue and installation require motion histories, modal properties, stress cycles and deployment cases. Inclination is a one-way rigid-body estimate at the upright jumper geometry.
 
 ### Buoyancy-supported riser
 

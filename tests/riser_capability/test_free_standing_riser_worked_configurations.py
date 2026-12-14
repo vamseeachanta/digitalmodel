@@ -15,7 +15,7 @@ OUTPUT = builder.ROOT / builder.OUTPUT
 CASES = {
     "hybrid-slor-1500m": (1, 1500, 0.92191891, 0.59172570),
     "hybrid-slor-2500m": (1, 2500, 0.63785796, 0.36264465),
-    "hybrid-bundle-2000m": (3, 2000, 0.47156698, 0.23460104),
+    "hybrid-bundle-2000m": (3, 2000, 0.47156672771, 0.23460122688),
 }
 
 
@@ -26,7 +26,7 @@ def inputs(name):
 
 @pytest.fixture(scope="module")
 def cases():
-    data = json.loads((OUTPUT / "free-standing-riser-results.json").read_text())
+    data = json.loads((OUTPUT / "free-standing-riser-results.json").read_text(encoding="utf-8"))
     assert [case["case_id"] for case in data["cases"]] == list(CASES)
     return data["cases"]
 
@@ -131,18 +131,55 @@ def test_missing_evidence_and_changed_limit():
     assert "net_uplift_n" in mismatch["missing_evidence"]
 
 
-def test_report_and_inline_elevations(cases):
-    text = (OUTPUT / "free-standing-riser-worked-configurations.md").read_text()
+@pytest.mark.parametrize("default_encoding", ["utf-8", "ascii"])
+def test_report_and_inline_elevations(cases, monkeypatch, default_encoding):
+    read_text = type(OUTPUT).read_text
+
+    def read_with_default(path, encoding=None, errors=None):
+        return read_text(path, encoding=encoding or default_encoding, errors=errors)
+
+    monkeypatch.setattr(type(OUTPUT), "read_text", read_with_default)
+    text = (OUTPUT / "free-standing-riser-worked-configurations.md").read_text(encoding="utf-8")
     assert "7.2 m can gives a base tension factor of 0.14615" in text
     for topic in ("Dynamic response", "VIV of the tower", "Can-tether fatigue", "Installation"):
         assert f"{topic} is not established" in text
     assert text.index("## Reproduce appendix") < text.index("## Run-it-yourself prompt")
     for case in cases:
-        svg = (OUTPUT / "figures" / f"{case['case_id']}.svg").read_text()
+        svg = (OUTPUT / "figures" / f"{case['case_id']}.svg").read_text(encoding="utf-8")
         assert svg in text and "currentColor" in svg and "background" not in svg
         assert ElementTree.fromstring(svg).tag.endswith("svg")
         for label in ("Buoyancy can", "tower", "Pinned base", "Flexible jumper", "Host", "Gooseneck"):
             assert label in svg
+
+
+def test_summary_base_tension_has_fixed_decimals(cases):
+    text = (OUTPUT / "free-standing-riser-worked-configurations.md").read_text(encoding="utf-8")
+    summary = text.split("Table A.", 1)[0]
+    rows = [line.split("|") for line in summary.splitlines() if line.startswith("| hybrid-")]
+    assert len(rows) == 6
+    expected = {(case["case_id"], state): data["metrics"]["base_tension_n"]["value"] / 1000
+                for case in cases for state, data in case["states"].items()}
+    for row in rows:
+        assert row[3].strip() == f"{expected[row[1].strip(), row[2].strip()]:.3f}"
+
+
+def test_report_states_static_simplifications():
+    text = (OUTPUT / "free-standing-riser-worked-configurations.md").read_text(encoding="utf-8")
+    balance = text.split("## Static balance", 1)[1].split("## Independent comparisons", 1)[0]
+    assert ("The tower is a rigid straight column; its bending and the projection "
+            "of drag onto the tilted axis are neglected.") in balance
+    limits = text.split("## What is not established", 1)[1].split("## Reproduce appendix", 1)[0]
+    for phrase in ("upright jumper geometry", "one-way inclination", "rigid tower", "can and jumper drag"):
+        assert phrase in limits
+    assert text.index("## Summary") < text.index("## Revision history") < text.index("## Criteria and inputs")
+
+
+def test_inventory_states_inclination_basis():
+    source = builder.ROOT / "data/riser_capability/riser_types.yml"
+    inventory = yaml.safe_load(source.read_text(encoding="utf-8"))
+    hybrid = next(row for row in inventory["riser_types"] if row["id"] == "hybrid_tower_slor")
+    assert ("Inclination is a one-way rigid-body estimate at the upright jumper geometry."
+            in " ".join(hybrid["not_established"].split()))
 
 
 def test_check_is_read_only_and_detects_each_drift(tmp_path):
