@@ -16,7 +16,7 @@ An example to transform coefficient data from port side to starboard side.
   - Cz, Cnx, Cny are close to zero and are equated to zero ? (untouched for the Client W project - check?)
   - Cx, Cy, Cnz are non-zero and asymmetric.
 
-![schematic](image.png)
+_Schematic removed: it showed a project-specific model-test layout (held privately)._
 
 ### Summary
 
