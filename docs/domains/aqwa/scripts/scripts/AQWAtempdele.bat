@@ -1,7 +1,7 @@
 REM tempdele.bat 
 REM Deletes ANSYS temporary or unecessary files from the current folder (directory)
 REM and all subfolders.
-REM By Bram Weisman April 26, 2003.  For ANSYS 7.0.
+REM By a contributing engineer, 2003.  For ANSYS 7.0.
 REM Use at your own risk.  I assume no liability for damages due to use or 
 REM misuse of this batch file.
 REM 
