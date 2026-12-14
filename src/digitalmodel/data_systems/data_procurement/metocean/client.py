@@ -112,7 +112,8 @@ class MetoceanClient:
             return {}
         if not isinstance(settings, dict):
             raise ValueError(
-                f"apis.{name} must be a mapping or empty, got {settings!r}"
+                # The type only: a ${ENV} substitution can put a secret in the value.
+                f"apis.{name} must be a mapping or empty, got {type(settings).__name__}"
             )
         return settings
 
@@ -137,7 +138,16 @@ class MetoceanClient:
         # ERA5
         if 'ERA5' in apis and self._provider_enabled(apis, 'ERA5', False):
             api_config = self._provider_settings(apis, 'ERA5')
-            auth_config = api_config.get('authentication', {})
+            # A null `authentication:` is treated like an omitted one (no key, no client).
+            auth_config = api_config.get('authentication')
+            if auth_config is None:
+                auth_config = {}
+            elif not isinstance(auth_config, dict):
+                raise ValueError(
+                    # The type only: `authentication: ${ERA5_API_KEY}` holds the key.
+                    "apis.ERA5.authentication must be a mapping or empty, "
+                    f"got {type(auth_config).__name__}"
+                )
 
             if auth_config.get('key'):
                 self.clients['ERA5'] = ERA5Client(
