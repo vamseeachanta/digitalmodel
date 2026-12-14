@@ -515,8 +515,9 @@ class VesselClient:
             Neutral vessel summary as a YAML string (in-memory, not saved)
 
         Raises:
-            ValueError: when the pitch period is the NaN placeholder from the GML
-                fallback (GML <= 0)
+            ValueError: when the roll period is the 12.0 s placeholder from the GM
+                fallback, or the pitch period is the NaN placeholder from the GML
+                fallback (GM or GML not positive or not finite)
 
         Example:
             vessel = client.get_vessel("9321483")
@@ -534,10 +535,15 @@ class VesselClient:
 
         # Calculate natural periods
         periods = self.calculate_natural_periods(vessel, hydrostatics, draft=draft)
+        if periods['roll_period_is_fallback']:
+            raise ValueError(
+                "roll period is the 12.0 s placeholder from the GM fallback (GM not positive "
+                "or not finite); the summary is not written with a placeholder NaturalRollPeriod"
+            )
         if periods['pitch_period_is_fallback'] or not np.isfinite(periods['pitch']):
             raise ValueError(
-                "pitch period is the NaN placeholder from the GML fallback (GML <= 0); "
-                "the summary is not written with a non-finite NaturalPitchPeriod"
+                "pitch period is the NaN placeholder from the GML fallback (GML not positive "
+                "or not finite); the summary is not written with a non-finite NaturalPitchPeriod"
             )
 
         # Build the neutral vessel summary
