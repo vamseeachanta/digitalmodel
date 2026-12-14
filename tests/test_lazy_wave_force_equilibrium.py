@@ -12,41 +12,36 @@ from digitalmodel.marine_ops.marine_analysis.catenary.lazy_wave import (
 )
 
 from digitalmodel.subsea.catenary_riser.legacy.catenaryMethods import (
-    catenaryEquation,
     lazyWaveCatenaryEquation,
 )
 
 
-def test_legacy_vertical_force_excess_is_horizontal_force_pin():
-    """Regression pin: legacy Fv exceeds w*S by Fh under issue #2044.
-
-    Vertical equilibrium from the vertex gives Fv=w*S. Both legacy parity
-    tests use this 15 degree, 350 m hang-off span and 1000 N/m submerged weight.
-    """
-    data = {
-        "HangOff": {"q": 15.0, "d": 350.0, "F": None, "X": None, "w": 1000.0},
-        "VerticalDistance": 500.0,
-        "HangoffBelowMeanSeaLevel": 50.0,
-        "HogBendAboveSeabed": 300.0,
-        "SagBendElevationAboveSeabed": 150.0,
-        "WeightPerUnitLengthWithOutBuoyancy": 1000.0,
-        "WeightPerUnitLengthWithBuoyancy": -500.0,
+@pytest.fixture
+def legacy_inputs():
+    return {
+        "HangOff": {"q": 30.0, "d": 100.0},
+        "HogBendAboveSeabed": 50.0,
+        "SagBendElevationAboveSeabed": 20.0,
+        "WeightPerUnitLengthWithOutBuoyancy": 100.0,
+        "WeightPerUnitLengthWithBuoyancy": -50.0,
     }
-    q = math.radians(data["HangOff"]["q"])
-    d, w = data["HangOff"]["d"], data["HangOff"]["w"]
-    suspended_length = d * math.cos(q) / (1.0 - math.sin(q))
-    horizontal_force = w * d * math.sin(q) / (1.0 - math.sin(q))
-    vertical_equilibrium = w * suspended_length
-    legacy_hangoff = catenaryEquation(data["HangOff"])
-    data["HangOff"].update(legacy_hangoff)
-    legacy_result = lazyWaveCatenaryEquation(data)
-    legacy_vertical_force = legacy_result["Summary"]["Fv"]
-    excess = legacy_vertical_force - vertical_equilibrium
-    print(f"w={w}, S={suspended_length}, w*S={vertical_equilibrium}, "
-          f"Fh={horizontal_force}, legacy_Fv={legacy_vertical_force}, excess={excess}")
-    assert math.isclose(legacy_hangoff["S"], suspended_length, rel_tol=1e-9)
-    assert math.isclose(legacy_result["Summary"]["Fh"], horizontal_force, rel_tol=1e-9)
-    assert math.isclose(excess, horizontal_force, rel_tol=1e-9)
+
+
+def test_legacy_hangoff_force_balances_suspended_weight(legacy_inputs):
+    result = lazyWaveCatenaryEquation(legacy_inputs)
+    # At 30 degrees from vertical the vertex radius equals the 100 m drop.
+    suspended_length = 100.0 * math.sqrt(3.0)
+    assert result["HangOff"]["S"] == pytest.approx(suspended_length)
+    assert result["Summary"]["Fh"] == pytest.approx(10000.0)
+    assert result["Summary"]["Fv"] == pytest.approx(100.0 * suspended_length)
+    assert result["BuoyancyToHog"]["BendRadius"] == pytest.approx(200.0)
+
+
+@pytest.mark.parametrize("buoyed_weight", [50.0, 0.0, math.nan, -math.inf])
+def test_legacy_hog_requires_finite_net_upward_weight(legacy_inputs, buoyed_weight):
+    legacy_inputs["WeightPerUnitLengthWithBuoyancy"] = buoyed_weight
+    with pytest.raises(ValueError, match="buoyed section"):
+        lazyWaveCatenaryEquation(legacy_inputs)
 
 
 REFERENCE_CASES = yaml.safe_load(

@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+from pydantic import ValidationError
 
 from digitalmodel.orcaflex.environment import (
     CurrentProfile,
@@ -102,6 +103,24 @@ class TestWaveSpectrum:
         # Should have a peak near fp
         peak_idx = np.argmax(S)
         assert 0.05 < f[peak_idx] < 0.15
+
+    def test_issc_peak_density_uses_modified_pm(self):
+        ws = WaveSpectrumParams(spectrum_type=WaveSpectrumType.ISSC, hs=4.0, tp=10.0)
+        f = np.array([0.05, 0.1, 0.2])
+        # At fp the modified-PM density is (5/16) Hs² Tp exp(-5/4).
+        assert ws.spectral_density(f)[1] == pytest.approx(50.0 * math.exp(-1.25))
+
+    def test_jonswap_gamma_one_preserves_pm_shape_and_sampled_variance(self):
+        ws = WaveSpectrumParams(hs=4.0, tp=10.0, gamma=1.0)
+        f = np.array([0.1, 0.2])
+        peak, flank = ws.spectral_density(f)
+        # At 2*fp the f^-5 term gives 1/32 and the exponential uses (1/2)^4.
+        assert flank / peak == pytest.approx(math.exp(1.25 * (1 - 1 / 16)) / 32)
+        assert (f[1] - f[0]) * (peak + flank) / 2 == pytest.approx(1.0)
+
+    def test_jonswap_rejects_gamma_below_one(self):
+        with pytest.raises(ValidationError, match="gamma"):
+            WaveSpectrumParams(gamma=0.99)
 
     def test_orcaflex_dict_format(self):
         """Wave spectrum should export to OrcaFlex dict."""

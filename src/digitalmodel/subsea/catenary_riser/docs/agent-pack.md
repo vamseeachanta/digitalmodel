@@ -94,7 +94,7 @@ The independent closure nodes are checker self-tests: they call only the test-si
 | Regression / refusal | `LazyWaveAnalyzer.analyze` | Exactly 1 expected NotImplementedError; no fabricated result | `test_lazy_wave_quarantine.py::test_analyzer_refuses_rather_than_fabricating` |
 | Regression / report | `render_html`; `render_markdown`; `FatigueResult.status`; `RiserReportData.overall_status` | Expected sections and supplied values present; missing/nonpositive/non-finite damage/utilisation gives N/A; E5 cited DFF used | `test_riser_report.py::test_html_contains_all_sections_and_numbers`; `test_audit_regressions.py::test_invalid_report_values_never_pass`; `test_fatigue_factor_is_a_cited_input` |
 
-All test nodes above are under `tests/subsea/catenary_riser/`. The independent worksheet and governing equation citations are in [engineering-basis.md](engineering-basis.md). The audit's rounded examples are replaced with the unrounded circular-area calculation and explicit absolute tolerances. Legacy lazy-wave force remains a separate strict XFAIL tracked in #2044; it is not cleared by the SLWR geometry check.
+All test nodes above are under `tests/subsea/catenary_riser/`. The independent worksheet and governing equation citations are in [engineering-basis.md](engineering-basis.md). The audit's rounded examples are replaced with the unrounded circular-area calculation and explicit absolute tolerances. A separate test checks legacy lazy-wave vertical force against independent equilibrium for both SLWR configurations (section 6).
 
 Offline execution counts for this update are recorded in the fix PR. The historical pack run at the original pin selected 184 cases (182 PASS, 2 XFAIL); those counts are not evidence for this update.
 
@@ -196,7 +196,7 @@ The sweep found no `continue` statement and no cache write of an empty result in
 
 | Confirmed defect / lesson | Detection and current scope |
 | --- | --- |
-| Legacy lazy-wave vertical force adds horizontal force, issue #2044. [src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L155-L169] | Separate strict `test_legacy_lazy_wave_vertical_force_matches_equilibrium` remains XFAIL for two configurations; S1 covers legacy geometry only. [tests/subsea/catenary_riser/test_static_reconciliation.py:L154-L161] |
+| Legacy lazy-wave vertical force equals the submerged weight of the hang-off segment. [src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L155-L156] | For both `slwr-shallow` and `slwr-deep`, `test_legacy_lazy_wave_vertical_force_matches_equilibrium` passes against the independent vertical force at 1e-12 relative tolerance (issue #2044). [tests/subsea/catenary_riser/test_static_reconciliation.py:L155-L160] |
 | Conflicting historical reference answers, issue #2050. [tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml:L105-L140] | No detection check exists in section 5 for that separate elastic reference; do not use the superseded answers as a hand reference. |
 | Distinct catenary routes require broader qualification; #2756 (related #1811). | E1–E3 simple and legacy force regressions detect the corrected defects; S1 validates only its named canonical/design/lazy geometry outputs, not every route. |
 | README presents a working lazy-wave example despite quarantine. [src/digitalmodel/subsea/catenary_riser/README.md:L117-L137] [src/digitalmodel/subsea/catenary_riser/lazy_wave.py:L57-L74] | W2; #2755. |
@@ -1388,14 +1388,14 @@ The offline test scope comprises the entire package test directory and the relat
 - [tests/subsea/catenary_riser/test_catenary_riser_unit.py:L1-L428].
 - [tests/subsea/catenary_riser/test_lazy_wave_quarantine.py:L4-L97].
 - [tests/subsea/catenary_riser/test_riser_report.py:L1-L181].
-- [tests/subsea/catenary_riser/test_static_reconciliation.py:L1-L178].
+- [tests/subsea/catenary_riser/test_static_reconciliation.py:L1-L177].
 - [tests/specialized/cli/test_catenary_riser_cli.py:L1-L661].
 - [tests/test_catenary_riser_summary.py:L1-L747].
 - [tests/test_catenary_module.py:L1-L190].
 - [tests/test_lazy_wave_catenary.py:L1-L387].
-- [tests/test_lazy_wave_force_equilibrium.py:L1-L94].
+- [tests/test_lazy_wave_force_equilibrium.py:L1-L89].
 - [tests/test_lazy_wave_kernel_defects.py:L1-L335].
-- [tests/test_lazy_wave_legacy_comparison.py:L1-L322].
+- [tests/test_lazy_wave_legacy_comparison.py:L1-L316].
 - [tests/workflows/test_durable_workflows.py:L1-L2444].
 
 ### Broader documentation discovery

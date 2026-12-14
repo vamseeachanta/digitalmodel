@@ -1,5 +1,10 @@
-<testsuite tests="3" errors="1" failures="1" skipped="1">
-  <testcase classname="test_pair" name="test_one" time="1"><failure message="assert 0"/></testcase>
-  <testcase classname="test_pair" name="test_one" time="0"><error message="failed on teardown with &quot;RuntimeError: teardown&quot;"/></testcase>
-  <testcase classname="test_pair" name="test_two" time="1"><skipped message="optional"/></testcase>
-</testsuite>
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Reduced from pytest 8.4.2 output (-o junit_family=xunit1) for a test that fails in call and in
+     fixture teardown plus a skipped test; hostname, timestamp, durations and traceback text removed. -->
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="1" failures="1" skipped="1" tests="2">
+    <testcase classname="test_pair" name="test_one" file="test_pair.py" line="9"><failure message="assert 0"/></testcase>
+    <testcase classname="test_pair" name="test_one" file="test_pair.py" line="9"><error message="failed on teardown with &quot;RuntimeError: teardown&quot;"/></testcase>
+    <testcase classname="test_pair" name="test_two" file="test_pair.py" line="13"><skipped type="pytest.skip" message="optional"/></testcase>
+  </testsuite>
+</testsuites>
