@@ -224,7 +224,7 @@ class TestCardRenderer:
         out = tmp_path / "test_card.svg"
         path = render_single_card("FLUID_POUND", out)
         assert path.exists()
-        content = path.read_text()
+        content = path.read_text(encoding="utf-8")
         _assert_valid_svg(content)
 
     def test_render_all_individual_cards(self, tmp_path):
@@ -233,7 +233,7 @@ class TestCardRenderer:
         assert len(paths) == len(ALL_GENERATORS)
         for p in paths:
             assert p.exists()
-            _assert_valid_svg(p.read_text())
+            _assert_valid_svg(p.read_text(encoding="utf-8"))
 
     def test_generate_card_unknown_mode_raises(self):
         with pytest.raises(ValueError, match="Unknown failure mode"):
@@ -278,7 +278,7 @@ class TestGalleryRenderer:
         out = tmp_path / "gallery.svg"
         path = generate_gallery(out)
         assert path.exists()
-        _assert_valid_svg(path.read_text())
+        _assert_valid_svg(path.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------
@@ -388,7 +388,7 @@ class TestDiagnosticAnnotator:
         out = tmp_path / "diagnostic.svg"
         path = generate_sample_diagnostic(out)
         assert path.exists()
-        _assert_valid_svg(path.read_text())
+        _assert_valid_svg(path.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------

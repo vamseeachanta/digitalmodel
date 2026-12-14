@@ -48,6 +48,9 @@ ALPHA_U: float = 0.96
 #: Collapse design factor for external pressure (API RP 1111 Section 4.3.3)
 DF_COLLAPSE: float = 0.7
 
+_MANUFACTURING_FACTORS = {"seamless": 0.7, "erw": 0.7, "dsaw": 0.6}
+_BENDING_FACTORS = {"installation": 3.33, "in-place": 2.00}
+
 #: Safety factor against propagating buckle initiation (API RP 1111 Section 4.3.2)
 DF_PROPAGATION: float = 1.3
 
@@ -442,6 +445,14 @@ def api_collapse_pressure(
 # API RP 1111: external collapse check
 # ---------------------------------------------------------------------------
 
+def _api_factor(name: str, value: str, factors: dict[str, float]) -> float:
+    if isinstance(value, str):
+        key = value.strip().lower()
+        if key in factors:
+            return factors[key]
+    raise ValueError(f"{name} must be one of {', '.join(factors)}, got {value!r}")
+
+
 def api_external_collapse_check(
     depth: float,
     D: float,
@@ -474,7 +485,7 @@ def api_external_collapse_check(
         Dict with keys: ``pass``, ``utilization``, ``p_water``, ``p_c``,
         ``p_allowable``.
     """
-    f_o = 0.6 if manufacturing.upper() == "DSAW" else 0.7
+    f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = 1.0 / (1.0 + 20.0 * ovality)
 
     p_water = api_water_pressure(depth=depth, rho_sw=rho_sw)
@@ -524,7 +535,7 @@ def api_combined_loading_external_check(
 
     Interaction formula::
 
-        (f_i * epsilon / epsilon_b) + ((p_e - p_i) / (f_o * p_c)) <= g(delta)
+        (f_i * abs(epsilon) / epsilon_b) + ((p_e - p_i) / (f_o * p_c)) <= g(delta)
 
     where::
         epsilon_b = t / (2 * D)
@@ -534,7 +545,7 @@ def api_combined_loading_external_check(
     - 2.00 for in-place.
 
     Args:
-        epsilon:       Actual bending strain.
+        epsilon:       Signed bending strain. The check uses its magnitude.
         p_e:           External pressure [MPa].
         p_i:           Internal pressure [MPa].
         D:             Outside diameter [m].
@@ -547,8 +558,8 @@ def api_combined_loading_external_check(
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``epsilon_b``, ``p_c``.
     """
-    f_i = 3.33 if condition.lower() == "installation" else 2.00
-    f_o = 0.6 if manufacturing.upper() == "DSAW" else 0.7
+    f_i = _api_factor("condition", condition, _BENDING_FACTORS)
+    f_o = _api_factor("manufacturing", manufacturing, _MANUFACTURING_FACTORS)
     g_delta = api_ovality_reduction_factor(ovality)
 
     epsilon_b = t / (2.0 * D)
@@ -556,7 +567,7 @@ def api_combined_loading_external_check(
 
     p_net = max(0.0, p_e - p_i)
 
-    bending_term = (f_i * epsilon / epsilon_b) if epsilon_b > 0.0 else 0.0
+    bending_term = (f_i * abs(epsilon) / epsilon_b) if epsilon_b > 0.0 else 0.0
     pressure_term = (p_net / (f_o * p_c)) if p_c > 0.0 else 0.0
 
     utilization = (bending_term + pressure_term) / g_delta if g_delta > 0.0 else float("inf")
