@@ -212,6 +212,9 @@ def shared_conftest(request):
         ("1", "", True),
         (None, "network", True),
         (None, " network ", True),
+        # Only the exact expression opts in; these document today's rule (#4448).
+        (None, "(network)", False),
+        (None, "network and not slow", False),
     ],
 )
 def test_network_opt_in_rule(request, monkeypatch, which, env_value, markexpr, expected):

@@ -135,8 +135,8 @@ class MetoceanClient:
         apis = self.config.get('apis', {})
 
         # ERA5
-        if 'ERA5' in apis and apis['ERA5'].get('enabled', False):
-            api_config = apis['ERA5']
+        if 'ERA5' in apis and self._provider_enabled(apis, 'ERA5', False):
+            api_config = self._provider_settings(apis, 'ERA5')
             auth_config = api_config.get('authentication', {})
 
             if auth_config.get('key'):
