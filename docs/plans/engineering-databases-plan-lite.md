@@ -18,7 +18,7 @@ contracts; engineering values will require a later source and suitability review
 | 3 | 2026-11-13 | Add the empty riser buoyancy catalogue, signed force convention and explicit engineering-check dispatch (#3953). |
 | 4 | 2026-11-16 | Add the empty tensioner catalogue with finite positive capacity and stroke, nullable count and shared citation validation (#3953). |
 | 5 | 2026-12-14 | Complete the riser component catalogues with coatings and joints. Require Reynolds ranges for hydrodynamic coefficients and positive bores at both joint ends (#3953). |
-| 6 | 2026-12-14 | Define minimum joint wall thickness and require cited conditions for scalar secant stiffness, so neither scalar is treated as a complete joint model. |
+| 6 | 2026-12-14 | Define minimum joint wall thickness and require cited conditions for scalar secant stiffness, so neither scalar is treated as a complete joint model (#3953). |
 
 Table 1. Plan issue history.
 
@@ -343,8 +343,7 @@ Table 10. Joint fields in addition to shared metadata.
 `wall_m` does not describe a tapered stress joint's wall profile. Local walls and
 taper geometry need a separate cited source before engineering use. The minimum
 wall check alone does not establish either end bore. Separate end-wall fields
-and their validation remain a follow-up before adding real tapered-joint rows
-(issue pending).
+and their validation remain a follow-up before adding real tapered-joint rows.
 
 A non-null rotational stiffness is a secant stiffness at stated conditions,
 not a stiffness curve. One citation `page` or `table` locator must contain
