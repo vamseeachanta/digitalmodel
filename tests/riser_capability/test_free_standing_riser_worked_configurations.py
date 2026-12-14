@@ -182,6 +182,23 @@ def test_inventory_states_inclination_basis():
             in " ".join(hybrid["not_established"].split()))
 
 
+def test_revision_history_retains_initial_issue():
+    report = builder.OUTPUT / "free-standing-riser-worked-configurations.md"
+    generated = builder.build_outputs()[report]
+    saved = (builder.ROOT / report).read_text(encoding="utf-8")
+    for text in (generated, saved):
+        history = text.split("## Revision history", 1)[1].split("## Criteria and inputs", 1)[0]
+        rows = [line.split("|") for line in history.splitlines()
+                if line.startswith(("| 0 |", "| 1 |"))]
+        assert [row[1].strip() for row in rows] == ["0", "1"]
+        assert rows[0][2].strip() == "2026-12-14"
+        assert "initial" in rows[0][3].lower()
+        assert rows[1][3].strip() == (
+            "Stated the static simplifications and fixed base-tension decimals "
+            "to make the limits and precision explicit."
+        )
+
+
 def test_check_is_read_only_and_detects_each_drift(tmp_path):
     subprocess.run([sys.executable, builder.__file__, "--check"], cwd=builder.ROOT, check=True)
     outputs = builder.build_outputs()

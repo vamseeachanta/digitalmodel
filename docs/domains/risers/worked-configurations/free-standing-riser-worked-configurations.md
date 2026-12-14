@@ -21,6 +21,7 @@ For hybrid-bundle-2000m in the damaged state, the 7.2 m can gives a base tension
 
 | Revision | Date | What changed and why |
 | --- | --- | --- |
+| 0 | 2026-12-14 | Initial static worked configurations to show buoyancy, tension and jumper screening for SLOR and bundle towers. |
 | 1 | 2026-12-14 | Stated the static simplifications and fixed base-tension decimals to make the limits and precision explicit. |
 
 Table D. Report revision history.
