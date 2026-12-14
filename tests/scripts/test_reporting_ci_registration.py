@@ -107,7 +107,11 @@ def test_registration_guard_runs_in_the_independent_hosted_harness(pytestconfig)
     harness = workflow["jobs"]["ci-harness-tests"]
     assert "if" not in harness
     step = next(step for step in harness["steps"] if step["name"] == "Run harness tests")
-    assert "if" not in step
+    assert step["if"] == "steps.harness.outputs.unchanged != 'true'"
+    selection = next(s for s in harness["steps"] if s.get("id") == "harness")
+    assert {"tests/reporting", "tests/scripts", "src/digitalmodel/reporting"} <= set(
+        selection["run"].split()
+    )
     path = "tests/scripts/test_reporting_ci_registration.py"
     assert pytest_selects_target(
         pytestconfig, step["run"], path, [path], require_explicit_target=True,

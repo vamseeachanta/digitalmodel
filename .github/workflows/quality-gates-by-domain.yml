@@ -157,7 +157,7 @@ jobs:
             # directly also lists everything the base gained since the fork, so
             # one source merge on the base dispatched every shard for every
             # pull request behind it. The jobs still test the merged tree.
-            matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
+            matrix=$(uv run --no-project --with pyyaml==6.0.2 python scripts/ci/detect_touched_domains.py \
               --mode touched \
               --diff-from merge-base \
               --base "$PR_BASE_SHA" \
@@ -169,7 +169,7 @@ jobs:
             # all-zero SHA on branch-create and may be pruned after a force-push;
             # --on-missing-base full makes the detector fail SAFE to the full sweep
             # rather than silently skipping every leg.
-            matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
+            matrix=$(uv run --no-project --with pyyaml==6.0.2 python scripts/ci/detect_touched_domains.py \
               --mode touched \
               --base "$PUSH_BEFORE_SHA" \
               --head "$PUSH_AFTER_SHA" \
@@ -179,13 +179,13 @@ jobs:
           else
             # workflow_dispatch runs the full sweep on demand. The nightly cron
             # now lives in full-matrix-sweep.yml.
-            matrix=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
+            matrix=$(uv run --no-project --with pyyaml==6.0.2 python scripts/ci/detect_touched_domains.py \
               --mode full \
               --domains-file tests/DOMAINS.md \
               --output-format json-matrix)
           fi
 
-          has_domains=$(uv run --no-sources python -c 'import json,sys; print("true" if json.loads(sys.argv[1])["include"] else "false")' "$matrix")
+          has_domains=$(python -c 'import json,sys; print("true" if json.loads(sys.argv[1])["include"] else "false")' "$matrix")
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
           echo "has_domains=$has_domains" >> "$GITHUB_OUTPUT"
 
@@ -200,12 +200,12 @@ jobs:
           SELECTED_MATRIX: ${{ steps.detect.outputs.matrix }}
           SCOPE_EVENT: ${{ github.event_name }}
         run: |
-          FULL_MATRIX=$(uv run --no-sources python scripts/ci/detect_touched_domains.py \
+          FULL_MATRIX=$(uv run --no-project --with pyyaml==6.0.2 python scripts/ci/detect_touched_domains.py \
             --mode full \
             --domains-file tests/DOMAINS.md \
             --output-format json-matrix)
           export FULL_MATRIX
-          uv run --no-sources python scripts/ci/report_shard_scope.py
+          python scripts/ci/report_shard_scope.py
 
   ci-harness-tests:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - CI harness and compliance tests' || 'CI harness and compliance tests' }}"
@@ -304,11 +304,39 @@ jobs:
           enable-cache: ${{ runner.environment != 'self-hosted' }}
           cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
+      # This repository-wide scan also covers documentation-only changes.
+      - name: Check spreadsheet credits
+        run: >-
+          uv run --no-project --with pytest --with pytest-asyncio --with pyyaml==6.0.2
+          python -m pytest tests/contracts/test_vba_credit.py -q
+
+      - name: Select CI harness tests
+        id: harness
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ steps.build_merge.outputs.tip }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # A failed comparison falls through to the full harness.
+          if git diff --quiet --no-renames "$BASE...$HEAD_SHA" -- \
+              .github .claude scripts/ci scripts/enforcement scripts/generate_implementation_map.py \
+              config docs/registry tests/scripts tests/docs tests/workflows tests/contracts \
+              tests/reporting tests/riser_bom tests/DOMAINS.md tests/OWNERS.toml tests/conftest.py \
+              src/digitalmodel/workflows src/digitalmodel/reporting \
+              src/digitalmodel/riser_bom pyproject.toml uv.lock pytest.ini conftest.py; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+          if git diff --quiet --no-renames "$BASE...$HEAD_SHA" -- \
+              src scripts tests docs/registry examples/workflows atlases config data \
+              .github/workflows/quality-gates-by-domain.yml; then
+            echo "map_unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run harness tests
+        if: steps.harness.outputs.unchanged != 'true'
         run: |
           uv run --no-sources --extra test python -m pytest \
             tests/scripts/test_detect_touched_domains.py \
-            tests/scripts/test_src_domain_routes.py \
             tests/scripts/test_select_family_tests.py \
             tests/scripts/test_reporting_ci_registration.py \
             tests/docs/test_implementation_map.py \
@@ -321,17 +349,27 @@ jobs:
             tests/scripts/test_run_shard.py \
             tests/scripts/test_trust_report.py \
             tests/contracts/test_flaky_register_schema.py \
-            tests/contracts/test_vba_credit.py \
             tests/workflows/automation/test_quality_gates.py \
-            tests/workflows/test_durable_workflows.py \
             tests/workflows/test_ci_triggers.py \
             tests/workflows/test_sweep_parity.py \
             tests/workflows/test_light_checkout.py \
             tests/riser_bom/test_ci.py \
             -q --tb=line
 
+      # These suites read application sources and registered inputs. The
+      # workflows shard already collects both directories when selected.
+      - name: Check source routes and registered workflows outside the workflows shard
+        if: >-
+          (steps.harness.outputs.unchanged != 'true' || steps.harness.outputs.map_unchanged != 'true') &&
+          !contains(fromJSON(needs.detect-domains.outputs.matrix).include.*.domain, 'workflows')
+        run: >-
+          uv run --no-sources --extra test python -m pytest
+          tests/scripts/test_src_domain_routes.py tests/workflows/test_durable_workflows.py
+          -q --tb=line
+
       - name: Report implementation map staleness
-        run: uv run --no-sources python scripts/generate_implementation_map.py
+        if: steps.harness.outputs.map_unchanged != 'true'
+        run: uv run --no-project --with pyyaml==6.0.2 python scripts/generate_implementation_map.py
 
   domain-tests:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - tests' || format('tests-{0}', matrix.domain) }}"
@@ -350,6 +388,7 @@ jobs:
     runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
     steps:
       - name: Choose checkout scope
@@ -797,6 +836,7 @@ jobs:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - fast-gate (shadow)' || 'fast-gate (shadow)' }}"
     # Skipped with the job it needs for drafts and for title or description edits.
     needs: detect-domains
+    if: needs.detect-domains.outputs.has-domains == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -944,7 +984,7 @@ jobs:
     # Records the fast gate's verdict beside the domain matrix's verdict for the same
     # head. Advisory like the job above; nothing needs this job.
     needs: [detect-domains, domain-tests, fast-gate-shadow]
-    if: ${{ always() && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    if: ${{ always() && needs.detect-domains.outputs.has-domains == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout shadow tools

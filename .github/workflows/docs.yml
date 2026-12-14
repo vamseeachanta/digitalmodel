@@ -24,8 +24,58 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - 'src/**'
-      - 'scripts/**'
+      # Site content, routing, and inputs to the registered HTML generators.
+      - 'docs/README.md'
+      - 'docs/maps/**'
+      - 'docs/registry/**'
+      - 'AGENTS.md'
+      - 'README.md'
+      - 'tests/docs/**'
+      - 'examples/workflows/**'
+      - 'examples/demos/asset_integrity/ffs_showcase.py'
+      - 'tests/hydrodynamics/test_utube_tank.py'
+      - 'tests/hydrodynamics/test_generic_hull_screening.py'
+      - 'docs/reports/pipeline-ffs-assessment.*'
+      - 'docs/reports/2026-10-09-compute-program/riser-pipe-comparison/**'
+      - 'scripts/brand_guard.py'
+      - 'scripts/check_generated_html.py'
+      - 'scripts/generated_html_ownership.py'
+      - 'scripts/capabilities/**'
+      - 'scripts/corrosion/**'
+      - 'scripts/drilling_riser/**'
+      - 'scripts/ffs/**'
+      - 'scripts/production_chemistry/**'
+      - 'scripts/reporting/**'
+      - 'scripts/studies/**'
+      - 'src/digitalmodel/engine.py'
+      - 'src/digitalmodel/__init__.py'
+      - 'src/digitalmodel/**/docs/**'
+      - 'src/digitalmodel/**/*.bak'
+      - 'src/digitalmodel/**/*.orig'
+      - 'src/digitalmodel/**/__pycache__/**'
+      - 'src/digitalmodel/**/.pytest_cache/**'
+      - 'src/digitalmodel/**/.ruff_cache/**'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'src/digitalmodel/asset_integrity/**'
+      - 'src/digitalmodel/cathodic_protection/**'
+      - 'src/digitalmodel/corrosion/**'
+      - 'src/digitalmodel/decision_spine.py'
+      - 'src/digitalmodel/drilling_riser/**'
+      - 'src/digitalmodel/field_development/**'
+      - 'src/digitalmodel/geotechnical/**'
+      - 'src/digitalmodel/hydrodynamics/**'
+      - 'src/digitalmodel/marine_ops/**'
+      - 'src/digitalmodel/naval_architecture/**'
+      - 'src/digitalmodel/parametric/**'
+      - 'src/digitalmodel/production_chemistry/**'
+      - 'src/digitalmodel/production_engineering/**'
+      - 'src/digitalmodel/reporting/**'
+      - 'src/digitalmodel/solvers/**'
+      - 'src/digitalmodel/structural/**'
+      - 'src/digitalmodel/subsea/**'
+      - 'src/digitalmodel/units.py'
+      - 'src/digitalmodel/well/**'
       - 'docs/api/**'
       - 'docs/standards/**'
       - 'docs/domains/**'
@@ -52,6 +102,19 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      # The PR checkout is a merge. Its first parent is the tested base.
+      - name: Check whether the API site needs rebuilding
+        id: site
+        if: github.event_name == 'pull_request'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- docs/api mkdocs.yml assets/logo \
+              src/digitalmodel/engine.py src/digitalmodel/__init__.py \
+              pyproject.toml uv.lock .github/workflows/docs.yml; then
+            echo "unchanged=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -95,6 +158,7 @@ jobs:
         run: uv run --group docs python scripts/check_generated_html.py --check
 
       - name: Build docs
+        if: steps.site.outputs.unchanged != 'true'
         env:
           UV_NO_SOURCES: "true"
         run: uv run --group docs mkdocs build --strict

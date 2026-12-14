@@ -31,14 +31,19 @@ def test_local_structure_hook_checks_all_paths_on_every_commit():
     assert not any(key in hook for key in ("files", "exclude", "types", "types_or"))
 
 
-def test_structure_workflow_runs_for_every_ready_pull_request():
+def test_structure_workflow_covers_restricted_paths_and_rule_changes():
     config = workflow("repo-structure.yml")
     assert set(config["on"]) == {"pull_request", "push", "workflow_dispatch"}
-    # No path or branch filter: only the draft state delays the check, and
-    # ready_for_review starts it when the draft is marked ready.
-    assert config["on"]["pull_request"] == {
-        "types": ["opened", "synchronize", "reopened", "ready_for_review"]
-    }
+    trigger = config["on"]["pull_request"]
+    assert trigger["types"] == ["opened", "synchronize", "reopened", "ready_for_review"]
+    paths = trigger["paths"]
+    assert paths[0] == "**"  # New and forbidden top-level directories.
+    rules = yaml.safe_load((ROOT / "config/repo_structure.yml").read_text())
+    for path in [*rules["forbidden_patterns"], *rules["generated_retirement_patterns"],
+                 CHECKER, "config/repo_structure.yml", "config/generated_retirements.yml",
+                 "tests/repo_structure/**"]:
+        assert paths.index("!" + path.split("/")[0] + "/**") < paths.index(path)
+    assert paths.index("**/*.ipynb") > max(i for i, path in enumerate(paths) if path.startswith("!"))
     assert config["on"]["push"]["branches"] == ["main"]
     job = config["jobs"]["repo-structure"]
     assert job["if"] == (
