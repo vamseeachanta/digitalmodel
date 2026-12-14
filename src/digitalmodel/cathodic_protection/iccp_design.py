@@ -32,6 +32,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum
+from fractions import Fraction
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -356,9 +357,8 @@ class RectifierSizingResult(BaseModel):
         default=1,
         ge=1,
         description=(
-            "Number of largest-standard units needed: ceil(required / largest) "
-            "for whichever of voltage or current exceeds the range (the larger "
-            "of the two if both do), 1 otherwise"
+            "Total compatible units: units in series per string for voltage "
+            "times parallel strings for current"
         ),
     )
 
@@ -374,8 +374,7 @@ def rectifier_sizing(
     Then applies safety factor and rounds up to standard ratings. If the
     required voltage or current exceeds the largest standard rating the
     result is flagged (``exceeds_standard_range``) with ``units_required``
-    set to the number of largest-standard units, instead of silently
-    capping at the largest size (issue #2209).
+    calculated assuming the selected units support series and parallel operation.
 
     Parameters
     ----------
@@ -387,18 +386,33 @@ def rectifier_sizing(
     RectifierSizingResult
         Required voltage, current, and power with standard (per-unit) ratings.
     """
+    if not isinstance(input_params, RectifierSizingInput):
+        raise ValueError("input_params must be a RectifierSizingInput")
+    # Revalidate models updated without Pydantic validation at the call boundary.
+    input_params = RectifierSizingInput.model_validate(
+        input_params.model_dump(warnings=False)
+    )
+    quantities = input_params.model_dump()
+    for name, value in quantities.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+
+    # Treat the float API's decimal representations as exact input quantities.
+    # Rational arithmetic preserves them through rating selection and ceil;
+    # neither binary roundoff nor display rounding may add a series unit.
+    quantities = {name: Fraction(str(value)) for name, value in quantities.items()}
+    current = quantities["total_current_A"]
     total_resistance = (
-        input_params.ground_bed_resistance_ohm
-        + input_params.structure_coating_resistance_ohm
-        + input_params.cable_resistance_ohm
+        quantities["ground_bed_resistance_ohm"]
+        + quantities["structure_coating_resistance_ohm"]
+        + quantities["cable_resistance_ohm"]
     )
 
     v_dc = (
-        input_params.total_current_A * total_resistance
-        + input_params.back_emf_V
-    ) * input_params.safety_factor
+        current * total_resistance + quantities["back_emf_V"]
+    ) * quantities["safety_factor"]
 
-    power = v_dc * input_params.total_current_A
+    power = v_dc * current
 
     # Standard rectifier ratings (common sizes)
     standard_voltages = [12, 24, 36, 48, 72, 96, 120]
@@ -409,20 +423,25 @@ def rectifier_sizing(
         standard_voltages[-1],
     )
     rec_current = next(
-        (c for c in standard_currents if c >= input_params.total_current_A),
+        (c for c in standard_currents if c >= current),
         standard_currents[-1],
     )
 
-    # Never cap silently: report how many largest-standard units are needed.
-    voltage_units = math.ceil(v_dc / standard_voltages[-1])
-    current_units = math.ceil(input_params.total_current_A / standard_currents[-1])
-    units_required = max(1, voltage_units, current_units)
+    units_per_string = max(1, math.ceil(v_dc / rec_voltage))
+    parallel_strings = max(1, math.ceil(current / rec_current))
+    units_required = units_per_string * parallel_strings
     exceeds = units_required > 1
 
+    try:
+        voltage_output = float(round(v_dc, 2))
+        power_output = float(round(power, 2))
+    except OverflowError as exc:
+        raise ValueError("Computed rectifier demand exceeds the finite output range") from exc
+
     return RectifierSizingResult(
-        dc_voltage_V=round(v_dc, 2),
+        dc_voltage_V=voltage_output,
         dc_current_A=input_params.total_current_A,
-        power_W=round(power, 2),
+        power_W=power_output,
         recommended_rating_V=float(rec_voltage),
         recommended_rating_A=float(rec_current),
         exceeds_standard_range=exceeds,
@@ -846,6 +865,10 @@ def anode_bed_design(
     )
 
 
+class CableNoFitError(ValueError):
+    """No listed cable size meets the specified voltage-drop limit."""
+
+
 def cable_sizing(
     current_A: float,
     cable_length_m: float,
@@ -872,27 +895,67 @@ def cable_sizing(
     -------
     dict[str, float]
         Cable sizing results including area, resistance, and voltage drop.
+
+    Raises
+    ------
+    CableNoFitError
+        If no listed cable size meets the allowable voltage drop.
+    ValueError
+        If inputs are non-finite, current/length/drop limit are nonpositive,
+        or temperature gives nonpositive resistivity in the linear model.
     """
+    quantities = {}
+    for name, value in {
+        "current_A": current_A,
+        "cable_length_m": cable_length_m,
+        "max_voltage_drop_V": max_voltage_drop_V,
+        "temperature_c": temperature_c,
+    }.items():
+        try:
+            if not math.isfinite(value):
+                raise ValueError
+            quantities[name] = Fraction(str(value))
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError(f"{name} must be a finite numeric quantity") from exc
+        if name != "temperature_c" and quantities[name] <= 0:
+            raise ValueError(f"{name} must be positive")
+
     # Temperature correction for copper
-    rho = COPPER_RESISTIVITY * (1.0 + 0.00393 * (temperature_c - 20.0))
+    rho = Fraction(str(COPPER_RESISTIVITY)) * (
+        1 + Fraction("0.00393") * (quantities["temperature_c"] - 20)
+    )
+    if rho <= 0:
+        raise ValueError("temperature_c must give positive copper resistivity")
 
     # Minimum cross-section: A = rho * I * 2L / V_drop (2L for round trip)
-    min_area_mm2 = rho * current_A * 2.0 * cable_length_m / max_voltage_drop_V
+    drop_area = rho * quantities["current_A"] * 2 * quantities["cable_length_m"]
+    limit = quantities["max_voltage_drop_V"]
+    min_area_mm2 = drop_area / limit
 
     # Standard cable sizes [mm²]
     standard_sizes = [2.5, 4.0, 6.0, 10.0, 16.0, 25.0, 35.0, 50.0, 70.0, 95.0, 120.0]
-    selected_size = next(
-        (s for s in standard_sizes if s >= min_area_mm2),
-        standard_sizes[-1],
-    )
-
-    actual_resistance = rho * 2.0 * cable_length_m / selected_size
-    actual_voltage_drop = current_A * actual_resistance
+    for selected_size in standard_sizes:
+        # Cross-multiply exact decimal quantities before any display rounding.
+        area = Fraction(str(selected_size))
+        if drop_area <= limit * area:
+            actual_resistance = rho * 2 * quantities["cable_length_m"] / area
+            actual_voltage_drop = drop_area / area
+            break
+    else:
+        # Fraction accepts float format specs only from Python 3.12; format a float.
+        try:
+            required_mm2 = float(min_area_mm2)
+        except OverflowError:
+            required_mm2 = math.inf
+        raise CableNoFitError(
+            f"No listed cable size meets the {max_voltage_drop_V:g} V drop limit "
+            f"(required {required_mm2:g} mm², largest {standard_sizes[-1]:g} mm²)"
+        )
 
     return {
-        "min_area_mm2": round(min_area_mm2, 2),
+        "min_area_mm2": float(round(min_area_mm2, 2)),
         "selected_area_mm2": selected_size,
-        "cable_resistance_ohm": round(actual_resistance, 4),
-        "voltage_drop_V": round(actual_voltage_drop, 3),
+        "cable_resistance_ohm": float(round(actual_resistance, 4)),
+        "voltage_drop_V": float(round(actual_voltage_drop, 3)),
         "cable_length_m": cable_length_m,
     }

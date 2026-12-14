@@ -283,7 +283,7 @@ def test_cli_readback_and_refuses_overwrite(tmp_path):
     ]
     completed = subprocess.run(command, capture_output=True, text=True)
     assert completed.returncode == 0, completed.stderr
-    assert "Crack-like flaw analysis" in output_path.read_text()
+    assert "Crack-like flaw analysis" in output_path.read_text(encoding="utf-8")
     original = input_path.read_bytes()
     assert subprocess.run(command, capture_output=True).returncode != 0
     assert input_path.read_bytes() == original
