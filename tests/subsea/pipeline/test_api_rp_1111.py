@@ -72,6 +72,61 @@ def test_api_combined_loading_external():
     assert res["pass"] is True
     assert res["utilization"] == pytest.approx(0.83, rel=1e-2)
 
+@pytest.mark.parametrize("external_pressure", [0.0, 5.0])
+def test_installation_strain_reversal_preserves_governing_utilization(external_pressure):
+    for strain in (0.008, -0.008):
+        result = api_combined_loading_external_check(
+            epsilon=strain, p_e=external_pressure, p_i=0, D=0.5, t=0.02, SMYS=450,
+        )
+        # The installation bending term is 3.33 * 0.008 / (0.02 / (2 * 0.5)).
+        expected = 1.332 + external_pressure / (0.7 * result["p_c"])
+        assert result["utilization"] == pytest.approx(expected)
+        assert result["pass"] is False
+
+
+@pytest.mark.parametrize(("route", "factor"), [
+    (" seamless ", 0.7), (" eRw ", 0.7), (" dSaW ", 0.6),
+])
+def test_manufacturing_route_in_external_pressure_checks(route, factor):
+    pipe = dict(D=0.5, t=0.02, SMYS=450, manufacturing=route)
+    collapse = api_external_collapse_check(depth=1500, **pipe)
+    allowable = factor * collapse["p_c"]
+    assert collapse["p_allowable"] == pytest.approx(allowable)
+
+    combined = api_combined_loading_external_check(
+        epsilon=0, p_e=collapse["p_water"], p_i=0, **pipe,
+    )
+    assert combined["utilization"] == pytest.approx(collapse["p_water"] / allowable)
+    expected_pass = collapse["p_water"] <= allowable
+    assert collapse["pass"] is expected_pass
+    assert combined["pass"] is expected_pass
+
+
+@pytest.mark.parametrize(("condition", "utilization"), [
+    (" Installation ", 1.332), (" In-Place ", 0.8),
+])
+def test_condition_selects_bending_factor(condition, utilization):
+    result = api_combined_loading_external_check(
+        epsilon=0.008, p_e=0, p_i=0, D=0.5, t=0.02, SMYS=450, condition=condition,
+    )
+    assert result["utilization"] == pytest.approx(utilization)
+
+
+def test_external_collapse_rejects_unknown_manufacturing():
+    with pytest.raises(ValueError, match="manufacturing"):
+        api_external_collapse_check(depth=1500, D=0.5, t=0.02, SMYS=450, manufacturing="DSWA")
+
+
+@pytest.mark.parametrize(("field", "value"), [
+    ("manufacturing", "DSWA"), ("condition", "instalation"),
+])
+def test_combined_external_rejects_unknown_selector(field, value):
+    with pytest.raises(ValueError, match=field):
+        api_combined_loading_external_check(
+            epsilon=0.008, p_e=0, p_i=0, D=0.5, t=0.02, SMYS=450, **{field: value},
+        )
+
+
 def test_api_combined_loading_internal():
     mat = PipeMaterial(name="X65", SMYS=448.16, SMTS=530.9)
     D = 0.32385

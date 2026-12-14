@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts.ci.detect_touched_domains import parse_domains
-from tests.workflows.test_ci_triggers import load_workflow
+from tests.workflows.test_ci_triggers import evaluate_expression, load_workflow
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,13 @@ def shard_steps(job, domain, monkeypatch, capsys):
         name = step["name"]
         if name == "Build and guard local pull request merge":
             continue
-        if not applies_to_shard(step.get("if"), domain):
+        if name == "Extract shard result":
+            # Failed tests still need extraction. A refused job never ran the gate.
+            assert "always()" in step["if"]
+            for outcome in ("success", "failure", "skipped"):
+                context = {"steps.domain-gate.outcome": outcome}
+                assert evaluate_expression(step["if"], context) == (outcome != "skipped")
+        elif not applies_to_shard(step.get("if"), domain):
             continue
         step = step.copy()
         if name == "Checkout code" and job is PR:

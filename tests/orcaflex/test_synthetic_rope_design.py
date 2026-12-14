@@ -29,6 +29,18 @@ from digitalmodel.orcaflex.synthetic_rope_design import (
 )
 
 
+@pytest.fixture(autouse=True)
+def _tracked_citation_registry(monkeypatch):
+    """Resolve citations against the tracked metadata-only stub pages.
+
+    A host-configured private wiki (paths.json or LLM_WIKI_PATH) otherwise takes
+    precedence and can hold another edition or omit the page. The stubs under
+    knowledge/wikis/ hold ids, revisions and titles only; production code still
+    fails closed against whichever wiki the caller configures.
+    """
+    monkeypatch.setenv("LLM_WIKI_PATH", str(Path(__file__).resolve().parents[2]))
+
+
 def _fixture_path() -> Path:
     return (
         Path(__file__).resolve().parent / "fixtures" / "synthetic_rope_load_history.csv"
