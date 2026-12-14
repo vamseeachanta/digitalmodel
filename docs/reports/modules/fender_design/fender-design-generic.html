@@ -61,6 +61,23 @@ points follow.</p>
   practice. Section 9 lists the inputs to fix with the client and the vendor before a
   selection is confirmed.</li>
 </ul>
+<h3 id="revision-history">Revision history</h3>
+<table>
+<thead>
+<tr>
+<th>Revision</th>
+<th>Date</th>
+<th>What changed and why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7 (update)</td>
+<td>2026-12-14</td>
+<td>Replaced pneumatic catalogue pairs with fictional rows to avoid reproducing standard performance tables; required practice inputs are checked before report output is written.</td>
+</tr>
+</tbody>
+</table>
 <h2 id="2-governing-bodies-and-codes">2. Governing bodies and codes</h2>
 <p>The governing bodies, their codes and the terms the module takes from each are presented in
 this section. Table 1 lists the 8 methods with the body that publishes each and how
@@ -1839,12 +1856,12 @@ PIANC 2002 Appendix B. The practice that differs from solid rubber fenders is:</
   decreasing to the end, and at a zero contact angle (PIANC 2002 Appendix B, 2.1.1). The
   energy tolerance follows the reading of Section 4.6 (GEA with 0 %, or ±10 %); the reaction
   tolerance is ±10 % in both readings, and the check takes the reaction with +10 %.</li>
-<li>Initial pressure. The standard initial pressures are 50 and 80 kPa. At one size the
-  higher pressure raises the GEA by 40 %, the reaction by 31 % and the hull pressure
-  by 31 % in the catalogue rows of Table 16, while the implied contact area stays almost
-  the same. A fender offered at another initial pressure, or rated at another deflection, is a
-  special product: its rating, tolerance and test evidence are obtained from the vendor before
-  it is compared with catalogue rows.</li>
+<li>Initial pressure. Table 16 uses only the fictional pneumatic rows of Table 13. The
+  base row has an initial pressure of 80 kPa and a rated hull pressure of
+  210 kPa; the rows at 50 kPa have rated hull pressures of
+  130 to 150 kPa. Their sizes differ, so these rows do not isolate a pressure-only effect
+  or establish a same-size performance ratio. A comparison at one size requires the vendor's
+  rating, tolerance and test evidence for each initial pressure and rated deflection.</li>
 <li>Hull pressure. The hull pressure is the internal pressure at the deflection reached; it
   does not halve between two fenders (Section 8.5). A chain-tyre net adds stand-off and
   spreads the contact; its effect on the rating is the vendor's.</li>
@@ -1873,42 +1890,61 @@ PIANC 2002 Appendix B. The practice that differs from solid rubber fenders is:</
 <table>
 <thead>
 <tr>
-<th>Size D x L (mm)</th>
-<th>GEA / reaction / hull pressure at 50 kPa</th>
-<th>GEA / reaction / hull pressure at 80 kPa</th>
-<th>Change of GEA (%)</th>
-<th>Change of reaction (%)</th>
-<th>Change of hull pressure (%)</th>
-<th>Contact area, reaction / hull pressure, 50 / 80 kPa (m²)</th>
-<th>Source</th>
+<th>Fender</th>
+<th>Initial pressure (kPa)</th>
+<th>Rated energy (kNm)</th>
+<th>Rated reaction (kN)</th>
+<th>Hull pressure (kPa)</th>
+<th>Implied contact area (m²)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>2000 x 3500</td>
-<td>308 / 875 / 128</td>
-<td>430 / 1,150 / 168</td>
-<td>+40</td>
-<td>+31</td>
-<td>+31</td>
-<td>6.8 / 6.8</td>
-<td>Trelleborg Pneumatic Fenders BC-PNE-V6-EN (2025) p. 8</td>
+<td>GEN-PN-1</td>
+<td>50</td>
+<td>150</td>
+<td>600</td>
+<td>130</td>
+<td>4.6</td>
 </tr>
 <tr>
-<td>2500 x 4000</td>
-<td>663 / 1,381 / 137</td>
-<td>925 / 1,815 / 180</td>
-<td>+40</td>
-<td>+31</td>
-<td>+31</td>
-<td>10.1 / 10.1</td>
-<td>Trelleborg Pneumatic Fenders BC-PNE-V6-EN (2025) p. 8</td>
+<td>GEN-PN-2</td>
+<td>50</td>
+<td>250</td>
+<td>800</td>
+<td>130</td>
+<td>6.2</td>
+</tr>
+<tr>
+<td>GEN-PN-3</td>
+<td>50</td>
+<td>400</td>
+<td>1,100</td>
+<td>135</td>
+<td>8.1</td>
+</tr>
+<tr>
+<td>GEN-PN-5</td>
+<td>50</td>
+<td>900</td>
+<td>1,600</td>
+<td>150</td>
+<td>10.7</td>
+</tr>
+<tr>
+<td>GEN-PN-4</td>
+<td>80</td>
+<td>700</td>
+<td>1,450</td>
+<td>210</td>
+<td>6.9</td>
 </tr>
 </tbody>
 </table>
-<p>Table 16 – Pneumatic fenders of one size at the two standard initial pressures, from a
-published catalogue: GEA (kNm), reaction (kN) and hull pressure (kPa) at rated deflection, the
-change from 50 to 80 kPa, and the contact area implied by reaction over hull pressure.</p>
+<p>Table 16 – Illustrative pneumatic rows grouped by initial pressure. Energy, reaction and
+hull pressure are fictional values at rated deflection, from the same rows as Table 13;
+implied contact area is reaction divided by hull pressure. No standard performance table
+is reproduced, and the rows are not a selection basis.</p>
 <h3 id="89-sensitivity-grouping">8.9 Sensitivity grouping</h3>
 <p>The three groups of Section 7 are applied to the project choices in Table 17. Project and
 design sensitivities are choices of the design: the velocity basis, the abnormal factor
@@ -2369,12 +2405,12 @@ Each analysis adds a row to Table 20: the insight, its evidence and the analysis
 </tr>
 <tr>
 <td>iso17357-1</td>
-<td>ISO 17357-1:2014 Ships and marine technology. Floating pneumatic rubber fenders</td>
+<td>ISO 17357-1:2014 Ships and marine technology - Floating pneumatic rubber fenders - Part 1: High pressure</td>
 <td>2014</td>
-<td>performance at 60 % deflection (GEA)</td>
-<td>secondary</td>
-<td>Trelleborg Pneumatic Fenders BC-PNE-V6-EN (2025) pp. 8-9; Yokohama floating fender web table</td>
-<td>2026-11-15</td>
+<td>not verified</td>
+<td>bibliographic citation only</td>
+<td>-</td>
+<td>-</td>
 </tr>
 <tr>
 <td>pianc-wg211</td>

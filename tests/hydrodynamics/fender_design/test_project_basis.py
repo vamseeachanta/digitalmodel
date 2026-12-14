@@ -91,13 +91,19 @@ def test_curve_consistency_by_hand(res):
     assert c.difference_pct == pytest.approx((0.26 * 3045.0 / 700.0 - 1.0) * 100.0)
 
 
-def test_pressure_pairs_by_hand():
-    pp = {q.size: q for q in fp.pressure_pairs()}
-    q = pp["2000 x 3500"]
-    assert q.energy_pct == pytest.approx((430 / 308 - 1) * 100)
-    assert q.reaction_pct == pytest.approx((1150 / 875 - 1) * 100)
-    assert q.hull_pressure_pct == pytest.approx((168 / 128 - 1) * 100)
-    assert q.area_low_m2 == pytest.approx(875 / 128)
+def test_pressure_pairs_by_hand(res):
+    # Public examples use only the fictional catalogue, without standard tables.
+    assert not hasattr(fp, "PNEUMATIC_PRESSURE_PAIRS")
+    assert not hasattr(fp, "pressure_pairs")
+    rows = {r.fender_id: r for r in fp.pneumatic_rows(res)}
+    assert set(rows) == {f"GEN-PN-{i}" for i in range(1, 6)}
+    low, high = rows["GEN-PN-2"], rows["GEN-PN-4"]
+    assert (low.internal_pressure_kpa, high.internal_pressure_kpa) == (50, 80)
+    assert (low.rated_energy_knm, low.reaction_kn, low.hull_pressure_kpa) == (250, 800, 130)
+    assert (high.rated_energy_knm, high.reaction_kn, high.hull_pressure_kpa) == (700, 1450, 210)
+    assert low.energy_per_volume == pytest.approx(250 / (math.pi / 4 * 2.0**2 * 3.5))
+    assert high.energy_per_volume == pytest.approx(700 / (math.pi / 4 * 2.6**2 * 4.5))
+    assert high.is_base and not low.is_base
 
 
 def test_angular_compression_by_hand(res):
@@ -168,12 +174,16 @@ def test_rendered_guide_tables_in_order_and_no_project_identifiers(tmp_path):
                               "--template", str(EXAMPLE / "report_template.md"), "--stem", "r",
                               "--allow-unresolved-citations"]) == 0
     md = (out / "r.md").read_text(encoding="utf-8")
+    assert (out / "r.html").read_bytes().endswith(b"\n")
     numbers = [int(n) for n in re.findall(r"^Table (\d+) –", md, flags=re.M)]
     assert numbers == list(range(1, 24))
     for cap in ("Table 11 – The generic ship and berth under each navigation condition",
                 "Table 14 – One fender against two fenders", "Table 18 – Inputs to fix with the client.",
-                "Table 19 – Inputs to fix with the vendor.", "Table 23 – Assumed values"):
+                "Table 19 – Inputs to fix with the vendor.", "Table 23 – Assumed values",
+                "Table 16 – Illustrative pneumatic rows grouped by initial pressure."):
         assert cap in md, cap
+    assert "these rows do not isolate a pressure-only effect" in " ".join(md.split())
+    assert "Pneumatic Fenders BC-PNE-V6-EN" not in md
     # checklist entries C1 to C12 and V1 to V7
     for tag in [f"C{i}" for i in range(1, 13)] + [f"V{i}" for i in range(1, 8)]:
         assert f"| {tag} |" in md, tag

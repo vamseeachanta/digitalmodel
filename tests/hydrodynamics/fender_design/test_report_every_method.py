@@ -55,6 +55,27 @@ def _generic_result(method: str):
     return compute(case, citations="record")
 
 
+@pytest.mark.parametrize("missing", ["practice", "floating_berth", "derating", "fender_spacing_m"])
+def test_report_without_required_practice_inputs_is_refused(tmp_path, missing):
+    case_path = _case_file(tmp_path, "pianc2002")
+    case = yaml.safe_load(case_path.read_text(encoding="utf-8"))
+    if missing == "practice":
+        del case[missing]
+        message = "the case has no 'practice' block"
+    else:
+        del case["practice"][missing]
+        message = f"practice block missing required inputs: {missing}"
+    case_path.write_text(yaml.safe_dump(case, sort_keys=False), encoding="utf-8")
+    out = tmp_path / "out"
+    with pytest.raises(KeyError, match=message):
+        fender_study.main([
+            "--case", str(case_path), "--out", str(out),
+            "--template", str(EXAMPLE / "report_template.md"),
+            "--allow-unresolved-citations",
+        ])
+    assert not out.exists()
+
+
 @pytest.mark.parametrize("method", list(fd.METHODS))
 def test_report_generated_for_every_method(tmp_path, method):
     out = tmp_path / "out"

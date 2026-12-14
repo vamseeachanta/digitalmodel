@@ -415,7 +415,11 @@ def tables(res) -> dict[str, str]:
         t["sizes_basis"] = size_basis(res)
     t["sources_table"] = md_table(
         ["Id", "Document", "Edition", "Clause", "Verification", "Read in", "Date read"],
-        [[s.source_id, s.title, s.edition, s.clause, s.verification, s.read_in, s.accessed_on]
+        [[s.source_id,
+          "ISO 17357-1:2014 Ships and marine technology - Floating pneumatic rubber fenders - Part 1: High pressure",
+          "2014", "not verified", "bibliographic citation only", "-", "-"]
+         if s.source_id == "iso17357-1" else
+         [s.source_id, s.title, s.edition, s.clause, s.verification, s.read_in, s.accessed_on]
          for s in fd.SOURCES.values()])
     t["assumptions_table"] = assumptions_table(res)
     t["velocity_table"] = md_table(
@@ -768,7 +772,7 @@ def render(template: Path, values: dict, out_md: Path, out_html: Path, title: st
     out_html.write_text(
         f"<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{title}</title>"
         f"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-        f"<style>{css}</style></head><body>{body}{fi.SCRIPT if interactive else ''}</body></html>",
+        f"<style>{css}</style></head><body>{body}{fi.SCRIPT if interactive else ''}</body></html>\n",
         encoding="utf-8", newline="\n")
 
 
@@ -1079,21 +1083,15 @@ def practice_values(res) -> dict[str, str]:
              der_R_pct=_signed_pct((d.rubber_reaction_kn / d.design_reaction_kn - 1.0) * 100.0),
              der_lo=f"{d.t_low_c:g}", der_hi=f"{d.t_high_c:g}")
 
-    # 8.8 pneumatic fenders: pressure pairs, curve consistency, ship-to-ship closing velocity
-    pp = fp.pressure_pairs()
+    # 8.8 pneumatic fenders: fictional rows, curve consistency, ship-to-ship closing velocity
     v["pp_table"] = md_table(
-        ["Size D x L (mm)", "GEA / reaction / hull pressure at 50 kPa", "GEA / reaction / hull pressure at 80 kPa",
-         "Change of GEA (%)", "Change of reaction (%)", "Change of hull pressure (%)",
-         "Contact area, reaction / hull pressure, 50 / 80 kPa (m²)", "Source"],
-        [[q.size, " / ".join(_f(x, 0) for x in q.low), " / ".join(_f(x, 0) for x in q.high),
-          _signed_pct(q.energy_pct), _signed_pct(q.reaction_pct), _signed_pct(q.hull_pressure_pct),
-          f"{q.area_low_m2:.1f} / {q.area_high_m2:.1f}", q.source] for q in pp])
-    def span(xs):
-        lo, hi = f"{min(xs):.0f}", f"{max(xs):.0f}"
-        return lo if lo == hi else f"{lo} to {hi}"
-    v["pp_e"] = span([q.energy_pct for q in pp])
-    v["pp_r"] = span([q.reaction_pct for q in pp])
-    v["pp_p"] = span([q.hull_pressure_pct for q in pp])
+        ["Fender", "Initial pressure (kPa)", "Rated energy (kNm)", "Rated reaction (kN)",
+         "Hull pressure (kPa)", "Implied contact area (m²)"],
+        [[r.fender_id, _f(r.internal_pressure_kpa, 0), _f(r.rated_energy_knm, 0),
+          _f(r.reaction_kn, 0), _f(r.hull_pressure_kpa, 0),
+          _f(r.reaction_kn / r.hull_pressure_kpa, 1) if r.hull_pressure_kpa else "-"]
+         for r in sorted(pr, key=lambda r: (r.internal_pressure_kpa or 0, r.fender_id))]) if pr else \
+        "The illustrative catalogue holds no pneumatic rows."
     cc = fp.curve_consistency(res)
     v["cc_note"] = ("The case has no curve, so the check is not run." if cc is None else
                     f"For the illustrative curve of the generic case the integral of the reaction over deflection, "
@@ -1282,6 +1280,8 @@ def main(argv=None) -> int:
                          "'record', flag every unresolved citation and state the opt-out in the report")
     a = ap.parse_args(argv)
     res = compute(load_case(a.case), a.catalogue, citations="record" if a.allow_unresolved_citations else None)
+    if a.template:
+        fp.practice_block(res)
     a.out.mkdir(parents=True, exist_ok=True)
     label = a.fender_label or res.base_fender.fender_id
     cnt = None
@@ -1333,8 +1333,7 @@ def main(argv=None) -> int:
             values["db_rows"] = f"{n_rows:,}"
             values["db_sources"] = n_src
         values.update(guide_values(res, cnt, summary, bodies, matrix, a.out / "charts"))
-        if res.case.get("practice"):
-            values.update(practice_values(res))
+        values.update(practice_values(res))
         if a.extra_values:
             values.update(json.loads(a.extra_values.read_text(encoding="utf-8")))
         render(a.template, values, a.out / f"{a.stem}.md", a.out / f"{a.stem}.html",

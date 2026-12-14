@@ -67,6 +67,12 @@ Figure 1 – What the guide holds, and what its sensitivities mean (values of th
   practice. Section 9 lists the inputs to fix with the client and the vendor before a
   selection is confirmed.
 
+### Revision history
+
+| Revision | Date | What changed and why |
+|---|---|---|
+| 7 (update) | 2026-12-14 | Replaced pneumatic catalogue pairs with fictional rows to avoid reproducing standard performance tables; required practice inputs are checked before report output is written. |
+
 ## 2. Governing bodies and codes
 
 The governing bodies, their codes and the terms the module takes from each are presented in
@@ -758,12 +764,12 @@ PIANC 2002 Appendix B. The practice that differs from solid rubber fenders is:
   decreasing to the end, and at a zero contact angle (PIANC 2002 Appendix B, 2.1.1). The
   energy tolerance follows the reading of Section 4.6 (GEA with 0 %, or ±10 %); the reaction
   tolerance is ±10 % in both readings, and the check takes the reaction with +10 %.
-- **Initial pressure.** The standard initial pressures are 50 and 80 kPa. At one size the
-  higher pressure raises the GEA by {{pp_e}} %, the reaction by {{pp_r}} % and the hull pressure
-  by {{pp_p}} % in the catalogue rows of Table 16, while the implied contact area stays almost
-  the same. A fender offered at another initial pressure, or rated at another deflection, is a
-  special product: its rating, tolerance and test evidence are obtained from the vendor before
-  it is compared with catalogue rows.
+- **Initial pressure.** Table 16 uses only the fictional pneumatic rows of Table 13. The
+  base row has an initial pressure of {{pneu_base_kpa}} kPa and a rated hull pressure of
+  {{pneu_base_hp}} kPa; the rows at {{pneu_other_kpa}} kPa have rated hull pressures of
+  {{pneu_other_hp}} kPa. Their sizes differ, so these rows do not isolate a pressure-only effect
+  or establish a same-size performance ratio. A comparison at one size requires the vendor's
+  rating, tolerance and test evidence for each initial pressure and rated deflection.
 - **Hull pressure.** The hull pressure is the internal pressure at the deflection reached; it
   does not halve between two fenders (Section 8.5). A chain-tyre net adds stand-off and
   spreads the contact; its effect on the rating is the vendor's.
@@ -791,9 +797,10 @@ PIANC 2002 Appendix B. The practice that differs from solid rubber fenders is:
 
 {{pp_table}}
 
-Table 16 – Pneumatic fenders of one size at the two standard initial pressures, from a
-published catalogue: GEA (kNm), reaction (kN) and hull pressure (kPa) at rated deflection, the
-change from 50 to 80 kPa, and the contact area implied by reaction over hull pressure.
+Table 16 – Illustrative pneumatic rows grouped by initial pressure. Energy, reaction and
+hull pressure are fictional values at rated deflection, from the same rows as Table 13;
+implied contact area is reaction divided by hull pressure. No standard performance table
+is reproduced, and the rows are not a selection basis.
 
 ### 8.9 Sensitivity grouping
 

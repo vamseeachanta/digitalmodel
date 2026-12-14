@@ -55,6 +55,10 @@ def practice_block(res) -> dict:
     p = res.case.get("practice")
     if not p:
         raise KeyError("the case has no 'practice' block (guide revision 7, Section 8)")
+    required = ("contact_x_over_lbp", "derating", "fender_spacing_m", "floating_berth")
+    missing = [key for key in required if key not in p]
+    if missing:
+        raise KeyError(f"practice block missing required inputs: {', '.join(missing)}")
     return p
 
 
@@ -363,43 +367,6 @@ def pneumatic_rows(res) -> list[PneumaticRow]:
         out.append(PneumaticRow(f.fender_id, f.diameter_mm, f.length_mm, f.internal_pressure_kpa,
                                 f.rated_energy_knm, f.reaction_kn, f.hull_pressure_kpa,
                                 f.rated_energy_knm / vol, f.fender_id == res.base_fender.fender_id))
-    return out
-
-
-#: Pneumatic fenders of one size at the two standard initial pressures of ISO 17357-1, from a
-#: published catalogue: (size, source, {pressure kPa: (GEA kNm, reaction kN, hull pressure kPa)}).
-PNEUMATIC_PRESSURE_PAIRS = (
-    ("2000 x 3500", "Trelleborg Pneumatic Fenders BC-PNE-V6-EN (2025) p. 8",
-     {50: (308.0, 875.0, 128.0), 80: (430.0, 1150.0, 168.0)}),
-    ("2500 x 4000", "Trelleborg Pneumatic Fenders BC-PNE-V6-EN (2025) p. 8",
-     {50: (663.0, 1381.0, 137.0), 80: (925.0, 1815.0, 180.0)}),
-)
-
-
-@dataclass(frozen=True)
-class PressurePair:
-    size: str
-    source: str
-    low_kpa: int
-    high_kpa: int
-    low: tuple[float, float, float]
-    high: tuple[float, float, float]
-    energy_pct: float
-    reaction_pct: float
-    hull_pressure_pct: float
-    area_low_m2: float
-    area_high_m2: float
-
-
-def pressure_pairs() -> list[PressurePair]:
-    """Change of GEA, reaction and hull pressure from 50 to 80 kPa initial pressure for
-    each catalogue size, and the contact area implied by reaction / hull pressure."""
-    out = []
-    for size, src, rows in PNEUMATIC_PRESSURE_PAIRS:
-        (lo_p, lo), (hi_p, hi) = sorted(rows.items())
-        out.append(PressurePair(size, src, lo_p, hi_p, lo, hi,
-                                (hi[0] / lo[0] - 1.0) * 100.0, (hi[1] / lo[1] - 1.0) * 100.0,
-                                (hi[2] / lo[2] - 1.0) * 100.0, lo[1] / lo[2], hi[1] / hi[2]))
     return out
 
 
