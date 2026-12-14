@@ -570,7 +570,7 @@ SPECS: list[dict] = [
                   "Seakeeping natural periods, simplified RAOs and spectral RMS response; intact / damaged platform stability with wind-heel and area criteria"]),
     dict(id="sec-geotechnical", kind="section",
          title="Geotechnical — pile, anchor & foundation capacity",
-         std="API RP 2GEO · DNV-RP-E302 / E303 · DNV-RP-C212 · DNV-RP-F107",
+         std="API RP 2GEO · NAVFAC SP-2209-OCN · DNV-RP-E303 · DNV-RP-C212 · DNV-RP-F107",
          path="capabilities/#geotechnical",
          blurb="Standards-referenced calculators for the seabed side of an offshore mooring or "
                "foundation problem — the engines that size and check the anchors the "
@@ -581,8 +581,8 @@ SPECS: list[dict] = [
          figures=[("α / β", "clay / sand skin friction"), ("3", "seabed soil classes, live"),
                   ("4", "engine families")],
          bullets=["Driven-pile axial capacity per API RP 2GEO: α method in clay, β method in sand, end bearing, summed layer-by-layer",
-                  "Drag-anchor holding from empirical efficiency factors (DNV-RP-E302, API RP 2SK) live across soft clay / stiff clay / sand; suction-caisson capacity (DNV-RP-E303) in the same engine",
-                  "Mudmat bearing capacity (DNV-RP-C212 / Brinch Hansen) with shape, depth and effective-area corrections, plus base sliding",
+                  "Drag-anchor holding from the US Navy power-law curves (NAVFAC SP-2209-OCN) by anchor model, live across soft clay / stiff clay / sand; suction-caisson capacity (DNV-RP-E303) as the lower of two failure mechanisms",
+                  "Mudmat bearing capacity (DNV-RP-C212 / Brinch Hansen) with shape, depth, load-inclination and effective-area corrections, plus base sliding",
                   "Seed-Idriss / NCEER per-layer liquefaction factor of safety with magnitude scaling",
                   "Scour screening: sediment-motion threshold (FHWA-RD-03-052 eq. 3) and supplied-limit armour comparison; depth NOT_EVALUATED"]),
     dict(id="sec-production-engineering", kind="section",
