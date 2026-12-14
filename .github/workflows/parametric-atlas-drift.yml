@@ -177,7 +177,8 @@ jobs:
           git config gc.auto 0
           git config maintenance.auto false
           git fetch --no-tags "$DEFAULT_REPOSITORY_URL" \
-            "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
+            "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}" \
+            "+refs/heads/${DEFAULT_BRANCH}:refs/ci/retained-default"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'

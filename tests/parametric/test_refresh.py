@@ -644,6 +644,7 @@ def test_parametric_tests_retain_canonical_default_branch():
     command = history_step["run"]
     assert 'git fetch --no-tags "$DEFAULT_REPOSITORY_URL"' in command
     assert '"+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"' in command
+    assert '"+refs/heads/${DEFAULT_BRANCH}:refs/ci/retained-default"' in command
     assert "--depth" not in command
     first_fetch = command.index("git fetch ")
     for setting in ("gc.auto 0", "maintenance.auto false"):
