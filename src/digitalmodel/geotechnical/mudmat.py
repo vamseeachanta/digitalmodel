@@ -2,16 +2,23 @@
 # ABOUTME: Brinch Hansen / DNV-RP-C212 general bearing capacity + sliding check.
 """Mudmat (shallow foundation) bearing-capacity screening.
 
-Pure calculator for the general bearing-capacity equation with shape, depth and
-load-eccentricity (effective-area) corrections, plus a base-sliding check. Used
-for offshore mudmat installation screening (subsea structure foundations).
+Pure calculator for the general bearing-capacity equation with shape, depth,
+load-inclination and load-eccentricity (effective-area) corrections, plus a
+base-sliding check. Used for offshore mudmat installation screening (subsea
+structure foundations).
 
-q_ult = c*Nc*sc*dc + p0'*Nq*sq*dq + 0.5*gamma'*B_eff*Ngamma*sgamma*dgamma
+q_ult = c*Nc*sc*dc*ic + p0'*Nq*sq*dq*iq + 0.5*gamma'*B_eff*Ngamma*sgamma*dgamma*igamma
 
 Bearing-capacity factors (Brinch Hansen 1970 / DNV-RP-C212):
     Nq     = exp(pi*tan(phi)) * tan(45 + phi/2)**2
     Nc     = (Nq - 1) / tan(phi)          (phi -> 0: Nc = 2 + pi = 5.14)
     Ngamma = 1.5 * (Nq - 1) * tan(phi)
+
+Load-inclination factors (Brinch Hansen 1970), for a horizontal load H at base level:
+    undrained: ic = 0.5 + 0.5*sqrt(1 - H/(A'*su)), and p0' is not reduced
+    drained:   iq     = (1 - 0.5*H/(V + A'*c'*cot(phi)))**5
+               igamma = (1 - 0.7*H/(V + A'*c'*cot(phi)))**5
+               ic     = iq - (1 - iq)/(Nc*tan(phi))
 
 References: DNV-RP-C212 (Offshore soil mechanics and geotechnical engineering);
 Brinch Hansen J. (1970) "A revised and extended formula for bearing capacity".
@@ -33,6 +40,7 @@ class BearingCapacityResult:
     Ngamma: float
     shape_factors: dict[str, float]
     depth_factors: dict[str, float]
+    inclination_factors: dict[str, float]
     effective_width_m: float
     effective_length_m: float
     effective_area_m2: float
@@ -80,17 +88,44 @@ def _shape_factors(
 
 
 def _depth_factors(
-    phi_deg: float, depth: float, b_eff: float, nq: float
+    phi_deg: float, depth: float, b_eff: float, nc: float
 ) -> dict[str, float]:
-    # Brinch Hansen depth factors, valid for D/B <= 1.
+    # Brinch Hansen depth factors, valid for D/B <= 1. Nc*tan(phi) = Nq - 1, so dc
+    # stays close to the undrained value as the friction angle goes to zero.
     k = depth / b_eff
     k = min(k, 1.0)
     if phi_deg == 0.0:
         return {"dc": 1.0 + 0.4 * k, "dq": 1.0, "dgamma": 1.0}
     phi = math.radians(phi_deg)
     dq = 1.0 + 2.0 * math.tan(phi) * (1.0 - math.sin(phi)) ** 2 * k
-    dc = dq - (1.0 - dq) / (nq * math.tan(phi))
+    dc = dq - (1.0 - dq) / (nc * math.tan(phi))
     return {"dc": dc, "dq": dq, "dgamma": 1.0}
+
+
+def _inclination_factors(
+    phi_deg: float,
+    horizontal: float,
+    vertical: float,
+    cohesion: float,
+    area_eff: float,
+    nc: float,
+) -> dict[str, float]:
+    """Brinch Hansen (1970) load-inclination factors.
+
+    The caller has already checked that ``horizontal`` is within the sliding
+    resistance of the base.
+    """
+    if horizontal == 0.0:
+        return {"ic": 1.0, "iq": 1.0, "igamma": 1.0}
+    if phi_deg == 0.0:
+        mobilised = min(horizontal / (area_eff * cohesion), 1.0)
+        return {"ic": 0.5 + 0.5 * math.sqrt(1.0 - mobilised), "iq": 1.0, "igamma": 1.0}
+    tan_phi = math.tan(math.radians(phi_deg))
+    ratio = horizontal / (vertical + area_eff * cohesion / tan_phi)
+    iq = max(1.0 - 0.5 * ratio, 0.0) ** 5
+    igamma = max(1.0 - 0.7 * ratio, 0.0) ** 5
+    ic = max(iq - (1.0 - iq) / (nc * tan_phi), 0.0)
+    return {"ic": ic, "iq": iq, "igamma": igamma}
 
 
 def mudmat_bearing_capacity(
@@ -106,6 +141,7 @@ def mudmat_bearing_capacity(
     effective_cohesion_kpa: float = 0.0,
     interface_friction_angle_deg: float | None = None,
     eccentricity_axis: Literal["B", "L"] = "B",
+    horizontal_load_kn: float = 0.0,
 ) -> BearingCapacityResult:
     """General bearing capacity + sliding for a rectangular mudmat.
 
@@ -117,6 +153,13 @@ def mudmat_bearing_capacity(
     rotation axis: ``"B"`` (default) reduces width, ``"L"`` reduces length.
     Returned effective dimensions retain their original axis identities;
     bearing factors use the shorter/longer effective dimensions.
+
+    ``horizontal_load_kn`` is the size of the horizontal load at base level. It
+    lowers ``vertical_capacity_kn`` through the load-inclination factors, so that
+    value is the vertical capacity available while this horizontal load acts. If
+    the load acts above the base, include its moment in ``moment_knm``. A
+    horizontal load above ``sliding_capacity_kn`` cannot be carried: the base
+    slides, and the bearing capacity is returned as zero with a note.
     """
     _validate_finite_inputs(
         width_b_m=width_b_m,
@@ -129,6 +172,7 @@ def mudmat_bearing_capacity(
         friction_angle_deg=friction_angle_deg,
         effective_cohesion_kpa=effective_cohesion_kpa,
         interface_friction_angle_deg=interface_friction_angle_deg,
+        horizontal_load_kn=horizontal_load_kn,
     )
     if width_b_m <= 0.0 or length_l_m <= 0.0:
         raise ValueError("foundation width and length must be positive")
@@ -138,6 +182,8 @@ def mudmat_bearing_capacity(
         raise ValueError("embedment_depth_m must be non-negative")
     if vertical_load_kn <= 0.0:
         raise ValueError("vertical_load_kn must be positive")
+    if horizontal_load_kn < 0.0:
+        raise ValueError("horizontal_load_kn must be nonnegative")
     if eccentricity_axis not in ("B", "L"):
         raise ValueError("eccentricity_axis must be 'B' or 'L'")
 
@@ -177,23 +223,7 @@ def mudmat_bearing_capacity(
 
     nc, nq, ngamma = bearing_capacity_factors(phi_deg)
     shape = _shape_factors(phi_deg, bearing_b, bearing_l, nc, nq)
-    depth = _depth_factors(phi_deg, embedment_depth_m, bearing_b, nq)
-
-    # Effective overburden at foundation base.
-    p0 = submerged_unit_weight_kn_m3 * embedment_depth_m
-
-    q_c = cohesion * nc * shape["sc"] * depth["dc"]
-    q_q = p0 * nq * shape["sq"] * depth["dq"]
-    q_g = (
-        0.5
-        * submerged_unit_weight_kn_m3
-        * bearing_b
-        * ngamma
-        * shape["sgamma"]
-        * depth["dgamma"]
-    )
-    q_ult = q_c + q_q + q_g
-    vertical_capacity = q_ult * area_eff
+    depth = _depth_factors(phi_deg, embedment_depth_m, bearing_b, nc)
 
     # Base sliding resistance.
     if condition == "undrained":
@@ -208,6 +238,34 @@ def mudmat_bearing_capacity(
             vertical_load_kn * math.tan(math.radians(delta_deg)) + cohesion * area_eff
         )
 
+    if horizontal_load_kn > max(sliding_capacity, 0.0):
+        inclination = {"ic": 0.0, "iq": 0.0, "igamma": 0.0}
+        notes.append(
+            "horizontal load exceeds the base sliding resistance: the base slides and "
+            "no bearing capacity is available"
+        )
+    else:
+        inclination = _inclination_factors(
+            phi_deg, horizontal_load_kn, vertical_load_kn, cohesion, area_eff, nc
+        )
+
+    # Effective overburden at foundation base.
+    p0 = submerged_unit_weight_kn_m3 * embedment_depth_m
+
+    q_c = cohesion * nc * shape["sc"] * depth["dc"] * inclination["ic"]
+    q_q = p0 * nq * shape["sq"] * depth["dq"] * inclination["iq"]
+    q_g = (
+        0.5
+        * submerged_unit_weight_kn_m3
+        * bearing_b
+        * ngamma
+        * shape["sgamma"]
+        * depth["dgamma"]
+        * inclination["igamma"]
+    )
+    q_ult = q_c + q_q + q_g
+    vertical_capacity = q_ult * area_eff
+
     return BearingCapacityResult(
         standard="DNV-RP-C212 / Brinch Hansen (1970)",
         condition=condition,
@@ -216,6 +274,7 @@ def mudmat_bearing_capacity(
         Ngamma=ngamma,
         shape_factors=shape,
         depth_factors=depth,
+        inclination_factors=inclination,
         effective_width_m=b_eff,
         effective_length_m=l_eff,
         effective_area_m2=area_eff,
