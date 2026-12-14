@@ -1053,6 +1053,38 @@ def test_docs_paths_cover_registered_html_generators():
             assert any(fnmatchcase(path, pattern) for pattern in paths), path
 
 
+def test_docs_api_targets_are_covered_by_site_rebuild_paths():
+    """Every rendered API module must invalidate the strict site build."""
+    from fnmatch import fnmatchcase
+
+    root = WORKFLOWS.parents[1]
+    steps = load_workflow("docs.yml")["jobs"]["docs"]["steps"]
+    selector = next(step for step in steps if step.get("id") == "site")
+    command = shlex.split(selector["run"].split("; then", 1)[0].replace("\\\n", ""))
+    paths = command[command.index("--") + 1:]
+    targets = [
+        target
+        for page in (root / "docs/api").rglob("*.md")
+        for target in re.findall(r"^\s*:::\s+([\w.]+)", page.read_text(), re.MULTILINE)
+    ]
+    assert targets, "No API targets found; check the directive scanner"
+    for target in targets:
+        parts = target.split(".")
+        candidates = []
+        while parts:
+            module = root / "src" / "/".join(parts)
+            candidates = [path for path in (module.with_suffix(".py"), module / "__init__.py")
+                          if path.is_file()]
+            if candidates:
+                break
+            parts.pop()
+        assert candidates, f"API target has no source module: {target}"
+        for source in candidates:
+            relative = source.relative_to(root).as_posix()
+            assert any(fnmatchcase(relative, path) or relative.startswith(path.rstrip("/") + "/")
+                       for path in paths), (target, relative)
+
+
 @pytest.mark.parametrize("path,skip_harness,skip_site", [
     ("README.md", True, True),
     ("src/digitalmodel/gis/imagery/aoi.py", True, True),

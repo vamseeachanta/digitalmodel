@@ -43,6 +43,12 @@ def test_structure_workflow_covers_restricted_paths_and_rule_changes():
                  CHECKER, "config/repo_structure.yml", "config/generated_retirements.yml",
                  "tests/repo_structure/**"]:
         assert paths.index("!" + path.split("/")[0] + "/**") < paths.index(path)
+    for group in ("generated_patterns", "ci_artifact_patterns"):
+        for path in rules[group]:
+            excluded_root = "!" + path.split("/")[0] + "/**"
+            if excluded_root in paths:
+                assert path in paths, (group, path)
+                assert paths.index(excluded_root) < paths.index(path), (group, path)
     assert paths.index("**/*.ipynb") > max(i for i, path in enumerate(paths) if path.startswith("!"))
     assert config["on"]["push"]["branches"] == ["main"]
     job = config["jobs"]["repo-structure"]
