@@ -1,0 +1,165 @@
+"""Independent checks of the three worked VIV screens and their published evidence."""
+
+import json
+import math
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import pytest
+import yaml
+
+from scripts.riser_capability import build_riser_viv_worked_configurations as builder
+
+INPUTS = builder.ROOT / builder.INPUTS
+OUTPUT = builder.ROOT / builder.OUTPUT
+CASES = {
+    # water depth, span, OD, ID, mass per length, top tension (SI)
+    "viv-drilling-1524m": (1524, 1524, 0.5334, 0.48895, 750, 6000000),
+    "viv-ttr-1500m": (1500, 1500, 0.2731, 0.2223, 250, 3000000),
+    "viv-scr-1500m": (1500, 300, 0.27305, 0.230174, 230, 2422840),
+}
+PROFILES = {
+    "uniform": [(0, 0.22), (1, 0.22)],
+    "linear": [(0, 0.30), (1, 0.05)],
+    "slab": [(0, 0.36), (0.25, 0.36), (0.25, 0.12), (1, 0.12)],
+}
+
+
+@pytest.fixture(scope="module")
+def results():
+    """Regenerate with the real router and test the serialized evidence."""
+    outputs = builder.build_outputs()
+    assert builder.write_or_check(outputs, check=True) == 0
+    data = json.loads(outputs[builder.OUTPUT / "viv-results.json"])
+    assert [case["case_id"] for case in data["cases"]] == list(CASES)
+    return data["cases"]
+
+
+@pytest.mark.parametrize("index", range(3))
+def test_profiles_and_mode_values(results, index):
+    case = results[index]
+    depth, length, od, bore, mass, top = CASES[case["case_id"]]
+    assert case["depth_m"] == depth
+    assert [p["name"] for p in case["profiles"]] == list(PROFILES)
+    for profile in case["profiles"]:
+        text = (INPUTS / profile["input"]).read_text(encoding="utf-8")
+        assert "depth (m) and speed (m/s) both assumed" in text
+        document = yaml.safe_load(text)
+        assert document["basename"] == "viv_screening"
+        settings = document["viv_screening"]
+        assert "unit_modal_stress_MPa" not in settings
+        structure = settings["structure"]
+        assert structure["boundary"] == "pinned_pinned"
+        assert [structure[k] for k in ("length_m", "outer_diameter_m", "inner_diameter_m",
+                                      "mass_per_length_kg_m", "effective_tension_N")] == [length, od, bore, mass, top]
+        env = settings["environment"]
+        stations = env["current"]["profile"]
+        assert [(p["depth_m"] / length, p["speed_m_s"]) for p in stations] == PROFILES[profile["name"]]
+        speeds = [p["speed_m_s"] for p in stations]
+        assert env["mass_ratio"] == pytest.approx(mass / (1025 * math.pi * od**2 / 4))
+        assert [r["tension_change_percent"] for r in profile["runs"]] == [0, -20, 20]
+        for run in profile["runs"]:
+            tension = top * (1 + run["tension_change_percent"] / 100)
+            assert run["effective_tension_N"] == pytest.approx(tension)
+            assert len(run["modes"]) == settings["n_modes"]
+            assert run["modes"][-1]["Vr_hi"] < 1
+            peak = math.exp(-0.3 * env["mass_ratio"] * env["damping_ratio"])
+            for n, mode in enumerate(run["modes"], 1):
+                check_mode(mode, n, length, od, bore, mass, tension, speeds, peak)
+
+
+def check_mode(mode, n, length, od, bore, mass, tension, speeds, peak):
+    """Direct dispersion relation and factorised amplitude curve, independent of the router."""
+    assert mode["mode"] == n
+    k = n * math.pi / length
+    ei = 207e9 * math.pi * (od**4 - bore**4) / 64
+    beam = math.sqrt((ei * k**4 + tension * k**2) / mass) / (2 * math.pi)
+    string = n / (2 * length) * math.sqrt(tension / mass)
+    assert mode["f_n_Hz"] == pytest.approx(beam, rel=1e-10)
+    assert mode["string_Hz"] == pytest.approx(string, abs=1e-12)
+    assert mode["difference_percent"] == pytest.approx(100 * (beam / string - 1), abs=1e-7)
+    assert mode["string_dominated"] == (ei * k**2 <= 0.1 * tension)
+    if mode["string_dominated"]:
+        assert abs(mode["difference_percent"]) <= 5
+    low, high = min(speeds) / (beam * od), max(speeds) / (beam * od)
+    assert [mode["Vr_lo"], mode["Vr_hi"]] == pytest.approx([low, high], rel=1e-10)
+    cf = max(4, low) <= min(8, high)
+    il = max(1, low) <= min(3.5, high)
+    assert (mode["cf_lock_in"], mode["il_lock_in"]) == (cf, il)
+    vr = max(low, min(high, 6 if cf else 2.25))
+    if cf or il:
+        assert mode["governing_Vr"] == pytest.approx(vr)
+    else:
+        assert mode["governing_Vr"] is None
+    assert mode["A_over_D"] == (round(peak * (8 - vr) * (vr - 4) / 4, 4) if cf else 0)
+
+
+def test_escalation_and_sensitivity(results):
+    for case in results:
+        for profile in case["profiles"]:
+            base = profile["runs"][0]
+            for run in profile["runs"]:
+                locked = [m for m in run["modes"] if m["cf_lock_in"] or m["il_lock_in"]]
+                assert run["excited_count"] == len(locked) >= 3
+                assert run["highest_excited_mode"] == max(m["mode"] for m in locked)
+                assert run["highest_excited_Hz"] == max(m["f_n_Hz"] for m in locked)
+                for key in ("excited_count", "highest_excited_Hz"):
+                    delta = (run[key] - base[key]) * 100 / base[key]
+                    assert run[key + "_change_percent"] == pytest.approx(delta, abs=1e-7)
+                reasons = ["T1: lock-in requires unit_modal_stress_MPa"]
+                if any(m["A_over_D"] > 0.8 for m in locked):
+                    reasons.append("T2: cross-flow A/D exceeds 0.8 screening confidence limit")
+                reasons.append("T3: three or more unique modes locked in (CF and IL combined)")
+                assert run["escalation"] == "; ".join(reasons)
+                assert run["screening_status"] == "escalate"
+                assert run["screening_damage_rate_per_year"] is None
+                assert run["il_lock_in_unassessed"] is True
+
+    # Both directions lock at mode 4. The unique count excludes the unlocked first mode.
+    slab = results[1]["profiles"][2]["runs"]
+    assert slab[0]["modes"][3]["cf_lock_in"] and slab[0]["modes"][3]["il_lock_in"]
+    assert [r["excited_count"] for r in slab] == [34, 37, 31]
+    assert [r["highest_excited_Hz"] for r in slab] == pytest.approx([1.31381123, 1.29196244, 1.30507530])
+
+
+def test_report_criteria_and_schematics(results):
+    report = (OUTPUT / "viv-worked-configurations.md").read_text(encoding="utf-8")
+    source = (builder.ROOT / builder.WORKFLOW).read_text(encoding="utf-8").splitlines()
+    assert source[22:24] == ["CF_LOCK_IN_VR = (4.0, 8.0)", "IL_LOCK_IN_VR = (1.0, 3.5)"]
+    assert f"{builder.WORKFLOW}:23-24" in report
+    assert "[4, 8]" in report and "[1, 3.5]" in report and "endpoints included" in report
+    assert "Fatigue damage from VIV is not established" in report and "cited S-N curve" in report
+    assert report.index("## Reproduce") < report.index("## Run-it-yourself prompt")
+    for case in results:
+        path = f"figures/{case['case_id']}.svg"
+        assert path in report
+        svg = (OUTPUT / path).read_text(encoding="utf-8")
+        assert svg in report
+        assert "currentColor" in svg and "<rect" not in svg
+        root = ET.fromstring(svg)
+        assert len(root.findall(".//{*}polygon")) == 3
+        lines = root.findall(".//{*}polyline")
+        assert [line.attrib["points"] for line in lines] == [
+            "66,0 66,240", "90,0 15,240", "108,0 108,60 36,60 36,240"]
+
+
+def test_incomplete_modal_coverage_cannot_supply_highest_frequency():
+    document = yaml.safe_load((INPUTS / "viv-ttr-1500m-slab.yml").read_text(encoding="utf-8"))
+    document["viv_screening"]["n_modes"] = 35
+    with pytest.raises(ValueError, match="modal coverage"):
+        builder.screen(document, 0)
+
+
+def test_check_is_read_only_and_detects_drift(tmp_path):
+    subprocess.run([sys.executable, builder.__file__, "--check"], cwd=builder.ROOT, check=True)
+    outputs = builder.build_outputs()
+    assert len(outputs) == 14
+    assert builder.write_or_check(outputs, root=tmp_path) == 0
+    for suffix in (".yml", ".json", ".md", ".svg"):
+        path = tmp_path / next(file for file in outputs if file.suffix == suffix)
+        original = path.read_bytes()
+        path.write_bytes(original + b" ")
+        assert builder.write_or_check(outputs, root=tmp_path, check=True) == 1
+        assert path.read_bytes() == original + b" "
+        path.write_bytes(original)
