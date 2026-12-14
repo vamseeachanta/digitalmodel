@@ -1,0 +1,9 @@
+<testsuites name="pytest tests">
+  <!-- pytest 8.4.2, xunit1. Skipped call and teardown error for the same node. Timing, host and tracebacks omitted. -->
+  <testsuite name="pytest" errors="1" failures="0" skipped="1" tests="2">
+    <testcase classname="test_pair" name="test_skip_in_call" file="test_pair.py" line="21">
+      <skipped type="pytest.skip" message="optional" />
+      <error message="failed on teardown with &quot;RuntimeError: teardown&quot;" />
+    </testcase>
+  </testsuite>
+</testsuites>
