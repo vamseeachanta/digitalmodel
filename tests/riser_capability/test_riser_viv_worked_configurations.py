@@ -163,3 +163,29 @@ def test_check_is_read_only_and_detects_drift(tmp_path):
         assert builder.write_or_check(outputs, root=tmp_path, check=True) == 1
         assert path.read_bytes() == original + b" "
         path.write_bytes(original)
+
+
+@pytest.mark.parametrize("statement", [
+    "Mass incl. contents and added mass (kg/m)",
+    "The mass ratio m* includes added mass",
+    "the conventional VIV mass ratio excludes added mass",
+    "the linear profile reaches 0.05 m/s at 300 m along the span",
+    "the slab steps at 75 m",
+    "The full current speed is assumed normal to the straight pinned SCR segment",
+    "the hang-off inclination does not reduce normal velocity",
+    "Escalation alone does not distinguish the cases",
+    "upper bound on frequency for the lower span",
+    "The drilling-riser label is an interpretation of a catalogue pipe-section row",
+])
+def test_review_scope_statements(statement):
+    data = json.loads((OUTPUT / "viv-results.json").read_text(encoding="utf-8"))
+    report = builder.render_report(data, {c["case_id"]: "" for c in data["cases"]})
+    assert statement in report
+
+
+def test_scr_tension_provenance():
+    case = next(c for c in builder.cases() if c["case_id"] == "viv-scr-1500m")
+    expected = "computed, worked SCR case scr-1500m-10in, zero offset"
+    assert case["tension_source"] == expected
+    for profile in PROFILES:
+        assert expected in builder.input_yaml(case, profile)

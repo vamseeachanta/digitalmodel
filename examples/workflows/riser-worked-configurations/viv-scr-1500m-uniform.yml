@@ -12,7 +12,7 @@ viv_screening:
     inner_diameter_m: 0.230174  # m, cited geometry OD minus twice the wall
     youngs_modulus_Pa: 207000000000  # Pa, assumed example
     mass_per_length_kg_m: 230  # kg/m, assumed total including contents and added mass for #3952
-    effective_tension_N: 2422840.0  # N, cited zero-offset top load in geometry source, assumed constant
+    effective_tension_N: 2422840.0  # N, computed, worked SCR case scr-1500m-10in, zero offset, assumed constant
     boundary: pinned_pinned
   environment:
     kinematic_viscosity_m2_s: 1.19e-6  # m^2/s, assumed example

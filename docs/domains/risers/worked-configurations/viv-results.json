@@ -948,7 +948,7 @@
       "geometry_source": "docs/domains/risers/worked-configurations/scr-slwr-results.json case scr-1500m-10in",
       "mass_per_length_kg_m": 230,
       "top_tension_N": 2422840.0,
-      "tension_source": "cited zero-offset top load in geometry source",
+      "tension_source": "computed, worked SCR case scr-1500m-10in, zero offset",
       "n_modes": 10,
       "profiles": [
         {

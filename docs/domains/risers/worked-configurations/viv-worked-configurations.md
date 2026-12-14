@@ -7,14 +7,29 @@ The [JSON results](viv-results.json) give the modal records and the workflow's r
 
 Changing tension can move a mode out of lock-in even as its frequency rises.
 The highest excited frequency then moves to a different mode. Each table tracks the mode number as well as the frequency.
+With lock-in and no modal stress supplied, escalation is certain. Escalation alone does not distinguish the cases; mode counts and frequencies do.
 
 **Fatigue damage from VIV is not established.** Escalation leaves the damage rate null. Establishing a screening rate requires modal stress and a workflow calculation with a cited S-N curve. The default curve selection alone supplies no damage evidence. In-line fatigue remains unassessed.
+
+## Revision history
+
+| Revision | Date | What changed and why |
+| --- | --- | --- |
+| 0 | 2026-12-14 | Initial worked VIV screens and independent comparisons. |
+| 1 | 2026-12-14 | Clarified mass convention, SCR scope and load provenance to make assumptions explicit. |
 
 ## Inputs and scope
 
 Each case uses one uniform pinned span. The assumed constant effective tension equals the top tension, including in the ±20 % sensitivity specified by #3952. This omits tension variation, joints and end flexibility. The 1500 m SCR uses only an assumed 300 m straight upper segment with the worked zero-offset top load. The curved span and touchdown are excluded.
+For the TTR, constant top-tension modes give an upper bound on frequency for the lower span when effective tension decreases under submerged weight. The uniform tension sensitivity does not represent that spatial variation.
+The drilling-riser label is an interpretation of a catalogue pipe-section row; the catalogue does not classify that row as a drilling riser.
 
-| Case | Water depth (m) | Span (m) | OD (m) | Wall (mm) | Wet mass (kg/m) | Base T (kN) | Modes checked |
+The mass ratio m* includes added mass because this example uses the same assumed total inertial mass as the frequency calculation; the conventional VIV mass ratio excludes added mass. This convention affects the A/D estimate and its escalation criterion, but not the frequencies or lock-in flags. Separate structural and contents masses are not established here.
+
+Current stations are fractions of each span: for the 300 m SCR segment, the linear profile reaches 0.05 m/s at 300 m along the span and the slab steps at 75 m. These stations differ from those of the 1500 m cases.
+The full current speed is assumed normal to the straight pinned SCR segment; the hang-off inclination does not reduce normal velocity.
+
+| Case | Water depth (m) | Span (m) | OD (m) | Wall (mm) | Mass incl. contents and added mass (kg/m) | Base T (kN) | Modes checked |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Drilling riser | 1524 | 1524 | 0.5334 | 22.225 | 750 | 6000.000 | 26 |
 | Top-tensioned riser (TTR) | 1500 | 1500 | 0.2731 | 25.400 | 250 | 3000.000 | 40 |
