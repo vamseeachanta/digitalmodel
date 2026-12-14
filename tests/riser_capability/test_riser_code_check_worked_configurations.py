@@ -138,11 +138,11 @@ def test_engine_matches_math_only_hand_check(results, case_id):
     assert results["comparator"]["status"] == "pass"
 
 
-def test_cited_factor_lines_hold_the_factor(results):
-    for factor in results["factors"]:
+def test_cited_factor_lines_hold_the_factor(builder, results):
+    for factor, reference in zip(results["factors"], builder.FACTORS, strict=True):
         line = (ROOT / factor["file"]).read_text(encoding="utf-8").splitlines()[factor["line"] - 1]
-        assert factor["text"] in line
-    applied = {(f["name"], f["value"]) for f in results["factors"] if f["value"] is not None}
+        assert reference[5] in line
+    applied = {(f[0], f[1]) for f in builder.FACTORS if f[1] is not None}
     assert {("burst design factor f_d", 0.8), ("collapse design factor f_c", 0.6),
             ("combined base design factor F_d", 0.8)} <= applied
 
@@ -361,9 +361,21 @@ def test_report_states_pressure_scope_and_standard_basis(builder, results, requi
         for factor in results["factors"][:3]:
             row = next(line for line in section.splitlines() if factor["name"] in line)
             assert f"{factor['file'].split('/')[-1]}:{factor['line']}" in row
-            assert str(factor["value"]) not in row
+            value = next(f[1] for f in builder.FACTORS if f[0] == factor["name"])
+            assert str(value) not in row
         assert "utilisation p_net / (f_d p_b)" in report
         assert "utilisation p_e / (f_c p_c)" in report
     else:
         assert report.index("## Revision history") < report.index("## Wall sensitivity")
         assert "Pressure scope, standard title and factor source references" in report
+
+
+@pytest.mark.parametrize("source", ["generated", "retained"])
+def test_json_design_factors_keep_references_without_values(builder, results, source):
+    data = json.loads(builder.dump_json(results)) if source == "generated" else json.loads(
+        (OUTPUT / "code-check-scr-slwr-results.json").read_text(encoding="utf-8"))
+    for factor, reference in zip(data["factors"][:3], builder.FACTORS[:3], strict=True):
+        name, _, unit, file, line, _ = reference
+        assert factor == {"name": name, "unit": unit, "file": file, "line": line, "status": "cited"}
+    for factor in data["factors"][3:]:
+        assert "value" in factor and "text" in factor

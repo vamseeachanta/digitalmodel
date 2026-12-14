@@ -33,27 +33,21 @@
    "line": 95,
    "name": "burst design factor f_d",
    "status": "cited",
-   "text": "f_d = 0.80",
-   "unit": "1",
-   "value": 0.8
+   "unit": "1"
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
    "line": 135,
    "name": "collapse design factor f_c",
    "status": "cited",
-   "text": "f_c = 0.60",
-   "unit": "1",
-   "value": 0.6
+   "unit": "1"
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
    "line": 38,
    "name": "combined base design factor F_d",
    "status": "cited",
-   "text": "COMBINED_DESIGN_FACTOR = 0.80",
-   "unit": "1",
-   "value": 0.8
+   "unit": "1"
   },
   {
    "file": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",

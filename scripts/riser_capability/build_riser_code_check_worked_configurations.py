@@ -236,8 +236,10 @@ def build_results(input_path=INPUT):
             "source_results": inputs["static_results"], "inputs": inputs,
             "criterion": {"checks": CHECKS, "relation": "<=", "basis": inputs["code"],
                           "limit": inputs["utilisation_limit"]},
-            "factors": [dict(zip(("name", "value", "unit", "file", "line", "text"), f), status="cited")
-                        for f in FACTORS],
+            "factors": [{key: item for key, item in
+                         dict(zip(("name", "value", "unit", "file", "line", "text"), f), status="cited").items()
+                         if index >= 3 or key not in ("value", "text")}
+                        for index, f in enumerate(FACTORS)],
             "comparator": {"method": "math-only thin-wall burst, transition collapse and linear interaction",
                            "maximum_relative_difference": difference,
                            "criterion": "relative difference (absolute at zero) <= tolerance",
