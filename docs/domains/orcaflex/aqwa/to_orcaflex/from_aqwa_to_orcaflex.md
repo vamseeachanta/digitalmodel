@@ -67,13 +67,13 @@ If using only .LIS file, the Full QTFs option is not available. To get the Full 
 
 Alistair,
 
-Before, I only copied the .LIS file and imported it and I do not get the full QTFs option at all. 
+Importing a separately copied .LIS file did not expose the Full QTFs option.
 
-I seem to get the option to import “Full QTFs” if I import it from the AQWA analysis folder directly? OrcaFlex also seem to utilize the .QTF AQWA output file to import the data.
+Importing directly from the AQWA analysis folder appeared to expose the Full QTFs option. OrcaFlex also appeared to use the AQWA .QTF output file during import.
 
 Recommend OrcaFlex program to clearly mention this so that non-naval-architectural users can just  zoom ahead with their analysis. 
 
-Thank you for the important reminder. I am also setting the vessel local Origin and the Center of mass. 
+The vessel local origin and centre of mass are also being set.
 
  
 
@@ -82,9 +82,9 @@ Thank you again for the attention.
 Vamsee
 
 From: Orcina [email removed] 
-Sent: Thursday, March 20, 2025 9:23 AM
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
-Cc: Scott McClure [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: OrcaFlex Vessel Data | AQWA vs. OrcaWave Interface
 
 Dear Vamsee,
@@ -93,9 +93,9 @@ I’ve tried to import the .lis file you sent.  During that process, OrcaFlex pa
 
 Sum-frequency q.t.f. data are important (necessary really) for modelling floating objects such as tension-leg platforms.  Because the loading is at a frequency which is the sum of a pair of frequencies, they have important implications for ‘ringing’ vibration of t.l.p. tethers.  Your model seems to be a barge though.  Were you thinking that you need them?  
  
-I have another comment relevant to the process of importing diffraction data.  You will need to know the distances (in vessel local co-ordinates) between the local drawing origin chosen for the OrcaFlex vessel (the red x, y & z axes frame) and the location of the centre-of-mass of the actual vessel.  Those data must be specified before importing any diffraction data.
+Before diffraction-data import, specify the distances in vessel-local coordinates between the OrcaFlex vessel drawing origin (the red x, y and z axes) and the actual vessel centre of mass.
 
-I hope that explains what you were wondering about?
+These offsets define the required origin relationship for the import.
 
 Yours sincerely,
 Alistair Arnott

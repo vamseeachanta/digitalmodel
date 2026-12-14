@@ -2,11 +2,11 @@
 
 ## Origin class
 
-not stated
+own work
 
 ## Source statement
 
-not stated
+recorded as own work by the repository owner's decision of 10 December 2026
 
 ## Date
 
