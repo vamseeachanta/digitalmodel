@@ -158,7 +158,7 @@ class ChainProperties:
             weight_water=weight_water,
             bend_radius=bend_radius,
             fatigue_category="T-curve",  # Typical for offshore chain
-            certification="DNV/ABS",
+            certification="not specified",
             manufacturer="Generic",
             part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
             notes="Calculated from Excel formulas"
