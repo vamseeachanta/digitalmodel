@@ -127,7 +127,8 @@ class MetoceanClient:
         enabled = cls._provider_settings(apis, name).get('enabled', default)
         if not isinstance(enabled, bool):
             raise ValueError(
-                f"apis.{name}.enabled must be true or false, got {enabled!r}"
+                # The type only: a ${ENV} substitution can put a secret in the value.
+                f"apis.{name}.enabled must be true or false, got {type(enabled).__name__}"
             )
         return enabled
 

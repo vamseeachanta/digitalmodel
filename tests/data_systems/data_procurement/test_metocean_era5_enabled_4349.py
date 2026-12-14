@@ -34,6 +34,14 @@ def test_era5_enabled_must_be_a_real_bool(value):
         MetoceanClient(era5_config({"enabled": value}))
 
 
+def test_era5_enabled_message_does_not_echo_the_value():
+    # A misplaced `enabled: ${ERA5_API_KEY}` arrives here as the substituted key.
+    with pytest.raises(ValueError, match=r"apis\.ERA5\.enabled must be true or false") as excinfo:
+        MetoceanClient(era5_config({"enabled": DUMMY_KEY}))
+    assert DUMMY_KEY not in str(excinfo.value)
+    assert str(excinfo.value).endswith("got str")
+
+
 @pytest.mark.parametrize("value", [False, True, "on", ["enabled"]], ids=["false", "true", "str", "list"])
 def test_era5_non_mapping_value_is_rejected_with_the_key_named(value):
     with pytest.raises(ValueError, match=r"apis\.ERA5 must be a mapping"):
