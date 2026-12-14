@@ -46,6 +46,8 @@ The pack covers every Python source file inside the package, including the exter
 
 ### Outputs
 
+For offline binary PLT extraction, use [`read_plt`](../aqwa_plt.py) with optional one-based selectors such as `selectors=[(1, 5, 1, 5)]`. Each frame holds the original axis and values with labels and units in `attrs`. Check all four labels because indices vary by analysis. [AqwaReader Manual, ch. 1, pp. 3–4](https://ansyshelp.ansys.com/public/Views/Secured/corp/v261/en/pdf/AqwaReader_Manual.pdf#page=7) · [worked tests](../../../../../tests/hydrodynamics/aqwa/test_aqwa_plt.py)
+
 | Name / producing function | Unit / range | Default / destination |
 | --- | --- | --- |
 | `AqwaDATFiles.write_dc_data` | Fixed-width deck text; inherited input units | Configured output directory, deck category and extension. [src/digitalmodel/hydrodynamics/aqwa/aqwa_dat_files.py:L104-L144] |
