@@ -314,7 +314,10 @@ def test_utilisation_without_basis_preserves_final_governing_count(call, valid_c
     override = _result(call, name, args | {"anode_utilisation_factor": factor})
     assert (table["result"]["number_of_anodes"], table["result"]["governing_case"]) == (682, "final")
     assert override["result"] == table["result"]
-    assert any("no override basis was supplied" in warning for warning in override["warnings"])
+    if factor == table["result"]["anode_utilisation_factor"]:
+        assert override["warnings"] == []
+    else:
+        assert any("no override basis was supplied" in warning for warning in override["warnings"])
 
 
 def test_qualified_lower_utilisation_changes_mass_and_depleted_geometry(call, valid_calls):
@@ -345,6 +348,15 @@ def test_anode_schema_explains_override_basis_and_proximity_refusal():
     assert "anode_utilisation_basis" in fields["anode_utilisation_factor"]["description"]
     assert "refused" in fields["stand_off_clearance_m"]["description"]
     assert "proximity correction" in fields["stand_off_clearance_m"]["description"]
+    citation = fields["stand_off_clearance_m"]["description"]
+    assert "Cathodic protection design" in citation
+    assert "Anode resistance" in citation
+    for reference in (
+        "DNV-RP-B401, 2005 (with 2008 amendments) and October 2010, Table 10-7",
+        "DNVGL-RP-B401, June 2017, Table A-7",
+        "DNV-RP-B401, May 2021, Table 8-7",
+    ):
+        assert reference in citation
 
 
 def test_anode_design_for_a_flange(call):

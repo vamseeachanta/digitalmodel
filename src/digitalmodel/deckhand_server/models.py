@@ -171,7 +171,10 @@ class AnodeDesignInput(StrictInput):
             "Required for stand-off anodes: clearance from the protected steel [m]. "
             "Values inside the proximity band are refused because the proximity "
             "correction is not implemented; the free-distance limit applies "
-            "(DNV-RP-B401, Anode resistance, stand-off anodes)."
+            "(Cathodic protection design, Anode resistance, stand-off anodes: "
+            "DNV-RP-B401, 2005 (with 2008 amendments) and October 2010, Table 10-7; "
+            "DNVGL-RP-B401, June 2017, Table A-7; "
+            "DNV-RP-B401, May 2021, Table 8-7)."
         ),
     )
     anode_equivalent_radius_m: float | None = Field(

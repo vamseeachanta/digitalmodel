@@ -297,7 +297,10 @@ def cathodic_protection_anode_design(data: models.AnodeDesignInput) -> Outcome:
     if data.anode_utilisation_basis is not None:
         # The factor affects mass and depleted geometry, so every override needs a basis.
         factor = data.anode_utilisation_factor
-    elif data.anode_utilisation_factor is not None:
+    elif (
+        data.anode_utilisation_factor is not None
+        and data.anode_utilisation_factor != table_factor.value
+    ):
         warnings.append(f"The shape-specific utilisation factor {factor:g} applies because no override basis was supplied.")
     design = design_cp_system(
         AnodeSizingInput(
