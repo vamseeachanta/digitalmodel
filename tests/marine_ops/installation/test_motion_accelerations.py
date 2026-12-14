@@ -74,13 +74,14 @@ def test_abs_heave_and_position_factors(beam, a0):
 def test_harmonic_distinct_periods_gravity_and_signed_offsets():
     # Journee & Massie (2001), Eqs. 8.58-8.60. At zero time, roll
     # and pitch have angular accelerations -0.1 and -0.8 rad/s^2.
-    results = harmonic_accelerations(
-        {"centre": (10, 2, 3), "deck": (15, -2, 9)},
-        centre_m=(10, 2, 3),
-        roll_deg=Harmonic(np.degrees(0.1), 2 * pi),
-        pitch_deg=Harmonic(np.degrees(0.2), pi),
-        heave_m=Harmonic(2, 2 * pi),
-    )
+    with pytest.warns(UserWarning, match="10 degrees"):
+        results = harmonic_accelerations(
+            {"centre": (10, 2, 3), "deck": (15, -2, 9)},
+            centre_m=(10, 2, 3),
+            roll_deg=Harmonic(np.degrees(0.1), 2 * pi),
+            pitch_deg=Harmonic(np.degrees(0.2), pi),
+            heave_m=Harmonic(2, 2 * pi),
+        )
     assert results["centre"].transverse_m_s2 == pytest.approx(0.1 * 9.81)
     assert results["deck"].transverse_m_s2 == pytest.approx(0.1 * 9.81 + 0.6)
     assert results["deck"].longitudinal_m_s2 == pytest.approx(-0.2 * 9.81 - 4.8)
