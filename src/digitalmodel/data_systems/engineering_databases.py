@@ -103,6 +103,8 @@ def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -
     elif database == "riser_joints":
         if 2 * row["wall_m"] >= min(row["od_top_m"], row["od_base_m"]):
             raise CatalogueValidationError("wall must be less than half the OD at both ends")
+        if row["rotational_stiffness_nm_per_deg"] is not None:
+            _require_joint_stiffness_conditions(citation)
     elif database == "riser_tensioners":
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
     elif database == "soil_stiffness":
@@ -125,6 +127,30 @@ def _require_reynolds_range(citation: dict[str, Any]) -> None:
             if 0 < lower < upper and math.isfinite(upper):
                 return
     raise CatalogueValidationError("coefficients require a Reynolds range in page or table")
+
+
+def _require_joint_stiffness_conditions(citation: dict[str, Any]) -> None:
+    """Require one finite angle, temperature and tension in a single locator."""
+    number = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?"
+    fields = ("angle_deg", "temperature_deg_c", "tension_n")
+    for locator in (citation["page"], citation["table"]):
+        conditions = {}
+        for field in fields:
+            matches = re.findall(
+                rf"\b{field}\s*=\s*({number})(?=$|[\s,;])",
+                locator or "", re.IGNORECASE,
+            )
+            if len(matches) == 1:
+                value = float(matches[0])
+                if math.isfinite(value):
+                    conditions[field] = value
+        if (len(conditions) == len(fields)
+                and conditions["angle_deg"] > 0 and conditions["tension_n"] >= 0):
+            return
+    raise CatalogueValidationError(
+        "secant stiffness requires angle_deg, temperature_deg_c and tension_n "
+        "conditions in page or table"
+    )
 
 
 def _soil_relationships(row: dict[str, Any]) -> None:

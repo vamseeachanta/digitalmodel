@@ -89,6 +89,8 @@ CITATION = {
     "reuse_terms": "Invented test data only; unsuitable for engineering use",
 }
 
+JOINT_CONDITIONS = "angle_deg=2; temperature_deg_c=20; tension_n=1000"
+
 
 @pytest.fixture(params=DIRECTORIES)
 def catalogue(request, tmp_path):
@@ -388,7 +390,54 @@ def test_joint_ratings_and_positive_bore(catalogue, kind):
     row = catalogue[2]["records"][0]
     row.update(kind=kind, rotational_stiffness_nm_per_deg=10.0, angle_rating_deg=2.0,
                tension_rating_n=1000.0, wall_m=0.149)
-    assert save_and_load(catalogue, allow_synthetic=True) == [{**row, "citation": CITATION}]
+    citation = catalogue[3]["citations"]["fixture-source"]
+    citation["page"] = "fixture 1; " + JOINT_CONDITIONS
+    assert save_and_load(catalogue, allow_synthetic=True) == [{**row, "citation": citation}]
+
+
+@pytest.mark.parametrize("catalogue", ["riser_joints"], indirect=True)
+@pytest.mark.parametrize("locator", [
+    "fixture 1",
+    "temperature_deg_c=20; tension_n=1000",
+    "angle_deg=2; tension_n=1000",
+    "angle_deg=2; temperature_deg_c=20",
+    "angle_deg=0; temperature_deg_c=20; tension_n=1000",
+    "angle_deg=-2; temperature_deg_c=20; tension_n=1000",
+    "angle_deg=2; temperature_deg_c=20; tension_n=-1",
+    "angle_deg=2; temperature_deg_c=nan; tension_n=1000",
+    "angle_deg=2; temperature_deg_c=1e999; tension_n=1000",
+    "angle_deg=2; temperature_deg_c=20; tension_n=1000invalid",
+    "angle_deg=2; temperature_deg_c=20; tension_n=1000.0.0",
+    "angle_deg=2; temperature_deg_c=20; tension_n=1000; angle_deg=3",
+])
+def test_joint_stiffness_requires_cited_conditions(catalogue, locator):
+    catalogue[2]["records"][0]["rotational_stiffness_nm_per_deg"] = 10.0
+    catalogue[3]["citations"]["fixture-source"]["page"] = locator
+    with pytest.raises(CatalogueValidationError, match="secant stiffness"):
+        save_and_load(catalogue, allow_synthetic=True)
+
+
+@pytest.mark.parametrize("catalogue", ["riser_joints"], indirect=True)
+@pytest.mark.parametrize("field", ["page", "table"])
+@pytest.mark.parametrize("conditions", [
+    JOINT_CONDITIONS,
+    "angle_deg=+2e0, temperature_deg_c=-2.5e1, tension_n=0",
+])
+def test_joint_stiffness_accepts_cited_conditions(catalogue, field, conditions):
+    catalogue[2]["records"][0]["rotational_stiffness_nm_per_deg"] = 10.0
+    citation = catalogue[3]["citations"]["fixture-source"]
+    citation[field] = "fixture 1; " + conditions
+    assert save_and_load(catalogue, allow_synthetic=True)[0]["citation"] == citation
+
+
+@pytest.mark.parametrize("catalogue", ["riser_joints"], indirect=True)
+def test_joint_stiffness_conditions_share_one_locator(catalogue):
+    catalogue[2]["records"][0]["rotational_stiffness_nm_per_deg"] = 10.0
+    citation = catalogue[3]["citations"]["fixture-source"]
+    citation["page"] = "fixture 1; angle_deg=2; temperature_deg_c=20"
+    citation["table"] = "fixture table; tension_n=1000"
+    with pytest.raises(CatalogueValidationError, match="secant stiffness"):
+        save_and_load(catalogue, allow_synthetic=True)
 
 
 @pytest.mark.parametrize("catalogue", ["structure_properties"], indirect=True)

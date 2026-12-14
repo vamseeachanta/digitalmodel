@@ -40,12 +40,18 @@
           "status": {"enum": ["cited", "synthetic"]},
           "citation_id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
           "kind": {"enum": ["flex_joint", "tapered_stress_joint", "keel_joint"]},
-          "rotational_stiffness_nm_per_deg": {"$ref": "#/$defs/nullable_positive"},
+          "rotational_stiffness_nm_per_deg": {
+            "$ref": "#/$defs/nullable_positive",
+            "description": "Secant stiffness at the rotation angle, temperature and tension stated in the citation page or table as angle_deg, temperature_deg_c and tension_n. A scalar does not describe the stiffness curve."
+          },
           "angle_rating_deg": {"$ref": "#/$defs/nullable_positive"},
           "length_m": {"$ref": "#/$defs/positive"},
           "od_top_m": {"$ref": "#/$defs/positive"},
           "od_base_m": {"$ref": "#/$defs/positive"},
-          "wall_m": {"$ref": "#/$defs/positive"},
+          "wall_m": {
+            "$ref": "#/$defs/positive",
+            "description": "Minimum wall thickness along the joint. Taper geometry and local wall thicknesses require a separate cited source before engineering use; the minimum alone does not establish either end bore."
+          },
           "material_grade": {"type": "string", "pattern": "\\S"},
           "tension_rating_n": {"$ref": "#/$defs/nullable_positive"}
         }
