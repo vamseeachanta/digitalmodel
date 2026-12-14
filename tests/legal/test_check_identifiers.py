@@ -60,6 +60,10 @@ class TestStructuralPatternsAreCaught:
         ((r"input = r'J:", r"\Projects\Something\file.dat'"),
          "mapped-drive-path"),
         (("contact person", "@somecompany.example"), "foreign-domain-email"),
+        (("email-review/", "reviewed/2026-12-10 FDAS review.md"),
+         "fdas-private-material"),
+        ((r"email-review\reviewed", r"\fdas-minute.md"),
+         "fdas-private-material"),
     ])
     def test_each_pattern_fires(self, tmp_path, parts, rule):
         line = "".join(parts)
