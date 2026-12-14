@@ -149,7 +149,9 @@ def catenary_analysis(
 @click.option('--anchor-radius', type=float, default=400.0, help='Anchor circle radius (m)')
 @click.option('--fairlead-radius', type=float, default=20.0, help='Fairlead circle radius (m)')
 @click.option('--material', type=str, default='chain_r3_84', help='Line material from library')
-@click.option('--line-length', type=float, default=500.0, help='Total line length (m)')
+# 405 m spans the default 380 m reach in 80-100 m of water as a grounded catenary
+# (slack limit L - z = 315 m at 100 m depth); 500 m exceeded it (L - z = 410 m).
+@click.option('--line-length', type=float, default=405.0, help='Total line length (m)')
 @click.option('--pretension', type=float, default=500.0, help='Pretension (kN)')
 @click.option('--wave-hs', type=float, default=8.0, help='Significant wave height (m)')
 @click.option('--current-speed', type=float, default=1.0, help='Current speed (m/s)')

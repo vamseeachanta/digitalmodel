@@ -216,6 +216,31 @@ class TestCLIDesign:
                 assert result.returncode == 0
 
 
+@pytest.mark.parametrize("water_depth", [100.0, 80.0])
+def test_design_default_line_fits_default_geometry(water_depth):
+    """The default line can span the default anchor-to-fairlead reach as a catenary.
+
+    Fairlead at -10 m, so the rise is z = depth - 10. The grounded catenary
+    reaches from the slack limit L - z (zero horizontal tension) to lift-off,
+    which lies inside the taut chord sqrt(L**2 - z**2). Hand values for the
+    405 m default at 100 m depth: L - z = 405 - 90 = 315 m, chord
+    sqrt(405**2 - 90**2) = 394.87 m, reach 400 - 20 = 380 m. The former 500 m
+    default gave L - z = 410 m, longer than the reach.
+    """
+    import math
+
+    from digitalmodel.subsea.mooring_analysis.cli import design_verification
+
+    defaults = {p.name: p.default for p in design_verification.params}
+    length = defaults["line_length"]
+    reach = defaults["anchor_radius"] - defaults["fairlead_radius"]
+    rise = water_depth - 10.0
+    assert length - rise < reach < math.sqrt(length**2 - rise**2)
+    if water_depth == 100.0:
+        assert length - rise == pytest.approx(315.0)
+        assert math.sqrt(length**2 - rise**2) == pytest.approx(394.87, abs=0.005)
+
+
 class TestCLIListMaterials:
     """Test list-materials command"""
 
