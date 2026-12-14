@@ -303,11 +303,12 @@ With lock-in and no modal stress supplied, escalation is certain. Escalation alo
 | --- | --- | --- |
 | 0 | 2026-12-14 | Initial worked VIV screens and independent comparisons. |
 | 1 | 2026-12-14 | Clarified mass convention, SCR scope and load provenance to make assumptions explicit. |
+| 2 | 2026-12-14 | Extended the lower-span frequency limitation to the drilling riser because its effective tension also decreases with depth. |
 
 ## Inputs and scope
 
 Each case uses one uniform pinned span. The assumed constant effective tension equals the top tension, including in the ±20 % sensitivity specified by #3952. This omits tension variation, joints and end flexibility. The 1500 m SCR uses only an assumed 300 m straight upper segment with the worked zero-offset top load. The curved span and touchdown are excluded.
-For the TTR, constant top-tension modes give an upper bound on frequency for the lower span when effective tension decreases under submerged weight. The uniform tension sensitivity does not represent that spatial variation.
+For the drilling riser and the TTR, constant top-tension modes give an upper bound on frequency for the lower span when effective tension decreases under submerged weight. The uniform tension sensitivity does not represent that spatial variation.
 The drilling-riser label is an interpretation of a catalogue pipe-section row; the catalogue does not classify that row as a drilling riser.
 
 The mass ratio m* includes added mass because this example uses the same assumed total inertial mass as the frequency calculation; the conventional VIV mass ratio excludes added mass. This convention affects the A/D estimate and its escalation criterion, but not the frequencies or lock-in flags. Separate structural and contents masses are not established here.

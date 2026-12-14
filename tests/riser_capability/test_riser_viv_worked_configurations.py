@@ -174,7 +174,7 @@ def test_check_is_read_only_and_detects_drift(tmp_path):
     "The full current speed is assumed normal to the straight pinned SCR segment",
     "the hang-off inclination does not reduce normal velocity",
     "Escalation alone does not distinguish the cases",
-    "upper bound on frequency for the lower span",
+    "For the drilling riser and the TTR, constant top-tension modes give an upper bound on frequency for the lower span",
     "The drilling-riser label is an interpretation of a catalogue pipe-section row",
 ])
 def test_review_scope_statements(statement):
