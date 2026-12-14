@@ -81,6 +81,7 @@ def _aqwa(path: Path) -> dict[str, Any]:
         "mass_kg": basis.mass,
         "centre_of_gravity_m": basis.centre_of_gravity,
         "waterline_z_m": basis.waterline_z,
+        # PMAS at node 98000 fixes this origin; only OrcaWave's origin is read back.
         "inertia_origin": "Centre of mass",
         "inertia_kg_m2": basis.inertia,
         "radii_of_gyration_m": basis.radii_of_gyration,

@@ -80,6 +80,13 @@ Use one full wetted WAMIT GDF in metres, with the free surface at z=0 and
 principal radii about the centre of gravity. Paths resolve beside the YAML.
 The writers use the same expanded propagation directions from +x, including
 reflected positive headings, 0 and 180 degrees. AQWA also requires -180.
+OrcaWave receives this expanded set too: requested headings
+`[0, 45, 90, 180, 270]` also produce 315 degrees. The report retains the
+original list in `requested_headings_deg`.
+
+The paired writer preserves explicit period precision in OrcaWave so that
+nearby requested periods remain distinct. Ordinary OrcaWave specifications
+retain the default rounding to four decimal places.
 
 `write_pair` writes `aqwa/box.dat`, `orcawave/box.yml`, the referenced meshes
 and `consistency.json`. The report compares the written properties in SI and

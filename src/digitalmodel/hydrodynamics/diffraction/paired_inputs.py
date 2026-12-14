@@ -29,6 +29,7 @@ from .input_schemas import (
     WaveHeadingSpec,
 )
 from .input_consistency import compare_models
+from .orcawave_backend import OrcaWaveBackend
 from .spec_converter import SpecConverter
 
 Scalar = Annotated[float, Field(strict=True, allow_inf_nan=False)]
@@ -111,6 +112,7 @@ def write_pair(source: Path, output_dir: Path) -> dict[str, Path]:
     )
     converter = SpecConverter(source, spec=row.to_spec())
     converter.backends["aqwa"] = AQWABackend(high_precision=True)
+    converter.backends["orcawave"] = OrcaWaveBackend(high_precision=True)
     paths = converter.convert_all(output_dir=output_dir)
     report = compare_models(paths["aqwa"], paths["orcawave"])
     report["requested_periods_s"] = row.periods_s
