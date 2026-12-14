@@ -389,7 +389,11 @@ class TestMooringDesigner:
             environment=environment, damaged_line_id="ML1",
         )
 
-        with pytest.raises(ValueError, match="positive submerged weight"):
+        message = (
+            "peak tension" if condition == ConditionType.TRANSIENT
+            else "positive submerged weight"
+        )
+        with pytest.raises(ValueError, match=message):
             if entry_point == "analyze_line_tension":
                 designer.analyze_line_tension(buoyant_line, (0.0, 0.0, 0.0))
             elif entry_point == "analyze_all_conditions":
@@ -410,11 +414,64 @@ class TestMooringDesigner:
 
         results = designer.analyze_damaged_condition(load_case)
 
-        assert len(results) == 3  # 3 remaining lines
+        assert [result.line_id for result in results] == ["ML2", "ML3", "ML4"]
         for result in results:
             assert result.max_tension > 0
             # Damaged condition has lower SF requirement
             assert result.details['condition'] == 'damaged'
+
+    @pytest.mark.parametrize("matches", [0, 2])
+    def test_damaged_case_requires_one_matching_line(self, simple_system, environment, matches):
+        for line in simple_system.lines[:matches]:
+            line.line_id = "failed"
+        case = DesignLoadCase(
+            "damage", ConditionType.DAMAGED, environment, damaged_line_id="failed"
+        )
+
+        with pytest.raises(ValueError, match="failed.*exactly one"):
+            MooringDesigner(simple_system).analyze_all_conditions([case])
+
+    def test_transient_requires_applicable_strength_criterion(self, simple_system, environment, monkeypatch):
+        designer = MooringDesigner(simple_system)
+        for line in simple_system.lines:
+            line.segments = [replace(line.segments[0], mbl=120.0)]
+        monkeypatch.setattr(
+            designer, "analyze_line_tension", lambda line, offset, factor: 50.0 * factor
+        )
+        intact = DesignLoadCase("intact", ConditionType.INTACT, environment)
+        transient = DesignLoadCase("transient", ConditionType.TRANSIENT, environment)
+
+        rows = designer.analyze_all_conditions([intact], dynamic_factor=2.0)
+        assert [row.line_id for row in rows] == [line.line_id for line in simple_system.lines]
+        for row in rows:
+            assert row.details["condition"] == "intact"
+            assert row.details["dynamic_factor"] == 2.0
+            assert row.max_tension == 100.0
+            assert row.min_mbl_required == pytest.approx(167.0)
+            assert row.passes is False
+
+        with pytest.raises(ValueError, match="transient strength criterion"):
+            designer.analyze_all_conditions([intact, transient], dynamic_factor=2.0)
+
+    @pytest.mark.parametrize(
+        "entry_point",
+        ["analyze_all_conditions", "analyze_intact_condition", "analyze_damaged_condition"],
+    )
+    def test_line_break_transient_requires_survivor_peaks(
+        self, simple_system, environment, monkeypatch, entry_point,
+    ):
+        designer = MooringDesigner(simple_system)
+        case = DesignLoadCase("line loss", ConditionType.TRANSIENT, environment, damaged_line_id="ML1")
+
+        def reject_static_estimate(*args):
+            pytest.fail("A static line estimate was requested for a line-break transient")
+
+        monkeypatch.setattr(designer, "analyze_line_tension", reject_static_estimate)
+        with pytest.raises(ValueError, match="ML1.*peak tension.*surviving lines"):
+            if entry_point == "analyze_all_conditions":
+                designer.analyze_all_conditions([case])
+            else:
+                getattr(designer, entry_point)(case)
 
     def test_safety_factors(self, simple_system):
         """Test safety factor requirements"""

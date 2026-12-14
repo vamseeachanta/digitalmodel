@@ -284,17 +284,30 @@ def test_projected_result_qualification_reaches_decision(projection, raw_depth):
     assert decision.to_dict()["applicability"] == app.to_dict()
 
 
+def _example_snapshot(folder):
+    snapshot = {}
+    for path in folder.rglob("*"):
+        if path.is_file():
+            stat = path.stat()
+            snapshot[path.relative_to(folder)] = (stat.st_size, stat.st_mtime_ns)
+    return snapshot
+
+
 @pytest.mark.parametrize("filename", ["input.yml", "synthetic.yml"])
-def test_committed_examples_offline(filename):
+def test_committed_examples_offline(filename, tmp_path):
+    import shutil
     from pathlib import Path
+
     from digitalmodel.engine import engine
 
     root = Path(__file__).resolve().parents[2]
-    cfg = engine(
-        inputfile=str(
-            root / "examples/workflows/pipeline-corroded-defect-screen" / filename
-        )
+    example = root / "examples/workflows/pipeline-corroded-defect-screen"
+    workdir = shutil.copytree(
+        example, tmp_path / example.name, ignore=shutil.ignore_patterns("results", "logs")
     )
+    before = _example_snapshot(example)
+    cfg = engine(inputfile=str(workdir / filename))
+    assert _example_snapshot(example) == before
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
     assert report.exists()
