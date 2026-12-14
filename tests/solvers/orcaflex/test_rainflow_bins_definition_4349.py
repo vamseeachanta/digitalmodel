@@ -217,6 +217,53 @@ def test_invalid_labels_reach_the_post_process_caller(monkeypatch, nested, top):
                       top=_single_bin_with_labels(top))
 
 
+@pytest.mark.parametrize("span", [
+    10, "10", b"10", {0: 0, 1: 10}, np.array(10), np.array([[0, 10]]),
+], ids=["scalar", "string", "bytes", "mapping", "zero-dimensional", "two-dimensional"])
+@pytest.mark.parametrize("location", ["top", "nested", "top-only", "nested-only"])
+def test_invalid_ranges_reach_the_post_process_caller(monkeypatch, span, location):
+    valid = {"bins": 1, "range": [0, 10]}
+    invalid = {"bins": 1, "range": span}
+    nested, top = {
+        "top": (valid, invalid), "nested": (invalid, valid),
+        "top-only": (None, invalid), "nested-only": (invalid, None),
+    }[location]
+    with pytest.raises(RainflowError, match="rain_flow range"):
+        _post_process(monkeypatch, [5.0], nested=nested, top=top)
+
+
+@pytest.mark.parametrize("block", [10, [], [0, 10], False])
+@pytest.mark.parametrize("location", ["top", "nested", "top-only", "nested-only"])
+def test_non_mapping_blocks_reach_the_post_process_caller(monkeypatch, block, location):
+    nested, top = {
+        "top": (UNIT_BINS, block), "nested": (block, UNIT_BINS),
+        "top-only": (None, block), "nested-only": (block, None),
+    }[location]
+    with pytest.raises(RainflowError, match="rain_flow settings must be a mapping"):
+        _post_process(monkeypatch, [5.0], nested=nested, top=top)
+
+
+@pytest.mark.parametrize("span", [[0, 10], (0, 10), np.array([0, 10])])
+def test_supported_range_sequences_preserve_the_file_histogram(monkeypatch, span):
+    stub = _post_process(monkeypatch, [5.0], nested={"bins": 1, "range": span})
+    assert [list(h) for h in stub.HistogramAllFiles[0]] == [[1]]
+
+
+@pytest.mark.parametrize("endpoint", ["start", "end"])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_large_integer_endpoint_conflicts_are_rejected(endpoint, reverse):
+    # Adjacent integers above binary64 precision must remain distinct settings.
+    bound = 2**53
+    spans = ([bound, bound + 10], [bound + 1, bound + 10]) if endpoint == "start" else (
+        [0, bound], [0, bound + 1]
+    )
+    nested, top = [{"bins": 1, "range": span} for span in spans]
+    if reverse:
+        nested, top = top, nested
+    with pytest.raises(RainflowError, match="rain_flow settings differ"):
+        rainflow_settings({"default": {"Analysis": {"rain_flow": nested}, "rain_flow": top}})
+
+
 def test_other_post_processing_errors_keep_their_existing_handling(monkeypatch):
     # Unchanged behaviour outside the rainflow checks: an OrcaFlex read error
     # still leaves that file with an empty histogram per time series.

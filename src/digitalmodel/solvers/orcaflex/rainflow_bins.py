@@ -28,8 +28,11 @@ def rainflow_bin_edges(rain_flow: Mapping[str, Any]) -> NDArray[np.floating[Any]
     count = rain_flow.get("bins")
     if isinstance(count, bool) or not isinstance(count, numbers.Integral) or count < 1:
         raise RainflowError(f"rain_flow bins must be a positive integer bin count, got {count!r}")
-    span: Sequence[float] | None = rain_flow.get("range")
-    if span is None or len(span) != 2:
+    span = rain_flow.get("range")
+    if not (
+        (isinstance(span, Sequence) and not isinstance(span, (str, bytes)))
+        or (isinstance(span, np.ndarray) and span.ndim == 1)
+    ) or len(span) != 2:
         raise RainflowError(f"rain_flow range must be [start, end], got {span!r}")
     start, end = span
     if not all(isinstance(v, numbers.Real) and not isinstance(v, bool) and math.isfinite(v) for v in span) or end <= start:
@@ -43,14 +46,19 @@ def rainflow_settings(cfg: Mapping[str, Any]) -> Mapping[str, Any]:
     Per-run histograms read ``default.Analysis.rain_flow`` and cumulative
     histograms read ``default.rain_flow``. Either location is accepted. When
     both are present they must describe the same bins: the same count and
-    the same range compared as floats (a tuple or a list, an int or a float),
+    the same numeric endpoints (a tuple or a list, an int or a float),
     and the same ``BinLabels`` when both give labels. The bin-start and bin-end
     column names from either block are returned as a list in that order.
     """
     default = cfg["default"]
     analysis = default.get("Analysis") or {}
-    nested = _normalise_bin_labels(analysis.get("rain_flow"))
-    top = _normalise_bin_labels(default.get("rain_flow"))
+    nested: Mapping[str, Any] | None = analysis.get("rain_flow")
+    top: Mapping[str, Any] | None = default.get("rain_flow")
+    for block in (nested, top):
+        if block is not None and not isinstance(block, Mapping):
+            raise RainflowError("rain_flow settings must be a mapping of bins and range")
+    nested = _normalise_bin_labels(nested)
+    top = _normalise_bin_labels(top)
     if nested is None:
         if top is None:
             raise RainflowError("rain_flow settings are missing: declare default.rain_flow")
@@ -88,10 +96,11 @@ def _normalise_bin_labels(block: Mapping[str, Any] | None) -> Mapping[str, Any] 
     return {**block, "BinLabels": list(labels)}
 
 
-def _bins_key(rain_flow: Mapping[str, Any]) -> tuple[int, float, float]:
-    """The fields that define the bins: count and range as floats."""
+def _bins_key(rain_flow: Mapping[str, Any]) -> tuple[int, numbers.Real, numbers.Real]:
+    """The bin count and validated endpoints, preserving integer precision."""
     edges = rainflow_bin_edges(rain_flow)  # validates both fields first
-    return len(edges) - 1, float(edges[0]), float(edges[-1])
+    start, end = rain_flow["range"]
+    return len(edges) - 1, start, end
 
 
 def rainflow_bin_starts(rain_flow: Mapping[str, Any]) -> list[int] | list[float]:
