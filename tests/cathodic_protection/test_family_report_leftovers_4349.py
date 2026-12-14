@@ -7,6 +7,11 @@ from digitalmodel.cathodic_protection.b401_family_report import (
     _demand_series,
 )
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+from digitalmodel.cathodic_protection.report_adapters import (
+    FIG_DEMAND_VS_TIME,
+    anode_design_report,
+)
+from digitalmodel.reporting import TableBlock
 from tests.cathodic_protection.test_family_zone_demand_audit_4276 import _audit_case
 
 
@@ -85,3 +90,54 @@ def test_published_density_zone_has_no_empty_tabulated_row():
     usage = dict(_citation_usage(_results(_audit_case("steel"))))
     assert "steel: design current density" not in usage
     assert usage["steel: published design current density"]
+
+
+@pytest.mark.parametrize("families", [(), ("steel",)], ids=["single", "family"])
+@pytest.mark.parametrize("source_kind", ["area", "density", "both"])
+def test_published_sources_without_connected_loads_omit_allowance(families, source_kind):
+    cfg = _audit_case(*families)
+    structure = cfg["inputs"]["structure"]
+    structure["connected_current_allowances"] = []
+    zone = structure["zones"][0]
+    if source_kind == "area":
+        del zone["effective_current_density_A_m2"]
+        del zone["density_source"]
+    elif source_kind == "density":
+        del zone["area_source"]
+    results = _results(cfg)
+    assert results["input_sources"]
+    assert not any("current_A_each" in row for row in results["input_sources"])
+    assert "connected_current_allowance_A" not in results
+
+
+@pytest.mark.parametrize("stored_zero", [False, True], ids=["absent", "legacy-zero"])
+def test_single_report_keeps_cited_area_zone_named_like_allowance(stored_zero):
+    cfg = _audit_case()
+    structure = cfg["inputs"]["structure"]
+    structure["connected_current_allowances"] = []
+    zone = structure["zones"][0]
+    zone["zone"] = "Connected allowances"
+    del zone["effective_current_density_A_m2"]
+    del zone["density_source"]
+    cfg = run_cathodic_protection(cfg)
+    if stored_zero:
+        cfg["results"]["connected_current_allowance_A"] = 0.0
+    spec = anode_design_report(cfg)
+    table = next(
+        block
+        for section in spec.sections
+        for block in section.blocks
+        if isinstance(block, TableBlock)
+        and block.title == "Current density, coating breakdown and demand by zone"
+    )
+    assert [row[0] for row in table.rows] == ["Connected allowances", "Total"]
+    demand = cfg["results"]["current_demand_A"]["Connected allowances"]
+    assert table.rows[0][-3:] == pytest.approx(
+        [demand[f"I_{phase}_A"] for phase in ("initial", "mean", "final")]
+    )
+    figure = next(f for f in spec.figure_blocks() if f.figure_id == FIG_DEMAND_VS_TIME)
+    assert figure.plotly is not None
+    (trace,) = figure.plotly["data"]
+    assert trace["name"] == "Connected allowances"
+    assert trace["y"] == pytest.approx([demand["I_mean_A"]] * len(trace["x"]))
+    assert demand["I_mean_A"] > 0

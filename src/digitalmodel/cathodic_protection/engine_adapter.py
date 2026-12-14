@@ -853,6 +853,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     }
     if input_sources:
         results["input_sources"] = input_sources
+    if any("current_A_each" in record for record in input_sources):
         results["connected_current_allowance_A"] = connected_current
     cfg["results"] = results
 

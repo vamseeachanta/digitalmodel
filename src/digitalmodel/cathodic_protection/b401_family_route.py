@@ -248,6 +248,7 @@ def b401_family_results(inputs: Mapping[str, Any]) -> dict[str, Any]:
     )
     if input_sources:
         results["input_sources"] = input_sources
+    if any("current_A_each" in record for record in input_sources):
         results["connected_current_allowance_A"] = connected
     return results
 
