@@ -265,6 +265,22 @@ def test_fpso_value_atlas(tmp_path):
     assert pred.value == pytest.approx(truth, rel=1e-6)  # on a grid knot
 
 
+def test_committed_fpso_atlas_matches_current_line_model():
+    """The shipped fpso_mooring_full atlas is baked from the current line model.
+
+    PR #4336 (issue #4278 item 63) changed the line weight to the component's
+    9.8065 m/s^2 conversion; the atlas baked with 9.81 m/s^2 is 1.8e-4 high at
+    this knot and carries the earlier content fingerprint.
+    """
+    from digitalmodel.parametric import refresh
+
+    assert refresh.refresh_status("fpso-mooring-full")["stale"] is False
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "fpso_mooring_full")
+    point = {"Hs": 4.0, "Tp": 11.0, "water_depth_m": 1000.0}
+    truth = RESPONSE_FUNCS["fpso_mooring_full"](point)
+    assert atlas.predict(point).value == pytest.approx(truth, rel=1e-9)
+
+
 def test_viv_safety_factor_atlas_is_log_log_exact():
     from digitalmodel.parametric.generate import RESPONSE_FUNCS
 
