@@ -38,6 +38,7 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     VesselInertia,
 )
 
+from digitalmodel.hydrodynamics.diffraction.mesh_orientation import panel_vector_areas
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import (
     buoyancy_preflight, expand_sector, read_gdf_mesh, validate_symmetry,
 )
@@ -151,6 +152,12 @@ def _fmt_float(value: float, width: int = 10) -> str:
     return f"{value:>{width}g}"
 
 
+_VLID_GROUP = 135
+_VLID_TEMPLATE = (
+    Path(__file__).parents[2] / "base_configs/modules/aqwa/template_decks/02_vlid.deck"
+)
+
+
 # ---------------------------------------------------------------------------
 # AQWABackend
 # ---------------------------------------------------------------------------
@@ -171,13 +178,15 @@ class AQWABackend:
 
     Parameters
     ----------
-    spec_dir : Path, optional
-        Directory containing the spec YAML file. Used to resolve relative
-        mesh file paths. If not provided, mesh paths must be absolute.
+    high_precision : bool, optional
+        Use the coordinate formatter for mass, inertia, depth and density so
+        cross-solver benchmarks retain precision in ten-column numeric fields.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, high_precision: bool = False) -> None:
         """Initialize the mesh cache and relative-path context."""
+        # Paired benchmarks need more than the legacy four significant digits.
+        self._property_field = _fmt_coord if high_precision else _fmt_float
         self._spec_dir: Optional[Path] = None
         self._mesh_cache: dict[str, ParsedMesh] = {}
         self.preflight_reports: list[dict] = []
@@ -535,6 +544,41 @@ class AQWABackend:
     # Deck 1 — Node coordinates
     # -----------------------------------------------------------------
 
+    def _structure_mesh(
+        self, spec: DiffractionSpec, geometry: VesselGeometry,
+    ) -> tuple[Optional[ParsedMesh], int]:
+        """Append VLID nodes and panels after the hull, in the same structure.
+
+        Aqwa Reference Manual 2025 R1 section 6.9, pp. 78-79. An OrcaWave-only
+        lid has no characteristic gap and does not opt into AQWA VLID.
+        """
+        hull = self._load_body_mesh(geometry)
+        lid = spec.damping_lid
+        count = hull.n_panels if hull else 0
+        if lid is None or lid.aqwa_gap_m is None:
+            return hull, count
+        if (
+            hull is None
+            or len(spec.get_bodies()) != 1
+            or geometry.symmetry != "none"
+            or geometry.waterline_z != 0
+            or geometry.length_units != "m"
+            or lid.length_units != "m"
+            or lid.mesh_format != "gdf"
+        ):
+            raise ValueError("VLID requires one full metre GDF body and lid at waterline z=0")
+        mesh = self._load_mesh(lid.mesh_file)
+        if mesh is None:
+            raise ValueError("VLID requires a GDF lid mesh")
+        validate_symmetry(mesh.symmetry_flags, "none")
+        areas, _ = panel_vector_areas(mesh.vertices, mesh.panels)
+        if np.any(mesh.vertices[:, 2] != 0) or not np.all(areas[:, 2] > 0):
+            raise ValueError("VLID panels must face upwards at z=0")
+        return ParsedMesh(
+            np.vstack((hull.vertices, mesh.vertices)),
+            np.vstack((hull.panels, mesh.panels + hull.n_vertices)),
+        ), count
+
     def build_deck1(self, spec: DiffractionSpec) -> list[str]:
         """Build Deck 1: node coordinate cards.
 
@@ -549,11 +593,13 @@ class AQWABackend:
         bodies = spec.get_bodies()
         for struct_idx, body in enumerate(bodies, start=1):
             mesh_file = body.vessel.geometry.mesh_file
-            mesh = self._load_body_mesh(body.vessel.geometry)
+            mesh, _ = self._structure_mesh(spec, body.vessel.geometry)
 
             cards.append(f"{_WS:>6s}STRC{_WS:>4s}{struct_idx:>5d}")
 
             if mesh is not None:
+                if mesh.n_vertices >= 98000:
+                    raise ValueError("Mesh node IDs overlap reserved CoG node 98000")
                 # Emit node coordinates in AQWA Workbench format
                 # Format: I6 struct, I5 node, 9-space pad, 3×F10 coordinates
                 # Coordinates must always include decimal point (AQWA v252+)
@@ -597,24 +643,15 @@ class AQWABackend:
         bodies = spec.get_bodies()
         for struct_idx, body in enumerate(bodies, start=1):
             mesh_file = body.vessel.geometry.mesh_file
-            mesh = self._load_body_mesh(body.vessel.geometry)
+            mesh, hull_count = self._structure_mesh(spec, body.vessel.geometry)
             vessel_name = body.vessel.name or "body"
 
             if body.vessel.geometry.symmetry == "xz":
                 # Structure-prefixed option in ELM1, matching the ILID layout.
                 cards.append(f"     {struct_idx}SYMX")
 
-            # Compute bounding box from mesh vertices
-            if mesh is not None and len(mesh.vertices) > 0:
-                xmin = float(mesh.vertices[:, 0].min()) - 1.0
-                xmax = float(mesh.vertices[:, 0].max()) + 1.0
-                ymin = float(mesh.vertices[:, 1].min()) - 1.0
-                ymax = float(mesh.vertices[:, 1].max()) + 1.0
-            else:
-                xmin, xmax, ymin, ymax = -100.0, 100.0, -100.0, 100.0
-
             # SEAG card — resolution only (non-Workbench mode accepts 2 params)
-            cards.append(f"      SEAG          ( 81, 51)")
+            cards.append("      SEAG          ( 81, 51)")
             # ZLWL (waterline) card
             wl_z = body.vessel.geometry.waterline_z or 0.0
             cards.append(f"      ZLWL          ({wl_z:>9.1f})")
@@ -624,7 +661,12 @@ class AQWABackend:
             if spec.solver_options.remove_irregular_frequencies:
                 lid_group = 21
                 cards.append(f"     {struct_idx}ILID AUTO   {lid_group}")
-            # Group ID comment
+            lid = spec.damping_lid
+            if lid is not None and lid.aqwa_gap_m is not None:
+                template = _VLID_TEMPLATE.read_text(encoding="ascii").rstrip()
+                cards.append(template.format(
+                    group=_VLID_GROUP, factor=lid.damping_factor, gap=lid.aqwa_gap_m,
+                ))
             group_id = 15
             cards.append(f"* Group ID    {group_id} is body named {vessel_name}")
 
@@ -633,6 +675,8 @@ class AQWABackend:
                 # three unique vertices in four slots and must be emitted as
                 # three-node TPPL; true quadrilaterals use four-node QPPL.
                 for elem_idx, panel in enumerate(mesh.panels, start=1):
+                    if elem_idx > hull_count:
+                        group_id = _VLID_GROUP
                     # Panel contains 0-based indices, convert to 1-based
                     nodes = [int(node) + 1 for node in panel]
                     ordered_unique = list(dict.fromkeys(nodes))
@@ -650,13 +694,13 @@ class AQWABackend:
                     if len(ordered_unique) == 4:
                         n1, n2, n3, n4 = ordered_unique
                         card = (
-                            f"     {struct_idx}QPPL DIFF   {group_id}({struct_idx})"
+                            f"     {struct_idx}QPPL DIFF{group_id:5d}({struct_idx})"
                             f"({n1:>5d})({n2:>5d})({n3:>5d})({n4:>5d})"
                         )
                     elif is_triangle:
                         n1, n2, n3 = ordered_unique
                         card = (
-                            f"     {struct_idx}TPPL DIFF   {group_id}({struct_idx})"
+                            f"     {struct_idx}TPPL DIFF{group_id:5d}({struct_idx})"
                             f"({n1:>5d})({n2:>5d})({n3:>5d})"
                         )
                     else:
@@ -694,7 +738,7 @@ class AQWABackend:
         for idx, body in enumerate(bodies, start=1):
             mass = body.vessel.inertia.mass
             # Reference node 98000 is AQWA convention for CoG
-            mass_str = _fmt_float(mass)
+            mass_str = self._property_field(mass)
             cards.append(f"{_WS:>5s}{idx:>1d}{_WS:>9s}98000{mass_str}")
 
         cards.append(" END")
@@ -715,8 +759,7 @@ class AQWABackend:
             ixx, iyy, izz, ixy, ixz, iyz = self._compute_inertia(body.vessel.inertia)
             cards.append(
                 f"{_WS:>5s}{idx:>1d}PMAS{_WS:>5s}98000"
-                f"{_fmt_float(ixx)}{_fmt_float(ixy)}{_fmt_float(ixz)}"
-                f"{_fmt_float(iyy)}{_fmt_float(iyz)}{_fmt_float(izz)}"
+                + "".join(self._property_field(v) for v in (ixx, ixy, ixz, iyy, iyz, izz))
             )
 
         cards.append(" END")
@@ -764,10 +807,10 @@ class AQWABackend:
         cards.append(f"{_WS:>10s}GLOB")
 
         depth = self._resolve_water_depth(spec.environment.water_depth)
-        depth_str = _fmt_float(depth)
+        depth_str = self._property_field(depth)
         cards.append(f"{_WS:>6s}DPTH{depth_str}")
 
-        density_str = _fmt_float(spec.environment.water_density)
+        density_str = self._property_field(spec.environment.water_density)
         cards.append(f"{_WS:>6s}DENS{density_str}")
 
         gravity_str = f"{spec.environment.gravity:>10g}"
@@ -907,6 +950,8 @@ class AQWABackend:
             raise ValueError("AQWA frequencies must be unique")
         freqs_hz.sort()
         freq_strings = [f"{freq_hz:g}" for freq_hz in freqs_hz]
+        if any(len(value) > 10 for value in freq_strings):
+            raise ValueError("AQWA HRTZ value exceeds ten columns")
         if len(freq_strings) != len(set(freq_strings)):
             raise ValueError("AQWA frequencies must be unique after HRTZ formatting")
 
@@ -927,6 +972,8 @@ class AQWABackend:
         )
         aqwa_headings = self._expand_headings_for_aqwa(headings, symmetry=symmetry)
         heading_strings = [f"{heading:g}" for heading in aqwa_headings]
+        if any(len(value) > 10 for value in heading_strings):
+            raise ValueError("AQWA DIRN value exceeds ten columns")
         if len(heading_strings) != len(set(heading_strings)):
             raise ValueError("AQWA headings must be unique after DIRN formatting")
         for i, heading in enumerate(heading_strings, start=1):
