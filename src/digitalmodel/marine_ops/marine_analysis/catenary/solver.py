@@ -36,7 +36,7 @@ class CatenaryInput:
     weight_per_length: float   # Submerged weight [N/m]
     ea_stiffness: float        # Axial stiffness EA [N]; inf means inextensible
     water_depth: Optional[float] = None
-    seabed_friction: float = 0.0
+    seabed_friction: float = 0.0   # Must be 0.0; seabed contact is not modelled
 
 
 @dataclass
@@ -102,6 +102,12 @@ class CatenarySolver:
             raise ValueError("Weight per length must be positive")
         if params.ea_stiffness <= 0:
             raise ValueError("EA stiffness must be positive")
+        if params.seabed_friction != 0.0:
+            # The free-hanging solve has no grounded segment for friction to act on.
+            raise ValueError(
+                "seabed_friction is not modelled by this free-hanging solver; "
+                "only 0.0 is accepted"
+            )
 
         straight_dist = np.sqrt(params.horizontal_span**2 + params.vertical_span**2)
         if params.length < straight_dist:

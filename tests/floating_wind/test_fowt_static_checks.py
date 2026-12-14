@@ -70,6 +70,45 @@ def test_grounded_inextensible_limit_matches_repo_tool():
     assert h == pytest.approx(grounded_horizontal_tension(span, rise, length, w), rel=1e-6)
 
 
+def _single_line_model(anchor_above_seabed: float):
+    """One-line model whose fairlead forces are H = 100 N, V = 50 N (#4278 item 7).
+
+    With L = 100 m and w = 1 N/m, V < wL selects the grounded branch, which
+    rests 50 m of line at the anchor elevation.
+    """
+    from digitalmodel.floating_wind.fowt_static_checks import Model
+
+    x, z = catenary_endpoint(100.0, 50.0, 100.0, 1.0, 1.0e8)
+    anchor_z = -z
+    return Model(
+        mass=1.0, cog=np.zeros(3), inertia_cg=np.eye(3), volume=0.0, rho=1025.0,
+        g=9.81, k_hydro=np.zeros((3, 3)), fairleads=np.zeros((1, 3)),
+        anchors=np.array([[x, 0.0, anchor_z]]), length=100.0, w=1.0, ea=1.0e8,
+        mbl=None, seabed_z=anchor_z - anchor_above_seabed)
+
+
+def test_grounded_line_from_anchor_on_seabed_is_solved():
+    from digitalmodel.floating_wind.fowt_static_checks import mooring_loads
+
+    _, lines = mooring_loads(_single_line_model(0.0), np.zeros(6))
+    assert lines[0]["horizontal"] == pytest.approx(100.0, rel=1e-8)
+    assert lines[0]["grounded_length"] == pytest.approx(50.0, rel=1e-8)
+
+
+def test_grounded_branch_rejected_for_elevated_anchor():
+    """An anchor 10 m above the bed cannot rest line on the bed at its own level."""
+    from digitalmodel.floating_wind.fowt_static_checks import mooring_loads
+
+    with pytest.raises(ValueError, match="elevated anchor"):
+        mooring_loads(_single_line_model(10.0), np.zeros(6))
+
+
+def test_model_from_spec_records_seabed_elevation(sources):
+    spec = build_spec(*sources)
+    model = model_from_spec(spec)
+    assert model.seabed_z == pytest.approx(-spec["environment"]["water"]["depth"])
+
+
 def _integrate(h: float, v: float, length: float, w: float, ea: float) -> np.ndarray:
     """Endpoint of an elastic catenary by direct integration from the anchor."""
     from scipy.integrate import solve_ivp
