@@ -243,7 +243,9 @@ def test_config_valid_screening_inputs_preserve_summary(
     assert design == result["design"]
     assert design["factor_of_safety"] == fos
     assert design["sliding_utilization"] == pytest.approx(expected_utilization)
-    assert design["screening_status"] == "pass"
+    # 100 kN against 57.7 kN drained: the base slides, so a factor of 0.5 cannot pass it.
+    slides = horizontal is not None and float(horizontal) > expected_capacity
+    assert design["screening_status"] == ("fail" if slides else "pass")
 
 
 @pytest.mark.parametrize("horizontal", [0.0, 100.0])
