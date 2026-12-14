@@ -4,8 +4,8 @@
 
 Supported `geotechnical.calculation` values:
 - ``pile_axial_capacity``  -> API RP 2GEO alpha-method axial pile capacity (single or multilayer clay)
-- ``drag_anchor``          -> DNV-RP-E302 / API RP 2SK empirical drag-anchor holding capacity
-- ``suction_anchor``       -> DNV-RP-E303 suction-caisson capacity in clay
+- ``drag_anchor``          -> US Navy (NAVFAC SP-2209-OCN) power-law drag-anchor holding capacity
+- ``suction_anchor``       -> DNV-RP-E303 suction-caisson capacity in clay (governing mechanism)
 
 Each calculation wraps the matching pure-function calculator, applies a user
 supplied design factor of safety, and writes a JSON summary sidecar.

@@ -19,11 +19,11 @@ https://www.orcina.com/webhelp/OrcFxAPI/Redirector.htm?Pythonreference,OrcaFlexO
 
 As you note, when new results appear in OrcaFlex, these lists will indeed grow.
 
-I hope that this helps.
+The example illustrates the result-extraction workflow.
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
 
  
 T :  +44(0)1229 584742
@@ -34,18 +34,18 @@ W:  www.orcina.com
 
 
 From: Vamsee Achanta [email removed] 
-Sent: 09 May 2025 14:46
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: RE: Orcaflex | Postprocess all available variables for an object
 
 Completing and correcting the below email
 
 From: Vamsee Achanta 
-Sent: Friday, May 9, 2025 8:42 AM
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: Orcaflex | Postprocess all available variables for an object
 
-Is there any command with which I can find all the available variables to assess for an object (eg Line object or Vessel Object)?  I can copy them directly from UI. However, if you add any additional quantity in future revisions, I would like to capture them as well.
+Which command lists every available result variable for an object, such as a line or vessel? Copying the UI list is possible, but the workflow also needs to capture quantities added in future revisions.
 
 The main objective is to extract the variable properties for StaticState, Timetrace (min, max, mean, other?) etc using OrcfxAPI. Alternatively, is there an OrcfxAPI command to get this data in 1 shot?
 
