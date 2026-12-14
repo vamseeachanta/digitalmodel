@@ -462,9 +462,12 @@
       ]
     },
     {
-      "claim": "Legacy lazy-wave vertical force adds horizontal force, issue #2044. [src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L155-L169]",
-      "status": "NOT_EVALUATED",
-      "reason": "NOT_EVALUATED here: the strict expected failures retain the independently tracked vertical-force defect; no force correction is included."
+      "claim": "Legacy lazy-wave vertical force equals the submerged weight of the hang-off segment. [src/digitalmodel/subsea/catenary_riser/legacy/catenaryMethods.py:L155-L156]",
+      "status": "TESTED",
+      "reason": "The shallow and deep SLWR cases match the independent vertical equilibrium force within 1e-12 relative tolerance.",
+      "tests": [
+        "test_static_reconciliation.py::test_legacy_lazy_wave_vertical_force_matches_equilibrium"
+      ]
     },
     {
       "claim": "Conflicting historical reference answers, issue #2050. [tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml:L105-L140]",

@@ -70,8 +70,9 @@ class TestExtractYearFromCode:
 
 class TestResolvePressureValue:
 
-    def test_none_returns_zero(self):
-        assert _resolve_pressure_value(None) == 0.0
+    def test_null_pressure_is_rejected(self):
+        with pytest.raises(ValueError, match="pressure"):
+            _resolve_pressure_value(None)
 
     def test_numeric_value_returned(self):
         assert _resolve_pressure_value(1500.0) == 1500.0
@@ -85,8 +86,10 @@ class TestResolvePressureValue:
         expected = 0.4433 * 5000.0 * 12.0
         assert _resolve_pressure_value(value) == pytest.approx(expected)
 
-    def test_dict_with_missing_keys_returns_zero(self):
-        assert _resolve_pressure_value({}) == 0.0
+    @pytest.mark.parametrize("pressure", [float("nan"), float("inf")])
+    def test_nonfinite_pressure_is_rejected(self, pressure):
+        with pytest.raises(ValueError, match="finite"):
+            _resolve_pressure_value(pressure)
 
     def test_dict_with_zero_column(self):
         value = {"fluid_density": 0.4433, "fluid_column": 0.0}
@@ -295,6 +298,19 @@ class TestDNVWallThicknessMaterialModulus:
 
 class TestDNVWallThicknessPressures:
 
+    @pytest.mark.parametrize("column", [{}, {"fluid_density": 0.037}, {"fluid_column": 1000}])
+    def test_collapse_rejects_incomplete_external_pressure(self, column):
+        cfg = _make_dnv_cfg(p_external=column)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        with pytest.raises(ValueError, match="fluid_density.*fluid_column"):
+            dnv.get_collapse_minimum_thickness()
+
+    def test_omitted_minimum_internal_pressure_defaults_to_zero(self):
+        cfg = _make_dnv_cfg()
+        del cfg["Design"][0]["MinimumInternalPressure"]
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        assert dnv._get_pressures()[2] == 0.0
+
     def test_numeric_pressures(self):
         cfg = _make_dnv_cfg(p_internal=10000.0, p_external=3000.0, p_min_internal=500.0)
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
@@ -339,6 +355,13 @@ class TestDNVWallThicknessPressures:
 
 
 class TestDNVWallThicknessBurst:
+
+    def test_burst_with_minimum_internal_pressure_only_for_inner_pipe(self):
+        cfg = _make_dnv_cfg()
+        cfg["Design"][0]["MinimumInternalPressure"] = {"Inner_Pipe": 500.0}
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        assert dnv.get_burst_minimum_thickness() == pytest.approx(0.704, abs=0.0005)
+        assert dnv._get_pressures()[2] == 0.0
 
     def test_burst_pressure_containment_allowable_positive_thickness(self):
         cfg = _make_dnv_cfg(od=12.75, smys=65000.0, smus=77000.0)
@@ -1122,26 +1145,29 @@ class TestCollapsePropagationAPIRP1111:
         expected = Pp * 0.80
         assert p == pytest.approx(expected)
 
-    def test_propagation_min_thickness_with_fluid_column(self):
-        cfg = _make_api_rp_1111_cfg(od=12.75, wt=0.625, Fp=0.80)
+    @pytest.mark.parametrize(("external", "pressure_psi"), [
+        (1000, 1000), ({"fluid_density": 0.1, "fluid_column": 2500 / 3}, 1000),
+        (0, 0), ({"fluid_density": 0.1, "fluid_column": 0}, 0),
+    ])
+    def test_propagation_wall_reproduces_external_pressure(self, external, pressure_psi):
+        cfg = _make_api_rp_1111_cfg(od=12, smys=65000, Fp=0.8, p_external=external)
         cfg["Design"][0]["Load Condition"]["Outer_Pipe"] = "collapse_propagation"
-        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = {
-            "fluid_density": 0.4433,
-            "fluid_column": 5000.0,
-        }
         pc = PipeCapacity(cfg)
-        t_min = pc.evaluate_collapse_propagation_minimum_thickness_API_RP_1111(
-            "Outer_Pipe", "API RP 1111-2009", 0
+        t_min, _ = pc.collapse_propagation_specification_code_based_evaluation(
+            0, "Outer_Pipe", "API RP 1111-2009", 0.5
         )
-        assert t_min > 0.0
+        forward = pc.evaluate_collapse_propagation_pressure_API_RP_1111(
+            "Outer_Pipe", "API RP 1111-2009", 0, t_min
+        )
+        assert t_min == pytest.approx(0.615307 if pressure_psi else 0.0)
+        assert forward == pytest.approx(pressure_psi)
 
-    def test_propagation_min_thickness_with_none_external(self):
-        cfg = _make_api_rp_1111_cfg(od=12.75, wt=0.625, Fp=0.80)
+    @pytest.mark.parametrize("external", [None, -1, {"fluid_density": 0.1}, False, True])
+    def test_propagation_rejects_invalid_external_pressure(self, external):
+        cfg = _make_api_rp_1111_cfg(p_external=external)
         cfg["Design"][0]["Load Condition"]["Outer_Pipe"] = "collapse_propagation"
-        cfg["Design"][0]["ExternalPressure"]["Outer_Pipe"] = None
         pc = PipeCapacity(cfg)
-        # When external pressure is None, Po remains None, causing TypeError in division
-        with pytest.raises(TypeError):
+        with pytest.raises(ValueError, match="pressure"):
             pc.evaluate_collapse_propagation_minimum_thickness_API_RP_1111(
                 "Outer_Pipe", "API RP 1111-2009", 0
             )

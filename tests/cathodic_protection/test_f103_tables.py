@@ -463,17 +463,17 @@ def test_fbe_spot_values():
     assert (a.value, b.value) == pytest.approx((0.030, 0.0010))
 
 
-def test_single_flag_rows_2019_ignore_the_requested_concrete_flag():
-    """Asphalt enamel is printed with concrete only; polychloroprene without only."""
-    with_flag = tbl.linepipe_coating_constants(
-        LinepipeCoating.GFR_ASPHALT_ENAMEL, "2019", concrete_weight_coating=False
-    )
-    assert (with_flag[0].value, with_flag[1].value) == (0.01, 0.0003)
-    assert "concrete weight coating yes" in with_flag[0].citation.note
-    neo = tbl.linepipe_coating_constants(
-        LinepipeCoating.POLYCHLOROPRENE, "2019", concrete_weight_coating=True
-    )
-    assert (neo[0].value, neo[1].value) == (0.010, 0.001)
+@pytest.mark.parametrize(
+    ("coating", "concrete"),
+    [
+        (coating, not flag)
+        for coating, flag in table_a1_2019()
+        if (coating, not flag) not in table_a1_2019()
+    ],
+)
+def test_unlisted_concrete_combinations_2019_raise(coating, concrete):
+    with pytest.raises(ValueError, match="Table A-1"):
+        tbl.linepipe_coating_constants(coating, "2019", concrete_weight_coating=concrete)
 
 
 @pytest.mark.parametrize(
