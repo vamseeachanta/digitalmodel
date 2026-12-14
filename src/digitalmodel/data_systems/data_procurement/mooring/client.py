@@ -110,10 +110,9 @@ class MooringClient:
 
     # Component database access methods
 
-    def get_chain(self, grade: str, diameter: float,
-                  stud_type: Optional[str] = None) -> Dict[str, Any]:
-        """Get a chain specification, optionally selecting studless or studlink construction."""
-        return self.chain_client.get_chain(grade, diameter, stud_type=stud_type)
+    def get_chain(self, grade: str, diameter: float) -> Dict[str, Any]:
+        """Get chain specification."""
+        return self.chain_client.get_chain(grade, diameter)
 
     def get_wire_rope(self, construction: str, diameter: float) -> Dict[str, Any]:
         """Get wire rope specification."""

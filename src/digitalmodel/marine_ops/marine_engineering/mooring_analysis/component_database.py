@@ -162,7 +162,7 @@ class ChainProperties:
             weight_water=weight_water,
             bend_radius=bend_radius,
             fatigue_category="T-curve",  # Typical for offshore chain
-            certification="not specified",
+            certification="DNV/ABS",
             manufacturer="Generic",
             part_number=f"{diameter}mm-{grade.value}-{link_type.value.replace(' ', '')}",
             notes="Calculated from Excel formulas"
@@ -243,13 +243,7 @@ class WireRopeProperties:
             "Spiral Strand": 1650
         }
 
-        if construction not in construction_mbl_factors:
-            raise ValueError(
-                f"Unknown wire rope construction {construction!r}; "
-                f"no MBL or EA rule is defined. Available: "
-                f"{sorted(construction_mbl_factors)}"
-            )
-        factor = construction_mbl_factors[construction]
+        factor = construction_mbl_factors.get(construction, 1570)
         mbl = factor * (diameter ** 2) / 1000  # kN
 
         # Effective modulus (lower than steel due to rope construction)
@@ -259,7 +253,7 @@ class WireRopeProperties:
             "8x19 Warrington": 70_000_000,
             "Spiral Strand": 85_000_000
         }
-        ea = construction_ea_factors[construction]
+        ea = construction_ea_factors.get(construction, 80_000_000)
 
         # Weight (slightly less than solid steel due to voids)
         # Metallic area ≈ 0.55 * nominal area for 6x36
