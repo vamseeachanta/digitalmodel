@@ -4,10 +4,14 @@ Fatigue damage calculation module
 Implements various fatigue damage accumulation methods and S-N curve models.
 """
 
+from datetime import date, timedelta
+
 import numpy as np
 import pandas as pd
 from typing import Union, Dict, Optional, Tuple
 import logging
+
+from .curves import resolve_bilinear_parameters
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +57,27 @@ class FatigueDamageCalculator:
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
         if not cycles_df.empty:
-            cycles_df = cycles_df.copy()
+            original_ranges = cycles_df['range']
+            if (
+                pd.api.types.is_datetime64_any_dtype(original_ranges.dtype)
+                or pd.api.types.is_timedelta64_dtype(original_ranges.dtype)
+                or any(isinstance(value, (date, timedelta, np.datetime64, np.timedelta64))
+                       for value in original_ranges)
+            ):
+                raise ValueError("A counted cycle has a datetime or timedelta stress range")
+            if original_ranges.isna().any():
+                raise ValueError("A counted cycle has a missing or invalid stress range")
             try:
-                cycles_df['range'] = pd.to_numeric(cycles_df['range'], errors="raise")
+                ranges = pd.to_numeric(original_ranges, errors="raise")
             except (TypeError, ValueError) as exc:
                 raise ValueError("A counted cycle needs a numeric stress range") from exc
-            if not np.isfinite(cycles_df['range'].to_numpy(dtype=float)).all():
+            if not np.isfinite(ranges.to_numpy(dtype=float)).all():
                 raise ValueError("A counted cycle needs a finite stress range")
+            cycles_df = cycles_df.assign(range=ranges)
+        if sn_curve.get('curve_id') == 'BS7608:C:air' and sn_curve.get('type') != 'bilinear':
+            raise ValueError("BS7608:C:air requires a bilinear curve type")
+        if sn_curve.get('type') == 'bilinear':
+            sn_curve = resolve_bilinear_parameters(sn_curve)
         
         # Apply mean stress correction if specified
         if mean_stress_correction:
