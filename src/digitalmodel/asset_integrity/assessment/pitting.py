@@ -38,7 +38,7 @@ pitting:
 
 3. **Level 2 via equivalent LTA** — the pit field is bounded by an
    equivalent local thin area: effective uniform depth = average pit depth
-   over the pitted cells, longitudinal extent = pitted-region length.  The
+   over the pitted cells plus FCA, longitudinal extent = pitted-region length. The
    equivalent LTA is then assessed with the EXISTING validated Part 5 Level 2
    engine (:class:`~digitalmodel.asset_integrity.assessment.level2_engine.Level2Engine`,
    Folias/RSF).  Treating a pit field as an equivalent region of local metal
@@ -81,7 +81,7 @@ DEFAULT_PIT_THRESHOLD_FRACTION = 0.90
 
 _ASSESSMENT_BASIS = (
     "Pit field bounded by an equivalent local thin area (effective depth = "
-    "average pit depth over the pitted cells, longitudinal extent = "
+    "average pit depth over the pitted cells plus FCA, longitudinal extent = "
     "pitted-region length) and assessed with the validated API 579-1 Part 5 "
     "Level 2 LML engine (Folias/RSF). This is the documented conservative "
     "bounding practice API 579-1 Part 6 permits for widespread pitting; the "
@@ -279,6 +279,14 @@ def characterize_pit_field(
 DEFAULT_RT_MIN = 0.20
 
 
+def _net_pit_walls(c: PitFieldCharacterization, fca_in: float) -> tuple[float, float]:
+    """Return the mean and deepest remaining pit walls after FCA (inches)."""
+    if (isinstance(fca_in, (bool, np.bool_)) or not isinstance(fca_in, Real)
+            or not math.isfinite(fca_in) or fca_in < 0):
+        raise ValueError("fca_in must be nonnegative and finite")
+    return c.t_avg_pit_in - fca_in, c.t_min_pit_in - fca_in
+
+
 def screen_pitting_level1(
     characterization: PitFieldCharacterization,
     *,
@@ -307,6 +315,7 @@ def screen_pitting_level1(
         the numbers behind them.
     """
     c = characterization
+    net_avg, net_min = _net_pit_walls(c, fca_in)
     if c.pit_count == 0:
         return {
             "verdict": "NOT_EVALUATED",
@@ -320,8 +329,8 @@ def screen_pitting_level1(
             "basis": "No pit population; use measured-wall metal-loss assessment.",
         }
 
-    avg_ok = (c.t_avg_pit_in - fca_in) >= t_min_in
-    rt_deepest = (c.t_min_pit_in - fca_in) / c.nominal_wt_in
+    avg_ok = net_avg >= t_min_in
+    rt_deepest = net_min / c.nominal_wt_in
     deep_ok = rt_deepest >= rt_min
 
     return {
@@ -351,13 +360,15 @@ def assess_pitting_level2_equivalent_lta(
     nominal_wt_in: float,
     t_min_in: float,
     rsf_a: float = 0.9,
+    fca_in: float = 0.0,
 ) -> dict:
     """Level 2 pitting assessment by bounding the pit field as an LTA.
 
     The pit field is replaced by an equivalent local thin area of uniform
-    thickness ``t_avg_pit`` (average reading over the pitted cells) spanning
+    thickness ``t_avg_pit - fca_in`` (mean net pit wall in inches) spanning
     the pitted region's axial extent, and assessed with the existing validated
-    Part 5 Level 2 engine (Folias factor / RSF).
+    Part 5 Level 2 engine (Folias factor / RSF). Strength requires a
+    positive remaining ligament at the deepest pit after FCA.
 
     Returns:
         The Level 2 result dict (same keys as
@@ -366,23 +377,28 @@ def assess_pitting_level2_equivalent_lta(
         ``equivalent_lta`` sub-dict describing the bounding region.
     """
     c = characterization
-    if c.pit_count == 0:
+    net_avg, net_min = _net_pit_walls(c, fca_in)
+    if c.pit_count == 0 or net_min <= 0:
+        if c.pit_count == 0:
+            basis = ("No pit population; pitting strength is not evaluated. "
+                     "Use measured-wall metal-loss assessment.")
+            applicability = flagged("pitting.no_pits", "No pit population to assess.")
+        else:
+            basis = "FCA consumes the deepest ligament; strength is not evaluated."
+            applicability = flagged("pitting.consumed_ligament", basis)
         return {
             "verdict": "NOT_EVALUATED",
             "rsf": float("nan"),
             "rsf_a": rsf_a,
-            "t_am_in": c.t_avg_pit_in,
-            "t_mm_in": c.t_min_pit_in,
+            "t_am_in": net_avg if c.pit_count else c.t_avg_pit_in,
+            "t_mm_in": net_min if c.pit_count else c.t_min_pit_in,
             "assessment_type": "PITTING",
             "folias_factor": float("nan"),
-            "flaw_length_in": 0.0,
+            "flaw_length_in": c.pitted_region_length_in,
             "rt": float("nan"),
-            "assessment_basis": (
-                "No pit population; pitting strength is not evaluated. "
-                "Use measured-wall metal-loss assessment."
-            ),
+            "assessment_basis": basis,
             "equivalent_lta": None,
-            "applicability": flagged("pitting.no_pits", "No pit population to assess."),
+            "applicability": applicability,
         }
 
     n_rows = max(int(c.pitted_region_row_count), 1)
@@ -390,7 +406,7 @@ def assess_pitting_level2_equivalent_lta(
     # axial extent. Explicit pitch preserves even a single physical row's
     # extent without inferring geometry from a one-index grid.
     eq_grid = pd.DataFrame(
-        np.full((n_rows, 1), c.t_avg_pit_in),
+        np.full((n_rows, 1), net_avg),
         index=np.arange(n_rows, dtype=float) * c.row_spacing_in,
     )
 
@@ -412,8 +428,8 @@ def assess_pitting_level2_equivalent_lta(
     result["assessment_type"] = "PITTING"
     result["assessment_basis"] = _ASSESSMENT_BASIS
     result["equivalent_lta"] = {
-        "effective_thickness_in": c.t_avg_pit_in,
-        "effective_depth_in": c.avg_pit_depth_in,
+        "effective_thickness_in": net_avg,
+        "effective_depth_in": c.avg_pit_depth_in + fca_in,
         "axial_extent_in": c.pitted_region_length_in,
         "axial_rows": n_rows,
         "row_spacing_in": c.row_spacing_in,
@@ -454,6 +470,7 @@ def assess_pitting(
         nominal_wt_in=nominal_wt_in,
         t_min_in=t_min_in,
         rsf_a=rsf_a,
+        fca_in=fca_in,
     )
     return {"characterization": char, "level1": l1, "level2": l2}
 
