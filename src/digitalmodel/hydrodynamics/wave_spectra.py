@@ -16,6 +16,13 @@ LEGACY_FREQ_MAX = 2.0
 LEGACY_N_POINTS = 100
 
 
+def _positive_frequency_mask(frequencies: np.ndarray) -> np.ndarray:
+    """The one-sided spectra have zero density at DC."""
+    if np.any(frequencies < 0.0):
+        raise ValueError("Spectrum frequencies must be nonnegative")
+    return frequencies > 0.0
+
+
 def default_frequency_grid(
     tp: float, freq_max: Optional[float] = None, n_points: Optional[int] = None
 ) -> Tuple[float, int]:
@@ -84,7 +91,7 @@ class WaveSpectra:
 
         current_m0 = self.spectral_moment(frequencies, spectrum, n=0)
         if current_m0 <= 0.0:
-            return np.zeros_like(spectrum)
+            raise ValueError("The sampled frequency band has no energy to normalize to a positive Hs")
 
         return spectrum * (target_m0 / current_m0)
 
@@ -130,7 +137,10 @@ class WaveSpectra:
         sigma = np.where(omega <= omega_p, 0.07, 0.09)
 
         # Pierson-Moskowitz part
-        S_PM = alpha * self.g**2 / omega**5 * np.exp(-1.25 * (omega_p / omega)**4)
+        positive = _positive_frequency_mask(omega)
+        w = omega[positive]
+        S_PM = np.zeros_like(omega)
+        S_PM[positive] = alpha * self.g**2 / w**5 * np.exp(-1.25 * (omega_p / w)**4)
 
         # JONSWAP peak enhancement factor
         A = np.exp(-(omega - omega_p)**2 / (2 * sigma**2 * omega_p**2))
@@ -179,7 +189,10 @@ class WaveSpectra:
         beta = 1.25
 
         # PM spectrum
-        S_pm = alpha * self.g**2 / omega**5 * np.exp(-beta * (omega_p / omega)**4)
+        positive = _positive_frequency_mask(omega)
+        w = omega[positive]
+        S_pm = np.zeros_like(omega)
+        S_pm[positive] = alpha * self.g**2 / w**5 * np.exp(-beta * (omega_p / w)**4)
 
         return omega, self._normalize_to_significant_height(omega, S_pm, hs)
 
@@ -214,10 +227,13 @@ class WaveSpectra:
         omega_p = 2 * np.pi / tp
 
         # Bretschneider spectrum
+        positive = _positive_frequency_mask(omega)
+        w = omega[positive]
         A = 5.0 / 16.0 * hs**2 * omega_p**4
-        B = 5.0 / 4.0 * (omega_p / omega)**4
+        B = 5.0 / 4.0 * (omega_p / w)**4
 
-        S_bs = A / omega**5 * np.exp(-B)
+        S_bs = np.zeros_like(omega)
+        S_bs[positive] = A / w**5 * np.exp(-B)
 
         return omega, self._normalize_to_significant_height(omega, S_bs, hs)
 
@@ -248,13 +264,15 @@ class WaveSpectra:
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
         omega = np.linspace(freq_min, freq_max, n_points)
-        f = omega / (2 * np.pi)  # Convert to Hz
+        positive = _positive_frequency_mask(omega)
+        f = omega[positive] / (2 * np.pi)  # Convert positive nodes to Hz
 
         # Average period
         T1 = 0.772 * tp
 
         # ISSC spectrum in Hz
-        S_f = 0.11 * hs**2 * T1**(-4) * f**(-5) * np.exp(-0.44 * (T1 * f)**(-4))
+        S_f = np.zeros_like(omega)
+        S_f[positive] = 0.11 * hs**2 * T1**(-4) * f**(-5) * np.exp(-0.44 * (T1 * f)**(-4))
 
         # Convert to rad/s: S(ω) = S(f) / (2π)
         S_omega = S_f / (2 * np.pi)
