@@ -82,5 +82,5 @@ engines:
     mooring-chain-degradation: {status: planned, issue: 2199}
     flexible-pipe-screen: {status: planned, issue: 2200}
     casing-capacity: {status: planned, issue: 2201}
-    hull-wastage: {status: planned, issue: 2202}
+    hull-wastage: {status: live, module: hull_wastage_screen.screen, workflow: hull-wastage-screen, validation: docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md, issue: 2202, caveat: Synthetic screening arithmetic only. Survey applicability and approved section inputs require review.}
     offering-catalog: {status: planned, issue: 2197}
