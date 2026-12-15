@@ -37,6 +37,7 @@ Hs in the RAO's wave-height unit; Tz in seconds).
 from __future__ import annotations
 
 import csv
+import math
 from pathlib import Path
 from typing import Any
 
@@ -44,6 +45,8 @@ from digitalmodel.fatigue.fatg import (
     FATG_SN_CURVES,
     FatgSeaState,
     fatg_annual_damage,
+    validate_occurrence,
+    validate_occurrences,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -91,6 +94,7 @@ def router(cfg: dict) -> dict:
         "sn_log10_a": log10_a if log10_a is not None else FATG_SN_CURVES[sn_curve],
         "sn_slope": slope,
         "annual_damage": result.annual_damage,
+        "occurrence_fraction_total": math.fsum(state.occurrence for state in sea_states),
         "fatigue_life_years": fatigue_life_years,
         "life_used_percent_1yr": result.life_used_percent_1yr,
         "life_used_percent_10yr": result.life_used_percent_10yr,
@@ -153,15 +157,15 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
     if not isinstance(raw, list) or not raw:
         raise ValueError("fatg_spectral_fatigue sea_states must be a non-empty list")
     states: list[FatgSeaState] = []
+    occurrences: list[float] = []
     for index, item in enumerate(raw):
         if not isinstance(item, dict):
             raise ValueError(f"sea_states[{index}] must be a mapping")
         label = f"sea_states[{index}]"
         hs = _positive_float(item, "hs", f"{label}.hs")
         tz = _positive_float(item, "tz", f"{label}.tz")
-        occurrence = _positive_float(
-            item, "occurrence_fraction", f"{label}.occurrence_fraction"
-        )
+        occurrence = _occurrence_fraction(item, label, len(raw))
+        occurrences.append(occurrence)
         spreading = None
         if item.get("spreading") is not None:
             spread = item["spreading"]
@@ -175,7 +179,22 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
         states.append(
             FatgSeaState(hs=hs, tz=tz, occurrence=occurrence, spreading=spreading)
         )
+    validate_occurrences(occurrences, "occurrence_fraction")
     return states
+
+
+def _occurrence_fraction(item: dict[str, Any], label: str, n_states: int) -> float:
+    """Fraction of the year in one sea state under the FATG exposure cap.
+
+    An omitted fraction means a full year and is allowed only for a single
+    sea state; a multi-state table needs every fraction stated.
+    """
+    name = f"fatg_spectral_fatigue {label}.occurrence_fraction"
+    if "occurrence_fraction" not in item:
+        if n_states == 1:
+            return 1.0
+        raise ValueError(f"{name} is required when there is more than one sea state")
+    return validate_occurrence(item["occurrence_fraction"], name)
 
 
 def _positive_float(
