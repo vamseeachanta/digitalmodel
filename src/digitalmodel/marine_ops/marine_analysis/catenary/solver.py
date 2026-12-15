@@ -68,7 +68,8 @@ class CatenarySolver:
         """Initialize the catenary solver.
 
         Args:
-            tolerance: Convergence tolerance for the iterative solver.
+            tolerance: Root tolerance and relative endpoint closure tolerance.
+                Endpoint error must not exceed tolerance * max(length, 1 m).
             max_iterations: Maximum number of Newton-Raphson iterations.
         """
         self.tolerance = tolerance
@@ -353,6 +354,14 @@ class CatenarySolver:
         y = a * (np.cosh(u / a) - np.cosh(u_anchor / a)) + (
             V_anchor * s + 0.5 * params.weight_per_length * s**2
         ) / params.ea_stiffness
+
+        # A root tolerance on a = H/w does not bound physical closure for a
+        # near-vertical line. Accept convergence only when the returned shape
+        # reaches the fairlead within the length-scaled geometric tolerance.
+        closure = np.hypot(x[-1] - params.horizontal_span,
+                           y[-1] - params.vertical_span)
+        converged = bool(converged and np.isfinite(closure)
+                         and closure <= self.tolerance * max(params.length, 1.0))
 
         # Tension distribution
         vertical_tension = H * np.sinh(u / a)

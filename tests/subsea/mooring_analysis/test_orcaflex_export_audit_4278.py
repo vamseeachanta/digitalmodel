@@ -9,6 +9,7 @@ from dataclasses import replace
 from math import pi
 from sys import float_info
 
+import numpy as np
 import pytest
 import yaml
 
@@ -137,7 +138,10 @@ def test_item26_generator_identical_segments_still_share_one_type(tmp_path):
     assert [line["LineType"] for line in model["Lines"]] == [[name], [name]]
 
 
-@pytest.mark.parametrize("length", [-50.0, 0.0, 0.004, float("nan"), float("inf"), "", None])
+@pytest.mark.parametrize(
+    "length", [-50.0, 0.0, 0.004, float("nan"), float("inf"), "", None,
+               True, False, np.bool_(True)],
+)
 def test_generator_rejects_invalid_segment_length(length):
     # #4349 leftover from the #4339 review: negative and NaN lengths exported.
     system = _system(CHAIN_R3_84MM)
@@ -207,3 +211,12 @@ def test_router_rejects_invalid_ea_at_input(ea):
 def test_router_rejects_empty_lines_at_input():
     with pytest.raises(ValueError, match="lines"):
         ModularMooringSystem(lines=[])
+
+
+def test_generator_half_precision_length_stays_finite_at_export():
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=np.float16(1000.0))
+    model = OrcaFlexModelGenerator(system).generate_model_dict()
+    assert model["Lines"][0]["Length"] == [1000.0]
+    assert isinstance(model["Lines"][0]["Length"][0], float)
+    assert model["Lines"][0]["TargetSegmentLength"] == [10.0]

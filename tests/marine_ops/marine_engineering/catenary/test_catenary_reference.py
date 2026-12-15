@@ -501,3 +501,25 @@ def test_elastic_coordinates_and_arc_by_independent_quadrature(reference):
     assert sqrt(physical_arc**2 - inputs["vertical_span"] ** 2) != pytest.approx(
         2 * a * sinh(inputs["horizontal_span"] / (2 * a)), rel=ROUND_OFF
     )
+
+
+@pytest.mark.parametrize("rise", [400.0, -400.0])
+def test_default_tolerance_reports_physical_endpoint_closure(rise):
+    """Root convergence alone can leave a near-vertical line short by 69 mm."""
+    from digitalmodel.marine_ops.marine_analysis.catenary import (
+        CatenaryInput,
+        CatenarySolver,
+    )
+
+    params = CatenaryInput(
+        length=690.0, horizontal_span=0.01, vertical_span=rise,
+        weight_per_length=1000.0, ea_stiffness=1.0e7,
+    )
+    solver = CatenarySolver()
+    result = solver.solve(params)
+    closure = hypot(result.shape_x[-1] - params.horizontal_span,
+                    result.shape_y[-1] - params.vertical_span)
+    # Geometric acceptance is relative to the unstretched length, in metres.
+    allowed = solver.tolerance * max(params.length, 1.0)
+    assert closure < float("inf")
+    assert not result.converged or closure <= allowed

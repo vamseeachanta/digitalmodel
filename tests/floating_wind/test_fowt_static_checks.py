@@ -70,7 +70,7 @@ def test_grounded_inextensible_limit_matches_repo_tool():
     assert h == pytest.approx(grounded_horizontal_tension(span, rise, length, w), rel=1e-6)
 
 
-def _single_line_model(anchor_above_seabed: float):
+def _single_line_model(anchor_above_seabed: float, vertical_force: float = 50.0):
     """One-line model whose fairlead forces are H = 100 N, V = 50 N (#4278 item 7).
 
     With L = 100 m and w = 1 N/m, V < wL selects the grounded branch, which
@@ -78,7 +78,7 @@ def _single_line_model(anchor_above_seabed: float):
     """
     from digitalmodel.floating_wind.fowt_static_checks import Model
 
-    x, z = catenary_endpoint(100.0, 50.0, 100.0, 1.0, 1.0e8)
+    x, z = catenary_endpoint(100.0, vertical_force, 100.0, 1.0, 1.0e8)
     anchor_z = -z
     return Model(
         mass=1.0, cog=np.zeros(3), inertia_cg=np.eye(3), volume=0.0, rho=1025.0,
@@ -280,3 +280,37 @@ def test_run_checks_reject_perturbed_spec_radiation(sources):
                    basis["turbine"]["rated_rotor_thrust"]["value"],
                    [turbine["hub_overhang"]["value"], 0.0, turbine["hub_height"]["value"]],
                    turbine["shaft_tilt"]["value"])
+
+
+@pytest.mark.parametrize("factor", [1.0, 1.0e6])
+def test_elevated_anchor_at_lift_off_accepts_roundoff(monkeypatch, factor):
+    """One ULP below lift-off is roundoff at either force scale."""
+    from digitalmodel.floating_wind import fowt_static_checks as checks
+
+    model = _single_line_model(10.0, vertical_force=100.0)
+    model.w *= factor
+    model.ea *= factor
+    weight = model.w * model.length
+    vertical = np.nextafter(weight, 0.0)
+    # Isolate the contact decision from fsolve's platform-dependent rounding.
+    monkeypatch.setattr(checks, "solve_catenary", lambda *args: (100.0 * factor, vertical))
+    _, lines = checks.mooring_loads(model, np.zeros(6))
+    assert lines[0]["vertical"] == vertical
+    assert lines[0]["grounded_length"] == pytest.approx(0.0, abs=1e-10)
+
+
+def test_elevated_anchor_at_lift_off_force_round_trip():
+    from digitalmodel.floating_wind.fowt_static_checks import mooring_loads
+
+    model = _single_line_model(10.0, vertical_force=100.0)
+    _, lines = mooring_loads(model, np.zeros(6))
+    assert lines[0]["vertical"] == pytest.approx(model.w * model.length, rel=1e-12)
+
+
+def test_elevated_anchor_with_small_physical_grounding_is_rejected(monkeypatch):
+    from digitalmodel.floating_wind import fowt_static_checks as checks
+
+    model = _single_line_model(10.0)
+    monkeypatch.setattr(checks, "solve_catenary", lambda *args: (100.0, 99.999999))
+    with pytest.raises(ValueError, match="elevated anchor"):
+        checks.mooring_loads(model, np.zeros(6))

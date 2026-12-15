@@ -154,7 +154,10 @@ def mooring_loads(model: Model, q: np.ndarray) -> tuple[np.ndarray, list[dict]]:
         span = float(np.linalg.norm(horizontal))
         rise = float(fair[2] - anchor[2])
         h, v = solve_catenary(span, rise, model.length, model.w, model.ea)
-        if (v < model.w * model.length and model.seabed_z is not None
+        # Ignore force roundoff at lift-off; only a resolved grounded segment
+        # requires seabed support. The relative tolerance also scales with units.
+        lifted_off = math.isclose(v, model.w * model.length, rel_tol=1e-12)
+        if (v < model.w * model.length and not lifted_off and model.seabed_z is not None
                 and anchor[2] > model.seabed_z):
             # The grounded branch rests the line at anchor elevation, which
             # would need support in midwater above an elevated anchor.
