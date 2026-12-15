@@ -21873,13 +21873,13 @@ families:
     body_sha256: 6a43750f300b64a59f492d3081728b5e9914b7015437e9afbe28b7d3a46e3750
   - path: *a690103f5ef
     symbol: _family
-    line: 57
+    line: 55
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: &a1f4e501551 cathodic_protection/b401_family_route.py
-    file_sha256: ed8fb6e1fde81dc8f731ccef6ca86988388d64f2d71afbbb9f026a8d9c6afc58
+    file_sha256: cbe0870d837328b72d3f1dcb6d39f8233136ad76eeb49178d02177ae7eccd3bc
     body_sha256: 5d165815f5d08625fb2d7d9764409d960d7dd42fadf9e3832428c2f0a84a6155
   - path: *a2c20bee9e8
     symbol: _b401_zone_rows
@@ -21889,7 +21889,7 @@ families:
     signals: *a907c8ade51
     relation: caller
     module: cathodic_protection/engine_adapter.py
-    file_sha256: 1f20d3e556cf8aa561491b3ab30af53cff90e9262a48312e41187df1b4e3bcc7
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     delegates_to:
     - *a772376dc4c
     - *a4958e9ac3f
@@ -21897,13 +21897,13 @@ families:
     body_sha256: 8862523eb2530c13fe5a9e42fe6cf9a3b7a0b6dad5faffd7ad3fed9d92f5d405
   - path: *a690103f5ef
     symbol: _result_payload
-    line: 185
+    line: 129
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *a1f4e501551
-    file_sha256: ed8fb6e1fde81dc8f731ccef6ca86988388d64f2d71afbbb9f026a8d9c6afc58
+    file_sha256: cbe0870d837328b72d3f1dcb6d39f8233136ad76eeb49178d02177ae7eccd3bc
     body_sha256: 46432afb215fee78d56eb02c950c7ecb54d407d70ebc602fb5ed839d8af831c5
   - path: &a1ae3b2713c src/digitalmodel/cathodic_protection/b401_structures_phases.py
     symbol: _component_results
@@ -22205,56 +22205,56 @@ families:
     body_sha256: 5052d67b98000c64b015c0a16187172f1698072c876be481e650a5e919a6afca
   - path: *a2c20bee9e8
     symbol: _b401_breakdown
-    line: 363
+    line: 374
     kind: function
     what: *a0dda86fbaf
     signals: *a7892f92637
     relation: independent
     module: &acba036d75d cathodic_protection/engine_adapter.py
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     body_sha256: c70ee0aa1565e54a920eb7d74022fc339e56ff5866bf20042936403f413aa3ee
   - path: *a2c20bee9e8
     symbol: _b401_densities
-    line: 400
+    line: 411
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: caller
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     delegates_to: &ac20eab28b8
     - {path: *a082ae145f5, symbol: zone_current_density}
     body_sha256: 83c79d3988b6c3771e6c0f77ad43b44484a46850b6917db82b46786b92686472
   - path: *a2c20bee9e8
     symbol: _published_densities
-    line: 450
+    line: 461
     kind: function
     what: *a0dda86fbaf
     signals: *aac6a17f29b
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
-    body_sha256: b798030c97892d0e9730a969c6cafc9e62a767dfc98d072663171860e2afdddb
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
+    body_sha256: 5cf7024b782c144c2cdac45e2cd5acd4ad08fef5e5ec6a95a0fb858aa700fba5
   - path: *a2c20bee9e8
     symbol: _b401_anode_geometry
-    line: 516
+    line: 599
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     delegates_to: *a71691346e3
     body_sha256: d0b724d0001d8c2956b7e229e02846dd20adf5d75d450562165b1b14c783e957
   - path: *a2c20bee9e8
     symbol: _run_b401
-    line: 562
+    line: 645
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     delegates_to:
     - *ab4105b43fb
     - *acc519505ab
@@ -22262,36 +22262,36 @@ families:
     - *a772376dc4c
     - *a4958e9ac3f
     - {path: *a2c20bee9e8, symbol: _published_densities}
-    body_sha256: 84af44941b2dd26c68d7a7d4946dc380160615fb575037763cee0aa09c53b114
+    body_sha256: 3e04958253ac5c7824eef4b241ae288bfe55bea64e09142e29507362264b9960
   - path: *a2c20bee9e8
     symbol: _f103_input
-    line: 870
+    line: 928
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
-    body_sha256: b263e4e8b99fed9948019014999aeb5d4a6a25efde337c645b23f0af3d401983
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
+    body_sha256: 58b78b24452bf733daedd233cff1647b87ab756382f3e90f2bd3db3b7c7740e0
   - path: *a2c20bee9e8
     symbol: _f103_results
-    line: 960
+    line: 1019
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     body_sha256: a573db07acf00b2426f11f78b2cdb429e935800d338593e247e51661ef272058
   - path: *a2c20bee9e8
     symbol: _run_f103
-    line: 1038
+    line: 1097
     kind: function
     what: *a0dda86fbaf
     signals: *a93ea0350aa
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     delegates_to:
     - &a1ba3e375b5 {path: *a0c6213a92a, symbol: design_bracelet_cp}
     - {path: *a2c20bee9e8, symbol: _f103_input}
@@ -22299,23 +22299,23 @@ families:
     body_sha256: fed581cab4461f79418564cd4720b0199e485ac3ff0f6ab0ad3102f4f6132b7a
   - path: *a2c20bee9e8
     symbol: _run_abs_ships_legacy
-    line: 1136
+    line: 1195
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     body_sha256: 8080564a9973abe64ce279d239e929ca63795cd0a0bcc59fe9f13426818b4df4
   - path: *a2c20bee9e8
     symbol: _run_abs_offshore
-    line: 1177
+    line: 1236
     kind: function
     what: *a0dda86fbaf
     signals: *a907c8ade51
     relation: independent
     module: *acba036d75d
-    file_sha256: 10ba4761ed9cdeb75198466a6d5d648b31448c593719b53d4dbd6d094a8cf887
+    file_sha256: 6b5bd07eb0cdfbf33415f26302709b5ee699906b4a857bc26270b2a371a5063f
     body_sha256: 20829b2e44c34c60a97d5291f650103d847ed752d4bfb265965d6f62b51c80c7
   - path: *aa9b701652f
     symbol: mean_current_density
@@ -22930,7 +22930,7 @@ families:
     signals: *a93ea0350aa
     relation: caller
     module: &a307d76eede cathodic_protection/report_verification.py
-    file_sha256: eedb301772a0b1df63029f9416767bd9c887ee9bf1ff241d000261c563f51fcd
+    file_sha256: bf289c2f55d1c28a0177ec408b14603eae7b789a56aa6ab940749357c8e5eb32
     delegates_to:
     - *ab4105b43fb
     - *a1d83bfd0fa
@@ -22943,7 +22943,7 @@ families:
     signals: *a907c8ade51
     relation: independent
     module: *a307d76eede
-    file_sha256: eedb301772a0b1df63029f9416767bd9c887ee9bf1ff241d000261c563f51fcd
+    file_sha256: bf289c2f55d1c28a0177ec408b14603eae7b789a56aa6ab940749357c8e5eb32
     delegates_to: *a42876f2847
     body_sha256: d58f420f2e00424374225ab59c144c6cdc23c4befc0d201d7018b0b116ee0777
   - path: *aa5dfa611a6
@@ -22954,7 +22954,7 @@ families:
     signals: *a93ea0350aa
     relation: independent
     module: *a307d76eede
-    file_sha256: eedb301772a0b1df63029f9416767bd9c887ee9bf1ff241d000261c563f51fcd
+    file_sha256: bf289c2f55d1c28a0177ec408b14603eae7b789a56aa6ab940749357c8e5eb32
     body_sha256: 71d7c3d414a4ac40a1f231df38bb731ab1d3ba5f7388522267f3422c66ccfde1
   - path: *aa5dfa611a6
     symbol: measured_options
@@ -22964,11 +22964,11 @@ families:
     signals: *aac6a17f29b
     relation: independent
     module: *a307d76eede
-    file_sha256: eedb301772a0b1df63029f9416767bd9c887ee9bf1ff241d000261c563f51fcd
+    file_sha256: bf289c2f55d1c28a0177ec408b14603eae7b789a56aa6ab940749357c8e5eb32
     delegates_to:
     - *a9642bbf0c9
     - {path: *aa5dfa611a6, symbol: _quantity_rows}
-    body_sha256: fda541b44285b6b305a91f3bf1ad9c46cb72dd8164b6743f018a3af5819f3e8e
+    body_sha256: a48190431e3b9003f9341e6d3e237296f6c5b83613005e96e43ac31e673cffe4
   - path: *aa5dfa611a6
     symbol: verification_summary
     line: 241
@@ -22977,7 +22977,7 @@ families:
     signals: *a907c8ade51
     relation: independent
     module: *a307d76eede
-    file_sha256: eedb301772a0b1df63029f9416767bd9c887ee9bf1ff241d000261c563f51fcd
+    file_sha256: bf289c2f55d1c28a0177ec408b14603eae7b789a56aa6ab940749357c8e5eb32
     body_sha256: 60bf595ea4a90ebda05f80bf2da60ca177e9080cfb72763b22c0eb06124e666e
   - path: &a14e9e273b6 src/digitalmodel/cathodic_protection/stray_current.py
     symbol: dc_shift_limit_mV
@@ -28972,17 +28972,17 @@ rejected_candidates:
   families: *ad83741651f
 - path: *a2c20bee9e8
   symbol: _b401_anode_geometry._optional
-  line: 546
+  line: 629
   reason: *a0957e52299
   families: *ad83741651f
 - path: *a2c20bee9e8
   symbol: _run_f103_anode_bank
-  line: 1229
+  line: 1288
   reason: *a0957e52299
   families: [*a794c4a707f, *a4a6997f7bf]
 - path: *a2c20bee9e8
   symbol: run_cathodic_protection
-  line: 1248
+  line: 1307
   reason: *a0957e52299
   families: [*a794c4a707f]
 - path: *aa9b701652f
@@ -29017,67 +29017,67 @@ rejected_candidates:
   families: *ad83741651f
 - path: *abace7a18e8
   symbol: _counts_figure
-  line: 383
+  line: 388
   families: *ad83741651f
   reason: *aa4e066eaf8
 - path: *abace7a18e8
   symbol: _b401_sections
-  line: 445
+  line: 485
   families: *ad83741651f
   reason: &a84a0e01901 Formats an existing result for presentation; no separate method is implemented.
 - path: *abace7a18e8
   symbol: _f103_sections
-  line: 779
+  line: 822
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: _abs_ships_sections
-  line: 1008
+  line: 1051
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: _abs_offshore_sections
-  line: 1242
+  line: 1285
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: _bank_requirement_rows
-  line: 1422
+  line: 1465
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: _f103_anode_bank_sections
-  line: 1462
+  line: 1505
   reason: *a0957e52299
   families: *ad83741651f
 - path: *abace7a18e8
   symbol: _published_checkpoint_section
-  line: 1563
+  line: 1606
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: _verification_wording
-  line: 1685
-  families: *ad83741651f
-  reason: *a84a0e01901
-- path: *abace7a18e8
-  symbol: _verification_references
   line: 1728
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
+  symbol: _verification_references
+  line: 1771
+  families: *ad83741651f
+  reason: *a84a0e01901
+- path: *abace7a18e8
   symbol: *aa0cb1ab6d6
-  line: 1754
+  line: 1797
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: _verification_table
-  line: 1789
+  line: 1832
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
   symbol: anode_design_report
-  line: 1846
+  line: 1889
   reason: *a0957e52299
   families: *ad83741651f
 - path: src/digitalmodel/codes.py
@@ -46940,7 +46940,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a690103f5ef
   symbol: run_b401_families
-  line: 241
+  line: 256
   families:
   - cathodic-protection-calculations
   disposition: needs_review
@@ -47003,28 +47003,28 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a2c20bee9e8
   symbol: _b401_zones
-  line: 318
+  line: 329
   families:
   - cathodic-protection-calculations
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a2c20bee9e8
   symbol: _AnodeGeometry
-  line: 503
+  line: 586
   families:
   - cathodic-protection-calculations
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a2c20bee9e8
   symbol: _f103_field_joint_coating
-  line: 844
+  line: 902
   families:
   - cathodic-protection-calculations
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a2c20bee9e8
   symbol: _run_abs_ships
-  line: 1122
+  line: 1181
   families:
   - cathodic-protection-calculations
   disposition: needs_review
@@ -47087,7 +47087,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *abace7a18e8
   symbol: _b401_report_additions
-  line: 1616
+  line: 1659
   families:
   - cathodic-protection-calculations
   disposition: needs_review
@@ -48473,7 +48473,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a2c20bee9e8
   symbol: _legacy_solver
-  line: 1114
+  line: 1173
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -52008,7 +52008,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a690103f5ef
   symbol: _family_demands
-  line: 150
+  line: 99
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

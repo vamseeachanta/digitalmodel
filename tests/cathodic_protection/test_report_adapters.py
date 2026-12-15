@@ -895,6 +895,41 @@ def test_measured_failure_options_recheck_each_density_based_quantity() -> None:
         assert phrase in text
 
 
+@pytest.mark.parametrize("stored_zero", [False, True], ids=["absent", "legacy-zero"])
+def test_measured_failure_options_without_connected_loads(stored_zero) -> None:
+    """Published zone sources alone retain density-based verification options."""
+    cfg = _run("published_jacket_84m")
+    structure = cfg["inputs"]["structure"]
+    structure["connected_current_allowances"] = []
+    cfg = run_cathodic_protection(cfg)
+    assert cfg["results"]["input_sources"]
+    assert "connected_current_allowance_A" not in cfg["results"]
+    if stored_zero:
+        cfg["results"]["connected_current_allowance_A"] = 0.0
+
+    tables = _tables(anode_design_report(cfg))
+    design = dict(
+        (row[0], row[1])
+        for row in tables["Increase at design: demand and recheck"].rows
+    )
+    basis = structure["verification_evidence"]["higher_density_basis"]["zones"]
+    for phase in ("initial", "mean", "final"):
+        expected = sum(
+            zone["area_m2"]
+            * basis.get(zone["zone"], zone["effective_current_density_A_m2"])[phase]
+            for zone in structure["zones"]
+        )
+        assert float(design[f"{phase.capitalize()} demand"]) == pytest.approx(
+            expected, abs=0.0005
+        )
+    assert design["Published outputs recheck"] == "PASS"
+    retrofit = dict(
+        (row[0], row[1])
+        for row in tables["Retrofit: lower-zone addition and recheck"].rows
+    )
+    assert retrofit["Published outputs all-check recheck"] == "PASS"
+
+
 def test_option_errors_do_not_stop_verification_report(monkeypatch) -> None:
     """A failed advice recheck preserves the report with one missing-data line."""
     from digitalmodel.cathodic_protection import report_adapters as adapters
