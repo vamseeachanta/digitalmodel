@@ -52,6 +52,14 @@ class FatigueDamageCalculator:
             Damage results including total damage and life fraction
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
+        if not cycles_df.empty:
+            cycles_df = cycles_df.copy()
+            try:
+                cycles_df['range'] = pd.to_numeric(cycles_df['range'], errors="raise")
+            except (TypeError, ValueError) as exc:
+                raise ValueError("A counted cycle needs a numeric stress range") from exc
+            if not np.isfinite(cycles_df['range'].to_numpy(dtype=float)).all():
+                raise ValueError("A counted cycle needs a finite stress range")
         
         # Apply mean stress correction if specified
         if mean_stress_correction:
@@ -216,7 +224,13 @@ class FatigueDamageCalculator:
         """
         curve_type = sn_curve.get('type', 'power_law')
         
-        if curve_type == 'power_law':
+        if sn_curve.get('curve_id') == 'BS7608:C:air':
+            from .curves import SNCurve
+
+            params = {key: value for key, value in sn_curve.items() if key != "type"}
+            N = SNCurve(sn_curve.get("type", "bilinear"), **params).get_allowable_cycles(stress_range)
+
+        elif curve_type == 'power_law':
             # N = A * S^(-m)
             A = sn_curve.get('A', 1e12)
             m = sn_curve.get('m', 3.0)

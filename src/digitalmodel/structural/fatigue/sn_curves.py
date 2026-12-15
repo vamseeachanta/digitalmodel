@@ -29,6 +29,8 @@ import logging
 from pathlib import Path
 import json
 
+from digitalmodel.citations.schema import Citation, validate_citation
+
 try:
     import yaml
     _YAML_AVAILABLE = True
@@ -105,6 +107,8 @@ class PowerLawSNCurve(SNCurveBase):
         A2: Optional[float] = None,
         m2: Optional[float] = None,
         knee_cycles: Optional[float] = None,
+        citations: Tuple[Citation, ...] = (),
+        citation_root: Optional[Path] = None,
     ):
         """
         Initialize power law S-N curve
@@ -124,6 +128,10 @@ class PowerLawSNCurve(SNCurveBase):
             Cycle cutoff for fatigue limit application (single slope only)
         material : MaterialProperties, optional
             Material properties
+        citations : tuple of Citation, optional
+            Provenance sidecar, resolved before construction and calculation.
+        citation_root : Path, optional
+            Packaged reference root; omitted roots use the configured resolver.
         A2, m2, knee_cycles : float, optional
             Second segment, N = A2 * S^(-m2) below the knee stress
             (A / knee_cycles)^(1/m). Give all three or none. With a second
@@ -141,6 +149,14 @@ class PowerLawSNCurve(SNCurveBase):
         self.A2 = A2
         self.m2 = m2
         self.knee_cycles = knee_cycles
+        self.citations = tuple(citations)
+        self.citation_root = citation_root
+        self._validate_citations()
+
+    def _validate_citations(self) -> None:
+        """Resolve the sidecar at construction and before numeric calculation."""
+        for citation in self.citations:
+            validate_citation(citation, repo_root=self.citation_root)
 
     @property
     def knee_stress(self) -> Optional[float]:
@@ -151,6 +167,7 @@ class PowerLawSNCurve(SNCurveBase):
 
     def get_allowable_cycles(self, stress_range: StressCycles) -> StressCycles:
         """Calculate allowable cycles using power law"""
+        self._validate_citations()
         S = np.asarray(stress_range, dtype=float)
 
         # Handle scalar input
@@ -185,6 +202,7 @@ class PowerLawSNCurve(SNCurveBase):
 
     def get_stress_range(self, cycles: StressCycles) -> StressCycles:
         """Calculate stress range for given cycles"""
+        self._validate_citations()
         N = np.asarray(cycles, dtype=float)
 
         # Handle scalar input
@@ -203,6 +221,7 @@ class PowerLawSNCurve(SNCurveBase):
             lower = finite_mask & (N > self.knee_cycles)
             S[upper] = (self.A / N[upper]) ** (1 / self.m)
             S[lower] = (self.A2 / N[lower]) ** (1 / self.m2)
+            S[np.isnan(N)] = np.nan
             return float(S[0]) if scalar_input else S
 
         S = np.full_like(N, self.fatigue_limit, dtype=float)
@@ -364,7 +383,6 @@ class StandardSNCurves:
     # BS 7608 Curves
     BS_CURVES = {
         'B': {'A': 3.9e12, 'm': 3.0, 'fatigue_limit': 100.0},
-        'C': {'A': 1.0e12, 'm': 3.0, 'fatigue_limit': 63.0},
         'D': {'A': 3.9e11, 'm': 3.0, 'fatigue_limit': 50.0},
         'E': {'A': 1.6e11, 'm': 3.0, 'fatigue_limit': 40.0},
         'F': {'A': 6.3e10, 'm': 3.0, 'fatigue_limit': 32.0},
@@ -486,6 +504,13 @@ class StandardSNCurves:
                 "StandardSNCurves.register_custom_curve(), and select it with "
                 "get_curve('CUSTOM', <name>)."
             )
+        bs_curves = standards.get("BS", {}).get("curves", {})
+        if "C" in bs_curves:
+            entry = bs_curves["C"]
+            if entry != {"curve_id": _bs_c.curve_id} and not _legacy_bs_class_c(entry):
+                raise ValueError(f"BS Class C requires curve_id {_bs_c.curve_id!r} "
+                                 "or the legacy numeric A, m and fatigue_limit fields")
+            bs_curves = {**bs_curves, "C": _BS_C_PARAMS.copy()}
         # User curves under their own names; a malformed entry raises.
         custom_block = standards.get("CUSTOM") or {}
         for curve_name, params in (custom_block.get("curves") or {}).items():
@@ -494,7 +519,7 @@ class StandardSNCurves:
             if 'API' in standards and 'curves' in standards['API']:
                 cls.API_CURVES = standards['API']['curves']
             if 'BS' in standards and 'curves' in standards['BS']:
-                cls.BS_CURVES = standards['BS']['curves']
+                cls.BS_CURVES = bs_curves
             if 'AWS' in standards and 'curves' in standards['AWS']:
                 cls.AWS_CURVES = standards['AWS']['curves']
             if 'DNV' in standards and 'multislope' in standards['DNV']:
@@ -654,7 +679,6 @@ class StandardSNCurves:
 
         params = curves_dict[standard][curve_class]
         name = f"{standard}-{curve_class}"
-
         return PowerLawSNCurve(
             name=name,
             A=params['A'],
@@ -665,6 +689,8 @@ class StandardSNCurves:
             A2=params.get("A2"),
             m2=params.get("m2"),
             knee_cycles=params.get("knee_cycles"),
+            citations=_bs_c.get_citations() if params.get("curve_id") == _bs_c.curve_id else (),
+            citation_root=BS7608_BASIS_ROOT if params.get("curve_id") == _bs_c.curve_id else None,
         )
 
     @classmethod
@@ -1080,6 +1106,7 @@ def get_bs_curve(curve_class: str) -> PowerLawSNCurve:
 # every class above is defined, because digitalmodel.fatigue imports this module
 # back (a top-of-module import is circular).
 from digitalmodel.fatigue import c203_sn_tables as _c203  # noqa: E402
+from digitalmodel.fatigue.sn_library import BS7608_BASIS_ROOT, get_library_curve  # noqa: E402
 
 
 def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
@@ -1100,6 +1127,25 @@ def _dnv_curves_from_c203() -> Dict[str, Dict[str, float]]:
 
 
 StandardSNCurves.DNV_CURVES = _dnv_curves_from_c203()
+
+_bs_c = get_library_curve("BS7608:C:air")
+_BS_C_PARAMS = {
+    "curve_id": _bs_c.curve_id, "standard_edition": _bs_c.standard_edition,
+    "A": 10**_bs_c.log_a1, "m": _bs_c.m1, "fatigue_limit": _bs_c.endurance_limit,
+    "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2, "knee_cycles": _bs_c.n_transition,
+}
+StandardSNCurves.BS_CURVES["C"] = _BS_C_PARAMS.copy()
+
+
+def _legacy_bs_class_c(entry) -> bool:
+    if not isinstance(entry, dict) or entry.keys() != {"A", "m", "fatigue_limit"}:
+        return False
+    # PyYAML reads some scientific notation (e.g. 1.0e12) as a string.
+    try:
+        return all(type(v) in (int, float, str) and np.isfinite(float(v))
+                   for v in entry.values())
+    except (ValueError, OverflowError):
+        return False
 
 
 if __name__ == "__main__":
