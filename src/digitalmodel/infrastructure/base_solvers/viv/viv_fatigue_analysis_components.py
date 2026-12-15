@@ -9,12 +9,17 @@ from assetutilities.common.data import ReadData
 from assetutilities.common.data import SaveData
 from assetutilities.common.visualizations import Visualization
 
-from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import Shear7HistogramMixin
+from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import (
+    Shear7HistogramMixin,
+    validate_histogram_stress_units,
+)
 
 
 class VIVFatigueAnalysisComponents(Shear7HistogramMixin):
     def __init__(self, cfg):
         self.cfg = cfg
+        # Check histogram stress units when the configuration is loaded (#4349).
+        validate_histogram_stress_units(cfg)
         self.get_model_state_information()
 
     def get_model_state_information(self):

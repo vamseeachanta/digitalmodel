@@ -1022,6 +1022,8 @@ class BS7910_2013():
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         for c_index in range(0, len(self.cfg.default['settings']['c_array'])):
             self.flaw.dimensions['c'] = self.cfg.default['settings']['c_array'][
                 c_index]
@@ -1079,7 +1081,7 @@ class BS7910_2013():
                         self.delta_P_b = (
                             histograms.iloc[histogram_row_index]['bins'] +
                             histograms.iloc[histogram_row_index + 1]['bins']
-                        ) / 2 / 1000 * bending_factor
+                        ) / 2 / bin_unit_per_mpa * bending_factor
                         self.get_flaw_growth_from_one_cycle()
 
                         delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
@@ -1107,6 +1109,22 @@ class BS7910_2013():
             "            ..... for component flaw location: {1}, flaw orientation: {2} ... COMPLETE"
             .format(component_name, location_item, flaw_orientation))
         return self.flaw_growth_for_single_flaw_location_df
+
+    def _histogram_bin_unit_per_mpa(self):
+        """Divisor from histogram bin values to MPa: 1000 for kPa bins (#4349).
+
+        A ``stress_unit`` declared on loading.histograms.from_xlsx[0] other
+        than kPa raises here instead of being read as kPa. Each flaw-growth
+        run calls this once, at its start, before any growth step.
+        """
+        from digitalmodel.common.histogram_stress_unit import (
+            bin_unit_per_mpa,
+            stress_unit_of,
+        )
+
+        where = "loading.histograms.from_xlsx[0]"
+        block = self.cfg.loading['histograms']['from_xlsx'][0]
+        return bin_unit_per_mpa(stress_unit_of(block, where), where)
 
     def get_flaw_growth_from_one_cycle(self):
         self.get_flaw_fad_properties()
@@ -1177,6 +1195,8 @@ class BS7910_2013():
         a_end = self.cfg.default['settings']['a_array']['end']
         a_step = self.cfg.default['settings']['a_array']['step']
         a_nsteps = int((a_end - a_start) / a_step + 1)
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         for c in self.cfg.default['settings']['c_array']:
             self.approximate_flaw_growth_for_single_flaw_location_and_length_df = pd.DataFrame(
                 columns=self.cfg.default['settings']
@@ -1194,7 +1214,7 @@ class BS7910_2013():
                         self.delta_P_b = (
                             histograms.iloc[histogram_row_index]['bins'] +
                             histograms.iloc[histogram_row_index + 1]['bins']
-                        ) / 2 / 1000 * bending_factor
+                        ) / 2 / bin_unit_per_mpa * bending_factor
                         self.get_flaw_growth_from_one_cycle()
 
                         delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles

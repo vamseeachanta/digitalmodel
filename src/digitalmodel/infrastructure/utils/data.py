@@ -211,9 +211,9 @@ class ReadData():
                 break
 
     def from_ascii_file_get_value(self, cfg):
-        sample_cfg_format_1 = {'io': 'data_manager\data\orcaflex\common.mds'}
-        sample_cfg_format_2 = {'io': 'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': None}
-        sample_cfg_format_3 = {'io': 'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': 10}
+        sample_cfg_format_1 = {'io': r'data_manager\data\orcaflex\common.mds'}
+        sample_cfg_format_2 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': None}
+        sample_cfg_format_3 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': 10}
 
         from_string = FromString()
         line_text = self.from_ascii_file_get_lines_as_string_arrays(cfg)
@@ -226,16 +226,16 @@ class ReadData():
 
     def from_ascii_file_get_structured_data_delimited_white_space(self, cfg):
         import pandas as pd
-        sample_cfg_format_1 = {'io': 'data_manager\data\orcaflex\common.mds'}
-        sample_cfg_format_2 = {'io': 'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'DataFrame': True}
+        sample_cfg_format_1 = {'io': r'data_manager\data\orcaflex\common.mds'}
+        sample_cfg_format_2 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'DataFrame': True}
         sample_cfg_format_2 = {
-            'io': 'data_manager\data\orcaflex\common.mds',
+            'io': r'data_manager\data\orcaflex\common.mds',
             'start_line': 5,
             'end_line': None,
             'DataFrame': True
         }  # Get only 1 line
         sample_cfg_format_3 = {
-            'io': 'data_manager\data\orcaflex\common.mds',
+            'io': r'data_manager\data\orcaflex\common.mds',
             'start_line': 5,
             'end_line': 10,
             'DataFrame': True
@@ -267,11 +267,11 @@ class ReadData():
         return result
 
     def from_ascii_file_get_lines_as_string_arrays(self, cfg):
-        sample_cfg_format_1 = {'io': 'data_manager\data\orcaflex\common.mds'}
-        sample_cfg_format_2 = {'io': 'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': None}
-        sample_cfg_format_2 = {'io': 'data_manager\data\orcaflex\common.mds', 'start_line': 5}  # Get till end of lines
-        sample_cfg_format_3 = {'io': 'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': 10}
-        sample_cfg_format_3 = {'io': 'data_manager\data\orcaflex\common.mds', 'lines_from_end': 2}
+        sample_cfg_format_1 = {'io': r'data_manager\data\orcaflex\common.mds'}
+        sample_cfg_format_2 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': None}
+        sample_cfg_format_2 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5}  # Get till end of lines
+        sample_cfg_format_3 = {'io': r'data_manager\data\orcaflex\common.mds', 'start_line': 5, 'end_line': 10}
+        sample_cfg_format_3 = {'io': r'data_manager\data\orcaflex\common.mds', 'lines_from_end': 2}
 
         all_lines = []
         if type(cfg['io']) is list:
@@ -498,7 +498,7 @@ class SaveData():
         writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
 
         for dfIndex in range(0, len(dfArray)):
-            dfArray[dfIndex].to_excel(writer, data['SheetNames'][dfIndex])
+            dfArray[dfIndex].to_excel(writer, sheet_name=data['SheetNames'][dfIndex])
             """
             References:
             https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl
@@ -516,7 +516,7 @@ class SaveData():
             #     columns = len(dfArray[dfIndex].columns)+1
             #     ws.cell(row=rows, column=columns).border = thin_border
 
-        writer.save()
+        writer.close()
 
     def df_to_sheet_in_existing_workbook(self, data):
         # Adds a dataframe to an existing Excel

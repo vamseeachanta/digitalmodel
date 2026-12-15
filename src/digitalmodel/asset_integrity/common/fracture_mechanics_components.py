@@ -47,6 +47,15 @@ class FractureMechanicsComponents():
             self.histograms_df)
 
     def get_histogram_loading(self):
+        from digitalmodel.common.histogram_stress_unit import (
+            require_bs7910_bins,
+            stress_unit_of,
+        )
+
+        # BS 7910 reads the bins as kPa; check a declared unit before reading (#4349).
+        for i, block in enumerate(self.cfg.loading['histograms']['from_xlsx']):
+            where = f"loading.histograms.from_xlsx[{i}]"
+            require_bs7910_bins(stress_unit_of(block, where), where)
         read_data = ReadData()
         cfg_temp = AttributeDict()
         cfg_temp['files'] = self.cfg.loading['histograms']

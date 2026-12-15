@@ -1,6 +1,9 @@
 import logging
 
-from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import Shear7HistogramMixin
+from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import (
+    Shear7HistogramMixin,
+    validate_histogram_stress_units,
+)
 
 
 class FatigueAnalysisComponents(Shear7HistogramMixin):
@@ -12,6 +15,8 @@ class FatigueAnalysisComponents(Shear7HistogramMixin):
 
     def __init__(self, cfg):
         self.cfg = cfg
+        # Check histogram stress units when the configuration is loaded (#4349).
+        validate_histogram_stress_units(cfg)
         self.get_model_state_information()
 
     def get_model_state_information(self):
