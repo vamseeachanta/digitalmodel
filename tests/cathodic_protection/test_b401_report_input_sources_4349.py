@@ -3,6 +3,7 @@
 import warnings
 from pathlib import Path
 
+import pytest
 import yaml
 
 from digitalmodel.cathodic_protection.report_adapters import anode_design_report
@@ -15,13 +16,17 @@ JACKET = (
 )
 
 
-def _references():
+def _references(*, area_only=False):
     cfg = yaml.safe_load(JACKET.read_text(encoding="utf-8"))
     # Without verification evidence or report geometry the report uses the
     # generic References table (the published-verification layout has its own).
     structure = cfg["inputs"]["structure"]
     structure.pop("verification_evidence", None)
     structure.pop("report_geometry", None)
+    if area_only:
+        zone = structure["zones"][0]
+        zone.pop("effective_current_density_A_m2")
+        zone.pop("density_source")
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         cfg = run_cathodic_protection(cfg)
@@ -45,8 +50,22 @@ def test_published_density_area_and_allowance_sources_are_cited():
     assert "https://" in rows[allowance]
 
 
-def test_published_density_zone_has_no_empty_tabulated_row():
-    results, rows = _references()
-    published = {r["zone"] for r in results["input_sources"] if "zone" in r}
+@pytest.mark.parametrize("area_only", [False, True], ids=["published-density", "area-only"])
+def test_published_density_zone_has_no_empty_tabulated_row(area_only):
+    results, rows = _references(area_only=area_only)
+    published = {
+        r["zone"] for r in results["input_sources"]
+        if "zone" in r and r.get("quantity") != "area"
+    }
+    assert published
     for zone in published:
         assert f"{zone}: design current density" not in rows
+    area_zones = {
+        r["zone"] for r in results["input_sources"] if r.get("quantity") == "area"
+    }
+    area_only_zones = area_zones - published
+    assert bool(area_only_zones) == area_only
+    for zone in area_only_zones:
+        assert f"{zone}: design current density" in rows
+        assert f"{zone}: published area" in rows
+        assert f"{zone}: published design current density" not in rows
