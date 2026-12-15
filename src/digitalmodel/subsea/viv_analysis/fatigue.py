@@ -21,7 +21,7 @@ from digitalmodel.citations import validate_citation
 from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
 from .frequency_calculator import beam_modal_length
 from .sn_parameters import SN_CITATION, SN_CURVES
-from .validation import require_nonnegative
+from .validation import require_nonnegative, require_positive
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,8 @@ class VIVFatigueCalculator:
         member outer diameter. Positional calls are rejected because earlier
         releases read a positional value as A/D for small magnitudes. For pinned
         ends a sine mode of order `mode` has peak curvature A * (mode * pi / L)**2,
-        where L is the modal length used for beam vibration.
+        where L is the modal length used for beam vibration. A tension-controlled
+        member uses the same sine modes on its physical length (taut-string model).
         Bending is planar through the crown (extreme fibre). The orthogonal
         springline lies on the neutral axis. The range is evaluated at a
         curvature antinode over a fully reversed cycle.
@@ -102,8 +103,11 @@ class VIVFatigueCalculator:
             )
         if member is None:
             raise TypeError("member is required")
-        if canonical_boundary_condition(member.boundary_condition) != BoundaryCondition.PINNED_PINNED:
-            raise ValueError("The sine-mode stress calculation requires a pinned-pinned member")
+        boundary = canonical_boundary_condition(member.boundary_condition)
+        if boundary not in (BoundaryCondition.PINNED_PINNED, BoundaryCondition.TENSION_CONTROLLED):
+            raise ValueError(
+                "The sine-mode stress calculation requires a pinned-pinned or tension-controlled member"
+            )
         if isinstance(mode, bool) or not isinstance(mode, Integral) or mode < 1:
             raise ValueError("mode must be a positive integer")
         if (viv_amplitude is None) == (viv_amplitude_ratio is None):
@@ -122,7 +126,10 @@ class VIVFatigueCalculator:
         else:
             raise ValueError("location must be 'crown' or 'springline'")
 
-        curvature = displacement * (mode * math.pi / beam_modal_length(member))**2
+        # The taut-string frequency model uses sine modes on the physical length.
+        span = member.length if boundary == BoundaryCondition.TENSION_CONTROLLED else beam_modal_length(member)
+        require_positive("Length", span)
+        curvature = displacement * (mode * math.pi / span)**2
         return 2 * member.material.youngs_modulus_pa * fibre_distance * curvature / 1e6
 
     def calculate_damage(

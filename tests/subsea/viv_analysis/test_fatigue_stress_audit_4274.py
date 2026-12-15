@@ -94,6 +94,25 @@ def test_non_pinned_span(calc, member):
         calc.calculate_stress_range(viv_amplitude=0.05, member=cantilever)
 
 
+def test_fixed_span_rejected(calc, member):
+    fixed = replace(member, boundary_condition=BoundaryCondition.FIXED_FIXED)
+    with pytest.raises(ValueError, match="pinned"):
+        calc.calculate_stress_range(viv_amplitude=0.05, member=fixed)
+
+
+@pytest.mark.parametrize("factor", [None, 0.5])
+def test_tension_controlled_string_mode(calc, member, factor):
+    # Taut-string modes are sin(n*pi*x/L) on the physical 10 m length; the string
+    # frequency model ignores the length factor. A = 0.05 m, E = 200 GPa, c = 0.25 m:
+    # 2 * 200e9 * 0.25 * 0.05 * (pi/10)^2 / 1e6 = 493.48 MPa (same as the pinned beam).
+    riser = replace(member, boundary_condition=BoundaryCondition.TENSION_CONTROLLED,
+                    top_tension=1e6, effective_length_factor=factor)
+    assert FrequencyCalculator().calculate_natural_frequency(riser).wavelength == pytest.approx(20.0)
+    assert calc.calculate_stress_range(viv_amplitude=0.05, member=riser) == pytest.approx(493.48, abs=0.005)
+    result = calc.analyze_viv_fatigue(riser, 0.1, 0.5, 1.0)
+    assert result.stress_range == pytest.approx(493.48, abs=0.005)
+
+
 @pytest.mark.parametrize("location,expected", [("crown", 493.48), ("springline", 0.0)])
 def test_planar_section_stress(calc, member, location, expected):
     stress = calc.calculate_stress_range(viv_amplitude=0.05, member=member, location=location)

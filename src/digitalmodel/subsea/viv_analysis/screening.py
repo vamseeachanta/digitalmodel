@@ -364,6 +364,9 @@ class VIVScreening:
 
         Returns:
             Critical current velocity (m/s)
+
+        Raises:
+            ValueError: A tension-controlled member fails the stability check.
         """
         # Natural frequency
         freq_result = self.freq_calc.calculate_natural_frequency(
@@ -372,6 +375,10 @@ class VIVScreening:
             include_added_mass=True
         )
         f_n = freq_result.frequency
+
+        if not self.freq_calc.check_stability(member):
+            raise ValueError("Member fails tension stability; VIV screening requires stable tension")
+
         D = member.outer_diameter
 
         V_crit = vr_target * f_n * D
