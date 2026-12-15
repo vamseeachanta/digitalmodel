@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import math
 from enum import Enum
-from typing import Any, Final
+from typing import Any, Final, NamedTuple
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -39,6 +39,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     protection_potential,
     utilisation_factor,
 )
+from digitalmodel.citations import Citation, CitedValue
 
 
 # ---------------------------------------------------------------------------
@@ -87,6 +88,45 @@ class AnodeType(str, Enum):
     STAND_OFF = "stand_off"
     BRACELET = "bracelet"
     FLUSH_MOUNT = "flush_mount"
+
+
+class AnodeUtilization(NamedTuple):
+    """Applied fraction and its project or table basis."""
+
+    factor: float
+    source: str
+    cited: CitedValue | None
+
+
+def _long_flush(length: float, width: float, thickness: float) -> bool:
+    ratio = kernel.FLUSH_LENGTH_RATIO
+    return length >= ratio * width and length >= ratio * thickness
+
+
+def resolve_anode_utilization(
+    override: float | None, edition: Edition, kind: AnodeType,
+    length_m: float, radius_m: float, width_m: float | None, thickness_m: float | None,
+) -> AnodeUtilization:
+    """Resolve a project factor or the fresh geometry row of Table 10-8 / A-8 / 8-8."""
+    if override is not None:
+        if not 0.0 < override <= 1.0:
+            raise ValueError(f"utilization_factor must be in (0, 1], got {override}")
+        return AnodeUtilization(override, "input", None)
+
+    shape = AnodeShape.SHORT_FLUSH_BRACELET
+    if kind is AnodeType.STAND_OFF:
+        shape = (
+            AnodeShape.LONG_SLENDER_STANDOFF
+            if length_m >= kernel.SLENDER_LENGTH_RATIO * radius_m
+            else AnodeShape.SHORT_SLENDER_STANDOFF
+        )
+    elif kind is AnodeType.FLUSH_MOUNT:
+        width = width_m if width_m is not None else 2.0 * radius_m
+        thickness = thickness_m if thickness_m is not None else width
+        if _long_flush(length_m, width, thickness):
+            shape = AnodeShape.LONG_FLUSH
+    cited = utilisation_factor(shape, edition)
+    return AnodeUtilization(cited.value, f"{cited.citation.section} ({shape.value})", cited)
 
 
 class AnodeSizingInput(BaseModel):
@@ -162,11 +202,11 @@ class AnodeSizingInput(BaseModel):
         gt=0,
         description="Electrochemical capacity [A-h/kg]",
     )
-    utilization_factor: float = Field(
-        default=DEFAULT_UTILIZATION_STANDOFF,
+    utilization_factor: float | None = Field(
+        default=None,
         gt=0,
         le=1.0,
-        description="Anode utilization factor",
+        description="Project override. When omitted, use the fresh geometry and design edition.",
     )
     driving_voltage_V: float = Field(
         default=DESIGN_DRIVING_VOLTAGE,
@@ -190,6 +230,9 @@ class AnodeSizingResult(BaseModel):
     total_anode_mass_kg: float = Field(
         ..., description="Total required anode mass [kg]"
     )
+    utilization_factor: float | None = None
+    utilization_factor_source: str | None = None
+    utilization_factor_citation: Citation | None = None
     number_of_anodes: int = Field(
         ..., description="Number of anodes required (max of the three cases)"
     )
@@ -296,7 +339,8 @@ def calculate_anode_mass(
     design_life_years : float
         Design life [years].
     utilization_factor : float
-        Anode utilization factor (0-1).
+        Anode utilization factor (0-1). This geometry-free helper defaults
+        to a long slender stand-off anode.
     anode_capacity_Ah_kg : float
         Electrochemical capacity [A-h/kg].
 
@@ -367,10 +411,7 @@ def calculate_anode_resistance(
     if kind is AnodeType.FLUSH_MOUNT:
         width = width_m if width_m is not None else 2.0 * r
         thickness = thickness_m if thickness_m is not None else width
-        if (
-            L >= kernel.FLUSH_LENGTH_RATIO * width
-            and L >= kernel.FLUSH_LENGTH_RATIO * thickness
-        ):
+        if _long_flush(L, width, thickness):
             return kernel.long_flush(rho, L, width, thickness)
         area = exposed_area_m2 if exposed_area_m2 is not None else L * width
         return kernel.short_flush_or_bracelet(rho, area)
@@ -462,8 +503,12 @@ def design_cp_system(
     )
 
     # Step 2: total anode mass and mass-based count
+    utilization = resolve_anode_utilization(
+        p.utilization_factor, ed, p.anode_type, p.anode_length_m, p.anode_radius_m,
+        p.anode_width_m, p.anode_thickness_m,
+    )
     total_mass = calculate_anode_mass(
-        i_mean, p.design_life_years, p.utilization_factor, p.anode_capacity_Ah_kg
+        i_mean, p.design_life_years, utilization.factor, p.anode_capacity_Ah_kg
     )
     n_mass = kernel.anode_count(total_mass, p.anode_net_mass_kg)
 
@@ -484,7 +529,7 @@ def design_cp_system(
     # is derived from the mass-based equivalent radius for every anode type;
     # explicit width / area overrides describe the fresh anode only.
     r_final = depleted_equivalent_radius(
-        p.anode_net_mass_kg, p.anode_length_m, p.utilization_factor, p.anode_density_kg_m3
+        p.anode_net_mass_kg, p.anode_length_m, utilization.factor, p.anode_density_kg_m3
     )
     R_final = calculate_anode_resistance(
         p.anode_type, p.anode_length_m, r_final, p.resistivity_ohm_m
@@ -501,7 +546,10 @@ def design_cp_system(
         current_demand_A=round(i_mean, 4),
         initial_current_demand_A=round(i_initial, 4),
         final_current_demand_A=round(i_final, 4),
-        total_anode_mass_kg=round(total_mass, 2),
+        total_anode_mass_kg=round(total_mass, 3),
+        utilization_factor=utilization.factor,
+        utilization_factor_source=utilization.source,
+        utilization_factor_citation=utilization.cited.citation if utilization.cited else None,
         number_of_anodes=n_anodes,
         number_of_anodes_mass=n_mass,
         number_of_anodes_initial=n_initial,
