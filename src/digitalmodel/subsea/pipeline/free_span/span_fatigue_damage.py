@@ -55,8 +55,6 @@ class SpanFatigueDamage:
         fn: float,
         stress_mpa: float,
     ) -> None:
-        if not math.isfinite(fn) or fn < 0.0:
-            raise ValueError("frequency must be finite and nonnegative")
         self._inp = inp
         self._fn = fn
         self._stress_mpa = stress_mpa
@@ -82,10 +80,14 @@ class SpanFatigueDamage:
         """Load the DNV-RP-C203 S-N curve of the selected environment."""
         from ._bilinear_sn import get_sn_curve
 
-        env = self._inp.environment
+        env_str = (
+            "seawater_cp"
+            if self._inp.environment == EnvironmentType.SEAWATER_CP
+            else "air"
+        )
         return get_sn_curve(
             curve_class=self._inp.sn_curve_class,
-            environment=env.value if isinstance(env, EnvironmentType) else env,
+            environment=env_str,
         )
 
     # ------------------------------------------------------------------
@@ -101,9 +103,12 @@ class SpanFatigueDamage:
         Returns ``math.inf`` when *stress_mpa* is at or below the screening
         cut-off of the selected curve (in air only).
         """
-        if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
-            raise ValueError("stress range must be finite and nonnegative")
-        return self._curve.get_allowable_cycles(stress_mpa)
+        if abs(stress_mpa) <= self._fatigue_limit_mpa:
+            return math.inf
+        N = self._curve.get_allowable_cycles(stress_mpa)
+        if math.isinf(N):
+            return math.inf
+        return N
 
     # ------------------------------------------------------------------
     # Annual damage and life
