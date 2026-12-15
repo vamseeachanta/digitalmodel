@@ -187,14 +187,17 @@ def test_method1_chart_pressure_limit(strategy, geometry, material, factors, fie
 @pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf])
 @pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "effective_tension", "bending_moment"])
 def test_method1_check_nonfinite(geometry, material, factors, field, value):
-    loads = DesignLoads(**{field: value})
+    loads = DesignLoads()
+    setattr(loads, field, value)  # bypass DesignLoads construction check; the strategy must refuse it too
     with pytest.raises(ValueError, match=field):
         WallThicknessAnalyzer(geometry, material, loads, factors, DesignCode.API_STD_2RD).perform_analysis()
 
 
 @pytest.mark.parametrize("field", ["internal_pressure", "external_pressure", "T_neg", "T_pos"])
 def test_method1_chart_nan(strategy, geometry, material, field):
-    loads = DesignLoads(**{field: math.nan}) if field.endswith("pressure") else DesignLoads()
+    loads = DesignLoads()
+    if field.endswith("pressure"):
+        setattr(loads, field, math.nan)  # bypass DesignLoads construction check
     t_min = math.nan if field == "T_neg" else 0.0
     t_max = math.nan if field == "T_pos" else 0.0
     with pytest.raises(ValueError, match=field):
