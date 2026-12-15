@@ -290,14 +290,16 @@ def fatg_annual_damage(
     total = 0.0
     for index, state in enumerate(sea_states):
         occurrence = validate_occurrence(state.occurrence)
+        # Every row, zero or exposed, gets the same labelled checks (#4349). hs 0 is
+        # rejected here on both: an exposed zero-height row would otherwise fail
+        # later as a zero significant stress range, which has no S-N count.
+        row = f"sea_states[{index}]"
+        for label, value in (("hs", state.hs), ("tz", state.tz)):
+            if not math.isfinite(value) or value <= 0.0:
+                raise ValueError(f"{row}.{label} must be finite and positive; got {value!r}")
+        if state.spreading is not None:
+            validate_spreading(state.spreading, f"{row}.spreading")
         if occurrence == 0.0:
-            # A zero row is checked like an exposed row and names its row (#4349).
-            row = f"sea_states[{index}]"
-            for label, value in (("hs", state.hs), ("tz", state.tz)):
-                if not math.isfinite(value) or value <= 0.0:
-                    raise ValueError(f"{row}.{label} must be finite and positive; got {value!r}")
-            if state.spreading is not None:
-                validate_spreading(state.spreading, f"{row}.spreading")
             sigma_s = None
             damage = 0.0
         else:
