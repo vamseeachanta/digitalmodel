@@ -38,6 +38,15 @@ class MaterialProperties():
             self.set_up_temperature_derating(pipe_flag='Inner_Pipe')
             self.evaluate_mass_and_weight_properties(pipe_flag='Inner_Pipe')
 
+    def check_design_codes(self):
+        """Resolve every active pipe's design codes; raise before any output."""
+        for pipe_flag in ("Outer_Pipe", "Inner_Pipe"):
+            if self.cfg.get(pipe_flag) is None:
+                continue
+            for condition in self.cfg["Design"]:
+                for codes in condition["Code"]:
+                    self.temperatureDerating({"Code": codes[pipe_flag]})
+
     def set_up_temperature_derating(self, pipe_flag):
         # Resolve all codes for this pipe before changing any load condition.
         pending = []
