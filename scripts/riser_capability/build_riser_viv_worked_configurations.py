@@ -285,7 +285,9 @@ def render_report(data, figures):
     escalated = sum(r["screening_status"] == "escalate" for r in runs)
     counts = [r["excited_count"] for r in runs]
     bottom_rows = []
-    for case in cases[:2]:
+    vertical_cases = [case for case in cases
+                      if case["case_id"] in {"viv-drilling-1524m", "viv-ttr-1500m"}]
+    for case in vertical_cases:
         # Conditional illustration: C_A = 1, no buoyancy modules, vertical span.
         displaced = 1025 * math.pi * case["od_m"]**2 / 4
         weight = (case["mass_per_length_kg_m"] - 2 * displaced) * 9.81
@@ -315,16 +317,18 @@ With lock-in and no modal stress supplied, escalation is certain. Escalation alo
 | 1 | 2026-12-14 | Clarified mass convention, SCR scope and load provenance to make assumptions explicit. |
 | 2 | 2026-12-14 | Extended the lower-span frequency limitation to the drilling riser because its effective tension also decreases with depth. |
 | 3 | 2026-12-15 | Quantified the lower-span tension limitation with conditional static estimates and explicit added-mass assumptions. |
+| 4 | 2026-12-15 | Clarified the added-mass assumption and modal-coverage limit; selected vertical estimates by case identity. |
 
 ## Inputs and scope
 
 Each case uses one uniform pinned span. The assumed constant effective tension equals the top tension, including in the ±20 % sensitivity specified by #3952. This omits tension variation, joints and end flexibility. The 1500 m SCR uses only an assumed 300 m straight upper segment with the worked zero-offset top load. The curved span and touchdown are excluded.
 For the drilling riser and the TTR, constant top-tension modes give an upper bound on frequency for the lower span when effective tension decreases under submerged weight. The uniform tension sensitivity does not represent that spatial variation.
+Mode counts and the "last mode Vr below 1" coverage check hold for the constant-tension model only, because lower frequencies raise Vr.
 The drilling-riser label is an interpretation of a catalogue pipe-section row; the catalogue does not classify that row as a drilling riser.
 
 The mass ratio m* includes added mass because this example uses the same assumed total inertial mass as the frequency calculation; the conventional VIV mass ratio excludes added mass. This convention affects the A/D estimate and its escalation criterion, but not the frequencies or lock-in flags. Separate structural and contents masses are not established here.
 
-For an illustrative static balance only, take added-mass coefficient C_A = 1.0 (assumed, based on previous experience), seawater density 1025 kg/m³ and gravity 9.81 m/s². With no buoyancy modules and a vertical span, subtract added mass from total inertial mass before applying buoyancy: T_bottom = T_top − [m_total − (C_A + 1)ρπD²/4]gL, where D is OD and ρ is seawater density. The coefficient is not established by the workflow inputs; a different coefficient changes these estimates.
+For an illustrative static balance only, take added-mass coefficient C_A = 1.0 (assumed; the potential-flow value for a circular cylinder in unbounded fluid), seawater density 1025 kg/m³ and gravity 9.81 m/s². With no buoyancy modules and a vertical span, subtract added mass from total inertial mass before applying buoyancy: T_bottom = T_top − [m_total − (C_A + 1)ρπD²/4]gL, where D is OD and ρ is seawater density. The coefficient is not established by the workflow inputs; a different coefficient changes these estimates.
 These conditional estimates are not additional workflow inputs or a variable-tension solution. They show why the uniform ±20 % tension sensitivity does not cover the spatial variation.
 
 {bottom_table}

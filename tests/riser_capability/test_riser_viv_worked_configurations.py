@@ -175,6 +175,7 @@ def test_check_is_read_only_and_detects_drift(tmp_path):
     "the hang-off inclination does not reduce normal velocity",
     "Escalation alone does not distinguish the cases",
     "For the drilling riser and the TTR, constant top-tension modes give an upper bound on frequency for the lower span",
+    'Mode counts and the "last mode Vr below 1" coverage check hold for the constant-tension model only, because lower frequencies raise Vr',
     "The drilling-riser label is an interpretation of a catalogue pipe-section row",
 ])
 def test_review_scope_statements(statement):
@@ -208,7 +209,23 @@ def test_bottom_tension_estimates(case_id, label):
     submerged_mass = inertial_mass - displaced_mass - displaced_mass
     tension_loss = submerged_mass * 9.81 * length
     assert f"| {label} | {tension_loss / 1e6:.1f} | {(top - tension_loss) / 1e6:.1f} |" in report
-    assert "added-mass coefficient C_A = 1.0 (assumed, based on previous experience)" in report
+    assert "added-mass coefficient C_A = 1.0 (assumed; the potential-flow value for a circular cylinder in unbounded fluid)" in report
     assert "seawater density 1025 kg/m³ and gravity 9.81 m/s²" in report
     assert "T_bottom = T_top − [m_total − (C_A + 1)ρπD²/4]gL" in report
     assert "These conditional estimates are not additional workflow inputs or a variable-tension solution" in report
+
+
+@pytest.mark.parametrize("order", [(2, 0, 1), (1, 2, 0), (2, 3, 1, 0)])
+def test_vertical_tension_table_uses_case_identity(order):
+    """Reordering or adding an inclined case must retain only the vertical estimates."""
+    data = json.loads((OUTPUT / "viv-results.json").read_text(encoding="utf-8"))
+    cases = data["cases"]
+    cases.append(dict(cases[2], case_id="viv-inclined-example", label="Additional inclined segment"))
+    data["cases"] = [cases[index] for index in order]
+    report = builder.render_report(data, {c["case_id"]: "" for c in data["cases"]})
+    estimates = report.split("| Case | Tension loss (MN) | Estimated bottom tension (MN) |", 1)[1]
+    estimates = estimates.split("Table 1a.", 1)[0]
+    assert "| Drilling riser | 4.4 | 1.6 |" in estimates
+    assert "| Top-tensioned riser (TTR) | 1.9 | 1.1 |" in estimates
+    assert "Steel catenary riser" not in estimates
+    assert "Additional inclined segment" not in estimates
