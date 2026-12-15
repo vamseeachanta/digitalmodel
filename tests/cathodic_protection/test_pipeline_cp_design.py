@@ -5,8 +5,10 @@ Extends the existing pipeline_cp module with potential criteria checks,
 soil resistivity corrections, and end-to-end design workflow.
 """
 
+import math
 from enum import Enum
 
+import numpy as np
 import pytest
 
 from digitalmodel.cathodic_protection.pipeline_cp import (
@@ -93,6 +95,100 @@ class TestCalculateAnodeSpacing:
             max_spacing_m=3000.0,
         )
         assert spacing_m <= 3000.0
+
+    def test_capped_spacing_is_pitch_of_reported_count(self):
+        """100 km at a 3000 m cap needs 34 anodes at 100000/34 m, not 3000 m."""
+        spacing_m, n_anodes = calculate_anode_spacing(
+            pipeline_length_m=100000.0,
+            total_current_demand_A=1.0,
+            anode_output_A=1.0,
+            max_spacing_m=3000.0,
+        )
+        assert n_anodes == 34  # ceil(100000 / 3000)
+        assert spacing_m == pytest.approx(2941.176470588, rel=1e-12)
+        assert spacing_m * n_anodes == pytest.approx(100000.0, rel=1e-12)
+
+    @pytest.mark.parametrize(
+        ("length_m", "demand_A", "cap_m", "expected_count"),
+        [
+            (964.0, 1.0, math.nextafter(192.8, 0.0), 6),
+            (964.0, 1.0, 192.8, 5),
+            (19.0, 5.0, 3.8, 5),  # Five decimal pitches cover the length exactly.
+        ],
+    )
+    def test_spacing_at_five_anode_boundary(
+        self, length_m, demand_A, cap_m, expected_count
+    ):
+        spacing_m, n_anodes = calculate_anode_spacing(
+            pipeline_length_m=length_m,
+            total_current_demand_A=demand_A,
+            anode_output_A=1.0,
+            max_spacing_m=cap_m,
+        )
+        assert n_anodes == expected_count
+        assert spacing_m == length_m / expected_count
+        assert spacing_m <= cap_m
+
+    @pytest.mark.parametrize(
+        ("demand_A", "output_A", "expected_count"),
+        [
+            (1.1, 0.1, 11),
+            (2.1, 0.3, 7),
+            (math.nextafter(1.1, math.inf), 0.1, 12),
+        ],
+    )
+    def test_current_count_uses_round_trip_decimal_values(
+        self, demand_A, output_A, expected_count
+    ):
+        spacing_m, count = calculate_anode_spacing(100.0, demand_A, output_A, 100.0)
+        assert count == expected_count
+        assert spacing_m == 100.0 / count
+
+    @pytest.mark.parametrize(
+        ("length_m", "cap_m", "expected_count"),
+        [
+            (np.float32(19.0), 3.0, 7),
+            (19.0, np.float32(3.0), 7),
+            (np.int64(100000), 19.2, 5209),
+        ],
+    )
+    def test_numpy_scalar_spacing(self, length_m, cap_m, expected_count):
+        spacing_m, count = calculate_anode_spacing(length_m, 1.0, 1.0, cap_m)
+        assert count == expected_count
+        assert spacing_m <= float(cap_m)
+        assert spacing_m * count == pytest.approx(float(length_m), rel=1e-12)
+        assert type(count) is int
+        assert type(spacing_m) is float
+
+    @pytest.mark.parametrize(
+        ("length_m", "expected_count"), [(100000.0, 34), (2000.0, 1)]
+    )
+    def test_zero_demand_retains_uniform_capped_spacing(self, length_m, expected_count):
+        spacing_m, count = calculate_anode_spacing(length_m, 0.0, 1.0, 3000.0)
+        assert count == expected_count
+        assert spacing_m == length_m / count
+        assert spacing_m <= 3000.0
+        assert spacing_m * count == pytest.approx(length_m, rel=1e-12)
+
+    @pytest.mark.parametrize("value", [0.0, -1.0, math.nan, math.inf, -math.inf])
+    @pytest.mark.parametrize("name", ["pipeline_length_m", "max_spacing_m", "anode_output_A"])
+    def test_positive_inputs_require_finite_positive_values(self, name, value):
+        inputs = dict(
+            pipeline_length_m=100.0,
+            total_current_demand_A=1.0,
+            anode_output_A=1.0,
+            max_spacing_m=20.0,
+        )
+        inputs[name] = value
+        with pytest.raises(ValueError, match=rf"{name} must be finite and positive"):
+            calculate_anode_spacing(**inputs)
+
+    @pytest.mark.parametrize("value", [-1.0, math.nan, math.inf, -math.inf])
+    def test_demand_requires_finite_nonnegative_value(self, value):
+        with pytest.raises(
+            ValueError, match="total_current_demand_A must be finite and non-negative"
+        ):
+            calculate_anode_spacing(100.0, value, 1.0, 20.0)
 
 
 # ────────────────────────────────────────────────
@@ -225,3 +321,34 @@ class TestDesignPipelineCP:
         assert result.number_of_anodes >= 1
         assert result.anode_spacing_m > 0
         assert result.protection_criteria.is_protected is True
+
+    def test_anode_count_is_current_only_and_life_charge_not_evaluated(self):
+        """Issue #4276 item 34: the count does not establish design-life charge.
+
+        1,000 m2 (D = 1/pi m, L = 1,000 m) in seawater at 100 mA/m2 and
+        f_c = 0.10 gives 10 A; 0.5 A per anode gives 20 anodes at 50 m for any
+        life. The charge I * 8,760 * T is 87,600 Ah at 1 year and 2,190,000 Ah
+        at 25 years; no alloy mass or capacity is an input, so the life check
+        is reported as not evaluated.
+        """
+        results = {}
+        for life in (1.0, 25.0):
+            params = PipelineCPInput(
+                outer_diameter_m=1.0 / math.pi,
+                wall_thickness_m=0.0127,
+                length_m=1000.0,
+                environment=PipelineEnvironment.SUBMERGED_SEAWATER,
+                coating_breakdown_factor=0.10,
+                soil_resistivity_ohm_m=50.0,
+                design_life_years=life,
+            )
+            results[life] = design_pipeline_cp(input_params=params, anode_output_A=0.5)
+
+        for life, expected_Ah in ((1.0, 87_600.0), (25.0, 2_190_000.0)):
+            result = results[life]
+            assert result.current_demand_A == pytest.approx(10.0)
+            assert result.number_of_anodes == 20
+            assert result.anode_spacing_m == pytest.approx(50.0)
+            assert result.design_life_years == pytest.approx(life)
+            assert result.required_charge_Ah == pytest.approx(expected_Ah)
+            assert result.design_life_charge_check == "NOT_EVALUATED"
