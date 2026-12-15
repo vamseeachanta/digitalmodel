@@ -176,6 +176,7 @@ def test_check_is_read_only_and_detects_drift(tmp_path):
     "Escalation alone does not distinguish the cases",
     "For the drilling riser and the TTR, constant top-tension modes give an upper bound on frequency for the lower span",
     'Mode counts and the "last mode Vr below 1" coverage check hold for the constant-tension model only, because lower frequencies raise Vr',
+    "The published locked-mode counts are low for the two vertical cases when tension decreases along the span; modal coverage must be reassessed",
     "The drilling-riser label is an interpretation of a catalogue pipe-section row",
 ])
 def test_review_scope_statements(statement):
@@ -229,3 +230,12 @@ def test_vertical_tension_table_uses_case_identity(order):
     assert "| Top-tensioned riser (TTR) | 1.9 | 1.1 |" in estimates
     assert "Steel catenary riser" not in estimates
     assert "Additional inclined segment" not in estimates
+
+
+@pytest.mark.parametrize("case_id", ["viv-drilling-1524m", "viv-ttr-1500m"])
+def test_vertical_tension_table_requires_both_cases(case_id):
+    """An absent vertical case must fail instead of silently omitting its estimate."""
+    data = json.loads((OUTPUT / "viv-results.json").read_text(encoding="utf-8"))
+    data["cases"] = [case for case in data["cases"] if case["case_id"] != case_id]
+    with pytest.raises(KeyError, match=case_id):
+        builder.render_report(data, {case["case_id"]: "" for case in data["cases"]})
