@@ -181,7 +181,7 @@ def measured_options(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> l
     initial, final = _model_outputs(inputs, results)
     view = dict(results, model_initial_output=initial, model_final_output=final, published_initial_output=targets["initial_output"]["printed"],
                 published_final_output=targets["final_output"]["printed"])
-    demands = [float(results["connected_current_allowance_A"])] * 3
+    demands = [float(results.get("connected_current_allowance_A", 0.0))] * 3
     addition = []
     for zone in structure["zones"]:
         densities = basis["zones"].get(zone["zone"], zone["effective_current_density_A_m2"])

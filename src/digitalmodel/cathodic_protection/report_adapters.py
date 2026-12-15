@@ -580,7 +580,7 @@ def _b401_sections(
             ]
         )
     connected = results.get("connected_current_allowance_A")
-    if connected is not None:
+    if connected:
         demand_rows.append(["Connected allowances", "", *([""] if has_area_basis else []),
                             *([""] * 6), connected, connected, connected])
     demand_rows.append(
@@ -617,7 +617,7 @@ def _b401_sections(
             )
             for t in t_years
         ]
-    if connected is not None:
+    if connected:
         series["Connected allowances"] = [float(connected) for _ in t_years]
     current_demand = Section(
         key="current-demand",
