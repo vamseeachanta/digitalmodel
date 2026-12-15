@@ -75,7 +75,7 @@ def test_audit_same_physical_anode_balances_all_three_phases():
     sized = family["anode_families"]["steel"]
     assert set(family["citations"]) == set(sized["citations"])
     assert (
-        round(sized["required_mass_kg"], 2)
+        round(sized["required_mass_kg"], 3)
         == single["anode_requirements"]["total_mass_kg"]
     )
     for key in (

@@ -104,7 +104,10 @@ def expected_design(inputs: dict[str, Any]) -> dict[str, Any]:
         # models its final width from the depleted equivalent radius.
         width = anode["width_m"]
         assert length >= 4 * max(width, anode["thickness_m"])
-        resistances = [rho / (length + width), rho / (length + 2 * final_radius)]
+        # The record declares the depleted flush dimensions; the adapter uses them.
+        final_length = anode.get("final_length_m", length)
+        final_width = anode.get("final_width_m", 2 * final_radius)
+        resistances = [rho / (length + width), rho / (final_length + final_width)]
     counts = (math.ceil(mass / anode["individual_anode_mass_kg"]),
               math.ceil(demand["initial"] * resistances[0] / voltage),
               math.ceil(demand["final"] * resistances[1] / voltage))
