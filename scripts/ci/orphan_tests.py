@@ -20,12 +20,12 @@ import tomllib
 OPAQUE_STEPS = {
     "capability-card-links": "aba52666a5a1423219cd",
     "docs": "22ca61497dc0caf90ef7",
-    "full-matrix-sweep": "e58d973116f575848e8c",
+    "full-matrix-sweep": "2e5509dae547293fe827",
     "gmsh-meshing-tests": "da204575908f50e169f7",
     "pages": "50d2a08a6b213216900a",
     "parametric-atlas-drift": "dedd79cbd17f2dd5519a",
     "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "95f98f8d9cf0e720ce69",
+    "quality-gates-by-domain": "3d92e2edc5bf0f784536",
     "quality-gates": "6c54e8199a63b844a968",
     "repo-structure": "3b681ebd99f2e79b5ac7",
     "store-data-tests": "8c18f9916cd01e22f8ef",
@@ -36,12 +36,12 @@ OPAQUE_STEPS = {
 
 def settings(root):
     ini = configparser.ConfigParser(interpolation=None)
-    if ini.read(root / "pytest.ini"):
+    if ini.read(root / "pytest.ini", encoding="utf-8"):
         return dict(ini["pytest"])
     path = root / "pyproject.toml"
     if not path.is_file():
         return {}
-    return tomllib.loads(path.read_text()).get("tool", {}).get("pytest", {}).get("ini_options", {})
+    return tomllib.loads(path.read_text(encoding="utf-8")).get("tool", {}).get("pytest", {}).get("ini_options", {})
 
 
 def patterns(config, key, default):
@@ -171,7 +171,7 @@ def selected_paths(command, files, ignored, root):
 
 
 def domain_commands(root, text):
-    table = (root / ".claude/quality-gates.yaml").read_text()
+    table = (root / ".claude/quality-gates.yaml").read_text(encoding="utf-8")
     gates = dict(re.findall(r"^  (tests-[\w-]+): *\n((?:(?:    | *#| *$).*\n)*)", table, re.M))
     extensions = dict(re.findall(
         r'if os\.environ\["GATE_NAME"\] == "(tests-[\w-]+)":\s*\n\s*command \+= "([^"]*)"', text))
@@ -208,16 +208,30 @@ def workflow_commands(root, workflow, text):
     if guards or re.search(r"^ {4,}\S|^  [\w-]+:\s+[^#\s]", trigger, re.M):
         opaque.extend([trigger, *guards])
     for block in blocks:
+        terminator = None
         for line in block.replace("\\\n", " ").splitlines():
             line = line.strip()
+            # A heredoc can contain pytest text in another language. Keep it in the digest.
+            if terminator:
+                opaque.append(line)
+                if line == terminator:
+                    terminator = None
+                continue
             if not line or line.startswith("#"):
                 continue
-            if re.search(r"(?:^|\s)pytest(?:\s|$)", line) and not re.search(r"\bpip install\b", line):
+            # Exclude here-strings (<<<) and quoted output such as echo "command<<EOF".
+            marker = re.search(r"""(?<!<)<<-?\s*(['"]?)(\w+)\1(?:\s+#.*)?$""", line)
+            if marker:
+                terminator = marker[2]
+                opaque.append(line)
+            elif re.search(r"(?:^|\s)pytest(?:\s|$)", line) and not re.search(r"\bpip install\b", line):
                 commands.append(("", line))
             else:
                 # Subject the reader itself to review, but resolve supported path extensions live.
                 line = re.sub(r'^(command \+= )"[^"]*"$', r'\1"<operands>"', line)
                 opaque.append(line)
+        if terminator:
+            raise ValueError(f"unterminated heredoc: {terminator}")
     if opaque:
         digest = hashlib.sha256("\n".join(opaque).encode()).hexdigest()[:20]
         if OPAQUE_STEPS.get(workflow.stem) != digest:
@@ -247,7 +261,11 @@ def manual_only(text):
     return events == ["workflow_dispatch"]
 
 
-def inventory(root):
+def eligible_files(files, ignored, selected):
+    return {p for p in files if not any(at_or_below(p, i) for i in ignored)} | set(selected)
+
+
+def inventory(root, require_base=True):
     selected, automatic, unknown, manual = defaultdict(list), set(), [], []
     try:
         files, ignored = candidates(root)
@@ -259,7 +277,7 @@ def inventory(root):
         unknown.append("missing workflow definitions")
     for workflow in workflows:
         try:
-            text = workflow.read_text()
+            text = workflow.read_text(encoding="utf-8")
             if not re.search(r"^jobs:\s*(?:#.*)?$", text, re.M):
                 raise ValueError("unresolved workflow jobs")
             dispatch = manual_only(text)
@@ -275,7 +293,7 @@ def inventory(root):
                     automatic.update(paths)
         except (KeyError, OSError, ValueError, StopIteration, subprocess.CalledProcessError) as error:
             unknown.append(f"{workflow.name}: {error}")
-    eligible = {p for p in files if not any(at_or_below(p, i) for i in ignored)} | set(selected)
+    eligible = eligible_files(files, ignored, selected)
     missing = sorted(eligible - automatic)
     folders = defaultdict(lambda: dict(selected=0, orphans=0, automatic_orphans=0))
     functions = {}
@@ -291,6 +309,13 @@ def inventory(root):
             except (SyntaxError, OSError) as error:
                 functions[path] = None
                 unknown.append(f"{path}: {error}")
+    sha = base_revision(root, unknown) if require_base else None
+    return dict(base_commit=sha, selected=dict(selected),
+                orphans=sorted(eligible - set(selected)), automatic_orphans=missing, functions=functions,
+                manual_workflows=manual, ignored=sorted(files - eligible), unknown=unknown, folders=folders)
+
+
+def base_revision(root, unknown):
     env = {k: v for k, v in os.environ.items() if k not in {"GIT_DIR", "GIT_COMMON_DIR", "GIT_WORK_TREE"}}
     revision = subprocess.run(["git", "rev-parse", "--show-toplevel", "HEAD"], cwd=root,
                               capture_output=True, text=True, env=env)
@@ -302,9 +327,57 @@ def inventory(root):
         from orphan_measure import tree_changes
         if changes := tree_changes(root):
             unknown.append(f"checkout differs from base: {changes}")
-    return dict(base_commit=sha, selected=dict(selected),
-                orphans=sorted(eligible - set(selected)), automatic_orphans=missing, functions=functions,
-                manual_workflows=manual, ignored=sorted(files - eligible), unknown=unknown, folders=folders)
+    return sha
+
+
+def load_exceptions(path):
+    """Require exact file names for the backlog. Gate exclusions may name a subtree."""
+    entries = tomllib.loads(path.read_text(encoding="utf-8"))
+    unselected, divergence = set(), set()
+    for entry in [*entries.get("unselected", []), *entries.get("divergence", [])]:
+        if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
+            raise ValueError(f"missing exception reason: {entry}")
+    for group in entries.get("unselected", []):
+        if not group.get("issue") or not isinstance(group.get("paths"), list) or not group["paths"]:
+            raise ValueError("unselected group requires an issue and paths")
+        for file in group["paths"]:
+            if not re.fullmatch(r"tests/(?:[\w-][\w.-]*/)*[\w.-]+\.py", file) or file in unselected:
+                raise ValueError(f"invalid or duplicate unselected file: {file}")
+            unselected.add(file)
+    for entry in entries.get("divergence", []):
+        key = entry["gate"], entry["path"].rstrip("/")
+        if key in divergence or not key[1].startswith("tests/"):
+            raise ValueError(f"invalid or duplicate divergence: {key}")
+        divergence.add(key)
+    return {"unselected": unselected, "divergence": divergence}
+
+
+def selection_violations(data, exceptions):
+    missing, allowed = set(data["automatic_orphans"]), exceptions["unselected"]
+    return sorted([*data["unknown"],
+                   *(f"unselected: {p}" for p in missing - allowed),
+                   *(f"stale: {p}" for p in allowed - missing)])
+
+
+def gate_divergence(gates, files, ignored, root, exceptions, automatic):
+    """Check each gate against its own command, even if a different workflow runs the file."""
+    eligible = eligible_files(files, ignored, automatic)
+    missing, errors = set(), []
+    for name, gate in gates.items():
+        if not name.startswith("tests-") or not gate.get("enabled", True) or "test_roots" not in gate:
+            continue
+        if not isinstance(gate["test_roots"], list):
+            raise ValueError(f"{name}: test_roots must be a list")
+        roots = [Path(p).as_posix() for p in gate["test_roots"]]
+        selected = selected_paths(gate["command"], files, ignored, root)
+        missing.update((name, p) for p in eligible - selected if any(at_or_below(p, r) for r in roots))
+    for name, prefix in sorted(exceptions["divergence"]):
+        paths = {p for gate, p in missing if gate == name and at_or_below(p, prefix)}
+        if not paths:
+            errors.append(f"stale: {name}: {prefix}")
+        elif paths <= automatic:
+            missing.difference_update((name, p) for p in paths)
+    return sorted(errors + [f"{gate}: {p}" for gate, p in missing])
 
 
 def main():
