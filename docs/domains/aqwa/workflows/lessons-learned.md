@@ -39,96 +39,96 @@ Either positions can be
 
 #### Communications - Shared Topology Usage
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 1:27 PM
-To: Bram Weisman [email removed]; Vamsee Achanta [email removed]
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
+To: <client engineer> [email removed]; Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Aqwa does not have this Prime Mesh method functionality.
 
-Shared Topology is a way to share nodes across geometric topology that is coincident, rather than using contact or joints. This is separate from physics and applies to all physics. In the case Bram is talking about, ST is provided by the Prime Mesh method, so you don?t use ST in SpaceClaim.
+Shared Topology is a way to share nodes across geometric topology that is coincident, rather than using contact or joints. This is separate from physics and applies to all physics. In the case <client engineer> is talking about, ST is provided by the Prime Mesh method, so you don?t use ST in SpaceClaim.
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
-From: Bram Weisman [email removed]
-Sent: Thursday, May 9, 2024 1:13 PM
-To: Vamsee Achanta [email removed]; Alex Austin [email removed]
+From: <client engineer> [email removed]
+Sent: [date removed]
+To: Vamsee Achanta [email removed]; <vendor support engineer> [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Vamsee,
 
 If you are meshing in ANSYS Mechanical, there is another solution that can overcome lack of shared topology and (perhaps more importantly) inaccuracies (e.g. gaps or overlaps) in the geometry: ?Batch Connections? (pre 2024) or ?Automatic (PrimeMesh)? in 2024.  Shared topology isn?t necessary anymore.
 
-Alex,
+<vendor support engineer>,
 
 Do you see a clear advantage to Shared Topology?
 
 Thanks,
 
-Bram
+<client engineer>
 
 From: Vamsee Achanta [email removed]
-Sent: Thursday, May 9, 2024 1:07 PM
-To: Alex Austin [email removed]
-Cc: Bram Weisman [email removed]
+Sent: [date removed]
+To: <vendor support engineer> [email removed]
+Cc: <client engineer> [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Thank you ? like the confidence of the single line answer.
 
-What does Share Topology really mean? Where do we get these high-level lessons from a  physics/fundamental point of view from SpaceClaim geometry. Was thinking SpaceClaim is a pure geometry thing but some physics is already happening there.
+What does Share Topology mean physically, and where is its role in SpaceClaim geometry explained? The initial expectation was that SpaceClaim handled geometry only, although the topology setting also affects the analysis.
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 1:04 PM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
-In the pier component entity in SpaceClaim, go to the properties panel and set Share Topology to Share. I will be in meetings through 2:30.
+In the pier component entity in SpaceClaim, go to the properties panel and set Share Topology to Share.
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
 From: Vamsee Achanta [email removed]
-Sent: Thursday, May 9, 2024 1:02 PM
-To: Alex Austin [email removed]
+Sent: [date removed]
+To: <vendor support engineer> [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
-Alex,
+<vendor support engineer>,
 
-My SpaceClaim model has a single component for Pier/Lid/Base. But I could not get it import into a dedicated multibody part in Workbench. This possibly led to multiple problems.
+The SpaceClaim model has a single component for the pier, lid and base, but import into a dedicated multibody part in Workbench failed. This may have contributed to multiple problems.
 
-Please can you share the .dat file or workbench file for the recreated tutorial? Alternatively, can we have a brief meeting before 2:30 PM today if possible to help review where I went totally wrong.
+The .dat or Workbench file for the recreated tutorial was requested to review the model setup.
 
 Thank you,
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 11:49 AM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
 Vamsee,
 
-As a start, I recreated the tutorial as it outlines and was able to generate the same output on the last slide for global position RX/Y/Z.
+The tutorial was recreated as described, and the global-position RX/Y/Z output on the final slide was reproduced.
 
-The biggest difference I see is that the Pier bodies, including the base and lid, are not in a multibody part. If you look at the Pressure and Motions output, it appears the pier is bobbing in the water, which I don?t think is what you expect. I think this is simply leading to further issues downstream (hah!).
+The pier bodies, including the base and lid, are outside a multibody part. The Pressure and Motions output indicates that the pier is bobbing in the water, contrary to the intended behaviour. This may contribute to downstream issues.
 
 #### Reference - Working in Workbench, .dat files
 
-Alex,
+<vendor support engineer>,
 
 Thank you very much again for the prompt response. Never even realized till your email that there are 3 AQW folders in hr_wave run.
 
-This is the exact information I was looking for. Thank you again for the taking time to write the details.
+The explanation addressed the requested model-setup details.
 
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Friday, May 10, 2024 8:32 AM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | Ship Pier Tutorial
 
@@ -146,6 +146,6 @@ Those are the three inputs files for the diffraction, stability, and time respon
 
 For each project:
 
-If you compare the Analysis.dat between the s01 and s03 projects, you should see small differences. For something like this, I use Notepad++ and a plugin called Compare to compare files against each other. This pointed out several differences:
+Comparison of Analysis.dat between the s01 and s03 cases shows small differences. Notepad++ with the Compare plugin identified the following differences:
 
 #### Communications - Slow Drift Problem
