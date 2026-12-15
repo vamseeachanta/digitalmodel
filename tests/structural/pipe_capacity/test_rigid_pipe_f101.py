@@ -7,6 +7,7 @@ combination (item 22), the check's own pass flag and demand/resistance pair
 (item 57). Values come from the module's own ``DNV-OS-F101.ini``.
 """
 
+import logging
 import math
 import shutil
 import subprocess
@@ -251,7 +252,8 @@ def test_external_displacement_interaction(ratio, strain):
 def test_internal_pressure_terms_with_zero_moment(pressure, strain):
     pipe = make_pipe(internal=pressure, minimumInternal=pressure, external=0)
     set_loads(pipe, moment={}, tension={}, strain={"functional": strain})
-    pb = 2 * WALL / (OD - WALL) * 65 * 2 / math.sqrt(3)
+    # Eq. 5.8, 5.9: fcb = min(FY, 73.92 / 1.15) = FY.
+    pb = 2 * WALL / (OD - WALL) * FY * 2 / math.sqrt(3)
     # Existing low-pressure alpha_p branch with beta=0.4. These are
     # configuration regressions, independent of the two review benchmarks.
     alpha_c = 0.6 + 0.4 * 73.92 / FY
@@ -265,15 +267,17 @@ def test_internal_pressure_terms_with_zero_moment(pressure, strain):
 
 # Internal overpressure displacement check, DNV-OS-F101 (Oct 2013) eq. 5.29:
 # eps_Sd <= eps_c / gamma_eps. Hand calculation, OD 12 in, t 0.5 in, p 1 ksi:
-# pb = 2 x 0.5 / 11.5 x 65 x 2 / sqrt(3) = 6.5266 ksi;
-# eps_c = 0.78 x (0.5/12 - 0.01) x (1 + 5.75 / 6.5266) x 0.92^-1.5 x 0.60
-#       = 0.031591; eps_Sd = 1.2 x strain (gamma_F x gamma_C).
+# pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.2655 ksi (eq. 5.8, 5.9 on
+# characteristic strengths);
+# eps_c = 0.78 x (0.5/12 - 0.01) x (1 + 5.75 / 6.2655) x 0.92^-1.5 x 0.60
+#       = 0.032207; eps_Sd = 1.2 x strain (gamma_F x gamma_C, combination a
+# governs a functional-only strain).
 # Margin = eps_Sd x gamma_eps / eps_c - 1.
 @pytest.mark.parametrize("safety_class, strain, margin, passes", [
-    ("high", 0.001, -0.874646, True),    # 0.0012 x 3.3 / 0.031591 - 1
-    ("medium", 0.001, -0.905035, True),  # 0.0012 x 2.5 / 0.031591 - 1
-    ("low", 0.001, -0.924028, True),     # 0.0012 x 2.0 / 0.031591 - 1
-    ("high", 0.01, 0.253535, False),     # 0.012 x 3.3 / 0.031591 - 1; unfactored passes
+    ("high", 0.001, -0.877046, True),    # 0.0012 x 3.3 / 0.032207 - 1
+    ("medium", 0.001, -0.906853, True),  # 0.0012 x 2.5 / 0.032207 - 1
+    ("low", 0.001, -0.925482, True),     # 0.0012 x 2.0 / 0.032207 - 1
+    ("high", 0.01, 0.229540, False),     # 0.012 x 3.3 / 0.032207 - 1; unfactored passes
 ])
 def test_internal_overpressure_strain_resistance_factor(safety_class, strain, margin, passes):
     pipe = make_pipe(internal=1, minimumInternal=1, external=0)
@@ -412,3 +416,245 @@ def test_combination_factors_come_from_the_f101_table():
     assert factors["ULS_Local"]["functional"] == 1.1
     assert factors["ULS_Local"]["environmental"] == 1.3
     assert make_pipe().Parameters.materialStrengthFactors.Normally == 0.96
+
+
+# Second follow-up from the #4400 review ------------------------------------------
+# DNV-OS-F101 (Oct 2013), cold 12 in x 0.5 in pipe, fy = 62.4 ksi and
+# fu = 77 x 0.96 = 73.92 ksi (eq. 5.4, 5.5, Table 5-4).
+
+
+def test_pressure_containment_uses_characteristic_strengths():
+    # Eq. 5.8, 5.9: fcb = min(fy, fu / 1.15) = min(62.4, 64.278) = 62.4 ksi;
+    # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi (6.526568 on SMYS).
+    pipe = make_pipe()
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+
+
+def test_cold_propagation_buckling_uses_characteristic_yield():
+    # Eq. 5.16: ppr = 35 fy alpha_fab (t/D)^2.5 with alpha_fab(Seamless) = 1.00
+    # (Table 5-5): 35 x 62.4 x 1.00 x (0.5/12)^2.5 = 0.773971 ksi (0.806220 on SMYS).
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "Seamless")
+    assert pipe.propagationPressure == pytest.approx(0.773971, rel=1e-6)
+
+
+def test_displacement_controlled_checks_combination_b():
+    # Eq. 4.7 with Table 4-4: environmental strain 0.006 alone, no pressure,
+    # high class. eps_c = 0.78 x (0.5/12 - 0.01) x 0.92^-1.5 x 0.60 = 0.016794.
+    # Combination a: 0.7 x 0.006 = 0.0042, margin 0.0042 x 3.3 / 0.016794 - 1
+    # = -0.174729 (pass). Combination b: 1.3 x 0.006 = 0.0078, margin
+    # 0.0078 x 3.3 / 0.016794 - 1 = +0.532647, which governs and fails.
+    pipe = make_pipe(internal=0, minimumInternal=0, external=0)
+    set_loads(pipe, strain={"environmental": 0.006})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingDisplacementControlled(WALL, "Seamless", "operation")
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckMargin == pytest.approx(
+        0.532647, rel=1e-5
+    )
+    assert pipe.localBucklingCombinedLoadingDisplacementControlledCheckPass is False
+
+
+# Third follow-up from the #4402 review --------------------------------------------
+
+
+def test_fabrication_factors_match_table_5_5():
+    # DNV-OS-F101 (Oct 2013) Table 5-5, maximum fabrication factor:
+    # Seamless 1.00; UO, TRB and ERW 0.93; UOE 0.85.
+    factors = make_pipe().Parameters.materialFabrication.factors
+    assert factors == {"Seamless": 1.00, "UO": 0.93, "TRB": 0.93, "ERW": 0.93, "UOE": 0.85}
+
+
+def test_uo_propagation_buckling_uses_table_5_5_factor():
+    # Eq. 5.16: 35 x 62.4 x 0.93 x (0.5/12)^2.5 = 0.719793 ksi (0.773971 with
+    # the former UO factor of 1.00).
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "UO")
+    assert pipe.propagationPressure == pytest.approx(0.719793, rel=1e-6)
+    # Eq. 5.15 at these loads flips from pass to fail: RHS = 0.719793 / 1.26 /
+    # 1.15 = 0.496751 ksi < 0.5 ksi; margin (0.496751 - 0.5) / 0.496751 = -0.006540.
+    # With the former UO factor 1.00 the margin was +0.063918 (pass).
+    assert pipe.propagationBucklingCheckMargin == pytest.approx(-0.006540, rel=1e-3)
+    assert pipe.propagationBucklingCheckPass is False
+
+
+@pytest.mark.parametrize("d_over_t", [14, 15, 45, 46])
+def test_propagation_buckling_outside_eq_5_16_range(d_over_t):
+    # Eq. 5.16 applies for 15 < D/t2 < 45; outside it no capacity is reported.
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(OD / d_over_t, "Seamless")
+    assert pipe.propagationPressure is None
+    assert pipe.propagationBucklingCheckMargin is None
+    # No verdict outside the range: Pass is None, never a truthy string.
+    assert pipe.propagationBucklingCheckPass is None
+    assert "outside" in pipe.propagationBucklingCheckStatus
+
+
+def test_propagation_buckling_status_inside_range():
+    pipe = make_pipe(external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "Seamless")
+    assert pipe.propagationBucklingCheckPass is True
+    assert pipe.propagationBucklingCheckStatus == "checked"
+
+
+@pytest.mark.parametrize("pipe_condition", ["Cold", "Hot"])
+def test_pipe_condition_is_ignored(pipe_condition):
+    # pipeCondition is deprecated and ignored: both values give the 150 C
+    # result. Figure 2 de-rating 50 MPa = 7.251887 ksi; fy = (65 - 7.251887) x
+    # 0.96 = 55.438189, fu = (77 - 7.251887) x 0.96 = 66.958189 ksi (eq. 5.4,
+    # 5.5); alpha_c = 0.6 + 0.4 x 66.958189 / 55.438189 = 1.083120;
+    # Mp = 414.185 kN.m; (1.449 x 349 / (1.083120 x 414.185))^2 = 1.270706.
+    pipe = make_pipe(internal=0, external=0)
+    pipe.temperatureDeratingValues(150)
+    pipe.updateStrengthValues()
+    set_loads(pipe, moment={"functional": 349 / 1.2}, tension={})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingLoadControlled(
+        WALL, "Seamless", "operation", pipeCondition=pipe_condition
+    )
+    assert 1 - pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(
+        1.270706, rel=1e-6
+    )
+
+
+# Fourth follow-up: one strength basis for every path ------------------------------
+# DNV-OS-F101 (Oct 2013) Sec. 5 C302 to C304, eq. 5.4 and 5.5: fy and fu are
+# de-rated for temperature whatever pipeCondition says. The de-rating values
+# come from temperatureDeratingValues (Figure 2, C-Mn). At 150 C: 50 MPa =
+# 7.251887 ksi; fy = 55.438189, fu = 66.958189 ksi.
+
+
+def hot_cold_pipe(temperature, **load_pressure):
+    pipe = make_pipe(**load_pressure)
+    pipe.temperatureDeratingValues(temperature)
+    pipe.updateStrengthValues()
+    return pipe
+
+
+@pytest.mark.parametrize("temperature, pb", [(150, 5.566479), (20, 6.265506)])
+def test_cold_pipe_pressure_containment_follows_temperature(temperature, pb):
+    # Eq. 5.8, 5.9: 2 x 0.5 / 11.5 x fy x 2 / sqrt(3), fy = 55.438189 or 62.4 ksi.
+    pipe = hot_cold_pipe(temperature)
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(pb, rel=1e-6)
+
+
+@pytest.mark.parametrize("temperature, interaction", [(150, 1.270706), (20, 1.020382)])
+def test_cold_pipe_bending_follows_temperature(temperature, interaction):
+    # 150 C: alpha_c = 0.6 + 0.4 x 66.958189 / 55.438189 = 1.083120,
+    # Mp = 414.185 kN.m, (1.449 x 349 / (1.083120 x 414.185))^2 = 1.270706.
+    # 20 C: unchanged from the cold case, 1.020382.
+    pipe = hot_cold_pipe(temperature, internal=0, external=0)
+    set_loads(pipe, moment={"functional": 349 / 1.2}, tension={})
+    pipe.pressureContainmentResistance(WALL)
+    pipe.localBucklingCombinedLoadingLoadControlled(WALL, "Seamless", "operation")
+    assert 1 - pipe.localBucklingCombinedLoadingLoadControlledCheckMargin == pytest.approx(
+        interaction, rel=1e-6
+    )
+
+
+@pytest.mark.parametrize("temperature, ppr", [(150, 0.687621), (20, 0.773971)])
+def test_cold_pipe_propagation_follows_temperature(temperature, ppr):
+    # Eq. 5.16: 35 x fy x 1.00 x (0.5/12)^2.5 with fy = 55.438189 or 62.4 ksi.
+    pipe = hot_cold_pipe(temperature, external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "Seamless")
+    assert pipe.propagationPressure == pytest.approx(ppr, rel=1e-6)
+
+
+def test_hot_propagation_flips_to_fail():
+    # Eq. 5.15 at 150 C (Figure 2 de-rating): RHS = 0.687621 / (1.26 x 1.15)
+    # = 0.474548 ksi < 0.5 ksi; margin (0.474548 - 0.5) / 0.474548 = -0.053633.
+    # With the former 1.14 - T/850 curve the margin was +0.049833 (pass).
+    pipe = hot_cold_pipe(150, external=0.5, minimumInternal=0)
+    pipe.propagationBuckling(WALL, "Seamless")
+    assert pipe.propagationBucklingCheckMargin == pytest.approx(-0.053633, rel=1e-4)
+    assert pipe.propagationBucklingCheckPass is False
+
+
+def test_propagation_buckling_fallback_without_update():
+    # No updateStrengthValues: collapse and eq. 5.16 use fy = SMYS x alpha_U
+    # = 62.4 ksi: 35 x 62.4 x 1.00 x (0.5/12)^2.5 = 0.773971 ksi.
+    pipe = rp.DNVOSF101Pipe(12, 0.5)
+    pipe.updateOvality()
+    pipe.propagationBuckling(0.5, "Seamless")
+    assert pipe.propagationPressure == pytest.approx(0.773971, rel=1e-6)
+
+
+def test_characteristic_strength_fallback_without_update():
+    # No updateStrengthValues: fy = SMYS x alpha_U = 62.4 ksi, fu = 73.92 ksi,
+    # pb = 2 x 0.5 / 11.5 x 62.4 x 2 / sqrt(3) = 6.265506 ksi.
+    pipe = rp.DNVOSF101Pipe(12, 0.5)
+    pipe.pressureContainmentResistance(0.5)
+    assert pipe.pressureContainmentResistance == pytest.approx(6.265506, rel=1e-6)
+
+
+# Temperature de-rating, DNV-OS-F101 (Oct 2013) Sec. 5 C304 and Figure 2 -----------
+# C-Mn yield de-rating read from the Figure 2 chart (public text,
+# PDF page 70, Sec. 5 page 70), reading precision +/-2 MPa: 0 MPa up to 50 C,
+# 30 MPa at 100 C, 50 MPa at 150 C, 70 MPa at 200 C, linear between points.
+# The chart groups 13Cr with C-Mn, but the module refuses 13Cr (C304 guidance
+# note 2: testing normally required).
+# 1 ksi = 6.894757 MPa. Guidance note: the yield de-rating is applied to fu.
+
+
+@pytest.mark.parametrize("temperature, derating_ksi, pb", [
+    (50, 0.0, 6.265506),         # 0 MPa
+    (100, 4.351132, 5.846089),   # 30 MPa
+    (120, 5.511434, 5.734245),   # 30 + 20 x 20/50 = 38 MPa
+    (150, 7.251887, 5.566479),   # 50 MPa
+])
+def test_c_mn_derating_from_figure_2(temperature, derating_ksi, pb):
+    # fy = (65 - derating) x 0.96; pb = 2 x 0.5 / 11.5 x fy x 2 / sqrt(3).
+    pipe = make_pipe()
+    pipe.temperatureDeratingValues(temperature)
+    pipe.updateStrengthValues()
+    assert pipe.fy_temp == pytest.approx(derating_ksi, rel=1e-6, abs=1e-12)
+    assert pipe.fu_temp == pipe.fy_temp
+    pipe.pressureContainmentResistance(WALL)
+    assert pipe.pressureContainmentResistance == pytest.approx(pb, rel=1e-6)
+
+
+def test_derating_above_figure_2_range_raises():
+    pipe = make_pipe()
+    pipe.temperatureDeratingValues(200)  # last chart point, 70 MPa
+    assert pipe.fy_temp == pytest.approx(70 / 6.894757293168361)
+    with pytest.raises(ValueError, match="200"):
+        pipe.temperatureDeratingValues(201)
+
+
+@pytest.mark.parametrize("material", ["22Cr", "25Cr", "13Cr"])
+def test_derating_only_for_c_mn(material):
+    with pytest.raises(ValueError, match="C-Mn"):
+        make_pipe().temperatureDeratingValues(100, material=material)
+
+
+# D/t applicability warnings, DNV-OS-F101 (Oct 2013) Sec. 5 D605 and D607:
+# load controlled 15 <= D/t2 <= 45; D608 and D609: displacement controlled
+# D/t2 <= 45 for pi >= pe and D/t2 < 45 for pmin < pe.
+DT_WARNING = "D/t ratio outside of code limits"
+
+
+@pytest.mark.parametrize("d_over_t, warns", [(14, True), (15, False), (24, False),
+                                             (45, False), (46, True)])
+def test_load_controlled_d_over_t_warning(d_over_t, warns, caplog):
+    thickness = OD / d_over_t
+    pipe = make_pipe(internal=0, external=0)
+    set_loads(pipe, moment={"functional": 10.0}, tension={})
+    pipe.pressureContainmentResistance(thickness)
+    with caplog.at_level(logging.CRITICAL):
+        pipe.localBucklingCombinedLoadingLoadControlled(thickness, "Seamless", "operation")
+    assert (DT_WARNING in caplog.text) is warns
+
+
+@pytest.mark.parametrize("d_over_t, external, warns", [
+    (24, 0, False), (45, 0, False), (46, 0, True),   # pi >= pe: D/t2 <= 45
+    (45, 0.5, True), (44, 0.5, False),              # pmin < pe: D/t2 < 45
+])
+def test_displacement_controlled_d_over_t_warning(d_over_t, external, warns, caplog):
+    thickness = OD / d_over_t
+    pipe = make_pipe(internal=0, minimumInternal=0, external=external)
+    set_loads(pipe, strain={"functional": 0.001})
+    pipe.pressureContainmentResistance(thickness)
+    with caplog.at_level(logging.CRITICAL):
+        pipe.localBucklingCombinedLoadingDisplacementControlled(thickness, "Seamless", "operation")
+    assert (DT_WARNING in caplog.text) is warns
