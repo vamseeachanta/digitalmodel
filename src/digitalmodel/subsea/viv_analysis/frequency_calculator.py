@@ -20,6 +20,20 @@ from .validation import require_positive, require_nonnegative
 logger = logging.getLogger(__name__)
 
 
+def beam_modal_length(member: TubularMember) -> float:
+    """Beam span in metres. The eigenvalues already account for the end conditions."""
+    # Only an explicit override scales the span, including for cantilevers.
+    factor = (
+        member.effective_length_factor
+        if getattr(member, "_custom_effective_length_factor", False)
+        else 1.0
+    )
+    require_positive("Effective length factor", factor)
+    length = member.length * factor
+    require_positive("Beam modal length", length)
+    return length
+
+
 class FrequencyCalculator:
     """
     Calculate natural frequencies for tubular members.
@@ -121,15 +135,7 @@ class FrequencyCalculator:
 
         lambda_n = eigenvalues[mode - 1]
 
-        # Boundary-condition eigenvalues are already based on the member length.
-        # Apply an effective-length factor only when the caller explicitly
-        # supplies one, avoiding a second cantilever correction.
-        length_factor = (
-            member.effective_length_factor
-            if getattr(member, "_custom_effective_length_factor", False)
-            else 1.0
-        )
-        L_eff = member.length * length_factor
+        L_eff = beam_modal_length(member)
 
         # Material properties
         E = member.material.youngs_modulus_pa
