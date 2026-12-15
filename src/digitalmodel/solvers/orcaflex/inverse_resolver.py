@@ -12,6 +12,10 @@ It covers three license-free model families, each dispatched by outcome:
 * **riser** -- static configuration / wave dynamic (#1095).
 * **pipeline** -- on-bottom stability / installation lay (#1095).
 
+Mooring and riser generation requires a vessel or buoy declared in
+``partial_spec`` whose name matches the resolved ``vessel_name``, including
+when the default vessel name is used.
+
     Outcome.RISER_STATIC + sparse inputs
         |  resolve()  (fills gaps from reference defaults, ledgers each)
         v

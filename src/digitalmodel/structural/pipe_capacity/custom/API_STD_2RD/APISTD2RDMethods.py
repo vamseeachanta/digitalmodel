@@ -224,49 +224,21 @@ def APISTD2RDMethod1Utilization(cfg):
     )  # Unit kN
 
     for i in range(0, len(cfg["LoadingConditionResults"])):
-        loadCategory = cfg["LoadingConditionResults"][i]["LoadCategory"]
-
-        if (
-            cfg["LoadingConditionResults"][i]["InternalPressure"]
-            >= cfg["LoadingConditionResults"][i]["ExternalPressure"]
-        ):
-            FDPressureCorrected = math.sqrt(
-                (cfg["designFactors"]["internalPressure"][loadCategory] ** 2)
-                - (
-                    (
-                        cfg["LoadingConditionResults"][i]["InternalPressure"]
-                        - cfg["LoadingConditionResults"][i]["ExternalPressure"]
-                    )
-                    / cfg["Method1SLS"]["Pb"]
-                )
-                ** 2
-            )
-            cfg["LoadingConditionResults"][i][
-                "PressureCondition"
-            ] = "Internal OverPressure"
+        row = cfg["LoadingConditionResults"][i]
+        pressure_difference = row["InternalPressure"] - row["ExternalPressure"]
+        if row["InternalPressure"] >= row["ExternalPressure"]:
+            condition = "Internal OverPressure"
+            design_factor = cfg["designFactors"]["internalPressure"][row["LoadCategory"]]
+            resistance = cfg["Method1SLS"]["Pb"]
         else:
-            FDPressureCorrected = math.sqrt(
-                (cfg["designFactors"]["externalPressure"][loadCategory] ** 2)
-                - (
-                    (
-                        cfg["LoadingConditionResults"][i]["InternalPressure"]
-                        - cfg["LoadingConditionResults"][i]["ExternalPressure"]
-                    )
-                    / cfg["Method1SLS"]["Pc"]
-                )
-                ** 2
-            )
-            cfg["LoadingConditionResults"][i][
-                "PressureCondition"
-            ] = "Internal OverPressure"
+            condition = "External OverPressure"
+            design_factor = cfg["designFactors"]["externalPressure"][row["LoadCategory"]]
+            resistance = cfg["Method1SLS"]["Pc"]
 
-        LHSTensionTerm = cfg["LoadingConditionResults"][0]["Tension"] / Ty
-        LHSBendingTerm = cfg["LoadingConditionResults"][0]["BendingMoment"] / My
-        LHS = abs(LHSTensionTerm) + abs(LHSBendingTerm)
-        Utilization = LHS / FDPressureCorrected
-        cfg["LoadingConditionResults"][i]["Method1Utilization"] = Utilization
-        cfg["LoadingConditionResults"][i]["DesignFactor"] = cfg["designFactors"][
-            "internalPressure"
-        ][loadCategory]
+        corrected_factor = math.sqrt(design_factor**2 - (pressure_difference / resistance) ** 2)
+        demand = abs(row["Tension"] / Ty) + abs(row["BendingMoment"] / My)
+        row["Method1Utilization"] = demand / corrected_factor
+        row["PressureCondition"] = condition
+        row["DesignFactor"] = design_factor
 
     return cfg

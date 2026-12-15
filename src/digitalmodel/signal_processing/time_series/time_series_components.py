@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 import rainflow
 import scipy.fftpack
+import scipy.integrate
 from assetutilities.common.data import PandasChainedAssignent
 from assetutilities.common.data_management import DataManagement
 from assetutilities.common.utilities import is_file_valid_func
@@ -37,6 +38,8 @@ from assetutilities.common.visualization.visualization_templates_matplotlib impo
 from assetutilities.engine import engine as au_engine
 from colorama import Fore, Style
 from colorama import init as colorama_init
+
+_cumtrapz = getattr(scipy.integrate, "cumulative_trapezoid", None) or scipy.integrate.cumtrapz
 
 colorama_init()
 dm = DataManagement()
@@ -717,21 +720,18 @@ class TimeSeriesComponents:
 
     def integration_for_df(self, df, data_set_info):
         cfg_integration = self.cfg["default"]["analysis"]["integration"].copy()
-        # Third party imports
-        from scipy import integrate
-
         columns = df.columns
         for column_index in range(1, len(columns)):
             dx = df[columns[0]].diff().min().microseconds / 1000000
             column_name = columns[column_index]
             y = df[column_name].to_list()
             if cfg_integration["solver"] in ["trapz"]:
-                df["single_integration_" + column_name] = integrate.cumtrapz(
+                df["single_integration_" + column_name] = _cumtrapz(
                     y, dx=dx, initial=0
                 )
                 if cfg_integration.__contains__("double"):
                     y = df["single_integration_" + column_name].to_list()
-                    df["double_integration_" + column_name] = integrate.cumtrapz(
+                    df["double_integration_" + column_name] = _cumtrapz(
                         y, dx=dx, initial=0
                     )
 
