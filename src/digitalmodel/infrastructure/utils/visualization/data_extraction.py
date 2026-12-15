@@ -106,7 +106,7 @@ class ReadDataFromString():
 
     def get_substrings_by_line_number_array(self, cfg):
         sample_data_1 = {
-            'data_string': '<XML>, what can I do \n  abc \n <\XML>',
+            'data_string': '<XML>, what can I do \n  abc \n <\\XML>',
             'start_line_number': [1],
             'end_line_number': [3]
         }
