@@ -28,8 +28,7 @@ def test_default_pipe_from_unrelated_cwd(tmp_path, temperature_c, expected_pb_ks
         assert pipe.Parameters.pressureTestSafetyFactors.system["low"] == 1.03
         pipe.temperatureDeratingValues(float(sys.argv[1]))
         pipe.updateStrengthValues()
-        pipe.pressureContainmentResistance(0.5)
-        print(pipe.pressureContainmentResistance)
+        print(pipe.pressureContainmentResistance(0.5))
         """)
     result = subprocess.run(
         [sys.executable, "-B", "-c", script, str(temperature_c), str(src)],
