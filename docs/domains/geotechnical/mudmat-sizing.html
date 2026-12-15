@@ -10,7 +10,8 @@ This is a centred-unembedded-undrained screening operation, not complete foundat
 <h2>Revision history</h2>
 <table><thead><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr></thead>
 <tbody><tr><td>1</td><td>2026-11-13</td><td>Add finite-grid sizing to reuse the existing capacity calculator.</td></tr>
-<tr><td>2</td><td>2026-11-13</td><td>Clarify width containers and permitted factors to prevent misreading the screening inputs.</td></tr></tbody></table>
+<tr><td>2</td><td>2026-11-13</td><td>Clarify width containers and permitted factors to prevent misreading the screening inputs.</td></tr>
+<tr><td>3</td><td>2026-12-10</td><td>Correction: the horizontal load now also lowers the bearing capacity. Earlier revisions checked sliding and bearing separately and gave 123.4 kN in the example below.</td></tr></tbody></table>
 <p>Table 1. Guide revision history.</p>
 <h2>Synthetic example</h2>
 <p>Widths and lengths are in m, loads and resistances in kN, shear strength and pressure in kPa,
@@ -27,8 +28,8 @@ assert result.status == "SELECTED" and result.selected.width_b_m == 2
 infeasible = size_mudmat(width_candidates_m=[1], **inputs)
 assert infeasible.status == "NO_CANDIDATE" and infeasible.selected is None
 </code></pre>
-<p>The 1 m square fails both demands. The 2 m square provides approximately 123.4 kN
-allowable vertical resistance and 20.0 kN allowable sliding resistance, exceeding the supplied
+<p>The 1 m square fails both demands. The 2 m square provides approximately 115.1 kN
+allowable vertical resistance while the 10 kN horizontal load acts, and 20.0 kN allowable sliding resistance, exceeding the supplied
 100 kN and 10 kN demands. Every supplied width is evaluated, including those after selection.</p>
 <h2>Inputs and retained evidence</h2>
 <p>Widths shall be nonempty, positive, finite and strictly increasing. Aspect ratio shall be at least one.
@@ -41,8 +42,9 @@ Immutable results retain detached inputs, dimensions, the existing method descri
 allowable capacities, the supplied factor and both comparison outcomes. Equality meets a demand.</p>
 <h2>Limits and way forward</h2>
 <p>Selection is restricted to the actual grid; a continuous or global optimum is not established.
-Embedment and moment are fixed at zero. The existing calculator supplies the numerical method unchanged.
-Drained and eccentric sizing, gravity-base overturning, load inclination, cyclic loading, settlement,
+Embedment and moment are fixed at zero. The existing calculator supplies the numerical method, including the Brinch Hansen (1970)
+load-inclination factor. Where the base slides, the vertical capacity is zero.
+Drained and eccentric sizing, gravity-base overturning, cyclic loading, settlement,
 the optional groundhog adapter and qualification against Brinch Hansen (1970) and DNV-RP-C212 examples
 remain outstanding under issue #264. Those checks require separate evidence before foundation acceptance.</p>
 </main></body></html>

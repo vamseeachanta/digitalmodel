@@ -1,5 +1,9 @@
 # Parametric atlas drift gate (#833, epic #794)
 #
+# Test steps use the project environment (uv run --extra ...), which lives in the
+# job workspace, not --with-editable: that cached a full ~2 GB environment per
+# checkout in the runner's uv cache and filled runner disks. Wheels stay cached.
+#
 # Fails the build when a COMPUTED parametric atlas is stale relative to its
 # build basis — i.e. a workflow's source, a cited standard, the input template,
 # or the parametric spec changed but the committed atlas under atlases/ was not
@@ -47,10 +51,11 @@ jobs:
     # A title or description edit ("edited" without a base change) runs no job. The job then
     # takes another name, so its skipped check does not stand in for an earlier result.
     if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
-    # Pull requests run on a GitHub-hosted runner (the repository is public, so the minutes are free);
-    # pushes and schedules stay on our own runners. Setting the repository variable
-    # DM_PR_RUNNER to self-hosted routes same-repository pull requests back to them.
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER == 'self-hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    # Pushes and same-repository pull requests run on our own runners; hosted runners are
+    # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
+    # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
+    # same-repository pull requests back to GitHub-hosted runners.
+    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
     steps:
       - &atlas-checkout
         name: Checkout code
@@ -178,7 +183,7 @@ jobs:
           python-version: '3.11'
       - uses: astral-sh/setup-uv@v5
       - name: Test parametric package
-        run: >-
-          uv run --no-sources --with-editable '.[test]'
-          python -m pytest tests/parametric/ -q -rA -p no:cacheprovider
+        run: |
+          uv run --no-sources --extra test \
+            python -m pytest tests/parametric/ -q -rA -p no:cacheprovider \
           --basetemp="$RUNNER_TEMP/parametric-tests"
