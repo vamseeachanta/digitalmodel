@@ -17,7 +17,7 @@ The command exits nonzero for selection violations or unresolved inputs. It writ
 The inventory also checks the Git revision and checkout cleanliness to bind later collection and execution measurements to unchanged inputs. To check selection while editing, run the live repository test:
 
 ```sh
-python -m pytest tests/scripts/test_orphan_tests.py -q --tb=line
+python -m pytest tests/scripts/test_orphan_tests.py -q --tb=short
 ```
 
 ## Review workflow changes
