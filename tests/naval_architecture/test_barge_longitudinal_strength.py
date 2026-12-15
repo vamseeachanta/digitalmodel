@@ -33,6 +33,19 @@ def test_mcmurdo_abs_standard_strength():
     assert rule.required_inertia_m4 / (inch**2 * ft**2) == pytest.approx(
         133_575, rel=1e-4
     )
+    # Synthetic section and balanced loading isolate the reference dimensions;
+    # they do not reconstruct the reference structure or loading envelope.
+    breadth, depth = barge.breadth_m, barge.depth_m
+    section = [
+        SectionElement.horizontal("bottom", breadth, 0.05, 0),
+        SectionElement.horizontal("deck", breadth, 0.05, depth),
+        SectionElement.vertical("sides combined", depth, 0.10, depth / 2),
+    ]
+    result = check_barge_strength(
+        barge, section, {"balanced": [LoadStrip(barge.rule_length_m, 1, 1)]}
+    )
+    assert result.utilisation < 1
+    assert result.special_consideration is True
 
 
 def test_four_hold_barge():
