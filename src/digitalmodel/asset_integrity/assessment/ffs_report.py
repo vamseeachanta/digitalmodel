@@ -110,11 +110,15 @@ class FFSReport:
             "content:attr(data-label);font-family:Arial,sans-serif;font-weight:bold}}"
             "</style></head><body>",
             f"<h1>FFS inspection campaign — {name}</h1>",
+        ]
+        if campaign.get("synthetic_data", False):
+            parts.append("<p>All components and readings are synthetic and illustrate the workflow only.</p>")
+        parts.extend([
             "<h2>Field measurement sufficiency</h2>",
             "<p>GML indicates general metal loss and LML indicates local metal loss. "
             "Resolve TAKE_MORE on site. Send ESCALATE to engineering. "
             "A passing strength screen alone cannot close either action.</p>",
-        ]
+        ])
         field = []
         for item in campaign["sufficiency"]:
             actions = []
@@ -134,14 +138,17 @@ class FFSReport:
             "consequence of failure (CoF), then shortest remaining life. "
             "The RBI estimate is the shortest of half-life, the campaign cap and the risk-band cap. "
             "<strong>Zero means act now.</strong> Resolve outstanding field and "
-            "engineering actions before using any positive estimate.</p>",
+            "engineering actions before using any positive estimate. "
+            "The Action column flags work due now independently of risk rank.</p>",
         ])
         rows = []
         for row in campaign["rbi_rank_register"]:
             inputs = row["inputs"]
             life = inputs["remaining_life_yr"]
             rows.append((
-                row["rank"], row["component_id"], row["pof_category"], row["cof_class"],
+                row["rank"], row["component_id"],
+                "Act now" if row["next_inspection_interval_yr"] == 0 else "Planned",
+                row["pof_category"], row["cof_class"],
                 row["risk_score"], row["risk_band"], f"{inputs['current_mm']:.3f}",
                 f"{inputs['required_mm']:.3f}", f"{inputs['rsf']:.4f}",
                 "Zero rate" if life is None else f"{life:g}",
@@ -149,7 +156,7 @@ class FFSReport:
                 row["next_inspection_basis"],
             ))
         parts.append(table((
-            "Rank", "Component", "PoF", "CoF", "Score", "Band", "Min (mm)", "Required (mm)",
+            "Rank", "Component", "Action", "PoF", "CoF", "Score", "Band", "Min (mm)", "Required (mm)",
             "RSF", "Life (yr)", "RBI estimate (yr)", "Next inspection (yr)", "Basis",
         ), rows))
         repairs = campaign["repair_recommendations"]

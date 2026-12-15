@@ -1,6 +1,7 @@
 """Worked examples for the offline FFS campaign and its two category checks."""
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -103,6 +104,42 @@ def test_explicit_zero_rate_and_escaped_identifiers(campaign):
     html = result["report_html"]
     assert "&lt;pipe&amp;&gt;" in html and "&lt;script&gt;" in html
     assert "<script>" not in html and "<pipe&>" not in html
+
+
+def test_synthetic_disclosure_is_explicit_and_precedes_the_results(campaign):
+    campaign["synthetic_data"] = True
+    report = run_campaign(campaign)["report_html"]
+    disclosure = "All components and readings are synthetic and illustrate the workflow only."
+    assert report.index("<h1>") < report.index(disclosure)
+    assert report.index(disclosure) < report.index("Field measurement sufficiency")
+    assert report.encode() == REPORT.read_bytes()
+    assert "http" not in report and "<script" not in report
+    for value in (False, None):
+        if value is None:
+            del campaign["synthetic_data"]
+        else:
+            campaign["synthetic_data"] = value
+        assert disclosure not in run_campaign(campaign)["report_html"]
+
+
+@pytest.mark.parametrize("value", ["false", 0, None])
+def test_synthetic_disclosure_requires_a_boolean(campaign, value):
+    campaign["synthetic_data"] = value
+    with pytest.raises(ValueError, match="synthetic_data must be a boolean"):
+        run_campaign(campaign)
+
+
+def test_ranked_rows_flag_actions_due_now(campaign):
+    report = run_campaign(campaign)["report_html"]
+    rows = [dict(re.findall(r'data-label="([^"]+)">([^<]*)</td>', row))
+            for row in re.findall(r"<tr>(.*?)</tr>", report, re.DOTALL)
+            if 'data-label="Rank"' in row]
+    assert [(row["Component"], row["Action"]) for row in rows] == [
+        ("PIPE-03", "Act now"), ("PIPE-04", "Act now"),
+        ("PIPE-05", "Planned"), ("PIPE-02", "Act now"), ("PIPE-01", "Planned"),
+    ]
+    assert all((row["Next inspection (yr)"] == "0") == (row["Action"] == "Act now")
+               for row in rows)
 
 
 def test_equal_score_ranks_shortest_life_first_and_handles_mm(campaign):

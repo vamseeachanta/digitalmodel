@@ -9,6 +9,7 @@ default:
 # The inspection cap and consequence classes are illustrative owner inputs.
 ffs_campaign:
   campaign_id: SYNTHETIC-UT-01
+  synthetic_data: true
   code_max_interval_yr: 8
   components:
     - component: &pipe

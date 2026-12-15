@@ -84,6 +84,9 @@ def run_campaign(campaign: dict) -> dict:
     name = campaign.get("campaign_id")
     if not isinstance(name, str) or not name.strip():
         raise ValueError("campaign_id must be a non-empty string")
+    synthetic = campaign.get("synthetic_data", False)
+    if not isinstance(synthetic, bool):
+        raise ValueError("synthetic_data must be a boolean")
     components = campaign.get("components")
     if not isinstance(components, list) or not components:
         raise ValueError("components must be a non-empty list")
@@ -122,6 +125,7 @@ def run_campaign(campaign: dict) -> dict:
         entry["rank"] = rank
     payload = {
         "campaign_id": name,
+        "synthetic_data": synthetic,
         "sufficiency": field,
         "rbi_rank_register": register,
         "repair_recommendations": repairs,
