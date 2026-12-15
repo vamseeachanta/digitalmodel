@@ -56,9 +56,10 @@ states about 5 deg (p. 924) and its examples use 10 deg.
 
 Provenance. Whole-hull results carry a structured citation sidecar
 (:class:`digitalmodel.citations.schema.Citation`, one record per equation
-group) in ``RollDampingComponents.citations``. :func:`barge_roll_damping`
-resolves them fail-closed before it returns; :func:`validate_citations`
-re-checks a result against any wiki root.
+group) in ``RollDampingComponents.citations``. Both hull calculators resolve
+these before returning. :func:`hull_roll_damping` defaults to the packaged
+public source record. :func:`barge_roll_damping` retains the wiki resolver
+and its legacy correction for zero-speed radiation inputs.
 
 Conversion to a percentage of critical uses
 :func:`digitalmodel.hydrodynamics.diffraction.roll_damping.damping_to_percent_critical`,
@@ -80,6 +81,7 @@ from digitalmodel.hydrodynamics.diffraction.roll_damping import (
 )
 
 __all__ = [
+    "BASIS_ROOT",
     "FLAG_AMPLITUDE_ABOVE_PAPER_EXAMPLES",
     "FLAG_EQ35_WITH_ROUNDED_BILGE",
     "FLAG_STRIP_STATIONS_EXCLUDED",
@@ -110,6 +112,7 @@ __all__ = [
     "friction_damping_turbulent",
     "friction_forward_speed_factor",
     "friction_radius",
+    "hull_roll_damping",
     "lewis_coefficients",
     "lift_damping",
     "ship_wetted_area",
@@ -119,6 +122,7 @@ __all__ = [
 ]
 
 STANDARD_GRAVITY = 9.80665
+BASIS_ROOT = Path(__file__).with_name("basis")
 
 EddyVariant = Literal[
     "chakrabarti2001", "ittc2011", "ittc2021", "ittc2024", "as_printed"
@@ -262,7 +266,10 @@ def _og_ratio(og: float, draft: float) -> float:
 def equivalent_linear_damping(
     b1: float, b2: float, b3: float, omega: float, amplitude: float
 ) -> float:
-    """Equivalent linear coefficient of ``B1 v + B2 |v| v + B3 v**3`` (eq. 4).
+    """Equivalent linear coefficient of ``B1 v + B2 |v| v + B3 v**3``.
+
+    Chakrabarti (2001), eq. 4, p. 918. With ``b3=0`` the linear plus quadratic
+    result is ``B1 + (8 / (3 pi)) B2 omega amplitude``.
 
     Equal energy dissipated per cycle of harmonic roll of ``amplitude`` (rad)
     at ``omega`` (rad/s). Journee and Massie (2001) eq. 6.36 is the same rule.
@@ -282,7 +289,7 @@ def equivalent_linear_damping(
 def ship_wetted_area(
     length: float, draft: float, beam: float, block_coefficient: float
 ) -> float:
-    """Approximate wetted area of a ship hull, ``L (1.7 D + C_B B)`` (eq. 9)."""
+    """Approximate wetted area of a ship hull, ``L (1.7 D + C_B B)`` (eq. 9, p. 919)."""
     return _positive("length", length) * (
         1.7 * _positive("draft", draft)
         + _fraction("block_coefficient", block_coefficient) * _positive("beam", beam)
@@ -292,7 +299,7 @@ def ship_wetted_area(
 def friction_radius(
     block_coefficient: float, wetted_area: float, length: float, og: float
 ) -> float:
-    """Effective radius of the wetted surface from the roll axis (eq. 8).
+    """Effective radius of the wetted surface from the roll axis (eq. 8, p. 919).
 
     ``r_f = ((0.887 + 0.145 C_B) S / L - 2 OG) / pi``. The regression is for
     ship forms; ITTC 7.5-02-07-04.5 (2024) eq. 39.1 writes the same expression
@@ -316,7 +323,7 @@ def friction_damping_laminar(
     amplitude: float,
     omega: float,
 ) -> float:
-    """Kato laminar skin-friction damping at zero speed (eqs. 6 and 7).
+    """Kato laminar friction at rest (Chakrabarti 2001, eqs. 6–7, p. 919).
 
     ``C_f = 1.328 (3.22 r**2 R0**2 omega / (2 pi nu)) ** -0.5``, the form also
     given by ITTC 7.5-02-07-04.5 with the roll period ``T = 2 pi / omega``.
@@ -341,7 +348,7 @@ def friction_damping_turbulent(
     amplitude: float,
     omega: float,
 ) -> float:
-    """Skin-friction damping with the turbulent correction, zero speed (eq. 10).
+    """Kato friction with turbulent correction (Chakrabarti 2001, eq. 10, p. 920).
 
     ``0.787 rho S r**2 sqrt(omega nu) (1 + 0.00814 (r**2 R0**2 omega / nu)**0.386)``.
     The leading term equals :func:`friction_damping_laminar`.
@@ -364,7 +371,7 @@ def friction_damping_turbulent(
 
 
 def friction_forward_speed_factor(speed: float, omega: float, length: float) -> float:
-    """Schmitke's speed factor ``1 + 4.1 U / (omega L)`` on friction (eq. 12)."""
+    """Schmitke's speed factor ``1 + 4.1 U / (omega L)`` on friction (eq. 12, p. 920)."""
     speed = _non_negative("speed", speed)
     return 1.0 + 4.1 * speed / (_positive("omega", omega) * _positive("length", length))
 
@@ -413,7 +420,7 @@ def lewis_coefficients(
 def bilge_radius_from_area_coefficient(
     beam: float, draft: float, sigma: float
 ) -> float:
-    """Bilge radius of a wall-sided, flat-bottomed section (eqs. 29 and 59).
+    """Bilge radius of a wall-sided, flat-bottomed section (eqs. 29 and 59, pp. 923, 927).
 
     ``R = 2 d sqrt(H0 (sigma - 1) / (pi - 4))`` is the radius whose two
     quarter-circle bilges remove the area ``(1 - sigma) B d``. It is capped at
@@ -443,7 +450,7 @@ def eddy_pressure_ratio(
     bilge_radius: Optional[float] = None,
     variant: EddyVariant = "chakrabarti2001",
 ) -> float:
-    """Sectional eddy coefficient ``C_R`` of eq. 25, with ``C_p`` (eqs. 19-34).
+    """Sectional eddy coefficient ``C_R`` of eq. 25, with ``C_p`` (eqs. 19-34, pp. 922-923).
 
     ``C_R = C_p (r_max/d)**2 {(1 - f1 R/d)(1 - k OG/d - f1 R/d) + f2 (H0 - f1 R/d)**2}``
 
@@ -557,7 +564,7 @@ def eddy_damping_section(
     omega: float,
     variant: EddyVariant = "chakrabarti2001",
 ) -> float:
-    """Sectional eddy-making damping at zero speed, per unit length (eq. 18).
+    """Ikeda sectional eddy damping at rest (Chakrabarti 2001, eq. 18, p. 922).
 
     ``B'_E0 = (4 / 3 pi) rho d**4 R0 omega C_R``; see :func:`eddy_pressure_ratio`.
     """
@@ -628,7 +635,7 @@ def eddy_damping_strip(
     variant: EddyVariant = "chakrabarti2001",
     exclude_non_positive: bool = False,
 ) -> StripEddyDamping:
-    """Eddy-making damping of a hull by trapezoidal integration of eq. 18.
+    """Integrate sectional eddy damping (Chakrabarti 2001, eq. 18, p. 922).
 
     ``og`` is measured from the waterline and applies to every station.
     ``end_station_factor`` multiplies the first and last stations; Chakrabarti
@@ -715,9 +722,10 @@ def eddy_damping_sections(
     h0_cap: Optional[float] = None,
     variant: EddyVariant = "chakrabarti2001",
 ) -> float:
-    """Eddy damping of a hull by strip integration; every station must be in
-    the domain. See :func:`eddy_damping_strip`, which can also exclude
-    stations and report them."""
+    """Integrate eq. 18, p. 922 of Chakrabarti (2001) with all stations in domain.
+
+    See :func:`eddy_damping_strip` for explicit station exclusions.
+    """
     return eddy_damping_strip(
         sections, rho, og, amplitude, omega, end_station_factor, h0_cap, variant
     ).damping
@@ -733,7 +741,7 @@ def barge_eddy_damping(
     omega: float,
     og_factor: float = 1.0,
 ) -> float:
-    """Eddy-making damping of a sharp-cornered barge at zero speed (eq. 35).
+    """Sharp-bilge barge eddy damping at rest (Chakrabarti 2001, eq. 35, p. 924).
 
     ``B_E0 = (2/pi) rho L d**4 (H0**2 + 1 - k OG/d)(H0**2 + (1 - OG/d)**2) R0 omega``
 
@@ -769,7 +777,7 @@ def barge_eddy_damping(
 
 
 def eddy_forward_speed_factor(omega: float, length: float, speed: float) -> float:
-    """Reduction of eddy damping with forward speed or current (eq. 36).
+    """Reduction of eddy damping with forward speed or current (eq. 36, p. 924).
 
     ``K**2 / (1 + K**2)`` with ``K = 0.04 omega L / U``; 1 at zero speed.
     """
@@ -825,7 +833,7 @@ def lift_damping(
     og: float,
     midship_coefficient: float,
 ) -> float:
-    """Hull lift damping at forward speed or in current (eqs. 37 and 38).
+    """Hull lift at forward speed or in current (Chakrabarti 2001, eqs. 37–38, p. 924).
 
     ``B_L = (0.15/2) rho U L d**3 k_N (1 - 2.8 OG/d + 4.667 (OG/d)**2)``,
     ``k_N = 2 pi d / L + kappa (4.1 B / L - 0.045)``, ``kappa`` 0, 0.1 or 0.3
@@ -868,7 +876,7 @@ def wave_damping_forward_speed(
     speed: float,
     gravity: float = STANDARD_GRAVITY,
 ) -> float:
-    """Wave (radiation) roll damping corrected for speed (eqs. 39-43).
+    """Wave (radiation) roll damping corrected for speed (eqs. 39-43, p. 925).
 
     ``zero_speed_damping`` is the potential-flow roll damping from a
     diffraction solver at ``omega``. The correction is Ikeda's doublet model;
@@ -904,7 +912,7 @@ def wave_damping_forward_speed(
 def bilge_keel_lever(
     beam: float, draft: float, og: float, bilge_radius: float
 ) -> float:
-    """Distance from the roll axis to the bilge-circle midpoint (eq. 60)."""
+    """Distance from the roll axis to the bilge-circle midpoint (eq. 60, p. 927)."""
     beam = _positive("beam", beam)
     draft = _positive("draft", draft)
     og_d = _og_ratio(og, draft)
@@ -914,7 +922,7 @@ def bilge_keel_lever(
 
 
 def _flow_factor(sigma: float) -> float:
-    """Velocity increase at the bilge, ``1 + 0.3 exp(-160 (1 - sigma))`` (eq. 49)."""
+    """Velocity increase at the bilge, ``1 + 0.3 exp(-160 (1 - sigma))`` (eq. 49, p. 926)."""
     return 1.0 + 0.3 * math.exp(-160.0 * (1.0 - sigma))
 
 
@@ -929,7 +937,7 @@ def bilge_keel_normal_section(
     omega: float,
     bilge_radius: Optional[float] = None,
 ) -> float:
-    """Bilge-keel normal-force damping per unit keel length, zero speed (eqs. 47-48).
+    """Normal-force damping per unit keel length (Chakrabarti 2001, eqs. 47–49, p. 926).
 
     Uses ``f**2`` as the paper and ITTC 2024 print; ITTC 2011 eq. 2.25 prints
     ``f``.
@@ -958,7 +966,9 @@ def bilge_keel_hull_pressure_section(
     omega: float,
     bilge_radius: Optional[float] = None,
 ) -> float:
-    """Damping from hull pressure induced by bilge keels, per unit length (eqs. 50-58).
+    """Bilge-keel hull pressure damping per unit length.
+
+    Chakrabarti (2001), eqs. 50–58, pp. 926–927.
 
     Uses ``B0 = m4**3 / (3 (H0 - 0.215 m1)) + ...`` as printed in the paper and
     in ITTC 7.5-02-07-04.5 (2024); the 2011 revision prints ``m2**2`` for
@@ -1026,7 +1036,7 @@ def bilge_keel_damping_section(
     omega: float,
     bilge_radius: Optional[float] = None,
 ) -> float:
-    """Bilge-keel damping per unit keel length at zero speed (eq. 46).
+    """Bilge-keel damping per unit length (Chakrabarti 2001, eq. 46, p. 926).
 
     Normal-force plus hull-pressure parts; the keel's own wave making and the
     speed effect are neglected, as in the paper. A sum at or below zero raises
@@ -1069,33 +1079,52 @@ class RollDampingComponents:
     bilge_keel: float
     flags: tuple[str, ...] = ()
     citations: tuple[Citation, ...] = field(default=(), repr=False)
+    # Older callers can supply just the combined keel damping.
+    bilge_keel_normal: float | None = None
+    bilge_keel_hull_pressure: float | None = None
+    eddy_strip_zero_speed: StripEddyDamping | None = None
 
     def __post_init__(self) -> None:
         for name in ("friction", "eddy", "lift", "wave", "bilge_keel"):
             _non_negative(name, getattr(self, name))
+        normal, pressure = self.bilge_keel_normal, self.bilge_keel_hull_pressure
+        if normal is not None or pressure is not None:
+            if normal is None or pressure is None:
+                raise RollDampingComponentError("both bilge keel terms are required")
+            _non_negative("bilge_keel_normal", normal)
+            _finite("bilge_keel_hull_pressure", pressure)
+            if not math.isclose(normal + pressure, self.bilge_keel):
+                raise RollDampingComponentError(
+                    "bilge keel terms must sum to bilge_keel"
+                )
 
     @property
     def total(self) -> float:
-        """``B_eq`` of eq. 5."""
+        """``B_eq`` of eq. 5, p. 918."""
         return self.friction + self.eddy + self.lift + self.wave + self.bilge_keel
 
     def percent_critical(
         self, stiffness: float, inertia: float, added_inertia: float
     ) -> float:
-        """Total as a percentage of ``2 sqrt(C (I + A))`` (roll_damping basis)."""
+        """Total as a percentage of ``2 sqrt(C (I + A))`` (Kim et al. 2015, eq. 9, p. 462)."""
         return damping_to_percent_critical(
             self.total, stiffness, inertia, added_inertia
         )
 
-    def as_dict(self) -> dict[str, float]:
-        return {
-            "friction": self.friction,
-            "eddy": self.eddy,
-            "lift": self.lift,
-            "wave": self.wave,
-            "bilge_keel": self.bilge_keel,
-            "total": self.total,
-        }
+    def as_dict(self, *, split_bilge_keel: bool = False) -> dict[str, float]:
+        """Report eq. 5 (p. 918), optionally expanding the keel by eq. 46 (p. 926)."""
+        parts = dict(
+            friction=self.friction, eddy=self.eddy, lift=self.lift, wave=self.wave
+        )
+        if split_bilge_keel:
+            if self.bilge_keel_normal is None or self.bilge_keel_hull_pressure is None:
+                raise RollDampingComponentError("bilge keel breakdown unavailable")
+            parts["bilge_keel_normal"] = self.bilge_keel_normal
+            parts["bilge_keel_hull_pressure"] = self.bilge_keel_hull_pressure
+        else:
+            parts["bilge_keel"] = self.bilge_keel
+        parts["total"] = self.total
+        return parts
 
 
 def _cite(*sections: str) -> tuple[Citation, ...]:
@@ -1138,7 +1167,10 @@ def barge_roll_damping(
     *,
     citation_root: Optional[Path] = None,
 ) -> RollDampingComponents:
-    """Component roll damping of a rectangular barge, as the paper recommends.
+    """Component roll damping of a rectangular barge (Chakrabarti 2001, eq. 5, p. 918).
+
+    This interface accepts zero-speed radiation. For solver radiation at
+    the operating speed use :func:`hull_roll_damping` directly.
 
     * friction: eqs. 8-10 with the ship wetted-area regression, times eq. 12;
     * eddy: the sharp-cornered barge formula, eq. 35, times eq. 36;
@@ -1166,60 +1198,160 @@ def barge_roll_damping(
     fixture); ``None`` uses the citation resolver's search order
     (``LLM_WIKI_PATH`` first).
     """
-    draft = _positive("draft", draft)
-    beam = _positive("beam", beam)
-    og = draft - _positive("kg", kg)
-    amplitude = _amplitude(amplitude, positive=True)
-    _fraction("midship_coefficient", midship_coefficient)
-    b_bk = _non_negative("bilge_keel_breadth", bilge_keel_breadth)
-    l_bk = _non_negative("bilge_keel_length", bilge_keel_length)
-    radius = _section_radius(bilge_radius, beam, draft)
-    if (b_bk > 0.0) != (l_bk > 0.0):
-        raise RollDampingComponentError(
-            "a bilge keel needs both a breadth and a length; got breadth "
-            f"{b_bk!r} and length {l_bk!r}"
-        )
-    radius_f = friction_radius(
-        block_coefficient,
-        ship_wetted_area(length, draft, beam, block_coefficient),
-        length,
-        og,
-    )
-    area = ship_wetted_area(length, draft, beam, block_coefficient)
-    friction = friction_damping_turbulent(rho, nu, area, radius_f, amplitude, omega)
-    friction *= friction_forward_speed_factor(speed, omega, length)
-
-    eddy = barge_eddy_damping(rho, length, beam, draft, og, amplitude, omega, og_factor)
-    eddy *= eddy_forward_speed_factor(omega, length, speed)
-
-    lift = lift_damping(rho, speed, length, draft, beam, og, midship_coefficient)
     wave = wave_damping_forward_speed(
         wave_damping_zero_speed, omega, draft, speed, gravity
     )
+    result = hull_roll_damping(
+        rho=rho,
+        nu=nu,
+        length=length,
+        beam=beam,
+        draft=draft,
+        kg=kg,
+        amplitude=amplitude,
+        omega=omega,
+        wave_damping=wave,
+        speed=speed,
+        block_coefficient=block_coefficient,
+        midship_coefficient=midship_coefficient,
+        bilge_keel_breadth=bilge_keel_breadth,
+        bilge_keel_length=bilge_keel_length,
+        bilge_radius=bilge_radius,
+        og_factor=og_factor,
+        citation_root=citation_root,
+    )
+    if speed and wave_damping_zero_speed:
+        (correction,) = _cite("eqs. 39-43, p. 925 (wave damping at speed)")
+        validate_citation(correction, repo_root=citation_root)
+        return replace(result, citations=(*result.citations, correction))
+    return result
 
-    bilge_keel = 0.0
-    if b_bk > 0.0:
-        sigma = 1.0 - (4.0 - math.pi) * radius**2 / (2.0 * beam * draft)
-        bilge_keel = l_bk * bilge_keel_damping_section(
-            rho, beam, draft, sigma, og, b_bk, amplitude, omega, radius
+
+def hull_roll_damping(
+    *,
+    rho: float,
+    nu: float,
+    length: float,
+    beam: float,
+    draft: float,
+    kg: float,
+    block_coefficient: float,
+    midship_coefficient: float,
+    amplitude: float,
+    omega: float,
+    wave_damping: float,
+    speed: float = 0.0,
+    sections: Sequence[HullSection] | None = None,
+    bilge_keel_breadth: float = 0.0,
+    bilge_keel_length: float = 0.0,
+    bilge_radius: float | None = None,
+    og_factor: float = 1.0,
+    exclude_non_positive: bool = False,
+    citation_root: Path | None = BASIS_ROOT,
+) -> RollDampingComponents:
+    """Ikeda/Himeno components at the specified amplitude (rad) and omega (rad/s).
+
+    Chakrabarti (2001), eq. 5, p. 918 and §5, p. 925. Supply solver radiation
+    B44 at this frequency and speed. It enters the sum unchanged. Friction
+    uses Kato with turbulent and speed corrections (eqs. 6–12, pp. 919–920).
+    Lift uses eqs. 37–38, p. 924.
+
+    Omit sections for a sharp barge (eq. 35, p. 924). For a ship supply
+    stations spanning the hull for strip integration (eqs. 18–34, pp. 922–923).
+    Both routes apply eq. 36, p. 924. See eddy_damping_strip for exclusions.
+    The keel pair uses one representative midship section over the stated
+    length per side (eqs. 46–60, pp. 926–927). The default keel root radius
+    is zero for barges and estimated from C_M for ships. Section radii
+    affect only the eddy integral.
+
+    The public bibliography ships with the package. Pass a citation root
+    to check a different source record, or None to use the wiki resolver.
+    """
+    draft = _positive("draft", draft)
+    beam = _positive("beam", beam)
+    length = _positive("length", length)
+    og = draft - _positive("kg", kg)
+    amplitude = _amplitude(amplitude, positive=True)
+    wave = _non_negative("wave_damping", wave_damping)
+    cm = _fraction("midship_coefficient", midship_coefficient)
+    b_bk = _non_negative("bilge_keel_breadth", bilge_keel_breadth)
+    l_bk = _non_negative("bilge_keel_length", bilge_keel_length)
+    if (b_bk > 0.0) != (l_bk > 0.0):
+        raise RollDampingComponentError(
+            "a bilge keel needs both a breadth and a length"
         )
+    if l_bk > length:
+        raise RollDampingComponentError("bilge_keel_length exceeds hull length")
+    if bilge_radius is None:
+        bilge_radius = (
+            0.0
+            if sections is None
+            else bilge_radius_from_area_coefficient(beam, draft, cm)
+        )
+    radius = _section_radius(bilge_radius, beam, draft)
+    area = ship_wetted_area(length, draft, beam, block_coefficient)
+    radius_f = friction_radius(block_coefficient, area, length, og)
+    friction = friction_damping_turbulent(rho, nu, area, radius_f, amplitude, omega)
+    friction *= friction_forward_speed_factor(speed, omega, length)
+    lift = lift_damping(rho, speed, length, draft, beam, og, cm)
 
     flags = []
+    strip = None
+    if sections is None:
+        eddy = barge_eddy_damping(
+            rho, length, beam, draft, og, amplitude, omega, og_factor
+        )
+        eddy_source = "eqs. 35-36, p. 924 (sharp-cornered barge eddy making)"
+        sigma = 1.0 - (4.0 - math.pi) * radius**2 / (2.0 * beam * draft)
+        if radius > 0.0:
+            flags.append(FLAG_EQ35_WITH_ROUNDED_BILGE)
+    else:
+        strip = eddy_damping_strip(
+            sections,
+            rho,
+            og,
+            amplitude,
+            omega,
+            exclude_non_positive=exclude_non_positive,
+        )
+        if not math.isclose(sections[-1].x - sections[0].x, length):
+            raise RollDampingComponentError("ship stations must span the hull length")
+        eddy = strip.damping
+        flags.extend(strip.flags)
+        eddy_source = "eqs. 18-34, 36, pp. 922-924 (sectional eddy making)"
+        sigma = cm
+    eddy *= eddy_forward_speed_factor(omega, length, speed)
+
+    normal = pressure = 0.0
+    if b_bk > 0.0:
+        args = (rho, beam, draft, sigma, og, b_bk, amplitude, omega, radius)
+        normal = l_bk * bilge_keel_normal_section(*args)
+        pressure = l_bk * bilge_keel_hull_pressure_section(*args)
+        _dissipative("bilge-keel damping", normal + pressure)
     if amplitude > PAPER_EXAMPLE_AMPLITUDE:
         flags.append(FLAG_AMPLITUDE_ABOVE_PAPER_EXAMPLES)
-    if radius > 0.0:
-        flags.append(FLAG_EQ35_WITH_ROUNDED_BILGE)
     citations = _cite(
         "eqs. 4-5, p. 918 (equivalent linearisation and component sum)",
         "eqs. 8-10, 12, pp. 919-920 (skin friction)",
-        "eqs. 35-36, p. 924 (sharp-cornered barge eddy making)",
-        "eqs. 37-38, p. 924 (lift)",
-        "eqs. 39-43, p. 925 (wave damping at speed)",
+        eddy_source,
     )
+    if sections is None or speed:
+        citations += _cite("eqs. 37-38, p. 924 (lift)")
+    if sections is None or wave:
+        citations += _cite("eq. 5, p. 918 and section 5, p. 925 (radiation input)")
     if b_bk > 0.0:
         citations += _cite("eqs. 46-60, pp. 926-927 (bilge keel)")
-    for citation in citations:
-        validate_citation(citation, repo_root=citation_root)
-    return RollDampingComponents(
-        friction, eddy, lift, wave, bilge_keel, tuple(flags), citations
+    result = RollDampingComponents(
+        friction,
+        eddy,
+        lift,
+        wave,
+        normal + pressure,
+        tuple(flags),
+        citations,
+        bilge_keel_normal=normal,
+        bilge_keel_hull_pressure=pressure,
+        eddy_strip_zero_speed=strip,
     )
+    validate_citations(result, citation_root)
+    return result
