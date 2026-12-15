@@ -1,9 +1,6 @@
-"""AqwaReader Manual 2026 R1, ch. 1, pp. 3–4 (printed page numbers).
+"""Synthetic binary PLT fixtures for layout, selectors and malformed records.
 
-The manual gives selectors, not numerical tables. The two worked selections
-below use the first three samples of Ansys' public training problems, with
-expected decimals independently exported by AqwaReader --Type Graphical.
-Build small records here so tests need neither a solver nor vendor files.
+All sample values are invented; no solver output or vendor files are used.
 """
 
 from pathlib import Path
@@ -25,8 +22,12 @@ def _group(count: int, label: str) -> bytes:
     return _record(pack("<I40s", count, label.encode().ljust(40)))
 
 
+def _unit_words(unit: str, padding: bytes = b"   ") -> bytes:
+    return b"".join(char.encode() + padding for char in unit.ljust(20))
+
+
 def _leaf(label: str, unit: str, values: bytes, flag: int = 0) -> bytes:
-    words = "".join(char.ljust(4) for char in unit.ljust(20)).encode()
+    words = _unit_words(unit)
     return _record(pack("<I40s80s", flag, label.encode().ljust(40), words)) + values
 
 
@@ -41,7 +42,7 @@ def _time_history() -> bytes:
     return (
         _group(1, "Motion Analysis Time History -")
         + _group(3, "Time(seconds)")
-        + _record(bytes.fromhex("00000000 cdcc4c3e cdcccc3e"))
+        + _record(pack("<3f", 0, 1, 2))
         + _group(1, "Structure Number 1")
         + _group(3, "POSITION OF COG")
         + _leaf("in X direction", "METRES", _ZERO)
@@ -49,17 +50,17 @@ def _time_history() -> bytes:
         + _leaf(
             "in Z direction",
             "METRES",
-            _record(bytes.fromhex("7f14a4c0 179ba1c0 630b9ec0")),
+            _record(pack("<3f", -1, -1.5, -2)),
         )
     )
 
 
 def _rao() -> bytes:
-    # Synthetic siblings keep the published pitch selector at (1, 5, 1, 5).
+    # Synthetic siblings exercise the pitch selector at (1, 5, 1, 5).
     tree = (
         _group(5, "STRUCTURE 1 PARAMETERS VERSUS FREQUENCY")
         + _group(3, "FREQUENCY(RADIANS/SEC)")
-        + _record(bytes.fromhex("5177563e fb75773e 83de8b3e"))
+        + _record(pack("<3f", 1, 1.5, 2))
     )
     for direction in range(1, 6):
         tree += _group(1, f"-DIRECTION NUMBER {direction}")
@@ -67,13 +68,13 @@ def _rao() -> bytes:
         for name in ("SURGE(X)", "SWAY(Y)", "HEAVE(Z)"):
             tree += _leaf(name, "DIMNSNLESS", _ZERO)
         tree += _leaf("ROLL(X)", "DEGREES/M", _ZERO)
-        pitch = _record(bytes.fromhex("f455353d d3ce663d d93a8f3d"))
+        pitch = _record(pack("<3f", 0.5, 1, 1.5))
         tree += _leaf("PITCH(Y)", "DEGREES/M", pitch if direction == 5 else _ZERO)
     return tree
 
 
 def test_cog_z(tmp_path: Path) -> None:
-    """AqwaReader pp. 3–4, ANTAKBUY.PLT, structure 1 vertical position."""
+    """Select vertical position from an invented time history."""
     path = tmp_path / "time.PLT"
     path.write_bytes(_plot(_time_history()))
     curves = AqwaReader.read_plt(path)
@@ -87,12 +88,12 @@ def test_cog_z(tmp_path: Path) -> None:
         "in Z direction",
     )
     assert (z.attrs["x_unit"], z.attrs["y_unit"]) == ("seconds", "METRES")
-    np.testing.assert_allclose(z["time"], [0, 0.2, 0.4])
-    np.testing.assert_allclose(z["value"], [-5.1275020, -5.0501819, -4.9388900])
+    np.testing.assert_allclose(z["time"], [0, 1, 2])
+    np.testing.assert_allclose(z["value"], [-1, -1.5, -2])
 
 
 def test_pitch_rao(tmp_path: Path) -> None:
-    """AqwaReader p. 4 selector applied to ALTAKBUY.PLT, direction index 5."""
+    """Select pitch at direction index 5 from invented RAO curves."""
     path = tmp_path / "frequency.plt"
     path.write_bytes(_plot(_rao()))
     key = (1, 5, 1, 5)
@@ -109,10 +110,8 @@ def test_pitch_rao(tmp_path: Path) -> None:
         "RADIANS/SEC",
         "DEGREES/M",
     )
-    np.testing.assert_allclose(
-        pitch.frequency, [0.2094395, 0.2416610, 0.2731820], atol=5e-8
-    )
-    np.testing.assert_allclose(pitch.value, [0.044271424, 0.056349587, 0.069936462])
+    np.testing.assert_allclose(pitch.frequency, [1, 1.5, 2])
+    np.testing.assert_allclose(pitch.value, [0.5, 1, 1.5])
     with pytest.raises(KeyError, match="Missing PLT selectors"):
         read_plt(path, selectors=[(1, 6, 1, 5)])
 
@@ -174,10 +173,11 @@ def test_writer_rejects_changed_units_or_renumbering(tmp_path: Path) -> None:
         b"",
         b"Time,Heave\n0,1\n",
         _plot(_time_history())[:-1],
+        _plot(_time_history())[: -len(_ZERO)],
         _plot(_time_history())[:-4] + pack("<i", 4),
         _plot(_group(1, "History") + _group(4, "Time(seconds)") + _ZERO),
     ],
-    ids=["empty", "text", "truncated", "marker", "sample-count"],
+    ids=["empty", "text", "truncated", "between-records", "marker", "sample-count"],
 )
 def test_bad_records_raise_instead_of_returning_partial_data(
     tmp_path: Path, payload: bytes
@@ -186,3 +186,82 @@ def test_bad_records_raise_instead_of_returning_partial_data(
     path.write_bytes(payload)
     with pytest.raises(ValueError, match="PLT record"):
         read_plt(path)
+
+
+@pytest.mark.parametrize("padding", [b"\0\0\0", b" \0 "], ids=["zero", "mixed"])
+def test_unit_padding_accepts_blank_and_zero_bytes(
+    tmp_path: Path, padding: bytes
+) -> None:
+    path = tmp_path / "units.plt"
+    path.write_bytes(
+        _plot(_time_history()).replace(
+            _unit_words("METRES"), _unit_words("METRES", padding)
+        )
+    )
+    assert read_plt(path)[1, 1, 1, 3].attrs["y_unit"] == "METRES"
+
+
+@pytest.mark.parametrize(
+    "unit_field",
+    [b"DEGREES/M".ljust(80), b"M!".ljust(80)],
+    ids=["plain-text", "nonblank-padding"],
+)
+def test_unexpected_unit_padding_raises(tmp_path: Path, unit_field: bytes) -> None:
+    path = tmp_path / "units.plt"
+    payload = _plot(_time_history())
+    # Damage an unselected curve: selection must not hide unsupported layouts.
+    offset = payload.rindex(_unit_words("METRES"))
+    path.write_bytes(payload[:offset] + unit_field + payload[offset + 80 :])
+    with pytest.raises(ValueError, match="Unsupported PLT unit padding"):
+        read_plt(path, selectors=[(1, 1, 1, 1)])
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        _plot(_time_history(), roots=0),
+        _plot(
+            _time_history().replace(
+                _group(1, "Motion Analysis Time History -"),
+                _group(0, "Motion Analysis Time History -"),
+                1,
+            )
+        ),
+        _plot(
+            _time_history().replace(
+                _group(1, "Structure Number 1"), _group(0, "Structure Number 1"), 1
+            )
+        ),
+        _plot(
+            _time_history().replace(
+                _group(3, "POSITION OF COG"), _group(0, "POSITION OF COG"), 1
+            )
+        ),
+    ],
+    ids=["first-level", "second-level", "third-level", "fourth-level"],
+)
+def test_zero_tree_counts_raise(tmp_path: Path, payload: bytes) -> None:
+    path = tmp_path / "empty-group.plt"
+    path.write_bytes(payload)
+    with pytest.raises(ValueError, match="Empty PLT"):
+        read_plt(path)
+
+
+@pytest.mark.parametrize("trailing", [b"\x01", _rao()], ids=["one-byte", "extra-plot"])
+@pytest.mark.parametrize("selectors", [None, [(1, 1, 1, 3)]], ids=["all", "selected"])
+def test_trailing_bytes_warn_with_count(
+    tmp_path: Path, trailing: bytes, selectors: list[tuple[int, int, int, int]] | None
+) -> None:
+    path = tmp_path / "trailing.plt"
+    path.write_bytes(_plot(_time_history()))
+    expected = read_plt(path, selectors=selectors)
+    path.write_bytes(path.read_bytes() + trailing)
+    with pytest.warns(
+        RuntimeWarning, match=rf"{len(trailing)} trailing bytes"
+    ) as caught:
+        actual = read_plt(path, selectors=selectors)
+    assert len(caught) == 1
+    assert actual.keys() == expected.keys()
+    for key in expected:
+        pd.testing.assert_frame_equal(actual[key], expected[key])
+        assert actual[key].attrs == expected[key].attrs

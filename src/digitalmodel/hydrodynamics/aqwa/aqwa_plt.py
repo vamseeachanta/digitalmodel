@@ -4,11 +4,22 @@ Ansys Aqwa Reference Manual 2026 R1 §1.5 identifies PLT as binary.
 The AqwaReader Manual 2026 R1, ch. 1, pp. 3–4 defines the four one-based
 graphical selectors and illustrates COG Z and pitch RAO extraction. The
 manual does not specify byte offsets. The little-endian sequential record
-layout here was checked against Ansys aqwa/demo and aqwa/training files.
+layout here was checked against vendor example files.
+
+Observed layout, not documented by the manuals:
+- Records have matching little-endian 32-bit byte counts before and after payloads.
+- The 84-byte header payload holds the root count and an 80-byte label.
+- The 44-byte group payload holds a count and a 40-byte label; the axis group
+  gives the sample count before a separate float32 grid record.
+- The 124-byte curve payload holds a flag, a 40-byte label and 20 unit characters
+  in four-byte words, with blank or zero padding after each character.
+- Curve flag 0 uses the plot grid; 100*N + 1 supplies a separate N-sample grid
+  record before the values. Other flags are unsupported.
 """
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Iterable, Iterator, Mapping
 from io import BytesIO
 from itertools import groupby
@@ -41,6 +52,8 @@ def _heading(stream: BinaryIO, width: int = 40) -> tuple[int, str]:
     count = _INT.unpack_from(data)[0]
     if count < 0:
         raise ValueError("Negative PLT count")
+    if count == 0:
+        raise ValueError("Empty PLT count")
     return count, data[4:].decode("latin-1").rstrip(" ")
 
 
@@ -69,6 +82,8 @@ def _curve(
     flag = _INT.unpack_from(data)[0]
     label = data[4:44].decode("latin-1").rstrip()
     # Each character of the unit occupies a four-byte word.
+    if any(byte not in (0, 32) for index, byte in enumerate(data[44:]) if index % 4):
+        raise ValueError("Unsupported PLT unit padding")
     unit = data[44::4].decode("latin-1").rstrip()
     if flag:
         # AQWA-GS can supply a separate abscissa per curve (100*N + 1).
@@ -84,8 +99,6 @@ def _plots(
     wanted: set[Selector] | None,
 ) -> Iterator[tuple[Selector, pd.DataFrame]]:
     roots, header = _heading(stream, 80)
-    if not roots:
-        raise ValueError("Empty PLT plot tree")
     for i, first, n_second in _groups(stream, roots):
         count, axis = _heading(stream)
         column, x_unit = _axis(axis)
@@ -119,12 +132,20 @@ def read_plt(
     Its attrs contain the four labels, axis label, x_unit and y_unit verbatim
     (e.g. seconds, RADIANS/SEC, DEGREES/M). No scaling or phase conversion is
     applied. A direction index is not a heading in degrees. Missing selectors
-    raise KeyError. Only the declared plot tree is read, ignoring stale
-    trailing records found in some older files.
+    raise KeyError. Only the declared plot tree is read; a RuntimeWarning
+    reports the byte count of any trailing data.
     """
     wanted = None if selectors is None else set(selectors)
     with Path(path).open("rb") as stream:
         curves = dict(_plots(stream, wanted))
+        tree_end = stream.tell()
+        trailing = stream.seek(0, 2) - tree_end
+        if trailing:
+            warnings.warn(
+                f"{trailing} trailing bytes after declared PLT plot tree",
+                RuntimeWarning,
+                stacklevel=2,
+            )
     if wanted is not None and (missing := wanted.difference(curves)):
         raise KeyError(f"Missing PLT selectors: {sorted(missing)}")
     return curves
