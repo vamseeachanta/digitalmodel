@@ -5,6 +5,8 @@ from pathlib import Path
 
 import numpy as np
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 from cylinder_force_history import read_force_history
 
 CASE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
@@ -35,7 +37,7 @@ if len(tw) < 2 or tw[-1] <= tw[0]:
 t0 = tw[0]  # First sample actually used by the integration and plots.
 
 # Time-weighted mean for variable solver steps; the window is not period-aligned.
-mean_cd = float(np.trapz(cdw, tw) / (tw[-1] - tw[0]))
+mean_cd = float(_trapezoid(cdw, tw) / (tw[-1] - tw[0]))
 cd_amp = float((cdw.max() - cdw.min()) / 2)
 cl_amp = float((clw.max() - clw.min()) / 2)
 
