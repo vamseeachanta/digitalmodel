@@ -17,7 +17,7 @@ Every design table value comes from the cited, edition-keyed lookups in
 - Table 10-8 anode utilisation factor by anode shape.
 - Sec. 5 protective potential (-0.80 V vs Ag/AgCl/seawater).
 - Sec. 7 design loop: current demand -> anode mass -> anode resistance
-  (Table 10-7, Dwight long slender stand-off formula) -> current output
+  (Table 10-7, by mounting and geometry) -> current output
   check for the initial and final phases.
 
 Splash and atmospheric zones carry 0.0 A/m2 for every phase: B401's CP
@@ -38,6 +38,7 @@ from collections.abc import Iterable, Mapping
 import math
 from typing import Any, Final
 
+from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection import b401_tables
 from digitalmodel.cathodic_protection._edition import (
     DEFAULT_EDITION,
@@ -55,6 +56,8 @@ from digitalmodel.cathodic_protection.b401_tables import (
     PaintCategory,
 )
 from digitalmodel.citations import CitedValue
+
+from .cp_sacrificial_anode_b401 import _is_long_flush, anode_resistance_flush
 
 # Physical base zones accepted in inputs.structure.zones[].base_zone (or
 # zone when base_zone is omitted). Seawater-exposed and buried surfaces take
@@ -88,16 +91,8 @@ _B401_ANODE_MATERIALS: Final[dict[str, AnodeMaterial]] = {
     "zinc": AnodeMaterial.ZINC,
 }
 
-# Anode type keys accepted in inputs.anode.type -> Table 10-8 shape class.
-# stand_off is treated as the long slender stand-off class (L >= 4r), which
-# is also the geometry the Table 10-7 Dwight formula in
-# _b401_anode_resistance assumes.
-_B401_ANODE_SHAPES: Final[dict[str, AnodeShape]] = {
-    "stand_off": AnodeShape.LONG_SLENDER_STANDOFF,  # Table 10-8: 0.90
-    "flush_mounted": AnodeShape.LONG_FLUSH,  # Table 10-8: 0.85
-    "bracelet": AnodeShape.SHORT_FLUSH_BRACELET,  # Table 10-8: 0.80
-}
-_B401_VALID_ANODE_TYPES: Final = frozenset(_B401_ANODE_SHAPES)
+# Table 10-7 resistance and Table 10-8 utilisation share these mounting types.
+_B401_VALID_ANODE_TYPES: Final = frozenset({"stand_off", "flush_mounted", "bracelet"})
 _B401_DEFAULT_ANODE_TYPE: Final = "stand_off"
 _B401_DEFAULT_MATERIAL: Final = "aluminium"
 
@@ -149,15 +144,12 @@ def _require_valid_material(material: str) -> AnodeMaterial:
         ) from None
 
 
-def _require_valid_anode_type(anode_type: str) -> AnodeShape:
-    """Return the Table 10-8 shape class for an input key; raise if unknown."""
-    try:
-        return _B401_ANODE_SHAPES[anode_type]
-    except KeyError:
+def _require_valid_anode_type(anode_type: str) -> None:
+    if anode_type not in _B401_VALID_ANODE_TYPES:
         raise ValueError(
             f"Unknown anode type '{anode_type}'. "
             f"Valid types: {sorted(_B401_VALID_ANODE_TYPES)}"
-        ) from None
+        )
 
 
 def _require_valid_coating(cat: str, zone_id: str | None = None) -> PaintCategory | None:
@@ -471,19 +463,57 @@ def _b401_current_demand(
     return result
 
 
+def _anode_dimension(anode: Mapping[str, Any], key: str, default: float | None = None) -> float:
+    raw = anode.get(key, default)
+    if raw is None:
+        raise ValueError(f"Anode requires {key}")
+    value = _require_finite(float(raw), f"anode {key}")
+    if value <= 0.0:
+        raise ValueError(f"Anode {key.removesuffix('_m')} must be > 0, got {value} ({key})")
+    return value
+
+
+def _standoff_dimensions(anode: Mapping[str, Any]) -> tuple[float, float]:
+    return _anode_dimension(anode, "length_m", 1.0), _anode_dimension(anode, "radius_m", 0.05)
+
+
+def _flush_dimensions(anode: Mapping[str, Any]) -> tuple[float, float, float]:
+    return (
+        _anode_dimension(anode, "length_m"),
+        _anode_dimension(anode, "width_m"),
+        _anode_dimension(anode, "thickness_m"),
+    )
+
+
+def _bracelet_area(anode: Mapping[str, Any]) -> float:
+    """Return the explicit exposed area, or the exterior cylindrical face in m²."""
+    if anode.get("exposed_area_m2") is not None:
+        return _anode_dimension(anode, "exposed_area_m2")
+    radius = _anode_dimension(anode, "radius_m")
+    length = _anode_dimension(anode, "length_m")
+    return 2.0 * math.pi * radius * length
+
+
+def _b401_anode_shape(anode_type: str, anode: Mapping[str, Any]) -> AnodeShape:
+    """Table 10-8 shape for the fresh geometry."""
+    if anode_type == "stand_off":
+        length, radius = _standoff_dimensions(anode)
+        if length >= kernel.SLENDER_LENGTH_RATIO * radius:
+            return AnodeShape.LONG_SLENDER_STANDOFF
+        return AnodeShape.SHORT_SLENDER_STANDOFF
+    if anode_type == "flush_mounted" and _is_long_flush(*_flush_dimensions(anode)):
+        return AnodeShape.LONG_FLUSH
+    return AnodeShape.SHORT_FLUSH_BRACELET
+
+
 def _b401_anode_resistance(inputs: Mapping[str, Any]) -> float:
-    """Calculate anode resistance per B401 Table 10-7.
+    """Table 10-7 anode resistance [ohm] by mounting and geometry.
 
-    Anode type dispatch:
-    - flush_mounted / stand_off: long slender stand-off (Dwight) formula
-      R = (rho/2piL) * (ln(4L/r) - 1), valid for L >= 4r
-    - bracelet: modified formula R = (rho/2piL) * (ln(2piL/r) - 1)
-
-    Raises:
-        ValueError: If anode type unknown, rho/L/r invalid, geometry too stubby, or
-                    any numeric input is NaN/infinite.
-
-    Returns: resistance in ohms (float, full precision)
+    Stand-off uses the Table 10-7 equivalent radius (cross-section periphery
+    divided by 2π) and assumes clearance of at least 0.30 m (note 1).
+    Flush-mounted needs length, width and thickness, plus exposed area for
+    the short form. Bracelet uses the supplied exposed area or the exterior
+    cylindrical face (2πrL) when outer radius and axial length are supplied.
     """
     anode = inputs.get("anode", {})
     environment = inputs.get("environment", {})
@@ -492,33 +522,21 @@ def _b401_anode_resistance(inputs: Mapping[str, Any]) -> float:
     )
     if rho <= 0:
         raise ValueError(f"Seawater resistivity must be > 0, got {rho}")
+
     anode_type = anode.get("type", _B401_DEFAULT_ANODE_TYPE)
-    L = _require_finite(float(anode.get("length_m", 1.0)), "anode length_m")
-    r = _require_finite(float(anode.get("radius_m", 0.05)), "anode radius_m")
-
     _require_valid_anode_type(anode_type)
-    if L <= 0:
-        raise ValueError(f"Anode length must be > 0, got {L}")
-    if r <= 0:
-        raise ValueError(f"Anode radius must be > 0, got {r}")
+    if anode_type == "stand_off":
+        return kernel.slender_standoff(rho, *_standoff_dimensions(anode))
 
-    if anode_type in ("flush_mounted", "stand_off"):
-        # B401 Table 10-7 long slender stand-off (Dwight): ln(4L/r) - 1
-        if 4.0 * L / r <= math.e:
-            raise ValueError(
-                f"Anode geometry too stubby for Dwight formula: "
-                f"4L/r = {4*L/r:.2f} must be > {math.e:.2f} (require L/r >= 0.68)"
-            )
-        R = (rho / (2.0 * math.pi * L)) * (math.log(4.0 * L / r) - 1.0)
-    else:  # bracelet — modified Dwight: ln(2πL/r) - 1
-        if 2.0 * math.pi * L / r <= math.e:
-            raise ValueError(
-                f"Bracelet anode geometry invalid: "
-                f"2πL/r = {2*math.pi*L/r:.2f} must be > {math.e:.2f} (require L/r >= 0.43)"
-            )
-        R = (rho / (2.0 * math.pi * L)) * (math.log(2.0 * math.pi * L / r) - 1.0)
+    if anode_type == "flush_mounted":
+        length, width, thickness = _flush_dimensions(anode)
+        area = anode.get("exposed_area_m2")
+        return anode_resistance_flush(
+            rho=rho, L=length, width_m=width, thickness_m=thickness,
+            exposed_area_m2=None if area is None else float(area),
+        )
 
-    return R  # Full precision; caller rounds for output only
+    return kernel.short_flush_or_bracelet(rho, _bracelet_area(anode))
 
 
 def _b401_anode_requirements(
@@ -527,12 +545,11 @@ def _b401_anode_requirements(
     """Calculate anode mass and count requirements (B401 Sec. 7, Tables 10-6 / 10-8).
 
     M = (I_mean * T * 8760) / (epsilon * u)
-    N = ceil(M / m_a)
+    N = ceil(M / m_a), where individual_anode_mass_kg is the net alloy per anode.
 
     epsilon is the Table 10-6 capacity for the anode material in seawater.
     u is ``anode.utilization_factor`` when supplied; otherwise the Table 10-8
-    factor for the anode type (stand_off -> long slender stand-off 0.90,
-    flush_mounted -> long flush-mounted 0.85, bracelet -> 0.80).
+    factor for the mounting and dimensions of the fresh anode.
 
     Raises:
         ValueError: If material or anode type unknown, T/u/m_a out of range,
@@ -551,13 +568,14 @@ def _b401_anode_requirements(
     )
 
     material_key = _require_valid_material(material)
-    shape = _require_valid_anode_type(anode_type)
+    _require_valid_anode_type(anode_type)
     capacity = b401_tables.anode_capacity(material_key, AnodeEnvironment.SEAWATER, edition)
     epsilon = capacity.value
     cited: list[CitedValue] = [capacity]
 
     u_input = anode.get("utilization_factor")
     if u_input is None:
+        shape = _b401_anode_shape(anode_type, anode)
         u_cited = b401_tables.utilisation_factor(shape, edition)
         u = u_cited.value
         cited.append(u_cited)
@@ -592,53 +610,81 @@ def _b401_anode_requirements(
     }
 
 
+def _b401_final_resistance(inputs: Mapping[str, Any]) -> float | None:
+    """Apply the resistance table to the supplied end-of-life geometry, in SI.
+
+    B401 June 2017 §7.9.2 / May 2021 §4.9.2 distinguish fresh and depleted
+    resistance. The final_* fields describe the geometry at design utilisation.
+    A missing basis leaves the final check unevaluated. A partial basis is an
+    input error. No fresh dimension is carried into this calculation.
+    """
+    anode = inputs.get("anode", {})
+    fields = ("length_m", "radius_m", "width_m", "thickness_m", "exposed_area_m2")
+    final = {
+        key: _require_finite(float(anode[f"final_{key}"]), f"final_{key}")
+        for key in fields if anode.get(f"final_{key}") is not None
+    }
+    if not final:
+        return None
+
+    mount = anode.get("type", _B401_DEFAULT_ANODE_TYPE)
+    fresh = dict(anode)
+    if mount == "stand_off":
+        if not {"length_m", "radius_m"} <= final.keys():
+            raise ValueError("Depleted stand-off requires final_length_m and final_radius_m")
+        fresh["length_m"], fresh["radius_m"] = _standoff_dimensions(anode)
+    elif mount == "bracelet":
+        # Compare areas even when only one phase is specified as a cylinder.
+        if anode.get("exposed_area_m2") is not None or (
+            anode.get("radius_m") is not None and anode.get("length_m") is not None
+        ):
+            fresh["exposed_area_m2"] = _bracelet_area(anode)
+        final["exposed_area_m2"] = _bracelet_area(final)
+    for key, value in final.items():
+        if value <= 0:
+            raise ValueError(f"final_{key} must be positive")
+        if fresh.get(key) is not None and value > _anode_dimension(fresh, key):
+            raise ValueError(f"final_{key} cannot exceed fresh {key}")
+
+    try:
+        return _b401_anode_resistance({**inputs, "anode": {"type": mount, **final}})
+    except ValueError as exc:
+        raise ValueError(f"Invalid depleted geometry (final_* inputs): {exc}") from exc
+
+
 def _b401_verify_current_output(
     inputs: Mapping[str, Any],
     anode_req: Mapping[str, Any],
     resistance: float,
     current_demand: Mapping[str, Any],
 ) -> dict[str, Any]:
-    """Verify total anode current output against the initial and final demand.
+    """Check the mass-based count against fresh and depleted current output.
 
-    B401 Sec. 7 requires the anode current output to meet the initial demand
-    (fresh anode geometry) and the final demand (end of design life). With
-    driving voltage from Sec. 5 and Table 10-6:
-      driving_voltage = E_structure - E_anode  (positive: anode more negative)
-      I_output_per_anode = driving_voltage / R_a
-      I_total = N * I_output_per_anode
-      adequate iff I_total >= total_initial_A and I_total >= total_final_A
-
-    Both checks use the fresh-anode resistance; the reduced final-geometry
-    resistance of Sec. 7 is not modelled here.
-
-    Args:
-        inputs: Configuration dict
-        anode_req: Result from _b401_anode_requirements
-        resistance: Anode resistance (ohm) from _b401_anode_resistance (must be > 0)
-        current_demand: Result from _b401_current_demand (total_initial_A and
-                        total_final_A must be > 0)
-
-    Returns dict with adequate bool, governing_case ("initial" | "final" |
-    "mass"), recommended_anode_count (max of the three counts) and the
-    comparison values.
+    The legacy unsuffixed resistance and output fields describe fresh anodes.
+    Final output uses a separately calculated resistance. With no final basis,
+    the initial and mass counts remain available. The final count, governing
+    case and overall recommended count are then unknown. A failed initial
+    criterion still establishes that the installed mass-based count fails.
+    Stand-off geometry comparisons use the same fresh defaults as the router.
     """
     anode = inputs.get("anode", {})
     material = anode.get("material", _B401_DEFAULT_MATERIAL)
     material_key = _require_valid_material(material)
     edition = _b401_edition(inputs)
 
+    _require_finite(resistance, "Anode resistance")
     if resistance <= 0:
         raise ValueError(f"Anode resistance must be > 0, got {resistance}")
     N = anode_req.get("anode_count")
     if not isinstance(N, int) or N < 0:
         raise ValueError(f"anode_count must be a non-negative integer, got {N!r}")
-    I_final_demand = float(current_demand["total_final_A"])
+    I_final_demand = _require_finite(float(current_demand["total_final_A"]), "total_final_A")
     if I_final_demand <= 0:
         raise ValueError(
             f"Final current demand must be > 0, got {I_final_demand}. "
             "Check that zones have non-zero areas and valid coating breakdown."
         )
-    I_initial_demand = float(current_demand["total_initial_A"])
+    I_initial_demand = _require_finite(float(current_demand["total_initial_A"]), "total_initial_A")
     if I_initial_demand <= 0:
         raise ValueError(
             f"Initial current demand must be > 0, got {I_initial_demand}. "
@@ -659,31 +705,38 @@ def _b401_verify_current_output(
         )
     I_per_anode = driving_voltage / resistance
     I_total_output = N * I_per_anode
-    I_mean_demand = float(current_demand["total_mean_A"])
+    I_mean_demand = _require_finite(float(current_demand["total_mean_A"]), "total_mean_A")
     initial_ok = I_total_output >= I_initial_demand
-    final_ok = I_total_output >= I_final_demand
-    adequate = initial_ok and final_ok
-
-    # Minimum counts satisfying each current-output criterion
     count_by_initial = math.ceil(I_initial_demand / I_per_anode)
-    count_by_final = math.ceil(I_final_demand / I_per_anode)
-    # Recommended count satisfies mass AND both current-output criteria
-    recommended_count = max(N, count_by_initial, count_by_final)
-    if recommended_count == N:
-        governing_case = "mass"
-    elif count_by_final >= count_by_initial:
-        governing_case = "final"
-    else:
-        governing_case = "initial"
 
+    final_resistance = _b401_final_resistance(inputs)
+    final_output = final_total = final_ok = count_by_final = None
+    recommended_count = governing_case = None
+    if final_resistance is not None:
+        final_output = driving_voltage / final_resistance
+        final_total = N * final_output
+        final_ok = final_total >= I_final_demand
+        count_by_final = math.ceil(I_final_demand / final_output)
+        recommended_count = max(N, count_by_initial, count_by_final)
+        if recommended_count == N:
+            governing_case = "mass"
+        elif count_by_final >= count_by_initial:
+            governing_case = "final"
+        else:
+            governing_case = "initial"
+
+    resistance_citation = b401_tables.anode_resistance_citation(edition)
     return {
-        "adequate": adequate,
+        "adequate": initial_ok and final_ok,
         "governing_case": governing_case,
         "initial_meets_demand": initial_ok,
         "final_meets_demand": final_ok,
         "driving_voltage_V": round(driving_voltage, 4),
         "anode_current_output_per_anode_A": round(I_per_anode, 4),
         "total_anode_current_output_A": round(I_total_output, 3),
+        "anode_current_output_final_A": round(final_output, 4) if final_output is not None else None,
+        "total_anode_current_output_final_A": round(final_total, 3) if final_total is not None else None,
+        "anode_resistance_final_ohm": round(final_resistance, 6) if final_resistance is not None else None,
         "initial_current_demand_A": round(I_initial_demand, 3),
         "final_current_demand_A": round(I_final_demand, 3),
         "mean_current_demand_A": round(I_mean_demand, 3),
@@ -692,7 +745,11 @@ def _b401_verify_current_output(
         "count_by_final_current": count_by_final,
         "recommended_anode_count": recommended_count,  # max(mass, initial, final)
         "anode_resistance_ohm": round(resistance, 6),
-        "citations": _citation_keys([E_anode_cv, E_structure_cv]),
+        "citations": sorted([
+            b401_tables.citation_label(E_anode_cv.citation),
+            b401_tables.citation_label(E_structure_cv.citation),
+            b401_tables.citation_label(resistance_citation),
+        ]),
     }
 
 

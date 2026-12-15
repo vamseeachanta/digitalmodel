@@ -100,7 +100,11 @@ def expected_design(inputs: dict[str, Any]) -> dict[str, Any]:
         resistances = [rho / (2 * math.pi * length) * (math.log(4 * length / r) - 1)
                        for r in (radius, final_radius)]
     else:
-        resistances = [rho / (length + 2 * r) for r in (radius, final_radius)]
+        # These records supply the fresh flush width. The package adapter
+        # models its final width from the depleted equivalent radius.
+        width = anode["width_m"]
+        assert length >= 4 * max(width, anode["thickness_m"])
+        resistances = [rho / (length + width), rho / (length + 2 * final_radius)]
     counts = (math.ceil(mass / anode["individual_anode_mass_kg"]),
               math.ceil(demand["initial"] * resistances[0] / voltage),
               math.ceil(demand["final"] * resistances[1] / voltage))
