@@ -19,7 +19,6 @@ Critical: NO MOCKS - uses real component databases and calculations.
 import pytest
 from datetime import datetime, timedelta
 from pathlib import Path
-import shutil
 import numpy as np
 
 from digitalmodel.data_procurement import MetoceanClient, VesselClient, MooringClient
@@ -177,7 +176,7 @@ class TestCompleteWorkflow:
 
         assert 'NonlinearStiffness' in orcaflex_yaml, "Should include nonlinear stiffness"
 
-    def test_zero_storage_verification(self, mooring_client):
+    def test_zero_storage_verification(self, mooring_client, tmp_path, monkeypatch):
         """
         Critical test: Verify zero storage footprint.
 
@@ -186,11 +185,10 @@ class TestCompleteWorkflow:
         - No large files anywhere
         - Repository data only
         """
-        # Clean any existing data directories
+        # The fresh fixture needs no cleanup; caller data is never removed.
+        monkeypatch.chdir(tmp_path)
+
         test_dirs = [Path('./data'), Path('./mooring_data'), Path('./output')]
-        for dir_path in test_dirs:
-            if dir_path.exists():
-                shutil.rmtree(dir_path)
 
         # Design mooring (should not create files)
         mooring_line = mooring_client.design_mooring_line(
@@ -207,13 +205,13 @@ class TestCompleteWorkflow:
             assert not dir_path.exists(), f"Should not create {dir_path}"
 
         # Verify NO large files created anywhere in test directory
-        test_root = Path(__file__).parent
+        test_root = tmp_path
         all_files = list(test_root.rglob('*'))
 
         for file_path in all_files:
             if file_path.is_file():
                 size_mb = file_path.stat().st_size / (1024 * 1024)
-                assert size_mb < 1, f"No data files > 1MB should be created: {file_path}"
+                assert size_mb < 1, f"Data files must be smaller than 1 MiB: {file_path}"
 
     def test_component_database_integration(self, mooring_client):
         """
