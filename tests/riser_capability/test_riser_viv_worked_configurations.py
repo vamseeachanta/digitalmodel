@@ -189,3 +189,26 @@ def test_scr_tension_provenance():
     assert case["tension_source"] == expected
     for profile in PROFILES:
         assert expected in builder.input_yaml(case, profile)
+
+
+@pytest.mark.parametrize("case_id,label", [
+    ("viv-drilling-1524m", "Drilling riser"),
+    ("viv-ttr-1500m", "Top-tensioned riser (TTR)"),
+])
+def test_bottom_tension_estimates(case_id, label):
+    """Reconstruct the conditional static balance without the report calculation."""
+    data = json.loads((OUTPUT / "viv-results.json").read_text(encoding="utf-8"))
+    figures = {c["case_id"]: (OUTPUT / "figures" / f"{c['case_id']}.svg").read_text(encoding="utf-8")
+               for c in data["cases"]}
+    report = builder.render_report(data, figures)
+    assert report == (OUTPUT / "viv-worked-configurations.md").read_text(encoding="utf-8")
+    _, length, od, _, inertial_mass, top = CASES[case_id]
+    displaced_mass = 1025 * math.pi * od**2 / 4
+    # C_A = 1: remove added inertia, then subtract external buoyancy.
+    submerged_mass = inertial_mass - displaced_mass - displaced_mass
+    tension_loss = submerged_mass * 9.81 * length
+    assert f"| {label} | {tension_loss / 1e6:.1f} | {(top - tension_loss) / 1e6:.1f} |" in report
+    assert "added-mass coefficient C_A = 1.0 (assumed, based on previous experience)" in report
+    assert "seawater density 1025 kg/m³ and gravity 9.81 m/s²" in report
+    assert "T_bottom = T_top − [m_total − (C_A + 1)ρπD²/4]gL" in report
+    assert "These conditional estimates are not additional workflow inputs or a variable-tension solution" in report

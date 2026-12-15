@@ -284,6 +284,16 @@ def render_report(data, figures):
     dominated = [m for m in modes if m["string_dominated"]]
     escalated = sum(r["screening_status"] == "escalate" for r in runs)
     counts = [r["excited_count"] for r in runs]
+    bottom_rows = []
+    for case in cases[:2]:
+        # Conditional illustration: C_A = 1, no buoyancy modules, vertical span.
+        displaced = 1025 * math.pi * case["od_m"]**2 / 4
+        weight = (case["mass_per_length_kg_m"] - 2 * displaced) * 9.81
+        loss = weight * case["length_m"]
+        bottom_rows.append([case["label"], f"{loss / 1e6:.1f}",
+                            f"{(case['top_tension_N'] - loss) / 1e6:.1f}"])
+    bottom_table = table(["Case", "Tension loss (MN)", "Estimated bottom tension (MN)"], bottom_rows,
+                         "Table 1a. Conditional static estimates for the vertical cases, without buoyancy modules.")
     text = f"""# Riser VIV screening under three assumed currents
 
 {escalated} of {len(runs)} runs escalate. Between {min(counts)} and {max(counts)} distinct modes lock in per run.
@@ -304,6 +314,7 @@ With lock-in and no modal stress supplied, escalation is certain. Escalation alo
 | 0 | 2026-12-14 | Initial worked VIV screens and independent comparisons. |
 | 1 | 2026-12-14 | Clarified mass convention, SCR scope and load provenance to make assumptions explicit. |
 | 2 | 2026-12-14 | Extended the lower-span frequency limitation to the drilling riser because its effective tension also decreases with depth. |
+| 3 | 2026-12-15 | Quantified the lower-span tension limitation with conditional static estimates and explicit added-mass assumptions. |
 
 ## Inputs and scope
 
@@ -313,6 +324,10 @@ The drilling-riser label is an interpretation of a catalogue pipe-section row; t
 
 The mass ratio m* includes added mass because this example uses the same assumed total inertial mass as the frequency calculation; the conventional VIV mass ratio excludes added mass. This convention affects the A/D estimate and its escalation criterion, but not the frequencies or lock-in flags. Separate structural and contents masses are not established here.
 
+For an illustrative static balance only, take added-mass coefficient C_A = 1.0 (assumed, based on previous experience), seawater density 1025 kg/m³ and gravity 9.81 m/s². With no buoyancy modules and a vertical span, subtract added mass from total inertial mass before applying buoyancy: T_bottom = T_top − [m_total − (C_A + 1)ρπD²/4]gL, where D is OD and ρ is seawater density. The coefficient is not established by the workflow inputs; a different coefficient changes these estimates.
+These conditional estimates are not additional workflow inputs or a variable-tension solution. They show why the uniform ±20 % tension sensitivity does not cover the spatial variation.
+
+{bottom_table}
 Current stations are fractions of each span: for the 300 m SCR segment, the linear profile reaches 0.05 m/s at 300 m along the span and the slab steps at 75 m. These stations differ from those of the 1500 m cases.
 The full current speed is assumed normal to the straight pinned SCR segment; the hang-off inclination does not reduce normal velocity.
 
