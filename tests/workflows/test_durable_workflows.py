@@ -80,6 +80,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         input_path.parent.mkdir(parents=True)
         input_path.write_bytes((REPO_ROOT / workflow["input"]).read_bytes())
         if workflow["id"] == "hull-wastage-screen":
+            # Programmatic engine calls supply their input without caller CLI flags.
+            monkeypatch.setattr("sys.argv", ["digitalmodel"])
             csv_path = input_path.with_name("representative-elements.csv")
             csv_path.write_bytes((REPO_ROOT / workflow["input"]).with_name(csv_path.name).read_bytes())
     if workflow["id"] == "fowt-mooring":
@@ -1895,6 +1897,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert all(path in report for path in result["validation_records"])
     else:
         raise AssertionError(f"Missing workflow assertion for {workflow['id']}")
+
+
+def test_hull_wastage_registry_ignores_caller_argv(monkeypatch, tmp_path):
+    """Caller flags must not override the example's analysis configuration."""
+    workflow = next(row for row in _load_registry() if row["id"] == "hull-wastage-screen")
+    monkeypatch.setattr("sys.argv", ["pytest", "-q", "--hull_wastage_screen", "invalid"])
+    test_workflow_registry(workflow, monkeypatch, tmp_path)
 
 
 def test_wellpath_minimum_curvature_textbook_case(tmp_path):
