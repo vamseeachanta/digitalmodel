@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -140,6 +141,44 @@ def test_ranked_rows_flag_actions_due_now(campaign):
     ]
     assert all((row["Next inspection (yr)"] == "0") == (row["Action"] == "Act now")
                for row in rows)
+
+
+def test_passing_screen_with_escalated_field_status_requires_action(campaign, monkeypatch):
+    from digitalmodel.asset_integrity import ffs_campaign
+
+    assess = ffs_campaign.assess_component
+
+    def escalate_field_status(*args, **kwargs):
+        result = assess(*args, **kwargs)
+        assert result.passes
+        # Exercise the campaign's independent field-status guard while retaining
+        # the real passing strength assessment and positive planning estimate.
+        return replace(
+            result,
+            sufficiency_status="ESCALATE",
+            sufficiency=replace(
+                result.sufficiency,
+                status="ESCALATE",
+                reasons=["Engineering review required before the next inspection."],
+            ),
+        )
+
+    monkeypatch.setattr(ffs_campaign, "assess_component", escalate_field_status)
+    campaign["components"] = campaign["components"][:1]
+    result = run_campaign(campaign)
+    entry, = result["rbi_rank_register"]
+    assert entry["verdict"] == "ACCEPT"
+    assert result["sufficiency"][0]["status"] == entry["sufficiency_status"] == "ESCALATE"
+    assert entry["recommended_interval_yr"] == 8
+    assert entry["next_inspection_interval_yr"] == 0
+    assert entry["next_inspection_basis"] == "ESCALATE"
+    rows = [dict(re.findall(r'data-label="([^"]+)">([^<]*)</td>', row))
+            for row in re.findall(r"<tr>(.*?)</tr>", result["report_html"], re.DOTALL)
+            if 'data-label="Rank"' in row]
+    assert len(rows) == 1
+    assert rows[0]["Component"] == entry["component_id"]
+    assert rows[0]["Next inspection (yr)"] == "0"
+    assert rows[0]["Action"] == "Act now"
 
 
 def test_equal_score_ranks_shortest_life_first_and_handles_mm(campaign):
