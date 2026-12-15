@@ -230,13 +230,25 @@ class TestPiersonMoskowitzSpectrum:
             f"P-M Hs calculation error {error*100:.3f}%"
         )
 
-    def test_pm_alternative_formulation(self, ws):
-        """Validate alternative P-M formulation using wind speed."""
-        omega, S = ws.pierson_moskowitz(hs=5.0, tp=11.0)
+    def test_pm_matches_hs_tp_closed_form(self, ws):
+        """P-M density matches the Hs-Tp closed form at every resolved node.
 
-        # Should produce valid spectrum
+        No wind-speed input is exercised here (#4275 item 37). The Hs-Tp form
+        S = (5/16) Hs^2 wp^4 w^-5 exp[-1.25 (wp/w)^4] integrates over
+        (0, inf) to exactly Hs^2/16, so after grid normalization it must agree
+        with the closed form; the residual (2.5e-5 here) is the tail truncated
+        above the grid. A JONSWAP shape at the same Hs deviates by 114 %.
+        """
+        hs, tp = 5.0, 11.0
+        omega, S = ws.pierson_moskowitz(hs=hs, tp=tp)
+        omega_p = 2 * np.pi / tp
+        closed = (5.0 / 16.0) * hs**2 * omega_p**4 * omega**-5.0 * np.exp(
+            -1.25 * (omega_p / omega) ** 4
+        )
+        resolved = closed > 1e-6 * closed.max()
+
         assert np.all(S >= 0), "Spectrum has negative values"
-        assert np.any(S > 0), "Spectrum is all zeros"
+        np.testing.assert_allclose(S[resolved], closed[resolved], rtol=1e-3)
 
 
 class TestSpectralMoments:
@@ -465,16 +477,25 @@ class TestPublishedBenchmarks:
             f"Peak spectral density {S_peak:.2f} m^2s outside expected range"
         )
 
-    def test_pm_vs_published_values(self, ws):
-        """Validate P-M spectrum against published tables."""
-        # Standard conditions from Pierson & Moskowitz (1964)
-        omega, S = ws.pierson_moskowitz(hs=5.0, tp=10.0)
+    def test_pm_normalization_and_closed_form_peak(self, ws):
+        """P-M recovers Hs and its peak ordinate matches the closed form.
+
+        No published table entry is identified (#4275 item 37); the oracle is
+        the Hs-Tp closed form. Its maximum is at wp with
+        S(wp) = (5/16) Hs^2 / wp * exp(-5/4) = 3.562395 m^2 s/rad for
+        Hs = 5 m, Tp = 10 s. The sampled peak node lies 0.006 rad/s from wp,
+        which lowers the ordinate by 0.089 %, inside the 0.2 % bound.
+        """
+        hs, tp = 5.0, 10.0
+        omega, S = ws.pierson_moskowitz(hs=hs, tp=tp)
+        omega_p = 2 * np.pi / tp
 
         Hs_calc = ws.significant_height_from_spectrum(omega, S)
+        assert Hs_calc == pytest.approx(hs, rel=1e-12)
 
-        assert abs(Hs_calc - 5.0) / 5.0 < 0.02, (
-            "P-M Hs does not match published values"
-        )
+        closed_peak = (5.0 / 16.0) * hs**2 / omega_p * np.exp(-1.25)
+        assert closed_peak == pytest.approx(3.562395, rel=1e-6)
+        assert np.max(S) == pytest.approx(closed_peak, rel=2e-3)
 
 
 if __name__ == "__main__":
