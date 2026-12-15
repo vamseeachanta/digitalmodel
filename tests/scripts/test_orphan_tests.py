@@ -7,7 +7,6 @@ import subprocess
 import sys
 
 import pytest
-import yaml
 
 from scripts.ci import orphan_tests as audit
 
@@ -358,8 +357,61 @@ def test_new_test_directory_omission_is_reproduced(monkeypatch):
 
 def test_live_repository_selection_is_reconciled():
     data = audit.inventory(ROOT, require_base=False)
-    exceptions = audit.load_exceptions(LEDGER)
-    assert audit.selection_violations(data, exceptions) == []
-    gates = yaml.safe_load((ROOT / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
-    automatic = set(data["selected"]) - set(data["automatic_orphans"])
-    assert audit.gate_divergence(gates, *audit.candidates(ROOT), ROOT, exceptions, automatic) == []
+    findings = audit.selection_findings(ROOT, data)
+    if findings:
+        pytest.fail(audit.selection_failure_message(findings), pytrace=False)
+
+
+@pytest.mark.parametrize("kind", ["unselected", "stale", "divergence", "accepted", "malformed"])
+def test_list_mode_checks_selection_rules(selection_tree, monkeypatch, capsys, kind):
+    root, out = selection_tree
+    exceptions = root / "scripts/ci/orphan_exceptions.toml"
+    exceptions.parent.mkdir(parents=True)
+    exceptions.write_text(GROUP + '["tests/test_missed.py"]')
+    config = root / ".claude/quality-gates.yaml"
+    config.parent.mkdir()
+    config.write_text("gates: {}\n")
+    expected = []
+    if kind == "unselected":
+        exceptions.write_text("")
+        expected = ["unselected: tests/test_missed.py"]
+    elif kind == "stale":
+        exceptions.write_text(GROUP + '["tests/test_missed.py", "tests/test_gate.py"]')
+        expected = ["stale: tests/test_gate.py"]
+    elif kind == "divergence":
+        config.write_text(
+            "gates:\n  tests-alpha:\n    test_roots: [tests/]\n"
+            '    command: "pytest tests/test_gate.py"\n'
+        )
+        expected = ["tests-alpha: tests/other_test.py", "tests-alpha: tests/test_missed.py"]
+    elif kind == "malformed":
+        exceptions.write_text(GROUP + '["tests/*.py"]')
+    monkeypatch.setattr(audit, "base_revision", lambda root, unknown: "fixture")
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "list", "--root", str(root),
+                                      "--output-dir", str(out)])
+    assert audit.main() == int(kind != "accepted")
+    data = json.loads((out / "list.json").read_text())
+    if kind == "malformed":
+        assert "invalid or duplicate unselected file" in data["selection_violations"][0]
+    else:
+        assert data["selection_violations"] == expected
+    output = capsys.readouterr().err
+    for finding in data["selection_violations"]:
+        assert finding in output.splitlines()
+    if expected:
+        assert "domain command" in output
+        assert "exception with an issue and a reason" in output
+
+
+def test_live_selection_failure_lists_every_path_and_remedies(monkeypatch):
+    data = audit.inventory(ROOT, require_base=False)
+    paths = ["tests/new/test_first.py", "tests/new/test_second.py"]
+    data["automatic_orphans"].extend(paths)
+    monkeypatch.setattr(audit, "inventory", lambda *args, **kwargs: data)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        test_live_repository_selection_is_reconciled()
+    lines = str(failure.value).splitlines()
+    for path in paths:
+        assert f"unselected: {path}" in lines
+    assert "domain command" in str(failure.value)
+    assert "exception with an issue and a reason" in str(failure.value)

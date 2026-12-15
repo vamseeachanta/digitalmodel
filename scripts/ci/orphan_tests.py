@@ -380,6 +380,28 @@ def gate_divergence(gates, files, ignored, root, exceptions, automatic):
     return sorted(errors + [f"{gate}: {p}" for gate, p in missing])
 
 
+def selection_findings(root, data):
+    """Apply the same exception and domain checks in the CLI and CI test."""
+    import yaml
+
+    try:
+        exceptions = load_exceptions(root / "scripts/ci/orphan_exceptions.toml")
+        gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text(encoding="utf-8"))["gates"]
+        automatic = set(data["selected"]) - set(data["automatic_orphans"])
+        return selection_violations(data, exceptions) + gate_divergence(
+            gates, *candidates(root), root, exceptions, automatic)
+    except (KeyError, OSError, ValueError, TypeError, yaml.YAMLError) as error:
+        return [*data["unknown"], f"selection configuration: {error}"]
+
+
+def selection_failure_message(findings):
+    return "\n".join([
+        "Automatic test selection violations:", *findings,
+        "Add each unselected path to an automatic domain command, or add an exception with an issue and a reason.",
+        "Remove stale exceptions and reconcile declared domain roots with their commands.",
+    ])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=("list", "collect", "run"))
@@ -392,8 +414,11 @@ def main():
         from orphan_measure import measure
         return measure(root, out, args.mode)
     data = inventory(root)
+    data["selection_violations"] = selection_findings(root, data)
     (out / "list.json").write_text(json.dumps(data, sort_keys=True, indent=2) + "\n")
-    return int(bool(data["unknown"]))
+    if data["selection_violations"]:
+        print(selection_failure_message(data["selection_violations"]), file=sys.stderr)
+    return int(bool(data["selection_violations"]))
 
 
 if __name__ == "__main__":
