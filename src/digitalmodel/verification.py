@@ -14,8 +14,15 @@ Fit f(h) = f_ext + C h**p on the three finest meshes. For equal refinement
 ratio r, p = log((f3 - f2)/(f2 - f1)) / log(r), finest first. For each
 adjacent pair the correction is (fine - coarse)/(r**p - 1). Add it to the
 fine value to extrapolate and report 125 * abs(correction / fine) percent
-as the fine-grid GCI (safety factor 1.25). Check that the study is in the
-asymptotic range before relying on the recommendation.
+as the fine-grid GCI (safety factor 1.25). For three monotone meshes the
+asymptotic ratio is 1 by construction; it cannot confirm the asymptotic
+range independently. Use a fourth mesh or compare with the scheme's formal
+order before relying on the recommendation. An unusually high observed
+order can understate uncertainty; the order is not capped here.
+
+The diagnostic estimate for oscillatory triplets retains the fixed-point
+procedure attributed to Celik et al. (2008), Journal of Fluids Engineering.
+The NPARC reference above covers the monotone calculation.
 
 Example with synthetic panel loads in kN and edge lengths in metres,
 checked against an independent in-house calculation. Its linear intercept
@@ -69,7 +76,12 @@ def grid_convergence(
     fs: float = FS_THREE_MESH,
     max_iter: int = 100,
 ) -> GridConvergence:
-    """Three-mesh Richardson / GCI. ``h`` and ``f`` ordered fine, medium, coarse."""
+    """Three-mesh Richardson / GCI, ordered fine, medium, coarse.
+
+    Reject monotone values that diverge with refinement. Oscillatory values
+    retain a diagnostic estimate. For monotone inputs the asymptotic ratio
+    is 1 by construction, rather than independent evidence of convergence.
+    """
     if len(h) != 3 or len(f) != 3:
         raise GridConvergenceError("need exactly three meshes: fine, medium, coarse")
     h1, h2, h3 = (float(x) for x in h)
@@ -90,7 +102,7 @@ def grid_convergence(
     oscillatory = ratio < 0
     monotone = not oscillatory
     if oscillatory:
-        # Preserve the diagnostic estimate for the OpenFOAM triplet report.
+        # Celik et al. (2008): fixed-point diagnostic for oscillatory triplets.
         p = abs(math.log(abs(ratio))) / math.log(r21)
         for _ in range(max_iter):
             q = math.log((r21**p + 1) / (r32**p + 1))
@@ -166,13 +178,14 @@ class MeshIndependence:
 def mesh_independence(
     h: Sequence[float], f: Sequence[float], *, target_gci_pct: float
 ) -> MeshIndependence:
-    """Select the coarsest tested spacing meeting the requested GCI percentage.
+    """Select the coarsest spacing for which every finer candidate also passes.
 
-    Supply paired sizes and values in any order. Adjacent sizes must differ
-    by a factor of at least 1.1. Reject oscillatory or nonconvergent data.
-    The target is a study decision (1 means 1%). Each candidate needs a
-    coarser comparison, so the coarsest input is ineligible. Return None
-    for recommended_h if no candidate meets the target.
+    Supply paired sizes and values in any order, with all sizes in one unit.
+    Adjacent sizes must differ by a factor of at least 1.1. Reject oscillatory
+    or nonconvergent data. The target is a study decision (1 means 1%). Each
+    candidate needs a coarser comparison, so the coarsest input is ineligible.
+    Walk from the finest candidate and stop at the first GCI above the target.
+    Return None for recommended_h if the finest candidate fails.
     """
     if len(h) < 3 or len(h) != len(f):
         raise GridConvergenceError("need at least three paired sizes and values")
@@ -203,12 +216,9 @@ def mesh_independence(
         gci.append(_gci_pct(relative_change, ratios[i], fine.p, FS_THREE_MESH))
     if not math.isfinite(fine.f_ext) or not all(math.isfinite(pct) for pct in gci):
         raise GridConvergenceError("non-finite extrapolation or GCI")
-    recommended = max(
-        (
-            size
-            for size, pct in zip(sizes[:-1], gci, strict=True)
-            if pct <= target_gci_pct
-        ),
-        default=None,
-    )
+    recommended = None
+    for size, pct in zip(sizes[:-1], gci, strict=True):
+        if pct > target_gci_pct:
+            break
+        recommended = size
     return MeshIndependence(sizes, fine.p, fine.f_ext, tuple(gci), recommended)

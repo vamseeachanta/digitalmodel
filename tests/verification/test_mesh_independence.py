@@ -55,6 +55,16 @@ def test_inclusive_limit_and_no_unverified_coarsest_mesh():
 
 
 @pytest.mark.parametrize(
+    "values, target, expected",
+    [([100, 101, 101.2, 104.25], 2.0, 1), ([-0.01, 0.99, 1.19, 4.24], 110, None)],
+)
+def test_recommendation_stops_at_first_failing_mesh(values, target, expected):
+    study = mesh_independence([1, 2, 2.2, 8.8], values, target_gci_pct=target)
+    assert study.gci_pct[2] < target < study.gci_pct[1]
+    assert study.recommended_h == expected
+
+
+@pytest.mark.parametrize(
     "h, f",
     [
         ([1, 2], [1, 2]),

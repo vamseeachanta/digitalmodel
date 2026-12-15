@@ -46,7 +46,7 @@ def settled_mean(coefficient_dat: Path, column: str = "Cd", window: int = 400) -
     drift is |mean(last window) - mean(previous window)| / mean(last window):
     the settling check the free-surface gate applies (0.2 % per component).
     """
-    lines = [line for line in Path(coefficient_dat).read_text().splitlines() if line.strip()]
+    lines = [line for line in Path(coefficient_dat).read_text(encoding="utf-8").splitlines() if line.strip()]
     header = [line for line in lines if line.startswith("#") and column in line]
     if not header:
         raise GridConvergenceError(f"{coefficient_dat}: no header naming column {column!r}")
@@ -102,7 +102,7 @@ def force_split(case: Path, window: int = 400, forces_relpath: str = "postProces
     a `forces` function object's force.dat (total_x, pressure_x, viscous_x)."""
     rows = [
         line.split()
-        for line in (Path(case) / forces_relpath).read_text().splitlines()
+        for line in (Path(case) / forces_relpath).read_text(encoding="utf-8").splitlines()
         if line.strip() and not line.startswith("#")
     ]
     if len(rows) < window:
