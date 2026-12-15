@@ -47,6 +47,7 @@ from digitalmodel.fatigue.fatg import (
     fatg_annual_damage,
     validate_occurrence,
     validate_occurrences,
+    validate_spreading,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -126,8 +127,8 @@ def _sn_curve(settings: dict[str, Any]) -> tuple[str | None, float | None, float
     if isinstance(sn, dict):
         log10_a = _positive_float(sn, "log10_a", "sn_curve.log10_a")
         slope = float(sn.get("slope", 3.0))
-        if slope <= 0.0:
-            raise ValueError("fatg_spectral_fatigue sn_curve.slope must be positive")
+        if not math.isfinite(slope) or slope <= 0.0:
+            raise ValueError("fatg_spectral_fatigue sn_curve.slope must be finite and positive")
         return None, log10_a, slope
     name = str(sn).strip().upper()
     if name not in FATG_SN_CURVES:
@@ -149,7 +150,20 @@ def _rao(settings: dict[str, Any]) -> tuple[list[float], list[float]]:
             "fatg_spectral_fatigue rao needs list omega_rad_per_s and "
             "stress_per_wave_height"
         )
-    return [float(v) for v in omega], [float(v) for v in stress]
+    arrays = []
+    for name, values in (("omega_rad_per_s", omega), ("stress_per_wave_height", stress)):
+        converted = []
+        for index, value in enumerate(values):
+            label = f"fatg_spectral_fatigue rao.{name}"
+            try:
+                number = float(value)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(f"{label} values must be finite; invalid at index [{index}]") from exc
+            if not math.isfinite(number):
+                raise ValueError(f"{label} values must be finite; non-finite at index [{index}]")
+            converted.append(number)
+        arrays.append(converted)
+    return arrays[0], arrays[1]
 
 
 def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
@@ -176,6 +190,7 @@ def _sea_states(settings: dict[str, Any]) -> list[FatgSeaState]:
                 _non_negative_float(spread, "p45", f"{label}.spreading.p45"),
                 _non_negative_float(spread, "p90", f"{label}.spreading.p90"),
             )
+            validate_spreading(spreading, f"fatg_spectral_fatigue {label}.spreading")
         states.append(
             FatgSeaState(hs=hs, tz=tz, occurrence=occurrence, spreading=spreading)
         )
@@ -205,8 +220,8 @@ def _positive_float(
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"fatg_spectral_fatigue {label} must be finite and positive; got {value!r}")
     return value
 
 
@@ -215,8 +230,10 @@ def _non_negative_float(source: dict[str, Any], name: str, label: str) -> float:
     if value is None:
         raise ValueError(f"fatg_spectral_fatigue {label} is required")
     value = float(value)
-    if value < 0.0:
-        raise ValueError(f"fatg_spectral_fatigue {label} must be non-negative")
+    if not math.isfinite(value) or value < 0.0:
+        raise ValueError(
+            f"fatg_spectral_fatigue {label} must be finite and non-negative; got {value!r}"
+        )
     return value
 
 
