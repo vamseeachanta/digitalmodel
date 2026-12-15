@@ -50,6 +50,11 @@ def test_example_writes_repeatable_component_table(tmp_path, monkeypatch, kind):
             100 * damping[r["component"]] / critical
         )
     assert damping["wave"] == case["wave_damping"]
+    total_pct = next(float(r["percent_critical"]) for r in rows if r["component"] == "total")
+    assert total_pct == pytest.approx(
+        {"ship": 2.9066, "barge": 8.9042}[kind], abs=0.00005
+    )
+    assert not any(r["flags"] for r in rows)
     assert damping.pop("total") == pytest.approx(sum(damping.values()))
     if kind == "barge":
         # Chakrabarti (2001), eq. 35 p. 924, evaluated off resonance.

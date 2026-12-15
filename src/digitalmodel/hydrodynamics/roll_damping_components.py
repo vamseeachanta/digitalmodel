@@ -85,6 +85,7 @@ __all__ = [
     "FLAG_AMPLITUDE_ABOVE_PAPER_EXAMPLES",
     "FLAG_EQ35_WITH_ROUNDED_BILGE",
     "FLAG_STRIP_STATIONS_EXCLUDED",
+    "FLAG_STATION_VOLUME_MISMATCH",
     "MAX_AMPLITUDE",
     "PAPER_EXAMPLE_AMPLITUDE",
     "SOURCE_CITATION",
@@ -136,6 +137,7 @@ PAPER_EXAMPLE_AMPLITUDE = math.radians(10.0)
 FLAG_AMPLITUDE_ABOVE_PAPER_EXAMPLES = "amplitude_above_paper_examples"
 FLAG_EQ35_WITH_ROUNDED_BILGE = "eq35_with_rounded_bilge"
 FLAG_STRIP_STATIONS_EXCLUDED = "strip_stations_excluded"
+FLAG_STATION_VOLUME_MISMATCH = "station_volume_mismatch"
 
 #: The source of every formula in this module. The wiki page is the
 #: naval-architecture source page for the paper; resolution needs its
@@ -1258,6 +1260,8 @@ def hull_roll_damping(
 
     Omit sections for a sharp barge (eq. 35, p. 924). For a ship supply
     stations spanning the hull for strip integration (eqs. 18–34, pp. 922–923).
+    Flag trapezoidal station volume differing from C_B L B d by more than
+    10% of C_B L B d; this input-consistency tolerance allows coarse strips.
     Both routes apply eq. 36, p. 924. See eddy_damping_strip for exclusions.
     The keel pair uses one representative midship section over the stated
     length per side (eqs. 46–60, pp. 926–927). The default keel root radius
@@ -1316,6 +1320,14 @@ def hull_roll_damping(
         )
         if not math.isclose(sections[-1].x - sections[0].x, length):
             raise RollDampingComponentError("ship stations must span the hull length")
+        volume = sum(
+            (a.beam * a.draft * a.sigma + b.beam * b.draft * b.sigma)
+            * (b.x - a.x) / 2
+            for a, b in zip(sections, sections[1:])
+        )
+        displacement_volume = block_coefficient * length * beam * draft
+        if abs(volume / displacement_volume - 1) > 0.10:
+            flags.append(FLAG_STATION_VOLUME_MISMATCH)
         eddy = strip.damping
         flags.extend(strip.flags)
         eddy_source = "eqs. 18-34, 36, pp. 922-924 (sectional eddy making)"

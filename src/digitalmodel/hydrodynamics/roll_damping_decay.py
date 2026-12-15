@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from itertools import groupby, pairwise
+from itertools import pairwise
 from statistics import linear_regression
 from typing import Sequence
 
@@ -74,12 +74,18 @@ def fit_decay_peaks(
 
     The cycle is treated as locally harmonic with slowly varying amplitude.
     Use at least three decreasing peaks, above the measurement noise floor.
+    Reject periods differing by more than 20% from their median: missing or
+    false crests cannot be treated as full cycles. Arithmetic mean amplitudes
+    can bias B2 low under strong damping.
     """
     time, peaks = _record(time_s, amplitude_rad)
     if not math.isfinite(effective_inertia) or effective_inertia <= 0:
         raise ValueError("effective inertia must be finite and positive")
     if len(peaks) < 3 or np.any(peaks <= 0) or np.any(np.diff(peaks) >= 0):
         raise ValueError("need at least three positive, strictly decreasing peaks")
+    periods = np.diff(time)
+    if np.any(np.abs(periods / np.median(periods) - 1) > 0.20):
+        raise ValueError("cycle periods must lie within 20% of their median")
 
     cycles = []
     predictors = []
@@ -107,35 +113,73 @@ def fit_roll_decay(
     effective_inertia: float,
     *,
     equilibrium_rad: float = 0.0,
+    hysteresis_rad: float | None = None,
 ) -> RollDecayFit:
     """Extract positive crests and fit full cycles (Kim et al., Fig. 1, p. 461,
     eq. 11a, p. 463). Supply a resolved, unforced, noise-trimmed record.
 
-    Take one maximum per positive excursion. Refine its time and height
-    with a local parabola when both neighbours lie on the same excursion
-    and below the crest. Endpoints cannot establish a local peak. Use
+    Remove mean heel first or supply it as equilibrium_rad. An excursion
+    starts above +hysteresis_rad and ends below -hysteresis_rad relative to
+    equilibrium. By default the band is 1% of the largest absolute corrected
+    roll; supply a positive band in radians above the measurement noise when
+    needed. Discard an initial excursion already above the band. Periods
+    differing by more than 20% from their median raise ValueError.
+
+    Take one maximum per excursion. Refine its time and height with a local
+    parabola over the central half of the excursion duration when both
+    neighbours are positive and below the crest. The wider window reduces
+    sample noise in the crest time. Endpoints cannot establish a local peak. Use
     fit_decay_peaks for known release peaks.
     """
     time, roll = _record(time_s, roll_rad)
     if not math.isfinite(equilibrium_rad):
         raise ValueError("equilibrium_rad must be finite")
     roll = roll - equilibrium_rad
+    if hysteresis_rad is None:
+        band = 0.01 * float(np.max(np.abs(roll), initial=0.0))
+    else:
+        if not math.isfinite(hysteresis_rad) or hysteresis_rad <= 0:
+            raise ValueError("hysteresis_rad must be finite and positive")
+        band = hysteresis_rad
+
+    crest_indices = []
+    crest = None
+    start = 0
+    initial_excursion = bool(len(roll) and roll[0] > band)
+    for i, angle in enumerate(roll):
+        if crest is None:
+            if angle > band:
+                crest = i
+                start = i
+        elif angle < -band:
+            if not initial_excursion:
+                crest_indices.append((crest, start, i))
+            initial_excursion = False
+            crest = None
+        elif angle > roll[crest]:
+            crest = i
+    if crest is not None and not initial_excursion:
+        crest_indices.append((crest, start, len(roll) - 1))
+
     peak_times, peaks = [], []
-    for positive, indices in groupby(range(len(roll)), key=lambda i: roll[i] > 0):
-        if not positive:
-            continue
-        i = max(indices, key=roll.__getitem__)
+    for i, start, end in crest_indices:
         if i == 0 or i == len(roll) - 1:
             continue
         t, a = time[i], roll[i]
         if 0 < roll[i - 1] < a and 0 < roll[i + 1] < a:
             # Center time at the crest so the vertex also works for irregular
             # sampling and timestamps far from zero.
-            window = slice(i - 1, i + 2)
-            q, slope, _ = np.polyfit(time[window] - t, roll[window], 2)
-            offset = -slope / (2 * q)
-            t += offset
-            a += slope * offset / 2
+            half_width = (time[end] - time[start]) / 4
+            left = max(start, int(np.searchsorted(time, t - half_width)))
+            right = min(end + 1, int(np.searchsorted(time, t + half_width, side="right")))
+            # Retain the immediate neighbours for coarsely sampled records.
+            window = slice(min(left, i - 1), max(right, i + 2))
+            q, slope, intercept = np.polyfit(time[window] - t, roll[window], 2)
+            if q < 0:
+                offset = -slope / (2 * q)
+                if time[window.start] <= t + offset <= time[window.stop - 1]:
+                    t += offset
+                    a = float(intercept + slope * offset / 2)
         peak_times.append(t)
         peaks.append(a)
     return fit_decay_peaks(peak_times, peaks, effective_inertia)

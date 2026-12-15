@@ -32,6 +32,9 @@ the components at `omega = 2π / roll_period_s` even away from resonance.
   by full local beam times local draft. An optional station `bilge_radius`
   overrides the radius estimated from that area. The run rejects unsupported
   sections. The barge route uses the sharp-corner formula without stations.
+  A `station_volume_mismatch` flag means the trapezoidal integral of
+  `beam * draft * sigma` differs from `C_B L B d` by more than 10% of
+  `C_B L B d`. Check the stations and hydrostatics before using that result.
 * For a keel pair, enter breadth and length **per side**. Both keel terms
   use a representative midship section over this length. The top-level
   `bilge_radius` sets the radius at the keel root. It defaults to zero for
@@ -49,10 +52,20 @@ Use `--citation-root` to validate against a separate source collection.
 Use seconds, radians and effective roll inertia including added inertia.
 For a sampled record, call `fit_roll_decay(time_s, roll_rad, effective_inertia,
 equilibrium_rad=0.0)` from `digitalmodel.hydrodynamics.roll_damping_decay`.
+Remove the mean heel first, or pass that offset as `equilibrium_rad` in
+radians. An uncorrected offset can bias both fitted coefficients.
 Trim forced motion and the noisy tail first. The fit needs at least three
 decreasing positive crests bracketed by samples. Each pair spans one full
-cycle. The code refines sampled crests with a local parabola when both
-adjacent samples are positive and lower. If peak times and magnitudes
+cycle. Hysteresis suppresses false crests at noisy zero crossings: an excursion
+starts above the positive band and ends below the negative band. The default
+band is 1% of the largest absolute roll after removing equilibrium. Set
+`hysteresis_rad` to a positive value above the measurement noise if needed.
+An initial excursion already above the band is discarded. Periods differing
+by more than 20% from their median raise an error for either fitting function;
+inspect missing crests, forced motion and noise before fitting again.
+The code refines sampled crests with a local parabola over the central half
+of the excursion duration when both adjacent samples are positive and lower.
+If peak times and magnitudes
 are already known, use them directly.
 
 ```python
@@ -80,7 +93,7 @@ cycles and any negative fitted coefficients before extrapolating.
   Fig. 7(b) and Tables 4, 5, 8 and 9, supply the decay comparison.
   [Miller (2010)](https://ocw.mit.edu/courses/18-03-differential-equations-spring-2010/5bd84a2e02dece25f25b5e0606b30392_MIT18_03S10_sup.pdf#page=65),
   p. 61, eqs. 4–5, gives the exponential decay relation.
-* [Journée, User Manual of SEAWAY (2001)](https://device.report/m/32a3c9c06fc869b50d92f170d418ded31ae8e9cc45c5077effb8de876158cc3b),
+* Journée (2001), *User Manual of SEAWAY 4.19*, report 1212a,
   pp. 80 and 86, gives a 20-knot ship comparison. Friction agrees to
   printed precision. Lift is 3.71% of critical against 4.32% in the manual.
   The 14% shortfall falls in the [amber band](../../../data/roll_damping/acceptance_criteria.yaml)

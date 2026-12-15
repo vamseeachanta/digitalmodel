@@ -115,6 +115,23 @@ def test_strip_integral_and_speed_factor_are_applied_once():
     assert parts.wave == 0.0009562
 
 
+@pytest.mark.parametrize("scale", [0.5, 2.0])
+def test_station_volume_mismatch_is_flagged(scale):
+    sections = [
+        rc.HullSection(0, 0.1 * scale, 0.095, 0.7),
+        rc.HullSection(0.875, 0.254 * scale, 0.095, 0.98),
+        rc.HullSection(1.75, 0.08 * scale, 0.095, 0.6),
+    ]
+    parts = _ship(sections=sections)
+    assert rc.FLAG_STATION_VOLUME_MISMATCH in parts.flags
+
+
+def test_station_volume_flag_uses_ten_percent_tolerance():
+    # Bracket the 10% tolerance with the same station volume.
+    assert not _ship(block_coefficient=0.56).flags
+    assert rc.FLAG_STATION_VOLUME_MISMATCH in _ship(block_coefficient=0.55).flags
+
+
 @pytest.mark.parametrize(
     "changes",
     [

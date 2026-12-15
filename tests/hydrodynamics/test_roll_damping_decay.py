@@ -102,3 +102,62 @@ def test_invalid_or_unidentifiable_peaks(times, angles, inertia):
 def test_no_complete_cycles_in_sampled_record():
     with pytest.raises(ValueError, match="peak"):
         fit_roll_decay([0, 1, 2, 3, 4, 5], [0.1, 0.2, 0.1, 0.15, 0.1, 0], 50)
+
+
+@pytest.mark.parametrize("noise_rad", [0.00005, 0.0002, 0.0005])
+def test_fine_sampled_noisy_decay_recovers_coefficients(noise_rad):
+    inertia, b1, b2 = 30.0, 1.2, 8.0
+
+    def oscillator(_, y):
+        angle, rate = y
+        return rate, -angle - (b1 + b2 * abs(rate)) * rate / inertia
+
+    time = np.arange(0, 90, 0.01)
+    roll = solve_ivp(
+        oscillator, (0, time[-1]), (0.2, 0.0), t_eval=time,
+        rtol=1e-10, atol=1e-12,
+    ).y[0]
+    for seed in range(20):
+        noisy = roll + np.random.default_rng(seed).normal(0, noise_rad, len(time))
+        fit = fit_roll_decay(time, noisy, inertia)
+        assert fit.b1 == pytest.approx(b1, rel=0.25), seed
+        assert fit.b2 == pytest.approx(b2, rel=0.25), seed
+        assert len(fit.cycles) == 13
+        assert all(abs(c.period_s / math.tau - 1) < 0.05 for c in fit.cycles)
+
+
+def test_sampled_record_rejects_a_missing_excursion():
+    time = np.arange(0, 48, 0.01)
+    roll = 0.2 * np.exp(-time / 40) * np.cos(math.tau * time / 8)
+    roll[(time > 14) & (time < 18)] = -0.001
+    with pytest.raises(ValueError, match="cycle periods"):
+        fit_roll_decay(time, roll, 30)
+
+
+@pytest.mark.parametrize("band", [-0.001, 0, float("nan"), float("inf")])
+def test_invalid_hysteresis_band(band):
+    with pytest.raises(ValueError, match="hysteresis_rad"):
+        fit_roll_decay([0, 1, 2], [0.1, -0.1, 0.05], 30, hysteresis_rad=band)
+
+
+def test_explicit_hysteresis_band_and_equilibrium():
+    time = np.arange(13)
+    roll = np.array([0, .2, 0, -.1, 0, .1, 0, -.06, 0, .05, 0, -.03, 0])
+    fit = fit_roll_decay(time, roll + 0.03, 10, equilibrium_rad=0.03,
+                         hysteresis_rad=0.01)
+    assert len(fit.cycles) == 2
+    assert fit.b1 == pytest.approx(5 * math.log(2))
+    assert fit.b2 == pytest.approx(0, abs=1e-12)
+    with pytest.raises(ValueError, match="peak"):
+        fit_roll_decay(time, roll, 10, hysteresis_rad=1)
+
+
+@pytest.mark.parametrize("times", [[0, 8, 24, 32], [0, 8, 9, 17], [0, 8, 17.7, 25.7]])
+def test_peak_fit_rejects_inconsistent_cycle_periods(times):
+    with pytest.raises(ValueError, match="cycle periods.*20%.*median"):
+        fit_decay_peaks(times, [0.2, 0.15, 0.11, 0.08], 30)
+
+
+def test_peak_fit_accepts_small_period_variation():
+    fit = fit_decay_peaks([0, 8, 17.5, 25.5], [0.2, 0.15, 0.11, 0.08], 30)
+    assert [c.period_s for c in fit.cycles] == [8, 9.5, 8]
