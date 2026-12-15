@@ -300,6 +300,50 @@ class TestSpanFatigueDamage:
     def _build_with_stress(self, inp, stress_mpa, fn=0.43):
         return SpanFatigueDamage(inp, fn, stress_mpa)
 
+    def test_seawater_cp_string_uses_cp_damage_below_air_limit(self, ref_input):
+        from dataclasses import replace
+
+        inp = replace(ref_input, environment="seawater_cp")
+        damage = SpanFatigueDamage(inp, 1.0, 30.0).damage_per_year()
+        expected_cycles = 10**15.091 / 30.0**5
+        assert damage == pytest.approx(31_557_600 / expected_cycles)
+
+    @pytest.mark.parametrize("environment", ["unknown", "seawater_free_corrosion"])
+    def test_unknown_environment_rejected(self, ref_input, environment):
+        from dataclasses import replace
+
+        inp = replace(ref_input, environment=environment)
+        with pytest.raises(ValueError, match="environment"):
+            SpanFatigueDamage(inp, 1.0, 30.0).damage_per_year()
+
+    def test_curve_lookup_rejects_partial_environment_match(self):
+        from digitalmodel.subsea.pipeline.free_span._bilinear_sn import get_sn_curve
+
+        with pytest.raises(ValueError, match="environment"):
+            get_sn_curve("F", "seawater_free_corrosion")
+
+    @pytest.mark.parametrize("stress", [math.nan, math.inf, -math.inf, -1.0])
+    def test_invalid_stress_cannot_establish_life(self, ref_input, stress):
+        with pytest.raises(ValueError, match="stress"):
+            SpanFatigueDamage(ref_input, 1.0, stress).fatigue_life_years()
+
+    def test_invalid_stress_rejected_by_allowable_cycles(self, ref_input):
+        fatigue = SpanFatigueDamage(ref_input, 1.0, 30.0)
+        with pytest.raises(ValueError, match="stress"):
+            fatigue.allowable_cycles(math.nan)
+
+    @pytest.mark.parametrize("fn", [math.nan, math.inf, -math.inf, -1.0])
+    @pytest.mark.parametrize("stress", [0.0, 100.0])
+    def test_invalid_frequency_rejected_even_at_zero_stress(self, ref_input, fn, stress):
+        with pytest.raises(ValueError, match="frequency"):
+            SpanFatigueDamage(ref_input, fn, stress).damage_per_year()
+
+    @pytest.mark.parametrize("fn, stress", [(0.0, 100.0), (1.0, 0.0)])
+    def test_zero_cycles_or_zero_stress_gives_zero_damage(self, ref_input, fn, stress):
+        fatigue = SpanFatigueDamage(ref_input, fn, stress)
+        assert fatigue.damage_per_year() == 0.0
+        assert fatigue.fatigue_life_years() == math.inf
+
     def test_cp_damage_below_the_air_fatigue_limit_is_finite(self, ref_input):
         """Seawater with CP has no cut-off (#2165 PR #2195 review r1 finding 3).
         F CP at 10 MPa, 0.43 Hz: N = 10^15.091 / 10^5 = 1.2331e10 cycles;
