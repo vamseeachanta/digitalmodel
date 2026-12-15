@@ -108,8 +108,9 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 
 ### Drilling Riser
 
-**Current state:** 13 functions. Basic riser analysis.
-**Backlog reason:** No standards mapped, no active client demand.
+The [riser analysis road maps](docs/domains/risers/roadmaps/README.md) put the
+connected drilling article first. Hold mud weight and operating tension fixed
+and increase wave height before expanding to the full matrix.
 
 ### Candidates for Removal
 
