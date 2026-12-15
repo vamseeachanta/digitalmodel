@@ -1,4 +1,4 @@
-When you have more than one current data set defined in your model, you need to indicate which data set you want to interact with by setting SelectedCurrent. We also have ActiveCurrent, which is the selection applied in the model. The two are not necessarily the same and this behaviour is consistent in older versions. I?m not sure why you script behaviour has changed. Perhaps you only had one current data set last time your ran it?
+When a model defines multiple current data sets, SelectedCurrent indicates the data set being edited. ActiveCurrent identifies the selection applied in the model. These can differ, and this behaviour is consistent with older versions. The reason for the reported script change was not established; a previous model with only one current data set was suggested as a possible explanation.
 
 You can find the following pointers in the API help document. :
 
@@ -14,7 +14,7 @@ model['Environment'].SelectedCurrent = model['Environment'].ActiveCurrent # Set 
 print(model['Environment'].RefCurrentSpeed, model['Environment'].RefCurrentDirection) # Print selected current speed and direction
 
 Kind regards,
-Max Nicholson
+<vendor support engineer>
 
  
 T :  +44(0)1229 584742
@@ -24,13 +24,13 @@ W:  www.orcina.com
 
 
 From: Vamsee Achanta [email removed] 
-Sent: 17 December 2024 03:06
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcFXAPI | V11.5 | Ref Current Speed
 
 Dear Support Representative,
 
-With the release of 11.5, my code for RefCurrentSpeed with index 0, does not choose the active current anymore.  It chooses the first set of current and its associated properties. Is this expected behavior? If so, please advice how to get the active current speed and direction?
+With version 11.5, RefCurrentSpeed with index 0 selects the first current data set and its properties rather than the active current. Is this expected, and how can the active current speed and direction be obtained?
 
 ![alt text](image-1.png)
 
