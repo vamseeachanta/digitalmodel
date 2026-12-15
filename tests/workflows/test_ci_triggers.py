@@ -723,7 +723,7 @@ def test_base_consumers_use_local_tip() -> None:
 
 
 def test_trigger_tests_run_in_harness() -> None:
-    """The harness executes trigger regressions on every pull request."""
+    """Workflow changes run trigger regressions in the harness."""
     workflow = load_workflow("quality-gates-by-domain.yml")
     commands = "\n".join(
         step.get("run", "") for step in workflow["jobs"]["ci-harness-tests"]["steps"]
@@ -1016,3 +1016,113 @@ def test_rerun_rules_name_the_jobs_that_skip_drafts() -> None:
     assert ungated, "every job is draft-gated: R4 can say so and this test can go"
     for name in ungated:
         assert name in rules, name
+
+
+@pytest.mark.parametrize("filename", [*GATES, "docs.yml", "repo-structure.yml"])
+def test_concurrency_is_scoped_to_the_pull_request(filename):
+    concurrency = load_workflow(filename)["concurrency"]
+
+    def group(number, run):
+        return rendered(concurrency["group"], event_context("code update", run, number))
+
+    assert group(1, 101) == group(1, 102) != group(2, 102)
+    assert truthy(rendered(concurrency["cancel-in-progress"], event_context("code update")))
+
+
+def test_empty_domain_selection_skips_shadow_but_keeps_required_check():
+    jobs = load_workflow("quality-gates-by-domain.yml")["jobs"]
+    context = event_context("code update")
+    context["needs"]["detect-domains"]["outputs"]["has-domains"] = "false"
+    for job in ("domain-tests", "fast-gate-shadow", "fast-gate-shadow-agreement"):
+        condition = jobs[job]["if"]
+        if "${{" not in condition:
+            condition = "${{ " + condition + " }}"
+        assert not truthy(rendered(condition, context))
+    assert truthy(rendered(jobs["domain-tests-required"]["if"], context))
+
+
+def test_docs_paths_cover_registered_html_generators():
+    from fnmatch import fnmatchcase
+    from scripts.check_generated_html import GENERATORS
+
+    workflow = load_workflow("docs.yml")
+    paths = workflow.get("on", workflow.get(True))["pull_request"]["paths"]
+    assert not {"src/**", "scripts/**"}.intersection(paths)
+    for generator in GENERATORS:
+        for path in (generator.script, *generator.prerequisites, *generator.inputs, *generator.outputs):
+            assert any(fnmatchcase(path, pattern) for pattern in paths), path
+
+
+def test_docs_api_targets_are_covered_by_site_rebuild_paths():
+    """Every rendered API module must invalidate the strict site build."""
+    from fnmatch import fnmatchcase
+
+    root = WORKFLOWS.parents[1]
+    steps = load_workflow("docs.yml")["jobs"]["docs"]["steps"]
+    selector = next(step for step in steps if step.get("id") == "site")
+    command = shlex.split(selector["run"].split("; then", 1)[0].replace("\\\n", ""))
+    paths = command[command.index("--") + 1:]
+    targets = [
+        target
+        for page in (root / "docs/api").rglob("*.md")
+        for target in re.findall(r"^\s*:::\s+([\w.]+)", page.read_text(), re.MULTILINE)
+    ]
+    assert targets, "No API targets found; check the directive scanner"
+    for target in targets:
+        parts = target.split(".")
+        candidates = []
+        while parts:
+            module = root / "src" / "/".join(parts)
+            candidates = [path for path in (module.with_suffix(".py"), module / "__init__.py")
+                          if path.is_file()]
+            if candidates:
+                break
+            parts.pop()
+        assert candidates, f"API target has no source module: {target}"
+        for source in candidates:
+            relative = source.relative_to(root).as_posix()
+            assert any(fnmatchcase(relative, path) or relative.startswith(path.rstrip("/") + "/")
+                       for path in paths), (target, relative)
+
+
+@pytest.mark.parametrize("path,skip_harness,skip_site", [
+    ("README.md", True, True),
+    ("src/digitalmodel/gis/imagery/aoi.py", True, True),
+    ("scripts/ci/detect_touched_domains.py", False, True),
+    ("docs/api/index.md", True, False),
+    ("pyproject.toml", False, False),
+])
+def test_pr_step_selection_uses_the_change_in_the_merge(tmp_path, path, skip_harness, skip_site):
+    git(tmp_path, "init", "-b", "main")
+    git(tmp_path, "config", "user.name", "Test")
+    git(tmp_path, "config", "user.email", "test@example.invalid")
+    base = fixture_commit(tmp_path, "base", "initial")
+    git(tmp_path, "checkout", "-b", "feature")
+    (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+    head = fixture_commit(tmp_path, path, "test")
+    git(tmp_path, "checkout", "main")
+    git(tmp_path, "merge", "--no-ff", "--no-edit", head)
+    for workflow, job, selector, skip in (
+        ("quality-gates-by-domain.yml", "ci-harness-tests", "harness", skip_harness),
+        ("docs.yml", "docs", "site", skip_site),
+    ):
+        steps = load_workflow(workflow)["jobs"][job]["steps"]
+        step = next(s for s in steps if s.get("id") == selector)
+        output = tmp_path / selector
+        output.touch()
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(BASE=base, HEAD_SHA=head, GITHUB_OUTPUT=str(output))
+        subprocess.run(["bash", "-ec", step["run"]], cwd=tmp_path, env=env, check=True)
+        assert ("unchanged=true" in output.read_text().splitlines()) == skip
+
+
+def test_workflow_shard_collects_both_source_checks_when_harness_defers():
+    root = WORKFLOWS.parents[1]
+    gates = yaml.safe_load((root / ".claude/quality-gates.yaml").read_text())["gates"]
+    command = shlex.split(gates["tests-workflows"]["command"])
+    steps = load_workflow("quality-gates-by-domain.yml")["jobs"]["ci-harness-tests"]["steps"]
+    step = next(s for s in steps if "test_durable_workflows.py" in s.get("run", ""))
+    assert "!contains(fromJSON(needs.detect-domains.outputs.matrix).include.*.domain, 'workflows')" in step["if"]
+    for test in ("tests/scripts/test_src_domain_routes.py", "tests/workflows/test_durable_workflows.py"):
+        assert test in step["run"]
+        assert str(Path(test).parent) + "/" in command

@@ -3,6 +3,31 @@ name: Repository Structure
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+    # Unknown roots still need validation. Re-include restricted paths inside
+    # allowed roots and everything that changes the contract or its tests.
+    paths:
+      - '**'
+      - '!src/**'
+      - '!tests/**'
+      - '!docs/**'
+      - '!examples/**'
+      - '!scripts/**'
+      - '!data/**'
+      - '!atlases/**'
+      - '!assets/**'
+      - '!config/**'
+      - 'src/**/tests/**'
+      - 'src/tests/**'
+      - '**/*.ipynb'
+      - 'tests/repo_structure/**'
+      - 'tests/conftest.py'
+      - 'scripts/maintenance/verify_repo_structure.py'
+      - 'scripts/maintenance/generated_retirements.py'
+      - 'config/repo_structure.yml'
+      - 'config/generated_retirements.yml'
+      - 'docs/standards/repo-structure.md'
+      - 'docs/api/capabilities/pdf/**'
+      - 'examples/demos/gtm/output/**'
   push:
     branches: [main]
   workflow_dispatch:
@@ -20,7 +45,6 @@ permissions:
 jobs:
   repo-structure:
     name: Repository structure contract
-    # No paths filter: a file added anywhere can break the structure contract.
     # Draft pull requests wait: the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # Pushes and same-repository pull requests run on our own runners; hosted runners are

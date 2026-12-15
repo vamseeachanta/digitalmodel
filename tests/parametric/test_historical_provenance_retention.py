@@ -501,6 +501,38 @@ def test_fork_main_cannot_bypass_destination_merge_policy(repository, monkeypatc
         history.verify_git(case["row"], case["root"])
 
 
+@pytest.mark.parametrize("kind", ["retained", "modified"])
+def test_stacked_ci_compares_with_parent_but_requires_default_retention(repository, monkeypatch, kind):
+    case = repository(kind)
+    git = case["git"]
+    parent = case["head"]
+    child = case["commit"]("Child with unchanged inventory", parent)
+    merged = case["commit"]("Local check merge", parent, child)
+    git("update-ref", "--no-deref", "HEAD", merged)
+    # A fork can point its own main at the parent, including branch-only sources.
+    git("update-ref", "refs/remotes/origin/main", parent)
+    path = case["root"].parent / "event.json"
+    path.write_text(json.dumps({"pull_request": {
+        "head": {"sha": child},
+        "base": {"sha": parent, "ref": "feature/parent",
+                 "repo": {"full_name": "example/repository", "default_branch": "main"}},
+    }}), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
+    monkeypatch.setenv("GITHUB_REF", "refs/pull/17/merge")
+    monkeypatch.setenv("GITHUB_BASE_REF", "feature/parent")
+    with pytest.raises(history.EvidenceError, match="CI destination base"):
+        history.verify_git(case["row"], case["root"])
+    git("update-ref", "refs/ci/retained-default", case["base"])
+    if kind == "retained":
+        assert history.verify_git(case["row"], case["root"])["status"] == "VERIFIED"
+    else:
+        with pytest.raises(history.EvidenceError, match="unchanged.*default branch"):
+            history.verify_git(case["row"], case["root"])
+    monkeypatch.setenv("GITHUB_BASE_REF", "feature/other")
+    with pytest.raises(history.EvidenceError, match="CI destination base"):
+        history.verify_git(case["row"], case["root"])
+
+
 def test_ci_rejects_invalid_destination_base(repository, monkeypatch):
     case = repository()
     local_ci_merge(case, monkeypatch, event=True)

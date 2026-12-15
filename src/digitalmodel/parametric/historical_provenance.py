@@ -372,21 +372,30 @@ def _integration_policy(root: Path, retained_ref: str) -> dict:
     return policy
 
 
-def _ci_event_base(root: Path, retained_ref: str, revision: str) -> str:
+def _ci_event_base(root: Path, retained_ref: str, revision: str) -> tuple[str, str]:
+    """Return the destination's retained default and the PR comparison base."""
     try:
         _integration_repository(root)
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
         base = event["pull_request"]["base"]
         value = base["sha"]
-        if (base["ref"] != retained_ref.rsplit("/", 1)[-1]
-                or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value)):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value):
             raise ValueError("Invalid destination base")
-        retained = _commit(root, value)
-        if not _ancestor(root, retained, revision):
+        destination = _commit(root, value)
+        if not _ancestor(root, destination, revision):
             raise ValueError("Destination base outside checkout")
+        default = retained_ref.rsplit("/", 1)[-1]
+        if base["ref"] == default:
+            return destination, destination
+
+        # A stack's parent is valid for computing the PR delta only. Its
+        # history cannot establish retention, nor can a fork's origin/main.
+        if (not base["ref"] or base["ref"] != os.environ.get("GITHUB_BASE_REF")
+                or base["repo"]["default_branch"] != default):
+            raise ValueError("Unconfirmed stacked destination")
+        return _commit(root, "refs/ci/retained-default"), destination
     except (OSError, ValueError, KeyError, TypeError):
         raise EvidenceError("Unavailable or invalid CI destination base or retained branch in event payload") from None
-    return retained
 
 
 def _check_ci_base(root: Path, ci_ref: str, retained: str, revision: str) -> None:
@@ -402,12 +411,15 @@ def _check_ci_base(root: Path, ci_ref: str, retained: str, revision: str) -> Non
 
 
 def _retention_context(root: Path, retained_ref: str, revision: str,
-                       pr_head: str | None) -> tuple[str, str | None]:
+                       pr_head: str | None) -> tuple[str, str | None, str]:
     ci_ref = re.fullmatch(r"refs/pull/([0-9]+)/(?:head|merge)", os.environ.get("GITHUB_REF", ""))
     event = ci_ref is not None and bool(os.environ.get("GITHUB_EVENT_PATH"))
-    retained = _ci_event_base(root, retained_ref, revision) if event else _commit(root, retained_ref)
+    if event:
+        retained, destination = _ci_event_base(root, retained_ref, revision)
+    else:
+        retained = destination = _commit(root, retained_ref)
     if not ci_ref:
-        return retained, None
+        return retained, None, destination
     head = _ci_head(root, ci_ref[0], retained, revision)
     if pr_head and _commit(root, pr_head) != head:
         raise EvidenceError("Explicit head does not match the CI pull request head")
@@ -415,16 +427,18 @@ def _retention_context(root: Path, retained_ref: str, revision: str,
         raise EvidenceError("Pull request head is outside the current checkout ancestry")
     if not event:
         _check_ci_base(root, ci_ref[0], retained, revision)
-    return retained, head
+    return retained, head, destination
 
 
 def _verify_retention(record: dict, root: Path, retained_ref: str,
                       revision: str, pr_head: str | None) -> None:
-    retained, head = _retention_context(root, retained_ref, revision, pr_head)
+    retained, head, destination = _retention_context(root, retained_ref, revision, pr_head)
     source = record["source_revision"]
     migrated = _uses_legacy_snapshot(root, source)
     on_default = migrated or _ancestor(root, source, retained)
-    retained_label = "CI destination base" if head and os.environ.get("GITHUB_EVENT_PATH") else retained_ref
+    retained_label = retained_ref
+    if head and os.environ.get("GITHUB_EVENT_PATH"):
+        retained_label = "CI destination base" if retained == destination else "CI default branch"
     remedy = "refresh trusted destination event evidence." if retained_label != retained_ref else (
         "or the retained ref is stale; fetch it.")
     retention_hint = f" Retained ref {retained_label} ({retained}) does not retain source {source}; {remedy}"
@@ -447,7 +461,7 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
         head = _commit(root, pr_head or "HEAD")
         if not _ancestor(root, head, revision):
             raise EvidenceError("Pull request head is outside the current checkout ancestry")
-    base = _git(root, "merge-base", retained, head).decode().strip()
+    base = _git(root, "merge-base", destination, head).decode().strip()
     before = _inventory_at(root, base)
     current = _inventory_at(root, head).get(record["manifest"])
     changed = current is not None and current != before.get(record["manifest"])
@@ -519,7 +533,7 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
     regeneration = "source_publication" in record
     revision = _git(root, "rev-parse", "HEAD").decode("ascii").strip()
     if regeneration:
-        retained, _ = _retention_context(root, retained_ref, revision, pr_head)
+        retained, _, _ = _retention_context(root, retained_ref, revision, pr_head)
         source_revision = _regeneration_revision(record, root, retained)
     else:
         source_revision = record["source_revision"]
