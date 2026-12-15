@@ -1,3 +1,4 @@
+import ast
 import os
 import pathlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -651,10 +652,10 @@ class Mooring:
 
         pre_tension_df = pd.read_csv(tension_filename)
         pre_tension_df["line_length"] = [
-            eval(item) for item in list(pre_tension_df["line_length"])
+            ast.literal_eval(item) for item in list(pre_tension_df["line_length"])
         ]
         pre_tension_df["line_EA"] = [
-            eval(item) for item in list(pre_tension_df["line_EA"])
+            ast.literal_eval(item) for item in list(pre_tension_df["line_EA"])
         ]
 
         return pre_tension_df
@@ -671,7 +672,7 @@ class Mooring:
         fender_force_df = pd.read_csv(fender_force_filename)
 
         fender_force_df["fender_properties"] = [
-            eval(item) for item in list(fender_force_df["fender_properties"])
+            ast.literal_eval(item) for item in list(fender_force_df["fender_properties"])
         ]
 
         return fender_force_df
@@ -704,13 +705,13 @@ class Mooring:
             # If line_EA is still a string representation, parse it
             for idx in df.index:
                 if isinstance(df.at[idx, 'line_EA'], str):
-                    df.at[idx, 'line_EA'] = eval(df.at[idx, 'line_EA'])
+                    df.at[idx, 'line_EA'] = ast.literal_eval(df.at[idx, 'line_EA'])
         
         # Parse line_length values similarly
         if df['line_length'].dtype == 'object':
             for idx in df.index:
                 if isinstance(df.at[idx, 'line_length'], str):
-                    df.at[idx, 'line_length'] = eval(df.at[idx, 'line_length'])
+                    df.at[idx, 'line_length'] = ast.literal_eval(df.at[idx, 'line_length'])
         
         # Calculate axial stiffness for each line
         df['k_axial'] = None
@@ -741,20 +742,22 @@ class Mooring:
         df['T'] = df['current_tension']
 
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
-        epsilon = np.finfo(float).eps
-        # Storage dtype of each column before the float64 cast.
+        # Record each operand's storage dtype before converting numeric objects
+        # and integer columns to float64 for arithmetic.
         column_dtype = {}
+        epsilon = {}
         for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
-            column_dtype[column] = np.float64
-            if pd.api.types.is_float_dtype(dtype):
-                column_dtype[column] = dtype.type
-                epsilon = max(epsilon, float(np.finfo(dtype.type).eps))
-            if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
-                df[column] = df[column].astype(float)
+            column_dtype[column] = dtype.type if pd.api.types.is_float_dtype(dtype) else np.float64
+            epsilon[column] = float(np.finfo(column_dtype[column]).eps)
+            df[column] = pd.to_numeric(df[column]).astype(float)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
         # With Fz absent, the horizontal norm is a lower bound on |F|.
-        force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
-        roundoff = 4 * epsilon * (force_norm + df['T'].abs())
+        force_norm = np.hypot(np.hypot(df['Fx'], df['Fy']), df['Fz'].fillna(0.0))
+        force_roundoff = np.hypot(
+            np.hypot(epsilon['Fx'] * df['Fx'], epsilon['Fy'] * df['Fy']),
+            epsilon['Fz'] * df['Fz'].fillna(0.0),
+        )
+        roundoff = 4 * (force_roundoff + epsilon['T'] * df['T'].abs())
         precision_key = 'force_rounding_decimals'
         decimals = pd.Series(df.get(precision_key, df.attrs.get(precision_key)), index=df.index)
         decimals = pd.to_numeric(decimals, errors='coerce').astype(float)
@@ -778,25 +781,40 @@ class Mooring:
             # An infinite value keeps no allowance.
             stored = np.nan_to_num(stored, nan=np.nan, posinf=0.0, neginf=0.0)
             with np.errstate(over='ignore'):
-                gap = np.abs(np.nextafter(stored, column_dtype[column](toward)) - stored)
-            # Past the largest finite value, rounding overflows only half the
-            # gap below it away (float16 65504 to 65520), not at infinity.
-            below = np.abs(stored - np.nextafter(stored, column_dtype[column](0)))
-            gap = np.where(np.isinf(gap), below, gap)
-            return pd.Series(gap / 2, index=values.index)
+                neighbour = np.nextafter(stored, column_dtype[column](toward))
+            # Subtract in float64 so the gap and its half do not underflow in
+            # the storage dtype. The overflow midpoint is an open upper bound.
+            gap = np.abs(neighbour.astype(float) - stored.astype(float))
+            overflow = np.isinf(gap)
+            below = np.abs(stored.astype(float) - np.nextafter(
+                stored, column_dtype[column](0)).astype(float))
+            gap = np.where(overflow, below, gap)
+            return pd.Series(gap / 2, index=values.index), pd.Series(overflow, index=values.index)
 
-        z = pd.to_numeric(df['Fz']).abs()
+        z = df['Fz'].abs()
         component = np.maximum(
-            np.maximum(x - storage_error('Fx', x, 0), y - storage_error('Fy', y, 0)),
-            (z - storage_error('Fz', z, 0)).fillna(0.0),
+            np.maximum(x - storage_error('Fx', x, 0)[0], y - storage_error('Fy', y, 0)[0]),
+            (z - storage_error('Fz', z, 0)[0]).fillna(0.0),
         )
-        tension_stored = pd.to_numeric(df['T'])
-        rounded_tension = ((tension_stored + storage_error('T', tension_stored, np.inf))
-                           * scale).round()
-        component_exceeds_tension = (component * scale).round().gt(rounded_tension)
+        tension_stored = df['T']
+        tension_error, upper_open = storage_error('T', tension_stored, np.inf)
+        lower = component * scale
+        upper = (tension_stored + tension_error) * scale
+        # Compare integer readings on the declared decimal grid, rather than
+        # rounding interval endpoints to readings outside those intervals.
+        # A few float64 ulps allow arithmetic noise at exact grid points.
+        lower_tol = 4 * np.finfo(float).eps * lower.abs()
+        upper_tol = 4 * np.finfo(float).eps * upper.abs()
+        lowest_component = np.ceil(lower - lower_tol)
+        highest_tension = np.floor(upper + upper_tol).where(
+            ~upper_open, np.ceil(upper - upper_tol) - 1,
+        )
+        component_exceeds_tension = lowest_component.gt(highest_tension)
         exceeds_tension = horizontal_min.gt(tension_max)
         residual = df['T']**2 - horizontal_squared
-        squared_roundoff = 4 * epsilon * (df['T']**2 + horizontal_squared)
+        squared_roundoff = 4 * (
+            epsilon['T'] * df['T']**2 + epsilon['Fx'] * df['Fx']**2 + epsilon['Fy'] * df['Fy']**2
+        )
         unrounded = half_unit.eq(0)
         exceeds_tension |= unrounded & residual.lt(-squared_roundoff)
         can_be_horizontal = (horizontal_min.le(tension_max) & horizontal_max.ge(tension_min)).where(
@@ -809,16 +827,30 @@ class Mooring:
             df['Fz'].notna(), exceeds_tension
         ) | component_exceeds_tension
         # A direction needs a positive, finite tension.
-        inconsistent |= ~(tension_stored.gt(0) & np.isfinite(tension_stored))
+        valid_tension = tension_stored.gt(0) & np.isfinite(tension_stored)
+        finite_forces = (np.isfinite(df['Fx']) & np.isfinite(df['Fy'])
+                         & (df['Fz'].isna() | np.isfinite(df['Fz'])))
+        inconsistent |= ~valid_tension | ~finite_forces
+        reasons = pd.Series('', index=df.index)
+        reasons.loc[inconsistent] = 'force magnitude is inconsistent with tension'
+        reasons.loc[~finite_forces] = 'force component is not finite'
+        reasons.loc[~valid_tension] = 'tension must be positive'
+        reasons.loc[~np.isfinite(tension_stored)] = 'tension is not finite'
+        for idx in df.index[inconsistent]:
+            logger.warning(
+                f"Invalid force projection: ObjectName={df.at[idx, 'ObjectName']!r}, "
+                f"tension={tension_stored.at[idx]!r} kN: {reasons.at[idx]}"
+            )
         residual = residual.mask(can_be_horizontal, 0.0).mask(inconsistent)
         df.loc[df['Fz'].isna() & residual.eq(0), 'Fz'] = 0.0
         unknown_vertical_sign = df['Fz'].isna() & residual.gt(0)
         
         # Calculate direction cosines (normalized force components)
         # Small angle assumption: line orientation doesn't change significantly
-        df['cos_x'] = df['Fx'] / df['T']
-        df['cos_y'] = df['Fy'] / df['T']
-        df['cos_z'] = df['Fz'] / df['T']
+        denominator = df['T'].where(valid_tension)
+        df['cos_x'] = df['Fx'] / denominator
+        df['cos_y'] = df['Fy'] / denominator
+        df['cos_z'] = df['Fz'] / denominator
         df.loc[inconsistent, ['cos_x', 'cos_y', 'cos_z']] = np.nan
         cos_z_squared = (df['cos_z']**2).where(
             df['Fz'].notna(), residual.where(residual >= 0) / df['T']**2
@@ -892,6 +924,7 @@ class Mooring:
                             'cos_x', 'cos_y', 'cos_z', 'Fx', 'Fy', 'Fz']
         stiffness_df = df[stiffness_columns].copy()
         stiffness_df['inconsistent_force_projection'] = inconsistent
+        stiffness_df['force_projection_reason'] = reasons
         stiffness_df['stiffness_basis'] = summary_dict['stiffness_basis']
         
         # Log results with directional information

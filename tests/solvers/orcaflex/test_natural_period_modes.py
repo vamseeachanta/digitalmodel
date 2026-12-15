@@ -62,3 +62,17 @@ def test_small_unstable_mode_survives_stiff_neighbour():
     result = periods(1000.0 * np.diag([-1e-8, 1e8, 1.0, 2.0, 3.0, 4.0]))
     assert np.isnan(result.surge)
     np.testing.assert_allclose(result.unstable_eigenvalues, [-1e-8], rtol=1e-12)
+
+
+@pytest.mark.parametrize("factor", [0.5, 1.01])
+def test_asymmetry_threshold_uses_its_diagonal_pair(factor):
+    stiffness = np.diag([100.0, 100.0, 1e4, 1e6, 1e6, 1e5])
+    threshold = np.sqrt(np.finfo(float).eps) * np.sqrt(stiffness[0, 0] * stiffness[1, 1])
+    stiffness[0, 1], stiffness[1, 0] = factor * threshold / 2, -factor * threshold / 2
+    if factor > 1:
+        with pytest.raises(ValueError, match="Complex eigenvalues"):
+            periods(stiffness)
+    else:
+        result = periods(stiffness)
+        expected = 2 * np.pi / np.sqrt(100.0 / 1000.0)
+        assert [result.surge, result.sway] == pytest.approx([expected, expected])

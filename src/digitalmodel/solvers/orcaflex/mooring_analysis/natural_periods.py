@@ -215,8 +215,12 @@ class NaturalPeriodAnalyzer:
             # a repeated surge/sway eigenvalue into a complex pair. The skew part
             # shifts a simple eigenvalue only at second order, so solve its
             # symmetric part. Larger asymmetry keeps the general solve below.
-            asymmetry = np.abs(stiffness - stiffness.T.conj()).max()
-            if 0 < asymmetry <= np.sqrt(np.finfo(float).eps) * np.abs(stiffness).max():
+            asymmetry = np.abs(stiffness - stiffness.T.conj())
+            diagonal_scale = np.sqrt(np.abs(stiffness.diagonal()))
+            pair_scale = np.outer(diagonal_scale, diagonal_scale)
+            if np.any(asymmetry > 0) and np.all(
+                asymmetry <= np.sqrt(np.finfo(float).eps) * pair_scale
+            ):
                 stiffness = (stiffness + stiffness.T.conj()) / 2
             if (
                 np.array_equal(stiffness, stiffness.T.conj())

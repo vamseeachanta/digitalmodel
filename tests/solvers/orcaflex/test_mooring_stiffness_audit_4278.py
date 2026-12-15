@@ -1,8 +1,8 @@
 """Mechanics regressions for the mooring stiffness and restoring audit."""
 
-import importlib
+from importlib.util import find_spec
 from runpy import run_module
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import MagicMock, patch
 import sys
 import warnings
@@ -42,15 +42,10 @@ def _load_mooring():
         "digitalmodel.solvers.orcaflex.visualization",
     )
     with patch.dict(sys.modules, {name: MagicMock() for name in dependencies}):
-        with warnings.catch_warnings():
-            # Only runpy's "found in sys.modules ... prior to execution" notice;
-            # the fresh execution is the point here. Other warnings still raise.
-            warnings.filterwarnings(
-                "ignore",
-                message=rf"'{MOORING_MODULE}' found in sys\.modules after import of package",
-                category=RuntimeWarning,
-            )
-            return run_module(MOORING_MODULE)["Mooring"]()
+        # Remove only the cached target while loading against isolated imports.
+        # patch.dict restores the previous entry on exit, including on failure.
+        sys.modules.pop(MOORING_MODULE, None)
+        return run_module(MOORING_MODULE)["Mooring"]()
 
 
 @pytest.fixture(scope="module")
@@ -58,15 +53,24 @@ def mooring():
     return _load_mooring()
 
 
-def test_loader_runs_when_the_module_was_already_imported():
-    # In a full-folder run another test may import the module first; runpy then
-    # warns, and filterwarnings = error turned that into a setup error (#4349).
-    importlib.import_module(MOORING_MODULE)
-    assert MOORING_MODULE in sys.modules
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        loaded = _load_mooring()
-    assert callable(loaded.calculate_mooring_stiffness_3d)
+def test_loader_restores_cached_module_without_importing_it(monkeypatch):
+    cached = ModuleType(MOORING_MODULE)
+    cached.__spec__ = find_spec(MOORING_MODULE)
+    binding = sys.modules.get("OrcFxAPI")
+    original_run_module = run_module
+
+    def checked_run_module(name):
+        assert name not in sys.modules
+        return original_run_module(name)
+
+    monkeypatch.setitem(_load_mooring.__globals__, "run_module", checked_run_module)
+    with patch.dict(sys.modules, {MOORING_MODULE: cached}):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            loaded = _load_mooring()
+        assert callable(loaded.calculate_mooring_stiffness_3d)
+        assert sys.modules[MOORING_MODULE] is cached
+    assert sys.modules.get("OrcFxAPI") is binding
 
 
 @pytest.fixture(scope="module")
@@ -508,12 +512,27 @@ def test_float32_measured_vertical_within_tension_passes(line_stiffness):
 
 @pytest.mark.parametrize("tension", [0.0, np.nan, np.inf, -np.inf, -5.0])
 @pytest.mark.parametrize("fx", [0.0, 3.0])
-def test_nonpositive_or_nonfinite_tension_is_flagged(line_stiffness, tension, fx):
+def test_nonpositive_or_nonfinite_tension_is_flagged(line_stiffness, tension, fx, caplog):
     # Review of e8b0401f (P3): infinite T with finite Fx and omitted Fz added zero.
     rows = [line(3.0, 0.0, 5.0, end_Gz_force=-4.0), line(fx, 0.0, tension)]
-    result = line_stiffness(pd.DataFrame(rows))
-    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    rows[1]["ObjectName"] = "invalid-line"
+    log = line_stiffness.__globals__["logger"]
+    sink = log.add(caplog.handler, level="WARNING", format="{message}")
+    try:
+        result = line_stiffness(pd.DataFrame(rows))
+    finally:
+        log.remove(sink)
+    detail = result["stiffness_df"]
+    assert not detail.at[0, "inconsistent_force_projection"]
     assert_flagged_with_unknown_totals(result, row=1)
+    reason = "tension is not finite" if not np.isfinite(tension) else "tension must be positive"
+    assert detail.at[0, "force_projection_reason"] == ""
+    assert detail.at[1, "force_projection_reason"] == reason
+    messages = [record.message for record in caplog.records if record.levelname == "WARNING"]
+    assert len(messages) == 1
+    assert "invalid-line" in messages[0]
+    assert str(tension) in messages[0]
+    assert reason in messages[0]
 
 
 @pytest.mark.parametrize("vertical", [{}, {"end_Gz_force": 0.0}])
@@ -531,15 +550,13 @@ def test_float32_measured_vertical_beyond_storage_spacing_is_flagged(line_stiffn
     assert_flagged_with_unknown_totals(line_stiffness(frame))
 
 
-# The float32 storage allowance points each column toward consistency: force
-# components toward 0, tension toward +inf. Swapping either direction passed
-# the suite until these two cases (#4509 review 7438236707). Four decimals.
-def test_float32_component_allowance_points_toward_zero(line_stiffness):
-    # float32 1024.0 lies 2**-14 above its lower neighbour and 2**-13 below its
-    # upper one. Toward 0 it can fall by 2**-15 to 1023.99997, which rounds to
-    # 1024.0000 > T 1023.9999: flagged. Toward +inf it could fall by 2**-14 to
-    # 1023.99994, which rounds to 1023.9999 and would pass.
-    frame = pd.DataFrame([line(np.float32(1024.0), 0.0, 1023.9999, force_rounding_decimals=4)])
+# Float32 storage allowances point components toward zero and tension upward.
+@pytest.mark.parametrize("fx,tension", [(1024.0, 1023.9999), (4096.0, 4095.9998)])
+def test_float32_component_allowance_points_toward_zero(line_stiffness, fx, tension):
+    # At 4096, the half-gap toward zero is about 0.00012, so the lowest
+    # four-decimal source is 4095.9999. Using the upper gap instead admits
+    # 4095.9998. Keep the earlier 1024 endpoint case as well.
+    frame = pd.DataFrame([line(np.float32(fx), 0.0, tension, force_rounding_decimals=4)])
     result = line_stiffness(frame)
     assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
     assert pd.isna(result["summary"]["K_xx_total"])
@@ -566,3 +583,95 @@ def test_float16_max_tension_keeps_finite_storage_allowance(line_stiffness):
     frame = pd.DataFrame([line(65600.0, 0.0, np.float16(65504), end_Gz_force=0.0,
                                force_rounding_decimals=4)])
     assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+@pytest.mark.parametrize("vertical", [{}, {"end_Gz_force": 0.0}])
+@pytest.mark.parametrize("fx", [65519.0, 65519.9999, 65520.0])
+def test_float16_overflow_midpoint_is_excluded(line_stiffness, vertical, fx):
+    frame = pd.DataFrame([line(fx, 0.0, np.float16(65504),
+                               force_rounding_decimals=4, **vertical)])
+    result = line_stiffness(frame)
+    if fx >= 65520.0:
+        assert_flagged_with_unknown_totals(result)
+    else:
+        assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+        assert np.isfinite(result["summary"]["K_xx_total"])
+
+
+@pytest.mark.parametrize("fx,tension", [(2000.0010, 2000.0009), (2048.0, 2047.9999)])
+@pytest.mark.parametrize("vertical", [{}, {"end_Gz_force": 0.0}])
+def test_storage_interval_cannot_hide_one_decimal_unit(line_stiffness, fx, tension, vertical):
+    frame = pd.DataFrame([line(np.float32(fx), 0.0, tension,
+                               force_rounding_decimals=4, **vertical)])
+    assert_flagged_with_unknown_totals(line_stiffness(frame))
+
+
+@pytest.mark.parametrize("component,value", [
+    (component, value)
+    for component in ("end_Gx_force", "end_Gy_force", "end_Gz_force")
+    for value in (np.nan, np.inf, -np.inf)
+    if component != "end_Gz_force" or not np.isnan(value)
+])
+def test_nonfinite_force_components_are_flagged(line_stiffness, component, value):
+    row = line(3.0, 0.0, 5.0, end_Gz_force=-4.0)
+    row[component] = value
+    result = line_stiffness(pd.DataFrame([row]))
+    assert_flagged_with_unknown_totals(result)
+    assert "not finite" in result["stiffness_df"].at[0, "force_projection_reason"]
+
+
+def test_low_precision_zero_does_not_widen_other_operands(line_stiffness):
+    frame = pd.DataFrame([line(999.0, np.float16(0), 1000.0)])
+    result = line_stiffness(frame)
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert result["summary"]["K_zz_total"] == pytest.approx(0.1999)
+    assert np.isfinite(result["summary"]["T_heave"])
+
+
+@pytest.mark.parametrize("tension,invalid", [(5.0, False), (0.0, True), ("5.0", False)])
+def test_object_force_columns_are_numeric(line_stiffness, tension, invalid):
+    frame = pd.DataFrame([line(3.0, 0.0, tension, end_Gz_force=-4.0)], dtype=object)
+    result = line_stiffness(frame)
+    if invalid:
+        assert_flagged_with_unknown_totals(result)
+    else:
+        assert result["summary"]["K_xx_total"] == pytest.approx(36.0)
+        assert result["summary"]["K_zz_total"] == pytest.approx(64.0)
+
+
+@pytest.mark.parametrize("column", ["line_EA", "line_length", "fender_properties"])
+def test_csv_expressions_are_rejected(mooring, monkeypatch, tmp_path, column):
+    namespace = type(mooring).get_target_pretension.__globals__
+    monkeypatch.setitem(namespace, "is_file_valid_func", lambda name, root: (True, name))
+    cfg = {"Analysis": {"analysis_root_folder": str(tmp_path)}}
+    values = {"line_length": ["[100.0]"], "line_EA": ["[10000.0]"]}
+    values[column] = ["len('abc')"]
+    path = tmp_path / "values.csv"
+    pd.DataFrame(values).to_csv(path, index=False)
+    kind = "target_fender_force" if column == "fender_properties" else "target_pretension"
+    loader = mooring.get_target_fender_force if column == "fender_properties" else mooring.get_target_pretension
+    with pytest.raises(ValueError):
+        loader(cfg, {kind: {"filename": str(path)}})
+
+
+@pytest.mark.parametrize("column", ["line_EA", "line_length"])
+def test_stiffness_expressions_are_rejected(line_stiffness, column):
+    row = line(3.0, 0.0, 5.0, end_Gz_force=-4.0)
+    row[column] = "len('abc')"
+    with pytest.raises(ValueError):
+        line_stiffness(pd.DataFrame([row]))
+
+
+def test_csv_literal_lists_are_preserved(mooring, monkeypatch, tmp_path):
+    namespace = type(mooring).get_target_pretension.__globals__
+    monkeypatch.setitem(namespace, "is_file_valid_func", lambda name, root: (True, name))
+    cfg = {"Analysis": {"analysis_root_folder": str(tmp_path)}}
+    path = tmp_path / "values.csv"
+    pd.DataFrame({"line_length": ["[100.0, 50.0]"], "line_EA": ["[10000.0, None]"]}).to_csv(
+        path, index=False)
+    result = mooring.get_target_pretension(cfg, {"target_pretension": {"filename": str(path)}})
+    assert result.at[0, "line_length"] == [100.0, 50.0]
+    assert result.at[0, "line_EA"] == [10000.0, None]
+    pd.DataFrame({"fender_properties": ["{'stiffness': 100.0}"]}).to_csv(path, index=False)
+    result = mooring.get_target_fender_force(cfg, {"target_fender_force": {"filename": str(path)}})
+    assert result.at[0, "fender_properties"] == {"stiffness": 100.0}
