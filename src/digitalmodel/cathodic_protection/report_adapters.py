@@ -884,6 +884,18 @@ def _f103_sections(
                         demand.get("final_current_demand_A", ""),
                         "A",
                     ],
+                    *(
+                        [
+                            ["Design margin", demand["design_margin"], "-"],
+                            [
+                                "Mean current for mass sizing (x margin)",
+                                demand.get("design_current_demand_A", ""),
+                                "A",
+                            ],
+                        ]
+                        if demand.get("design_margin", 1.0) != 1.0
+                        else []
+                    ),
                 ],
                 source="cfg[results][current_demand_A]",
             ),
