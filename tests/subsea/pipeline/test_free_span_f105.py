@@ -305,8 +305,14 @@ class TestSpanFatigueDamage:
 
         inp = replace(ref_input, environment="seawater_cp")
         damage = SpanFatigueDamage(inp, 1.0, 30.0).damage_per_year()
-        expected_cycles = 10**15.091 / 30.0**5
-        assert damage == pytest.approx(31_557_600 / expected_cycles)
+        from digitalmodel.fatigue.c203_sn_tables import BILINEAR
+
+        # DNV-RP-C203, October 2011, section 2.4: S-N curves in seawater
+        # with cathodic protection. Use the repository transcription.
+        curve = BILINEAR["F"]
+        expected_cycles = 10**curve.log_a2 / 30.0**curve.m2
+        seconds_per_year = 365.25 * 24 * 60 * 60
+        assert damage == pytest.approx(seconds_per_year / expected_cycles)
 
     @pytest.mark.parametrize("environment", ["unknown", "seawater_free_corrosion"])
     def test_unknown_environment_rejected(self, ref_input, environment):
@@ -323,14 +329,15 @@ class TestSpanFatigueDamage:
             get_sn_curve("F", "seawater_free_corrosion")
 
     @pytest.mark.parametrize("stress", [math.nan, math.inf, -math.inf, -1.0])
-    def test_invalid_stress_cannot_establish_life(self, ref_input, stress):
+    def test_invalid_stress_rejected_at_construction(self, ref_input, stress):
         with pytest.raises(ValueError, match="stress"):
-            SpanFatigueDamage(ref_input, 1.0, stress).fatigue_life_years()
+            SpanFatigueDamage(ref_input, 1.0, stress)
 
-    def test_invalid_stress_rejected_by_allowable_cycles(self, ref_input):
+    @pytest.mark.parametrize("stress", [math.nan, math.inf, -math.inf, -1.0])
+    def test_invalid_stress_rejected_by_allowable_cycles(self, ref_input, stress):
         fatigue = SpanFatigueDamage(ref_input, 1.0, 30.0)
         with pytest.raises(ValueError, match="stress"):
-            fatigue.allowable_cycles(math.nan)
+            fatigue.allowable_cycles(stress)
 
     @pytest.mark.parametrize("fn", [math.nan, math.inf, -math.inf, -1.0])
     @pytest.mark.parametrize("stress", [0.0, 100.0])
@@ -346,12 +353,17 @@ class TestSpanFatigueDamage:
 
     def test_cp_damage_below_the_air_fatigue_limit_is_finite(self, ref_input):
         """Seawater with CP has no cut-off (#2165 PR #2195 review r1 finding 3).
-        F CP at 10 MPa, 0.43 Hz: N = 10^15.091 / 10^5 = 1.2331e10 cycles;
-        cycles/yr = 0.43 x 3.15576e7 = 1.35698e7; D/yr = 1.10046e-3; life =
-        908.71 years (was zero damage, infinite life)."""
+
+        DNV-RP-C203, October 2011, section 2.4: S-N curves in seawater
+        with cathodic protection; coefficients use the repository table.
+        """
+        from digitalmodel.fatigue.c203_sn_tables import BILINEAR
+
+        curve = BILINEAR["F"]
         fat = self._build_with_stress(ref_input, stress_mpa=10.0)
+        seconds_per_year = 365.25 * 24 * 60 * 60
         assert fat.damage_per_year() == pytest.approx(
-            0.43 * 3.15576e7 / (10**15.091 / 10.0**5), rel=1e-12
+            0.43 * seconds_per_year / (10**curve.log_a2 / 10.0**curve.m2), rel=1e-12
         )
         assert fat.damage_per_year() == pytest.approx(1.10046e-3, rel=1e-5)
         assert fat.fatigue_life_years() == pytest.approx(908.71, abs=5e-3)

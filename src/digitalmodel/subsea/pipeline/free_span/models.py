@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Literal
 
 
 class BoundaryConditionF105(Enum):
@@ -98,7 +99,7 @@ class PipeSpanInput:
 
     # --- S-N fatigue ---
     sn_curve_class: str = "F"
-    environment: EnvironmentType = EnvironmentType.SEAWATER_CP
+    environment: EnvironmentType | Literal["air", "in_air", "seawater_cp"] = EnvironmentType.SEAWATER_CP
 
     # --- axial force (F105 Eq 6.8-1 complete form) ---
     # Se > 0 = tensile (increases fn); Se < 0 = compressive (reduces fn)

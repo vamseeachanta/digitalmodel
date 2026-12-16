@@ -55,8 +55,16 @@ class SpanFatigueDamage:
         fn: float,
         stress_mpa: float,
     ) -> None:
+        """Validate frequency and stress before loading the selected S-N curve.
+
+        Raises:
+            ValueError: If frequency or stress range is non-finite or negative,
+                or the S-N curve class or environment is unsupported.
+        """
         if not math.isfinite(fn) or fn < 0.0:
             raise ValueError("frequency must be finite and nonnegative")
+        if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
+            raise ValueError("stress range must be finite and nonnegative")
         self._inp = inp
         self._fn = fn
         self._stress_mpa = stress_mpa
@@ -100,6 +108,9 @@ class SpanFatigueDamage:
 
         Returns ``math.inf`` when *stress_mpa* is at or below the screening
         cut-off of the selected curve (in air only).
+
+        Raises:
+            ValueError: If the supplied stress range is non-finite or negative.
         """
         if not math.isfinite(stress_mpa) or stress_mpa < 0.0:
             raise ValueError("stress range must be finite and nonnegative")
