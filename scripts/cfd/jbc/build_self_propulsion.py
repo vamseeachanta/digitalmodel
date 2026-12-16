@@ -79,6 +79,32 @@ propeller
 """
 
 
+INFLOW_FO = """
+    propellerInflow
+    {
+        type            volFieldValue;
+        libs            (fieldFunctionObjects);
+        regionType      cellZone;
+        name            propeller;
+        operation       volAverage;
+        fields          (U);
+        writeFields     false;
+        log             false;
+        writeControl    timeStep;
+        writeInterval   10;
+    }
+"""
+
+
+def add_inflow_monitor(control_dict: Path) -> None:
+    """Volume-averaged velocity over the propeller zone, for the wake estimate."""
+    text = control_dict.read_text()
+    head, sep, tail = text.partition("functions\n{")
+    if not sep:
+        raise SystemExit(f"no functions block in {control_dict}")
+    control_dict.write_text(head + sep + INFLOW_FO + tail)
+
+
 def main(towed: Path, new: Path, repair_json: Path) -> int:
     if new.exists():
         raise SystemExit(f"{new} exists; refusing to overwrite")
@@ -95,6 +121,9 @@ def main(towed: Path, new: Path, repair_json: Path) -> int:
     t_full = thrust_full_n()
     (new / "system" / "topoSetDict.propeller").write_text(topo_set(g))
     (new / "system" / "fvOptions").write_text(fv_options(t_full / 2))
+    add_inflow_monitor(new / "system" / "controlDict")
+    for f in ("RUN_DONE", "RUN_FAILED"):
+        (new / f).unlink(missing_ok=True)
     record = {"towed_case": str(towed), "start_from_time": times[-1].name, "propeller": g,
               "thrust_full_n": t_full, "thrust_half_domain_n": t_full / 2,
               "model": "prescribed uniform axial body force, no torque or swirl",

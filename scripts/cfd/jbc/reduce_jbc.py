@@ -88,6 +88,41 @@ def wall_time(case: Path) -> dict:
     return t
 
 
+def self_propulsion(case: Path, towed: dict, window: int) -> dict:
+    """Thrust deduction, towing force and an actuator-disk effective wake.
+
+    t = (R_T(SP) - R_T) / T with R_T from the towed run on the same grid. The
+    effective wake uses momentum theory for the prescribed-thrust disk: the
+    zone-averaged axial velocity V is the inflow plus half the far-wake
+    increment, so V_A = V - T / (2 rho A V), A the full disk area.
+    """
+    rec = json.loads((case / "self_propulsion.json").read_text())
+    thrust = rec["thrust_full_n"]
+    c = coefficients(case, window)
+    q_s = 0.5 * jr.CONDITION["density_kg_m3"] * jr.CONDITION["velocity_m_s"] ** 2 * jr.HULL["wetted_surface_m2"]
+    r_sp, r_tow = c["ct"] * q_s, towed["ct"] * q_s
+    out = {**c, "thrust_n": thrust, "r_sp_n": r_sp, "r_tow_n": r_tow,
+           "t": (r_sp - r_tow) / thrust, "tow_force_n": r_sp - thrust}
+    files = sorted(case.glob("postProcessing/propellerInflow/*/volFieldValue.dat"),
+                   key=lambda p: float(p.parent.name))
+    rows = []
+    for f in files:
+        for line in f.read_text().splitlines():
+            if line.startswith("#") or not line.strip():
+                continue
+            v = line.replace("(", " ").replace(")", " ").split()
+            rows.append((float(v[0]), -float(v[1])))
+    if rows:
+        tail = np.array(rows)[-max(1, window // 10):, 1]
+        v_disk = float(tail.mean())
+        area = math.pi * (jr.PROPELLER["diameter_m"] / 2) ** 2
+        v_a = v_disk - thrust / (2 * jr.CONDITION["density_kg_m3"] * area * v_disk)
+        out.update(v_disk_m_s=v_disk, v_a_m_s=v_a, w_t_estimate=1 - v_a / jr.CONDITION["velocity_m_s"])
+    else:
+        out.update(v_disk_m_s=None, v_a_m_s=None, w_t_estimate=None)
+    return out
+
+
 def run_manifest(cases: Path) -> dict:
     """Hardware, OpenFOAM version, cells, ranks and wall time per case."""
     out = {}
@@ -190,8 +225,9 @@ def tables(record: dict) -> str:
         rows.append(f"| thrust deduction t | {sp['t']:.3f} | {d['t']:.3f} | case 1.5a EFD, derived | {_pct(sp['t'], d['t'])} | single grid |")
         rows.append(f"| towing force R_T(SP) - T, N | {sp['tow_force_n']:.2f} | {jr.CASE_1_5A['sfc_n']:.2f} | case 1.5a SFC | "
                     f"{_pct(sp['tow_force_n'], jr.CASE_1_5A['sfc_n'])} | single grid |")
-        rows.append(f"| effective wake wT (actuator-disk estimate) | {sp['w_t_estimate']:.3f} | {d['w_t']:.3f} | "
-                    f"case 1.5a EFD, thrust identity | {_pct(sp['w_t_estimate'], d['w_t'])} | single grid |")
+        if sp.get("w_t_estimate") is not None:
+            rows.append(f"| effective wake wT (actuator-disk estimate) | {sp['w_t_estimate']:.3f} | {d['w_t']:.3f} | "
+                        f"case 1.5a EFD, thrust identity | {_pct(sp['w_t_estimate'], d['w_t'])} | single grid |")
     out = ["\n".join(rows), ""]
     cost = ["| Case | Cells | Ranks | Iterations | Mesh wall s | Solve wall s | s per iteration | Solve core-hours |",
             "|---|---|---|---|---|---|---|---|"]
@@ -252,6 +288,10 @@ def main(argv=None) -> int:
         cf0 = jr.ittc57_cf(jr.CONDITION["reynolds"])
         c.update(cf0=cf0, one_plus_k=c["ct"] / cf0, cells=mesh_cells(db), wall_s=wall_time(db))
         record["double_body"] = c
+    sp_case = a.cases / "self_propulsion"
+    if (sp_case / "postProcessing" / "forces").is_dir() and "medium" in results:
+        record["self_propulsion"] = self_propulsion(sp_case, results["medium"], a.window)
+        histories["self_propulsion"] = record["self_propulsion"].pop("history")
     # wake
     spiv = load_spiv(a.spiv)
     record["wake_efd"] = disk_wake(spiv[:, 0], spiv[:, 1], spiv[:, 2], mirror=False)
