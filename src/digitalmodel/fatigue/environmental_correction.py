@@ -304,8 +304,11 @@ def apply_environment_to_sn(
     Notes
     -----
     Only free corrosion uses the DNV-RP-C203 (October 2011), section 1.2.2
-    temperature equation. Air and seawater-CP retain the earlier modulus
-    approximation. No upper temperature validity bound is enforced for
+    temperature equation. For air and seawater-CP the returned ``log_a``
+    has no temperature reduction; the modulus approximation is applied only
+    to ``life_factor``. Against section 1.2.2, that approximation is slightly
+    conservative from 100°C to about 235°C and unconservative above.
+    No upper temperature validity bound is enforced for
     free corrosion; a positive equation result alone does not establish
     that the standard applies at the supplied temperature.
     """

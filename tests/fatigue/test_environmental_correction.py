@@ -112,9 +112,12 @@ class TestApplyToSN:
         assert result["endurance_limit"] == 52.63
 
     @pytest.mark.parametrize(("detail", "log_a", "m", "limit", "expected_log_a"), [
-        ("B1", 15.117, 4.0, 106.97, 12.436),
-        ("B1", 17.146, 5.0, 106.97, 12.436),  # below the air knee
-        ("D", 12.164, 3.0, 52.63, 11.687),
+        (detail,
+         c203.BILINEAR[detail].log_a1_air if branch == 1 else c203.BILINEAR[detail].log_a2,
+         c203.BILINEAR[detail].m1 if branch == 1 else c203.BILINEAR[detail].m2,
+         c203.BILINEAR[detail].fatigue_limit_mpa,
+         c203.FREE_CORROSION[detail].log_a)
+        for detail, branch in [("B1", 1), ("B1", 2), ("D", 1)]
     ])
     def test_free_corrosion_table_2_3(self, detail, log_a, m, limit, expected_log_a):
         inp = EnvironmentInput(environment="free_corrosion", detail_class=detail)
@@ -160,12 +163,31 @@ class TestApplyToSN:
     def test_b1_life_factor_is_labelled_as_estimate(self, stress, ratio):
         # DNV-RP-C203 (October 2011), B1, Tables 2-1 and 2-3.
         inp = EnvironmentInput(environment="free_corrosion", detail_class="B1")
-        out = apply_environment_to_sn(15.117, 4.0, 106.97, inp)
-        air_life = 10**15.117 / stress**4
+        air = c203.BILINEAR["B1"]
+        out = apply_environment_to_sn(air.log_a1_air, air.m1, air.fatigue_limit_mpa, inp)
+        air_life = 10**air.log_a1_air / stress**air.m1
         converted_life = 10**out["log_a"] / stress**out["m"]
         assert converted_life / air_life == pytest.approx(ratio, abs=0.0005)
         assert out["legacy_life_factor_estimate"] == 0.33
         assert "life_factor" not in out
+
+    @pytest.mark.parametrize("environment, ambient_factor", [("air", 1.0), ("seawater_cp", 0.63)])
+    @pytest.mark.parametrize("temperature, stress_factor", [(200.0, 0.93), (300.0, 0.86)])
+    def test_temperature_changes_only_life_factor(self, environment, ambient_factor,
+                                                temperature, stress_factor):
+        air = c203.BILINEAR["D"]
+        ambient = apply_environment_to_sn(
+            air.log_a1_air, air.m1, air.fatigue_limit_mpa,
+            EnvironmentInput(environment=environment, temperature=20.0),
+        )
+        heated = apply_environment_to_sn(
+            air.log_a1_air, air.m1, air.fatigue_limit_mpa,
+            EnvironmentInput(environment=environment, temperature=temperature),
+        )
+        for key in ("log_a", "m", "endurance_limit"):
+            assert heated[key] == ambient[key]
+        assert ambient["life_factor"] == ambient_factor
+        assert heated["life_factor"] == round(ambient_factor * stress_factor**3, 4)
 
     def test_seawater_cp_reduces_intercept(self):
         inp = EnvironmentInput(environment="seawater_cp")
@@ -204,6 +226,7 @@ class TestTemperatureCitation:
     def test_temperature_citation_resolves(self):
         # Use the committed citation corpus; no synthetic standards page.
         corpus = Path(__file__).resolve().parents[1] / "citations" / "fixtures" / "knowledge"
+        assert corpus.is_dir()
         for metadata in self._curve()["citations"]:
             try:
                 validate_citation(Citation(**metadata), repo_root=corpus)
