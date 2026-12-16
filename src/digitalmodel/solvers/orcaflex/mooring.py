@@ -1,3 +1,4 @@
+import logging
 import os
 import pathlib
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -685,6 +686,9 @@ class Mooring:
         Missing vertical force signs leave sign-dependent couplings unknown (NaN).
         A measured force vector inconsistent with tension is retained and flagged.
         Its direction and projected stiffness are unknown.
+        The storage allowance follows each homogeneous force/tension column's
+        dtype. Preserve those dtypes: float32 values upcast into a float64
+        column no longer carry their original storage precision.
         
         Args:
             target_pre_tension_df: DataFrame containing mooring line data with columns:
@@ -695,6 +699,9 @@ class Mooring:
             
         Returns:
             dict: Contains stiffness_df (line details) and summary_dict (system totals)
+
+        Raises:
+            ValueError: Tension is not finite and positive; names the affected lines.
         """
         # Create a copy to avoid modifying original
         df = target_pre_tension_df.copy()
@@ -740,15 +747,21 @@ class Mooring:
         df['Fz'] = df.get('end_Gz_force', np.nan)
         df['T'] = df['current_tension']
 
+        invalid_tension = ~np.isfinite(df['T'].infer_objects()) | df['T'].le(0)
+        if invalid_tension.any():
+            names = ', '.join(df.loc[invalid_tension, 'ObjectName'].astype(str))
+            raise ValueError(f"Tension must be finite and positive for lines: {names}")
+
         # T² fixes Fz². Only a zero magnitude also fixes the signed component.
         epsilon = np.finfo(float).eps
-        # Storage precision of each column before the float64 cast.
+        # Round-to-nearest relative storage bound before the float64 cast.
         column_eps = {}
         for column, dtype in df[['T', 'Fx', 'Fy', 'Fz']].infer_objects().dtypes.items():
-            column_eps[column] = np.finfo(float).eps
+            column_eps[column] = 0.5 * np.finfo(float).eps
             if pd.api.types.is_float_dtype(dtype):
-                column_eps[column] = float(np.finfo(dtype.type).eps)
-                epsilon = max(epsilon, column_eps[column])
+                dtype_eps = float(np.finfo(dtype.type).eps)
+                column_eps[column] = 0.5 * dtype_eps
+                epsilon = max(epsilon, dtype_eps)
             if pd.api.types.is_integer_dtype(dtype) or dtype.type in (np.float16, np.float32):
                 df[column] = df[column].astype(float)
         horizontal_squared = df['Fx']**2 + df['Fy']**2
@@ -756,6 +769,14 @@ class Mooring:
         force_norm = (horizontal_squared + df['Fz'].infer_objects().fillna(0.0)**2) ** 0.5
         roundoff = 4 * epsilon * (force_norm + df['T'].abs())
         precision_key = 'force_rounding_decimals'
+        if precision_key in df and precision_key in df.attrs:
+            legacy_precision = df.attrs[precision_key]
+            for column_precision in df[precision_key].dropna().unique():
+                if column_precision != legacy_precision:
+                    logging.warning(
+                        "%s column=%s overrides attrs=%s",
+                        precision_key, column_precision, legacy_precision,
+                    )
         decimals = pd.Series(df.get(precision_key, df.attrs.get(precision_key)), index=df.index)
         decimals = pd.to_numeric(decimals, errors='coerce').astype(float)
         half_unit = (0.5 * 10.0**(-decimals)).fillna(0.0)
@@ -767,13 +788,17 @@ class Mooring:
         horizontal_max = np.hypot(x + half_unit, y + half_unit)
         tension_min = df['T'] - half_unit - roundoff
         tension_max = df['T'] + half_unit + roundoff
-        # Rounding to a common precision preserves |Fx| <= T and |Fy| <= T.
+        # Rounding to a common precision preserves each measured |component| <= T.
         scale = 10.0**decimals
-        # Remove each column's storage error (at most eps*|v|) in the direction
+        # Remove each column's storage error (at most 0.5*eps*|v|) in the direction
         # that favours consistency, so float32 storage of a valid reading is
         # not mistaken for a one-unit excess.
         component = np.maximum(
             x * (1 - column_eps['Fx']), y * (1 - column_eps['Fy'])
+        )
+        component = np.maximum(
+            component,
+            pd.to_numeric(df['Fz']).abs().fillna(0.0) * (1 - column_eps['Fz']),
         )
         tension_stored = pd.to_numeric(df['T'])
         rounded_tension = (tension_stored * (1 + column_eps['T']) * scale).round()

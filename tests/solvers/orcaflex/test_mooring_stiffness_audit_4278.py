@@ -36,6 +36,7 @@ def mooring():
         "digitalmodel.solvers.orcaflex.visualization",
     )
     with patch.dict(sys.modules, {name: MagicMock() for name in dependencies}):
+        sys.modules.pop("digitalmodel.solvers.orcaflex.mooring", None)
         return run_module("digitalmodel.solvers.orcaflex.mooring")["Mooring"]()
 
 
@@ -339,11 +340,35 @@ def test_force_precision_from_legacy_frame_attrs(line_stiffness):
     assert result["summary"]["K_xx_total"] == pytest.approx(100 * (1.4142 / 5) ** 2)
 
 
-def test_force_precision_column_takes_precedence_over_attrs(line_stiffness):
+def test_force_precision_column_takes_precedence_over_attrs(line_stiffness, caplog):
     frame = pd.DataFrame([line(0.9998, 0.0120, 1.0, force_rounding_decimals=4)])
     frame.attrs["force_rounding_decimals"] = 3
     result = line_stiffness(frame)
     assert result["summary"]["K_zz_total"] == pytest.approx(0.025596)
+    assert "force_rounding_decimals" in caplog.text
+    assert "column=4" in caplog.text
+    assert "attrs=3" in caplog.text
+
+
+@pytest.mark.parametrize("column_precision", [3, None])
+def test_matching_or_missing_precision_does_not_warn(line_stiffness, caplog, column_precision):
+    frame = pd.DataFrame([line(1.0, 0.0, 1.0, force_rounding_decimals=column_precision)])
+    frame.attrs["force_rounding_decimals"] = 3
+    line_stiffness(frame)
+    assert not caplog.records
+
+
+def test_precision_warning_identifies_each_conflicting_value(line_stiffness, caplog):
+    frame = pd.DataFrame([
+        line(1.0, 0.0, 1.0, force_rounding_decimals=decimals)
+        for decimals in (3, 4, 5, None)
+    ])
+    frame.attrs["force_rounding_decimals"] = 3
+    line_stiffness(frame)
+    assert len(caplog.records) == 2
+    for decimals in (4, 5):
+        assert f"column={decimals}" in caplog.text
+    assert "attrs=3" in caplog.text
 
 
 def test_rounded_horizontal_force_requires_vertical_component(line_stiffness):
@@ -451,3 +476,57 @@ def test_one_unit_excess_still_flagged_at_large_tension(line_stiffness):
     frame = pd.DataFrame([line(2000.0009, 0.0, 2000.0008, force_rounding_decimals=4)])
     summary = line_stiffness(frame)["summary"]
     assert pd.isna(summary["K_xx_total"])
+
+
+@pytest.mark.parametrize(
+    ("fx", "tension"),
+    [(np.float32(2000.0010), 2000.0008), (2000.0008, np.float32(2000.0006))],
+)
+def test_two_unit_float32_excess_is_flagged(line_stiffness, fx, tension):
+    frame = pd.DataFrame([line(fx, 0.0, tension, force_rounding_decimals=4)])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
+
+
+@pytest.mark.parametrize("fz", [1.0001, -1.0001, np.float32(1.0001)])
+def test_measured_vertical_component_above_tension_is_flagged(line_stiffness, fz):
+    frame = pd.DataFrame([
+        line(0.0, 0.0, 1.0, end_Gz_force=fz, force_rounding_decimals=4)
+    ])
+    result = line_stiffness(frame)
+    assert result["stiffness_df"].at[0, "Fz"] == fz
+    assert result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    for term in ("xx", "yy", "zz", "xy", "xz", "yz"):
+        assert pd.isna(result["summary"][f"K_{term}_total"])
+
+
+@pytest.mark.parametrize("fz", [np.float32(2000.0008), np.float32(-2000.0008)])
+def test_measured_vertical_component_preserves_storage_allowance(line_stiffness, fz):
+    frame = pd.DataFrame([
+        line(0.0, 0.0, 2000.0008, end_Gz_force=fz, force_rounding_decimals=4)
+    ])
+    result = line_stiffness(frame)
+    assert not result["stiffness_df"].at[0, "inconsistent_force_projection"]
+    assert result["summary"]["K_zz_total"] == pytest.approx(100)
+
+
+@pytest.mark.parametrize("tension", [0.0, -5.0, np.nan, np.inf])
+@pytest.mark.parametrize("measured_vertical", [False, True])
+def test_invalid_tension_names_line_before_projection(line_stiffness, tension, measured_vertical):
+    components = {"end_Gz_force": 0.0} if measured_vertical else {}
+    invalid = line(0.0, 0.0, tension, **components)
+    invalid["ObjectName"] = "invalid-line"
+    frame = pd.DataFrame([line(3.0, 4.0, 5.0), invalid])
+    with pytest.raises(ValueError, match="finite and positive.*invalid-line"):
+        line_stiffness(frame)
+
+
+def test_mooring_fixture_restores_cached_module():
+    module_name = "digitalmodel.solvers.orcaflex.mooring"
+    cached = SimpleNamespace()
+    with patch.dict(sys.modules, {module_name: cached}):
+        instance = mooring.__wrapped__()
+        assert callable(instance.calculate_mooring_stiffness_3d)
+        assert sys.modules[module_name] is cached
