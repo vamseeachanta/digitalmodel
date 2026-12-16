@@ -37,7 +37,7 @@ REPORT = (
 )
 
 
-def _direct_integral(depth):
+def _direct_integral(depth, *, image_pairs=10):
     """Integrate both hulls numerically, without the port's antiderivatives."""
     nodes, weights = np.polynomial.legendre.leggauss(48)
     # Half lengths 80 and 60 m, midship areas 128 and 72 m².
@@ -47,7 +47,7 @@ def _direct_integral(depth):
     slope1 = -2 * 128 * x1 / 80**2
     slope2 = -2 * 72 * x2 / 60**2
     panel = 80 * 60 * np.outer(weights, weights)
-    heights = [0] if depth is None else 2 * depth * np.arange(-10, 11)
+    heights = [0] if depth is None else 2 * depth * np.arange(-image_pairs, image_pairs + 1)
     loads = []
     for offset in STAGGER:
         dx = offset + x2 - x1
@@ -91,6 +91,14 @@ def wang_case(request):
     )
     reference = np.array([wang_forces_scalar(float(x), *args) for x in STAGGER])
     return depth, args, reference
+
+
+def test_finite_depth_image_truncation():
+    """Use the table's 21-image peak as the denominator for each component."""
+    baseline = _direct_integral(12.0)
+    extended = _direct_integral(12.0, image_pairs=200)
+    worst_percent = 100 * _differences(extended, baseline)[:, 2]
+    np.testing.assert_allclose(worst_percent, [1.4162, 0.2613, 0.0728], atol=5e-5)
 
 
 def test_wang_reference_against_double_integral(wang_case):

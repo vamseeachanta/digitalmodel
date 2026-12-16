@@ -47,8 +47,15 @@ offsets `2nh` for `n = -10 … 10`, with lateral loads projected along the
 physical separation. The test also integrates the original double integral
 with 48 Gauss–Legendre nodes per hull. Both the scalar and vectorized
 Wang paths agree with that calculation within 1.4e-9 of peak at every sample.
-This checks the numerical implementation of the formulas. It does not
-verify an unmodified executable or validate the loads experimentally.
+That agreement measures quadrature accuracy for a fixed image count.
+It does not verify an unmodified executable or validate the loads experimentally.
+
+At 12 m depth, both implementations and the quadrature share the same
+21-image cutoff. Extending the quadrature to 401 images (`n = -200 … 200`)
+changes the histories by up to **1.42% for surge, 0.261% for sway and
+0.073% for yaw**, each relative to its 21-image peak. These differences
+exceed the 0.001% implementation tolerance. They measure sensitivity to
+truncation and give no bound on the remaining infinite-series error.
 
 The infinite-depth calculator uses a common factor of 2/3 where the Wang
 integrals use 1/(2π) for surge and 1/π for sway. These ratios explain the
