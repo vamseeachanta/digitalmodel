@@ -3,7 +3,14 @@
 Run from the repository root with src on PYTHONPATH. Each row has a vector
 of required walls in checks order. utilisation[check][wall] uses the same
 check order and the ascending, alias-grouped walls of the selected NPS.
-Governing indices refer to checks. A null result has a corresponding error.
+Governing indices refer to checks. A null result has a corresponding entry
+in errors (the calculation failed) or unsupported (the equation is used
+outside its stated range of application).
+
+Three checks differ from the strategy engine defaults (see BASIS):
+API RP 1111 collapse uses f_o = 0.70 for seamless pipe, DNV-ST-F101
+collapse uses p_c(t1) and f_y = alpha_U SMYS, and DNV-ST-F101 propagation
+uses f_y = alpha_U SMYS and is valid only for 15 < D/t2 < 45.
 """
 
 import argparse
@@ -35,6 +42,24 @@ CODES = (
     DesignCode.ASME_B31_8,
 )
 STATES = ("pressure", "collapse", "propagation")
+# API RP 1111 collapse factor f_o for seamless or ERW pipe. The strategy
+# engine default (0.80) is replaced by rescaling its design resistance.
+API_COLLAPSE_FACTOR = 0.70
+# DNV-ST-F101 material strength factor alpha_U without supplementary
+# requirement U: characteristic yield f_y = alpha_U * SMYS (no de-rating).
+ALPHA_U = 0.96
+# DNV-ST-F101 propagation pressure equation range of application.
+DNV_PROPAGATION_D_OVER_T2 = (15, 45)
+BASIS = {
+    "api_collapse_factor": API_COLLAPSE_FACTOR,
+    "dnv_alpha_u": ALPHA_U,
+    "dnv_collapse_wall": "t1",
+    "dnv_propagation_d_over_t2": DNV_PROPAGATION_D_OVER_T2,
+}
+
+
+class Unsupported(ValueError):
+    """The equation is outside its stated range of application."""
 CHECKS = [
     {
         "code": code.value,
@@ -93,26 +118,57 @@ def evaluate(pipe, steel, check, load):
     """Run one check for either design pressure (MPa) or water depth (m)."""
     code = DesignCode(check["code"])
 
+    dnv = code == DesignCode.DNV_ST_F101
+
     def utilisation(mm):
         if check["state"] == "pressure":
-            factor = GAMMA_INC if code == DesignCode.DNV_ST_F101 else 1
+            factor = GAMMA_INC if dnv else 1
             loads = DesignLoads(internal_pressure=load * factor * 1e6)
         else:
             loads = DesignLoads(external_pressure=api_water_pressure(load) * 1e6)
         geometry = PipeGeometry(pipe["od_mm"] / 1000, mm / 1000)
-        result = WallThicknessAnalyzer(geometry, steel, loads, DesignFactors(), code)
-        value = result.perform_analysis().checks[check["key"]]
+        material = steel
+        if dnv and check["state"] == "collapse":
+            # Evaluate the engine on t1 and f_y = alpha_U SMYS. With no
+            # corrosion or tolerance on this geometry, the engine's t2 is t1.
+            geometry = PipeGeometry(pipe["od_mm"] / 1000, geometry.t1)
+            material = PipeMaterial(
+                steel.grade, steel.smys * ALPHA_U, steel.smts * ALPHA_U
+            )
+        result = WallThicknessAnalyzer(geometry, material, loads, DesignFactors(), code)
+        analysis = result.perform_analysis()
+        value = analysis.checks[check["key"]]
         if not math.isfinite(value) or value < 0:
             raise ValueError(f"invalid utilisation {value}")
+        if check["state"] == "collapse" and not dnv:
+            # The design resistance is linear in the collapse factor.
+            value *= analysis.details[check["key"]]["f_c"] / API_COLLAPSE_FACTOR
+        if dnv and check["state"] == "propagation":
+            value /= ALPHA_U  # p_pr is linear in f_y
         return value
 
-    errors = []
+    def supported(mm):
+        """Raise Unsupported outside the DNV propagation range."""
+        if dnv and check["state"] == "propagation":
+            low, high = DNV_PROPAGATION_D_OVER_T2
+            ratio = pipe["od_mm"] / mm
+            if not low < ratio < high:
+                raise Unsupported(f"D/t2 = {ratio:.4g} outside {low} < D/t2 < {high}")
+
+    errors, unsupported = [], []
 
     def attempt(wall_mm=None):
         try:
             if wall_mm is None:
-                return required_wall(utilisation, pipe["od_mm"])
-            return utilisation(wall_mm)
+                value = required_wall(utilisation, pipe["od_mm"])
+                supported(value)
+                return value
+            value = utilisation(wall_mm)
+            supported(wall_mm)
+            return value
+        except Unsupported as exc:
+            unsupported.append({"wall_mm": wall_mm, "reason": str(exc)})
+            return None
         except Exception as exc:
             # Preserve other checks and wall results even when one solve fails.
             errors.append({"wall_mm": wall_mm, "error": f"{type(exc).__name__}: {exc}"})
@@ -120,27 +176,41 @@ def evaluate(pipe, steel, check, load):
 
     required = attempt()
     values = [attempt(wall["mm"]) for wall in pipe["walls"]]
-    return required, values, errors
+    return required, values, errors, unsupported
 
 
 def case(nps, profile, pressure, depth, results):
-    required, utilisation, failures = zip(*results, strict=True)
+    required, utilisation, failures, outside = zip(*results, strict=True)
     errors = [
         dict(error, check=i) for i, group in enumerate(failures) for error in group
     ]
+    unsupported = [
+        dict(entry, check=i) for i, group in enumerate(outside) for entry in group
+    ]
 
-    def governing(indices):
-        if any(required[i] is None for i in indices):
+    def governing(indices, partial=False):
+        if partial:
+            indices = [i for i in indices if required[i] is not None]
+        if not indices or any(required[i] is None for i in indices):
             return None
         largest = max(required[i] for i in indices)
         return [i for i in indices if required[i] == largest]
 
-    # Compare full precision values before any display rounding. A failed
-    # evaluation cannot establish a passing wall or a lightest schedule.
-    passing = [
-        None if None in values else max(values) <= 1
-        for values in zip(*utilisation, strict=True)
-    ]
+    independent = [i for i, c in enumerate(CHECKS) if not c["api_proxy"]]
+
+    # Compare full precision values before any display rounding. A wall that
+    # fails any evaluated check fails. Otherwise a failed or unsupported
+    # evaluation leaves the wall open (null).
+    def verdict(values):
+        known = [u for u in values if u is not None]
+        if known and max(known) > 1:
+            return False
+        return None if len(known) < len(values) else True
+
+    passing = [verdict(values) for values in zip(*utilisation, strict=True)]
+    # The lightest passing wall needs every thinner wall to be a known fail.
+    first = next((j for j, p in enumerate(passing) if p is not False), None)
+    lightest = first if first is not None and passing[first] else None
     return {
         "nps": nps,
         "grade": profile,
@@ -157,9 +227,14 @@ def case(nps, profile, pressure, depth, results):
             )
             for code in CODES
         },
-        "governing": governing([i for i, c in enumerate(CHECKS) if not c["api_proxy"]]),
+        "governing": governing(independent),
+        # Largest independent requirement among the checks with a result. It
+        # differs from governing only when a check is unsupported or failed.
+        "governing_supported": governing(independent, partial=True),
         "passing": passing,
+        "lightest": lightest,
         "errors": errors,
+        "unsupported": unsupported,
     }
 
 
@@ -192,6 +267,7 @@ def sweep():
         "pressures_mpa": PRESSURES,
         "depths_m": DEPTHS,
         "checks": CHECKS,
+        "basis": BASIS,
         "combined_loading": {
             code.value: (
                 "excluded: simplified interaction, no moment or tension case"
