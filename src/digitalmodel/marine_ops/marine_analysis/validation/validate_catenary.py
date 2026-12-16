@@ -200,11 +200,15 @@ def test_physical_properties():
     tests_passed.append(catenary_ok)
     print(f"2. Catenary Parameter (a = H/w):        {'✓ PASS' if catenary_ok else '✗ FAIL'}")
 
-    # Test 3: Elongation
-    calc_elong = results.horizontal_tension * params.length / params.ea_stiffness
-    elongation_ok = abs(calc_elong - results.elongation) / calc_elong < 1e-6
+    # Test 3: Elongation is the integral of T/EA along the line (#4587), not H*L/EA,
+    # which drops the vertical tension. Integrate the returned tension over the
+    # returned shape (trapezoid, so the tolerance allows its discretisation error).
+    seg = np.hypot(np.diff(results.shape_x), np.diff(results.shape_y))
+    tens = results.tension_distribution
+    calc_elong = float(np.sum(0.5 * (tens[1:] + tens[:-1]) * seg)) / params.ea_stiffness
+    elongation_ok = abs(calc_elong - results.elongation) / calc_elong < 1e-4
     tests_passed.append(elongation_ok)
-    print(f"3. Elastic Elongation (e = H*L/EA):     {'✓ PASS' if elongation_ok else '✗ FAIL'}")
+    print(f"3. Elastic Elongation (e = int T/EA ds): {'✓ PASS' if elongation_ok else '✗ FAIL'}")
 
     # Test 4: Arc length between the endpoints, low point anywhere:
     # s = sqrt(Y^2 + (2a sinh(X/(2a)))^2); a*sinh(X/a) holds only with the low point at the anchor
