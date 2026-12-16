@@ -81,7 +81,7 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 ### Mooring Analysis -- Fatigue and Optimization
 
 **Current state:** Stable maturity in `subsea/mooring_analysis/`. Catenary line analysis, spread mooring, CALM/SALM buoy design, OrcaFlex model generation, safety factor checks per DNV-OS-E301 and API RP 2SK.
-**Key gap:** Mooring line fatigue not implemented. Clump weight and buoy optimization not automated.
+**Key gap:** Mooring line fatigue not implemented. Clump weight and buoy optimization not automated. No floating wind mooring type selector by water depth (catenary, taut, TLP): see the [selector road map](docs/domains/wind/roadmaps/floating-mooring-type-selector.md).
 **Calculator potential:** High -- mooring line preliminary sizing is a good candidate for aceengineer.com.
 
 ## Tier 3: Backlog
