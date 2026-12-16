@@ -109,15 +109,15 @@ def _fresh_shape(family: AnodeFamily) -> AnodeShape:
     if family.anode_type is AnodeType.FLUSH_MOUNT:
         assert family.width_m is not None and family.thickness_m is not None
         if (
-            family.length_m >= 4.0 * family.width_m
-            and family.length_m >= 4.0 * family.thickness_m
+            kernel.at_least_boundary(family.length_m, kernel.FLUSH_LENGTH_RATIO * family.width_m)
+            and kernel.at_least_boundary(family.length_m, kernel.FLUSH_LENGTH_RATIO * family.thickness_m)
         ):
             return AnodeShape.LONG_FLUSH
         return AnodeShape.SHORT_FLUSH_BRACELET
     radius = family.radius_m or kernel.equivalent_radius_from_mass(
         family.individual_mass_kg, family.length_m, family.density_kg_m3
     )
-    if family.length_m >= 4.0 * radius:
+    if kernel.at_least_boundary(family.length_m, kernel.SLENDER_LENGTH_RATIO * radius):
         return AnodeShape.LONG_SLENDER_STANDOFF
     return AnodeShape.SHORT_SLENDER_STANDOFF
 

@@ -970,8 +970,11 @@ def test_verification_visible_text_excludes_framework_and_draft_placeholders(nam
         row = next(r for r in _tables(spec)["Design data"].rows
                    if r[0] == "Utilisation factor source")
         assert row[1] == source
-        assert text.count(source) == 1
-        text = text.replace(source, "", 1)
+        factor = next(r for r in _tables(spec)["Design data"].rows
+                      if r[0] == "Utilisation factor")
+        assert factor[-1] == source
+        assert text.count(source) == 2
+        text = text.replace(source, "", 2)
     assert " ".join(removed.split()).lower() not in text.lower()
 
 
@@ -1240,13 +1243,18 @@ def _assert_standard_values_cited_not_copied(
 @pytest.mark.parametrize("name,title", _ANALYSIS_CASES)
 def test_analysis_design_values_have_declared_sources(name: str, title: str) -> None:
     """Design inputs retain numbers while sources distinguish papers and assumptions."""
-    spec = anode_design_report(_run(name))
+    cfg = _run(name)
+    spec = anode_design_report(cfg)
     html = render_html(spec)
     _assert_standard_values_cited_not_copied(html)
     table = _tables(spec)["Design input sources" if name == "reference_jacket_60m_members" else "Design data"]
     for quantity in ("Utilisation factor", "Electrochemical capacity"):
         row = next(r for r in table.rows if r[0] == quantity)
-        assert row[-1] == ("illustrative input" if name == "jacket_report_example" else "based on previous project experience")
+        source = cfg["results"]["anode_requirements"]["utilization_factor_source"]
+        if quantity == "Utilisation factor" and name == "published_jacket_84m" and source.startswith("Table "):
+            assert row[-1] == source
+        else:
+            assert row[-1] == ("illustrative input" if name == "jacket_report_example" else "based on previous project experience")
     for section in spec.sections:
         for block in section.blocks:
             if isinstance(block, FigureBlock) and block.svg:

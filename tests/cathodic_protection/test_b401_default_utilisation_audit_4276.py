@@ -44,7 +44,8 @@ def flat(kind, edition="2021", **dimensions):
 
 def test_bracelet_sizing_uses_fresh_shape_for_mass_and_depletion():
     result = sizing("bracelet")
-    assert result.total_anode_mass_kg == pytest.approx(5.475)
+    factor = utilisation_factor(AnodeShape.SHORT_FLUSH_BRACELET, "2021").value
+    assert result.total_anode_mass_kg == pytest.approx(8760 / (2000 * factor), abs=0.0005)
     assert result.number_of_anodes_mass == 2
     factor = utilisation_factor(AnodeShape.SHORT_FLUSH_BRACELET, "2021").value
     assert result.utilization_factor == factor
@@ -61,8 +62,9 @@ def test_short_standoff_uses_selected_edition_in_both_routes(edition, section):
     direct = sizing("stand_off", edition)
     result = flat("stand_off", edition)
     req = result["anode_requirements"]
+    factor = utilisation_factor(AnodeShape.SHORT_SLENDER_STANDOFF, edition).value
     for mass in (direct.total_anode_mass_kg, req["total_mass_kg"]):
-        assert mass == pytest.approx(5.153, abs=0.0005)
+        assert mass == pytest.approx(8760 / (2000 * factor), abs=0.0005)
     assert req["anode_count"] == 2
     factor = utilisation_factor(AnodeShape.SHORT_SLENDER_STANDOFF, edition).value
     assert direct.utilization_factor == req["utilization_factor"] == factor
@@ -108,7 +110,9 @@ def test_mass_based_fresh_radius_selects_short_standoff():
     assert result["anode_requirements"]["utilization_factor_source"] == (
         direct.utilization_factor_source + " (radius from mass)"
     )
-    assert result["anode_requirements"]["total_mass_kg"] == pytest.approx(5.153, abs=0.0005)
+    factor = utilisation_factor(AnodeShape.SHORT_SLENDER_STANDOFF, "2021").value
+    assert result["anode_requirements"]["total_mass_kg"] == pytest.approx(
+        8760 / (2000 * factor), abs=0.0005)
     factor = utilisation_factor(AnodeShape.SHORT_SLENDER_STANDOFF, "2021").value
     assert result["anode_requirements"]["utilization_factor"] == direct.utilization_factor == factor
     final_radius = 0.10 * math.sqrt(1 - factor)
@@ -116,8 +120,8 @@ def test_mass_based_fresh_radius_selects_short_standoff():
     assert verification["anode_resistance_final_ohm"] == direct.final_anode_resistance_ohm
 
 
-@pytest.mark.parametrize("override", [0.80, 0.90, 1.0])
-def test_explicit_override_including_table_value_remains_identified(override):
+@pytest.mark.parametrize("override", [0.73, 0.92, 1.0])
+def test_explicit_project_override_remains_identified(override):
     direct = sizing("bracelet", utilization_factor=override)
     req = flat("bracelet", utilization_factor=override)["anode_requirements"]
     assert req["utilization_factor"] == direct.utilization_factor == override
@@ -134,15 +138,18 @@ def test_invalid_override_cannot_fall_back_to_table(bad):
             route("bracelet", utilization_factor=bad)
 
 
-@pytest.mark.parametrize(("count", "unit_mass", "verdict", "margin"), [
-    (1, 5.153, "PASS", "less than 0.1%"),
-    (1, 8760 / (2000 * 0.85), "PASS", "+0.0%"),
-    (2, 2.57646, "FAIL", "-less than 0.1%"),
-    (1, 5.15552, "PASS", "+0.1%"),
+@pytest.mark.parametrize(("count", "mass_ratio", "verdict", "margin"), [
+    (1, 1.00001, "PASS", "less than 0.1%"),
+    (1, 1.0, "PASS", "+0.0%"),
+    (2, 0.99999, "FAIL", "-less than 0.1%"),
+    (1, 1.0006, "PASS", "+0.1%"),
 ])
-def test_published_aggregate_compares_unrounded_masses(count, unit_mass, verdict, margin):
+def test_published_aggregate_compares_unrounded_masses(count, mass_ratio, verdict, margin):
+    override = 0.73
+    required_mass = 8760 / (2000 * override)
+    unit_mass = required_mass * mass_ratio / count
     cfg = flat_config("stand_off", count=count, individual_anode_mass_kg=unit_mass,
-                      utilization_factor=0.85)
+                      utilization_factor=override)
     inputs = cfg["inputs"]
     inputs["environment"] = {"seawater_resistivity_ohm_m": 0.10}
     inputs["structure"]["verification_evidence"] = {"targets": [
@@ -309,8 +316,55 @@ def test_jacket_report_preserves_the_resolved_table_source(edition):
     source = next(row for row in table.rows if row[0] == "Utilisation factor source")
     assert source[1] == expected
     assert source[-1] == ""
+    factor_row = next(row for row in table.rows if row[0] == "Utilisation factor")
+    assert factor_row[-1] == expected
 
 
 def test_mass_geometry_does_not_relabel_an_explicit_override():
     req = flat("flush_mount", radius_m=None, utilization_factor=0.75)["anode_requirements"]
     assert req["utilization_factor_source"] == "input"
+
+
+@pytest.mark.parametrize("dimension", ["radius_m", "mass_radius", "width_m", "thickness_m"])
+@pytest.mark.parametrize("outside", [False, True])
+def test_family_row_and_resistance_agree_at_boundaries(dimension, outside):
+    from digitalmodel.cathodic_protection.b401_anode_families import (
+        AnodeFamily, _fresh_shape, _resistances, _radii,
+    )
+
+    size = 0.061 * (1 + 1e-10) if outside else math.nextafter(0.061, math.inf)
+    dimensions = {"radius_m": size}
+    kind = "stand_off"
+    if dimension in ("width_m", "thickness_m"):
+        kind = "flush_mount"
+        dimensions = {"width_m": 0.05, "thickness_m": 0.05, dimension: size,
+                      "final_length_m": 0.2, "final_width_m": 0.04,
+                      "final_thickness_m": 0.04}
+    elif dimension == "mass_radius":
+        dimensions = {}
+    family = AnodeFamily(name="boundary", anode_type=kind, length_m=0.244,
+                         individual_mass_kg=math.pi * size**2 * 0.244 * 2750,
+                         electrolyte_resistivity_ohm_m=0.30, **dimensions)
+    if kind == "stand_off":
+        shape = AnodeShape.SHORT_SLENDER_STANDOFF if outside else AnodeShape.LONG_SLENDER_STANDOFF
+    else:
+        shape = AnodeShape.SHORT_FLUSH_BRACELET if outside else AnodeShape.LONG_FLUSH
+    assert _fresh_shape(family) == shape
+    factor = utilisation_factor(shape, "2021").value
+    initial, final = _radii(family, factor)
+    resistance, _ = _resistances(family, initial, final)
+    if kind == "stand_off":
+        if outside:
+            ratio = initial / (2 * family.length_m)
+            root = math.sqrt(1 + ratio**2)
+            expected = 0.30 / (2 * math.pi * family.length_m) * (
+                math.log(2 * family.length_m / initial * (1 + root)) + ratio - root)
+        else:
+            expected = 0.30 / (2 * math.pi * family.length_m) * (
+                math.log(4 * family.length_m / initial) - 1)
+    elif outside:
+        expected = kernel.SHORT_FLUSH_COEFFICIENT * 0.30 / math.sqrt(
+            family.length_m * family.width_m)
+    else:
+        expected = 0.30 / (family.length_m + family.width_m)
+    assert resistance == pytest.approx(expected, abs=1e-9)
