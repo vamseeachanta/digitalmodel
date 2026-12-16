@@ -91,8 +91,9 @@ def run_sweep(
         S-N curves to include, e.g. ``[("DNV", "D"), ("API", "X")]``.
         Invalid combinations are skipped with a warning.
     thickness_values : list of float
-        Wall thicknesses in mm. Above the reference thickness, DNV welded
-        details use the exponent for their class. Thinner DNV details get no credit.
+        Wall thicknesses in mm. Above the reference thickness, non-tubular
+        DNV welded details use the exponent for their class and get no credit
+        below it. Tubular T curves retain the generic thickness correction.
     dff_values : list of float
         Design fatigue factors. DFF scales the damage: a component passes
         when ``damage * dff <= 1.0``.
@@ -170,8 +171,10 @@ def compute_sensitivity(
     """One-at-a-time sensitivity analysis for tornado chart.
 
     For each parameter, all others are fixed at their median index; the
-    target parameter is swept across its full range.  The reported
-    sensitivity is ``max_damage - min_damage`` (using raw Miner sum).
+    target parameter is swept across its full range. The median index is
+    taken from each input list in its supplied order, including duplicates.
+    The report instead derives its baseline from the result rows; see
+    :func:`generate_sweep_report`. The reported sensitivity is ``max_damage - min_damage`` (using raw Miner sum).
 
     Parameters
     ----------
@@ -317,6 +320,13 @@ def generate_sweep_report(
     2. **Damage heatmap** — scatter/bubble plot of all combinations coloured
        by pass/fail status against DFF criterion.
     3. **Results table** — ranked top ``max_table_rows`` combinations.
+
+    Baselines use the middle index (upper middle for even counts) of the
+    sorted unique numeric values in the result rows. Curve labels use their
+    first-occurrence order in those rows, which :func:`run_sweep` sorts by
+    DFF-adjusted damage. This differs from :func:`compute_sensitivity`,
+    which uses the middle of each supplied input list without sorting or
+    deduplication; unsorted inputs can therefore produce different bars.
 
     Parameters
     ----------

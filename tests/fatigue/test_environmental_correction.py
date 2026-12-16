@@ -1,8 +1,11 @@
 """Tests for environmental_correction — environment correction factors."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
+from digitalmodel.citations import Citation, CitationResolutionError, validate_citation
 from digitalmodel.fatigue import c203_sn_tables as c203
 from digitalmodel.fatigue.environmental_correction import (
     environment_correction,
@@ -168,3 +171,42 @@ class TestApplyToSN:
         inp = EnvironmentInput(environment="seawater_cp")
         result = apply_environment_to_sn(12.164, 3.0, 52.63, inp)
         assert result["log_a"] < 12.164
+
+
+class TestTemperatureCitation:
+    """Temperature provenance is distinct from the curve-table gap (#4349)."""
+
+    @staticmethod
+    def _curve():
+        air = c203.BILINEAR["D"]
+        return apply_environment_to_sn(
+            air.log_a1_air, air.m1, None,
+            EnvironmentInput(environment="free_corrosion", detail_class="D", temperature=200.0),
+        )
+
+    def test_temperature_citation_metadata(self):
+        citations = self._curve()["citations"]
+        assert len(citations) == 1
+        citation = Citation(**citations[0])
+        assert citation.code_id == "DNV-RP-C203"
+        assert citation.publisher == "DNV"
+        assert citation.revision == "2011-10"
+        assert citation.section == "1.2.2, equations (1.2.1) and (1.2.2)"
+        assert citation.wiki_path == (
+            "wikis/marine-engineering/wiki/papers/"
+            "dnv-rp-c203-2011-fatigue-design-of-offshore-steel-structure.md"
+        )
+
+    @pytest.mark.xfail(
+        strict=True, raises=CitationResolutionError,
+        reason="#4349: October 2011 temperature source absent from citation corpus",
+    )
+    def test_temperature_citation_resolves(self):
+        # Use the committed citation corpus; no synthetic standards page.
+        corpus = Path(__file__).resolve().parents[1] / "citations" / "fixtures" / "knowledge"
+        for metadata in self._curve()["citations"]:
+            try:
+                validate_citation(Citation(**metadata), repo_root=corpus)
+            except CitationResolutionError as exc:
+                assert exc.reason == "page_missing"
+                raise

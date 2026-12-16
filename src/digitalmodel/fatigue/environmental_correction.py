@@ -17,7 +17,7 @@ or as divisors on the allowable fatigue life.
 References
 ----------
 - DNV-RP-C203 (2021), Section 2.4 — S-N curves in seawater
-- DNV-RP-C203 (2021), Section 2.11 — Effect of elevated temperature
+- DNV-RP-C203 (October 2011), Section 1.2.2 — free-corrosion temperature reduction
 - API RP 2A-WSD (2014), Section 5.3 — Environmental effects
 - NORSOK N-004 (2013), Annex C.2.6 — Environmental factors
 """
@@ -128,9 +128,10 @@ def temperature_derating_factor(
 ) -> float:
     """Temperature derating factor for fatigue.
 
-    DNV-RP-C203 (2021) Section 2.11: No reduction needed for T ≤ 100°C.
-    For T > 100°C, the allowable stress range is reduced by a factor
-    based on the ratio of elastic modulus at temperature to that at 20°C.
+    The DNV option retains a linear modulus-ratio approximation above
+    100°C, with no reduction at or below 100°C. It is not the equation in
+    DNV-RP-C203 (October 2011), section 1.2.2. Only the free-corrosion
+    conversion in :func:`apply_environment_to_sn` uses that equation.
 
     API RP 2A Section 5.3: Similar approach, using ASME yield/UTS derating.
 
@@ -150,7 +151,7 @@ def temperature_derating_factor(
         return 1.0
 
     if standard.upper() == "DNV":
-        # DNV-RP-C203 Sec 2.11: linear reduction in E beyond 100°C
+        # Legacy approximation: linear reduction in E beyond 100°C
         # E(T)/E(20) approximation for carbon steel
         # At 200°C: ~0.95, at 300°C: ~0.88, at 400°C: ~0.79
         E_ratio = 1.0 - 0.0007 * (temperature - 100.0)
@@ -175,7 +176,7 @@ def _environment_temperature_factor(inp: EnvironmentInput) -> float:
     t = inp.temperature
     if t <= 100.0:
         return 1.0
-    # DNV-RP-C203 (October 2011), Eq. (1.2.1), for the Table 2-3 curve.
+    # DNV-RP-C203 (October 2011), Eq. (1.2.1); used here for free corrosion only.
     factor = 1.0376 - 0.239e-3 * t - 1.372e-6 * t * t
     if not factor > 0.0:
         raise ValueError("Free-corrosion temperature gives a nonpositive or undefined DNV factor")
@@ -188,7 +189,12 @@ def environment_correction(
     """Calculate comprehensive environmental correction factors.
 
     Combines environment type, zone, and temperature effects into
-    a single set of correction factors.
+    a single set of correction factors. Only free corrosion uses the
+    DNV-RP-C203 (October 2011), section 1.2.2 temperature equation;
+    air and seawater-CP retain :func:`temperature_derating_factor`'s
+    approximation. No upper temperature validity bound is enforced for
+    free corrosion; only a positive, defined equation result is required.
+    This check does not establish applicability at high temperatures.
 
     Parameters
     ----------
@@ -294,6 +300,14 @@ def apply_environment_to_sn(
         Free-corrosion results report the class-independent environmental
         estimate as ``legacy_life_factor_estimate``. Calculate the curve life
         ratio from the two S-N equations at the stress range of interest.
+
+    Notes
+    -----
+    Only free corrosion uses the DNV-RP-C203 (October 2011), section 1.2.2
+    temperature equation. Air and seawater-CP retain the earlier modulus
+    approximation. No upper temperature validity bound is enforced for
+    free corrosion; a positive equation result alone does not establish
+    that the standard applies at the supplied temperature.
     """
     result = environment_correction(inp)
     factor_key = "life_factor"
