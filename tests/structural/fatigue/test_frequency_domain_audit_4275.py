@@ -262,6 +262,14 @@ def test_dirlik_near_line_with_capped_curve():
     assert result.damage_rate == pytest.approx(1 / curve.cutoff_cycles, rel=1e-12, abs=0)
 
 
+@pytest.mark.parametrize("background", [5e-16, 7e-16, 8e-16, 1e-15])
+def test_dirlik_near_line_with_uncapped_curve(background):
+    result = DirlikMethod().calculate_damage_rate([0, 1, 2], [0, 1, background], power_law())
+    # Unit-variance, 1 Hz Rayleigh limit: (2*sqrt(2))**3 * Gamma(2.5).
+    assert result.damage_rate == pytest.approx(30.0795, rel=2e-6)
+    assert math.isfinite(result.fatigue_life)
+
+
 def test_capped_narrow_band_equivalent_range_reproduces_damage():
     curve = PowerLawSNCurve("capped", A=1e12, m=3)
     result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 1000, 0], curve)
@@ -451,13 +459,15 @@ def test_dirlik_preserves_genuine_small_tail_weight():
     assert math.isfinite(result.fatigue_life)
 
 
-def test_dirlik_float32_tail_has_positive_damage():
-    hz = np.array([0, 1, 2], dtype=np.float32)
-    psd = np.array([20, 1, 0], dtype=np.float32)
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32, np.float64])
+def test_dirlik_numeric_types_have_positive_tail_damage(dtype):
+    hz = np.array([0, 1, 2], dtype=dtype)
+    psd = np.array([20, 1, 0], dtype=dtype)
     result = DirlikMethod().calculate_damage_rate(hz, psd, power_law(fatigue_limit=14))
     # Only the R=1/sqrt(11) Rayleigh component survives; its range scale is 2.
     expected = quad(lambda stress: stress**4 / 4 * math.exp(-stress**2 / 8),
                     14, math.inf, epsabs=0)[0]
+    assert result.damage_rate == pytest.approx(6.675407e-08, rel=1e-7, abs=0)
     assert result.damage_rate == pytest.approx(expected, rel=1e-12, abs=0)
     assert result.fatigue_life == pytest.approx(1 / expected, rel=1e-12)
     assert result.parameters["D3"] == 0
@@ -498,6 +508,24 @@ def test_spectral_damage_honors_power_law_override(method):
     curve = HalfLife("synthetic", A=1, m=3, cutoff_cycles=math.inf)
     result = method().calculate_damage_rate([0, 1, 2], [0, 1, 0], curve)
     assert result.damage_rate == pytest.approx(2 * (2 * math.sqrt(2))**3 * math.gamma(2.5))
+
+
+@pytest.mark.parametrize("method,cutoff", [
+    (NarrowBandMethod, math.inf), (DirlikMethod, math.inf),
+    (TovoBenasciuttiMethod, math.inf), (SingleMomentMethod, math.inf),
+    (NarrowBandMethod, 1e7), (DirlikMethod, 1e7), (TovoBenasciuttiMethod, 1e7),
+])
+def test_inherited_power_law_keeps_base_behavior(rectangle, method, cutoff):
+    class InheritedLaw(PowerLawSNCurve):
+        pass
+
+    options = dict(A=1e12, m=3, cutoff_cycles=cutoff)
+    reference = method().calculate_damage_rate(*rectangle, PowerLawSNCurve("synthetic", **options))
+    result = method().calculate_damage_rate(*rectangle, InheritedLaw("synthetic", **options))
+    assert result.damage_rate == pytest.approx(reference.damage_rate, rel=1e-12, abs=0)
+    assert result.expected_cycles_per_second == reference.expected_cycles_per_second
+    assert result.equivalent_stress == pytest.approx(reference.equivalent_stress, rel=1e-12)
+    assert result.parameters == reference.parameters
 
 
 @pytest.mark.parametrize("method", [NarrowBandMethod, DirlikMethod])

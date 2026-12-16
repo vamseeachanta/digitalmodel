@@ -194,14 +194,20 @@ class FrequencyDomainBase(ABC):
         return (1 / (2 * np.pi)) * np.sqrt(moments.m4 / moments.m2)
 
 
+def _uses_power_law_life(curve):
+    """Identify inherited base life laws without bypassing subclass overrides."""
+    return (isinstance(curve, PowerLawSNCurve)
+            and type(curve).get_allowable_cycles is PowerLawSNCurve.get_allowable_cycles)
+
+
 def _unrestricted_power_law(curve):
-    return (type(curve) is PowerLawSNCurve and curve.m2 is None
+    return (_uses_power_law_life(curve) and curve.m2 is None
             and curve.fatigue_limit == 0 and curve.cutoff_cycles == np.inf)
 
 
 def _capped_single_slope(curve):
     """Single-slope curve with a finite maximum life at every positive range."""
-    return (type(curve) is PowerLawSNCurve and curve.m2 is None
+    return (_uses_power_law_life(curve) and curve.m2 is None
             and curve.fatigue_limit == 0 and np.isfinite(curve.cutoff_cycles))
 
 
@@ -264,7 +270,7 @@ def _range_damage(curve, scale, *, exponential=False):
     breaks = [getattr(curve, key, None) for key in
               ('fatigue_limit', 'knee_stress', 'transition_stress')]
     breaks.extend(getattr(curve, 'transition_stresses', ()))
-    if type(curve) is PowerLawSNCurve and curve.m2 is None and np.isfinite(curve.cutoff_cycles):
+    if _uses_power_law_life(curve) and curve.m2 is None and np.isfinite(curve.cutoff_cycles):
         breaks.append((curve.A / curve.cutoff_cycles) ** (1 / curve.m))
     points = [stress / (scale + stress) for stress in breaks if stress and stress > 0]
 
@@ -367,7 +373,7 @@ class DirlikMethod(FrequencyDomainBase):
                 alpha_gap = 0.0
             D1 = 2 * alpha2 * alpha_gap / (1 + alpha2 ** 2)
             denominator = 1 - alpha2 - D1 + D1 ** 2
-            R1 = (alpha2 * (1 - moments.q) - D1 ** 2) / denominator
+            R1 = (alpha2 * (1 - (alpha2 + alpha_gap)) - D1 ** 2) / denominator
             D2 = denominator / (1 - R1)
             # Factor 1-D1-D2 using D1=2*alpha2*alpha_gap/(1+alpha2**2).
             # Direct subtraction can lose a genuine, tail-dominating D3.
