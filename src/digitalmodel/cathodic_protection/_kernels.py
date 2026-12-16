@@ -330,6 +330,11 @@ def positive_quadratic_root(a: float, b: float, c: float) -> float:
 # ---------------------------------------------------------------------------
 
 
+def at_least_boundary(length: float, boundary: float) -> bool:
+    """Include equality when derived dimensions differ only by roundoff."""
+    return length >= boundary or math.isclose(length, boundary, rel_tol=1e-12)
+
+
 def long_slender_standoff(rho: float, L: float, r: float) -> float:
     """Long slender stand-off anode, L >= 4r (Table 10-7).
 
@@ -353,7 +358,7 @@ def long_slender_standoff(rho: float, L: float, r: float) -> float:
     _require_positive("rho", rho)
     _require_positive("L", L)
     _require_positive("r", r)
-    if L < SLENDER_LENGTH_RATIO * r:
+    if not at_least_boundary(L, SLENDER_LENGTH_RATIO * r):
         raise ValueError(
             f"long_slender_standoff requires L >= 4 r (L={L!r}, r={r!r}); "
             "use short_slender_standoff"
@@ -376,7 +381,7 @@ def short_slender_standoff(rho: float, L: float, r: float) -> float:
     _require_positive("rho", rho)
     _require_positive("L", L)
     _require_positive("r", r)
-    if L >= SLENDER_LENGTH_RATIO * r:
+    if at_least_boundary(L, SLENDER_LENGTH_RATIO * r):
         raise ValueError(
             f"short_slender_standoff requires L < 4 r (L={L!r}, r={r!r}); "
             "use long_slender_standoff"
@@ -393,7 +398,7 @@ def slender_standoff(rho: float, L: float, r: float) -> float:
     _require_positive("rho", rho)
     _require_positive("L", L)
     _require_positive("r", r)
-    if L >= SLENDER_LENGTH_RATIO * r:
+    if at_least_boundary(L, SLENDER_LENGTH_RATIO * r):
         return long_slender_standoff(rho, L, r)
     return short_slender_standoff(rho, L, r)
 
@@ -413,7 +418,8 @@ def long_flush(rho: float, length: float, width: float, thickness: float) -> flo
     _require_positive("length", length)
     _require_positive("width", width)
     _require_positive("thickness", thickness)
-    if length < FLUSH_LENGTH_RATIO * width or length < FLUSH_LENGTH_RATIO * thickness:
+    if not all(at_least_boundary(length, FLUSH_LENGTH_RATIO * dimension)
+               for dimension in (width, thickness)):
         raise ValueError(
             "long_flush requires length >= 4 width and length >= 4 thickness "
             f"(length={length!r}, width={width!r}, thickness={thickness!r}); "
@@ -481,6 +487,7 @@ __all__ = [
     "PROXIMITY_FACTOR_FREE_DISTANCE_M",
     "PROXIMITY_FACTOR_MIN_DISTANCE_M",
     "SHORT_FLUSH_COEFFICIENT",
+    "at_least_boundary",
     "anode_count",
     "anode_current_output",
     "anode_mass",

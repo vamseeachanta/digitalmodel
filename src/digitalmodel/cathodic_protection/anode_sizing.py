@@ -98,14 +98,10 @@ class AnodeUtilization(NamedTuple):
     cited: CitedValue | None
 
 
-def _at_least_boundary(length: float, boundary: float) -> bool:
-    """Include equality when derived dimensions differ only by roundoff."""
-    return length >= boundary or math.isclose(length, boundary, rel_tol=1e-12)
-
-
 def _long_flush(length: float, width: float, thickness: float) -> bool:
     ratio = kernel.FLUSH_LENGTH_RATIO
-    return length >= ratio * width and length >= ratio * thickness
+    return all(kernel.at_least_boundary(length, ratio * dimension)
+               for dimension in (width, thickness))
 
 
 def resolve_anode_utilization(
@@ -123,7 +119,7 @@ def resolve_anode_utilization(
     if kind is AnodeType.STAND_OFF:
         shape = (
             AnodeShape.LONG_SLENDER_STANDOFF
-            if _at_least_boundary(length_m, kernel.SLENDER_LENGTH_RATIO * radius_m)
+            if kernel.at_least_boundary(length_m, kernel.SLENDER_LENGTH_RATIO * radius_m)
             else AnodeShape.SHORT_SLENDER_STANDOFF
         )
     elif kind is AnodeType.FLUSH_MOUNT:
@@ -133,8 +129,7 @@ def resolve_anode_utilization(
             basis.append("width = 2r assumed")
         if thickness_m is None:
             basis.append("thickness = width assumed")
-        if all(_at_least_boundary(length_m, kernel.FLUSH_LENGTH_RATIO * dimension)
-               for dimension in (width, thickness)):
+        if _long_flush(length_m, width, thickness):
             shape = AnodeShape.LONG_FLUSH
     cited = utilisation_factor(shape, edition)
     source = f"{cited.citation.section} ({shape.value})"
@@ -218,6 +213,7 @@ class AnodeSizingInput(BaseModel):
     )
     utilization_factor: float | None = Field(
         default=None,
+        strict=True,
         gt=0,
         le=1.0,
         description="Project override. When omitted, use the fresh geometry and design edition.",

@@ -7,6 +7,8 @@ import pytest
 import yaml
 
 from digitalmodel.cathodic_protection.anode_sizing import AnodeSizingInput, design_cp_system
+from digitalmodel.cathodic_protection import _kernels as kernel
+from digitalmodel.cathodic_protection.b401_tables import AnodeShape, utilisation_factor
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
 from digitalmodel.cathodic_protection.report_adapters import anode_design_report
 from digitalmodel.cathodic_protection.report_verification import aggregate_table, published_status
@@ -44,9 +46,10 @@ def test_bracelet_sizing_uses_fresh_shape_for_mass_and_depletion():
     result = sizing("bracelet")
     assert result.total_anode_mass_kg == pytest.approx(5.475)
     assert result.number_of_anodes_mass == 2
-    assert result.utilization_factor == 0.80
+    factor = utilisation_factor(AnodeShape.SHORT_FLUSH_BRACELET, "2021").value
+    assert result.utilization_factor == factor
     assert result.utilization_factor_source == "Table 8-8 (short_flush_bracelet_other)"
-    explicit = sizing("bracelet", utilization_factor=0.80)
+    explicit = sizing("bracelet", utilization_factor=factor)
     assert result.final_anode_resistance_ohm == explicit.final_anode_resistance_ohm
 
 
@@ -61,32 +64,34 @@ def test_short_standoff_uses_selected_edition_in_both_routes(edition, section):
     for mass in (direct.total_anode_mass_kg, req["total_mass_kg"]):
         assert mass == pytest.approx(5.153, abs=0.0005)
     assert req["anode_count"] == 2
-    assert direct.utilization_factor == req["utilization_factor"] == 0.85
+    factor = utilisation_factor(AnodeShape.SHORT_SLENDER_STANDOFF, edition).value
+    assert direct.utilization_factor == req["utilization_factor"] == factor
     source = f"{section} (short_slender_standoff)"
     assert direct.utilization_factor_source == req["utilization_factor_source"] == source
     assert direct.utilization_factor_citation.section == section
     assert any(label.endswith(section) for label in req["citations"])
     assert result["current_output_verification"]["equivalent_radius_final_m"] == pytest.approx(
-        0.10 * math.sqrt(1 - 0.85), abs=1e-6
+        0.10 * math.sqrt(1 - factor), abs=1e-6
     )
 
 
-@pytest.mark.parametrize(("kind", "dimensions", "u", "row"), [
-    ("stand_off", {"length_m": 0.4}, 0.90, "long_slender_standoff"),
-    ("flush_mounted", {"length_m": 0.8}, 0.85, "long_flush_mounted"),
+@pytest.mark.parametrize(("kind", "dimensions", "row"), [
+    ("stand_off", {"length_m": 0.4}, "long_slender_standoff"),
+    ("flush_mounted", {"length_m": 0.8}, "long_flush_mounted"),
     ("flush_mount", {"length_m": 0.4, "width_m": 0.1, "thickness_m": 0.1},
-     0.85, "long_flush_mounted"),
+     "long_flush_mounted"),
     ("flush_mount", {"length_m": 0.4, "width_m": 0.11, "thickness_m": 0.1},
-     0.80, "short_flush_bracelet_other"),
+     "short_flush_bracelet_other"),
     ("flush_mount", {"length_m": 0.4, "width_m": 0.1, "thickness_m": 0.11},
-     0.80, "short_flush_bracelet_other"),
-    ("bracelet", {"length_m": 1.0}, 0.80, "short_flush_bracelet_other"),
+     "short_flush_bracelet_other"),
+    ("bracelet", {"length_m": 1.0}, "short_flush_bracelet_other"),
 ])
-def test_shape_boundaries_in_both_routes(kind, dimensions, u, row):
+def test_shape_boundaries_in_both_routes(kind, dimensions, row):
     req = flat(kind, **dimensions)["anode_requirements"]
     direct_kind = "flush_mount" if kind == "flush_mounted" else kind
     direct = sizing(direct_kind, **{f"anode_{k}": v for k, v in dimensions.items()})
-    assert req["utilization_factor"] == direct.utilization_factor == u
+    factor = utilisation_factor(AnodeShape(row), "2021").value
+    assert req["utilization_factor"] == direct.utilization_factor == factor
     source = f"Table 8-8 ({row})"
     if kind == "flush_mounted":
         source += " (width = 2r assumed; thickness = width assumed)"
@@ -104,8 +109,9 @@ def test_mass_based_fresh_radius_selects_short_standoff():
         direct.utilization_factor_source + " (radius from mass)"
     )
     assert result["anode_requirements"]["total_mass_kg"] == pytest.approx(5.153, abs=0.0005)
-    assert result["anode_requirements"]["utilization_factor"] == direct.utilization_factor == 0.85
-    final_radius = 0.10 * math.sqrt(1 - 0.85)
+    factor = utilisation_factor(AnodeShape.SHORT_SLENDER_STANDOFF, "2021").value
+    assert result["anode_requirements"]["utilization_factor"] == direct.utilization_factor == factor
+    final_radius = 0.10 * math.sqrt(1 - factor)
     assert verification["equivalent_radius_final_m"] == pytest.approx(final_radius, abs=1e-6)
     assert verification["anode_resistance_final_ohm"] == direct.final_anode_resistance_ohm
 
@@ -180,9 +186,80 @@ def test_flush_default_dimensions_are_disclosed_in_both_routes(dimensions, basis
 def test_inclusive_shape_boundaries_tolerate_only_roundoff(kind, dimensions, row):
     dimensions = {"length_m": 0.244, **dimensions}
     direct = sizing(kind, **{f"anode_{k}": v for k, v in dimensions.items()})
-    req = flat(kind, **dimensions)["anode_requirements"]
+    result = flat(kind, **dimensions)
+    req = result["anode_requirements"]
     expected = f"Table 8-8 ({row})"
     assert req["utilization_factor_source"] == direct.utilization_factor_source == expected
+    length, rho = dimensions["length_m"], 0.30
+    if kind == "stand_off":
+        radius = dimensions["radius_m"]
+        if row == "long_slender_standoff":
+            resistance = rho / (2 * math.pi * length) * (math.log(4 * length / radius) - 1)
+        else:
+            ratio = radius / (2 * length)
+            root = math.sqrt(1 + ratio**2)
+            resistance = rho / (2 * math.pi * length) * (
+                math.log((2 * length / radius) * (1 + root)) + ratio - root
+            )
+    elif row == "long_flush_mounted":
+        resistance = rho / (length + dimensions["width_m"])
+    else:
+        resistance = kernel.SHORT_FLUSH_COEFFICIENT * rho / math.sqrt(
+            length * dimensions["width_m"]
+        )
+    assert direct.anode_resistance_ohm == pytest.approx(resistance, abs=1e-6)
+    assert result["current_output_verification"]["anode_resistance_initial_ohm"] == pytest.approx(
+        resistance, abs=1e-6
+    )
+
+
+def test_mass_radius_roundoff_cannot_pass_an_undersized_flush_arrangement():
+    length, radius, density = 0.244, 0.0305, 2750
+    mass = math.pi * radius**2 * length * density
+    cfg = flat_config("flush_mount", radius_m=None, length_m=length,
+                      individual_anode_mass_kg=mass, density_kg_m3=density, count=3)
+    cfg["inputs"]["structure"]["zones"][0]["area_m2"] = 4.8
+    cfg["inputs"]["environment"] = {"seawater_resistivity_ohm_m": 0.30}
+    derived = run_cathodic_protection(cfg)["results"]
+    cfg["inputs"]["anode"]["radius_m"] = radius
+    explicit = run_cathodic_protection(cfg)["results"]
+    for result in (derived, explicit):
+        verification = result["current_output_verification"]
+        assert verification["anode_resistance_initial_ohm"] == pytest.approx(
+            0.30 / (length + 2 * radius), abs=1e-6
+        )
+        assert verification["count_by_initial_current"] == 4
+        assert not verification["initial_meets_demand"]
+        assert result["status"]["result"] == "FAIL"
+
+
+@pytest.mark.parametrize("scale", [math.nextafter(1.0, math.inf), 1 + 5e-13, 1 + 2e-12])
+def test_kernel_guards_share_the_inclusive_boundary(scale):
+    length, radius = 0.244, 0.061 * scale
+    if scale < 1 + 1e-12:
+        expected = 0.30 / (2 * math.pi * length) * (math.log(4 * length / radius) - 1)
+        assert kernel.long_slender_standoff(0.30, length, radius) == pytest.approx(expected)
+        with pytest.raises(ValueError, match="L < 4 r"):
+            kernel.short_slender_standoff(0.30, length, radius)
+    else:
+        with pytest.raises(ValueError, match="L >= 4 r"):
+            kernel.long_slender_standoff(0.30, length, radius)
+        expected = kernel.short_slender_standoff(0.30, length, radius)
+    assert kernel.slender_standoff(0.30, length, radius) == pytest.approx(expected)
+    for width, thickness in ((radius, 0.05), (0.05, radius)):
+        if scale < 1 + 1e-12:
+            assert kernel.long_flush(0.30, length, width, thickness) == pytest.approx(
+                0.30 / (length + width)
+            )
+        else:
+            with pytest.raises(ValueError, match="length >= 4 width"):
+                kernel.long_flush(0.30, length, width, thickness)
+
+
+@pytest.mark.parametrize("bad", [True, False, "0.8", ""])
+def test_direct_override_rejects_boolean_and_text(bad):
+    with pytest.raises(ValueError, match="utilization_factor"):
+        sizing("stand_off", utilization_factor=bad)
 
 
 def test_mass_radius_roundoff_preserves_the_boundary_verdict():
