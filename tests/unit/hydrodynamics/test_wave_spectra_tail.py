@@ -17,6 +17,33 @@ GENERATORS = FAMILIES + ["bretschneider", "issc"]
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 
+@pytest.mark.parametrize("family", GENERATORS)
+def test_dc_bin_preserves_significant_height(family):
+    omega, density = getattr(WaveSpectra(), family)(
+        hs=4.0, tp=10.0, freq_min=0.0, freq_max=4.0, n_points=100)
+    assert omega[0] == 0.0
+    assert density[0] == 0.0
+    assert np.all(np.isfinite(density)) and np.all(density >= 0.0)
+    variance = np.sum(np.diff(omega) * (density[:-1] + density[1:]) / 2)
+    assert variance == pytest.approx(1.0, rel=1e-12)
+
+
+@pytest.mark.parametrize("family", GENERATORS)
+def test_negative_spectrum_frequency_is_rejected(family):
+    with pytest.raises(ValueError, match="nonnegative"):
+        getattr(WaveSpectra(), family)(hs=4.0, tp=10.0, freq_min=-0.1, freq_max=4.0)
+
+
+@pytest.mark.parametrize("family", GENERATORS)
+def test_zero_energy_band_distinguishes_calm_from_unresolved_sea(family):
+    build = getattr(WaveSpectra(), family)
+    band = dict(tp=10.0, freq_min=0.02, freq_max=0.05, n_points=100)
+    _, calm = build(hs=0.0, **band)
+    assert np.all(calm == 0.0)
+    with pytest.raises(ValueError, match="frequency band"):
+        build(hs=4.0, **band)
+
+
 def _shape(omega, tp, gamma):
     wp = 2 * math.pi / tp
     sigma = np.where(omega <= wp, 0.07, 0.09)
