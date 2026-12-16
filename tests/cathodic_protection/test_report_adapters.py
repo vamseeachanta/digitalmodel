@@ -125,6 +125,8 @@ def test_published_jacket_reproduction_uses_one_unchanged_assumption_set() -> No
         assert float(row[2]) == pytest.approx(computed, abs=0.0001)
         difference = 100 * (computed - target) / target
         expected_difference = "less than 0.1" if difference != 0 and abs(difference) < 0.05 else f"{difference:+.1f}"
+        if -0.05 < difference < 0:
+            expected_difference = "-" + expected_difference
         assert row[3] == expected_difference
     text = " ".join(b.markdown for s in spec.sections for b in s.blocks if isinstance(b, TextBlock))
     assert "based on previous project experience" in text
@@ -960,7 +962,16 @@ def _visible_text(html: str) -> str:
 @pytest.mark.parametrize("removed", REMOVED_VERIFICATION_TEXT)
 def test_verification_visible_text_excludes_framework_and_draft_placeholders(name, removed) -> None:
     """Each named presentation defect is absent from the visible report."""
-    text = _visible_text(render_html(anode_design_report(_run(name))))
+    cfg = _run(name)
+    spec = anode_design_report(cfg)
+    text = _visible_text(render_html(spec))
+    source = cfg["results"]["anode_requirements"]["utilization_factor_source"]
+    if source.startswith("Table "):
+        row = next(r for r in _tables(spec)["Design data"].rows
+                   if r[0] == "Utilisation factor source")
+        assert row[1] == source
+        assert text.count(source) == 1
+        text = text.replace(source, "", 1)
     assert " ".join(removed.split()).lower() not in text.lower()
 
 
@@ -976,7 +987,7 @@ def test_published_numbered_references_locators_precision_and_abstract_boundary(
     assert not re.search(r"[-+]?\d+\.\d+[eE][-+]?\d+", text)
     assert not re.search(r"\d+\.\d+ kg", text)
     for row in _tables(spec)["Published checkpoints and calculated differences"].rows:
-        assert re.fullmatch(r"(?:[-+]\d+\.\d|less than 0\.1)", str(row[3]))
+        assert re.fullmatch(r"(?:[-+]\d+\.\d|-?less than 0\.1)", str(row[3]))
     for title, table in _tables(spec).items():
         if title == "Design data" or title.startswith(("Published zone", "Current density", "Measured potentials", "Independent estimate", "Installed arrangement", "Increase at design", "Retrofit:", "Published checkpoints")):
             assert "p. 24" in str(table.source) or any("p. 24" in str(r[-1]) for r in table.rows), title
@@ -1380,7 +1391,7 @@ def test_analysis_percentages_and_citation_residue(name: str, title: str) -> Non
     if name == "jacket_report_example":
         appendix = next(s for s in anode_design_report(_run(name)).appendices if s.key == "cp-limitations")
         body = " ".join(b.markdown for b in appendix.blocks if isinstance(b, TextBlock))
-        assert body.count("percentage difference less than 0.1%") == 3
+        assert body.count("percentage difference -less than 0.1%") == 3
 
 
 @pytest.mark.parametrize("name", ["published_jacket_84m", "jacket_report_example"])
@@ -1482,11 +1493,12 @@ def test_published_retrofit_zone_uses_lower_case_in_prose() -> None:
 @pytest.mark.parametrize("name", ["published_jacket_84m", "jacket_report_example"])
 def test_utilisation_source_row_does_not_repeat_its_source(name: str) -> None:
     """The source value is stated once without duplication in its source cell."""
-    spec = anode_design_report(_run(name))
+    cfg = _run(name)
+    spec = anode_design_report(cfg)
     row = next(r for r in _tables(spec)["Design data"].rows
                if r[0] == "Utilisation factor source")
-    assert row[1] == ("based on previous project experience"
-                      if name == "published_jacket_84m" else "illustrative input")
+    source = cfg["results"]["anode_requirements"]["utilization_factor_source"]
+    assert row[1] == (source if source.startswith("Table ") else "illustrative input")
     assert row[-1] == ""
 
 

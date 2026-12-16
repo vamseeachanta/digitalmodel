@@ -277,6 +277,19 @@ def _positive(value: Any, name: str) -> float:
     return val
 
 
+def _utilization_override(value: Any) -> float | None:
+    """Validate an optional numeric fraction without accepting text or booleans."""
+    if value is None:
+        return None
+    name = "inputs.anode.utilization_factor"
+    if isinstance(value, (bool, str)):
+        raise ValueError(f"{name} must be a number in (0, 1]")
+    factor = float(value)
+    if not 0.0 < factor <= 1.0:
+        raise ValueError(f"{name} must be in (0, 1], got {factor}")
+    return factor
+
+
 def _lookup(table: Mapping[str, Any], raw: Any, what: str) -> Any:
     key = str(raw).strip().lower()
     if key not in table:
@@ -554,6 +567,8 @@ def _b401_anode_geometry(
     width, thickness = _optional("width_m"), _optional("thickness_m")
     resolved = resolve_anode_utilization(utilization, edition, kind, L, r_initial, width, thickness)
     if radius_in is None:
+        if resolved.cited is not None:
+            resolved = resolved._replace(source=resolved.source + " (radius from mass)")
         r_final = depleted_equivalent_radius(m_a, L, resolved.factor, density)
     else:
         remaining = 1.0 - resolved.factor
@@ -698,8 +713,8 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     # Anode mass (Eq. 2) with Table 10-6 capacity and Table 10-8 utilisation
     capacity = anode_capacity(material, AnodeEnvironment.SEAWATER, edition)
     req_cited: list[CitedValue] = [capacity]
-    u_in = anode.get("utilization_factor")
-    geometry = _b401_anode_geometry(anode, None if u_in is None else float(u_in), edition)
+    u_in = _utilization_override(anode.get("utilization_factor"))
+    geometry = _b401_anode_geometry(anode, u_in, edition)
     u, u_source, u_cv = geometry.utilization
     if u_cv is not None:
         req_cited.append(u_cv)
@@ -1047,16 +1062,12 @@ def _run_f103(
     inp, edition, names = _f103_input(cfg, pinned_edition)
     anode = _section(cfg, "inputs", "anode")
     res = design_bracelet_cp(inp, edition=edition)
-    u_in = anode.get("utilization_factor")
+    u_in = _utilization_override(anode.get("utilization_factor"))
     u_source = "Table 10-8 (bracelet)"
     if u_in is not None:
         # design_bracelet_cp fixes u at the Table 10-8 bracelet value; an
         # explicit input re-sizes the mass and the mass-based count.
-        u = float(u_in)
-        if not 0.0 < u <= 1.0:
-            raise ValueError(
-                f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
-            )
+        u = u_in
         total_mass = kernel.anode_mass(
             res.mean_current_demand_A,
             inp.design_life_years,

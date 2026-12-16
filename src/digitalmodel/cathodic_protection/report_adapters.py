@@ -1798,7 +1798,7 @@ def _verification_table(block: TableBlock, published: bool) -> None:
         block.rows = [r for r in block.rows if r[0] not in {"Edition provenance", "Standard"}]
         label = "based on previous project experience" if published else "illustrative input"
         for row in block.rows:
-            if row[0] == "Utilisation factor source":
+            if row[0] == "Utilisation factor source" and not str(row[1]).startswith("Table "):
                 row[1] = label
             source = "" if row[0] == "Utilisation factor source" else label
             if published and row[0] in {"Seawater resistivity", "Anode net mass", "Anode length"}:
@@ -1832,6 +1832,8 @@ def _verification_table(block: TableBlock, published: bool) -> None:
         block.title = re.sub(r"\s*\(Table 8-\d+\)", "", block.title)
     for row in block.rows:
         for i, value in enumerate(row):
+            if row[0] == "Utilisation factor source" and i == 1 and str(value).startswith("Table "):
+                continue
             if isinstance(value, str):
                 row[i] = _verification_wording(value, published)
             elif isinstance(value, float) and value != 0 and (abs(value) < .001 or abs(value) >= 1e6):

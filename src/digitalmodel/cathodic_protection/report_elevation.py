@@ -577,7 +577,7 @@ def percentage_text(value: float, *, precision: int = 1, suffix: str = "%") -> s
     if value == 0:
         value = 0.0
     if precision == 1 and value != 0 and abs(value) < 0.05:
-        return "less than 0.1" + suffix
+        return ("-" if value < 0 else "") + "less than 0.1" + suffix
     return f"{value:+.{precision}f}" + suffix
 
 

@@ -1,11 +1,14 @@
 """Audit 4276 item 6. All mass checks use 1 A, 1 year and 2,000 Ah/kg."""
 
 import math
+from pathlib import Path
 
 import pytest
+import yaml
 
 from digitalmodel.cathodic_protection.anode_sizing import AnodeSizingInput, design_cp_system
 from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+from digitalmodel.cathodic_protection.report_adapters import anode_design_report
 from digitalmodel.cathodic_protection.report_verification import aggregate_table, published_status
 
 
@@ -84,7 +87,10 @@ def test_shape_boundaries_in_both_routes(kind, dimensions, u, row):
     direct_kind = "flush_mount" if kind == "flush_mounted" else kind
     direct = sizing(direct_kind, **{f"anode_{k}": v for k, v in dimensions.items()})
     assert req["utilization_factor"] == direct.utilization_factor == u
-    assert req["utilization_factor_source"] == direct.utilization_factor_source == f"Table 8-8 ({row})"
+    source = f"Table 8-8 ({row})"
+    if kind == "flush_mounted":
+        source += " (width = 2r assumed; thickness = width assumed)"
+    assert req["utilization_factor_source"] == direct.utilization_factor_source == source
 
 
 def test_mass_based_fresh_radius_selects_short_standoff():
@@ -94,6 +100,9 @@ def test_mass_based_fresh_radius_selects_short_standoff():
     result = flat("stand_off", radius_m=None, individual_anode_mass_kg=mass, density_kg_m3=2750)
     verification = result["current_output_verification"]
     assert verification["radius_source"] == "mass"
+    assert result["anode_requirements"]["utilization_factor_source"] == (
+        direct.utilization_factor_source + " (radius from mass)"
+    )
     assert result["anode_requirements"]["total_mass_kg"] == pytest.approx(5.153, abs=0.0005)
     assert result["anode_requirements"]["utilization_factor"] == direct.utilization_factor == 0.85
     final_radius = 0.10 * math.sqrt(1 - 0.85)
@@ -122,7 +131,7 @@ def test_invalid_override_cannot_fall_back_to_table(bad):
 @pytest.mark.parametrize(("count", "unit_mass", "verdict", "margin"), [
     (1, 5.153, "PASS", "less than 0.1%"),
     (1, 8760 / (2000 * 0.85), "PASS", "+0.0%"),
-    (2, 2.57646, "FAIL", "less than 0.1%"),
+    (2, 2.57646, "FAIL", "-less than 0.1%"),
     (1, 5.15552, "PASS", "+0.1%"),
 ])
 def test_published_aggregate_compares_unrounded_masses(count, unit_mass, verdict, margin):
@@ -142,3 +151,89 @@ def test_published_aggregate_compares_unrounded_masses(count, unit_mass, verdict
     mass = next(row for row in aggregate_table(inputs, results).rows if row[0] == "Mass")
     assert mass[4] == mass[7] == margin
     assert mass[5] == mass[9] == verdict
+
+
+@pytest.mark.parametrize(("dimensions", "basis"), [
+    ({}, "width = 2r assumed; thickness = width assumed"),
+    ({"thickness_m": 0.08}, "width = 2r assumed"),
+    ({"width_m": 0.12}, "thickness = width assumed"),
+])
+def test_flush_default_dimensions_are_disclosed_in_both_routes(dimensions, basis):
+    direct = sizing("flush_mount", **{f"anode_{k}": v for k, v in dimensions.items()})
+    req = flat("flush_mount", **dimensions)["anode_requirements"]
+    expected = f"Table 8-8 (short_flush_bracelet_other) ({basis})"
+    assert req["utilization_factor_source"] == direct.utilization_factor_source == expected
+
+
+@pytest.mark.parametrize(("kind", "dimensions", "row"), [
+    ("stand_off", {"radius_m": math.nextafter(0.061, math.inf)}, "long_slender_standoff"),
+    ("flush_mount", {"width_m": math.nextafter(0.061, math.inf), "thickness_m": 0.05},
+     "long_flush_mounted"),
+    ("flush_mount", {"width_m": 0.05, "thickness_m": math.nextafter(0.061, math.inf)},
+     "long_flush_mounted"),
+    ("stand_off", {"radius_m": 0.061 * (1 + 1e-10)}, "short_slender_standoff"),
+    ("flush_mount", {"width_m": 0.061 * (1 + 1e-10), "thickness_m": 0.05},
+     "short_flush_bracelet_other"),
+    ("flush_mount", {"width_m": 0.05, "thickness_m": 0.061 * (1 + 1e-10)},
+     "short_flush_bracelet_other"),
+])
+def test_inclusive_shape_boundaries_tolerate_only_roundoff(kind, dimensions, row):
+    dimensions = {"length_m": 0.244, **dimensions}
+    direct = sizing(kind, **{f"anode_{k}": v for k, v in dimensions.items()})
+    req = flat(kind, **dimensions)["anode_requirements"]
+    expected = f"Table 8-8 ({row})"
+    assert req["utilization_factor_source"] == direct.utilization_factor_source == expected
+
+
+def test_mass_radius_roundoff_preserves_the_boundary_verdict():
+    cfg = flat_config("stand_off", radius_m=None, length_m=0.244,
+                      individual_anode_mass_kg=7.843900263149113, density_kg_m3=2750,
+                      count=1)
+    cfg["inputs"]["structure"]["zones"][0]["area_m2"] = 16
+    cfg["inputs"]["environment"] = {"seawater_resistivity_ohm_m": 0.05}
+    result = run_cathodic_protection(cfg)["results"]
+    cfg["inputs"]["anode"]["radius_m"] = 0.061
+    explicit = run_cathodic_protection(cfg)["results"]
+    assert result["anode_requirements"]["utilization_factor_source"] == (
+        "Table 8-8 (long_slender_standoff) (radius from mass)"
+    )
+    for key in ("total_mass_kg", "anode_count", "utilization_factor"):
+        assert result["anode_requirements"][key] == explicit["anode_requirements"][key]
+    assert result["status"]["result"] == explicit["status"]["result"] == "PASS"
+
+
+@pytest.mark.parametrize("bad", [True, False, "0.8", ""])
+def test_flat_override_rejects_boolean_and_text(bad):
+    with pytest.raises(ValueError, match=r"inputs\.anode\.utilization_factor"):
+        flat("stand_off", utilization_factor=bad)
+
+
+@pytest.mark.parametrize("bad", [True, False, "0.8", ""])
+def test_pipeline_override_rejects_boolean_and_text(bad):
+    fixture = Path(__file__).parents[1] / "fixtures/cathodic_protection/workflow_inputs/pipeline.yml"
+    cfg = yaml.safe_load(fixture.read_text())
+    cfg["inputs"]["anode"]["utilization_factor"] = bad
+    with pytest.raises(ValueError, match=r"inputs\.anode\.utilization_factor"):
+        run_cathodic_protection(cfg)
+
+
+@pytest.mark.parametrize("edition", ["2005", "2010", "2017", "2021"])
+def test_jacket_report_preserves_the_resolved_table_source(edition):
+    fixture = Path(__file__).parents[1] / "fixtures/cathodic_protection/workflow_inputs/jacket_report_example.yml"
+    cfg = yaml.safe_load(fixture.read_text())
+    cfg["inputs"]["design_data"]["edition"] = edition
+    cfg["inputs"]["anode"].update(length_m=0.30, radius_m=0.10)
+    cfg["inputs"]["anode"].pop("utilization_factor", None)
+    cfg = run_cathodic_protection(cfg)
+    expected = cfg["results"]["anode_requirements"]["utilization_factor_source"]
+    spec = anode_design_report(cfg)
+    table = next(block for section in spec.sections for block in section.blocks
+                 if getattr(block, "title", None) == "Design data")
+    source = next(row for row in table.rows if row[0] == "Utilisation factor source")
+    assert source[1] == expected
+    assert source[-1] == ""
+
+
+def test_mass_geometry_does_not_relabel_an_explicit_override():
+    req = flat("flush_mount", radius_m=None, utilization_factor=0.75)["anode_requirements"]
+    assert req["utilization_factor_source"] == "input"

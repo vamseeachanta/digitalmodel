@@ -98,6 +98,11 @@ class AnodeUtilization(NamedTuple):
     cited: CitedValue | None
 
 
+def _at_least_boundary(length: float, boundary: float) -> bool:
+    """Include equality when derived dimensions differ only by roundoff."""
+    return length >= boundary or math.isclose(length, boundary, rel_tol=1e-12)
+
+
 def _long_flush(length: float, width: float, thickness: float) -> bool:
     ratio = kernel.FLUSH_LENGTH_RATIO
     return length >= ratio * width and length >= ratio * thickness
@@ -114,19 +119,28 @@ def resolve_anode_utilization(
         return AnodeUtilization(override, "input", None)
 
     shape = AnodeShape.SHORT_FLUSH_BRACELET
+    basis = []
     if kind is AnodeType.STAND_OFF:
         shape = (
             AnodeShape.LONG_SLENDER_STANDOFF
-            if length_m >= kernel.SLENDER_LENGTH_RATIO * radius_m
+            if _at_least_boundary(length_m, kernel.SLENDER_LENGTH_RATIO * radius_m)
             else AnodeShape.SHORT_SLENDER_STANDOFF
         )
     elif kind is AnodeType.FLUSH_MOUNT:
         width = width_m if width_m is not None else 2.0 * radius_m
         thickness = thickness_m if thickness_m is not None else width
-        if _long_flush(length_m, width, thickness):
+        if width_m is None:
+            basis.append("width = 2r assumed")
+        if thickness_m is None:
+            basis.append("thickness = width assumed")
+        if all(_at_least_boundary(length_m, kernel.FLUSH_LENGTH_RATIO * dimension)
+               for dimension in (width, thickness)):
             shape = AnodeShape.LONG_FLUSH
     cited = utilisation_factor(shape, edition)
-    return AnodeUtilization(cited.value, f"{cited.citation.section} ({shape.value})", cited)
+    source = f"{cited.citation.section} ({shape.value})"
+    if basis:
+        source += f" ({'; '.join(basis)})"
+    return AnodeUtilization(cited.value, source, cited)
 
 
 class AnodeSizingInput(BaseModel):
