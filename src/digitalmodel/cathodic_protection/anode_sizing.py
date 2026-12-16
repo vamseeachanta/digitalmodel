@@ -310,6 +310,10 @@ def calculate_anode_mass(
     )
 
 
+def _long_flush(length: float, width: float, thickness: float) -> bool:
+    return length >= kernel.FLUSH_LENGTH_RATIO * max(width, thickness)
+
+
 def calculate_anode_resistance(
     anode_type: AnodeType,
     length_m: float,
@@ -328,7 +332,8 @@ def calculate_anode_resistance(
     width) when L >= 4 width and L >= 4 thickness, else short flush
     ``0.315 rho / sqrt(A)``. Without an explicit width the anode is taken
     as ``width = 2 r`` (the equivalent-cylinder diameter); the thickness
-    defaults to the width; the exposed area defaults to ``L * width``.
+    defaults to the width for classification. The exposed area includes
+    the outer face and, when thickness is specified, the four sides.
 
     Bracelet: ``0.315 rho / sqrt(A)`` with ``A`` the exposed area, by
     default the outer cylindrical surface ``2 pi r L`` for the bracelet
@@ -367,12 +372,11 @@ def calculate_anode_resistance(
     if kind is AnodeType.FLUSH_MOUNT:
         width = width_m if width_m is not None else 2.0 * r
         thickness = thickness_m if thickness_m is not None else width
-        if (
-            L >= kernel.FLUSH_LENGTH_RATIO * width
-            and L >= kernel.FLUSH_LENGTH_RATIO * thickness
-        ):
+        if _long_flush(L, width, thickness):
             return kernel.long_flush(rho, L, width, thickness)
-        area = exposed_area_m2 if exposed_area_m2 is not None else L * width
+        area = exposed_area_m2
+        if area is None:
+            area = L * width + 2 * (L + width) * (thickness_m or 0.0)
         return kernel.short_flush_or_bracelet(rho, area)
 
     return kernel.slender_standoff(rho, L, r)
@@ -386,10 +390,8 @@ def depleted_equivalent_radius(
 ) -> float:
     """Equivalent radius of the anode consumed to its utilisation limit.
 
-    B401 Sec. 7.8 asks for the final anode resistance with the anode
-    consumed to its utilisation factor. Assumption (issue #2211): the
-    depleted anode keeps its length and is a cylinder of the remaining
-    mass ``(1 - u) m_a``, so ``r_final = sqrt((1 - u) m_a / (pi L rho))``.
+    Supply the final length for the cylinder of remaining mass (1 - u) m_a.
+    This estimate neglects insert volume per DNV-RP-B401 (2010) §7.9.3.
     With ``u = 1`` nothing remains and the fresh radius is returned.
     """
     remaining = (1.0 - utilization_factor) * anode_net_mass_kg
@@ -398,6 +400,32 @@ def depleted_equivalent_radius(
             anode_net_mass_kg, anode_length_m, anode_density_kg_m3
         )
     return kernel.equivalent_radius_from_mass(remaining, anode_length_m, anode_density_kg_m3)
+
+
+# DNV-RP-B401 (2010) §7.9.4–5, stand-off and long flush anodes.
+FINAL_LENGTH_FRACTION: Final = 0.9
+
+
+def _depleted_resistance(p: AnodeSizingInput) -> float:
+    """Final geometry per B401 §7.9.4–6, resistance per Table 10-7."""
+    length = p.anode_length_m
+    rho = p.resistivity_ohm_m
+    if p.anode_type is AnodeType.FLUSH_MOUNT:
+        width = p.anode_width_m or 2 * p.anode_radius_m
+        if not _long_flush(length, width, p.anode_thickness_m or width):
+            # Short flush retains only the original footprint.
+            return kernel.short_flush_or_bracelet(rho, length * width)
+
+    if p.anode_type is not AnodeType.BRACELET:
+        length *= FINAL_LENGTH_FRACTION
+    radius = depleted_equivalent_radius(
+        p.anode_net_mass_kg, length, p.utilization_factor, p.anode_density_kg_m3
+    )
+    if p.anode_type is AnodeType.FLUSH_MOUNT:
+        # A semicylinder of the same volume has sqrt(2) times the radius.
+        radius *= math.sqrt(2)
+        return kernel.long_flush(rho, length, 2 * radius, radius)
+    return calculate_anode_resistance(p.anode_type, length, radius, rho)
 
 
 def governing_case(n_mass: int, n_initial: int, n_final: int) -> str:
@@ -480,15 +508,8 @@ def design_cp_system(
     i_anode = kernel.anode_current_output(p.driving_voltage_V, R_a)
     n_initial = kernel.anodes_for_current(i_initial, i_anode)
 
-    # Step 4: depleted anode (B401 7.8) → final count. The depleted geometry
-    # is derived from the mass-based equivalent radius for every anode type;
-    # explicit width / area overrides describe the fresh anode only.
-    r_final = depleted_equivalent_radius(
-        p.anode_net_mass_kg, p.anode_length_m, p.utilization_factor, p.anode_density_kg_m3
-    )
-    R_final = calculate_anode_resistance(
-        p.anode_type, p.anode_length_m, r_final, p.resistivity_ohm_m
-    )
+    # Step 4: depleted anode at the design utilisation limit.
+    R_final = _depleted_resistance(p)
     i_anode_final = kernel.anode_current_output(p.driving_voltage_V, R_final)
     n_final = kernel.anodes_for_current(i_final, i_anode_final)
 

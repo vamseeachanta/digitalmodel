@@ -41,6 +41,7 @@ from digitalmodel.cathodic_protection._edition import (
     standard_for_edition,
 )
 from digitalmodel.cathodic_protection.anode_sizing import (
+    FINAL_LENGTH_FRACTION,
     GOVERNING_MASS,
     depleted_equivalent_radius,
     governing_case,
@@ -138,10 +139,8 @@ def standoff_anode_design_loop(
     ``N_mass = ceil(M / m_a)``; ``N_initial = ceil(I_initial / I_a)`` with
     the fresh anode (equivalent radius from ``m_a``, length ``L``);
     ``N_final = ceil(I_final / I_a,final)`` with the anode consumed to its
-    utilisation limit: remaining mass ``(1 - u) m_a`` at the same length
-    and the mass-based equivalent radius (assumption documented in
-    ``anode_sizing.depleted_equivalent_radius``; B401 Sec. 7.8 asks for the
-    final resistance of the depleted anode). The Table 10-7 long or short
+    utilisation limit, with remaining mass (1 - u) m_a at 90% of the
+    original length (DNV-RP-B401 §7.9.4). The Table 10-7 long or short
     slender form is selected from the length ratio of each geometry.
 
     Parameters
@@ -180,11 +179,12 @@ def standoff_anode_design_loop(
     I_initial = kernel.anode_current_output(driving_voltage_V, R_initial)
     n_initial = kernel.anodes_for_current(initial_current_A, I_initial)
 
+    final_length = FINAL_LENGTH_FRACTION * anode_length_m
     r_final = depleted_equivalent_radius(
-        anode_net_mass_kg, anode_length_m, utilization_factor, anode_density_kg_m3
+        anode_net_mass_kg, final_length, utilization_factor, anode_density_kg_m3
     )
     R_final = kernel.slender_standoff(
-        seawater_resistivity_ohm_m, anode_length_m, r_final
+        seawater_resistivity_ohm_m, final_length, r_final
     )
     I_final = kernel.anode_current_output(driving_voltage_V, R_final)
     n_final = kernel.anodes_for_current(final_current_A, I_final)

@@ -192,3 +192,9 @@ def test_api_propagating_buckle_check_fail():
     res = api_propagating_buckle_check(depth=600.0, D=D, t=t, SMYS=smys)
     assert res["pass"] is False
     assert res["arrestors_required"] is True
+
+
+def test_burst_requires_positive_inside_diameter():
+    """API RP 1111 §4.3.1 logarithm requires D - 2t > 0."""
+    with pytest.raises(ValueError, match="inside diameter"):
+        api_burst_pressure(0.0625, 0.03125, PipeMaterial("X65", 448.16, 530.9))

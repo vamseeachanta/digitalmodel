@@ -34,9 +34,9 @@ Configuration:
 """
 
 import logging
-from typing import Dict, Any, Iterator, Optional, List
-from datetime import datetime
-from pathlib import Path
+import math
+from typing import Dict, Any, Iterator, Optional, List, Sequence
+from datetime import date, datetime
 
 from ..common.config_loader import ConfigLoader
 from ..common.stream_handler import StreamHandler
@@ -371,51 +371,36 @@ class MetoceanClient:
             if valid:
                 yield record
 
-    def calculate_extremes(self, stream: Iterator[Dict[str, Any]],
-                          parameter: str,
-                          return_periods: List[int] = [1, 10, 50, 100]) -> Dict[int, float]:
+    def calculate_extremes(
+        self,
+        stream: Iterator[Dict[str, Any]],
+        parameter: str,
+        return_periods: Sequence[float] = (10, 50, 100),
+    ) -> Dict[float, float]:
+        """Fit Gumbel MLE to calendar-year maxima, with exceedance 1/T per year.
+
+        As in metocean-stats return_levels_annual_max (GUM), each represented
+        year contributes one maximum. Check coverage of partial years upstream.
         """
-        Calculate extreme values from streaming data (in-memory).
+        from scipy.stats import gumbel_r
 
-        Args:
-            stream: Metocean data stream
-            parameter: Parameter for extreme analysis (e.g., "wave_height")
-            return_periods: Return periods in years
+        if any(not math.isfinite(t) or t <= 1 for t in return_periods):
+            raise ValueError("return periods must be finite and greater than one year")
 
-        Returns:
-            Extreme values for each return period
-
-        Note: Accumulates data in-memory for statistical analysis
-              (avoids storing full dataset to disk)
-        """
-        # Collect values (in-memory)
-        values = []
-
+        maxima: Dict[int, float] = {}
         for record in stream:
             value = record.get(parameter)
-            if value is not None:
-                values.append(value)
+            if value is None or not math.isfinite(value):
+                continue
+            timestamp = record.get("timestamp")
+            if isinstance(timestamp, str):
+                timestamp = datetime.fromisoformat(timestamp)
+            if not isinstance(timestamp, date) or not math.isfinite(timestamp.year):
+                raise ValueError("annual maxima require a valid timestamp for each observation")
+            year = timestamp.year
+            maxima[year] = max(maxima.get(year, value), value)
 
-        # Fit extreme value distribution (Gumbel)
-        import numpy as np
-        from scipy import stats
-
-        values_array = np.array(values)
-
-        # Fit Gumbel distribution
-        params = stats.gumbel_r.fit(values_array)
-
-        # Calculate return values
-        results = {}
-
-        for return_period in return_periods:
-            # Exceedance probability
-            p = 1 - 1/return_period
-
-            # Return value
-            return_value = stats.gumbel_r.ppf(p, *params)
-            results[return_period] = float(return_value)
-
-        logger.info(f"Calculated {len(return_periods)} extreme values from {len(values)} records")
-
-        return results
+        if len(set(maxima.values())) < 2:
+            raise ValueError("Gumbel fitting requires at least two distinct annual maxima")
+        params = gumbel_r.fit(list(maxima.values()))
+        return {t: float(gumbel_r.isf(1 / t, *params)) for t in return_periods}

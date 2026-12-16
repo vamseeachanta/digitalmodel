@@ -111,7 +111,7 @@ def example_extreme_value_analysis():
 
     client = MetoceanClient.from_config(str(config_path))
 
-    # Query 10 years for extreme analysis
+    # Stream annual blocks for extreme analysis
     start_date = datetime(2010, 1, 1)
     end_date = datetime(2020, 12, 31)
     location = {"lat": 29.5, "lon": -88.5}
@@ -131,10 +131,10 @@ def example_extreme_value_analysis():
     extremes = client.calculate_extremes(
         stream,
         parameter="wave_height",
-        return_periods=[1, 10, 50, 100]
+        return_periods=[10, 50, 100]
     )
 
-    print("Extreme Wave Heights (Gumbel distribution):")
+    print("Extreme Wave Heights (Gumbel fit to annual maxima):")
     for period, value in extremes.items():
         print(f"  {period:3d}-year return: {value:.2f} m")
 

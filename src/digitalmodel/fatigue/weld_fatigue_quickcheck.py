@@ -149,6 +149,12 @@ def weld_fatigue_quickcheck(
     Returns
     -------
     WeldFatigueResult
+
+    Raises
+    ------
+    ValueError
+        Occupied bins below 10,000 allowable cycles after thickness
+        correction fall outside the MCP high-cycle S-N screen.
     """
     if block_years <= 0:
         raise ValueError("block_years must be > 0")
@@ -206,6 +212,10 @@ def weld_fatigue_quickcheck(
         {"stress_range": corrected, "cycles": hist["cycles"].to_numpy()}
     )
     block = miner_damage(block, sn_curve)
+    # MCP sn_fatigue_life validity floor on the thickness-corrected C203 curve.
+    occupied = block["cycles"] > 0
+    if (block.loc[occupied, "allowable_cycles"] < 10_000).any():
+        raise ValueError("low-cycle fatigue outside S-N screen (fewer than 10,000 allowable cycles)")
     block_damage = float(block.attrs["total_damage"])
 
     # --- extrapolate to design life -----------------------------------

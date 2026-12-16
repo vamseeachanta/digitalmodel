@@ -647,11 +647,7 @@ def api_combined_loading_internal_check(
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t
 
-    d_over_t = D / t
-    if d_over_t <= 15.0:
-        p_b = 0.45 * (mat.SMYS + mat.SMTS) * math.log(D / (D - 2.0 * t))
-    else:
-        p_b = 0.90 * (mat.SMYS + mat.SMTS) * t / (D - t)
+    p_b = api_burst_pressure(D, t, mat)
 
     p_term = ((p_i - p_e) / p_b) ** 2 if p_b > 0.0 else 0.0
     t_term = (abs(T_e) / T_y) ** 2 if T_y > 0.0 else 0.0

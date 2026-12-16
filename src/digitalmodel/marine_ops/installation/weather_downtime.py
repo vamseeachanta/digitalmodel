@@ -11,7 +11,7 @@ import pandas as pd
 
 @dataclass(frozen=True)
 class Activity:
-    """ASSUMED or externally qualified limit in metres; equality is unworkable."""
+    """ASSUMED or externally qualified limit in metres; equality is workable."""
     name: str
     hours: int
     hs_limit_m: float
@@ -61,7 +61,7 @@ class HourlyCampaign:
             raise ValueError("provide activities with distinct names")
         self._steps = []
         for activity in activities:
-            workable = values < activity.hs_limit_m
+            workable = values <= activity.hs_limit_m
             if activity.interruptible:
                 eligible = np.flatnonzero(workable)
             else:
@@ -97,7 +97,7 @@ class HourlyCampaign:
 
 def find_persistence_window(hs: pd.Series, start: pd.Timestamp, window_hours: int,
                             hs_limit_m: float) -> pd.Timestamp | None:
-    """First start at or after start with the entire window strictly below limit."""
+    """First start at or after start with the entire window at or below limit."""
     window = Activity("window", window_hours, hs_limit_m)
     result = HourlyCampaign(hs, [window]).simulate(start)
     if result is None:

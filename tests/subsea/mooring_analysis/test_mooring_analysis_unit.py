@@ -185,8 +185,12 @@ class TestCatenaryAnalyzer:
         """Test solving for target fairlead tension"""
         target_tension = 2000.0
 
+        # LibreTexts §19.3 (T = H + wz) requires 520.77 m suspended.
+        with pytest.raises(ValueError, match="shorter"):
+            analyzer.solve_for_horizontal_tension(chain_segment, target_tension)
+
         result = analyzer.solve_for_horizontal_tension(
-            chain_segment,
+            replace(chain_segment, length=550.0),
             target_fairlead_tension=target_tension,
             tolerance=1.0
         )

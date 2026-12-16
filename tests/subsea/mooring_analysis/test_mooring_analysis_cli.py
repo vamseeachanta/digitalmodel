@@ -61,7 +61,7 @@ class TestCLICatenary:
             [
                 "mooring-analysis", "catenary",
                 "--water-depth", "100",
-                "--line-length", "500",
+                "--line-length", "550",
                 "--line-weight", "145",
                 "--fairlead-tension", "2000",
                 "--output", str(output)

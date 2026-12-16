@@ -273,7 +273,7 @@ class TestDesignCPSystem:
         Review Appendix A2: 8000 m2 bare, mean 100 / initial 200 / final
         130 mA/m2, 25 yr, 200 kg anodes L = 2.0 m (r_eq = 0.1076 m),
         rho = 0.30: N_mass 487, N_initial 506 (R_a 0.0790 ohm, I_a 3.16 A),
-        N_final 443 (depleted r = 0.0340 m, R_f 0.1065 ohm, I_f 2.348 A);
+        B401 §7.9, Table 10-7, N_final 475 (L_f = 1.8 m, R_f 0.114118 ohm);
         governing 'initial'.
         """
         from digitalmodel.cathodic_protection._kernels import equivalent_radius_from_mass
@@ -300,13 +300,13 @@ class TestDesignCPSystem:
         assert result.total_anode_mass_kg == pytest.approx(97333.33, abs=0.01)
         assert result.anode_resistance_ohm == pytest.approx(0.0790, abs=1e-4)
         assert result.anode_current_output_A == pytest.approx(3.165, abs=1e-3)
-        assert result.final_anode_resistance_ohm == pytest.approx(0.10648, abs=1e-5)
-        assert result.final_anode_current_output_A == pytest.approx(2.348, abs=1e-3)
+        assert result.final_anode_resistance_ohm == pytest.approx(0.114118, abs=1e-6)
+        assert result.final_anode_current_output_A == pytest.approx(2.1907, abs=1e-4)
         assert (
             result.number_of_anodes_mass,
             result.number_of_anodes_initial,
             result.number_of_anodes_final,
-        ) == (487, 506, 443)
+        ) == (487, 506, 475)
         assert result.number_of_anodes == 506
         assert result.governing_case == "initial"
         assert result.mass_check_ok
@@ -335,3 +335,19 @@ class TestDesignCPSystem:
         assert calculate_anode_resistance(
             AnodeType.BRACELET, 0.3, 0.20, 0.30, exposed_area_m2=0.5
         ) == pytest.approx(0.315 * 0.30 / math.sqrt(0.5), rel=1e-12)
+
+
+@pytest.mark.parametrize("length,width,thickness,mass,u,fresh,final", [
+    (1.2, 0.15, 0.06, 25, 0.85, 0.222222, 0.263921),
+    (0.5, 0.20, 0.05, 10, 0.80, 0.229196, 0.298835),
+])
+def test_flush_resistances(length, width, thickness, mass, u, fresh, final):
+    """MCP golden geometries, DNV-RP-B401 (2010) §7.9 and Table 10-7."""
+    result = design_cp_system(AnodeSizingInput(
+        surface_area_m2=100, coating_breakdown_factor=1, current_density_mA_m2=100,
+        design_life_years=20, anode_type=AnodeType.FLUSH_MOUNT, anode_length_m=length,
+        anode_radius_m=width / 2, anode_width_m=width, anode_thickness_m=thickness,
+        anode_net_mass_kg=mass, utilization_factor=u, resistivity_ohm_m=0.3,
+    ), edition="2010")
+    assert result.anode_resistance_ohm == fresh
+    assert result.final_anode_resistance_ohm == final
