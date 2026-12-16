@@ -624,22 +624,22 @@ families:
     signals: *a345cf3fd76
     relation: independent
     module: scripts
-    file_sha256: 2fbdb72da38f2efeba2d97ca864f04fad49b810e816062c7d4403a4154e0b1bd
+    file_sha256: 9bb531f345f16e52d9f615def6944302d5a1a2ace8eb165a89727720af6c51ea
     defects:
-    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py:L7-L20'}
-    body_sha256: 53ea9c42edce27c33546399b14e733a14a19f513235d278f1f42597ee3169f8a
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py:L7-L10'}
+    body_sha256: a16f6654f2935ae3be0cee0604c9cd701c55c2704ca026bf35a9fb1f599f7e6c
   - path: *aad8a24f6d8
-    symbol: solve_a
-    line: 22
+    symbol: solve_catenary
+    line: 13
     kind: function
     what: *a072da784e4
     signals: *a345cf3fd76
     relation: independent
     module: scripts
-    file_sha256: 2fbdb72da38f2efeba2d97ca864f04fad49b810e816062c7d4403a4154e0b1bd
+    file_sha256: 9bb531f345f16e52d9f615def6944302d5a1a2ace8eb165a89727720af6c51ea
     defects:
-    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py:L22-L34'}
-    body_sha256: 0d08d54c13dc52f6707fa09e9f64ce3353993cb7aef0bee225652ae3013ffad4
+    - {issue: 2050, affected: not_applicable, evidence: 'scripts/python/digitalmodel/analysis/simple_catenary_x1y1_x2y2.py:L13-L52'}
+    body_sha256: 3430bd609c07992851aacd7662f8b18a3ebaab704eccb840929ec86697dcd869
   - path: &a872e34679a scripts/python/digitalmodel/legacy/generate_integration_charts.py
     symbol:
     line: 40
@@ -28474,12 +28474,12 @@ rejected_candidates:
   families: *af82562913d
 - path: &ab135248127 scripts/python/digitalmodel/analysis/catenary_moorpy.py
   symbol: CatenaryCalculator.__init__
-  line: 6
+  line: 4
   reason: *a0957e52299
   families: [*a60c0aff48e]
 - path: *ab135248127
   symbol: CatenaryCalculator.calculate
-  line: 24
+  line: 23
   reason: *a0957e52299
   families: *ae3b272ff32
 - path: *a2ae037e56d
@@ -37160,7 +37160,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab135248127
   symbol: CatenaryCalculator
-  line: 5
+  line: 3
   families:
   - catenary-mooring-line-statics
   disposition: needs_review
@@ -48170,8 +48170,8 @@ rejected_candidates:
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *aad8a24f6d8
-  symbol: solve_a
-  line: 22
+  symbol: solve_catenary
+  line: 13
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
