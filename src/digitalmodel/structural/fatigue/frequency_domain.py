@@ -132,12 +132,12 @@ class FrequencyDomainBase(ABC):
                 or not np.all(np.isfinite(psd_vals)) or np.any(psd_vals < 0)):
             raise ValueError("psd must be finite, non-negative and match frequency")
         # Preserve integer bin widths before floating-point conversion can merge bins.
-        bin_widths = np.diff(freq)
-        # Trapezoid differences and sums otherwise use the input integer dtype.
-        if np.issubdtype(freq.dtype, np.integer):
-            freq = freq.astype(float)
-        if np.issubdtype(psd_vals.dtype, np.integer):
-            psd_vals = psd_vals.astype(float)
+        bin_widths = np.diff(freq if np.issubdtype(freq.dtype, np.integer)
+                             else freq.astype(np.float64))
+        # Promote before powers, sums and products, including float32 inputs.
+        freq = freq.astype(np.float64)
+        psd_vals = psd_vals.astype(np.float64)
+        bin_widths = bin_widths.astype(np.float64)
 
         # Calculate moments using integration
         moments = {}
@@ -195,13 +195,13 @@ class FrequencyDomainBase(ABC):
 
 
 def _unrestricted_power_law(curve):
-    return (isinstance(curve, PowerLawSNCurve) and curve.m2 is None
+    return (type(curve) is PowerLawSNCurve and curve.m2 is None
             and curve.fatigue_limit == 0 and curve.cutoff_cycles == np.inf)
 
 
 def _capped_single_slope(curve):
     """Single-slope curve with a finite maximum life at every positive range."""
-    return (isinstance(curve, PowerLawSNCurve) and curve.m2 is None
+    return (type(curve) is PowerLawSNCurve and curve.m2 is None
             and curve.fatigue_limit == 0 and np.isfinite(curve.cutoff_cycles))
 
 
@@ -219,7 +219,8 @@ def _equivalent_range(curve, rate, damage):
         knee = curve.transition_stress
         # The high-stress branch excludes the knee; the low branch includes it.
         high_life = curve.A1 * knee ** (-curve.m1)
-        if high_life <= life < curve.get_allowable_cycles(knee):
+        low_life = curve.get_allowable_cycles(knee)
+        if high_life <= life < low_life and not isclose(high_life, low_life, rel_tol=1e-12):
             return np.nan, False
     stress = curve.get_stress_range(life)
     if isinstance(curve, BilinearSNCurve) or (
@@ -243,7 +244,8 @@ def _equivalent_range(curve, rate, damage):
         if damage < rate / curve.cutoff_cycles:
             return stress, False
     limit = getattr(curve, 'fatigue_limit', 0)
-    return stress, not (limit and stress <= limit)
+    return stress, (not (limit and stress <= limit)
+                    and isclose(curve.get_allowable_cycles(stress), life, rel_tol=1e-12))
 
 
 def _range_damage(curve, scale, *, exponential=False):
@@ -262,7 +264,7 @@ def _range_damage(curve, scale, *, exponential=False):
     breaks = [getattr(curve, key, None) for key in
               ('fatigue_limit', 'knee_stress', 'transition_stress')]
     breaks.extend(getattr(curve, 'transition_stresses', ()))
-    if isinstance(curve, PowerLawSNCurve) and curve.m2 is None and np.isfinite(curve.cutoff_cycles):
+    if type(curve) is PowerLawSNCurve and curve.m2 is None and np.isfinite(curve.cutoff_cycles):
         breaks.append((curve.A / curve.cutoff_cycles) ** (1 / curve.m))
     points = [stress / (scale + stress) for stress in breaks if stress and stress > 0]
 
@@ -326,10 +328,8 @@ class NarrowBandMethod(FrequencyDomainBase):
 
 
 def _normalize_dirlik_weights(d1, d2, d3):
-    """Remove roundoff-sized components and restore unit mixture mass."""
+    """Restore unit mixture mass without discarding small physical components."""
     weights = np.array([d1, d2, d3], dtype=float)
-    tolerance = 8 * np.finfo(float).eps * max(1.0, abs(d1), abs(d2), abs(d3))
-    weights[np.abs(weights) <= tolerance] = 0.0
     return weights / weights.sum()
 
 
@@ -359,11 +359,21 @@ class DirlikMethod(FrequencyDomainBase):
         # The line limit has only the unit-scale Rayleigh component.
         D1, D2, D3, R1, Q = 0.0, 0.0, 1.0, 1.0, 0.0
         if peak_rate > 0 and alpha2 < 1:
-            D1 = 2 * alpha2 * (moments.q - alpha2) / (1 + alpha2 ** 2)
+            # On a one-sided spectrum alpha1 >= alpha2. Only collapse their
+            # difference when it is indistinguishable from moment roundoff.
+            alpha_gap = moments.q - alpha2
+            moment_roundoff = 4 * np.finfo(float).eps * (abs(moments.q) + abs(alpha2))
+            if abs(alpha_gap) <= moment_roundoff:
+                alpha_gap = 0.0
+            D1 = 2 * alpha2 * alpha_gap / (1 + alpha2 ** 2)
             denominator = 1 - alpha2 - D1 + D1 ** 2
             R1 = (alpha2 * (1 - moments.q) - D1 ** 2) / denominator
             D2 = denominator / (1 - R1)
-            D3 = 1 - D1 - D2
+            # Factor 1-D1-D2 using D1=2*alpha2*alpha_gap/(1+alpha2**2).
+            # Direct subtraction can lose a genuine, tail-dominating D3.
+            D3 = (D1 * ((1 - alpha2) * (1 + alpha2)
+                        + D1 * (4 * alpha2 - 1 - alpha2 ** 2) - 2 * D1 ** 3)
+                  / (2 * denominator * (1 - R1)))
             D1, D2, D3 = _normalize_dirlik_weights(D1, D2, D3)
             # Substituting D3 and D2*(1-R1) in Eq. (8) cancels D1.
             Q = 1.25 * D1
