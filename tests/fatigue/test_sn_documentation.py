@@ -39,6 +39,12 @@ def test_class_d_comparison(run_plot):
     ]
 
 
+def test_class_d_comparison_hover_includes_warning(run_plot):
+    bs = run_plot("b949e12b")["fig"].data[1]
+    assert "transition unverified" in bs.name
+    assert "%{fullData.name}" in bs.hovertemplate
+
+
 def test_environment_plot_includes_all_three_environments(run_plot):
     traces = run_plot("edadadb9")["fig_env"].data
     assert [(trace.name, trace.meta) for trace in traces] == [
@@ -54,7 +60,7 @@ def test_explorer_plots_both_families(run_plot):
         *(f"DNV-RP-C203 {cls}" for cls in ("B1", "C", "D", "E", "F", "F3", "W3")),
         "BS7608 C", "BS7608 D (library demonstration, transition unverified)",
         *(f"BS7608 {cls}" for cls in ("E", "F", "F2", "G")),
-        "BS7608 W1 (unverified before #4258)",
+        "BS7608 W1 (before #4258, endurance was overstated at 500 MPa)",
     ]
     assert [trace.name for trace in traces] == expected
 
@@ -63,7 +69,7 @@ def test_explorer_w1_hover_shows_qualified_name(run_plot):
     traces = run_plot("09d3b5af")["fig_all"].data
     w1 = next(trace for trace in traces if trace.name.startswith("BS7608 W1"))
     assert "%{fullData.name}" in w1.hovertemplate
-    assert w1.name == "BS7608 W1 (unverified before #4258)"
+    assert w1.name == "BS7608 W1 (before #4258, endurance was overstated at 500 MPa)"
 
 
 def test_explorer_propagates_missing_key(run_plot):
@@ -106,10 +112,24 @@ def test_viv_class_d_is_only_an_api_input_example():
     section = guide.split("### 4. VIV Fatigue Analysis", 1)[1].split("## Standards Compliance", 1)[0]
     assert "plated details" in section
     assert "tubular joints require the separate T-curve route" in section
+    assert "outside weld toe" in section
+    assert "separate weld root assessment" in section
+    assert "section 3.3.3 and Appendix D.10" in section
     example = section.split("**Illustrative Example**", 1)[1]
     assert "API input example" in example
     assert 'sn_curve="DNV-D"' in example
     assert "5-50 years" not in example
+
+
+def test_riser_example_limits_class_d_and_life_output():
+    guide = (DOCS / "domains/viv/VIV_ANALYSIS_IMPLEMENTATION.md").read_text(encoding="utf-8")
+    example = guide.split("### Example 3", 1)[1].split("### Example 4", 1)[0]
+    assert 'sn_curve="DNV-D"' in example
+    assert "illustrative API input" in example
+    assert "weld detail and stress basis" in example
+    assert "duration_hours=hours" in example
+    assert "Illustrative life" in example
+    assert "Design Life" not in example
 
 
 def test_viv_guide_cites_adapter_and_limits_weld_qualification():

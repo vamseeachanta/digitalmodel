@@ -198,7 +198,9 @@ where:
 S-N Curve: log(N) = log(a) - m × log(Δσ / σ_ref)
 ```
 
-**Available S-N Curves**. Reference: DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, October 2011, section 2.4, S-N curves, Table 2-1; consult the cited edition for coefficients. The following in-air classes apply to plated details with the appropriate detail classification and stress basis; tubular joints require the separate T-curve route and its hot-spot stress basis. W1, W2 and W3 are fatigue detail classes. B2 is included in the library for reference because the VIV calculator omits it. Registry membership does not establish that a curve is qualified for a particular detail.
+**Available S-N Curves**. Reference: DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, October 2011, section 2.4, S-N curves, Table 2-1; consult the cited edition for coefficients. The following in-air classes apply to plated details with the appropriate detail classification and stress basis; tubular joints require the separate T-curve route for the outside weld toe hot spot. For joints welded from one side, make a separate weld root assessment (section 3.3.3 and Appendix D.10). Root cracking can govern, particularly when the brace and chord diameters are similar.
+
+W1, W2 and W3 are fatigue detail classes. B2 is included in the library for reference because the VIV calculator omits it. Registry membership does not establish that a curve is qualified for a particular detail.
 
 | Detail class | Library registry ID |
 | --- | --- |
@@ -321,7 +323,11 @@ for result in results:
     print(f"Depth {result.depth:.1f}m: V_r = {result.reduced_velocity:.2f}")
 ```
 
-### Example 3: Complete Fatigue Assessment
+### Example 3: Illustrative riser fatigue calculation
+
+Here `DNV-D` is an illustrative API input. The example assumes zero damage
+during the remaining 20% of the year. Establish the weld detail and stress basis
+before selecting a curve or using the result for design.
 
 ```python
 # Step 1: Natural frequency
@@ -344,14 +350,15 @@ if screen_result.is_susceptible:
     ]
 
     total_damage = 0
-    for amp, freq, duration in sea_states:
+    for amp, freq, hours in sea_states:
         result = fatigue_calc.analyze_viv_fatigue(
-            riser, amp, freq, duration/3600, sn_curve="DNV-D"
+            riser, amp, freq, duration_hours=hours, sn_curve="DNV-D"
         )
         total_damage += result.fatigue_damage
 
     print(f"Annual Damage: {total_damage:.4f}")
-    print(f"Design Life: {1.0/total_damage:.1f} years")
+    if total_damage > 0:
+        print(f"Illustrative life at unit damage: {1.0/total_damage:.1f} years")
 ```
 
 ### Example 4: Material Comparison
