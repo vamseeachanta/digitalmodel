@@ -97,4 +97,3 @@ def test_top_bin_cycles_reach_both_readers(consumer):
     assert sorted(set(round(r, 6) for r in ranges)) == [0.0125, 0.0375]
     # Input: 4 + 2 = 6 half cycles = 3 full cycles per year.
     assert cycles_per_year == pytest.approx(3.0)
-
