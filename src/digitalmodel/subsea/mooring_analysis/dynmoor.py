@@ -73,6 +73,12 @@ Faithfulness notes (all deliberate):
   ``step2 = L2/NT`` an integer division.
 * All three catenary models evaluate the fitted spring law in percent of
   the spring's own breaking strength.
+* ``SUB`` uses friction coefficient times submerged weight as the grounded
+  drag gradient, replacing the legacy full-weight gradient (friction 1).
+* ``SUB`` integrates grounded stretch under linearly decaying tension:
+  a fully dragged-out length contributes ``h**2/(2*mu*w*EA)`` instead of
+  the legacy ``h**2/(w*EA)``. ``TestCatnryVsLegacyBinary`` agrees only
+  within its excursion tolerances, ``0.011 + 6e-4*abs(u)`` ft.
 * Excursion lookups use the slack row for nonnegative spans below its
   distance and raise ``ValueError`` beyond the final row.
 * ``WCOEF`` leaves the height coefficient undefined for a height of
@@ -250,6 +256,14 @@ class DynmoorLineType:
     buoy_buoyancy_kips: float = 0.0  # WB0 -> WB = WB0*1000 lb
     clump_weight_kips: float = 0.0  # WC0 -> WC = WC0*870 lb (in-water chain factor)
 
+    def __post_init__(self) -> None:
+        """Reject bottom friction that cannot define a finite resisting drag."""
+        if (
+            not math.isfinite(self.bottom_friction_percent)
+            or self.bottom_friction_percent < 0.0
+        ):
+            raise ValueError("bottom_friction_percent must be finite and nonnegative")
+
     @property
     def brkm_kips(self) -> float:
         """Minimum declared positive strength in kips. Active components require one."""
@@ -338,6 +352,10 @@ def _spring_constants(spring: Optional[NonlinearSpring]):
     den = ep1 * ep2 * (ep1 - ep2)
     sk1 = (p1 * ep2 - p2 * ep1) / den
     sk2 = (p2 * ep1 * ep1 - p1 * ep2 * ep2) / den
+    if sk2 < 0.0:
+        raise ValueError(
+            "spring fit has a negative linear term and nonzero zero-load stretch"
+        )
     brspr = spring.breaking_strength_kips * 1000.0
     return sk1, sk2, brspr
 
@@ -345,7 +363,18 @@ def _spring_constants(spring: Optional[NonlinearSpring]):
 def _spring_stretch(h: float, sk1: float, sk2: float, brspr: float) -> float:
     """Invert the fitted law on its increasing-load branch (percent stretch)."""
     p = h * 100.0 / brspr
-    root = math.sqrt(sk2 * sk2 + 4.0 * sk1 * p)
+    disc = sk2 * sk2 + 4.0 * sk1 * p
+    if disc < 0.0:
+        tolerance = 1e-12 * max(sk2 * sk2, abs(4.0 * sk1 * p))
+        if disc >= -tolerance:
+            disc = 0.0
+        else:
+            maximum = -sk2 ** 2 / (4.0 * sk1)
+            raise ValueError(
+                f"spring load {p:g}% of breaking strength exceeds fitted maximum "
+                f"{maximum:g}% of breaking strength"
+            )
+    root = math.sqrt(disc)
     if sk2 < 0.0:
         return (root - sk2) / (2.0 * sk1)
     return 2.0 * p / (sk2 + root)
