@@ -1,5 +1,5 @@
 """Independent numerical and invalid-input regressions for the VIV audit."""
-from dataclasses import asdict
+from dataclasses import asdict, replace
 import math
 
 import pytest
@@ -89,6 +89,52 @@ def test_independent_pinned_frequency(member):
     # m=292.8553402 kg/m, added mass=201.2582794 kg/m, E=207 GPa.
     result = FrequencyCalculator().calculate_natural_frequency(member)
     assert result.frequency == pytest.approx(.41773, abs=1e-4)
+
+
+@pytest.mark.parametrize("boundary,expected_hz", [
+    (BoundaryCondition.PINNED_PINNED, 0.417727122751),
+    (BoundaryCondition.FIXED_FIXED, 0.946940503073),
+    (BoundaryCondition.TENSION_CONTROLLED, 0.449869538849),
+])
+def test_frequency_from_legacy_boundary(member, boundary, expected_hz):
+    from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
+
+    # I = pi*(0.5^4 - 0.45^4)/64 = 0.001055071986 m^4. With added water mass,
+    # m = pi/4*(7850*(0.5^2 - 0.45^2) + 1025*0.5^2) = 494.11361955 kg/m.
+    # Pinned f1 = (pi/50)^2/(2*pi)*sqrt(207e9*I/m) = 0.417727122751 Hz.
+    # Under tension f1 = sqrt(1e6/m)/100. Fixed ends satisfy cosh(b)*cos(b)=1:
+    # bisect the first nonzero root on [4, 5], independently of the beam table.
+    tolerance = 1e-10
+    if boundary == BoundaryCondition.FIXED_FIXED:
+        lower, upper = 4.0, 5.0
+        for _ in range(60):
+            midpoint = (lower + upper) / 2
+            if math.cosh(midpoint) * math.cos(midpoint) > 1:
+                upper = midpoint
+            else:
+                lower = midpoint
+        root = (lower + upper) / 2
+        inertia = math.pi * (0.5**4 - 0.45**4) / 64
+        mass = math.pi / 4 * (7850 * (0.5**2 - 0.45**2) + 1025 * 0.5**2)
+        independent_hz = (root / 50)**2 / (2 * math.pi) * math.sqrt(207e9 * inertia / mass)
+        assert independent_hz == pytest.approx(expected_hz, rel=1e-10)
+        # The production root is rounded to 4.730; its frequency error is < 2e-5.
+        tolerance = 2e-5
+    canonical = replace(member, boundary_condition=boundary, top_tension=1e6)
+    legacy = replace(canonical, boundary_condition=LegacyBoundary[boundary.name])
+    calculator = FrequencyCalculator()
+    result = calculator.calculate_natural_frequency(canonical)
+    assert result.frequency == pytest.approx(expected_hz, rel=tolerance)
+    assert calculator.calculate_natural_frequency(legacy) == result
+
+
+def test_frequency_rejects_orcaflex_pinned_boundary(member):
+    from digitalmodel.orcaflex.viv_screening import BoundaryCondition as OrcaFlexBoundary
+
+    boundary = OrcaFlexBoundary.PINNED_PINNED
+    assert boundary.value == "pinned_pinned"
+    with pytest.raises(ValueError, match="Unsupported boundary condition"):
+        FrequencyCalculator().calculate_natural_frequency(replace(member, boundary_condition=boundary))
 
 
 @pytest.mark.parametrize('field', ['diameter', 'velocity', 'strouhal_number'])
@@ -213,3 +259,115 @@ def test_failed_citation_validation_is_retried(tmp_path, monkeypatch):
     page.parent.mkdir(parents=True)
     page.write_text('---\ncode_id: DNV-RP-C203\npublisher: DNV\nrevision: 2011-10\n---\n')
     assert calc.calculate_allowable_cycles(100.) == pytest.approx(1.46e6, rel=.01)
+
+
+@pytest.mark.parametrize("top_tension,expected_bottom,stable", [
+    (100.0, -44828.36, False),
+    (1e6, 955071.64, True),
+])
+def test_stability_from_legacy_tension_boundary(member, top_tension, expected_bottom, stable):
+    from digitalmodel.viv_analysis.models import BoundaryCondition as LegacyBoundary
+
+    # Submerged weight per metre: steel pi/4*(0.5^2 - 0.45^2)*7850 = 292.855 kg/m
+    # less displaced water pi/4*0.5^2*1025 = 201.258 kg/m, times 9.81 = 898.57 N/m.
+    # Bottom tension over 50 m with 100 N at the top: 100 - 898.57*50 = -44,828.4 N.
+    # At 1 MN top tension the same subtraction gives +955,071.6 N at the bottom.
+    canonical = replace(member, boundary_condition=BoundaryCondition.TENSION_CONTROLLED, top_tension=top_tension)
+    legacy = replace(canonical, boundary_condition=LegacyBoundary.TENSION_CONTROLLED)
+    calculator = FrequencyCalculator()
+    bottom = calculator.calculate_effective_tension(top_tension, canonical, depth=canonical.length)
+    assert bottom == pytest.approx(expected_bottom, abs=0.05)
+    assert calculator.check_stability(canonical) is stable
+    assert calculator.check_stability(legacy) is stable
+
+
+@pytest.fixture(params=["canonical", "legacy"])
+def boundary_models(request):
+    from digitalmodel.subsea.viv_analysis import models as canonical
+    from digitalmodel.viv_analysis import models as legacy
+
+    return canonical if request.param == "canonical" else legacy
+
+
+@pytest.mark.parametrize("top_tension", [100.0, 1e6])
+def test_public_screen_requires_stable_tension(member, boundary_models, top_tension):
+    tension_member = replace(
+        member, boundary_condition=boundary_models.BoundaryCondition.TENSION_CONTROLLED,
+        top_tension=top_tension,
+    )
+    screen = VIVScreening()
+    if top_tension == 100.0:
+        with pytest.raises(ValueError, match="tension"):
+            screen.screen_member(tension_member, 1.5)
+    else:
+        result = screen.screen_member(tension_member, 1.5)
+        assert result.natural_frequency == pytest.approx(0.449869538849, rel=1e-10)
+        assert result.reduced_velocity == pytest.approx(6.6685999869, rel=1e-9)
+        assert result.lock_in_status == "lock-in"
+
+
+@pytest.mark.parametrize("boundary", ["tension-controlled", "pinned-pinned", None])
+def test_stability_rejects_unresolved_boundary(member, boundary):
+    unresolved = replace(member, boundary_condition=boundary, top_tension=100.0)
+    with pytest.raises(ValueError, match="Unsupported boundary condition"):
+        FrequencyCalculator().check_stability(unresolved)
+
+
+def test_stability_keeps_beam_boundary(member, boundary_models):
+    beam = replace(member, boundary_condition=boundary_models.BoundaryCondition.PINNED_PINNED)
+    assert FrequencyCalculator().check_stability(beam) is True
+
+
+@pytest.mark.parametrize("factor", [None, 1.0, 1.5, 2.0])
+def test_cantilever_copy_preserves_factor_origin(boundary_models, factor):
+    original = boundary_models.TubularMember(
+        "uniform-tube", 50.0, 0.5, 0.025, STEEL_CARBON,
+        boundary_condition=boundary_models.BoundaryCondition.CANTILEVER,
+        effective_length_factor=factor,
+    )
+    calculator = FrequencyCalculator()
+    # The tabulated first root 1.875 gives 0.148797445 Hz on the physical span.
+    expected = 0.148797444785 / (factor if factor is not None else 1.0)**2
+    for candidate in (original, replace(original), replace(replace(original))):
+        assert candidate.effective_length_factor == (2.0 if factor is None else factor)
+        assert calculator.calculate_natural_frequency(candidate).frequency == pytest.approx(
+            expected, rel=1e-9,
+        )
+
+
+def test_copied_defaults_follow_changed_boundary(member, boundary_models):
+    cantilever = replace(member, boundary_condition=boundary_models.BoundaryCondition.CANTILEVER)
+    pinned = replace(cantilever, boundary_condition=boundary_models.BoundaryCondition.PINNED_PINNED)
+    calculator = FrequencyCalculator()
+    assert cantilever.effective_length_factor == 2.0
+    assert calculator.calculate_natural_frequency(cantilever).frequency == pytest.approx(
+        0.148797444785, rel=1e-9,
+    )
+    assert pinned.effective_length_factor == 1.0
+    assert calculator.calculate_natural_frequency(pinned).frequency == pytest.approx(
+        0.417727122751, rel=1e-10,
+    )
+    explicit = replace(cantilever, effective_length_factor=2.0)
+    assert calculator.calculate_natural_frequency(explicit).frequency == pytest.approx(
+        0.148797444785 / 4, rel=1e-9,
+    )
+
+
+@pytest.mark.parametrize("factor", [None, 2.0])
+def test_factor_origin_survives_model_import_change(boundary_models, factor):
+    from digitalmodel.viv_analysis.models import TubularMember as LegacyMember
+
+    original = boundary_models.TubularMember(
+        "uniform-tube", 50.0, 0.5, 0.025, STEEL_CARBON,
+        boundary_condition=boundary_models.BoundaryCondition.CANTILEVER,
+        effective_length_factor=factor,
+    )
+    values = asdict(original)
+    values["material"] = original.material
+    target_type = LegacyMember if type(original) is TubularMember else TubularMember
+    reconstructed = replace(target_type(**values))
+    expected = 0.148797444785 / (1.0 if factor is None else factor)**2
+    assert reconstructed.effective_length_factor == 2.0
+    assert FrequencyCalculator().calculate_natural_frequency(reconstructed).frequency == pytest.approx(
+        expected, rel=1e-9,
+    )
