@@ -565,7 +565,13 @@ class TestDNVWallThicknessInversePartialSafetyFactors:
         overrides = {"DNV-OS-F101-2013": {section: {factor: value}}}
         cfg = _make_dnv_cfg(p_internal=10000.0, p_external=3000.0,
                             design_factors_overrides=overrides)
+        with pytest.raises(ValueError, match=rf"{section}\.{factor} must be"):
+            DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+
+        # Exercise the inverse separately if a factor changes after construction.
+        cfg = _make_dnv_cfg(p_internal=10000.0, p_external=3000.0)
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        dnv.design_factors[section][factor] = value
         with pytest.raises(ValueError, match="gamma_m and gamma_sc"):
             getattr(dnv, method)()
 
