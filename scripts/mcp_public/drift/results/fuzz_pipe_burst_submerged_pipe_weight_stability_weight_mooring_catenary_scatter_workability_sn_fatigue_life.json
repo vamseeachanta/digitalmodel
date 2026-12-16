@@ -1,0 +1,1122 @@
+[
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.1838,
+   "wall_thickness_m": 0.0103,
+   "smys_mpa": 392.9861,
+   "smts_mpa": 494.6834
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 1.107,
+   "wall_thickness_m": 0.0941,
+   "smys_mpa": 366.7948,
+   "smts_mpa": 467.0215
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.168,
+   "wall_thickness_m": 0.0256,
+   "smys_mpa": 217.7386,
+   "smts_mpa": 303.1601
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.4393,
+   "wall_thickness_m": 0.0731,
+   "smys_mpa": 343.897,
+   "smts_mpa": 481.9572
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.1359,
+   "wall_thickness_m": 0.0166,
+   "smys_mpa": 350.9195,
+   "smts_mpa": 427.6646
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.252,
+   "wall_thickness_m": 0.0275,
+   "smys_mpa": 246.1329,
+   "smts_mpa": 323.0751
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.3126,
+   "wall_thickness_m": 0.0377,
+   "smys_mpa": 503.396,
+   "smts_mpa": 616.4809
+  },
+  0.0,
+  []
+ ],
+ [
+  "pipe_burst",
+  {
+   "outside_diameter_m": 0.9303,
+   "wall_thickness_m": 0.0131,
+   "smys_mpa": 236.4046,
+   "smts_mpa": 286.36429999999996
+  },
+  0.0,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.337,
+   "wall_thickness_m": 0.0379,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 2591.3308,
+   "coating_thickness_m": 0.0122,
+   "contents_density_kg_m3": 842.3213,
+   "water_density_kg_m3": 1025
+  },
+  1.3515438984585518e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.1493,
+   "wall_thickness_m": 0.0072,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 1819.5188,
+   "coating_thickness_m": 0.0205,
+   "contents_density_kg_m3": 841.1916,
+   "water_density_kg_m3": 1025
+  },
+  1.218621636743568e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 1.1141,
+   "wall_thickness_m": 0.0361,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 935.7518,
+   "coating_thickness_m": 0.0195,
+   "contents_density_kg_m3": 984.8118,
+   "water_density_kg_m3": 1025
+  },
+  1.1845808137779178e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.5896,
+   "wall_thickness_m": 0.0558,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 2640.1342,
+   "coating_thickness_m": 0.0565,
+   "contents_density_kg_m3": 397.2562,
+   "water_density_kg_m3": 1025
+  },
+  1.877397029135158e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.338,
+   "wall_thickness_m": 0.0389,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 914.7225,
+   "coating_thickness_m": 0.0474,
+   "contents_density_kg_m3": 698.0512,
+   "water_density_kg_m3": 1025
+  },
+  1.8847855527425282e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.8746,
+   "wall_thickness_m": 0.0555,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 1198.1683,
+   "coating_thickness_m": 0.024,
+   "contents_density_kg_m3": 625.7014,
+   "water_density_kg_m3": 1025
+  },
+  1.7505513130130544e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.6607,
+   "wall_thickness_m": 0.0974,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 2846.0708,
+   "coating_thickness_m": 0.0012,
+   "contents_density_kg_m3": 528.9377,
+   "water_density_kg_m3": 1025
+  },
+  1.250636263663345e-16,
+  []
+ ],
+ [
+  "submerged_pipe_weight",
+  {
+   "outside_diameter_m": 0.2222,
+   "wall_thickness_m": 0.0346,
+   "steel_density_kg_m3": 7850,
+   "coating_density_kg_m3": 1270.1705,
+   "coating_thickness_m": 0.0966,
+   "contents_density_kg_m3": 229.135,
+   "water_density_kg_m3": 1025
+  },
+  2.0459897985793867e-16,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 1777.2867,
+   "horizontal_peak_n_per_m": 729.8267,
+   "lift_peak_n_per_m": 375.8758,
+   "mu_soil": 0.4035,
+   "gamma_sc": 1.5372
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 1539.4233,
+   "horizontal_peak_n_per_m": 1449.7683,
+   "lift_peak_n_per_m": 371.3394,
+   "mu_soil": 0.2941,
+   "gamma_sc": 1.136
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 2859.4208,
+   "horizontal_peak_n_per_m": 270.2481,
+   "lift_peak_n_per_m": 526.6462,
+   "mu_soil": 0.4098,
+   "gamma_sc": 1.4565
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 2988.2796,
+   "horizontal_peak_n_per_m": 616.1961,
+   "lift_peak_n_per_m": 73.6851,
+   "mu_soil": 0.2584,
+   "gamma_sc": 1.1415,
+   "passive_resistance_n_per_m": 228.4214,
+   "passive_resistance_basis": "prior_loading"
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 2074.4234,
+   "horizontal_peak_n_per_m": 811.1995,
+   "lift_peak_n_per_m": 158.366,
+   "mu_soil": 0.9333,
+   "gamma_sc": 1.1185
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 1087.1497,
+   "horizontal_peak_n_per_m": 252.2782,
+   "lift_peak_n_per_m": 461.6806,
+   "mu_soil": 0.6627,
+   "gamma_sc": 1.154,
+   "passive_resistance_n_per_m": 346.2673,
+   "passive_resistance_basis": "prior_loading"
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 2207.6551,
+   "horizontal_peak_n_per_m": 1032.4505,
+   "lift_peak_n_per_m": 576.8855,
+   "mu_soil": 0.906,
+   "gamma_sc": 1.1279
+  },
+  0.0,
+  []
+ ],
+ [
+  "stability_weight",
+  {
+   "submerged_weight_n_per_m": 1408.7226,
+   "horizontal_peak_n_per_m": 616.4677,
+   "lift_peak_n_per_m": 285.6043,
+   "mu_soil": 0.96,
+   "gamma_sc": 1.3228,
+   "passive_resistance_n_per_m": 141.2434,
+   "passive_resistance_basis": "prior_loading"
+  },
+  0.0,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 1105.1109,
+   "height": 700.9305,
+   "length": 5493.9842,
+   "weight": 204.4793
+  },
+  0.0,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 4724.3657,
+   "height": 2149.7864,
+   "length": 17656.2167,
+   "weight": 227.7161
+  },
+  1.1789213559818214e-16,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 2647.9846,
+   "height": 483.2351,
+   "length": 3300.649,
+   "weight": 299.338
+  },
+  1.439038194018807e-16,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 2338.3725,
+   "height": 2068.6239,
+   "length": 11870.2903,
+   "weight": 169.8813
+  },
+  2.1478970425755364e-16,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 4150.104,
+   "height": 1691.303,
+   "length": 13104.8074,
+   "weight": 77.635
+  },
+  1.764961611979016e-16,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 4823.2593,
+   "height": 989.9838,
+   "length": 4104.0227,
+   "weight": 365.2215
+  },
+  1.2962953635090478e-16,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 728.1327,
+   "height": 47.888,
+   "length": 286.7148,
+   "weight": 139.479
+  },
+  1.5153138184600265e-16,
+  []
+ ],
+ [
+  "mooring_catenary",
+  {
+   "H": 4535.1556,
+   "height": 1049.2496,
+   "length": 9478.9787,
+   "weight": 291.3225
+  },
+  1.3409393150129798e-16,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    1,
+    1.5,
+    3,
+    3.5,
+    4
+   ],
+   "Tp": [
+    6,
+    7,
+    10,
+    14
+   ],
+   "counts": [
+    [
+     38,
+     41,
+     11,
+     20
+    ],
+    [
+     50,
+     0,
+     15,
+     26
+    ],
+    [
+     0,
+     40,
+     40,
+     50
+    ],
+    [
+     20,
+     48,
+     45,
+     32
+    ],
+    [
+     8,
+     3,
+     42,
+     13
+    ]
+   ],
+   "limits": 1.5052
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    0.5,
+    2.5,
+    3,
+    3.5,
+    4
+   ],
+   "Tp": [
+    6,
+    7,
+    10,
+    14
+   ],
+   "counts": [
+    [
+     47,
+     28,
+     4,
+     17
+    ],
+    [
+     30,
+     4,
+     6,
+     30
+    ],
+    [
+     3,
+     10,
+     11,
+     43
+    ],
+    [
+     21,
+     14,
+     9,
+     12
+    ],
+    [
+     21,
+     22,
+     27,
+     10
+    ]
+   ],
+   "limits": 2.6653
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    0.5,
+    1.5,
+    2.5,
+    3,
+    3.5
+   ],
+   "Tp": [
+    4,
+    5,
+    6,
+    8
+   ],
+   "counts": [
+    [
+     37,
+     16,
+     29,
+     18
+    ],
+    [
+     2,
+     29,
+     33,
+     3
+    ],
+    [
+     12,
+     5,
+     34,
+     42
+    ],
+    [
+     19,
+     1,
+     32,
+     4
+    ],
+    [
+     15,
+     40,
+     1,
+     17
+    ]
+   ],
+   "limits": 1.5966
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    0.5,
+    1,
+    2,
+    2.5,
+    5
+   ],
+   "Tp": [
+    4,
+    5,
+    7,
+    14
+   ],
+   "counts": [
+    [
+     13,
+     42,
+     23,
+     15
+    ],
+    [
+     1,
+     24,
+     45,
+     22
+    ],
+    [
+     2,
+     39,
+     33,
+     3
+    ],
+    [
+     16,
+     29,
+     5,
+     17
+    ],
+    [
+     48,
+     42,
+     9,
+     49
+    ]
+   ],
+   "limits": [
+    2.3407,
+    2.5416,
+    2.7892,
+    2.648
+   ]
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    1,
+    1.5,
+    2,
+    3,
+    5
+   ],
+   "Tp": [
+    8,
+    9,
+    10,
+    12
+   ],
+   "counts": [
+    [
+     26,
+     2,
+     41,
+     16
+    ],
+    [
+     14,
+     50,
+     11,
+     17
+    ],
+    [
+     14,
+     41,
+     48,
+     32
+    ],
+    [
+     14,
+     2,
+     33,
+     3
+    ],
+    [
+     16,
+     32,
+     41,
+     9
+    ]
+   ],
+   "limits": {
+    "Tp": [
+     5,
+     9,
+     13
+    ],
+    "Hs": [
+     2.0271,
+     2.6929,
+     1.1366
+    ]
+   }
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    0.5,
+    1.5,
+    2,
+    4,
+    5
+   ],
+   "Tp": [
+    5,
+    8,
+    9,
+    14
+   ],
+   "counts": [
+    [
+     44,
+     26,
+     9,
+     17
+    ],
+    [
+     31,
+     22,
+     23,
+     22
+    ],
+    [
+     40,
+     13,
+     22,
+     47
+    ],
+    [
+     49,
+     1,
+     31,
+     30
+    ],
+    [
+     43,
+     16,
+     16,
+     42
+    ]
+   ],
+   "limits": [
+    2.2889,
+    1.1319,
+    1.4174,
+    1.1275
+   ]
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    0.5,
+    2.5,
+    3,
+    4,
+    5
+   ],
+   "Tp": [
+    5,
+    6,
+    9,
+    10
+   ],
+   "counts": [
+    [
+     17,
+     31,
+     48,
+     34
+    ],
+    [
+     39,
+     34,
+     1,
+     49
+    ],
+    [
+     47,
+     43,
+     20,
+     18
+    ],
+    [
+     10,
+     26,
+     2,
+     27
+    ],
+    [
+     21,
+     39,
+     49,
+     39
+    ]
+   ],
+   "limits": 1.4295
+  },
+  0.0,
+  []
+ ],
+ [
+  "scatter_workability",
+  {
+   "Hs": [
+    1,
+    1.5,
+    2,
+    4,
+    5
+   ],
+   "Tp": [
+    6,
+    8,
+    9,
+    14
+   ],
+   "counts": [
+    [
+     25,
+     21,
+     37,
+     28
+    ],
+    [
+     21,
+     49,
+     14,
+     9
+    ],
+    [
+     18,
+     9,
+     37,
+     10
+    ],
+    [
+     42,
+     31,
+     25,
+     37
+    ],
+    [
+     43,
+     38,
+     44,
+     3
+    ]
+   ],
+   "limits": [
+    2.9941,
+    2.7676,
+    1.3816,
+    1.8876
+   ]
+  },
+  0.0,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "E",
+   "environment": "seawater_cp",
+   "thickness_mm": 16.2208,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 38.535,
+     "cycles": 851978.5164
+    },
+    {
+     "stress_range_mpa": 45.0915,
+     "cycles": 512783.3567
+    },
+    {
+     "stress_range_mpa": 18.0017,
+     "cycles": 54311.7024
+    },
+    {
+     "stress_range_mpa": 55.9093,
+     "cycles": 238108.4777
+    },
+    {
+     "stress_range_mpa": 34.7554,
+     "cycles": 0
+    }
+   ],
+   "histogram_period_years": 1.9242,
+   "design_life_years": 25.5242,
+   "allowable_damage": 1
+  },
+  0.0,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "D",
+   "environment": "air",
+   "thickness_mm": 78.8494,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 59.1925,
+     "cycles": 755836.123
+    },
+    {
+     "stress_range_mpa": 20.4318,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 27.2055,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 7.0315,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 33.3021,
+     "cycles": 0
+    }
+   ],
+   "histogram_period_years": 1.6331,
+   "design_life_years": 22.0906,
+   "allowable_damage": 0.5
+  },
+  1.1642068786011875e-16,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "G",
+   "environment": "seawater_cp",
+   "thickness_mm": 50.6099,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 24.5092,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 31.9653,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 46.1038,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 35.054,
+     "cycles": 478386.6651
+    },
+    {
+     "stress_range_mpa": 15.7937,
+     "cycles": 0
+    }
+   ],
+   "histogram_period_years": 0.8409,
+   "design_life_years": 26.0037,
+   "allowable_damage": 0.1
+  },
+  1.8878704849697737e-16,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "E",
+   "environment": "air",
+   "thickness_mm": 15.1855,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 49.7578,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 53.3821,
+     "cycles": 963411.0961
+    },
+    {
+     "stress_range_mpa": 40.338,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 56.9879,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 22.6928,
+     "cycles": 846288.2154
+    }
+   ],
+   "histogram_period_years": 1.1003,
+   "design_life_years": 20.9829,
+   "allowable_damage": 1
+  },
+  0.0,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "W3",
+   "environment": "free_corrosion",
+   "thickness_mm": 59.5339,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 41.3473,
+     "cycles": 123179.6918
+    },
+    {
+     "stress_range_mpa": 5.3628,
+     "cycles": 344094.2056
+    },
+    {
+     "stress_range_mpa": 33.6071,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 14.6551,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 23.681,
+     "cycles": 0
+    }
+   ],
+   "histogram_period_years": 1.7568,
+   "design_life_years": 11.3411,
+   "allowable_damage": 0.1
+  },
+  3.410560101749668e-16,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "F3",
+   "environment": "air",
+   "thickness_mm": 65.6096,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 25.1395,
+     "cycles": 650783.2297
+    },
+    {
+     "stress_range_mpa": 38.806,
+     "cycles": 163713.7862
+    },
+    {
+     "stress_range_mpa": 18.6446,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 11.1982,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 30.8878,
+     "cycles": 188344.7746
+    }
+   ],
+   "histogram_period_years": 0.8621,
+   "design_life_years": 24.9103,
+   "allowable_damage": 0.333
+  },
+  0.0,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "W3",
+   "environment": "air",
+   "thickness_mm": 28.1034,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 54.948,
+     "cycles": 922412.3907
+    },
+    {
+     "stress_range_mpa": 7.983,
+     "cycles": 672822.8743
+    },
+    {
+     "stress_range_mpa": 21.7323,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 57.9191,
+     "cycles": 602605.6333
+    },
+    {
+     "stress_range_mpa": 38.7604,
+     "cycles": 896477.3101
+    }
+   ],
+   "histogram_period_years": 1.6194,
+   "design_life_years": 20.7603,
+   "allowable_damage": 1
+  },
+  1.2926993378732423e-16,
+  []
+ ],
+ [
+  "sn_fatigue_life",
+  {
+   "detail_class": "W3",
+   "environment": "air",
+   "thickness_mm": 44.0608,
+   "stress_histogram": [
+    {
+     "stress_range_mpa": 15.043,
+     "cycles": 953152.9567
+    },
+    {
+     "stress_range_mpa": 51.1881,
+     "cycles": 416113.584
+    },
+    {
+     "stress_range_mpa": 10.2653,
+     "cycles": 0
+    },
+    {
+     "stress_range_mpa": 10.5529,
+     "cycles": 370381.8715
+    },
+    {
+     "stress_range_mpa": 13.1371,
+     "cycles": 809102.3645
+    }
+   ],
+   "histogram_period_years": 1.7919,
+   "design_life_years": 11.6277,
+   "allowable_damage": 1
+  },
+  1.2003890240395712e-16,
+  []
+ ]
+]
