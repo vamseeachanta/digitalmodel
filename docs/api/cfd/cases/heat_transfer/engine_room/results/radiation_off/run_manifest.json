@@ -1,0 +1,32 @@
+{
+  "written_utc": "2026-12-16T15:21:37+00:00",
+  "hardware": {
+    "cpu_model": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "logical_cpus_on_host": 8,
+    "mpi_ranks_used": 6,
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+  },
+  "openfoam": {
+    "version": "v2606",
+    "install_dir": "/usr/lib/openfoam/openfoam2606",
+    "distribution": "OpenCFD (openfoam.com)",
+    "policy": "newest installed OpenCFD release, resolved at run time"
+  },
+  "mesh_cells": {
+    "log.checkMesh": 196592
+  },
+  "solver_runs": [
+    {
+      "log": "log.buoyantSimpleFoam",
+      "wall_time_s": 610.0,
+      "iterations": 4000
+    },
+    {
+      "log": "log.buoyantSimpleFoam.2",
+      "wall_time_s": 304.0,
+      "iterations": 2000
+    }
+  ],
+  "repo_commit_at_run": "71131dc1e",
+  "note": "engine room, radiation off; 4000 iterations then continued to 6000"
+}

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Engine room ventilation: mesh, solve on NP ranks (default 6), write manifest.
+# usage: Allrun <run_dir> [radiation none|P1|fvDOM] [iterations]
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN="${1:?run dir}"; RAD="${2:-none}"; ITERS="${3:-2500}"; NP="${NP:-6}"
+# shellcheck disable=SC1091
+. "$HERE/../common/openfoam_env.sh" || exit 1
+set -euo pipefail
+mkdir -p "$RUN"
+python3 "$HERE/make_case.py" "$RUN" --radiation "$RAD" --iters "$ITERS"
+cd "$RUN"
+blockMesh > log.blockMesh 2>&1
+topoSet -dict system/topoSetDict.cells > log.topoSet.cells 2>&1
+subsetMesh fluid -patch hotSurfaces -overwrite > log.subsetMesh 2>&1
+topoSet -dict system/topoSetDict.faces > log.topoSet.faces 2>&1
+createPatch -overwrite > log.createPatch 2>&1
+rm -rf 0 && cp -r 0.orig 0
+# optional warm start from a converged run of the same mesh: MAP_FROM=<run_dir> MAP_TIME=<time>
+if [ -n "${MAP_FROM:-}" ]; then
+    mapFields "$MAP_FROM" -consistent -sourceTime "${MAP_TIME:-latestTime}" > log.mapFields 2>&1
+fi
+sed -i "s/numberOfSubdomains .*/numberOfSubdomains $NP;/" system/decomposeParDict
+checkMesh > log.checkMesh 2>&1
+decomposePar -force > log.decomposePar 2>&1
+mpirun -np "$NP" buoyantSimpleFoam -parallel > log.buoyantSimpleFoam 2>&1
+reconstructPar -latestTime > log.reconstructPar 2>&1
+postProcess -func writeCellCentres -latestTime > log.cellCentres 2>&1
+python3 "$HERE/../common/run_manifest.py" . run_manifest.json --solver-log log.buoyantSimpleFoam \
+    --checkmesh-log log.checkMesh --cores "$NP" --note "engine room, radiation $RAD"
