@@ -51382,9 +51382,9 @@ rejected_candidates:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a6fd4a39df1
-  symbol: _resolve_pressure_value
-  line: 18
+- path: src/digitalmodel/structural/pipe_capacity/api_std_2rd.py
+  symbol: resolve_pressure_value
+  line: 17
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
