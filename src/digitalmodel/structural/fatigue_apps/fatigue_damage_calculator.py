@@ -18,11 +18,8 @@ from typing import Dict, Optional, Tuple, List
 from dataclasses import dataclass
 import logging
 from math import log10
-from functools import lru_cache
-from pathlib import Path
 
 from digitalmodel.citations.schema import Citation, validate_citation
-from digitalmodel.citations.resolver import resolve_wiki_path
 
 logger = logging.getLogger(__name__)
 
@@ -80,37 +77,13 @@ for _preset, _curve in _BILINEAR_CURVES.items():
     _PRESET_JOINS[_key] = (_preset, _curve.a1 / _join_stress ** _curve.m1)
 
 
-@lru_cache(maxsize=128)
-def _validate_citation_version(citation, page, signature):
-    """Cache successful validation of one resolved page version only."""
-    # Strip the canonical wiki path, retaining either standalone or overlay root.
-    root = page.parents[len(Path(citation.wiki_path).parts) - 1]
-    validate_citation(citation, repo_root=root)
-
-
-def _validate_preset_citation(citation):
-    """Recheck resolution and metadata so changed or missing pages fail closed."""
-    page = resolve_wiki_path(citation.wiki_path)
-    try:
-        status = page.stat()
-    except FileNotFoundError:
-        # Preserve the validator's page_missing diagnostic; never cache failure.
-        validate_citation(citation)
-        return
-    signature = (
-        status.st_dev, status.st_ino, status.st_size,
-        status.st_mtime_ns, status.st_ctime_ns,
-    )
-    _validate_citation_version(citation, page, signature)
-
-
 def _segment_threshold(log_a1, m1, log_a2, m2, threshold):
     join = _PRESET_JOINS.get((log_a1, m1, log_a2, m2, threshold))
     if join is None:
         return threshold
     preset, join_cycles = join
     if preset in FatigueDamageCalculator.CURVE_CITATIONS:
-        _validate_preset_citation(FatigueDamageCalculator.CURVE_CITATIONS[preset])
+        validate_citation(FatigueDamageCalculator.CURVE_CITATIONS[preset])
     return join_cycles
 
 
@@ -154,11 +127,19 @@ class FatigueDamageCalculator:
             sn_curve: S-N curve parameters (default: ABS E in Air)
             scf: Stress Concentration Factor (default: 1.0)
             design_life_years: Design life in years for fatigue assessment
+
+        ABS preset citations are resolved and validated at construction. A
+        missing wiki or mismatched edition raises CitationResolutionError.
+        Construct a new calculator after changing the curve or wiki source.
         """
         self.sn_curve = sn_curve or self.CURVES['ABS_E_AIR']
         self.scf = scf
         self.design_life_years = design_life_years
         self.damage_results = []
+        curve = self.sn_curve
+        self._threshold = _segment_threshold(
+            curve.log_a1, curve.m1, curve.log_a2, curve.m2, curve.threshold,
+        )
         
         logger.info(f"Initialized fatigue calculator with {self.sn_curve.name} curve, SCF={scf}")
     
@@ -176,16 +157,13 @@ class FatigueDamageCalculator:
         stress = stress_range * self.scf
         
         curve = self.sn_curve
-        if curve.threshold is not None:
+        if curve.threshold:
             for field in ("log_a2", "m2"):
                 if getattr(curve, field) is None:
                     raise KeyError(field)
         n_failure = curve.a1 * (stress ** -curve.m1)
         if curve.threshold and curve.m2:
-            knee = _segment_threshold(
-                curve.log_a1, curve.m1, curve.log_a2, curve.m2, curve.threshold,
-            )
-            if n_failure >= knee:
+            if n_failure >= self._threshold:
                 return curve.a2 * (stress ** -curve.m2)
 
         return n_failure

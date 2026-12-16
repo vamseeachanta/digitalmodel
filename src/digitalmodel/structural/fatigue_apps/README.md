@@ -22,6 +22,21 @@ The module is part of the digitalmodel package. Ensure you have the required dep
 uv add numpy pandas matplotlib seaborn
 ```
 
+## Preset citation requirements
+
+`FatigueDamageCalculator` resolves and validates ABS preset citations once at
+construction, including the default ABS E in-air curve. The selected wiki must
+contain the ABS Guide for Fatigue Assessment of Offshore Structures, June 2020
+edition record. A missing wiki, missing page or mismatched edition raises
+`CitationResolutionError` before calculation or plotting. Set `LLM_WIKI_PATH` to
+a wiki checkout containing that record when using an external wiki.
+
+Each calculator retains its validated curve and knee for its lifetime. Create a
+new calculator after changing curve parameters, wiki selection or page content;
+construction rereads the page even when file metadata is unchanged. DNV presets
+and custom curves without citation sidecars do not require that ABS record.
+The legacy `SNCurve` adapter still validates its ABS citation on each evaluation.
+
 ## Quick Start
 
 ### Command Line Interface

@@ -64,8 +64,6 @@ class FatigueVisualizer:
                 if sn_curve_params.get(field) is None:
                     raise KeyError(f"A bilinear S-N curve requires {field}")
 
-        fig, ax = plt.subplots(figsize=self.fig_size)
-        
         # Generate S-N curve
         stress_values = np.logspace(1, 3, 100)  # 10 to 1000 MPa
         
@@ -78,16 +76,17 @@ class FatigueVisualizer:
         )
         calculator = FatigueDamageCalculator(curve)
         cycles = [calculator.cycles_to_failure(s) for s in stress_values]
-        
+        data_cycles = None
+        if stress_ranges is not None and len(stress_ranges) > 0:
+            data_cycles = [calculator.cycles_to_failure(s) for s in stress_ranges]
+
+        fig, ax = plt.subplots(figsize=self.fig_size)
         # Plot S-N curve
         ax.loglog(cycles, stress_values, 'b-', linewidth=2, 
                  label=f"{sn_curve_params.get('name', 'S-N Curve')}")
         
         # Overlay data points if provided
-        if stress_ranges is not None and len(stress_ranges) > 0:
-            # Calculate corresponding cycles for data points
-            data_cycles = [calculator.cycles_to_failure(s) for s in stress_ranges]
-            
+        if data_cycles is not None:
             ax.scatter(data_cycles, stress_ranges, c='red', alpha=0.5, 
                       s=30, label='Analysis Points')
         

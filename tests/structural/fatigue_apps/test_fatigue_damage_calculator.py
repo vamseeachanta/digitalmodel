@@ -1,10 +1,13 @@
 from dataclasses import asdict
+from pathlib import Path
+import os
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 
+from digitalmodel.citations import resolver
 from digitalmodel.citations.schema import CitationResolutionError
 from digitalmodel.structural.fatigue_apps import fatigue_damage_calculator as calculator_module
 from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import (
@@ -73,8 +76,10 @@ def test_dnv_d_air_uses_intersection_of_rounded_branches():
 def test_abs_citation_resolves_to_june_2020(key, cycles_at_200_mpa):
     citation = FatigueDamageCalculator.CURVE_CITATIONS[key]
     assert citation.revision == "June 2020"
-    calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
-    assert calculator.cycles_to_failure(200) == pytest.approx(cycles_at_200_mpa)
+    with patch.object(calculator_module, "validate_citation", wraps=calculator_module.validate_citation) as validate:
+        calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
+        validate.assert_called_once_with(citation)
+        assert calculator.cycles_to_failure(200) == pytest.approx(cycles_at_200_mpa)
 
 
 @pytest.mark.parametrize("key", ["ABS_E_AIR", "ABS_F_AIR", "ABS_E_CP", "ABS_F_CP"])
@@ -87,9 +92,8 @@ def test_abs_life_rejects_stale_revision(key, tmp_path, monkeypatch):
         "revision: February 2014\n---\n", encoding="utf-8",
     )
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
-    calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
     with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
-        calculator.cycles_to_failure(200)
+        FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
 
 
 @pytest.mark.parametrize("preset", ["legacy", "integrated", "integrated_with_naming"])
@@ -179,19 +183,25 @@ def write_citation_page(root, citation, revision=None):
 
 @pytest.mark.parametrize("layout", ["standalone", "overlay"])
 @pytest.mark.parametrize("key", ["ABS_E_AIR", "ABS_F_AIR", "ABS_E_CP", "ABS_F_CP"])
-def test_preset_citation_is_validated_once_per_page_version(key, layout, tmp_path, monkeypatch):
+def test_preset_citation_is_resolved_and_validated_once_per_calculator(key, layout, tmp_path, monkeypatch):
     citation = FatigueDamageCalculator.CURVE_CITATIONS[key]
     root = tmp_path if layout == "standalone" else tmp_path / "knowledge"
     write_citation_page(root, citation)
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
-    with patch.object(calculator_module, "validate_citation", wraps=calculator_module.validate_citation) as validate:
+    with (
+        patch.object(calculator_module, "validate_citation", wraps=calculator_module.validate_citation) as validate,
+        patch.object(resolver, "resolve_wiki_path", wraps=resolver.resolve_wiki_path) as resolve,
+    ):
+        calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
+        validate.assert_called_once_with(citation)
+        assert resolve.call_count == 1
         for stress in (25, 200, 50):
-            calculator = FatigueDamageCalculator(FatigueDamageCalculator.CURVES[key])
             calculator.cycles_to_failure(stress)
-        assert validate.call_count == 1
+        calculator.calculate_damage(np.array([25, 200, 50]), np.ones(3))
+        assert validate.call_count == resolve.call_count == 1
 
 
-def test_cached_citation_rejects_changed_page(tmp_path, monkeypatch):
+def test_new_calculator_rejects_changed_page(tmp_path, monkeypatch):
     citation = FatigueDamageCalculator.CURVE_CITATIONS["ABS_E_AIR"]
     write_citation_page(tmp_path, citation)
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
@@ -199,30 +209,89 @@ def test_cached_citation_rejects_changed_page(tmp_path, monkeypatch):
     assert calculator.cycles_to_failure(200) == pytest.approx(130_000)
     write_citation_page(tmp_path, citation, "February 2014")
     with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
-        calculator.cycles_to_failure(200)
+        FatigueDamageCalculator()
     write_citation_page(tmp_path, citation)
-    assert calculator.cycles_to_failure(200) == pytest.approx(130_000)
+    assert FatigueDamageCalculator().cycles_to_failure(200) == pytest.approx(130_000)
 
 
-def test_cached_citation_rejects_removed_page(tmp_path, monkeypatch):
+def test_new_calculator_rejects_removed_page(tmp_path, monkeypatch):
     citation = FatigueDamageCalculator.CURVE_CITATIONS["ABS_E_AIR"]
     page = write_citation_page(tmp_path, citation)
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
     calculator = FatigueDamageCalculator()
     calculator.cycles_to_failure(200)
-    # Move the generated fixture aside; a successful cache entry cannot replace it.
+    # Move the fixture aside; a previous calculator cannot validate a new one.
     page.rename(page.with_suffix(".removed"))
     with pytest.raises(CitationResolutionError, match="page_missing"):
-        calculator.cycles_to_failure(200)
+        FatigueDamageCalculator()
 
 
-def test_cached_citation_rejects_changed_wiki_selection(tmp_path, monkeypatch):
+def test_new_calculator_rejects_changed_wiki_selection(tmp_path, monkeypatch):
     citation = FatigueDamageCalculator.CURVE_CITATIONS["ABS_E_AIR"]
     write_citation_page(tmp_path / "valid", citation)
     write_citation_page(tmp_path / "stale", citation, "February 2014")
-    calculator = FatigueDamageCalculator()
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path / "valid"))
-    calculator.cycles_to_failure(200)
+    FatigueDamageCalculator().cycles_to_failure(200)
     monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path / "stale"))
     with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
-        calculator.cycles_to_failure(200)
+        FatigueDamageCalculator()
+
+
+def test_zero_threshold_keeps_single_slope():
+    curve = SNCurveParameters("Synthetic", 12, 3, threshold=0)
+    assert FatigueDamageCalculator(curve).cycles_to_failure(200) == pytest.approx(125_000)
+
+
+def test_zero_threshold_plot_keeps_single_slope(tmp_path):
+    from matplotlib import pyplot as plt
+    from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+    curve = SNCurveParameters("Synthetic", 12, 3, threshold=0)
+    before = set(plt.get_fignums())
+    try:
+        figure = FatigueVisualizer(tmp_path).plot_sn_curve(asdict(curve))
+        line = figure.axes[0].lines[0]
+        np.testing.assert_allclose(line.get_xdata(), curve.a1 / line.get_ydata() ** curve.m1)
+    finally:
+        for number in set(plt.get_fignums()) - before:
+            plt.close(number)
+
+
+def test_new_calculator_rejects_same_size_edit_with_unchanged_metadata(tmp_path, monkeypatch):
+    citation = FatigueDamageCalculator.CURVE_CITATIONS["ABS_E_AIR"]
+    page = write_citation_page(tmp_path, citation)
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+    assert FatigueDamageCalculator().cycles_to_failure(200) == pytest.approx(130_000)
+    status = page.stat()
+    write_citation_page(tmp_path, citation, "June 2014")
+    os.utime(page, ns=(status.st_atime_ns, status.st_mtime_ns))
+    assert page.stat().st_size == status.st_size
+    assert page.stat().st_mtime_ns == status.st_mtime_ns
+    original_stat = Path.stat
+
+    def unchanged_page_stat(path, *args, **kwargs):
+        # Model a filesystem whose change time is creation time.
+        return status if path == page else original_stat(path, *args, **kwargs)
+
+    with patch.object(Path, "stat", unchanged_page_stat):
+        with pytest.raises(CitationResolutionError, match="frontmatter_mismatch:revision"):
+            FatigueDamageCalculator()
+
+
+def test_citation_failure_does_not_leave_plot_figures_open(tmp_path, monkeypatch):
+    from matplotlib import pyplot as plt
+    from digitalmodel.structural.fatigue_apps.visualizer import FatigueVisualizer
+
+    (tmp_path / "wikis").mkdir()
+    monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
+    visualizer = FatigueVisualizer(tmp_path)
+    params = asdict(FatigueDamageCalculator.CURVES["ABS_E_AIR"])
+    before = set(plt.get_fignums())
+    try:
+        for _ in range(2):
+            with pytest.raises(CitationResolutionError, match="page_missing"):
+                visualizer.plot_sn_curve(params)
+            assert set(plt.get_fignums()) == before
+    finally:
+        for number in set(plt.get_fignums()) - before:
+            plt.close(number)
