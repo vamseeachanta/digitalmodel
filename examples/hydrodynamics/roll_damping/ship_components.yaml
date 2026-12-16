@@ -1,0 +1,31 @@
+# Synthetic ship in SI units. The keel pair occupies the parallel body.
+hull_type: ship
+length: 144
+beam: 24
+draft: 8
+kg: 8
+block_coefficient: 0.7051
+midship_coefficient: 0.98
+bilge_keel_breadth: 0.4
+bilge_keel_length: 36  # length on each side
+rho: 1025
+nu: 1.19e-6
+speed: 4
+roll_amplitude_deg: 5
+roll_period_s: 14
+
+# Illustrative solver inputs. Replace B44 and A44 at this period and speed.
+wave_damping: 3500000     # N m s/rad
+added_inertia: 250000000  # kg m²
+inertia: 1400000000       # kg m²
+stiffness: 200000000      # N m/rad
+
+# Full section beam, local draft and immersed area / (beam * draft).
+sections:
+  - {x: 0,   beam: 8,  draft: 8, sigma: 0.50}
+  - {x: 24,  beam: 18, draft: 8, sigma: 0.90}
+  - {x: 48,  beam: 22, draft: 8, sigma: 0.96}
+  - {x: 72,  beam: 24, draft: 8, sigma: 0.98}
+  - {x: 96,  beam: 22, draft: 8, sigma: 0.96}
+  - {x: 120, beam: 18, draft: 8, sigma: 0.90}
+  - {x: 144, beam: 5,  draft: 8, sigma: 0.55}
