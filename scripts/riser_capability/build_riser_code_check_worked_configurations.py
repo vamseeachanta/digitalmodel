@@ -33,12 +33,12 @@ STRATEGY = "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2r
 ISSUE_878 = "https://github.com/vamseeachanta/digitalmodel/issues/878"
 # name, value (None for a formula), file, line, text held on that line
 FACTORS = [("burst design factor f_d", 0.8, STRATEGY, 95, "f_d = 0.80"),
-           ("collapse design factor f_c", 0.6, STRATEGY, 135, "f_c = 0.60"),
+           ("collapse design factor f_c", 0.6, STRATEGY, 138, "f_c = 0.60"),
            ("combined base design factor F_d", 0.8, STRATEGY, 38, "COMBINED_DESIGN_FACTOR = 0.80"),
            ("burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID)", None, STRATEGY, 93, "p_b = 0.45 * (smys + smts)"),
-           ("collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2)", None, STRATEGY, 133, "p_c = p_el * p_y"),
-           ("combined correction F_d_corr = sqrt(F_d^2 - (p_net/p_b)^2)", None, STRATEGY, 196, "f_d**2 - pressure_ratio**2"),
-           ("yield tension T_y = SMYS A", None, STRATEGY, 188, "T_y = A * smys"),
+           ("collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2)", None, STRATEGY, 129, "p_c = p_el * p_y"),
+           ("combined correction F_d_corr = sqrt(F_d^2 - (p_net/p_b)^2)", None, STRATEGY, 215, "f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))"),
+           ("yield tension T_y = SMYS A", None, STRATEGY, 199, "T_y = A * smys"),
            ("first-yield moment M_y = (pi/4) SMYS (OD - t)^2 t", None, STRATEGY, 60, "(math.pi / 4) * smys"),
            ("utilisation limit 1.0", 1.0, "src/digitalmodel/subsea/riser/riser_case_screening.py", 116, "max_util <= 1.0")]
 CHECKS = ("burst", "collapse", "combined")
