@@ -278,7 +278,7 @@ def design_verification(
         # Output results
         output_data = {
             'analysis_type': 'prescribed_offset',
-            'environmental_residual_kN': env_loads.total_force,
+            'environmental_load_scalar_sum_kN': env_loads.total_force,
             'system': {
                 'type': system_type,
                 'water_depth': water_depth,
@@ -308,7 +308,7 @@ def design_verification(
         # Print summary
         click.echo("\n=== Mooring Design Verification ===\n")
         click.echo("Prescribed-offset check (vessel held at zero offset)")
-        click.echo(f"Unbalanced environmental resultant: {env_loads.total_force:.2f} kN")
+        click.echo(f"Environmental load scalar sum: {env_loads.total_force:.2f} kN")
         click.echo(f"System Type:           {system_type.upper()}")
         click.echo(f"Number of Lines:       {n_lines}")
         click.echo(f"Overall Status:        {summary['overall_status']}")

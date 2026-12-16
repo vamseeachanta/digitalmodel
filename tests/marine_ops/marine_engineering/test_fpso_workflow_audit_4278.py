@@ -63,6 +63,10 @@ def test_item19_oblique_load_balances_both_components(three_lines):
     equilibrium, lines = FPSOMooringFullWorkflow()._static_equilibrium(
         {"total_heading_deg": 20, "total_force_N": 1000}, three_lines
     )
+    # Independent arc-length catenary with H*L/EA extension: L=200 m,
+    # depth=100 m, w=98.1 N/m, EA=1e9 N, horizontal pretension=1000 N.
+    assert equilibrium["offset_x_m"] == pytest.approx(14.02908, abs=1e-5)
+    assert equilibrium["offset_y_m"] == pytest.approx(5.22619, abs=1e-5)
     # Sum the returned line loads towards each anchor at the reported offset.
     for line in lines:
         angle = math.radians(line["heading_deg"])
@@ -101,7 +105,7 @@ def test_item21_example_requires_chain_record(tmp_path):
 
 
 def test_item21_example_empirical_screening_is_reported(tmp_path):
-    # Desk ruling: the shipped example names its empirical screening basis.
+    # Design decision (#4278 item 21): the example names its screening basis.
     cfg, summary, tensions = _example_cfg(tmp_path)
     assert cfg["mooring"]["chain_source"] == "empirical_screening"
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
@@ -123,7 +127,7 @@ def test_item21_formula_chain_has_no_claim_of_certification():
 
 
 def test_item21_formula_chain_properties_are_placeholders(tmp_path, capsys):
-    # #4354 review P2, desk ruling: the formula gives R4 120 mm an MBL of
+    # Design decision (#4278 item 21): the formula gives R4 120 mm an MBL of
     # about 321 kN, so its safety factor is a screening placeholder, not a
     # pass or fail. No replacement value is introduced.
     cfg, summary, _ = _example_cfg(tmp_path)
@@ -148,3 +152,62 @@ def test_item21_database_chain_has_no_placeholder_verdict(monkeypatch, tmp_path)
     result = FPSOMooringFullWorkflow().router(cfg)["fpso_mooring_full"]
     assert "chain_property_status" not in result
     assert "verdict" not in result["summary"]
+
+
+@pytest.mark.parametrize("source", [None, "empirical_screening"])
+@pytest.mark.parametrize("diameter", [-120, 0, math.nan, math.inf])
+def test_chain_size_must_be_finite_and_positive(source, diameter):
+    mooring = {"chain_diameter": diameter}
+    if source is not None:
+        mooring["chain_source"] = source
+    with pytest.raises(ValueError, match="chain_diameter must be finite and positive"):
+        FPSOMooringFullWorkflow()._chain_properties(mooring)
+
+
+def test_pretension_acceptance_scales_with_load(chain, monkeypatch):
+    workflow = FPSOMooringFullWorkflow()
+    module = "digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_workflow"
+    monkeypatch.setattr(f"{module}.baseline_bounds", lambda *args: (1, 2))
+    monkeypatch.setattr(workflow, "_solve_line", lambda *args: {
+        "horizontal_tension_N": 1e9 + 0.02,
+    })
+    assert 1 <= workflow._baseline_span(chain, 100, 200, 1e9) <= 2
+
+
+@pytest.mark.parametrize("residual,accepted", [(0.1, True), (2.0, False)])
+def test_equilibrium_acceptance_scales_with_load(monkeypatch, residual, accepted):
+    import numpy as np
+
+    workflow = FPSOMooringFullWorkflow()
+    monkeypatch.setattr(workflow, "_line_tensions", lambda *args: [])
+    monkeypatch.setattr(workflow, "_restoring_force", lambda *args: np.array([-1e9, residual]))
+    forces = {"total_force_N": 1e9, "total_heading_deg": 0}
+    model = {"pretension": 1e9}
+    if accepted:
+        equilibrium, _ = workflow._static_equilibrium(forces, model)
+        assert equilibrium["residual_fy_N"] == pytest.approx(residual)
+    else:
+        with pytest.raises(ValueError, match="Unresolved static equilibrium"):
+            workflow._static_equilibrium(forces, model)
+
+
+@pytest.mark.parametrize("failure_site", ["line", "optimizer", "final_line"])
+def test_nonconvergence_reports_unresolved_equilibrium(three_lines, monkeypatch, failure_site):
+    from types import SimpleNamespace
+    import numpy as np
+    from digitalmodel.marine_ops.marine_engineering.mooring_analysis import fpso_full_workflow
+
+    workflow = FPSOMooringFullWorkflow()
+
+    def nonconvergent(*args, **kwargs):
+        raise RuntimeError("catenary did not converge")
+
+    if failure_site == "optimizer":
+        monkeypatch.setattr(fpso_full_workflow, "least_squares", nonconvergent)
+    else:
+        monkeypatch.setattr(workflow, "_line_tensions", nonconvergent)
+        if failure_site == "final_line":
+            monkeypatch.setattr(fpso_full_workflow, "least_squares",
+                                lambda *args, **kwargs: SimpleNamespace(x=np.zeros(2)))
+    with pytest.raises(ValueError, match="Unresolved static equilibrium"):
+        workflow._static_equilibrium({"total_heading_deg": 0, "total_force_N": 1000}, three_lines)
