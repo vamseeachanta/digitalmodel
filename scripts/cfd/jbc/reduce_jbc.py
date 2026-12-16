@@ -57,7 +57,8 @@ def coefficients(case: Path, window: int = WINDOW) -> dict:
     out = {"iterations": int(f[-1, 0]), "window": window}
     for k, name in enumerate(("ct", "cp", "cf")):
         out[name] = float(last[:, k].mean())
-        out[f"{name}_window_change_pct"] = float(100 * (last[:, k].mean() - prev[:, k].mean()) / last[:, k].mean())
+        out[f"{name}_window_change_pct"] = (float(100 * (last[:, k].mean() - prev[:, k].mean()) / last[:, k].mean())
+                                            if len(prev) == window else None)
         out[f"{name}_std_pct"] = float(100 * last[:, k].std() / abs(last[:, k].mean()))
     out["history"] = c
     return out
@@ -83,6 +84,22 @@ def wall_time(case: Path) -> dict:
     return t
 
 
+def run_manifest(cases: Path) -> dict:
+    """Hardware, OpenFOAM version, cells, ranks and wall time per case."""
+    out = {}
+    for case in sorted(p for p in cases.iterdir() if (p / "run_env.txt").is_file()):
+        env_text = (case / "run_env.txt").read_text()
+        stages = wall_time(case)
+        solver = next((k for k in stages if k.endswith("Foam")), None)
+        out[case.name] = {"run_env": env_text.strip().splitlines(), "cells": mesh_cells(case),
+                          "checkmesh": (case / "CHECKMESH_VERDICT").read_text().strip()
+                          if (case / "CHECKMESH_VERDICT").is_file() else None,
+                          "mesh_wall_s": sum(v for k, v in stages.items() if k != solver
+                                             and k not in ("decomposePar", "renumberMesh")),
+                          "solve_wall_s": stages.get(solver), "stages_s": stages}
+    return out
+
+
 def gci_table(results: dict) -> dict:
     out = {}
     h = [results[g]["base_cell_m"] for g in GRIDS]
@@ -101,18 +118,91 @@ def load_spiv(path: Path) -> np.ndarray:
     return d[valid][:, :5]                     # Y, Z (x Lpp, z from WL), U, V, W (/U)
 
 
-def disk_wake(y: np.ndarray, z: np.ndarray, u: np.ndarray) -> dict:
-    """Circumferential means and the nominal wake fraction, in Lpp units."""
+def disk_wake(y: np.ndarray, z: np.ndarray, u: np.ndarray, mirror: bool) -> dict:
+    """Circumferential means and the nominal wake fraction, in Lpp units.
+
+    ``mirror`` reflects a one-sided (half-domain) sample about y = 0; the
+    measured plane already spans both sides and is used as it is.
+    """
     r_prop = jr.PROPELLER["diameter_m"] / 2 / jr.HULL["lpp_m"]
     centre = (0.0, -jr.PROPELLER["z_below_wl_lpp"])
-    yy = np.concatenate([np.abs(y), -np.abs(y)])   # symmetric, both halves
-    zz, uu = np.concatenate([z, z]), np.concatenate([u, u])
+    if mirror:
+        on_axis = np.isclose(y, 0.0)
+        yy = np.concatenate([np.abs(y), -np.abs(y[~on_axis])])
+        zz, uu = np.concatenate([z, z[~on_axis]]), np.concatenate([u, u[~on_axis]])
+    else:
+        yy, zz, uu = y, z, u
     means = jr.circumferential_mean(yy, zz, uu, centre, RADII * r_prop)
     ok = np.isfinite(means)
     r = RADII[ok]
-    area_mean = np.trapezoid(means[ok] * r, r) / np.trapezoid(r, r)
+    area_mean = np.trapz(means[ok] * r, r) / np.trapz(r, r)
     return {"r_over_R": RADII.tolist(), "u_mean": means.tolist(), "wn": float(1 - area_mean),
             "r_range": [float(r.min()), float(r.max())]}
+
+
+def _pct(s, d):
+    return f"{jr.percent_difference(s, d):+.1f}" if s is not None and d else "n/a"
+
+
+def _gci(record, name):
+    g = record.get("gci", {}).get(name, {})
+    if "gci_fine_pct" in g:
+        tag = "" if g.get("monotone") else " (oscillatory)"
+        return f"{g['gci_fine_pct']:.2f}{tag}"
+    return "not established" if g else "n/a"
+
+
+def tables(record: dict) -> str:
+    """Markdown tables written from the record, so no number is retyped."""
+    ref, grids = record["reference"], record.get("grids", {})
+    best = next((g for g in GRIDS if g in grids), None)
+    rows = ["| Quantity | Computed (" + (best or "-") + " grid) | Reference | Reference source | Difference % | GCI fine % |",
+            "|---|---|---|---|---|---|"]
+    for name, label, refv, src in (
+            ("ct", "CT x 10^3", ref["ct"], "EFD, case 1.1a (NMRI)"),
+            ("cf", "CF x 10^3", ref["cf0"], "ITTC-57 line at Re 7.46e6 (derived)"),
+            ("cp", "CP x 10^3", ref["cr"], "CT(EFD) - CF0 (derived)")):
+        val = grids[best][name] if best else None
+        rows.append(f"| {label} | {1e3 * val:.3f} | {1e3 * refv:.3f} | {src} | {_pct(val, refv)} | {_gci(record, name)} |"
+                    if val is not None else f"| {label} | not run | {1e3 * refv:.3f} | {src} | n/a | n/a |")
+    db = record.get("double_body")
+    if db:
+        rows.append(f"| 1 + k | {db['one_plus_k']:.3f} | {jr.FORM_FACTOR_EFD:.3f} | NMRI test data (Hirata 2015) | "
+                    f"{_pct(db['one_plus_k'], jr.FORM_FACTOR_EFD)} | single grid |")
+    we, wc = record.get("wake_efd"), record.get("wake_cfd", {})
+    wbest = next((g for g in GRIDS if g in wc), None)
+    if we:
+        val = wc[wbest]["wn"] if wbest else None
+        rows.append(f"| nominal wake wn, S4, r/R 0.2-1.0 | {val:.3f} |" if val is not None else "| nominal wake wn, S4 | not run |")
+        rows[-1] += f" {we['wn']:.3f} | SPIV case 1.3a (NMRI), same reduction | {_pct(val, we['wn'])} | n/a |"
+    sp = record.get("self_propulsion")
+    if sp:
+        d = jr.derived_self_propulsion()
+        rows.append(f"| thrust deduction t | {sp['t']:.3f} | {d['t']:.3f} | case 1.5a EFD, derived | {_pct(sp['t'], d['t'])} | single grid |")
+        rows.append(f"| towing force R_T(SP) - T, N | {sp['tow_force_n']:.2f} | {jr.CASE_1_5A['sfc_n']:.2f} | case 1.5a SFC | "
+                    f"{_pct(sp['tow_force_n'], jr.CASE_1_5A['sfc_n'])} | single grid |")
+        rows.append(f"| effective wake wT (actuator-disk estimate) | {sp['w_t_estimate']:.3f} | {d['w_t']:.3f} | "
+                    f"case 1.5a EFD, thrust identity | {_pct(sp['w_t_estimate'], d['w_t'])} | single grid |")
+    out = ["\n".join(rows), ""]
+    cost = ["| Case | Cells | Ranks | Iterations | Mesh wall s | Solve wall s | s per iteration | Solve core-hours |",
+            "|---|---|---|---|---|---|---|---|"]
+    for name, m in record.get("run_manifest", {}).items():
+        it = None
+        if name.startswith("vof_") and name[4:] in grids:
+            it = grids[name[4:]]["iterations"]
+        elif name == "double_body" and db:
+            it = db["iterations"]
+        elif name == "self_propulsion" and sp:
+            it = sp["iterations"]
+        ranks = int(m["run_env"][2].split("ranks=")[1].split()[0])
+        sw = m["solve_wall_s"]
+        per = f"{sw / it:.2f}" if sw and it else "n/a"
+        ch = f"{sw * ranks / 3600:.1f}" if sw else "running"
+        cells = f"{m['cells']:,}" if m['cells'] else 'meshing'
+        cost.append(f"| {name} | {cells} | {ranks} | {it if it else 'n/a'} | {m['mesh_wall_s']} | "
+                    f"{sw if sw else 'running'} | {per} | {ch} |")
+    out.append("\n".join(cost))
+    return "\n".join(out) + "\n"
 
 
 def main(argv=None) -> int:
@@ -152,13 +242,15 @@ def main(argv=None) -> int:
         record["double_body"] = c
     # wake
     spiv = load_spiv(a.spiv)
-    record["wake_efd"] = disk_wake(spiv[:, 0], spiv[:, 1], spiv[:, 2])
+    record["wake_efd"] = disk_wake(spiv[:, 0], spiv[:, 1], spiv[:, 2], mirror=False)
     for g in GRIDS:
         s = a.cases / f"vof_{g}" / "wake_s4.npz"
         if s.is_file():
             w = np.load(s)
-            record.setdefault("wake_cfd", {})[g] = disk_wake(w["y"], w["z"], w["u"])
+            record.setdefault("wake_cfd", {})[g] = disk_wake(w["y"], w["z"], w["u"], mirror=True)
+    record["run_manifest"] = run_manifest(a.cases)
     jbc_plots.write_all(a.out, record, histories, spiv, a.cases)
+    (a.out / "jbc_tables.md").write_text(tables(record))
     (a.out / "jbc_results.json").write_text(json.dumps(record, indent=1, default=float) + "\n")
     print(json.dumps({k: v for k, v in record.items() if k not in ("sources",)}, indent=1, default=float)[:6000])
     return 0

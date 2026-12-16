@@ -104,7 +104,10 @@ def wake_contours(out: Path, record: dict, spiv: np.ndarray, cases: Path) -> Non
     grid = next((g for g in ("fine", "medium", "coarse") if (cases / f"vof_{g}" / "wake_s4.npz").is_file()), None)
     fig, ax = plt.subplots(figsize=(6.2, 5.4))
     levels = np.round(np.arange(0.1, 1.01, 0.1), 2)
-    ye, ze, ue = spiv[:, 0], spiv[:, 1], np.clip(spiv[:, 2], -0.2, 1.2)
+    # Display only: drop the spurious edge vectors (u/U outside -0.1..1.15,
+    # all at the window border); the disk reductions use every valid point.
+    keep = (spiv[:, 2] > -0.1) & (spiv[:, 2] < 1.15)
+    ye, ze, ue = spiv[keep, 0], spiv[keep, 1], spiv[keep, 2]
     left = ye <= 0.0
     tri = Triangulation(-np.abs(ye[left]), ze[left])
     cs = ax.tricontour(tri, ue[left], levels=levels, colors=INK, linewidths=0.8)
