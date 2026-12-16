@@ -28,6 +28,10 @@ import numpy as np
 from digitalmodel.solvers.openfoam import jbc_reference as jr
 from digitalmodel.solvers.openfoam.grid_convergence import GridConvergenceError, grid_convergence
 
+# Celik, Ghia, Roache, Freitas, Coleman, Raad (2008), "Procedure for
+# estimation and reporting of uncertainty due to discretization in CFD
+# applications", J. Fluids Eng. 130(7), 078001.
+
 WINDOW = 2000
 GRIDS = ("fine", "medium", "coarse")
 RADII = np.round(np.arange(0.2, 1.0001, 0.05), 3)
@@ -101,8 +105,13 @@ def run_manifest(cases: Path) -> dict:
 
 
 def gci_table(results: dict) -> dict:
+    """Celik et al. (2008) three-grid GCI with h = (V / N)^(1/3).
+
+    The domain volume is the same on all three grids, so the ratios follow the
+    cell counts; the nominal base-cell ratio (sqrt 2) is recorded alongside.
+    """
     out = {}
-    h = [results[g]["base_cell_m"] for g in GRIDS]
+    h = [results[g]["h_celik_m"] for g in GRIDS]
     for name in ("ct", "cp", "cf"):
         f = [results[g][name] for g in GRIDS]
         try:
@@ -226,7 +235,10 @@ def main(argv=None) -> int:
             continue
         c = coefficients(case, a.window)
         histories[g] = c.pop("history")
-        c.update(base_cell_m=bases[g], cells=mesh_cells(case), wall_s=wall_time(case),
+        volume = json.loads((case / "case_provenance.json").read_text())["domain"]["volume_m3"]
+        cells = mesh_cells(case)
+        c.update(base_cell_m=bases[g], cells=cells, domain_volume_m3=volume,
+                 h_celik_m=(volume / cells) ** (1.0 / 3.0), wall_s=wall_time(case),
                  ranks=int((case / "run_env.txt").read_text().split("ranks=")[1].split()[0]))
         results[g] = c
     record = {"reference": ref, "efd": {"case_1_1a": jr.CASE_1_1A, "form_factor": jr.FORM_FACTOR_EFD},
@@ -243,8 +255,8 @@ def main(argv=None) -> int:
     # wake
     spiv = load_spiv(a.spiv)
     record["wake_efd"] = disk_wake(spiv[:, 0], spiv[:, 1], spiv[:, 2], mirror=False)
-    for g in GRIDS:
-        s = a.cases / f"vof_{g}" / "wake_s4.npz"
+    for g in (*GRIDS, "double_body"):
+        s = a.cases / (g if g == "double_body" else f"vof_{g}") / "wake_s4.npz"
         if s.is_file():
             w = np.load(s)
             record.setdefault("wake_cfd", {})[g] = disk_wake(w["y"], w["z"], w["u"], mirror=True)
