@@ -118,6 +118,9 @@ def main(towed: Path, new: Path, repair_json: Path) -> int:
     for sub in ("constant", "system", "0.orig"):
         shutil.copytree(towed / sub, new / sub, symlinks=True)
     shutil.copytree(times[-1], new / "0", ignore=shutil.ignore_patterns("uniform"))
+    for name in ("log.checkMesh", "CHECKMESH_VERDICT"):   # same mesh as the towed case
+        if (towed / name).is_file():
+            shutil.copy2(towed / name, new / name)
     g = propeller_geometry(att)
     t_full = thrust_full_n()
     (new / "system" / "topoSetDict.propeller").write_text(topo_set(g))

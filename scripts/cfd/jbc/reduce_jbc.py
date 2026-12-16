@@ -21,6 +21,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -131,13 +132,25 @@ def run_manifest(cases: Path) -> dict:
     for case in sorted(p for p in cases.iterdir() if (p / "run_env.txt").is_file()):
         env_text = (case / "run_env.txt").read_text()
         stages = wall_time(case)
-        solver = next((k for k in stages if k.endswith("Foam")), None)
+        run_ranks = int(env_text.split("ranks=")[1].split()[0])
+        # Solver segments are "<solver>" (ranks from run_env) or "<solver>.np<N>"
+        # when a run was continued on a different rank count.
+        segments = []
+        for key, sec in stages.items():
+            m = re.fullmatch(r"(\w+Foam)(?:\.np(\d+))?", key)
+            if m:
+                segments.append({"stage": key, "seconds": sec, "ranks": int(m.group(2) or run_ranks)})
+        solve_s = sum(s["seconds"] for s in segments) or None
         out[case.name] = {"run_env": env_text.strip().splitlines(), "cells": mesh_cells(case),
                           "checkmesh": (case / "CHECKMESH_VERDICT").read_text().strip()
                           if (case / "CHECKMESH_VERDICT").is_file() else None,
-                          "mesh_wall_s": sum(v for k, v in stages.items() if k != solver
+                          "mesh_wall_s": sum(v for k, v in stages.items()
+                                             if not any(k == s["stage"] for s in segments)
                                              and k not in ("decomposePar", "renumberMesh")),
-                          "solve_wall_s": stages.get(solver), "stages_s": stages}
+                          "solve_wall_s": solve_s, "solve_segments": segments,
+                          "solve_core_hours": sum(s["seconds"] * s["ranks"] for s in segments) / 3600
+                          if segments else None,
+                          "stages_s": stages}
     return out
 
 
@@ -241,10 +254,11 @@ def tables(record: dict) -> str:
             it = db["iterations"]
         elif name == "self_propulsion" and sp:
             it = sp["iterations"]
-        ranks = int(m["run_env"][2].split("ranks=")[1].split()[0])
+        segs = m.get("solve_segments") or []
+        ranks = "+".join(str(s["ranks"]) for s in segs) or m["run_env"][2].split("ranks=")[1].split()[0]
         sw = m["solve_wall_s"]
-        per = f"{sw / it:.2f}" if sw and it else "n/a"
-        ch = f"{sw * ranks / 3600:.1f}" if sw else "running"
+        per = f"{sw / it:.2f}" if sw and it and len(segs) == 1 else ("mixed" if len(segs) > 1 else "n/a")
+        ch = f"{m['solve_core_hours']:.1f}" if m.get("solve_core_hours") else "running"
         cells = f"{m['cells']:,}" if m['cells'] else 'meshing'
         cost.append(f"| {name} | {cells} | {ranks} | {it if it else 'n/a'} | {m['mesh_wall_s']} | "
                     f"{sw if sw else 'running'} | {per} | {ch} |")
