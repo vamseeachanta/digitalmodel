@@ -310,5 +310,6 @@ def test_committed_examples_offline(filename, tmp_path):
     assert _example_snapshot(example) == before
     result = cfg["pipeline_defect_screen"]
     report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
+    assert report.resolve().is_relative_to(tmp_path.resolve())
     assert report.exists()
     assert result["inputs"]["data_origin"].startswith("synthetic")
