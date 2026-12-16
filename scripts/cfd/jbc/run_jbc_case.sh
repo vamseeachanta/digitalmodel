@@ -65,14 +65,20 @@ do_mesh() {
 }
 
 do_solve() {
-  set_ranks
-  rm -rf processor*
-  stage decomposePar decomposePar -force
-  stage renumberMesh mpirun -np "$RANKS" --bind-to none renumberMesh -overwrite -parallel
   local solver
   solver="$(awk '/^application/ {gsub(/;/,"",$2); print $2; exit}' system/controlDict)"
+  # Self-propulsion cases carry the propeller zone as an extra topoSet.
+  [ -f system/topoSetDict.propeller ] && stage topoSet.propeller topoSet -dict system/topoSetDict.propeller
   rm -f RUN_DONE RUN_FAILED
-  stage "$solver" mpirun -np "$RANKS" --bind-to none "$solver" -parallel
+  if [ "$RANKS" -eq 1 ]; then
+    stage "$solver" "$solver"
+  else
+    set_ranks
+    rm -rf processor*
+    stage decomposePar decomposePar -force
+    stage renumberMesh mpirun -np "$RANKS" --bind-to none renumberMesh -overwrite -parallel
+    stage "$solver" mpirun -np "$RANKS" --bind-to none "$solver" -parallel
+  fi
   touch RUN_DONE
 }
 

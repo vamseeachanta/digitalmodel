@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -122,6 +123,9 @@ def main(towed: Path, new: Path, repair_json: Path) -> int:
     (new / "system" / "topoSetDict.propeller").write_text(topo_set(g))
     (new / "system" / "fvOptions").write_text(fv_options(t_full / 2))
     add_inflow_monitor(new / "system" / "controlDict")
+    # The towed case may have been stopped by settle_watch (stopAt writeNow).
+    cd = new / "system" / "controlDict"
+    cd.write_text(re.sub(r"^stopAt\s+\w+;", "stopAt          endTime;", cd.read_text(), flags=re.M))
     for f in ("RUN_DONE", "RUN_FAILED"):
         (new / f).unlink(missing_ok=True)
     record = {"towed_case": str(towed), "start_from_time": times[-1].name, "propeller": g,

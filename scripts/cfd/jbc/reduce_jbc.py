@@ -33,6 +33,8 @@ from digitalmodel.solvers.openfoam.grid_convergence import GridConvergenceError,
 # applications", J. Fluids Eng. 130(7), 078001.
 
 WINDOW = 2000
+#: Self-propulsion restarts from a settled towed solution: shorter declared window.
+SP_WINDOW = 1000
 GRIDS = ("fine", "medium", "coarse")
 RADII = np.round(np.arange(0.2, 1.0001, 0.05), 3)
 
@@ -289,8 +291,11 @@ def main(argv=None) -> int:
         c.update(cf0=cf0, one_plus_k=c["ct"] / cf0, cells=mesh_cells(db), wall_s=wall_time(db))
         record["double_body"] = c
     sp_case = a.cases / "self_propulsion"
-    if (sp_case / "postProcessing" / "forces").is_dir() and "medium" in results:
-        record["self_propulsion"] = self_propulsion(sp_case, results["medium"], a.window)
+    sp_grid = (json.loads((sp_case / "self_propulsion.json").read_text())["towed_case"].rsplit("vof_", 1)[-1]
+               if (sp_case / "self_propulsion.json").is_file() else None)
+    if (sp_case / "postProcessing" / "forces").is_dir() and sp_grid in results:
+        record["self_propulsion"] = self_propulsion(sp_case, results[sp_grid], SP_WINDOW)
+        record["self_propulsion"]["grid"] = sp_grid
         histories["self_propulsion"] = record["self_propulsion"].pop("history")
     # wake
     spiv = load_spiv(a.spiv)
