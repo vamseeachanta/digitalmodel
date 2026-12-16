@@ -53,18 +53,56 @@ def _workflow_params():
     ]
 
 
+def _example_snapshot(folder):
+    snapshot = {}
+    for path in folder.rglob("*"):
+        if path.is_file():
+            stat = path.stat()
+            snapshot[path.relative_to(folder)] = (stat.st_size, stat.st_mtime_ns)
+    return snapshot
+
+
+def _without_wiki_settings(monkeypatch, tmp_path):
+    """Remove every wiki setting the resolver reads before its checkout walk."""
+    monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
+    monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "no-config"))
+
+
+def test_flange_analysis_ignores_host_wiki_config(monkeypatch, tmp_path):
+    """A host paths.json naming a wiki without the page must not decide the run.
+
+    ace-linux-1 configures /mnt/ace/ws/llm-wiki, a valid clone that lacks
+    asme-sec-viii-div1-app2.md, and the flange case failed there with page_missing.
+    """
+    host_wiki = tmp_path / "host-wiki"
+    (host_wiki / "wikis" / "engineering-standards").mkdir(parents=True)
+    host_config = tmp_path / "host-config"
+    (host_config / "digitalmodel").mkdir(parents=True)
+    (host_config / "digitalmodel" / "paths.json").write_text(
+        json.dumps({"wiki_path": str(host_wiki)}), encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(host_config))
+
+    workflow = next(item for item in _load_registry() if item["id"] == "flange-analysis")
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    test_workflow_registry(workflow, monkeypatch, run_dir)
+
+
 @pytest.mark.parametrize("workflow", _workflow_params())
 def test_workflow_registry(workflow, monkeypatch, tmp_path):
     if workflow.get("runtime", "offline") != "offline":
         pytest.skip(f"{workflow['id']} requires runtime={workflow['runtime']}")
 
     if workflow["id"] == "flange-analysis":
-        monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
-        monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
+        # Resolve from this checkout's committed pages with no wiki settings at all.
+        # The host's paths.json is hidden as well: it outranks the checkout walk, and
+        # on ace-linux-1 it names a wiki without the ASME VIII App 2 page.
+        _without_wiki_settings(monkeypatch, tmp_path)
 
     output_root = REPO_ROOT
     input_path = REPO_ROOT / workflow["input"]
-    if workflow["id"] == "hull-wastage-screen":
+    if workflow["id"] in {"hull-wastage-screen", "pipeline-corroded-defect-screen"}:
         # Each run retains its outputs, so execute the example in a fresh tree.
         output_root = tmp_path
         input_path = output_root / workflow["input"]
@@ -94,6 +132,11 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
         assert citations[0]["code_id"] == "DNV-RP-0360"
+    elif workflow["id"] == "pipeline-corroded-defect-screen":
+        example = (REPO_ROOT / workflow["input"]).parent
+        before = _example_snapshot(example)
+        cfg = engine(inputfile=str(input_path))
+        assert _example_snapshot(example) == before
     else:
         cfg = engine(inputfile=str(input_path))
 
@@ -1126,7 +1169,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         selection = result["selection"]["with_arrestors"]
         assert selection["selected_standard_label"] == "SCH 80"
         assert selection["selected_standard_wall_mm"] == pytest.approx(17.475)
-        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.909)
+        assert selection["nonstandard_minimum_wall_mm"] == pytest.approx(14.910)
         assert selection["governing_check"] == "DNV-ST-F101 collapse"
         assert selection["governing_utilisation"] == pytest.approx(0.629046)
         arrestor = result["buckle_arrestor_sizing"]
@@ -1259,11 +1302,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         block = cfg["geotechnical"]["drag_anchor"]
         result = block["result"]
         design = block["design"]
-        assert block["standard"] == "DNV-RP-E302"
-        assert result["holding_capacity_kn"] == pytest.approx(3600.0)
-        assert result["efficiency"] == pytest.approx(30.0)
-        assert design["allowable_holding_kn"] == pytest.approx(2400.0)
-        assert design["status"] == "PASS"
+        assert block["standard"] == "NAVFAC SP-2209-OCN"
+        # Hand: 120 kN = 26.977 kips; 22.7 * 26.977**0.92 = 470.5 kips.
+        assert result["holding_capacity_kn"] == pytest.approx(2092.8, rel=1e-3)
+        assert result["efficiency"] == pytest.approx(17.44, rel=1e-3)
+        assert design["allowable_holding_kn"] == pytest.approx(1395.2, rel=1e-3)
+        # The 2000 kN demand passed only with the overstated ratio used before
+        # December 2026.
+        assert design["status"] == "FAIL"
     elif workflow["id"] == "nodal-analysis-ipr-vlp":
         block = cfg["production"]["nodal_analysis"]
         op = block["operating_point"]
@@ -1275,11 +1321,17 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert op["q_low_bopd"] < op["q_bopd"] < op["q_high_bopd"]
     elif workflow["id"] == "anchor-capacity":
         result = cfg["anchor_capacity"]["results"]
-        assert result["drag_anchor"]["holding_capacity_kn"] == pytest.approx(3600.0)
-        assert result["suction_anchor"]["total_capacity_kn"] == pytest.approx(
-            14417.082847
+        assert result["drag_anchor"]["holding_capacity_kn"] == pytest.approx(
+            2092.8, rel=1e-3
         )
-        assert cfg["anchor_capacity"]["design"]["status"] == "PASS"
+        # Wall pull-out governs: pi*(5 + 4.92)*15*19.5 + 0.62329*270 = 9283.9 kN.
+        assert result["suction_anchor"]["governing_mechanism"] == "wall_pullout"
+        assert result["suction_anchor"]["total_capacity_kn"] == pytest.approx(
+            9283.9, rel=1e-5
+        )
+        # Both demands passed only with the overstated capacities used before
+        # December 2026: 2000 kN against 1395 kN, and 9000 kN against 6189 kN.
+        assert cfg["anchor_capacity"]["design"]["status"] == "FAIL"
     elif workflow["id"] == "pile-capacity":
         result = cfg["pile_capacity"]["result"]
         assert result["total_capacity_kn"] == pytest.approx(4894.679728)
@@ -1301,16 +1353,18 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["Nc"] == pytest.approx(2.0 + math.pi)
         assert result["Nq"] == pytest.approx(1.0)
         assert result["Ngamma"] == pytest.approx(0.0)
-        # q_ult = su*Nc*sc*dc + gamma'*D  (Nq=1, Ngamma=0)
+        # q_ult = su*Nc*sc*dc*ic + gamma'*D  (Nq=1, Ngamma=0)
         sc, dc = result["shape_factors"]["sc"], result["depth_factors"]["dc"]
-        expected_qult = 15.0 * (2.0 + math.pi) * sc * dc + 6.0 * 0.5
+        # H = 200 kN against su*A = 15*48 = 720 kN
+        ic = 0.5 + 0.5 * math.sqrt(1.0 - 200.0 / 720.0)
+        expected_qult = 15.0 * (2.0 + math.pi) * sc * dc * ic + 6.0 * 0.5
         assert result["q_ult_kpa"] == pytest.approx(expected_qult, rel=1e-9)
         assert result["vertical_capacity_kn"] == pytest.approx(
             expected_qult * result["effective_area_m2"], rel=1e-9
         )
-        # bearing governs and the screen fails (utilisation ~ 1.10)
+        # bearing governs and the screen fails (utilisation ~ 1.19)
         assert design["governing_check"] == "bearing"
-        assert design["bearing_utilization"] == pytest.approx(1.1005587885, rel=1e-6)
+        assert design["bearing_utilization"] == pytest.approx(1.1868446629, rel=1e-6)
         assert design["sliding_utilization"] < 1.0
         assert design["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"

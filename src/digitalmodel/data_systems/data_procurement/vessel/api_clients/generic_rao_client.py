@@ -123,10 +123,12 @@ class GenericRAOClient(BaseAPIClient):
         """
         Initialize Generic RAO client.
 
-        RAOs are generated parametrically from VESSEL_TYPES; no database is read.
+        RAOs are generated parametrically from the built-in vessel table.
+        No database is read.
 
         Args:
-            rao_database_path: Optional path, stored as rao_db_path but not read.
+            rao_database_path: Optional caller-supplied path, kept as a Path
+                              for compatibility only; it is not read.
                               Default: None.
             **kwargs: Additional BaseAPIClient arguments
         """
@@ -141,7 +143,8 @@ class GenericRAOClient(BaseAPIClient):
 
         self.rao_db_path = Path(rao_database_path) if rao_database_path else None
 
-        logger.info("Initialized GenericRAOClient (parametric RAOs; no database is read)")
+        logger.info("Initialized GenericRAOClient (parametric RAOs from built-in vessel table; "
+                    "no database is read)")
 
     def get_vessel_types(self) -> List[str]:
         """

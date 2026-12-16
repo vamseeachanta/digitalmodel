@@ -1,8 +1,8 @@
 metadata:
-  title: "Suction Anchor Capacity — DNV-RP-E303"
+  title: "Suction Anchor Capacity (DNV-RP-E303)"
   doc_id: "CALC-GEO-003"
-  revision: "A"
-  date: "2026-03-14"
+  revision: "B"
+  date: "2026-12-10"
   author: "ACE Engineering"
   status: draft
 inputs:
@@ -32,7 +32,7 @@ inputs:
     value: 0.04
     unit: "m"
 methodology:
-  description: "Suction anchor (caisson) capacity in clay using skin friction + reverse end bearing per DNV-RP-E303"
+  description: "Suction anchor (caisson) uplift capacity in clay: the lower of two failure mechanisms. Corrected on 10 December 2026: revision A added inner friction and full-base end bearing, which cannot act together, and gave 14417.08 kN."
   standard: "DNV-RP-E303"
   equations:
     - id: eq1
@@ -44,26 +44,30 @@ methodology:
       latex: "Q_{f,inner} = \\alpha \\cdot S_u \\cdot \\pi \\cdot (D - 2t) \\cdot L"
       description: "Inner wall adhesion capacity (soil plug)"
     - id: eq3
-      name: "Reverse end bearing"
-      latex: "Q_p = N_c \\cdot S_u \\cdot \\frac{\\pi D^2}{4}"
-      description: "Reverse end bearing at caisson tip"
+      name: "Plug uplift"
+      latex: "Q_{plug} = Q_{f,outer} + N_c \\cdot S_u \\cdot \\frac{\\pi D^2}{4}"
+      description: "The soil plug comes up with the caisson: outer friction and reverse end bearing on the full base"
     - id: eq4
-      name: "Total capacity"
-      latex: "Q_{total} = Q_{f,outer} + Q_{f,inner} + Q_p"
-      description: "Sum of skin friction and reverse end bearing"
+      name: "Wall pull-out"
+      latex: "Q_{wall} = Q_{f,outer} + Q_{f,inner} + N_c \\cdot S_u \\cdot \\frac{\\pi (D^2 - (D - 2t)^2)}{4}"
+      description: "The caisson slides out and leaves the plug: outer and inner friction and end bearing on the steel rim"
+    - id: eq5
+      name: "Governing capacity"
+      latex: "Q = \\min(Q_{plug}, Q_{wall})"
+      description: "The weaker mechanism governs"
 outputs:
-  - name: "Total capacity"
-    symbol: "Q_{total}"
-    value: 14417.08
+  - name: "Governing capacity (wall pull-out)"
+    symbol: "Q"
+    value: 9283.93
     unit: "kN"
     notes: "Computed via digitalmodel.geotechnical.anchors.suction_anchor_capacity"
-  - name: "Skin friction (outer + inner)"
-    symbol: "Q_f"
-    value: 9115.65
+  - name: "Wall pull-out capacity"
+    symbol: "Q_{wall}"
+    value: 9283.93
     unit: "kN"
-  - name: "Reverse end bearing"
-    symbol: "Q_p"
-    value: 5301.44
+  - name: "Plug uplift capacity"
+    symbol: "Q_{plug}"
+    value: 9896.02
     unit: "kN"
 assumptions:
   - "Uniform clay profile over embedded length"
@@ -71,6 +75,7 @@ assumptions:
   - "Alpha factor applied equally to inner and outer walls"
   - "Wall thickness t = 40 mm (typical for 5 m diameter caisson)"
   - "No degradation for cyclic loading"
+  - "Sealed top and undrained loading; caisson and plug weights not included"
 references:
   - "DNV-RP-E303, Geotechnical Design and Installation of Suction Anchors in Clay"
   - "API RP 2SK, Design and Analysis of Stationkeeping Systems for Floating Structures"

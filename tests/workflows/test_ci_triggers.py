@@ -468,6 +468,18 @@ def test_meshing_path_filters_are_preserved() -> None:
     assert ".github/workflows/gmsh-meshing-tests.yml" in triggers["pull_request"]["paths"]
 
 
+def test_meshing_job_keeps_the_host_uv_cache() -> None:
+    """Self-hosted meshing jobs share ~/.cache/uv-ci with the domain gates.
+
+    They neither upload nor prune it. Hosted (fork) jobs keep the GitHub cache and the
+    action's default directory (an empty input).
+    """
+    steps = load_workflow("gmsh-meshing-tests.yml")["jobs"]["focused-tests"]["steps"]
+    (options,) = [step["with"] for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    for environment, expected in (("self-hosted", (False, "~/.cache/uv-ci")), ("github-hosted", (True, ""))):
+        context = {"runner": {"environment": environment}}
+        assert tuple(rendered(options[key], context) for key in ("enable-cache", "cache-local-path")) == expected
+
 def repository_checkouts(filename: str) -> list[tuple[dict, int]]:
     """Locate repository checkouts, including heads held in forks."""
     return [
@@ -809,15 +821,45 @@ def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: 
 
 
 def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
-    """Shards use our runners; forks, capabilities (root Chromium install) and workflows (hosted execution) keep matrix.runner."""
+    """Shards use our runners; forks, capabilities (root Chromium install), marine-engineering
+    (capytaine has no aarch64 wheel, #4588) and workflows (hosted execution) keep matrix.runner."""
     job = load_workflow("quality-gates-by-domain.yml")["jobs"]["domain-tests"]
     assert job["runs-on"] == (
         "${{ ((github.event_name != 'pull_request' || "
         "(github.event.pull_request.head.repo.full_name == github.repository && "
-        "vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('[\"capabilities\",\"workflows\"]'), matrix.domain)) && "
+        "vars.DM_PR_RUNNER != 'hosted')) && "
+        "!contains(fromJSON('[\"capabilities\",\"marine-engineering\",\"workflows\"]'), matrix.domain)) && "
         "fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && "
         "'[\"self-hosted\",\"Linux\",\"X64\"]' || '[\"self-hosted\",\"Linux\"]') || matrix.runner }}"
     )
+
+
+@pytest.mark.parametrize("filename", (
+    "quality-gates-by-domain.yml", "full-matrix-sweep.yml", "quality-gates.yml",
+))
+def test_self_hosted_jobs_keep_one_uv_cache_per_host(filename: str) -> None:
+    """A pruned GitHub cache holds no wheels, so each self-hosted job fetched them again.
+
+    Self-hosted jobs use a directory that outlives the job and neither upload nor prune it.
+    The path is an input because setup-uv v5 overwrites UV_CACHE_DIR with it. Hosted runners
+    keep the GitHub cache and the action's default directory (an empty input).
+    """
+    checked = 0
+    for job_id, job in load_workflow(filename)["jobs"].items():
+        for step in job.get("steps", []):
+            if "self-hosted" not in job["runs-on"] or "astral-sh/setup-uv@" not in step.get("uses", ""):
+                continue
+            checked += 1
+            options = step["with"]
+            assert "prune-cache" not in options, job_id
+            for environment, expected in (
+                ("self-hosted", (False, "~/.cache/uv-ci")),
+                ("github-hosted", (True, "")),
+            ):
+                context = {"runner": {"environment": environment}}
+                values = tuple(rendered(options[key], context) for key in ("enable-cache", "cache-local-path"))
+                assert values == expected, (job_id, environment)
+    assert checked, f"{filename} has no self-hosted job that installs uv"
 
 
 @pytest.mark.parametrize("filename,job_id", (
