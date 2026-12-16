@@ -191,6 +191,16 @@ class TestCLIDesign:
             # Should have intact + damaged results
             load_cases = set(r['load_case'] for r in data['results'])
             assert len(load_cases) > 1  # Both intact and damaged
+            for line in data['results']:
+                basis = line['strength_factor_basis']
+                citation = line['strength_factor_citation']
+                assert 'ABS Guide for Position Mooring Systems' in basis
+                assert citation['code_id'] == 'ABS-POSITION-MOORING'
+                assert citation['revision'] == '2022-04'
+                row = ('one broken line at new equilibrium'
+                       if line['load_case'].startswith('damaged') else 'all intact')
+                assert row in basis
+                assert row in citation['section']
 
     def test_design_different_materials(self):
         """Test design with different materials"""
@@ -216,29 +226,39 @@ class TestCLIDesign:
                 assert result.returncode == 0
 
 
-@pytest.mark.parametrize("water_depth", [100.0, 80.0])
-def test_design_default_line_fits_default_geometry(water_depth):
-    """The default line can span the default anchor-to-fairlead reach as a catenary.
-
-    Fairlead at -10 m, so the rise is z = depth - 10. The grounded catenary
-    reaches from the slack limit L - z (zero horizontal tension) to lift-off,
-    which lies inside the taut chord sqrt(L**2 - z**2). Hand values for the
-    405 m default at 100 m depth: L - z = 405 - 90 = 315 m, chord
-    sqrt(405**2 - 90**2) = 394.87 m, reach 400 - 20 = 380 m. The former 500 m
-    default gave L - z = 410 m, longer than the reach.
-    """
+@pytest.mark.parametrize("water_depth", [80.0, 100.0, 200.0, 500.0])
+def test_design_default_line_fits_default_geometry(water_depth, tmp_path):
+    """Check the selected length against the grounded lift-off limit, not the chord."""
     import math
 
-    from digitalmodel.subsea.mooring_analysis.cli import design_verification
+    from click.testing import CliRunner
+    from digitalmodel.subsea.mooring_analysis.cli import cli
 
-    defaults = {p.name: p.default for p in design_verification.params}
-    length = defaults["line_length"]
-    reach = defaults["anchor_radius"] - defaults["fairlead_radius"]
-    rise = water_depth - 10.0
-    assert length - rise < reach < math.sqrt(length**2 - rise**2)
-    if water_depth == 100.0:
-        assert length - rise == pytest.approx(315.0)
-        assert math.sqrt(length**2 - rise**2) == pytest.approx(394.87, abs=0.005)
+    output = tmp_path / "default_design.json"
+    result = CliRunner().invoke(cli, [
+        "design", "--system-type", "calm", "--water-depth", str(water_depth),
+        "--output", str(output),
+    ])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
+    length = data["system"]["line_length"]
+    reach, rise = 380.0, water_depth - 10.0
+    a = (length**2 - rise**2) / (2 * rise)
+    lift_off_reach = a * math.acosh(1 + rise / a)
+    assert length - rise < reach < lift_off_reach
+
+
+def test_design_explicit_length_above_liftoff_is_rejected():
+    """For L=405 m and z=90 m: lift-off=391.5 m, chord=394.9 m."""
+    from click.testing import CliRunner
+    from digitalmodel.subsea.mooring_analysis.cli import cli
+
+    result = CliRunner().invoke(cli, [
+        "design", "--system-type", "calm", "--water-depth", "100",
+        "--line-length", "405", "--anchor-radius", "413",
+    ])
+    assert result.exit_code != 0
+    assert "grounded catenary range" in result.output
 
 
 class TestCLIListMaterials:

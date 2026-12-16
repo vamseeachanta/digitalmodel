@@ -91,11 +91,6 @@ def mooring_strength_factor_details(
     }
 
 
-def describe_mooring_strength_factor(condition: Optional[MooringCondition], factor: float) -> str:
-    """Identify the validated registry row matching an applied scalar factor."""
-    return mooring_strength_factor_details(condition, factor)["strength_factor_basis"]
-
-
 _DNVGL_ST_E271_CITATION_TEMPLATE: Final = {
     "code_id": "dnvgl-st-e271",
     "publisher": "DNV",

@@ -1,7 +1,8 @@
 """Synthetic geometry and force checks for digitalmodel issue 4278, items 8 to 11."""
 
-from dataclasses import replace
-from math import acosh, asinh, hypot, isnan, sqrt
+import json
+from dataclasses import asdict, replace
+from math import acosh, asinh, hypot, sqrt
 
 import pytest
 
@@ -126,7 +127,20 @@ def test_environmental_resultant_uses_individual_headings(designer, current_head
     assert loads.wind_force == pytest.approx(51.25)
     if wind_heading - current_heading == 180:
         assert loads.total_force == pytest.approx(51.25 - 51.25)
-        assert isnan(loads.direction)  # A zero vector has no bearing.
+        assert loads.direction is None  # A zero vector has no bearing.
     else:
         assert loads.total_force == pytest.approx(hypot(51.25, 51.25))
         assert loads.direction == pytest.approx(315)
+
+
+@pytest.mark.parametrize("current_speed,wind_speed,wind_heading", [
+    (0, 0, 0), (1, 10, 180),
+])
+def test_undefined_environmental_bearing_serializes_as_null(
+    designer, current_speed, wind_speed, wind_heading
+):
+    env = EnvironmentalConditions(0, 10, 0, current_speed, 0, wind_speed, wind_heading)
+    loads = designer.calculate_environmental_loads(env)
+    payload = json.loads(json.dumps(asdict(loads), allow_nan=False))
+    assert payload["total_force"] == 0
+    assert payload["direction"] is None

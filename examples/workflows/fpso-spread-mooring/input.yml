@@ -1,3 +1,4 @@
+# Requires the ABS citation page provisioned through LLM_WIKI_PATH.
 basename: fpso_mooring
 
 vessel:
@@ -18,6 +19,8 @@ mooring:
   fairlead_depth: 18.0
   anchor_holding_capacity: 6500.0
   material: chain_r3_102
+  # Grounded screening geometry: rise=150-18=132 m, reach=600-35=565 m.
+  # At 650 m length the slack limit is 518 m and lift-off reach is 632.0 m.
   line_length: 650.0
   pretension: 200.0
 

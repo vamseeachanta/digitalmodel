@@ -149,9 +149,8 @@ def catenary_analysis(
 @click.option('--anchor-radius', type=float, default=400.0, help='Anchor circle radius (m)')
 @click.option('--fairlead-radius', type=float, default=20.0, help='Fairlead circle radius (m)')
 @click.option('--material', type=str, default='chain_r3_84', help='Line material from library')
-# 405 m spans the default 380 m reach in 80-100 m of water as a grounded catenary
-# (slack limit L - z = 315 m at 100 m depth); 500 m exceeded it (L - z = 410 m).
-@click.option('--line-length', type=float, default=405.0, help='Total line length (m)')
+@click.option('--line-length', type=float, default=None,
+              help='Total line length (m); omitted selects a grounded catenary for the geometry')
 @click.option('--pretension', type=float, default=500.0, help='Pretension (kN)')
 @click.option('--wave-hs', type=float, default=8.0, help='Significant wave height (m)')
 @click.option('--current-speed', type=float, default=1.0, help='Current speed (m/s)')
@@ -165,7 +164,7 @@ def design_verification(
     anchor_radius: float,
     fairlead_radius: float,
     material: str,
-    line_length: float,
+    line_length: Optional[float],
     pretension: float,
     wave_hs: float,
     current_speed: float,
@@ -182,6 +181,19 @@ def design_verification(
         # its own weight: section 19.3 (2024) cited in catenary.py.
         if base_material.weight_water <= 0:
             raise ValueError("Touchdown catenary requires positive submerged weight")
+        if line_length is None:
+            rise = water_depth - 10.0
+            reach = abs(anchor_radius - fairlead_radius)
+            if rise <= 0 or reach <= 0:
+                raise ValueError("Default line length requires positive rise and horizontal reach")
+            # Construct a grounded reference catenary with a = H/w = X²/(2z):
+            # s = hypot(X,z), x = 2a*asinh(z/X), and grounded length = X-x > 0.
+            reference_length = np.hypot(reach, rise) + reach - (
+                reach**2 / rise * np.arcsinh(rise / reach)
+            )
+            # The slack limit is L = X+z. Its midpoint with the reference
+            # length remains inside the grounded branch, with finite tension.
+            line_length = float((reference_length + reach + rise) / 2)
         base_material.length = line_length
 
         # Create vessel
@@ -284,6 +296,7 @@ def design_verification(
                 'water_depth': water_depth,
                 'n_lines': n_lines,
                 'material': material,
+                'line_length': line_length,
             },
             'environmental_loads': {
                 'wave_drift': round(env_loads.wave_drift_force, 2),
@@ -299,7 +312,9 @@ def design_verification(
                     'max_tension': round(r.max_tension, 2),
                     'safety_factor': round(r.safety_factor, 2),
                     'utilization': round(r.utilization, 3),
-                    'status': 'PASS' if r.passes else 'FAIL'
+                    'status': 'PASS' if r.passes else 'FAIL',
+                    'strength_factor_basis': r.details['strength_factor_basis'],
+                    'strength_factor_citation': r.details['strength_factor_citation']
                 }
                 for r in results
             ]

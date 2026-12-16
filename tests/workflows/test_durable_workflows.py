@@ -79,6 +79,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         input_path = output_root / workflow["input"]
         input_path.parent.mkdir(parents=True)
         input_path.write_bytes((REPO_ROOT / workflow["input"]).read_bytes())
+    if workflow["id"] == "fpso-spread-mooring":
+        monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT / "tests/citations/fixtures"))
+        output_root = tmp_path
+        example_cfg = yaml.safe_load(input_path.read_text(encoding="utf-8"))
+        example_cfg["output"]["summary_json"] = str(tmp_path / example_cfg["output"]["summary_json"])
+        input_path = tmp_path / workflow["input"]
+        input_path.parent.mkdir(parents=True)
+        input_path.write_text(yaml.safe_dump(example_cfg), encoding="utf-8")
     if workflow["id"] == "fowt-mooring":
         (tmp_path / "wikis").mkdir()
         monkeypatch.setenv("LLM_WIKI_PATH", str(tmp_path))
@@ -2606,3 +2614,23 @@ def test_riser_joint_ffs_grid(riser_joint_report_run, grid_name, min_mm, depth_f
     source = next(s for s in result["provenance"]["sources"] if s["path"].endswith(grid_name))
     assert source["sha256"] == hashlib.sha256((REPO_ROOT / source["path"]).read_bytes()).hexdigest()
     assert source["sha256"] in Path(result["report_html"]).read_text(encoding="utf-8")
+
+
+def test_spread_workflow_zero_load_json(tmp_path, monkeypatch):
+    """The workflow exports an undefined bearing as strict JSON null."""
+    from digitalmodel.subsea.mooring_analysis.fpso_workflow import FPSOMooringWorkflow
+
+    monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT / "tests/citations/fixtures"))
+    example = REPO_ROOT / "examples/workflows/fpso-spread-mooring/input.yml"
+    cfg = yaml.safe_load(example.read_text(encoding="utf-8"))
+    cfg["environment"].update(wave_hs=0, current_speed=0, wind_speed=0)
+    output = tmp_path / "zero_load_summary.json"
+    cfg["output"]["summary_json"] = str(output)
+    FPSOMooringWorkflow().router(cfg)
+
+    def reject_constant(value):
+        raise ValueError(f"Nonfinite JSON constant: {value}")
+
+    payload = json.loads(output.read_text(encoding="utf-8"), parse_constant=reject_constant)
+    assert payload["environmental_loads"]["total_force"] == 0
+    assert payload["environmental_loads"]["direction"] is None

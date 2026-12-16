@@ -190,7 +190,7 @@ class EnvironmentalLoads:
     current_force: float          # kN
     wind_force: float             # kN
     total_force: float            # kN
-    direction: float              # degrees from North
+    direction: Optional[float]    # degrees from North; None for zero resultant
 
 
 @dataclass
@@ -206,8 +206,9 @@ class DesignLoadCase:
         """Dynamic scalar factor for maximum line tension.
 
         Intact and damaged values use the ABS Guide for Position Mooring Systems,
-        April 2022, Section 3/7.7, Table 3. The transient value is unsourced and has
-        no verified strength criterion; the designer refuses transient cases.
+        April 2022, Section 3/7.7, Table 3. The transient value is not registered
+        in the citation registry; source not established. The designer refuses
+        transient cases pending an applicable strength criterion.
         """
         if self.condition == ConditionType.INTACT:
             return 1.67

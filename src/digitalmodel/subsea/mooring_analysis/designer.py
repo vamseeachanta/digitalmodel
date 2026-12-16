@@ -50,7 +50,7 @@ class MooringDesigner:
         },
         # Retained for compatibility. These values do not qualify a transient.
         ConditionType.TRANSIENT: {
-            # Legacy transient factors have no source in the cited table.
+            # Not registered in the citation registry; source not established.
             'quasi_static': 1.10,
             'dynamic': 1.05
         }
@@ -122,7 +122,7 @@ class MooringDesigner:
         F_total = np.hypot(north, east)
         if F_total <= np.finfo(float).eps * forces.sum():
             F_total = 0.0
-            direction = float("nan")  # Exact cancellation has no bearing.
+            direction = None  # A zero resultant has no bearing; JSON exports null.
         else:
             direction = np.degrees(np.arctan2(east, north)) % 360
 

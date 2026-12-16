@@ -2,7 +2,7 @@
 
 **Version**: 1.0.0
 **Status**: ✅ Production Ready
-**Standards**: DNV-OS-E301, API RP 2SK, ABS Position Mooring
+**Screening basis**: ABS Position Mooring; DNV-OS-E301 and API RP 2SK are references.
 
 ## Overview
 
@@ -27,9 +27,11 @@ Comprehensive mooring system design and analysis for offshore floating structure
   - Intact and damaged dynamic checks: ABS *Guide for Position Mooring Systems*,
     April 2022, Section 3/7.7, Table 3 (DEC; damaged: one broken line at new equilibrium).
   - Each matching factor requires a validated citation source and emits its citation.
+    `design` and the spread-mooring workflow require a provisioned citation page,
+    selected with `LLM_WIKI_PATH`. Offline tests use `tests/citations/fixtures`.
   - Transient cases raise `ValueError` pending an applicable strength criterion. Line-break
     cases also require peak tensions for the surviving lines. The legacy transient factors
-    are unsourced and unused.
+    are not registered in the citation registry; source not established. They are unused.
   - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**
@@ -231,13 +233,11 @@ print(f"Min Safety Factor: {summary['min_safety_factor']:.2f}")
 
 *Note: Negative weight indicates buoyant lines*
 
-## Standards Compliance
+## Screening Basis and References
 
-### DNV-OS-E301 (Position Mooring)
-- Safety factor requirements for ULS
-- Intact and damaged conditions
-- Dynamic load factors
-- Material partial factors
+### DNV-OS-E301 (Position Mooring reference)
+- Reference for partial-factor assessment; that method is not implemented here.
+- Use the ABS scalar screening basis in [Mooring Design](#mooring-design) for this designer.
 
 ### API RP 2SK (Station Keeping)
 - Design criteria for floating systems
@@ -338,7 +338,7 @@ For detailed dynamic analysis, export to OrcaFlex and run time-domain simulation
 - Include sensitivity studies for key parameters
 
 ### 2. Safety Factors
-- Use DNV-OS-E301 safety factors as minimum
+- Use the ABS scalar screening basis in [Mooring Design](#mooring-design).
 - Consider project-specific requirements
 - Document any deviations from standards
 - Account for manufacturing tolerances
