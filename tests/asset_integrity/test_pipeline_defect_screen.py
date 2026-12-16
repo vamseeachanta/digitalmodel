@@ -6,7 +6,10 @@ from multiprocessing import get_context
 import pytest
 
 from digitalmodel.asset_integrity.pipeline_defect_screen import assess, render_report
-from tests.example_snapshot import example_snapshot
+from tests.example_snapshot import (
+    case_output_path,
+    example_snapshot,
+)
 
 
 @pytest.fixture
@@ -322,7 +325,11 @@ def test_committed_examples_offline(filename, tmp_path, monkeypatch):
     for key, folder in folders.items():
         assert Path(folder).resolve().is_relative_to(workdir.resolve()), (key, folder)
     result = cfg["pipeline_defect_screen"]
-    report = Path(cfg["Analysis"]["result_folder"]) / result["report_file"]
+    for key in ("analysis_root_folder", "result_folder", "log_folder"):
+        case_output_path(cfg["Analysis"][key], workdir, workdir)
+    report = case_output_path(
+        result["report_file"], Path(cfg["Analysis"]["result_folder"]), workdir,
+    )
     assert report.resolve().is_relative_to(workdir.resolve()), report
     assert report.is_file()
     assert result["inputs"]["data_origin"].startswith("synthetic")
