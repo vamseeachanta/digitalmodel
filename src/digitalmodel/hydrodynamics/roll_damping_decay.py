@@ -76,7 +76,8 @@ def fit_decay_peaks(
     Use at least three decreasing peaks, above the measurement noise floor.
     Reject periods differing by more than 20% from their median: missing or
     false crests cannot be treated as full cycles. Arithmetic mean amplitudes
-    can bias B2 low under strong damping.
+    can bias B2 low under strong damping. With only three peaks, the period
+    check is weak because the median lies between the two periods.
     """
     time, peaks = _record(time_s, amplitude_rad)
     if not math.isfinite(effective_inertia) or effective_inertia <= 0:
@@ -122,8 +123,10 @@ def fit_roll_decay(
     starts above +hysteresis_rad and ends below -hysteresis_rad relative to
     equilibrium. By default the band is 1% of the largest absolute corrected
     roll; supply a positive band in radians above the measurement noise when
-    needed. Discard an initial excursion already above the band. Periods
-    differing by more than 20% from their median raise ValueError.
+    needed. Discard an initial excursion already above the band and a final
+    excursion that has not ended below the negative band. Periods differing
+    by more than 20% from their median raise ValueError. With only three
+    peaks, this check is weak because the median lies between the two periods.
 
     Take one maximum per excursion. Refine its time and height with a local
     parabola over the central half of the excursion duration when both
@@ -158,8 +161,6 @@ def fit_roll_decay(
             crest = None
         elif angle > roll[crest]:
             crest = i
-    if crest is not None and not initial_excursion:
-        crest_indices.append((crest, start, len(roll) - 1))
 
     peak_times, peaks = [], []
     for i, start, end in crest_indices:

@@ -72,8 +72,8 @@ def test_sampled_free_decay_recovers_both_coefficients(dt):
 
 def test_full_cycles_with_uneven_sampling_and_linear_decay():
     # One crest per positive excursion even when a crest is flat.
-    time = [0, 1, 1.01, 2, 3, 5, 6, 7, 9, 10]
-    roll = [0, 0.16, 0.16, 0, -0.11, 0.08, 0, -0.06, 0.04, 0]
+    time = [0, 1, 1.01, 2, 3, 5, 6, 7, 9, 10, 11]
+    roll = [0, 0.16, 0.16, 0, -0.11, 0.08, 0, -0.06, 0.04, 0, -0.03]
     fit = fit_roll_decay(time, roll, effective_inertia=10)
     assert len(fit.cycles) == 2
     assert fit.b1 == pytest.approx(5 * math.log(2), rel=0.005)
@@ -124,6 +124,29 @@ def test_fine_sampled_noisy_decay_recovers_coefficients(noise_rad):
         assert fit.b2 == pytest.approx(b2, rel=0.25), seed
         assert len(fit.cycles) == 13
         assert all(abs(c.period_s / math.tau - 1) < 0.05 for c in fit.cycles)
+
+
+@pytest.mark.parametrize("fraction_before_crest", [0.05, 0.10])
+def test_truncated_noisy_decay_discards_unfinished_last_excursion(fraction_before_crest):
+    inertia, b1, b2 = 30.0, 1.2, 8.0
+
+    def oscillator(_, y):
+        angle, rate = y
+        return rate, -angle - (b1 + b2 * abs(rate)) * rate / inertia
+
+    # Stop before the sixth crest, counting the release, while roll is rising.
+    time = np.arange(0, (5 - fraction_before_crest) * math.tau, 0.01)
+    roll = solve_ivp(
+        oscillator, (0, time[-1]), (0.2, 0.0), t_eval=time,
+        rtol=1e-10, atol=1e-12,
+    ).y[0]
+    for seed in range(20):
+        noisy = roll + np.random.default_rng(seed).normal(0, 0.0005, len(time))
+        fit = fit_roll_decay(time, noisy, inertia)
+        assert fit.b1 == pytest.approx(b1, rel=0.25), seed
+        assert fit.b2 == pytest.approx(b2, rel=0.25), seed
+        assert len(fit.cycles) == 3, seed
+        assert all(abs(c.period_s / math.tau - 1) < 0.05 for c in fit.cycles), seed
 
 
 def test_sampled_record_rejects_a_missing_excursion():

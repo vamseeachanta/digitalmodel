@@ -60,9 +60,11 @@ cycle. Hysteresis suppresses false crests at noisy zero crossings: an excursion
 starts above the positive band and ends below the negative band. The default
 band is 1% of the largest absolute roll after removing equilibrium. Set
 `hysteresis_rad` to a positive value above the measurement noise if needed.
-An initial excursion already above the band is discarded. Periods differing
-by more than 20% from their median raise an error for either fitting function;
-inspect missing crests, forced motion and noise before fitting again.
+An initial excursion already above the band and a final excursion that has
+not ended below the negative band are discarded. Periods differing by more
+than 20% from their median raise an error for either fitting function; inspect
+missing crests, forced motion and noise before fitting again. With only three
+peaks, this check is weak because the median lies between the two periods.
 The code refines sampled crests with a local parabola over the central half
 of the excursion duration when both adjacent samples are positive and lower.
 If peak times and magnitudes
