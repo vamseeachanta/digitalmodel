@@ -119,8 +119,9 @@ Differences over 5 %:
   `1 - 1/T`. The "50-year" value is therefore the level exceeded once in 50
   records (150 h), not once in 50 years. The default `return_periods=[1, ...]`
   also gives `p = 0` and a level of minus infinity. This is a defect in
-  digitalmodel, not a method difference. It should be fixed or removed in a
-  separate change; this branch does not touch it.
+  digitalmodel, not a method difference. Fixed in the adoption revision: the
+  method now delegates to metocean-stats annual maxima
+  ([metocean-stats-adoption.md](metocean-stats-adoption.md)).
 
 Differences under 5 %, for the record:
 
@@ -245,10 +246,15 @@ metocean-stats:
 Fix or retire `MetoceanClient.calculate_extremes`. Label `WoWEstimate` as a
 screening formula that understates waiting.
 
+Owner review (2026-12-16) changed the direction: metocean-stats is adopted
+where it covers a function correctly. The per-function decisions are in
+[metocean-stats-adoption.md](metocean-stats-adoption.md).
+
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
 | Initial | 2026-12-16 | Evaluation of metocean-stats 1.2.0 and 1.3.0, numerical cross-check, and EVA cross-check adapter. |
+| 1 | 2026-12-16 | Owner review: adopt rather than validate only. Pointer to the adoption note; `calculate_extremes` fixed. |
 
 Table 7. Revision history.
