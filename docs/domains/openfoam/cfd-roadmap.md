@@ -43,8 +43,34 @@ flowchart LR
 | Heat transfer: data centers | `docs/api/cfd/cases/heat_transfer/datacenter_row` (this change) | Energy balance; ASHRAE TC 9.9 ranges; RCI and RTI | buoyantSimpleFoam | 8-thread workstation, 6 ranks, 4.5 min per run | Three runs: 40 kW (supply ratio 1.1 and 1.3), 100 kW with 80 % liquid; return temperature within 4.2 % | Containment and in-row cooler variants; rear-door heat exchanger | Cooling AI racks: air limits and liquid share |
 | Heat transfer: chips | `docs/api/cfd/cases/heat_transfer/gpu_cold_plate` (this change) | Thermal resistance network (Shah and London, Lee et al. spreading) | chtMultiRegionSimpleFoam | 8-thread workstation, 6 ranks, 3.3 min | First case run (700 W); R_ja within 1.7 %, pressure drop -17 % | Channel mesh study; production fin pitch and manifold; vendor cold plate curve as validation | GPU cold plates: hand calculation against CHT |
 | Heat transfer: subsea | `docs/api/cfd/cases/heat_transfer/natick_vessel` and `src/digitalmodel/thermal/natick.py` (this change) | Project Natick Phase 2 published figures | buoyantSimpleFoam, axisymmetric wedge | 8-thread workstation, 4 ranks, about 75 min (transient) | 1-D network and axisymmetric hull and wake case run; internal data not public | 3-D cross-flow case with seabed and discharge plume | Undersea data centers: what Natick showed |
+| Meshing (cross-cutting) | `docs/api/cfd/cases/mesh_topology` (CFDMESH1): structured hex, hex-dominant (snappyHexMesh), triangular and polygonal prisms (2-D tet and poly analogues), poly-hex (cfMesh) on two cases, 28 runs | de Vahl Davis (1983) cavity, Ra = 1e5; linear sloshing theory, h/L = 0.3; Celik et al. (2008) GCI | blockMesh, snappyHexMesh, cfMesh cartesian2DMesh; buoyantBoussinesqSimpleFoam, interFoam | 8-thread workstation, 1 core per run, up to 6 at a time, 13 min longest | Verified in 2-D: all topologies within 1.71 % of the cavity benchmark and 0.13 % of the sloshing frequency; hex-dominant at 53 to 80 % of the structured hex cells | 3-D curved geometry (cylinder or hull section) with prism layers and a turbulence model; scheme sensitivity | Mesh topology for offshore CFD: what the poly-hex paper does and does not show |
 
 Table 1. CFD tracks, evidence in the repository, and next steps.
+
+## Meshing policy
+
+Basis: `docs/api/cfd/cases/mesh_topology/README.md` (CFDMESH1, 16 Dec 2026),
+which repeats the Ranjbari, Ein-Mozaffari and Upreti (2026, CHERD 236,
+852-882) topology comparison in OpenFOAM v2606 with a GCI and a structured
+hex baseline.
+
+- Default: hex-dominant octree mesh (snappyHexMesh where the case already
+  uses it; cfMesh `cartesianMesh` poly-hex as an equal alternative).
+- Structured hex (blockMesh) for verification, benchmark and GCI studies on
+  block geometry, and for transient free-surface cases in simple tanks.
+- Polyhedral (dual of a tet mesh) when no hex core fits the geometry; check
+  boundary non-orthogonality and add non-orthogonal correctors above about
+  40 degrees.
+- Tetrahedral cells are not used as a solution mesh.
+- A GCI study uses three levels refined by whole levels from one background
+  mesh. Independently re-meshed unstructured levels gave non-monotone
+  sequences.
+- Open: 3-D curved geometry with prism layers, turbulence models and scheme
+  sensitivity.
+
+This section and the Meshing row depend on branch `desk/cfdheat1` (draft
+PR #4745), which adds this road map. The meshing branch is stacked on it and
+should merge after it.
 
 ## OpenFOAM version policy
 
