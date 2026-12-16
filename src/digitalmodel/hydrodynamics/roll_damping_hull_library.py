@@ -68,6 +68,7 @@ __all__ = [
     "HullForm",
     "HullRollResult",
     "evaluate",
+    "explorer_constants",
     "hull_family",
     "roll_velocity_on_contour",
     "section_contour",
@@ -437,6 +438,67 @@ def evaluate(
         eddy_method=method,
         flags=tuple(flags),
     )
+
+
+def explorer_constants(
+    hull: HullForm,
+    rho: float = 1025.0,
+    nu: float = 1.19e-6,
+    gravity: float = STANDARD_GRAVITY,
+    panels: int = 100,
+) -> dict:
+    """Amplitude-independent constants of ``hull`` for interactive charts.
+
+    The radiation solve (natural frequency, added inertia, wave damping,
+    critical damping) is the expensive part and does not depend on roll
+    amplitude or keel size, so it is done here once per hull. Everything that
+    does depend on them (eddy making, bilge keel, skin friction) is a closed
+    form that a chart can evaluate live from these constants with the same
+    equations as :func:`evaluate`:
+
+    * eddy, box: eq. 35 with ``beam, draft, og, length``;
+    * eddy, rounded: ``(4 / 3 pi) rho d**4 phi_a omega C_R`` times the length,
+      with ``cr`` the sectional ``C_R`` (it depends on geometry only);
+    * friction: Kato eq. 10 with ``wetted_area`` and ``friction_radius``;
+    * keel: eqs. 46 to 60 with ``sigma``, ``og`` and ``bilge_radius``.
+
+    ``wave`` is the strip-theory wave damping at the natural frequency.
+    Only ``box`` and ``rounded`` shapes are supported (the chamfer has no
+    sectional formula of its own).
+    """
+    if hull.shape not in ("box", "rounded"):
+        raise rdc.RollDampingComponentError("explorer constants cover box and rounded hulls only")
+    res = evaluate(hull, math.radians(5.0), rho=rho, nu=nu, gravity=gravity, panels=panels)
+    area = hull.girth * hull.length
+    cr = None
+    if hull.shape == "rounded":
+        cr = rdc.eddy_pressure_ratio(hull.beam, hull.draft, hull.sigma, hull.og, hull.corner)
+    return {
+        "name": hull.name,
+        "shape": hull.shape,
+        "length": hull.length,
+        "beam": hull.beam,
+        "draft": hull.draft,
+        "kg": hull.kg,
+        "og": hull.og,
+        "corner": hull.corner,
+        "sigma": hull.sigma,
+        "bilge_radius": hull.bilge_radius,
+        "wetted_area": area,
+        "friction_radius": rdc.friction_radius(hull.sigma, area, hull.length, hull.og),
+        "cr": cr,
+        "eddy_method": res.eddy_method,
+        "omega": res.omega,
+        "natural_period": res.natural_period,
+        "gm": res.gm,
+        "c44": res.c44,
+        "i44": res.i44,
+        "a44": res.a44,
+        "b_crit": res.b_crit,
+        "wave": res.wave,
+        "rho": rho,
+        "nu": nu,
+    }
 
 
 def standard_library(

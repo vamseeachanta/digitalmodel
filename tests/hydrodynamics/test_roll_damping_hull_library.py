@@ -127,3 +127,37 @@ def test_invalid_hulls_raise(kwargs):
     base.update(kwargs)
     with pytest.raises(rdc.RollDampingComponentError):
         lib.HullForm(**base)
+
+
+def test_explorer_constants_rebuild_evaluate():
+    """The chart constants plus the closed forms reproduce evaluate()."""
+    import math
+
+    from digitalmodel.hydrodynamics import roll_damping_components as rdc
+    from digitalmodel.hydrodynamics import roll_damping_hull_library as lib
+
+    for hull in (
+        lib.HullForm("box", "box", 100.0, 30.0, 5.0, 7.0),
+        lib.HullForm("rk", "rounded", 100.0, 30.0, 5.0, 7.0, corner=1.5, keel_breadth=0.45, keel_length_fraction=0.5),
+    ):
+        k = lib.explorer_constants(hull, panels=60)
+        amp = math.radians(10.0)
+        ref = lib.evaluate(hull, amp, panels=60)
+        w = k["omega"]
+        assert w == pytest.approx(ref.omega, rel=1e-9)
+        if hull.shape == "box":
+            eddy = rdc.barge_eddy_damping(k["rho"], k["length"], k["beam"], k["draft"], k["og"], amp, w)
+        else:
+            eddy = k["length"] * 4.0 / (3.0 * math.pi) * k["rho"] * k["draft"] ** 4 * amp * w * k["cr"]
+        assert eddy == pytest.approx(ref.eddy, rel=1e-9)
+        fric = rdc.friction_damping_turbulent(k["rho"], k["nu"], k["wetted_area"], k["friction_radius"], amp, w)
+        assert fric == pytest.approx(ref.friction, rel=1e-9)
+        assert k["wave"] == pytest.approx(ref.wave, rel=1e-9)
+        assert k["b_crit"] == pytest.approx(ref.b_crit, rel=1e-9)
+
+
+def test_explorer_constants_reject_chamfer():
+    from digitalmodel.hydrodynamics import roll_damping_hull_library as lib
+
+    with pytest.raises(lib.rdc.RollDampingComponentError):
+        lib.explorer_constants(lib.HullForm("c", "chamfer", 100.0, 30.0, 5.0, 7.0, corner=1.5))
