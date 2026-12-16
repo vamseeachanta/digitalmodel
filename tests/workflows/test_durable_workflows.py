@@ -62,14 +62,43 @@ def _example_snapshot(folder):
     return snapshot
 
 
+def _without_wiki_settings(monkeypatch, tmp_path):
+    """Remove every wiki setting the resolver reads before its checkout walk."""
+    monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
+    monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "no-config"))
+
+
+def test_flange_analysis_ignores_host_wiki_config(monkeypatch, tmp_path):
+    """A host paths.json naming a wiki without the page must not decide the run.
+
+    ace-linux-1 configures /mnt/ace/ws/llm-wiki, a valid clone that lacks
+    asme-sec-viii-div1-app2.md, and the flange case failed there with page_missing.
+    """
+    host_wiki = tmp_path / "host-wiki"
+    (host_wiki / "wikis" / "engineering-standards").mkdir(parents=True)
+    host_config = tmp_path / "host-config"
+    (host_config / "digitalmodel").mkdir(parents=True)
+    (host_config / "digitalmodel" / "paths.json").write_text(
+        json.dumps({"wiki_path": str(host_wiki)}), encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(host_config))
+
+    workflow = next(item for item in _load_registry() if item["id"] == "flange-analysis")
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    test_workflow_registry(workflow, monkeypatch, run_dir)
+
+
 @pytest.mark.parametrize("workflow", _workflow_params())
 def test_workflow_registry(workflow, monkeypatch, tmp_path):
     if workflow.get("runtime", "offline") != "offline":
         pytest.skip(f"{workflow['id']} requires runtime={workflow['runtime']}")
 
     if workflow["id"] == "flange-analysis":
-        monkeypatch.delenv("LLM_WIKI_PATH", raising=False)
-        monkeypatch.delenv("DIGITALMODEL_REPO_ROOT", raising=False)
+        # Resolve from this checkout's committed pages with no wiki settings at all.
+        # The host's paths.json is hidden as well: it outranks the checkout walk, and
+        # on ace-linux-1 it names a wiki without the ASME VIII App 2 page.
+        _without_wiki_settings(monkeypatch, tmp_path)
 
     output_root = REPO_ROOT
     input_path = REPO_ROOT / workflow["input"]
