@@ -29,7 +29,7 @@ Example:
         analyze_metocean(record)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/metocean-data/configs/
+    Uses tests/fixtures/data_procurement/metocean_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -94,7 +94,7 @@ class MetoceanClient:
 
         Example:
             client = MetoceanClient.from_config(
-                "specs/modules/data-procurement/metocean-data/configs/example_config.yml"
+                "tests/fixtures/data_procurement/metocean_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
@@ -104,14 +104,51 @@ class MetoceanClient:
 
         return cls(config_loader.to_dict())
 
+    @staticmethod
+    def _provider_settings(apis: Dict[str, Any], name: str) -> Dict[str, Any]:
+        """Return a provider's settings; a null value means none given (defaults apply)."""
+        settings = apis.get(name)
+        if settings is None:
+            return {}
+        if not isinstance(settings, dict):
+            raise ValueError(
+                # The type only: a ${ENV} substitution can put a secret in the value.
+                f"apis.{name} must be a mapping or empty, got {type(settings).__name__}"
+            )
+        return settings
+
+    @classmethod
+    def _provider_enabled(cls, apis: Dict[str, Any], name: str, default: bool) -> bool:
+        """Read ``apis.<name>.enabled``; only a real bool is accepted.
+
+        A string such as "false" (for example from ${ENV} substitution) is truthy,
+        so it is rejected rather than read as on.
+        """
+        enabled = cls._provider_settings(apis, name).get('enabled', default)
+        if not isinstance(enabled, bool):
+            raise ValueError(
+                # The type only: a ${ENV} substitution can put a secret in the value.
+                f"apis.{name}.enabled must be true or false, got {type(enabled).__name__}"
+            )
+        return enabled
+
     def _initialize_clients(self) -> None:
         """Initialize API clients based on configuration."""
         apis = self.config.get('apis', {})
 
         # ERA5
-        if 'ERA5' in apis and apis['ERA5'].get('enabled', False):
-            api_config = apis['ERA5']
-            auth_config = api_config.get('authentication', {})
+        if 'ERA5' in apis and self._provider_enabled(apis, 'ERA5', False):
+            api_config = self._provider_settings(apis, 'ERA5')
+            # A null `authentication:` is treated like an omitted one (no key, no client).
+            auth_config = api_config.get('authentication')
+            if auth_config is None:
+                auth_config = {}
+            elif not isinstance(auth_config, dict):
+                raise ValueError(
+                    # The type only: `authentication: ${ERA5_API_KEY}` holds the key.
+                    "apis.ERA5.authentication must be a mapping or empty, "
+                    f"got {type(auth_config).__name__}"
+                )
 
             if auth_config.get('key'):
                 self.clients['ERA5'] = ERA5Client(
@@ -120,17 +157,18 @@ class MetoceanClient:
                 logger.info("Initialized ERA5 client")
 
         # NOAA
-        if 'NOAA' in apis and apis['NOAA'].get('enabled', True):
+        if 'NOAA' in apis and self._provider_enabled(apis, 'NOAA', True):
             self.clients['NOAA'] = NOAAClient()
             logger.info("Initialized NOAA client")
 
         # Open-Meteo
-        if 'Open-Meteo' in apis and apis['Open-Meteo'].get('enabled', True):
+        if 'Open-Meteo' in apis and self._provider_enabled(apis, 'Open-Meteo', True):
             self.clients['Open-Meteo'] = OpenMeteoClient()
             logger.info("Initialized Open-Meteo client")
 
-        # GEBCO
-        if 'GenericRAO' not in apis or apis.get('GEBCO', {}).get('enabled', True):
+        # GEBCO: on by default, including a null `GEBCO:` key (get_bathymetry needs it);
+        # `GEBCO: {enabled: false}` turns it off
+        if self._provider_enabled(apis, 'GEBCO', True):
             self.clients['GEBCO'] = GEBCOClient()
             logger.info("Initialized GEBCO client")
 

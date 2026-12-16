@@ -42,12 +42,12 @@ Table 1. Inputs with unit, status and source. The static results keep their unif
 | Factor or formula | Value | Source line |
 | --- | --- | --- |
 | burst design factor f_d | 0.8 | `api_std_2rd.py:95` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
-| collapse design factor f_c | 0.6 | `api_std_2rd.py:135` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
+| collapse design factor f_c | 0.6 | `api_std_2rd.py:138` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
 | combined base design factor F_d | 0.8 | `api_std_2rd.py:38` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
 | burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID) | formula | `api_std_2rd.py:93` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
-| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | formula | `api_std_2rd.py:133` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
-| combined correction F_d_corr = sqrt(F_d^2 - (p_net/p_b)^2) | formula | `api_std_2rd.py:196` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
-| yield tension T_y = SMYS A | formula | `api_std_2rd.py:188` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
+| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | formula | `api_std_2rd.py:129` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
+| combined correction F_d_corr = sqrt(F_d^2 - (p_net/p_b)^2) | formula | `api_std_2rd.py:215` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
+| yield tension T_y = SMYS A | formula | `api_std_2rd.py:199` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
 | first-yield moment M_y = (pi/4) SMYS (OD - t)^2 t | formula | `api_std_2rd.py:60` (src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py) |
 | utilisation limit 1.0 | 1 | `riser_case_screening.py:116` (src/digitalmodel/subsea/riser/riser_case_screening.py) |
 
