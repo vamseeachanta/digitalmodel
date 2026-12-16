@@ -705,7 +705,13 @@ class VIVFatigueAnalysisComponents:
         combined = wave.copy()
         for label in wave.columns.drop("bins"):
             combined[label] = wave[label] + viv[label].to_numpy()
-        self.combined_histograms = combined
+        # The BS 7910 readers take each bin's range as the midpoint of its start
+        # and the next row's start and stop one row short. A terminal row at the
+        # declared upper edge, with zero counts, gives the top bin its edge (#4609).
+        terminal = pd.DataFrame(
+            [{label: (viv_upper if label == "bins" else 0) for label in combined.columns}]
+        )
+        self.combined_histograms = pd.concat([combined, terminal], ignore_index=True)
 
     def save_combined_histograms(self):
         from digitalmodel.infrastructure.utils.data import SaveData
