@@ -12,7 +12,6 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import shutil
 import subprocess
 import tempfile
@@ -22,6 +21,7 @@ from itertools import product
 import re
 from pathlib import Path
 
+from digitalmodel.solvers.openfoam_runtime import resolve_openfoam, run_metadata
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     SloshingForcedRollConfig, SloshingFreeDecayConfig,
     build_forced_roll_case, build_free_decay_case,
@@ -200,7 +200,7 @@ def _available_memory_gb():
     return next(float(line.split()[1]) / 1024 ** 2 for line in lines if line.startswith("MemAvailable:"))
 
 
-def _launch(case, argv):
+def _launch(case, argv, env=None):
     """Stream native output to disk; no automatic retries or solver timeout."""
     from digitalmodel.solvers.openfoam.runner import OpenFOAMRunner
     if _available_memory_gb() < 6:
@@ -210,7 +210,7 @@ def _launch(case, argv):
     offset = log.stat().st_size if log.exists() else 0
     start = time.monotonic()
     with log.open("a") as handle:
-        proc = subprocess.run(argv, cwd=case, stdout=handle, stderr=subprocess.STDOUT, check=False)
+        proc = subprocess.run(argv, cwd=case, env=env, stdout=handle, stderr=subprocess.STDOUT, check=False)
     with log.open("rb") as handle:
         handle.seek(offset)
         output = handle.read().decode(errors="replace")
@@ -373,7 +373,7 @@ def completed_times(log, control):
     return times, end
 
 
-def _prepare(case, spec, state_path, state):
+def _prepare(case, spec, state_path, state, env):
     """Never overwrite authored inputs or repeat completed setup stages."""
     if not state["stages"]:
         actual = _file_digests(case / "0", (case / "0").glob("*"))
@@ -387,7 +387,7 @@ def _prepare(case, spec, state_path, state):
         if argv[0] not in state["stages"]:
             state["preparing"] = argv[0]
             _json_write(state_path, state)
-            state["setup_wall_s"] = state.get("setup_wall_s", 0) + _launch(case, argv)
+            state["setup_wall_s"] = state.get("setup_wall_s", 0) + _launch(case, argv, env)
             state["stages"].append(argv[0])
             state.pop("preparing")
             _json_write(state_path, state)
@@ -432,14 +432,19 @@ def run_case(case):
         raise RuntimeError("case failed twice with the same settings")
     if state.get("preparing"):
         raise ValueError("interrupted preparation requires inspection; no inputs overwritten")
-    _prepare(case, spec, state_path, state)
+    foam = resolve_openfoam()
+    if state.get("openfoam_path", str(foam.root)) != str(foam.root):
+        raise ValueError("cannot resume with a different OpenFOAM installation")
+    state.update(run_metadata(foam))
+    env = foam.environment()
+    _prepare(case, spec, state_path, state, env)
     solver = ["mpirun", "-np", str(spec["ranks"]), "interFoam", "-parallel"] if spec["ranks"] > 1 else ["interFoam"]
     if (case / "log.interFoam").exists():
         _restart_fields(case, spec)
     offset = (case / "log.interFoam").stat().st_size if (case / "log.interFoam").exists() else 0
     started = datetime.now(timezone.utc).isoformat()
     try:
-        wall = _launch(case, solver)
+        wall = _launch(case, solver, env)
         state["solver_wall_s"] = state.get("solver_wall_s", 0) + wall
         with (case / "log.interFoam").open("rb") as handle:
             handle.seek(offset)
@@ -450,7 +455,7 @@ def run_case(case):
                    solver_wall_s_total=state["solver_wall_s"], setup_wall_s=state.get("setup_wall_s", 0),
                    requested_end_time_s=spec["end_time"], configured_end_time_s=configured_end,
                    steps=len(times), cells=spec["nx"] * spec["ny"] * spec["nz"], ranks=spec["ranks"],
-                   openfoam_version=os.environ.get("WM_PROJECT_VERSION", "not established"), **reduce_case(case, spec))
+                   **run_metadata(foam), **reduce_case(case, spec))
         row["output_sha256"] = _file_digests(case, list((case / "postProcessing").rglob("*.dat")) + [case / "log.interFoam"])
         _json_write(result_path, row)
         state["result_sha256"] = hashlib.sha256(result_path.read_bytes()).hexdigest()

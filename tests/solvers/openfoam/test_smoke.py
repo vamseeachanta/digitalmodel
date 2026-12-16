@@ -356,6 +356,22 @@ def test_evidence_writer_is_closed_self_validating_and_atomic(tmp_path: Path) ->
     assert not list(tmp_path.glob(".evidence.json.*.tmp"))
 
 
+def test_evidence_binds_release_to_public_install_path(tmp_path: Path) -> None:
+    from digitalmodel.solvers.openfoam.smoke_evidence import (
+        EvidenceValidationError, validate_evidence,
+    )
+
+    payload = json.loads(_write_valid_evidence(tmp_path).read_text())
+    toolchain = payload["bridge"]["toolchain"]
+    toolchain.update(openfoam_package="2606.260626-1", openfoam_version="v2606",
+                     openfoam_path="/usr/lib/openfoam/openfoam2606")
+    assert validate_evidence(payload) is payload
+    for invalid in ("/usr/lib/openfoam/openfoam2506", "/home/user/openfoam2606"):
+        toolchain["openfoam_path"] = invalid
+        with pytest.raises(EvidenceValidationError):
+            validate_evidence(payload)
+
+
 def test_evidence_preserves_bridge_case_input_attestation(tmp_path: Path) -> None:
     payload = json.loads(_write_valid_evidence(tmp_path).read_text(encoding="utf-8"))
 

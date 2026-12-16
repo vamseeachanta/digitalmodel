@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div  # noqa: E402
+from house import solver_label, house_style, page, plot_div  # noqa: E402
 
 from digitalmodel.solvers.openfoam.validation.maccamy_fuchs import (  # noqa: E402
     DIFFRACTION_KA,
@@ -255,6 +255,7 @@ verdict = (
 #  page body                                                                  #
 # --------------------------------------------------------------------------- #
 D_over_L = float(regime.get("D_over_L", D / (2 * math.pi / k)))
+solver_release = solver_label(R)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; marine &middot; wave loading &middot; interactive</div>
@@ -267,7 +268,7 @@ force — and to its small-ka Morison inertia limit. Headline regime ka = {ka_he
 (D/L = {D_over_L:.2f}), squarely in the diffraction band. Issue #1171, epic #1161.</div>
 <p><span class="badge{'' if all_pass else ' warn'}">{verdict}</span></p>
 <div class="meta">
-<div><b>Solver</b><span>interFoam + forces FO, ESI v2312 (StokesII waves, #1170)</span></div>
+<div><b>Solver</b><span>interFoam + forces FO, {solver_release} (StokesII waves, #1170)</span></div>
 <div><b>Reference</b><span>MacCamy &amp; Fuchs (1954) TM-69 — exact linear diffraction</span></div>
 <div><b>Regime</b><span>ka = {ka_headline:.3f}, D/L = {D_over_L:.2f} &rarr; diffraction (ka &gt; {DIFFRACTION_KA:g})</span></div>
 <div><b>MacCamy-Fuchs</b><span>F<sub>0</sub> = {F_mf:.2f} N at measured H = {measured_H*1000:.1f} mm</span></div>
@@ -382,7 +383,7 @@ regime and Cm.</li>
 <li>digitalmodel issue #1171 under epic #1161; frozen reference + regression test
 <code>tests/solvers/openfoam/validation/test_maccamy_fuchs.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve (inline force via the <code>forces</code> function
+<p class="sub">Generated from a real {solver_release} solve (inline force via the <code>forces</code> function
 object) and the frozen MacCamy-Fuchs closed form. All reference curves are recomputed live from the closed
 form at build time; the only measured inputs are the CFD fields in <code>results.json</code> — no values are
 hand-entered.</p>

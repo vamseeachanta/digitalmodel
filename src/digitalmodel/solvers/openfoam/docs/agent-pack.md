@@ -53,7 +53,7 @@ Regular-wave direction is measured from x in degrees and phase in radians; slosh
 | Output | Unit / format | Interpretation and source |
 |---|---|---|
 | `system/`, `constant/`, `0/` | OpenFOAM text dictionaries and fields | `OpenFOAMCaseBuilder.build` creates the three directories; [src/digitalmodel/solvers/openfoam/case_builder.py:L104-L129] |
-| `system/blockMeshDict` | m, cells | `convertToMeters 1`; single hex block, uniform grading, fixed patch topology; [src/digitalmodel/solvers/openfoam/block_mesh.py:L14-L76] |
+| `system/blockMeshDict` | m, cells | `scale 1`; single hex block, uniform grading, fixed patch topology; [src/digitalmodel/solvers/openfoam/block_mesh.py:L14-L76] |
 | `0/U`, `0/alpha.water` | m/s, 1 | Velocity and VOF fraction dimension vectors are emitted explicitly; [src/digitalmodel/solvers/openfoam/initial_fields.py:L97-L107] [src/digitalmodel/solvers/openfoam/initial_fields.py:L176-L186] |
 | Single-phase `0/p` | m²/s² (`p/ρ`) | `write_pressure_field` enforces `[0 2 -2 0 0 0 0]` for simpleFoam/pimpleFoam; [src/digitalmodel/solvers/openfoam/initial_fields.py:L110-L143] |
 | Multiphase `0/p_rgh` | Pa | Dynamic reduced pressure `p − ρgh`, enforced `[1 -1 -2 0 0 0 0]`; [src/digitalmodel/solvers/openfoam/initial_fields.py:L110-L143] |
@@ -92,7 +92,7 @@ Linear rectangular theory uses `ωₙ² = g k tanh(kh)`, `k = nπ/L`, `f = ω/(2
 
 `analyze_free_decay` compares the refined FFT frequency against that closed form, using relative error ≤ 5.0 %; the frequency extraction assumes uniform sampling. [src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py:L156-L180] [src/digitalmodel/solvers/openfoam/validation/sloshing_2d_analysis.py:L190-L211] [src/digitalmodel/solvers/openfoam/validation/sloshing_2d_config.py:L26-L28]
 
-The generic VOF dictionary contract identifies the OpenFOAM v2312 dam-break tutorial as its reference, while the builder's decorative header says v2306; neither header demonstrates solver compatibility. [src/digitalmodel/solvers/openfoam/solver_contracts.py:L42-L45] [src/digitalmodel/solvers/openfoam/case_builder.py:L40-L54]
+The generic VOF dictionary contract identifies the OpenFOAM v2312 dam-break tutorial as its reference, and the builder leaves the release out of decorative headers. Use the run manifest for the actual release. [src/digitalmodel/solvers/openfoam/solver_contracts.py:L42-L45] [src/digitalmodel/solvers/openfoam/case_builder.py:L40-L54]
 
 The grid-convergence implementation names ASME V&V 20 and Roache, but does not identify an edition or clause; clause text not checked against the licensed copy, and no standard table values are reproduced here. [src/digitalmodel/solvers/openfoam/grid_convergence.py:L1-L20]
 
@@ -418,7 +418,7 @@ Coverage record: main-path source ranges cited in sections 1–6 were read; all 
 
 | Item | Disposition / responsible role | Tracking |
 |---|---|---|
-| Standards and source verification | UNVERIFIED statement in section 3: confirm editions, clause titles and calculation-citation sidecars; resolve decorative v2306 versus v2312 reference before claiming a supported version; maintainer | issue pending (4); [src/digitalmodel/solvers/openfoam/case_builder.py:L40-L54] [src/digitalmodel/solvers/openfoam/solver_contracts.py:L42-L45] |
+| Standards and source verification | UNVERIFIED statement in section 3: confirm editions, clause titles and calculation-citation sidecars; verify the release recorded in the run manifest; maintainer | issue pending (4); [src/digitalmodel/solvers/openfoam/case_builder.py:L40-L54] [src/digitalmodel/solvers/openfoam/solver_contracts.py:L42-L45] |
 | Private tank result | UNVERIFIED statement in section 4: dataset ID absent; sidecar entry: to be created; no private repository read and no result validated; maintainer | #1528 |
 | Review and shared-log assignments | UNVERIFIED statement in section 8: deputy role, producing desks and shared entries unassigned; maintainer | issue pending (4) |
 | Extended coverage | UNVERIFIED: complete per-field hull/3D/RAO/sweep/warm-start applicability and solver-version/inventory mapping and implementation-map symbol extensions remain open; maintainer | issue pending (4); [src/digitalmodel/solvers/openfoam/hull_case.py:L113-L145] [src/digitalmodel/solvers/openfoam/sloshing_coupling.py:L37-L40] |

@@ -34,7 +34,7 @@ For the pre and post processing layers for OpenFOAM
 
 ### Installation
 
-- Follow the instructions in the [OpenFOAM Installation Guide](https://openfoam.org/download/). Replace "openfoam8" with appropriate openfoam version (i.e. "openfoam2212")
+- Use the newest [OpenCFD release](https://www.openfoam.com/download/release-history). Follow the [CFD rerun rules](../../../../scripts/cfd/README.md#cfd-rerun-rules).
 
 ### Running
 

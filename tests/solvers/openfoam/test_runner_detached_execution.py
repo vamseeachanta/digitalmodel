@@ -273,25 +273,14 @@ def test_parallel_utilities_are_wrapped_in_mpirun() -> None:
     ]
 
 
-def _tutorial_allrun() -> Path | None:
-    root = os.environ.get("FOAM_TUTORIALS")
-    if not root:
-        return None
-    cand = (Path(root) / "multiphase" / "interFoam" / "RAS" / "DTCHull"
-            / "Allrun")
-    return cand if cand.is_file() else None
-
-
-@pytest.mark.skipif(_tutorial_allrun() is None, reason="FOAM_TUTORIALS unset")
-def test_stage_plan_covers_dtchull_allrun() -> None:
+def test_stage_plan_covers_dtchull_allrun(dtc_tutorial) -> None:
     """Asserted against the command sequence PARSED from the shipped Allrun.
 
     A hand-maintained list is exactly what drifted, so this test does not carry
     one: it reads the tutorial and requires the emitted plan to be a superset
     of what it finds.
     """
-    allrun = _tutorial_allrun()
-    assert allrun is not None, "guard did not skip; refusing to pass silently"
+    allrun = dtc_tutorial / "Allrun"
 
     # Join shell line-continuations first. The tutorial writes
     #     runApplication -s "$i" \

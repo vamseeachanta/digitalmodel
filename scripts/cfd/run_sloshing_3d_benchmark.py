@@ -16,7 +16,6 @@ placeholder (real B_db/D_db proportions come from #640) and the timed window is
 short. It reuses the validated prescribed-motion engine for the roll; the rest of
 the case is standard interFoam (damBreak-derived, same dicts as the 2D suite).
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_sloshing_3d_benchmark.py \
         --work-dir $HOME/sloshing_cfd_work --cpb 60 --end-time 0.30 \
         --ranks 1 2 4 8 16 24 32
@@ -32,6 +31,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from digitalmodel.solvers.openfoam_runtime import resolve_openfoam, run_metadata
 from digitalmodel.solvers.openfoam.validation.sloshing_3d import (
     Sloshing3DConfig,
     write_sloshing_case,
@@ -65,9 +65,9 @@ def build_case(case: Path, cpb: int, end_time: float, dt: float) -> int:
     )
 
 
-def _sh(argv: List[str], cwd: Path, log: Path, timeout: int = 7200) -> int:
+def _sh(argv: List[str], cwd: Path, log: Path, env: dict, timeout: int = 7200) -> int:
     with log.open("w") as fh:
-        p = subprocess.run(argv, cwd=str(cwd), stdout=fh, stderr=subprocess.STDOUT,
+        p = subprocess.run(argv, cwd=str(cwd), env=env, stdout=fh, stderr=subprocess.STDOUT,
                            timeout=timeout, check=False)
     return p.returncode
 
@@ -82,6 +82,8 @@ def _steps_from_log(log: Path) -> Optional[int]:
 def run_at_ranks(work_dir: Path, cpb: int, end_time: float, dt: float,
                  n: int) -> Dict[str, Any]:
     """Fresh meshed case, then TIME only the solver stage at n ranks."""
+    foam = resolve_openfoam()
+    env = foam.environment()
     case = work_dir / f"s3d_bench_cpb{cpb}_np{n:02d}"
     if case.is_symlink() or case.is_file():
         case.unlink()
@@ -89,25 +91,25 @@ def run_at_ranks(work_dir: Path, cpb: int, end_time: float, dt: float,
         shutil.rmtree(case)
     ncells = build_case(case, cpb, end_time, dt)
     # setup (untimed): mesh + init + (decompose)
-    if _sh(["blockMesh"], case, case / "log.blockMesh") != 0:
-        return {"ranks": n, "cells": ncells, "status": "blockMesh_failed"}
-    if _sh(["setFields"], case, case / "log.setFields") != 0:
-        return {"ranks": n, "cells": ncells, "status": "setFields_failed"}
+    if _sh(["blockMesh"], case, case / "log.blockMesh", env) != 0:
+        return {**run_metadata(foam), "ranks": n, "cells": ncells, "status": "blockMesh_failed"}
+    if _sh(["setFields"], case, case / "log.setFields", env) != 0:
+        return {**run_metadata(foam), "ranks": n, "cells": ncells, "status": "setFields_failed"}
     parallel = n > 1
     if parallel:
         (case / "system" / "decomposeParDict").write_text(_decompose(n))
-        if _sh(["decomposePar", "-force"], case, case / "log.decomposePar") != 0:
-            return {"ranks": n, "cells": ncells, "status": "decomposePar_failed"}
+        if _sh(["decomposePar", "-force"], case, case / "log.decomposePar", env) != 0:
+            return {**run_metadata(foam), "ranks": n, "cells": ncells, "status": "decomposePar_failed"}
     # timed: solver only
     solver_log = case / "log.interFoam"
     argv = (["mpirun", "-np", str(n), "--oversubscribe", "interFoam", "-parallel"]
             if parallel else ["interFoam"])
     t0 = time.monotonic()
-    rc = _sh(argv, case, solver_log)
+    rc = _sh(argv, case, solver_log, env)
     wall = time.monotonic() - t0
     steps = _steps_from_log(solver_log)
     row: Dict[str, Any] = {
-        "ranks": n, "cells": ncells,
+        **run_metadata(foam), "ranks": n, "cells": ncells,
         "cells_per_rank": round(ncells / n),
         "status": "completed" if rc == 0 else f"solver_rc_{rc}",
         "wall_s": round(wall, 2), "steps": steps,
@@ -137,7 +139,7 @@ def collect(cpb: int, end_time: float, rows: List[Dict[str, Any]],
     cores = os.cpu_count()
     manifest = {
         "meta": {"generated_by": "scripts/cfd/run_sloshing_3d_benchmark.py",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312, Open MPI 4.1.6",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM, Open MPI",
                  "box": f"{cores}-core workstation" if cores else "workstation",
                  "cores": cores,
                  "epic": "#1429", "issue": "#1433",

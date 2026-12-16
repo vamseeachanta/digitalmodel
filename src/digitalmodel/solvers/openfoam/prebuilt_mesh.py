@@ -15,7 +15,7 @@ from typing import Any
 from .gmsh_bridge import (
     COMMANDS,
     MANIFEST_NAME,
-    PINNED_TOOLCHAIN,
+    valid_toolchain,
     GmshBridgeError,
     TreeDigest,
     hash_case_inputs,
@@ -78,6 +78,7 @@ def prepare_prebuilt_execution(
     manifest_path: Path | str,
     *,
     timeout_seconds: int = 7200,
+    env: dict[str, str] | None = None,
 ) -> PrebuiltExecution:
     """Validate source/snapshot/source, then run real checkMesh in the snapshot."""
     case, manifest = Path(case_dir), Path(manifest_path)
@@ -97,7 +98,10 @@ def prepare_prebuilt_execution(
         _validate_bound_case(snapshot, payload)
         _validate_bound_case(case, payload)
         protected_sha256 = _hash_protected_inputs(snapshot)
-        _run_check_mesh(snapshot, payload, timeout_seconds)
+        if env is not None and "openfoam_path" in payload["toolchain"]:
+            if payload["toolchain"]["openfoam_path"] != env.get("WM_PROJECT_DIR"):
+                raise PrebuiltMeshError("prebuilt mesh OpenFOAM installation mismatch")
+        _run_check_mesh(snapshot, payload, timeout_seconds, env)
         _validate_mesh_digest(snapshot, payload)
         if _hash_protected_inputs(snapshot) != protected_sha256:
             raise PrebuiltMeshError("checkMesh mutated protected case inputs")
@@ -170,7 +174,7 @@ def _validate_manifest_fields(payload: dict[str, Any]) -> None:
     _validate_contract_fields(_mapping(payload, "contract"))
     _validate_commands(payload["commands"])
     toolchain = _mapping(payload, "toolchain")
-    if toolchain != PINNED_TOOLCHAIN.to_dict():
+    if not valid_toolchain(toolchain):
         raise PrebuiltMeshError("prebuilt manifest toolchain does not match pinned versions")
 
 
@@ -257,12 +261,12 @@ def _require_tree_evidence(
         raise PrebuiltMeshError(f"prebuilt {label} evidence does not match")
 
 
-def _run_check_mesh(case: Path, payload: dict[str, Any], timeout: int) -> None:
+def _run_check_mesh(case: Path, payload: dict[str, Any], timeout: int, env: dict | None) -> None:
     command = list(COMMANDS[-1])
     try:
         process = subprocess.run(  # noqa: S603 - fixed OpenFOAM utility.
             command, cwd=str(case), capture_output=True, text=True, check=False,
-            shell=False, timeout=timeout,
+            shell=False, timeout=timeout, env=env,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise PrebuiltMeshError(f"checkMesh invocation failed: {exc}") from exc

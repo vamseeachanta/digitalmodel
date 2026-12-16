@@ -14,7 +14,7 @@ skin friction and velocity profiles have an exact analytical answer (Blasius, 19
 | Skin friction `Cf(Re_x)` vs `0.664/√Re_x` | mean 4.6%, max 5.2% (developed region) |
 | Velocity profile collapse onto `f'(η)` | RMS(u/U∞) = 0.025 over 0 ≤ η ≤ 6 |
 | Mesh | 28,600 cells, `checkMesh` OK |
-| Solver | OpenFOAM ESI v2312 `simpleFoam`, laminar |
+| Solver in archived run | OpenFOAM ESI v2312 `simpleFoam`, laminar |
 
 ## Conditions
 
@@ -30,10 +30,11 @@ boundary layer develops from a true `x = 0` origin. See the report's solution-ve
 
 ## Reproduce
 
-Requires a solver-capable host (run `uv run openfoam doctor`; source the OpenFOAM environment
-first, e.g. `source /usr/lib/openfoam/openfoamXXXX/etc/bashrc`).
+Run `uv run openfoam doctor` on the solver host.
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 cd <a writable copy of this case>
 blockMesh
 simpleFoam                 # ~30 s; velocity residual → ~4e-6 (steady)

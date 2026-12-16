@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div
+from house import solver_label, house_style, page, plot_div
 
 R = json.loads(Path(sys.argv[1]).read_text())
 WT = Path(sys.argv[2])
@@ -120,6 +120,7 @@ verdict = ("Overset body dynamics VERIFIED by free decay — natural frequency w
            f"(ζ ≈ {zc:.3f}); the #1324 near-resonance reduction is a forced-wave "
            "measurement artifact, not body damping")
 
+solver_release = solver_label(R)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 10b &middot; marine &middot; interactive</div>
@@ -130,7 +131,7 @@ alone, with <b>no wave and no gauge</b> — attribute the near-resonance RAO red
 wave sweep. Issue #1332, epic #1161.</div>
 <p><span class="badge">{verdict}</span></p>
 <div class="meta">
-<div><b>Solver</b><span>overInterDyMFoam + sixDoF, v2312 (still water)</span></div>
+<div><b>Solver</b><span>overInterDyMFoam + sixDoF, {solver_release} (still water)</span></div>
 <div><b>Natural frequency</b><span>ω_n = {S['omega_n_mean']:.2f} rad/s vs reference {ref['omega_n']:.2f} ({wn_err:+.1%})</span></div>
 <div><b>Damping ratio</b><span>ζ = {zc:.3f} (radiation {zr:.3f}); amplitude-independent</span></div>
 <div><b>Predicted peak RAO</b><span>{S['predicted_peak_rao']:.2f} (inviscid {S['inviscid_peak_rao']:.2f})</span></div>
@@ -207,7 +208,7 @@ frozen in <code>rao_reference_capytaine.csv</code>.</li>
 non-overset heave-decay case #1169.</li>
 <li>digitalmodel issue #1332 (this test) resolving the #1324 open finding; epic #1161; precursor #1302.</li>
 </ol>
-<p class="sub">Generated from real OpenFOAM v2312 still-water solves. All chart data is computed directly from
+<p class="sub">Generated from real {solver_release} still-water solves. All chart data is computed directly from
 the solved body-state histories — no values are hand-entered.</p>
 """
 

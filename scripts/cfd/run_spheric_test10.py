@@ -23,7 +23,6 @@ run is one draw from a strongly stochastic (CoV ~20%) distribution, so agreement
 "within the experimental scatter", not an exact number. 2D cannot capture the
 experiment's out-of-plane-thickness dependence or air entrapment.
 
-    source /usr/lib/openfoam/openfoam2312/etc/bashrc
     uv run python scripts/cfd/run_spheric_test10.py --work-dir $HOME/sloshing_cfd_work
 """
 from __future__ import annotations
@@ -115,7 +114,7 @@ def main(argv: List[str] | None = None) -> int:
 
     manifest = {
         "meta": {"generated_by": "scripts/cfd/run_spheric_test10.py", "epic": "#1429", "issue": "#1433",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "benchmark": "SPHERIC Test 10 / Delorme et al. 2009 (lateral impact, water)",
                  "note": "Single 2D realisation vs the experimental first-peak distribution (strongly stochastic, CoV ~20%); 2D omits out-of-plane-thickness dependence and air entrapment."},
         "case": {"tank_L_m": cfg.breadth, "tank_H_m": cfg.tank_height, "fill_h_m": round(cfg.fill_depth, 4),
@@ -123,7 +122,7 @@ def main(argv: List[str] | None = None) -> int:
                  "roll_amplitude_deg": cfg.roll_amplitude_deg,
                  "drive_period_s": round(cfg.drive_period, 4), "T0_first_mode_s": round(cfg.first_mode_period, 4),
                  "sensor1_height_m": SENSOR1_HEIGHT_M, "cells": [cfg.nx, cfg.ny, 1],
-                 "n_cycles": N_CYCLES, "solver_status": res.status.value, "runtime_s": round(res.duration_seconds, 1)},
+                 "n_cycles": N_CYCLES, **res.metadata, "solver_status": res.status.value, "runtime_s": round(res.duration_seconds, 1)},
         "cfd_pressure_pa": {"left_wall": left, "right_wall": right, "first_peak_pa": cfd_peak},
         "published_pressure_pa": {"quantity": "Sensor 1, first-peak, water, 1X thickness; mean +/- SD (100 runs)",
                                   "mean": PUBLISHED_MEAN_PA, "sd": PUBLISHED_SD_PA, "cov_pct": 19.7,

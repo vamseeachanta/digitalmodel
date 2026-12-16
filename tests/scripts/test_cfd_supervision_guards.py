@@ -393,7 +393,7 @@ def test_case_directories_come_from_the_shared_resolver(
 @pytest.mark.parametrize("script", ALL_SCRIPTS, ids=lambda p: p.name)
 def test_never_sources_the_openfoam_bashrc_directly(
         code: dict[Path, str], script: Path):
-    """openfoam2312/etc/bashrc aborts the shell under `set -e` or `set -u`.
+    """OpenFOAM etc/bashrc aborts the shell under `set -e` or `set -u`.
 
     cfd_load_openfoam saves and restores the caller's flags around it. Both
     flags have bitten this chain separately.

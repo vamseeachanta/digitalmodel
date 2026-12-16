@@ -38,7 +38,7 @@ sidecar will be required. These executable technical contracts will govern inste
 
 | Contract | Required behavior | Evidence source |
 |---|---|---|
-| System toolchain | `openfoam2312-default=2312.260127-2` and OpenMPI packages `4.1.6-7ubuntu2` will be installed/held exactly; installer SHA-256 will equal `f7fa288327e936b5a85e3e4a0b29bf039c06d214916f39400b830b63a3310b5b` | live `dpkg-query`; provisioner |
+| System toolchain | Resolve OpenCFD at run time and record the package build and installation path. Keep the existing OpenMPI package checks. |
 | Gmsh MSH 2.2 ASCII | SI metres, first-order elements, `Mesh.SaveAll=0`, globally unique physical IDs, tagged triangles/tetrahedra, one thread, fixed seed, reproducible mode | Gmsh manual and locked Gmsh 4.x runtime |
 | Converted boundary | exact patch names, types, positive sizes, full boundary-face coverage, and no `defaultFaces` | OpenFOAM v2312 `gmshToFoam` behavior plus parsed `polyMesh` |
 | Converted volume | `fluid` cellZone will exist and cover every cell | parsed `cellZones` plus `checkMesh` cell count |

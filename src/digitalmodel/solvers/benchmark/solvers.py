@@ -21,6 +21,10 @@ import sys
 import time
 from pathlib import Path
 
+if __package__ == "benchmark":  # stdlib-only solver_benchmark.py
+    from openfoam_runtime import resolve_openfoam
+else:
+    from ..openfoam_runtime import resolve_openfoam
 from . import cases
 from .runner import Case
 
@@ -310,20 +314,16 @@ def run_mapdl(work_dir: Path, cores: int) -> dict:
 # ------------------------------------------------------------------ OpenFOAM
 
 
-def _foam_root() -> Path | None:
-    root = Path("/usr/lib/openfoam") / cases.OPENFOAM_VERSION
-    return root if root.exists() else None
-
-
 def openfoam_version() -> str | None:
-    return cases.OPENFOAM_VERSION if _foam_root() else None
+    try:
+        return resolve_openfoam().version
+    except (OSError, ValueError):
+        return None
 
 
-def _foam(case_dir: Path, command: str, log: str, timeout: int = 7200) -> str:
-    bashrc = _foam_root() / "etc" / "bashrc"
-    script = f"source {bashrc} >/dev/null 2>&1; cd '{case_dir}' && {command}"
-    proc = subprocess.run(["bash", "-c", script], capture_output=True, text=True,
-                          timeout=timeout)
+def _foam(case_dir: Path, env: dict[str, str], command: str, log: str, timeout: int = 7200) -> str:
+    proc = subprocess.run(command.split(), cwd=case_dir, env=env, capture_output=True,
+                          text=True, timeout=timeout)
     text = proc.stdout + proc.stderr
     (case_dir / f"log.{log}").write_text(text)
     if proc.returncode != 0:
@@ -333,9 +333,12 @@ def _foam(case_dir: Path, command: str, log: str, timeout: int = 7200) -> str:
 
 
 def run_openfoam(work_dir: Path, n_procs: int) -> dict:
-    root = _foam_root()
-    if root is None:
-        return {"ok": False, "error": f"{cases.OPENFOAM_VERSION} not installed"}
+    try:
+        foam = resolve_openfoam()
+        env = foam.environment()
+    except (OSError, ValueError, RuntimeError) as exc:
+        return {"ok": False, "error": str(exc)}
+    root = foam.root
     case = work_dir / "motorBike"
     shutil.copytree(root / "tutorials" / cases.OPENFOAM_TUTORIAL, case)
     cases.prepare_openfoam_case(case, n_procs)
@@ -353,12 +356,12 @@ def run_openfoam(work_dir: Path, n_procs: int) -> dict:
     # Parallel snappyHexMesh is not deterministic (two 6-rank runs gave 354,143
     # and 353,909 cells and Cd 0.423 vs 0.415), so the mesh is built serially,
     # once per pack run, and every repeat and rank variant solves that mesh.
-    cache = work_dir.parent / f"_openfoam_mesh_{input_sha[:16]}"
+    cache = work_dir.parent / f"_openfoam_mesh_{foam.version}_{input_sha[:16]}"
     start = _now()
     if not (cache / "polyMesh").is_dir():
-        _foam(case, "surfaceFeatureExtract", "surfaceFeatureExtract")
-        _foam(case, "blockMesh", "blockMesh")
-        _foam(case, "snappyHexMesh -overwrite", "snappyHexMesh", timeout=14400)
+        _foam(case, env, "surfaceFeatureExtract", "surfaceFeatureExtract")
+        _foam(case, env, "blockMesh", "blockMesh")
+        _foam(case, env, "snappyHexMesh -overwrite", "snappyHexMesh", timeout=14400)
         tmp = cache.with_name(cache.name + ".tmp")
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.copytree(case / "constant" / "polyMesh", tmp / "polyMesh")
@@ -370,15 +373,15 @@ def run_openfoam(work_dir: Path, n_procs: int) -> dict:
     # fresh and the cached path from the same initial fields
     shutil.rmtree(case / "0", ignore_errors=True)
     shutil.copytree(case / "0.orig", case / "0")
-    check = _foam(case, "checkMesh -constant", "checkMesh")
+    check = _foam(case, env, "checkMesh -constant", "checkMesh")
     mesh_s = _now() - start
 
     t0 = _now()
-    _foam(case, "decomposePar", "decomposePar")
-    _foam(case, f"mpirun -np {n_procs} potentialFoam -parallel -writephi",
+    _foam(case, env, "decomposePar", "decomposePar")
+    _foam(case, env, f"mpirun -np {n_procs} potentialFoam -parallel -writephi",
           "potentialFoam")
     t1 = _now()
-    log = _foam(case, f"mpirun -np {n_procs} simpleFoam -parallel", "simpleFoam")
+    log = _foam(case, env, f"mpirun -np {n_procs} simpleFoam -parallel", "simpleFoam")
     t2 = _now()
 
     procs = cases.parse_openfoam_procs(log)
@@ -394,6 +397,7 @@ def run_openfoam(work_dir: Path, n_procs: int) -> dict:
     forces = cases.parse_force_coeffs(coeff[0])
     return {
         "ok": True,
+        **foam.metadata,
         "wall_s": round(_now() - start, 3),
         "solve_s": round(t2 - t1, 3),
         "phases": {"mesh_s": round(mesh_s, 3), "decompose_init_s": round(t1 - t0, 3),

@@ -461,9 +461,7 @@ def test_richardson_estimate_reproduces_the_published_order() -> None:
 #  The emitter
 # --------------------------------------------------------------------------- #
 
-import os
 import re
-from pathlib import Path
 
 from digitalmodel.solvers.openfoam.validation.ship_resistance import (
     DECLARED_DEVIATIONS,
@@ -478,14 +476,6 @@ from digitalmodel.solvers.openfoam.validation.ship_resistance import (
     ship_resistance_tokens,
     _provenance,
 )
-
-
-def _tutorial_dir():
-    root = os.environ.get("FOAM_TUTORIALS")
-    if not root:
-        return None
-    cand = Path(root) / "multiphase" / "interFoam" / "RAS" / "DTCHull"
-    return cand if cand.is_dir() else None
 
 
 @pytest.fixture(scope="module")
@@ -641,15 +631,23 @@ def test_declared_deviations_name_the_physics_ones() -> None:
         assert len(DECLARED_DEVIATIONS[key]) > 20, "a reason, not a label"
 
 
-@pytest.mark.skipif(_tutorial_dir() is None, reason="FOAM_TUTORIALS unset")
 def test_emitted_case_matches_dtc_tutorial_modulo_declared_deviations(
-    emitted,
+    emitted, dtc_tutorial,
 ) -> None:
-    """Both directions: every allowlisted file differs, nothing else does."""
-    tutorial = _tutorial_dir()
-    assert tutorial is not None, "guard did not skip; refusing to pass silently"
+    """Compare dictionary contents including the declared mesh-quality change."""
+    tutorial = dtc_tutorial
 
+    def contents(path):
+        # Only ignore the commented OpenCFD release label. Keep FoamFile intact.
+        return re.sub(
+            r"(?m)^\|.*?O peration\s*\|\s*(?:Version:\s*v?\d{4}|OpenCFD)\s*\|$",
+            "", path.read_text(errors="replace"),
+        )
+
+    assert "boundary_skewness" in DECLARED_DEVIATIONS
+    assert "maxBoundarySkewness 4;" in contents(emitted / "system/meshQualityDict")
     expected_to_differ = {
+        "system/meshQualityDict",
         "system/blockMeshDict", "system/controlDict", "system/setFieldsDict",
         "system/snappyHexMeshDict", "system/surfaceFeatureExtractDict",
         "constant/hRef", "constant/transportProperties",
@@ -664,7 +662,7 @@ def test_emitted_case_matches_dtc_tutorial_modulo_declared_deviations(
         mine = emitted / rel
         if not mine.is_file():
             continue
-        if src.read_text(errors="replace") != mine.read_text(errors="replace"):
+        if contents(src) != contents(mine):
             differed.add(rel)
 
     unexpected = differed - expected_to_differ

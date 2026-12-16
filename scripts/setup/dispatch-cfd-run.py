@@ -15,7 +15,6 @@ from typing import Sequence
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-OPENFOAM_BASHRC = "/usr/lib/openfoam/openfoam2312/etc/bashrc"
 
 
 @dataclass(frozen=True)
@@ -281,7 +280,6 @@ def build_ssh_command(
     *,
     remote_command: Sequence[str],
     repo_dir: str,
-    openfoam_bashrc: str = OPENFOAM_BASHRC,
 ) -> list[str]:
     if candidate.row is None or candidate.predicted_s_per_step is None:
         raise ValueError("candidate must include a selected benchmark row")
@@ -290,11 +288,14 @@ def build_ssh_command(
     )
     execution_class = "dedicated" if candidate.host.dedicated else "shared-fallback"
     projected_load = (candidate.probe.load1 + candidate.row.ranks) / candidate.probe.cores
+    version = os.environ.get("OPENFOAM_VERSION")
+    override = f"export OPENFOAM_VERSION={shlex.quote(version)}; " if version else ""
     remote_shell = (
         'export PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$PATH"; '
-        f"source {shlex.quote(openfoam_bashrc)} || exit $?; "
-        "set -e; "
-        f"cd -- {_quote_remote_path(repo_dir)}; "
+        f"cd -- {_quote_remote_path(repo_dir)} || exit $?; "
+        f"{override}"
+        "source scripts/cfd/lib/cfd_chain.sh || exit $?; "
+        "cfd_load_openfoam; set -e; "
         f"export CFD_DISPATCH_HOST={shlex.quote(candidate.host.name)}; "
         f"export CFD_DISPATCH_RANKS={candidate.row.ranks}; "
         f"export CFD_EXECUTION_CLASS={execution_class}; "

@@ -170,6 +170,7 @@ cmd_promote() {
   if ls -d "$STORE/$id"-* >/dev/null 2>&1; then
     die "identity $id already in store: $(ls -d "$STORE/$id"-*). Link to it, or drop it first."
   fi
+  cfd_load_openfoam
   mkdir -p "$dest/inputs" "$dest/logs"
   if [ "$copy_mode" = true ]; then cp -a "$pm" "$dest/polyMesh"; else mv "$pm" "$dest/polyMesh"; fi
   # Keep the inputs beside the mesh so a future identity mismatch can be
@@ -192,7 +193,9 @@ cmd_promote() {
     echo "  \"built_from_case\": \"$(basename "$case")\","
     echo "  \"promoted_at\": \"$(date -u +%FT%TZ)\","
     echo "  \"host\": \"$(hostname -s)\","
-    echo "  \"openfoam\": \"${WM_PROJECT_VERSION:-$(basename "$(ls -d /usr/lib/openfoam/openfoam* 2>/dev/null | head -1)")}\","
+    echo "  \"openfoam\": \"$WM_PROJECT_VERSION\","
+    echo "  \"openfoam_version\": \"$WM_PROJECT_VERSION\","
+    echo "  \"openfoam_path\": \"$WM_PROJECT_DIR\","
     echo "  \"cells\": ${cells:-null},"
     echo "  \"checkMesh\": \"$verdict\","
     echo "  \"hull_layer_coverage_pct\": ${cov:-null},"

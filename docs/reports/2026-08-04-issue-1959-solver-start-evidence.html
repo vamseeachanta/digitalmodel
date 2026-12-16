@@ -216,20 +216,14 @@ constant of unknown provenance.</p>
 
 <h2>Reproducing this</h2>
 
-<div class="scroll"><pre>ssh &lt;user&gt;@dev-gpu
-openfoam2312 -c "cd &lt;checkout&gt; &amp;&amp; python3 -m pytest \
-    tests/solvers/openfoam/test_case_runnable.py -v"</pre></div>
+<div class="scroll"><pre>cd &lt;checkout&gt;
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
+python3 -m pytest tests/solvers/openfoam/test_case_runnable.py -v</pre></div>
 
-<p>The Layer 2 test skips itself where <code>interFoam</code> is not installed, so CI
-will report it as skipped. A skip proves nothing, which is why this artifact is
-committed rather than relied upon as a green tick.</p>
-
-<p class="note">Two launcher traps on this node, recorded so the next run does not
-rediscover them: <code>set -u</code> kills any OpenFOAM launcher, because
-<code>etc/bashrc</code> dereferences <code>WM_PROJECT_DIR</code> before setting it; and
-sourcing <code>etc/bashrc</code> directly from a non-interactive script trips
-<code>pop_var_context: head of shell_variables not a function context</code>. Use the
-ESI-provided <code>openfoam2312 -c</code> wrapper instead.</p>
+<p>The loader restores shell options after sourcing the selected environment.
+The solver test skips when the utilities are unavailable. Record the actual
+release and path with any new results.</p>
 
 </main>
 </body>

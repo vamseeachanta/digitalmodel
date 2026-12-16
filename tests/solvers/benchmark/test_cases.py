@@ -104,7 +104,7 @@ def _fake_motorbike(root: Path) -> Path:
         "endTime         500;\nwriteInterval   100;\n"
         "functions\n{\n    #include \"streamLines\"\n"
         "    #include \"wallBoundedStreamLines\"\n    #include \"cuttingPlane\"\n"
-        "    #include \"forceCoeffs\"\n    #include \"ensightWrite\"\n}\n"
+        "    #include \"forceCoeffs\"\n    #include \"ensightWrite\"\n    #include \"solverInfo\"\n    #include \"graphFunctionObject\"\n    #include \"foamReport\"\n}\n"
     )
     (root / "system" / "decomposeParDict.6").write_text("numberOfSubdomains 6;\n")
     return root
@@ -117,7 +117,8 @@ def test_prepare_openfoam_case_edits_dictionaries(tmp_path):
     assert "endTime         100;" in control
     assert "writeInterval   100;" in control
     assert '#include "forceCoeffs"' in control
-    for dropped in ("streamLines", "cuttingPlane", "ensightWrite"):
+    for dropped in ("streamLines", "cuttingPlane", "ensightWrite", "solverInfo",
+                    "graphFunctionObject", "foamReport"):
         assert f'#include "{dropped}"' not in control
     decomp = (case / "system" / "decomposeParDict").read_text()
     assert "numberOfSubdomains 8;" in decomp

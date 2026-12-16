@@ -11,14 +11,15 @@ import argparse
 import hashlib
 import json
 import math
-import os
 import re
 import subprocess
+import time
 from collections.abc import Sequence
 from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 
+from digitalmodel.solvers.openfoam_runtime import resolve_openfoam, run_metadata
 from digitalmodel.solvers.openfoam.case_builder import OpenFOAMCaseBuilder
 from digitalmodel.solvers.openfoam.case_coupling import (
     CouplingSpec,
@@ -341,24 +342,13 @@ def _build_case(
     return case_dir, case.domain.estimate_cell_count()
 
 
-def _openfoam_version() -> str | None:
-    return os.environ.get("WM_PROJECT_VERSION") or os.environ.get("FOAM_API")
-
-
-def _require_openfoam_environment() -> None:
-    if not (os.environ.get("FOAM_APPBIN") or os.environ.get("WM_PROJECT_DIR")):
-        raise RuntimeError(
-            "OpenFOAM environment is not loaded: source it before running so "
-            "FOAM_APPBIN or WM_PROJECT_DIR is set"
-        )
-
-
-def _run_utility(case_dir: Path, utility: str, command: Sequence[str]) -> None:
+def _run_utility(case_dir: Path, utility: str, command: Sequence[str], env: dict) -> None:
     log_path = case_dir / f"log.{utility}"
     with log_path.open("w", encoding="utf-8") as log:
         completed = subprocess.run(
             list(command),
             cwd=case_dir,
+            env=env,
             stdout=log,
             stderr=subprocess.STDOUT,
             check=False,
@@ -375,16 +365,16 @@ def _run_utility(case_dir: Path, utility: str, command: Sequence[str]) -> None:
         raise RuntimeError(f"{utility} failed ({detail}); see {log_path}")
 
 
-def _run_case(case_dir: Path, ranks: int) -> None:
-    _run_utility(case_dir, "blockMesh", ["blockMesh"])
+def _run_case(case_dir: Path, ranks: int, env: dict) -> None:
+    _run_utility(case_dir, "blockMesh", ["blockMesh"], env)
     if (case_dir / "system" / "setFieldsDict").exists():
-        _run_utility(case_dir, "setFields", ["setFields"])
+        _run_utility(case_dir, "setFields", ["setFields"], env)
     if ranks > 1:
-        _run_utility(case_dir, "decomposePar", ["decomposePar"])
+        _run_utility(case_dir, "decomposePar", ["decomposePar"], env)
         solver_command = ["mpirun", "-np", str(ranks), "interFoam", "-parallel"]
     else:
         solver_command = ["interFoam"]
-    _run_utility(case_dir, "interFoam", solver_command)
+    _run_utility(case_dir, "interFoam", solver_command, env)
 
 
 def _volume_series(case_dir: Path) -> list[tuple[float, float]]:
@@ -494,7 +484,8 @@ def _initial_manifest(args: argparse.Namespace) -> dict:
     return {
         "study": "outlet_vent_placement",
         "generated_at_utc": datetime.now(UTC).isoformat(),
-        "openfoam_version": _openfoam_version(),
+        "openfoam_version": None,
+        "openfoam_path": None,
         "ranks": args.ranks,
         "end_time_s": args.end_time,
         "flow_rate_m3_s": args.flow_rate,
@@ -557,6 +548,8 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     manifest = _initial_manifest(args)
     if previous is not None:
+        for key in ("openfoam_version", "openfoam_path", "architecture", "logical_cpus"):
+            manifest[key] = previous.get(key)
         manifest["variants"] = {
             variant: record for variant, record in previous["variants"].items()
             if record.get("status") == "completed"
@@ -601,11 +594,15 @@ def main(argv: Sequence[str] | None = None) -> int:
                 manifest["variants"][variant]["assessment"] = pending_assessments[variant]
     else:
         if not args.reduce_only:
-            _require_openfoam_environment()
+            foam = resolve_openfoam()
+            env = foam.environment()
+            manifest.update(run_metadata(foam))
         for variant, (case_dir, estimated_cells) in built.items():
             input_digest = _case_input_digest(case_dir)
             if not args.reduce_only:
-                _run_case(case_dir, args.ranks)
+                start = time.monotonic()
+                _run_case(case_dir, args.ranks, env)
+                elapsed = time.monotonic() - start
                 if _case_input_digest(case_dir) != input_digest:
                     raise ValueError("case input digest changed during solver execution")
             series = _volume_series(case_dir)
@@ -622,6 +619,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 "status": "completed",
                 "input_digest": input_digest,
                 "history_digest": history_digest,
+                "runtime_s": previous["variants"][variant].get("runtime_s") if args.reduce_only else elapsed,
             }
             if args.motion == "resonant":
                 result = manifest["variants"][variant]

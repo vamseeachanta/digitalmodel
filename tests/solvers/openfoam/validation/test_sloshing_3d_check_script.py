@@ -9,7 +9,7 @@ import pytest
 
 
 @pytest.fixture()
-def driver(monkeypatch):
+def driver(monkeypatch, foam_install):
     root = Path(__file__).resolve().parents[4] / "scripts/cfd"
     monkeypatch.syspath_prepend(str(root))
     spec = importlib.util.spec_from_file_location("run_sloshing_3d_check", root / "run_sloshing_3d_check.py")
@@ -42,7 +42,8 @@ def test_pitch_reduction_and_digest_bound_resume(tmp_path, driver, monkeypatch):
     case = driver.build_case(tmp_path, spec)
     calls = []
 
-    def launch(case, argv):
+    def launch(case, argv, env):
+        assert env["WM_PROJECT_VERSION"] == "v2606"
         calls.append(argv)
         log = case / f"log.{argv[-1] if argv[0] == 'mpirun' else argv[0]}"
         if argv[0] == "blockMesh":
@@ -92,7 +93,7 @@ def test_incomplete_and_nonfinite_output_cannot_complete(tmp_path, driver, monke
     folder.joinpath("height.dat").write_text("0.01 .45 0\n0.015 .45 0\n0.02 .45 0\n0.03 .45 0\n")
     with pytest.raises(ValueError, match="configured duration"):
         driver.reduce_case(case, spec)
-    monkeypatch.setattr(driver, "_launch", lambda c, argv: (case / "log.interFoam").write_text("Time = 0.01\nEnd\n") if argv[0] == "interFoam" else 0.1)
+    monkeypatch.setattr(driver, "_launch", lambda c, argv, env: (case / "log.interFoam").write_text("Time = 0.01\nEnd\n") if argv[0] == "interFoam" else 0.1)
     with pytest.raises(RuntimeError, match="end time"):
         driver.run_case(case)
     import json

@@ -44,15 +44,19 @@ a real airfoil — the verification target is the slope, not the absolute interc
 ## Reproduce
 
 The mesh and base fields are **not committed** — they come from the OpenFOAM `airFoil2D` tutorial.
-Requires a solver-capable host (check with `uv run openfoam doctor`; source the OpenFOAM environment
-first, e.g. `source /usr/lib/openfoam/openfoamXXXX/etc/bashrc`).
+Run `uv run openfoam doctor` on the solver host.
 
 ```bash
-cp -r $FOAM_TUTORIALS/incompressible/simpleFoam/airFoil2D naca && cd naca
-cp -r constant/polyMesh.orig constant/polyMesh && cp -r 0.orig 0
-cp <this dir>/{run_polar.sh,analyze_naca.py,render_naca.py,system/controlDict} .  # controlDict into system/
-bash run_polar.sh                 # sweeps alpha 0..8, writes polar.csv (~a few min)
-uv run python analyze_naca.py .   # lift-curve slope + plots (run from the digitalmodel repo dir)
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
+inputs=docs/api/cfd/cases/naca0012_polar
+case_dir=$(mktemp -d)/naca
+cp -r "$FOAM_TUTORIALS/incompressible/simpleFoam/airFoil2D" "$case_dir"
+cp -r "$case_dir/constant/polyMesh.orig" "$case_dir/constant/polyMesh"
+cp -r "$case_dir/0.orig" "$case_dir/0"
+cp "$inputs/system/controlDict" "$case_dir/system/"
+bash "$inputs/run_polar.sh" "$case_dir"
+uv run python "$inputs/analyze_naca.py" "$case_dir"
 ```
 
 `run_polar.sh` writes the rotated `0/U` and `system/forceCoeffs` per angle and appends
