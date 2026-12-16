@@ -1,5 +1,9 @@
 # Quality Gates by Domain
 #
+# Test steps use the project environment (uv run --extra ...), which lives in the
+# job workspace, not --with-editable: that cached a full ~2 GB environment per
+# checkout in the runner's uv cache and filled runner disks. Wheels stay cached.
+#
 # This workflow is the FAST, touched-domain-gated lane: pull requests and pushes
 # dispatch only the shards their diff touches. That scoping is deliberate, but it
 # means a green result here says "the shards we ran passed", not "all shards
@@ -34,6 +38,11 @@ concurrency:
 permissions:
   actions: read
   contents: read
+
+# Citation lookups read the knowledge pages committed in this checkout, never a runner-local wiki
+# (a runner LLM_WIKI_PATH or private config pointing at an incomplete wiki failed F106 and ASME VIII lookups on ace1).
+env:
+  LLM_WIKI_PATH: ${{ github.workspace }}
 
 jobs:
   detect-domains:
@@ -296,11 +305,13 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Run harness tests
         run: |
-          uv run --no-sources --with-editable '.[test]' python -m pytest \
+          uv run --no-sources --extra test python -m pytest \
             tests/scripts/test_detect_touched_domains.py \
             tests/scripts/test_src_domain_routes.py \
             tests/scripts/test_select_family_tests.py \
@@ -336,10 +347,12 @@ jobs:
     # Shards run on our own runners (forks: the shard's hosted runner). capabilities stays
     # on its hosted runner: Playwright installs Chromium system packages with root. workflows
     # stays hosted too: its tests exercise hosted execution (sealed memfd launches) and need a
-    # work root outside every Git checkout.
+    # work root outside every Git checkout. marine-engineering stays hosted: capytaine 3.0.0
+    # has no Linux aarch64 wheel, and its source build needs a Fortran compiler the ARM64
+    # self-hosted runners lack (#4588).
     # solver-smoke and specialized need libglu1-mesa (installed only with sudo when absent),
     # which is present on the X64 runners, so they go to X64.
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
+    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.detect-domains.outputs.matrix) }}
@@ -449,7 +462,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
-          enable-cache: true
+          # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
+          enable-cache: ${{ runner.environment != 'self-hosted' }}
+          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Set up Node for source locator formatter
         if: matrix.domain == 'contracts'
@@ -497,6 +512,12 @@ jobs:
         env:
           DOMAIN_GATE_COMMAND: ${{ steps.gate.outputs.command }}
         run: |
+          # A 403 from the hosted image's Microsoft feeds blocks apt update for Chromium.
+          for source in /etc/apt/sources.list.d/*.{list,sources}; do
+            if [ -f "$source" ] && grep -Fq 'packages.microsoft.com/' "$source"; then
+              sudo -n mv "$source" "$source.disabled"
+            fi
+          done
           python - <<'PY'
           import os
           import shlex
@@ -538,7 +559,7 @@ jobs:
         run: bash tests/geotechnical/run_solver_benchmarks.sh
 
       - name: Extract shard result
-        if: always()
+        if: always() && steps.domain-gate.outcome != 'skipped'
         env:
           SHARD: ${{ matrix.domain }}
           SHARD_CONCLUSION: ${{ steps.domain-gate.outcome }}
@@ -911,8 +932,12 @@ jobs:
           EXTRAS: ${{ steps.select.outputs.extras }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          uv run --no-sources --with "assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@main" \
-            --with-editable ".[${EXTRAS}]" python scripts/ci/fast_gate.py run \
+          extra_args=()
+          IFS=',' read -ra extra_names <<< "$EXTRAS"
+          for e in "${extra_names[@]}"; do [ -n "$e" ] && extra_args+=(--extra "$e"); done
+          uv run --no-sources "${extra_args[@]}" \
+            --with "assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@main" \
+            python scripts/ci/fast_gate.py run \
             --selection reports/fast-gate/selection.json \
             --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
 
