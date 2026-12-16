@@ -39,6 +39,11 @@ permissions:
   actions: read
   contents: read
 
+# Citation lookups read the knowledge pages committed in this checkout, never a runner-local wiki
+# (a runner LLM_WIKI_PATH or private config pointing at an incomplete wiki failed F106 and ASME VIII lookups on ace1).
+env:
+  LLM_WIKI_PATH: ${{ github.workspace }}
+
 jobs:
   detect-domains:
     name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Detect touched test domains' || 'Detect touched test domains' }}"
