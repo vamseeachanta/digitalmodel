@@ -9,8 +9,8 @@ def catenaryEquation(data):
     Args:
         data (dict): Input parameters. Possible keys:
             - F (float): Force (horizontal tension component)
-            - w (float): Weight per unit length
-            - d (float): Vertical distance or distance between supports
+            - w (float): Weight per unit length (force per length)
+            - d (float): Vertical rise from the horizontal tangent at the vertex
             - X (float, optional): Horizontal distance (Not implemented)
             - q (float, optional): Angle in degrees (alternative input)
 
@@ -27,23 +27,18 @@ def catenaryEquation(data):
         w = data["w"]
         d = data["d"]
 
-        S = d * (2 * F / w - d)
-        # Horizontal Distance.
-        X = (((F / w) - d) * math.log(
-            (S + (F / w)) / ((F / w) - d)))
-        # Weight of the suspended chain
-        W = w * S
-        # Normalized horizontal tension component
-        THorizontal = F * X / math.sqrt(S**2 + X**2)
-        # Catenary shape parameter
-        b = w * 9.81 / THorizontal
+        if F <= 0 or w <= 0 or d < 0:
+            raise ValueError("Horizontal tension and weight must be positive and rise nonnegative.")
+        a = F / w
+        S = math.sqrt(d * (d + 2 * a))
+        X = a * math.asinh(S / a)
 
         data.update({
             "S": S,
             "X": X,
-            "W": W,
-            "THorizontal": THorizontal,
-            "b": b
+            "W": w * S,
+            "THorizontal": F,
+            "b": 1 / a
         })
         return data
 
