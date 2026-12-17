@@ -51,14 +51,21 @@ def test_structure_workflow_runs_for_every_ready_pull_request():
     assert any(CHECKER in step["run"] for step in commands)
     assert any("tests/repo_structure" in step["run"] for step in commands)
     for step in commands:
-        assert "if" not in step
+        # The ~80 s structure tests skip pull requests (owner decision, 17 Dec 2026:
+        # PR checks in 2 to 3 minutes); pushes and the nightly full run keep them.
+        if "tests/repo_structure" in step["run"]:
+            assert step["if"] == "github.event_name != 'pull_request'"
+        else:
+            assert "if" not in step
         assert step.get("continue-on-error", "false") == "false"
     assert any(step.get("uses", "").startswith("actions/checkout@") for step in steps)
 
 
 def test_docs_workflow_covers_structure_and_domain_docs_with_routing_tests():
     config = workflow("docs.yml")
-    for event in ("push", "pull_request"):
+    # Pull requests no longer build the docs (owner decision, 17 Dec 2026).
+    assert "pull_request" not in config["on"]
+    for event in ("push",):
         assert {"docs/standards/**", "docs/domains/**"} <= set(config["on"][event]["paths"])
     steps = config["jobs"]["docs"]["steps"]
     validations = [step for step in steps
@@ -82,7 +89,7 @@ def test_docs_workflow_checks_structure_standard_links():
     assert "docs/standards/repo-structure.md" in step["run"]
     assert "if" not in step
     assert step.get("continue-on-error", "false") == "false"
-    for event in ("push", "pull_request"):
+    for event in ("push",):
         assert {"tests/repo_structure/**", "config/markdown-link-check.json"} <= set(
             config["on"][event]["paths"]
         )
