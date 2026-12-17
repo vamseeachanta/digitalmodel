@@ -1,0 +1,491 @@
+"""Scalar, interval and explicit-unit contracts at numeric API boundaries."""
+
+import math
+from decimal import Decimal
+from fractions import Fraction
+
+import numpy as np
+import pint
+import pytest
+from hypothesis import example, given, strategies as st
+
+from digitalmodel.common.validate import finite, in_range, non_negative, positive, quantity, real
+from digitalmodel.units import Q_
+
+finite_floats = st.floats(allow_nan=False, allow_infinity=False)
+
+
+@given(st.one_of(finite_floats, st.integers(-(2**63), 2**63 - 1)))
+@example(1e308)
+@example(5e-324)
+@example(2**53 + 1)
+@example(-0.0)
+def test_numeric_predicates(value):
+    for scalar in (value, np.asarray(value)[()], np.asarray(value)):
+        for validate, allowed in ((real, True), (finite, True),
+                                  (positive, value > 0), (non_negative, value >= 0)):
+            if allowed:
+                result = validate("load", scalar)
+                assert type(result) is float
+                assert result == float(value)
+            else:
+                with pytest.raises(ValueError, match="load"):
+                    validate("load", scalar)
+
+
+@given(st.one_of(st.booleans(), st.text(), st.binary(), st.none(), st.complex_numbers()))
+def test_non_real_types_are_never_coerced(value):
+    for scalar in (value, np.asarray(value)):
+        with pytest.raises(TypeError, match="load"):
+            real("load", scalar)
+
+
+@pytest.mark.parametrize("value", [
+    np.bool_(True), np.timedelta64(1, "s"), np.array(2, dtype=object),
+    np.array([]), np.array([1]), np.array([[1, 2]]), np.ma.masked,
+])
+def test_only_real_scalar_dtypes_and_shapes(value):
+    with pytest.raises(TypeError, match="load"):
+        real("load", value)
+
+
+@given(st.sampled_from([float("nan"), math.inf, -math.inf]))
+def test_real_preserves_nonfinite_and_all_constraints_reject_it(value):
+    for scalar in (value, np.float32(value), np.array(value)):
+        result = real("load", scalar)
+        assert math.isnan(result) if math.isnan(value) else result == value
+        for validate in (finite, positive, non_negative,
+                         lambda n, v: in_range(n, v, 0, 1),
+                         lambda n, v: quantity(n, v, "N")):
+            with pytest.raises(ValueError, match="load") as error:
+                validate("load", scalar)
+            assert str(value) in str(error.value)
+
+
+@given(value=finite_floats, low=finite_floats, high=finite_floats,
+       left=st.booleans(), right=st.booleans())
+@example(value=0, low=0, high=0, left=True, right=True)
+@example(value=1, low=0, high=1, left=True, right=False)
+def test_interval_membership(value, low, high, left, right):
+    inside = (low <= value if left else low < value) and (value <= high if right else value < high)
+    if inside:
+        assert in_range("offset", value, low, high, low_inclusive=left, high_inclusive=right) == value
+    else:
+        with pytest.raises(ValueError, match="offset"):
+            in_range("offset", value, low, high, low_inclusive=left, high_inclusive=right)
+
+
+@pytest.mark.parametrize(("low", "high", "error"), [
+    (float("nan"), 2, ValueError), (0, math.inf, ValueError), ("0", 1, TypeError),
+])
+def test_bounds_also_name_the_argument(low, high, error):
+    with pytest.raises(error, match="offset"):
+        in_range("offset", 1, low, high)
+
+
+def test_unrepresentable_integer():
+    for value in (10**400, 10**5000):
+        with pytest.raises(ValueError, match="load"):
+            real("load", value)
+
+
+@pytest.mark.parametrize("scalar", [
+    Decimal("1.5"), Fraction(3, 2), np.float16(1.5), np.longdouble(1.5),
+    np.uint64(2**64 - 1), np.array(7, dtype=np.int16),
+])
+def test_real_numeric_types_preserve_float_conversion(scalar):
+    assert real("load", scalar) == float(scalar)
+
+
+def test_quantity_converts_with_shared_registry():
+    assert quantity("line_mass", Q_(np.array(1.5), "tonne/m"), "kg/m") == 1500
+    assert quantity("density", Q_(1, "pcf"), "lb/ft**3") == 1
+    assert quantity("length", np.float32(2), "m") == 2
+    assert quantity("frequency", Q_(1, "kHz"), "Hz") == 1000
+
+
+@pytest.mark.parametrize(("value", "unit", "error"), [
+    (Q_(1, "s"), "m", ValueError), (Q_(1, "Hz"), "rad/s", ValueError),
+    (Q_(1, "rpm"), "kHz", ValueError), (Q_(np.array(True), "kg/m"), "tonne/m", TypeError),
+    (Q_(np.array([2]), "m"), "cm", TypeError), (Q_(1e308, "km"), "m", ValueError),
+    (pint.UnitRegistry().Quantity(1, "m"), "m", ValueError),
+    (1, "", ValueError), (1, "not_a_registered_unit", ValueError),
+    (1, "kg/(", ValueError), (2, None, TypeError),
+    (Q_(1, "m"), "km**500", ValueError),
+])
+def test_quantity_errors_identify_the_boundary(value, unit, error):
+    with pytest.raises(error, match="boundary"):
+        quantity("boundary", value, unit)
+
+
+def test_quantity_accepts_a_1000_character_unit():
+    assert quantity("length", 2, "m".ljust(1000)) == 2.0
+
+
+def test_quantity_rejects_a_1001_character_unit_before_parsing(monkeypatch):
+    monkeypatch.setattr("digitalmodel.common.validate._whole_unit_expression", pytest.fail)
+    with pytest.raises(ValueError) as error:
+        quantity("span", 2, "m".ljust(1001))
+    assert str(error.value) == "span unit string is longer than 1000 characters"
+
+
+def test_interval_flags_are_boolean():
+    with pytest.raises(TypeError, match="offset.*low_inclusive"):
+        in_range("offset", 0, 0, 1, low_inclusive="false")
+
+
+def test_error_formatting_handles_large_integer_arguments():
+    huge = 10**5000
+    with pytest.raises(TypeError, match="load"):
+        quantity("load", 1, huge)
+    with pytest.raises(TypeError, match="load"):
+        in_range("load", 1, 0, 1, low_inclusive=huge)
+    with pytest.raises(ValueError, match="load"):
+        positive("load", Fraction(-1, huge))
+
+
+def test_quantity_scales_before_float_conversion():
+    # 1e-324 km = 1e-321 m, a subnormal double; converting to float first
+    # gives 0.0 km and then 0.0 m.
+    from decimal import Decimal
+
+    from digitalmodel.units import Q_
+
+    value = Q_(Decimal("1e-324"), "km")
+    assert quantity("length", value, "m") == float(Decimal("1e-321"))
+    assert quantity("length", value, "m") > 0.0
+
+
+# Finiteness is checked on the exact magnitude and representability on the
+# scaled result: Decimal("1e309") cm does not fit a double, but 1e307 m does.
+@pytest.mark.parametrize("value", [Q_(Decimal("1e309"), "cm"), Q_(Fraction(10**309), "cm")],
+                         ids=["decimal", "fraction"])
+def test_exact_magnitude_beyond_float_range_scales_into_it(value):
+    assert quantity("length", value, "m") == 1e307
+
+
+@pytest.mark.parametrize("value", [
+    Q_(Decimal("Infinity"), "m"), Q_(Decimal("-Infinity"), "km"), Q_(Decimal("NaN"), "m"),
+    Q_(Decimal("1e400"), "cm"), Q_(10**400, "m"), Q_(1e308, "km"), Q_(math.inf, "m"),
+], ids=["decimal-inf", "decimal-minus-inf", "decimal-nan", "decimal-result-overflow",
+        "int-overflow", "float-result-overflow", "float-inf"])
+def test_nonfinite_input_or_unrepresentable_result_is_rejected(value):
+    with pytest.raises(ValueError, match="length"):
+        quantity("length", value, "m")
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).smallest_subnormal >= np.finfo(np.float64).smallest_subnormal,
+    reason="long double is binary64 on this platform")
+def test_extended_precision_magnitude_scales_before_float_conversion():
+    # 1e-324 is below the binary64 range but within an extended long double.
+    assert quantity("length", Q_(np.longdouble("1e-324"), "km"), "m") == float(Decimal("1e-321"))
+
+
+def _round_to_64_bit_significand(exact: Fraction) -> Fraction:
+    """Round a positive value to 64 significant bits, ties to even."""
+    exponent = exact.numerator.bit_length() - exact.denominator.bit_length()
+    if Fraction(2) ** exponent > exact:
+        exponent -= 1
+    scale = Fraction(2) ** (63 - exponent)
+    whole, remainder = divmod(exact.numerator * scale.numerator, exact.denominator * scale.denominator)
+    twice = 2 * remainder
+    if twice > exact.denominator * scale.denominator or (
+            twice == exact.denominator * scale.denominator and whole % 2):
+        whole += 1
+    return whole / scale
+
+
+class _ExtendedFloat(np.longdouble):
+    """An x86-64 Linux long double (64-bit significand) emulated on a binary64 host.
+
+    The dtype reports a 16-byte float, so quantity() takes its wide-float
+    branch (dtype.itemsize > 8). as_integer_ratio() returns the exact
+    64-bit-significand value, multiplication rounds the exact product to 64
+    significant bits, and float() rounds that again to binary64, as hardware
+    extended precision does.
+    """
+
+    dtype = type("ExtendedDtype", (), {"kind": "f", "itemsize": 16})()
+
+    def __new__(cls, exact):
+        try:
+            binary64 = float(exact)
+        except OverflowError:  # an extended value above the binary64 range
+            binary64 = math.inf if exact > 0 else -math.inf
+        self = super().__new__(cls, binary64)
+        self._exact = Fraction(exact)
+        return self
+
+    def as_integer_ratio(self):
+        return self._exact.as_integer_ratio()
+
+    def __mul__(self, other):
+        return _ExtendedFloat(_round_to_64_bit_significand(self._exact * Fraction(other)))
+
+    __rmul__ = __mul__
+
+
+# A wide float is scaled exactly and rounded to binary64 once (#4517 review
+# P2). Rounding the product to 64 bits and then to 53 moves 61.6690027826993 ft
+# by 1 ulp and overflows a long double near the float maximum in nautical
+# miles. A binary64-representable magnitude gives the float64 result bit for bit.
+@pytest.mark.parametrize(("magnitude", "unit", "expected"), [
+    (Fraction(61.6690027826993), "ft", "0x1.2cbf5521f3491p+4"),
+    (_round_to_64_bit_significand(Fraction(Decimal("9.70676638694554971876e304"))), "nmi",
+     "0x1.fffffffffffffp+1023"),
+    (_round_to_64_bit_significand(Fraction(Decimal("1e-324"))), "km", "0x0.00000000000cap-1022"),
+], ids=["ft-one-ulp", "nmi-near-float-max", "km-below-binary64-range"])
+def test_extended_precision_magnitude_is_rounded_once(magnitude, unit, expected):
+    assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
+
+
+# The exact scaling of a wide float keeps the sign of zero: a Fraction has no
+# negative zero (#4517 delta review P2).
+@pytest.mark.parametrize(("magnitude", "unit", "expected"), [
+    (-0.0, "m", "-0x0.0p+0"), (-0.0, "km", "-0x0.0p+0"), (0.0, "km", "0x0.0p+0"),
+], ids=["negative-m", "negative-km", "positive-km"])
+def test_extended_precision_zero_keeps_its_sign(magnitude, unit, expected):
+    assert quantity("length", Q_(_ExtendedFloat(magnitude), unit), "m").hex() == expected
+
+
+# A logarithm of a nonpositive power is not a float-range error: the message
+# names the non-finite result (#4517 delta review P3).
+@pytest.mark.filterwarnings("ignore:.*encountered in log:RuntimeWarning")
+@pytest.mark.parametrize(("magnitude", "result"), [(-1.0, "nan"), (0.0, "-inf")], ids=["negative", "zero"])
+def test_logarithm_domain_error_names_the_result(magnitude, result):
+    with pytest.raises(ValueError, match=f"^power must be finite, got {result}$"):
+        quantity("power", Q_(magnitude, "W"), "dBm")
+
+
+# Arithmetic overflow of a finite input is a magnitude error that names the
+# input, not a unit error or a message about the converted value (#4517
+# review P3).
+@pytest.mark.parametrize(("value", "unit"), [
+    (Q_(10**309, "cm"), "m"), (Q_(Decimal("1e999999"), "km"), "m"), (Q_(Decimal("1e309"), "degC"), "K"),
+], ids=["int-cm", "decimal-km", "decimal-degC"])
+def test_overflow_reports_the_input_magnitude(value, unit):
+    with pytest.raises(ValueError, match="^length must fit in a float, got ") as error:
+        quantity("length", value, unit)
+    assert str(error.value).endswith(repr(value))
+
+
+# Accepted finite float inputs keep their result bit for bit (values from a
+# separate Pint registry).
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.1, "ft"), "m", "0x1.f36262cba732dp-6"),
+    (Q_(1.5, "tonne/m"), "kg/m", "0x1.7700000000000p+10"),
+    (Q_(20.0, "degC"), "K", "0x1.2526666666666p+8"),
+    (Q_(5e-324, "km"), "m", "0x0.00000000003e8p-1022"),
+    (Q_(1e305, "km"), "m", "0x1.1ccf385ebc8a0p+1023"),
+    (Q_(2.5, "mile/h"), "m/s", "0x1.1e1b089a02752p+0"),
+    (Q_(np.float32(0.1), "km"), "m", "0x1.9000006400000p+6"),
+])
+def test_finite_float_conversions_are_bit_for_bit_unchanged(value, unit, expected):
+    assert quantity("length", value, unit).hex() == expected
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    # float16 holds 100 exactly, but 100000 overflows its range (max 65504).
+    (Q_(np.float16(100), "km"), "m", 100000.0),
+    # 20 + 273.15 in float16 rounds to 293.25.
+    (Q_(np.float16(20), "degC"), "K", 293.15),
+    # 0.3048 in float16 rounds to 0.3046875.
+    (Q_(np.float16(1), "ft"), "m", 0.3048),
+    # 1e39 overflows float32 (max about 3.4e38).
+    (Q_(np.float32(1e36), "km"), "m", float(np.float32(1e36)) * 1000),
+    (Q_(np.array(np.float16(100)), "km"), "m", 100000.0),
+    (Q_(20, "degC"), "K", 293.15),
+])
+def test_numpy_magnitudes_convert_in_float64(value, unit, expected):
+    assert quantity("length", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# Pint's unit parser drops a comment and some trailing tokens, so "m# / s"
+# parses as metre alone. The whole declared unit must parse (#4394 P2).
+# Pint deletes commas before parsing, so a comma joins its neighbours into
+# another unit: "m,s" is millisecond, "N,m" number_meter, "m**2,3" m**23 (#4461).
+@pytest.mark.parametrize("unit", ["m# / s", "m # / s", "m / s # x", "m\\ s", "m 's'", "m×s", "m ÷ s",
+                                  "m / s,", "m,s", "N,m", "m**2,3", "k,m", "m,in"])
+def test_unit_must_parse_whole(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (1, "m / s", 1.0), (Q_(1, "km/h"), "m / s", 1 / 3.6), (Q_(2, "kN*m"), "N * m", 2000.0),
+    (Q_(1, "1/cm**2"), "m**-2", 1e4), (Q_(1, "m^2"), "(m*m)", 1.0), (Q_(1, "Hz"), "1/s", 1.0),
+])
+def test_whole_unit_expressions_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# Non-ASCII forms Pint's preprocessor maps (#4394 P3). Python 3.11 tokenizes
+# "°", "·" and "⁻" as ERRORTOKEN and 3.12 does not; the check tokenizes after
+# Pint's own string_preprocessor, so the result is the same on both.
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(300, "K"), "°C", 26.85), (Q_(2, "kN*m"), "N·m", 2000.0),
+    (Q_(1, "1/cm"), "m⁻¹", 100.0), (Q_(1, "cm**2"), "m²", 1e-4),
+])
+def test_pint_preprocessed_forms_are_accepted_on_every_version(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "m/s"), "km/h", 3.6), (Q_(1, "N*m"), "kN*m", 1e-3),
+    (Q_(1, "1/m**2"), "1/cm**2", 1e-4), (Q_(1, "cm**2"), "m^2", 1e-4),
+    (Q_(1, "kHz"), "Hz", 1000.0), (Q_(0.5, "dimensionless"), "percent", 50.0),
+    (Q_(300, "K"), "degC", 26.85),
+])
+def test_common_units_are_accepted_as_targets(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+    assert quantity("boundary", 2, unit) == 2.0  # a bare scalar already has the target unit
+
+
+# Pint's registry preprocessors map "%" to percent and "‰" to permille before
+# parsing, so these registered symbols are whole unit expressions (#4521 review P2).
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(0.5, "dimensionless"), "%", 50.0), (Q_(0.5, "dimensionless"), "‰", 500.0),
+    (Q_(1, "kN/percent"), "kN/%", 1.0), (Q_(1, "percent**2"), "sq %", 1.0),
+])
+def test_percent_and_permille_symbols_are_accepted(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# Pint's "sq", "square" and "cubic" rules have no leading word boundary and its
+# "squared" and "cubed" rules no trailing one, so a keyword that touches a
+# letter or digit on its outer side changes the unit: "ksq m" is km**2,
+# "msquare m" mm**2, "m squared2" m**22 (#4461 review P3).
+@pytest.mark.parametrize("unit", ["ksq m", "msquare m", "kcubic m", "m squared2", "m cubed3",
+                                  "2sq m", "m  squared2"])
+def test_area_volume_keyword_must_stand_alone(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "cm**2"), "sq m", 1e-4), (Q_(1, "cm**2"), "square m", 1e-4),
+    (Q_(1, "cm**3"), "cubic m", 1e-6), (Q_(1, "cm**2"), "m squared", 1e-4),
+    (Q_(1, "cm**3"), "m cubed", 1e-6), (Q_(1, "cm**2"), "m  squared", 1e-4),
+    (Q_(1, "cm**2"), "sq  m", 1e-4), (Q_(1, "cm**2"), "(sq m)", 1e-4),
+    (Q_(1, "cm**3/s"), "m cubed / s", 1e-6),
+])
+def test_standalone_area_volume_keywords_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# The outer side is any word character, not only ASCII: Pint's micro prefix
+# accepts "µ" (U+00B5) and "μ" (U+03BC), so "µsq m" read as square micrometres
+# and "m squaredµ" as m**2 * micron (#4474 review).
+@pytest.mark.parametrize("unit", ["µsq m", "μsq m", "µsquare m", "μcubic m",
+                                  "m squaredµ", "m²sq m"],
+                         ids=["micro-sign-sq", "mu-sq", "micro-sign-square", "mu-cubic",
+                              "squared-micro", "superscript-sq"])
+def test_area_volume_keyword_glued_to_unicode_word_character(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "mm**2"), "µm squared", 1e6), (Q_(1, "mm**3"), "μm cubed", 1e9),
+    (Q_(1, "kN*m**2"), "N·sq m", 1000.0),
+], ids=["micro-sign-squared", "mu-cubed", "middle-dot-sq"])
+def test_unicode_neighbours_outside_the_keyword_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# A registered unit whose name ends in "sq", "square" or "cubic" may take a
+# postfix "squared" or "cubed": Pint applies those rules first, so
+# "rmsq squared" is rmsq**2. The leading-keyword guard must not read the "sq"
+# at the end of that name as a glued prefix (#4482 Codex review 7437167590).
+# No built-in Pint unit name ends in these keywords, so one is defined here,
+# once, in the shared registry.
+@pytest.fixture
+def unit_ending_in_keyword():
+    from digitalmodel.units import ureg
+
+    for definition in ("rmsq = meter", "rmsquare = meter", "rmcubic = meter"):
+        name = definition.split(" = ")[0]
+        if name not in ureg:
+            ureg.define(definition)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "m**2"), "rmsq squared", 1.0), (Q_(1, "m**3"), "rmsq cubed", 1.0),
+    (Q_(1, "m**2"), "rmsquare squared", 1.0), (Q_(1, "m**3"), "rmcubic cubed", 1.0),
+    (Q_(1, "m**2/s"), "rmsq squared / s", 1.0),
+])
+def test_postfix_keyword_after_a_unit_ending_in_a_keyword(unit_ending_in_keyword, value, unit, expected):
+    assert quantity("area", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+@pytest.mark.parametrize("unit", ["ksq m", "rmsq squaredx", "rmsq m"])
+def test_glued_keyword_still_rejected_next_to_a_postfix_case(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+# Pint rewrites "°" to "degree" before its keyword rules, so a glued keyword
+# can sit next to "°" in the raw string: "° squared2" is degree**22, "msq °"
+# millidegree**2 and "°sq s" degree**2 (#4505 review P3).
+@pytest.mark.parametrize("unit", ["° squared2", "msq °", "°sq s"],
+                         ids=["degree-squared2", "msq-degree", "degree-glued-sq"])
+def test_glued_keyword_next_to_a_degree_sign_is_rejected(unit):
+    with pytest.raises(ValueError, match="boundary"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(300, "K"), "°C", 26.85), (Q_(300, "K"), "degC", 26.85),
+    (Q_(1, "degree**2"), "° squared", 1.0), (Q_(1, "degree**2"), "sq °", 1.0),
+    (Q_(1, "degree/s"), "°/s", 1.0),
+], ids=["degree-C-sign", "degC", "degree-squared", "sq-degree", "degree-per-s"])
+def test_degree_sign_units_still_convert(value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# A postfix keyword continued by "." and a word character is a decimal or
+# exponent continuation: Pint reads "m squared.5" as m**2.5 and
+# "m squared.e5" as m**200000, and with a unit ending in "sq" the postfix
+# exemption let "rmsq squared.5" through as rmsq**2.5 (#4505 Codex review
+# 7438719014).
+@pytest.mark.parametrize("unit", ["rmsq squared.5", "rmsq cubed.5", "m squared.5", "m cubed.5",
+                                  "m squared.e5", "m cubed.0", "sq m.5", "cubic m.5",
+                                  "square m.e5", "sq m.E1"])
+def test_keyword_with_a_decimal_continuation_is_rejected(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary requires a whole unit expression"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize("unit", [
+    "m squared^-1", "m squared**-1", "m squared⁻¹", "m squared.⁻¹", "m squared**0.5",
+    "sq m^-1", "sq m⁻¹", "sq m.^-1", "sq m²", "square m**2", "cubic m.**2",
+    "m cubed²", "rmsq squared.^-1",
+])
+def test_keyword_with_an_exponent_continuation_is_rejected(unit_ending_in_keyword, unit):
+    with pytest.raises(ValueError, match="boundary requires a whole unit expression"):
+        quantity("boundary", 1, unit)
+
+
+@pytest.mark.parametrize(("value", "unit", "expected"), [
+    (Q_(1, "m**2/s"), "rmsq squared / s", 1.0), (Q_(1, "m**2/s"), "m squared/s", 1.0),
+    (Q_(1, "m**2*s"), "m squared*s", 1.0), (Q_(1, "cm**2"), "m squared.", 1e-4),
+    (Q_(1, "cm**2"), "sq m.", 1e-4), (Q_(1, "1/m**2"), "(sq m)^-1", 1.0),
+    (Q_(1, "m**4"), "(m squared)**2", 1.0), (Q_(1, "cm**2"), "m**2", 1e-4),
+])
+def test_keyword_next_to_an_operator_or_trailing_dot_still_converts(unit_ending_in_keyword, value, unit, expected):
+    assert quantity("boundary", value, unit) == pytest.approx(expected, rel=1e-12)
+
+
+# The postfix-keyword guard scanned every suffix of a long name, so its cost
+# grew with the square of the length on an untrusted unit string. The guard
+# is timed alone: Pint 0.25.3's own string_preprocessor is also quadratic.
+def test_long_identifier_keyword_guard_runs_in_linear_time():
+    import time
+
+    from digitalmodel.common.validate import _GLUED_AREA_VOLUME_KEYWORD
+
+    start = time.perf_counter()
+    # 40,000 characters: the quadratic scan takes about 9 s, the linear one under 0.01 s.
+    assert _GLUED_AREA_VOLUME_KEYWORD.search("a" * 40_000) is None
+    assert time.perf_counter() - start < 2.0
