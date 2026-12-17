@@ -563,7 +563,7 @@ def test_invalid_depth_does_not_enter_title() -> None:
 
 def test_depth_diagram_groups_surveys_without_overprinted_labels() -> None:
     """One annotation per depth lists both published survey times."""
-    cfg = yaml.safe_load((INPUTS / 'published_jacket_84m.yml').read_text())
+    cfg = yaml.safe_load((INPUTS / 'published_jacket_84m.yml').read_text(encoding="utf-8"))
     figure = next(f for f in anode_design_report(_run(cfg)).figure_blocks() if f.svg)
     labels = [n for n in ET.fromstring(figure.svg).iter() if n.tag.endswith('text') and 'days 52, 518' in (n.text or '')]
     assert len(labels) == 4
@@ -593,7 +593,7 @@ def test_sourced_dimension_table_and_scale_bar_fit_small_structure() -> None:
 
 def test_published_depth_axes_markers_legend_and_unlocated_coating() -> None:
     """Axis positions and survey symbols make the printed readings interpretable."""
-    cfg = yaml.safe_load((INPUTS / "published_jacket_84m.yml").read_text())
+    cfg = yaml.safe_load((INPUTS / "published_jacket_84m.yml").read_text(encoding="utf-8"))
     figure = next(f for f in anode_design_report(_run(cfg)).figure_blocks() if f.svg)
     svg = ET.fromstring(figure.svg)
     ticks = [n for n in svg.iter() if "data-potential-tick" in n.attrib]
