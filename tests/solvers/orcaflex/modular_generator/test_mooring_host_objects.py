@@ -127,6 +127,12 @@ DOMAINS = ("pipeline", "riser", "mooring", "generic", "fowt")
 # Multi-domain combinations the root validator accepts: the riser fallback
 # and the mooring host objects.  Any other pair, triple or larger set fails.
 ACCEPTED_PAIRS = ({"riser", "generic"}, {"mooring", "generic"})
+TEMPLATES = REPO / "docs/domains/orcaflex/library/templates"
+
+
+def _section(template: str, key: str) -> dict:
+    data = yaml.safe_load((TEMPLATES / template / "spec.yml").read_text(encoding="utf-8"))
+    return data[key]
 
 
 @pytest.fixture(scope="module")
