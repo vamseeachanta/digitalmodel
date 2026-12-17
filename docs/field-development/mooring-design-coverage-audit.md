@@ -16,6 +16,12 @@ gaps. Ten have tested proxies. The [pilot tests](#pilot-measurement) reached
 Production code at `3e756cd15`, 2026-12-17. Test counts include the regressions
 added with this audit.
 
+## Revision history
+
+| Revision | Date | Change and reason |
+|---|---|---|
+| 1 | 2026-12-17 | Clarify existing drift and recoil proxies, remove the polyester implication, identify the catenary length defect and replace an unsupported arrangement adjective. |
+
 ## How to read the ratings
 
 - **STRONG** means the stated operation has an executable path, documented assumptions and tests with an independent check or failure case.
@@ -33,7 +39,7 @@ No licensed OrcaFlex solve was run.
 
 | Scope | Rating | Exposed API and method | Standards and citation | Tests, documentation and failure boundary |
 |---|---|---|---|---|
-| [Preliminary line geometry](../../src/digitalmodel/orcaflex/mooring_design.py) | PARTIAL | `solve_catenary` returns `CatenaryResult`. `MooringLineDesign.total_length` and `estimate_catenary` use `MooringLineSegment` lengths and mean submerged weight. `calculate_pretension` combines horizontal and vertical forces. | Classical static catenary with weight in N/m and tension in kN. No standards sidecar. | Docstrings specify units. Tests check reach by hand. Tests reject a short line, low pretension and unknown material. With 100 m depth, 120 m line, 1,000 N/m and 500 kN pretension, the solver reported 300 m suspended. `calculate_pretension` ignores its depth argument and was unexecuted in the pilot suite. |
+| [Preliminary line geometry](../../src/digitalmodel/orcaflex/mooring_design.py) | PARTIAL | `solve_catenary` returns `CatenaryResult`. `MooringLineDesign.total_length` and `estimate_catenary` use `MooringLineSegment` lengths and mean submerged weight. `calculate_pretension` combines horizontal and vertical forces. | Classical static catenary with weight in N/m and tension in kN. No standards sidecar. | Docstrings specify units. Tests check reach by hand. Tests reject a short line, low pretension and unknown material. With 100 m depth, 120 m line, 1,000 N/m and 500 kN pretension, the solver reported 300 m suspended: an unphysical result exceeding the available line length. The missing length constraint also invalidates the anchor radius; tracked in #4278, finding 5. `calculate_pretension` ignores its depth argument and was unexecuted in the pilot suite. |
 | [Materials and layout](../../src/digitalmodel/orcaflex/mooring_design.py) | PARTIAL | `MooringPattern`, `SegmentMaterial`, `MooringMaterialProperties`, `SyntheticRopeStiffness`, `SyntheticRopeProperties`, `MOORING_MATERIAL_LIBRARY`, `estimate_line_length`, `SpreadMooringConfig.generate_layout`, `TurretMooringConfig.generate_layout` | Docstrings name 2SK, E301 and E302. No `Citation` for material values, scope or the 10% length allowance. | Tests cover spacing, taut radius, zero reach and impossible depth. Spread radius comes from the nested line design. Turret spacing ignores `angular_spread` and `turret_radius`. CALM is an enum choice without a dedicated layout here. |
 | [Raw and factored strength](../../src/digitalmodel/orcaflex/mooring_design.py) | STRONG for the two dynamic screens | `check_mbl`, `check_mbl_with_safety_factor`, `get_intact_safety_factor`, `get_damaged_safety_factor` on `MooringLineDesign` | Raw ratio is uncited. The configured factor path returns one ABS citation. | [Raw worked example](../examples/mooring-explicit-factor-check.md) and [factored input](../../examples/workflows/mooring-design-mbl/input.yml). A supplied maximum applies to every material. Repeated material keys collapse into one result. No line-loss simulation. |
 | [Schema](../../src/digitalmodel/citations/schema.py) | STRONG for record identity | Frozen `Citation` and `CitedValue`, `validate_citation`, `CitationValidationError`, `CitationResolutionError` | Defines and validates records. Supplies no factors or emissions of its own. | Validator docstring and [fixture tests](../../tests/citations/test_schema.py) cover construction, paths, missing pages and revision drift. No incident model applies here. Section contents and source ownership remain unchecked. |
@@ -57,7 +63,7 @@ also describes the older DNV attribution.
    [ABS Guide for Position Mooring Systems, April 2022, §3/7.7, Table 3, p. 36](https://ww2.eagle.org/content/dam/eagle/rules-and-guides/archives/offshore/292-position-mooring-systems/position-mooring-guide-apr22.pdf#page=37).
    Damaged means one broken line at new equilibrium. The pilot selects only
    dynamic rows. It does not select separate transient, terminal or fibre-rope
-   criteria, even for the polyester segment in the example.
+   criteria.
 2. **Resolve and validate.** `_resolve_sf_for_condition` calls the registry.
    `validate_citation` reads frontmatter and compares `code_id`, `publisher`
    and `revision` against `ABS-POSITION-MOORING`, `ABS` and `2022-04`.
@@ -171,7 +177,7 @@ establishes the reported incident cause.
 | 03 | `66c21c06509d` | Several lines part under weak swell | PARTIAL | [`analyze_damaged_condition`](../../src/digitalmodel/subsea/mooring_analysis/designer.py) | Possible | Remove one line and verify survivor scaling. Multiple sequential ruptures remain unsupported. |
 | 04 | `fd625490b6b3` | Yaw drives breast-line peaks | PARTIAL | [`solve_response`](../../src/digitalmodel/hydrodynamics/passing_ship/mooring_response.py) | Possible | Apply opposite yaw moments to symmetric restraints and compare peak line IDs. No swell calibration. |
 | 05 | `a8e98ff77e09` | Channel refraction changes wave directions | GAP | — | Blocked | Need bathymetry and a directional wave transformation to the berth. |
-| 06 | `1038a609204b` | Bound waves amplify shallow-water drift | GAP | — | Blocked | Need second-order shallow-water excitation coupled to line loads. |
+| 06 | `1038a609204b` | Bound waves amplify shallow-water drift | GAP | — | Blocked | [`full_qtf_slowly_varying`](../../src/digitalmodel/orcawave/drift_forces.py) integrates a supplied QTF offline. No shallow-water QTF source including bound-wave set-down or coupling to line tension is provided. |
 | 07 | `c64bb127e3a4` | Local swell correction using buoy observations | GAP | — | Blocked | Need paired forecasts and observations plus a local correction model. |
 | 08 | `1638f6c9d1e9` | HMPE axial compression and recoil | PARTIAL | [`axial_compression_fatigue_check`](../../src/digitalmodel/orcaflex/synthetic_rope_design.py) | Tested | Trigger critical cycling despite low raw MBL utilization. Jacket damage and recoil remain unmodelled. [`test_hmpe_low_tension_screen_below_breaking_load`](../../tests/orcaflex/test_synthetic_rope_design.py) |
 | 09 | `5a9400eb3a54` | HMPE failures below nominal MBL | PARTIAL | [`check_mbl`](../../src/digitalmodel/orcaflex/mooring_design.py) | Tested | The raw ratio stays low in the cycling example. No residual-strength or failure-rate estimate. [`test_hmpe_low_tension_screen_below_breaking_load`](../../tests/orcaflex/test_synthetic_rope_design.py) |
@@ -180,8 +186,8 @@ establishes the reported incident cause.
 | 12 | `23452f180166` | Hidden core damage and simultaneous breaks | GAP | — | Blocked | Need a common damage state and correlated loss of several restraints. |
 | 13 | `d65a4e1d10a3` | Passing vessel induces breakaway | PARTIAL | [`prepare_history`](../../src/digitalmodel/hydrodynamics/berth_mooring.py) | Tested | Check speed-squared load scaling at equal stagger. No wake-driven rupture calculation. [`test_actual_passing_symmetry_and_scaling`](../../tests/hydrodynamics/berth_mooring/test_workflow.py) |
 | 14 | `240946414d3a` | Single-line loss interrupts operations | PARTIAL | [`analyze_damaged_condition`](../../src/digitalmodel/subsea/mooring_analysis/designer.py) | Tested | Verify removal of exactly one line. Outage duration is outside the model. [`test_analyze_damaged_condition`](../../tests/subsea/mooring_analysis/test_mooring_analysis_unit.py) |
-| 15 | `0a9cc3d1774d` | HMPE recoil at a roller | GAP | — | Blocked | Need roller contact, stored strain energy and a release trajectory. |
-| 16 | `fd482f8c80c4` | Spring-line snap-back during shifting | GAP | — | Blocked | Need transient release and exposure geometry. Hazard arithmetic cannot predict recoil. |
+| 15 | `0a9cc3d1774d` | HMPE recoil at a roller | GAP | — | Blocked | [`snapback_recoil_energy`](../../src/digitalmodel/tug/towline.py) estimates stored elastic energy for a towline. Roller contact and the release trajectory remain unmodelled. |
+| 16 | `fd482f8c80c4` | Spring-line snap-back during shifting | GAP | — | Blocked | [`snapback_recoil_energy`](../../src/digitalmodel/tug/towline.py) supplies a towline energy proxy. Transient release, recoil trajectory and exposure geometry remain unmodelled. |
 | 17 | `25847d6983ed` | Wind and reflection after breakwater changes | PARTIAL | [`prepare_history`](../../src/digitalmodel/hydrodynamics/berth_mooring.py) | Tested | Superpose prescribed steady drag and passage. No reflected-wave model. [`test_time_mapping_and_superposition`](../../tests/hydrodynamics/berth_mooring/test_workflow.py) |
 | 18 | `78f1469d8b09` | Monitoring intervention and incident reduction | GAP | — | Blocked | Need alarm history and exposure-controlled before/after observations. |
 | 19 | `59a7e57bb887` | Regional cyclone disruption | GAP | — | Context | No individual mooring demand or attributable failure record. |
@@ -189,7 +195,7 @@ establishes the reported incident cause.
 | 21 | `c3c4dafed45f` | MEG4 equipment and retirement guidance | PARTIAL | [`get_ocimf_meg_reference`](../../src/digitalmodel/citations/ocimf_meg.py) | Tested | Resolve the edition and reject a missing record. No retirement algorithm. [`test_meg_reference_binds_edition`](../../tests/citations/test_ocimf_meg_reference.py) |
 | 22 | `e733063bfc74` | Safe line handling and human factors | GAP | — | Context | Training guidance supplies no quantitative performance case. |
 | 23 | `8c910ec5c739` | Gas-terminal siting and operation guidance | GAP | — | Context | No site-specific design inputs or executable acceptance rule. |
-| 24 | `9f1032e8219a` | Safe arrangement and traceable retirement | GAP | — | Blocked | Need linked certificates, inspection history and applicable retirement logic. |
+| 24 | `9f1032e8219a` | Mooring arrangement design and traceable retirement | GAP | — | Blocked | Need linked certificates, inspection history and applicable retirement logic. |
 | 25 | `a1af94f247fa` | Injury and fatality statistics | PARTIAL | [`assess_mooring_failure`](../../src/digitalmodel/asset_integrity/safety_case/qra_mooring_failure.py) | Tested | Check supplied frequency times consequence. No calibration to fleet exposure or injury causes. [`test_real_catenary_composition_and_register_round_trip`](../../tests/asset_integrity/test_qra_mooring_failure.py) |
 | 26 | `3c1ba881e8a3` | High-strength chain embrittlement | GAP | — | Blocked | Need material and exposure evidence for fracture. Dimensional screening cannot infer it. |
 | 27 | `c9b3b147a493` | E301 low-frequency response | PARTIAL | [`calculate_natural_periods`](../../src/digitalmodel/solvers/orcaflex/mooring_analysis/natural_periods.py) | Possible | Compare a supplied excitation band with surge and yaw modes. No E301 load combination or damped response. |
