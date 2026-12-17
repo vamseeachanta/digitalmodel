@@ -12,6 +12,7 @@ gangway:
   nominal_length_m: 20
   telescope_min_m: 17
   telescope_max_m: 22
+  inclination_deg: 10  # Synthetic equipment input.
   slew_deg: 5
   heave_comp_m: 0.55
   max_velocity_mps: 0.46

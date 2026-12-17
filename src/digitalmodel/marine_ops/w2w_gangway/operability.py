@@ -1,7 +1,7 @@
 """Significant single-amplitude screening of W2W compensation demand."""
 
 from dataclasses import dataclass
-from math import inf, radians
+from math import inf, radians, sin
 
 import numpy as np
 
@@ -81,10 +81,10 @@ def _period_limit(
         pedestal_z = heave + length * rao.sov_pitch_rad_per_m[:, column]
         resultant = x + y + z
         vertical = amplitude(z, 0)
-        # Linearised slew and inclination about a horizontal gangway.
+        # Lateral tip offset for slew; linearised inclination about horizontal.
         checks = (
             ("telescope", amplitude(x, 0), stroke),
-            ("slew", amplitude(y, 0), length * radians(gangway.slew_deg)),
+            ("slew", amplitude(y, 0), length * sin(radians(gangway.slew_deg))),
             ("heave", vertical, gangway.heave_comp_m),
             (
                 "inclination",
@@ -113,7 +113,9 @@ def gangway_operability_table(
 
     All supplied headings and criteria must pass. Treat a crossing as a stop
     (including reaching an operational telescope limit, DNV-ST-0358 §6.3.2.2).
-    Persistence uses actual observation periods, independent of scatter bins.
+    Both scatter and persistence require Hs strictly below the crossing, unlike
+    the inclusive threshold in analyse_persistence. Persistence uses actual
+    observation periods, independent of scatter bins.
     """
     validate_citation(DNV_ST_0358)
     hs = finite_grid(scatter_diagram.hs_bins, "Hs bins")
