@@ -83,7 +83,7 @@ def spec(h: float) -> meshgen.Spec:
 
 def _w(path: Path, cls: str, obj: str, body: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(HDR.format(cls=cls, loc=path.parent.name, obj=obj) + body)
+    path.write_text(HDR.format(cls=cls, loc=path.parent.name, obj=obj) + body, encoding="utf-8")
 
 
 def write_case(case: Path) -> None:

@@ -29,7 +29,7 @@ def latest_time(case: Path, region: str | None = None) -> Path:
 
 def read_internal(path: Path) -> np.ndarray:
     """internalField of an ASCII volScalarField or volVectorField as an array."""
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     m = re.search(r"internalField\s+nonuniform\s+List<(\w+)>\s*(\d+)\s*\(", text)
     if not m:
         u = re.search(r"internalField\s+uniform\s+([^;]+);", text)
@@ -53,7 +53,7 @@ def read_internal(path: Path) -> np.ndarray:
 def read_dat(path: Path) -> np.ndarray:
     """Numeric rows of a function-object .dat file (comment lines skipped, vectors flattened)."""
     rows = []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         rows.append([float(x) for x in line.replace("(", " ").replace(")", " ").split()

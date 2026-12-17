@@ -52,7 +52,7 @@ def _case_module(name: str):
 
 
 def _sh(cmd: list[str], cwd: Path, log: str) -> None:
-    with open(cwd / f"log.{log}", "w") as fh:
+    with open(cwd / f"log.{log}", "w", encoding="utf-8") as fh:
         r = subprocess.run(cmd, cwd=cwd, stdout=fh, stderr=subprocess.STDOUT, check=False)
     if r.returncode != 0:
         raise RuntimeError(f"{' '.join(cmd)} failed in {cwd} (see log.{log})")

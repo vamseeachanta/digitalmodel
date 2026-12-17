@@ -20,23 +20,23 @@ def _body(text: str) -> tuple[int, str]:
 
 
 def read_points(path: Path) -> np.ndarray:
-    n, body = _body(Path(path).read_text())
+    n, body = _body(Path(path).read_text(encoding="utf-8"))
     vals = re.findall(r"\(([^()]*)\)", body)[:n]
     return np.array([list(map(float, v.split())) for v in vals])
 
 
 def read_faces(path: Path) -> list[list[int]]:
-    n, body = _body(Path(path).read_text())
+    n, body = _body(Path(path).read_text(encoding="utf-8"))
     return [list(map(int, f.split())) for f in re.findall(r"\d+\(([^()]*)\)", body)[:n]]
 
 
 def read_labels(path: Path) -> np.ndarray:
-    n, body = _body(Path(path).read_text())
+    n, body = _body(Path(path).read_text(encoding="utf-8"))
     return np.array(body.split(None, n)[:n], dtype=int)
 
 
 def read_boundary(path: Path) -> dict[str, dict[str, int | str]]:
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     out = {}
     for m in re.finditer(r"(\w+)\s*\{([^{}]*)\}", text[text.find("}") + 1:]):
         d = dict(re.findall(r"(\w+)\s+([^;\s]+);", m.group(2)))
@@ -54,7 +54,7 @@ def _values(text: str, n: int, kind: str) -> np.ndarray:
 
 
 def read_internal(path: Path) -> np.ndarray:
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     m = re.search(r"internalField\s+nonuniform\s+List<(\w+)>\s*(\d+)\s*\(", text)
     if not m:
         raise ValueError(f"{path}: internalField is not a nonuniform list")
@@ -63,7 +63,7 @@ def read_internal(path: Path) -> np.ndarray:
 
 def read_patch_value(path: Path, patch: str, n_faces: int) -> np.ndarray:
     """``value`` of one boundary patch, expanding a uniform value to n_faces."""
-    text = Path(path).read_text()
+    text = Path(path).read_text(encoding="utf-8")
     i = text.find("boundaryField")
     m = re.search(rf"\b{re.escape(patch)}\s*\{{", text[i:])
     if not m:
@@ -95,7 +95,7 @@ def latest_time(case: Path) -> Path:
 
 
 def clock_time(log: Path) -> float | None:
-    hits = re.findall(r"ClockTime = ([\d.]+) s", Path(log).read_text(errors="replace"))
+    hits = re.findall(r"ClockTime = ([\d.]+) s", Path(log).read_text(encoding="utf-8", errors="replace"))
     return float(hits[-1]) if hits else None
 
 

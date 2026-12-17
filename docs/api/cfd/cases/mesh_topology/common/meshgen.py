@@ -243,7 +243,7 @@ def _flatten_z(points_file: Path, depth: float) -> None:
 
     cfMesh leaves slab-face points a round-off off the plane; a non-planar
     source patch would give edges that are not normal to the 2-D plane."""
-    text = points_file.read_text()
+    text = points_file.read_text(encoding="utf-8")
     pat = re.compile(r"\(([^()\s]+) ([^()\s]+) ([^()\s]+)\)")
     zs = [float(m.group(3)) for m in pat.finditer(text)]
     mid = 0.5 * (min(zs) + max(zs))
@@ -252,7 +252,7 @@ def _flatten_z(points_file: Path, depth: float) -> None:
         z = 0.0 if float(m.group(3)) < mid else depth
         return f"({m.group(1)} {m.group(2)} {z:.12g})"
 
-    points_file.write_text(pat.sub(sub, text))
+    points_file.write_text(pat.sub(sub, text), encoding="utf-8")
 
 
 # --------------------------------------------------------------------------- #
@@ -325,7 +325,7 @@ def _stl(path: Path, solids: dict[str, list[tuple]]) -> None:
                     lines.append(f"      vertex {p[0]:.10g} {p[1]:.10g} {p[2]:.10g}")
                 lines.append("    endloop\n  endfacet")
         lines.append(f"endsolid {name}")
-    path.write_text("\n".join(lines) + "\n")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def _box_surface(spec: Spec, z0: float, z1: float, with_ends: bool) -> dict[str, list[tuple]]:
