@@ -13,7 +13,7 @@ Done this way:
 - Double-body form factors from independent codes scatter by 1 to 2.5 %.
 - Under-resolved set-ups typically read 3 to 9 % low, and worse at low Froude number.
 
-This page is the research basis for the [ship resistance CFD road map](roadmaps/ship-resistance-cfd.md). All sources were accessed on 2026-12-15. Items marked *not verified* were not read in a primary source.
+This page is the research basis for the [ship resistance CFD road map](roadmaps/ship-resistance-cfd.md). Reusable open-source cases, speed-ups judged against evidence, and libraries are in [open-source and speed-ups](open-source-and-speed-ups.md); how runs are executed is in the [rerun rules](rerun-rules.md). All sources were accessed on 2026-12-15. Items marked *not verified* were not read in a primary source.
 
 ## 1. The governing procedures
 

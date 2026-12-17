@@ -71,6 +71,15 @@ Table 1. Existing OpenFOAM resistance parts. Operating notes are in [docs/domain
 
 ## Next steps, in order
 
+All runs follow the [rerun rules](../rerun-rules.md): one machine, one pinned build, one template, and one script (`scripts/cfd/rerun_case.sh`) that keeps forces, residuals, probes, y+ and a manifest and deletes the rest. Reusable open-source cases, proven speed-ups and libraries are in [open-source and speed-ups](../open-source-and-speed-ups.md).
+
+### Step 0. DTCHull benchmark on the study host
+
+- **Case.** The OpenFOAM `DTCHull` tutorial at its default mesh (LTS steady free surface, half domain, fixed attitude), then `DTCHullMoving` (free sinkage and trim). It ships with OpenFOAM and has tank data: C_T 3.670 × 10⁻³ at Fn 0.218, which is 15.9 N on the half model.
+- **Grid triplet.** About 0.35, 1 and 2.8 M cells at r = √2.
+- **Criterion.** Fixed-attitude R_T within the published OpenFOAM band of -4 to -10 % of the tank value; the free-attitude R_T closer to the tank value than the fixed-attitude R_T; U_G stated.
+- **Why first.** It costs hours, not days, and it proves the host, build and script before KCS.
+
 ### Step 1. Validate on KCS before any client hull
 
 - **Cases.**
