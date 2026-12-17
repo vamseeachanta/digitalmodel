@@ -833,6 +833,27 @@
       ]
     },
     {
+      "node": "p59",
+      "path": "docs/api/ffs/ffs-campaign-demo.html",
+      "group": "ffs",
+      "provenance": "registered generator",
+      "producer": "scripts/ffs/build_ffs_campaign.py",
+      "prerequisites": [],
+      "inputs": [
+        "examples/workflows/ffs-campaign-demo/input.yml"
+      ],
+      "calculations": [
+        "src/digitalmodel/asset_integrity/ffs_campaign.py"
+      ],
+      "artifacts": [],
+      "limitation": "Upstream analysis not executed by this inventory.",
+      "execution": "page build from repository inputs; upstream solve NOT_EVALUATED",
+      "execution_evidence": "scripts/check_generated_html.py",
+      "evidence": [
+        "scripts/check_generated_html.py"
+      ]
+    },
+    {
       "node": "p58",
       "path": "docs/api/ffs/ffs-readiness.html",
       "group": "ffs",
@@ -842,10 +863,12 @@
       "inputs": [
         "docs/api/ffs/ffs-readiness.html",
         "docs/domains/asset-integrity/b31g-validation-2026-06-27.md",
+        "docs/domains/asset-integrity/composite-repair-validation-2026-12-14.md",
         "docs/domains/asset-integrity/dent-validation-2026-10-09.md",
         "docs/domains/asset-integrity/ffs-readiness-review-2026-09-25.md",
         "docs/domains/asset-integrity/ffs-validation-record-2026-06-27.md",
         "docs/domains/asset-integrity/pitting-validation-2026-10-09.md",
+        "docs/domains/asset-integrity/rbi-screening-validation-2026-12-14.md",
         "docs/domains/asset-integrity/riser-joint-ffs-validation-2026-10-10.md",
         "docs/domains/circumferential-defect-validation-2026-06-29.md",
         "docs/domains/rstreng-2d-validation-2026-06-29.md",
@@ -854,6 +877,7 @@
         "examples/workflows/api579-dent-screen/input.yml",
         "examples/workflows/api579-pipe-ffs-b314/input.yml",
         "examples/workflows/api579-pitting-screen/input.yml",
+        "examples/workflows/ffs-campaign-demo/input.yml",
         "examples/workflows/ffs-metal-loss/input.yml",
         "examples/workflows/inspection-planning/input.yml",
         "examples/workflows/pipeline-corroded-defect-screen/input.yml",
@@ -864,7 +888,23 @@
         "scripts/ffs/build_ffs_readiness.py",
         "src/digitalmodel/asset_integrity/data/ffs_damage_mechanism_crosswalk.yml",
         "src/digitalmodel/asset_integrity/data/ffs_design_screen_catalog.yml",
-        "src/digitalmodel/asset_integrity/data/ffs_offering_catalog.yml"
+        "src/digitalmodel/asset_integrity/data/ffs_offering_catalog.yml",
+        "tests/asset_integrity/test_bs7910_legacy_module.py",
+        "tests/asset_integrity/test_crack_fad.py",
+        "tests/asset_integrity/test_fad.py",
+        "tests/asset_integrity/test_ffs_acceptance_curves.py",
+        "tests/asset_integrity/test_ffs_lookup.py",
+        "tests/asset_integrity/test_level3_escalation.py",
+        "tests/asset_integrity/test_rsf_calculations.py",
+        "tests/fatigue/test_crack_growth.py",
+        "tests/geotechnical/test_scour_hec18.py",
+        "tests/naval_architecture/test_hull_girder_screening_workflow.py",
+        "tests/structural/fatigue/test_sn_curves.py",
+        "tests/structural/jacket_topside/test_jacket_topside.py",
+        "tests/structural/offshore_resilience/test_structural_health.py",
+        "tests/unit/marine_ops/test_mooring_resilience.py",
+        "tests/workflows/test_durable_workflows.py",
+        "tests/workflows/test_synthetic_rope_numeric_validation.py"
       ],
       "calculations": [
         "src/digitalmodel/asset_integrity/__init__.py"
