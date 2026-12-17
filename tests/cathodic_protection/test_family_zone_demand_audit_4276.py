@@ -1,5 +1,6 @@
 """Conservation of B401 zone and connected demand across anode representations."""
 
+import math
 from pathlib import Path
 
 import pytest
@@ -19,8 +20,18 @@ PHASES = ("initial", "mean", "final")
 
 
 def _audit_case(*families):
-    inputs = yaml.safe_load(JACKET.read_text())["inputs"]
+    inputs = yaml.safe_load(JACKET.read_text(encoding="utf-8"))["inputs"]
     structure = inputs["structure"]
+    # Retain fixture geometry, but identify replacement areas and densities as
+    # synthetic audit assumptions rather than values from the published case.
+    source = {
+        "url": "https://example.org/audit-inputs",
+        "title": "Synthetic audit assumptions",
+        "locator": "Audit assumptions for zone area and effective phase densities",
+        "read_on": "2026-10-15",
+    }
+    structure.pop("verification_evidence")
+    structure.pop("report_geometry")
     template = structure["zones"][0]
     structure["zones"] = [
         {
@@ -28,12 +39,19 @@ def _audit_case(*families):
             "zone": name,
             "area_m2": 10.0,
             "effective_current_density_A_m2": dict.fromkeys(PHASES, 0.020),
+            "density_source": dict(source),
+            "area_source": dict(source),
         }
         for name in families or ("steel",)
     ]
     allowance = structure["connected_current_allowances"][0]
     structure["connected_current_allowances"] = [
-        {**allowance, "count": 9, "current_A_each": 2}
+        {
+            **allowance,
+            "count": 9,
+            "current_A_each": 2,
+            "source": {**source, "locator": "Audit assumptions for connected loads"},
+        }
     ]
     if families:
         anode = inputs.pop("anode")
@@ -84,6 +102,44 @@ def test_audit_same_physical_anode_balances_all_three_phases():
         "recommended_anode_count",
     ):
         assert sized[key] == single["current_output_verification"][key]
+
+
+def test_mass_and_minimum_counts_match_independent_fixture_arithmetic():
+    cfg = _audit_case()
+    anode = cfg["inputs"]["anode"]
+    assert anode["individual_anode_mass_kg"] == 323.4
+    assert anode["length_m"] == 2.02
+    assert cfg["inputs"]["design_data"]["design_life"] == 25.0
+    assert cfg["inputs"]["environment"]["seawater_resistivity_ohm_m"] == 0.22
+    # Capacity, utilization, alloy density and driving voltage are the
+    # fixture's declared assumptions, based on previous experience.
+    # No production sizing kernel supplies these expected results.
+    mass = 18.2 * 25.0 * 8760 / (2000 * 0.90)
+    assert round(mass, 2) == 2214.33
+    radius_initial = math.sqrt(323.4 / (math.pi * 2.02 * 2750))
+    radius_final = radius_initial * math.sqrt(1 - 0.90)
+    resistance_initial = 0.22 / (2 * math.pi * 2.02) * (
+        math.log(4 * 2.02 / radius_initial) - 1
+    )
+    resistance_final = 0.22 / (2 * math.pi * 2.02) * (
+        math.log(4 * 2.02 / radius_final) - 1
+    )
+    # N = ceil(demand / (driving voltage / resistance)); mass uses ceil(M/m).
+    assert math.ceil(18.2 / (0.25 / resistance_initial)) == 4
+    assert math.ceil(18.2 / (0.25 / resistance_final)) == 6
+    assert math.ceil(mass / 323.4) == 7
+    single = run_cathodic_protection(cfg)["results"]
+    family = run_cathodic_protection(_audit_case("steel"))["results"]
+    sized = family["anode_families"]["steel"]
+    assert single["anode_requirements"]["total_mass_kg"] == pytest.approx(2214.33)
+    assert sized["required_mass_kg"] == pytest.approx(mass)
+    for result in (single["current_output_verification"], sized):
+        assert result["count_by_initial_current"] == 4
+        assert result["count_by_final_current"] == 6
+        assert result["recommended_anode_count"] == 7
+        assert result["governing_case"] == "mass"
+    assert sized["count_by_mass"] == 7
+    assert single["anode_requirements"]["anode_count"] == 7
 
 
 def test_allowances_go_only_to_the_named_family_in_every_phase():

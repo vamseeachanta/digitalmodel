@@ -47,12 +47,30 @@ def _design_basis(results: Mapping[str, Any]) -> Section:
     )
 
 
+def _input_sources(results: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Return the source records retained by the calculation route."""
+    sources = results.get("input_sources")
+    return (
+        [record for record in sources if isinstance(record, Mapping)]
+        if isinstance(sources, list)
+        else []
+    )
+
+
+def _source_text(record: Mapping[str, Any]) -> str:
+    """Identify a supplied input with its title, locator, address and read date."""
+    return "; ".join(
+        str(record[key])
+        for key in ("title", "locator", "url", "read_on")
+        if record.get(key)
+    )
+
+
 def _connected_by_family(results: Mapping[str, Any]) -> dict[str, float]:
     """Connected-item allowance (count x current each) per receiving anode family."""
     totals: dict[str, float] = {}
-    sources = results.get("input_sources")
-    for record in sources if isinstance(sources, list) else []:
-        if not isinstance(record, Mapping) or "current_A_each" not in record:
+    for record in _input_sources(results):
+        if "current_A_each" not in record:
             continue
         family = str(record.get("anode_family", "-"))
         load = float(record["count"]) * float(record["current_A_each"])
@@ -85,17 +103,14 @@ def _demand_series(
                 )
                 for year in (0.0, design_life)
             ]
-    connected = _connected_by_family(results)
-    for family, load in connected.items():
-        label = "Connected allowances"
-        if len(connected) > 1:
-            label = f"{label} ({family})"
-        series[label] = [load, load]
+    for family, load in _connected_by_family(results).items():
+        series[f"Connected allowances: {family}"] = [load, load]
     return series
 
 
 def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
     demand = _mapping(results.get("current_demand_A"))
+    sources = _input_sources(results)
     rows: list[list[Any]] = []
     for name in _zone_names(results):
         row = _mapping(demand.get(name))
@@ -108,10 +123,22 @@ def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
                 row.get("I_initial_A", ""),
                 row.get("I_mean_A", ""),
                 row.get("I_final_A", ""),
+                "; ".join(
+                    _source_text(record)
+                    for record in sources
+                    if record.get("zone") == name
+                ),
             ]
         )
     for family, load in _connected_by_family(results).items():
-        rows.append(["Connected allowances", "-", family, "-", load, load, load])
+        source = "; ".join(
+            _source_text(record)
+            for record in sources
+            if "current_A_each" in record and record.get("anode_family") == family
+        )
+        rows.append(
+            [f"Connected allowances: {family}", "-", family, "-", load, load, load, source]
+        )
     rows.append(
         [
             "Total",
@@ -121,6 +148,7 @@ def _demand_rows(results: Mapping[str, Any]) -> list[list[Any]]:
             demand.get("total_initial_A", ""),
             demand.get("total_mean_A", ""),
             demand.get("total_final_A", ""),
+            "-",
         ]
     )
     return rows
@@ -143,14 +171,21 @@ def _current_demand(results: Mapping[str, Any]) -> Section:
                     "Initial",
                     "Mean",
                     "Final",
+                    "Source",
                 ],
-                units=["-", "-", "-", "m2", "A", "A", "A"],
+                units=["-", "-", "-", "m2", "A", "A", "A", "-"],
                 rows=rows,
                 source="cfg[results][current_demand_A]",
             ),
             FigureBlock(
                 title="Maintenance current demand over the design life",
-                caption="Zone maintenance demand by zone and connected-item allowances by anode family. Concrete reinforcement demand is constant because Table x-3 is mean-only.",
+                caption=(
+                    "Maintenance demand uses mean density over the design life, "
+                    "with connected-item allowances by anode family. Concrete "
+                    "reinforcement maintenance demand is constant. The table "
+                    "retains separate initial and final design checks, including "
+                    "supplied effective phase densities where provided."
+                ),
                 figure_id="fig-cp-demand-vs-time",
                 plotly=figure_from_columns(
                     "line",
@@ -343,11 +378,17 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
     ]
     densities = _mapping(results.get("current_densities_A_m2"))
     breakdown = _mapping(results.get("coating_breakdown"))
+    sources = _input_sources(results)
     for name in _zone_names(results):
         usage.append(
             (
                 f"{name}: design current density",
-                _mapping(densities.get(name)).get("citations") or [],
+                list(_mapping(densities.get(name)).get("citations") or [])
+                + [
+                    _source_text(record)
+                    for record in sources
+                    if record.get("zone") == name
+                ],
             )
         )
         usage.append(
@@ -356,6 +397,14 @@ def _citation_usage(results: Mapping[str, Any]) -> list[tuple[str, list[Any]]]:
                 _mapping(breakdown.get(name)).get("citations") or [],
             )
         )
+    for index, record in enumerate(sources, start=1):
+        if "current_A_each" in record:
+            usage.append(
+                (
+                    f"Connected allowances: {record.get('anode_family', '-')} (item {index})",
+                    [_source_text(record)],
+                )
+            )
     return usage
 
 
