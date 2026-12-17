@@ -85,10 +85,10 @@ def solve_hydrodynamics(basis: dict, step: float, omega: np.ndarray,
 
 def coefficient_arrays(dataset: xr.Dataset) -> tuple:
     """Extract frequency/mode tensors with explicit axes independent of storage."""
-    added = dataset["added_mass"].squeeze().sel(influenced_dof=DOFS, radiating_dof=DOFS).transpose(
+    added = dataset["added_mass"].sel(influenced_dof=DOFS, radiating_dof=DOFS).transpose(
         "omega", "influenced_dof", "radiating_dof").values
-    radiation = dataset["radiation_damping"].squeeze().sel(influenced_dof=DOFS, radiating_dof=DOFS).transpose(
+    radiation = dataset["radiation_damping"].sel(influenced_dof=DOFS, radiating_dof=DOFS).transpose(
         "omega", "influenced_dof", "radiating_dof").values
-    excitation = dataset["excitation_force"].squeeze().sel(influenced_dof=DOFS).transpose(
+    excitation = dataset["excitation_force"].sel(influenced_dof=DOFS).transpose(
         "omega", "wave_direction", "influenced_dof").values
     return added, radiation, excitation
