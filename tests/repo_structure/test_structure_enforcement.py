@@ -55,6 +55,11 @@ def test_structure_workflow_runs_for_every_ready_pull_request():
         # PR checks in 2 to 3 minutes); pushes and the nightly full run keep them.
         if "tests/repo_structure" in step["run"]:
             assert step["if"] == "github.event_name != 'pull_request'"
+        elif "git update-ref" in step["run"]:
+            # Shallow PR checkout: the merge commit's first parent stands in for
+            # origin/<base>, so the retirement check needs no full history.
+            assert step["if"] == "github.event_name == 'pull_request'"
+            assert step["run"] == 'git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1'
         else:
             assert "if" not in step
         assert step.get("continue-on-error", "false") == "false"
