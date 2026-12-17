@@ -105,7 +105,6 @@ paths = [
     "tests/hydrodynamics/test_wang_passing_ship.py",
     "tests/hydrostatics/test_fluid_column.py",
     "tests/hygiene/test_todo_tags.py",
-    "tests/infrastructure/base_solvers/viv/test_viv_fatigue_aggregation.py",
     "tests/infrastructure/test_analysis_criteria.py",
     "tests/infrastructure/test_input_provenance.py",
     "tests/infrastructure/test_solver_evidence.py",
