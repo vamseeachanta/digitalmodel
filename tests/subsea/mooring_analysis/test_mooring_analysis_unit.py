@@ -183,7 +183,12 @@ class TestCatenaryAnalyzer:
 
     def test_solve_for_target_tension(self, analyzer, chain_segment):
         """Test solving for target fairlead tension"""
-        target_tension = 2000.0
+        # #4278 item 5: the target was 2000 kN, which needs a suspended arc
+        # s = 520.773 m on this 500 m line, so the line lifts off and the test
+        # passed only through that defect. At 1500 kN, w = 1.42245 kN/m and
+        # z = 100 m give H = 1357.755 kN, a = 954.519 m and
+        # s = sqrt(z*(z + 2a)) = 448.223 m < 500 m, so the line stays grounded.
+        target_tension = 1500.0
 
         result = analyzer.solve_for_horizontal_tension(
             chain_segment,
@@ -192,6 +197,16 @@ class TestCatenaryAnalyzer:
         )
 
         assert abs(result.fairlead_tension - target_tension) < 5.0
+        assert result.arc_length == pytest.approx(448.223, abs=1e-3)
+
+    def test_solve_for_target_tension_lifted_off_rejected(self, analyzer, chain_segment):
+        """#4278 item 5: 2000 kN needs s = 520.773 m on a 500 m line."""
+        with pytest.raises(ValueError, match="exceeds the available line length"):
+            analyzer.solve_for_horizontal_tension(
+                chain_segment,
+                target_fairlead_tension=2000.0,
+                tolerance=1.0
+            )
 
     def test_catenary_stiffness(self, analyzer, chain_segment):
         """Test stiffness calculation"""

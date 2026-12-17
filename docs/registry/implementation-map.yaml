@@ -1341,18 +1341,6 @@ families:
     defects:
     - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/subsea/mooring_analysis/catenary.py:L240-L298'}
     body_sha256: b90041abac639e2a6eb07ec4b9e98eb772630b70ce0bb3e11d48040aad3edff7
-  - path: *a1676766cdd
-    symbol: CatenaryAnalyzer.check_touchdown.s_from_a
-    line: 264
-    kind: function
-    what: *a072da784e4
-    signals: *a345cf3fd76
-    relation: independent
-    module: subsea/mooring_analysis
-    file_sha256: 178af35b31f3ee55f31a5bca5e6c468f9b2128b104a5ab5fb8dc9144ef18f636
-    defects:
-    - {issue: 2050, affected: not_applicable, evidence: 'src/digitalmodel/subsea/mooring_analysis/catenary.py:L264-L268'}
-    body_sha256: 174dc79a74e6a752961a81ea747500bc424c1fa39b7102e529f3618342a0e771
   - path: &a35dd63d68f src/digitalmodel/subsea/mooring_analysis/cli.py
     symbol: catenary_analysis
     line: 41
