@@ -7,7 +7,7 @@ which combination of internal pressure, temperature, contents weight
 and host offset governs at the hang-off or touchdown?
 
 **Starting point.** Use a steel catenary for the first example.
-The [worked wall study](../worked-configurations/code-check-scr-1000m.md)
+The [worked wall study](../worked-configurations/code-check-scr-slwr.md)
 applies depth-dependent pressures. The [load-case screen](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py)
 cites API STD 2RD and DNV-ST-F201 for steel risers.
 
