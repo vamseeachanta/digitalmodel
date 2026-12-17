@@ -33,6 +33,40 @@ def test_computed_atlas_shows_error_and_standard():
     assert "DNV-RP-C203" in mooring["provenance"]
 
 
+def _computed_atlas(validation):
+    import pandas as pd
+
+    from digitalmodel.parametric.atlas import Atlas, Axis
+
+    return Atlas(
+        basename="synthetic",
+        atlas_id="000000000000",
+        physics="linear",
+        response="y",
+        axes=[Axis(name="x", grid=[1.0, 2.0])],
+        grid=pd.DataFrame({"x": [1.0, 2.0], "y": [1.0, 2.0]}),
+        validation=validation,
+    )
+
+
+def test_bare_zero_error_is_reported_unavailable_not_measured():
+    """#2118: a bridge-style zero without holdout evidence is not 0.000."""
+    from digitalmodel.parametric.catalog import _summarize
+
+    row = _summarize(_computed_atlas({"max_rel_error": 0.0}))
+    assert row["max_err"] == "unavailable"
+    row = _summarize(_computed_atlas({}))
+    assert row["max_err"] == "unavailable"
+
+
+def test_measured_zero_error_is_reported_as_number():
+    from digitalmodel.parametric.catalog import _summarize
+
+    row = _summarize(_computed_atlas(
+        {"metric": "max_rel_error", "max_rel_error": 0.0, "n_holdout": 3}))
+    assert row["max_err"] == "0.000"
+
+
 def test_render_markdown_table():
     md = render_markdown(build_catalog())
     assert md.startswith("# Parametric atlas catalog")

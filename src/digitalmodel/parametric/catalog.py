@@ -36,8 +36,8 @@ def _summarize(atlas: Atlas) -> dict[str, Any]:
         if solver.get("licensed") is False:
             provenance += " (STUB)"
     else:
-        max_err = atlas.validation.get("max_rel_error")
-        err = f"{max_err:.3f}" if max_err is not None else "n/a"
+        measured = atlas.validation_available  # #2118: bare zero is not measured
+        err = f"{atlas.max_rel_error:.3f}" if measured else "unavailable"
         standards = ",".join(s.get("id", "") for s in prov.get("standards", [])) or "—"
         provenance = f"{prov.get('code_version', '?')} · {standards}"
     return {
