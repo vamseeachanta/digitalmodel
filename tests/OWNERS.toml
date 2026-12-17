@@ -315,6 +315,7 @@ tests = [
   "tests/docs/test_implementation_map_search.py",
   "tests/docs/test_issue_523_harvest.py",
   "tests/docs/test_mooring_academic_references.py",
+  "tests/docs/test_mooring_design_coverage_audit.py",
   "tests/docs/test_mooring_industry_practice.py",
   "tests/docs/test_mooring_screening_run_record.py",
   "tests/docs/test_orcaflex_helper_evidence.py",
