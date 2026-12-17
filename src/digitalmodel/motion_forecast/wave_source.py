@@ -50,6 +50,22 @@ def jonswap_spectrum(
     return s
 
 
+def bin_spectrum(
+    omega: np.ndarray, d_omega: np.ndarray, hs: float, tp: float, gamma: float = 3.3
+) -> np.ndarray:
+    """JONSWAP ordinates at bin centres normalised with the bin widths.
+
+    Uses the same weights as the component amplitudes
+    ``a_i = sqrt(2 * S_i * d_omega_i)``, so ``sum(S_i * d_omega_i) = hs^2/16``
+    and ``sum(0.5*a_i^2) = hs^2/16`` exactly.
+    """
+    s = jonswap_spectrum(omega, hs, tp, gamma)
+    m0_bins = float(np.sum(s * np.asarray(d_omega, dtype=float)))
+    if m0_bins > 0:
+        s = s * (hs**2 / 16.0) / m0_bins
+    return s
+
+
 def synthesize_forecast(
     hs: float,
     tp: float,
@@ -86,7 +102,7 @@ def synthesize_forecast(
     omega = 0.5 * (edges[:-1] + edges[1:])
     d_omega = np.diff(edges)
 
-    s = jonswap_spectrum(omega, hs, tp, gamma)
+    s = bin_spectrum(omega, d_omega, hs, tp, gamma)
     amp = np.sqrt(2.0 * s * d_omega)
 
     rng = np.random.default_rng(seed)
