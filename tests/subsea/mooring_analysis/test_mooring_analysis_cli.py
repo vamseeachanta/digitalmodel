@@ -54,7 +54,12 @@ class TestCLICatenary:
             assert data['catenary']['horizontal_tension'] == 1000.0
 
     def test_catenary_fairlead_tension(self, tmp_path):
-        """Test catenary with target fairlead tension"""
+        """Test catenary with target fairlead tension.
+
+        The 500 m, 145 kg/m line in 100 m of water lifts off its anchor above a
+        fairlead tension of about 1849 kN (H = w(L^2 - z^2)/(2z) = 1706 kN plus
+        wz), so the target stays below lift-off on the grounded branch (#4340).
+        """
         output = tmp_path / "catenary_result.json"
 
         result = subprocess.run(
@@ -63,7 +68,7 @@ class TestCLICatenary:
                 "--water-depth", "100",
                 "--line-length", "500",
                 "--line-weight", "145",
-                "--fairlead-tension", "2000",
+                "--fairlead-tension", "1500",
                 "--output", str(output)
             ],
             capture_output=True,
@@ -76,7 +81,24 @@ class TestCLICatenary:
         with open(output) as f:
             data = json.load(f)
             assert data['solve_method'] == 'fairlead_tension'
-            assert abs(data['catenary']['fairlead_tension'] - 2000.0) < 10.0
+            assert abs(data['catenary']['fairlead_tension'] - 1500.0) < 10.0
+
+    def test_catenary_fairlead_tension_above_liftoff_fails(self):
+        """A target above the lift-off tension has no grounded solution (#4340)."""
+        result = subprocess.run(
+            [
+                "mooring-analysis", "catenary",
+                "--water-depth", "100",
+                "--line-length", "500",
+                "--line-weight", "145",
+                "--fairlead-tension", "2000",
+            ],
+            capture_output=True,
+            text=True
+        )
+
+        assert result.returncode != 0
+        assert "lifts off" in result.stderr
 
     def test_catenary_missing_tension(self):
         """Test error when no tension specified"""
