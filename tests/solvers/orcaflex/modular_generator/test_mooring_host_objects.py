@@ -10,7 +10,9 @@ emitted includes match the committed golden.  No OrcaFlex licence is used.
 from __future__ import annotations
 
 import copy
+import itertools
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -137,6 +139,88 @@ def test_mooring_and_riser_without_generic_rejected(example):
     data["riser"] = _section("riser_catenary", "riser")
     with pytest.raises(ValidationError, match="multiple model types"):
         ProjectInputSpec(**data)
+
+
+# Root-validator order of the domain sections, as listed in its diagnostic.
+DOMAINS = ("pipeline", "riser", "mooring", "generic", "fowt")
+# Multi-domain combinations the root validator accepts: the riser fallback
+# and the mooring host objects.  Any other pair, triple or larger set fails.
+ACCEPTED_PAIRS = ({"riser", "generic"}, {"mooring", "generic"})
+
+
+@pytest.fixture(scope="module")
+def domain_sections() -> dict:
+    example = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    fowt_spec = REPO / "docs/domains/orcaflex/examples/fowt/oc4-deepcwind/spec.yml"
+    fowt = yaml.safe_load(fowt_spec.read_text(encoding="utf-8"))
+    return {
+        "pipeline": _section("pipeline_installation", "pipeline"),
+        "riser": _section("riser_catenary", "riser"),
+        "mooring": example["mooring"],
+        "generic": example["generic"],
+        "fowt": fowt["fowt"],
+    }
+
+
+@pytest.mark.parametrize(
+    "subset",
+    [
+        combo
+        for size in range(len(DOMAINS) + 1)
+        for combo in itertools.combinations(DOMAINS, size)
+    ],
+    ids=lambda combo: "+".join(combo) or "none",
+)
+def test_domain_combination_truth_table(example, domain_sections, subset):
+    """Every subset of the five domain sections against the root validator."""
+    data = {key: example[key] for key in ("metadata", "environment")}
+    data.update({key: copy.deepcopy(domain_sections[key]) for key in subset})
+    if not subset:
+        with pytest.raises(ValidationError, match="must be defined in spec"):
+            ProjectInputSpec(**data)
+    elif len(subset) == 1 or set(subset) in ACCEPTED_PAIRS:
+        spec = ProjectInputSpec(**data)
+        assert {key for key in DOMAINS if getattr(spec, key) is not None} == set(subset)
+    else:
+        listed = re.escape(f"({', '.join(subset)})")
+        with pytest.raises(
+            ValidationError, match=f"Cannot define multiple model types {listed}"
+        ):
+            ProjectInputSpec(**data)
+
+
+@pytest.mark.parametrize(
+    ("section", "user_object", "collection"),
+    [
+        ("line_types", {"name": "chain_76mm_R4"}, "LineTypes"),
+        ("lines", {"name": "Leg1"}, "Lines"),
+        ("winches", {"name": "Winch_Leg1"}, "Winches"),
+        # Native object names are case-insensitive across collections.
+        ("buoys_6d", {"name": "LEG1", "connection": "Free"}, "6DBuoys"),
+    ],
+)
+def test_host_object_named_like_router_object_is_rejected(
+    example, tmp_path, section, user_object, collection
+):
+    """A generic object that reuses a router-generated name is not merged twice.
+
+    The mooring router output is appended to the host collections, so a clash
+    is reported as a duplicate name rather than emitted as two objects.
+    """
+    example["generic"][section] = [user_object]
+    output = tmp_path / "out"
+    with pytest.raises(ModelValidationError) as error:
+        _generate(example, output)
+    duplicates = [
+        finding
+        for finding in error.value.findings
+        if finding.level == "error" and finding.category == "duplicate"
+    ]
+    assert [finding.object_name.casefold() for finding in duplicates] == [
+        user_object["name"].casefold()
+    ]
+    assert f"20_generic_objects.yml:{collection}" in duplicates[0].message
+    assert not output.exists()
 
 
 def test_example_generates_host_vessel_lines_and_winches(example, tmp_path):
