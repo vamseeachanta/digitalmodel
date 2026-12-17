@@ -155,6 +155,11 @@ class MetoceanClient:
                     api_key=auth_config['key']
                 )
                 logger.info("Initialized ERA5 client")
+            else:
+                logger.warning(
+                    "ERA5 is enabled but apis.ERA5.authentication.key is missing "
+                    "or empty; ERA5 client not initialized"
+                )
 
         # NOAA
         if 'NOAA' in apis and self._provider_enabled(apis, 'NOAA', True):
