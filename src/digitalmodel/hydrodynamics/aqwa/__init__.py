@@ -1,5 +1,6 @@
 """Backward compatibility wrapper for aqwa module."""
 
+from digitalmodel.hydrodynamics.aqwa.aqwa_plt import read_plt, write_plt
 from digitalmodel.hydrodynamics.aqwa.aqwa_router import (
     Aqwa,
     a_post,
@@ -13,5 +14,7 @@ __all__ = [
     "a_pre",
     "a_post",
     "mes_files",
+    "read_plt",
     "update_deep_dictionary",
+    "write_plt",
 ]
