@@ -633,22 +633,21 @@ class TestComponentDatabase:
         )
 
     def test_database_performance(self, database):
-        """Validate database query performance.
+        """Check for large slowdowns in a single chain lookup.
 
-        Threshold relaxed from 1ms to 10ms (#590): a single dict-backed
-        lookup is microsecond-scale, but a <1ms assert is flaky on loaded
-        CI runners (observed 1-2ms). 10ms still catches any real regression
-        (e.g., an accidental full-scan) which would be orders of magnitude
-        slower, without false failures from scheduler jitter.
+        Loaded CI runners took 1–2 ms, exceeding the original 1 ms limit
+        (#590). A 10 ms limit allows for scheduling delays while still
+        flagging lookups that take five times the observed upper bound.
         """
         import time
 
+        limit_ms = 10
         start = time.perf_counter()
-        chain = database.get_chain(76, "R4", "Stud Link")
-        duration = (time.perf_counter() - start) * 1000  # ms
+        database.get_chain(76, "R4", "Stud Link")
+        elapsed_ms = (time.perf_counter() - start) * 1000
 
-        assert duration < 10, (
-            f"Query took {duration:.3f}ms (requirement: <10ms)"
+        assert elapsed_ms < limit_ms, (
+            f"Chain lookup took {elapsed_ms:.3f} ms (expected < {limit_ms} ms)"
         )
 
 
