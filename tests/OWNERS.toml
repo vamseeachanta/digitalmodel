@@ -1258,6 +1258,7 @@ tests = [
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_routing.py",
   "tests/solvers/orcaflex/modular_generator/test_fowt_model_type.py",
   "tests/solvers/orcaflex/modular_generator/test_general_control_modes.py",
+  "tests/solvers/orcaflex/modular_generator/test_generated_extractor.py",
   "tests/solvers/orcaflex/modular_generator/test_generator_from_spec.py",
   "tests/solvers/orcaflex/modular_generator/test_generic_builder.py",
   "tests/solvers/orcaflex/modular_generator/test_generic_schema.py",
