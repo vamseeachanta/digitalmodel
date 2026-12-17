@@ -22,7 +22,7 @@ from pathlib import Path
 
 def cpu_model() -> str:
     try:
-        for line in Path("/proc/cpuinfo").read_text().splitlines():
+        for line in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines():
             if line.startswith("model name"):
                 return line.split(":", 1)[1].strip()
     except OSError:
@@ -35,7 +35,8 @@ def mesh_cells(log: Path) -> int | None:
         return None
     total = 0
     found = False
-    for m in re.finditer(r"^\s*cells:\s+(\d+)", log.read_text(errors="replace"), re.M):
+    text = log.read_text(encoding="utf-8", errors="replace")
+    for m in re.finditer(r"^\s*cells:\s+(\d+)", text, re.M):
         total += int(m.group(1))
         found = True
     return total if found else None
@@ -44,14 +45,16 @@ def mesh_cells(log: Path) -> int | None:
 def wall_time(log: Path) -> float | None:
     if not log.is_file():
         return None
-    hits = re.findall(r"ClockTime = ([\d.]+) s", log.read_text(errors="replace"))
+    text = log.read_text(encoding="utf-8", errors="replace")
+    hits = re.findall(r"ClockTime = ([\d.]+) s", text)
     return float(hits[-1]) if hits else None
 
 
 def iterations(log: Path) -> int | None:
     if not log.is_file():
         return None
-    hits = re.findall(r"^Time = (\S+)", log.read_text(errors="replace"), re.M)
+    text = log.read_text(encoding="utf-8", errors="replace")
+    hits = re.findall(r"^Time = (\S+)", text, re.M)
     return len(hits) or None
 
 
