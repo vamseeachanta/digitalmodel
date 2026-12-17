@@ -267,5 +267,18 @@ def test_factor_table_ranges_and_support():
     for r in rows.values():
         assert r["low"] < r["multiplier"] < r["high"]
     assert rows["australia"]["projects"] == sum(1 for p in projects if p.region == "australia")
-    assert rows["australia"]["established"] is True
+    assert rows["australia"]["range_excludes_one"] is True
     assert rows["log_capacity"]["multiplier"] == pytest.approx(2 ** model.coefficients["log_capacity"])
+
+
+def test_sensitivity_drops_thin_factors_and_compares_regions_on_their_reported_scope():
+    model = lc.fit_unit_cost_model(synthetic())
+    spec = lc.ProjectSpec(name="t", capacity_mtpa=10.0)
+    bars = {b.factor: b for b in lc.sensitivity(
+        model, spec, support={"brownfield": 10, "floating": 1}, region_scope=lc.REGION_SCOPE)}
+    assert "Floating" not in bars and "Brownfield" in bars
+    aus = bars["Region: australia"]
+    expected = lc.estimate(model, lc.ProjectSpec(name="a", capacity_mtpa=10.0, region="australia",
+                                                 scope="integrated_upstream")).total_usd_bn
+    assert aus.high_usd_bn == pytest.approx(expected)
+    assert "upstream" in aus.note

@@ -402,6 +402,9 @@ def sensitivity(
     capacity_range: tuple[float, float] = (5.0, 20.0),
     overrun: OverrunReference | None = None,
     adders_usd_bn: dict[str, float] | None = None,
+    support: dict[str, int] | None = None,
+    min_support: int = 3,
+    region_scope: dict[str, str] | None = None,
 ) -> list[SensitivityBar]:
     """Total cost when one factor changes at a time, ranked by swing.
 
@@ -409,6 +412,12 @@ def sensitivity(
     varied over ``capacity_range`` at the fitted scale exponent; the overrun
     bar spans the reference-class P10 to P90 growth; ``adders_usd_bn`` adds
     scope outside the plant (for example a feed pipeline) as a one-sided bar.
+
+    ``support`` maps factor name to the number of fitted projects carrying it;
+    a brownfield or floating bar is left out when its support is below
+    ``min_support``. ``region_scope`` gives the cost scope to use when the
+    region changes, so that a region is compared on the basis its projects
+    reported (for example ``{"australia": "integrated_upstream"}``).
     """
     base = estimate(model, spec)
     bars: list[SensitivityBar] = []
@@ -425,17 +434,23 @@ def sensitivity(
             f"{lo_cap:g} to {hi_cap:g} mtpa",
         )
     )
+    region_scope = region_scope or {}
     for region in REGIONS:
         if region != spec.region:
+            scope = region_scope.get(region, spec.scope)
+            note = "cost including upstream, as reported there" if scope == "integrated_upstream" else ""
             bars.append(
                 SensitivityBar(
                     f"Region: {region.replace('_', ' ')}",
                     base.total_usd_bn,
-                    total(region=region),
+                    total(region=region, scope=scope),
+                    note,
                 )
             )
-    bars.append(SensitivityBar("Brownfield", base.total_usd_bn, total(brownfield=not spec.brownfield)))
-    bars.append(SensitivityBar("Floating", base.total_usd_bn, total(floating=not spec.floating)))
+    for name, label in (("brownfield", "Brownfield"), ("floating", "Floating")):
+        if support is not None and support.get(name, 0) < min_support:
+            continue
+        bars.append(SensitivityBar(label, base.total_usd_bn, total(**{name: not getattr(spec, name)})))
     bars.append(
         SensitivityBar(
             "Estimate uncertainty",
@@ -469,8 +484,9 @@ def factor_table(
 
     Indicator factors give ``exp(b)``; the scale factor is reported as the
     multiplier on unit cost when capacity doubles, ``2 ** b``. ``projects``
-    counts the fitted projects that carry the factor. ``established`` is true
-    when the range excludes 1.
+    counts the fitted projects that carry the factor. ``range_excludes_one``
+    is true when the range excludes 1 (a two-sided test at 1 - confidence);
+    with few supporting projects that says little.
     """
     t = float(stats.t.ppf(0.5 + confidence / 2, model.n - model.p))
     by_id = {p.project_id: p for p in projects}
@@ -493,7 +509,7 @@ def factor_table(
                 "high": high,
                 "confidence": confidence,
                 "projects": n,
-                "established": bool(low > 1.0 or high < 1.0),
+                "range_excludes_one": bool(low > 1.0 or high < 1.0),
             }
         )
     return rows
@@ -510,10 +526,17 @@ VARIANTS = (
     ProjectSpec(name="Same plant as a brownfield expansion", capacity_mtpa=10.0, brownfield=True),
     ProjectSpec(name="One 5 mtpa train", capacity_mtpa=5.0),
     ProjectSpec(name="20 mtpa, four trains", capacity_mtpa=20.0),
-    ProjectSpec(name="10 mtpa in Australia", capacity_mtpa=10.0, region="australia"),
-    ProjectSpec(name="10 mtpa elsewhere (Africa, Asia, Middle East, Russia, Latin America)", capacity_mtpa=10.0, region="other"),
-    ProjectSpec(name="3.5 mtpa floating unit, other region", capacity_mtpa=3.5, floating=True, region="other"),
+    ProjectSpec(
+        name="10 mtpa in Australia, cost including upstream (as reported there)",
+        capacity_mtpa=10.0, region="australia", scope="integrated_upstream",
+    ),
+    ProjectSpec(
+        name="10 mtpa elsewhere, cost including upstream (as reported there)",
+        capacity_mtpa=10.0, region="other", scope="integrated_upstream",
+    ),
 )
+# No floating variant: one fitted project carries the floating factor.
+REGION_SCOPE = {"australia": "integrated_upstream", "other": "integrated_upstream"}
 
 
 def worked_example(
@@ -542,7 +565,16 @@ def worked_example(
     adders = {}
     if pipeline_share is not None:
         adders["Feed pipeline"] = typical.total_usd_bn * pipeline_share
-    bars = sensitivity(model, TYPICAL, overrun=overruns["all"], adders_usd_bn=adders)
+    factors = factor_table(model, projects, confidence)
+    region_key = "north_america" if TYPICAL.region == "north_america" else "outside_north_america"
+    bars = sensitivity(
+        model,
+        TYPICAL,
+        overrun=overruns[region_key],
+        adders_usd_bn=adders,
+        support={f["factor"]: f["projects"] for f in factors},
+        region_scope=REGION_SCOPE,
+    )
 
     def est(e: Estimate) -> dict:
         d = asdict(e)
@@ -558,7 +590,7 @@ def worked_example(
             "multipliers": model.multipliers(),
             "scale_exponent": model.scale_exponent(),
         },
-        "factors": factor_table(model, projects, confidence),
+        "factors": factors,
         "model_nominal": {
             "coefficients": nominal.coefficients,
             "residual_sd": nominal.residual_sd,
