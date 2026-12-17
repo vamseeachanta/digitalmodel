@@ -306,17 +306,7 @@ class SeasonalOperability(BaseModel):
 # ---------------------------------------------------------------------------
 
 class WoWEstimate(BaseModel):
-    """Waiting-on-Weather screening estimate for operation planning.
-
-    Screening formula only. ``(1/operability - 1) * duration`` assumes that
-    unworkable hours are spread evenly in time. Storms cluster, so on the
-    NORA10 and NDBC 44025 records this formula gave a mean waiting time 49 to
-    75 % below a historical replay (metocean-stats ``WeatherWindow`` and an
-    independent replay agreed to 0.0 %). When a time series exists, a replay
-    should be used instead: ``marine_ops.installation.weather_downtime.
-    HourlyCampaign``, or metocean-stats ``WeatherWindow`` (1.3.0 and later).
-    See docs/domains/metocean/metocean-stats-evaluation.md, Table 5, and
-    docs/domains/metocean/metocean-stats-adoption.md.
+    """Waiting-on-Weather estimate for operation planning.
 
     Reference: Noble Denton 0027/ND Section 4, DNV-OS-H101.
     """

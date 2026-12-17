@@ -106,10 +106,9 @@ for L in (12, 48):
 The formula has no persistence input, so it cannot separate a climate of short
 storms from one of long storms with the same operability.
 
-Proposed resolution: keep the class as a screening formula (the docstring now
-says so, with these figures), and use `HourlyCampaign` or `WeatherWindow` when a
-time series exists. Optionally add a persistence-based estimate that takes mean
-storm duration as an input.
+Keep the class for screening only. When a time series exists, replay it with
+`HourlyCampaign` or metocean-stats `WeatherWindow` (1.3.0 or later). A
+persistence-based estimate could also take mean storm duration as an input.
 
 ---
 
