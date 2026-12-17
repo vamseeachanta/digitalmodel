@@ -45,7 +45,7 @@ def read_viv_cycles_per_year(report_path):
     2026-12-05; v4.11/4.12 mode-frequency tables are not qualified.
     """
     try:
-        with open(report_path) as report:
+        with open(report_path, encoding="utf-8") as report:
             lines = [" ".join(line.lower().split()) for line in report]
         lines.append("")  # Permit a final mode list or table at EOF.
         cutoff = "the number of modes above cutoff is:"
