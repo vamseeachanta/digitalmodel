@@ -243,17 +243,22 @@ entry; preserve every historical entry and artifact.
 
 The trusted record remains subject to review. Verification searches commits
 in `HEAD` ancestry that changed the manifest or its sources, oldest first, and accepts only
-a commit whose source bytes reconstruct the fingerprint and whose artifact
-bytes match every digest. Both selection fields together are rejected. Old
-records continue to require their pinned revision in `origin/main` ancestry.
-Regeneration records use the reviewed branch's retained `HEAD` ancestry so they
-can be checked before merge. The result reports the resolved full source
-revision; the manifest's original `code_version` is preserved.
+a commit that is also in the retained default ref's ancestry, whose source bytes
+reconstruct the fingerprint and whose artifact bytes match every digest. Both
+selection fields together are rejected. Old records continue to require their
+pinned revision in `origin/main` ancestry.
+The retained ref is `origin/main` locally and the destination base in
+pull-request CI. A publication present only on a pull-request branch is
+therefore not verifiable before merge; the regeneration check passes after a
+merge commit or squash commit places the matching bytes on the default branch.
+The result reports the resolved full source revision; the manifest's original
+`code_version` is preserved.
 
-Before the sources and artifacts are committed, verification fails with
+Until the sources and artifacts are committed and retained on the default
+branch, verification fails with
 `No committed publication matches regeneration evidence`. This is an expected
-pre-publication rejection, not permission to bypass verification. Re-run at the
-published head. As with historical records, digest reconstruction establishes
+pre-publication rejection, not permission to bypass verification. Re-run after
+the publication reaches the default branch. As with historical records, digest reconstruction establishes
 source identity, not proof of numerical execution or engineering qualification.
 
 For a source archive, retain every file named in an entry's `sources` map at its
