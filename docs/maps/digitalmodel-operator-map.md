@@ -26,6 +26,22 @@ native load/run proof, numerical qualification and engineering approval separate
 Resolve issues using their full repository-qualified URL; solver code remains here,
 licensed execution transport outside this repo, and cross-repository deployment in workspace-hub.
 
+### Generic turret-moored FPSO readiness
+
+**Ready for forward YAML generation on C03** ([#1788](https://github.com/vamseeachanta/digitalmodel/issues/1788)).
+The [regression](../../tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py)
+builds [spec.yml](../domains/orcaflex/library/model_library/c03_turret_moored_fpso/spec.yml),
+follows `master.yml` into a single native YAML file and checks all 13 sections
+against the monolithic export. The [semantic diff](../domains/orcaflex/library/model_library/c03_turret_moored_fpso/semantic_diff.yml)
+allows five saved view omissions (C1), 37 exact integer-to-float conversions (C2)
+and one dormant constant-wind field (C3). Reference failures, validation errors
+and any further differences block readiness. This evidence covers the C03 inputs
+only. Native loading, statics, dynamics and reverse extraction remain outside the proof.
+
+```sh
+PYTHONPATH=src python -m pytest tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py
+```
+
 ## Source / Tests / Docs Routing
 
 | Module | Source | Tests | Docs | Issue routing | Key dependencies |

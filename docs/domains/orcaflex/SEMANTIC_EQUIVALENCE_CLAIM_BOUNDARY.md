@@ -50,7 +50,7 @@ Bootstrapped from the four currently-landed per-family proof plans referenced in
 | Family | Builder track | Highest legitimately-claimable L-level | Representative model | Notes |
 |---|---|---|---|---|
 | Catenary riser | generic | **L1** | `a01_catenary_riser` | C3 diffs in `General` (view keys), `Environment` (bool/numeric normalization → C2), `Groups` (generic-track omission). |
-| Turret-moored FPSO | generic | **L1** | `c03_fpso` | Per workspace-hub #2454 proof plan; L2 not yet attested. |
+| Turret-moored FPSO | generic | **L1** (registry proxy) | `c03_turret_moored_fpso` | [C03 proof](../../../tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py) covers forward YAML fidelity only. Native loading and response parity remain unverified. The [C3 omission](library/model_library/c03_turret_moored_fpso/semantic_diff.yml) excludes L3. |
 | Rigid jumper (PLET-PLEM) | generic | **L1** | per workspace-hub #2455 | L2 deferred — needs licensed-win-1 statics rerun. |
 | Lazy-wave riser | generic | **L1** | per workspace-hub #2456 | Closed; complementary per-family proof. |
 | CALM / SPM buoy | generic | (not yet claimed) | per workspace-hub #2472 | Plan exists, proof not yet run. Registry omits the entry. |
@@ -71,7 +71,7 @@ The following claims are forbidden in repo docs, code comments, commit messages,
 - ❌ "L3 semantic identity for generic-track models." **(L3 is unsupported on generic track today; the generator intentionally drops C3 keys to remain loadable.)**
 - ❌ "Reverse extraction is lossless." It is explicitly best-effort with confidence scoring per `modular_to_spec.py:EXTRACTION_MAP` (17 fields, hardcoded).
 - ❌ "Environment defaults match OrcaFlex's own defaults." (OQ-3 is open. Until the licensed-win-1 verification passes, the 21 hardcoded defaults in `environment_builder.py::_DEFAULTS` are a **silent substitution risk** — see §5.3.)
-- ❌ "Groups round-trip cleanly." Generic-track models do not emit `Groups`; pipeline/riser tracks emit a derived `Groups` that may not match user-authored monolithic Groups (OQ-2).
+- ❌ "Groups round-trip cleanly." C03 passes explicit `generic.groups.data` through on forward generation. Generic models without that data omit `Groups`. Pipeline/riser tracks derive groups from context (OQ-2).
 
 ### 2.2 Soft forbidden (needs explicit qualifier)
 
