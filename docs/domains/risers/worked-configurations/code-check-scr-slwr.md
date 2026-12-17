@@ -8,6 +8,7 @@ The highest utilisation is **0.774169** for collapse on `slwr-2500m-12in` at 21.
 | --- | --- | --- |
 | 0 | 2026-12-14 | Six worked SCR and SLWR configurations replace the single-case screen. |
 | 1 | 2026-12-14 | Pressure scope, standard title and factor source references clarified to bound the screen. |
+| 2 | 2026-12-16 | Use collapse resistance for net external pressure in the combined check. |
 
 Table R1. Report issues and their basis.
 
@@ -89,12 +90,13 @@ Table 4. Assumed geometry, contents and offsets. Cross is a horizontal (x, y) ve
 | Factor or formula | Unit | Source line |
 | --- | --- | --- |
 | burst design factor f_d | 1 | [`api_std_2rd.py:95`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L95) |
-| collapse design factor f_c | 1 | [`api_std_2rd.py:135`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L135) |
+| collapse design factor f_c | 1 | [`api_std_2rd.py:138`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L138) |
 | combined base design factor F_d | 1 | [`api_std_2rd.py:38`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L38) |
 | burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID) | Pa | [`api_std_2rd.py:93`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L93) |
-| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | Pa | [`api_std_2rd.py:133`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L133) |
-| combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_b)²)) | 1 | [`api_std_2rd.py:196`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L196) |
-| yield tension T_y = SMYS A | N | [`api_std_2rd.py:188`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L188) |
+| collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2) | Pa | [`api_std_2rd.py:129`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L129) |
+| combined pressure capacity p_capacity = p_b for p_net ≥ 0, otherwise p_c | Pa | [`api_std_2rd.py:206`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L206) |
+| combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_capacity)²)) | 1 | [`api_std_2rd.py:215`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L215) |
+| yield tension T_y = SMYS A | N | [`api_std_2rd.py:199`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L199) |
 | first-yield moment M_y = (π/4) SMYS (OD − t)² t | N·m | [`api_std_2rd.py:60`](../../../../src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py#L60) |
 | utilisation limit 1.0 | 1 | [`riser_case_screening.py:116`](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L116) |
 
@@ -268,17 +270,17 @@ Table 8a. Pressure checks for all three scenarios, limit 1.0. Each triplet gives
 | zero | hang-off | survival | 4583.88 | 9.33129 | 0.520326 | 0.584998 | 0.623723 |
 | zero | touchdown | operating | 1045.19 | 53.1794 | 0.189808 | 0.205958 | 0.215485 |
 | zero | touchdown | extreme | 1254.23 | 63.8153 | 0.227769 | 0.24715 | 0.258582 |
-| zero | touchdown | survival | 1567.79 | 79.7692 | 0.284711 | 0.308938 | 0.323227 |
+| zero | touchdown | survival | 1567.79 | 79.7692 | 0.284712 | 0.308938 | 0.323227 |
 | far | hang-off | operating | 3406.46 | 6.6855 | 0.386243 | 0.434321 | 0.463107 |
 | far | hang-off | extreme | 4087.75 | 8.0226 | 0.463492 | 0.521185 | 0.555729 |
 | far | hang-off | survival | 5109.69 | 10.0282 | 0.579365 | 0.651481 | 0.694661 |
 | far | touchdown | operating | 1395.73 | 39.8232 | 0.203947 | 0.226055 | 0.239196 |
-| far | touchdown | extreme | 1674.88 | 47.7879 | 0.244736 | 0.271266 | 0.287035 |
+| far | touchdown | extreme | 1674.88 | 47.7879 | 0.244736 | 0.271266 | 0.287036 |
 | far | touchdown | survival | 2093.59 | 59.7349 | 0.30592 | 0.339083 | 0.358794 |
 | cross | hang-off | operating | 3061.28 | 6.23088 | 0.347492 | 0.390681 | 0.416544 |
 | cross | hang-off | extreme | 3673.54 | 7.47706 | 0.41699 | 0.468818 | 0.499852 |
 | cross | hang-off | survival | 4591.92 | 9.34632 | 0.521238 | 0.586022 | 0.624815 |
-| cross | touchdown | operating | 1050.55 | 52.9079 | 0.189917 | 0.20616 | 0.215743 |
+| cross | touchdown | operating | 1050.55 | 52.9079 | 0.189918 | 0.20616 | 0.215743 |
 | cross | touchdown | extreme | 1260.66 | 63.4895 | 0.227901 | 0.247392 | 0.258892 |
 | cross | touchdown | survival | 1575.83 | 79.3619 | 0.284876 | 0.30924 | 0.323615 |
 
@@ -454,11 +456,11 @@ Figure 7. [Zero-offset elevation](figures/slwr-2500m-12in.svg) at equal scales. 
 | Location | Offset | Depth (m) | Internal (MPa) | External (MPa) | Burst (1) | Collapse (1) | F_d_corr (1) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | hang-off | all | 0.000 | 20 | 0 | 0.399577 / 0.332584 / 0.292277 | 0 / 0 / 0 | 0.73336 / 0.754459 / 0.765067 |
-| sag bend | near | 2276.942 | 20 | 22.8874 | -0.057687 / -0.0480151 / -0.042196 | 0.705095 / 0.569951 / 0.497696 | 0.798668 / 0.799077 / 0.799287 |
-| touchdown | all | 2500.000 | 20 | 25.1295 | -0.102482 / -0.0853001 / -0.0749622 | 0.774169 / 0.625785 / 0.546452 | 0.795788 / 0.797084 / 0.797749 |
-| sag bend | zero | 2250.000 | 20 | 22.6166 | -0.0522764 / -0.0435117 / -0.0382383 | 0.696752 / 0.563207 / 0.491807 | 0.798906 / 0.799242 / 0.799415 |
-| sag bend | far | 2220.956 | 20 | 22.3246 | -0.0464437 / -0.0386569 / -0.0339719 | 0.687758 / 0.555937 / 0.485459 | 0.799137 / 0.799402 / 0.799538 |
-| sag bend | cross | 2249.726 | 20 | 22.6138 | -0.0522214 / -0.0434659 / -0.0381981 | 0.696667 / 0.563138 / 0.491747 | 0.798908 / 0.799244 / 0.799416 |
+| sag bend | near | 2276.942 | 20 | 22.8874 | -0.057687 / -0.0480151 / -0.042196 | 0.705095 / 0.569951 / 0.497696 | 0.798218 / 0.798836 / 0.799112 |
+| touchdown | all | 2500.000 | 20 | 25.1295 | -0.102482 / -0.0853001 / -0.0749622 | 0.774169 / 0.625785 / 0.546452 | 0.794361 / 0.79632 / 0.797196 |
+| sag bend | zero | 2250.000 | 20 | 22.6166 | -0.0522764 / -0.0435117 / -0.0382383 | 0.696752 / 0.563207 / 0.491807 | 0.798537 / 0.799044 / 0.799271 |
+| sag bend | far | 2220.956 | 20 | 22.3246 | -0.0464437 / -0.0386569 / -0.0339719 | 0.687758 / 0.555937 / 0.485459 | 0.798845 / 0.799246 / 0.799425 |
+| sag bend | cross | 2249.726 | 20 | 22.6138 | -0.0522214 / -0.0434659 / -0.0381981 | 0.696667 / 0.563138 / 0.491747 | 0.79854 / 0.799046 / 0.799273 |
 
 Table 11a. Pressure checks for all three scenarios, limit 1.0. Each triplet gives thinner / base / thicker.
 
@@ -467,52 +469,53 @@ Table 11a. Pressure checks for all three scenarios, limit 1.0. Each triplet give
 | near | hang-off | operating | 2840.49 | 3.7981 | 0.318994 | 0.359202 | 0.383272 |
 | near | hang-off | extreme | 3408.59 | 4.55772 | 0.382793 | 0.431042 | 0.459927 |
 | near | hang-off | survival | 4260.73 | 5.69715 | 0.478492 | 0.538803 | 0.574909 |
-| near | sag bend | operating | 551.333 | 100.815 | 0.215999 | 0.223154 | 0.227147 |
-| near | sag bend | extreme | 661.6 | 120.978 | 0.259199 | 0.267785 | 0.272576 |
-| near | sag bend | survival | 827 | 151.222 | 0.323998 | 0.334731 | 0.34072 |
-| near | touchdown | operating | 551.333 | 100.815 | 0.21678 | 0.223712 | 0.227585 |
-| near | touchdown | extreme | 661.6 | 120.978 | 0.260137 | 0.268454 | 0.273102 |
-| near | touchdown | survival | 827 | 151.222 | 0.325171 | 0.335568 | 0.341377 |
+| near | sag bend | operating | 551.333 | 100.815 | 0.216121 | 0.223221 | 0.227196 |
+| near | sag bend | extreme | 661.6 | 120.978 | 0.259345 | 0.267866 | 0.272636 |
+| near | sag bend | survival | 827 | 151.222 | 0.324181 | 0.334832 | 0.340795 |
+| near | touchdown | operating | 551.333 | 100.815 | 0.21717 | 0.223927 | 0.227743 |
+| near | touchdown | extreme | 661.6 | 120.978 | 0.260604 | 0.268712 | 0.273291 |
+| near | touchdown | survival | 827 | 151.222 | 0.325755 | 0.33589 | 0.341614 |
 | zero | hang-off | operating | 2855.83 | 4.04656 | 0.321112 | 0.361521 | 0.385713 |
 | zero | hang-off | extreme | 3427 | 4.85587 | 0.385334 | 0.433825 | 0.462856 |
 | zero | hang-off | survival | 4283.74 | 6.06984 | 0.481668 | 0.542282 | 0.57857 |
-| zero | sag bend | operating | 593.761 | 93.6109 | 0.208766 | 0.216761 | 0.221278 |
-| zero | sag bend | extreme | 712.513 | 112.333 | 0.250519 | 0.260113 | 0.265533 |
-| zero | sag bend | survival | 890.641 | 140.416 | 0.313149 | 0.325142 | 0.331917 |
-| zero | touchdown | operating | 593.761 | 93.6109 | 0.209584 | 0.217348 | 0.22174 |
-| zero | touchdown | extreme | 712.513 | 112.333 | 0.251501 | 0.260818 | 0.266088 |
-| zero | touchdown | survival | 890.641 | 140.416 | 0.314376 | 0.326022 | 0.33261 |
+| zero | sag bend | operating | 593.761 | 93.6109 | 0.208862 | 0.216815 | 0.221318 |
+| zero | sag bend | extreme | 712.513 | 112.333 | 0.250635 | 0.260178 | 0.265581 |
+| zero | sag bend | survival | 890.641 | 140.416 | 0.313294 | 0.325222 | 0.331976 |
+| zero | touchdown | operating | 593.761 | 93.6109 | 0.20996 | 0.217557 | 0.221894 |
+| zero | touchdown | extreme | 712.513 | 112.333 | 0.251952 | 0.261068 | 0.266273 |
+| zero | touchdown | survival | 890.641 | 140.416 | 0.31494 | 0.326335 | 0.332841 |
 | far | hang-off | operating | 2873.78 | 4.31344 | 0.323548 | 0.364196 | 0.388529 |
 | far | hang-off | extreme | 3448.54 | 5.17613 | 0.388258 | 0.437035 | 0.466235 |
 | far | hang-off | survival | 4310.67 | 6.47017 | 0.485322 | 0.546293 | 0.582794 |
-| far | sag bend | operating | 640.903 | 86.7251 | 0.20252 | 0.211425 | 0.216507 |
-| far | sag bend | extreme | 769.084 | 104.07 | 0.243025 | 0.25371 | 0.259808 |
-| far | sag bend | survival | 961.355 | 130.088 | 0.303781 | 0.317137 | 0.32476 |
-| far | touchdown | operating | 640.903 | 86.7251 | 0.203373 | 0.212039 | 0.216992 |
-| far | touchdown | extreme | 769.084 | 104.07 | 0.244047 | 0.254447 | 0.260391 |
-| far | touchdown | survival | 961.355 | 130.088 | 0.305059 | 0.318059 | 0.325488 |
+| far | sag bend | operating | 640.903 | 86.7251 | 0.202594 | 0.211466 | 0.216537 |
+| far | sag bend | extreme | 769.084 | 104.07 | 0.243113 | 0.253759 | 0.259845 |
+| far | sag bend | survival | 961.355 | 130.088 | 0.303892 | 0.317199 | 0.324806 |
+| far | touchdown | operating | 640.903 | 86.7251 | 0.203738 | 0.212243 | 0.217143 |
+| far | touchdown | extreme | 769.084 | 104.07 | 0.244486 | 0.254691 | 0.260571 |
+| far | touchdown | survival | 961.355 | 130.088 | 0.305607 | 0.318364 | 0.325714 |
 | cross | hang-off | operating | 2856 | 4.04906 | 0.321134 | 0.361546 | 0.385739 |
 | cross | hang-off | extreme | 3427.2 | 4.85887 | 0.385361 | 0.433856 | 0.462887 |
 | cross | hang-off | survival | 4284 | 6.07359 | 0.481701 | 0.54232 | 0.578609 |
-| cross | sag bend | operating | 594.199 | 93.5418 | 0.2087 | 0.216704 | 0.221226 |
-| cross | sag bend | extreme | 713.039 | 112.25 | 0.25044 | 0.260044 | 0.265471 |
-| cross | sag bend | survival | 891.298 | 140.313 | 0.31305 | 0.325055 | 0.331838 |
-| cross | touchdown | operating | 594.199 | 93.5418 | 0.209518 | 0.217291 | 0.221688 |
-| cross | touchdown | extreme | 713.039 | 112.25 | 0.251422 | 0.260749 | 0.266026 |
-| cross | touchdown | survival | 891.298 | 140.313 | 0.314277 | 0.325936 | 0.332532 |
+| cross | sag bend | operating | 594.199 | 93.5418 | 0.208796 | 0.216757 | 0.221265 |
+| cross | sag bend | extreme | 713.039 | 112.25 | 0.250555 | 0.260109 | 0.265518 |
+| cross | sag bend | survival | 891.298 | 140.313 | 0.313194 | 0.325136 | 0.331898 |
+| cross | touchdown | operating | 594.199 | 93.5418 | 0.209894 | 0.217499 | 0.221842 |
+| cross | touchdown | extreme | 713.039 | 112.25 | 0.251873 | 0.260999 | 0.26621 |
+| cross | touchdown | survival | 891.298 | 140.313 | 0.314842 | 0.326249 | 0.332763 |
 
 Table 11b. Combined utilisation at factored loads, limit 1.0. The results JSON gives the tension, curvature, moment and corrected design factor for every wall.
 
 ## Independent comparison
 
-The hand calculation uses the [workflow calculation note](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L350)
-and the equations in Table 5. With p_net = p_i − p_e, the checks are
+The hand calculation uses the equations in Table 5. With p_net = p_i − p_e, the checks are
 
 - Thin-wall burst uses p_b = 0.45 (SMYS + SMTS) ln(OD/ID) and utilisation p_net / (f_d p_b).
 - Collapse uses p_el = 2E(t/OD)³ / (1 − ν²), p_y = 2 SMYS t / OD and utilisation p_e / (f_c p_c).
-- Linear interaction uses (|T|/T_y + |M|/M_y) / F_d_corr. A positive demand at zero remaining capacity is unbounded.
+- Linear interaction uses (|T|/T_y + |M|/M_y) / F_d_corr. The pressure correction uses burst resistance
+  for net internal pressure and collapse resistance for net external pressure. Utilisation is unbounded
+  above the pressure limit or at the limit with positive mechanical demand.
 
-Across 540 rows the maximum relative difference is 3.59e-16
+Across 540 rows the maximum relative difference is 4.66e-16
 against the assumed tolerance of 1e-09, using absolute difference at zero.
 The status is **pass**. Each JSON row retains the largest difference across its checks.
 Agreement outside tolerance leaves the result not established because independent numerical confirmation is missing.

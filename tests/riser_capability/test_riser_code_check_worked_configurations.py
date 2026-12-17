@@ -49,7 +49,8 @@ def hand_check(inside, outside, tension, moment, step, od):
     p_c = p_el * p_y / math.sqrt(p_el**2 + p_y**2)
     t_y = smys * math.pi / 4 * (od**2 - inner**2)
     m_y = math.pi / 4 * smys * (od - t)**2 * t
-    f_corr = math.sqrt(0.80**2 - (p_net / p_b)**2)
+    capacity = p_c if outside > inside else p_b
+    f_corr = math.sqrt(0.80**2 - (p_net / capacity)**2)
     return {"burst": p_net / (0.80 * p_b), "collapse": outside / (0.60 * p_c),
             "combined": (abs(tension) / t_y + abs(moment) / m_y) / f_corr}, f_corr
 
@@ -178,7 +179,7 @@ def test_inputs_carry_unit_status_and_source():
 def test_report_and_chart(results):
     report = (OUTPUT / "code-check-scr-slwr.md").read_text(encoding="utf-8")
     for text in ("DNV-ST-F201 is not implemented in this engine", "https://github.com/vamseeachanta/digitalmodel/issues/878",
-                 "api_std_2rd.py:95", "api_std_2rd.py:135", "api_std_2rd.py:38", "Worked TTR results are absent",
+                 "api_std_2rd.py:95", "api_std_2rd.py:138", "api_std_2rd.py:38", "Worked TTR results are absent",
                  "## Reproduce", "## Run-it-yourself prompt", "18.263", "0 of 540 rows exceed the limit 1.0"):
         assert text in report
     lines = report.splitlines()

@@ -25,13 +25,15 @@ ISSUE_878 = "https://github.com/vamseeachanta/digitalmodel/issues/878"
 # name, value (None for a formula), unit, file, line, text held on that line
 FACTORS = [
     ("burst design factor f_d", 0.8, "1", STRATEGY, 95, "f_d = 0.80"),
-    ("collapse design factor f_c", 0.6, "1", STRATEGY, 135, "f_c = 0.60"),
+    ("collapse design factor f_c", 0.6, "1", STRATEGY, 138, "f_c = 0.60"),
     ("combined base design factor F_d", 0.8, "1", STRATEGY, 38, "COMBINED_DESIGN_FACTOR = 0.80"),
     ("burst resistance p_b = 0.45 (SMYS + SMTS) ln(OD/ID)", None, "Pa", STRATEGY, 93, "p_b = 0.45 * (smys + smts)"),
-    ("collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2)", None, "Pa", STRATEGY, 133, "p_c = p_el * p_y"),
-    ("combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_b)²))", None, "1", STRATEGY, 196,
-     "f_d**2 - pressure_ratio**2"),
-    ("yield tension T_y = SMYS A", None, "N", STRATEGY, 188, "T_y = A * smys"),
+    ("collapse resistance p_c = p_el p_y / sqrt(p_el^2 + p_y^2)", None, "Pa", STRATEGY, 129, "p_c = p_el * p_y"),
+    ("combined pressure capacity p_capacity = p_b for p_net ≥ 0, otherwise p_c", None, "Pa", STRATEGY, 206,
+     "_, _, p_capacity = self._collapse_pressures(geometry, material)"),
+    ("combined correction F_d_corr = sqrt(max(0, F_d² − (p_net/p_capacity)²))", None, "1", STRATEGY, 215,
+     "f_d_corr = math.sqrt(max(remaining_factor, 0.0) * (f_d + abs(pressure_ratio)))"),
+    ("yield tension T_y = SMYS A", None, "N", STRATEGY, 199, "T_y = A * smys"),
     ("first-yield moment M_y = (π/4) SMYS (OD − t)² t", None, "N·m", STRATEGY, 60, "(math.pi / 4) * smys"),
     ("utilisation limit 1.0", 1.0, "1", "src/digitalmodel/subsea/riser/riser_case_screening.py", 116, "max_util <= 1.0"),
 ]
@@ -178,9 +180,15 @@ def hand_check(row, od, m):
     p_c = p_el * p_y / math.hypot(p_el, p_y)
     t_y, m_y = smys * math.pi / 4 * (od**2 - inner**2), math.pi / 4 * smys * (od - t)**2 * t
     demand = abs(row["effective_tension_n"]) / t_y + abs(row["bending_moment_nm"]) / m_y
-    # Net pressure above F_d p_b leaves no interaction capacity: unbounded demand, as in the strategy.
-    arg = 0.80**2 - (p_net / p_b)**2
-    combined = demand / math.sqrt(arg) if arg > 0 else (math.inf if demand > 0 else 0.0)
+    capacity = p_b if p_net >= 0 else p_c
+    limit = 0.80 * capacity
+    if abs(p_net) > limit:
+        combined = math.inf
+    elif abs(p_net) == limit:
+        combined = math.inf if demand > 0 else 0.0
+    else:
+        corrected = math.sqrt((limit - p_net) * (limit + p_net)) / capacity
+        combined = demand / corrected
     return {"burst": p_net / (0.8 * p_b), "collapse": row["external_pressure_pa"] / (0.6 * p_c),
             "combined": combined}
 
@@ -436,7 +444,8 @@ def render_report(data):
     text += table(
         ["Revision", "Date", "What changed and why"],
         [["0", "2026-12-14", "Six worked SCR and SLWR configurations replace the single-case screen."],
-         ["1", "2026-12-14", "Pressure scope, standard title and factor source references clarified to bound the screen."]],
+         ["1", "2026-12-14", "Pressure scope, standard title and factor source references clarified to bound the screen."],
+         ["2", "2026-12-16", "Use collapse resistance for net external pressure in the combined check."]],
         "Table R1. Report issues and their basis.")
     text += "## Wall sensitivity\n\n"
     text += table(
@@ -474,12 +483,13 @@ including for the empty-pipe proxy with zero content density. Depressurised comb
         text += case_section(case, index, limit, table, n)
     text += f"""## Independent comparison
 
-The hand calculation uses the [workflow calculation note](../../../../src/digitalmodel/subsea/riser/riser_case_screening.py#L350)
-and the equations in Table 5. With p_net = p_i − p_e, the checks are
+The hand calculation uses the equations in Table 5. With p_net = p_i − p_e, the checks are
 
 - Thin-wall burst uses p_b = 0.45 (SMYS + SMTS) ln(OD/ID) and utilisation p_net / (f_d p_b).
 - Collapse uses p_el = 2E(t/OD)³ / (1 − ν²), p_y = 2 SMYS t / OD and utilisation p_e / (f_c p_c).
-- Linear interaction uses (|T|/T_y + |M|/M_y) / F_d_corr. A positive demand at zero remaining capacity is unbounded.
+- Linear interaction uses (|T|/T_y + |M|/M_y) / F_d_corr. The pressure correction uses burst resistance
+  for net internal pressure and collapse resistance for net external pressure. Utilisation is unbounded
+  above the pressure limit or at the limit with positive mechanical demand.
 
 Across {len(rows)} rows the maximum relative difference is {comp['maximum_relative_difference']:.3g}
 against the assumed tolerance of {value(comp['tolerance']):g}, using absolute difference at zero.
