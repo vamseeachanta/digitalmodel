@@ -1,0 +1,274 @@
+"""Bottom-up fixed-bottom wind farm workflow: metocean to energy to cost.
+
+Chain::
+
+    hourly buoy wind and waves --> hub height wind (atmosphere)
+        --> Weibull and direction statistics (resource)
+        --> turbine curve at site density (power_curve)
+        --> farm layout and wake losses, hour by hour (wake)
+        --> net energy after other losses
+        --> monopile screening from rotor thrust and the design wave (waves, monopile)
+        --> installation campaign from the hourly sea states (installation)
+        --> bottom-up capital cost and levelised cost (costing)
+
+Run the packaged reference case::
+
+    python -m digitalmodel.wind_energy --out results.json
+
+Every input sits in the YAML config with its source. Screening level only.
+"""
+
+from __future__ import annotations
+
+import csv
+import gzip
+import json
+import math
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import yaml
+
+from . import atmosphere, resource
+from .costing import capital_cost, lcoe_discounted, lcoe_fcr, string_cable_length_km
+from .installation import Operation, fill_short_gaps, simulate_operation
+from .monopile import SupportInputs, size_monopile
+from .power_curve import DATA_DIR, HOURS_PER_YEAR, PowerCurve
+from .wake import farm_table, grid_layout
+
+REFERENCE_CONFIG = (Path(__file__).resolve().parents[1] / "base_configs" / "modules"
+                    / "wind_energy" / "fixed_bottom_reference.yml")
+
+
+def load_metocean(path) -> dict[str, np.ndarray]:
+    """Read an hourly csv(.gz) with time_utc, wspd_ms, wdir_deg, wvht_m, dpd_s."""
+    path = Path(path)
+    if not path.is_absolute():
+        path = DATA_DIR / path
+    opener = gzip.open if path.suffix == ".gz" else open
+    with opener(path, "rt") as fh:
+        rows = list(csv.DictReader(fh))
+
+    def col(name):
+        return np.array([float(r[name]) if r[name] not in ("", None) else np.nan for r in rows])
+
+    return {"time": np.array([r["time_utc"] for r in rows]), "wspd": col("wspd_ms"),
+            "wdir": col("wdir_deg"), "hs": col("wvht_m"), "tp": col("dpd_s")}
+
+
+def load_config(path=None) -> dict:
+    return yaml.safe_load(Path(path or REFERENCE_CONFIG).read_text())
+
+
+def _r(x, n=3):
+    return float(round(float(x), n))
+
+
+def run(config: dict | None = None) -> dict[str, Any]:
+    """Run the whole chain; returns a JSON-serialisable result."""
+    cfg = config or load_config()
+    site, tur, farm, loss = cfg["site"], cfg["turbine"], cfg["farm"], cfg["losses"]
+    met = load_metocean(site["metocean_file"])
+
+    # --- 1. resource at measurement height and at hub height -------------
+    ok_w = np.isfinite(met["wspd"]) & np.isfinite(met["wdir"])
+    u_meas, d_meas = met["wspd"][ok_w], met["wdir"][ok_w]
+    curve0 = PowerCurve.iea_15mw() if tur["table"] == "iea15mw" else PowerCurve.from_csv(
+        tur["table"], tur["rotor_diameter_m"], tur["hub_height_m"])
+    hub = curve0.hub_height_m
+    shear = site["shear"]
+    u_hub = atmosphere.extrapolate(u_meas, site["anemometer_height_m"], hub,
+                                   method=shear["method"], **{k: v for k, v in shear.items() if k != "method"})
+    u_hub = u_hub * site.get("long_term_factor", 1.0)
+    wb_meas = resource.fit_weibull_mle(u_meas)
+    wb_hub = resource.fit_weibull_mle(u_hub)
+    sectors = resource.sector_frequencies(d_meas, 12)
+
+    # --- 2. turbine at site density ---------------------------------------
+    rho = site.get("air_density_kg_m3", atmosphere.RHO_STANDARD)
+    curve = curve0.at_density(rho) if abs(rho - curve0.rho_ref) > 1e-6 else curve0
+
+    # --- 3. farm layout and wakes, hour by hour ---------------------------
+    D = curve.rotor_diameter_m
+    lay = grid_layout(farm["rows"], farm["columns"], farm["spacing_x_d"] * D, farm["spacing_y_d"] * D,
+                      farm.get("rotation_deg", 0.0))
+    n = lay.n
+    cap_mw = n * curve.rated_kw / 1000.0
+    free_p = curve.power(u_hub)  # kW per turbine
+    gross_mwh = float(free_p.mean() * n * HOURS_PER_YEAR / 1000.0)
+    wakes = {}
+    for model in farm["wake_models"]:
+        table = farm_table(lay, curve, model=model, k=farm["wake_k"][model],
+                           direction_sigma_deg=farm.get("direction_sigma_deg", 5.0))
+        p_turb = table.turbine_power(u_hub, d_meas)  # [hour, turbine]
+        waked_mwh = float(p_turb.sum(axis=1).mean() * HOURS_PER_YEAR / 1000.0)
+        eff = p_turb.mean(axis=0) / free_p.mean()
+        by_sector = []
+        sec = resource.sector_index(d_meas, 12)
+        for s in range(12):
+            m = sec == s
+            g = free_p[m].sum() * n
+            by_sector.append(_r(100.0 * (1.0 - p_turb[m].sum() / g), 2) if g > 0 else 0.0)
+        wakes[model] = {"waked_mwh": waked_mwh, "wake_loss_pct": _r(100.0 * (1.0 - waked_mwh / gross_mwh), 2),
+                        "turbine_efficiency": [_r(e, 4) for e in eff],
+                        "wake_loss_by_sector_pct": by_sector}
+    main = farm["wake_models"][0]
+    other = 1.0
+    for v in loss.values():
+        other *= 1.0 - v
+    net_mwh = wakes[main]["waked_mwh"] * other
+    net_cf = net_mwh / (cap_mw * HOURS_PER_YEAR)
+
+    # --- 4. monopile screening --------------------------------------------
+    fd = cfg["foundation"]
+    u_grid = np.linspace(curve.cut_in, curve.cut_out, 2000)
+    peak_thrust = float(curve.thrust_kn(u_grid, rho).max())
+    sup = SupportInputs(water_depth_m=site["water_depth_m"], hs_design_m=fd["hs_50yr_m"],
+                        tp_design_s=fd["tp_50yr_s"], peak_thrust_kn=peak_thrust, hub_height_m=hub,
+                        **fd["structure"])
+    pile = size_monopile(sup)
+
+    # --- 5. installation campaign from the hourly sea states --------------
+    hs = fill_short_gaps(met["hs"])
+    start = _start_index(met["time"], cfg["installation"]["start_month"])
+    campaign, vessel_days = [], {}
+    arr = string_cable_length_km(lay, (0.0, 0.0), farm["turbines_per_string"],
+                                 farm.get("routing_factor", 1.1))
+    export_circuits = math.ceil(cap_mw / cfg["electrical"]["export_circuit_mw"])
+    units = {"turbines": n, "array_cables": n, "export_circuits": export_circuits}
+    for op in cfg["installation"]["operations"]:
+        steps = op["steps_hours"]
+        if op.get("lay_km_per_h"):  # cable: lay and bury split into chunks
+            length = arr["length_km"] / n if op["per"] == "array_cables" else site["export_route_km"]
+            lay_h = length / op["lay_km_per_h"]
+            chunk = op.get("lay_chunk_hours", 24.0)
+            steps = list(steps) + [chunk] * int(lay_h // chunk) + ([lay_h % chunk] if lay_h % chunk else [])
+        o = Operation(op["name"], units[op["per"]], steps, op["hs_limit_m"], op["vessel"],
+                      op.get("port_transit_hours_per_unit", 0.0), op.get("wind_limit_ms"))
+        res = simulate_operation(hs, o, start, wind=_hourly_hub_wind(met, ok_w, u_hub))
+        campaign.append(res)
+        vessel_days[o.vessel] = vessel_days.get(o.vessel, 0.0) + res["elapsed_days"]
+
+    # --- 6. cost ----------------------------------------------------------
+    q = {"capacity_kw": cap_mw * 1000.0, "n_turbines": n, "monopile_mass_t": pile["mass_t"],
+         "tp_mass_t": fd["tp_mass_t"], "array_km": arr["length_km"],
+         "export_km": site["export_route_km"], "export_circuits": export_circuits,
+         "vessel_days": vessel_days}
+    cost = capital_cost(q, cfg["rates"])
+    fin = cfg["finance"]
+    net_mwh_per_mw = net_mwh / cap_mw
+    lcoe = lcoe_fcr(cost["total_usd_per_kw"], fin["opex_usd_per_kw_yr"], net_mwh_per_mw, fin["fcr_real"])
+    lcoe_dcf = lcoe_discounted(cost["total_usd_per_kw"], fin["opex_usd_per_kw_yr"], net_cf,
+                               curve.rated_kw / 1000.0, n, fin["wacc_real"], fin["life_years"])
+
+    return {
+        "case": cfg.get("name", "wind farm"),
+        "inputs_source": cfg.get("sources", {}),
+        "resource": {
+            "records_used": int(ok_w.sum()),
+            "mean_speed_measured_ms": _r(u_meas.mean()),
+            "weibull_measured": {"k": _r(wb_meas.k), "A": _r(wb_meas.A)},
+            "mean_speed_hub_ms": _r(u_hub.mean()),
+            "weibull_hub": {"k": _r(wb_hub.k), "A": _r(wb_hub.A)},
+            "hub_height_m": hub,
+            "sector_frequency_pct": [_r(100 * s, 2) for s in sectors],
+            "air_density_kg_m3": rho,
+        },
+        "turbine": {"name": curve.name, "rated_mw": curve.rated_kw / 1000.0, "rotor_m": D,
+                    "single_turbine_gross_cf": _r(free_p.mean() / curve.rated_kw, 4),
+                    "single_turbine_gross_cf_weibull": _r(curve.aep_mwh_from_weibull(wb_hub)
+                                                          / (curve.rated_kw / 1000.0 * HOURS_PER_YEAR), 4),
+                    "peak_thrust_kn": _r(peak_thrust, 1)},
+        "farm": {"turbines": n, "capacity_mw": cap_mw, "layout_x_m": [_r(x, 1) for x in lay.x],
+                 "layout_y_m": [_r(y, 1) for y in lay.y], "spacing_m": [_r(farm["spacing_x_d"] * D, 1),
+                                                                       _r(farm["spacing_y_d"] * D, 1)]},
+        "energy": {"gross_mwh": _r(gross_mwh, 0), "gross_cf": _r(gross_mwh / (cap_mw * HOURS_PER_YEAR), 4),
+                   "wakes": wakes, "main_wake_model": main,
+                   "other_losses": loss, "other_loss_pct": _r(100 * (1 - other), 2),
+                   "net_mwh": _r(net_mwh, 0), "net_cf": _r(net_cf, 4),
+                   "net_mwh_per_mw": _r(net_mwh_per_mw, 0),
+                   "total_loss_pct": _r(100 * (1 - net_mwh / gross_mwh), 2)},
+        "foundation": {k: (v if not isinstance(v, float) else _r(v, 4)) for k, v in pile.items()
+                       if k not in ("trials", "inputs")},
+        "foundation_trials": pile["trials"],
+        "installation": {"start_month": cfg["installation"]["start_month"], "campaign": campaign,
+                         "vessel_days": {k: _r(v, 1) for k, v in vessel_days.items()}},
+        "electrical": {"array": arr, "export_circuits": export_circuits},
+        "cost": cost,
+        "lcoe": {"fcr_usd_per_mwh": _r(lcoe, 1), "dcf_crosscheck_usd_per_mwh": _r(lcoe_dcf, 1),
+                 "opex_usd_per_kw_yr": fin["opex_usd_per_kw_yr"], "fcr_real": fin["fcr_real"]},
+    }
+
+
+SENSITIVITIES = {
+    "shear exponent 0.14 (IEC normal profile)": {"site.shear.alpha": 0.14},
+    "anemometer height 5.0 m (NDBC metadata)": {"site.anemometer_height_m": 5.0},
+    "no long-term factor (2023 only)": {"site.long_term_factor": 1.0},
+    "spacing 10 D": {"farm.spacing_x_d": 10.0, "farm.spacing_y_d": 10.0},
+    "Jensen wake model": {"farm.wake_models": ["jensen", "gaussian"]},
+}
+
+
+def _set(cfg: dict, dotted: str, value) -> None:
+    keys = dotted.split(".")
+    node = cfg
+    for k in keys[:-1]:
+        node = node[k]
+    node[keys[-1]] = value
+
+
+def run_sensitivities(config: dict | None = None, cases: dict | None = None) -> list[dict]:
+    """Re-run the chain with one change at a time; key outputs per case."""
+    import copy
+
+    base_cfg = config or load_config()
+    out = []
+    for label, changes in {"base case": {}, **(cases or SENSITIVITIES)}.items():
+        cfg = copy.deepcopy(base_cfg)
+        for k, v in changes.items():
+            _set(cfg, k, v)
+        r = run(cfg)
+        e = r["energy"]
+        out.append({"case": label, "hub_mean_ms": r["resource"]["mean_speed_hub_ms"],
+                    "wake_loss_pct": e["wakes"][e["main_wake_model"]]["wake_loss_pct"],
+                    "net_cf": e["net_cf"], "capex_usd_per_kw": round(r["cost"]["total_usd_per_kw"]),
+                    "lcoe_usd_per_mwh": r["lcoe"]["fcr_usd_per_mwh"]})
+    return out
+
+
+def _hourly_hub_wind(met, ok, u_hub) -> np.ndarray:
+    """Hub height wind on the full hourly index (missing hours stay NaN)."""
+    out = np.full(met["wspd"].size, np.nan)
+    out[ok] = u_hub
+    return out
+
+
+def _start_index(times, month: int) -> int:
+    for i, t in enumerate(times):
+        if datetime.fromisoformat(t.replace("Z", "+00:00")).month == month:
+            return i
+    return 0
+
+
+def main(argv=None) -> int:
+    import argparse
+
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--config", help="YAML case file (default: packaged reference case)")
+    p.add_argument("--out", help="write the JSON result here")
+    p.add_argument("--sensitivities", help="also run the one-at-a-time cases; write JSON here")
+    a = p.parse_args(argv)
+    cfg = load_config(a.config)
+    res = run(cfg)
+    if a.sensitivities:
+        Path(a.sensitivities).write_text(json.dumps(run_sensitivities(cfg), indent=1))
+    text = json.dumps(res, indent=1, default=float)
+    if a.out:
+        Path(a.out).write_text(text)
+    e, c = res["energy"], res["cost"]
+    print(f"{res['case']}: {res['farm']['capacity_mw']:.0f} MW, net CF {100 * e['net_cf']:.1f}%, "
+          f"wake loss {e['wakes'][e['main_wake_model']]['wake_loss_pct']:.1f}%, "
+          f"capex {c['total_usd_per_kw']:,.0f} USD/kW, LCOE {res['lcoe']['fcr_usd_per_mwh']:.0f} USD/MWh")
+    return 0

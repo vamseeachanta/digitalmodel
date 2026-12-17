@@ -1,0 +1,135 @@
+# Bottom-up fixed-bottom offshore wind reference case (screening level).
+# Run: python -m digitalmodel.wind_energy --out results.json
+# Every number carries its source; "assumption" marks values chosen here.
+# Money is 2023 USD. ORBIT rates (2024 USD) are converted with US CPI-U
+# 304.702 / 313.689 = 0.97135 (BLS series CUUR0000SA0, annual averages).
+name: "600 MW fixed-bottom farm, NDBC 44008 wind and waves, IEA 15 MW turbine"
+
+sources:
+  metocean: "NOAA NDBC station 44008 (Nantucket, 3 m discus buoy), stdmet 2023, https://www.ndbc.noaa.gov/data/historical/stdmet/44008h2023.txt.gz, US Government public domain, fetched 17 Dec 2026"
+  turbine: "IEA Wind TCP Task 37, IEA-15-240-RWT, Documentation/IEA-15-240-RWT_tabular.xlsx at commit 28ae083, Apache-2.0; NREL/TP-5000-75698 (Gaertner et al. 2020)"
+  unit_rates: "NREL ORBIT (WISDEM/ORBIT commit ed8f76cb, Apache-2.0) library and defaults, 2024 USD"
+  reference_costs: "NREL Cost of Wind Energy Review: 2024 Edition, NREL/TP-5000-91775, 2023 USD"
+
+site:
+  metocean_file: ndbc_44008_2023_hourly.csv.gz
+  anemometer_height_m: 3.8          # NDBC station page (metadata XML says 5.0 m; sensitivity)
+  shear: {method: power, alpha: 0.10}  # NREL 2024 review fixed-bottom reference site
+  long_term_factor: 1.07            # NDBC 44008 climatic summary 1982-2008 mean 6.48 m/s vs 2023 mean 6.04 m/s
+  air_density_kg_m3: 1.225          # ISO standard atmosphere (assumption: no site correction)
+  water_depth_m: 34.0               # NREL 2024 review fixed-bottom reference
+  export_route_km: 50.0             # NREL 2024 review fixed-bottom reference
+
+turbine:
+  table: iea15mw
+
+farm:
+  rows: 5
+  columns: 8                        # 40 x 15 MW = 600 MW, as the NREL reference capacity
+  spacing_x_d: 7.0                  # assumption, 7 rotor diameters (BVG guide typical spacing)
+  spacing_y_d: 7.0
+  rotation_deg: 0.0
+  wake_models: [gaussian, jensen]   # first one drives net energy and cost
+  # Jensen k 0.04: DTU WAsP offshore lower limit. Gaussian k* 0.027 = 0.3837 x 0.06 + 0.003678
+  # (k* against turbulence intensity in PyWake's default form, at the 6% TI NREL ATB uses offshore)
+  wake_k: {jensen: 0.04, gaussian: 0.027}
+  direction_sigma_deg: 5.0          # assumption; Horns Rev 1 test in tests/wind_energy
+  turbines_per_string: 4            # ORBIT 66 kV 630 mm2 cable, about 71 MW: 4 x 15 MW
+  routing_factor: 1.1               # assumption
+
+losses:                             # non-wake losses, multiplied together (assumption, see docs)
+  availability: 0.05
+  electrical: 0.02
+  environmental_and_curtailment: 0.02
+
+foundation:
+  hs_50yr_m: 11.307                 # NREL/TP-5000-75698 Table 6-2 (US East Coast design site)
+  tp_50yr_s: 18.505
+  tp_mass_t: 100.0                  # NREL/TP-5000-75698, transition piece
+  structure:
+    rotor_rpm_min: 5.0              # NREL/TP-5000-75698 Table ES-1
+    rotor_rpm_max: 7.56
+    rna_mass_t: 1017.0
+    tower_mass_t: 860.0
+    tower_base_diameter_m: 10.0     # Table 4-2
+    tower_top_diameter_m: 6.5
+    tower_top_elevation_m: 144.582
+    interface_elevation_m: 15.0
+    embedment_over_d: 4.5           # IEA 15 MW monopile: 45 m embedment, 10 m diameter
+    fixity_depth_over_d: 3.5        # assumption, effective fixity below mudline
+    fy_mpa: 355.0
+    gamma_m: 1.1
+    gamma_f: 1.35
+    cd: 1.0
+    cm: 2.0
+    freq_margin: 0.10
+
+electrical:
+  export_circuit_mw: 294.0          # ORBIT 220 kV 1000 mm2 export cable rating
+
+installation:
+  start_month: 4
+  operations:                       # step times from ORBIT core/defaults/process_times.yaml
+    - name: Monopile and transition piece
+      per: turbines
+      vessel: heavy_lift_vessel
+      hs_limit_m: 2.5               # ORBIT HLV transport Hs
+      wind_limit_ms: 15.0           # ORBIT HLV crane wind limit
+      # release fastenings 3+2, position 2 + ROV 1, upend+lower+drive, TP lower 1 + bolt 4, re-equip 1, jacking 2 x 1.33
+      steps_hours: [5, 3, 3, 5, 1, 3]
+      # load 12+8 h, round trip 2 x 100 km at 7 km/h shared by 5 sets (port distance 100 km: assumption)
+      port_transit_hours_per_unit: 26
+    - name: Turbine
+      per: turbines
+      vessel: wind_turbine_installation_vessel
+      hs_limit_m: 3.0               # ORBIT WTIV transport Hs
+      wind_limit_ms: 15.0           # ORBIT WTIV crane wind limit
+      # jacking, position 2, tower 6+3, nacelle 6+3, three blades 3 x (3.5+1)
+      steps_hours: [1, 2, 9, 9, 14]
+      # fasten 4+4+3x1.5 h, round trip 2 x 100 km at 10 km/h shared by 2 sets
+      port_transit_hours_per_unit: 23
+    - name: Array cable sections
+      per: array_cables
+      vessel: cable_lay_vessel
+      hs_limit_m: 2.0               # ORBIT cable lay vessel
+      steps_hours: [5.5, 5.5, 5.5, 5.5]   # pull-in and termination at both ends
+      lay_km_per_h: 0.0625          # ORBIT simultaneous lay and bury
+      lay_chunk_hours: 12
+      port_transit_hours_per_unit: 1
+    - name: Export cable circuits
+      per: export_circuits
+      vessel: cable_lay_vessel
+      hs_limit_m: 2.0
+      steps_hours: [5.5, 5.5, 5.5]  # landfall pull-in, substation pull-in, termination
+      lay_km_per_h: 0.0625
+      lay_chunk_hours: 12
+      port_transit_hours_per_unit: 23   # load 6 h, round trip 2 x 100 km at 11.5 km/h
+
+rates:
+  rate_year_factor: 0.97135         # ORBIT 2024 USD to 2023 USD, applied to bottom-up rates
+  turbine_usd_per_kw: 1770          # NREL 2024 review (rotor-nacelle 1,487 + tower 283)
+  monopile_usd_per_t: 3636          # ORBIT fabricated monopile steel
+  tp_usd_per_t: 9926                # ORBIT transition piece steel
+  array_usd_per_km: 650000          # ORBIT 66 kV 630 mm2 cable file
+  export_usd_per_km: 1500902        # ORBIT 220 kV 1000 mm2
+  day_rate_usd:
+    heavy_lift_vessel: 624612       # ORBIT
+    wind_turbine_installation_vessel: 400000
+    cable_lay_vessel: 241171
+  mobilisation_days: 7              # assumption, per vessel
+  scour_usd_per_kw: 25              # NREL 2024 review allowance
+  substation_usd_per_kw: 243        # NREL 2024 review allowance
+  development_usd_per_kw: 123       # NREL 2024 review
+  lease_usd_per_kw: 167             # NREL 2024 review
+  # NREL 2024 review soft costs as fractions of turbine + balance of system (4,399 USD/kW)
+  contingency_fraction: 0.1175      # (228 + 289) / 4,399
+  financing_fraction: 0.0546        # 240 / 4,399
+  insurance_fraction: 0.0125        # 55 / 4,399
+  commissioning_fraction: 0.0125    # 55 / 4,399
+  decommissioning_fraction: 0.0330  # 145 / 4,399
+
+finance:
+  fcr_real: 0.0676                  # NREL 2024 review
+  wacc_real: 0.0401
+  life_years: 25
+  opex_usd_per_kw_yr: 135           # NREL 2024 review
