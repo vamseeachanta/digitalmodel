@@ -26,9 +26,16 @@ jobs:
     # GitHub-hosted runner: no queue behind the self-hosted test shards.
     runs-on: ubuntu-latest
     steps:
+      # A pull request checks out its merge commit; its first parent is the base
+      # tip. The retirement check diffs against origin/<base>, so point that ref
+      # at HEAD^1 instead of fetching the whole history.
       - uses: actions/checkout@v4
         with:
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
           persist-credentials: false
+      - name: Point the base ref at the merge commit's base parent
+        if: github.event_name == 'pull_request'
+        run: git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
