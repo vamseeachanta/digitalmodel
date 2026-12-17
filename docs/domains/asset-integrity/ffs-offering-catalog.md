@@ -7,7 +7,7 @@
 ## How to read these tables
 
 - **Tier**: T1 field screen (Level 1 / code screening rule); T2 office Level 2 (closed-form); T3 Level 3 (numerical).
-- **Status**: `live` (engine, tests, validation record, registered durable workflow with example) · `workflow` (registered durable workflow with example, no validation record) · `validated` (engine + tests + validation record, no registered workflow) · `engine` (engine + tests only) · `planned` (issue filed) · `none` (roadmap candidate, no issue yet). A row is never stronger than the strongest engine it depends on; `none` rows list no engines.
+- **Status**: `live` (engine, tests, validation record, registered durable workflow with example) · `workflow` (registered durable workflow with example, qualification incomplete) · `validated` (engine + tests + validation record, no registered workflow) · `engine` (engine + tests only) · `planned` (issue filed) · `none` (roadmap candidate, no issue yet). A row is never stronger than the strongest engine it depends on; `none` rows list no engines.
 - Codes are cited as publisher identifiers only. Clause text, tables, figures and licensed numeric thresholds stay out of this repo; thresholds are user inputs whose public defaults are recorded on the implementing issue.
 - API 579-1 parts: 3 brittle fracture · 4 general metal loss · 5 local metal loss · 6 pitting · 7 hydrogen blisters / HIC / SOHIC · 8 weld misalignment and shell distortion · 9 crack-like flaws · 10 creep · 11 fire damage · 12 dents and gouges · 13 laminations · 14 fatigue (2016+). API RP 571 supplies the damage-mechanism taxonomy that routes a finding to a part (`ffs_damage_mechanism_crosswalk.yml`).
 
@@ -31,7 +31,7 @@ Frameworks: ASME B31.8S (22 root causes in 9 threat categories), API RP 1160, AP
 | Manufacturing defects in pipe body | PDAM | — | T2 | none |
 | Geohazard / ground-movement strain demand | API RP 1133 | — | T2 | none |
 | Direct-assessment programme support (ECDA / ICDA region and indication ranking) | NACE SP0502, NACE SP0206 | — | T1 | none |
-| Composite repair selection behind a REPAIR verdict | ASME PCC-2, ISO 24817 | composite-repair | T2 | engine |
+| Composite repair selection behind a REPAIR verdict | ASME PCC-2, ISO 24817 | composite-repair | T2 | workflow (candidate screening only) |
 | Re-inspection interval / remaining life | ASME B31.8S, API RP 1160 | inspection-planning | T1 | workflow |
 
 ## 2. Refining and petrochemical fixed equipment
@@ -53,7 +53,7 @@ Inspection codes: API 510 (vessels), API 570 (piping), API 653 (tanks), API 660 
 | Process piping (API 570 -> API 579) | CUI, injection point, deadleg, soil-to-air, mixing point, erosion thinning | API 570, API 579 Pt 4/5 | ffs-metal-loss | T1, T2 | validated |
 | Process piping (API 570 -> API 579) | Pitting | API 579 Pt 6 | pitting | T1, T2 | engine |
 | Process piping (API 570 -> API 579) | Crack-like flaws at branch / weldolet welds | API 579 Pt 9, BS 7910 | crack-fad, part9-level2 (#2175) | T2, T3 | engine (weldolet FE benchmark in plan #2157 / PR #2194) |
-| Process piping (API 570 -> API 579) | Composite repair | ASME PCC-2, ISO 24817 | composite-repair | T2 | engine |
+| Process piping (API 570 -> API 579) | Composite repair | ASME PCC-2, ISO 24817 | composite-repair | T2 | workflow (candidate screening only) |
 | Heat exchangers and fired heaters | Exchanger tube bundle thinning / pitting / tube plugging limits | API 660, TEMA, API 579 Pt 4/5/6 | — | T1, T2 | none |
 | Heat exchangers and fired heaters | Fired-heater tube creep, bulging, carburization | API 560, API RP 573, API 579 Pt 10/8 | — | T2, T3 | none |
 | Atmospheric storage tank (API 653 -> API 579) | Bottom plate underside / topside corrosion, critical zone | API 653, API 579 Pt 4/5/6 | ffs-metal-loss, pitting | T1, T2 | engine (no tank-specific t_min rules) |
@@ -63,7 +63,7 @@ Inspection codes: API 510 (vessels), API 570 (piping), API 653 (tanks), API 660 
 | Atmospheric storage tank (API 653 -> API 579) | Shell distortion (buckling, flat spots, peaking, out-of-roundness) | API 579 Pt 8, API 653 | parts-8-11-13-14 (#2203) | T2, T3 | planned (#2203) |
 | Atmospheric storage tank (API 653 -> API 579) | Floating roof / seal / appurtenance damage | API 653 | — | T1 | none |
 | Any fixed equipment | Damage-mechanism identification and routing to an API 579 part | API RP 571 | offering-catalog (#2197) | T1 | planned (571 -> API 579 part crosswalk data is #2197) |
-| Any fixed equipment | Risk ranking / inspection interval | API RP 580, API RP 581, API 510, API 570, API 653 | rbi, inspection-planning | T1 | engine |
+| Any fixed equipment | Risk ranking / inspection interval | API RP 580, API RP 581, API 510, API 570, API 653 | rbi, inspection-planning | T1 | workflow (qualitative campaign screen only) |
 
 ## 3. Fixed offshore platforms (jackets, topsides, conductors, caissons)
 
@@ -154,9 +154,9 @@ Data: `ffs_design_screen_catalog.yml` (owner decision D5, 2026-09-25). These are
 | Status | Rows |
 |---|---|
 | live | 2 |
-| workflow | 8 |
+| workflow | 11 |
 | validated | 5 |
-| engine | 26 |
+| engine | 23 |
 | planned | 24 |
 | none | 13 |
 | total | 78 |
