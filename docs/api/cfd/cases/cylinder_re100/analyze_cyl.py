@@ -5,8 +5,6 @@ from pathlib import Path
 
 import numpy as np
 
-_trapezoid = getattr(np, "trapezoid", None) or np.trapz
-
 from cylinder_force_history import read_force_history
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
