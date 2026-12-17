@@ -562,16 +562,16 @@ class TestPerformanceRegression:
 
         def measure_operation_variance():
             """Measure variance in operation performance."""
-            times = []
-
-            # Run same operation multiple times
-            for _ in range(10):
+            def run_once():
                 start = time.perf_counter()
-                result = sum(i ** 2 for i in range(10000))
-                end = time.perf_counter()
-                times.append((end - start) * 1000)  # Convert to ms
+                sum(i ** 2 for i in range(10000))
+                return (time.perf_counter() - start) * 1000  # Convert to ms
 
-            return times
+            # Each sample is the best of 3 back-to-back repeats (timeit
+            # convention). On shared runners a single preemption otherwise
+            # becomes one sample several times the rest, which is scheduler
+            # noise and not variance of the operation.
+            return [min(run_once() for _ in range(3)) for _ in range(10)]
 
         execution_times = measure_operation_variance()
 
