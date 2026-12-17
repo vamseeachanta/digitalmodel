@@ -339,22 +339,8 @@ class DirlikMethod(FrequencyDomainBase):
 
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
-        # Calculate equivalent stress for reference
-        if hasattr(sn_curve, 'm'):
-            m = sn_curve.m
-        else:
-            m = 3.0  # Default slope
-
-        # Equivalent stress using moment method
-        moment_ratio = _trapezoid(
-            pdf_values * (s_normalized ** m), s_normalized
-        ) * ds
-
-        # Calculate equivalent stress with safety check for non-positive values
-        if moment_ratio > 0 and nu > 0:
-            equivalent_stress = sigma * (moment_ratio * nu) ** (1 / m)
-        else:
-            equivalent_stress = 2 * sigma  # Default to narrow-band approximation
+        # At nu cycles per second, N_eq = nu / damage_rate.
+        equivalent_stress = sn_curve.get_stress_range(nu / damage_rate) if damage_rate > 0 else 0.0
 
         return FrequencyDomainResult(
             method=self.name,
@@ -440,17 +426,7 @@ class TovoBenasciuttiMethod(FrequencyDomainBase):
 
         fatigue_life = 1.0 / damage_rate if damage_rate > 0 else np.inf
 
-        # Equivalent stress
-        if damage_rate > 0:
-            equivalent_cycles_per_sec = nu
-            # Solve for equivalent stress: damage_rate = nu / N_eq
-            if hasattr(sn_curve, 'A'):
-                A = sn_curve.A
-                equivalent_stress = (A * nu / damage_rate) ** (1 / m)
-            else:
-                equivalent_stress = stress_range_nb
-        else:
-            equivalent_stress = 0.0
+        equivalent_stress = sn_curve.get_stress_range(nu / damage_rate) if damage_rate > 0 else 0.0
 
         return FrequencyDomainResult(
             method=self.name,

@@ -4,6 +4,8 @@ Fatigue damage calculation module
 Implements various fatigue damage accumulation methods and S-N curve models.
 """
 
+from datetime import date, timedelta
+
 import numpy as np
 import pandas as pd
 from typing import Union, Dict, Optional, Tuple
@@ -52,6 +54,29 @@ class FatigueDamageCalculator:
             Damage results including total damage and life fraction
         """
         logger.info(f"Calculating fatigue damage using {self.method} method")
+        if sn_curve.get("curve_id") == "BS7608:C:air":
+            from .curves import SNCurve
+
+            if sn_curve.get("type", "bilinear") != "bilinear":
+                raise ValueError("BS7608:C:air requires a bilinear curve")
+            params = {key: value for key, value in sn_curve.items() if key != "type"}
+            sn_curve = SNCurve("bilinear", **params).get_curve_parameters()
+        if not cycles_df.empty:
+            ranges = cycles_df['range']
+            # pandas converts dates and durations to integer ticks, and bools to 0/1.
+            non_stress_types = (date, timedelta, np.datetime64, np.timedelta64,
+                                bool, np.bool_, complex, np.complexfloating)
+            if ranges.dtype.kind in "Mmcb" or (
+                ranges.dtype.kind == "O" and any(isinstance(x, non_stress_types) for x in ranges)
+            ):
+                raise ValueError("A counted cycle needs a real numeric stress range")
+            try:
+                ranges = pd.to_numeric(ranges, errors="raise").to_numpy(dtype=float, na_value=np.nan)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("A counted cycle needs a numeric stress range") from exc
+            if not np.isfinite(ranges).all() or (ranges < 0).any():
+                raise ValueError("A counted cycle needs a finite, nonnegative stress range")
+            cycles_df = cycles_df.assign(range=ranges)
         
         # Apply mean stress correction if specified
         if mean_stress_correction:
@@ -186,7 +211,7 @@ class FatigueDamageCalculator:
             # Calculate allowable cycles
             N_allowable = self._calculate_allowable_cycles(stress_range, sn_curve)
             
-            if N_allowable > 0:
+            if np.isfinite(N_allowable) and N_allowable > 0:
                 # Nonlinear damage function
                 damage_ratio = n_cycles / N_allowable
                 
@@ -230,6 +255,8 @@ class FatigueDamageCalculator:
             
         elif curve_type == 'bilinear':
             # Two-slope S-N curve
+            if stress_range == 0:
+                return float('inf')
             A1 = sn_curve.get('A1', 1e12)
             m1 = sn_curve.get('m1', 3.0)
             A2 = sn_curve.get('A2', 1e15)

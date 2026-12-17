@@ -228,9 +228,11 @@ class MultislopeSNCurve(SNCurveBase):
                     if np.any(mask):
                         S[mask] = (self.constants[i] / N[mask]) ** (1/self.slopes[i])
 
-            # Handle cycles beyond last transition
-            if len(self.transition_cycles) > 0:
-                last_mask = finite_mask & (N > self.transition_cycles[-1])
+            # With no transitions the final segment covers all finite lives.
+            if len(self.slopes) > 0:
+                last_mask = finite_mask
+                if self.transition_cycles:
+                    last_mask = last_mask & (N > self.transition_cycles[-1])
                 if np.any(last_mask):
                     last_slope_idx = len(self.slopes) - 1
                     S[last_mask] = (self.constants[last_slope_idx] / N[last_mask]) ** (1/self.slopes[last_slope_idx])

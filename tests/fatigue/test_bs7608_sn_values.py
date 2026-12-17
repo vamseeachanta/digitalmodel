@@ -1,9 +1,60 @@
 """BS 7608 in-air design intercepts and slopes (stress range in MPa)."""
 
+import math
+
+import numpy as np
 import pytest
 
 from digitalmodel.fatigue.sn_library import get_library_curve
 from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
+from digitalmodel.signal_processing.signal_analysis.fatigue.curves import SNCurve
+
+
+@pytest.mark.parametrize("selector", ["catalog", "api", "signal"])
+def test_class_c_missing_range_preserved(selector):
+    record = get_library_curve("BS7608:C:air")
+    ranges = [40.0, np.nan, 0.0]
+    if selector == "catalog":
+        result = record.cycles(ranges)
+    elif selector == "api":
+        result = calculate_endurance(get_curve(record.curve_id), ranges)
+    else:
+        result = SNCurve("bilinear", curve_id=record.curve_id).get_allowable_cycles(ranges)
+    np.testing.assert_allclose(result, [159169047.232, np.nan, np.inf], rtol=1e-10)
+
+
+@pytest.mark.parametrize("selector", ["catalog", "api", "signal", "inverse"])
+def test_class_c_calculation_requires_basis(monkeypatch, tmp_path, selector):
+    from digitalmodel.citations.schema import CitationResolutionError
+    from digitalmodel.fatigue import sn_library
+
+    record = get_library_curve("BS7608:C:air")
+    curve = SNCurve("bilinear", curve_id=record.curve_id)
+    api_curve = get_curve(record.curve_id)
+    monkeypatch.setattr(sn_library, "BS7608_BASIS_ROOT", tmp_path)
+    with pytest.raises(CitationResolutionError, match="page_missing"):
+        if selector == "api":
+            calculate_endurance(api_curve, 40.0)
+        elif selector == "signal":
+            curve.get_allowable_cycles(40.0)
+        elif selector == "inverse":
+            curve.get_stress_range(5e7)
+        else:
+            record.cycles(40.0)
+
+
+def test_class_c_signal_isolated_from_catalog_edits(monkeypatch):
+    record = get_library_curve("BS7608:C:air")
+    curve = SNCurve("bilinear", curve_id=record.curve_id)
+    monkeypatch.setattr(record, "log_a1", record.log_a1 - 1)
+    life = curve.get_allowable_cycles(120.0)
+    assert life == pytest.approx(2233909.82821, rel=1e-10)
+    assert curve.get_stress_range(life) == pytest.approx(120.0)
+
+
+def test_named_signal_class_c_rejects_conflicting_standard_parameters():
+    with pytest.raises(ValueError, match="Conflicting.*BS7608:C:air"):
+        SNCurve("standard", standard="BS", **{"class": "C", "m": 3.0})
 
 
 # BS 7608:2014+A1:2015, clause 16.2, Table 18: mean minus two SD.
@@ -36,13 +87,30 @@ def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
 
 # Preserve the existing B through G2 library curves.
 @pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2"])
-def test_bs7608_branches_meet_at_1e7_cycles(curve_class):
+def test_bs7608_catalogue_branch_continuity(curve_class):
+    # Continuity of the stored records is not a design-basis assertion.
     curve = get_library_curve(f"BS7608:{curve_class}:air")
-    assert curve.n_transition == 1e7
-    assert curve.m2 == 5.0
-    knee_from_first = (curve.log_a1 - 7.0) / curve.m1
-    knee_from_second = (curve.log_a2 - 7.0) / curve.m2
+    n_knee = curve.n_transition
+    knee_from_first = (curve.log_a1 - math.log10(n_knee)) / curve.m1
+    knee_from_second = (curve.log_a2 - math.log10(n_knee)) / curve.m2
     assert knee_from_second == pytest.approx(knee_from_first, rel=0, abs=0.005)
+    if curve_class != "C":
+        # Classes other than C keep the 1e7-cycle knee and m2 = 5 (main).
+        assert curve.n_transition == 1e7
+        assert curve.m2 == 5.0
+
+
+def test_class_c_variable_amplitude_knee_in_both_library_apis():
+    record = get_library_curve("BS7608:C:air")
+    # BS 7608:2014+A1:2015, clause 16.4, Class C in air only.
+    assert record.n_transition == 5e7
+    assert record.m2 == record.m1 + 2
+    assert record.endurance_limit == 78.20
+    assert record.switch_stress == pytest.approx(49.3735420411, rel=1e-10)
+    stresses = [40.0, 60.0]
+    lives = pytest.approx([159169047.232, 25273804.6094], rel=1e-10)
+    assert record.cycles(stresses) == lives
+    assert calculate_endurance(get_curve(record.curve_id), stresses) == lives
 
 
 @pytest.mark.parametrize(

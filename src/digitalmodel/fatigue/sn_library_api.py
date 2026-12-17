@@ -242,7 +242,8 @@ def calculate_endurance(
     """Calculate allowable cycles N for a given stress range.
 
     Uses the same switch stress as the catalog record: the calculated knee
-    for DNV-RP-C203 and BS 7608 W1/S1 in air, otherwise the endurance limit::
+    for DNV-RP-C203 and BS 7608 Class C, W1 and S1 in air, otherwise the
+    endurance limit (#2165)::
 
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)
         else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
@@ -266,6 +267,8 @@ def calculate_endurance(
     >>> c = get_curve("DNV-RP-C203:D:air")
     >>> calculate_endurance(c, 100.0)  # ≈ 1.46e6
     """
+    if curve.curve_id == "BS7608:C:air":
+        get_library_curve(curve.curve_id).get_citations()
     s_switch = _switch_stress(
         curve.standard,
         curve.log_a1,

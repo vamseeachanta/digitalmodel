@@ -60,6 +60,12 @@ def _all_single_slope_cases(std_to_attr=_STD_TO_ATTR):
             yield std, cls_name, params
 
 
+_YAML_NUMERIC_CASES = [
+    (std, name, params) for std, name, params in _all_single_slope_cases(_YAML_STD_TO_ATTR)
+    if (std, name) != ("BS", "C")  # Class C is a library reference.
+]
+
+
 def _all_multislope_cases():
     """Yield (curve_class, expected_params) for multislope parametrize."""
     for cls_name, params in StandardSNCurves.DNV_MULTISLOPE_CURVES.items():
@@ -73,6 +79,29 @@ def _all_multislope_cases():
 
 class TestSNCurvesYAML:
     """Pinning tests for SN curve data integrity."""
+
+    def test_modified_legacy_class_c_is_rejected(self, tmp_path, monkeypatch):
+        path = tmp_path / "sn_curves.yaml"
+        path.write_text("standards: {BS: {curves: {C: {A: 1.0e10, m: 3, fatigue_limit: 20}}}}")
+        monkeypatch.setattr(StandardSNCurves, "_find_sn_data_file", lambda: path)
+        monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
+        monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
+        with pytest.raises(ValueError, match="BS Class C"):
+            StandardSNCurves.get_curve("BS", "C")
+
+    @pytest.mark.parametrize("bs_block", ["null", "{curves: null}"])
+    def test_empty_bs_block_keeps_other_selectors(self, tmp_path, monkeypatch, bs_block):
+        path = tmp_path / "sn_curves.yaml"
+        path.write_text(
+            f"standards:\n  BS: {bs_block}\n  API:\n    curves:\n"
+            "      X: {A: 1.0e+12, m: 3, fatigue_limit: 0}\n"
+        )
+        monkeypatch.setattr(StandardSNCurves, "_find_sn_data_file", lambda: path)
+        monkeypatch.setattr(StandardSNCurves, "_loaded_from_yaml", False)
+        monkeypatch.setattr(StandardSNCurves, "API_CURVES", StandardSNCurves.API_CURVES.copy())
+        monkeypatch.setattr(StandardSNCurves, "BS_CURVES", StandardSNCurves.BS_CURVES.copy())
+        assert StandardSNCurves.get_curve("API", "X").get_allowable_cycles(100) == pytest.approx(1e6)
+        assert StandardSNCurves.get_curve("BS", "C").m == 3.5
 
     @pytest.fixture
     def yaml_data(self):
@@ -103,6 +132,9 @@ class TestSNCurvesYAML:
     def test_yaml_curve_count_api(self, yaml_data):
         assert len(yaml_data["standards"]["API"]["curves"]) == EXPECTED_COUNTS["API"]
 
+    def test_yaml_bs_c_references_design_curve(self, yaml_data):
+        assert yaml_data["standards"]["BS"]["curves"]["C"] == {"curve_id": "BS7608:C:air"}
+
     def test_yaml_curve_count_bs(self, yaml_data):
         assert len(yaml_data["standards"]["BS"]["curves"]) == EXPECTED_COUNTS["BS"]
 
@@ -131,8 +163,8 @@ class TestYAMLCurveValues:
 
     @pytest.mark.parametrize(
         "standard, curve_class, expected",
-        list(_all_single_slope_cases(_YAML_STD_TO_ATTR)),
-        ids=[f"{s}-{c}" for s, c, _ in _all_single_slope_cases(_YAML_STD_TO_ATTR)],
+        _YAML_NUMERIC_CASES,
+        ids=[f"{s}-{c}" for s, c, _ in _YAML_NUMERIC_CASES],
     )
     def test_yaml_single_slope_values(self, yaml_data, standard, curve_class, expected):
         yaml_curve = yaml_data["standards"][standard]["curves"][curve_class]
@@ -237,8 +269,8 @@ class TestCrossCheck:
 
     @pytest.mark.parametrize(
         "standard, curve_class, expected",
-        list(_all_single_slope_cases(_YAML_STD_TO_ATTR)),
-        ids=[f"{s}-{c}" for s, c, _ in _all_single_slope_cases(_YAML_STD_TO_ATTR)],
+        _YAML_NUMERIC_CASES,
+        ids=[f"{s}-{c}" for s, c, _ in _YAML_NUMERIC_CASES],
     )
     def test_python_yaml_value_match(self, yaml_data, standard, curve_class, expected):
         """Every value in the Python dict must equal the corresponding YAML value."""
