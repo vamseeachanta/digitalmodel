@@ -31,6 +31,8 @@ New and materially revised engineering analysis deliverables shall follow the [p
 
 ## Operational runbooks
 
+- [Solver queue](solver/README.md) covers inbox submissions, host scheduling and recovery.
+
 - [Codex exec standard input in automation](runbooks/codex-exec-stdin.md):
   disconnect inherited input when supplying only a prompt argument, or supply
   finite stdin context intentionally.

@@ -1,0 +1,21 @@
+# Windows hosts get only their assigned license family.
+ace-linux-1:
+  task: ingest
+  every_minutes: 5
+  workspace: /mnt/local-analysis/workspace-hub
+  shared_inbox: /mnt/ace/solver-queue/inbox
+ace-linux-2:
+  task: ingest
+  every_minutes: 5
+  workspace: /mnt/local-analysis/workspace-hub
+  shared_inbox: /mnt/remote/ace-linux-1/ace/solver-queue/inbox
+licensed-win-1:
+  task: process
+  every_minutes: 5
+  workspace: 'D:\workspace-hub'
+  capability: orcina
+licensed-win-2:
+  task: process
+  every_minutes: 5
+  workspace: 'D:\workspace-hub'
+  capability: ansys
