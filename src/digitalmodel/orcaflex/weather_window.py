@@ -80,6 +80,19 @@ class ScatterDiagram(BaseModel):
             return np.array(self.occurrences)
         return np.array(self.generate_default_scatter())
 
+    def operability_pct(self, operable: np.ndarray) -> float:
+        """Weight a boolean [Hs, Tp] surface by occurrences (counts or probabilities)."""
+        weights = np.asarray(self.get_occurrences(), dtype=float)
+        mask = np.asarray(operable)
+        if weights.shape != (len(self.hs_bins), len(self.tp_bins)) or mask.shape != weights.shape:
+            raise ValueError("occurrences and operability must match the Hs/Tp grid")
+        if mask.dtype != np.bool_:
+            raise ValueError("operability must be a boolean mask")
+        total = weights.sum()
+        if not np.isfinite(total) or total <= 0 or np.any(weights < 0):
+            raise ValueError("occurrences must be finite and nonnegative with positive total")
+        return 100.0 * float(weights[mask].sum() / total)
+
     def total_probability_below(self, hs_limit: float, tp_limit: Optional[float] = None) -> float:
         """Calculate total probability of sea states below thresholds.
 
@@ -191,9 +204,8 @@ class OperabilityTable(BaseModel):
 # Persistence analysis
 # ---------------------------------------------------------------------------
 
-class PersistenceResult(BaseModel):
-    """Result of persistence (weather window) analysis."""
-    hs_limit: float = Field(..., description="Hs threshold (m)")
+class WindowStatistics(BaseModel):
+    """Consecutive durations below all applicable operating limits."""
     mean_window_hours: float = Field(..., description="Mean weather window duration (hours)")
     median_window_hours: float = Field(..., description="Median weather window duration (hours)")
     p10_window_hours: float = Field(..., description="10th percentile window (hours)")
@@ -201,6 +213,11 @@ class PersistenceResult(BaseModel):
     max_window_hours: float = Field(..., description="Maximum weather window (hours)")
     num_windows: int = Field(..., description="Number of windows found")
     total_hours_below: float = Field(..., description="Total hours below threshold")
+
+
+class PersistenceResult(WindowStatistics):
+    """Result for a single, constant wave height threshold."""
+    hs_limit: float = Field(..., description="Hs threshold (m)")
 
 
 def analyse_persistence(
@@ -222,7 +239,19 @@ def analyse_persistence(
 
     Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
     """
-    below = hs_timeseries <= hs_limit
+    stats = analyse_window_mask(hs_timeseries <= hs_limit, time_step_hours)
+    return PersistenceResult(hs_limit=hs_limit, **stats.model_dump())
+
+
+def analyse_window_mask(
+    below: np.ndarray, time_step_hours: float = 3.0,
+) -> WindowStatistics:
+    """Summarise consecutive True observations at uniform time intervals."""
+    below = np.asarray(below)
+    if below.ndim != 1 or below.dtype != np.bool_:
+        raise ValueError("expected a one-dimensional boolean window mask")
+    if not math.isfinite(time_step_hours) or time_step_hours <= 0:
+        raise ValueError("time_step_hours must be finite and positive")
     total_below = float(np.sum(below)) * time_step_hours
 
     # Find consecutive windows
@@ -239,8 +268,7 @@ def analyse_persistence(
         windows.append(current_window * time_step_hours)
 
     if len(windows) == 0:
-        return PersistenceResult(
-            hs_limit=hs_limit,
+        return WindowStatistics(
             mean_window_hours=0.0,
             median_window_hours=0.0,
             p10_window_hours=0.0,
@@ -251,8 +279,7 @@ def analyse_persistence(
         )
 
     arr = np.array(windows)
-    return PersistenceResult(
-        hs_limit=hs_limit,
+    return WindowStatistics(
         mean_window_hours=round(float(np.mean(arr)), 1),
         median_window_hours=round(float(np.median(arr)), 1),
         p10_window_hours=round(float(np.percentile(arr, 10)), 1),
