@@ -1444,7 +1444,7 @@ workflows:
 
   - id: hull-wastage-screen
     basename: hull_wastage_screen
-    title: Hull-structure wastage analysis from representative thickness inputs
+    title: Hull wastage from thickness measurements with girder, panel and pitting checks
     input: examples/workflows/hull-wastage-screen/input.yml
     outputs:
       - examples/workflows/hull-wastage-screen/results/hull-wastage.json

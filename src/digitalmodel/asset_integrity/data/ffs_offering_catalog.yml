@@ -75,7 +75,9 @@ codes:
   dnv-st-0262: {short: "DNV-ST-0262", title: "DNV-ST-0262 Lifetime extension of wind turbines"}
   dnv-rp-c201: {short: "DNV-RP-C201", title: "DNV-RP-C201 Buckling Strength of Plated Structures"}
   dnv-rp-c203: {short: "DNV-RP-C203", title: "DNV-RP-C203 Fatigue design of offshore steel structures"}
-  iacs-csr: {short: "IACS CSR Ch 13", title: "IACS Common Structural Rules, Ch 13 Ships in Operation, Renewal Criteria", note: "wastage allowance, substantial-corrosion band and hull girder section modulus limits; values are inputs in #2202"}
+  iacs-csr: {short: "IACS CSR Ch 13", title: "IACS Common Structural Rules, Ch 13 Ships in Operation, Renewal Criteria", note: "local renewal, reserve and hull girder limits are selected inputs"}
+  iacs-ur-z7: {short: "IACS UR Z7", title: "Hull Classification Surveys"}
+  iacs-ur-z104: {short: "IACS UR Z10.4", title: "Hull Surveys of Double Hull Oil Tankers"}
   iacs-rec-84: {short: "IACS Rec. 84", title: "IACS Rec. 84 Container Ships: Guidelines for Surveys, Assessment and Repair of Hull Structures"}
   nbic: {short: "NBIC", title: "NBIC (NB-23) National Board Inspection Code"}
   asme-i: {short: "ASME I", title: "ASME BPVC Section I Power Boilers"}
@@ -128,7 +130,7 @@ engines:
   mooring-chain-degradation: {status: planned, issue: 2199}
   flexible-pipe-screen: {status: planned, issue: 2200}
   casing-capacity: {status: planned, issue: 2201}
-  hull-wastage: {status: planned, issue: 2202}
+  hull-wastage: {module: hull_wastage_screen.screen, status: live, workflow: hull-wastage-screen, validation: docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md, issue: 2202, caveat: "Synthetic screening arithmetic only. Survey applicability and approved section inputs require review."}
   offering-catalog: {status: planned, issue: 2197}
 
 # ---------------------------------------------------------------------------
@@ -274,15 +276,15 @@ industries:
 
   - id: marine-ships
     title: Ships and floating hulls (class rules)
-    intro: "Frameworks: IACS CSR Ch 13 renewal criteria (wastage allowance, substantial-corrosion band, hull girder section modulus limits; values are inputs on #2202), IACS Rec. 84."
-    inspection_codes: [iacs-csr, iacs-rec-84]
+    intro: "CSR renewal and reserve checks use approved-plan inputs. UR Z7 supplies the separate percentage practice. Rec. 84 gives survey context and UR Z10.4 the scattered-pitting reference."
+    inspection_codes: [iacs-csr, iacs-ur-z7, iacs-rec-84, iacs-ur-z104]
     assets:
       - asset: hull plating and stiffeners
         defects:
-          - {mechanism: "thickness diminution vs renewal thickness (wastage allowance, substantial-corrosion band)", codes: [iacs-csr], engines: [hull-wastage], tiers: [T1], status: planned}
-          - {mechanism: buckling of thinned plates / panels, codes: [iacs-csr, dnv-rp-c201], engines: [plate-panel-buckling], tiers: [T2], status: workflow, note: "plate metal-loss FFS on the capabilities page"}
-          - {mechanism: pitting intensity on plating, codes: [iacs-rec-84], engines: [pitting], tiers: [T1], status: engine}
-          - {mechanism: hull girder section modulus loss against class limits, codes: [iacs-csr], engines: [hull-girder, hull-wastage], tiers: [T2], status: engine}
+          - {mechanism: "thickness diminution vs renewal thickness (wastage allowance, substantial-corrosion band)", codes: [iacs-csr, iacs-ur-z7], engines: [hull-wastage], tiers: [T1], status: live}
+          - {mechanism: buckling of thinned plates / panels, codes: [iacs-csr, dnv-rp-c201], engines: [plate-panel-buckling, hull-wastage], tiers: [T2], status: workflow, note: "uniform longitudinal compression with measured plate and stiffener thicknesses"}
+          - {mechanism: pitting intensity on plating, codes: [iacs-rec-84, iacs-ur-z104], engines: [pitting, hull-wastage], tiers: [T1], status: workflow, note: "equal-area grid estimate without local pit credit"}
+          - {mechanism: hull girder section modulus loss against class limits, codes: [iacs-csr], engines: [hull-girder, hull-wastage], tiers: [T2], status: workflow}
           - {mechanism: fatigue cracks at details, codes: [iacs-csr, bs-7910], engines: [sn-fatigue, crack-fad], tiers: [T2], status: engine}
 
   - id: power-generation

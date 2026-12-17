@@ -33,6 +33,7 @@ _INPUT_COMPANIONS = {
     "aqwa-diffraction-deck-prep": ("spec.yml", "sample_box.gdf"),
     "compare-tool": ("data/run_a.csv", "data/run_b.csv"),
     "fatigue-analysis": ("fatigue_curves.csv",),
+    "hull-wastage-screen": ("representative-elements.csv",),
     "hydro-coefficients": (
         "data/added_mass_omega_0.5000.csv",
         "data/added_mass_omega_1.5000.csv",
@@ -256,6 +257,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # The host's paths.json is hidden as well: it outranks the checkout walk, and
         # on ace-linux-1 it names a wiki without the ASME VIII App 2 page.
         _without_wiki_settings(monkeypatch, tmp_path)
+    elif workflow["id"] == "hull-wastage-screen":
+        # The registry supplies its own input, independent of the caller's CLI flags.
+        monkeypatch.setattr("sys.argv", ["digitalmodel"])
 
     output_root = tmp_path
     writer_root = REPO_ROOT
@@ -2042,15 +2046,19 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert len(result["provenance"]["sources"]) == 6
     elif workflow["id"] == "hull-wastage-screen":
         result = cfg["hull_wastage_screen"]["result"]
-        assert result["elements"][0]["renewal_mm"] == pytest.approx(8.0)
+        assert result["elements"][0]["renewal_mm"] == pytest.approx(10.6)
         assert result["elements"][0]["status"] == "MONITOR"
-        assert result["status"] == "NOT_EVALUATED"
+        assert result["verdict"] == "SUBSTANTIAL CORROSION MONITOR"
+        assert result["ingestion"]["record_count"] == 5
+        assert result["checks"]["global"]["status"] == "ACCEPT"
+        assert result["checks"]["buckling"]["governing_mode"] == "plate_induced"
+        assert result["checks"]["pitting"]["fields"]["bottom"]["intensity_percent"] == 10
         outputs = [output_root / output for output in workflow["outputs"]]
         numeric, report = outputs
         assert json.loads(numeric.read_text(encoding="utf-8")) == result
         html = report.read_text(encoding="utf-8")
         assert "Hull-structure wastage analysis" in html
-        assert "MONITOR" in html and "NOT_EVALUATED" in html
+        assert result["verdict"] in html and "SCATTERED" in html
         retained = {path: path.read_bytes() for path in outputs}
         with pytest.raises(FileExistsError, match="retain previous analysis"):
             engine(inputfile=str(input_path))
@@ -2066,6 +2074,13 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert all(path in report for path in result["validation_records"])
     else:
         raise AssertionError(f"Missing workflow assertion for {workflow['id']}")
+
+
+def test_hull_wastage_registry_ignores_caller_argv(monkeypatch, tmp_path):
+    """Caller flags must not override the example's analysis configuration."""
+    workflow = next(row for row in _load_registry() if row["id"] == "hull-wastage-screen")
+    monkeypatch.setattr("sys.argv", ["pytest", "-q", "--hull_wastage_screen", "invalid"])
+    test_workflow_registry(workflow, monkeypatch, tmp_path)
 
 
 def test_wellpath_minimum_curvature_textbook_case(tmp_path):

@@ -485,6 +485,10 @@ flowchart LR
     ip58_42 --> sp58
     ip58_43["tests/workflows/test_synthetic_rope_numeric_validation.py<br/>registered input"]
     ip58_43 --> sp58
+    ip58_44["docs/domains/asset-integrity/hull-wastage-validation-2026-12-14.md<br/>registered input"]
+    ip58_44 --> sp58
+    ip58_45["examples/workflows/hull-wastage-screen/input.yml<br/>registered input"]
+    ip58_45 --> sp58
     p25["docs/api/ffs/ffs-showcase.html<br/>registered generator"]
     p25 --> pages
     sp25["examples/demos/asset_integrity/ffs_showcase.py<br/>src/digitalmodel/asset_integrity/assessment/__init__.py<br/>src/digitalmodel/asset_integrity/corroded_pipe.py<br/>src/digitalmodel/asset_integrity/dnv_rp_f101.py<br/>src/digitalmodel/structural/structural_analysis/models.py<br/>src/digitalmodel/structural/structural_analysis/plate_metal_loss_ffs.py"]
