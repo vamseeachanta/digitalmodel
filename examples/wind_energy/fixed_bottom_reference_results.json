@@ -6,6 +6,16 @@
   "unit_rates": "NREL ORBIT (WISDEM/ORBIT commit ed8f76cb, Apache-2.0) library and defaults, 2024 USD",
   "reference_costs": "NREL Cost of Wind Energy Review: 2024 Edition, NREL/TP-5000-91775, 2023 USD"
  },
+ "site": {
+  "water_depth_m": 34.0,
+  "export_route_km": 50.0,
+  "anemometer_height_m": 3.8,
+  "shear": {
+   "method": "power",
+   "alpha": 0.1
+  },
+  "long_term_factor": 1.07
+ },
  "resource": {
   "records_used": 8742,
   "mean_speed_measured_ms": 6.044,

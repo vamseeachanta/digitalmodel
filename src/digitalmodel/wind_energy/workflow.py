@@ -166,6 +166,9 @@ def run(config: dict | None = None) -> dict[str, Any]:
     return {
         "case": cfg.get("name", "wind farm"),
         "inputs_source": cfg.get("sources", {}),
+        "site": {"water_depth_m": site["water_depth_m"], "export_route_km": site["export_route_km"],
+                 "anemometer_height_m": site["anemometer_height_m"], "shear": site["shear"],
+                 "long_term_factor": site.get("long_term_factor", 1.0)},
         "resource": {
             "records_used": int(ok_w.sum()),
             "mean_speed_measured_ms": _r(u_meas.mean()),
@@ -203,10 +206,10 @@ def run(config: dict | None = None) -> dict[str, Any]:
 
 
 SENSITIVITIES = {
-    "shear exponent 0.14 (IEC normal profile)": {"site.shear.alpha": 0.14},
-    "anemometer height 5.0 m (NDBC metadata)": {"site.anemometer_height_m": 5.0},
-    "no long-term factor (2023 only)": {"site.long_term_factor": 1.0},
-    "spacing 10 D": {"farm.spacing_x_d": 10.0, "farm.spacing_y_d": 10.0},
+    "Shear exponent 0.14": {"site.shear.alpha": 0.14},
+    "Anemometer height 5.0 m (NDBC metadata)": {"site.anemometer_height_m": 5.0},
+    "No long-term factor (2023 only)": {"site.long_term_factor": 1.0},
+    "Spacing 10 D": {"farm.spacing_x_d": 10.0, "farm.spacing_y_d": 10.0},
     "Jensen wake model": {"farm.wake_models": ["jensen", "gaussian"]},
 }
 
@@ -225,7 +228,7 @@ def run_sensitivities(config: dict | None = None, cases: dict | None = None) -> 
 
     base_cfg = config or load_config()
     out = []
-    for label, changes in {"base case": {}, **(cases or SENSITIVITIES)}.items():
+    for label, changes in {"Base case": {}, **(cases or SENSITIVITIES)}.items():
         cfg = copy.deepcopy(base_cfg)
         for k, v in changes.items():
             _set(cfg, k, v)
