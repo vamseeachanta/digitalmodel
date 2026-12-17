@@ -272,6 +272,19 @@ class EnvironmentalConditions:
         return result
 
 
+@dataclass(frozen=True)
+class OrcaWaveSource:
+    """Native spreadsheet conventions before any conversion to diffraction units."""
+
+    file_name: str
+    sha256: str
+    rotation_unit: str
+    phase_convention: str
+    body_name: str
+    body_position_m: list[float] | None
+    mesh_orientation_deg: list[float] | None
+
+
 @dataclass
 class RAOData:
     """
@@ -290,6 +303,7 @@ class RAOData:
     phases: np.ndarray
 
     vessel_name: str = "Vessel"
+    orcawave_source: Optional[OrcaWaveSource] = None
 
     def __post_init__(self):
         """Validate RAO data structure"""

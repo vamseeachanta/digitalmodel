@@ -31,10 +31,14 @@ import argparse
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal
 
 import numpy as np
 
+from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
+    radians_to_degrees,
+    tonnes_to_kg,
+)
 from digitalmodel.hydrodynamics.diffraction.orcaflex_exporter import (
     OrcaFlexExporter,
 )
@@ -70,7 +74,7 @@ def rao_data_to_diffraction_results(
     water_depth: float = 100.0,
     analysis_tool: str = "OrcaWave",
     source_file: str | None = None,
-    matrix_source: Literal["solver", "placeholder", "unknown"] = "unknown",
+    matrix_source: Literal["solver", "placeholder", "unknown"] | None = None,
 ) -> DiffractionResults:
     """Convert RAOData + HydroCoefficients to the unified DiffractionResults schema.
 
@@ -90,14 +94,24 @@ def rao_data_to_diffraction_results(
     source_file : str, optional
         Path to the source xlsx file for metadata.
     matrix_source : str
-        Provenance supplied by the reader of ``coeffs``. The converter never
-        upgrades the default ``unknown`` provenance on its own.
+        Explicit override. Otherwise keep the coefficient reader's provenance,
+        which defaults to ``unknown``.
 
     Returns
     -------
     DiffractionResults
         Populated schema ready for OrcaFlexExporter.
     """
+    source = rao.orcawave_source
+    if source is not None:
+        if source_file and Path(source_file).name != source.file_name:
+            raise ValueError("Source filename disagrees with the native RAOs")
+        if coeffs is not None:
+            if coeffs.source_sha256 != source.sha256:
+                raise ValueError("Native RAOs and radiation matrices must come from the same workbook")
+            if not np.array_equal(rao.frequencies, coeffs.frequencies):
+                raise ValueError("Native RAO and radiation frequency grids differ")
+        source_file = source.file_name
     freq_data = FrequencyData(
         values=rao.frequencies,
         periods=2.0 * np.pi / rao.frequencies,
@@ -116,9 +130,12 @@ def rao_data_to_diffraction_results(
     components: dict[DOF, RAOComponent] = {}
     for i, dof in enumerate(dof_list):
         unit = "m/m" if i < 3 else "deg/m"
+        magnitude = rao.amplitudes[:, :, i]
+        if i >= 3 and source is not None and source.rotation_unit == "rad/m":
+            magnitude = radians_to_degrees(magnitude)
         components[dof] = RAOComponent(
             dof=dof,
-            magnitude=rao.amplitudes[:, :, i],
+            magnitude=magnitude,
             phase=rao.phases[:, :, i],
             frequencies=freq_data,
             headings=heading_data,
@@ -141,6 +158,15 @@ def rao_data_to_diffraction_results(
 
     # Build added mass / damping sets
     if coeffs is not None:
+        if matrix_source is None:
+            matrix_source = coeffs.matrix_source
+        # The same mass factor applies to every block, including te/s → N.s/m.
+        mass, damping = coeffs.added_mass, coeffs.damping
+        infinite_mass = coeffs.infinite_added_mass
+        if coeffs.mass_unit == "te":
+            mass, damping = tonnes_to_kg(mass), tonnes_to_kg(damping)
+            if infinite_mass is not None:
+                infinite_mass = tonnes_to_kg(infinite_mass)
         am_freq = FrequencyData(
             values=coeffs.frequencies,
             periods=2.0 * np.pi / coeffs.frequencies,
@@ -150,7 +176,7 @@ def rao_data_to_diffraction_results(
         )
         am_matrices = [
             HydrodynamicMatrix(
-                matrix=coeffs.added_mass[i],
+                matrix=mass[i],
                 frequency=float(coeffs.frequencies[i]),
                 matrix_type="added_mass",
                 units=dict(ADDED_MASS_UNITS),
@@ -160,7 +186,7 @@ def rao_data_to_diffraction_results(
         ]
         damp_matrices = [
             HydrodynamicMatrix(
-                matrix=coeffs.damping[i],
+                matrix=damping[i],
                 frequency=float(coeffs.frequencies[i]),
                 matrix_type="damping",
                 units=dict(DAMPING_UNITS),
@@ -173,7 +199,15 @@ def rao_data_to_diffraction_results(
             analysis_tool=analysis_tool,
             water_depth=water_depth,
             matrices=am_matrices,
+            infinite_frequency=HydrodynamicMatrix(
+                matrix=infinite_mass,
+                frequency=np.inf,
+                matrix_type="added_mass",
+                units=dict(ADDED_MASS_UNITS),
+                source=matrix_source,
+            ) if infinite_mass is not None else None,
             frequencies=am_freq,
+            source_file=source_file,
             created_date=datetime.now().strftime("%Y-%m-%d"),
         )
         damping_set = DampingSet(
@@ -182,6 +216,7 @@ def rao_data_to_diffraction_results(
             water_depth=water_depth,
             matrices=damp_matrices,
             frequencies=am_freq,
+            source_file=source_file,
             created_date=datetime.now().strftime("%Y-%m-%d"),
         )
     else:
@@ -241,6 +276,8 @@ def rao_data_to_diffraction_results(
         damping=damping_set,
         created_date=datetime.now().strftime("%Y-%m-%d"),
         source_files=source_files,
+        phase_convention=source.phase_convention if source else "unknown",
+        orcawave_source=source,
     )
 
 
@@ -274,7 +311,8 @@ def convert_orcawave_xlsx_to_orcaflex(
     -------
     dict[str, Path]
         Mapping of output type to file path:
-        - 'vessel_type': YAML vessel type file
+        - 'vessel_type': YAML manifest with CSV references
+        - 'native_vessel_type': OrcaFlex hydrodynamic tables for native single-body workbooks
         - 'rao_csv': RAO CSV file
         - 'added_mass_csv': Added mass CSV
         - 'damping_csv': Damping CSV
