@@ -460,3 +460,27 @@ def test_exception_issue_requires_positive_integer(selection_tree, issue):
     entry = GROUP.replace("issue = 2083", f"issue = {issue}") + '["tests/test_missed.py"]'
     with pytest.raises(ValueError, match="issue"):
         ledger(selection_tree[0], entry)
+
+
+@pytest.mark.parametrize("pattern", ["tests/typo/", "tests/missing_*.py"])
+def test_unmatched_declared_root_is_reported(selection_tree, pattern):
+    root, _ = selection_tree
+    gates = {"tests-alpha": {"test_roots": [pattern], "command": "pytest tests/"}}
+    assert audit.gate_divergence(gates, *audit.candidates(root), root, ledger(root), set()) == [
+        f"tests-alpha: declared root {pattern} matches no path"]
+
+
+def test_absolute_declared_root_is_a_configuration_finding(selection_tree):
+    root, _ = selection_tree
+    exceptions = root / "scripts/ci/orphan_exceptions.toml"
+    exceptions.parent.mkdir(parents=True)
+    exceptions.write_text("")
+    config = root / ".claude/quality-gates.yaml"
+    config.parent.mkdir()
+    pattern = (root / "tests").as_posix()
+    config.write_text(
+        f"gates:\n  tests-alpha:\n    test_roots: [{json.dumps(pattern)}]\n"
+        '    command: "pytest tests/"\n')
+    data = audit.inventory(root, require_base=False)
+    assert audit.selection_findings(root, data) == [
+        f"selection configuration: tests-alpha: declared root {pattern} must be relative"]

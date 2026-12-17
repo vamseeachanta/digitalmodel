@@ -369,8 +369,14 @@ def gate_divergence(gates, files, ignored, root, exceptions, automatic):
             continue
         if not isinstance(gate["test_roots"], list):
             raise ValueError(f"{name}: test_roots must be a list")
-        roots = [path.relative_to(root).as_posix()
-                 for pattern in gate["test_roots"] for path in root.glob(pattern)]
+        roots = []
+        for pattern in gate["test_roots"]:
+            if Path(pattern).is_absolute():
+                raise ValueError(f"{name}: declared root {pattern} must be relative")
+            matches = list(root.glob(pattern))
+            if not matches:
+                errors.append(f"{name}: declared root {pattern} matches no path")
+            roots.extend(path.relative_to(root).as_posix() for path in matches)
         selected = selected_paths(gate["command"], files, ignored, root)
         missing.update((name, p) for p in eligible - selected if any(at_or_below(p, r) for r in roots))
     for name, prefix in sorted(exceptions["divergence"]):
