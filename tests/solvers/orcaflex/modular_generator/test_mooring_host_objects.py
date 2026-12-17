@@ -88,10 +88,11 @@ def test_repeat_generation_from_original_host(example, tmp_path, method):
 
 
 def test_mooring_without_host_still_fails_post_validation(example, tmp_path):
-    data = copy.deepcopy(example)
-    del data["generic"]
-    with pytest.raises(Exception, match="FPSO"):
-        _generate(data, tmp_path / "out")
+    del example["generic"]
+    output = tmp_path / "out"
+    with pytest.raises(ModelValidationError, match="Winch_Leg1.*FPSO"):
+        _generate(example, output)
+    assert not output.exists()
 
 
 def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
@@ -101,44 +102,24 @@ def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
         _generate(example, tmp_path / "out")
 
 
-TEMPLATES = REPO / "docs/domains/orcaflex/library/templates"
-
-
-def _section(template: str, key: str) -> dict:
-    data = yaml.safe_load((TEMPLATES / template / "spec.yml").read_text(encoding="utf-8"))
-    return data[key]
-
-
+@pytest.mark.parametrize("with_hosts", [False, True], ids=["alone", "with-generic"])
 @pytest.mark.parametrize(
-    ("template", "key"),
-    [("pipeline_installation", "pipeline"), ("riser_catenary", "riser")],
+    ("domain", "source"),
+    [
+        ("pipeline", "library/templates/pipeline_installation"),
+        ("riser", "library/templates/riser_catenary"),
+        # FOWT replaces the generic model, silently dropping mooring legs and host objects.
+        ("fowt", "examples/fowt/oc4-deepcwind"),
+    ],
+    ids=["pipeline", "riser", "fowt"],
 )
-def test_other_domain_combinations_still_rejected(example, template, key):
-    data = copy.deepcopy(example)
-    data[key] = _section(template, key)
+def test_mooring_rejects_other_domains(example, domain, source, with_hosts):
+    if not with_hosts:
+        del example["generic"]
+    path = REPO / "docs/domains/orcaflex" / source / "spec.yml"
+    example[domain] = yaml.safe_load(path.read_text(encoding="utf-8"))[domain]
     with pytest.raises(ValidationError, match="multiple model types"):
-        ProjectInputSpec(**data)
-
-
-def test_mooring_generic_and_fowt_rejected(example):
-    # The FOWT router replaces the generic model, which would drop the
-    # mooring legs and their host objects without an error.
-    fowt = yaml.safe_load(
-        (REPO / "docs/domains/orcaflex/examples/fowt/oc4-deepcwind/spec.yml")
-        .read_text(encoding="utf-8")
-    )
-    data = copy.deepcopy(example)
-    data["fowt"] = fowt["fowt"]
-    with pytest.raises(ValidationError, match="multiple model types"):
-        ProjectInputSpec(**data)
-
-
-def test_mooring_and_riser_without_generic_rejected(example):
-    data = copy.deepcopy(example)
-    del data["generic"]
-    data["riser"] = _section("riser_catenary", "riser")
-    with pytest.raises(ValidationError, match="multiple model types"):
-        ProjectInputSpec(**data)
+        ProjectInputSpec(**example)
 
 
 # Root-validator order of the domain sections, as listed in its diagnostic.
@@ -146,6 +127,12 @@ DOMAINS = ("pipeline", "riser", "mooring", "generic", "fowt")
 # Multi-domain combinations the root validator accepts: the riser fallback
 # and the mooring host objects.  Any other pair, triple or larger set fails.
 ACCEPTED_PAIRS = ({"riser", "generic"}, {"mooring", "generic"})
+TEMPLATES = REPO / "docs/domains/orcaflex/library/templates"
+
+
+def _section(template: str, key: str) -> dict:
+    data = yaml.safe_load((TEMPLATES / template / "spec.yml").read_text(encoding="utf-8"))
+    return data[key]
 
 
 @pytest.fixture(scope="module")
@@ -226,7 +213,12 @@ def test_host_object_named_like_router_object_is_rejected(
 def test_example_generates_host_vessel_lines_and_winches(example, tmp_path):
     includes = _generate(example, tmp_path / "out")
     objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
-    assert [v["Name"] for v in objects["Vessels"]] == ["FPSO"]
+    sections = list(objects)
+    assert sections.index("VesselTypes") < sections.index("Vessels") < sections.index("Winches")
+    (vessel_type,) = objects["VesselTypes"]
+    (host_vessel,) = objects["Vessels"]
+    assert host_vessel["Name"] == "FPSO"
+    assert host_vessel["VesselType"] == vessel_type["Name"] == "FPSO Type"
     lines = {line["Name"]: line for line in objects["Lines"]}
     assert sorted(lines) == ["Leg1", "Leg2", "Leg3", "Leg4"]
     winches = {w["Name"]: w for w in objects["Winches"]}
