@@ -79,7 +79,7 @@ This page is the research basis for the [ship resistance CFD road map](roadmaps/
 
 | Hull | Scale | Condition | Measured value | Source |
 |---|---|---|---|---|
-| KCS | λ 31.6, L_pp 7.2786 m | Tokyo 2015 Case 2.1, free sinkage and trim, Fr 0.26, Re 1.4 × 10⁷ | C_T = 3.711 × 10⁻³; sinkage -1.394 × 10⁻² m; trim -0.169° | [16] |
+| KCS | λ 31.6, L_pp 7.2786 m | Tokyo 2015 Case 2.1, free sinkage and trim, with rudder, Fr 0.26, Re 1.26 × 10⁷ (2.196 m/s × 7.2786 m / 1.27 × 10⁻⁶ m²/s) | C_T = 3.711 × 10⁻³; sinkage -1.394 × 10⁻² m; trim -0.169° | [16] |
 | KCS | same | same case, Fr 0.108 / 0.152 / 0.195 / 0.227 / 0.282 | C_T × 10³ = 3.796 / 3.641 / 3.475 / 3.467 / 4.501 | [16] |
 | KCS | same | Gothenburg 2010, fixed attitude, Fr 0.26 | C_T about 3.56 to 3.58 × 10⁻³ (*not verified*) | [12] |
 | KVLCC2 | λ 58, L_pp 5.5172 m | Fr 0.142, Re 4.6 × 10⁶ | C_T = 4.110 × 10⁻³ ± 1 % (*not verified* in primary) | [13] |
@@ -123,7 +123,7 @@ Table 2. Published OpenFOAM calm-water resistance accuracy.
 | Item | Practice | Basis |
 |---|---|---|
 | Grid family | At least 3 grids (Stern-Xing), preferably 4 (Eça-Hoekstra), at r = √2 in h. Scale the background cell, refinement levels and layer thickness together so the local ratio stays constant | [1][7] |
-| Near wall | Wall-resolved y+ ≤ 1 (average y+ ≤ 0.5 recommended for form factors [10]); or wall functions 30 < y+ < 100 on every grid. Never in the buffer layer (5 < y+ < 30) | [1][2][10] |
+| Near wall | Wall-resolved y+ ≤ 1 (average y+ ≤ 0.5 recommended for form factors [10]); or wall functions 30 < y+ < 100 on every grid. Never in the buffer layer (5 < y+ < 30). These are general ranges. The KCS Step 1 validation here is wall-resolved: the pinned policy `config/cfd/kcs_step1_qa.json` caps hull y+ at 2 for Case 2.1, and a wall-function KCS run needs a reviewed policy revision first ([road map](roadmaps/ship-resistance-cfd.md), Step 1) | [1][2][10] |
 | Free surface | At least 40 cells per shortest wavelength (64 used in [14]); about 20 cells per wave height is common practice (*not verified*) | [2][14] |
 | Wave damping | An outlet damping or relaxation zone; OpenFOAM `verticalDamping` and `isotropicDamping` fvModels, sized against the wave residence time [23]; 1 to 2 wavelengths is common practice (*not verified*) | [11][23] |
 | Time step | Δt < 0.01 L/U for two-equation models; LTS only when the end state is genuinely steady | [2][22] |

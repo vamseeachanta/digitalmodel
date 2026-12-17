@@ -83,10 +83,16 @@ All runs follow the [rerun rules](../rerun-rules.md): one machine, one pinned bu
 ### Step 1. Validate on KCS before any client hull
 
 - **Cases.**
-  - **1a: double body.** KCS at model scale (λ 31.6, L_pp 7.2786 m, Re 1.4 × 10⁷, Fn 0.26).
+  - **1a: double body.** KCS at model scale with rudder (λ 31.6, L_pp 7.2786 m, Re 1.26 × 10⁷, Fn 0.26), the condition of the 1.117 form-factor benchmark [practice ref. 9].
+    - Re = V L_pp / ν = 2.196 m/s × 7.2786 m / 1.27 × 10⁻⁶ m²/s = 1.26 × 10⁷, with V and ν as stated for Tokyo 2015 Case 2.1 (fixture `tests/fixtures/test_vectors/marine/kcs_resistance_efd.yaml`, row `kcs_t2015_case_2_1_free_with_rudder`).
+    - Re 1.4 × 10⁷ belongs to the other KCS campaign (Gothenburg 2000 and Tokyo 2005 Case 1.1: fixed even keel, bare hull, ν 1.1418 × 10⁻⁶ m²/s). The two campaigns are not blended.
   - **1b: free surface with free sinkage and trim.** KCS at Tokyo 2015 Case 2.1, Fr 0.26 and Fr 0.195. The lower Froude number tests short-wave resolution.
 - **Grids.** Three grids at r = √2 in h, about 2.8 times the cells per step; a fourth grid if the first three are not monotonic (Eça-Hoekstra).
-  - Wall-resolved, y+ ≤ 1 (average ≤ 0.5) for 1a; wall functions with y+ 30 to 100 held constant on every grid for 1b.
+  - **Near-wall treatment, by case.** Both Step 1 cases are wall-resolved:
+    - 1a: y+ ≤ 1 on the hull (average ≤ 0.5), for the form factor.
+    - 1b at Fr 0.26: maximum hull y+ ≤ 2 on every grid. This cap is the pinned admission policy `config/cfd/kcs_step1_qa.json` (`kcs-step1-v1`, `mesh_limits.maximum_y_plus`), checked by `solvers/openfoam/validation/kcs_step1.py`.
+    - Wall functions at y+ 30 to 100 are not admissible in Step 1 under `kcs-step1-v1`. They apply to Step 0 (the DTCHull tutorial's rough wall function) and are the generic range of the Step 2 near-wall gate.
+    - A wall-function variant of 1b, and the Fr 0.195 case (the v1 policy pins Fr 0.26 only), require a reviewed policy revision (`kcs-step1-v2`, new digest) before they run. Until then Fr 0.195 is not run.
   - At least 40 cells per wavelength on the coarsest grid.
 - **Run discipline.**
   - **One version and one build**, pinned by its `Build:` line; one host class; one rank count; one decomposition method.
@@ -100,7 +106,7 @@ All runs follow the [rerun rules](../rerun-rules.md): one machine, one pinned bu
   | 1a and 1b grid uncertainty | ITTC 7.5-03-01-01 | U_G ≤ 2 % of C_T on the medium grid |
   | 1b C_T at Fr 0.26 | tank 3.711 × 10⁻³ | \|E\| < U_V, and \|E\| ≤ 3 % |
   | 1b sinkage and trim at Fr 0.26 | tank -1.394 × 10⁻² m and -0.169° | \|E\| ≤ 5 % sinkage, ≤ 10 % trim |
-  | 1b C_T at Fr 0.195 | tank 3.475 × 10⁻³ | \|E\| ≤ 5 % (reported, not gating) |
+  | 1b C_T at Fr 0.195 | tank 3.475 × 10⁻³ | \|E\| ≤ 5 % (reported, not gating; runs only after the `kcs-step1-v2` policy revision) |
   | Iterative | final whole cycle | U_I ≤ 0.5 % of C_T and at least ten times smaller than U_G |
 
   Table 2. Step 1 acceptance criteria.
@@ -123,7 +129,7 @@ Each item fails closed and has a unit test with a passing and a failing fixture:
    - prism-layer coverage below 95 % of hull area;
    - a free-surface band coarser than 40 cells per wavelength at the lowest speed.
 3. **Near-wall gate.** Area-weighted y+ distribution:
-   - wall functions: at least 90 % of the wetted area at 30 to 100;
+   - wall functions: at least 90 % of the wetted area at 30 to 100 (generic range; a case-specific policy such as `kcs-step1-v1` overrides it);
    - wall-resolved: at least 95 % at or below 1;
    - buffer-layer runs rejected.
 4. **Friction plausibility.** Rejects a hull C_F below the same solver's flat-plate C_F, run once per wall treatment and Re.
