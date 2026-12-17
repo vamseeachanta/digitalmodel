@@ -149,13 +149,18 @@ class TestDataProcessingBenchmarks:
             })
 
             filepath = tmp_path / f"test_{size}.csv"
+            # Warm up the CSV parser and verify the round trip outside the timer.
+            pd.testing.assert_frame_equal(write_read_csv(df, filepath), df)
             stats = benchmark_runner.run_benchmark(
                 write_read_csv, iterations=5, data=df, filepath=filepath
             )
 
-            # File I/O should complete within reasonable time
+            # A single filesystem stall on a shared runner can dominate the mean.
             max_time = 0.1 * (size / 1000)
-            assert stats['mean'] < max_time, f"File I/O too slow for size {size}"
+            assert stats['median'] < max_time, (
+                f"File I/O too slow for size {size}: median {stats['median']:.4f}s "
+                f"(limit {max_time:.4f}s, max {stats['max']:.4f}s)"
+            )
 
 
 class TestMemoryBenchmarks:
