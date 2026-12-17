@@ -99,17 +99,17 @@ INFLOW_FO = """
 
 def add_inflow_monitor(control_dict: Path) -> None:
     """Volume-averaged velocity over the propeller zone, for the wake estimate."""
-    text = control_dict.read_text()
+    text = control_dict.read_text(encoding="utf-8")
     head, sep, tail = text.partition("functions\n{")
     if not sep:
         raise SystemExit(f"no functions block in {control_dict}")
-    control_dict.write_text(head + sep + INFLOW_FO + tail)
+    control_dict.write_text(head + sep + INFLOW_FO + tail, encoding="utf-8")
 
 
 def main(towed: Path, new: Path, repair_json: Path) -> int:
     if new.exists():
         raise SystemExit(f"{new} exists; refusing to overwrite")
-    att = jr.Attitude(**json.loads(repair_json.read_text())["attitude"])
+    att = jr.Attitude(**json.loads(repair_json.read_text(encoding="utf-8"))["attitude"])
     times = sorted((p for p in towed.iterdir() if p.is_dir() and p.name.replace(".", "").isdigit()
                     and p.name != "0"), key=lambda p: float(p.name))
     if not times:

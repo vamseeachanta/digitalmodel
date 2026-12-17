@@ -62,7 +62,7 @@ def main(case: Path, spiv: Path, repair_json: Path, static: bool = False) -> int
     if static:   # double body: even keel at the design draft, no lift
         att = jr.Attitude(0.0, 0.0, 0.0, jr.HULL["draft_m"])
     else:
-        att = jr.Attitude(**json.loads(repair_json.read_text())["attitude"])
+        att = jr.Attitude(**json.loads(repair_json.read_text(encoding="utf-8"))["attitude"])
     pts = jr.workshop_to_case(np.full_like(y_ws, X_S4_LPP), -y_ws, z_ws, att)
     (case / "system" / "sampleWake").write_text(sample_dict(pts))
     foam = "source $(ls -d /usr/lib/openfoam/openfoam*/etc/bashrc | sort -V | tail -1)"

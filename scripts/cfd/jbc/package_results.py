@@ -46,7 +46,7 @@ def force_history(case: Path, out: Path, s0: float, q: float) -> None:
             rows[int(round(v[0]))] = v
     if not rows:
         return
-    with out.open("w", newline="") as fh:
+    with out.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
         w.writerow(["iteration", "ct", "cp", "cf", "rt_half_N"])
         for it in sorted(rows):
