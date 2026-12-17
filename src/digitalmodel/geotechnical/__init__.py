@@ -29,7 +29,40 @@ from .cpt import (
 from .soil_profile import SoilLayer, SoilProfile, SoilType
 from .soil_profile_yaml import dump_soil_profile, load_soil_profile
 
+from .pile_resistance import (
+    AxialComponents,
+    AxialInputs,
+    FrictionCurve,
+    PileSection,
+    ResistanceNode,
+    RigidPileResponse,
+    SandLateralResistance,
+    SandPoint,
+    axial_components,
+    capped_sand_friction,
+    cohesive_friction_from_curve,
+    rigid_pile_response,
+    sand_lateral_resistance,
+)
+from .tabulated_py import TabulatedPYInputs, tabulated_py_curve
+
 __all__ = [
+    "AxialComponents",
+    "AxialInputs",
+    "FrictionCurve",
+    "PileSection",
+    "ResistanceNode",
+    "RigidPileResponse",
+    "SandLateralResistance",
+    "SandPoint",
+    "axial_components",
+    "capped_sand_friction",
+    "cohesive_friction_from_curve",
+    "rigid_pile_response",
+    "sand_lateral_resistance",
+    "TabulatedPYInputs",
+    "tabulated_py_curve",
+
     "SoilLayer", "SoilProfile", "SoilType",
     "dump_soil_profile", "load_soil_profile",
     "EVALUATED",
