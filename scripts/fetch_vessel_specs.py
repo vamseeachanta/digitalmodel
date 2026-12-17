@@ -6,6 +6,7 @@
 import argparse
 import hashlib
 import json
+import math
 import shutil
 import subprocess
 import time
@@ -71,18 +72,51 @@ def is_challenge(body: bytes) -> bool:
     )
 
 
+def parse_robots(url: str, body: bytes) -> tuple[RobotFileParser, str | None]:
+    """Parse robots rules; round crawl delays up and flag unreadable ones.
+
+    The standard-library parser keeps only integer crawl delays and silently
+    drops values such as ``4.2``; rounding up keeps the advertised minimum.
+    """
+    lines, reason = [], None
+    for line in body.decode("utf-8", errors="replace").splitlines():
+        field, separator, value = line.split("#", 1)[0].partition(":")
+        if separator and field.strip().lower() == "crawl-delay":
+            try:
+                delay = float(value.strip())
+            except ValueError:
+                delay = math.nan
+            if not math.isfinite(delay) or delay < 0:
+                reason = "Robots crawl delay unreadable"
+                continue
+            line = f"{field}: {math.ceil(delay)}"
+        lines.append(line)
+    parser = RobotFileParser(url)
+    parser.parse(lines)
+    return parser, reason
+
+
+def site_pause(policy: dict[str, Any], parser: RobotFileParser | None) -> float:
+    """Pause for the greater of the configured minimum and the robots crawl delay."""
+    delay = parser.crawl_delay(policy["user_agent"]) if parser else None
+    return max(policy["same_site_pause_seconds"], delay or 0)
+
+
 def fetch_with_policy(
     url: str,
     policy: dict[str, Any],
     transport: Transport,
     pause: Callable[[float], None],
     last_request: set[str],
+    pause_seconds: float | None = None,
 ) -> tuple[Response | None, str | None]:
     """Apply the recorded retry and pause limits to one request."""
     site = urlsplit(url).netloc
+    if pause_seconds is None:
+        pause_seconds = policy["same_site_pause_seconds"]
     for attempt in range(policy["retry_limit"] + 1):
         if site in last_request:
-            pause(policy["same_site_pause_seconds"])
+            pause(pause_seconds)
         last_request.add(site)
         try:
             status, resolved, body = transport(
@@ -210,18 +244,21 @@ def retrieve(
         response = None
         if reason is None:
             response, reason = fetch_with_policy(
-                source["source_url"], policy, transport, pause, last_request
+                source["source_url"],
+                policy,
+                transport,
+                pause,
+                last_request,
+                site_pause(policy, robots.get(site)),
             )
+        if reason is None and response and source["role"] == "access_policy":
+            robots[site], reason = parse_robots(source["source_url"], response[1])
         if reason:
             stopped.add(site)
             result["refused_sites"].append({"site": site, "reason": reason})
             continue
         assert response is not None
         result["sources"][index] = save_source(source, response, output, index)
-        if source["role"] == "access_policy":
-            parser = RobotFileParser(source["source_url"])
-            parser.parse(response[1].decode("utf-8", errors="replace").splitlines())
-            robots[site] = parser
     write_manifest(template, result, stopped, output)
     return result
 

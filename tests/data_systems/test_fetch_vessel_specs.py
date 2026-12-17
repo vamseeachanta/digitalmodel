@@ -205,3 +205,104 @@ def test_single_transient_retry_obeys_site_pause(fetcher, template, tmp_path):
     assert len(calls) == 12
     assert pauses == [3] * 10
     assert not result["refused_sites"]
+
+
+def robots_transport(policies, calls=None):
+    """Serve per-site robots text; content pages return synthetic facts."""
+
+    def served(url, user_agent, timeout):
+        if calls is not None:
+            calls.append(url)
+        if url.endswith("robots.txt"):
+            return 200, url, policies[urlsplit(url).netloc].encode()
+        return transport(url, user_agent, timeout)
+
+    return served
+
+
+ALLOW = "User-agent: *\nAllow: /\n"
+
+
+@pytest.mark.parametrize(
+    "robots,expected",
+    [
+        ("User-agent: *\nCrawl-delay: 10\nAllow: /\n", 10),
+        ("User-agent: *\nCrawl-delay: 30\nAllow: /\n", 30),
+        ("User-agent: *\nCrawl-delay: 1\nAllow: /\n", 3),
+        ("User-agent: *\nCrawl-delay: 4.2\nAllow: /\n", 5),
+        ("User-agent: *\nCrawl-delay: 10.0\nAllow: /\n", 10),
+        (
+            "User-agent: PublicVesselSpecResearch\nCrawl-delay: 20\nAllow: /\n\n"
+            "User-agent: *\nCrawl-delay: 5\nAllow: /\n",
+            20,
+        ),
+        ("User-agent: OtherBot\nCrawl-delay: 60\n\n" + ALLOW, 3),
+    ],
+    ids=[
+        "ten",
+        "thirty",
+        "below-minimum",
+        "fractional-rounds-up",
+        "decimal-integer",
+        "agent-specific",
+        "other-agent",
+    ],
+)
+def test_advertised_crawl_delay_sets_site_pause(
+    fetcher, template, tmp_path, robots, expected
+):
+    pauses = []
+    policies = {"example.org": robots, "example.net": ALLOW}
+    result = fetcher(
+        template,
+        tmp_path,
+        ROOT,
+        transport=robots_transport(policies),
+        pause=pauses.append,
+    )
+    assert not result["refused_sites"]
+    # example.org: two content pages follow its robots; example.net: seven.
+    assert pauses == [expected] * 2 + [3] * 7
+
+
+def test_crawl_delay_applies_to_retry(fetcher, template, tmp_path):
+    calls = []
+    pauses = []
+    served = robots_transport(
+        {"example.org": "User-agent: *\nCrawl-delay: 10\n", "example.net": ALLOW},
+        calls,
+    )
+
+    def transient(url, user_agent, timeout):
+        if url == "https://example.org/1" and calls.count(url) == 0:
+            calls.append(url)
+            raise TimeoutError
+        return served(url, user_agent, timeout)
+
+    result = fetcher(template, tmp_path, ROOT, transport=transient, pause=pauses.append)
+    assert not result["refused_sites"]
+    assert calls.count("https://example.org/1") == 2
+    assert pauses[:3] == [10, 10, 10]
+    assert pauses[3:] == [3] * 7
+
+
+@pytest.mark.parametrize("value", ["ten", "-5", "nan", "inf"])
+def test_unreadable_crawl_delay_stops_site(fetcher, template, tmp_path, value):
+    calls = []
+    policies = {
+        "example.org": f"User-agent: *\nCrawl-delay: {value}\nAllow: /\n",
+        "example.net": ALLOW,
+    }
+    result = fetcher(
+        template,
+        tmp_path,
+        ROOT,
+        transport=robots_transport(policies, calls),
+        pause=lambda _: None,
+    )
+    assert result["refused_sites"] == [
+        {"site": "example.org", "reason": "Robots crawl delay unreadable"}
+    ]
+    assert "https://example.org/1" not in calls
+    assert "https://example.net/4" in calls
+    assert result["sources"][:3] == template["sources"][:3]
