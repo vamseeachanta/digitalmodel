@@ -338,7 +338,8 @@ def load_exceptions(path):
         if not isinstance(entry.get("reason"), str) or not entry["reason"].strip():
             raise ValueError(f"missing exception reason: {entry}")
     for group in entries.get("unselected", []):
-        if not group.get("issue") or not isinstance(group.get("paths"), list) or not group["paths"]:
+        issue = group.get("issue")
+        if type(issue) is not int or issue <= 0 or not isinstance(group.get("paths"), list) or not group["paths"]:
             raise ValueError("unselected group requires an issue and paths")
         for file in group["paths"]:
             if not re.fullmatch(r"tests/(?:[\w-][\w.-]*/)*[\w.-]+\.py", file) or file in unselected:
@@ -368,7 +369,8 @@ def gate_divergence(gates, files, ignored, root, exceptions, automatic):
             continue
         if not isinstance(gate["test_roots"], list):
             raise ValueError(f"{name}: test_roots must be a list")
-        roots = [Path(p).as_posix() for p in gate["test_roots"]]
+        roots = [path.relative_to(root).as_posix()
+                 for pattern in gate["test_roots"] for path in root.glob(pattern)]
         selected = selected_paths(gate["command"], files, ignored, root)
         missing.update((name, p) for p in eligible - selected if any(at_or_below(p, r) for r in roots))
     for name, prefix in sorted(exceptions["divergence"]):
@@ -390,7 +392,7 @@ def selection_findings(root, data):
         automatic = set(data["selected"]) - set(data["automatic_orphans"])
         return selection_violations(data, exceptions) + gate_divergence(
             gates, *candidates(root), root, exceptions, automatic)
-    except (KeyError, OSError, ValueError, TypeError, yaml.YAMLError) as error:
+    except (SyntaxError, KeyError, OSError, ValueError, TypeError, configparser.Error, yaml.YAMLError) as error:
         return [*data["unknown"], f"selection configuration: {error}"]
 
 

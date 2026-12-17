@@ -415,3 +415,48 @@ def test_live_selection_failure_lists_every_path_and_remedies(monkeypatch):
         assert f"unselected: {path}" in lines
     assert "domain command" in str(failure.value)
     assert "exception with an issue and a reason" in str(failure.value)
+
+
+@pytest.mark.parametrize("declared_root", [
+    "tests/marine_ops/test_envelope_*.py", "tests/marine_*/", "tests/marine_ops/test_envelope_?.py",
+])
+def test_wildcard_domain_root_reports_omitted_envelope_files(selection_tree, declared_root):
+    root, _ = selection_tree
+    paths = {"tests/marine_ops/test_envelope_a.py", "tests/marine_ops/test_envelope_b.py"}
+    for path in paths:
+        target = root / path
+        target.parent.mkdir(exist_ok=True)
+        target.touch()
+    gate = {"test_roots": [declared_root],
+            "command": "pytest tests/test_gate.py tests/marine_ops/test_envelope_*.py"}
+    gates = {"tests-marine-ops-other": gate}
+    files, ignored = audit.candidates(root)
+    assert audit.gate_divergence(gates, files, ignored, root, ledger(root), paths) == []
+    gate["command"] = "pytest tests/test_gate.py"
+    assert audit.gate_divergence(gates, files, ignored, root, ledger(root), paths) == [
+        f"tests-marine-ops-other: {path}" for path in sorted(paths)]
+
+
+@pytest.mark.parametrize("broken_file, content", [
+    ("pytest.ini", "[unfinished"), ("tests/conftest.py", "def unfinished("),
+])
+def test_selection_findings_records_discovery_errors(selection_tree, broken_file, content):
+    root, _ = selection_tree
+    exceptions = root / "scripts/ci/orphan_exceptions.toml"
+    exceptions.parent.mkdir(parents=True)
+    exceptions.write_text("")
+    config = root / ".claude/quality-gates.yaml"
+    config.parent.mkdir()
+    config.write_text("gates: {}\n")
+    (root / broken_file).write_text(content)
+    data = audit.inventory(root, require_base=False)
+    findings = audit.selection_findings(root, data)
+    assert any(item.startswith("discovery:") for item in findings)
+    assert any(item.startswith("selection configuration:") for item in findings)
+
+
+@pytest.mark.parametrize("issue", ["true", "false", '" "', '"2083"', "0", "-1", "1.5", "[]"])
+def test_exception_issue_requires_positive_integer(selection_tree, issue):
+    entry = GROUP.replace("issue = 2083", f"issue = {issue}") + '["tests/test_missed.py"]'
+    with pytest.raises(ValueError, match="issue"):
+        ledger(selection_tree[0], entry)
