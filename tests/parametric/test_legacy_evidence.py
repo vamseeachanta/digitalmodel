@@ -60,8 +60,16 @@ def test_exists_claim_is_limited_to_the_cited_revision_and_path():
     # so it is refused either as unlisted or as off main; both are refusals.
     with pytest.raises(ValueError, match="No frozen evidence|Unavailable evidence on main"):
         evidence.read_evidence(ROOT, "38d3f79a2efc4796e95ef932f8e224873b7398a8", path)
+    # The frozen allowlist must reject an uncited path even in a checkout
+    # that retains the archived commit. In that checkout the public reader
+    # also checks (and rejects) its ancestry on current main.
     with pytest.raises(ValueError, match="No frozen evidence"):
+        evidence.read_legacy(ROOT, revision, "README.md")
+    local = evidence.git_output(["-C", str(ROOT)], "rev-parse", f"--disambiguate={revision}")
+    reason = "Unavailable evidence on main" if local else "No frozen evidence"
+    with pytest.raises(ValueError) as rejected:
         evidence.read_evidence(ROOT, revision, "README.md")
+    assert str(rejected.value) == f"{reason} for {revision}:README.md"
 
 
 def test_corrupt_stored_bytes_are_rejected(tmp_path):
