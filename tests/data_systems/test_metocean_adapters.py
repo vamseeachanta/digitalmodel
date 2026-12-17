@@ -164,3 +164,67 @@ def test_missing_backend_explains_optional_extra(record, client, monkeypatch):
     ):
         with pytest.raises(ImportError, match=r"digitalmodel\[metocean\]"):
             call()
+
+
+@pytest.fixture
+def literal_record():
+    """Twelve independent peaks in twelve UTC years; all other samples are 1."""
+    index = pd.date_range('2001-01-01', '2012-12-31 18:00', freq='6h')
+    series = pd.Series(1.0, index=index, name='hs')
+    for year, maximum in enumerate([7.1, 8.4, 6.9, 9.3, 7.7, 8.0,
+                                    10.2, 7.4, 8.8, 7.9, 9.0, 8.2], 2001):
+        series.loc[f'{year}-06-01'] = maximum
+    return series
+
+
+@pytest.mark.parametrize('zone', [None, 'UTC', 'America/Chicago'])
+def test_literal_gumbel_levels_and_client_generator(literal_record, client, zone):
+    series = literal_record
+    if zone:
+        series = series.tz_localize('UTC').tz_convert(zone)
+    expected = {50: 10.79207, 100: 11.32658}
+    assert annual_maxima_return_levels(series, [50, 100]) == pytest.approx(expected, abs=0.000005)
+    assert client.calculate_extremes(_stream(series), 'wave_height', iter([50, 100])) == pytest.approx(expected, abs=0.000005)
+
+
+def test_exponential_pot_closed_form(literal_record):
+    # u=6, excess min=0.9, mean=2.241666..., rate=12/12=1 per year.
+    # level = 6 + 0.9 + (mean - 0.9) * ln(T).
+    expected = {50: 12.148630865616697, 100: 13.078603332867958}
+    assert pot_return_levels(literal_record, 6, [50, 100], distribution='EXP') == pytest.approx(expected, rel=1e-10)
+
+
+@pytest.mark.parametrize('dist', ['GP', 'EXP', 'Weibull_2P'])
+def test_sparse_declustered_peaks_rejected(literal_record, dist):
+    with pytest.raises(ValueError, match='at least three declustered peaks'):
+        pot_return_levels(literal_record, 10, [10], distribution=dist)
+
+
+@pytest.mark.parametrize('mode', ['annual', 'pot'])
+def test_nonfinite_backend_levels_rejected(literal_record, monkeypatch, mode):
+    from metocean_stats.stats import extreme
+
+    def invalid(*args, **kwargs):
+        return pd.DataFrame({'return_levels': [float('nan')]})
+
+    monkeypatch.setattr(extreme, 'return_levels_annual_max' if mode == 'annual' else 'return_levels_pot', invalid)
+    with pytest.raises(ValueError, match='finite'):
+        if mode == 'annual':
+            annual_maxima_return_levels(literal_record, [50])
+        else:
+            pot_return_levels(literal_record, 6, [50])
+
+
+def test_short_gev_record_warns(literal_record):
+    with pytest.warns(UserWarning, match='ten UTC calendar years'):
+        annual_maxima_return_levels(literal_record.loc['2001':'2003'], [100], distribution='GEV')
+
+
+def test_utc_year_boundary_grouping():
+    # Local New Year's Eve samples belong to the next UTC calendar year.
+    index = pd.to_datetime(['2000-12-31 23:00', '2001-12-31 23:00',
+                            '2002-12-31 23:00', '2003-12-31 23:00']).tz_localize('America/Chicago')
+    from digitalmodel.data_systems.metocean_statistics import _dated_frame
+    frame = _dated_frame(pd.Series([1, 2, 3, 4], index=index), 'value')
+    assert frame.index.tz is None
+    assert frame.index.year.tolist() == [2001, 2002, 2003, 2004]

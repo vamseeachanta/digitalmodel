@@ -88,12 +88,12 @@ adapter needs the `metocean` extra.
   `WeatherWindow` for waiting time and staged windows, and `UnivariateEVA` for
   bootstrap CIs and monthly and directional extremes.
 - worldenergydata-metocean: the three follow-ups in Table 2.
-- Upstream: file U1 to U3 (owner step), then contribute the fixes as PRs.
+- Upstream: file U1 to U3 (maintainer step), then contribute the fixes as PRs.
 
 ## Revision history
 
 | Revision | Date | Change and reason |
 | --- | --- | --- |
-| Initial | 2026-12-16 | Owner review of the evaluation: adopt metocean-stats where it covers in-house functions, keep or retire the rest with reasons. |
+| Initial | 2026-12-16 | A maintainer reviewed the evaluation: adopt metocean-stats where it covers in-house functions, keep or retire the rest with reasons. |
 
 Table 4. Revision history.

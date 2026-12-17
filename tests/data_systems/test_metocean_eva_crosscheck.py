@@ -88,3 +88,41 @@ def test_missing_backend_explains_optional_extra(record, monkeypatch):
     monkeypatch.setattr(builtins, "__import__", without_backend)
     with pytest.raises(ImportError, match=r"digitalmodel\[metocean\]"):
         crosscheck_annual_maxima_eva(record)
+
+
+@pytest.mark.parametrize('zone', ['UTC', 'America/Chicago'])
+def test_timezone_crosscheck(record, zone):
+    aware = record.tz_localize('UTC').tz_convert(zone)
+    assert crosscheck_annual_maxima_eva(aware) == crosscheck_annual_maxima_eva(record)
+
+
+@pytest.mark.parametrize('kind', ['duplicate', 'missing', 'reverse', 'shuffle'])
+def test_timestamp_validation(record, kind):
+    if kind == 'duplicate':
+        series = pd.concat([record.iloc[:1], record])
+    elif kind == 'missing':
+        series = record.copy()
+        index = list(series.index)
+        index[0] = pd.NaT
+        series.index = pd.DatetimeIndex(index)
+    elif kind == 'reverse':
+        series = record.iloc[::-1]
+    else:
+        series = record.sample(frac=1, random_state=1)
+    with pytest.raises(ValueError, match='timestamp'):
+        crosscheck_annual_maxima_eva(series, pot_threshold=4)
+
+
+@pytest.mark.parametrize('threshold', [10.0, 11.0])
+def test_sparse_or_empty_pot_crosscheck(threshold):
+    series = pd.Series(1.0, index=pd.date_range('2001', '2013', freq='6h'))
+    series.iloc[100] = 10.2
+    with pytest.raises(ValueError, match='declustered peaks|below the series maximum'):
+        crosscheck_annual_maxima_eva(series, [10], pot_threshold=threshold)
+
+
+def test_literal_gumbel_crosscheck():
+    maxima = [7.1, 8.4, 6.9, 9.3, 7.7, 8.0, 10.2, 7.4, 8.8, 7.9, 9.0, 8.2]
+    series = pd.Series(maxima, index=pd.date_range('2001-06-01', periods=12, freq='365D'))
+    rows = _rows(crosscheck_annual_maxima_eva(series), 'AM Gumbel MoM vs AM Gumbel MLE')
+    assert [rows[t]['metocean_stats'] for t in [50, 100]] == pytest.approx([10.79207, 11.32658], abs=0.000005)

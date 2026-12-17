@@ -33,7 +33,7 @@ the same way every time. First applied to MET Norway metocean-stats
 
 | Check | Pass |
 | --- | --- |
-| Licence | OSI permissive (MIT, BSD, Apache-2.0). Copyleft needs an owner decision. |
+| Licence | OSI permissive (MIT, BSD, Apache-2.0). Copyleft needs a maintainer decision. |
 | Releases | A release in the last 12 months; versions on PyPI |
 | Tests | A test suite and CI badge; tests cover the functions adopted |
 | Issues | Maintainers respond; open-issue count is not growing unchecked |
@@ -76,7 +76,7 @@ blindly": the adapter guards known upstream defects.
   code line, a minimal reproducer with printed output, the expected value with
   its derivation, and a suggested fix.
 - Check the defect on the library's default branch before writing it up.
-- Filing is the owner's step. After filing, offer the fix as a PR upstream and
+- Filing is a maintainer's step. After filing, offer the fix as a PR upstream and
   remove the local guard once a fixed version is pinned.
 
 ## 7. Outputs

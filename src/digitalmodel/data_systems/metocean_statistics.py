@@ -144,7 +144,7 @@ _POT_DISTRIBUTIONS = ("GP", "EXP", "Weibull_2P")
 
 
 def _dated_frame(series: Any, name: str):
-    """Validate a dated, finite, nonempty series; return a one-column frame."""
+    """Validate a dated series; calendar years are UTC, naive times mean UTC."""
     import numpy as np
     import pandas as pd
 
@@ -155,7 +155,10 @@ def _dated_frame(series: Any, name: str):
     values = series.to_numpy(dtype=float)
     if not np.isfinite(values).all():
         raise ValueError("series must be finite")
-    return pd.DataFrame({name: values}, index=series.index)
+    index = series.index
+    if index.tz is not None:
+        index = index.tz_convert("UTC").tz_localize(None)
+    return pd.DataFrame({name: values}, index=index)
 
 
 def _return_periods(return_periods: Iterable[float]) -> list[float]:
@@ -163,6 +166,14 @@ def _return_periods(return_periods: Iterable[float]) -> list[float]:
     if not periods or any(t <= 1 for t in periods):
         raise ValueError("return periods must be nonempty and greater than one year")
     return periods
+
+
+def _finite_levels(periods, levels):
+    """Reject failed fits rather than returning non-finite design values."""
+    result = {t: float(level) for t, level in zip(periods, levels)}
+    if len(result) != len(set(periods)) or not all(isfinite(v) for v in result.values()):
+        raise ValueError("return levels must be finite for every requested period")
+    return result
 
 
 def annual_maxima_return_levels(
@@ -175,7 +186,8 @@ def annual_maxima_return_levels(
 
     Fits a Gumbel (``"GUM"``) or GEV (``"GEV"``) distribution by scipy maximum
     likelihood to the largest value in each calendar year of the index, and
-    evaluates the level with annual exceedance probability ``1/T``.
+    evaluates the level with annual exceedance probability ``1/T``. Calendar
+    years are UTC; naive timestamps mean UTC.
 
     Args:
         series: Full record (for example Hs in metres) with a DatetimeIndex.
@@ -200,9 +212,14 @@ def annual_maxima_return_levels(
         raise ValueError("at least three calendar years are required")
     if frame.groupby(frame.index.year)["value"].max().nunique() < 2:
         raise ValueError("annual maxima must have nonzero variation")
+    if distribution == "GEV" and frame.index.year.nunique() < 10:
+        import warnings
+
+        warnings.warn("GEV fits below ten UTC calendar years may be unstable", UserWarning,
+                      stacklevel=2)
     extreme = _backend("extreme")
     table = extreme.return_levels_annual_max(frame, "value", dist=distribution, periods=periods)
-    return {t: float(level) for t, level in zip(periods, table["return_levels"])}
+    return _finite_levels(periods, table["return_levels"])
 
 
 def pot_return_levels(
@@ -218,7 +235,9 @@ def pot_return_levels(
     Declusters exceedances of ``threshold`` (peaks at least ``declustering``
     apart, pyextremes), fits ``distribution`` to the excesses by scipy maximum
     likelihood, and converts ``T`` years to a peak count with the event rate
-    (peaks per calendar-year span of the index).
+    (peaks per calendar-year span of the index). Calendar years are UTC;
+    naive timestamps mean UTC. At least three declustered peaks are required;
+    this is a numerical guard, not evidence of adequate tail sampling.
 
     Args:
         series: Full record with a DatetimeIndex. Complete years only: the
@@ -251,6 +270,11 @@ def pot_return_levels(
     if separation <= pd.Timedelta(0):
         raise ValueError("declustering must be a positive duration")
     extreme = _backend("extreme")
+    from pyextremes import get_extremes
+
+    peaks = get_extremes(frame["value"], method="POT", threshold=level, r=declustering)
+    if len(peaks) < 3:
+        raise ValueError("at least three declustered peaks are required")
     table = extreme.return_levels_pot(frame, "value", dist=distribution, periods=periods,
                                       threshold=level, r=declustering)
-    return {t: float(value) for t, value in zip(periods, table["return_levels"])}
+    return _finite_levels(periods, table["return_levels"])

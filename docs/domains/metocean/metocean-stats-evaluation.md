@@ -6,20 +6,37 @@ metocean-stats (MIT licence) is the better reference for peaks-over-threshold
 extremes, return-level confidence intervals, joint Hs-Tp models and contours, and
 staged weather windows with waiting time. digitalmodel lacks all of these except a
 contour mapping. On the same public records, the annual-maxima GEV fits and the
-historical weather-window replays of both libraries agree to within 0.2 %.
+historical weather-window replays agree to within 0.2 % once the limit test
+(`<` or `<=`) is aligned; otherwise campaign durations differ by up to 9.5 %
+(Table 5).
 
-The recommendation is to use metocean-stats only for validation, through the
-existing optional `metocean` extra. Do not adopt it as the default engine. Its
-`UnivariateEVA` and `WeatherWindow` classes exist only in 1.3.0, and 1.3.0
-requires numpy 2, while digitalmodel pins `numpy<2.0`. The extra stays at
-`metocean-stats==1.2.0`. The new adapter cross-checks the digitalmodel EVA against the 1.2.0
-functions.
+Adopt metocean-stats 1.2.0 through the optional `metocean` extra for
+annual-maxima and POT return levels. `MetoceanClient.calculate_extremes` now
+fits Gumbel calendar-year maxima; its previous all-record fit is deprecated.
+Keep the in-house GEV and window functions for the reasons in the
+[adoption table](metocean-stats-adoption.md). The extra stays pinned while
+numpy 2 migration and the newer confidence-interval and window APIs wait.
 
 Two in-house defects were found:
 
-- `MetoceanClient.calculate_extremes` returns 50- and 100-year Hs 52 to 56 %
+- The former `MetoceanClient.calculate_extremes` returned 50- and 100-year Hs 52 to 56 %
   below every other method.
 - `WoWEstimate` understates historical mean waiting time by 49 to 75 %.
+
+## Revision history
+
+| Revision | Date | Change and reason |
+| --- | --- | --- |
+| Initial | 2026-12-16 | Evaluation of metocean-stats 1.2.0 and 1.3.0, numerical cross-check, and EVA cross-check adapter. |
+| 1 | 2026-12-16 | A maintainer requested adoption: adopt rather than validate only. Pointer to the adoption note; `calculate_extremes` fixed. |
+| 2 | 2026-12-16 | Align the summary with adoption, qualify limit comparisons, and remove the article assessment from decision evidence. |
+
+Table 7. Revision history.
+
+Superseded initial recommendation: use metocean-stats only for validation,
+do not adopt it as the default engine, replace no in-house function, and
+fill POT and confidence-interval gaps later. The adoption decision replaces
+that recommendation with per-function use of the validated adapters.
 
 ## 1. What metocean-stats covers
 
@@ -168,58 +185,14 @@ Differences over 5 %:
   first gap once without the time-step factor. It should not be used as a
   reference. The class should be used instead.
 
-## 4. Check of the draft wind-farm installation weather-window article
-
-Draft: aceengineer-website, branch `desk/wind4`,
-`content/blog/installation-weather-windows-for-offshore-wind-farms.html`. It was
-read only, not edited. The article's inputs (NDBC 44025, 2014 to 2023, its stated
-data handling, hub factor `(150/4.1)^0.14 = 1.655`) were replayed with
-`WeatherWindow` from metocean-stats 1.3.0.
-
-| Article quantity | Article | metocean-stats replay | Agreement |
-| --- | --- | --- | --- |
-| Jan 2022, Hs 2.0 m, 12 h: workability, windows, viable windows, longest, hours in viable windows | 72.7 %, 19, 13, 119 h, 518 h | 72.7 %, 19, 13, 119 h, 518 h | Exact |
-| Table 2, workable days a month, blade lift 13 and 10 m/s, 5 h | 13.5 to 27.2 and 7.7 to 20.9 | Within 0.1 d (13 m/s) and 0.3 d (10 m/s) in every month | Agrees |
-| Table 2, monopile 2.0 and 1.5 m, jacking 1.5 m, Jan to Nov | | Exact in every month (jacking June within 0.1 d) when month-years are screened on Hs coverage only | Agrees |
-| Table 2, monopile December | 23.7 and 17.8 d | 22.8 and 17.0 d (Hs-only screen); 23.7 and 17.7 d (Hs and wind screen) | December uses a different year screen from the other months |
-| Figure 3 and Table 3, per-year campaign durations (checked for 50 monopiles from January) | | Identical to the article's loop in every year | Exact |
-| Figure 3 medians, turbines 13 m/s | 60.6 (Jun), 113.5 (Nov) and others | 8 of 12 months within 0.1 d; Feb and Mar -4.8 and -4.9 % | Agrees within year-set scatter |
-| Figure 3 medians, monopiles 2.0 m and 1.5 m | 37.6 (Jan), 51.6 (Jan) and others | 36.2 and 51.2 d (Hs-only screen); all months within 3.7 % | Agrees within year-set scatter |
-| Costs, wait x day rate | 19.1, 3.2, 38.3, 5.0 USD million | 63.5 x 0.3, 10.6 x 0.3, 127.8 x 0.3, 12.6 x 0.4 | Arithmetic correct |
-
-Table 6. Article check against the metocean-stats replay.
-
-The article's method agrees with metocean-stats. Its "first window of the full
-step length" loop is the `waiting_time` definition of `WeatherWindow`, and its
-inclusive limit matches. No number in the article is wrong by more than the
-effect of which record years are counted.
-
-Corrections for the article (not applied):
-
-1. State the year-selection rule exactly. The replay reproduces Table 2 only when
-   monopile and jacking months are screened on Hs coverage and blade months on
-   wind coverage. December appears to use the combined screen. The campaign
-   medians (Figure 3, Table 3) use a set of 5 to 9 years that the stated rule
-   (campaign months at least 90 % recorded) does not reproduce: it gives 8 to 10
-   years. For example, January monopiles at 2.0 m give 36.2 d against the
-   article's 37.6 d, although every per-year duration matches. List the years
-   used per start month, or give the rule in full.
-2. Section 4 says "For a 24-hour job at Hs 2.0 m in January the share falls
-   from 76.4 % of hours to 70.0 % ... (same record and call)". Those are means
-   over the January months of 2015 to 2023. January 2022 alone gives 72.7 % and
-   55.4 %. Say "January, mean of the record years".
-3. Optional: Table 4 lists "Campaign with logistics: None" and the loop in
-   Section 5 as the article's own. metocean-stats `WeatherWindow` (MIT) computes
-   the same waiting time, with multi-variable and staged criteria, and could be
-   cited as an open tool that does this.
-
-## 5. What was added on this branch
+## 5. Implementation
 
 - `digitalmodel.data_systems.metocean_eva_crosscheck.crosscheck_annual_maxima_eva(series, return_periods, pot_threshold=None)`.
   It runs `fit_gev` / `gev_return_level` and `gumbel_return_levels` against
   metocean-stats 1.2.0 `return_levels_annual_max` (GEV and GUM). It returns one
   row per method and return period, with the relative difference, plus an
-  optional reference-only POT GPD row. No in-house function is replaced. The
+  optional reference-only POT GPD row. `calculate_extremes` delegates to the
+  annual-maxima adapter; its former body remains deprecated. The
   backend is imported only when the function is called.
 - `tests/data_systems/test_metocean_eva_crosscheck.py`: a seeded synthetic
   record. GEV must match the backend to 1e-6. The Gumbel rows are checked
@@ -230,31 +203,15 @@ Corrections for the article (not applied):
   `UnivariateEVA` CIs and `WeatherWindow`, waits for digitalmodel's numpy 2
   migration.
 
-## 6. Recommendation
+## 6. Adoption decision
 
-Use metocean-stats only for validation, through the optional `metocean` extra
-and the cross-check adapter. The digitalmodel AM GEV and window replays agree with it.
+Use metocean-stats 1.2.0 for annual-maxima and POT return levels through
+validated adapters. Calendar years are UTC. Invalid timestamps, fewer than
+three declustered POT peaks and non-finite fitted levels raise `ValueError`.
+Three peaks are a numerical minimum, not an adequate design sample. GEV
+fits below ten years warn because tail estimates can be unstable.
 
-Fill the real gaps in digitalmodel in follow-up work, checked against
-metocean-stats:
-
-- POT with GPD and declustering;
-- bootstrap return-level CIs;
-- a replay-based waiting time in `assess_weather_window`;
-- multi-variable and staged windows.
-
-Fix or retire `MetoceanClient.calculate_extremes`. Label `WoWEstimate` as a
-screening formula that understates waiting.
-
-Owner review (2026-12-16) changed the direction: metocean-stats is adopted
-where it covers a function correctly. The per-function decisions are in
-[metocean-stats-adoption.md](metocean-stats-adoption.md).
-
-## Revision history
-
-| Revision | Date | Change and reason |
-| --- | --- | --- |
-| Initial | 2026-12-16 | Evaluation of metocean-stats 1.2.0 and 1.3.0, numerical cross-check, and EVA cross-check adapter. |
-| 1 | 2026-12-16 | Owner review: adopt rather than validate only. Pointer to the adoption note; `calculate_extremes` fixed. |
-
-Table 7. Revision history.
+Keep the in-house GEV and weather-window replays where the adoption table
+records equivalent results or a distinct contract. `WoWEstimate` remains a
+screening formula. Bootstrap confidence intervals, replay-based waiting time,
+and multi-variable staged windows remain follow-ups to the numpy 2 migration.

@@ -29,20 +29,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any
 
-import numpy as np
 import pandas as pd
-
-
-def _backend():
-    try:
-        from metocean_stats.stats import extreme
-    except ModuleNotFoundError as exc:
-        if exc.name != "metocean_stats":
-            raise
-        raise ImportError(
-            "Install digitalmodel[metocean] for the metocean-stats EVA cross-check"
-        ) from exc
-    return extreme
 
 
 def _rel(ours: float | None, ref: float) -> float | None:
@@ -60,8 +47,8 @@ def crosscheck_annual_maxima_eva(
 
     Args:
         series: Full time series (for example Hs in metres) with a
-            DatetimeIndex. Annual maxima are taken per calendar year of the
-            index, as both libraries do. The caller supplies complete years;
+            DatetimeIndex. Annual maxima are taken per UTC calendar year.
+            Naive timestamps mean UTC. The caller supplies complete years;
             partial years bias the maxima low.
         return_periods: Return periods in years, each greater than one.
         pot_threshold: Threshold for the reference-only POT GPD row. None
@@ -75,49 +62,48 @@ def crosscheck_annual_maxima_eva(
         None for reference-only rows).
 
     Raises:
-        ValueError: Invalid series or return periods.
+        ValueError: Invalid timestamps, values, periods, non-finite fitted
+            levels, or fewer than three declustered POT peaks.
         ImportError: The optional metocean-stats backend is unavailable.
     """
-    if not isinstance(series, pd.Series) or not isinstance(series.index, pd.DatetimeIndex):
-        raise ValueError("series must be a pandas Series with a DatetimeIndex")
-    values = series.to_numpy(dtype=float)
-    if values.size == 0 or not np.isfinite(values).all():
-        raise ValueError("series must be nonempty and finite")
-    periods = [float(t) for t in return_periods]
-    if not periods or any(not np.isfinite(t) or t <= 1 for t in periods):
-        raise ValueError("return periods must be finite and greater than one year")
-    annual_maxima = series.groupby(series.index.year).max()
+    from digitalmodel.data_systems.metocean_statistics import (
+        _dated_frame, _return_periods, _finite_levels,
+        annual_maxima_return_levels, pot_return_levels,
+    )
+
+    frame = _dated_frame(series, "value")
+    periods = _return_periods(return_periods)
+    annual_maxima = frame.groupby(frame.index.year)["value"].max()
     if len(annual_maxima) < 3:
         raise ValueError("at least three calendar years are required")
 
     from digitalmodel.hydrodynamics.extreme_value import fit_gev, gev_return_level
     from digitalmodel.marine_ops.jackup_inputs import gumbel_return_levels
 
-    extreme = _backend()
-    name = series.name if isinstance(series.name, str) and series.name else "value"
-    frame = pd.DataFrame({name: values}, index=series.index)
-
     gev = fit_gev(annual_maxima.to_numpy())
     ours_gev = [gev_return_level(gev, t) for t in periods]
     gum = gumbel_return_levels(annual_maxima.tolist(), periods)
     ours_gum = [gum["return_levels"][str(t)] for t in periods]
 
-    ref_gev = extreme.return_levels_annual_max(frame, name, dist="GEV", periods=periods)
-    ref_gum = extreme.return_levels_annual_max(frame, name, dist="GUM", periods=periods)
+    _finite_levels(periods, ours_gev)
+    _finite_levels(periods, ours_gum)
+    ref_gev = annual_maxima_return_levels(frame["value"], periods, distribution="GEV")
+    ref_gum = annual_maxima_return_levels(frame["value"], periods, distribution="GUM")
 
     rows: list[dict[str, Any]] = []
     for label, ours, ref in (
-        ("AM GEV MLE vs AM GEV MLE", ours_gev, ref_gev["return_levels"].tolist()),
-        ("AM Gumbel MoM vs AM Gumbel MLE", ours_gum, ref_gum["return_levels"].tolist()),
+        ("AM GEV MLE vs AM GEV MLE", ours_gev, [ref_gev[t] for t in periods]),
+        ("AM Gumbel MoM vs AM Gumbel MLE", ours_gum, [ref_gum[t] for t in periods]),
     ):
         for t, o, r in zip(periods, ours, ref):
             rows.append({"method": label, "return_period": t, "digitalmodel": float(o),
                          "metocean_stats": float(r), "relative_difference": _rel(float(o), float(r))})
 
     if pot_threshold is not None:
-        ref_pot = extreme.return_levels_pot(frame, name, dist="GP", periods=periods,
-                                            threshold=float(pot_threshold), r=pot_declustering)
-        for t, r in zip(periods, ref_pot["return_levels"].tolist()):
+        ref_pot = pot_return_levels(frame["value"], pot_threshold, periods,
+                                    distribution="GP", declustering=pot_declustering)
+        for t in periods:
+            r = ref_pot[t]
             rows.append({"method": "POT GPD (reference only)", "return_period": t,
                          "digitalmodel": None, "metocean_stats": float(r),
                          "relative_difference": None})

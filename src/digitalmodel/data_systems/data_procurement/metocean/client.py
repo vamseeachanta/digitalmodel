@@ -380,8 +380,11 @@ class MetoceanClient:
         Adapter over ``digitalmodel.data_systems.metocean_statistics.
         annual_maxima_return_levels`` (metocean-stats 1.2.0
         ``return_levels_annual_max``, Gumbel by maximum likelihood on
-        calendar-year maxima, annual exceedance probability ``1/T``).
+        UTC calendar-year maxima, annual exceedance probability ``1/T``).
         Requires the optional ``digitalmodel[metocean]`` extra.
+
+        Provider missing-value codes must be masked before this call; the NOAA
+        parser does not currently mask all such codes (for example 99.00).
 
         The previous implementation, which fitted every record and treated
         ``T`` as a record count, is kept as the deprecated
@@ -408,6 +411,7 @@ class MetoceanClient:
             annual_maxima_return_levels,
         )
 
+        return_periods = list(return_periods)
         times, values = [], []
         for record in stream:
             value = record.get(parameter)

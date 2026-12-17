@@ -1,12 +1,12 @@
 # Ready-to-file issue texts from the metocean-stats evaluation
 
-Status: drafts. Filing is the owner's step; none of these has been posted.
+Status: drafts. Filing is a maintainer's step; none of these has been posted.
 
 Two kinds of issue came out of the evaluation:
 
 - D1 and D2 are defects in digitalmodel's own code. They go to the digitalmodel
-  tracker. D1 is fixed on branch `desk/metoc1`; its issue records the defect for
-  anyone holding earlier results.
+  tracker. D1 is fixed in the current implementation; its issue records the
+  defect for anyone holding earlier results.
 - U1 to U3 are defects in metocean-stats, checked against its default branch
   (commit `08a8ec2`, version 1.3.0, 24 Nov 2026) and reproduced on the
   published 1.2.0. They go to github.com/MET-OM/metocean-stats.
@@ -57,8 +57,8 @@ print(old, ref)
 ```
 
 Fix: `calculate_extremes` now delegates to metocean-stats
-`return_levels_annual_max` (GUM) on calendar-year maxima and rejects `T <= 1`
-(branch `desk/metoc1`). The old body is kept as the deprecated
+`return_levels_annual_max` (GUM) on calendar-year maxima and rejects `T <= 1`.
+The old body is kept as the deprecated
 `calculate_extremes_all_records`. Any result produced with the old method
 should be recomputed.
 
