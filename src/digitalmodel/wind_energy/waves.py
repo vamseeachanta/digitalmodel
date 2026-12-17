@@ -14,7 +14,7 @@ References
 * Morison, O'Brien, Johnson and Schaaf (1950), J. Petroleum Technology 2(5).
 * DNV-RP-C205, sections 3 (wave kinematics) and 6 (Morison loads).
 * Maximum wave height Hmax = 1.86 Hs for about 1,000 waves: DNV-RP-C205 (2010)
-  section 3.5.11.5; Arany et al. (2017) Eq. 74.
+  section 3.5.11.5 (Arany et al. 2017, Eq. 74, gives about 1.87 Hs).
 * Wheeler stretching of linear kinematics to the instantaneous surface.
 """
 

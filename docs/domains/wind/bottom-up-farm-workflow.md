@@ -40,7 +40,7 @@ Table 1. Layers in the package and the existing modules they reuse.
 | Total losses | 13.9% | 15.5% | Non-wake losses 8.8% (assumed split) |
 | Net capacity factor | 46.4% | 49.0% | |
 | Monopile | 9.1 m diameter, 102.000 mm wall, 2,036 t | IEA design: 10 m, 41.058 to 55.341 mm wall, 1,318 t | Strength under E-3 (gust) governs; f1 0.173 Hz |
-| Capital cost | 4,424 USD/kW | 5,411 USD/kW | 29% of the workflow total is bottom-up |
+| Capital cost | 4,447 USD/kW | 5,411 USD/kW | 29% of the workflow total is bottom-up |
 | LCOE (FCR 6.76% real, OpEx 135 USD/kW-yr) | 107 USD/MWh | 117 USD/MWh | |
 
 Table 2. Reference case results against the NREL Cost of Wind Energy Review: 2024 Edition fixed-bottom reference.

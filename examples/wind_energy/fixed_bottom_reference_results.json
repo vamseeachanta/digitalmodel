@@ -1209,14 +1209,14 @@
     "units": 40,
     "working_hours": 2240,
     "port_transit_hours": 40,
-    "waiting_hours": 500,
-    "elapsed_days": 115.83333333333333,
+    "waiting_hours": 741,
+    "elapsed_days": 125.875,
     "workability_pct": 70.73059360730593,
     "viable_windows_per_year": 72,
     "longest_step_hours": 12,
     "hs_limit_m": 2.0,
     "wind_limit_ms": null,
-    "start_day": 0.0
+    "start_day": 83.79166666666667
    },
    {
     "operation": "Export cable circuits",
@@ -1224,22 +1224,22 @@
     "units": 3,
     "working_hours": 2454,
     "port_transit_hours": 69,
-    "waiting_hours": 1491,
-    "elapsed_days": 167.25,
+    "waiting_hours": 2397,
+    "elapsed_days": 205.0,
     "workability_pct": 70.73059360730593,
     "viable_windows_per_year": 72,
     "longest_step_hours": 12,
     "hs_limit_m": 2.0,
     "wind_limit_ms": null,
-    "start_day": 115.83333333333333
+    "start_day": 209.66666666666666
    }
   ],
   "mobilisation_days_per_vessel": 7,
-  "programme_days": 283.1,
+  "programme_days": 414.7,
   "vessel_days": {
    "heavy_lift_vessel": 83.8,
    "wind_turbine_installation_vessel": 104.5,
-   "cable_lay_vessel": 283.1
+   "cable_lay_vessel": 330.9
   }
  },
  "electrical": {
@@ -1303,8 +1303,8 @@
    },
    {
     "line": "Installation vessels",
-    "usd": 166362388.01114583,
-    "usd_per_kw": 277.27064668524304,
+    "usd": 177558133.18301874,
+    "usd_per_kw": 295.9302219716979,
     "basis": "bottom-up",
     "group": "installation"
    },
@@ -1317,55 +1317,55 @@
    },
    {
     "line": "Contingency",
-    "usd": 253546331.90991166,
-    "usd_per_kw": 422.5772198498528,
+    "usd": 254861831.9676067,
+    "usd_per_kw": 424.76971994601115,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Financing",
-    "usd": 117818125.29601002,
-    "usd_per_kw": 196.3635421600167,
+    "usd": 118429412.98239426,
+    "usd_per_kw": 197.3823549706571,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Insurance",
-    "usd": 26973014.032969326,
-    "usd_per_kw": 44.95502338828221,
+    "usd": 27112960.847617734,
+    "usd_per_kw": 45.18826807936289,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Commissioning",
-    "usd": 26973014.032969326,
-    "usd_per_kw": 44.95502338828221,
+    "usd": 27112960.847617734,
+    "usd_per_kw": 45.18826807936289,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Decommissioning",
-    "usd": 71208757.04703902,
-    "usd_per_kw": 118.68126174506503,
+    "usd": 71578216.63771082,
+    "usd_per_kw": 119.29702772951804,
     "basis": "fraction of hard cost",
     "group": "soft"
    }
   ],
-  "total_usd": 2654360364.9564457,
-  "total_usd_per_kw": 4423.933941594076,
+  "total_usd": 2668132251.0923657,
+  "total_usd_per_kw": 4446.887085153943,
   "groups_usd_per_kw": {
    "turbine": 1770.0,
    "foundation": 568.6522867794226,
    "electrical": 690.478937597911,
-   "installation": 277.27064668524304,
+   "installation": 295.9302219716979,
    "development": 290.0,
-   "soft": 827.532070531499
+   "soft": 831.8256388049119
   },
-  "bottom_up_share": 0.2867135648516337
+  "bottom_up_share": 0.2894297565247209
  },
  "lcoe": {
-  "fcr_usd_per_mwh": 106.9,
-  "dcf_crosscheck_usd_per_mwh": 103.0,
+  "fcr_usd_per_mwh": 107.3,
+  "dcf_crosscheck_usd_per_mwh": 103.4,
   "opex_usd_per_kw_yr": 135,
   "fcr_real": 0.0676
  }

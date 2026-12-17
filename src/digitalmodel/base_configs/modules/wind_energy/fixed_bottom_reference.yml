@@ -31,7 +31,7 @@ farm:
   rotation_deg: 0.0
   wake_models: [gaussian, jensen]   # first one drives net energy and cost
   # Jensen k 0.04: DTU WAsP offshore lower limit. Gaussian k* 0.027 = 0.3837 x 0.06 + 0.003678
-  # (k* against turbulence intensity in PyWake's default form, at the 6% TI NREL ATB uses offshore)
+  # (Niayifar and Porte-Agel 2016, Eq. 15, stated for TI 6.5% to 15%; used slightly below, at the 6% NREL ATB uses offshore)
   wake_k: {jensen: 0.04, gaussian: 0.027}
   direction_sigma_deg: 5.0          # assumption; Horns Rev 1 test in tests/wind_energy
   turbines_per_string: 4            # ORBIT 66 kV 630 mm2 cable, about 71 MW: 4 x 15 MW
@@ -94,6 +94,7 @@ installation:
       # fasten 4+4+3x1.5 h, round trip 2 x 100 km at 10 km/h shared by 2 sets
       port_transit_hours_per_unit: 23
     - name: Array cable sections
+      after: Monopile and transition piece   # both ends need a foundation (no overlap: conservative)
       per: array_cables
       vessel: cable_lay_vessel
       hs_limit_m: 2.0               # ORBIT cable lay vessel
