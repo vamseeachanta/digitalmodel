@@ -1620,6 +1620,7 @@ tests = [
   "tests/power/analysis/test_reference_cases.py",
   "tests/power/commissioning/test_commissioning_doc_verified.py",
   "tests/power/datacenter/test_audit_regressions.py",
+  "tests/power/datacenter/test_campus_cost.py",
   "tests/power/datacenter/test_examples.py",
   "tests/power/datacenter/test_finite_inputs.py",
   "tests/power/datacenter/test_models.py",
