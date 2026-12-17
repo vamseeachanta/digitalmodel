@@ -159,12 +159,17 @@ def _result_payload(
     }
 
 
-def _record_status(
-    cfg: dict[str, Any], results: dict[str, Any], status: dict[str, Any]
-) -> None:
+def finish_b401_assessment(
+    cfg: dict[str, Any], results: dict[str, Any]
+) -> dict[str, Any]:
+    """Record the governing family or phase verdict through the engine."""
     from digitalmodel.cathodic_protection.engine_adapter import _set_status
 
-    governing = f"{status['governing_family']}:{status['governing_case']}"
+    status = results["status"]
+    governing = status["governing_case"]
+    family = status["governing_family"]
+    if governing in status["checks"].get(family, {}):
+        governing = f"{family}:{governing}"
     _set_status(
         cfg,
         results,
@@ -180,17 +185,18 @@ def _record_status(
         governing_case=status["governing_case"],
         governing_ratio=status["governing_ratio"],
     )
+    cfg["results"] = results
+    return cfg
 
 
-def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Run the B401 route with independently sized named anode families."""
+def b401_family_results(inputs: Mapping[str, Any]) -> dict[str, Any]:
+    """Calculate the family assessment for a standalone or phased design."""
     from digitalmodel.cathodic_protection.engine_adapter import (
         _b401_zone_rows,
         _b401_zones,
         _connected_allowances,
     )
 
-    inputs = cfg["inputs"]
     design_data = inputs.get("design_data", {})
     environment = inputs.get("environment", {})
     edition = normalize_edition(str(design_data.get("edition", DEFAULT_EDITION)))
@@ -243,9 +249,12 @@ def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
     if input_sources:
         results["input_sources"] = input_sources
         results["connected_current_allowance_A"] = connected
-    _record_status(cfg, results, status)
-    cfg["results"] = results
-    return cfg
+    return results
+
+
+def run_b401_families(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Run the B401 route with independently sized named anode families."""
+    return finish_b401_assessment(cfg, b401_family_results(cfg["inputs"]))
 
 
 __all__ = ["run_b401_families"]

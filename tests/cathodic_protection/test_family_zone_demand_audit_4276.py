@@ -1,5 +1,6 @@
 """Conservation of B401 zone and connected demand across anode representations."""
 
+import copy
 import math
 from pathlib import Path
 
@@ -111,8 +112,9 @@ def test_mass_and_minimum_counts_match_independent_fixture_arithmetic():
     assert anode["length_m"] == 2.02
     assert cfg["inputs"]["design_data"]["design_life"] == 25.0
     assert cfg["inputs"]["environment"]["seawater_resistivity_ohm_m"] == 0.22
-    # Capacity, utilization, alloy density and driving voltage are the
-    # fixture's declared assumptions, based on previous experience.
+    # Capacity, utilization, alloy density and driving voltage below are
+    # explicit synthetic audit assumptions, absent from the fixture inputs.
+    # They are not published values or assertions about the fixture.
     # No production sizing kernel supplies these expected results.
     mass = 18.2 * 25.0 * 8760 / (2000 * 0.90)
     assert round(mass, 2) == 2214.33
@@ -213,3 +215,24 @@ def test_family_route_validates_the_same_published_inputs(target, key, message):
     del rows[0][key]
     with pytest.raises(ValueError, match=message):
         run_cathodic_protection(cfg)
+
+
+def test_standalone_family_results_preserve_loads_without_mutating_inputs():
+    from digitalmodel.cathodic_protection.b401_family_route import (
+        b401_family_results,
+        finish_b401_assessment,
+    )
+
+    cfg = _audit_case("steel")
+    original = copy.deepcopy(cfg)
+    results = b401_family_results(cfg["inputs"])
+    assert cfg == original
+    assert results["connected_current_allowance_A"] == 18.0
+    for phase in PHASES:
+        assert results["current_demand_A"][f"total_{phase}_A"] == pytest.approx(18.2)
+        assert results["anode_families"]["steel"]["current_demand_A"][
+            phase
+        ] == pytest.approx(18.2)
+    assessed = finish_b401_assessment(cfg, results)
+    assert assessed is cfg
+    assert assessed == run_cathodic_protection(original)
