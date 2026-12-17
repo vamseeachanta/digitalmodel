@@ -26,6 +26,7 @@ import argparse
 import sys
 import logging
 import os
+from dataclasses import asdict
 from pathlib import Path
 from typing import List, Optional
 import json
@@ -154,7 +155,7 @@ Examples:
         '--sn-curve',
         type=str,
         default='ABS_E_AIR',
-        choices=['ABS_E_AIR', 'ABS_F_AIR', 'DNV_D_AIR', 'DNV_C_SEAWATER'],
+        choices=FatigueDamageCalculator.CURVES,
         help='S-N curve to use for fatigue analysis (default: ABS_E_AIR)'
     )
     
@@ -288,16 +289,8 @@ def run_analysis(args):
             data_handler.configurations = available_configs
         
         # Create processor
-        processor = IntegratedFatigueProcessor(data_handler)
-        
-        # Override S-N curve if specified
-        if args.sn_curve != 'ABS_E_AIR':
-            processor.fatigue_calculator = FatigueDamageCalculator(
-                sn_curve=FatigueDamageCalculator.CURVES[args.sn_curve],
-                scf=args.scf,
-                design_life_years=args.design_life
-            )
-            logging.info(f"Using S-N curve: {args.sn_curve}, SCF: {args.scf}")
+        curve = FatigueDamageCalculator.CURVES[args.sn_curve]
+        processor = IntegratedFatigueProcessor(data_handler, curve, args.scf, args.design_life)
         
         # Load custom conditions if provided
         if args.conditions:
@@ -377,6 +370,7 @@ def run_analysis(args):
             base_processor = ReferenceSeaStateProcessor(
                 data_path=data_path,
                 output_path=args.output_directory,
+                sn_curve=curve,
                 scf=args.scf,
                 design_life_years=args.design_life
             )
@@ -419,17 +413,7 @@ def run_analysis(args):
             metrics = parallel_processor.get_performance_metrics()
             
             # Convert results to format expected by rest of code
-            results_data = []
-            for result in results:
-                results_data.append({
-                    'config_name': result.config_name,
-                    'strut_num': result.strut_num,
-                    'condition_id': result.condition_id,
-                    'annual_damage': result.annual_damage,
-                    'fatigue_life_years': result.fatigue_life_years,
-                    'max_stress_range': result.max_stress_range,
-                    'total_cycles': result.total_cycles
-                })
+            results_data = [asdict(result) for result in results]
             
             # Create summary
             from collections import defaultdict
@@ -440,7 +424,7 @@ def run_analysis(args):
             })
             
             for result in results:
-                config = result.config_name
+                config = result.config
                 config_summaries[config]['damages'].append(result.annual_damage)
                 config_summaries[config]['fatigue_lives'].append(result.fatigue_life_years)
                 if config in data_handler.configurations:
@@ -466,9 +450,11 @@ def run_analysis(args):
                 logging.info(f"  Parallelization efficiency: {metrics['parallelization_efficiency']:.1f}%")
             
             results = results_data
+            calculator = base_processor.fatigue_calculator
         else:
             # Use sequential processing (original method)
-            results, summary = run_integrated_analysis(data_path)
+            results, summary = run_integrated_analysis(processor=processor, output_path=output_path)
+            calculator = processor.fatigue_calculator
         
         # Save results
         if results:
@@ -477,6 +463,7 @@ def run_analysis(args):
             results_df = pd.DataFrame(results)
             results_file = output_path / "fatigue_analysis_results.csv"
             results_df.to_csv(results_file, index=False)
+            calculator.save_curve_parameters(results_file)
             logging.info(f"Results saved to: {results_file}")
             
             # Export summary
