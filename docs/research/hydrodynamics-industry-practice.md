@@ -35,7 +35,7 @@ This survey for #1800 covers conference work from 2022–2025 and developments t
 | How to represent line dynamics | Quasi-static models missed inertial and hydrodynamic contributions to line loads in OC6 [H3]. A shared-line study found less high-frequency tension content with a quasi-static model [H5]. | Compare tension spectra as well as motion RAOs. |
 | When CFD adds value | A blind focused-wave comparison found substantial scatter even between similar methods. One model with CFD-informed viscous terms performed competitively [H30]. | Compare wave generation and the local response against measurements before extrapolating to extremes [H45][H64]. |
 
-**Two operator research teams used WAMIT differently.** One estimated damping from flow separation at a moonpool entrance and checked gap and vessel motions against basin measurements [H38]. Another estimated roll damping from decay tests and compared several QTF calculations against bichromatic tests [H48]. Both checked resonance against experiments. Their different treatments of damping reflect different mechanisms and hulls. These studies do not identify a preferred method across operators.
+**Two research teams used WAMIT differently.** One estimated damping from flow separation at a moonpool entrance and checked gap and vessel motions against basin measurements [H38]. Another estimated roll damping from decay tests and compared several QTF calculations against bichromatic tests [H48]. Both checked resonance against experiments. Their different treatments of damping reflect different mechanisms and hulls. These studies do not identify a preferred method across operators.
 
 ## 3. Key state-of-art papers (2024+)
 
@@ -69,7 +69,7 @@ These 12 papers span the ASME International Conference on Ocean, Offshore and Ar
 | Marine Structures (2025) | Ding et al. simulated two fixed barges. Increasing aligned current amplified the peak gap response in beam seas. In head seas the peak fell slightly and moved downstream. | [H50] |
 | Journal of Offshore Mechanics and Arctic Engineering (2025) | Wu et al. incorporated a breaking suppression model into a nonlinear solver for a submerged cylinder. Downstream wave harmonics agreed generally with published data. This comparison concerns wave profiles and harmonics, leaving impact pressures unvalidated. | [H51] |
 | Ocean Engineering (2025) | Wang et al. report better low-frequency predictions under non-operating conditions in OC7. Filtering pontoon velocity before calculating drag reduced the need to retune damping between sea states. | [H52] |
-| Ocean Engineering (2026) | Van Essen and Seyffert screened rare events before running expensive simulations. With tuned settings across four cases, including green water and slamming, most probable maxima were within 2–15% of brute-force Monte Carlo estimates using about 1–3% of its high-fidelity simulation time. | [H25] |
+| Ocean Engineering (2026; preprint read) | Van Essen and Seyffert screened rare events before running expensive simulations. With tuned settings across four cases, including green water and slamming, most probable maxima were within 2–15% of brute-force Monte Carlo estimates using about 1–3% of its high-fidelity simulation time. | [H25] |
 
 **Further reading.** A 2024 conference journal article compares open BEM codes for wave energy devices [H10]. Preprints explore directional focusing in basin tests and CFD [H24], displaced-node kinematics [H27], drag coefficients by frequency band [H28] and the use of total body motion in a nonlinear wave-load model [H26]. Their results are specific to the studied cases.
 
@@ -208,7 +208,7 @@ DNV issued guidance on air-gap prediction in June 2016 and requested updated doc
 - [H50] [Ding et al. CFD modeling of three-dimensional gap resonances between side-by-side barges under combined wave and current excitation. Marine Structures 103, 103826, 2025, abstract.](https://backend.orbit.dtu.dk/ws/portalfiles/portal/403862881/1-s2.0-S0951833925000504-main.pdf)
 - [H51] [Wu et al. Fully Nonlinear Interaction of Water Waves and a Submerged Cylinder With Wave Breaking Detection and Suppression. Journal of Offshore Mechanics and Arctic Engineering 147(5), 051202, 2025, abstract.](https://backend.orbit.dtu.dk/ws/portalfiles/portal/391847463/omae_147_5_051202.pdf)
 - [H52] [Wang et al. OC7 phase I. Toward practical sea-state-dependent modeling of hydrodynamic viscous drag and damping. Ocean Engineering 336, 121745, 2025, SINTEF abstract.](https://www.sintef.no/en/publications/publication/0198cc5d93de-ae7bf5a4-9569-4ef0-923c-64d17cc4e51e/)
-- [H53] [IEA Wind TCP. Task 56, Offshore Code Comparison Collaboration 7, Phase I scope.](https://iea-wind.org/task-56-oc7-project-offshore-code-comparison-collaboration-7/)
+- [H53] [IEA Wind TCP. Task 56, Offshore Code Comparison Collaboration 7, Phase I, scope.](https://iea-wind.org/task-56-oc7-project-offshore-code-comparison-collaboration-7/)
 - [H54] [Orcina. OrcaWave theory, first-order equations, diffraction and multibody radiation potentials.](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,First-orderequations.htm)
 - [H55] [Orcina. OrcaWave calculation and output, solve types and resonance damping lid.](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Calculationandoutput.htm)
 - [H56] [Wilkin. New Full QTF diffraction analysis example, L06. Orcina, 19 November 2025.](https://www.orcina.com/news/new-full-qtf-diffraction-analysis-example/)
@@ -223,7 +223,7 @@ DNV issued guidance on air-gap prediction in June 2016 and requested updated doc
 
 ## Located, not read (kept out of conclusions)
 
-- US wind laboratory data portals for the OC series and the 1:70 control co-design basin campaign.
+- United States wind laboratory data portals for the OC series and the 1:70 control co-design basin campaign.
 - ITTC 2024 Ocean Engineering and Seakeeping committee reports: not searched to a readable page.
 - University data set for a first floating-wind comparative study at 1:70 scale: "not found" at the handle returned by search.
 - Blind focused-wave series 3 paper (Int. J. Offshore and Polar Engineering 30(1), 2020): repository records only.

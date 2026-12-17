@@ -214,7 +214,7 @@ sources:
   status: read
   url: https://www.sintef.no/en/publications/publication/0198cc5d93de-ae7bf5a4-9569-4ef0-923c-64d17cc4e51e/
 - id: H53
-  citation: IEA Wind TCP. Task 56, Offshore Code Comparison Collaboration 7, Phase I scope.
+  citation: IEA Wind TCP. Task 56, Offshore Code Comparison Collaboration 7, Phase I, scope.
   url: https://iea-wind.org/task-56-oc7-project-offshore-code-comparison-collaboration-7/
   status: read
 - id: H54
@@ -264,7 +264,7 @@ sources:
 # L1, L11 and L12 were resolved in the follow-up. Keep the other original IDs.
 located_not_read:
 - id: L2
-  text: 'US wind laboratory data portals for the OC series and the 1:70 control co-design basin campaign.'
+  text: 'United States wind laboratory data portals for the OC series and the 1:70 control co-design basin campaign.'
   urls: []
   status: located_not_read
 - id: L3
