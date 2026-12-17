@@ -197,7 +197,8 @@ class FPSOMooringFullWorkflow:
             "baseline_span": self._baseline_span(
                 chain, water_depth, line_length, pretension
             ),
-            "weight_per_length": chain.weight_water * 9.81,
+            # One gravity conversion for this component: the property's own.
+            "weight_per_length": chain.weight_force_water,
             "ea_stiffness": float(chain.stiffness) * 1000.0,
             "mbl_N": float(chain.mbl) * 1000.0,
         }
@@ -210,7 +211,7 @@ class FPSOMooringFullWorkflow:
         pretension: float,
     ) -> float:
         solver = CatenarySolver()
-        weight = chain.weight_water * 9.81
+        weight = chain.weight_force_water
         max_span = math.sqrt(max(line_length**2 - water_depth**2, 1.0)) * 0.98
         low, high = baseline_bounds(
             solver,
