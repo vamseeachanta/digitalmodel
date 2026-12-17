@@ -100,7 +100,7 @@ def write_shell_manifest(output: str, solver: str, ranks: str, start: str, rc: s
         "mesh_cells": mesh_cells(path.parent), "exit_code": int(rc),
         "started_epoch": float(start), "runtime_s": round(time.time() - float(start), 3),
     }
-    path.write_text(json.dumps(record, indent=2) + "\n")
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
