@@ -9,6 +9,8 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
 from cylinder_force_history import read_force_history
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz
+
 CASE = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent
 OUT = CASE / "cyl_results"
 OUT.mkdir(exist_ok=True)

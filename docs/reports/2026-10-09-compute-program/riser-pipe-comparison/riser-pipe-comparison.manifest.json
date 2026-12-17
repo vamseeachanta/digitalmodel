@@ -1,12 +1,12 @@
 {
   "artifacts": {
     "riser-pipe-comparison.citations.json": {
-      "sha256": "960dfa1633025ac89776cf9bb32b82c9b2c76ecd00d9b275d04bcfed4868e75c",
-      "size_bytes": 24307
+      "sha256": "f14c56b14638ab4b3e556ca06e58c92a63888ffdeb684da9a65657ab75d0939e",
+      "size_bytes": 24315
     },
     "riser-pipe-comparison.html": {
-      "sha256": "6592f1fd3d31f576fb4879866253f941dca1f9cba4ba68d083d73549b9fc29b6",
-      "size_bytes": 23199
+      "sha256": "6429261e908fb15c3238688404d907fbae8f11507b034e76c08d501d47278fb9",
+      "size_bytes": 23365
     }
   },
   "basis_commit": "fcfff5631bd3535147af43f1afc9c8f6c0524ee8",
@@ -129,7 +129,7 @@
       "burst": {
         "edition": "2e-2013",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-        "module_sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f",
+        "module_sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -140,7 +140,7 @@
       "collapse": {
         "edition": "2e-2013",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-        "module_sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f",
+        "module_sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -151,7 +151,7 @@
       "combined": {
         "edition": "2e-2013",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-        "module_sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f",
+        "module_sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693",
         "module_status": "IMPLEMENTED",
         "reason": "Repository metadata not checked against standard text.",
         "required_evidence": "Confirm applicability and edition; establish clause, equation and coefficient sources.",
@@ -162,7 +162,7 @@
       "hoop": {
         "edition": "2e-2013",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-        "module_sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f",
+        "module_sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693",
         "module_status": "NOT_IMPLEMENTED",
         "reason": "No check returned by this module; standard applicability unresolved.",
         "required_evidence": "Establish standard applicability and a sourced implementation if required.",
@@ -173,7 +173,7 @@
       "propagation": {
         "edition": "2e-2013",
         "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py",
-        "module_sha256": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f",
+        "module_sha256": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693",
         "module_status": "NOT_IMPLEMENTED",
         "reason": "No check returned by this module; standard applicability unresolved.",
         "required_evidence": "Establish standard applicability and a sourced implementation if required.",
@@ -183,16 +183,16 @@
       }
     }
   },
-  "criteria_recorded_at": "2026-10-16T08:02:05Z",
+  "criteria_recorded_at": "2026-12-05T16:47:55Z",
   "criteria_revision": "2",
   "inputs": {
     "scripts/reporting/build_riser_pipe_comparison.py": "be93e077171ad1ab6663e42da21993bf2da26b2d6b6351469783c3c9c58579d0",
-    "scripts/reporting/riser_pipe_comparison.criteria.json": "644f15e3d4f459a52c01a4a528ed424a5683a4424de1d9069708771ec597f527",
-    "scripts/reporting/riser_pipe_comparison.revisions.json": "6f0875857604f20bc69a80f16aaf8ecb7031c0ea0699d9f4250878ff0650f420",
+    "scripts/reporting/riser_pipe_comparison.criteria.json": "10a5cb9d54f740b56126a5daee02c655486d555b6d65ca91b30d9ac4a1fb002e",
+    "scripts/reporting/riser_pipe_comparison.revisions.json": "62a6eb89bb4726d32309cbc244c28f8060924066157a656c3bb1f0425eda47bc",
     "scripts/reporting/riser_pipe_comparison.yml": "57fa40293b029da07adfdbffcf9a0b5bc9d8d002529ac775a6876ec262f62b44",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py": "c7a4bb27f8795db98d5f71b8dc13fc6b4ac0c29126b572c7a62c077f6c4ef544",
     "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py": "a6fbddd502b5fdc04978e7bf1356f1079c2a37e15f37c87cd99cddba8ec668ef",
-    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py": "a9882b2be352da7cc873d5e4a9d0edfcec914205572842067696d8395325121f"
+    "src/digitalmodel/structural/analysis/wall_thickness_codes/api_std_2rd.py": "d4b71d5c769fb457595ff3595718bc87ae684b915d5ba85c7459fc22e793c693"
   },
   "minimum_wall": {
     "API RP 1111": {
@@ -269,6 +269,6 @@
       }
     }
   },
-  "revision": "4",
+  "revision": "5",
   "wall_search": "0.1 mm grid; positive wall strictly below half the outside diameter; all returned checks and supplied cases"
 }

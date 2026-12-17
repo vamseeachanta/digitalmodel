@@ -1,6 +1,7 @@
 """Tests for pipeline cathodic protection design."""
 
 import math
+from pathlib import Path
 
 import pytest
 
@@ -12,6 +13,21 @@ from digitalmodel.cathodic_protection.pipeline_cp import (
     holiday_detection_voltage,
     pipeline_current_demand,
 )
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def f106_citation_page(monkeypatch):
+    """Resolve F106 citations against this checkout's committed resolver page.
+
+    The page lives at knowledge/wikis/engineering-standards/wiki/standards/
+    dnv-rp-f106.md. Without this, a runner's own wiki configuration (for
+    example ~/.config/digitalmodel/paths.json) can select a different
+    knowledge base that lacks the page.
+    """
+    monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT))
 
 
 def test_buried_soil_pipeline_current_demand():
