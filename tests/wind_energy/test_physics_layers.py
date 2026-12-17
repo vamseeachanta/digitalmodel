@@ -18,6 +18,8 @@ from digitalmodel.wind_energy.installation import Operation, fill_short_gaps, si
 from digitalmodel.wind_energy.monopile import (
     STEEL_RHO,
     SupportInputs,
+    WindLoadInputs,
+    arany_wind_cases,
     api_min_wall_mm,
     first_frequency_hz,
     size_monopile,
@@ -189,7 +191,7 @@ def test_deep_water_wave_number():
 
 
 def test_inertia_only_morison_matches_closed_form():
-    r = waves.morison_pile_load(10.0, 12.0, 30.0, 8.0, cd=0.0, cm=2.0, n_z=400, n_phase=720)
+    r = waves.morison_pile_load(10.0, 12.0, 30.0, 8.0, cd=0.0, cm=2.0, n_z=400, n_phase=720, stretching="none")
     assert r["base_shear_kn"] == pytest.approx(r["inertia_amplitude_kn"], rel=0.005)
 
 
@@ -204,11 +206,11 @@ def test_design_wave_cap():
 
 def _uniform_inputs(D=6.0, t=0.06, L_pile=40.0, L_tower=60.0, tip_t=300.0):
     tower_mass = STEEL_RHO * math.pi * D * t * L_tower / 1000.0
-    return SupportInputs(water_depth_m=L_pile - 15.0, hs_design_m=1.0, tp_design_s=8.0,
-                         peak_thrust_kn=1000.0, hub_height_m=L_tower + 15.0, rotor_rpm_min=5.0,
+    return SupportInputs(water_depth_m=0.0 + 1e-9, hub_height_m=L_tower + 15.0, rotor_rpm_min=5.0,
                          rotor_rpm_max=7.5, rna_mass_t=tip_t, tower_mass_t=tower_mass,
                          tower_base_diameter_m=D, tower_top_diameter_m=D,
-                         tower_top_elevation_m=15.0 + L_tower, fixity_depth_over_d=0.0)
+                         tower_top_elevation_m=15.0 + L_tower, interface_elevation_m=15.0,
+                         fixity_depth_over_d=(L_pile - 15.0) / D)
 
 
 def test_rayleigh_frequency_uniform_cantilever_with_tip_mass():
@@ -225,31 +227,54 @@ def test_api_wall():
     assert api_min_wall_mm(8.0) == pytest.approx(86.35)
 
 
-def test_iea15_reference_frequency_screening_gap():
-    """IEA 15 MW monopile (10 m, about 50 mm wall): published f1 0.17 Hz.
+def test_arany_worked_example_gust_thrust():
+    """Arany et al. (2017) section 3.3.1: U50 35.7, u_EOG 8.1 m/s, thrust 1.63 MN.
 
-    The Rayleigh screen with fixity at 3.5 D reads about 12% low; it errs on
-    the stiff side of the sizing (it asks for more steel, not less).
+    Inputs from its Tables 5 and 6 (D 120 m, U_R 12 m/s, Weibull K 8, s 1.8,
+    Lk 340.2 m); its thrust uses Ct = 7 / U_R (Eq. 12 at rated).
     """
-    inp = SupportInputs(water_depth_m=30, hs_design_m=11.307, tp_design_s=18.505, peak_thrust_kn=2450,
-                        hub_height_m=150, rotor_rpm_min=5.0, rotor_rpm_max=7.56, rna_mass_t=1017,
-                        tower_mass_t=860, tower_base_diameter_m=10, tower_top_diameter_m=6.5,
-                        tower_top_elevation_m=144.582)
-    f = first_frequency_hz(inp, 10.0, 0.050)
-    assert 0.17 * 0.82 < f < 0.17
+    w = WindLoadInputs(rho_air=1.225, rotor_diameter_m=120.0, rated_speed_ms=12.0, ct_rated=7.0 / 12.0,
+                       hub_weibull_k=1.8, hub_weibull_A=8.0, hub_mean_speed_ms=7.1, length_scale_m=340.2)
+    r = arany_wind_cases(w)
+    assert r["u50_ms"] == pytest.approx(35.7, abs=0.1)
+    assert r["u_eog_ms"] == pytest.approx(8.1, abs=0.1)
+    assert r["eog_kn"] == pytest.approx(1630.0, rel=0.02)
+    assert r["mean_kn"] < r["etm_kn"] < r["eog_kn"]
 
 
-def test_size_monopile_passes_checks():
-    inp = SupportInputs(water_depth_m=34, hs_design_m=11.307, tp_design_s=18.505, peak_thrust_kn=2450,
-                        hub_height_m=150, rotor_rpm_min=5.0, rotor_rpm_max=7.56, rna_mass_t=1017,
-                        tower_mass_t=860, tower_base_diameter_m=10, tower_top_diameter_m=6.5,
-                        tower_top_elevation_m=144.582)
-    r = size_monopile(inp)
+def _iea_inputs(depth=34.0, cases=None):
+    return SupportInputs(water_depth_m=depth, hub_height_m=150, rotor_rpm_min=5.0, rotor_rpm_max=7.56,
+                         rna_mass_t=1017, tower_mass_t=860, tower_base_diameter_m=10, tower_top_diameter_m=6.5,
+                         tower_top_elevation_m=144.582, tp_mass_t=100.0,
+                         load_cases=cases or {"steady + 50-year wave": (2450.0, 11.307, 18.505)})
+
+
+def test_iea15_reference_frequency_screening_gap():
+    """IEA 15 MW monopile (10 m, uniform 50 mm wall here; the design tapers 41 to 55 mm).
+
+    Published f1 0.17 Hz. With fixity at 3.5 D, added and internal water mass
+    and the transition piece, the Rayleigh screen reads lower; it errs towards
+    a stiffer, heavier pile.
+    """
+    f = first_frequency_hz(_iea_inputs(30.0), 10.0, 0.050)
+    assert 0.17 * 0.75 < f < 0.17
+
+
+def test_size_monopile_reports_governing_check():
+    r = size_monopile(_iea_inputs(cases={"gust": (7600.0, 9.686, 16.654), "turbulence": (3450.0, 11.307, 18.505)}))
     lo, hi = r["band_hz"]
     assert lo <= r["f1_hz"] <= hi
-    assert r["wall_mm"] >= api_min_wall_mm(r["diameter_m"])
-    assert r["wall_mm"] >= r["strength_wall_mm"]
-    assert 900 < r["mass_t"] < 2000
+    assert r["wall_mm"] >= api_min_wall_mm(r["diameter_m"]) - 1e-9
+    assert r["wall_mm"] >= r["strength_wall_mm"] - 1e-9
+    assert r["load"]["governing_case"] == "gust"
+    assert r["governs"] in {"strength", "frequency", "API minimum wall"}
+
+
+def test_wheeler_stretching_adds_crest_load():
+    a = waves.morison_pile_load(18.0, 16.0, 34.0, 9.0, stretching="none")
+    b = waves.morison_pile_load(18.0, 16.0, 34.0, 9.0, stretching="wheeler")
+    assert b["mudline_moment_knm"] > a["mudline_moment_knm"]
+    assert b["ursell_number"] > 26  # outside the usual linear theory range
 
 
 # --- installation -----------------------------------------------------------

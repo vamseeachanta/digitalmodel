@@ -3,15 +3,19 @@
 The dispersion relation is solved by the shared solver in
 :func:`digitalmodel.subsea.pipeline.free_span.wave_velocity.solve_dispersion`.
 
-Linear (Airy) theory, integrated from the seabed to still water level (no
-stretching to the crest). Morison's equation per unit length:
+Linear (Airy) theory. By default the load is integrated from the seabed to the
+instantaneous surface with Wheeler stretching. Steep waves in shallow water lie
+outside linear theory (stream function or cnoidal range); the Ursell number is
+returned so the caller can flag this. Morison's equation per unit length:
 dF = 0.5 rho Cd D |u| u + rho Cm (pi D^2 / 4) du/dt.
 
 References
 ----------
 * Morison, O'Brien, Johnson and Schaaf (1950), J. Petroleum Technology 2(5).
 * DNV-RP-C205, sections 3 (wave kinematics) and 6 (Morison loads).
-* IEC 61400-3-1: maximum wave height Hmax = 1.86 Hs for a 3 hour sea state.
+* Maximum wave height Hmax = 1.86 Hs for about 1,000 waves: DNV-RP-C205 (2010)
+  section 3.5.11.5; Arany et al. (2017) Eq. 74.
+* Wheeler stretching of linear kinematics to the instantaneous surface.
 """
 
 from __future__ import annotations
@@ -62,22 +66,31 @@ def design_wave(hs_m: float, depth_m: float) -> tuple[float, bool]:
 
 def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter_m: float,
                       cd: float = 1.0, cm: float = 2.0, rho: float = RHO_SEAWATER,
-                      n_z: int = 80, n_phase: int = 144) -> dict:
+                      n_z: int = 80, n_phase: int = 144, stretching: str = "wheeler") -> dict:
     """Peak base shear (kN) and mudline overturning moment (kN m) over one wave.
 
-    Integrates Morison's equation from the seabed to still water level at each
-    phase and returns the phase giving the largest moment.
+    Integrates Morison's equation from the seabed to the surface at each phase
+    and returns the phase giving the largest moment. ``stretching='wheeler'``
+    integrates to the instantaneous surface eta = H/2 cos(phase), evaluating
+    the kinematics at z' = h (z - eta) / (h + eta); ``'none'`` stops at still
+    water level.
     """
-    z = np.linspace(-depth_m, 0.0, n_z)
-    ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
-    Z, P = np.meshgrid(z, ph)
-    u, a = kinematics(height_m, period_s, depth_m, Z, -P)
+    k = wave_number(period_s, depth_m)
     area = np.pi * diameter_m**2 / 4.0
-    f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
-    shear = _trapz(f, z, axis=1)
-    moment = _trapz(f * (z + depth_m), z, axis=1)
+    ph = np.linspace(0.0, 2.0 * np.pi, n_phase, endpoint=False)
+    shear = np.empty(n_phase)
+    moment = np.empty(n_phase)
+    for i, p in enumerate(ph):
+        eta = height_m / 2.0 * np.cos(p) if stretching == "wheeler" else 0.0
+        z = np.linspace(-depth_m, eta, n_z)
+        zk = depth_m * (z - eta) / (depth_m + eta) if stretching == "wheeler" else z
+        u, a = kinematics(height_m, period_s, depth_m, zk, -p)
+        f = 0.5 * rho * cd * diameter_m * np.abs(u) * u + rho * cm * area * a  # N/m
+        shear[i] = _trapz(f, z)
+        moment[i] = _trapz(f * (z + depth_m), z)
     i = int(np.argmax(np.abs(moment)))
-    inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(wave_number(period_s, depth_m) * depth_m)
+    inertia_only = rho * cm * area * G * height_m / 2.0 * np.tanh(k * depth_m)
+    wavelength = 2 * np.pi / k
     return {
         "base_shear_kn": float(abs(shear[i]) / 1000.0),
         "mudline_moment_knm": float(abs(moment[i]) / 1000.0),
@@ -85,5 +98,7 @@ def morison_pile_load(height_m: float, period_s: float, depth_m: float, diameter
         "inertia_amplitude_kn": float(inertia_only / 1000.0),
         "wave_height_m": height_m,
         "period_s": period_s,
-        "wavelength_m": float(2 * np.pi / wave_number(period_s, depth_m)),
+        "wavelength_m": float(wavelength),
+        "ursell_number": float(height_m * wavelength**2 / depth_m**3),
+        "stretching": stretching,
     }

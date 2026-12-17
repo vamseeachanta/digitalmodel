@@ -34,7 +34,7 @@ import yaml
 from . import atmosphere, resource
 from .costing import capital_cost, lcoe_discounted, lcoe_fcr, string_cable_length_km
 from .installation import Operation, fill_short_gaps, simulate_operation
-from .monopile import SupportInputs, size_monopile
+from .monopile import SupportInputs, WindLoadInputs, arany_wind_cases, size_monopile
 from .power_curve import DATA_DIR, HOURS_PER_YEAR, PowerCurve
 from .wake import farm_table, grid_layout
 
@@ -125,10 +125,18 @@ def run(config: dict | None = None) -> dict[str, Any]:
     fd = cfg["foundation"]
     u_grid = np.linspace(curve.cut_in, curve.cut_out, 2000)
     peak_thrust = float(curve.thrust_kn(u_grid, rho).max())
-    sup = SupportInputs(water_depth_m=site["water_depth_m"], hs_design_m=fd["hs_50yr_m"],
-                        tp_design_s=fd["tp_50yr_s"], peak_thrust_kn=peak_thrust, hub_height_m=hub,
-                        **fd["structure"])
+    u_rated = float(u_grid[np.argmax(curve.power(u_grid) >= 0.999 * curve.rated_kw)])
+    wind_cases = arany_wind_cases(WindLoadInputs(
+        rho_air=rho, rotor_diameter_m=D, rated_speed_ms=u_rated,
+        ct_rated=float(curve.thrust_coefficient(u_rated)), hub_weibull_k=wb_hub.k, hub_weibull_A=wb_hub.A,
+        hub_mean_speed_ms=float(u_hub.mean()), i_ref=fd["i_ref"], length_scale_m=fd["length_scale_m"],
+        rotor_rpm_max=fd["structure"]["rotor_rpm_max"]))
+    load_cases = {"E-2 extreme turbulence + 50-year wave": (wind_cases["etm_kn"], fd["hs_50yr_m"], fd["tp_50yr_s"]),
+                  "E-3 extreme gust + 1-year wave": (wind_cases["eog_kn"], fd["hs_1yr_m"], fd["tp_1yr_s"])}
+    sup = SupportInputs(water_depth_m=site["water_depth_m"], hub_height_m=hub, load_cases=load_cases,
+                        tp_mass_t=fd["tp_mass_t"], **fd["structure"])
     pile = size_monopile(sup)
+    pile["wind_cases"] = dict(wind_cases, rated_speed_ms=u_rated)
 
     # --- 5. installation campaign from the hourly sea states --------------
     hs = fill_short_gaps(met["hs"])
@@ -138,6 +146,8 @@ def run(config: dict | None = None) -> dict[str, Any]:
                                  farm.get("routing_factor", 1.1))
     export_circuits = math.ceil(cap_mw / cfg["electrical"]["export_circuit_mw"])
     units = {"turbines": n, "array_cables": n, "export_circuits": export_circuits}
+    ends: dict[str, int] = {}
+    crane_wind = _hourly_hub_wind(met, ok_w, u_hub / site.get("long_term_factor", 1.0))  # the year's own wind
     for op in cfg["installation"]["operations"]:
         steps = op["steps_hours"]
         if op.get("lay_km_per_h"):  # cable: lay and bury split into chunks
@@ -147,7 +157,10 @@ def run(config: dict | None = None) -> dict[str, Any]:
             steps = list(steps) + [chunk] * int(lay_h // chunk) + ([lay_h % chunk] if lay_h % chunk else [])
         o = Operation(op["name"], units[op["per"]], steps, op["hs_limit_m"], op["vessel"],
                       op.get("port_transit_hours_per_unit", 0.0), op.get("wind_limit_ms"))
-        res = simulate_operation(hs, o, start, wind=_hourly_hub_wind(met, ok_w, u_hub))
+        t0 = ends[op["after"]] if op.get("after") else start
+        res = simulate_operation(hs, o, t0, wind=crane_wind)
+        res["start_day"] = (t0 - start) / 24.0
+        ends[o.name] = t0 + int(round(res["elapsed_days"] * 24))
         campaign.append(res)
         vessel_days[o.vessel] = vessel_days.get(o.vessel, 0.0) + res["elapsed_days"]
 
@@ -197,6 +210,8 @@ def run(config: dict | None = None) -> dict[str, Any]:
                        if k not in ("trials", "inputs")},
         "foundation_trials": pile["trials"],
         "installation": {"start_month": cfg["installation"]["start_month"], "campaign": campaign,
+                         "mobilisation_days_per_vessel": cfg["rates"].get("mobilisation_days", 0.0),
+                         "programme_days": _r(max(c["start_day"] + c["elapsed_days"] for c in campaign), 1),
                          "vessel_days": {k: _r(v, 1) for k, v in vessel_days.items()}},
         "electrical": {"array": arr, "export_circuits": export_circuits},
         "cost": cost,

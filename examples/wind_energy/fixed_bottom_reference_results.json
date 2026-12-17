@@ -283,762 +283,891 @@
   "total_loss_pct": 13.85
  },
  "foundation": {
-  "diameter_m": 7.6,
-  "wall_mm": 85.0,
-  "f1_hz": 0.1389,
-  "mass_t": 1310.6622,
+  "diameter_m": 9.1,
+  "wall_mm": 102.0,
+  "f1_hz": 0.1731,
+  "mass_t": 2035.9488,
   "passes": true,
-  "strength_wall_mm": 50.8026,
-  "wave": {
-   "base_shear_kn": 5856.818719258239,
-   "mudline_moment_knm": 104280.39763169982,
-   "phase_deg": 132.5,
-   "inertia_amplitude_kn": 5657.429730808065,
-   "wave_height_m": 21.03102,
-   "period_s": 18.505,
-   "wavelength_m": 315.2943665934509
+  "strength_wall_mm": 101.9924,
+  "governs": "strength",
+  "load": {
+   "governing_case": "E-3 extreme gust + 1-year wave",
+   "cases": {
+    "E-2 extreme turbulence + 50-year wave": {
+     "thrust_kn": 3452.2319057129675,
+     "moment_wind_knm": 635210.670651186,
+     "wave": {
+      "base_shear_kn": 9550.090684523491,
+      "mudline_moment_knm": 213890.85363871924,
+      "phase_deg": 325.0,
+      "inertia_amplitude_kn": 8111.0068560979125,
+      "wave_height_m": 21.03102,
+      "period_s": 18.505,
+      "wavelength_m": 315.2943665934509,
+      "ursell_number": 53.19318656099629,
+      "stretching": "wheeler"
+     },
+     "wave_capped": false,
+     "moment_design_knm": 1146287.0577913723
+    },
+    "E-3 extreme gust + 1-year wave": {
+     "thrust_kn": 7663.023354315888,
+     "moment_wind_knm": 1409996.2971941235,
+     "wave": {
+      "base_shear_kn": 8239.757774675669,
+      "mudline_moment_knm": 175781.0969749757,
+      "phase_deg": 315.0,
+      "inertia_amplitude_kn": 7590.428212013841,
+      "wave_height_m": 18.01596,
+      "period_s": 16.654,
+      "wavelength_m": 278.977764040215,
+      "ursell_number": 35.67465945606937,
+      "stretching": "wheeler"
+     },
+     "wave_capped": false,
+     "moment_design_knm": 2140799.482128284
+    }
+   },
+   "moment_design_knm": 2140799.482128284
   },
-  "moment_wind_knm": 446660.487,
-  "moment_design_knm": 743770.1943,
-  "pile_length_m": 83.2,
-  "embedment_m": 34.2,
-  "design_wave_height_m": 21.031,
-  "wave_breaking_capped": false,
+  "pile_length_m": 89.95,
+  "embedment_m": 40.95,
   "band_hz": [
    0.1386,
    0.225
   ],
   "f1p_hz": 0.126,
-  "f3p_hz": 0.25
+  "f3p_hz": 0.25,
+  "wind_cases": {
+   "mean_kn": 2427.5026468936926,
+   "etm_kn": 3452.2319057129675,
+   "eog_kn": 7663.023354315888,
+   "u_etm_ms": 2.0523608133040763,
+   "u_eog_ms": 8.279756619036132,
+   "u50_ms": 44.60273806538843,
+   "sigma_etm_ms": 3.005647646295356,
+   "rated_speed_ms": 10.659829914957479
+  }
  },
  "foundation_trials": [
   {
    "diameter_m": 5.0,
-   "wall_mm": 125.0,
-   "f1_hz": 0.10682442687799998,
-   "mass_t": 1074.5093632672006,
-   "passes": false,
-   "strength_wall_mm": 106.84292111611921
+   "wall_mm": 315.0,
+   "f1_hz": 0.15184733473325537,
+   "mass_t": 2602.230245047225,
+   "passes": true,
+   "strength_wall_mm": 314.717441057592,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.1,
-   "wall_mm": 128.0,
-   "f1_hz": 0.11024470102555996,
-   "mass_t": 1129.2534273109372,
-   "passes": false,
-   "strength_wall_mm": 103.00882980869216
+   "wall_mm": 303.0,
+   "f1_hz": 0.1525169237991878,
+   "mass_t": 2579.067297672594,
+   "passes": true,
+   "strength_wall_mm": 302.89358100699,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.2,
-   "wall_mm": 130.0,
-   "f1_hz": 0.11318608473446218,
-   "mass_t": 1176.8182838773405,
-   "passes": false,
-   "strength_wall_mm": 99.39120669607792
+   "wall_mm": 292.0,
+   "f1_hz": 0.15322173034616784,
+   "mass_t": 2558.8539646227214,
+   "passes": true,
+   "strength_wall_mm": 291.7492518984313,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.3,
-   "wall_mm": 133.0,
-   "f1_hz": 0.11656457333271776,
-   "mass_t": 1234.6367161546004,
-   "passes": false,
-   "strength_wall_mm": 95.97396671828314
+   "wall_mm": 282.0,
+   "f1_hz": 0.15397910231060027,
+   "mass_t": 2542.312020251694,
+   "passes": true,
+   "strength_wall_mm": 281.2270822657068,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.4,
-   "wall_mm": 135.0,
-   "f1_hz": 0.11947288488446565,
-   "mass_t": 1284.859524089223,
-   "passes": false,
-   "strength_wall_mm": 92.74680764725437
+   "wall_mm": 272.0,
+   "f1_hz": 0.1546334234070863,
+   "mass_t": 2521.3923139559392,
+   "passes": true,
+   "strength_wall_mm": 271.28151407826425,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.5,
-   "wall_mm": 138.0,
-   "f1_hz": 0.12279587332625459,
-   "mass_t": 1345.821463121791,
-   "passes": false,
-   "strength_wall_mm": 89.69395668186458
+   "wall_mm": 262.0,
+   "f1_hz": 0.15515594362073548,
+   "mass_t": 2496.021601073535,
+   "passes": true,
+   "strength_wall_mm": 261.87108761550473,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.6,
-   "wall_mm": 140.0,
-   "f1_hz": 0.12573854560392786,
-   "mass_t": 1398.7629267126197,
-   "passes": false,
-   "strength_wall_mm": 86.80121991407056
+   "wall_mm": 253.0,
+   "f1_hz": 0.1557400492730515,
+   "mass_t": 2475.4498932371675,
+   "passes": true,
+   "strength_wall_mm": 252.95800670868007,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.7,
-   "wall_mm": 143.0,
-   "f1_hz": 0.12891695392920238,
-   "mass_t": 1462.9375110222798,
-   "passes": false,
-   "strength_wall_mm": 84.05752882826977
+   "wall_mm": 245.0,
+   "f1_hz": 0.156473811738585,
+   "mass_t": 2460.425281090064,
+   "passes": true,
+   "strength_wall_mm": 244.51479589881802,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.8,
-   "wall_mm": 145.0,
-   "f1_hz": 0.1317909855883489,
-   "mass_t": 1518.658334557302,
-   "passes": false,
-   "strength_wall_mm": 81.45791547523925
+   "wall_mm": 237.0,
+   "f1_hz": 0.15705355918058495,
+   "mass_t": 2441.838137368478,
+   "passes": true,
+   "strength_wall_mm": 236.50294362585996,
+   "governs": "strength"
   },
   {
    "diameter_m": 5.9,
-   "wall_mm": 148.0,
-   "f1_hz": 0.13490865465711951,
-   "mass_t": 1586.1147026658377,
-   "passes": false,
-   "strength_wall_mm": 78.98834994063762
+   "wall_mm": 229.0,
+   "f1_hz": 0.15759491341841791,
+   "mass_t": 2419.6309317197697,
+   "passes": true,
+   "strength_wall_mm": 228.89319122583223,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.0,
-   "wall_mm": 150.0,
-   "f1_hz": 0.13770467621876709,
-   "mass_t": 1644.6755904330403,
-   "passes": false,
-   "strength_wall_mm": 76.63972512241958
+   "wall_mm": 222.0,
+   "f1_hz": 0.1581975856843007,
+   "mass_t": 2404.161475393626,
+   "passes": true,
+   "strength_wall_mm": 221.65901688179082,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.1,
-   "wall_mm": 147.0,
-   "f1_hz": 0.13876682415729774,
-   "mass_t": 1649.8719403715556,
+   "wall_mm": 215.0,
+   "f1_hz": 0.1587748342329076,
+   "mass_t": 2385.5138715329254,
    "passes": true,
-   "strength_wall_mm": 74.40541103487567
+   "strength_wall_mm": 214.7760517896716,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.2,
-   "wall_mm": 141.0,
-   "f1_hz": 0.13876074180306658,
-   "mass_t": 1620.1899517416302,
+   "wall_mm": 209.0,
+   "f1_hz": 0.15944524005823177,
+   "mass_t": 2374.605530469037,
    "passes": true,
-   "strength_wall_mm": 72.28103981824202
+   "strength_wall_mm": 208.22436023844227,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.3,
-   "wall_mm": 136.0,
-   "f1_hz": 0.13896288902579068,
-   "mass_t": 1599.1212184534413,
+   "wall_mm": 202.0,
+   "f1_hz": 0.15984983766692792,
+   "mass_t": 2349.733653192726,
    "passes": true,
-   "strength_wall_mm": 70.2558055903433
+   "strength_wall_mm": 201.98451486165408,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.4,
-   "wall_mm": 130.0,
-   "f1_hz": 0.13871132817253307,
-   "mass_t": 1563.9037447695505,
+   "wall_mm": 197.0,
+   "f1_hz": 0.16060070871689033,
+   "mass_t": 2344.591216997531,
    "passes": true,
-   "strength_wall_mm": 68.32359874048414
+   "strength_wall_mm": 196.03354268994488,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.5,
-   "wall_mm": 125.0,
-   "f1_hz": 0.13868974713965118,
-   "mass_t": 1537.7795379087597,
+   "wall_mm": 191.0,
+   "f1_hz": 0.16111419907989,
+   "mass_t": 2325.4005471263063,
    "passes": true,
-   "strength_wall_mm": 66.48197933658167
+   "strength_wall_mm": 190.35384494033133,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.6,
-   "wall_mm": 121.0,
-   "f1_hz": 0.13899261401116467,
-   "mass_t": 1521.554847735241,
+   "wall_mm": 185.0,
+   "f1_hz": 0.16144452502618317,
+   "mass_t": 2303.3644035223656,
    "passes": true,
-   "strength_wall_mm": 64.72400587253688
+   "strength_wall_mm": 184.92914406119417,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.7,
-   "wall_mm": 116.0,
-   "f1_hz": 0.1387823187901294,
-   "mass_t": 1490.796141612784,
+   "wall_mm": 180.0,
+   "f1_hz": 0.1620042751212465,
+   "mass_t": 2290.8178025578763,
    "passes": true,
-   "strength_wall_mm": 63.0432155932719
+   "strength_wall_mm": 179.74436641367782,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.8,
-   "wall_mm": 112.0,
-   "f1_hz": 0.1388688934199555,
-   "mass_t": 1470.438564668854,
+   "wall_mm": 175.0,
+   "f1_hz": 0.1625344801267811,
+   "mass_t": 2275.917569464702,
    "passes": true,
-   "strength_wall_mm": 61.43615281487541
+   "strength_wall_mm": 174.787754070313,
+   "governs": "strength"
   },
   {
    "diameter_m": 6.9,
-   "wall_mm": 108.0,
-   "f1_hz": 0.13888357992496747,
-   "mass_t": 1448.1124868796878,
+   "wall_mm": 171.0,
+   "f1_hz": 0.16323785712821562,
+   "mass_t": 2271.5772178059347,
    "passes": true,
-   "strength_wall_mm": 59.900968160092646
+   "strength_wall_mm": 170.0471563009435,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.0,
-   "wall_mm": 104.0,
-   "f1_hz": 0.13878033864736056,
-   "mass_t": 1423.7902084458665,
+   "wall_mm": 166.0,
+   "f1_hz": 0.1636511976609469,
+   "mass_t": 2252.156014677074,
    "passes": true,
-   "strength_wall_mm": 58.430340744648134
+   "strength_wall_mm": 165.5073325944384,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.1,
-   "wall_mm": 101.0,
-   "f1_hz": 0.1390861996162031,
-   "mass_t": 1411.2168386536725,
+   "wall_mm": 162.0,
+   "f1_hz": 0.16423097800702058,
+   "mass_t": 2243.8080024244296,
    "passes": true,
-   "strength_wall_mm": 57.02068068472685
+   "strength_wall_mm": 161.15707806248676,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.2,
-   "wall_mm": 97.0,
-   "f1_hz": 0.13879568967292166,
-   "mass_t": 1383.112426598639,
+   "wall_mm": 157.0,
+   "f1_hz": 0.16450789783132508,
+   "mass_t": 2219.735742301237,
    "passes": true,
-   "strength_wall_mm": 55.672365205771214
+   "strength_wall_mm": 156.98595940384547,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.3,
-   "wall_mm": 94.0,
-   "f1_hz": 0.13893883626640474,
-   "mass_t": 1367.289014827219,
+   "wall_mm": 153.0,
+   "f1_hz": 0.1649602728327483,
+   "mass_t": 2207.2596596695876,
    "passes": true,
-   "strength_wall_mm": 54.37875476991146
+   "strength_wall_mm": 152.9842519839305,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.4,
-   "wall_mm": 91.0,
-   "f1_hz": 0.13899095043084,
-   "mass_t": 1349.9532191623182,
+   "wall_mm": 150.0,
+   "f1_hz": 0.16576597978704638,
+   "mass_t": 2207.235285473758,
    "passes": true,
-   "strength_wall_mm": 53.13663769559427
+   "strength_wall_mm": 149.1428828216742,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.5,
-   "wall_mm": 88.0,
-   "f1_hz": 0.13897609646012618,
-   "mass_t": 1331.0844645125424,
+   "wall_mm": 146.0,
+   "f1_hz": 0.16612700655202384,
+   "mass_t": 2191.109153761229,
    "passes": true,
-   "strength_wall_mm": 51.946088780545985
+   "strength_wall_mm": 145.45734342753119,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.6,
-   "wall_mm": 85.0,
-   "f1_hz": 0.13887774498591704,
-   "mass_t": 1310.662175786497,
+   "wall_mm": 142.0,
+   "f1_hz": 0.16636423720369017,
+   "mass_t": 2172.969242685184,
    "passes": true,
-   "strength_wall_mm": 50.80261138482638
+   "strength_wall_mm": 141.91614340530893,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.7,
-   "wall_mm": 84.0,
-   "f1_hz": 0.139876079258406,
-   "mass_t": 1319.7500774997654,
+   "wall_mm": 139.0,
+   "f1_hz": 0.1670804775811103,
+   "mass_t": 2168.1010165013286,
    "passes": true,
-   "strength_wall_mm": 49.7029132998425
+   "strength_wall_mm": 138.511365247703,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.8,
-   "wall_mm": 85.0,
-   "f1_hz": 0.14203141929591082,
-   "mass_t": 1360.0985617048218,
+   "wall_mm": 136.0,
+   "f1_hz": 0.16757505460915967,
+   "mass_t": 2161.7722103757883,
    "passes": true,
-   "strength_wall_mm": 48.64723090701416
+   "strength_wall_mm": 135.2360745420057,
+   "governs": "strength"
   },
   {
    "diameter_m": 7.9,
-   "wall_mm": 86.0,
-   "f1_hz": 0.14416651944715736,
-   "mass_t": 1401.2157153437224,
+   "wall_mm": 133.0,
+   "f1_hz": 0.1681807242649933,
+   "mass_t": 2153.9622492171684,
    "passes": true,
-   "strength_wall_mm": 47.631891885365775
+   "strength_wall_mm": 132.08377234239052,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.0,
-   "wall_mm": 87.0,
-   "f1_hz": 0.14626389168227857,
-   "mass_t": 1443.1081304360407,
+   "wall_mm": 130.0,
+   "f1_hz": 0.16860306289080496,
+   "mass_t": 2144.650557934075,
    "passes": true,
-   "strength_wall_mm": 46.65400097133179
+   "strength_wall_mm": 129.0483627468001,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.1,
-   "wall_mm": 88.0,
-   "f1_hz": 0.14835942529037097,
-   "mass_t": 1485.7823990013496,
+   "wall_mm": 127.0,
+   "f1_hz": 0.1691189727812829,
+   "mass_t": 2133.816561435114,
    "passes": true,
-   "strength_wall_mm": 45.71433805303322
+   "strength_wall_mm": 126.12412325644678,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.2,
-   "wall_mm": 89.0,
-   "f1_hz": 0.15039647708407006,
-   "mass_t": 1529.2451130592217,
+   "wall_mm": 124.0,
+   "f1_hz": 0.16944614496511298,
+   "mass_t": 2121.4396846288896,
    "passes": true,
-   "strength_wall_mm": 44.80899873575291
+   "strength_wall_mm": 123.30801794391729,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.3,
-   "wall_mm": 90.0,
-   "f1_hz": 0.1523974750772299,
-   "mass_t": 1573.5028646292305,
+   "wall_mm": 121.0,
+   "f1_hz": 0.16968553232020886,
+   "mass_t": 2107.499352424008,
    "passes": true,
-   "strength_wall_mm": 43.93619195724332
+   "strength_wall_mm": 120.59395707839418,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.4,
-   "wall_mm": 91.0,
-   "f1_hz": 0.15442629067121855,
-   "mass_t": 1618.562245730949,
+   "wall_mm": 118.0,
+   "f1_hz": 0.17005557782195513,
+   "mass_t": 2091.9749897290753,
    "passes": true,
-   "strength_wall_mm": 43.09658217406024
+   "strength_wall_mm": 117.97579231111595,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.5,
-   "wall_mm": 92.0,
-   "f1_hz": 0.15636404224722605,
-   "mass_t": 1664.429848383949,
+   "wall_mm": 116.0,
+   "f1_hz": 0.17067135597611804,
+   "mass_t": 2092.6385617045876,
    "passes": true,
-   "strength_wall_mm": 42.28617331879178
+   "strength_wall_mm": 115.44904821556133,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.6,
-   "wall_mm": 93.0,
-   "f1_hz": 0.1583512685247139,
-   "mass_t": 1711.1122646078054,
+   "wall_mm": 114.0,
+   "f1_hz": 0.1714122836876076,
+   "mass_t": 2092.3146772621776,
    "passes": true,
-   "strength_wall_mm": 41.50501888400969
+   "strength_wall_mm": 113.00950767220742,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.7,
-   "wall_mm": 94.0,
-   "f1_hz": 0.16022457011033256,
-   "mass_t": 1758.61608642209,
+   "wall_mm": 111.0,
+   "f1_hz": 0.17149317576973858,
+   "mass_t": 2072.5615056504435,
    "passes": true,
-   "strength_wall_mm": 40.75160084143866
+   "strength_wall_mm": 110.65319417437983,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.8,
-   "wall_mm": 95.0,
-   "f1_hz": 0.16205955268688893,
-   "mass_t": 1806.9479058463753,
+   "wall_mm": 109.0,
+   "f1_hz": 0.17201396328774343,
+   "mass_t": 2069.9006417587984,
    "passes": true,
-   "strength_wall_mm": 40.023825026257384
+   "strength_wall_mm": 108.3763555325588,
+   "governs": "strength"
   },
   {
    "diameter_m": 8.9,
-   "wall_mm": 96.0,
-   "f1_hz": 0.1639781759677048,
-   "mass_t": 1856.114314900236,
+   "wall_mm": 107.0,
+   "f1_hz": 0.17263813969961028,
+   "mass_t": 2066.209262466163,
    "passes": true,
-   "strength_wall_mm": 39.322283436655006
+   "strength_wall_mm": 106.17544885221677,
+   "governs": "strength"
   },
   {
    "diameter_m": 9.0,
-   "wall_mm": 97.0,
-   "f1_hz": 0.16574746089085812,
-   "mass_t": 1906.1219056032437,
+   "wall_mm": 105.0,
+   "f1_hz": 0.17308560750401747,
+   "mass_t": 2061.4737842170534,
    "passes": true,
-   "strength_wall_mm": 38.643831604702505
+   "strength_wall_mm": 104.04826717506681,
+   "governs": "strength"
   },
   {
    "diameter_m": 9.1,
-   "wall_mm": 98.0,
-   "f1_hz": 0.1676246668645332,
-   "mass_t": 1956.9772699749713,
+   "wall_mm": 102.0,
+   "f1_hz": 0.1730893479670705,
+   "mass_t": 2035.9488259683205,
    "passes": true,
-   "strength_wall_mm": 37.98934596530368
+   "strength_wall_mm": 101.99236377840082,
+   "governs": "strength"
   },
   {
    "diameter_m": 9.2,
-   "wall_mm": 99.0,
-   "f1_hz": 0.1693280422938516,
-   "mass_t": 2008.6870000349927,
+   "wall_mm": 101.0,
+   "f1_hz": 0.17402302876839298,
+   "mass_t": 2048.8161966274747,
    "passes": true,
-   "strength_wall_mm": 37.356187183638205
+   "strength_wall_mm": 100.00282082643665,
+   "governs": "strength"
   },
   {
    "diameter_m": 9.3,
    "wall_mm": 100.0,
-   "f1_hz": 0.17116447984724192,
+   "f1_hz": 0.17499726837046028,
    "mass_t": 2061.257687802881,
    "passes": true,
-   "strength_wall_mm": 36.74477429253917
+   "strength_wall_mm": 98.07680624304645,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.4,
    "wall_mm": 101.0,
-   "f1_hz": 0.17280206651394064,
+   "f1_hz": 0.17694710236583797,
    "mass_t": 2114.6959252982074,
    "passes": true,
-   "strength_wall_mm": 36.15300869656117
+   "strength_wall_mm": 96.21163757496426,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.5,
    "wall_mm": 102.0,
-   "f1_hz": 0.17440054308432,
+   "f1_hz": 0.17874369982953242,
    "mass_t": 2169.0083045405468,
    "passes": true,
-   "strength_wall_mm": 35.581299619648284
+   "strength_wall_mm": 94.40477260097349,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.6,
    "wall_mm": 103.0,
-   "f1_hz": 0.17617083931687347,
+   "f1_hz": 0.18077331855691384,
    "mass_t": 2224.201417549472,
    "passes": true,
-   "strength_wall_mm": 35.02772544518822
+   "strength_wall_mm": 92.65380062177886,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.7,
    "wall_mm": 104.0,
-   "f1_hz": 0.17770414773488172,
+   "f1_hz": 0.18259350362319055,
    "mass_t": 2280.2818563445544,
    "passes": true,
-   "strength_wall_mm": 34.49229997327604
+   "strength_wall_mm": 90.95643437474419,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.8,
    "wall_mm": 105.0,
-   "f1_hz": 0.17943614102590166,
+   "f1_hz": 0.18460243734095344,
    "mass_t": 2337.256212945369,
    "passes": true,
-   "strength_wall_mm": 33.97400590791113
+   "strength_wall_mm": 89.31050252277687,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 9.9,
    "wall_mm": 106.0,
-   "f1_hz": 0.1809051132123449,
+   "f1_hz": 0.18638355582770763,
    "mass_t": 2395.131079371488,
    "passes": true,
-   "strength_wall_mm": 33.47208311778407
+   "strength_wall_mm": 87.71394267122298,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.0,
    "wall_mm": 107.0,
-   "f1_hz": 0.18233571467509876,
+   "f1_hz": 0.18803656260940646,
    "mass_t": 2453.913047642484,
    "passes": true,
-   "strength_wall_mm": 32.98601734012288
+   "strength_wall_mm": 86.1665504504655,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.1,
    "wall_mm": 108.0,
-   "f1_hz": 0.18400585269613542,
+   "f1_hz": 0.19010982211924365,
    "mass_t": 2513.60870977793,
    "passes": true,
-   "strength_wall_mm": 32.5152269949884
+   "strength_wall_mm": 84.66533789415915,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.2,
    "wall_mm": 109.0,
-   "f1_hz": 0.1853737083661469,
+   "f1_hz": 0.1917110993388736,
    "mass_t": 2574.2246577973992,
    "passes": true,
-   "strength_wall_mm": 32.05906271442717
+   "strength_wall_mm": 83.2078542426988,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.3,
    "wall_mm": 110.0,
-   "f1_hz": 0.18700910556129627,
+   "f1_hz": 0.19377886692881727,
    "mass_t": 2635.7674837204654,
    "passes": true,
-   "strength_wall_mm": 31.61693977992516
+   "strength_wall_mm": 81.79241356893361,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.4,
    "wall_mm": 111.0,
-   "f1_hz": 0.1883155553770691,
+   "f1_hz": 0.1953324641019445,
    "mass_t": 2698.2437795667,
    "passes": true,
-   "strength_wall_mm": 31.18778399428695
+   "strength_wall_mm": 80.41741049312617,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.5,
    "wall_mm": 112.0,
-   "f1_hz": 0.18958517727772528,
+   "f1_hz": 0.19693554666456345,
    "mass_t": 2761.6601373556778,
    "passes": true,
-   "strength_wall_mm": 30.77083131995844
+   "strength_wall_mm": 79.08131560667091,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.6,
    "wall_mm": 113.0,
-   "f1_hz": 0.19116441184188532,
+   "f1_hz": 0.19889769018998446,
    "mass_t": 2826.02314910697,
    "passes": true,
-   "strength_wall_mm": 30.365623441280565
+   "strength_wall_mm": 77.78267119637758,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.7,
    "wall_mm": 114.0,
-   "f1_hz": 0.19237488814601578,
+   "f1_hz": 0.20045908893711786,
    "mass_t": 2891.3394068401512,
    "passes": true,
-   "strength_wall_mm": 29.971723358657314
+   "strength_wall_mm": 76.52008724696547,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.8,
    "wall_mm": 115.0,
-   "f1_hz": 0.1935497497340816,
+   "f1_hz": 0.20204070992160825,
    "mass_t": 2957.615502574793,
    "passes": true,
-   "strength_wall_mm": 29.58871420984731
+   "strength_wall_mm": 75.29223770126669,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 10.9,
    "wall_mm": 116.0,
-   "f1_hz": 0.19507662798326522,
+   "f1_hz": 0.20393748182307844,
    "mass_t": 3024.858028330469,
    "passes": true,
-   "strength_wall_mm": 29.216198166602407
+   "strength_wall_mm": 74.09785695932158,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.0,
    "wall_mm": 117.0,
-   "f1_hz": 0.19619488756793022,
+   "f1_hz": 0.20548179735974423,
    "mass_t": 3093.073576126753,
    "passes": true,
-   "strength_wall_mm": 28.853795401198326
+   "strength_wall_mm": 72.93573659908118,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.1,
    "wall_mm": 118.0,
-   "f1_hz": 0.19769398582952105,
+   "f1_hz": 0.2073685247182362,
    "mass_t": 3162.268737983216,
    "passes": true,
-   "strength_wall_mm": 28.501143117843423
+   "strength_wall_mm": 71.80481083660354,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.2,
    "wall_mm": 119.0,
-   "f1_hz": 0.1987574350589945,
+   "f1_hz": 0.20870550685137865,
    "mass_t": 3232.4501059194326,
    "passes": true,
-   "strength_wall_mm": 28.15789464435191
+   "strength_wall_mm": 70.70568612853863,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.3,
    "wall_mm": 120.0,
-   "f1_hz": 0.19978759092991252,
+   "f1_hz": 0.21018864831395584,
    "mass_t": 3303.6242719549764,
    "passes": true,
-   "strength_wall_mm": 27.823718579834306
+   "strength_wall_mm": 69.63547641820095,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.4,
    "wall_mm": 121.0,
-   "f1_hz": 0.20124112507580785,
+   "f1_hz": 0.21205014572173872,
    "mass_t": 3375.7978281094183,
    "passes": true,
-   "strength_wall_mm": 27.49829799449144
+   "strength_wall_mm": 68.59317398281401,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.5,
    "wall_mm": 122.0,
-   "f1_hz": 0.2022192885970248,
+   "f1_hz": 0.21350298553770913,
    "mass_t": 3448.9773664023323,
    "passes": true,
-   "strength_wall_mm": 27.181329677903193
+   "strength_wall_mm": 67.577814660591,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.6,
    "wall_mm": 123.0,
-   "f1_hz": 0.2036497351625009,
+   "f1_hz": 0.2153587103617975,
    "mass_t": 3523.1694788532923,
    "passes": true,
-   "strength_wall_mm": 26.87252343248225
+   "strength_wall_mm": 66.5884756094682,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.7,
    "wall_mm": 124.0,
-   "f1_hz": 0.2045777975664985,
+   "f1_hz": 0.21678532034940956,
    "mass_t": 3598.3807574818693,
    "passes": true,
-   "strength_wall_mm": 26.57160140901782
+   "strength_wall_mm": 65.62427319926329,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.8,
    "wall_mm": 125.0,
-   "f1_hz": 0.20547510537151792,
+   "f1_hz": 0.21811654891358925,
    "mass_t": 3674.6177943076386,
    "passes": true,
-   "strength_wall_mm": 26.27829748146807
+   "strength_wall_mm": 64.68436102825692,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 11.9,
    "wall_mm": 126.0,
-   "f1_hz": 0.20686692160180747,
+   "f1_hz": 0.2198018084368636,
    "mass_t": 3751.887181350171,
    "passes": true,
-   "strength_wall_mm": 25.992356658373723
+   "strength_wall_mm": 63.76792805587221,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.0,
    "wall_mm": 127.0,
-   "f1_hz": 0.20771704189101256,
+   "f1_hz": 0.22133407897154794,
    "mass_t": 3830.195510629041,
    "passes": true,
-   "strength_wall_mm": 25.713534528461917
+   "strength_wall_mm": 62.87419684374905,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.1,
    "wall_mm": 128.0,
-   "f1_hz": 0.20853800042514065,
+   "f1_hz": 0.22244482045848427,
    "mass_t": 3909.5493741638215,
    "passes": true,
-   "strength_wall_mm": 25.441596738189023
+   "strength_wall_mm": 62.00242189807999,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.2,
    "wall_mm": 129.0,
-   "f1_hz": 0.20989527460723434,
+   "f1_hz": 0.22452779379704504,
    "mass_t": 3989.955363974085,
    "passes": true,
-   "strength_wall_mm": 25.176318499136773
+   "strength_wall_mm": 61.15188810659868,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.3,
    "wall_mm": 130.0,
-   "f1_hz": 0.21067195533182698,
+   "f1_hz": 0.22559649574570217,
    "mass_t": 4071.4200720794033,
-   "passes": true,
-   "strength_wall_mm": 24.917484123328077
+   "passes": false,
+   "strength_wall_mm": 60.32190926409301,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.4,
    "wall_mm": 131.0,
-   "f1_hz": 0.21142107175222813,
+   "f1_hz": 0.22681473771592398,
    "mass_t": 4153.950090499352,
-   "passes": true,
-   "strength_wall_mm": 24.66488658466843
+   "passes": false,
+   "strength_wall_mm": 59.511826680758006,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.5,
    "wall_mm": 132.0,
-   "f1_hz": 0.21274780204862415,
+   "f1_hz": 0.22872870775088613,
    "mass_t": 4237.552011253502,
-   "passes": true,
-   "strength_wall_mm": 24.418327104847712
+   "passes": false,
+   "strength_wall_mm": 58.721007868110675,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.6,
    "wall_mm": 133.0,
-   "f1_hz": 0.21345550729175244,
+   "f1_hz": 0.22991813113064014,
    "mass_t": 4322.232426361427,
-   "passes": true,
-   "strength_wall_mm": 24.17761476215557
+   "passes": false,
+   "strength_wall_mm": 57.9492714432294,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.7,
    "wall_mm": 134.0,
-   "f1_hz": 0.21476918126071468,
+   "f1_hz": 0.2318405503028615,
    "mass_t": 4407.997927842701,
-   "passes": true,
-   "strength_wall_mm": 23.942566121772607
+   "passes": false,
+   "strength_wall_mm": 57.19659504166903,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.8,
    "wall_mm": 135.0,
-   "f1_hz": 0.21543728989516056,
+   "f1_hz": 0.2330065444201148,
    "mass_t": 4494.855107716896,
-   "passes": true,
-   "strength_wall_mm": 23.713004886200665
+   "passes": false,
+   "strength_wall_mm": 56.461407986734784,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 12.9,
    "wall_mm": 136.0,
-   "f1_hz": 0.2160803932582102,
+   "f1_hz": 0.23425861935355238,
    "mass_t": 4582.8105580035835,
-   "passes": true,
-   "strength_wall_mm": 23.488761564587787
+   "passes": false,
+   "strength_wall_mm": 55.743171354813924,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.0,
    "wall_mm": 137.0,
-   "f1_hz": 0.21736994385090738,
+   "f1_hz": 0.23607918523820676,
    "mass_t": 4671.87087072234,
-   "passes": true,
-   "strength_wall_mm": 23.26967315979003
+   "passes": false,
+   "strength_wall_mm": 55.04136684079689,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.1,
    "wall_mm": 138.0,
-   "f1_hz": 0.21797617951936057,
+   "f1_hz": 0.2369732133154276,
    "mass_t": 4762.042637892735,
-   "passes": true,
-   "strength_wall_mm": 23.055582872090792
+   "passes": false,
+   "strength_wall_mm": 54.3554958182326,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.2,
    "wall_mm": 139.0,
-   "f1_hz": 0.21855892433754803,
+   "f1_hz": 0.2384183445440351,
    "mass_t": 4853.332451534344,
-   "passes": true,
-   "strength_wall_mm": 22.846339818572147
+   "passes": false,
+   "strength_wall_mm": 53.68507844910036,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.3,
    "wall_mm": 140.0,
-   "f1_hz": 0.21982797770142104,
+   "f1_hz": 0.24000242277828418,
    "mass_t": 4945.746903666738,
-   "passes": true,
-   "strength_wall_mm": 22.641798767200225
+   "passes": false,
+   "strength_wall_mm": 53.029652840226866,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.4,
    "wall_mm": 141.0,
-   "f1_hz": 0.22037647720976547,
+   "f1_hz": 0.24144231348453474,
    "mass_t": 5039.292586309491,
-   "passes": true,
-   "strength_wall_mm": 22.441819884749435
+   "passes": false,
+   "strength_wall_mm": 52.38877424357509,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.5,
    "wall_mm": 142.0,
-   "f1_hz": 0.2209029472970375,
+   "f1_hz": 0.24225628901016966,
    "mass_t": 5133.976091482175,
-   "passes": true,
-   "strength_wall_mm": 22.246268497748662
+   "passes": false,
+   "strength_wall_mm": 51.76201429781666,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.6,
    "wall_mm": 143.0,
-   "f1_hz": 0.22215496304146617,
+   "f1_hz": 0.2440752114214518,
    "mass_t": 5229.804011204366,
-   "passes": true,
-   "strength_wall_mm": 22.055014865686115
+   "passes": false,
+   "strength_wall_mm": 51.14896030876926,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.7,
    "wall_mm": 144.0,
-   "f1_hz": 0.22264969095239961,
+   "f1_hz": 0.24524267351833098,
    "mass_t": 5326.782937495635,
-   "passes": true,
-   "strength_wall_mm": 21.867933965759704
+   "passes": false,
+   "strength_wall_mm": 50.54921456643917,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.8,
    "wall_mm": 145.0,
-   "f1_hz": 0.22389753195690149,
+   "f1_hz": 0.2470720051309116,
    "mass_t": 5424.919462375554,
-   "passes": true,
-   "strength_wall_mm": 21.68490528850608
+   "passes": false,
+   "strength_wall_mm": 49.96239369655589,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 13.9,
    "wall_mm": 146.0,
-   "f1_hz": 0.22436205679389387,
+   "f1_hz": 0.24780933279578943,
    "mass_t": 5524.220177863697,
-   "passes": true,
-   "strength_wall_mm": 21.505812643684504
+   "passes": false,
+   "strength_wall_mm": 49.38812804462176,
+   "governs": "API minimum wall"
   },
   {
    "diameter_m": 14.0,
    "wall_mm": 147.0,
-   "f1_hz": 0.22480678983642957,
+   "f1_hz": 0.2492289876099567,
    "mass_t": 5624.691675979638,
-   "passes": true,
-   "strength_wall_mm": 21.330543975831592
+   "passes": false,
+   "strength_wall_mm": 48.82606109062637,
+   "governs": "API minimum wall"
   }
  ],
  "installation": {
@@ -1050,13 +1179,14 @@
     "units": 40,
     "working_hours": 800,
     "port_transit_hours": 1040,
-    "waiting_hours": 178,
-    "elapsed_days": 84.08333333333333,
-    "workability_pct": 78.39041095890411,
-    "viable_windows_per_year": 109,
+    "waiting_hours": 171,
+    "elapsed_days": 83.79166666666667,
+    "workability_pct": 80.09132420091325,
+    "viable_windows_per_year": 95,
     "longest_step_hours": 5,
     "hs_limit_m": 2.5,
-    "wind_limit_ms": 15.0
+    "wind_limit_ms": 15.0,
+    "start_day": 0.0
    },
    {
     "operation": "Turbine",
@@ -1064,13 +1194,14 @@
     "units": 40,
     "working_hours": 1400,
     "port_transit_hours": 920,
-    "waiting_hours": 175,
-    "elapsed_days": 103.95833333333333,
-    "workability_pct": 81.71232876712328,
-    "viable_windows_per_year": 83,
+    "waiting_hours": 188,
+    "elapsed_days": 104.5,
+    "workability_pct": 83.9269406392694,
+    "viable_windows_per_year": 70,
     "longest_step_hours": 14,
     "hs_limit_m": 3.0,
-    "wind_limit_ms": 15.0
+    "wind_limit_ms": 15.0,
+    "start_day": 83.79166666666667
    },
    {
     "operation": "Array cable sections",
@@ -1084,7 +1215,8 @@
     "viable_windows_per_year": 72,
     "longest_step_hours": 12,
     "hs_limit_m": 2.0,
-    "wind_limit_ms": null
+    "wind_limit_ms": null,
+    "start_day": 0.0
    },
    {
     "operation": "Export cable circuits",
@@ -1092,19 +1224,22 @@
     "units": 3,
     "working_hours": 2454,
     "port_transit_hours": 69,
-    "waiting_hours": 515,
-    "elapsed_days": 126.58333333333333,
+    "waiting_hours": 1491,
+    "elapsed_days": 167.25,
     "workability_pct": 70.73059360730593,
     "viable_windows_per_year": 72,
     "longest_step_hours": 12,
     "hs_limit_m": 2.0,
-    "wind_limit_ms": null
+    "wind_limit_ms": null,
+    "start_day": 115.83333333333333
    }
   ],
+  "mobilisation_days_per_vessel": 7,
+  "programme_days": 283.1,
   "vessel_days": {
-   "heavy_lift_vessel": 84.1,
-   "wind_turbine_installation_vessel": 104.0,
-   "cable_lay_vessel": 242.4
+   "heavy_lift_vessel": 83.8,
+   "wind_turbine_installation_vessel": 104.5,
+   "cable_lay_vessel": 283.1
   }
  },
  "electrical": {
@@ -1126,8 +1261,8 @@
    },
    {
     "line": "Monopiles",
-    "usd": 185161366.29523912,
-    "usd_per_kw": 308.60227715873185,
+    "usd": 287624891.66765356,
+    "usd_per_kw": 479.37481944608925,
     "basis": "bottom-up",
     "group": "foundation"
    },
@@ -1168,8 +1303,8 @@
    },
    {
     "line": "Installation vessels",
-    "usd": 156802255.59588748,
-    "usd_per_kw": 261.33709265981247,
+    "usd": 166362388.01114583,
+    "usd_per_kw": 277.27064668524304,
     "basis": "bottom-up",
     "group": "installation"
    },
@@ -1182,55 +1317,55 @@
    },
    {
     "line": "Contingency",
-    "usd": 240383552.1198601,
-    "usd_per_kw": 400.6392535331002,
+    "usd": 253546331.90991166,
+    "usd_per_kw": 422.5772198498528,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Financing",
-    "usd": 111701633.58080308,
-    "usd_per_kw": 186.16938930133847,
+    "usd": 117818125.29601002,
+    "usd_per_kw": 196.3635421600167,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Insurance",
-    "usd": 25572718.31062342,
-    "usd_per_kw": 42.62119718437236,
+    "usd": 26973014.032969326,
+    "usd_per_kw": 44.95502338828221,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Commissioning",
-    "usd": 25572718.31062342,
-    "usd_per_kw": 42.62119718437236,
+    "usd": 26973014.032969326,
+    "usd_per_kw": 44.95502338828221,
     "basis": "fraction of hard cost",
     "group": "soft"
    },
    {
     "line": "Decommissioning",
-    "usd": 67511976.34004582,
-    "usd_per_kw": 112.51996056674304,
+    "usd": 71208757.04703902,
+    "usd_per_kw": 118.68126174506503,
     "basis": "fraction of hard cost",
     "group": "soft"
    }
   ],
-  "total_usd": 2516560063.5118294,
-  "total_usd_per_kw": 4194.266772519715,
+  "total_usd": 2654360364.9564457,
+  "total_usd_per_kw": 4423.933941594076,
   "groups_usd_per_kw": {
    "turbine": 1770.0,
-   "foundation": 397.8797444920652,
+   "foundation": 568.6522867794226,
    "electrical": 690.478937597911,
-   "installation": 261.33709265981247,
+   "installation": 277.27064668524304,
    "development": 290.0,
-   "soft": 784.5709977699264
+   "soft": 827.532070531499
   },
-  "bottom_up_share": 0.25789865867305267
+  "bottom_up_share": 0.2867135648516337
  },
  "lcoe": {
-  "fcr_usd_per_mwh": 103.1,
-  "dcf_crosscheck_usd_per_mwh": 99.4,
+  "fcr_usd_per_mwh": 106.9,
+  "dcf_crosscheck_usd_per_mwh": 103.0,
   "opex_usd_per_kw_yr": 135,
   "fcr_real": 0.0676
  }

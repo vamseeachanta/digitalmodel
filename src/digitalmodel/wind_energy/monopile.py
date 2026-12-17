@@ -1,28 +1,37 @@
 """Foundation layer: screening monopile sizing for a fixed-bottom turbine.
 
-Steps (after Arany et al. 2017, "Design of monopiles for offshore wind
-turbines in 10 steps", Soil Dyn. Earthq. Eng. 92):
+Follows Arany et al. (2017), "Design of monopiles for offshore wind turbines
+in 10 steps", Soil Dyn. Earthq. Eng. 92, 126-152:
 
-1. Loads. Peak steady rotor thrust from the turbine curve, applied at hub
-   height, plus the Morison load of the maximum wave (1.86 Hs, capped at
-   breaking) on the pile. Both are factored by ``gamma_f`` and added (the
-   peaks are taken as coincident, which is the screening simplification).
-2. Strength. Thin wall bending check M / (pi D^2 t / 4) <= fy / gamma_m, with
-   the API minimum wall t >= 6.35 mm + D / 100.
-3. Stiffness. First fore-aft natural frequency of tower plus pile, fixed at an
+1. Wind loads (section 2.2). Thrust 0.5 rho A Ct (U_R + u)^2 with Ct locked at
+   its rated value:
+   * ETM at rated (U-2, Eqs. 20-24): sigma_ETM from IEC 61400-1 with the
+     site mean speed; only the part of the Kaimal spectrum above 1P max acts,
+     u = 2 sigma_ETM (1 + 6 Lk f1P / U_R)^(-1/3).
+   * EOG at rated (U-3, Eqs. 25-29): U50 from the hub height Weibull,
+     U1 = 0.8 U50, sigma_c = 0.11 U1, u = min(1.35 (U1 - U_R),
+     3.3 sigma_c / (1 + 0.1 D / Lambda1)), Lambda1 = Lk / 8.
+2. Load combinations (Table 1): E-2 = ETM with the 50-year maximum wave;
+   E-3 = EOG with the 1-year maximum wave. Wind and wave collinear, peaks
+   added, factored by ``gamma_f``.
+3. Strength. Thin wall bending check M / (pi D^2 t / 4) <= fy / gamma_m, with
+   the API minimum wall t >= 6.35 mm + D / 100 (Eq. 1).
+4. Stiffness. First fore-aft natural frequency of tower plus pile, fixed at an
    effective fixity depth below the mudline, by Rayleigh's method with the
-   static deflection shape. It must sit in the soft-stiff band between the
-   1P and 3P rotor frequencies with a margin (DNV-ST-0126 practice, 10%).
-4. Pick the lightest diameter that passes 2 and 3; report the steel mass.
+   static deflection shape. Masses: steel, RNA, transition piece, and for the
+   submerged pile the hydrodynamic added mass (Ca = 1) and the internal water.
+   The frequency must sit between 1P and 3P with a margin (10%).
+5. Pick the lightest diameter that passes 3 and 4; report the steel mass and
+   which check governs.
 
-Not covered: fatigue, soil capacity, buckling, pile driving, secondary steel
-and dynamic amplification. This is a screening estimate for cost and layout
-studies, not a design.
+Not covered: fatigue, soil capacity, buckling, pile driving, secondary steel,
+dynamic amplification and nonlinear wave kinematics. This is a screening
+estimate for cost and layout studies, not a design.
 """
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
@@ -31,14 +40,49 @@ from .waves import RHO_SEAWATER, design_wave, morison_pile_load
 STEEL_E = 210e9  # Pa
 STEEL_RHO = 7850.0  # kg/m3
 G = 9.80665
+TEN_MIN_PER_YEAR = 52596.0
+
+
+@dataclass
+class WindLoadInputs:
+    """Rotor and site wind data for Arany's ETM and EOG thrust cases."""
+
+    rho_air: float
+    rotor_diameter_m: float
+    rated_speed_ms: float
+    ct_rated: float
+    hub_weibull_k: float
+    hub_weibull_A: float
+    hub_mean_speed_ms: float
+    i_ref: float = 0.14  # IEC 61400-1 class B
+    length_scale_m: float = 340.2  # Lk, Arany Table 6
+    rotor_rpm_max: float = 7.56
+
+
+def arany_wind_cases(w: WindLoadInputs) -> dict:
+    """Thrust (kN) for ETM and EOG at rated speed (Arany 2017, section 2.2)."""
+    area = np.pi * w.rotor_diameter_m**2 / 4.0
+    ur = w.rated_speed_ms
+    f1p = w.rotor_rpm_max / 60.0
+    above_1p = (1.0 + 6.0 * w.length_scale_m * f1p / ur) ** (-1.0 / 3.0)
+    c = 2.0
+    sigma_etm = c * w.i_ref * (0.072 * (w.hub_mean_speed_ms / c + 3.0) * (ur / c - 4.0) + 10.0)
+    u_etm = 2.0 * sigma_etm * above_1p
+    u50 = w.hub_weibull_A * (-np.log(1.0 - 0.98 ** (1.0 / TEN_MIN_PER_YEAR))) ** (1.0 / w.hub_weibull_k)
+    u1 = 0.8 * u50
+    sigma_c = 0.11 * u1
+    u_eog = min(1.35 * (u1 - ur), 3.3 * sigma_c / (1.0 + 0.1 * w.rotor_diameter_m / (w.length_scale_m / 8.0)))
+
+    def thrust(u):
+        return 0.5 * w.rho_air * area * w.ct_rated * (ur + u) ** 2 / 1000.0
+
+    return {"mean_kn": thrust(0.0), "etm_kn": thrust(u_etm), "eog_kn": thrust(u_eog),
+            "u_etm_ms": u_etm, "u_eog_ms": u_eog, "u50_ms": float(u50), "sigma_etm_ms": sigma_etm}
 
 
 @dataclass
 class SupportInputs:
     water_depth_m: float
-    hs_design_m: float  # 50 year significant wave height
-    tp_design_s: float  # associated peak period
-    peak_thrust_kn: float
     hub_height_m: float  # above still water level
     rotor_rpm_min: float
     rotor_rpm_max: float
@@ -47,7 +91,10 @@ class SupportInputs:
     tower_base_diameter_m: float
     tower_top_diameter_m: float
     tower_top_elevation_m: float
+    # load cases: name -> (thrust kN, Hs m, Tp s)
+    load_cases: dict = field(default_factory=dict)
     interface_elevation_m: float = 15.0
+    tp_mass_t: float = 0.0
     embedment_over_d: float = 4.5
     fixity_depth_over_d: float = 3.5
     fy_mpa: float = 355.0
@@ -55,12 +102,13 @@ class SupportInputs:
     gamma_f: float = 1.35
     cd: float = 1.0
     cm: float = 2.0
+    ca: float = 1.0
     freq_margin: float = 0.10
     steel_e_pa: float = STEEL_E
 
 
 def api_min_wall_mm(diameter_m: float) -> float:
-    """API RP 2A minimum wall: 6.35 mm + D / 100 (D in mm)."""
+    """API minimum wall: 6.35 mm + D / 100 (D in mm); Arany Eq. 1."""
     return 6.35 + diameter_m * 1000.0 / 100.0
 
 
@@ -79,9 +127,11 @@ def first_frequency_hz(inp: SupportInputs, pile_d_m: float, pile_t_m: float, n: 
     """Rayleigh estimate of the first bending frequency of the support structure.
 
     Cantilever from the fixity point (``fixity_depth_over_d`` D below the
-    mudline) to the tower top, carrying the RNA as a tip mass. The pile runs
-    to the interface; the tower tapers linearly above it with a constant D/t
-    ratio chosen to match the stated tower mass.
+    mudline) to the tower top, carrying the RNA as a tip mass and the
+    transition piece as a point mass at the interface. The pile runs to the
+    interface; the tower tapers linearly above it with a constant D/t ratio
+    chosen to match the stated tower mass. Between seabed and still water the
+    pile carries added mass (Ca) and its internal water.
     """
     z0 = -inp.water_depth_m - inp.fixity_depth_over_d * pile_d_m
     z = np.linspace(z0, inp.tower_top_elevation_m, n + 1)
@@ -93,10 +143,12 @@ def first_frequency_hz(inp: SupportInputs, pile_d_m: float, pile_t_m: float, n: 
     t = np.where(in_tower, d / _tower_d_over_t(inp), pile_t_m)
     EI = inp.steel_e_pa * np.pi / 8.0 * d**3 * t  # thin wall
     m = STEEL_RHO * np.pi * d * t * dz  # kg per segment
-    # lateral load = weight of each segment plus the tip mass (static shape)
+    wet = (zm > -inp.water_depth_m) & (zm < 0.0)
+    m = m + np.where(wet, RHO_SEAWATER * np.pi / 4.0 * (inp.ca * d**2 + (d - 2 * t) ** 2) * dz, 0.0)
+    i_tp = int(np.argmin(np.abs(zm - inp.interface_elevation_m)))
+    m[i_tp] += inp.tp_mass_t * 1000.0
     m_tip = inp.rna_mass_t * 1000.0
     F = m * G
-    # bending moment at each segment midpoint from loads above it
     s0 = np.concatenate([np.cumsum(F[::-1])[::-1][1:], [0.0]])  # load above i
     s1 = np.concatenate([np.cumsum((F * zm)[::-1])[::-1][1:], [0.0]])
     M = s1 - zm * s0 + F * dz / 8.0 + m_tip * G * (inp.tower_top_elevation_m - zm)
@@ -110,45 +162,53 @@ def first_frequency_hz(inp: SupportInputs, pile_d_m: float, pile_t_m: float, n: 
     return float(np.sqrt(num / den) / (2.0 * np.pi))
 
 
+def design_moment(inp: SupportInputs, diameter_m: float) -> dict:
+    """Governing factored mudline moment (kN m) over the load cases."""
+    h = inp.water_depth_m
+    arm = inp.hub_height_m + h
+    cases = {}
+    for name, (thrust, hs, tp) in inp.load_cases.items():
+        H, capped = design_wave(hs, h)
+        wave = morison_pile_load(H, tp, h, diameter_m, inp.cd, inp.cm, RHO_SEAWATER)
+        m_wind = thrust * arm
+        cases[name] = {"thrust_kn": thrust, "moment_wind_knm": m_wind, "wave": wave, "wave_capped": capped,
+                       "moment_design_knm": inp.gamma_f * (m_wind + wave["mudline_moment_knm"])}
+    gov = max(cases, key=lambda k: cases[k]["moment_design_knm"])
+    return {"governing_case": gov, "cases": cases, "moment_design_knm": cases[gov]["moment_design_knm"]}
+
+
 def size_monopile(inp: SupportInputs, diameters=None) -> dict:
     """Lightest pile diameter that passes the strength and frequency checks."""
+    if not inp.load_cases:
+        raise ValueError("at least one load case is required")
     diameters = np.arange(5.0, 14.01, 0.1) if diameters is None else np.asarray(diameters, float)
     h = inp.water_depth_m
-    H, broke = design_wave(inp.hs_design_m, h)
     f1p = inp.rotor_rpm_max / 60.0
     f3p = 3.0 * inp.rotor_rpm_min / 60.0
     f_lo, f_hi = f1p * (1 + inp.freq_margin), f3p * (1 - inp.freq_margin)
     sigma_a = inp.fy_mpa * 1e6 / inp.gamma_m
-    arm = inp.hub_height_m + h
     best, trials = None, []
     for D in diameters:
-        wave = morison_pile_load(H, inp.tp_design_s, h, D, inp.cd, inp.cm, RHO_SEAWATER)
-        m_wind = inp.peak_thrust_kn * arm
-        m_design = inp.gamma_f * (m_wind + wave["mudline_moment_knm"])  # kN m
-        t_req = 4.0 * m_design * 1e3 / (np.pi * D**2 * sigma_a)  # m
+        dm = design_moment(inp, D)
+        t_req = 4.0 * dm["moment_design_knm"] * 1e3 / (np.pi * D**2 * sigma_a)  # m
         t_min = api_min_wall_mm(D) / 1000.0
-        # round wall up to the next millimetre
-        t = np.ceil(max(t_req, t_min) * 1000.0) / 1000.0
-        # stiffen the wall (not only the diameter) until the frequency passes
+        t = np.ceil(max(t_req, t_min) * 1000.0) / 1000.0  # next millimetre
+        governs = "strength" if t_req >= t_min else "API minimum wall"
         f1 = first_frequency_hz(inp, D, t)
-        while f1 < f_lo and t < D / 40.0:
+        while f1 < f_lo and t < D / 40.0:  # stiffen the wall until the frequency passes
             t += 0.001
             f1 = first_frequency_hz(inp, D, t)
+            governs = "frequency"
         ok = f_lo <= f1 <= f_hi
         L = inp.embedment_over_d * D + h + inp.interface_elevation_m
         mass_t = STEEL_RHO * np.pi * (D - t) * t * L / 1000.0
         row = {"diameter_m": round(float(D), 2), "wall_mm": round(t * 1000.0, 3), "f1_hz": f1,
-               "mass_t": mass_t, "passes": bool(ok), "strength_wall_mm": t_req * 1000.0}
+               "mass_t": mass_t, "passes": bool(ok), "strength_wall_mm": t_req * 1000.0, "governs": governs}
         trials.append(row)
         if ok and (best is None or mass_t < best["mass_t"]):
-            best = dict(row, wave=wave, moment_wind_knm=m_wind, moment_design_knm=m_design,
-                        pile_length_m=L, embedment_m=inp.embedment_over_d * D)
+            best = dict(row, load=dm, pile_length_m=L, embedment_m=inp.embedment_over_d * D)
     if best is None:
         raise ValueError("no diameter in range passes the strength and frequency checks")
-    best.update(
-        design_wave_height_m=H, wave_breaking_capped=broke,
-        band_hz=(f_lo, f_hi), f1p_hz=f1p, f3p_hz=f3p,
-        inputs=asdict(inp),
-    )
+    best.update(band_hz=(f_lo, f_hi), f1p_hz=f1p, f3p_hz=f3p, inputs=asdict(inp))
     best["trials"] = trials
     return best

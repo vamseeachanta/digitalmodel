@@ -23,9 +23,9 @@ before use.
 | Resource | `resource.py` | Weibull fit (moments, maximum likelihood); 12 direction sectors; joint table | Energy yield, fatigue bins |
 | Turbine | `power_curve.py` | Tabulated power and Ct; IEC 61400-12-1 density normalisation; energy from series or Weibull | Wake, thrust load, energy |
 | Wake | `wake.py` | Jensen/Katic top hat and Bastankhah and Porte-Agel Gaussian, root-sum-square superposition, Gaussian direction uncertainty | Farm energy, layout studies |
-| Waves | `waves.py` | Airy kinematics; Morison load on a vertical cylinder; Hmax = 1.86 Hs capped at 0.78 h | Reuses `subsea.pipeline.free_span.wave_velocity.solve_dispersion` |
-| Foundation | `monopile.py` | Factored mudline moment; API minimum wall; Rayleigh first frequency against 1P and 3P | Cost quantities |
-| Installation | `installation.py` | Hour-by-hour campaign with a weather window per step (Hs and crane wind limits) | Reuses `weather_window.workflow.assess_weather_window` |
+| Waves | `waves.py` | Airy kinematics with Wheeler stretching to the crest; Morison load on a vertical cylinder; Hmax = 1.86 Hs capped at 0.78 h; Ursell number reported | Reuses `subsea.pipeline.free_span.wave_velocity.solve_dispersion` |
+| Foundation | `monopile.py` | Arany et al. (2017) load cases E-2 (extreme turbulence + 50-year wave) and E-3 (extreme operating gust + 1-year wave); API minimum wall; Rayleigh first frequency against 1P and 3P with added mass, internal water and transition piece | Cost quantities |
+| Installation | `installation.py` | Hour-by-hour campaign with a weather window per step (Hs and crane wind limits); operations chained by vessel and dependency | Reuses `weather_window.workflow.assess_weather_window` |
 | Cost | `costing.py` | Quantity x rate lines, allowances, soft cost fractions; LCOE by fixed charge rate | Cross-check through `floating_wind.economics.compute_lcoe` |
 
 Table 1. Layers in the package and the existing modules they reuse.
@@ -39,34 +39,46 @@ Table 1. Layers in the package and the existing modules they reuse.
 | Wake loss (Gaussian; Jensen) | 5.6%; 6.8% | not published separately | 40 turbines on a 7 D grid |
 | Total losses | 13.9% | 15.5% | Non-wake losses 8.8% (assumed split) |
 | Net capacity factor | 46.4% | 49.0% | |
-| Monopile | 7.6 m diameter, 85.000 mm wall, 1,311 t | IEA design: 10 m, 41.058 to 55.341 mm wall, 1,318 t | Frequency check governs |
-| Capital cost | 4,194 USD/kW | 5,411 USD/kW | 26% of the workflow total is bottom-up |
-| LCOE (FCR 6.76% real, OpEx 135 USD/kW-yr) | 103 USD/MWh | 117 USD/MWh | |
+| Monopile | 9.1 m diameter, 102.000 mm wall, 2,036 t | IEA design: 10 m, 41.058 to 55.341 mm wall, 1,318 t | Strength under E-3 (gust) governs; f1 0.173 Hz |
+| Capital cost | 4,424 USD/kW | 5,411 USD/kW | 29% of the workflow total is bottom-up |
+| LCOE (FCR 6.76% real, OpEx 135 USD/kW-yr) | 107 USD/MWh | 117 USD/MWh | |
 
 Table 2. Reference case results against the NREL Cost of Wind Energy Review: 2024 Edition fixed-bottom reference.
 
 ## Validation
 
 - Horns Rev 1, 270 deg +/- 2.5 deg at 8 m/s (UpWind WP8, Riso-R-1765, Table 11):
-  with a 5 deg Gaussian direction uncertainty the Gaussian model matches the
-  measured row efficiencies to an RMS error below 0.045 and the Jensen model
-  below 0.065. Without direction uncertainty the second turbine reads 0.50
-  against 0.67 measured.
+  with a Gaussian direction spread of 5 deg standard deviation (chosen to match
+  this row, so a calibration rather than an independent check) the Gaussian
+  model matches the measured row efficiencies to an RMS error of 0.036 and the
+  Jensen model 0.052. With the +/- 2.5 deg bin only, the second turbine reads
+  0.50 against 0.67 measured.
+- Arany et al. (2017) worked example, section 3.3.1: 50-year wind 35.7 m/s,
+  gust 8.1 m/s and gust thrust 1.63 MN reproduced.
 - Morison inertia load against the closed form rho Cm (pi D^2/4) g H tanh(kh)/2
   within 0.5%.
 - Rayleigh frequency of a uniform cantilever with tip mass within 2% of the
-  closed form. For the IEA 15 MW support structure the screen gives 0.149 Hz
-  against the published 0.17 Hz; the frequency criterion is therefore applied
-  with a stiffness shortfall of about 12%, which adds steel.
+  closed form. For the IEA 15 MW support structure (uniform 50.000 mm wall,
+  E = 210 GPa) the screen gives 0.151 Hz against the published 0.17 Hz, about
+  11% low; the frequency criterion is therefore applied with a stiffness
+  shortfall, which adds steel when frequency governs.
 - NREL's 117 USD/MWh is reproduced as 116.6 USD/MWh by the fixed charge rate
   function from the published capital cost, operating cost and net energy.
 
 ## Not yet covered
 
-Fatigue, soil capacity and pile driving, tower and rotor dynamics (an
+Fatigue, soil capacity and pile driving, buckling, dynamic amplification,
+nonlinear (stream function) wave kinematics, tower and rotor dynamics (an
 aero-servo-elastic solver such as OpenFAST), substation design (an allowance
 is used), port and marshalling costs, long-term correction against a
 reanalysis, atmospheric stability in the shear profile, and blockage.
+
+Notes: the Gaussian wake model uses root-sum-square superposition, as the
+Jensen model does (the original paper sums deficits linearly). The ORBIT 66 kV
+630 mm2 cable rate is the library value (650,000 USD/km); ORBIT's 2024 cost
+table lists 483,084 USD/km. The power and thrust table is the current IEA
+repository version (241.35 m rotor) while masses and the 240 m rotor come from
+the 2020 report; the difference is about 1% on thrust.
 
 ## Sources
 

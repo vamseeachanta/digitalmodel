@@ -6,8 +6,9 @@ by the wake model, the rotor thrust load and the energy yield.
 
 References
 ----------
-* IEC 61400-12-1: density normalisation of a pitch regulated power curve,
-  V_norm = V (rho / rho_0)^(1/3).
+* Density normalisation of a pitch regulated power curve,
+  V_norm = V (rho / rho_0)^(1/3), as in IEC 61400-12-1 and the open-source
+  FLORIS ``rotor_velocity`` module.
 * IEA Wind TCP Task 37, IEA-15-240-RWT reference turbine (Apache-2.0); the
   packaged table is ``data/iea15mw_power_ct.csv``.
 """
@@ -89,11 +90,13 @@ class PowerCurve:
 
         A turbine at density ``rho`` sees the same power at speed V as the
         reference curve at V (rho / rho_ref)^(1/3); the curve is re-tabulated
-        on the same speed points and capped at rated power.
+        on the same speed points and capped at rated power. The thrust
+        coefficient is kept as a function of the actual speed (screening
+        simplification; it matters above rated, where pitch control acts).
         """
         v_eq = self.wind_speed * (rho / self.rho_ref) ** (1.0 / 3.0)
         p = np.minimum(np.interp(v_eq, self.wind_speed, self.power_kw), self.rated_kw)
-        c = np.interp(v_eq, self.wind_speed, self.ct)
+        c = self.ct.copy()
         return PowerCurve(self.wind_speed.copy(), p, c, self.rotor_diameter_m, self.hub_height_m,
                           self.rated_kw, rho, self.name, dict(self.meta, density=rho))
 

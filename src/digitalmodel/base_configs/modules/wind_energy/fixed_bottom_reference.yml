@@ -45,7 +45,11 @@ losses:                             # non-wake losses, multiplied together (assu
 foundation:
   hs_50yr_m: 11.307                 # NREL/TP-5000-75698 Table 6-2 (US East Coast design site)
   tp_50yr_s: 18.505
+  hs_1yr_m: 9.686                   # Table 6-2, 1-year extreme
+  tp_1yr_s: 16.654
   tp_mass_t: 100.0                  # NREL/TP-5000-75698, transition piece
+  i_ref: 0.14                       # IEC Class 1B turbine (Table ES-1); class B reference turbulence
+  length_scale_m: 340.2             # Arany et al. (2017) Table 6, integral length scale
   structure:
     rotor_rpm_min: 5.0              # NREL/TP-5000-75698 Table ES-1
     rotor_rpm_max: 7.56
@@ -80,6 +84,7 @@ installation:
       # load 12+8 h, round trip 2 x 100 km at 7 km/h shared by 5 sets (port distance 100 km: assumption)
       port_transit_hours_per_unit: 26
     - name: Turbine
+      after: Monopile and transition piece   # turbines follow the foundations
       per: turbines
       vessel: wind_turbine_installation_vessel
       hs_limit_m: 3.0               # ORBIT WTIV transport Hs
@@ -97,6 +102,7 @@ installation:
       lay_chunk_hours: 12
       port_transit_hours_per_unit: 1
     - name: Export cable circuits
+      after: Array cable sections           # same cable lay vessel
       per: export_circuits
       vessel: cable_lay_vessel
       hs_limit_m: 2.0

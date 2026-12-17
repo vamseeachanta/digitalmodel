@@ -11,7 +11,9 @@ deficits (Katic et al. 1986):
   beta = 0.5 (1 + sqrt(1 - Ct)) / sqrt(1 - Ct),
   C = 1 - sqrt(1 - Ct / (8 (sigma / D)^2)), averaged over the rotor disc.
 
-Deficits are fractions of the free stream speed, with the upstream thrust
+Root-sum-square superposition is used for both models (Bastankhah and
+Porte-Agel's paper uses a linear sum for the Gaussian model). Deficits are
+fractions of the free stream speed, with the upstream thrust
 coefficient taken at its own waked speed, as in the default formulation of
 the open-source PyWake (DTU, MIT licence) NOJ and Bastankhah models.
 
@@ -79,7 +81,7 @@ def circle_overlap_fraction(r_wake, r_rotor: float, d):
 
 
 def _rotor_points(n_r: int = 4, n_t: int = 8):
-    """Equal-area sample points on a unit-radius disc (plus the centre)."""
+    """Equal-area sample points on a unit-radius disc (rings by area, no centre point)."""
     radii = np.sqrt((np.arange(n_r) + 0.5) / n_r)
     th = np.linspace(0.0, 2 * np.pi, n_t, endpoint=False)
     R, T = np.meshgrid(radii, th)
