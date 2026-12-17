@@ -44,7 +44,7 @@ def read_table(path: Path) -> tuple[list[str], list[list[float]]]:
     """Read an OpenFOAM postProcessing .dat table into a header and rows."""
     header: list[str] = []
     rows: list[list[float]] = []
-    for line in path.read_text(errors="replace").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("#"):
             cols = line[1:].split()
             if cols and cols[0] == "Time":
@@ -84,7 +84,7 @@ def force_stats(case: Path, out_dir: Path, window_frac: float = 0.10, min_window
             "half_range_pct": abs((max(vals) - min(vals)) / 2 / mean) * 100 if mean else None,
             "drift_pct": abs((m2 - m1) / mean) * 100 if mean else None,
         }
-    with gzip.open(out_dir / "forces.csv.gz", "wt") as fh:
+    with gzip.open(out_dir / "forces.csv.gz", "wt", encoding="utf-8") as fh:
         fh.write(",".join(header) + "\n")
         for r in rows:
             fh.write(",".join(f"{v:.6g}" for v in r) + "\n")
@@ -96,7 +96,7 @@ def yplus_stats(case: Path) -> dict:
     if path is None:
         return {"status": "no yPlus.dat"}
     last: dict = {}
-    for line in path.read_text(errors="replace").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         parts = line.split()
         if line.startswith("#") or len(parts) < 5:
             continue
@@ -112,7 +112,7 @@ def residual_tail(case: Path) -> dict:
         return {"status": "no solverInfo.dat"}
     header: list[str] = []
     rows: list[list[str]] = []
-    for line in path.read_text(errors="replace").splitlines():
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if line.startswith("#"):
             cols = line[1:].split()
             if cols and cols[0] == "Time":
@@ -133,7 +133,7 @@ def log_facts(case: Path) -> dict:
     clocks: dict = {}
     build = arch = None
     for log in sorted(case.glob("log.*")):
-        text = log.read_text(errors="replace")
+        text = log.read_text(encoding="utf-8", errors="replace")
         m = re.findall(r"ClockTime = ([0-9.]+) s", text)
         if m:
             clocks[log.name[4:]] = float(m[-1])
@@ -162,7 +162,7 @@ def hardware() -> dict:
             m = re.search(rf"^{re.escape(key)}:\s*(.+)$", lscpu, re.M)
             if m:
                 hw[key.lower().replace("(s)", "s").replace(" ", "_")] = m.group(1).strip()
-        mem = Path("/proc/meminfo").read_text().split("\n")[0].split()[1]
+        mem = Path("/proc/meminfo").read_text(encoding="utf-8").split("\n")[0].split()[1]
         hw["ram_gb"] = round(int(mem) / 1024**2, 1)
     except OSError:
         pass
@@ -172,11 +172,11 @@ def hardware() -> dict:
 def main() -> None:
     if args.finalise:
         out = Path(args.finalise)
-        man = json.loads((out / "manifest.json").read_text())
+        man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
         man["disk"]["kept_bytes"] = args.after_bytes
         man["disk"]["reduction_factor"] = (
             round(man["disk"]["peak_bytes"] / args.after_bytes, 1) if args.after_bytes else None)
-        (out / "manifest.json").write_text(json.dumps(man, indent=2) + "\n")
+        (out / "manifest.json").write_text(json.dumps(man, indent=2) + "\n", encoding="utf-8")
         return
     case, out = Path(args.case), Path(args.out)
     logs = log_facts(case)
@@ -197,8 +197,8 @@ def main() -> None:
     }
     summary = {"forces": force_stats(case, out), "yPlus": yplus_stats(case),
                "residuals": residual_tail(case)}
-    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

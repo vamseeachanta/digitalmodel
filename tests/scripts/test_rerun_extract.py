@@ -26,10 +26,10 @@ def _case(tmp_path: Path, n: int = 1000, settled: bool = True) -> Path:
     for i in range(1, n + 1):
         fx = -15.0 + (0.01 * (-1) ** i if settled else -0.01 * i)
         lines.append(f"{i} {fx} 0 1 {fx * 0.4} 0 1 {fx * 0.6} 0 0")
-    (fdir / "force.dat").write_text("\n".join(lines) + "\n")
+    (fdir / "force.dat").write_text("\n".join(lines) + "\n", encoding="utf-8")
     ydir = case / "postProcessing" / "yPlus" / "0"
     ydir.mkdir(parents=True)
-    (ydir / "yPlus.dat").write_text("# Time patch min max average\n1000 hull 1.5 120.0 45.0\n")
+    (ydir / "yPlus.dat").write_text("# Time patch min max average\n1000 hull 1.5 120.0 45.0\n", encoding="utf-8")
     return case
 
 
@@ -43,7 +43,7 @@ def test_force_stats_settled_window(tmp_path):
     assert abs(tx["mean"] + 15.0) < 1e-9
     assert abs(tx["half_range"] - 0.01) < 1e-9
     assert tx["drift_pct"] < 1e-6
-    with gzip.open(out / "forces.csv.gz", "rt") as fh:
+    with gzip.open(out / "forces.csv.gz", "rt", encoding="utf-8") as fh:
         assert fh.readline().startswith("Time,total_x")
 
 
@@ -73,10 +73,10 @@ def test_cli_writes_manifest_and_finalises(tmp_path):
                            "--wall", "10", "--peak-bytes", "1000", "--proc-bytes", "400",
                            "--template", "tpl"], check=True)
     subprocess.run(base + ["--finalise", str(out), "--after-bytes", "100"], check=True)
-    man = json.loads((out / "manifest.json").read_text())
+    man = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
     assert man["decomposition"] == {"method": "scotch", "ranks": 4}
     assert man["disk"]["reduction_factor"] == 10.0
-    assert json.loads((out / "summary.json").read_text())["yPlus"]["hull"]["max"] == 120.0
+    assert json.loads((out / "summary.json").read_text(encoding="utf-8"))["yPlus"]["hull"]["max"] == 120.0
 
 
 def test_residual_tail_reads_text_columns(tmp_path):
@@ -88,7 +88,9 @@ def test_residual_tail_reads_text_columns(tmp_path):
         "# Solver information\n"
         "# Time\tp_rgh_solver\tp_rgh_initial\tp_rgh_final\tp_rgh_iters\tp_rgh_converged\n"
         "1\tGAMG\t1.0\t1e-3\t1\ttrue\n"
-        "4000\tGAMG\t5.3e-05\t3e-07\t2\ttrue\n")
+        "4000\tGAMG\t5.3e-05\t3e-07\t2\ttrue\n",
+        encoding="utf-8",
+    )
     res = mod.residual_tail(case)
     assert res["first"]["p_rgh"] == 1.0
     assert res["final"]["p_rgh"] == 5.3e-05
