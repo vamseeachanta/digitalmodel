@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Riser flex joint, stress joint and keel joint catalogue",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "database", "units", "records"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "database": {"const": "riser_joints"},
+    "units": {
+      "const": {
+        "rotational_stiffness_nm_per_deg": "N*m/deg",
+        "angle_rating_deg": "deg",
+        "length_m": "m",
+        "od_top_m": "m",
+        "od_base_m": "m",
+        "wall_m": "m",
+        "tension_rating_n": "N"
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id", "status", "citation_id", "kind", "rotational_stiffness_nm_per_deg",
+          "angle_rating_deg", "length_m", "od_top_m", "od_base_m", "wall_m",
+          "material_grade", "tension_rating_n"
+        ],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+          "status": {"enum": ["cited", "synthetic"]},
+          "citation_id": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+          "kind": {"enum": ["flex_joint", "tapered_stress_joint", "keel_joint"]},
+          "rotational_stiffness_nm_per_deg": {"$ref": "#/$defs/positive_or_null"},
+          "angle_rating_deg": {"$ref": "#/$defs/positive_or_null"},
+          "length_m": {"$ref": "#/$defs/positive"},
+          "od_top_m": {"$ref": "#/$defs/positive"},
+          "od_base_m": {"$ref": "#/$defs/positive"},
+          "wall_m": {"$ref": "#/$defs/positive"},
+          "material_grade": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "tension_rating_n": {"$ref": "#/$defs/positive_or_null"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "positive": {"type": "number", "exclusiveMinimum": 0},
+    "positive_or_null": {"type": ["number", "null"], "exclusiveMinimum": 0},
+    "citation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "title",
+        "publisher",
+        "url",
+        "catalogue_number",
+        "revision",
+        "date",
+        "page",
+        "table",
+        "source_class",
+        "reuse_terms"
+      ],
+      "properties": {
+        "title": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "publisher": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "url": {
+          "anyOf": [
+            {"type": "string", "format": "uri", "pattern": "^https?://[^/\\s?#]+(?:[/?#]|$)"},
+            {"type": "null"}
+          ]
+        },
+        "catalogue_number": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
+        "revision": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "date": {"type": "string", "format": "date"},
+        "page": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
+        "table": {"anyOf": [{"type": "string", "minLength": 1, "pattern": "\\S"}, {"type": "null"}]},
+        "source_class": {
+          "enum": [
+            "mill_catalogue",
+            "manufacturer_catalogue",
+            "public_paper",
+            "public_thesis",
+            "public_agency_report",
+            "own_design_basis",
+            "synthetic_fixture"
+          ]
+        },
+        "reuse_terms": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "allOf": [
+        {
+          "anyOf": [
+            {"properties": {"url": {"type": "string", "minLength": 1, "pattern": "\\S"}}},
+            {
+              "properties": {"catalogue_number": {"type": "string", "minLength": 1, "pattern": "\\S"}}
+            }
+          ]
+        },
+        {
+          "anyOf": [
+            {"properties": {"page": {"type": "string", "minLength": 1, "pattern": "\\S"}}},
+            {"properties": {"table": {"type": "string", "minLength": 1, "pattern": "\\S"}}}
+          ]
+        }
+      ],
+      "description": "A locator for the values in each referencing row; class declarations require independent source review."
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "citation_schema", "citations"],
+      "properties": {
+        "schema_version": {"const": 1},
+        "citation_schema": {"const": "schema.json#/$defs/citation"},
+        "citations": {
+          "type": "object",
+          "propertyNames": {"type": "string", "pattern": "^[a-z][a-z0-9_-]*$"},
+          "additionalProperties": {"$ref": "#/$defs/citation"}
+        }
+      }
+    }
+  }
+}

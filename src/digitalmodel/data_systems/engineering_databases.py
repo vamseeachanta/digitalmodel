@@ -24,7 +24,7 @@ from jsonschema.exceptions import SchemaError, ValidationError
 
 DATABASES = frozenset(
     {"line_pipe", "flexible_pipe", "structure_properties", "soil_stiffness", "riser_buoyancy",
-     "riser_tensioners"}
+     "riser_tensioners", "riser_coatings", "riser_joints"}
 )
 # Catalogue precision policy: seven significant digits in a derived value allow
 # at most 5e-7 relative decimal rounding; 1e-6 leaves the same margin again.
@@ -75,7 +75,7 @@ def _finite(value: Any) -> None:
             _finite(item)
 
 
-def _engineering(database: str, row: dict[str, Any]) -> None:
+def _engineering(database: str, row: dict[str, Any], citation: dict[str, Any]) -> None:
     if database == "line_pipe":
         if 2 * row["wt_m"] >= row["od_m"]:
             raise CatalogueValidationError("wall must be less than half the OD")
@@ -97,6 +97,17 @@ def _engineering(database: str, row: dict[str, Any]) -> None:
             raise CatalogueValidationError("ID must be less than OD")
     elif database == "riser_tensioners":
         pass  # Scalar constraints are enforced by the schema; no cross-field equation.
+    elif database == "riser_coatings":
+        coefficients = (row["drag_coefficient"], row["added_mass_coefficient"])
+        locator = " ".join(text for text in (citation["page"], citation["table"]) if text)
+        # Presence check only; the stated range is reviewed during population.
+        if coefficients != (None, None) and "reynolds" not in locator.casefold():
+            raise CatalogueValidationError(
+                "hydrodynamic coefficients require a Reynolds range in the citation locator"
+            )
+    elif database == "riser_joints":
+        if 2 * row["wall_m"] >= min(row["od_top_m"], row["od_base_m"]):
+            raise CatalogueValidationError("wall must be less than half of each OD")
     elif database == "soil_stiffness":
         _soil_relationships(row)
     else:
@@ -232,7 +243,7 @@ def _join_rows(
         if synthetic and not allow_synthetic:
             raise CatalogueValidationError("synthetic rows require explicit opt-in")
         try:
-            _engineering(database, row)
+            _engineering(database, row, citation)
         except OverflowError:
             raise CatalogueValidationError(
                 "engineering numeric values exceed supported arithmetic"
@@ -283,3 +294,17 @@ def load_riser_tensioners(
 ) -> list[dict[str, Any]]:
     """Load tensioners using their explicit catalogue directory."""
     return load_database("riser_tensioners", directory, allow_synthetic=allow_synthetic)
+
+
+def load_riser_coatings(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load coatings, insulation and VIV suppression using their explicit directory."""
+    return load_database("riser_coatings", directory, allow_synthetic=allow_synthetic)
+
+
+def load_riser_joints(
+    directory: str | Path, *, allow_synthetic: bool = False
+) -> list[dict[str, Any]]:
+    """Load flex, stress and keel joints using their explicit catalogue directory."""
+    return load_database("riser_joints", directory, allow_synthetic=allow_synthetic)

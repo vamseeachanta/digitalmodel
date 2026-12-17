@@ -2,9 +2,10 @@
 
 ## Summary
 
-Six catalogues will separate reusable engineering inputs from calculation code:
+Eight catalogues will separate reusable engineering inputs from calculation code:
 line pipe, flexible pipe, structural section properties, pipe-soil stiffness,
-riser buoyancy modules and tensioners.
+riser buoyancy modules, tensioners, coatings with vortex-induced vibration (VIV)
+suppression, and riser joints.
 The initial delivery will contain schemas, empty production files, citation
 contracts and validated loaders. Invented test fixtures will exercise the
 contracts; engineering values will require a later source and suitability review.
@@ -17,6 +18,7 @@ contracts; engineering values will require a later source and suitability review
 | 2 | 2026-10-26 | Specify citation URI validation, the numerical precision basis, soil interpretation limits and validation-error handling. |
 | 3 | 2026-11-13 | Add the empty riser buoyancy catalogue, signed force convention and explicit engineering-check dispatch (#3953). |
 | 4 | 2026-11-16 | Add the empty tensioner catalogue with finite positive capacity and stroke, nullable count and shared citation validation (#3953). |
+| 5 | 2026-12-05 | Add the empty coating and joint catalogues, a Reynolds-range locator check for hydrodynamic coefficients and a joint wall check against both end ODs (#3953). |
 
 Table 1. Plan issue history.
 
@@ -94,13 +96,15 @@ from digitalmodel.data_systems.engineering_databases import (
     load_soil_stiffness,
     load_riser_buoyancy,
     load_riser_tensioners,
+    load_riser_coatings,
+    load_riser_joints,
 )
 
 rows = load_line_pipe("data/line_pipe")
 rows = load_database("soil_stiffness", "data/soil_stiffness")
 ```
 
-All seven functions will accept an explicit catalogue directory. The six named
+All nine functions will accept an explicit catalogue directory. The eight named
 wrappers will select the matching schema. The directory will supply the reviewed
 schema together with its data; schema changes will require review alongside data
 changes. Successful reads will return a list of row dictionaries with a resolved
@@ -272,8 +276,7 @@ are never sources. Invented `synthetic_fixture` citations require matching
 The catalogue establishes structure and declared provenance only. Product
 performance and engineering suitability are not established; qualified source
 values and application conditions are unavailable in this empty delivery.
-Coatings and vortex-induced vibration suppression and joints remain
-later slices of #3953; population and consumer adapters are outside this slice.
+Population and consumer adapters are outside this slice.
 
 ## Riser tensioners
 
@@ -298,7 +301,64 @@ Permitted source classes are mill or manufacturer catalogues, public papers or
 theses, public agency reports and publishable generic design bases, subject to
 the shared source and reuse review. Standards are never sources. Synthetic
 fixtures require matching status and explicit opt-in. Product performance and
-engineering suitability remain unestablished; coatings and joints are later slices.
+engineering suitability remain unestablished.
+
+## Riser coatings, insulation and VIV suppression
+
+Directory: `data/riser_coatings`; API: `load_riser_coatings(directory)`.
+Production `records` and `citations` remain empty in this slice of #3953.
+
+| Fields | Units | Validation |
+| --- | --- | --- |
+| `kind` | text | `fbe`, `three_layer_pp`, `insulation`, `strake` or `fairing`. |
+| `thickness_m` | m | Positive finite cited thickness. |
+| `density_kg_m3` | kg/m3 | Positive finite cited density. |
+| `thermal_conductivity_w_m_k` | W/(m*K) | Null when not cited; otherwise positive and finite. |
+| `drag_coefficient`, `added_mass_coefficient` | 1 (dimensionless) | Null when not cited; otherwise positive and finite. A non-null value requires the word `Reynolds` in the citation `page` or `table` locator, which states the cited Reynolds number range. |
+
+Table 9. Coating row fields in addition to shared metadata.
+
+All fields are required; unknown fields, nonfinite values, numeric strings and
+booleans are rejected. Units are exact; no conversion, default coefficient or
+seawater property is supplied. The Reynolds check confirms that the locator names
+a range; it does not parse or verify the range, which remains part of population
+review. Coefficients are not interpolated or extrapolated beyond the cited range.
+For strakes and fairings, the thickness meaning (for example strake height or
+fairing chord) shall be stated in the citation locator. Permitted source classes
+are mill or manufacturer catalogues, public papers or theses, public agency
+reports and publishable generic design bases, subject to the shared source and
+reuse review. Standards are never sources. Synthetic fixtures require matching
+status and explicit opt-in. Thermal and hydrodynamic performance remain
+unestablished; no cited values are held in this empty delivery.
+
+## Riser joints
+
+Directory: `data/riser_joints`; API: `load_riser_joints(directory)`.
+Production `records` and `citations` remain empty in this slice of #3953.
+
+| Fields | Units | Validation |
+| --- | --- | --- |
+| `kind` | text | `flex_joint`, `tapered_stress_joint` or `keel_joint`. |
+| `rotational_stiffness_nm_per_deg` | N*m/deg | Null when not cited; otherwise positive and finite. |
+| `angle_rating_deg` | deg | Null when not cited; otherwise positive and finite. |
+| `length_m` | m | Positive finite cited length. |
+| `od_top_m`, `od_base_m` | m | Positive finite outer diameters at the top and base ends. |
+| `wall_m` | m | Positive; twice the wall will be less than both `od_top_m` and `od_base_m`. |
+| `material_grade` | text | Nonblank source designation; designation alone will not establish qualification. |
+| `tension_rating_n` | N | Null when not cited; otherwise positive and finite. |
+
+Table 10. Joint row fields in addition to shared metadata.
+
+All fields are required; unknown fields, nonfinite values, numeric strings and
+booleans are rejected. Units are exact. The wall check is a geometric bore
+condition, not a strength criterion. A single cited `wall_m` is held per row;
+taper profiles, nonlinear rotational stiffness curves and the ordering of top
+and base diameters are not inferred and would require a schema review. Permitted
+source classes are mill or manufacturer catalogues, public papers or theses,
+public agency reports and publishable generic design bases, subject to the
+shared source and reuse review. Standards are never sources. Synthetic fixtures
+require matching status and explicit opt-in. Joint capacity and fatigue
+performance remain unestablished.
 
 ## Numerical validation basis
 
