@@ -56,6 +56,45 @@ docs/domains/diffraction/
 
 ## Quick Start
 
+### Paired benchmark inputs
+
+Run `python -m digitalmodel.hydrodynamics.diffraction.paired_inputs row.yml out`
+with `PYTHONPATH=src`. Save this example as `row.yml` at the repository root.
+It uses the unit box fixture to demonstrate file conversion.
+
+```yaml
+name: box
+mesh_file: tests/hydrodynamics/bemrosetta/fixtures/sample_box.gdf
+mass_kg: 1025
+centre_of_gravity_m: [0.5, 0.5, -0.5]
+radii_of_gyration_m: [0.408248, 0.408248, 0.408248]
+headings_deg: [0, 45, 90, 180]
+periods_s: [5, 8, 12]
+water_depth_m: 50
+water_density_kg_m3: 1025
+# Optional for a hull with a moonpool or an external gap
+# damping_lid: {mesh_file: lid.gdf, damping_factor: 0.02, aqwa_gap_m: 10}
+```
+
+Use one full wetted WAMIT GDF in metres, with the free surface at z=0 and
+principal radii about the centre of gravity. Paths resolve beside the YAML.
+The writers use the same expanded propagation directions from +x, including
+reflected positive headings, 0 and 180 degrees. AQWA also requires -180.
+
+`write_pair` writes `aqwa/box.dat`, `orcawave/box.yml`, the referenced meshes
+and `consistency.json`. The report compares the written properties in SI and
+ordered panel corners at AQWA coordinate precision. To check later edits,
+call `input_consistency.compare_models(dat_path, yml_path)` from the diffraction
+package. The CLI exits with status 1 on a mismatch.
+
+Lid panels must face upwards on the exterior free surface. The shared numeric
+factor sets AQWA DAMP and OrcaWave epsilon. AQWA alone uses the gap length,
+so matching inputs do not establish equal physical damping. See the
+[Aqwa Reference Manual, sections 6.9 and 10.3-10.4](https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/pdf/Aqwa_Reference_Manual.pdf#page=78),
+[OrcaWave inertia](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Inertia.htm)
+and [damping lid](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Dampinglid.htm).
+The tests use the [Ansys moonpool barge principal dimensions](https://ansyshelp.ansys.com/public/Views/Secured/corp/v242/en/wb_vm/vm-aqwa-mech-004.html).
+
 ### CLI Tools (Recommended)
 
 ```bash

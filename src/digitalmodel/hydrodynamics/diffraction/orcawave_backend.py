@@ -20,7 +20,6 @@ Reference: OrcaWave 11.x YAML format (see docs/domains/orcawave/examples).
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +41,6 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     BodySpec,
     DiffractionSpec,
     FrequencyInputType,
-    LoadRAOMethod,
     IrregularFrequencyMethod,
 )
 
@@ -190,7 +188,8 @@ def _periods_from_spec(spec: DiffractionSpec) -> list[float]:
     """Get sorted period list from spec, converting from freq if needed."""
     if spec.frequencies.input_type == FrequencyInputType.PERIOD:
         if spec.frequencies.values is not None:
-            periods = [float(v) for v in spec.frequencies.values]
+            # Preserve explicit periods, including distinct values below 0.1 ms apart.
+            return sorted(float(v) for v in spec.frequencies.values)
         else:
             r = spec.frequencies.range
             import numpy as np
@@ -890,16 +889,8 @@ class OrcaWaveBackend:
             ("08_outputs.yml", _build_outputs_section(spec)),
         ]
 
-        section_files = []
         for filename, section_data in sections:
             _write_yml(section_data, output_dir / filename)
-            section_files.append(filename)
-
-        # Write master file that references all section files
-        master_data: dict[str, Any] = {
-            "# OrcaWave modular project": None,
-            "# Section files": section_files,
-        }
 
         # For the master, merge all sections into one loadable file
         merged: dict[str, Any] = {}
