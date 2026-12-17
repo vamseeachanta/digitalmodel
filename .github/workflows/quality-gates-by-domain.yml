@@ -323,6 +323,7 @@ jobs:
             tests/scripts/test_coverage_gate.py \
             tests/scripts/test_closure_selection.py \
             tests/scripts/test_orphan_tests.py \
+            tests/scripts/test_domain_command_reconciliation.py \
             tests/scripts/test_run_shard.py \
             tests/scripts/test_trust_report.py \
             tests/contracts/test_flaky_register_schema.py \
