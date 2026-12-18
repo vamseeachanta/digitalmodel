@@ -777,6 +777,7 @@ class OrcaFlexAnalysis():
         return columns
 
     def generate_cummulative_histograms(self):
+        import numpy as np
         import pandas as pd
 
         self.all_histogram_file_dfs = []

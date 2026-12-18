@@ -18,7 +18,7 @@ mooring:
   fairlead_depth: 18.0
   anchor_holding_capacity: 6500.0
   material: chain_r3_102
-  line_length: 1200.0
+  line_length: 650.0
   pretension: 200.0
 
 environment:
