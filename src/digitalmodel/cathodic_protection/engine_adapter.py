@@ -681,13 +681,19 @@ def _b401_final_geometry(
         raise ValueError("final_width_m supersedes final_radius_m for a flush-mounted anode")
 
     # Compare like-for-like declared dimensions; an equivalent-cylinder estimate
-    # is not a measured fresh dimension. Bracelet areas share the same area basis.
+    # is not a measured fresh dimension. Bracelet areas share the same area basis:
+    # the declared area, or the exterior face of the declared cylinder.
+    fresh_area = None
+    if kind is AnodeType.BRACELET:
+        fresh_area = initial.exposed_area_m2
+        if fresh_area is None and anode.get("radius_m") is not None:
+            fresh_area = 2.0 * math.pi * initial.radius_m * initial.length_m
     for key, final_value, fresh_value in (
         ("final_length_m/length_final", given_length, initial.length_m),
         ("final_radius_m", radius, initial.radius_m if anode.get("radius_m") is not None else None),
         ("final_width_m", width, initial.width_m),
         ("final_thickness_m", thickness, initial.thickness_m),
-        ("final_exposed_area_m2", area, initial.exposed_area_m2 if kind is AnodeType.BRACELET else None),
+        ("final_exposed_area_m2", area, fresh_area),
     ):
         if final_value is not None and fresh_value is not None and final_value > fresh_value:
             raise ValueError(f"{key} exceeds the declared fresh anode geometry")
@@ -1269,7 +1275,10 @@ def _run_f103(
         count_ratio = inp.length_m / project_pitch
         if not math.isfinite(count_ratio):
             raise ValueError(f"{path} is too small for the pipeline length")
+        # 1923 / 128.2 evaluates to 15.000000000000002: an exact multiple.
         n_pitch = max(1, math.ceil(count_ratio))
+        if n_pitch > 1 and inp.length_m / (n_pitch - 1) <= project_pitch:
+            n_pitch -= 1
         # Floating division can round a ratio just above an integer down to it.
         if inp.length_m / n_pitch > project_pitch:
             n_pitch += 1

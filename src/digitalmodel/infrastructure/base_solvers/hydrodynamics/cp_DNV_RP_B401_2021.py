@@ -713,6 +713,11 @@ def _b401_verify_current_output(
     final_output = final_total = final_ok = count_by_final = None
     recommended_count = governing_case = None
     if final_resistance is not None:
+        if anode_req.get("utilization_factor", 0.0) >= 1.0:
+            raise ValueError(
+                "depleted geometry requires utilization_factor < 1; "
+                "no sacrificial alloy remains at full consumption"
+            )
         final_output = driving_voltage / final_resistance
         final_total = N * final_output
         final_ok = final_total >= I_final_demand

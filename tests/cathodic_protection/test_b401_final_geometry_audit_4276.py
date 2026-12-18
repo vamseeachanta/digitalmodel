@@ -88,6 +88,8 @@ def test_shortened_length_preserves_remaining_cylindrical_volume(radius):
     ("flush_mount", {"thickness_m": 0.20, "final_thickness_m": 0.21}, "final_thickness_m"),
     ("bracelet", {"exposed_area_m2": 0.20, "final_exposed_area_m2": 0.60}, "final_exposed_area_m2"),
     ("bracelet", {"final_exposed_area_m2": float("nan")}, "final_exposed_area_m2"),
+    # Fresh exterior face 2 pi (0.10)(1) = 0.628 m2 from the declared cylinder.
+    ("bracelet", {"final_exposed_area_m2": 2.0}, "final_exposed_area_m2"),
     ("stand_off", {"final_radius_m": True}, "final_radius_m"),
 ])
 def test_unused_conflicting_or_invalid_final_geometry_is_rejected(kind, fields, key):

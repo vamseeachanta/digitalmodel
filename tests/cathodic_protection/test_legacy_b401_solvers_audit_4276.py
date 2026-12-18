@@ -103,6 +103,16 @@ def test_depleted_output_sets_final_count():
     assert (check["governing_case"], check["recommended_anode_count"]) == ("final", 2)
 
 
+def test_depleted_dimensions_need_remaining_alloy():
+    anode = {"type": "bracelet", "exposed_area_m2": 0.6, "final_exposed_area_m2": 0.5}
+    demand = {"total_initial_A": 0.1, "total_mean_A": 0.1, "total_final_A": 0.1}
+    required = {"anode_count": 1, "utilization_factor": 1.0}
+    with pytest.raises(ValueError, match="no sacrificial alloy remains"):
+        _b401_verify_current_output({"anode": anode}, required, 0.119, demand)
+    required["utilization_factor"] = 0.8
+    assert _b401_verify_current_output({"anode": anode}, required, 0.119, demand)["adequate"]
+
+
 @pytest.mark.parametrize("initial_demand,adequate", [(2.0, None), (3.0, False)])
 def test_missing_depleted_basis_preserves_initial_verdict(initial_demand, adequate):
     check = verify({"type": "stand_off"}, initial_demand)

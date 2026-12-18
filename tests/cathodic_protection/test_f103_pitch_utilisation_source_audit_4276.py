@@ -40,6 +40,14 @@ def test_2010_pitch_limit(limit, count, pitch, governing):
     assert results["status"]["governing_case"] == governing
 
 
+def test_exact_multiple_of_the_pitch_adds_no_bracelet():
+    # 1923 / 128.2 is 15, but evaluates to 15.000000000000002.
+    inputs = _inputs("2010")
+    inputs["pipeline"]["length_m"] = 1923.0
+    inputs["anode"]["max_spacing_m"] = 128.2
+    assert _run(inputs)["anode_requirements"]["anode_count_by_project_spacing"] == 15
+
+
 def test_project_pitch_cannot_relax_attenuation_check():
     inputs = _inputs("2010")
     # Force a short protected length using a project voltage-drop allowance.

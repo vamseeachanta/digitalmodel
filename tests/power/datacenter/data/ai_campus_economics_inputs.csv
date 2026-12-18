@@ -1,0 +1,26 @@
+KEY,VALUE,UNIT,PROVENANCE,SOURCE_ID,NOTE
+it_mw,1000,MW of IT load,judgement,,Size of the representative campus
+facility_rate_mm_per_mw,15,USD million per MW of IT load,derived,turner_townsend_2026,"Middle of USD 14 to 16 per watt for AI facilities; land, building, electrical plant and cooling"
+it_rate_mm_per_mw,30,USD million per MW of IT load,derived,iren_microsoft_2025,"USD 5.8 billion of equipment for 200 MW is 29; rounded to the central value of the campus cost tool"
+revenue_mm_per_mw_year,9.7,USD million per MW of IT load a year,derived,iren_microsoft_2025,"USD 9.7 billion over five years for 200 MW. Compute revenue, not a building lease. Same contract and chips as the IT rate"
+pue,1.2,ratio,judgement,,Central value of the campus cost tool; between LBNL and Uptime Institute averages
+utilisation,0.8,fraction of IT load,judgement,,Average power drawn by the IT load; a busy AI campus. Epoch AI uses 0.71
+power_usd_per_mwh,85.1,USD per MWh,sourced,eia_epm_5_03,"US industrial average, 2025 annual, 8.51 cents per kWh"
+other_opex_mm_per_mw_year,0.309,USD million per MW of IT load a year,derived,epoch_2026,"Taxes 143, maintenance 120, labour 40 and water 6, USD million a year for 1 GW. Insurance is not listed by the source"
+facility_phasing,0.15;0.30;0.35;0.20,share of facility cost by year,judgement,,"Design, land and long-lead orders; building; electrical and cooling plant; second block"
+block_shares,0.5;0.5,share of IT load,judgement,,Two equal blocks of 500 MW
+block_start_years,3;4,years from the decision to power,derived,wood_mackenzie_2025,"Transformers at 128 weeks from order plus 28 weeks to install and test is 156 weeks, or three years, which is also the gas turbine lead time. Second block one year later"
+it_life_years,5,years,sourced,epoch_2026,IT equipment life assumed by the source; also the contract term
+it_generations,3,count,judgement,,"Three terms of five years. The source gives the facility 14 years, so 15 uses it up"
+tax_rate,0.21,fraction,sourced,us_code_26_11,Federal corporate rate; no state income tax
+expensed_fraction,0.85,fraction of capital,judgement,,As in the BP Gulf valuation of this series
+amortisation_years,5,years,judgement,,As in the BP Gulf valuation of this series
+discount_rates,0.08;0.10;0.12,fraction a year,judgement,,"8 % as in the LNG part, 8 and 10 % as in the BP Gulf valuation, 12 % added as a higher hurdle"
+facility_rate_2026_mm_per_mw,20,USD million per MW of IT load,derived,iren_call_2026,One third of USD 60 million for a hypothetical 1 MW liquid cooled deployment
+it_rate_2026_mm_per_mw,40,USD million per MW of IT load,derived,iren_call_2026,Two thirds of the same USD 60 million
+revenue_2026_mm_per_mw_year,17,USD million per MW of IT load a year,sourced,iren_call_2026,"Five-year contracts signed in the quarter to September 2026. A later one was put at 22, with most of the chips prepaid"
+rent_usd_per_kw_month,165.31,USD per kW of IT load a month,sourced,cbre_h1_2026_reported,"Asking rent for 10 MW and up, primary North American markets, as reproduced by the source; power billed on top. The figure is in a chart of the CBRE report that could not be read"
+lng_capex_mm,11800,USD million,sourced,digitalmodel_lng,"Comparison only: median build cost of a typical 10 mtpa North American LNG terminal, LNG part of this series"
+lng_fee_revenue_mm_per_year,1287,USD million a year,derived,digitalmodel_lng,"468 million MMBtu a year under contract at a fixed fee of USD 2.75 per MMBtu"
+lng_om_mm_per_year,421.2,USD million a year,derived,digitalmodel_lng,"USD 0.81 per MMBtu on 520 million MMBtu a year"
+lng_contract_years,20,years,sourced,digitalmodel_lng,Contract term in the LNG part of this series
