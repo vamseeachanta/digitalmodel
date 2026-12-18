@@ -624,6 +624,7 @@ def pitting_rate_estimate(
     With the default pitting_factor of 3.0 the effective factors are 3.0
     (mean), 5.0 (p90) and 10.0 (maximum); another pitting_factor scales all
     three in proportion.
+    No source is cited in this module for these values.
 
     Parameters
     ----------
