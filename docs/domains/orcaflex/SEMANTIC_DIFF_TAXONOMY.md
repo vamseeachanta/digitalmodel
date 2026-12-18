@@ -142,7 +142,7 @@ and the reason is recorded.
 | `_SKIP_GENERAL_KEYS` | `generic_builder.py:115-149` | 34 | View/display/dormant keys that cause "Change not allowed" |
 | `_SKIP_OBJECT_KEYS` | `generic_builder.py:160-165` | 2 | Mode-dependent dormant properties on all object types |
 | `_WIND_SPEED_DORMANT` | `environment_builder.py:160` | 1 | `WindSpeed` dormant when `WindType` = `Full field` |
-| GroupsBuilder policy | `groups_builder.py:27-29` | — | Groups not generated for `is_generic()` models |
+| GroupsBuilder policy | `groups_builder.py:27-29` | — | Generic models do not derive Groups from context |
 
 **Specific documented omissions:**
 
@@ -151,7 +151,7 @@ and the reason is recorded.
 | `ImplicitVariableMaxTimeStep` | General | OrcFxAPI internal; not in YAML-strict schema | SECTION_FIDELITY_ANALYSIS.md |
 | `ApplySeabedContactLoadsAtCentreline` | (objects) | Dormant mode-dependent property | generic_builder.py |
 | `SeabedDamping` | (objects) | Dormant mode-dependent property | generic_builder.py |
-| `Groups` section (generic track) | Groups | Not generated for generic-track models — see C3 Groups policy below | groups_builder.py |
+| `Groups` section (generic track) | Groups | Omitted when the spec supplies no group data | groups_builder.py |
 | `VerticalWindVariationFactor` | Environment | Conditional C3 — only emitted under spectrum-class WindTypes (API/NPD/ESDU); absent for `Constant` and `Full field` | environment_builder.py `_WIND_TYPE_PROPS` |
 
 #### C3 sub-policy: `VerticalWindVariationFactor` (OQ-1 closure)
@@ -179,11 +179,12 @@ Generation is **builder-track-conditional** per `GroupsBuilder.should_generate()
 
 | Builder track | `Groups` emitted? | Classification |
 |---|---|---|
-| Generic (`spec.is_generic()`) | no | **C3** — generic-track policy: Groups are a UI-organization construct without spec-side authoring; omitting them is intentional |
+| Generic without authored groups | no | **C3** for omitted UI organization |
+| Generic with explicit `generic.groups.data` | yes, via `GenericModelBuilder` | The [C03 proof](library/model_library/c03_turret_moored_fpso/semantic_diff.yml) requires the complete section, including all parent references. No C3 exception applies. |
 | Pipeline (`spec.is_pipeline()`) | yes (derived from context entity names) | partial — derived Groups may not match user-authored monolithic Groups; track via registry `known_diffs` |
 | Riser (`spec.is_riser()`) | yes (derived from context entity names) | partial — same as pipeline track |
 
-Generic-track Groups absence is a C3 intentional omission. Pipeline / riser
+The generic track skips `GroupsBuilder` but can pass through authored groups. Pipeline / riser
 derivation is a partial match by construction — the generator builds Groups
 from the spec's known entities, which can never reconstruct a user's hand-
 authored grouping (e.g. logical clusters spanning unrelated objects). Per-
@@ -381,9 +382,8 @@ tolerance check passes, the diff is **C2**.
 
 ### 5.4 Unclassified Properties
 
-Any property not in the above sets that shows a difference defaults to **C6**
-(physics-significant) until explicitly classified otherwise. This is the
-conservative default.
+Differences in properties outside the sets above default to **C6**
+(physics-significant) until explicitly classified otherwise.
 
 ---
 
@@ -418,7 +418,7 @@ Enforced by `tests/solvers/orcaflex/test_oq1_oq2_classifications.py::TestOQ1Wind
 
 **OQ-2: `Groups` section for pipeline/riser tracks.** — **RESOLVED 2026-05-11 (#515 iter 5/7)**
 Classified as **builder-track-conditional C3** per the §C3 sub-policy table above:
-- Generic track → omitted → C3 intentional (UI-organization construct)
+- Generic track → C3 omission only when the spec supplies no group data
 - Pipeline / riser tracks → derived from context entity names → may not match
   user-authored monolithic Groups; residual differences tracked per-family in
   `MODEL_CLAIM_REGISTRY.yaml::known_diffs` rather than as taxonomy-level diffs.

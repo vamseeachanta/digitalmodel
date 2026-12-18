@@ -67,6 +67,36 @@ def test_one_fender_or_two_switches_at_the_threshold_angle(res):
         fp.one_or_two(res, 0.0)
 
 
+def test_second_fender_takes_only_what_its_compression_gives(res):
+    # gap 17.6 tan 5 deg = 1.5398 m against 1.5422 m at the design energy:
+    # the second fender is barely touched, so the first still takes nearly all.
+    o = fp.one_or_two(res, 17.6)
+    first, second = o.energy_two_knm
+    assert not o.one_fender and first + second == pytest.approx(o.design_energy_knm)
+    assert 0.0 < second < 1.0
+    assert o.utilisation_two == pytest.approx(first / res.capacity_knm)
+    # square to the berth both compress alike
+    from dataclasses import replace
+    flat = fp.one_or_two(replace(res, berth=replace(res.berth, berthing_angle_deg=0.0)), 17.6)
+    assert flat.energy_two_knm == pytest.approx((o.design_energy_knm / 2.0,) * 2, rel=1e-6)
+
+
+def test_stern_first_angle_gives_the_same_gap(res):
+    from dataclasses import replace
+    stern = replace(res, berth=replace(res.berth, berthing_angle_deg=-5.0))
+    assert fp.one_or_two(stern, 20.0).gap_m == pytest.approx(fp.one_or_two(res, 20.0).gap_m)
+    assert fp.one_or_two(stern, 20.0).one_fender
+
+
+def test_derating_uses_the_selected_methods_capacity_divisor(res):
+    from dataclasses import replace
+    wg = fd.energy_by_method(res.fcase, method="wg211", citations="off")
+    case = replace(res, selected=wg)
+    d = fp.derating(case, {"temperature_range_c": [0.0, 40.0]})
+    assert wg.capacity_divisor > 1.0
+    assert d.utilisation_case == pytest.approx(case.method_utilisation(wg))
+
+
 def test_equivalent_mass_of_a_floating_berth_by_hand(res):
     # (60,000 x 1.75 x 15,000 x 1.5) / (105,000 + 22,500) = 18,529.4 t; ratio 18,529.4 / 105,000
     f = fp.floating_berth(res, 15000.0, 1.5)
@@ -189,7 +219,7 @@ def test_rendered_guide_tables_in_order_and_no_project_identifiers(tmp_path):
         assert f"| {tag} |" in md, tag
     # every Section 8 number comes from the build: no unfilled field, the one-fender check stated
     assert "{{" not in md and "so one fender takes the design energy" in " ".join(md.split())
-    # public guide: no job numbers of the form B1234, no em dash, no first person plural
+    # public guide: no job numbers (a letter and four digits), no em dash, no first person plural
     assert not re.search(r"\bB\d{4}\b", md)
     assert "—" not in md
     assert not re.search(r"\b[Ww]e\b", md)
