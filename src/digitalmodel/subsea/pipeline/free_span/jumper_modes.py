@@ -118,7 +118,8 @@ def jumper_assessment(
 ) -> JumperAssessment:
     """Probability-weighted VIV damage for a jumper from external modes.
 
-    current_bins: (speed_ms, direction_deg, probability) triples. Each is
+    current_bins: (speed_ms, direction_deg, probability) triples that cover the
+    full year, so the probabilities must sum to 1. Each is
     decomposed with :func:`decompose_current`; the magnitude of each signed
     component drives VIV. A zero component gives zero damage.
 
