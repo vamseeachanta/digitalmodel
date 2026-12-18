@@ -47,7 +47,6 @@ from assetutilities.workflow_api.publication import (
 from digitalmodel.orcaflex.viv_screening import (
     BeamProperties,
     VIVScreeningInput,
-    estimate_response_amplitude,
     viv_screening,
 )
 from digitalmodel.orcaflex import viv_screening_workflow as _viv_wf
@@ -55,6 +54,7 @@ from digitalmodel.orcaflex.viv_screening_workflow import (
     CITATIONS,
     M_EXP,
     _screening_payload,
+    screening_response,
 )
 
 # ---------------------------------------------------------------------------
@@ -187,11 +187,7 @@ def compute_case(case: dict):
     vin = VIVScreeningInput(**case["input"])
     beam = BeamProperties(**case["beam"])
     res = viv_screening(vin, beam, n_modes=N_MODES)
-    crit = res.details[(res.critical_mode or 1) - 1]
-    a_d = estimate_response_amplitude(
-        crit["reduced_velocity"], vin.outer_diameter, vin.stability_parameter
-    )
-    fatigue_proxy = round(crit["vortex_shedding_freq_Hz"] * (a_d ** M_EXP), 6)
+    a_d, fatigue_proxy = screening_response(res)
     payload = _screening_payload(vin, beam, res, a_d, fatigue_proxy, N_MODES, None)
     return payload, a_d, fatigue_proxy, res
 

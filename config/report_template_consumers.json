@@ -1,6 +1,6 @@
 {
   "template": "examples/demos/gtm/report_template.py",
-  "template_sha256": "82ed9e39a00b597f0d695ec2895527e839dbf5ef53139f1c3d62ee354ca73605",
+  "template_sha256": "e49051cc7dadfa51b0208c9b53d01f7f59f061855b5bda66725fcbc4d378a3fa",
   "evidence_markers": [
     "--clr-primary:",
     ".report-header .case-badge",
