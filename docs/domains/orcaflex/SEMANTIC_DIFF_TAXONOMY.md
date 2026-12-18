@@ -173,6 +173,11 @@ C3. If a monolithic model has `WindType: API spectrum` and the generator does
 NOT emit `VerticalWindVariationFactor`, that is **C6** — a real generator
 defect, not C3. The classification depends on the model's WindType context.
 
+The reporting script `scripts/semantic_validate.py` applies this C3 exception
+only to the observed `Constant` case, with matching wind types on both sides and
+an explicitly null reference value. The `Full field` policy above is not yet
+implemented in that script; such omissions remain significant in its report.
+
 #### C3 sub-policy: `Groups` section (OQ-2 closure)
 
 Generation is **builder-track-conditional** per `GroupsBuilder.should_generate()`:
@@ -383,8 +388,8 @@ tolerance check passes, the diff is **C2**.
 ### 5.4 Unclassified Properties
 
 Any property not in the above sets that shows a difference defaults to **C6**
-(physics-significant) until explicitly classified otherwise. This is the
-conservative default.
+(physics-significant) until explicitly classified otherwise. This default treats
+an unclassified difference as blocking until it is classified.
 
 ---
 

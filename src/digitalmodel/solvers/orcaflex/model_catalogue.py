@@ -179,6 +179,9 @@ def catalogue_entries(root: Path, groups: list, omissions: list) -> Iterable:
             continue
         for path, source_header in zip(paths, headers):
             relative = path.relative_to(root).as_posix()
+            if path.name == "semantic_diff.yml":
+                omissions.append(relative + ": semantic evidence, not a model")
+                continue
             if path.name in ("catalog.yaml", "audit_results.yaml"):
                 omissions.append(relative + ": catalogue/audit metadata, not a model")
                 continue

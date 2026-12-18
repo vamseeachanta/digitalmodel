@@ -8,6 +8,11 @@ properties differ per section category.
 This saves time vs. running full OrcaFlex statics by catching spec.yml
 discrepancies at the YAML level before any solver invocation.
 
+Dependencies: PyYAML and the repository's Python package dependencies are
+required. Importing OrcaFlexLoader also initializes the solver package and its
+OpenFOAM module, which requires loguru. No licensed solver binding is required
+for these offline YAML comparisons.
+
 Usage:
     # Single model comparison (console)
     uv run python scripts/semantic_validate.py \\

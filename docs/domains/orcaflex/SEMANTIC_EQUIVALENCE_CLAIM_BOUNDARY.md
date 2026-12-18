@@ -18,7 +18,7 @@ This document is the single authoritative statement of **what the repo is allowe
 - single strict OrcaFlex YAML (`.dat` / monolithic `.yml`, loadable by OrcaFlex / OrcFxAPI)
 - reverse-extracted `spec.yml` (output of `format_converter/{modular,single}_to_spec.py`)
 
-Without this contract, downstream users, plans, wiki pages, and marketing copy can over-claim equivalence and either ship false guarantees or strangle legitimate engineering use. This document is the diff between *what is true* and *what we are allowed to write down*.
+Without this contract, downstream users, plans, wiki pages, and marketing copy can over-claim equivalence and either ship false guarantees or strangle legitimate engineering use. This document states the difference between *what is true* and *what the repository may state*.
 
 ---
 

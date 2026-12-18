@@ -376,6 +376,25 @@ def test_committed_page_is_fresh():
     )
 
 
+def test_semantic_diff_is_evidence_not_a_model(tmp_path):
+    """Keep model specifications while listing semantic evidence as omitted."""
+    module = load_module()
+    model = tmp_path / "synthetic/model"
+    model.mkdir(parents=True)
+    spec = model / "spec.yml"
+    spec.write_text("General: {}\n", encoding="utf-8")
+    evidence = model / "semantic_diff.yml"
+    evidence.write_text("C1: []\nC2: []\nC3: []\n", encoding="utf-8")
+    omissions = []
+    entries = list(
+        module.catalogue_entries(tmp_path, [(model, [spec, evidence])], omissions)
+    )
+    assert [entry[0] for entry in entries] == ["synthetic/model/spec.yml"]
+    assert omissions == [
+        "synthetic/model/semantic_diff.yml: semantic evidence, not a model"
+    ]
+
+
 def test_extracted_specification_cautions_siblings(tmp_path):
     """Extraction recorded by the model applies to its include variants."""
     module = load_module()
