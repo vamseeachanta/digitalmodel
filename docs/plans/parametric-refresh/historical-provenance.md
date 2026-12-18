@@ -256,8 +256,10 @@ pull-request head and its ancestors outside the retained ref, under any merge
 policy and without a policy request. Every artifact digest, source digest and
 reconstructed fingerprint shall match at the selected revision. A PR-only match
 also requires the supplied row to equal the inventory row committed at the PR
-head. An implicit `HEAD` is available only on an attached local feature branch
-outside CI. A detached checkout or tag run requires retained evidence unless an
+head, and the recorded source digests to equal the checked-out revision, which is
+the synthetic merge in pull-request CI. An implicit `HEAD` is available only on an
+attached local feature branch outside CI, and only when the retained ref names a
+branch; with a bare commit, supply `--pr-head`. A detached checkout or tag run requires retained evidence unless an
 explicit or authenticated PR head is supplied. The result reports
 `publication: pr-head` before integration or
 `publication: retained` when retained history supplies the matching bytes,

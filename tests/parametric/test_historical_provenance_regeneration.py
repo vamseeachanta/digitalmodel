@@ -253,6 +253,54 @@ def test_regeneration_preserves_retained_source_snapshot(publication):
     )
 
 
+@pytest.mark.parametrize("form", ["symbolic", "commit"])
+def test_default_branch_publication_is_not_a_pr_head(publication, form):
+    """An unretained publication on main stays rejected for any retained ref form."""
+    case = publication
+    git = case["git"]
+    git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    git("update-ref", "refs/heads/main", case["head"])
+    git("symbolic-ref", "HEAD", "refs/heads/main")
+    retained = "origin/HEAD" if form == "symbolic" else case["base"]
+    with pytest.raises(history.EvidenceError, match="No committed publication matches"):
+        history.verify_git(case["row"], case["root"], retained_ref=retained)
+
+
+def test_symbolic_retained_ref_still_verifies_a_feature_branch(publication):
+    case = publication
+    case["git"]("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main")
+    assert_publication(case, case["head"], "pr-head", retained_ref="origin/HEAD")
+
+
+def test_retained_publication_behind_an_equal_merge_is_found(publication):
+    """The search keeps a retained commit whose paths match the other merge parent."""
+    case = publication
+    git = case["git"]
+    tree = git("rev-parse", case["head"] + "^{tree}")
+    retained = git("commit-tree", tree, "-p", case["base"], data=b"Retained publication\n")
+    feature = git("commit-tree", tree, "-p", case["base"], data=b"Feature publication\n")
+    merge = git("commit-tree", tree, "-p", feature, "-p", retained, data=b"Merge main\n")
+    git("update-ref", "refs/remotes/origin/main", retained)
+    git("update-ref", "refs/heads/feature", merge)
+    assert_publication(case, retained, "retained")
+
+
+def test_multi_commit_rebase_is_retained(publication):
+    case = publication
+    git = case["git"]
+    case["write"]("unrelated.txt", b"Follow-up.\n")
+    case["commit"]("Follow-up", case["head"])
+    case["write"]("upstream.txt", b"Advanced default branch.\n")
+    (case["root"] / "unrelated.txt").unlink()
+    published = case["commit"]("Publication, rebased", case["base"])
+    case["write"]("unrelated.txt", b"Follow-up.\n")
+    tip = case["commit"]("Follow-up, rebased", published)
+    for ref in ("refs/heads/main", "refs/remotes/origin/main"):
+        git("update-ref", ref, tip)
+    git("symbolic-ref", "HEAD", "refs/heads/main")
+    assert_publication(case, published, "retained")
+
+
 @pytest.mark.parametrize("method", ["squash", "rebase"])
 def test_regeneration_verifies_retained_after_merge(publication, method):
     case = publication

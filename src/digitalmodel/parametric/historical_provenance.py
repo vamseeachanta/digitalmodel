@@ -19,6 +19,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Mapping
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path, PurePosixPath
 from typing import Callable
@@ -51,7 +52,8 @@ def sha256(data: bytes) -> str:
 
 def _relative(name: str) -> str:
     path = PurePosixPath(name)
-    if (not name or path.is_absolute() or "\\" in name
+    # NUL is rejected here; subprocess and open() raise a bare ValueError for it.
+    if (not name or "\x00" in name or path.is_absolute() or "\\" in name
             or ".." in path.parts or path.as_posix() != name):
         raise EvidenceError("Evidence path must be a normalized relative path")
     return name
@@ -265,6 +267,17 @@ def _commit(root: Path, ref: str) -> str:
     return _git(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode().strip()
 
 
+def _default_branch(root: Path, retained_ref: str) -> str | None:
+    """Return refs/heads/<name> for the retained ref, or None for a bare commit."""
+    try:
+        full = _git(root, "rev-parse", "--verify", "--symbolic-full-name",
+                    "--end-of-options", retained_ref).decode().strip().splitlines()
+    except EvidenceError:
+        return None
+    match = re.fullmatch(r"refs/(?:heads|remotes/[^/]+)/(.+)", full[-1]) if full else None
+    return "refs/heads/" + match[1] if match and match[1] != "HEAD" else None
+
+
 def _ancestor(root: Path, revision: str, head: str) -> bool:
     try:
         _git(root, "merge-base", "--is-ancestor", revision, head)
@@ -432,7 +445,8 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
         branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
     except EvidenceError:
         branch = ""
-    default_branch = "refs/heads/" + retained_ref.rsplit("/", 1)[-1]
+    default_branch = (_default_branch(root, retained_ref)
+                      or "refs/heads/" + retained_ref.rsplit("/", 1)[-1])
     if (_ancestor(root, revision, retained)
             or branch == default_branch or os.environ.get("GITHUB_REF") == default_branch):
         if not on_default:
@@ -484,6 +498,9 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
         raise EvidenceError("Ambiguous source publication")
     if record["source_publication"] != "first-matching-artifact-publication":
         raise EvidenceError("Unsupported source publication selection")
+    artifacts = record.get("artifacts")
+    if not isinstance(artifacts, Mapping):
+        raise EvidenceError("Atlas artifact inventory must be a mapping")
     manifest = _relative(record["manifest"])
     try:
         published = legacy_evidence.publication_revision(root, record)
@@ -496,8 +513,11 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
             raise EvidenceError("Recorded publication is outside retained history")
         candidates = [published]
     else:
-        paths = [_relative(name) for name in (*record["artifacts"], *record["sources"])]
-        commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
+        # A new grid, surrogate or validation file can be the only change.
+        paths = [_relative(name) for name in (*artifacts, *record["sources"])]
+        # Path filtering alone can drop retained commits behind a merge.
+        commits = _git(root, "log", "--full-history", "--reverse", "--format=%H",
+                       "HEAD", "--", *paths)
         candidates = [sha for sha in commits.decode("ascii").splitlines()
                       if _ancestor(root, sha, retained)]
     for publication in ("retained", "pr-head"):
@@ -539,13 +559,15 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
                 branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
             except EvidenceError:
                 branch = ""
-            default_branch = "refs/heads/" + retained_ref.rsplit("/", 1)[-1]
+            default_branch = _default_branch(root, retained_ref)
             ci_ref = os.environ.get("GITHUB_REF")
             local_feature = branch.startswith("refs/heads/") and not any(
                 os.environ.get(key) for key in
                 ("CI", "GITHUB_ACTIONS", "GITHUB_REF", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH")
             )
-            if branch != default_branch and ci_ref != default_branch and (pr_head or local_feature):
+            # Without a known default branch, HEAD may be that branch: require --pr-head.
+            implicit = local_feature and default_branch is not None
+            if branch != default_branch and ci_ref != default_branch and (pr_head or implicit):
                 head = _commit(root, pr_head or "HEAD")
                 if not _ancestor(root, head, revision):
                     raise EvidenceError("Pull request head is outside the current checkout ancestry")
