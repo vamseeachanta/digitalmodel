@@ -46,9 +46,9 @@ def test_comment_inside_quotes_is_kept():
 
 
 def test_call_chain_follows_inputs_and_flags_missing(tmp_path):
-    (tmp_path / "BATCH.ANS").write_text("/INPUT,prep_mass,ANS\n/INPUT,absent,ANS\n/INPUT,solu,ans\n")
-    (tmp_path / "PREP_MASS.ANS").write_text("*TREAD,t,mass,csv\n")
-    (tmp_path / "solu.ans").write_text("ACEL,0,-9.81,0\nSOLVE\n")
+    (tmp_path / "BATCH.ANS").write_text("/INPUT,prep_mass,ANS\n/INPUT,absent,ANS\n/INPUT,solu,ans\n", encoding="utf-8")
+    (tmp_path / "PREP_MASS.ANS").write_text("*TREAD,t,mass,csv\n", encoding="utf-8")
+    (tmp_path / "solu.ans").write_text("ACEL,0,-9.81,0\nSOLVE\n", encoding="utf-8")
     steps = call_chain(tmp_path / "BATCH.ANS")
     names = [(s.path, s.depth, s.missing) for s in steps]
     assert names == [("BATCH.ANS", 0, False), ("PREP_MASS.ANS", 1, False),

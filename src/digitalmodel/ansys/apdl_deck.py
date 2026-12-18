@@ -139,7 +139,7 @@ def parse_deck(text: str) -> Deck:
 
 
 def read_text(path: str | Path) -> str:
-    with open(path, errors="replace") as f:
+    with open(path, encoding="utf-8", errors="replace") as f:
         return f.read()
 
 

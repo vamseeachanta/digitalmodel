@@ -65,7 +65,7 @@ class ListingSummary:
 def _lines(source: str | Path | Iterable[str]) -> Iterator[str]:
     if isinstance(source, Path) or (isinstance(source, str) and "\n" not in source and len(source) < 4096
                                     and Path(source).exists()):
-        with open(source, errors="replace") as f:
+        with open(source, encoding="utf-8", errors="replace") as f:
             yield from f
     elif isinstance(source, str):
         yield from source.splitlines()

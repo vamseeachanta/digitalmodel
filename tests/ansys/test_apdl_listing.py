@@ -48,5 +48,5 @@ def test_parse_listing_blocks():
 
 def test_parse_listing_from_file(tmp_path):
     p = tmp_path / "run.out"
-    p.write_text(LISTING)
+    p.write_text(LISTING, encoding="utf-8")
     assert parse_listing(p).mass[0].total == 1234.5
