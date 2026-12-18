@@ -871,6 +871,10 @@ class DampingLidSpec(BaseModel):
         default="m",
         description="Length units of the lid mesh file",
     )
+    aqwa_gap_m: Optional[float] = Field(
+        None, gt=0, allow_inf_nan=False,
+        description="Characteristic gap in metres for AQWA VLID (Reference Manual 6.9)",
+    )
     damping_factor: float = Field(
         ...,
         gt=0,
