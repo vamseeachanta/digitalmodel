@@ -572,53 +572,7 @@ class TestEdgeCases:
                 )
 
 
-# ═══════════════════════════════════════════════════════════════════════════
-# Category I: VBA Cross-Validation (Numerical — values TBD)
-# These tests have placeholder values to be filled from VBA execution.
-# Run modPassingShip.bas to generate reference values.
-# ═══════════════════════════════════════════════════════════════════════════
-
-class TestVBACrossValidation:
-    """Cross-validate Python against VBA at specific parameter sets.
-
-    Reference values marked as TBD need to be extracted by running
-    the VBA module (modPassingShip.bas) with the specified parameters.
-    """
-
-    @pytest.mark.skip(reason="VBA reference values not yet extracted — run modPassingShip.bas")
-    @pytest.mark.parametrize("stagger_fraction,expected_surge_lbf,expected_sway_lbf,expected_yaw_ft_lbf", [
-        # (stagger/L1, expected surge [lbf], expected sway [lbf], expected yaw [ft-lbf])
-        (-0.50, None, None, None),  # TBD: VBA Wang_Surge(-475, 190), etc.
-        (-0.25, None, None, None),  # TBD: VBA Wang_Surge(-237.5, 190), etc.
-        ( 0.00,  0.0, 76440.0, 0.0),  # Known from MathCAD
-        (+0.25, None, None, None),  # TBD
-        (+0.50, None, None, None),  # TBD
-    ])
-    def test_vba_stagger_sweep(
-        self, ref1_calculator,
-        stagger_fraction, expected_surge_lbf, expected_sway_lbf, expected_yaw_ft_lbf
-    ):
-        """Compare Python vs VBA at discrete stagger positions."""
-        stagger = stagger_fraction * REF1_L1_M
-
-        result = ref1_calculator.calculate_forces(
-            separation=REF1_SEP_M,
-            stagger=stagger,
-            velocity=REF1_U_MS,
-        )
-
-        if expected_surge_lbf is not None:
-            surge_lbf = _tq(result["surge"], 'N').to('lbf').magnitude
-            assert abs(surge_lbf - expected_surge_lbf) / max(abs(expected_surge_lbf), 1.0) < 0.05
-
-        if expected_sway_lbf is not None:
-            sway_lbf = _tq(result["sway"], 'N').to('lbf').magnitude
-            assert abs(sway_lbf - expected_sway_lbf) / max(abs(expected_sway_lbf), 1.0) < 0.05
-
-        if expected_yaw_ft_lbf is not None:
-            yaw_ft_lbf = _tq(result["yaw"], 'N * m').to('ft * lbf').magnitude
-            assert abs(yaw_ft_lbf - expected_yaw_ft_lbf) / max(abs(expected_yaw_ft_lbf), 1.0) < 0.05
-
+# Generic cross-validation at both depths lives in test_wang_cross_check.py.
 
 @pytest.mark.parametrize("relative_path", [
     "docs/api/hydro/passing-ship-benchmark.html",
