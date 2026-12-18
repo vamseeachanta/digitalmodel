@@ -30,6 +30,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+STRESS_TABLE_PATH = "input/tension_range_to_stress_range_function.csv"
+
 @dataclass
 class Configuration:
     """Vessel configuration data"""
@@ -187,7 +189,7 @@ class IntegratedFatigueProcessor:
         
         # Initialize components
         self.rainflow_counter = RainflowCounter(gate_value=0.0001)  # 0.01% gate
-        self.stress_converter = TensionToStressConverter("input/tension_range_to_stress_range_function.csv")
+        self.stress_converter = TensionToStressConverter(STRESS_TABLE_PATH)
         
         self.sn_curve = replace(sn_curve or FatigueDamageCalculator.CURVES['ABS_E_AIR'])
         self.fatigue_calculator = FatigueDamageCalculator(
@@ -357,8 +359,28 @@ class IntegratedFatigueProcessor:
             'occurrence_pct': condition.occurrence
         }
 
-def main(data_path=None, *, processor=None, output_path="output"):
-    """Main execution function with integrated fatigue analysis"""
+def summarize_struts(weight_pct, strut_damages):
+    """Fatigue life per strut from annual damage summed over its conditions."""
+    lives = {
+        strut: 1.0 / damage if damage > 0 else float('inf')
+        for strut, damage in strut_damages.items()
+    }
+    critical_strut = min(lives, key=lives.get)
+    return {
+        'weight_pct': weight_pct,
+        'critical_strut': critical_strut,
+        'min_fatigue_life': lives[critical_strut],
+        'strut_lives': lives,
+    }
+
+
+def main(data_path=None, *, processor=None, output_path="output", strut_nums=(1, 2),
+         max_conditions: Optional[int] = 3):
+    """Main execution function with integrated fatigue analysis.
+
+    The defaults are the demonstration subset: struts 1 and 2 and the first
+    three conditions. Pass ``max_conditions=None`` to run every condition.
+    """
     logger.info("=" * 60)
     logger.info("INTEGRATED FATIGUE ANALYSIS WITH RAINFLOW & DAMAGE")
     logger.info("=" * 60)
@@ -393,16 +415,12 @@ def main(data_path=None, *, processor=None, output_path="output"):
         config_output.mkdir(exist_ok=True)
         
         # Store damage accumulation for this configuration
-        strut_damages = {f"Strut{i}": 0.0 for i in range(1, 9)}
+        strut_damages = {f"Strut{i}": 0.0 for i in strut_nums}
         
         # Process fatigue conditions
-        num_conditions = min(3, len(processor.fatigue_conditions))  # Use 3 for demo
-        
-        for fc_idx in range(num_conditions):
-            condition = processor.fatigue_conditions[fc_idx]
-            
+        for condition in processor.fatigue_conditions[:max_conditions]:
             # Process struts
-            for strut_num in [1, 2]:  # Use 2 struts for demo
+            for strut_num in strut_nums:
                 logger.info(f"  Processing FC{condition.id:03d} - Strut{strut_num}")
                 
                 # Process with full fatigue analysis
@@ -415,23 +433,8 @@ def main(data_path=None, *, processor=None, output_path="output"):
                     strut_damages[f"Strut{strut_num}"] += result['annual_damage']
         
         # Calculate configuration fatigue life
-        config_life = {}
-        for strut, damage in strut_damages.items():
-            if damage > 0:
-                config_life[strut] = 1.0 / damage
-            else:
-                config_life[strut] = float('inf')
-        
-        if config_life:
-            min_life = min(config_life.values())
-            critical_strut = min(config_life, key=config_life.get)
-            
-            config_summary[config_name] = {
-                'weight_pct': config.weight,
-                'critical_strut': critical_strut,
-                'min_fatigue_life': min_life,
-                'strut_lives': config_life
-            }
+        if strut_damages:
+            config_summary[config_name] = summarize_struts(config.weight, strut_damages)
     
     # Save detailed results
     if all_results:

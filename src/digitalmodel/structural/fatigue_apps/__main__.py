@@ -364,16 +364,22 @@ def run_analysis(args):
             
             # Create base processor for parallel processing
             from .reference_seastate_processor import (
-                ReferenceSeaStateProcessor
+                ReferenceSeaStateProcessor,
+                TensionToStressConverter
             )
+            from .integrated_processor import STRESS_TABLE_PATH, summarize_struts
             
             base_processor = ReferenceSeaStateProcessor(
                 data_path=data_path,
                 output_path=args.output_directory,
                 sn_curve=curve,
                 scf=args.scf,
-                design_life_years=args.design_life
+                design_life_years=args.design_life,
+                sample_timesteps=args.timesteps
             )
+            # Same stress conversion as the sequential path, so the worker count
+            # does not change the damage.
+            base_processor.stress_converter = TensionToStressConverter(STRESS_TABLE_PATH)
             
             # Create appropriate parallel processor
             if adaptive_processing:
@@ -415,30 +421,16 @@ def run_analysis(args):
             # Convert results to format expected by rest of code
             results_data = [asdict(result) for result in results]
             
-            # Create summary
-            from collections import defaultdict
-            config_summaries = defaultdict(lambda: {
-                'weight_pct': 0,
-                'damages': [],
-                'fatigue_lives': []
-            })
-            
-            for result in results:
-                config = result.config
-                config_summaries[config]['damages'].append(result.annual_damage)
-                config_summaries[config]['fatigue_lives'].append(result.fatigue_life_years)
-                if config in data_handler.configurations:
-                    config_summaries[config]['weight_pct'] = data_handler.configurations[config].weight
-            
+            # Create summary: damage accumulates over the conditions of one strut
             summary = {}
-            for config, data in config_summaries.items():
-                summary[config] = {
-                    'weight_pct': data['weight_pct'],
-                    'critical_strut': min(enumerate(data['fatigue_lives'], 1), key=lambda x: x[1])[0] if data['fatigue_lives'] else 1,
-                    'min_fatigue_life': min(data['fatigue_lives']) if data['fatigue_lives'] else 0,
-                    'max_annual_damage': max(data['damages']) if data['damages'] else 0,
-                    'mean_fatigue_life': np.mean(data['fatigue_lives']) if data['fatigue_lives'] else 0
-                }
+            for config in dict.fromkeys(result.config for result in results):
+                damages = {f"Strut{strut}": 0.0 for strut in strut_list}
+                for result in results:
+                    if result.config == config:
+                        damages[f"Strut{result.strut}"] += result.annual_damage
+                summary[config] = summarize_struts(
+                    data_handler.configurations[config].weight, damages
+                )
             
             # Save performance report
             if parallel_workers > 1:
@@ -453,7 +445,10 @@ def run_analysis(args):
             calculator = base_processor.fatigue_calculator
         else:
             # Use sequential processing (original method)
-            results, summary = run_integrated_analysis(processor=processor, output_path=output_path)
+            results, summary = run_integrated_analysis(
+                processor=processor, output_path=output_path,
+                strut_nums=strut_list, max_conditions=None
+            )
             calculator = processor.fatigue_calculator
         
         # Save results

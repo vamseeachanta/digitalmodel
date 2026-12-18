@@ -238,6 +238,53 @@ class TestAnalysisExecution:
         assert params == {**asdict(curve), "scf": 2}
         assert list(stresses) == list(results["max_stress_range"])
     
+    def test_worker_count_does_not_change_results(self, tmp_path, monkeypatch):
+        """Every requested strut and condition counts, whatever the worker count."""
+        from concurrent.futures import ThreadPoolExecutor
+        from digitalmodel.structural.fatigue_apps import parallel_processor
+        from digitalmodel.structural.fatigue_apps.fatigue_damage_calculator import FatigueDamageCalculator
+
+        monkeypatch.chdir(tmp_path)
+        monkeypatch.setattr(parallel_processor, "ProcessPoolExecutor", ThreadPoolExecutor)
+        peaks = {2: 800, 7: 1600}
+        for ref, scale in [("wind_000deg", 1), ("wave_000deg_Tp193cs", 0)]:
+            folder = tmp_path / "fsts_l015" / ref
+            folder.mkdir(parents=True)
+            for strut, peak in peaks.items():
+                # The second, larger cycle lies beyond --timesteps and must not count.
+                rows = [0, peak * scale, 0, 5 * peak * scale, 0]
+                (folder / f"Strut{strut}.csv").write_text("time,Vessel End Effective\n" + "".join(
+                    f"{i},{value}\n" for i, value in enumerate(rows)), encoding="utf-8")
+        (tmp_path / "input").mkdir()
+        # Stress = tension / 2 instead of the default tension / 4.
+        (tmp_path / "input/tension_range_to_stress_range_function.csv").write_text(
+            "Tension Range (kN),Stress Range (Mpa)\n0,0\n2000,1000\n", encoding="utf-8")
+        (tmp_path / "conditions.csv").write_text("Row,Wind Speed (m/s),Occurrence (%)\n" + "".join(
+            f"{i},10,25\n" for i in range(1, 5)), encoding="utf-8")
+
+        runs = {}
+        for workers in (1, 2):
+            out = tmp_path / f"results{workers}"
+            monkeypatch.setattr(sys, "argv", [
+                "prog", "-d", str(tmp_path), "-o", str(out), "--configs", "fsts_l015",
+                "--struts", "2,7", "--conditions", "conditions.csv", "--timesteps", "3",
+                "--parallel", str(workers),
+            ])
+            assert run_analysis(parse_arguments())
+            rows = pd.read_csv(out / "fatigue_analysis_results.csv")
+            summary = json.loads((out / "configuration_summary.json").read_text(encoding="utf-8"))
+            runs[workers] = (rows.sort_values(["strut", "condition_id"]), summary["fsts_l015"])
+
+        # One cycle at 800 MPa on strut 7 in each 0.3 s record, four conditions at 25 %.
+        curve = FatigueDamageCalculator.CURVES["ABS_E_AIR"]
+        annual = 800.0**curve.m1 / curve.a1 * (365.25 * 24 * 3600 / 0.3)
+        for rows, summary in runs.values():
+            assert len(rows) == 8
+            assert summary["critical_strut"] == "Strut7"
+            assert summary["min_fatigue_life"] == pytest.approx(1 / annual)
+        for column in ("strut", "condition_id", "max_stress_range", "annual_damage"):
+            assert list(runs[1][0][column]) == pytest.approx(list(runs[2][0][column]))
+
     def test_sample_mode_execution(self, tmp_path):
         """Test execution in sample mode"""
         args = MagicMock()
