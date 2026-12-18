@@ -28,12 +28,13 @@ from dataclasses import replace
 from .models import (
     BoundaryConditionF105,
     EnvironmentType,
+    ExternalFrequencySpanVIVResult,
     NaturalFrequencyResult,
     OnsetScreeningResult,
     PipeSpanInput,
     SpanVIVResult,
 )
-from .span_allowable_length import SpanAllowableLength
+from .span_allowable_length import _VR_ONSET_IL_DEFAULT, SpanAllowableLength
 from .span_fatigue_damage import SpanFatigueDamage
 from .span_natural_frequency import SpanNaturalFrequency
 from .span_onset_screening import SpanOnsetScreening
@@ -47,6 +48,24 @@ __all__ = [
     "BoundaryConditionF105",
     "EnvironmentType",
 ]
+
+
+def _validate_frequencies(
+    fn: tuple[float, float] | None,
+) -> tuple[float, float] | None:
+    """Return (fn_IL, fn_CF) as floats, or None; ValueError if not finite > 0."""
+    if fn is None:
+        return None
+    try:
+        il, cf = fn
+    except (TypeError, ValueError):
+        raise ValueError("natural_frequencies must be (fn_IL_hz, fn_CF_hz)") from None
+    for name, v in (("fn_IL_hz", il), ("fn_CF_hz", cf)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError(f"{name} must be a number")
+        if not math.isfinite(v) or v <= 0.0:
+            raise ValueError(f"{name} must be finite and strictly positive")
+    return float(il), float(cf)
 
 
 class FreespanVIVFatigue:
@@ -66,6 +85,22 @@ class FreespanVIVFatigue:
     submerged_weight_N_m  Submerged weight W_sub [N/m] for static check
     alpha                 Optional current / (current+wave) ratio override
     KC                    Optional Keulegan-Carpenter number override
+    natural_frequencies   Optional (fn_IL_hz, fn_CF_hz) from an external
+                          modal analysis (for example a jumper). Each value
+                          must be finite and positive. See below.
+
+    External natural frequencies
+    ----------------------------
+    When ``natural_frequencies`` is given, the straight-beam fn_IL and fn_CF
+    are replaced everywhere they are used: onset screening, IL and CF
+    amplitude (reduced velocity), fatigue cycle rate, and the result. The
+    straight-beam m_e and EI are kept for the stress and static-limit
+    formulas, which remain straight-span approximations. The Level-1
+    frequency limit on span length is rescaled from the external IL value
+    (fn goes as 1/L^2), not taken from the straight-beam formula. The values
+    are fixed: they do not change with current speed or added mass per call,
+    so the caller must supply them for the added mass it intends. Result
+    ``frequency_source`` is "external"; default is "straight_beam".
 
     When velocity is omitted and a sea state is supplied, the existing wave
     calculator provides Uw [m/s] and Tu [s] at the pipe centre. The dimensionless
@@ -83,7 +118,9 @@ class FreespanVIVFatigue:
         submerged_weight_N_m: float = 850.0,
         alpha: float | None = None,
         KC: float | None = None,
+        natural_frequencies: tuple[float, float] | None = None,
     ) -> None:
+        self._external_fn = _validate_frequencies(natural_frequencies)
         self._inp = inp
         self._W_sub = submerged_weight_N_m
         self._alpha = alpha
@@ -96,6 +133,11 @@ class FreespanVIVFatigue:
         # 1 — Natural frequencies
         freq_calc = SpanNaturalFrequency(inp)
         freq = freq_calc.compute()
+        external = self._external_fn is not None
+        if external:
+            freq = replace(
+                freq, fn_IL_hz=self._external_fn[0], fn_CF_hz=self._external_fn[1]
+            )
 
         # 2 — Onset screening
         scr = SpanOnsetScreening(
@@ -126,7 +168,10 @@ class FreespanVIVFatigue:
             m_e=freq.m_effective_kgm,
             EI=freq.EI_Nm2,
         )
-        L_allow = allow.max_span_m()
+        if external:
+            L_allow = self._allowable_span_external(allow, inp, freq.fn_IL_hz)
+        else:
+            L_allow = allow.max_span_m()
         utilization = inp.span_length_m / L_allow if L_allow > 0 else math.inf
 
         D_IL = fat_IL.damage_per_year()
@@ -134,7 +179,8 @@ class FreespanVIVFatigue:
         D_total = D_IL + D_CF
         life_total = 1.0 / D_total if D_total > 0.0 else math.inf
 
-        return SpanVIVResult(
+        result_cls = ExternalFrequencySpanVIVResult if external else SpanVIVResult
+        return result_cls(
             fn_IL_hz=freq.fn_IL_hz,
             fn_CF_hz=freq.fn_CF_hz,
             Ks=flags.Ks,
@@ -154,6 +200,23 @@ class FreespanVIVFatigue:
             span_length_m=inp.span_length_m,
             span_utilization=utilization,
         )
+
+    @staticmethod
+    def _allowable_span_external(
+        allow: SpanAllowableLength, inp: PipeSpanInput, fn_IL_hz: float
+    ) -> float:
+        """Level-1 span limit with an external IL frequency [m].
+
+        Static limit as before. Frequency limit: fn_min = Uc / (Vr_onset D);
+        with fn proportional to 1/L^2, L_freq = L * sqrt(fn_IL / fn_min).
+        """
+        L_static = allow._L_max_static()
+        if inp.current_velocity_ms <= 0.0:
+            return L_static
+        vr_onset = _VR_ONSET_IL_DEFAULT / inp.gamma_on_IL
+        fn_min = inp.current_velocity_ms / (vr_onset * inp.od_m)
+        L_freq = inp.span_length_m * math.sqrt(fn_IL_hz / fn_min)
+        return min(L_static, L_freq)
 
     def _resolve_wave_input(self) -> tuple[PipeSpanInput, float, float]:
         """Resolve a fresh input copy and response ratios for this assessment."""
@@ -224,6 +287,7 @@ class FreespanVIVFatigue:
             inp_i = replace(self._inp, current_velocity_ms=speed)
             facade_i = FreespanVIVFatigue(
                 inp_i, self._W_sub, self._alpha, self._KC,
+                natural_frequencies=self._external_fn,
             )
             result_i = facade_i.assess()
             weighted_damage += result_i.damage_per_year * prob
@@ -236,7 +300,8 @@ class FreespanVIVFatigue:
         assert worst_result is not None
         life = 1.0 / weighted_damage if weighted_damage > 0 else math.inf
 
-        return SpanVIVResult(
+        result_cls = type(worst_result)
+        return result_cls(
             fn_IL_hz=worst_result.fn_IL_hz,
             fn_CF_hz=worst_result.fn_CF_hz,
             Ks=worst_result.Ks,
