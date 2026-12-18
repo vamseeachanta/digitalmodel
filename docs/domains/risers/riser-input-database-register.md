@@ -27,6 +27,7 @@ fatigue package constructs in functions are not counted; counting them requires 
 | 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |
 | 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |
 | 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |
+| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |
 
 Table 1. Register revision history.
 
@@ -41,6 +42,8 @@ Table 1. Register revision history.
 | Flexible pipe | `data/flexible_pipe/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Structural sections | `data/riser_database/structure_properties/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Buoyancy modules | `data/riser_buoyancy/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
+| Coatings, insulation and vortex-induced vibration suppression | `data/riser_coatings/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
+| Flex joints, stress joints and keel joints | `data/riser_joints/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Tensioners | `data/riser_tensioners/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/soil_stiffness/data.json` | json | 0 | records | empty | citation_id per row resolved in sources.yml | none |
 | Soil | `data/geotechnical/geotech_database.yaml` | yaml | 60 | parameter rows | populated | source_id, locator | none |
@@ -125,8 +128,6 @@ Table 1. Register revision history.
 | OrcaFlex buoy types | `docs/domains/orcaflex/library/buoy_types/spar_6m.yml` | yml | 1 | type-definition files | populated | none | none |
 | OrcaFlex buoy types | `docs/domains/orcaflex/library/buoy_types/spm_10m.yml` | yml | 1 | type-definition files | populated | none | none |
 | OrcaFlex buoy types | `docs/domains/orcaflex/library/buoy_types/spm_8m.yml` | yml | 1 | type-definition files | populated | none | none |
-| Coatings, insulation and vortex-induced vibration suppression | none | - | - | - | absent | none | [#3953](https://github.com/vamseeachanta/digitalmodel/issues/3953) |
-| Flex joints, stress joints and keel joints | none | - | - | - | absent | none | [#3953](https://github.com/vamseeachanta/digitalmodel/issues/3953) |
 | Current profiles by region | none | - | - | - | absent | none | none |
 
 Table 2. Computed counts and detected provenance mechanisms for the covered inputs.
