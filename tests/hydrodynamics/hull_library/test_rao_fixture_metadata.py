@@ -158,6 +158,9 @@ def test_committed_database_matches_fixtures_and_manifest(repository_pair):
     assert path.stat().st_size == manifest["database_bytes"]
     for entry in committed.query({}):
         generated = fresh.get_by_id(entry.variation_id)
+        assert entry.metadata.get("orcawave_source") == generated.metadata.get(
+            "orcawave_source"
+        )
         for field in ("frequencies", "directions", "amplitudes", "phases"):
             np.testing.assert_array_equal(getattr(entry.rao_data, field),
                                           getattr(generated.rao_data, field))
@@ -175,6 +178,20 @@ def test_committed_database_matches_fixtures_and_manifest(repository_pair):
         for field in ("units", "conventions", "source", "loading_condition", "basis"):
             assert saved[field] == rebuilt[field] == entry.metadata[field]
     assert sum(e.rao_data.amplitudes.size for e in committed.query({})) == 3516
+
+
+def test_query_lists_one_row_per_geometry_with_both_box_exports(capsys):
+    from scripts.query_rao_database import main
+
+    assert main() == 0
+    _, *rows = capsys.readouterr().out.splitlines()
+    expected = [
+        ["test01_unit_box", "50", "2", "test01_unit_box.xlsx, L00_test01.xlsx"],
+        ["ellipsoid", "1", "18", "ellipsoid.xlsx"],
+        ["L01_001_ship_raos", "20", "9", "L01_001_ship_raos.xlsx"],
+        ["L02_OC4_semi_sub", "32", "9", "L02_OC4_semi_sub.xlsx"],
+    ]
+    assert sorted(row.split(maxsplit=3) for row in rows) == sorted(expected)
 
 
 def test_committed_source_revisions_match_history(repository_pair):
