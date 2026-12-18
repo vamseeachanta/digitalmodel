@@ -96,10 +96,7 @@ class MooringClient:
         Returns:
             Initialized MooringClient
 
-        Example:
-            client = MooringClient.from_config(
-                "specs/modules/data-procurement/mooring-systems/configs/example_config.yml"
-            )
+        For a credential-free example without a YAML file, use MooringClient().
         """
         config_loader = ConfigLoader(config_path)
 

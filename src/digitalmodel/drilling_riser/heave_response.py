@@ -1,0 +1,270 @@
+"""Hull heave, riser stroke budget and riser stretch from imposed heave.
+
+Method from a legacy engineering workbook, generalised. All inputs and outputs
+are SI: m, s, N, N/m and fluid *weight* density N/m3 (force per volume).
+Ratios and counts are dimensionless. Convert at the boundary with
+``digitalmodel.common.units`` or ``digitalmodel.units.ureg``.
+
+Formula blocks, one function each:
+
+* ``waterplane_stiffness``: A = L*B per rectangular column, K = gamma*A,
+  summed over identical columns.
+* ``heave_period_with_risers``: identical parallel riser springs K_r = n*k at
+  fixed effective mass give T = T0/sqrt(1 + K_r/K_w).
+* ``wave_heave``: heave range = H * height multiplier * RAO; amplitude = range/2.
+* ``scale_wave_stroke``: stroke * target RAO / reference RAO / height divisor.
+* ``stroke_budget``: upstroke = tide + wave; downstroke = wave + offset +
+  current + surge + tide; net upstroke = upstroke - non-wave downstroke.
+* ``stop_margin``: up stop - net upstroke; negative means travel past the stop.
+* ``buoyancy_stretch``: F = K_w*z; stretch = F/(n*k); a dynamic factor scales
+  the stretch and the load per riser, D*F/n.
+
+Existing helpers are reused: ``floating_body.heave_stiffness`` (rho*g*A, with
+rho = gamma/g so g cancels), and ``floating_body.hydrostatic_heave_period``.
+
+Standards named in the source: API 2Met and API RP 2MET, clause not stated in
+source. They identify the environmental inputs, not the formulas above; no
+constant from a standard is embedded.
+
+Limits: linear uncoupled heave, constant waterplane, identical parallel
+springs, unchanged effective mass and scalar RAOs. Stroke budgets are
+arithmetic envelopes, not a time history. Phase, damping, coupled dynamics,
+stress and equipment acceptance are not calculated. Every factor (RAO, height
+multiplier, dynamic factor, allowances, weight density) is a required input.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, fields
+from math import isfinite, pi
+
+from digitalmodel.solvers.openfoam.validation.floating_body import (
+    GRAVITY,
+    heave_stiffness,
+    hydrostatic_heave_period,
+)
+
+
+def _check(value: float, name: str, *, positive: bool = False, signed: bool = False) -> float:
+    """Return ``value`` as float after rejecting bool, non-finite and bad signs."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{name} must be a finite number")
+    try:
+        number = float(value)
+    except OverflowError as exc:
+        raise ValueError(f"{name} must be a finite number") from exc
+    if not isfinite(number):
+        raise ValueError(f"{name} must be a finite number")
+    if positive and number <= 0:
+        raise ValueError(f"{name} must be positive")
+    if not signed and number < 0:
+        raise ValueError(f"{name} must be nonnegative")
+    return number
+
+
+def _count(value: int, name: str, *, allow_zero: bool = False) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ValueError(f"{name} must be an integer count")
+    if value < (0 if allow_zero else 1):
+        raise ValueError(f"{name} must be {'nonnegative' if allow_zero else 'positive'}")
+    return value
+
+
+@dataclass(frozen=True)
+class WaterplaneInput:
+    """Identical rectangular columns at the waterline; weight density in N/m3."""
+
+    column_length_m: float
+    column_width_m: float
+    column_count: int
+    fluid_weight_density_n_m3: float
+
+
+@dataclass(frozen=True)
+class WaterplaneResult:
+    column_area_m2: float
+    total_area_m2: float
+    column_stiffness_n_m: float
+    total_stiffness_n_m: float
+
+
+def waterplane_stiffness(data: WaterplaneInput) -> WaterplaneResult:
+    """Return A = L*B and K = gamma*A per column and summed over the columns."""
+    length = _check(data.column_length_m, "column_length_m", positive=True)
+    width = _check(data.column_width_m, "column_width_m", positive=True)
+    count = _count(data.column_count, "column_count")
+    gamma = _check(data.fluid_weight_density_n_m3, "fluid_weight_density_n_m3", positive=True)
+    area = _check(length * width, "column_area_m2", positive=True)
+    column = _check(heave_stiffness(area, rho=gamma / GRAVITY), "column_stiffness_n_m")
+    return WaterplaneResult(area, area * count, column, _check(column * count, "total_stiffness_n_m"))
+
+
+@dataclass(frozen=True)
+class PeriodInput:
+    """Baseline heave period without risers; stiffness per riser in N/m."""
+
+    baseline_period_s: float
+    waterplane_stiffness_n_m: float
+    riser_stiffness_n_m: float
+    riser_count: int
+
+
+@dataclass(frozen=True)
+class PeriodResult:
+    """Total riser stiffness, K_w/K_r (None without risers) and period."""
+
+    total_riser_stiffness_n_m: float
+    waterplane_to_riser_ratio: float | None
+    period_s: float
+
+
+def heave_period_with_risers(data: PeriodInput) -> PeriodResult:
+    """Return T = 2*pi*sqrt(m/(K_w + n*k)) with m = K_w*(T0/(2*pi))**2.
+
+    This equals T0/sqrt(1 + K_r/K_w): the effective mass is held fixed.
+    """
+    period = _check(data.baseline_period_s, "baseline_period_s", positive=True)
+    k_w = _check(data.waterplane_stiffness_n_m, "waterplane_stiffness_n_m", positive=True)
+    k = _check(data.riser_stiffness_n_m, "riser_stiffness_n_m")
+    count = _count(data.riser_count, "riser_count", allow_zero=True)
+    k_r = _check(k * count, "total_riser_stiffness_n_m")
+    try:
+        mass = _check(k_w * (period / (2.0 * pi)) ** 2, "effective_mass_kg", positive=True)
+    except OverflowError as exc:
+        raise ValueError("effective_mass_kg must be a finite number") from exc
+    shifted = hydrostatic_heave_period(mass, _check(k_w + k_r, "total_stiffness_n_m"))
+    return PeriodResult(k_r, k_w / k_r if k_r else None, _check(shifted, "period_s"))
+
+
+@dataclass(frozen=True)
+class WaveHeaveInput:
+    """Wave height, heave RAO (m/m) and a supplied wave-height multiplier."""
+
+    wave_height_m: float
+    heave_rao_ratio: float
+    height_multiplier_ratio: float
+
+
+@dataclass(frozen=True)
+class WaveHeaveResult:
+    range_m: float
+    amplitude_m: float
+
+
+def wave_heave(data: WaveHeaveInput) -> WaveHeaveResult:
+    """Return range = H * multiplier * RAO and amplitude = range / 2."""
+    height = _check(data.wave_height_m, "wave_height_m")
+    rao = _check(data.heave_rao_ratio, "heave_rao_ratio")
+    factor = _check(data.height_multiplier_ratio, "height_multiplier_ratio", positive=True)
+    heave = _check(height * factor * rao, "range_m")
+    return WaveHeaveResult(heave, heave / 2.0)
+
+
+@dataclass(frozen=True)
+class WaveScaleInput:
+    """Wave stroke at a reference RAO, rescaled to a target RAO and wave basis."""
+
+    stroke_m: float
+    reference_rao_ratio: float
+    target_rao_ratio: float
+    height_divisor_ratio: float
+
+
+def scale_wave_stroke(data: WaveScaleInput) -> float:
+    """Return stroke * target RAO / reference RAO / height divisor, in m."""
+    stroke = _check(data.stroke_m, "stroke_m")
+    reference = _check(data.reference_rao_ratio, "reference_rao_ratio", positive=True)
+    target = _check(data.target_rao_ratio, "target_rao_ratio")
+    divisor = _check(data.height_divisor_ratio, "height_divisor_ratio", positive=True)
+    return _check(stroke * target / reference / divisor, "scaled_stroke_m")
+
+
+@dataclass(frozen=True)
+class StrokeBudgetInput:
+    """Nonnegative excursion magnitudes in m, one per allowance."""
+
+    tide_upstroke_m: float
+    wave_upstroke_m: float
+    offset_downstroke_m: float
+    wave_downstroke_m: float
+    current_downstroke_m: float
+    surge_downstroke_m: float
+    tide_downstroke_m: float
+
+
+@dataclass(frozen=True)
+class StrokeBudgetResult:
+    """Excursion magnitudes and the signed net upstroke, in m."""
+
+    upstroke_m: float
+    downstroke_m: float
+    total_stroke_m: float
+    net_upstroke_m: float
+
+
+def stroke_budget(data: StrokeBudgetInput) -> StrokeBudgetResult:
+    """Sum allowances by direction; net upstroke subtracts the non-wave downstroke."""
+    v = {f.name: _check(getattr(data, f.name), f.name) for f in fields(data)}
+    up = v["tide_upstroke_m"] + v["wave_upstroke_m"]
+    static_down = (v["offset_downstroke_m"] + v["current_downstroke_m"]
+                   + v["surge_downstroke_m"] + v["tide_downstroke_m"])
+    down = v["wave_downstroke_m"] + static_down
+    return StrokeBudgetResult(
+        _check(up, "upstroke_m"), _check(down, "downstroke_m"),
+        _check(up + down, "total_stroke_m"), up - static_down,
+    )
+
+
+@dataclass(frozen=True)
+class StopMarginInput:
+    """Up-stop travel (nonnegative) and signed net upstroke, both in m."""
+
+    up_stop_m: float
+    net_upstroke_m: float
+
+
+def stop_margin(data: StopMarginInput) -> float:
+    """Return up stop - net upstroke in m; a negative value is travel past the stop."""
+    stop = _check(data.up_stop_m, "up_stop_m")
+    net = _check(data.net_upstroke_m, "net_upstroke_m", signed=True)
+    return _check(stop - net, "stop_margin_m", signed=True)
+
+
+@dataclass(frozen=True)
+class BuoyancyStretchInput:
+    """Waterplane stiffness, imposed heave and identical parallel riser springs."""
+
+    waterplane_stiffness_n_m: float
+    imposed_heave_m: float
+    riser_stiffness_n_m: float
+    riser_count: int
+    dynamic_factor_ratio: float
+
+
+@dataclass(frozen=True)
+class BuoyancyStretchResult:
+    buoyancy_force_n: float
+    total_riser_stiffness_n_m: float
+    quasi_static_stretch_m: float
+    dynamic_stretch_m: float
+    dynamic_load_per_riser_n: float
+
+
+def buoyancy_stretch(data: BuoyancyStretchInput) -> BuoyancyStretchResult:
+    """Return F = K_w*z, stretch F/(n*k), D*stretch and D*F/n per riser.
+
+    F is the imposed-heave buoyancy increment, not an equilibrium solution of
+    the combined hull and riser springs.
+    """
+    k_w = _check(data.waterplane_stiffness_n_m, "waterplane_stiffness_n_m", positive=True)
+    heave = _check(data.imposed_heave_m, "imposed_heave_m")
+    k = _check(data.riser_stiffness_n_m, "riser_stiffness_n_m", positive=True)
+    count = _count(data.riser_count, "riser_count")
+    factor = _check(data.dynamic_factor_ratio, "dynamic_factor_ratio", positive=True)
+    force = _check(k_w * heave, "buoyancy_force_n")
+    total = _check(k * count, "total_riser_stiffness_n_m", positive=True)
+    stretch = _check(force / total, "quasi_static_stretch_m")
+    return BuoyancyStretchResult(
+        force, total, stretch, _check(stretch * factor, "dynamic_stretch_m"),
+        _check(force * factor / count, "dynamic_load_per_riser_n"),
+    )
