@@ -173,7 +173,7 @@ def render_address(addr: dict, output_root: Path) -> dict:
         f"## Source and date coverage\n\n"
         + ''.join(f"- {r['year']}: {r['item_id']} ({r['datetime']})\n" for r in frame_records)
         + "\n## Limitations and next step\n\n"
-        + "Earth Engine auth is currently missing on ace-linux-2. These are NAIP public STAC preview frames to validate the multi-address pipeline. Next step is to switch renderer from preview assets to NAIP COG/tile crop/mosaic for consistent AOI extent and parcel/neighborhood scale.\n"
+        + "Earth Engine auth is currently missing on the rendering machine. These are NAIP public STAC preview frames to validate the multi-address pipeline. Next step is to switch renderer from preview assets to NAIP COG/tile crop/mosaic for consistent AOI extent and parcel/neighborhood scale.\n"
     )
 
     return {
@@ -181,9 +181,10 @@ def render_address(addr: dict, output_root: Path) -> dict:
         'status': 'complete',
         'frames': len(frame_records),
         'years': [r['year'] for r in frame_records],
-        'artifacts': frame_manifest['artifacts'],
-        'frame_manifest': str(frame_manifest_path),
-        'report': str(report_path),
+        # The batch status file is tracked: keep local directories out of it.
+        'artifacts': {k: Path(v).relative_to(output_root).as_posix() for k, v in frame_manifest['artifacts'].items()},
+        'frame_manifest': frame_manifest_path.relative_to(output_root).as_posix(),
+        'report': report_path.relative_to(output_root).as_posix(),
     }
 
 

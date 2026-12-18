@@ -123,7 +123,8 @@ def main() -> None:
         }
         metadata_path = manifest_dir / f'{slug}-aoi-metadata.json'
         metadata_path.write_text(json.dumps(metadata, indent=2))
-        statuses.append({'slug': slug, 'stage': 'aoi_prepared', 'status': 'complete', 'metadata': str(metadata_path)})
+        statuses.append({'slug': slug, 'stage': 'aoi_prepared', 'status': 'complete',
+                         'metadata': metadata_path.relative_to(output_root).as_posix()})
 
     batch_status = {
         'issue': 2538,
