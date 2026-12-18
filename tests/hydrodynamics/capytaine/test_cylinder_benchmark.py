@@ -12,12 +12,10 @@ The OrcaWave reference data is stored in OrcaFlex units:
   - RAO translation: m/m, RAO rotation: deg/m
 """
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import pytest
-import yaml
 
 cpt = pytest.importorskip("capytaine")
 
@@ -28,6 +26,9 @@ from digitalmodel.hydrodynamics.capytaine import (
     MeshFormat,
     WaveConditions,
     run_bem_analysis,
+)
+from digitalmodel.hydrodynamics.capytaine.cylinder_benchmark import (
+    load_cylinder_reference,
 )
 
 # ---------------------------------------------------------------------------
@@ -51,34 +52,7 @@ MESH_PATH = (
 
 def _load_reference_data():
     """Load OrcaWave reference hydrodynamic data for case 2.1."""
-    with open(HYDRO_DATA_PATH) as f:
-        data = yaml.safe_load(f)
-
-    # Use first solver entry (OrcaWave .owd)
-    solver_key = list(data["solvers"].keys())[0]
-    solver_data = data["solvers"][solver_key]
-
-    omegas = np.array(data["grid"]["frequencies_rad_s"])
-
-    # Added mass: list of 6x6 matrices per frequency, units = te
-    am_raw = solver_data["added_mass"]
-    added_mass = np.array(am_raw) * 1000.0  # te → kg
-
-    # Damping: list of 6x6 matrices per frequency, units = kN·s/m
-    damp_raw = solver_data["damping"]
-    damping = np.array(damp_raw) * 1000.0  # kN·s/m → N·s/m
-
-    # RAO surge magnitude: [n_freq × n_heading]
-    surge_rao = np.array(solver_data["raos"]["surge"]["magnitude"])
-    heave_rao = np.array(solver_data["raos"]["heave"]["magnitude"])
-
-    return {
-        "omegas": omegas,
-        "added_mass": added_mass,  # (n_freq, 6, 6) in kg
-        "damping": damping,  # (n_freq, 6, 6) in N·s/m
-        "surge_rao": surge_rao,  # (n_freq, n_heading) m/m
-        "heave_rao": heave_rao,  # (n_freq, n_heading) m/m
-    }
+    return load_cylinder_reference(HYDRO_DATA_PATH)
 
 
 # ---------------------------------------------------------------------------
