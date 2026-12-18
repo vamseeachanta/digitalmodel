@@ -597,6 +597,7 @@ class ReferenceSeaStateProcessor:
             results_df = pd.DataFrame([asdict(r) for r in self.results])
             results_file = self.output_path / "fatigue_analysis_results.csv"
             results_df.to_csv(results_file, index=False)
+            self.fatigue_calculator.save_curve_parameters(results_file)
             logger.info(f"Detailed results saved to: {results_file}")
         
         # Save summary

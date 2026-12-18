@@ -141,11 +141,24 @@ class SLayConfig(BaseModel):
             "min_stinger_radius_m": round(D / (2.0 * self.strain_limit_overbend), 1),
         }
 
+    def _require_positive_submerged_weight(self) -> None:
+        """Reject pipe the sagbend model does not describe.
+
+        The model assumes a downward-loaded pipe with a horizontal touchdown;
+        a buoyant or neutral pipe needs different boundary conditions.
+        """
+        w = self.pipe.submerged_weight_per_m
+        if not w > 0:
+            raise ValueError(
+                "Sagbend model requires positive submerged weight; "
+                f"got {w:.3f} N/m (buoyant or neutral pipe is unsupported)"
+            )
+
     def calculate_sagbend_stress(self) -> Dict[str, float]:
         """Estimate sagbend bending stress.
 
-        Sagbend radius approximation: R_sag ≈ T / (w * cos(theta))
-        where T = horizontal tension, w = submerged weight, theta = departure angle.
+        Sagbend radius approximation: R_sag ≈ T * cos(theta) / w
+        where T = lay tension, w = submerged weight, theta = departure angle.
 
         Reference: Mousselli (1981) Ch. 5.
 
@@ -158,11 +171,13 @@ class SLayConfig(BaseModel):
         D = self.pipe.outer_diameter
         E = self.pipe.youngs_modulus
 
+        self._require_positive_submerged_weight()
+
         # Horizontal component of tension
         H = T * math.cos(theta)
 
         # Sagbend radius
-        R_sag = H / w if w > 0 else float("inf")
+        R_sag = H / w
 
         bending_strain = D / (2.0 * R_sag)
         bending_stress = E * bending_strain
@@ -176,15 +191,26 @@ class SLayConfig(BaseModel):
             "horizontal_tension_kN": round(H / 1000.0, 1),
         }
 
-    def calculate_departure_angle_table(self) -> List[Dict[str, float]]:
+    def calculate_departure_angle_table(self) -> List[Dict[str, Optional[float]]]:
         """Generate departure angle vs water depth table.
 
         For varying water depths, compute the required departure angle
         to maintain sagbend stress below limit.
 
+        The check covers tension only: it does not close the catenary over the
+        water depth, so a feasible row is not proof that the line reaches bed.
+
         Returns:
-            List of dicts with depth and corresponding departure angle.
+            List of dicts with depth and the largest departure angle, rounded
+            down to 0.1 deg so the reported angle stays within the strain
+            limit. When the required horizontal tension ``w * R_min`` exceeds
+            the lay tension, ``feasible`` is False and ``departure_angle_deg``
+            is None.
+
+        Raises:
+            ValueError: If the submerged weight is not positive.
         """
+        self._require_positive_submerged_weight()
         depths = np.arange(50, min(self.water_depth * 1.5, 500) + 1, 25)
         table = []
 
@@ -196,17 +222,22 @@ class SLayConfig(BaseModel):
 
             # H_required = w * R_min
             H_req = w * R_min
-            if H_req > T:
-                angle_deg = 0.0  # insufficient tension
-            else:
+            # H = T*cos(theta) <= T, so no departure angle reaches R_min when
+            # the required horizontal tension exceeds the lay tension.
+            feasible = H_req <= T
+            if feasible:
                 cos_theta = H_req / T
                 cos_theta = min(1.0, max(-1.0, cos_theta))
-                angle_deg = math.degrees(math.acos(cos_theta))
+                # Round down: a steeper angle lowers H and exceeds the limit.
+                angle_deg = math.floor(math.degrees(math.acos(cos_theta)) * 10.0) / 10.0
+            else:
+                angle_deg = None
 
             table.append({
                 "water_depth_m": float(d),
-                "departure_angle_deg": round(angle_deg, 1),
+                "departure_angle_deg": angle_deg,
                 "min_sagbend_radius_m": round(R_min, 1),
+                "feasible": feasible,
             })
 
         return table
