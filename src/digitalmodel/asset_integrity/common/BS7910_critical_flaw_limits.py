@@ -1280,6 +1280,8 @@ class BS7910_2013():
                             'a'] = self.flaw.dimensions['a'] + delta_a_per_bin
                         self.flaw.dimensions['c'] = self.flaw.dimensions['c']
 
+                # K_r and L_r of the grown flaw, as in the detailed growth loop.
+                self.get_flaw_fad_properties()
                 self.get_K_r_allowable()
                 self.approximate_flaw_growth_for_single_flaw_location_and_length_df.loc[
                     len(self.

@@ -210,3 +210,32 @@ def test_per_location_solver_does_not_warn(caplog):
         _approximate_final_depth([0, 0, 4], {})
         _first_year_depth([0, 0, 4], {})
     assert _edge_warnings(caplog) == []
+
+
+class _DepthStub(_Stub):
+    """FAD properties that follow the current flaw depth: K_r = a / 100, L_r = a / 10."""
+
+    def get_flaw_fad_properties(self):
+        super().get_flaw_fad_properties()
+        depth = self.flaw.dimensions["a"]
+        self.K_r, self.L_r = depth / 100, depth / 10
+
+    def get_K_r_allowable(self):
+        self.K_r_allowable = 1.0 - self.L_r / 10
+
+
+@pytest.mark.parametrize("counts, growth", [
+    pytest.param([0, 6, 4], MIDDLE_ROW_GROWTH + TOP_ROW_GROWTH, id="growth"),
+    pytest.param([0, 0, 0], 0.0, id="no-cycles"),
+])
+def test_approximate_acceptance_uses_the_grown_depth(counts, growth):
+    # #4435 review P1: K_r and L_r were those of the depth before the last bin's
+    # growth, and without cycles those of the previously evaluated flaw.
+    stub = _DepthStub({"bins_upper_edge": 3000})
+    stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+        1.0, 1, 1.0, _histograms(counts), "external", 1, "circumferential")
+    table = stub.approximate_flaw_growth_for_single_flaw_location_and_length_df
+    for start, row in zip((1.0, 2.0), table.itertuples(), strict=True):
+        depth = start + growth
+        assert (row.a, row.K_r, row.L_r, row.K_r_allowable) == pytest.approx(
+            (depth, depth / 100, depth / 10, 1.0 - depth / 100), rel=1e-12)
