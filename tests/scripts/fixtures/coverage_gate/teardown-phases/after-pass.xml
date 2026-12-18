@@ -1,0 +1,8 @@
+<testsuites name="pytest tests">
+  <!-- pytest 8.4.2, xunit1. Passing call, then teardown error. Timing, host and tracebacks omitted. -->
+  <testsuite name="pytest" errors="1" failures="0" skipped="0" tests="2">
+    <testcase classname="test_pair" name="test_after_pass" file="test_pair.py" line="12">
+      <error message="failed on teardown with &quot;RuntimeError: teardown&quot;" />
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -123,11 +123,6 @@ def estimate_damping_coeff(
     return c_upstroke, c_downstroke
 
 
-# Below this viscosity the estimate degenerates; clamp to a physically sane floor.
-MIN_VISCOSITY_PA_S = 0.001
-DEFAULT_VISCOSITY_PA_S = 0.01
-
-
 def estimate_damping_profile(
     rod_diameters: np.ndarray,
     coupling_diameters: np.ndarray,
@@ -149,16 +144,22 @@ def estimate_damping_profile(
         rod_densities: Material density per section, kg/m^3.
         pump_diameter: Pump bore, m.
         tubing_id: Tubing inner diameter, m.
-        viscosity: Produced-fluid dynamic viscosity, Pa-s.
+        viscosity: Produced-fluid dynamic viscosity, Pa-s. Used as given;
+            every drag term is linear in it.
 
     Returns:
         Array of length ``2 * n_sections``: the first half holds upstroke
         coefficients top-to-bottom, the second half downstroke.
 
     Raises:
-        ValueError: If the per-section arrays disagree in length, or if any
-            section's geometry is degenerate.
+        ValueError: If the viscosity is not finite and positive, if the
+            per-section arrays disagree in length, or if any section's
+            geometry is degenerate.
     """
+    if not np.isfinite(viscosity) or viscosity <= 0.0:
+        raise ValueError(
+            f"viscosity ({viscosity} Pa-s) must be finite and positive"
+        )
     n_tap = len(taper_lengths)
     lengths = {
         "rod_diameters": len(rod_diameters),
@@ -172,8 +173,6 @@ def estimate_damping_profile(
             f"(taper_lengths); got {mismatched}"
         )
 
-    mu = viscosity if viscosity > MIN_VISCOSITY_PA_S else DEFAULT_VISCOSITY_PA_S
-
     coefficients = np.empty(2 * n_tap, dtype=np.float64)
     for i in range(n_tap):
         try:
@@ -182,7 +181,7 @@ def estimate_damping_profile(
                 od_connect=coupling_diameters[i],
                 od_pump=pump_diameter,
                 id_well=tubing_id,
-                mu=mu,
+                mu=viscosity,
                 l_tap=taper_lengths[i],
                 ro_rod=rod_densities[i],
             )
