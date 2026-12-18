@@ -496,33 +496,6 @@ if screen_result.is_susceptible:
     pass
 ```
 
-### Fatigue Analysis Module
-```python
-# VIV-induced stress ranges can feed into general fatigue analysis
-from digitalmodel.structural.fatigue_analysis import FatigueAnalyzer
-
-viv_stress_range = fatigue_calc.calculate_stress_range(member=member, viv_amplitude_ratio=0.3)
-
-# Combine with wave-induced fatigue
-fatigue = FatigueAnalyzer()
-total_damage = fatigue.cumulative_damage([
-    wave_stress_ranges,
-    [viv_stress_range]  # Add VIV contribution
-])
-```
-
-### Structural Analysis Module
-```python
-# Check if VIV stresses exceed structural capacity
-from digitalmodel.structural.structural_analysis import StressAnalyzer
-
-viv_stress = fatigue_calc.calculate_stress_range(member=member, viv_amplitude_ratio=0.5)
-yield_stress = member.material.yield_strength
-
-utilization = viv_stress / yield_stress
-# Typical: 5-15% utilization for VIV (fatigue-driven, not yielding)
-```
-
 ---
 
 ## Limitations and Future Enhancements
@@ -596,7 +569,7 @@ pip install -e .
 viv-analysis --version
 
 # Run tests
-pytest tests/domains/viv_analysis/ -v
+pytest tests/subsea/viv_analysis/ -v
 ```
 
 ---

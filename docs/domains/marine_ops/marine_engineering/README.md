@@ -1,17 +1,9 @@
 # marine_engineering
 
-> Part of `digitalmodel.marine_ops`
+> `digitalmodel.marine_ops.marine_engineering`
 
-## Overview
+Marine Engineering Module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.marine_ops.marine_engineering import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/marine_ops/marine_engineering](../../../../src/digitalmodel/marine_ops/marine_engineering/)
+- [Knowledge pack](../../../../src/digitalmodel/marine_ops/marine_engineering/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/marine_ops/marine_engineering](../../../../tests/marine_ops/marine_engineering/)
