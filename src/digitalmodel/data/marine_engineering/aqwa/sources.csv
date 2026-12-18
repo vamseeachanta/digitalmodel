@@ -1,0 +1,15 @@
+source,publication,locator,scope
+samson,Samson Rope,Product specifications by series,Nominal fibre rope sizes and breaking strengths
+survitec,Survitec Group,Mooring ropes brochure,Nominal fibre rope sizes and breaking strengths
+katradis,Katradis,Double braid rope series,Series attribution only
+marlow,Marlow Ropes,Marlow 12 series,Series attribution only
+lankhorst,Lankhorst Ropes,6x36 Warrington Seale wire ropes,Steel wire sizes and breaking strengths
+certex,Certex,Extension properties of steel wire ropes,Wire modulus estimates
+washington,Washington Chain and Supply,Stud link and studless chain,Nominal chain sizes and breaking strengths
+vicinay,Vicinay Cadenas,Offshore mooring chain,Nominal chain sizes and breaking strengths
+orcina,Orcina OrcaFlex help,Chain mechanical properties,Chain mass per unit length
+vryhof_2010,Vryhof Anchor Manual (2010),Characteristics of anchor types pp. 14-15,Efficiency ranges for comparison at 10 tonnes
+meg_current,OCIMF Mooring Equipment Guidelines (2008 and 2018),Appendix A figures A5-A14,Digitized tanker current curves
+meg_wind,OCIMF Mooring Equipment Guidelines (2008 and 2018),Appendix A figures A17-A19,Digitized gas carrier wind curves
+ocimf_aqwa,OCIMF Prediction of Wind and Current Loads on VLCCs (1994),Second edition appendices A and B,Estimated tanker curves on the AQWA heading grid
+tanker_wind,OCIMF Raw archive in digitalmodel,Seven tanker wind CSV traces,Digitized wind curves of unspecified edition

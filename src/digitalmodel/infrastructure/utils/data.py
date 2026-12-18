@@ -1,5 +1,10 @@
 import datetime
+import os
+import shutil
 import warnings
+from contextlib import contextmanager
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 
 class ReadFromExcel():
@@ -406,6 +411,54 @@ class FromString():
         return (text.replace('\n', ''))
 
 
+@contextmanager
+def _xlsx_output(file_name, keep_sheets):
+    """Stage local workbook writes beside the destination until serialization succeeds."""
+    from pandas.io.common import get_handle, is_fsspec_url, is_url
+
+    destination = None
+    if isinstance(file_name, (str, os.PathLike)) and not (
+        is_url(file_name) or is_fsspec_url(file_name)
+    ):
+        destination = Path(file_name).expanduser().resolve()
+    if destination is None or (destination.exists() and not destination.is_file()):
+        # Only regular local files can be replaced with a rename.
+        with get_handle(file_name, 'wb', is_text=False) as handles:
+            yield handles.handle, False
+        return
+
+    with TemporaryDirectory(dir=destination.parent) as directory:
+        staged = Path(directory) / destination.name
+        existing = destination.is_file()
+        append = existing and keep_sheets
+        with staged.open('w+b') as output:
+            if existing:
+                # Require write access to the original without truncating it.
+                with destination.open('r+b' if append else 'ab') as original:
+                    if append:
+                        shutil.copyfileobj(original, output)
+                        output.seek(0)
+                shutil.copymode(destination, staged)
+            yield output, append
+        staged.replace(destination)
+
+
+@contextmanager
+def _xlsx_writer(file_name, engine, *, keep_sheets=False):
+    import pandas as pd
+    from pandas.io.excel._util import get_writer
+
+    # pandas normally validates string paths before opening them. It receives a stream below.
+    if isinstance(file_name, str):
+        get_writer(engine).check_extension(os.path.splitext(file_name)[1])
+    with _xlsx_output(file_name, keep_sheets) as (output, append):
+        options = {'mode': 'a', 'if_sheet_exists': 'replace'} if append else {}
+        writer = pd.ExcelWriter(output, engine=engine, **options)
+        yield writer
+        # Save only complete workbooks. The outer context owns the file even if close fails.
+        writer.close()
+
+
 class SaveData():
 
     def saveDataJson(self, data, fileName):
@@ -445,22 +498,13 @@ class SaveData():
                 if "\n" not in array[line_index]:
                     f.write('\n')
 
-    def DataFrame_To_xlsx_xlsxwriter(df, data):
-        # from openpyxl.styles.borders import Border, Side, BORDER_THIN
-        """
+    def DataFrame_To_xlsx_xlsxwriter(self, df, data):
+        """Write ``df`` to a new workbook ``data['FileName']``, sheet ``data['SheetName']``.
+
         https://xlsxwriter.readthedocs.io/working_with_pandas.html
         """
-        writer = pd.ExcelWriter(data['FileName'], engine='xlsxwriter')
-
-        try:
-            # WorkSheet = wb.get_sheet_by_name(data['SheetName'])
-            WorkSheet = wb[data['SheetName']]
-        except:
-            wb.create_sheet(data['SheetName'])
-            WorkSheet = wb[data['SheetName']]
-
-        df.to_excel(writer, data['SheetName'])
-        writer.save()
+        with _xlsx_writer(data['FileName'], 'xlsxwriter') as writer:
+            df.to_excel(writer, sheet_name=data['SheetName'])
 
     """
     References:
@@ -469,54 +513,24 @@ class SaveData():
     """
 
     def DataFrame_To_xlsx_openpyxl(self, df, data):
-        import pandas as pd
-        from openpyxl import load_workbook
+        """Write ``df`` to sheet ``data['SheetName']`` of ``data['FileName']``.
 
-        try:
-            wb = load_workbook(data['FileName'])
-            writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
-            writer.wb = wb
-        except:
-            writer = pd.ExcelWriter(data['FileName'])
-
-        try:
-            # WorkSheet = wb.get_sheet_by_name(data['SheetName'])
-            WorkSheet = wb[data['SheetName']]
-        except:
-            wb.create_sheet(data['SheetName'])
-            WorkSheet = wb[data['SheetName']]
-
-            #  For xlsxwriter
-            # WorkSheet = wb.add_worksheet(data['SheetName'])
-
-        df.to_excel(writer, data['SheetName'])
-        writer.save()
+        A new file is created. An existing workbook keeps its other sheets; a
+        sheet of the same name is replaced, retaining its original capitalization.
+        """
+        with _xlsx_writer(data['FileName'], 'openpyxl', keep_sheets=True) as writer:
+            requested = data['SheetName']
+            title = next(
+                (name for name in writer.sheets if name.lower() == requested.lower()),
+                requested,
+            )
+            df.to_excel(writer, sheet_name=title)
 
     def DataFrameArray_To_xlsx_openpyxl(self, dfArray, data):
-        import pandas as pd
         print("Opening new workbook")
-        writer = pd.ExcelWriter(data['FileName'], engine='openpyxl')
-
-        for dfIndex in range(0, len(dfArray)):
-            dfArray[dfIndex].to_excel(writer, data['SheetNames'][dfIndex])
-            """
-            References:
-            https://stackoverflow.com/questions/24917201/applying-borders-to-a-cell-in-openpyxl
-            """
-            # property cell.border should be used instead of cell.style.border
-            # if data['thin_border']:
-            #     ws = wb.active
-            #     thin_border = Border(
-            #         left=Side(border_style=BORDER_THIN, color='00000000'),
-            #         right=Side(border_style=BORDER_THIN, color='00000000'),
-            #         top=Side(border_style=BORDER_THIN, color='00000000'),
-            #         bottom=Side(border_style=BORDER_THIN, color='00000000')
-            #     )
-            #     rows = len(dfArray[dfIndex])+1
-            #     columns = len(dfArray[dfIndex].columns)+1
-            #     ws.cell(row=rows, column=columns).border = thin_border
-
-        writer.save()
+        with _xlsx_writer(data['FileName'], 'openpyxl') as writer:
+            for index, frame in enumerate(dfArray):
+                frame.to_excel(writer, sheet_name=data['SheetNames'][index])
 
     def df_to_sheet_in_existing_workbook(self, data):
         # Adds a dataframe to an existing Excel
