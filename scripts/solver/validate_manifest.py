@@ -1,6 +1,7 @@
 """Validate or submit flat, portable solver bundles. No solver imports here."""
 
 import argparse
+import hashlib
 import re
 import shutil
 import tempfile
@@ -10,7 +11,7 @@ from pathlib import Path, PureWindowsPath
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA = yaml.safe_load((ROOT / "queue/job-schema.yaml").read_bytes())
+SCHEMA = yaml.safe_load((ROOT / "config/solver-queue/job-schema.yaml").read_bytes())
 
 
 class ManifestLoader(yaml.SafeLoader):
@@ -40,11 +41,43 @@ class Job:
         return ("job.yaml", self.input, *self.attachments)
 
 
+def is_reserved(name):
+    # PurePath.is_reserved is deprecated from Python 3.13; ntpath.isreserved replaces it.
+    import ntpath
+
+    if hasattr(ntpath, "isreserved"):
+        return ntpath.isreserved(name)
+    return PureWindowsPath(name).is_reserved()
+
+
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def check_references(job, folder):
+    """Refuse a text model that loads code or a file the bundle does not declare."""
+    if Path(job.input).suffix.lower() not in (".yml", ".yaml"):
+        return
+    code = {key.lower() for key in SCHEMA["code_keys"]}
+    include = {key.lower() for key in SCHEMA["include_keys"]}
+    declared = {name.lower() for name in job.files}
+    for name in job.files[1:]:
+        if Path(name).suffix.lower() not in (".yml", ".yaml"):
+            continue
+        text = (folder / name).read_text(encoding="utf-8-sig", errors="replace")
+        for key, value in re.findall(r"^[ \t-]*[\"']?(\w+)[\"']?[ \t]*:[ \t]*(.*)$", text, re.M):
+            if key.lower() in code:
+                raise ValueError(f"{name}: {key} loads code and is not allowed")
+            value = value.split(" #")[0].strip().strip("\"'")
+            if key.lower() in include and value.lower() not in declared:
+                raise ValueError(f"{name}: {key} must name a declared file, not {value!r}")
+
+
 def check_name(name, pattern):
     if (
         not isinstance(name, str)
         or not re.fullmatch(SCHEMA[pattern], name)
-        or PureWindowsPath(name).is_reserved()
+        or is_reserved(name)
     ):
         raise ValueError(f"invalid {pattern} {name!r} (expected {SCHEMA[pattern]})")
 
@@ -63,7 +96,7 @@ def validate_manifest(path: Path) -> Job:
     if not isinstance(data, dict) or not set(SCHEMA["required"]) <= data.keys():
         raise ValueError("job.yaml requires solver and input")
     if data.keys() - set(SCHEMA["required"] + SCHEMA["optional"]):
-        raise ValueError("only solver, input and attachments are allowed")
+        raise ValueError("only solver, input, attachments and sha256 are allowed")
     solver = data["solver"]
     if not isinstance(solver, str):
         raise ValueError("solver must be a string")
@@ -92,6 +125,13 @@ def validate_manifest(path: Path) -> Job:
             raise ValueError(f"missing, empty or linked file {name!r}")
     if set(job.files) != {p.name for p in folder.iterdir()}:
         raise ValueError("bundle must contain exactly job.yaml and its declared files")
+    digests = data.get("sha256", {})
+    if not isinstance(digests, dict) or not set(digests) <= set(job.files[1:]):
+        raise ValueError("sha256 must map declared files to digests")
+    for name, expected in digests.items():
+        if digest(folder / name) != str(expected).lower():
+            raise ValueError(f"{name}: sha256 does not match, incomplete copy?")
+    check_references(job, folder)
     return job
 
 
@@ -108,7 +148,14 @@ def submit(inbox, job_id, solver, files):
             shutil.copyfile(file, bundle / file.name)
         manifest = bundle / "job.yaml"
         manifest.write_text(
-            yaml.safe_dump(dict(solver=solver, input=names[0], attachments=names[1:])),
+            yaml.safe_dump(
+                dict(
+                    solver=solver,
+                    input=names[0],
+                    attachments=names[1:],
+                    sha256={name: digest(bundle / name) for name in names},
+                )
+            ),
             encoding="utf-8",
         )
         validate_manifest(manifest)

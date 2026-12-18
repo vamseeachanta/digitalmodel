@@ -5,19 +5,26 @@ it to `queue/pending/`. A licensed Windows poller claims it in `queue/running/`
 before execution. Check `queue/completed/<id>/result.yaml` or
 `queue/failed/<id>/result.yaml` on the `solver-queue` branch for the outcome.
 
-**Use only trusted, public inputs.** Both inboxes publish accepted files to Git.
-Restrict write access to the branch and shared directory. Review solver models
-and their external references before submission. The validator checks the
-file contract. A native model can still reference local resources.
+**Use only trusted inputs.** With `--sync`, both inboxes publish accepted files to
+the private Git remote named in the local settings. This repository is public,
+so the pollers refuse its remote and any remote not marked private.
+Restrict write access to the branch and shared directory. The validator checks
+the file contract. It also refuses a text model that names an undeclared include
+file or an external function. That check is a screen, not a sandbox: a binary
+model can still reference local resources, so review models before submission.
 
-## Hosts and drop locations
+## Hosts and settings
 
-| Host | Role | Local paths |
+| Role | Runs | Needs |
 | --- | --- | --- |
-| ace-linux-1 | Control plane and ingestion, owns the optional shared store | `/mnt/ace/solver-queue/inbox` |
-| ace-linux-2 | Ingestion, preprocessing and overflow worker, no licensed execution | `/mnt/remote/ace-linux-1/ace/solver-queue/inbox` on the same share |
-| licensed-win-1 | Orcina worker for OrcaWave and OrcaFlex | `D:\workspace-hub\digitalmodel` |
-| licensed-win-2 | ANSYS worker for AQWA | `D:\workspace-hub\digitalmodel` |
+| Ingestion (Linux) | Validates and publishes bundles. Never runs a solver | Optional shared inbox |
+| Orcina worker (Windows) | OrcaWave and OrcaFlex | OrcFxAPI and a license |
+| ANSYS worker (Windows) | AQWA | `AQWA_PATH` and a license |
+
+Host names, paths and the publication remote live in a local settings file, not in
+Git. Copy [the example](../../config/solver-queue/hosts.example.yaml) outside the
+repository on each host, fill it in and set `SOLVER_QUEUE_HOSTS` to its path for
+the account that runs the poll. On Linux, set it at the top of the crontab.
 
 The Git inbox is `queue/inbox/` relative to the digitalmodel checkout on
 `solver-queue`. Publish the whole bundle in one Git commit, or place it in a
@@ -40,14 +47,15 @@ Use lowercase ASCII letters, digits, hyphens and underscores for IDs (1–64
 characters, starting with a letter or digit). Use plain filenames starting
 with a letter or digit. List any supporting files in `attachments`, for example
 `attachments: [mesh.gdf]`. Include every declared file and nothing else.
-The [schema](../../queue/job-schema.yaml) defines the accepted names and suffixes.
-Files must be nonempty and regular. Paths, links, duplicate names, extra
+The [schema](../../config/solver-queue/job-schema.yaml) defines the accepted names and suffixes.
+The optional `sha256` field maps file names to digests and catches a truncated
+copy. The submission helper fills it in. Files must be nonempty and regular. Paths, links, duplicate names, extra
 manifest fields and submission-supplied commands are rejected.
 
 | Solver | Input suffix | Invocation | Required output |
 | --- | --- | --- | --- |
-| `orcawave` | .owd, .yml, .yaml | OrcFxAPI Diffraction, Calculate and SaveResults | `<stem>.owr` |
-| `orcaflex` | .dat, .yml, .yaml | OrcFxAPI Model, RunSimulation and SaveSimulation | `<stem>.sim` |
+| `orcawave` | .owd, .yml, .yaml | OrcFxAPI Diffraction, Calculate and SaveResults | `<stem>.owr`, 24-hour timeout |
+| `orcaflex` | .dat, .yml, .yaml | OrcFxAPI Model, RunSimulation and SaveSimulation | `<stem>.sim`, 24-hour timeout |
 | `aqwa` or `ansys-aqwa` | .dat | `Aqwa.exe /nowind <input-basename>` in the job directory, two-hour timeout | `<stem>.LIS` |
 
 These commands create local inbox bundles and check them. The batch helper
@@ -62,18 +70,17 @@ python3 scripts/solver/validate_manifest.py queue/inbox/barge-01/job.yaml
 
 ## Configure polling once
 
-Use Python 3.11 with PyYAML and Git on each host. Provision a trusted
-`origin/solver-queue` branch based on the reviewed code and check it out on
+Use Python 3.12 with PyYAML and Git on each host. Provision a trusted
+`solver-queue` branch on the private remote, based on the reviewed code, and check it out on
 each polling machine. The task account needs a Git identity and noninteractive
 read/write access to that branch. Keep these checkouts free of staged files
-and local commits. Review the [schedule](../../config/scheduled-tasks/schedule-tasks.yaml)
-against the installation paths, hostnames and licenses before enabling it.
+and local commits. Review the local settings against the installation paths,
+host names and licenses before enabling the schedule.
 The default interval is five minutes.
 
 ### Linux cron
 
-The rendered checkout is `/mnt/local-analysis/workspace-hub/digitalmodel`.
-Run from the repo root. For an existing crontab, save it and generate a
+The rendered checkout is `<workspace>/digitalmodel`. Run from the repo root. For an existing crontab, save it and generate a
 replacement. The renderer supersedes the previous inbox wrapper entry and
 keeps unrelated tasks. Review the generated file before installing it.
 
@@ -128,7 +135,8 @@ connection is needed.
 - The worker keeps raw results, logs and the local receipt in
   `queue/runs/<id>/`. Only the submitted bundle and a summary travel to the
   terminal Git directory. A failed result push retries from the receipt.
-  If a worker stops mid-run with no receipt, inspect that claim and its files
+  If a worker stops mid-run with no receipt, the poll reports a stale claim one
+  hour after the solver timeout and returns a nonzero status. Inspect that claim and its files
   before resubmitting under a new ID. Pollers never replay an ambiguous run.
 - A completed job has a nonempty expected output. AQWA also requires a zero
   exit code and no recognized failure markers in the console log or listing.

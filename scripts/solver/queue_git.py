@@ -1,16 +1,23 @@
-"""Publish one queue transition with an isolated Git index and a normal fast-forward."""
+"""Publish one queue transition with an isolated Git index and a normal fast-forward.
+
+The remote comes from the local settings and has to be marked private. This
+repository is public, so its own remote is refused whatever the settings say.
+"""
 
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tempfile
 import uuid
 from pathlib import Path
 
+from .settings import publication_remote
 from .validate_manifest import validate_manifest
 
 BRANCH = "solver-queue"
+PUBLIC = re.compile(r"[/:]vamseeachanta/digitalmodel(\.git)?/?$", re.IGNORECASE)
 
 
 def git(root, *args, **env):
@@ -25,7 +32,16 @@ def git(root, *args, **env):
     ).stdout.strip()
 
 
+def remote(root):
+    name = publication_remote()
+    for url in git(root, "remote", "get-url", "--push", "--all", name).splitlines():
+        if PUBLIC.search(url):
+            raise ValueError(f"refusing to publish job inputs to the public remote {name!r}")
+    return name
+
+
 def refresh(root):
+    source = remote(root)
     if git(root, "branch", "--show-current") != BRANCH:
         raise RuntimeError(f"--sync requires a dedicated {BRANCH} checkout")
     if git(root, "diff", "--cached", "--name-only"):
@@ -34,7 +50,7 @@ def refresh(root):
     # would block the local fast-forward after its remote acceptance.
     if git(root, "diff", "--name-only", "--diff-filter=d", "--", "queue/inbox"):
         raise RuntimeError("commit edits to tracked inbox files before syncing")
-    git(root, "fetch", "--no-tags", "origin", f"refs/heads/{BRANCH}")
+    git(root, "fetch", "--no-tags", source, f"refs/heads/{BRANCH}")
     tip = git(root, "rev-parse", "FETCH_HEAD")
     git(root, "merge-base", "--is-ancestor", "HEAD", tip)  # never push local commits
     git(root, "merge", "--ff-only", tip)
@@ -87,9 +103,9 @@ def _publish(root, stage, source, dest):
         "-m",
         f"solver queue: {dest.name} -> {dest.parent.name}{claim}",
     )
-    # A competing writer advancing origin rejects this push. No local branch
+    # A competing writer advancing the remote rejects this push. No local branch
     # has diverged and no worker starts until the claim is acknowledged.
-    git(root, "push", "origin", f"{commit}:refs/heads/{BRANCH}")
+    git(root, "push", remote(root), f"{commit}:refs/heads/{BRANCH}")
     git(root, "merge", "--ff-only", commit)
     logging.info("published %s at %s", dest, commit)
 

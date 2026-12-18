@@ -6,13 +6,13 @@ import shutil
 import socket
 import subprocess
 import sys
-from contextlib import chdir
+import time
 from pathlib import Path
 
 import yaml
 
 from .queue_git import transition
-from .render_schedule import HOSTS
+from .settings import hosts
 from .validate_manifest import Job, validate_manifest
 
 
@@ -36,7 +36,7 @@ def local_host():
 
 
 def can_run(job: Job, host: str, platform: str) -> bool:
-    task = HOSTS.get(host, {})
+    task = hosts().get(host, {})
     return (
         platform == "win32"
         and task.get("task") == "process"
@@ -56,7 +56,7 @@ def _run_aqwa(job, work):
             stdout=stream,
             stderr=subprocess.STDOUT,
             check=True,
-            timeout=7200,
+            timeout=job.spec["timeout_hours"] * 3600,
         )
     # AQWA can report errors in the listing even on exit code zero.
     for path in (log, work / job.output):
@@ -73,21 +73,16 @@ def run_solver(job: Job, work: Path):
     if job.solver == "aqwa":
         _run_aqwa(job, work)
     else:
-        import OrcFxAPI
-
-        with chdir(work):
-            if job.solver == "orcawave":
-                model = OrcFxAPI.Diffraction(job.input)
-                model.Calculate()
-                model.SaveResults(job.output)
-            elif job.solver == "orcaflex":
-                model = OrcFxAPI.Model(job.input)
-                model.RunSimulation()
-                if not model.simulationComplete:
-                    raise RuntimeError("OrcaFlex simulation incomplete")
-                model.SaveSimulation(job.output)
-            else:
-                raise ValueError(f"missing adapter for {job.solver}")
+        adapter = Path(__file__).with_name("orcina_adapter.py")
+        with (work / "solver.log").open("wb") as stream:
+            subprocess.run(
+                [sys.executable, str(adapter), job.solver, job.input, job.output],
+                cwd=work,
+                stdout=stream,
+                stderr=subprocess.STDOUT,
+                check=True,
+                timeout=job.spec["timeout_hours"] * 3600,
+            )
     output = work / job.output
     if output.is_symlink() or not output.is_file() or not output.stat().st_size:
         raise RuntimeError(f"missing or empty output {job.output}")
@@ -96,7 +91,7 @@ def run_solver(job: Job, work: Path):
 def _run_claim(root, source, job):
     work = root / "queue/runs" / source.name
     shutil.copytree(source, work)
-    result = dict(host=local_host(), solver=job.solver)
+    result = dict(solver=job.solver)
     try:
         run_solver(job, work)
     except Exception as exc:
@@ -110,19 +105,32 @@ def _run_claim(root, source, job):
     temp.replace(work / "result.yaml")
 
 
-def _finish(root, source, sync):
+def _finish(root, source, job, sync):
+    """Publish the outcome of a claim. Return 1 for a claim that looks abandoned."""
+    # Receipts stay on the host that ran the job, so a local one is always ours.
     receipt = root / "queue/runs" / source.name / "result.yaml"
     if not receipt.is_file():
+        hours = (time.time() - source.stat().st_mtime) / 3600
+        if hours > job.spec["timeout_hours"] + 1:
+            logging.error(
+                "stale claim %s: running for %.0f h with no receipt here, inspect it",
+                source.name,
+                hours,
+            )
+            return 1
         logging.warning("%s still claimed, no local receipt", source.name)
-        return
+        return 0
     result = yaml.safe_load(receipt.read_bytes())
-    if result["host"] == local_host() and result["status"] in ("completed", "failed"):
+    if result["status"] in ("completed", "failed"):
         transition(root, source, result["status"], sync, receipt)
+    return 0
 
 
 def process(root, sync):
-    if sys.platform != "win32" or HOSTS.get(local_host(), {}).get("task") != "process":
+    """Run matching jobs. Return how many claims look abandoned."""
+    if sys.platform != "win32" or hosts().get(local_host(), {}).get("task") != "process":
         raise PermissionError("processing requires a configured licensed Windows host")
+    stale = 0
     for state in ("running", "pending"):
         for source in sorted((root / "queue" / state).glob("*")):
             try:
@@ -139,4 +147,5 @@ def process(root, sync):
                 source = transition(root, source, "running", sync)
                 logging.info("starting %s with %s", source.name, job.solver)
                 _run_claim(root, source, job)
-            _finish(root, source, sync)
+            stale += _finish(root, source, job, sync)
+    return stale

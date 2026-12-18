@@ -1,6 +1,0 @@
-# Solver bundles must survive a Linux to Windows checkout byte-for-byte.
-inbox/** -text
-pending/** -text
-running/** -text
-completed/** -text
-failed/** -text
