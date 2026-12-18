@@ -209,6 +209,7 @@ def assess_component(
             nominal_wt_in=component.nominal_wt_in,
             t_min_in=t_min,
             rsf_a=component.rsf_a,
+            fca_in=component.fca_in,
         )
     else:
         l2 = Level2Engine(
