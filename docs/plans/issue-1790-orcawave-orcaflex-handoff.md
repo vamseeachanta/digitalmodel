@@ -17,6 +17,16 @@ The proof reads the separate `native_vessel_type` YAML produced by the same
 exporter. Pipeline-format sheets without unit or frame evidence retain the
 legacy outputs and cannot establish native semantics.
 
+Native workbooks outside the supported envelope are refused by `export_all()`
+before any files are written, including the CSV, Excel and manifest outputs.
+This includes rotated bodies, missing body positions and placeholder matrices.
+The individual legacy export methods remain available for callers requiring
+only those outputs. A regression test exercises all three refusal cases.
+
+The native displacement reader supports the fixed sheet layout: DOF labels in
+row 6, units in row 9 and 14 numeric columns from row 10 onward. Shifted headers
+and trailing notes are unsupported.
+
 ## Test plan
 
 Use the following surfaces under `src/digitalmodel/hydrodynamics/`. For each

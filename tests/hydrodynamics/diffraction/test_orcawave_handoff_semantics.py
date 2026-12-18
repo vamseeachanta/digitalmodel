@@ -58,6 +58,31 @@ def test_bridge_converts_native_rotations_once_and_preserves_phase_leads(handoff
         np.testing.assert_array_equal(component.phase, data[:, :, 3 + 2 * i].T)
 
 
+def test_handoff_keeps_literal_workbook_values(handoff):
+    entry, results = handoff
+    # L00_test01.xlsx: row 19, heading 0 degrees, frequency 1.0 rad/s.
+    # Pin values independently of workbook reads so fixture changes are visible.
+    k = 9
+    assert entry.rao_data.frequencies[k] == 1.0
+    assert entry.rao_data.directions[0] == 0.0
+    for dof, amplitude, phase in [
+        (DOF.HEAVE, 1.0024604011081513, 359.9997354348946),
+        (DOF.ROLL, 1.3356959395784668e-15, 179.55013477635512),
+        (DOF.PITCH, 0.16866214413505987, 89.9997922117609),
+    ]:
+        i = dof.value - 1
+        assert entry.rao_data.amplitudes[k, 0, i] == pytest.approx(amplitude, rel=1e-12, abs=0)
+        component = results.raos.get_component(dof)
+        expected = amplitude if dof == DOF.HEAVE else np.degrees(amplitude)
+        assert component.magnitude[k, 0] == pytest.approx(expected, rel=1e-12, abs=0)
+        assert component.phase[k, 0] == pytest.approx(phase, rel=1e-12, abs=0)
+    # Added mass and Damping sheets: D119, converted from te/kN to kg/N.
+    assert results.added_mass.matrices[k].frequency == 1.0
+    assert results.damping.matrices[k].frequency == 1.0
+    assert results.added_mass.matrices[k].matrix[2, 2] == pytest.approx(2452.8901177085025)
+    assert results.damping.matrices[k].matrix[2, 2] == pytest.approx(380.90742430842867)
+
+
 @pytest.mark.parametrize(
     "sheet, family, units",
     [
@@ -307,6 +332,25 @@ def test_unqualified_matrices_cannot_be_exported_as_native(handoff, tmp_path, pr
     with pytest.raises(ValueError, match="solver matrices"):
         OrcaFlexExporter(results, tmp_path).export_native_vessel_type()
     assert not list(tmp_path.glob("*.yml"))
+
+
+@pytest.mark.parametrize("outside_envelope", ["orientation", "position", "placeholder"])
+def test_export_all_refuses_native_data_outside_envelope(handoff, tmp_path, outside_envelope):
+    entry, original = handoff
+    if outside_envelope == "placeholder":
+        results = rao_data_to_diffraction_results(entry.rao_data)
+        error = "solver matrices"
+    else:
+        payload = original.to_dict()
+        if outside_envelope == "orientation":
+            payload["orcawave_source"]["mesh_orientation_deg"] = [0, 0, 90]
+        else:
+            payload["orcawave_source"]["body_position_m"] = None
+        results = DiffractionResults.from_dict(payload)
+        error = "aligned OrcaWave body frame"
+    with pytest.raises(ValueError, match=error):
+        OrcaFlexExporter(results, tmp_path).export_all()
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_native_reader_cannot_pair_displaced_rao_and_matrix_grids(edited_workbook, tmp_path):

@@ -297,6 +297,10 @@ class NativeXlsxReader:
 
         The 'Displacement RAOs' sheet layout:
           - Rows 1-9: headers (sheet title, version, DOF labels, unit labels)
+          - Only the fixed native layout is supported: DOF labels in row 6,
+            units in row 9 and numeric data beginning in row 10. Shifted
+            headers and trailing notes are unsupported. Every nonempty row
+            from row 10 onward must contain the 14 numeric data columns.
           - The second column is Frequency (rad/s) or Period (s); periods
             are converted using omega = 2*pi/T before frequency sorting.
           - Data rows: [heading_deg, frequency_or_period, surge_amp, surge_phase,

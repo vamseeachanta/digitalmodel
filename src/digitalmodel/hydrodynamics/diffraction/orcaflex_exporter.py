@@ -130,8 +130,17 @@ class OrcaFlexExporter:
         """
         Export all results to OrcaFlex formats
 
+        Native OrcaWave sources must meet the native vessel-type envelope:
+        one aligned body with a known position and solver-derived matrices.
+        Unsupported native data raises ValueError before any output is written,
+        including CSV, Excel and manifest exports. Use the individual legacy
+        export methods when only those outputs are required.
+
         Returns:
             Dictionary mapping output type to file path
+
+        Raises:
+            ValueError: Native source metadata or matrices are unsupported.
         """
         outputs = {}
 
