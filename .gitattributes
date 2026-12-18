@@ -166,6 +166,9 @@ src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py text eol=lf
 src/digitalmodel/orcaflex/mooring_design.py text eol=lf
 tests/marine_ops/marine_engineering/catenary/test_simplified.py text eol=lf
 tests/orcaflex/test_mooring_design.py text eol=lf
+# The mooring comparison binds raw-byte digests of these two inputs (#3888).
+docs/domains/orcaflex/library/templates/mooring_buoy/spec.yml text eol=lf
+"docs/domains/orcaflex/examples/yml/C07/C07 Metocean buoy in deep water.yml" text eol=lf
 # GEBCO 2025 subset fixture: subset.asc bytes are bound by SHA-256 in provenance.json.
 tests/data_systems/fixtures/gebco_2025/* text eol=lf
 
