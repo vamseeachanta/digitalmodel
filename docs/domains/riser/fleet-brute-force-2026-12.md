@@ -179,15 +179,15 @@ Ranked by effect on a verdict, then by cases affected.
 
 | Rank | Failure | Cases affected | Issue |
 |---|---|---|---|
-| 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | 4,461 of 12,483 passes would change; 20,055 above 10° | ISSUE1 |
-| 2 | Moonpool check uses vessel offset from the well | governs 13,123 of 15,240 cases with moonpool data | ISSUE2 |
-| 3 | Drillship tensioner row read as capacity per unit | 4,700 of 28,640 drillship cases wrongly pass if the row is a total | ISSUE4 |
-| 4 | Envelope has no foam diameter for drag | 887 of 5,348 foamed passes would change | ISSUE8 |
-| 5 | Wave-drift force 8 times the full-reflection bound | 23,000 drift-off runs; 679 verdicts | ISSUE3 |
-| 6 | VIV screen never reaches a verdict | all 58,040 runs | ISSUE5 |
-| 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | ISSUE6 |
-| 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | ISSUE7 |
-| 9 | Rig table rows that contradict each other, and joint weights in water | at least 15 rigs; all bare joints | ISSUEW |
+| 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | 4,461 of 12,483 passes would change; 20,055 above 10° | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860) |
+| 2 | Moonpool check uses vessel offset from the well | governs 13,123 of 15,240 cases with moonpool data | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862) |
+| 3 | Drillship tensioner row read as capacity per unit | 4,700 of 28,640 drillship cases wrongly pass if the row is a total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
+| 4 | Envelope has no foam diameter for drag | 887 of 5,348 foamed passes would change | [#4873](https://github.com/vamseeachanta/digitalmodel/issues/4873) |
+| 5 | Wave-drift force 8 times the full-reflection bound | 23,000 drift-off runs; 679 verdicts | [#4864](https://github.com/vamseeachanta/digitalmodel/issues/4864) |
+| 6 | VIV screen never reaches a verdict | all 58,040 runs | [#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868) |
+| 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | [#4870](https://github.com/vamseeachanta/digitalmodel/issues/4870) |
+| 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | [#4872](https://github.com/vamseeachanta/digitalmodel/issues/4872) |
+| 9 | Rig table rows that contradict each other, and joint weights in water | at least 15 rigs; all bare joints | [worldenergydata #2298](https://github.com/vamseeachanta/worldenergydata/issues/2298) |
 | 10 | Lazy-wave analyser in `subsea.catenary_riser` is quarantined | 1,710 cases; the configuration screen covers them | known, #1949 |
 
 Table 8. Ranked failures. Numbers are counts of cases, not of distinct inputs.

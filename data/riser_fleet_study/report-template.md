@@ -103,15 +103,15 @@ Ranked by effect on a verdict, then by cases affected.
 
 | Rank | Failure | Cases affected | Issue |
 |---|---|---|---|
-| 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | {{static_pass_lost}} of {{static_pass}} passes would change; {{angle_over_10}} above 10° | ISSUE1 |
-| 2 | Moonpool check uses vessel offset from the well | governs {{moonpool_governs}} of {{moonpool_cases}} cases with moonpool data | ISSUE2 |
-| 3 | Drillship tensioner row read as capacity per unit | {{drillship_fail_total}} of {{drillship_cases}} drillship cases wrongly pass if the row is a total | ISSUE4 |
-| 4 | Envelope has no foam diameter for drag | {{foam_pass_lost}} of {{foam_pass_tool}} foamed passes would change | ISSUE8 |
-| 5 | Wave-drift force 8 times the full-reflection bound | {{drift_ran}} drift-off runs; {{drift_flip}} verdicts | ISSUE3 |
-| 6 | VIV screen never reaches a verdict | all {{viv_ran}} runs | ISSUE5 |
-| 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | ISSUE6 |
-| 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | ISSUE7 |
-| 9 | Rig table rows that contradict each other, and joint weights in water | at least 15 rigs; all bare joints | ISSUEW |
+| 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | {{static_pass_lost}} of {{static_pass}} passes would change; {{angle_over_10}} above 10° | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860) |
+| 2 | Moonpool check uses vessel offset from the well | governs {{moonpool_governs}} of {{moonpool_cases}} cases with moonpool data | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862) |
+| 3 | Drillship tensioner row read as capacity per unit | {{drillship_fail_total}} of {{drillship_cases}} drillship cases wrongly pass if the row is a total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
+| 4 | Envelope has no foam diameter for drag | {{foam_pass_lost}} of {{foam_pass_tool}} foamed passes would change | [#4873](https://github.com/vamseeachanta/digitalmodel/issues/4873) |
+| 5 | Wave-drift force 8 times the full-reflection bound | {{drift_ran}} drift-off runs; {{drift_flip}} verdicts | [#4864](https://github.com/vamseeachanta/digitalmodel/issues/4864) |
+| 6 | VIV screen never reaches a verdict | all {{viv_ran}} runs | [#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868) |
+| 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | [#4870](https://github.com/vamseeachanta/digitalmodel/issues/4870) |
+| 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | [#4872](https://github.com/vamseeachanta/digitalmodel/issues/4872) |
+| 9 | Rig table rows that contradict each other, and joint weights in water | at least 15 rigs; all bare joints | [worldenergydata #2298](https://github.com/vamseeachanta/worldenergydata/issues/2298) |
 | 10 | Lazy-wave analyser in `subsea.catenary_riser` is quarantined | 1,710 cases; the configuration screen covers them | known, #1949 |
 
 Table 8. Ranked failures. Numbers are counts of cases, not of distinct inputs.
