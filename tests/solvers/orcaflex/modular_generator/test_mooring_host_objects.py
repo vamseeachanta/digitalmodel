@@ -10,7 +10,9 @@ emitted includes match the committed golden.  No OrcaFlex licence is used.
 from __future__ import annotations
 
 import copy
+import itertools
 import math
+import re
 from pathlib import Path
 
 import pytest
@@ -86,10 +88,11 @@ def test_repeat_generation_from_original_host(example, tmp_path, method):
 
 
 def test_mooring_without_host_still_fails_post_validation(example, tmp_path):
-    data = copy.deepcopy(example)
-    del data["generic"]
-    with pytest.raises(Exception, match="FPSO"):
-        _generate(data, tmp_path / "out")
+    del example["generic"]
+    output = tmp_path / "out"
+    with pytest.raises(ModelValidationError, match="Winch_Leg1.*FPSO"):
+        _generate(example, output)
+    assert not output.exists()
 
 
 def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
@@ -99,6 +102,31 @@ def test_winch_cannot_attach_to_a_line_type(example, tmp_path):
         _generate(example, tmp_path / "out")
 
 
+@pytest.mark.parametrize("with_hosts", [False, True], ids=["alone", "with-generic"])
+@pytest.mark.parametrize(
+    ("domain", "source"),
+    [
+        ("pipeline", "library/templates/pipeline_installation"),
+        ("riser", "library/templates/riser_catenary"),
+        # FOWT replaces the generic model, silently dropping mooring legs and host objects.
+        ("fowt", "examples/fowt/oc4-deepcwind"),
+    ],
+    ids=["pipeline", "riser", "fowt"],
+)
+def test_mooring_rejects_other_domains(example, domain, source, with_hosts):
+    if not with_hosts:
+        del example["generic"]
+    path = REPO / "docs/domains/orcaflex" / source / "spec.yml"
+    example[domain] = yaml.safe_load(path.read_text(encoding="utf-8"))[domain]
+    with pytest.raises(ValidationError, match="multiple model types"):
+        ProjectInputSpec(**example)
+
+
+# Root-validator order of the domain sections, as listed in its diagnostic.
+DOMAINS = ("pipeline", "riser", "mooring", "generic", "fowt")
+# Multi-domain combinations the root validator accepts: the riser fallback
+# and the mooring host objects.  Any other pair, triple or larger set fails.
+ACCEPTED_PAIRS = ({"riser", "generic"}, {"mooring", "generic"})
 TEMPLATES = REPO / "docs/domains/orcaflex/library/templates"
 
 
@@ -107,42 +135,90 @@ def _section(template: str, key: str) -> dict:
     return data[key]
 
 
+@pytest.fixture(scope="module")
+def domain_sections() -> dict:
+    example = yaml.safe_load(EXAMPLE.read_text(encoding="utf-8"))
+    fowt_spec = REPO / "docs/domains/orcaflex/examples/fowt/oc4-deepcwind/spec.yml"
+    fowt = yaml.safe_load(fowt_spec.read_text(encoding="utf-8"))
+    return {
+        "pipeline": _section("pipeline_installation", "pipeline"),
+        "riser": _section("riser_catenary", "riser"),
+        "mooring": example["mooring"],
+        "generic": example["generic"],
+        "fowt": fowt["fowt"],
+    }
+
+
 @pytest.mark.parametrize(
-    ("template", "key"),
-    [("pipeline_installation", "pipeline"), ("riser_catenary", "riser")],
+    "subset",
+    [
+        combo
+        for size in range(len(DOMAINS) + 1)
+        for combo in itertools.combinations(DOMAINS, size)
+    ],
+    ids=lambda combo: "+".join(combo) or "none",
 )
-def test_other_domain_combinations_still_rejected(example, template, key):
-    data = copy.deepcopy(example)
-    data[key] = _section(template, key)
-    with pytest.raises(ValidationError, match="multiple model types"):
-        ProjectInputSpec(**data)
+def test_domain_combination_truth_table(example, domain_sections, subset):
+    """Every subset of the five domain sections against the root validator."""
+    data = {key: example[key] for key in ("metadata", "environment")}
+    data.update({key: copy.deepcopy(domain_sections[key]) for key in subset})
+    if not subset:
+        with pytest.raises(ValidationError, match="must be defined in spec"):
+            ProjectInputSpec(**data)
+    elif len(subset) == 1 or set(subset) in ACCEPTED_PAIRS:
+        spec = ProjectInputSpec(**data)
+        assert {key for key in DOMAINS if getattr(spec, key) is not None} == set(subset)
+    else:
+        listed = re.escape(f"({', '.join(subset)})")
+        with pytest.raises(
+            ValidationError, match=f"Cannot define multiple model types {listed}"
+        ):
+            ProjectInputSpec(**data)
 
 
-def test_mooring_generic_and_fowt_rejected(example):
-    # The FOWT router replaces the generic model, which would drop the
-    # mooring legs and their host objects without an error.
-    fowt = yaml.safe_load(
-        (REPO / "docs/domains/orcaflex/examples/fowt/oc4-deepcwind/spec.yml")
-        .read_text(encoding="utf-8")
-    )
-    data = copy.deepcopy(example)
-    data["fowt"] = fowt["fowt"]
-    with pytest.raises(ValidationError, match="multiple model types"):
-        ProjectInputSpec(**data)
+@pytest.mark.parametrize(
+    ("section", "user_object", "collection"),
+    [
+        ("line_types", {"name": "chain_76mm_R4"}, "LineTypes"),
+        ("lines", {"name": "Leg1"}, "Lines"),
+        ("winches", {"name": "Winch_Leg1"}, "Winches"),
+        # Native object names are case-insensitive across collections.
+        ("buoys_6d", {"name": "LEG1", "connection": "Free"}, "6DBuoys"),
+    ],
+)
+def test_host_object_named_like_router_object_is_rejected(
+    example, tmp_path, section, user_object, collection
+):
+    """A generic object that reuses a router-generated name is not merged twice.
 
-
-def test_mooring_and_riser_without_generic_rejected(example):
-    data = copy.deepcopy(example)
-    del data["generic"]
-    data["riser"] = _section("riser_catenary", "riser")
-    with pytest.raises(ValidationError, match="multiple model types"):
-        ProjectInputSpec(**data)
+    The mooring router output is appended to the host collections, so a clash
+    is reported as a duplicate name rather than emitted as two objects.
+    """
+    example["generic"][section] = [user_object]
+    output = tmp_path / "out"
+    with pytest.raises(ModelValidationError) as error:
+        _generate(example, output)
+    duplicates = [
+        finding
+        for finding in error.value.findings
+        if finding.level == "error" and finding.category == "duplicate"
+    ]
+    assert [finding.object_name.casefold() for finding in duplicates] == [
+        user_object["name"].casefold()
+    ]
+    assert f"20_generic_objects.yml:{collection}" in duplicates[0].message
+    assert not output.exists()
 
 
 def test_example_generates_host_vessel_lines_and_winches(example, tmp_path):
     includes = _generate(example, tmp_path / "out")
     objects = yaml.safe_load((includes / "20_generic_objects.yml").read_text(encoding="utf-8"))
-    assert [v["Name"] for v in objects["Vessels"]] == ["FPSO"]
+    sections = list(objects)
+    assert sections.index("VesselTypes") < sections.index("Vessels") < sections.index("Winches")
+    (vessel_type,) = objects["VesselTypes"]
+    (host_vessel,) = objects["Vessels"]
+    assert host_vessel["Name"] == "FPSO"
+    assert host_vessel["VesselType"] == vessel_type["Name"] == "FPSO Type"
     lines = {line["Name"]: line for line in objects["Lines"]}
     assert sorted(lines) == ["Leg1", "Leg2", "Leg3", "Leg4"]
     winches = {w["Name"]: w for w in objects["Winches"]}

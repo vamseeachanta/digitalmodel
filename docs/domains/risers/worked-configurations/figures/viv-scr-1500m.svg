@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 415" role="img" aria-labelledby="viv-scr-1500m-title viv-scr-1500m-desc">
+<title id="viv-scr-1500m-title">Steel catenary riser (SCR), straight upper section · 1500 m water depth</title>
+<desc id="viv-scr-1500m-desc">Depth below the top increases downwards. Each current is beside the normalised envelope of the lowest cross-flow mode at base tension.</desc>
+<g fill="currentColor" font-family="sans-serif" font-size="16" text-anchor="middle">
+<text x="520" y="26" font-size="21" font-weight="bold">Steel catenary riser (SCR), straight upper section · 1500 m water depth</text>
+<text x="46" y="90">Depth (m)</text>
+<text x="80" y="117" text-anchor="end">0</text>
+<path d="M90 112H1010" stroke="currentColor" opacity=".23"/>
+<text x="80" y="177" text-anchor="end">75</text>
+<path d="M90 172H1010" stroke="currentColor" opacity=".23"/>
+<text x="80" y="237" text-anchor="end">150</text>
+<path d="M90 232H1010" stroke="currentColor" opacity=".23"/>
+<text x="80" y="297" text-anchor="end">225</text>
+<path d="M90 292H1010" stroke="currentColor" opacity=".23"/>
+<text x="80" y="357" text-anchor="end">300</text>
+<path d="M90 352H1010" stroke="currentColor" opacity=".23"/>
+<g transform="translate(115 112)">
+<text x="124" y="-52" font-size="18" font-weight="bold">Uniform</text>
+<text x="54" y="-21">Speed (m/s)</text>
+<text x="210" y="-21">CF mode 1</text>
+<g stroke="currentColor" fill="none">
+<path d="M0 0V240H120 M158 240H262 M210 0V240" stroke-dasharray="4 3"/>
+<polyline stroke-width="3" points="66,0 66,240"/>
+<polygon transform="translate(210 0)" stroke-width="2" points="0.00,0.00 6.79,10.00 13.46,20.00 19.90,30.00 26.00,40.00 31.66,50.00 36.77,60.00 41.25,70.00 45.03,80.00 48.04,90.00 50.23,100.00 51.56,110.00 52.00,120.00 51.56,130.00 50.23,140.00 48.04,150.00 45.03,160.00 41.25,170.00 36.77,180.00 31.66,190.00 26.00,200.00 19.90,210.00 13.46,220.00 6.79,230.00 0.00,240.00 -0.00,240.00 -6.79,230.00 -13.46,220.00 -19.90,210.00 -26.00,200.00 -31.66,190.00 -36.77,180.00 -41.25,170.00 -45.03,160.00 -48.04,150.00 -50.23,140.00 -51.56,130.00 -52.00,120.00 -51.56,110.00 -50.23,100.00 -48.04,90.00 -45.03,80.00 -41.25,70.00 -36.77,60.00 -31.66,50.00 -26.00,40.00 -19.90,30.00 -13.46,20.00 -6.79,10.00 -0.00,0.00"/>
+</g>
+<text x="-8" text-anchor="end" y="263">0</text>
+<text x="66" y="263">0.22</text>
+<text x="158" y="263">−1</text><text x="210" y="263">0</text><text x="262" y="263">1</text>
+</g>
+<g transform="translate(425 112)">
+<text x="124" y="-52" font-size="18" font-weight="bold">Linear</text>
+<text x="54" y="-21">Speed (m/s)</text>
+<text x="210" y="-21">CF mode 1</text>
+<g stroke="currentColor" fill="none">
+<path d="M0 0V240H120 M158 240H262 M210 0V240" stroke-dasharray="4 3"/>
+<polyline stroke-width="3" points="90,0 15,240"/>
+<polygon transform="translate(210 0)" stroke-width="2" points="0.00,0.00 6.79,10.00 13.46,20.00 19.90,30.00 26.00,40.00 31.66,50.00 36.77,60.00 41.25,70.00 45.03,80.00 48.04,90.00 50.23,100.00 51.56,110.00 52.00,120.00 51.56,130.00 50.23,140.00 48.04,150.00 45.03,160.00 41.25,170.00 36.77,180.00 31.66,190.00 26.00,200.00 19.90,210.00 13.46,220.00 6.79,230.00 0.00,240.00 -0.00,240.00 -6.79,230.00 -13.46,220.00 -19.90,210.00 -26.00,200.00 -31.66,190.00 -36.77,180.00 -41.25,170.00 -45.03,160.00 -48.04,150.00 -50.23,140.00 -51.56,130.00 -52.00,120.00 -51.56,110.00 -50.23,100.00 -48.04,90.00 -45.03,80.00 -41.25,70.00 -36.77,60.00 -31.66,50.00 -26.00,40.00 -19.90,30.00 -13.46,20.00 -6.79,10.00 -0.00,0.00"/>
+</g>
+<text x="-8" text-anchor="end" y="263">0</text>
+<text x="15" y="263">0.05</text>
+<text x="90" y="263">0.30</text>
+<text x="158" y="263">−1</text><text x="210" y="263">0</text><text x="262" y="263">1</text>
+</g>
+<g transform="translate(735 112)">
+<text x="124" y="-52" font-size="18" font-weight="bold">Slab</text>
+<text x="54" y="-21">Speed (m/s)</text>
+<text x="210" y="-21">CF mode 1</text>
+<g stroke="currentColor" fill="none">
+<path d="M0 0V240H120 M158 240H262 M210 0V240" stroke-dasharray="4 3"/>
+<polyline stroke-width="3" points="108,0 108,60 36,60 36,240"/>
+<polygon transform="translate(210 0)" stroke-width="2" points="0.00,0.00 6.79,10.00 13.46,20.00 19.90,30.00 26.00,40.00 31.66,50.00 36.77,60.00 41.25,70.00 45.03,80.00 48.04,90.00 50.23,100.00 51.56,110.00 52.00,120.00 51.56,130.00 50.23,140.00 48.04,150.00 45.03,160.00 41.25,170.00 36.77,180.00 31.66,190.00 26.00,200.00 19.90,210.00 13.46,220.00 6.79,230.00 0.00,240.00 -0.00,240.00 -6.79,230.00 -13.46,220.00 -19.90,210.00 -26.00,200.00 -31.66,190.00 -36.77,180.00 -41.25,170.00 -45.03,160.00 -48.04,150.00 -50.23,140.00 -51.56,130.00 -52.00,120.00 -51.56,110.00 -50.23,100.00 -48.04,90.00 -45.03,80.00 -41.25,70.00 -36.77,60.00 -31.66,50.00 -26.00,40.00 -19.90,30.00 -13.46,20.00 -6.79,10.00 -0.00,0.00"/>
+</g>
+<text x="-8" text-anchor="end" y="263">0</text>
+<text x="36" y="263">0.12</text>
+<text x="108" y="263">0.36</text>
+<text x="158" y="263">−1</text><text x="210" y="263">0</text><text x="262" y="263">1</text>
+</g>
+<text x="520" y="403">Base tension · assumed current and normalised pinned mode envelope (1)</text>
+</g>
+</svg>

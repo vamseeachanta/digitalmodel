@@ -18,6 +18,21 @@ from digitalmodel.cathodic_protection.dnv_rp_f106 import (
 from digitalmodel.citations import validate_citation
 
 
+REPO_ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def f106_citation_page(monkeypatch):
+    """Resolve F106 citations against this checkout's committed resolver page.
+
+    The page lives at knowledge/wikis/engineering-standards/wiki/standards/
+    dnv-rp-f106.md. Without this, a runner's own wiki configuration (for
+    example ~/.config/digitalmodel/paths.json) can select a different
+    knowledge base that lacks the page.
+    """
+    monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT))
+
+
 def test_coating_library_covers_f106_coating_families():
     """F106 library covers the planned coating families."""
     assert set(COATING_LIBRARY) == {
