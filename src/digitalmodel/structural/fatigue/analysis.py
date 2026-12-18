@@ -804,7 +804,7 @@ class FatigueAnalysisEngine:
         # Check spectral parameters
         if 'spectral_moments' in freq_result:
             moments = freq_result['spectral_moments']
-            if moments.get('irregularity_factor', 0) > 0.9:
+            if moments.get('irregularity_factor', 1) < 0.9:
                 validation.add_warning("Highly irregular spectrum - may need time domain analysis")
 
         return validation
