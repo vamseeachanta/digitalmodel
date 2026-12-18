@@ -2,7 +2,7 @@
 """Deterministic generator for data/riser_database/ (#1245).
 
 Reads the externalized seed spec (sources.yml: file lists, filename rules,
-unit conversions, reference-table rows) and writes the three public CSVs plus
+unit conversions, reference-table rows) and writes the five public CSVs plus
 a provenance manifest. Regeneration is deterministic — stable sort, %g float
 formatting, no timestamps — so ``git diff --exit-code data/riser_database``
 after a rebuild verifies the committed tables match the seeds.
@@ -27,6 +27,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SPEC_PATH = Path(__file__).with_name("sources.yml")
 OUT_DIR = REPO_ROOT / "data" / "riser_database"
+EXAMPLE_ROOT = Path("docs/domains/orcaflex/examples/modular")
 
 CONFIG_COLUMNS = [
     "config_id",
@@ -165,18 +166,26 @@ def _write_csv(path: Path, columns: list[str], rows: list[dict], outputs: dict) 
 
 
 def _example_document(example: str) -> dict:
-    base = REPO_ROOT / "docs/domains/orcaflex/examples/modular" / example
+    root = (REPO_ROOT / EXAMPLE_ROOT).resolve()
+    relative = Path(example)
+    base = (root / relative).resolve()
     master = base / "master.yml"
-    if Path(example).is_absolute() or not master.resolve().is_relative_to(REPO_ROOT.resolve()):
-        raise ValueError("example escapes repository")
+    if (
+        relative.is_absolute()
+        or ".." in relative.parts
+        or not root.is_relative_to(REPO_ROOT.resolve())
+        or not base.is_relative_to(root)
+        or not master.resolve().is_relative_to(base)
+    ):
+        raise ValueError("example escapes public modular examples")
     required = {f"includes/{name}.yml" for name in (
         "01_general", "03_environment", "05_line_types", "07_lines")}
     doc, seen = {}, set()
     for entry in yaml.safe_load(master.read_text()):
         rel = entry["includefile"]
         path = base / rel
-        if Path(rel).is_absolute() or not path.resolve().is_relative_to(REPO_ROOT.resolve()):
-            raise ValueError("include escapes repository")
+        if Path(rel).is_absolute() or not path.resolve().is_relative_to(base):
+            raise ValueError("include escapes selected example")
         if rel in seen:
             raise ValueError("duplicate include")
         seen.add(rel)
@@ -214,12 +223,13 @@ def _public_example_row(selection: dict, conv: dict) -> dict:
         scale = conv["ft_to_m"]
     else:
         raise ValueError("unsupported example units")
-    depth = env.get("WaterDepth")
-    if depth is None:
-        if (selection["example"] != "A03/A03 Jumper to high tower"
-                or env.get("SeabedType") != "Flat" or env.get("SeabedSlope") != 0):
-            raise ValueError("depth requires the flat zero-slope A03 seabed")
-        depth = env.get("SeabedOriginDepth")
+    depth_field = selection.get("depth_field", "WaterDepth")
+    if depth_field == "SeabedOriginDepth":
+        if env.get("SeabedType") != "Flat" or env.get("SeabedSlope") != 0:
+            raise ValueError("seabed origin depth requires a flat zero-slope seabed")
+    elif depth_field != "WaterDepth":
+        raise ValueError("unsupported depth field")
+    depth = _positive(env.get(depth_field))
     line = _named(doc["Lines"], selection["line"])
     lt = _named(doc["LineTypes"], selection["bare_type"])
     if lt["Name"] not in {section[0] for section in line["LineType, Length, TargetSegmentLength"]}:
@@ -227,15 +237,19 @@ def _public_example_row(selection: dict, conv: dict) -> dict:
     od, wall = _positive(lt["OD"]), None
     if lt["Category"] == "Homogeneous pipe":
         wall = _positive(od - _positive(lt["ID"])) * scale * conv["m_to_mm"] / 2
-    elif lt["Category"] != "General":
+        dimensions = "cited OD and ID. Wall from (OD-ID)/2."
+    elif lt["Category"] == "General":
+        dimensions = "cited OD. General type wall not established."
+    else:
         raise ValueError("unsupported line type category")
     return {
         "config_id": selection["config_id"], "riser_type": selection["riser_type"],
-        "source_path": f"docs/domains/orcaflex/examples/modular/{selection['example']}/master.yml",
-        "water_depth_m": _num(_positive(_positive(depth) * scale)),
-        "od_mm": _num(_positive(od * scale * conv["m_to_mm"])), "wt_mm": _num(wall),
+        "source_path": (EXAMPLE_ROOT / selection["example"] / "master.yml").as_posix(),
+        "water_depth_m": _num(_positive(depth * scale)),
+        "od_mm": _num(_positive(od * scale * conv["m_to_mm"])),
+        "wt_mm": _num(wall),
         "material_grade": "", "analysis_kind": "orcaflex_public_example",
-        "notes": f"public example; bare {lt['Name']} on {line['Name']}; catalogue only",
+        "notes": f"Environment.{depth_field} (cited). Bare {lt['Name']} on {line['Name']}, {dimensions}",
     }
 
 

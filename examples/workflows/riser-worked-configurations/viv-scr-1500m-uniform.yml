@@ -1,0 +1,30 @@
+# Steel catenary riser (SCR), straight upper section, uniform current. Generated for #3952.
+# Geometry (cited, 1500 m water depth, 21.438 mm wall) from docs/domains/risers/worked-configurations/scr-slwr-results.json case scr-1500m-10in.
+# Example values below are assumed from examples/workflows/riser-viv-screening/input.yml.
+basename: viv_screening
+viv_screening:
+  design_life_years: 20  # yr, assumed example
+  dff: 3  # 1, assumed example
+  n_modes: 10  # count, assumed for final Vr_hi < 1 at the lowest tension
+  structure:
+    length_m: 300  # m, assumed straight span for #3952
+    outer_diameter_m: 0.27305  # m, cited geometry
+    inner_diameter_m: 0.230174  # m, cited geometry OD minus twice the wall
+    youngs_modulus_Pa: 207000000000  # Pa, assumed example
+    mass_per_length_kg_m: 230  # kg/m, assumed total including contents and added mass for #3952
+    effective_tension_N: 2422840.0  # N, computed, worked SCR case scr-1500m-10in, zero offset, assumed constant
+    boundary: pinned_pinned
+  environment:
+    kinematic_viscosity_m2_s: 1.19e-6  # m^2/s, assumed example
+    mass_ratio: 3.83203730  # 1, assumed total / displaced mass at 1025 kg/m^3 (scr-1500m-10in.yml)
+    damping_ratio: 0.01  # 1, assumed example
+    exposure_fraction: 0.05  # 1, assumed example
+    current:
+      profile:  # depth (m) and speed (m/s) both assumed for the #3952 uniform profile
+        - {depth_m: 0, speed_m_s: 0.22}
+        - {depth_m: 300, speed_m_s: 0.22}
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true
