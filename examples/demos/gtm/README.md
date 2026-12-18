@@ -1,6 +1,6 @@
 # GTM Demo Suite -- Parametric Engineering Reports
 
-Outputs are **internal screening, not for clients**. The May 2026 packs are retired from outward use ([#2688](https://github.com/vamseeachanta/digitalmodel/issues/2688)).
+The stored numbered demo reports are **internal screening, not for clients**. The May 2026 packs are retired from outward use ([#2688](https://github.com/vamseeachanta/digitalmodel/issues/2688)).
 
 > 5 demos | 1,292 cases | Overnight engineering screening for marine installation contractors
 
@@ -21,6 +21,57 @@ PYTHONPATH=examples/demos/gtm:src uv run python \
 PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_01_dnv_freespan_viv.py --from-cache
 ```
+
+## Vessel suitability comparison
+
+The [vessel demo](demo_vessel_suitability.py) ranks illustrative classes for a
+requested operation. The [sample inputs](inputs/vessel_suitability.json) compare
+a 240 t mudmat lift at 2,000 m and a 16 in S-lay job at 7 m. Open
+`output/vessel_suitability_report.html` in a browser and print to PDF.
+
+```bash
+gtm=examples/demos/gtm
+python3 "$gtm/demo_vessel_suitability.py" --from-cache
+
+# Copy the sample, keep one or more scenarios in the JSON list and edit the requirements.
+mkdir -p "$gtm/output/custom_vessels"
+cp -n "$gtm/inputs/vessel_suitability.json" "$gtm/output/custom_vessels/jobs.json"
+python3 "$gtm/demo_vessel_suitability.py" --input "$gtm/output/custom_vessels/jobs.json"
+python3 "$gtm/demo_vessel_suitability.py" --from-cache --output-dir "$gtm/output/custom_vessels"
+```
+
+`--input` always recalculates and defaults to the ignored `output/custom_vessels/`
+directory. `--output-dir` puts both files in the specified directory. With no
+arguments the demo reuses the bundled comparison if present. `--force` refreshes
+the bundled scenarios under `suitability` in
+[`results/vessel_comparison_matrix.json`](results/vessel_comparison_matrix.json)
+and keeps the historical demo 3–5 summaries. `--from-cache` reads only the matrix,
+including the original requirements, limits, assumptions and source links.
+
+Use the fields in the corresponding sample. All are required. Enter wind and
+current in m/s and loads in metric tonnes.
+
+- **Lifts** use `mudmat`, `jumper`, `manifold`, `subsea_structure`, `installation`
+  or `heavy_lift`. Supply a factored hook load and required wire MBL separately.
+  The screen interpolates SWL within the catalog curve, checks DP and depth,
+  and compares the available weather window and peak RAO motion estimates
+  against the requested limits. Use the worst conditions for the supplied window.
+- **Pipelay** uses `pipelay`. Both classes support `S-lay`. A `J-lay` or
+  `reel-lay` request fails the method check. Supply top tension, stinger length
+  and departure angle from the lay study. Planning speed is the midpoint of the
+  catalog rate range. Daily cost is an illustrative index of 1 for the barge
+  and 2.5 for the PLV, divided by planning speed to estimate units per km.
+
+**GO** requires meeting every limit. A failure scores zero and lists all failed
+criteria. Passing classes rank by mean percentage reserve, with the smallest
+reserves highlighted. For each upper limit use `1 − value / maximum` and for
+each lower limit use `1 − minimum / value`. A range uses the smaller of the two.
+DP class and lay method affect eligibility only. Vessel ID breaks ties.
+Compare scores within a scenario. They measure spare capacity.
+
+Public sources in each catalog describe class analogues. All numeric envelopes
+are demo assumptions. This comparison supports shortlisting only. Detailed vessel
+performance and motion feedback remain under [#467](https://github.com/vamseeachanta/digitalmodel/issues/467).
 
 ## Demos
 
