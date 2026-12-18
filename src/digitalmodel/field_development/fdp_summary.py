@@ -1,0 +1,120 @@
+# ABOUTME: Renders a screening-level FDP summary (Markdown) from workflow results.
+# ABOUTME: Issue #1741/#1746 — final step of the integrated FDP screening workflow.
+"""Field development plan (FDP) summary renderer.
+
+Turns a :class:`FieldDevelopmentResult` or :class:`ConceptComparison`
+into a Markdown document. The text states that results are screening
+level and names the basis of each number; it does not add information
+beyond what the workflow computed.
+"""
+
+from __future__ import annotations
+
+from typing import Optional, Union
+
+from digitalmodel.field_development.workflow import (
+    ConceptComparison,
+    FieldDevelopmentResult,
+)
+
+
+def _fmt(value: Optional[float], spec: str = ",.1f") -> str:
+    return "n/a" if value is None else format(value, spec)
+
+
+def _pct(value: Optional[float]) -> str:
+    return "n/a" if value is None else f"{value * 100:.1f}%"
+
+
+def _metrics_rows(res: FieldDevelopmentResult) -> list[str]:
+    m, c = res.economics.metrics, res.economics.costs
+    return [
+        f"| CAPEX (USD MM) | {_fmt(c.capex_usd_mm)} |",
+        f"| OPEX (USD MM/yr) | {_fmt(c.opex_usd_mm_per_yr)} |",
+        f"| ABEX (USD MM) | {_fmt(c.abex_usd_mm)} |",
+        f"| NPV at {m.discount_rate * 100:.1f}% (USD MM) | {_fmt(m.npv_usd_mm)} |",
+        f"| IRR | {_pct(m.irr)} |",
+        f"| MIRR | {_pct(m.mirr)} |",
+        f"| Payback (years) | {_fmt(m.payback_years)} |",
+    ]
+
+
+def render_fdp_summary(
+    result: Union[FieldDevelopmentResult, ConceptComparison],
+    title: Optional[str] = None,
+) -> str:
+    """Render a Markdown FDP summary.
+
+    For a single result the concept ranking and the economics of the
+    evaluated host are given. For a comparison, one economics table row
+    per host is given and the highest-NPV host is identified.
+    """
+    if isinstance(result, ConceptComparison):
+        if not result.results:
+            raise ValueError("ConceptComparison has no results")
+        primary = result.results[0]
+        comparison: Optional[ConceptComparison] = result
+    else:
+        primary = result
+        comparison = None
+
+    field = primary.economics.field_name
+    lines = [
+        f"# {title or 'Field Development Plan Summary'}: {field}",
+        "",
+        "Screening-level result. Costs are parametric estimates; they do not "
+        "replace a concept study.",
+        "",
+        "## Concept selection",
+        "",
+        primary.concept.summary,
+        "",
+        "| Rank | Host | Score | CAPEX range (USD bn) |",
+        "|---|---|---|---|",
+    ]
+    for i, opt in enumerate(primary.concept.ranked_options, 1):
+        lo, hi = opt.capex_estimate_usd_bn
+        lines.append(f"| {i} | {opt.host_type.value} | {opt.score:.1f} | {lo:.1f}-{hi:.1f} |")
+    lines += ["", "Table 1: Ranked host concepts.", "", "## Economics", ""]
+
+    if comparison is None:
+        host = primary.evaluated_host or primary.concept.selected_host.value
+        lines += [
+            f"Evaluated host: {host}. Fiscal regime: {primary.economics.fiscal_regime.value}.",
+            "",
+            "| Item | Value |",
+            "|---|---|",
+            *_metrics_rows(primary),
+            "",
+            "Table 2: Cost and financial metrics.",
+        ]
+    else:
+        lines += [
+            "| Host | CAPEX (USD MM) | NPV (USD MM) | IRR | Payback (years) |",
+            "|---|---|---|---|---|",
+        ]
+        for r in comparison.results:
+            m, c = r.economics.metrics, r.economics.costs
+            lines.append(
+                f"| {r.evaluated_host} | {_fmt(c.capex_usd_mm)} | {_fmt(m.npv_usd_mm)} "
+                f"| {_pct(m.irr)} | {_fmt(m.payback_years)} |"
+            )
+        best = comparison.best
+        lines += [
+            "",
+            "Table 2: Economics by host concept.",
+            "",
+            f"Highest NPV: {best.evaluated_host} "
+            f"({_fmt(best.economics.metrics.npv_usd_mm)} USD MM).",
+        ]
+
+    lines += [
+        "",
+        "## Basis",
+        "",
+        f"- CAPEX source: {primary.economics.costs.capex_source}",
+        f"- ABEX source: {primary.economics.costs.abex_source}",
+        f"- Economics basis: {primary.economics.basis}",
+        "",
+    ]
+    return "\n".join(lines)
