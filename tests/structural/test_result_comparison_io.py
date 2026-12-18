@@ -165,3 +165,12 @@ def test_import_loads_no_solver():
             "print([m for m in sys.modules if m == 'OrcFxAPI' or 'solvers.calculix' in m])")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "[]"
+
+
+@pytest.mark.parametrize("force, length", [("N", "mm"), ("lbf", "in"), ("kip", "ft")])
+def test_frame_moments_register_in_the_solver_units(frame_result, force, length):
+    tables = frame(frame_result, members={1: "beam"}, force_unit=force, length_unit=length)
+    ResultComparison().add_result("frame", metadata=META, **tables)
+    moment = tables["reactions"][ResultKey("support", "moment", "mz", "node")]
+    # The label follows the solver units; the value is not converted.
+    assert moment == ResultValue(pytest.approx(2000), f"{force}*{length}", "global")
