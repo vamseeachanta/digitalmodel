@@ -13,6 +13,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .wave_drift import VesselSlowDrift, VesselTypeWaveDrift
+
 
 class GenericObject(BaseModel):
     """Base for all generic OrcaFlex objects.
@@ -85,9 +87,13 @@ class GenericVesselType(GenericObject):
 
     Attributes:
         length: Vessel length (m).
+        wave_drift: Wave drift QTF method and data for the draughts.
     """
 
     length: float | None = Field(default=None, description="Vessel length (m)")
+    wave_drift: VesselTypeWaveDrift | None = Field(
+        default=None, description="Wave drift QTF method and data"
+    )
 
 
 class GenericVessel(GenericObject):
@@ -98,6 +104,7 @@ class GenericVessel(GenericObject):
         connection: Connection string.
         initial_position: Initial position [x, y, z] (m).
         length: Vessel length (m).
+        slow_drift: Second-order effects included in a calculated motion.
     """
 
     vessel_type: str | None = Field(default=None, description="VesselType reference")
@@ -106,6 +113,9 @@ class GenericVessel(GenericObject):
         default=None, description="Initial position [x, y, z] (m)"
     )
     length: float | None = Field(default=None, description="Vessel length (m)")
+    slow_drift: VesselSlowDrift | None = Field(
+        default=None, description="Slow-drift effects and motion split"
+    )
 
 
 class GenericLine(GenericObject):
