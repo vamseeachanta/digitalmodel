@@ -174,7 +174,7 @@ def _fdf_structural_issues(mesh_path: Path) -> list[str]:
     a complete record (``end of panel N``) is a comment.
     """
     try:
-        lines = mesh_path.read_text(errors="replace").splitlines()
+        lines = mesh_path.read_text(encoding="utf-8", errors="replace").splitlines()
     except OSError as error:
         return [f"FDF file unreadable: {error}"]
     if len(lines) < 4:
