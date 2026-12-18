@@ -37,6 +37,7 @@ UNVERIFIED: construction-specific curve suitability, the area basis and a numeri
 |---|---|---|
 | 0 | 2026-10-18 | Initial source-cited pack, regression evidence and implementation inventory. |
 | 1 | 2026-10-19 | State curve and area limitations; correct tolerances, incident exposure, history caveats and map classifications. |
+| 3 | 2026-12-18 | Fail-closed inputs (#3282): finite positive scalars, one load input, one alias per quantity, required repeats, material and S-N basis. Rows C01, C02, S03, S06, S10, S19–S24 and the recipe updated; line locators elsewhere refer to earlier revisions. |
 | 2 | 2026-10-25 | Distinguish the damage direction of the historical defects and cite the implementation map by commit and merged pull request. |
 
 ## 2. Inputs and outputs
@@ -47,17 +48,17 @@ Ranges below describe implemented checks, not a qualified design envelope. [src/
 
 | Input | Unit | Implemented range / precedence | Default | Source and evidence |
 |---|---|---|---|---|
-| `design_life_years` | years | Required, converted to float, rejects values ≤ 0; no finiteness guard | None | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L24-L26] [src/digitalmodel/mooring_fatigue/workflow.py:L210-L217] |
-| `dff` | dimensionless | Same positivity check | None | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L24-L26] [src/digitalmodel/mooring_fatigue/workflow.py:L210-L217] |
-| `sn_curve.curve`, `.environment` | identifiers | Upstream curve/environment validation | `D`, `seawater_cp` | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L184-L186] [src/digitalmodel/fatigue/sn_curves.py:L96-L124] |
+| `design_life_years` | years | Required, converted to float, must be finite and positive | None | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L24-L26] [src/digitalmodel/mooring_fatigue/workflow.py:L210-L217] |
+| `dff` | dimensionless | Same check | None | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L24-L26] [src/digitalmodel/mooring_fatigue/workflow.py:L210-L217] |
+| `sn_curve.curve`, `.environment` | identifiers | Upstream curve/environment validation | None; both required | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L184-L186] [src/digitalmodel/fatigue/sn_curves.py:L96-L124] |
 | `lines` | records | Nonempty list | None | Settings; [src/digitalmodel/mooring_fatigue/workflow.py:L189-L193] |
-| `id` / `name`, `material` | identifiers | ID then name then fallback; material normalisation and allowlist | `line`, `CHAIN` | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L67-L69] [src/digitalmodel/mooring_fatigue/workflow.py:L175-L181] |
+| `id` / `name`, `material` | identifiers | ID then name then fallback; material normalisation and allowlist | `line`; material required | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L67-L69] [src/digitalmodel/mooring_fatigue/workflow.py:L175-L181] |
 | `stress_range_bins` | MPa, cycles | First route; aliases `stress_range_MPa`, `stress_range_mpa`, `stress_range`, `range`; positive float ranges/counts | None | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L88-L91] [src/digitalmodel/mooring_fatigue/workflow.py:L124-L134] [src/digitalmodel/mooring_fatigue/workflow.py:L200-L227] |
 | `tension_range_bins`, `area_mm2` | kN, mm², cycles | Second route; tension aliases `tension_range_kN`, `range_kN`, `range`, `tension_range`; area alias `cross_section_area_mm2` | None | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L92-L98] [src/digitalmodel/mooring_fatigue/workflow.py:L111-L121] [src/digitalmodel/mooring_fatigue/workflow.py:L196-L201] |
 | `stress_history_MPa` / `tension_history_kN` | MPa / kN samples | Third / fourth route; tension requires area; history conversion does not use positive-bin validation | None | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L99-L107] [src/digitalmodel/mooring_fatigue/workflow.py:L137-L149] |
 | `n_bins` | bins | Converted with `int`; no explicit positive-integer guard | 20 | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L137-L139] |
-| `n_repeats` / `n_histories` | multiplier | First key wins; `float` conversion without positive/finiteness guard | 1.0 | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L140-L148] |
-| Bin `n_cycles` / `cycles` / `count` | cycles | First non-null alias wins; rejects ≤ 0 | None | Bin; [src/digitalmodel/mooring_fatigue/workflow.py:L200-L227] |
+| `n_repeats` / `n_histories` | multiplier | Required for histories; finite and positive; only one key accepted | None | Line; [src/digitalmodel/mooring_fatigue/workflow.py:L140-L148] |
+| Bin `n_cycles` / `cycles` / `count` | cycles | Only one alias accepted; finite and positive | None | Bin; [src/digitalmodel/mooring_fatigue/workflow.py:L200-L227] |
 | `output_dir`, config metadata, basename | filesystem identifiers | Relative output anchored to config directory, file parent or working directory; file stem preferred | `results`, `mooring_fatigue` | Settings/config; [src/digitalmodel/mooring_fatigue/workflow.py:L242-L268] |
 
 Scalar histories are counted without a time array, and supplied bin counts are passed directly to Miner damage without annualisation; therefore a life calculation requires an explicitly documented exposure basis for those counts. [src/digitalmodel/mooring_fatigue/workflow.py:L69-L74] [src/digitalmodel/mooring_fatigue/workflow.py:L137-L148] [src/digitalmodel/fatigue/rainflow.py:L22-L38]
@@ -122,8 +123,8 @@ These are executable acceptance criteria; a failed check documents a module limi
 
 | Check | Gate | Executable check and numeric pass criterion | Evidence / BASE and AFTER results |
 |---|---|---|---|
-| C01 | G0 | For each of `_positive_float` and `_first_float`, supply NaN and positive infinity; pass = 0 nonfinite scalar values accepted (count). [src/digitalmodel/mooring_fatigue/workflow.py:L210-L227] | Scratch audit before / after: FAIL, 4 accepted; issue pending (1). |
-| C02 | G0 | `_stress_bins` with history `[0,20,0,20,0]` MPa and `n_repeats=0`, and a line containing both stress and tension bins: pass = 0 invalid repeat values / conflicting routes accepted (count); histories require integer `n_bins` ≥ 1 bin and finite repeats > 0 dimensionless. [src/digitalmodel/mooring_fatigue/workflow.py:L88-L107] [src/digitalmodel/mooring_fatigue/workflow.py:L137-L149] | Scratch audit before / after: FAIL, zero repeat and simultaneous routes accepted; issue pending (1). |
+| C01 | G0 | For each of `_positive_float` and `_first_float`, supply NaN and positive infinity; pass = 0 nonfinite scalar values accepted (count). [src/digitalmodel/mooring_fatigue/workflow.py:L210-L227] | Earlier revisions: FAIL. Revision 3: PASS, `tests/fatigue/test_mooring_fatigue_fail_closed.py`. |
+| C02 | G0 | `_stress_bins` with history `[0,20,0,20,0]` MPa and `n_repeats=0`, and a line containing both stress and tension bins: pass = 0 invalid repeat values / conflicting routes accepted (count); histories require integer `n_bins` ≥ 1 bin and finite repeats > 0 dimensionless. [src/digitalmodel/mooring_fatigue/workflow.py:L88-L107] [src/digitalmodel/mooring_fatigue/workflow.py:L137-L149] | Earlier revisions: FAIL. Revision 3: PASS, `tests/fatigue/test_mooring_fatigue_fail_closed.py`. |
 | C03 | G0 | Call `router` on two otherwise valid unnamed lines: pass = 0 duplicate `line_id` values (count); explicitly record selected curve, material, exposure and unit aliases before evaluation. [src/digitalmodel/mooring_fatigue/workflow.py:L67-L85] [src/digitalmodel/mooring_fatigue/workflow.py:L175-L186] | Scratch audit before / after: FAIL, 1 duplicate; issue pending (3); exposure contract issue pending (2). |
 | C04 | G1 | Import workflow via the section-4 test command; pass = 58 passed tests, 0 failed tests and 0 collection errors (counts). [tests/workflows/test_durable_workflows.py:L55-L96] [tests/parametric/test_atlas.py:L37-L59] | Historical BASE / AFTER PASS: 58 passed each; revision 1 NOT_RUN, unavailable pyLife wheel (section 4). |
 | C05 | G2 | `_evaluate_line` with a test curve returning 1000 allowable cycles, tension 2.0 kN, area 100.0 mm², count 5.0, life 25.0 years, DFF 3.0: independently calculate stress 20.0 MPa, damage 5/1000, life 5000.0 years and required life 75.0 years; pass = stress error 0 MPa, damage/margin error ≤ 1e-12 dimensionless, life error ≤ 1e-9 years. [src/digitalmodel/mooring_fatigue/workflow.py:L61-L85] [src/digitalmodel/mooring_fatigue/workflow.py:L111-L121] | Scratch arithmetic audit PASS before and after; arbitrary test curve, no standard-derived coefficients and no physical qualification. |
@@ -149,12 +150,17 @@ for fn in (w._positive_float, lambda d, k: w._first_float(d, (k,), k)):
             print("C01 FAIL: nonfinite value accepted")
         except ValueError:
             print("C01 PASS")
-print("C02 repeat cycles", sum(b["cycles"] for b in w._stress_bins({
-    "stress_history_MPa": [0., 20., 0., 20., 0.], "n_repeats": 0.})))
-print("C02 conflicting routes", w._stress_bins({
-    "stress_range_bins": [{"range": 1., "cycles": 1.}],
-    "tension_range_bins": [{"range": 2., "cycles": 1.}]}))
-line = {"area_mm2": 100., "tension_range_bins": [{"range_kN": 2., "n_cycles": 5.}]}
+for bad in (
+    {"stress_history_MPa": [0., 20., 0., 20., 0.], "n_repeats": 0.},
+    {"stress_range_bins": [{"range": 1., "cycles": 1.}],
+     "tension_range_bins": [{"range": 2., "cycles": 1.}]},
+):
+    try:
+        w._stress_bins(bad)
+        print("C02 FAIL: invalid load input accepted")
+    except ValueError:
+        print("C02 PASS")
+line = {"material": "CHAIN", "area_mm2": 100., "tension_range_bins": [{"range_kN": 2., "n_cycles": 5.}]}
 class TestCurve:
     def cycles(self, stress):
         assert np.all(stress == 20.)
@@ -166,6 +172,7 @@ assert abs(summary["dff_margin"] - 5000./75.) <= 1e-12
 with TemporaryDirectory() as tmp:
     result = w.router({"mooring_fatigue": {
         "design_life_years": 25., "dff": 3., "output_dir": tmp,
+        "sn_curve": {"curve": "D", "environment": "seawater_cp"},
         "lines": [line, copy.deepcopy(line)]}})["mooring_fatigue"]
     print("C03 duplicate IDs", len(result["lines"]) - len({r["line_id"] for r in result["lines"]}))
     print("C08 absolute path", Path(w._display_path(Path(tmp)/"result.csv")).is_absolute())
@@ -199,14 +206,14 @@ S01–S32 were recorded on 2026-10-18; S33–S35 were added on 2026-10-19. All s
 |---|---|---|---|
 | S01 | Missing settings becomes an empty dictionary; required life/factor checks then raise. [src/digitalmodel/mooring_fatigue/workflow.py:L24-L26] | C01 covers scalar guard only | issue pending (1) |
 | S02 | Missing IDs fall back to the same `line` identifier, potentially hiding distinct lines. [src/digitalmodel/mooring_fatigue/workflow.py:L67-L68] | C03 | issue pending (3) |
-| S03 | Multiple loading representations silently select stress bins, tension bins, stress history, then tension history. [src/digitalmodel/mooring_fatigue/workflow.py:L88-L108] | C02 | issue pending (1) |
+| S03 | More than one loading representation raises. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
 | S04 | Tension-history float conversion assumes kN and mm²; locale separators raise and positive infinity has no local guard. [src/digitalmodel/mooring_fatigue/workflow.py:L101-L107] | C01 covers bin scalars only; no detection check exists for history conversion | issue pending (1) |
 | S05 | Tension-bin aliases assume kN; multiplication/division assumes area in mm² and yields MPa. [src/digitalmodel/mooring_fatigue/workflow.py:L111-L121] | C05 checks explicit units; no detection check exists for ambiguous aliases | issue pending (2) |
-| S06 | Stress aliases including bare `range` assume MPa; the first present alias wins. [src/digitalmodel/mooring_fatigue/workflow.py:L124-L132] | no detection check exists for contradictory aliases | issue pending (1) |
+| S06 | Stress aliases including bare `range` assume MPa; more than one alias raises. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
 | S07 | Direct stress bins write an intentional NaN tension sentinel to the detail CSV. [src/digitalmodel/mooring_fatigue/workflow.py:L130-L134] | no detection check exists for sentinel documentation | issue pending (3) |
 | S08 | History conversion uses `np.asarray(dtype=float)`; NaN handling is delegated, not validated here. [src/digitalmodel/mooring_fatigue/workflow.py:L137-L138] | no detection check exists for direct module histories | issue pending (1) |
 | S09 | Histogram count defaults to 20 bins; `int` truncates a fractional request without a local integer/range check. [src/digitalmodel/mooring_fatigue/workflow.py:L139-L139] | no detection check exists for fractional or nonpositive bin counts | issue pending (1) |
-| S10 | Repeat multiplier defaults to 1.0, with `n_repeats` preceding `n_histories`; negative, zero and nonfinite repeats are unchecked. [src/digitalmodel/mooring_fatigue/workflow.py:L140-L141] | C02 tests zero only; no detection check exists for negative/nonfinite repeats | issue pending (1) |
+| S10 | History repeats are required, finite and positive; two repeat keys raise. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
 | S11 | Histogram stress values are converted from internal numeric rows to float. [src/digitalmodel/mooring_fatigue/workflow.py:L144-L144] | no detection check exists for this history output conversion | issue pending (1) |
 | S12 | Histogram counts are converted from internal rows to float after repeat scaling. [src/digitalmodel/mooring_fatigue/workflow.py:L145-L145] | no detection check exists for this history output conversion | issue pending (1) |
 | S13 | History bins carry intentional NaN tension sentinels. [src/digitalmodel/mooring_fatigue/workflow.py:L146-L146] | no detection check exists for history sentinel output | issue pending (3) |
@@ -215,12 +222,12 @@ S01–S32 were recorded on 2026-10-18; S33–S35 were added on 2026-10-19. All s
 | S16 | Internal damage-frame applied cycles are coerced to float. [src/digitalmodel/mooring_fatigue/workflow.py:L167-L167] | C07 checks supplied regression outputs; no detection check exists for conversion edge cases | issue pending (1) |
 | S17 | Internal allowable cycles are coerced to float. [src/digitalmodel/mooring_fatigue/workflow.py:L168-L168] | C07 checks ordering on the supplied regression cases | issue pending (1) |
 | S18 | Internal damage is coerced to float without an additional finite check. [src/digitalmodel/mooring_fatigue/workflow.py:L169-L169] | C07 checks positivity only; no detection check exists for nonfinite bin damage | issue pending (1) |
-| S19 | Material defaults to CHAIN; an omitted material remains a valid label. [src/digitalmodel/mooring_fatigue/workflow.py:L175-L181] | C03 records the default; no detection check exists for missing material rejection | issue pending (2) |
-| S20 | Missing or false curve settings becomes an empty dictionary. [src/digitalmodel/mooring_fatigue/workflow.py:L184-L185] | no detection check exists for empty curve settings | issue pending (2) |
-| S21 | Missing curve identifier silently selects D. [src/digitalmodel/mooring_fatigue/workflow.py:L186-L186] | C03 records the default; no detection check exists for explicit-curve enforcement | issue pending (2) |
-| S22 | Missing environment silently selects seawater_cp. [src/digitalmodel/mooring_fatigue/workflow.py:L186-L186] | C03 records the default; no detection check exists for explicit-environment enforcement | issue pending (2) |
-| S23 | External scalar float conversion rejects ≤ 0 but accepts NaN/infinity; formatted thousands/decimal separators are not normalised. [src/digitalmodel/mooring_fatigue/workflow.py:L210-L217] | C01 | issue pending (1) |
-| S24 | External bin/area/count float conversion chooses the first non-null alias and accepts NaN/infinity; separators are not normalised. [src/digitalmodel/mooring_fatigue/workflow.py:L220-L227] | C01 covers nonfinite values; no detection check exists for separator/alias conflicts | issue pending (1) |
+| S19 | Missing material raises. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
+| S20 | Missing curve settings raise. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
+| S21 | Missing curve identifier raises. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
+| S22 | Missing environment raises. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
+| S23 | External scalars must be finite and positive; formatted thousands/decimal separators are not normalised. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
+| S24 | Bin, area and count values must be finite and positive, with one alias each; separators are not normalised. | `tests/fatigue/test_mooring_fatigue_fail_closed.py` | Fixed, #3282 |
 | S25 | Nonpositive damage maps to infinite life, including zero/negative history-repeat damage. [src/digitalmodel/mooring_fatigue/workflow.py:L230-L233] | C02 exposes zero repeat; no detection check exists for negative damage | issue pending (1) |
 | S26 | Any infinite numerator becomes positive infinity in margin calculation. [src/digitalmodel/mooring_fatigue/workflow.py:L236-L239] | C05 checks ordinary arithmetic only; no detection check exists for infinity sign | issue pending (1) |
 | S27 | Output directory defaults to results; absolute directories are accepted and repeated stems reuse files. [src/digitalmodel/mooring_fatigue/workflow.py:L250-L254] | C08 checks metadata paths; no detection check exists for overwrite policy | issue pending (3) |
