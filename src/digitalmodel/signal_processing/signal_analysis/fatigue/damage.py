@@ -351,25 +351,32 @@ class FatigueDamageCalculator:
         return cycles_to_failure
     
     def calculate_equivalent_stress(self, cycles_df: pd.DataFrame,
-                                   reference_cycles: float = 2e6) -> float:
+                                   reference_cycles: float = 2e6,
+                                   m: float = 3.0) -> float:
         """
         Calculate equivalent constant amplitude stress
-        
+
+        S_eq = (sum(n_i * S_i**m) / reference_cycles) ** (1/m), the Miner
+        equivalence for a single-slope S-N curve N = A * S**(-m). It does not
+        apply to a curve with a knee or fatigue limit.
+
         Parameters
         ----------
         cycles_df : pd.DataFrame
             Rainflow cycles
         reference_cycles : float
             Reference number of cycles
-            
+        m : float, default=3.0
+            S-N curve slope; pass the slope used for the damage calculation.
+
         Returns
         -------
         float
             Equivalent stress range
         """
-        # Using inverse power law
-        m = 3.0  # Default slope
-        
+        if m <= 0:
+            raise ValueError(f"S-N slope m must be positive, got {m}")
+
         numerator = 0
         denominator = 0
         

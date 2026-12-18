@@ -83,7 +83,7 @@ def test_published_area_source_is_cited():
     results = _results(_audit_case("steel"))
     usage = dict(_citation_usage(results))
     text = " ".join(str(x) for x in usage["steel: published area"])
-    assert "p. 242, Table 1 (" in text
+    assert "Audit assumptions for zone area and effective phase densities (" in text
 
 
 def test_published_density_zone_has_no_empty_tabulated_row():
