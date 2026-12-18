@@ -144,7 +144,13 @@ def demo_stress_calculations():
         }
     }
 
-    design_pressures = calculator.calculate_design_pressures(burst_pressure, design_factors)
+    # Hydrotest resistance is evaluated on the uncorroded wall.
+    test_burst_pressure = calculator.calculate_burst_pressure(
+        od, id_val, smys, smus, 0.0, include_corrosion=False
+    )
+    design_pressures = calculator.calculate_design_pressures(
+        burst_pressure, design_factors, test_burst_pressure=test_burst_pressure
+    )
     print(f"Design Pressure: {design_pressures.get('design', 0):.0f} psi")
     print(f"Test Pressure: {design_pressures.get('test', 0):.0f} psi")
 

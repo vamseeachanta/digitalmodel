@@ -7,11 +7,12 @@ or tubing); burst per Barlow / thick-wall.
 import logging
 import math
 
+from digitalmodel.structural.pipe_capacity.api_std_2rd import APIStd2RDCollapseInverse
 from digitalmodel.units import Q_
 from ..common.update_deep import update_deep_dictionary
 
 
-class PipeCapacity():
+class PipeCapacity(APIStd2RDCollapseInverse):
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -346,10 +347,10 @@ class PipeCapacity():
             self, load_condition_index, pipe_flag, specification_code,
             thickness):
         if 'API STD 2RD-2013' in specification_code:
-            pressure = self.evaluate_collapse_pressure_API_STD_2RD(
-                pipe_flag, specification_code, load_condition_index, thickness)
             minimum_thickness = self.evaluate_collapse_minimum_thickness_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index)
+            pressure = self.evaluate_collapse_pressure_API_STD_2RD(
+                pipe_flag, specification_code, load_condition_index, thickness)
 
         if 'API TR 5C3-2018' in specification_code:
             api_tr_5c3 = API_TR_5C3(self.cfg, pipe_flag, load_condition_index)
@@ -361,6 +362,10 @@ class PipeCapacity():
     def evaluate_collapse_pressure_API_STD_2RD(self, pipe_flag,
                                                specification_code,
                                                load_condition_index, thickness):
+        # The elastic/plastic collapse allowance tends to zero with the wall.
+        self._validate_collapse_wall(pipe_flag, thickness)
+        if thickness == 0:
+            return 0.0
         load_condition = self.cfg['Design'][load_condition_index][
             'Load Condition'][pipe_flag]
 
@@ -377,18 +382,6 @@ class PipeCapacity():
             'Fd']
 
         return Pe
-
-    def evaluate_collapse_minimum_thickness_API_STD_2RD(self, pipe_flag,
-                                                        specification_code,
-                                                        load_condition_index):
-        d_over_t = self.cfg[pipe_flag]['Geometry']['Nominal_OD'] / self.cfg[
-            pipe_flag]['Geometry']['Design_WT']
-        t_over_d = 1 / d_over_t
-        material = self.cfg[pipe_flag]['Material']['Material']
-        E = self.cfg['Material'][material]['E']
-        Poissionsratio = self.cfg['Material'][material]['Poissionsratio']
-        # TODO Calculation to be completed.
-        return 100
 
     def collapse_propagation_specification_code_based_evaluation(
             self, load_condition_index, pipe_flag, specification_code,
@@ -718,18 +711,34 @@ class VonMises_Pipe():
             'section_properties']['pipe']
 
         self.M = self.loads['BendingMoment'] * 8.850746 * 1000
+        # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
+        # (#4277 item 24); pressure times diameter is a force per length.
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
         if self.loads['AxialForce'] is None:
             self.T_eff = Q_(self.loads['EffectiveTension'], 'kN').to('lbf').magnitude
-            self.T = self.T_eff + self.P_i * self.D_i \
-                     - self.P_o * self.D_o
+            self.T = self.T_eff + self.P_i * A_i - self.P_o * A_o
         elif self.loads['EffectiveTension'] is None:
             self.T = Q_(self.loads['AxialForce'], 'kN').to('lbf').magnitude
-            self.T_eff = self.loads['AxialForce'] - self.P_i * self.D_i \
-                         + self.P_o * self.D_o
+            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
         else:
             raise (
                 "Set Axial force or Effective tension to None to proceed with calculation"
             )
+
+    def _wall_tension(self):
+        """Wall tension (lbf) at the current trial pressure and bore.
+
+        A supplied axial (wall) force stays fixed. Otherwise closed-end equilibrium
+        T_wall = T_eff + P_i*A_i - P_o*A_o is evaluated with the pressures and the
+        bore of the current trial, so the burst and thickness searches see the
+        pressure thrust change with each trial.
+        """
+        if self.loads['AxialForce'] is not None:
+            return self.T
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
+        return self.T_eff + self.P_i * A_i - self.P_o * A_o
 
     def get_stress(self):
         import copy
@@ -744,6 +753,7 @@ class VonMises_Pipe():
         self.D_i = cfg_temp['Outer_Pipe']['Geometry']['Nominal_ID']
         Pipe = PipeSizing(cfg_temp)
         Pipe.evaluate_pipe_system_properties()
+        T_wall = self._wall_tension()
         section_properties = cfg_temp['Outer_Pipe']['section_properties'][
             'pipe']
 
@@ -751,9 +761,9 @@ class VonMises_Pipe():
         sigma_radial = -1 * (self.P_o * self.D_o +
                              self.P_i * self.D_i) / (self.D_o + self.D_i)
         sigma_hoop = (self.P_i - self.P_o) * self.D_o / (2 * self.t) - self.P_i
-        sigma_axial_addition = self.T / section_properties['A'] + \
+        sigma_axial_addition = T_wall / section_properties['A'] + \
                                (self.M / 2 / section_properties['I']) * (self.D_o - self.t)
-        sigma_axial_subtraction = self.T / section_properties['A'] - \
+        sigma_axial_subtraction = T_wall / section_properties['A'] - \
                                   (self.M / 2 / section_properties['I']) * (self.D_o - self.t)
         sigma_under_root_addition = (sigma_radial - sigma_hoop)**2 + (
             sigma_hoop - sigma_axial_addition)**2 + (sigma_axial_addition -
@@ -793,18 +803,16 @@ class VonMises_Pipe():
 
         x = self.loads[
             'allowable_stress_to_yield_ratio'] * self.section_properties['SMYS']
-        xp = sigma
-        fp = t
-        if x > max(xp):
-            # The required wall is thinner than the thinnest trial. Return the floor
+        if sigma[0] <= x:
+            # The required wall is at or below the thinnest trial. Return the floor
             # as a conservative upper bound and warn; do not raise, so a nearly
-            # unloaded case cannot abort the load-condition loop (#4622 ruling).
-            floor = min(fp)
+            # unloaded case cannot abort the load-condition loop.
+            floor = t[0]
             nominal = self.cfg[self.pipe_flag]['Geometry']['Design_WT']
             logging.warning(
-                f"Required wall is below the search floor of {floor:.4f} in "
+                f"Required wall is at or below the search floor of {floor:.3f} in "
                 f"({floor / nominal:.4f} x the nominal wall); stress at the floor is "
-                f"{max(xp):.0f} psi against a limit of {x:.0f} psi. Returning the "
+                f"{sigma[0]:.0f} psi against a limit of {x:.0f} psi. Returning the "
                 f"floor as a conservative upper bound."
             )
             min_wall_thickness_at_limit = float(floor)
@@ -822,8 +830,22 @@ class VonMises_Pipe():
                 f"{min(xp):.0f} psi against a limit of {x:.0f} psi."
             )
         else:
-            result = np.interp(x, xp[::-1], fp[::-1])
-            min_wall_thickness_at_limit = float(result)
+            # Stress can fall and then rise with wall thickness. Only the first
+            # failing-to-passing pair brackets the thin-side crossing.
+            min_wall_thickness_at_limit = float(t[-1])
+            for index in range(len(t) - 1):
+                if sigma[index] > x >= sigma[index + 1]:
+                    result = float(np.interp(
+                        x, [sigma[index + 1], sigma[index]],
+                        [t[index + 1], t[index]],
+                    ))
+                    self.t = result
+                    # A chord need not meet the limit on a concave stress curve.
+                    # In that case use this pair's known passing endpoint.
+                    if self.get_stress() > x:
+                        result = float(t[index + 1])
+                    min_wall_thickness_at_limit = result
+                    break
 
         # Restore the load-case state, including P_i when the argument replaced it.
         self.P_i = self.loads['InternalPressure'][self.pipe_flag]
