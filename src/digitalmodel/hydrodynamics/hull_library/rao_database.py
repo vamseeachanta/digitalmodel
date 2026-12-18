@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import io
 import json
+from copy import copy
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
@@ -65,6 +66,14 @@ class RAODatabaseEntry:
         source = orcawave_source_of(self.rao_data)
         if source is not None:
             self.metadata = {**self.metadata, "orcawave_source": asdict(source)}
+        # Keep the declared unit with the arrays when callers extract rao_data.
+        unit = self.metadata.get("rotation_unit")
+        data_unit = getattr(self.rao_data, "rotation_unit", None)
+        if unit is not None and unit != data_unit:
+            self.rao_data = copy(self.rao_data)
+            self.rao_data.rotation_unit = unit
+        elif unit is None and data_unit is not None:
+            self.metadata = {**self.metadata, "rotation_unit": data_unit}
 
 
 # ---------------------------------------------------------------------------
