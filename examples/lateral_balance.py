@@ -45,6 +45,9 @@ def evaluate_balance(
 
     Returns:
         Resistance and demand in N/m, dimensionless utilization and API verdict.
+        Resistance mu*W and demand gamma*(H + mu*L) are the two sides of the
+        lateral ratio the API checks, so demand/resistance equals utilization.
+        With L = 0 they reduce to mu*W and gamma*H.
 
     Raises:
         ValueError: An input is nonfinite or outside the example's domain.
@@ -73,10 +76,12 @@ def evaluate_balance(
     if safety_factor < 1.0:
         raise ValueError("safety_factor must be at least unity")
 
-    resistance = friction_coefficient * (
-        submerged_weight_n_per_m - lift_force_n_per_m
+    # Same sides as the API's lateral ratio gamma*(H + mu*L) / (mu*W); the
+    # vertical ratio gamma*L/W never exceeds it for H >= 0.
+    resistance = friction_coefficient * submerged_weight_n_per_m
+    demand = safety_factor * (
+        horizontal_force_n_per_m + friction_coefficient * lift_force_n_per_m
     )
-    demand = safety_factor * horizontal_force_n_per_m
     result = lateral_stability_check(**inputs)
     return {
         "resistance_n_per_m": resistance,

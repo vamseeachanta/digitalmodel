@@ -72,16 +72,18 @@ class MooringEndpoint(BaseModel):
     Attributes:
         type: Endpoint type (anchor, fairlead, fixed).
         position: Position [x, y, z] (m). For anchors/fixed endpoints this is
-            the global position. For fairlead endpoints connected to a vessel,
-            this is the local offset relative to the vessel origin.
-        vessel: Vessel name for fairlead connections.
+            the global position. Fairlead offsets are local to the host.
+        vessel: Fairlead host name from ``generic.vessels``, ``generic.buoys_6d``
+            or ``generic.buoys_3d``.
     """
 
     type: Literal["anchor", "fairlead", "fixed"] = Field(..., description="Endpoint type")
     position: list[float] = Field(
         ..., min_length=3, max_length=3, description="Position [x, y, z] (m)"
     )
-    vessel: str | None = Field(default=None, description="Vessel name (fairlead only)")
+    vessel: str | None = Field(
+        default=None, description="Name of the host vessel or buoy in generic (fairlead only)"
+    )
 
     @field_validator("position")
     @classmethod
@@ -92,7 +94,7 @@ class MooringEndpoint(BaseModel):
 
     @model_validator(mode="after")
     def validate_fairlead_vessel(self) -> "MooringEndpoint":
-        """Fairlead endpoints require a vessel name."""
+        """Fairlead endpoints require a host name."""
         if self.type == "fairlead" and not self.vessel:
             raise ValueError("Fairlead endpoint requires 'vessel' field")
         return self
