@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- viv_screening: optional `structure.hydrodynamic_diameter_m` sets the diameter
+  used for shedding, reduced velocity and A/D on a riser with buoyancy foam.
+  Stiffness still uses the pipe diameter. Values below the pipe diameter are
+  rejected; results are unchanged when the field is absent.
+
 - ansys: scalar PRNSOL parsing now requires the requested component in the
   NODE header instead of falling back to the last column. The default `SEQV`
   raises `ValueError` for `PRNSOL,S,COMP` listings without that column; callers
