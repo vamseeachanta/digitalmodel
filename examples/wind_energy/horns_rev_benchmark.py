@@ -34,7 +34,7 @@ def main(out: str | None = None) -> dict:
                 "rms": round(float(np.sqrt(np.mean((p - np.array(MEASURED)) ** 2))), 3),
             }
     if out:
-        with open(out, "w") as fh:
+        with open(out, "w", encoding="utf-8") as fh:
             json.dump(res, fh, indent=1)
     return res
 

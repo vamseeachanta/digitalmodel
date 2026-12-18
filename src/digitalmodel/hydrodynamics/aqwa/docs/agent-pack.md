@@ -46,6 +46,8 @@ The pack covers every Python source file inside the package, including the exter
 
 ### Outputs
 
+For offline binary PLT extraction, use [`read_plt`](../aqwa_plt.py) with optional one-based selectors such as `selectors=[(1, 5, 1, 5)]`. Each frame holds the original axis and values with labels and units in `attrs`. Check all four labels because indices vary by analysis. AqwaReader Manual (2026 R1), chapter 1 · [worked tests](../../../../../tests/hydrodynamics/aqwa/test_aqwa_plt.py)
+
 | Name / producing function | Unit / range | Default / destination |
 | --- | --- | --- |
 | `AqwaDATFiles.write_dc_data` | Fixed-width deck text; inherited input units | Configured output directory, deck category and extension. [src/digitalmodel/hydrodynamics/aqwa/aqwa_dat_files.py:L104-L144] |
@@ -976,7 +978,7 @@ The following `docs/` discovery list comes from `rg -l -i aqwa docs -g '*.md' -g
 | Discovery 4 | Discovery path withheld for neutral wording; issue pending (7). |
 | `docs/registry/implementation-map.md` | [docs/registry/implementation-map.md:L20-L20]; discovery-only except core readings above. |
 | `docs/RELOCATED-DATA.md` | [docs/RELOCATED-DATA.md:L47-L47]; discovery-only except core readings above. |
-| `docs/research/hydrodynamics-industry-practice.md` | [docs/research/hydrodynamics-industry-practice.md:L19-L19]; discovery-only except core readings above. |
+| `docs/research/hydrodynamics-industry-practice.md` | [docs/research/hydrodynamics-industry-practice.md:L80-L87]; discovery-only except core readings above. |
 | `docs/archive/ARCHIVE-MOVE-PLAN-2026-10-08.md` | [docs/archive/ARCHIVE-MOVE-PLAN-2026-10-08.md:L167-L167]; discovery-only except core readings above. |
 | `docs/plans/evidence/issue-2082-claude-plan-r2.md` | [docs/plans/evidence/issue-2082-claude-plan-r2.md:L101-L101]; discovery-only except core readings above. |
 | `docs/plans/2026-07-03-issue-1358-motion-forecast-keystone.md` | [docs/plans/2026-07-03-issue-1358-motion-forecast-keystone.md:L6-L6]; discovery-only except core readings above. |

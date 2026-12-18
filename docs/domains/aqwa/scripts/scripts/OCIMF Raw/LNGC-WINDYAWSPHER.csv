@@ -1,3 +1,8 @@
+# SOURCE STATUS: UNSOURCED - digitised curve; originating document, edition and figure not recorded (git history before 2026-11-22 archived; no reader in the repository).
+# Quantity: LNG carrier wind yaw moment coefficient Cxyw, spherical (Moss) tanks.
+# Columns (no header row): heading_deg, coefficient (dimensionless); signs as digitised, not normalised.
+# Probable parent (not verified against the publication): OCIMF MEG3 (2008) Annex A Figure A19, gas carrier Cxyw, spherical tank; see README.md for the comparison; max |diff| 0.013 at 10-deg stations.
+# Provenance notes: README.md in this folder (digitalmodel#4650).
 179.63302752293578, -0.0015238095238094829
 174.8623853211009, -0.012190476190475863
 168.62385321100916, -0.02666666666666595

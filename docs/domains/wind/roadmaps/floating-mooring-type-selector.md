@@ -22,6 +22,9 @@ type, design load, soil conditions, allowable offset and available footprint.
 - For anchor capacity, see
   [`geotechnical/anchors.py`](../../../../src/digitalmodel/geotechnical/anchors.py)
   (`drag_anchor_capacity`, `suction_anchor_capacity`, `check_anchor_fos`).
+  These check horizontal drag capacity and vertical suction capacity
+  separately. Taut moorings pull at an angle, so a combined horizontal and
+  vertical capacity check still has to be built.
 
 ## Scope of a static comparison
 

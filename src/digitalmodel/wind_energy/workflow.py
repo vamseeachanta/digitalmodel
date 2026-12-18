@@ -59,7 +59,7 @@ def load_metocean(path) -> dict[str, np.ndarray]:
 
 
 def load_config(path=None) -> dict:
-    return yaml.safe_load(Path(path or REFERENCE_CONFIG).read_text())
+    return yaml.safe_load(Path(path or REFERENCE_CONFIG).read_text(encoding="utf-8"))
 
 
 def _r(x, n=3):
@@ -281,10 +281,10 @@ def main(argv=None) -> int:
     cfg = load_config(a.config)
     res = run(cfg)
     if a.sensitivities:
-        Path(a.sensitivities).write_text(json.dumps(run_sensitivities(cfg), indent=1))
+        Path(a.sensitivities).write_text(json.dumps(run_sensitivities(cfg), indent=1), encoding="utf-8")
     text = json.dumps(res, indent=1, default=float)
     if a.out:
-        Path(a.out).write_text(text)
+        Path(a.out).write_text(text, encoding="utf-8")
     e, c = res["energy"], res["cost"]
     print(f"{res['case']}: {res['farm']['capacity_mw']:.0f} MW, net CF {100 * e['net_cf']:.1f}%, "
           f"wake loss {e['wakes'][e['main_wake_model']]['wake_loss_pct']:.1f}%, "

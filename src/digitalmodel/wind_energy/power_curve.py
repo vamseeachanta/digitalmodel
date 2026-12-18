@@ -120,7 +120,7 @@ class PowerCurve:
     @classmethod
     def from_csv(cls, path, rotor_diameter_m: float, hub_height_m: float, **kw) -> "PowerCurve":
         """Read columns ``wind_speed_ms, power_kw, ct``."""
-        rows = list(csv.DictReader(Path(path).read_text().splitlines()))
+        rows = list(csv.DictReader(Path(path).read_text(encoding="utf-8").splitlines()))
         return cls(
             np.array([float(r["wind_speed_ms"]) for r in rows]),
             np.array([float(r["power_kw"]) for r in rows]),

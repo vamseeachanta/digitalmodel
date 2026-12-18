@@ -515,7 +515,9 @@ class FFSDecision:
             t_min_in: Code-required minimum wall thickness (inches).
             corrosion_rate_in_per_yr: Future corrosion rate (inches/year).
                 None means unknown. Use an explicit 0.0 assumption for no
-                further degradation. Wall at/below t_min retains zero life.
+                further degradation. Above t_min an unknown life cannot
+                support an ACCEPT or MONITOR pressure disposition.
+                Wall at/below t_min retains zero life.
                 Non-finite walls or a supplied rate that is non-finite or
                 negative raise an applicability flag and ESCALATE with
                 unevaluated life; finite walls are compared independently.
@@ -550,6 +552,7 @@ class FFSDecision:
                     validity record (all-clear when none was supplied).
         """
         finite_walls = math.isfinite(t_mm_in) and math.isfinite(t_min_in)
+        wall_at_or_below_minimum = finite_walls and t_mm_in <= t_min_in
         invalid_inputs = []
         if not finite_walls:
             invalid_inputs.append(Applicability(
@@ -566,23 +569,36 @@ class FFSDecision:
                        "(>= 0.000 in/year); remaining life and pressure rating "
                        "are not evaluated"],
             ))
+        strength_pass = level1_verdict == "ACCEPT" and level2_verdict == "ACCEPT"
         if invalid_inputs:
             life = float("nan")
-            applicability = merge(applicability, *invalid_inputs)
         elif corrosion_rate_in_per_yr is None:
             life = 0.0 if t_mm_in <= t_min_in else float("nan")
+            if strength_pass and math.isnan(life):
+                invalid_inputs.append(Applicability(
+                    ok=False, flags=["ffs.corrosion_rate_not_evaluated"],
+                    notes=["Corrosion rate is unknown; remaining life is not evaluated"],
+                ))
         else:
             life = remaining_life(
                 Q_(t_mm_in, "inch"), Q_(t_min_in, "inch"),
                 Q_(corrosion_rate_in_per_yr, "inch/year"),
             )
+            if corrosion_rate_in_per_yr > 0.0 and not math.isfinite(life):
+                life = float("nan")
+                invalid_inputs.append(Applicability(
+                    ok=False, flags=["ffs.remaining_life_not_evaluated"],
+                    notes=["Remaining life at a positive corrosion rate must be finite"],
+                ))
+        if invalid_inputs:
+            applicability = merge(applicability, *invalid_inputs)
         derate = (
             reduced_mawp(Q_(design_pressure_psi, "psi"))
             if design_pressure_psi is not None else None
         )
         d = decide(
             rsf, rsf_a, life, "pressure", derate=derate,
-            screening_pass=(level1_verdict == "ACCEPT" and level2_verdict == "ACCEPT"),
+            screening_pass=strength_pass and not wall_at_or_below_minimum,
             applicability=applicability,
         )
         out = d.to_dict()
@@ -595,6 +611,8 @@ class FFSDecision:
                 f"Measured wall t_mm={t_mm_in:.3f} in {comparator} "
                 f"t_min={t_min_in:.3f} in"
             )
+            if wall_at_or_below_minimum:
+                wall_comparison += " (at or below the required minimum)"
         else:
             measured = f"{t_mm_in:.3f} in" if math.isfinite(t_mm_in) else "Not evaluated"
             required = f"{t_min_in:.3f} in" if math.isfinite(t_min_in) else "Not evaluated"

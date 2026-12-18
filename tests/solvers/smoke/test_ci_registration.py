@@ -36,7 +36,7 @@ def test_touched_source_and_new_test_paths_select_smoke(monkeypatch):
         assert "solver-smoke" in {domain.name for domain in selected}
 
 
-@pytest.mark.parametrize("event", ["push", "pull_request"])
+@pytest.mark.parametrize("event", ["push"])  # PRs use the PR fast gate (17 Dec 2026)
 def test_public_mesh_changes_trigger_gmsh_workflow(event):
     workflow_path = ".github/workflows/gmsh-meshing-tests.yml"
     workflow = yaml.safe_load((ROOT / workflow_path).read_text())
@@ -79,8 +79,8 @@ def test_extended_band_regressions_are_selected_and_executed():
     events = workflow.get("on", workflow.get(True))
     paths = {"tests/hydrodynamics/test_oc4_extended_band.py",
              "tests/hydrodynamics/test_oc4_complex_export.py"}
-    for event in ("push", "pull_request"):
-        assert paths <= set(events[event]["paths"])
+    # Pull requests run these through the PR fast gate (owner decision, 17 Dec 2026).
+    assert paths <= set(events["push"]["paths"])
     commands = [shlex.split(step["run"].replace("\\\n", " "))
                 for step in workflow["jobs"]["focused-tests"]["steps"] if "run" in step]
     assert any("pytest" in args and paths <= set(args) for args in commands)
@@ -93,8 +93,8 @@ def test_staged_band_and_tail_regressions_are_selected_and_executed():
              "tests/hydrodynamics/test_oc4_damage_tail.py",
              "tests/hydrodynamics/test_oc4_retained_measurements.py"}
     events = workflow.get("on", workflow.get(True))
-    for event in ("push", "pull_request"):
-        assert paths <= set(events[event]["paths"])
+    # Pull requests run these through the PR fast gate (owner decision, 17 Dec 2026).
+    assert paths <= set(events["push"]["paths"])
     commands = [shlex.split(step["run"].replace("\\\n", " "))
                 for step in workflow["jobs"]["focused-tests"]["steps"] if "run" in step]
     assert any("pytest" in args and paths <= set(args) for args in commands)
