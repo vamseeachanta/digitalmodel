@@ -22,6 +22,10 @@ examples/
 - **Held folders**: 47 immediate directories in `yml/`; file and folder counts are distinct
 - **Last Updated**: 2026-06-10
 
+**Which Orcina examples exist, which we hold and what to adopt next:** see
+[catalog/orcina_examples_catalogue.md](catalog/orcina_examples_catalogue.md)
+(site read 2026-12-18). The two older files in `catalog/` record past downloads.
+
 ## Usage
 
 ### Accessing Examples
@@ -56,4 +60,7 @@ All examples are sourced from:
 
 ## License and Terms
 
-These examples are provided by Orcina for educational and reference purposes. Please refer to Orcina's terms of use for specific licensing information.
+Orcina publishes no licence for its example files, and its documentation is marked
+"All rights reserved". Do not add further Orcina files to this public repository;
+keep them in private storage. Details are in the
+[catalogue](catalog/orcina_examples_catalogue.md#licence).
