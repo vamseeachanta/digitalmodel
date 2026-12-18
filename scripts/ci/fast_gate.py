@@ -198,6 +198,14 @@ def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[
     return {**result, **needs(selected, owners), "deferred_slow": deferred}
 
 
+def needs_history(selected: list[str], root: Path = ROOT) -> bool:
+    """True when a selected test reads evidence at an earlier commit of main.
+
+    The pull request checkout holds two commits; those tests need the history."""
+    return any("legacy_evidence" in (root / path).read_text(encoding="utf-8", errors="replace")
+               for path in selected if (root / path).is_file())
+
+
 def read_list(path: Path) -> list[str]:
     """Non-blank, non-comment lines of a text file."""
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -256,6 +264,7 @@ def command_select(args: argparse.Namespace) -> int:
         "count": len(result["selected"]),
         "node": str(result["node"]).lower(),
         "gmsh": str(result["gmsh"]).lower(),
+        "history": str(needs_history(result["selected"])).lower(),
     })
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")

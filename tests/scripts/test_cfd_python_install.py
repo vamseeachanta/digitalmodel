@@ -160,7 +160,7 @@ def test_gmsh_workflow_pins_sibling_and_validation_tools() -> None:
     assert "repository: vamseeachanta/assetutilities" in workflow
     assert f"ref: {ASSETUTILITIES_COMMIT}" in workflow
     assert "path: repos/assetutilities" in workflow
-    # Once, in the push trigger. Pull requests no longer start this workflow.
+    # Once, in the push paths: pull requests no longer trigger this workflow (#4779).
     assert workflow.count('"examples/cfd/synthetic_l_tank/input.yml"') == 1
     assert workflow.count('"docs/api/cfd/synthetic-l-tank-smoke.json"') == 1
     assert (

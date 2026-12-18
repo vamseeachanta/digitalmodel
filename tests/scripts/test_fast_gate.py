@@ -236,6 +236,13 @@ def test_test_lists_name_existing_files():
             assert (ROOT / path).is_file(), f"{name}: {path}"
 
 
+def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
+    (tmp_path / "test_plain.py").write_text("def test_plain(): pass\n")
+    (tmp_path / "test_cited.py").write_text("from digitalmodel.legacy_evidence import read_evidence\n")
+    assert fast_gate.needs_history(["test_plain.py", "test_gone.py"], tmp_path) is False
+    assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True
+
+
 def select_for(monkeypatch, tmp_path, changed, *options):
     """Run ``select --pr`` for a list of changed paths, on the committed OWNERS.toml.
 
