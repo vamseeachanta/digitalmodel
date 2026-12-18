@@ -3,6 +3,7 @@
 import pytest
 
 from digitalmodel.cathodic_protection.marine_structure_cp import (
+    ClimateRegion,
     ExposureZone,
     StructuralZone,
     anode_distribution,
@@ -89,6 +90,8 @@ def test_both_overrides_allow_untabulated_temperature():
     pytest.param([1, 0], 0, [0, 0], id="zero-stock"),
     pytest.param([0, 0], 0, [0, 0], id="zero-both"),
     pytest.param([0, 8, 4, 1], 8, [0, 5, 2, 1], id="unequal"),
+    # Quotas 1.5 and 16.5: the equal remainders follow input order whatever the density.
+    pytest.param([1, 11], 18, [2, 16], id="equal-remainders"),
     pytest.param([1, 1], 2**54 + 3, [2**53 + 2, 2**53 + 1], id="large-count"),
     pytest.param([], 0, [], id="empty"),
 ])
@@ -102,6 +105,13 @@ def test_apportionment_by_final_demand(areas, count, expected):
     assert result == dict(zip((zone.zone_name for zone in zones), expected, strict=True))
     assert all(type(n) is int and n >= 0 for n in result.values())
     assert sum(result.values()) == count
+
+
+@pytest.mark.parametrize("region", list(ClimateRegion))
+def test_equal_remainders_do_not_depend_on_rounding(region):
+    zones = [_zone("first", 1), _zone("second", 11)]
+    assert anode_distribution(zones, 18, climate_region=region, edition="2021") == {
+        "first": 2, "second": 16}
 
 
 @pytest.mark.parametrize(("zones", "count"), [

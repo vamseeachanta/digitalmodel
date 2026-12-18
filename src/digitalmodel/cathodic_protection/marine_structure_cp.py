@@ -747,10 +747,12 @@ def anode_distribution(
             zone.exposure_zone, climate, zone.depth_m, DesignPhase.FINAL, ed
         )
         ic_final = 0.0 if cited is None else cited.value
-        demand = zone.design_area_m2 * zone.effective_breakdown_factor * ic_final
-        if not isfinite(demand):
+        factors = (zone.design_area_m2, zone.effective_breakdown_factor, ic_final)
+        if not all(isfinite(factor) for factor in factors):
             raise ValueError(f"Nonfinite final current demand for zone {zone.zone_name!r}")
-        demands[zone.zone_name] = Fraction(demand)
+        # Multiply the decimal inputs exactly: a rounded product can break an equal remainder.
+        area, breakdown, density = (Fraction(str(factor)) for factor in factors)
+        demands[zone.zone_name] = area * breakdown * density
 
     with_demand = [name for name, demand in demands.items() if demand > 0]
     if not with_demand:
