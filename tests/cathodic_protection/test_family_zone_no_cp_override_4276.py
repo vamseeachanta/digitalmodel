@@ -54,3 +54,18 @@ def test_boolean_connected_current_rejected(route, bad):
     # "not a boolean": False also failed the positive check before the fix.
     with pytest.raises(ValueError, match="not a boolean"):
         run_cathodic_protection(cfg)
+
+
+@pytest.mark.parametrize("route", ROUTES)
+def test_uncited_submerged_densities_still_allow_positive_overrides(route, monkeypatch):
+    from digitalmodel.cathodic_protection import engine_adapter
+
+    original = engine_adapter._b401_densities
+
+    def uncited_densities(*args):
+        densities, _ = original(*args)
+        return densities, []
+
+    monkeypatch.setattr(engine_adapter, "_b401_densities", uncited_densities)
+    results = run_cathodic_protection(_case(route, "submerged", 0.020))["results"]
+    assert results["current_demand_A"]["steel"]["I_mean_A"] == pytest.approx(0.2)

@@ -511,7 +511,11 @@ def _b401_zone_rows(
         fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
         dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
         published_source = _published_densities(
-            raw, dens, fc, draws_cp_current=bool(dens_cited)
+            raw,
+            dens,
+            fc,
+            draws_cp_current=zone.exposure_zone
+            not in (ExposureZone.SPLASH, ExposureZone.ATMOSPHERIC),
         )
         if published_source:
             input_sources.append({**published_source, "zone": zone_id})
