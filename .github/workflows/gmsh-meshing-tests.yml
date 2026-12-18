@@ -29,34 +29,9 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - ".github/workflows/gmsh-meshing-tests.yml"
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
-    paths:
-      - "src/digitalmodel/solvers/gmsh_meshing/**"
-      - "src/digitalmodel/solvers/openfoam/**"
-      - "tests/solvers/gmsh_meshing/**"
-      - "tests/solvers/openfoam/**"
-      - "examples/hydrodynamics/oc4-semisub/**"
-      - "tests/hydrodynamics/test_oc4_public_mesh.py"
-      - "tests/hydrodynamics/test_oc4_extended_band.py"
-      - "tests/hydrodynamics/test_oc4_complex_export.py"
-      - "tests/hydrodynamics/test_oc4_staged_band.py"
-      - "tests/hydrodynamics/test_oc4_tail_bound.py"
-      - "tests/hydrodynamics/test_oc4_damage_tail.py"
-      - "tests/hydrodynamics/test_oc4_retained_measurements.py"
-      - "tests/solvers/smoke/test_ci_registration.py"
-      - "tests/scripts/test_cfd_python_install.py"
-      - "tests/scripts/test_dispatch_cfd_run.py"
-      - "tests/scripts/test_synthetic_tank_3d_smoke.py"
-      - "scripts/cfd/run_synthetic_tank_3d_smoke.py"
-      - "scripts/setup/dispatch-cfd-run.py"
-      - "scripts/setup/provision-cfd-box.sh"
-      - "scripts/setup/verify-cfd-box.sh"
-      - "examples/cfd/synthetic_l_tank/input.yml"
-      - "docs/api/cfd/synthetic-l-tank-smoke.json"
-      - "pyproject.toml"
-      - "uv.lock"
-      - ".github/workflows/gmsh-meshing-tests.yml"
+  # Pull requests no longer run this (about 10 minutes); pushes to main and
+  # develop do, and the nightly full run covers these tests.
+  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
   workflow_dispatch:
 
 concurrency:
@@ -201,7 +176,7 @@ jobs:
           cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
 
       - name: Set up Python
-        run: uv python install 3.11
+        run: uv python install 3.12
 
       - name: Install Gmsh runtime libraries
         run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo -n apt-get update -qq && sudo -n apt-get install -y -qq libglu1-mesa)

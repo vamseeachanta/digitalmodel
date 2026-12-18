@@ -31,6 +31,8 @@ New and materially revised engineering analysis deliverables shall follow the [p
 
 ## Operational runbooks
 
+- [Support artifacts in metadata-only codes sweeps](runbooks/codes-sweep-support-artifacts.md)
+  covers the handling matrix, Wave 1 and 2 examples and report checks for [#1784](https://github.com/vamseeachanta/digitalmodel/issues/1784).
 - [Codex exec standard input in automation](runbooks/codex-exec-stdin.md):
   disconnect inherited input when supplying only a prompt argument, or supply
   finite stdin context intentionally.
