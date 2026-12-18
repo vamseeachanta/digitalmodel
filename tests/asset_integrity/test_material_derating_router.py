@@ -119,7 +119,7 @@ def test_setup_keeps_family_substrings_and_load_destinations(pipe_flag):
 @pytest.mark.parametrize("refusing_pipe", ["Inner_Pipe", "Outer_Pipe"])
 @pytest.mark.parametrize(("code", "error", "message"), [
     (UNROUTED_CODE, ValueError, UNROUTED_MESSAGE),
-    (None, ValueError, "Received None (NoneType)."),
+    (None, ValueError, "Code None must be a string"),
     ("Other", NotImplementedError, REFUSAL),
 ])
 def test_evaluation_refuses_code_before_either_pipe_is_modified(refusing_pipe, code, error, message):
