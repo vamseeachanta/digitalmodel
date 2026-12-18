@@ -244,13 +244,13 @@ pip install -e .
 uv run jupyter notebook
 
 # Open notebook
-# Navigate to: examples/fpso_mooring_analysis.ipynb
+# Navigate to: examples/domains/fpso/fpso_mooring_analysis.ipynb
 ```
 
 ### Option 2: Python Script (Automated)
 ```bash
 # Run complete analysis
-uv run python examples/fpso_mooring_analysis.py
+uv run python examples/domains/fpso/fpso_mooring_analysis.py
 
 # Check outputs
 ls outputs/fpso_mooring_analysis/
@@ -388,7 +388,7 @@ The workflow includes automatic validation against Excel reference calculations:
 export PYTHONPATH="${PYTHONPATH}:/path/to/digitalmodel/src"
 
 # Or use UV
-uv run python examples/fpso_mooring_analysis.py
+uv run python examples/domains/fpso/fpso_mooring_analysis.py
 ```
 
 ### Issue: Missing data files
@@ -437,16 +437,16 @@ matplotlib.use('Agg')
 - **DNV-RP-C205**: Environmental Conditions and Environmental Loads
 
 ### Documentation
-- Phase 1 Implementation: `docs/PHASE1_FINAL_STATUS.md`
-- Phase 2 Implementation: `docs/phase2_implementation_plan.md`
-- OCIMF Module: `docs/ocimf_implementation_summary.md`
-- Module API Reference: `docs/phase1-api-reference.md`
+- Phase 1 Implementation: `docs/domains/project-docs/PHASE1_FINAL_STATUS.md`
+- Phase 2 Implementation: `docs/domains/project-docs/phase2_implementation_plan.md`
+- OCIMF Module: `docs/domains/mooring/ocimf_implementation_summary.md`
+- Module API Reference: `docs/domains/project-docs/phase1-api-reference.md`
 
 ## Support
 
 For technical questions or issues:
 - Review detailed documentation in `docs/`
-- Check test files in `tests/marine_engineering/`
+- Check test files in `tests/marine_ops/marine_engineering/`
 - Examine example notebooks in `examples/`
 - Consult Excel reference files (if available)
 

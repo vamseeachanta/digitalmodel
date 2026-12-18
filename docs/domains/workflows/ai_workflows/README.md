@@ -1,17 +1,5 @@
 # ai_workflows
 
-> Part of `digitalmodel.workflows`
+> `digitalmodel.workflows.ai_workflows`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.workflows.ai_workflows import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/workflows/ai_workflows](../../../../src/digitalmodel/workflows/ai_workflows/)

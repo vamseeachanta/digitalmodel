@@ -1,10 +1,10 @@
 # Digital Model Testing Infrastructure - Gold Standard
 
-Welcome to the comprehensive testing infrastructure for digitalmodel. This documentation covers our gold-standard testing approach that serves as a reference for all other repositories.
+Welcome to the comprehensive testing infrastructure for digitalmodel. This documentation covers the testing approach that serves as a reference for all other repositories.
 
 ## 🎯 Testing Philosophy
 
-Our testing infrastructure follows these core principles:
+The testing infrastructure follows these core principles:
 - **Test-First Development**: Tests drive implementation
 - **Comprehensive Coverage**: Multiple testing approaches for complete validation
 - **Performance Awareness**: Every test monitors performance
@@ -51,19 +51,19 @@ tests/
 - Test individual functions and classes in isolation
 - Fast execution (<10ms per test)
 - Mock external dependencies
-- Example: `tests/domains/automation/test_analyzer.py`
+- Example: `tests/workflows/automation/go_by_folder/test_analyzer.py`
 
 ### 2. Integration Tests (`@pytest.mark.integration`)
 - Test module interactions and workflows
 - Verify data flows between components
 - Test configuration and execution chains
-- Example: `tests/integration/test_cross_module_integration.py`
+- Example: `tests/workflows/integration/test_cross_module_integration.py`
 
 ### 3. Property-Based Tests (`@pytest.mark.property`)
 - Use Hypothesis to generate test cases
 - Verify mathematical properties and invariants
 - Find edge cases automatically
-- Example: `tests/property/test_property_based_tests.py`
+- Example: `tests/infrastructure/property/test_property_based_tests.py`
 
 ### 4. Performance Tests (`@pytest.mark.benchmark`)
 - Establish performance baselines
@@ -75,7 +75,7 @@ tests/
 - Input validation and injection prevention
 - Access control verification
 - Data protection testing
-- Example: `tests/security/test_security_validation.py`
+- Example: `tests/infrastructure/security/test_security_validation.py`
 
 ## ⚡ Running Tests
 
@@ -142,7 +142,7 @@ pytest  # Maximum test coverage and examples
 ## 🔧 Test Configuration
 
 ### pytest Configuration (`pyproject.toml`)
-Our enhanced pytest configuration includes:
+The enhanced pytest configuration includes:
 - **Multiple coverage formats**: HTML, XML, JSON
 - **Performance benchmarking**: Automatic baseline tracking
 - **Test timeouts**: Prevent hanging tests
@@ -322,7 +322,7 @@ mutmut show
 ## 🚀 Continuous Integration
 
 ### GitHub Actions Integration
-Our CI/CD pipeline includes:
+The CI/CD pipeline includes:
 - **Multi-Python testing** (3.9, 3.10, 3.11)
 - **Multi-platform testing** (Linux, macOS, Windows)
 - **Coverage reporting** to external services
@@ -355,10 +355,7 @@ Tests must pass these quality gates:
 ## 📚 Resources
 
 ### Documentation
-- [Testing Best Practices](./TESTING_BEST_PRACTICES.md)
 - [Current State Analysis](./CURRENT_STATE_ANALYSIS.md)
-- [Performance Guidelines](./PERFORMANCE_GUIDELINES.md)
-- [Security Testing Guide](./SECURITY_TESTING.md)
 
 ### Tools and Libraries
 - **pytest**: Primary testing framework
@@ -391,6 +388,6 @@ Tests must pass these quality gates:
 
 ---
 
-**Remember**: Testing is not just about finding bugs—it's about building confidence in our code, enabling refactoring, and documenting expected behavior. Every test should provide value and insight into the system's behavior.
+**Remember**: Testing is not just about finding bugs—it's about building confidence in the code, enabling refactoring, and documenting expected behavior. Every test should provide value and insight into the system's behavior.
 
 This testing infrastructure represents the gold standard that all other repositories should aspire to achieve. 🏆

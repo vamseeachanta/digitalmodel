@@ -14,7 +14,7 @@ This system provides:
 
 ## Components
 
-### 1. Skill Resolver (`src/digitalmodel/modules/skills/skill_resolver.py`)
+### 1. Skill Resolver (`src/digitalmodel/workflows/skills/skill_resolver.py`)
 
 Core module for skill management:
 
@@ -125,7 +125,7 @@ compatibility:
 
 ## Semantic Versioning
 
-We follow [SemVer 2.0.0](https://semver.org/):
+Versions follow [SemVer 2.0.0](https://semver.org/):
 
 - **MAJOR** (X.0.0): Breaking changes - incompatible API changes
 - **MINOR** (0.X.0): New features - backwards compatible
@@ -384,7 +384,7 @@ dependencies_included: List[str]
 ├── catenary-riser/SKILL.md      # Updated with version metadata
 ├── [... 14 more skills ...]     # All updated with metadata
 
-src/digitalmodel/modules/skills/
+src/digitalmodel/workflows/skills/
 ├── __init__.py                  # Module initialization
 └── skill_resolver.py            # Core resolver implementation
 
@@ -421,9 +421,9 @@ Potential improvements:
 
 ## Related Documentation
 
-- [Skill Guidelines](../.claude/skills/README.md)
-- [Project CLAUDE.md](../CLAUDE.md)
-- [Testing Framework](./CLI_TESTING_FRAMEWORK_COMPLETE.md)
+- [Skill Guidelines](../../../.claude/skills/README.md)
+- [Project CLAUDE.md](../../../.claude/CLAUDE.md)
+- [Testing Framework](../testing/CLI_TESTING_FRAMEWORK_COMPLETE.md)
 
 ---
 
