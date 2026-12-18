@@ -11,11 +11,10 @@ Acceptance criteria:
   - Amplitude tolerance: 1%
   - Phase tolerance: 5 degrees
   - All 6 DOFs pass
-  - Coordinate system transformation validated
+  - Native frame and unit checks live in test_orcawave_handoff_semantics.py
 """
 from __future__ import annotations
 
-from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -24,25 +23,16 @@ import pytest
 import yaml
 
 from digitalmodel.hydrodynamics.hull_library.rao_extractor import (
-    HydroCoefficients,
     xlsx_to_hydro_coefficients,
     xlsx_to_rao_data,
 )
-from digitalmodel.hydrodynamics.models import RAOData
 from digitalmodel.hydrodynamics.diffraction.orcaflex_exporter import (
     OrcaFlexExporter,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import (
-    AddedMassSet,
-    DampingSet,
-    DiffractionResults,
-    DOF,
-    FrequencyData,
-    HeadingData,
-    HydrodynamicMatrix,
-    RAOComponent,
-    RAOSet,
+from digitalmodel.hydrodynamics.diffraction.orcawave_to_orcaflex import (
+    rao_data_to_diffraction_results,
 )
+from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF, DiffractionResults
 
 # ---------------------------------------------------------------------------
 # Fixture paths
@@ -50,191 +40,11 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
 
 FIXTURES_DIR = Path(__file__).resolve().parents[2] / "fixtures" / "solver"
 PIPELINE_XLSX = FIXTURES_DIR / "test01_unit_box.xlsx"
-ELLIPSOID_XLSX = FIXTURES_DIR / "ellipsoid.xlsx"
 NATIVE_XLSX = FIXTURES_DIR / "L00_test01.xlsx"
 
 # Tolerance constants per acceptance criteria
 AMPLITUDE_REL_TOL = 0.01   # 1%
 PHASE_ABS_TOL_DEG = 5.0    # 5 degrees
-
-
-# ---------------------------------------------------------------------------
-# Bridge: RAOData + HydroCoefficients → DiffractionResults
-# ---------------------------------------------------------------------------
-
-
-def rao_data_to_diffraction_results(
-    rao: RAOData,
-    coeffs: HydroCoefficients | None = None,
-    water_depth: float = 100.0,
-    analysis_tool: str = "OrcaWave",
-    source_file: str | None = None,
-) -> DiffractionResults:
-    """Convert RAOData + HydroCoefficients to DiffractionResults schema.
-
-    This bridges the rao_extractor output to the OrcaFlexExporter input.
-    """
-    freq_data = FrequencyData(
-        values=rao.frequencies,
-        periods=2.0 * np.pi / rao.frequencies,
-        count=len(rao.frequencies),
-        min_freq=float(np.min(rao.frequencies)),
-        max_freq=float(np.max(rao.frequencies)),
-    )
-    heading_data = HeadingData(
-        values=rao.directions,
-        count=len(rao.directions),
-        min_heading=float(np.min(rao.directions)),
-        max_heading=float(np.max(rao.directions)),
-    )
-
-    dof_list = [DOF.SURGE, DOF.SWAY, DOF.HEAVE, DOF.ROLL, DOF.PITCH, DOF.YAW]
-    components: dict[DOF, RAOComponent] = {}
-    for i, dof in enumerate(dof_list):
-        unit = "m/m" if i < 3 else "deg/m"
-        components[dof] = RAOComponent(
-            dof=dof,
-            magnitude=rao.amplitudes[:, :, i],
-            phase=rao.phases[:, :, i],
-            frequencies=freq_data,
-            headings=heading_data,
-            unit=unit,
-        )
-
-    rao_set = RAOSet(
-        vessel_name=rao.vessel_name,
-        analysis_tool=analysis_tool,
-        water_depth=water_depth,
-        surge=components[DOF.SURGE],
-        sway=components[DOF.SWAY],
-        heave=components[DOF.HEAVE],
-        roll=components[DOF.ROLL],
-        pitch=components[DOF.PITCH],
-        yaw=components[DOF.YAW],
-        created_date=datetime.now().strftime("%Y-%m-%d"),
-        source_file=source_file,
-    )
-
-    # Build added mass / damping sets
-    added_mass_set = None
-    damping_set = None
-    if coeffs is not None:
-        am_matrices = []
-        damp_matrices = []
-        for i, freq in enumerate(coeffs.frequencies):
-            am_matrices.append(
-                HydrodynamicMatrix(
-                    matrix=coeffs.added_mass[i],
-                    frequency=float(freq),
-                    matrix_type="added_mass",
-                    units={"linear": "kg", "angular": "kg.m^2"},
-                )
-            )
-            damp_matrices.append(
-                HydrodynamicMatrix(
-                    matrix=coeffs.damping[i],
-                    frequency=float(freq),
-                    matrix_type="damping",
-                    units={"linear": "N.s/m", "angular": "N.m.s/rad"},
-                )
-            )
-
-        am_freq = FrequencyData(
-            values=coeffs.frequencies,
-            periods=2.0 * np.pi / coeffs.frequencies,
-            count=len(coeffs.frequencies),
-            min_freq=float(np.min(coeffs.frequencies)),
-            max_freq=float(np.max(coeffs.frequencies)),
-        )
-        added_mass_set = AddedMassSet(
-            vessel_name=rao.vessel_name,
-            analysis_tool=analysis_tool,
-            water_depth=water_depth,
-            matrices=am_matrices,
-            frequencies=am_freq,
-            created_date=datetime.now().strftime("%Y-%m-%d"),
-        )
-        damping_set = DampingSet(
-            vessel_name=rao.vessel_name,
-            analysis_tool=analysis_tool,
-            water_depth=water_depth,
-            matrices=damp_matrices,
-            frequencies=am_freq,
-            created_date=datetime.now().strftime("%Y-%m-%d"),
-        )
-
-    # DiffractionResults requires non-None added_mass and damping.
-    # If no coefficients provided, create empty sets with zero matrices.
-    if added_mass_set is None:
-        empty_freq = FrequencyData(
-            values=rao.frequencies,
-            periods=2.0 * np.pi / rao.frequencies,
-            count=len(rao.frequencies),
-            min_freq=float(np.min(rao.frequencies)),
-            max_freq=float(np.max(rao.frequencies)),
-        )
-        zero_matrices = [
-            HydrodynamicMatrix(
-                matrix=np.zeros((6, 6)),
-                frequency=float(f),
-                matrix_type="added_mass",
-                units={"linear": "kg"},
-            )
-            for f in rao.frequencies
-        ]
-        added_mass_set = AddedMassSet(
-            vessel_name=rao.vessel_name,
-            analysis_tool=analysis_tool,
-            water_depth=water_depth,
-            matrices=zero_matrices,
-            frequencies=empty_freq,
-            created_date=datetime.now().strftime("%Y-%m-%d"),
-        )
-        zero_damp = [
-            HydrodynamicMatrix(
-                matrix=np.zeros((6, 6)),
-                frequency=float(f),
-                matrix_type="damping",
-                units={"linear": "N.s/m"},
-            )
-            for f in rao.frequencies
-        ]
-        damping_set = DampingSet(
-            vessel_name=rao.vessel_name,
-            analysis_tool=analysis_tool,
-            water_depth=water_depth,
-            matrices=zero_damp,
-            frequencies=empty_freq,
-            created_date=datetime.now().strftime("%Y-%m-%d"),
-        )
-
-    source_files = [source_file] if source_file else None
-
-    return DiffractionResults(
-        vessel_name=rao.vessel_name,
-        analysis_tool=analysis_tool,
-        water_depth=water_depth,
-        raos=rao_set,
-        added_mass=added_mass_set,
-        damping=damping_set,
-        created_date=datetime.now().strftime("%Y-%m-%d"),
-        source_files=source_files,
-    )
-
-
-# ---------------------------------------------------------------------------
-# Helper: re-read exported CSV and compare to source
-# ---------------------------------------------------------------------------
-
-
-def _read_rao_csv(csv_path: Path) -> pd.DataFrame:
-    """Read RAO CSV exported by OrcaFlexExporter."""
-    return pd.read_csv(csv_path)
-
-
-def _read_matrix_csv(csv_path: Path) -> pd.DataFrame:
-    """Read added mass or damping CSV exported by OrcaFlexExporter."""
-    return pd.read_csv(csv_path)
 
 
 # ---------------------------------------------------------------------------
@@ -306,6 +116,8 @@ class TestFullExportRoundTrip:
             assert path.exists(), f"Output {key} missing: {path}"
 
     def test_vessel_type_yaml_valid(self):
+        # Pipeline headers do not establish native frame or matrix conventions.
+        assert "native_vessel_type" not in self.outputs
         yaml_path = self.outputs["vessel_type"]
         with open(yaml_path) as f:
             data = yaml.safe_load(f)
@@ -324,21 +136,13 @@ class TestFullExportRoundTrip:
         csv_path = self.outputs["rao_csv"]
         df = pd.read_csv(csv_path)
 
-        # Extract surge amplitude from CSV and compare to source
-        for dof_name, dof_idx in [("surge", 0), ("heave", 2), ("pitch", 4)]:
-            if f"{dof_name}_magnitude" in df.columns:
-                exported = df[f"{dof_name}_magnitude"].values
-                # Compare first heading (heading 0.0)
-                source = self.rao.amplitudes[:, 0, dof_idx]
-                # Match lengths
-                n = min(len(exported), len(source))
-                mask = source[:n] > 1e-6  # skip near-zero values
-                if mask.any():
-                    rel_diff = np.abs(exported[:n][mask] - source[:n][mask]) / source[:n][mask]
-                    assert np.max(rel_diff) < AMPLITUDE_REL_TOL, (
-                        f"{dof_name} amplitude exceeds {AMPLITUDE_REL_TOL*100}% tolerance: "
-                        f"max rel diff = {np.max(rel_diff)*100:.2f}%"
-                    )
+        for j, heading in enumerate(self.rao.directions):
+            for i, dof in enumerate(DOF):
+                column = f"{dof.name.title()}_Mag_H{heading:.1f}"
+                np.testing.assert_allclose(
+                    df[column], self.rao.amplitudes[:, j, i],
+                    rtol=AMPLITUDE_REL_TOL, atol=5e-7,  # CSV rounds to six decimals
+                )
 
     def test_added_mass_csv_exists_and_populated(self):
         csv_path = self.outputs["added_mass_csv"]
