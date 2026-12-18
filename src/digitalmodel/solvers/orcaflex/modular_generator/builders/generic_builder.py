@@ -23,6 +23,8 @@ from ..schema.generic import (
     GenericLineType,
     GenericObject,
     GenericVariableData,
+    GenericVessel,
+    GenericVesselType,
 )
 from .base import BaseBuilder
 from .registry import BuilderRegistry
@@ -99,6 +101,7 @@ _PRIORITY_KEYS: list[str] = [
     "Shape",           # Shapes: Block, Cylinder, etc. (controls Size semantics)
     "BuoyType",        # 6DBuoys: Spar buoy, Lumped buoy, etc.
     "Connection",      # Various: affects available sub-properties
+    "VesselType",      # Vessels: defines the draughts that Draught chooses from
     "InFrameConnection",   # Constraints: resets InFrameInitialPosition when set
     "OutFrameConnection",  # Constraints: resets OutFrame position when set
     "ConstraintType",      # Constraints: must precede DOFFree, stiffness props
@@ -394,6 +397,10 @@ class GenericModelBuilder(BaseBuilder):
 
         if isinstance(obj, GenericLineType):
             obj.validate_displacement_override(merged)
+        if isinstance(obj, GenericVesselType) and obj.wave_drift is not None:
+            merged = obj.wave_drift.apply(merged, obj.name)
+        if isinstance(obj, GenericVessel) and obj.slow_drift is not None:
+            merged = obj.slow_drift.apply(merged, obj.name)
 
         # Strip dormant mode-dependent properties that cause
         # "Change not allowed" errors across all object types.
