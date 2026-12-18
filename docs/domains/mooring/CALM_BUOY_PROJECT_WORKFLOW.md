@@ -357,7 +357,7 @@ WaveTz: 6.4                  # Calculated from Tp (Tz = 0.8 * Tp)
 #### Level 3: Physical Consistency ✅
 - Buoy geometry within ranges
 - Metocean conditions realistic
-- Mooring capacity adequate
+- Mooring capacity within the configured ranges
 - Safety factors met
 
 ### Validation Reports
@@ -422,7 +422,7 @@ multi_fidelity:
 
 ✅ **DO:**
 - Reference industry standards (API RP 2SK, DNVGL, ISO)
-- Use conservative design values
+- Use conservative design values where data are uncertain
 - Include safety margins
 - Document assumptions
 

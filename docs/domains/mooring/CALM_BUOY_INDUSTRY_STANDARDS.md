@@ -141,7 +141,7 @@ Single Point Mooring (SPM) Catenary Anchor Leg Mooring (CALM) buoys facilitate t
 
 ## Reference Projects
 
-### Project 1: Hengyi PMB CALM Buoy (Brunei) - Our Dataset
+### Project 1: Hengyi PMB CALM Buoy (Brunei) - Repository Dataset
 
 **Status:** ✅ Complete reference in Phase 5
 **Quality:** 95/100
@@ -267,9 +267,9 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
 **Key Observations:**
 - ✅ Smaller buoy handling larger tanker (320k DWT)
 - ✅ R4 chain grade for enhanced strength
-- ✅ Extreme survival wave height (9.2m) - highest in our dataset
+- ✅ Extreme survival wave height (9.2m) - highest in this dataset
 - ✅ 3×2 leg configuration (unusual arrangement suggests site-specific constraints)
-- ✅ 480m chain length for adequate catenary despite shallower depth
+- ✅ 480m chain length to form a catenary despite shallower depth
 - ⚠️ High current environment (1.2-1.3 m/s)
 
 **Engineering Insights:**
@@ -320,7 +320,7 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
 | **Environment Severity** | Moderate | Very Severe | **Extreme** |
 | **Survival Wave (Hs)** | 3.7 m | 6.25 m (69% higher) | **9.2 m (149% higher)** |
 | **Survival Wind** | 22.7 m/s | 51.4 m/s (126% higher) | 42 m/s (85% higher) |
-| **Chain Strategy** | Conservative size | Smaller diameter | **Highest grade (R4)** |
+| **Chain Strategy** | Larger size | Smaller diameter | **Highest grade (R4)** |
 | **Chain Size** | 95mm (mid-range) | 85mm (smaller) | **102mm (largest)** |
 | **Current Loads** | 0.93 m/s | 0.74 m/s | **1.3 m/s (highest)** |
 | **Buoy Optimization** | Standard size | Standard size | **Smaller for larger tanker** |
@@ -334,7 +334,7 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
    - **Nghi Son:** 149% higher wave loads (Vietnamese typhoon zone)
 
 2. **Chain Design Philosophy:**
-   - **Conservative Approach (Hengyi):** Larger R3 chain (95mm) in moderate conditions
+   - **Larger-Chain Approach (Hengyi):** Larger R3 chain (95mm) in moderate conditions
    - **Optimized Approach (Ras Issa):** Smaller R3 chain (85mm) with advanced design
    - **Extreme Duty Approach (Nghi Son):** Largest R4 chain (102mm) for typhoon loads
 
@@ -633,7 +633,7 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
 
 ### Design Philosophy
 
-✅ **Conservative Safety Factors** — Exceed minimum standards
+✅ **Safety Factors** — Exceed minimum standards
 ✅ **Proven Materials** — Use established, certified materials
 ✅ **Redundancy** — Design for one damaged mooring line
 ✅ **Maintainability** — Accessible components, standardized parts
@@ -647,10 +647,10 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
 4. **Comprehensive Operations Manual** — SMOG-compliant documentation
 5. **Proactive Maintenance** — Preventive over corrective approach
 
-### Benchmarking Our Project 1 (Hengyi PMB)
+### Benchmarking Project 1 (Hengyi PMB)
 
 **Strengths:**
-- ✅ Conservative chain sizing (95mm in moderate environment)
+- ✅ Larger chain size (95mm in moderate environment)
 - ✅ High safety factors (SF = 3.3 intact, 2.9 damaged)
 - ✅ Comprehensive documentation (13 CSV files)
 - ✅ Clear traceability to design reports
@@ -667,7 +667,7 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
 - ✅ Similar water depth and buoy size
 - ✅ Same tanker class (300k DWT)
 - ⚠️ Less severe environment (69% lower wave height)
-- ✅ More conservative chain selection (10mm larger)
+- ✅ Larger chain selected (10mm larger)
 - ✅ Demonstrates regional design adaptation
 
 ---
@@ -686,7 +686,7 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
    - Content: Project specifications, design criteria, system details
    - Accessed: 2025-10-28
 
-3. **Project 1 Documentation** — Hengyi PMB CALM Buoy (Our Dataset)
+3. **Project 1 Documentation** — Hengyi PMB CALM Buoy (Repository Dataset)
    - Files: 13 CSV files in Phase 5
    - Reports: HYBN-01DD-3.15.6-84011SP-SP02-1001-0 series (2017)
    - Quality: 95/100 (production-ready reference)

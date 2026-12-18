@@ -19,7 +19,7 @@ Successfully implemented a comprehensive cross-repository change propagation sys
 - ✅ Template merging (CLAUDE.md with section markers)
 - ✅ Safety checks (backup commits, propagation branches)
 - ✅ Conflict detection and logging
-- ✅ Dry-run mode for safe testing
+- ✅ Dry-run mode for testing without changes
 - ✅ Interactive mode with per-repo confirmation
 - ✅ Detailed propagation reports
 - ✅ Windows console Unicode support

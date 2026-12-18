@@ -155,7 +155,7 @@ firefox projects/CALM_001/reports/validation/validation_*.html
 ✅ **Level 3: Physical Consistency** - Check parameters
 - Buoy geometry within ranges ✓
 - Metocean conditions realistic ✓
-- Mooring capacity adequate ✓
+- Mooring capacity within the configured ranges ✓
 
 ---
 
