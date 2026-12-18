@@ -6,6 +6,7 @@ out-of-range never extrapolates, and an unknown categorical value escalates.
 
 from __future__ import annotations
 
+import pandas as pd
 import pytest
 
 from digitalmodel.parametric.atlas import Atlas
@@ -405,5 +406,6 @@ def test_save_load_roundtrip(tmp_path):
     atlas.save(tmp_path)
     reloaded = Atlas.load(tmp_path, "mooring_fatigue")
     assert reloaded.atlas_id == atlas.atlas_id
+    pd.testing.assert_frame_equal(reloaded.grid, atlas.grid)
     point = {"tension_range_kN": 275, "n_cycles": 2e5, "area_mm2": 6000, "sn_curve": "F"}
     assert reloaded.predict(point).value == pytest.approx(atlas.predict(point).value)
