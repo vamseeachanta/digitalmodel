@@ -162,10 +162,16 @@ a = 0.02, b = 0.012/yr), where the source uses 200 mA/m² for all three stages w
 0.005/yr (fcm 0.12, fcf 0.22). The code returns an initial current demand of 53.784 A —
 identical to the source (both 0.200 × 0.02 × 13 446.04) — and mean / final demands of 349.6 /
 874.0 A (source 322.705 / 591.626 A), a net anode mass of 72 058.12 kg (source 66 515 kg),
-2 621 anodes with `governing_case` "mass" (`recommended_anode_count` 2 621; counts by initial /
-final current 50 / 800; source 2 419) and an anode resistance of 0.2288 Ω (Dwight formula with
-r = 0.067 m; source 0.379 Ω by Lloyd's formula). Provenance flag for the 2021 edition:
-`inherited-2011-unverified`. The tabulated source values are left as extracted.
+and 2 621 anodes on the mass basis. The long-flush formula gives 0.37903 Ω for the
+fresh anode and 0.44508 Ω for the depleted semi-cylinder (1.260 m long, 0.060 m wide
+and 0.030 m high), against the source's 0.379 / 0.45 Ω. At the router's 0.25 V driving
+voltage the initial and final current criteria require 82 and 1 556 anodes respectively.
+Mass governs at 2 621 anodes, compared with the source's 2 419. The two routes give different
+depleted resistances for this record: the legacy route above uses the recorded final dimensions
+(0.44508 Ω, 1 556 anodes on final current), while the package route in the abstracted benchmark
+keeps the fresh 1.400 m length and an equivalent width from the remaining mass (0.40464 Ω,
+1 415 anodes), which is about 10 % fewer anodes on final current. Mass governs both. Provenance flag for the 2021 edition:
+`verified-2021-tables`. The tabulated source values are left as extracted.
 
 ## SACP Sensitivity Results (Table 5 from source)
 | Design Life (yr) | Resistivity (ohm.m) | Salinity equiv. (ppt) | Gross Mass (kg) | No. Anodes |
@@ -246,7 +252,12 @@ cfg = {
             "material": "aluminium",               # router material token; alloy A3
             "type": "flush_mounted",               # router token for the long flush-mounted anode
             "length_m": 1.400,                     # router key
-            "radius_m": 0.067,                     # router key; equivalent radius (source table)
+            "width_m": 0.150,
+            "thickness_m": 0.060,
+            "radius_m": 0.067,                     # source equivalent radius for the package benchmark
+            "final_length_m": 1.260,               # depleted semi-cylinder, radius 0.030 m
+            "final_width_m": 0.060,            # diameter at the mounting face
+            "final_thickness_m": 0.030,            # height above the mounting face
             "individual_anode_mass_kg": 27.5,      # router key
             "utilization_factor": 0.85,            # router key
             "capacity": 2000,                      # A·h/kg

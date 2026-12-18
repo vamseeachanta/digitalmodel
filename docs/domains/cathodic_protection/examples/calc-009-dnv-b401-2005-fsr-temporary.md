@@ -109,11 +109,12 @@ Sec. 6.3 as of #2207: 0.180 / 0.090 / 0.130 A/m² for the suction pile and 0.140
 mA/ft² — buried 0.020 A/m², Cat I f_ci / f_cm / f_cf = 0.100 / 0.1125 / 0.125 (source Cat 1
 0.100 / 0.113 / 0.125) and Cat III 0.020 / 0.022 / 0.024 at 0.5 yr. The code returns total
 initial / mean / final currents of 33.173 / 21.064 / 25.863 A, a net anode mass of 54.27 kg,
-5 anodes on the mass basis, `governing_case` "initial" and `recommended_anode_count` 29
-(count by final current 23), against the source's 33 anodes (12 + 17 + 4), which the source
-also reports as governed by the initial polarisation current. The source gives no current
-values to compare (Appendix 2 was not recoverable). Provenance flag for the 2005 edition:
-`verified-2011-tables`. The tabulated source values are left as extracted.
+and 5 anodes on the mass basis. The 24 × 5 × 2.5 in hull anode qualifies as long flush.
+Its fresh resistance of 0.42085 Ω at 0.31 Ω·m gives an initial current requirement of 56
+anodes for the combined zones. The source reports 33 anodes (12 + 17 + 4). Appendix 2
+was unavailable, so the extracted source supplies neither a current value for comparison nor
+depleted dimensions. Final output, governing case and recommended count remain unevaluated. Provenance flag for the 2005 edition:
+`verified-2005-tables`. The tabulated source values are left as extracted.
 
 ## Python cfg dict
 
@@ -206,8 +207,10 @@ cfg = {
             "length_in": 24,
             "width_in": 5,
             "height_in": 2.5,
-            "length_m": 0.610,         # router key
-            "radius_m": 0.0606,        # router key; r = cross-section perimeter / 2 pi (127 x 63.5 mm)
+            "length_m": 0.6096,        # 24 in
+            "width_m": 0.1270,         # 5 in
+            "thickness_m": 0.0635,     # 2.5 in
+            "radius_m": 0.0606,        # perimeter-equivalent radius used by the package benchmark
             "current_capacity_Ah_per_lb": 909,
             "current_capacity_Ah_per_kg": 2000,
             "closed_circuit_potential_mV": -1050,
@@ -235,8 +238,8 @@ print("Total mean / final current (A): {:.3f} / {:.3f}".format(
     result["current_demand_A"]["total_mean_A"], result["current_demand_A"]["total_final_A"]))
 print("Net anode mass (kg):", result["anode_requirements"]["total_mass_kg"])
 print("Anode count, all zones (mass basis):", result["anode_requirements"]["anode_count"])
-print("Anode count, current-output basis:",
-      result["current_output_verification"]["recommended_anode_count"])
+print("Anode count, initial current basis:",
+      result["current_output_verification"]["count_by_initial_current"])
 # Note: the source current-density inputs are in mA/ft2 (1 mA/ft2 = 10.764 mA/m2); the
 # router uses its own SI tables, not the source values.
 ```
