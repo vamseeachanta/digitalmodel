@@ -161,10 +161,8 @@ def test_legacy_lazy_wave_vertical_force_matches_equilibrium(case):
     reference = references(case)
     _, legacy = lazy_results(case)
     assert legacy["Summary"]["Fv"] == pytest.approx(reference["global_weight"], rel=1e-12)
-    # Prescribed hang-off angles from the case inputs, in degrees from vertical.
-    expected_angle = {"slwr-shallow": 8.0, "slwr-deep": 12.0}[case["id"]]
     angle = math.degrees(math.atan2(legacy["Summary"]["Fh"], legacy["Summary"]["Fv"]))
-    assert angle == pytest.approx(expected_angle, abs=1e-9)
+    assert angle == pytest.approx(case["values"]["angle"], abs=1e-9)
 
 
 @pytest.mark.parametrize("case", SLWR_CASES, ids=lambda case: case["id"])
