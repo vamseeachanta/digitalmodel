@@ -250,6 +250,10 @@ def sensitivity(c: CampusEconomics) -> dict[str, tuple[CampusEconomics, ...]]:
     }
 
 
+#: Inputs that are lists, also when the table gives one value.
+_LIST_INPUTS = {"facility_phasing", "block_shares", "block_start_years", "discount_rates"}
+
+
 def load_inputs(path: Path | str) -> dict[str, float | tuple[float, ...]]:
     """``{KEY: value}`` from the cited input table; a list is split on ``;``."""
     out: dict[str, float | tuple[float, ...]] = {}
@@ -258,7 +262,8 @@ def load_inputs(path: Path | str) -> dict[str, float | tuple[float, ...]]:
             if row["KEY"] in out:
                 raise ValueError(f"duplicate input {row['KEY']}")
             values = tuple(float(v) for v in row["VALUE"].split(";"))
-            out[row["KEY"]] = values if ";" in row["VALUE"] else values[0]
+            is_list = row["KEY"] in _LIST_INPUTS or len(values) > 1
+            out[row["KEY"]] = values if is_list else values[0]
     return out
 
 

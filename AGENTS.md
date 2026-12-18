@@ -10,3 +10,4 @@ maturity: beta
 Contract: ../workspace-hub/AGENTS.md | Source: src/digitalmodel/
 Key modules: engine.py, asset_integrity/, cathodic_protection/, gis/, hydrodynamics/, field_development/
 Routing: docs/README.md | docs/maps/digitalmodel-operator-map.md | docs/registry/module-routing.yaml
+CI: Python 3.12 only. Pull request checks finish in 2 to 3 minutes: the tests of the touched modules plus the smoke set. The full suite runs every night on main. A slow test goes to the nightly run; never skip or weaken a check to save time.

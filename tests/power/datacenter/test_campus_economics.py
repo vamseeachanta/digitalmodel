@@ -110,6 +110,25 @@ def test_sensitivity_order_unfavourable_first(base):
             assert worth[1] > reference, name
 
 
+def test_list_inputs_with_one_value_stay_lists(tmp_path):
+    """One block, one construction year and one discount rate are valid inputs."""
+    single = {"facility_phasing": "1", "block_shares": "1", "block_start_years": "3", "discount_rates": "0.08"}
+    lines = []
+    for line in INPUTS.read_text(encoding="utf-8").splitlines():
+        key, _, rest = line.partition(",")
+        lines.append(f"{key},{single[key]},{rest.partition(',')[2]}" if key in single else line)
+    table = tmp_path / "inputs.csv"
+    table.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    x = ce.load_inputs(table)
+    assert {key: x[key] for key in single} == {
+        "facility_phasing": (1.0,), "block_shares": (1.0,),
+        "block_start_years": (3.0,), "discount_rates": (0.08,),
+    }
+    assert ce.base_case(x).block_start_years == (3,)
+    assert list(ce.run(x)["base"]["npv_usd_bn"]) == ["8%"]
+
+
 def test_irr_edge_cases():
     assert ce.irr([-100, 10]) is None
     assert ce.irr([-100, 90]) == pytest.approx(-0.10)
