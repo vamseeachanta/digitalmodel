@@ -1,0 +1,114 @@
+"""Audit 4276 item 6. All mass checks use 1 A, 1 year and 2,000 Ah/kg."""
+
+import math
+
+import pytest
+
+from digitalmodel.cathodic_protection.anode_sizing import AnodeSizingInput, design_cp_system
+from digitalmodel.cathodic_protection.engine_adapter import run_cathodic_protection
+
+
+def sizing(kind, edition="2021", **dimensions):
+    params = AnodeSizingInput(
+        surface_area_m2=10, current_density_mA_m2=100, coating_breakdown_factor=1,
+        design_life_years=1, anode_capacity_Ah_kg=2000, anode_type=kind,
+        **{"anode_net_mass_kg": 5, "anode_radius_m": 0.10, "anode_length_m": 0.30,
+           **dimensions},
+    )
+    return design_cp_system(params, edition=edition)
+
+
+def flat(kind, edition="2021", **dimensions):
+    cfg = {"inputs": {
+        "calculation_type": "DNV_RP_B401_offshore",
+        "design_data": {"edition": edition, "design_life": 1},
+        "structure": {"zones": [{"zone": "submerged", "area_m2": 10,
+                                 "coating_category": "bare"}]},
+        "anode": {"type": kind, "length_m": 0.30, "radius_m": 0.10,
+                  "individual_anode_mass_kg": 5, **dimensions},
+    }}
+    result = run_cathodic_protection(cfg)["results"]
+    assert result["current_demand_A"]["total_mean_A"] == pytest.approx(1)
+    return result
+
+
+def test_bracelet_sizing_uses_fresh_shape_for_mass_and_depletion():
+    result = sizing("bracelet")
+    assert result.total_anode_mass_kg == pytest.approx(5.475)
+    assert result.number_of_anodes_mass == 2
+    assert result.utilization_factor == 0.80
+    assert result.utilization_factor_source == "Table 8-8 (short_flush_bracelet_other)"
+    explicit = sizing("bracelet", utilization_factor=0.80)
+    assert result.final_anode_resistance_ohm == explicit.final_anode_resistance_ohm
+
+
+@pytest.mark.parametrize(("edition", "section"), [
+    ("2005", "Table 10-8"), ("2010", "Table 10-8"),
+    ("2017", "Table A-8"), ("2021", "Table 8-8"),
+])
+def test_short_standoff_uses_selected_edition_in_both_routes(edition, section):
+    direct = sizing("stand_off", edition)
+    result = flat("stand_off", edition)
+    req = result["anode_requirements"]
+    for mass in (direct.total_anode_mass_kg, req["total_mass_kg"]):
+        assert mass == pytest.approx(5.153, abs=0.0005)
+    assert req["anode_count"] == 2
+    assert direct.utilization_factor == req["utilization_factor"] == 0.85
+    source = f"{section} (short_slender_standoff)"
+    assert direct.utilization_factor_source == req["utilization_factor_source"] == source
+    assert direct.utilization_factor_citation.section == section
+    assert any(label.endswith(section) for label in req["citations"])
+    assert result["current_output_verification"]["equivalent_radius_final_m"] == pytest.approx(
+        0.10 * math.sqrt(1 - 0.85), abs=1e-6
+    )
+
+
+@pytest.mark.parametrize(("kind", "dimensions", "u", "row"), [
+    ("stand_off", {"length_m": 0.4}, 0.90, "long_slender_standoff"),
+    ("flush_mounted", {"length_m": 0.8}, 0.85, "long_flush_mounted"),
+    ("flush_mount", {"length_m": 0.4, "width_m": 0.1, "thickness_m": 0.1},
+     0.85, "long_flush_mounted"),
+    ("flush_mount", {"length_m": 0.4, "width_m": 0.11, "thickness_m": 0.1},
+     0.80, "short_flush_bracelet_other"),
+    ("flush_mount", {"length_m": 0.4, "width_m": 0.1, "thickness_m": 0.11},
+     0.80, "short_flush_bracelet_other"),
+    ("bracelet", {"length_m": 1.0}, 0.80, "short_flush_bracelet_other"),
+])
+def test_shape_boundaries_in_both_routes(kind, dimensions, u, row):
+    req = flat(kind, **dimensions)["anode_requirements"]
+    direct_kind = "flush_mount" if kind == "flush_mounted" else kind
+    direct = sizing(direct_kind, **{f"anode_{k}": v for k, v in dimensions.items()})
+    assert req["utilization_factor"] == direct.utilization_factor == u
+    assert req["utilization_factor_source"] == direct.utilization_factor_source == f"Table 8-8 ({row})"
+
+
+def test_mass_based_fresh_radius_selects_short_standoff():
+    # For this solid cylinder the measured fresh radius and mass basis agree.
+    mass = math.pi * 0.10**2 * 0.30 * 2750
+    direct = sizing("stand_off", anode_net_mass_kg=mass, anode_density_kg_m3=2750)
+    result = flat("stand_off", radius_m=None, individual_anode_mass_kg=mass, density_kg_m3=2750)
+    verification = result["current_output_verification"]
+    assert verification["radius_source"] == "mass"
+    assert result["anode_requirements"]["total_mass_kg"] == pytest.approx(5.153, abs=0.0005)
+    assert result["anode_requirements"]["utilization_factor"] == direct.utilization_factor == 0.85
+    final_radius = 0.10 * math.sqrt(1 - 0.85)
+    assert verification["equivalent_radius_final_m"] == pytest.approx(final_radius, abs=1e-6)
+    assert verification["anode_resistance_final_ohm"] == direct.final_anode_resistance_ohm
+
+
+@pytest.mark.parametrize("override", [0.80, 0.90, 0.99])
+def test_explicit_override_including_table_value_remains_identified(override):
+    direct = sizing("bracelet", utilization_factor=override)
+    req = flat("bracelet", utilization_factor=override)["anode_requirements"]
+    assert req["utilization_factor"] == direct.utilization_factor == override
+    assert req["utilization_factor_source"] == direct.utilization_factor_source == "input"
+    assert direct.utilization_factor_citation is None
+    assert all("Table 8-8" not in label for label in req["citations"])
+    assert direct.total_anode_mass_kg == pytest.approx(8760 / (2000 * override), abs=0.0005)
+
+
+@pytest.mark.parametrize("bad", [0, -0.01, 1.01, float("nan")])
+def test_invalid_override_cannot_fall_back_to_table(bad):
+    for route in (sizing, flat):
+        with pytest.raises(ValueError, match="utilization_factor"):
+            route("bracelet", utilization_factor=bad)
