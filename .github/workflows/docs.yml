@@ -21,23 +21,8 @@ on:
       - 'tests/drilling_riser/fixtures/**'
       - 'mkdocs.yml'
       - '.github/workflows/docs.yml'
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - 'src/**'
-      - 'scripts/**'
-      - 'docs/api/**'
-      - 'docs/standards/**'
-      - 'docs/domains/**'
-      - 'tests/repo_structure/**'
-      - 'config/markdown-link-check.json'
-      - 'assets/logo/**'
-      - 'atlases/**'
-      - 'data/**'
-      - 'tests/asset_integrity/test_data/**'
-      - 'tests/drilling_riser/fixtures/**'
-      - 'mkdocs.yml'
-      - '.github/workflows/docs.yml'
+  # Pull requests no longer build the docs (about 5 minutes); pushes to main do.
+  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
   workflow_dispatch:
 
 concurrency:
@@ -56,7 +41,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Install uv
         uses: astral-sh/setup-uv@v4
