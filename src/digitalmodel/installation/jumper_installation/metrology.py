@@ -102,7 +102,10 @@ def _segment_distance(p0, p1, q0, q1):
 
 def _check_clearance(vertices, bends, required, roundoff):
     """Require nonadjacent centreline separation above diameter plus margin."""
-    if np.any(bends >= np.nextafter(180.0, 0.0)):
+    # A vertex position error of ``roundoff`` turns a segment by up to roundoff/length.
+    lengths = np.linalg.norm(np.diff(vertices, axis=0), axis=1)
+    tolerance_deg = np.rad2deg(roundoff / lengths[:-1] + roundoff / lengths[1:])
+    if np.any(bends >= np.nextafter(180.0, 0.0) - tolerance_deg):
         raise ValueError("Adjacent segments overlap at a reversing bend")
     minimum = min(
         _segment_distance(vertices[i], vertices[i + 1], vertices[j], vertices[j + 1])

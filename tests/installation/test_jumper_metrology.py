@@ -161,6 +161,17 @@ def test_rejects_intersecting_m(survey, headings, tilt, crown, drop):
         check_metrology(survey)
 
 
+@pytest.mark.parametrize(("east", "north"), [(0, 0), (500000, 0), (500000, 6000000)])
+def test_rejects_reversing_bend_at_any_origin(survey, east, north):
+    # Outward 45 degree legs reach (-3, 3) and (9.2, 3); the trough 6.1 m below the
+    # shoulders is 6.1 m inboard of each, so both falling segments retrace the legs.
+    survey.update(shape="M", crown_z_m=3, trough_drop_m=6.1)
+    for hub, dx, heading in zip(survey["hubs"], (0, 6.2), (270, 90)):
+        hub.update(pose(east + dx, north, 0, heading, 45))
+    with pytest.raises(ValueError, match="reversing bend"):
+        check_metrology(survey)
+
+
 @pytest.mark.parametrize(("east", "north"), [(0, 0), (500000, 6000000)])
 @pytest.mark.parametrize("scale", [1, 1.1, 1.2])
 def test_rejects_diagonal_m_crossing_at_either_origin(survey, east, north, scale):

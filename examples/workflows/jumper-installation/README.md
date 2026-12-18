@@ -21,6 +21,8 @@ Expected outputs are written to `examples/workflows/jumper-installation/results/
 
 Add this optional block under `jumper_installation` in the workflow input.
 It describes one physical jumper and runs once for the whole load sweep.
+The example below is independent of the 15 m M-shaped jumper in `input.yml`;
+its result is not a fit check of that jumper.
 The following synthetic example has a 6 m horizontal span and unequal end elevations.
 Its dimensions, survey errors and connector limits are demonstration inputs,
 with no qualified connector basis. Confirm them against the pipe envelope,
