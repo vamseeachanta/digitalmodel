@@ -155,8 +155,9 @@ def build_jumper_line(
             for each section.
 
     Returns:
-        ``GenericLine`` data. Both ends are ``Fixed`` with infinite x and y
-        end bending stiffness, so the supplied orientations are held. The
+        ``GenericLine`` data. Both ends are ``Fixed`` with torsion included and
+        infinite x, y and twisting end stiffness, so the supplied azimuth,
+        declination and gamma are held. The
         orientations are not inferred from a bend radius or geometry.
 
         This is not a complete dynamic model. Contents, hydrodynamic
@@ -173,6 +174,9 @@ def build_jumper_line(
         raise ValueError("line_type requires a nonblank name")
     if not isinstance(name, str) or not name.strip():
         raise ValueError("name must be a nonempty string")
+    if name.casefold() == reference.casefold():
+        # The generic generator treats names as one case-insensitive set.
+        raise ValueError("name must differ from the line_type name")
     end_a = _vector(end_a_m, "end_a_m")
     end_b = _vector(end_b_m, "end_b_m")
     orient_a = _vector(end_a_orientation_deg, "end_a_orientation_deg")
@@ -197,9 +201,10 @@ def build_jumper_line(
     # Euclidean distance between the hubs; a shorter unstretched line
     # cannot span the ends without axial strain.
     chord = math.dist(end_a, end_b)
-    if math.fsum(lengths) < chord:
+    total = math.fsum(lengths)
+    if total < chord and not math.isclose(total, chord, rel_tol=1e-9):
         raise ValueError(
-            f"total section length {math.fsum(lengths)} m is shorter than the "
+            f"total section length {total} m is shorter than the "
             f"hub-to-hub distance {chord} m"
         )
 
@@ -207,6 +212,7 @@ def build_jumper_line(
         "name": name,
         "line_type_refs": [reference],
         "properties": {
+            "IncludeTorsion": "Yes",
             "LengthAndEndOrientations": "Explicit",
             (
                 "Connection, ConnectionX, ConnectionY, ConnectionZ, "
@@ -216,9 +222,10 @@ def build_jumper_line(
                 ["Fixed", *end_a, *orient_a, None, None],
                 ["Fixed", *end_b, *orient_b, None, None],
             ],
-            "ConnectionxBendingStiffness, ConnectionyBendingStiffness": [
-                ["Infinity", None],
-                ["Infinity", None],
+            "ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
+            "ConnectionTwistingStiffness": [
+                ["Infinity", None, "Infinity"],
+                ["Infinity", None, "Infinity"],
             ],
             "LineType, Length, TargetSegmentLength": [
                 [reference, length, target]

@@ -30,7 +30,10 @@ CONNECTION_KEY = (
     "ConnectionAzimuth, ConnectionDeclination, ConnectionGamma, "
     "ConnectionReleaseStage, ConnectionzRelativeTo"
 )
-STIFFNESS_KEY = "ConnectionxBendingStiffness, ConnectionyBendingStiffness"
+STIFFNESS_KEY = (
+    "ConnectionxBendingStiffness, ConnectionyBendingStiffness, "
+    "ConnectionTwistingStiffness"
+)
 SECTION_KEY = "LineType, Length, TargetSegmentLength"
 
 
@@ -68,12 +71,13 @@ def test_line_tables_carry_supplied_values_and_line_type_reference():
         "name": "jumper-line",
         "line_type_refs": ["dynamic-jumper"],
         "properties": {
+            "IncludeTorsion": "Yes",
             "LengthAndEndOrientations": "Explicit",
             CONNECTION_KEY: [
                 ["Fixed", 0.0, 0.0, -10.0, 0.0, 90.0, 0.0, None, None],
                 ["Fixed", 3.0, 4.0, -10.0, 180.0, 90.0, 0.0, None, None],
             ],
-            STIFFNESS_KEY: [["Infinity", None], ["Infinity", None]],
+            STIFFNESS_KEY: [["Infinity", None, "Infinity"], ["Infinity", None, "Infinity"]],
             SECTION_KEY: [
                 ["dynamic-jumper", 3.0, 0.5],
                 ["dynamic-jumper", 3.0, 0.25],
@@ -152,6 +156,28 @@ def test_line_equal_to_hub_distance_is_accepted():
     """A single 5 m section exactly spans the 5 m hub-to-hub distance."""
     result = assemble(section_lengths_m=(5.0,), target_segment_lengths_m=(0.5,))
     assert result["properties"][SECTION_KEY] == [["dynamic-jumper", 5.0, 0.5]]
+
+
+def test_unequal_end_gammas_are_held_in_torsion():
+    """Gamma needs torsion and a stiff twisting connection at both ends."""
+    properties = assemble(end_a_orientation_deg=(0.0, 90.0, 30.0),
+                          end_b_orientation_deg=(180.0, 90.0, -45.0))["properties"]
+    assert [row[6] for row in properties[CONNECTION_KEY]] == [30.0, -45.0]
+    assert properties["IncludeTorsion"] == "Yes"
+    assert [row[2] for row in properties[STIFFNESS_KEY]] == ["Infinity", "Infinity"]
+
+
+def test_line_equal_to_decimal_hub_distance_is_accepted():
+    """0.4 - 0.1 rounds above 0.3, yet a 0.3 m section spans the hubs."""
+    assert 0.4 - 0.1 > 0.3
+    result = assemble(end_a_m=(0.1, 0.0, 0.0), end_b_m=(0.4, 0.0, 0.0),
+                      section_lengths_m=(0.3,), target_segment_lengths_m=(0.1,))
+    assert result["properties"][SECTION_KEY] == [["dynamic-jumper", 0.3, 0.1]]
+
+
+def test_line_name_matching_its_line_type_is_rejected():
+    with pytest.raises(ValueError, match="differ from the line_type"):
+        assemble(name="Dynamic-Jumper")
 
 
 def test_line_shorter_than_hub_distance_is_rejected():
