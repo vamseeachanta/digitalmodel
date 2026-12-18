@@ -119,7 +119,11 @@ slope-seepage = [
     "gmsh>=4.15",
 ]
 metocean = [
-    # API tested against the published metocean-stats 1.2.0 distribution.
+    # MET Norway metocean-stats (MIT). Backend of the adapters in
+    # data_systems.metocean_statistics and MetoceanClient.calculate_extremes,
+    # and the reference for data_systems.metocean_eva_crosscheck. Pinned: the
+    # adapters guard 1.2.0 behaviour. 1.3.0 needs numpy>=2.0; move with the
+    # numpy 2 migration (docs/domains/metocean/metocean-stats-adoption.md).
     "metocean-stats==1.2.0",
 ]
 fowt = [
@@ -185,6 +189,9 @@ dev = [
     "mutmut>=2.4.0,<3.0.0",
 ]
 test = [
+    # Offline wheel regression uses the project's declared build backend.
+    "setuptools>=61.0",
+    "wheel",
     # Exercise the frequency adapter against the reviewed optional backend.
     "wavespectra==4.9.0",
     # Exercise the optional adapter against the same published backend release.
@@ -307,13 +314,16 @@ exclude = ["tests*", "docs*"]
 [tool.setuptools.package-data]
 digitalmodel = [
     "py.typed",
+    "structural/pipe_capacity/custom/DNV_OS_F101/DNV-OS-F101.ini",
     "process_piping/basis/wikis/*.md",
     "geotechnical/basis/wikis/fhwa-hif-12-003.md",
     "riser_study/*.schema.json",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-sp-811.md",
+    "drilling_riser/wikis/engineering-standards/wiki/standards/nist-hb-44.md",
     "base_configs/**/*.yml",
     "base_configs/**/*.deck",
     "hydrodynamics/aqwa/docs/damping-basis.md",
+    "hydrodynamics/basis/wikis/naval-architecture/wiki/sources/*.md",
     "data_systems/data/*.yml",
     # Deckhand server: annual BSEE production table and its provenance.
     "deckhand_server/data/bsee_annual_production.*",
