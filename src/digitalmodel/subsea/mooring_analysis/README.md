@@ -23,10 +23,17 @@ Comprehensive mooring system design and analysis for offshore floating structure
 - **Iterative solvers** - Target tension and geometry solving
 
 ### Mooring Design
-- **Safety factor verification** (DNV-OS-E301)
-  - Intact condition: SF = 1.67 (dynamic)
-  - Damaged condition: SF = 1.25 (one line failed)
-  - Transient cases raise `ValueError` pending an applicable strength criterion. Line-break cases also require peak tensions for the surviving lines.
+- **Scalar line-strength screening**
+  - Intact and damaged dynamic checks: ABS *Guide for Position Mooring Systems*,
+    April 2022, Section 3/7.7, Table 3 (DEC; damaged: one broken line at new equilibrium).
+  - Each matching factor requires a validated citation source and emits its citation.
+  - Transient cases raise `ValueError` pending an applicable strength criterion. Line-break
+    cases also require peak tensions for the surviving lines. The legacy transient factors
+    are not registered with a citation and are unused.
+  - The registered rows cover mobile and permanent moorings. CALM and SALM terminals use the
+    same scalar factors without ABS attribution; supply the project's terminal criterion.
+  - The geometry sets the line tension. A pretension at or above the breaking load is refused.
+  - DNV partial-factor compliance and a damaged-system equilibrium solve are not established.
 
 - **Environmental loading**
   - Wave drift forces (Newman approximation)
@@ -334,7 +341,7 @@ For detailed dynamic analysis, export to OrcaFlex and run time-domain simulation
 - Include sensitivity studies for key parameters
 
 ### 2. Safety Factors
-- Use DNV-OS-E301 safety factors as minimum
+- Take the safety factors from the standard that governs the project
 - Consider project-specific requirements
 - Document any deviations from standards
 - Account for manufacturing tolerances

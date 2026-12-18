@@ -75,8 +75,11 @@ from digitalmodel.cathodic_protection.engine_adapter import (
     USE_STATUS_LEGACY_UNCITED,
 )
 from digitalmodel.cathodic_protection.f103_tables import (
+    BANK_METALLIC_DROP_REFERENCE,
     F103_WIKI_PATH,
     F103_WIKI_PATH_2019,
+    ISOLATED_BANK_LENGTH_REFERENCE,
+    METALLIC_DROP_LENGTH_REFERENCE,
 )
 from digitalmodel.cathodic_protection.report_elevation import (
     design_blocks,
@@ -917,6 +920,12 @@ def _f103_sections(
                         "m",
                     ],
                     [
+                        "Protected length reference",
+                        atten.get("protected_length_reference")
+                        or METALLIC_DROP_LENGTH_REFERENCE.get(results.get("edition"), ""),
+                        "-",
+                    ],
+                    [
                         "Maximum spacing (2 x protected length)",
                         spacing.get("max_spacing_m", ""),
                         "m",
@@ -1386,7 +1395,9 @@ def _bank_report_rows(
                     bank_id,
                     side.get("side_id", ""),
                     _mapping(side.get("geometry_m")).get("length", ""),
-                    side.get("f103_eq20_protected_length_m", ""),
+                    side.get("isolated_bank_protected_length_m", side.get("f103_eq20_protected_length_m", "")),
+                    side.get("isolated_bank_protected_length_reference")
+                    or ISOLATED_BANK_LENGTH_REFERENCE.get(results.get("edition"), ""),
                     side.get("extended_protected_length_m", ""),
                     side.get("far_potential_V", ""),
                     side.get("protection_margin_V", ""),
@@ -1403,13 +1414,14 @@ def _bank_report_rows(
 
 
 def _bank_envelope_figure(
-    label: str, x_values: list[Any], potentials: list[Any], index: int
+    label: str, x_values: list[Any], potentials: list[Any], index: int, reference: str
 ) -> FigureBlock:
     """Build one conservative figure so unequal side grids remain visible."""
+    locator = f" (F103 {reference})" if reference else ""
     return FigureBlock(
         title="Conservative potential attenuation envelope",
         caption=(
-            "F103 Eq. (15) voltage-drop envelope; this is not a "
+            f"Conservative metallic voltage-drop envelope{locator}; this is not a "
             "distributed-current potential profile."
         ),
         figure_id=f"{FIG_BANK_POTENTIAL_ENVELOPE}-{index}",
@@ -1470,8 +1482,9 @@ def _f103_anode_bank_sections(
     """Standard layout for independently assessed terminal anode banks."""
     demand, resistance, attenuation, envelopes = _bank_report_rows(results)
     requirements = _bank_requirement_rows(results)
+    drop_reference = BANK_METALLIC_DROP_REFERENCE.get(results.get("edition"), "")
     figures = [
-        _bank_envelope_figure(label, distances, potentials, index)
+        _bank_envelope_figure(label, distances, potentials, index, drop_reference)
         for index, (label, distances, potentials) in enumerate(envelopes, 1)
     ]
     status = _mapping(results.get("status"))
@@ -1529,13 +1542,14 @@ def _f103_anode_bank_sections(
                         "Bank",
                         "Side",
                         "Length",
-                        "F103 Eq. (20) length",
+                        "Isolated-bank protected length",
+                        "F103 reference",
                         "Fixed-load extension length",
                         "Far potential",
                         "Margin",
                         "Pass",
                     ],
-                    units=["-", "-", "m", "m", "m", "V", "V", "-"],
+                    units=["-", "-", "m", "m", "-", "m", "V", "V", "-"],
                     rows=attenuation,
                 ),
                 *figures,
