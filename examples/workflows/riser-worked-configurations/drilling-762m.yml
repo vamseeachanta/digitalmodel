@@ -1,0 +1,28 @@
+# Generic 762 m (2500 ft) bare-pipe marine drilling riser, static screening tier.
+# Public generic inputs only; no project data. Each value: unit, status, source.
+case_id: drilling-762m
+section_files:
+  - config/pipe/pipe_py_21OD_0875in_2500ft_upper_riser.yml
+  - config/pipe/pipe_py_21OD_0875in_2500ft_mid_riser.yml
+  - config/pipe/pipe_py_21OD_0875in_2500ft_lower_riser.yml
+inputs:
+  water_depth_m: {value: 762.0, unit: m, status: assumed, source: "generic depth; 2500 ft of the section_files names times 0.3048 m/ft (NIST SP 811, 2008 edition, Appendix B.9)"}
+  length_m: {value: 762.0, unit: m, status: assumed, source: "flex-joint to flex-joint length taken equal to water depth; stack height and air gap omitted"}
+  youngs_modulus_pa: {value: 207.0e+9, unit: Pa, status: assumed, source: "generic carbon steel modulus; the section files name the grade only"}
+  steel_density_kg_m3: {value: 7850.0, unit: kg/m3, status: assumed, source: generic carbon steel}
+  seawater_density_kg_m3: {value: 1025.0, unit: kg/m3, status: assumed, source: generic seawater}
+  mud_density_kg_m3: {value: 1440.0, unit: kg/m3, status: assumed, source: "generic drilling fluid, about 12.0 lb/gal"}
+  gravity_m_s2: {value: 9.80665, unit: m/s2, status: cited, source: "NIST standard acceleration of gravity, as in global_model/hand_checks.py G"}
+  f_wt: {value: 1.05, unit: "1", status: cited, source: "drilling_riser/stackup.py F_WT_DEFAULT; ABS Guidance Notes on Drilling Riser Analysis (2017), Section 3, Subsection 3, item iii), Eq. (3.2)"}
+  f_bt: {value: 0.96, unit: "1", status: cited, source: "drilling_riser/stackup.py F_BT_DEFAULT; ABS Guidance Notes on Drilling Riser Analysis (2017), Section 3, Subsection 3, item iii), Eq. (3.2)"}
+  buoyancy_uplift_n: {value: 0.0, unit: N, status: assumed, source: "bare pipe; no buoyancy modules"}
+  base_tension_ratio: {value: 1.3, unit: "1", status: assumed, source: "applied top tension over minimum slip-ring tension; not a code value"}
+  sensitivity_tension_ratios: {value: [1.1, 1.25, 1.5], unit: "1", status: assumed, source: "issue 3944 sensitivity steps"}
+  offset_fractions: {value: [0.01, 0.02, 0.04], unit: "1", status: assumed, source: "issue 3944 offsets, fraction of water depth"}
+  current_speed_m_s: {value: 0.5, unit: m/s, status: assumed, source: "generic uniform current, collinear with offset"}
+  drag_coefficient: {value: 1.2, unit: "1", status: assumed, source: "generic bare-pipe normal drag coefficient"}
+  added_mass_coefficient: {value: 1.0, unit: "1", status: assumed, source: "generic circular-section normal added mass coefficient"}
+  flexjoint_mean_limit_deg: {value: 2.0, unit: deg, status: assumed, source: "API RP 16Q method basis; riser_database/getters.py holds 2.0 deg citing the 1993 edition, but the crosswalk row is public-metadata-required-before-citation-use"}
+  flexjoint_max_limit_deg: {value: 4.0, unit: deg, status: assumed, source: "API RP 16Q method basis; riser_database/getters.py holds 4.0 deg citing the 1993 edition, but the crosswalk row is public-metadata-required-before-citation-use"}
+  period_relative_tolerance: {value: 0.05, unit: "1", status: assumed, source: "agreement tolerance for string-dominated modes"}
+  string_dominated_limit: {value: 0.1, unit: "1", status: assumed, source: "bending parameter EI*(n*pi/L)^2/T_bottom below which a mode is string-dominated"}

@@ -14,6 +14,7 @@ from assetutilities.common.file_management import FileManagement
 from assetutilities.common.update_deep import update_deep_dictionary
 
 # Reader imports
+from digitalmodel.hydrodynamics.aqwa.aqwa_plt import read_plt
 from digitalmodel.hydrodynamics.aqwa.aqwa_utilities import AqwaUtilities
 
 fm = FileManagement()
@@ -23,8 +24,9 @@ au = AqwaUtilities()
 
 
 class AqwaReader:
-    def __init__(self) -> None:
-        pass
+    """Read binary PLT directly or run the configured Workbench workflow."""
+
+    read_plt = staticmethod(read_plt)
 
     def router(self, cfg):
         self.aqwareader_exe = au.get_aqwareader_exe(cfg)
