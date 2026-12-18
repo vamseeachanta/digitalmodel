@@ -109,8 +109,10 @@ def test_import_matches_inline_and_preserves_inputs(tmp_path, monkeypatch, metad
     config_dir.mkdir()
     other = tmp_path / "other"
     other.mkdir()
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
-    block = cfg["hull_wastage_screen"]
+    from .test_screen import case
+    block = case()
+    block["elements"][0].update(measured_mm=8.4, uncertainty_mm=.1)
+    cfg = {"hull_wastage_screen": block}
     block["rule_family"] = family
     if family == "percentage":
         block["limits"] = {"substantial_fraction": .75, "source": "Synthetic selected limit"}
@@ -140,8 +142,8 @@ def test_import_matches_inline_and_preserves_inputs(tmp_path, monkeypatch, metad
     assert result["elements"][0]["status"] == "MONITOR"
     assert result["status"] == "NOT_EVALUATED"
     output = tmp_path / "imported"
-    assert json.loads((output / "hull-wastage.json").read_text()) == result
-    assert "MONITOR" in (output / "hull-wastage.html").read_text()
+    assert json.loads((output / "hull-wastage.json").read_text(encoding="utf-8")) == result
+    assert "MONITOR" in (output / "hull-wastage.html").read_text(encoding="utf-8")
     assert path.read_bytes() == raw
     retained = {p.name: p.read_bytes() for p in output.iterdir()}
     with pytest.raises(FileExistsError):
@@ -153,8 +155,10 @@ def test_import_matches_inline_and_preserves_inputs(tmp_path, monkeypatch, metad
 def test_bad_intake_precedes_output_creation(tmp_path, mode):
     path = tmp_path / "elements.csv"
     path.write_text(CSV if mode in {"mixed", "empty-inline"} else "invalid", encoding="utf-8")
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
-    block = cfg["hull_wastage_screen"]
+    from .test_screen import case
+    block = case()
+    block["elements"][0].update(measured_mm=8.4, uncertainty_mm=.1)
+    cfg = {"hull_wastage_screen": block}
     block["output_dir"] = str(tmp_path / "results")
     block["elements_csv"] = str(tmp_path / "missing.csv") if mode == "missing" else str(path)
     if mode == "network":
@@ -170,8 +174,9 @@ def test_bad_intake_precedes_output_creation(tmp_path, mode):
     assert not (tmp_path / "results").exists()
 
 
-def test_checked_in_csv_matches_example(tmp_path):
-    cfg = yaml.safe_load((ROOT / "examples/workflows/hull-wastage-screen/input.yml").read_text())
-    expected = cfg["hull_wastage_screen"].pop("elements")
-    path = ROOT / "examples/workflows/hull-wastage-screen/representative-elements.csv"
-    assert read(path)["elements"] == expected
+def test_checked_in_csv_matches_example():
+    folder = ROOT / "examples/workflows/hull-wastage-screen"
+    block = yaml.safe_load((folder / "input.yml").read_text())["hull_wastage_screen"]
+    rows = read(folder / block["elements_csv"])["elements"]
+    assert [row["id"] for row in rows] == [m["element_id"] for m in block["global"]["members"]]
+    assert set(block["pitting"]["grids_mm"]) == {row["id"] for row in rows}

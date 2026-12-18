@@ -290,20 +290,20 @@ class InverseResult:
     qualified: bool = False
 
 
-def _forward_margin(pipe: Pipe, builder: Callable, *, g: float, thickness: float) -> float:
+def _forward_margin(pipe: Pipe, builder: Callable, *, g: float, thickness: float) -> tuple[float, bool]:
     updated = replace(pipe, concrete_m=thickness)
     weight = weight_build_up(updated, g=g)
     cases = tuple(builder(updated, weight))
     if len(cases) != 2 or {case.role for case in cases} != {'extreme_wave', 'extreme_current'}:
         raise ValueError('both distinct load-case roles are required')
-    required = max(evaluate_case(case, diameter_m=weight.hydrodynamic_diameter_m,
-                                 rho_water_kg_m3=updated.water_density_kg_m3,
-                                 available_weight_n_m=weight.submerged_weight_n_m).required_weight_n_m
-                   for case in cases)
-    margin = weight.submerged_weight_n_m - required
+    results = [evaluate_case(case, diameter_m=weight.hydrodynamic_diameter_m,
+                             rho_water_kg_m3=updated.water_density_kg_m3,
+                             available_weight_n_m=weight.submerged_weight_n_m)
+               for case in cases]
+    margin = weight.submerged_weight_n_m - max(result.required_weight_n_m for result in results)
     if not math.isfinite(margin):
         raise ValueError('forward margin must be finite')
-    return margin
+    return margin, all(result.demand_pass for result in results)
 
 
 def inverse_concrete_thickness(pipe: Pipe,
@@ -312,7 +312,7 @@ def inverse_concrete_thickness(pipe: Pipe,
                                tolerance_m: float = 1e-6, max_iterations: int = 100) -> InverseResult:
     """Bisect a caller bracket, rebuilding both cases at each trial diameter.
 
-    The positive-margin endpoint is retained. Convergence bounds thickness
+    The endpoint passing both forward cases is retained. Convergence bounds thickness
     error within the supplied bracket; it does not establish a smallest root
     when the diameter-dependent response is nonmonotone.
     """
@@ -322,20 +322,20 @@ def inverse_concrete_thickness(pipe: Pipe,
     _finite('upper_m', upper_m, positive=True)
     if upper_m <= lower_m or type(max_iterations) is not int or max_iterations < 1:
         raise ValueError('an increasing bracket and positive iteration count are required')
-    low = _forward_margin(pipe, case_builder, g=g, thickness=lower_m)
-    high = _forward_margin(pipe, case_builder, g=g, thickness=upper_m)
+    low, low_pass = _forward_margin(pipe, case_builder, g=g, thickness=lower_m)
+    high, high_pass = _forward_margin(pipe, case_builder, g=g, thickness=upper_m)
     bracket = (lower_m, upper_m)
-    if low >= 0:
+    if low_pass:
         status = 'lower_endpoint' if low == 0 else 'lower_feasible'
         return InverseResult(lower_m, status, True, low, bracket, 0)
-    if high < 0:
+    if not high_pass:
         return InverseResult(None, 'unbracketed', False, high, bracket, 0)
     if high == 0:
         return InverseResult(upper_m, 'upper_endpoint', True, high, bracket, 0)
     for iteration in range(1, max_iterations + 1):
         midpoint = (lower_m + upper_m) / 2
-        margin = _forward_margin(pipe, case_builder, g=g, thickness=midpoint)
-        if margin >= 0:
+        margin, midpoint_pass = _forward_margin(pipe, case_builder, g=g, thickness=midpoint)
+        if midpoint_pass:
             upper_m, high = midpoint, margin
         else:
             lower_m = midpoint

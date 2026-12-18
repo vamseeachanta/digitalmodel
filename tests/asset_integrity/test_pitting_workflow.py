@@ -59,7 +59,7 @@ def test_report_write_and_escaping(tmp_path):
     cfg["pitting_assessment"].update(component_id="<script>x</script>",
                                     output_dir=str(tmp_path))
     result = pitting.router(cfg)["api579_pitting_screen"]
-    assert Path(result["report_path"]).read_text() == result["report_html"]
+    assert Path(result["report_path"]).read_text(encoding="utf-8") == result["report_html"]
     assert "<script>" not in result["report_html"]
     assert "&lt;script&gt;" in result["report_html"]
 
