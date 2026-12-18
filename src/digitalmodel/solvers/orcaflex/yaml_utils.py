@@ -113,3 +113,25 @@ def orcaflex_load(path: Path) -> tuple[dict, list[str]]:
 
     data = yaml.load('\n'.join(yaml_lines), Loader=OrcaFlexLoader) or {}
     return data, header_lines
+
+
+def read_compound_table(properties: dict, required: set[str]) -> tuple[str, list[str], list]:
+    """Find one unambiguous compound table, accepting reordered columns."""
+    matches = []
+    for key, rows in properties.items():
+        if not isinstance(key, str):
+            continue
+        columns = [column.strip() for column in key.split(",")]
+        if required.issubset(columns):
+            matches.append((key, columns, rows))
+    if len(matches) != 1:
+        raise ValueError(f"Expected one table containing {sorted(required)}")
+    key, columns, rows = matches[0]
+    if len(set(columns)) != len(columns) or not isinstance(rows, list) or not rows:
+        raise ValueError(f"Invalid table: {key}")
+    for row in rows:
+        if not isinstance(row, list) or len(row) > len(columns):
+            raise ValueError(f"Invalid row in table: {key}")
+        if not required.issubset(columns[:len(row)]):
+            raise ValueError(f"Missing required cell in table: {key}")
+    return key, columns, rows
