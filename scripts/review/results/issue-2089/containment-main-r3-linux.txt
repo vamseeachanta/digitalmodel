@@ -1,6 +1,6 @@
 ============================= test session starts ==============================
 platform linux -- Python 3.11.14, pytest-8.4.2, pluggy-1.6.0
-rootdir: /mnt/ace/ws/agent-worktrees/dm-2089-containment-plan
+rootdir: .
 configfile: pytest.ini
 collected 146 items
 

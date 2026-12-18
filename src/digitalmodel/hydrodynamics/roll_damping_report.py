@@ -359,6 +359,21 @@ def figures_from_input(data: Mapping, results: Mapping) -> dict[str, Callable[[]
 
 def _flagged_values(results: Mapping) -> str:
     rows = []
+    period = results.get("target_roll_period", {}).get("case")
+    singles = [("Base case", results.get("base")), ("Target-period case", period)]
+    singles += [(f"Case {name}", case) for name, case in results.get("cases", {}).items()]
+    for name, case in singles:
+        if case and case["flags"]:
+            rows.append((name, case["pct_critical"], case["flags"]))
+    target = results.get("target_damping")
+    if target:
+        for name, amplitude, flags in (
+            ("Target damping", target["amplitude_deg"], target["flags"]),
+            ("Target damping at the target period", (period or {}).get("amplitude_for_target_deg"),
+             (period or {}).get("amplitude_for_target_flags")),
+        ):
+            if flags:
+                rows.append((f"{name}, {amplitude:.4g} deg", target["damping_pct"], flags))
     for name, case in (("Base sweep", results), ("Target-period sweep", results.get("target_roll_period", {}))):
         for amplitude, flags in case.get("amplitude_sweep_flags", {}).items():
             if flags:

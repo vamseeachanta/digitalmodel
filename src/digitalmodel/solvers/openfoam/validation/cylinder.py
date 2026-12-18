@@ -23,6 +23,7 @@ within ~5%) and Strouhal St ~= 0.164 (within ~5%) from the lift-force FFT.
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Tuple
@@ -108,15 +109,13 @@ def shedding_frequency(
 class CylinderConfig:
     """Small config for the Re=100 laminar cylinder validation case.
 
-    The kinematic viscosity defaults to ``1e-6`` to match the single-phase
-    ``transportProperties`` template (``TRANSPORT_SINGLE``) the case builder
-    writes; the free-stream velocity is derived from the target ``reynolds``
-    and the diameter so the generated case is self-consistent.
+    The inlet velocity is derived from the target Reynolds number, diameter
+    and viscosity. The builder writes the configured viscosity explicitly.
 
     Attributes:
         reynolds: Target diameter Reynolds number ``U*D/nu`` (100 for the gate).
         diameter: Cylinder diameter D (m).
-        nu: Kinematic viscosity (m^2/s); keep aligned with the template.
+        nu: Kinematic viscosity (m^2/s).
         name: Case directory name.
     """
 
@@ -127,8 +126,15 @@ class CylinderConfig:
 
     @property
     def free_stream_velocity(self) -> float:
-        """Free-stream velocity U = Re * nu / D (m/s)."""
-        return self.reynolds * self.nu / self.diameter
+        """Free-stream velocity U = Re * nu / D (m/s), finite and positive."""
+        for name in ("reynolds", "nu", "diameter"):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0:
+                raise ValueError(f"{name} must be finite and positive")
+        velocity = self.reynolds * self.nu / self.diameter
+        if not math.isfinite(velocity) or velocity <= 0:
+            raise ValueError("reynolds, nu and diameter must yield finite positive velocity")
+        return velocity
 
     def expected_shedding_frequency(self) -> float:
         """Expected vortex-shedding frequency f = St*U/D (Hz)."""
@@ -149,9 +155,8 @@ def build_cylinder_case(
     owns the enum, so we reuse ``CaseType.VIV`` (see #1166). The block mesh
     emitted by :class:`OpenFOAMCaseBuilder` is a plain box without the
     cylinder body or 2D ``empty`` patches; the analytical gate is solver-
-    independent, and the solve assertions are only exercised on solver-capable
-    hosts (a solver-capable host would also supply the cylinder mesh + the
-    ``forceCoeffs`` function object).
+    independent. This remains an incomplete validation case until a cylinder
+    mesh and force extraction are supplied and verified with a solver.
 
     Args:
         config: Cylinder configuration; defaults to ``CylinderConfig()``.
@@ -181,15 +186,33 @@ def build_cylinder_case(
     )
 
     # Resolve several shedding periods so the lift FFT has a clean peak.
-    period = 1.0 / config.expected_shedding_frequency()
+    frequency = config.expected_shedding_frequency()
+    if not math.isfinite(frequency) or frequency <= 0:
+        raise ValueError("reynolds, nu and diameter must yield finite positive shedding frequency")
+    period = 1.0 / frequency
     case.solver_config.end_time = 30.0 * period
     case.solver_config.delta_t = period / 200.0
     case.solver_config.write_interval = 50
+    for name in ("end_time", "delta_t"):
+        value = getattr(case.solver_config, name)
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError(f"reynolds, nu and diameter must yield finite positive {name}")
 
     case.metadata.update(_provenance(config))
 
     builder = OpenFOAMCaseBuilder(case)
-    return builder.build(Path(parent_dir))
+    case_dir = builder.build(Path(parent_dir))
+    # The generic builder has a fixed water template. Bind this case's nu
+    # without changing that builder's public API or other case types.
+    transport = case_dir / "constant" / "transportProperties"
+    content, count = re.subn(
+        r"^nu\s+[^;]+;", f"nu              {config.nu};",
+        transport.read_text(), flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise ValueError("nu: expected one generated transportProperties entry")
+    transport.write_text(content)
+    return case_dir
 
 
 def _provenance(config: CylinderConfig) -> Dict[str, Any]:

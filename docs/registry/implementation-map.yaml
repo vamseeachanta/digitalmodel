@@ -28912,11 +28912,6 @@ rejected_candidates:
   reason: *a0957e52299
   families: *ad83741651f
 - path: *a2c20bee9e8
-  symbol: _b401_anode_geometry._optional
-  line: 546
-  reason: *a0957e52299
-  families: *ad83741651f
-- path: *a2c20bee9e8
   symbol: _run_f103_anode_bank
   line: 1229
   reason: *a0957e52299

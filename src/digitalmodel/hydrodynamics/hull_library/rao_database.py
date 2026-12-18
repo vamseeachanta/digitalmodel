@@ -22,7 +22,7 @@ from __future__ import annotations
 import io
 import json
 from copy import copy
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -59,7 +59,13 @@ class RAODatabaseEntry:
     rao_data: Any  # RAOData — typed as Any to avoid heavy import at module level
     metadata: dict[str, Any] = field(default_factory=dict)
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        # Keep the source basis with the raw arrays in the existing JSON column.
+        from digitalmodel.hydrodynamics.orcawave_source import orcawave_source_of
+
+        source = orcawave_source_of(self.rao_data)
+        if source is not None:
+            self.metadata = {**self.metadata, "orcawave_source": asdict(source)}
         # Keep the declared unit with the arrays when callers extract rao_data.
         unit = self.metadata.get("rotation_unit")
         data_unit = getattr(self.rao_data, "rotation_unit", None)
@@ -227,6 +233,7 @@ class RAODatabase:
         """
         import pandas as pd
         from digitalmodel.hydrodynamics.models import RAOData
+        from digitalmodel.hydrodynamics.orcawave_source import OrcaWaveRAOData, OrcaWaveSource
 
         path = Path(path)
         if not path.exists():
@@ -242,15 +249,20 @@ class RAODatabase:
             amplitudes = _bytes_to_array(row["amplitudes"])
             phases = _bytes_to_array(row["phases"])
 
-            rao_data = RAOData(
+            metadata = json.loads(row["metadata"])
+            source = metadata.get("orcawave_source")
+            values = dict(
                 frequencies=frequencies,
                 directions=directions,
                 amplitudes=amplitudes,
                 phases=phases,
                 vessel_name=row["vessel_name"],
             )
+            rao_data = (
+                OrcaWaveRAOData(**values, orcawave_source=OrcaWaveSource(**source))
+                if source else RAOData(**values)
+            )
             hull_params = json.loads(row["hull_params"])
-            metadata = json.loads(row["metadata"])
 
             entry = RAODatabaseEntry(
                 variation_id=row["variation_id"],
