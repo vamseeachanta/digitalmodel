@@ -20,11 +20,8 @@ def test_matrix_artifacts_are_unique():
         (ROOT / ".github/workflows/quality-gates.yml").read_text()
     )
     job = workflow["jobs"]["quality-gates"]
-    # Pushes to main and develop run both interpreters; pull requests run 3.11.
-    assert job["strategy"]["matrix"]["python-version"] == (
-        "${{ fromJSON(github.event_name == 'pull_request' && "
-        """'["3.11"]' || '["3.11", "3.12"]') }}"""
-    )
+    # Every event runs Python 3.12 only (#4779).
+    assert job["strategy"]["matrix"]["python-version"] == ["3.12"]
     for step in job["steps"]:
         if step.get("uses", "").startswith("actions/upload-artifact@"):
             assert "matrix.python-version" in step["with"]["name"]
