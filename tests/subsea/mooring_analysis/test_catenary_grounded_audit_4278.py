@@ -309,7 +309,7 @@ def test_grounded_reach_succeeds_through_intact_condition():
     assert results[0].max_tension == pytest.approx(890.153 * 1.5, abs=0.001)
 
 
-@pytest.mark.parametrize("rise", [90.0, 100.0])
+@pytest.mark.parametrize("rise", [20.0 + i * 0.5 for i in range(860)])
 def test_designer_at_liftoff_uses_actual_vertical_span(rise):
     designer, line = _designer_with_reach(480.0, rise=rise)
     boundary = CatenaryAnalyzer(rise).check_touchdown(line.segments[0], 480.0)
@@ -329,3 +329,32 @@ def test_unspecified_library_length_returns_suspended_geometry():
     result = CatenaryAnalyzer(water_depth=100.0).solve_catenary(line, 100.0)
     assert result.arc_length == pytest.approx(sqrt(100.0 * (100.0 + 2 * a)), rel=1e-9)
     assert result.arc_length == pytest.approx(155.11, abs=0.01)
+
+
+@pytest.mark.parametrize("reach", [0.0, 380.0, 399.0, 400.0])
+@pytest.mark.parametrize("dynamic_factor", [1.0, 1.5])
+@pytest.mark.parametrize("pretension", [50.0, 2500.0])
+def test_designer_slack_limit(reach, dynamic_factor, pretension, caplog):
+    designer, line = _designer_with_reach(reach, pretension=pretension)
+    tension = designer.analyze_line_tension(line, (0.0, 0.0, 0.0), dynamic_factor)
+    # With slack seabed length, H tends to zero and T_top = w*z.
+    assert tension == pytest.approx(145.0 * G / 1000.0 * 100.0 * dynamic_factor)
+    assert "slack" in caplog.text.lower()
+
+
+def test_designer_slack_transition_is_continuous():
+    designer, line = _designer_with_reach(400.5)
+    above = designer.analyze_line_tension(line, (0.0, 0.0, 0.0))
+    line.anchor.location = (399.0, 0.0, -100.0)
+    below = designer.analyze_line_tension(line, (0.0, 0.0, 0.0))
+    assert above == pytest.approx(142.348, abs=0.001)
+    assert 0.0 < above - below < 0.11
+
+
+@pytest.mark.parametrize("rise", [20.5, 24.5, 28.0, 90.0, 100.0, 449.5])
+def test_designer_beyond_liftoff_still_raises(rise):
+    designer, line = _designer_with_reach(480.0, rise=rise)
+    boundary = CatenaryAnalyzer(rise).check_touchdown(line.segments[0], 480.0)
+    line.anchor.location = (boundary["max_horizontal_reach"] * (1 + 1e-9), 0.0, -rise)
+    with pytest.raises(ValueError, match="lifts off"):
+        designer.analyze_line_tension(line, (0.0, 0.0, 0.0))

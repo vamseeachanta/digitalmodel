@@ -1280,8 +1280,14 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = result["summary"]
         assert summary["overall_status"] == "PASS"
         assert summary["n_results"] == 8
-        assert summary["min_safety_factor"] == pytest.approx(3.73)
-        assert summary["max_utilization"] == pytest.approx(0.268)
+        # Slack geometry: L-z = 1200-132 = 1068 m exceeds reach 565 m.
+        # H tends to zero; T_top = w*z, with w = 210*9.81/1000 kN/m.
+        # DAF = 1, MBL = 12200 kN. Match the summary's output precision.
+        tension = (210.0 * 9.81 / 1000.0) * 132.0
+        expected_sf = 12200.0 / tension
+        expected_utilization = tension / 12200.0
+        assert summary["min_safety_factor"] == pytest.approx(round(expected_sf, 2))
+        assert summary["max_utilization"] == pytest.approx(round(expected_utilization, 3))
         assert result["environmental_loads"]["total_force"] == pytest.approx(2280.94225)
 
         summary_path = Path(cfg["outputs"]["summary_json"])

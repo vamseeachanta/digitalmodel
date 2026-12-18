@@ -200,7 +200,18 @@ class MooringDesigner:
             # Total reach includes the grounded length L-s. It increases
             # monotonically with H up to the lift-off boundary s=L.
             H_liftoff = boundary['liftoff_horizontal_tension']
-            H = brentq(reach_error, H_liftoff * 1e-12, H_liftoff)
+            H_lo = H_liftoff * 1e-12
+            if reach_error(H_lo) >= 0:
+                logger.warning(
+                    "Line %s has slack on the seabed; using the zero-horizontal-"
+                    "tension limit", line.line_id
+                )
+                return float(w * height * dynamic_factor)
+            if h_dist >= boundary['max_horizontal_reach'] * (1 - 1e-12):
+                # Pin the boundary to avoid a roundoff-induced bracket failure.
+                H = H_liftoff
+            else:
+                H = brentq(reach_error, H_lo, H_liftoff)
             result = self.analyzer.solve_catenary(
                 main_segment,
                 horizontal_tension=H,
