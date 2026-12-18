@@ -84,13 +84,13 @@ def _mode_rows(settings: dict, beam, viv) -> list[dict]:
             raise ValueError(
                 "viv_screening natural frequency must be finite and positive"
             )
-        low = envelope["minimum"] / (frequency * beam.outer_diameter)
-        high = envelope["maximum"] / (frequency * beam.outer_diameter)
+        low = envelope["minimum"] / (frequency * viv.outer_diameter)
+        high = envelope["maximum"] / (frequency * viv.outer_diameter)
         cf = _intersection(low, high, *CF_LOCK_IN_VR, 6.0)
         il = _intersection(low, high, *IL_LOCK_IN_VR, 2.25)
         amplitude = (
             estimate_response_amplitude(
-                cf, beam.outer_diameter, viv.stability_parameter
+                cf, viv.outer_diameter, viv.stability_parameter
             )
             if cf is not None
             else 0.0

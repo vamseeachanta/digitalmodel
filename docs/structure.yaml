@@ -362,6 +362,8 @@ entries:
     purpose: Catalogs riser configurations, stackups, interfaces and fatigue design inputs.
   - path: data/riser_database/structure_properties/
     purpose: Stores structural property records for riser components with their schema and sources.
+  - path: data/riser_fleet_study/
+    purpose: Holds the inputs, case results and summaries of the fleet-wide riser screening study.
   - path: data/riser_joints/
     purpose: Catalogs riser flex, stress and keel joints with their schema and sources.
   - path: data/riser_tensioners/
@@ -668,6 +670,8 @@ entries:
     purpose: The notes and figures cover well-test derivatives, stratigraphy and petroleum economics.
   - path: docs/domains/rigging/
     purpose: Illustrations and checklists document sling selection, rigging arrangements and lift points.
+  - path: docs/domains/riser/
+    purpose: Reports the fleet-wide riser screening run of December 2026 with its charts.
   - path: docs/domains/riser_analysis/
     purpose: The index and schematic illustrate a riser stack-up.
   - path: docs/domains/risers/
@@ -1658,6 +1662,8 @@ entries:
     purpose: Retains reviewer findings, syntheses and baseline test output for individual issues.
   - path: scripts/riser_capability/
     purpose: Builds riser inventory and capability registers and reports worked configurations.
+  - path: scripts/riser_capability/fleet_brute_force/
+    purpose: Runs the open-source riser screens across the public fleet and writes the report.
   - path: scripts/riser_database/
     purpose: Builds riser database tables from the listed sources.
   - path: scripts/riser_study/

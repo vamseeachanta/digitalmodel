@@ -85,6 +85,23 @@ def _beam(settings: dict) -> BeamProperties:
         raise ValueError(f"viv_screening structure: {exc}") from exc
 
 
+def _hydrodynamic_diameter(settings: dict, beam: BeamProperties) -> float:
+    """Diameter for reduced velocity, Reynolds number and A/D.
+
+    ``structure.hydrodynamic_diameter_m`` (for example a buoyancy module)
+    defaults to the pipe outer diameter; the pipe alone sets the stiffness.
+    """
+    structure = _mapping(settings, "structure")
+    if structure.get("hydrodynamic_diameter_m") is None:
+        return beam.outer_diameter
+    diameter = _positive_float(structure, "hydrodynamic_diameter_m")
+    if diameter < beam.outer_diameter:
+        raise ValueError(
+            "viv_screening hydrodynamic_diameter_m must be at least outer_diameter_m"
+        )
+    return diameter
+
+
 def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:
     settings = _mapping(cfg, "viv_screening").copy()
     settings["design_life_years"] = _positive_float(settings, "design_life_years")
@@ -94,6 +111,7 @@ def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:
         raise ValueError("viv_screening n_modes must be a positive integer")
     settings["n_modes"] = count
     beam = _beam(settings)
+    diameter = _hydrodynamic_diameter(settings, beam)
     environment = _mapping(settings, "environment")
     if "lock_in_vr_range" in settings or "lock_in_vr_range" in environment:
         raise ValueError("viv_screening lock_in_vr_range override is unsupported")
@@ -116,7 +134,7 @@ def parse_inputs(cfg: dict) -> tuple[dict, BeamProperties, VIVScreeningInput]:
         "environment": str(curve.get("environment", "seawater_cp")),
     }
     viv = VIVScreeningInput(
-        outer_diameter=beam.outer_diameter,
+        outer_diameter=diameter,
         current_speed=high,
         kinematic_viscosity=_positive_float(environment, "kinematic_viscosity_m2_s"),
         mass_ratio=_positive_float(environment, "mass_ratio"),
