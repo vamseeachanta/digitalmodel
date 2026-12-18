@@ -38,7 +38,7 @@ All line numbers refer to `demo_01_dnv_freespan_viv.py`.
 | `STEEL_DENSITY` | `7850.0` kg/m³ | 87 |
 | `STEEL_YOUNGS_MODULUS` | `207e9` Pa | 88 |
 | `COATING_DENSITY` | `950.0` kg/m³ | 89 |
-| `CONTENT_DENSITY` | `800.0` kg/m³ (oil-filled, conservative for freespan) | 90 |
+| `CONTENT_DENSITY` | `800.0` kg/m³ (oil-filled) | 90 |
 | `CA_DEFAULT` (added mass) | `1.0` | 98 |
 
 > Note: `GRAVITY` is defined but **never used** in any calc (no weight/submerged-weight term enters
@@ -90,10 +90,10 @@ densities from constants. Components:
 > Reduced velocity and onset use the same exposed diameter in metres. Marine growth is not modelled.
 
 **6. `calc_natural_frequency(od_m, wt_m, span_m, ...)` (line 232)** — `c_n=C_N_DEFAULT`.
-- Guard: `if span_m <= 0: return 0.0` (line 257).
+- Guard: a nonpositive or nonfinite `span_m` or `c_n` raises `ValueError`.
 - `ei = STEEL_YOUNGS_MODULUS · I`
 - `m_eff` from `calc_mass_per_meter`.
-- Guard: `if m_eff <= 0: return 0.0` (line 268).
+- Guard: a result that is zero or not finite raises `ValueError`.
 - **`f_n = c_n / (2.0*math.pi) * math.sqrt(ei / (m_eff * span_m**4))`**  [Hz] (line 271).
 
 **7. `calc_reduced_velocity(v_current, f_n, od_m)` (line 275)**
@@ -238,7 +238,7 @@ flowchart TD
 | Response / amplitude model | Piecewise `A/D` (line 299): IL `min(0.15,…)`, CF `min(0.9, 0.4·(V_R−3.0)·1.3)`. CF anchor hard-codes `3.0` not the scaled onset. | F105 uses response-amplitude curves dependent on stability parameter `K_sd`, damping, and `V_R` — not a single linear ramp. | Med |
 | Added-mass variation | Fixed `Ca=1.0`, applied on exposed OD including coating. | F105 added mass `C_a(e/D)` varies with gap ratio and oscillation amplitude; constant 1.0 is an approximation. | Med |
 | Gap-ratio correction | Ad-hoc `1+max(0,(1−e/D)·0.5)` on onset only (line 296); does not also modify `C_a` or damping. | F105 proximity affects onset, added mass, and response amplitude jointly. | Med |
-| WT selection | Thinnest WT only (`get_thinnest_wt`, line 173). `get_thickest_wt` unused. | Conservative for VIV stiffness, but real screening should also check governing operating WT and corrosion-allowance state. | Low |
+| WT selection | Thinnest WT only (`get_thinnest_wt`, line 173). `get_thickest_wt` unused. | The thinnest wall has the lowest bending stiffness. Project screening should also check the governing operating WT and corrosion-allowance state. | Low |
 | Content density | Fixed `800 kg/m³` (line 90); no empty/flooded/seawater sensitivity sweep. | Empty (lighter `m_eff` → higher `f_n`) vs water-filled changes `f_n` materially; only one density tested. | Med |
 | Edge case: `span_m<=0` | `calc_natural_frequency` returns `0.0` (line 257). | Then `V_R` → `inf` → classified `FAIL_CF`. Acceptable but a zero/degenerate span is silently scored, not rejected. | Low |
 | Edge case: `f_n·D<=0` | `calc_reduced_velocity` returns `float("inf")` (line 281). | Propagates to `FAIL_CF`; no explicit error/flag. | Low |

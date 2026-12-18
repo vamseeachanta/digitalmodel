@@ -1085,6 +1085,12 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
     # Filter to e/D = 1.0 and pipelines only
     mask = (df["pipe_type"] == "pipeline") & (df["e_over_d"] == 1.0)
     df_filt = df[mask].copy()
+    # One cell holds one case, so a mixed-support sweep shows its first support only.
+    supports = list(dict.fromkeys(df_filt["boundary_condition"]))
+    support_note = ""
+    if len(supports) > 1:
+        df_filt = df_filt[df_filt["boundary_condition"] == supports[0]]
+        support_note = f" ({supports[0]} support only)"
 
     n_sizes = len(PIPELINE_SIZES)
     fig = make_subplots(
@@ -1140,7 +1146,7 @@ def build_chart_4_pass_fail_matrix(df: pd.DataFrame) -> go.Figure:
             fig.update_yaxes(title_text="Current (m/s)", row=1, col=col_idx)
 
     fig.update_layout(
-        title="Pass/Fail Screening Matrix — Pipelines at e/D = 1.0",
+        title=f"Pass/Fail Screening Matrix — Pipelines at e/D = 1.0{support_note}",
         height=450,
     )
 

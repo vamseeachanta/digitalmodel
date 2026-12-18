@@ -353,3 +353,18 @@ def test_cache_invalid_payloads_name_results_path(tmp_path, payload):
 def test_mass_rejects_unrepresentable_geometry():
     with pytest.raises(ValueError, match="od_m"):
         demo.calc_mass_per_meter(1e300, 1e299)
+
+
+def test_pass_fail_matrix_names_the_support_it_shows():
+    """A mixed sweep must not let the last support overwrite the first."""
+
+    def case(support, status):
+        return {"pipe_type": "pipeline", "nominal_size": "8in", "e_over_d": 1.0, "span_m": 20,
+                "v_current_ms": 0.4, "v_r": 1.0, "boundary_condition": support, "status": status}
+
+    figure = demo.build_chart_4_pass_fail_matrix(
+        pd.DataFrame([case("pinned", "INLINE_ONLY"), case("fixed", "PASS")]))
+    assert figure.data[0].z[0][0] == demo.STATUS_NUMERIC["INLINE_ONLY"]
+    assert "pinned support only" in figure.layout.title.text
+    single = demo.build_chart_4_pass_fail_matrix(pd.DataFrame([case("pinned", "PASS")]))
+    assert "support only" not in single.layout.title.text

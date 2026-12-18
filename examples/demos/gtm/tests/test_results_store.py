@@ -88,6 +88,43 @@ def test_promoted_axes_in_csv_and_sqlite(baseline_run):
     assert promoted.issubset(cols)
 
 
+def test_resolved_inputs_in_csv_and_sqlite(baseline_run):
+    """Each stored case carries its coefficient, exposed diameter and span status."""
+    with (baseline_run["run_dir"] / "cases.csv").open(encoding="utf-8") as fh:
+        rows = {row["case_id"]: row for row in csv.DictReader(fh)}
+    for case in baseline_run["results"]:
+        row = rows[case["case_id"]]
+        assert float(row["c_n"]) == case["c_n"]
+        assert float(row["od_exposed_m"]) == case["od_exposed_m"]
+        assert row["max_allowable_span_status"] == case["max_allowable_span_status"]
+
+
+def test_tracked_baseline_gives_the_golden_answers(tmp_path):
+    """rebuild-db from the committed text files reproduces the golden cases."""
+    tracked = _GTM_DIR / "results" / "parametric" / "demo_01" / "baseline"
+    shutil.copytree(tracked, tmp_path / "parametric" / "demo_01" / "baseline")
+    conn = sqlite3.connect(rs.rebuild_db(tmp_path))
+    columns = ("f_n_hz", "v_r", "status", "max_allowable_span_m", "m_eff_kg_per_m", "c_n")
+    stored = {row[0]: row[1:] for row in conn.execute(
+        f"SELECT case_id, {', '.join(columns)} FROM cases")}
+    conn.close()
+    golden = json.loads(_GOLDEN_PATH.read_text(encoding="utf-8"))["cases"]
+    assert stored == {case["case_id"]: tuple(case[c] for c in columns) for case in golden}
+
+
+def test_missing_onset_span_survives_write_and_rebuild(baseline_run, tmp_path):
+    """Zero current has no onset span: an empty CSV cell and NULL, not float(None)."""
+    df = baseline_run["df"].head(3).copy().astype({"max_allowable_span_m": object})
+    df["max_allowable_span_m"] = None
+    run_dir = rs.write_run(run_id="still", resolved_config=baseline_run["config"], df=df,
+                           summary_df=baseline_run["summary_df"], base_dir=tmp_path)
+    db = run_dir.parent / "results.db"
+    for path in (db, rs.rebuild_db(tmp_path)):
+        conn = sqlite3.connect(path)
+        assert conn.execute("SELECT max_allowable_span_m FROM cases").fetchall() == [(None,)] * 3
+        conn.close()
+
+
 def test_json_results_resolved_input_contract(baseline_run):
     """Support, coefficient and exposed OD are required alongside the original inputs."""
     for case in baseline_run["results"]:
