@@ -383,7 +383,11 @@ def flush_anode_resistance(
 
     .. deprecated:: #2211
         Use ``_kernels.short_flush_or_bracelet`` (SI units) or
-        ``anode_sizing.calculate_anode_resistance``. This wrapper converts
+        ``anode_sizing.calculate_anode_resistance`` with
+        ``AnodeType.FLUSH_MOUNT``, passing ``width_m`` and ``thickness_m``.
+        Without them that function takes the width as ``2 * radius_m`` and
+        the thickness as the width, so an anode short only by its thickness
+        is evaluated with the long flush formula. This wrapper converts
         inches and ohm-cm to SI and evaluates DNV-RP-B401 Table 10-7: the
         long flush-mounted formula ``R_a = rho / (L + W)`` when
         ``L >= 4 W`` and ``L >= 4 H``, otherwise the short flush-mounted
@@ -417,7 +421,9 @@ def flush_anode_resistance(
         "Table 10-7 flush-mounted formulas (long rho / (L + W) when L >= 4W and "
         "L >= 4H, else short 0.315 rho / sqrt(L * W)) in SI; "
         "call _kernels.short_flush_or_bracelet or "
-        "anode_sizing.calculate_anode_resistance instead.",
+        "anode_sizing.calculate_anode_resistance instead, passing width_m and "
+        "thickness_m (without them the width defaults to 2 * radius_m and the "
+        "thickness to the width).",
         DeprecationWarning,
         stacklevel=2,
     )

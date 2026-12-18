@@ -840,6 +840,10 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     capacity = anode_capacity(material, AnodeEnvironment.SEAWATER, edition)
     req_cited: list[CitedValue] = [capacity]
     u_in = anode.get("utilization_factor")
+    if isinstance(u_in, bool):
+        raise ValueError(
+            "inputs.anode.utilization_factor must be a number, not a boolean"
+        )
     geometry = _b401_anode_geometry(anode, None if u_in is None else float(u_in), edition)
     u, u_source, u_cv = geometry.utilization
     if u_cv is not None:
@@ -1277,6 +1281,12 @@ def _run_f103(
     u = res.utilisation_factor
     citations = res.citations
     if u_in is not None:
+        # design_bracelet_cp fixes u at the Table 10-8 bracelet value; an
+        # explicit input re-sizes the mass and the mass-based count.
+        if isinstance(u_in, bool):
+            raise ValueError(
+                "inputs.anode.utilization_factor must be a number, not a boolean"
+            )
         u = _f103_number(u_in, "inputs.anode.utilization_factor")
         if not 0.0 < u <= 1.0:
             raise ValueError(

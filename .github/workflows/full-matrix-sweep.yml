@@ -1,4 +1,11 @@
-# Full Matrix Sweep (issue #1863)
+# Full Matrix Sweep (issue #1863) -- the nightly full run on main
+#
+# Owner decision, 17 Dec 2026: pull requests run only the tests their change
+# needs plus a smoke set (.github/workflows/pr-fast.yml), so this nightly run
+# on GitHub-hosted runners is the full check of main. Its last job keeps one
+# issue, "main health: nightly full run failed", up to date
+# (scripts/ci/nightly_health_issue.sh). The JUnit results it uploads also feed
+# scripts/ci/test_durations.py, which the PR gate uses to leave slow files here.
 #
 # `Quality Gates by Domain` dispatches only the shards a change touches, so an
 # untouched-but-broken shard reports nothing rather than red and `main` can show
@@ -36,7 +43,7 @@ concurrency:
 jobs:
   full-matrix:
     name: Build full shard matrix
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
+    runs-on: ubuntu-latest
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
       total: ${{ steps.matrix.outputs.total }}
@@ -47,14 +54,13 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
-          # Self-hosted: one uv cache per host, kept between jobs; no GitHub upload, no prune.
-          enable-cache: ${{ runner.environment != 'self-hosted' }}
-          cache-local-path: ${{ runner.environment == 'self-hosted' && '~/.cache/uv-ci' || '' }}
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
 
       - name: Build matrix
         id: matrix
@@ -85,9 +91,10 @@ jobs:
   sweep-tests:
     name: sweep-tests-${{ matrix.domain }}
     needs: full-matrix
-    # Same runner rule as the PR shards (domain-tests); test_sweep_parity.py keeps them equal.
-    runs-on: ${{ ((github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && !contains(fromJSON('["capabilities","marine-engineering","workflows"]'), matrix.domain)) && fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && '["self-hosted","Linux","X64"]' || '["self-hosted","Linux"]') || matrix.runner }}
-    timeout-minutes: 40
+    # GitHub-hosted runners (owner decision, 17 Dec 2026); each shard names its
+    # runner image in the matrix (scripts/ci/detect_touched_domains.py).
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.full-matrix.outputs.matrix) }}
@@ -122,7 +129,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
@@ -256,7 +263,7 @@ jobs:
       actions: read
       issues: write
     if: always()
-    runs-on: ${{ github.event.pull_request.head.repo.fork && 'ubuntu-latest' || fromJSON('["self-hosted","Linux"]') }}
+    runs-on: ubuntu-latest
     steps:
       - name: Summarize shard results
         continue-on-error: true
@@ -283,13 +290,12 @@ jobs:
         if: github.ref == 'refs/heads/main'
         uses: actions/checkout@v4
 
-      # The self-hosted runner provides python3 but no `python`; the baseline
-      # step below needs an interpreter on PATH, as the other jobs provide.
+      # The baseline step below needs an interpreter on PATH.
       - name: Set up Python
         if: github.ref == 'refs/heads/main'
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Download sweep results
         if: github.ref == 'refs/heads/main'
@@ -403,3 +409,42 @@ jobs:
           fi
 
           echo "All domain shards passed the full sweep."
+
+  # The one "main health" issue for the nightly full run (owner decision,
+  # 17 Dec 2026). On a failed sweep it opens or updates
+  # "main health: nightly full run failed" with the failing tests and the run
+  # link, labelled dispatch:ready so the work feed fixes it first. On a passing
+  # sweep it comments on that issue and closes it. Manual runs on other branches
+  # leave the issue alone.
+  nightly-health-issue:
+    name: Update main health issue
+    needs: [full-matrix, sweep-tests]
+    if: always() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci
+
+      - name: Download shard JUnit results
+        uses: actions/download-artifact@v4
+        with:
+          pattern: full-sweep-*
+          path: sweep-results
+        continue-on-error: true
+
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MATRIX_RESULT: ${{ needs.full-matrix.result }}
+          SWEEP_RESULT: ${{ needs.sweep-tests.result }}
+        run: |
+          # A failed matrix build counts as a failed run.
+          result="$SWEEP_RESULT"
+          [ "$MATRIX_RESULT" = failure ] && result=failure
+          bash scripts/ci/nightly_health_issue.sh "$result" sweep-results
