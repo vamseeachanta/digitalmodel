@@ -80,6 +80,16 @@ def test_item61_target_below_suspended_weight_rejected():
         analyzer.solve_for_horizontal_tension(line, target_fairlead_tension=9.0)
 
 
+@pytest.mark.parametrize("weight", [0.0, -1000.0])
+@pytest.mark.parametrize("target", [-200.0, 0.0, 50.0])
+def test_inverse_nonpositive_weight_rejected_directly(weight, target):
+    with pytest.raises(ValueError, match="positive submerged weight"):
+        CatenaryAnalyzer(10.0).solve_for_horizontal_tension(
+            _line(20.0, weight), target_fairlead_tension=target,
+            max_iterations=0,
+        )
+
+
 # Edge inputs: NaN, negative or zero spans and lengths, vertical and slack lines.
 @pytest.mark.parametrize("H", [float("nan"), float("inf"), 0.0, -1.0])
 def test_edge_nonfinite_or_vertical_horizontal_tension_rejected(H):
@@ -249,21 +259,20 @@ from digitalmodel.subsea.mooring_analysis.models import (  # noqa: E402
 )
 
 
-def _lifted_off_design():
-    # 500 m chain, 100 m rise, 489 m reach: the grounded range ends at lift-off
-    # (s = L), so the designer's tension estimates need more than 500 m of
-    # suspended line and the grounded model does not apply.
+def _designer_with_reach(reach, rise=100.0, pretension=500.0):
+    # Uniform 500 m chain with a configurable reach, rise and pretension.
     chain = replace(CHAIN_R3_84MM, length=500.0, mbl=2000.0)
     line = MooringLine(
         line_id="ML1", segments=[chain], fairlead_location=(0.0, 0.0, 0.0),
-        anchor=AnchorProperties("drag", 4000.0, (489.0, 0.0, -100.0)), pretension=500.0,
+        anchor=AnchorProperties("drag", 4000.0, (reach, 0.0, -rise)),
+        pretension=pretension,
     )
     vessel = VesselParticulars("fpso", 300.0, 50.0, 15.0, 100000.0, 4000.0)
     return MooringDesigner(MooringSystem(MooringType.SPREAD, 100.0, [line], vessel)), line
 
 
 def test_liftoff_failure_propagates_through_designer():
-    designer, line = _lifted_off_design()
+    designer, line = _designer_with_reach(489.0)
     logging.disable(logging.CRITICAL)
     try:
         with pytest.raises(ValueError, match="lifts off"):
@@ -276,13 +285,47 @@ def test_liftoff_failure_propagates_through_designer():
         logging.disable(logging.NOTSET)
 
 
+@pytest.mark.parametrize("pretension", [50.0, 500.0, 2500.0])
+@pytest.mark.parametrize("dynamic_factor", [1.0, 1.5])
+def test_designer_solves_total_grounded_reach(pretension, dynamic_factor):
+    designer, line = _designer_with_reach(480.0, pretension=pretension)
+    tension = designer.analyze_line_tension(line, (0.0, 0.0, 0.0), dynamic_factor)
+    assert tension == pytest.approx(890.153 * dynamic_factor, abs=0.001)
+    w = 145.0 * G / 1000.0
+    H = tension / dynamic_factor - w * 100.0
+    assert H == pytest.approx(747.908, abs=0.001)
+    a = H / w
+    s = sqrt(100.0 * (100.0 + 2 * a))
+    assert s == pytest.approx(339.349, abs=0.001)
+    assert 500.0 - s + a * acosh(1 + 100.0 / a) == pytest.approx(480.0, abs=1e-8)
+
+
+def test_grounded_reach_succeeds_through_intact_condition():
+    designer, _ = _designer_with_reach(480.0)
+    case = DesignLoadCase("calm", ConditionType.INTACT,
+                          EnvironmentalConditions(0, 10, 0, 0, 0, 0, 0))
+    results = designer.analyze_intact_condition(case, dynamic_factor=1.5)
+    assert len(results) == 1
+    assert results[0].max_tension == pytest.approx(890.153 * 1.5, abs=0.001)
+
+
+@pytest.mark.parametrize("rise", [90.0, 100.0])
+def test_designer_at_liftoff_uses_actual_vertical_span(rise):
+    designer, line = _designer_with_reach(480.0, rise=rise)
+    boundary = CatenaryAnalyzer(rise).check_touchdown(line.segments[0], 480.0)
+    line.anchor.location = (boundary["max_horizontal_reach"], 0.0, -rise)
+    tension = designer.analyze_line_tension(line, (0.0, 0.0, 0.0))
+    expected = boundary["liftoff_horizontal_tension"] + 145.0 * G / 1000.0 * rise
+    assert tension == pytest.approx(expected, rel=1e-9)
+
+
 def test_unspecified_library_length_returns_suspended_geometry():
     # CHAIN_R3_84MM has length 0 ("to be specified"). w = 145 * 9.81 / 1000
     # = 1.42245 kN/m; at H = 100 kN, a = 70.301 m and s = sqrt(z*(z + 2a))
     # = 155.11 m for z = 100 m.
-    assert CHAIN_R3_84MM.length == 0
+    line = replace(CHAIN_R3_84MM, length=0.0)
     w = 145.0 * G / 1000.0
     a = 100.0 / w
-    result = CatenaryAnalyzer(water_depth=100.0).solve_catenary(CHAIN_R3_84MM, 100.0)
+    result = CatenaryAnalyzer(water_depth=100.0).solve_catenary(line, 100.0)
     assert result.arc_length == pytest.approx(sqrt(100.0 * (100.0 + 2 * a)), rel=1e-9)
     assert result.arc_length == pytest.approx(155.11, abs=0.01)

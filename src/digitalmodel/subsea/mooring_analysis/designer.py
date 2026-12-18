@@ -5,6 +5,7 @@ environmental load calculations, and intact/damaged condition analysis.
 """
 
 import numpy as np
+from scipy.optimize import brentq
 from typing import List, Dict, Tuple, Optional
 import logging
 
@@ -174,27 +175,37 @@ class MooringDesigner:
         if main_segment.weight_water < 0:
             raise ValueError("Touchdown catenary requires positive submerged weight")
 
-        # Estimate horizontal tension needed
-        # Start with pretension
-        H_guess = max(line.pretension, 100.0)
-
         try:
+            # The touchdown boundary depends on the actual anchor-to-fairlead
+            # rise, which can differ from the system water depth.
+            height = abs(z)
+            boundary = CatenaryAnalyzer(height).check_touchdown(main_segment, h_dist)
+            if h_dist > boundary['max_horizontal_reach']:
+                raise LiftOffError(
+                    f"Horizontal reach {h_dist:.3f} m exceeds the grounded "
+                    f"limit {boundary['max_horizontal_reach']:.3f} m; "
+                    "the line lifts off and the grounded catenary model does not apply"
+                )
+
+            w = main_segment.weight_water * self.analyzer.g / 1000.0
+
+            def reach_error(H):
+                a = H / w
+                s = np.sqrt(height * (height + 2 * a))
+                return (
+                    main_segment.length - s + a * np.arccosh(1 + height / a)
+                    - h_dist
+                )
+
+            # Total reach includes the grounded length L-s. It increases
+            # monotonically with H up to the lift-off boundary s=L.
+            H_liftoff = boundary['liftoff_horizontal_tension']
+            H = brentq(reach_error, H_liftoff * 1e-12, H_liftoff)
             result = self.analyzer.solve_catenary(
                 main_segment,
-                horizontal_tension=H_guess,
-                vertical_height=abs(z)
+                horizontal_tension=H,
+                vertical_height=height
             )
-
-            # Check if horizontal distance matches
-            if result.horizontal_distance < h_dist:
-                # Need higher tension
-                scale = (h_dist / result.horizontal_distance) ** 2
-                H_guess *= scale
-                result = self.analyzer.solve_catenary(
-                    main_segment,
-                    horizontal_tension=H_guess,
-                    vertical_height=abs(z)
-                )
 
             # Apply dynamic factor
             max_tension = result.fairlead_tension * dynamic_factor

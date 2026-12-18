@@ -6,16 +6,12 @@ tension distribution, and horizontal/vertical stiffness per DNV-OS-E301.
 
 import numpy as np
 from typing import Dict, Optional
-import logging
 
 from .models import (
     MooringLineProperties,
     CatenaryResult,
     StiffnessResult
 )
-
-logger = logging.getLogger(__name__)
-
 
 class LiftOffError(ValueError):
     """The suspended arc exceeds the line: the grounded catenary does not apply."""
@@ -157,21 +153,20 @@ class CatenaryAnalyzer:
         """
         Solve for horizontal tension given target fairlead tension.
 
-        Uses iterative Newton-Raphson method to find H that produces
-        the desired fairlead tension.
+        Uses the closed form H = T_top - w*z for a grounded catenary.
 
         Args:
             line: Mooring line properties
             target_fairlead_tension: Desired tension at fairlead (kN)
             vertical_height: Vertical span (m). If None, uses water_depth.
-            max_iterations: Maximum iterations for convergence
-            tolerance: Convergence tolerance (kN)
+            max_iterations: Retained for compatibility; no iteration is needed.
+            tolerance: Retained for compatibility; the solution is closed form.
 
         Returns:
             CatenaryResult with converged solution
 
         Raises:
-            RuntimeError: If solution doesn't converge
+            ValueError: If inputs do not admit a grounded catenary solution.
         """
         z = vertical_height if vertical_height is not None else self.water_depth
         if not np.isfinite(target_fairlead_tension):
@@ -179,43 +174,20 @@ class CatenaryAnalyzer:
         _check_line(line)
         _check_height(z)
         w = line.weight_water * self.g / 1000.0
+        if w <= 0:
+            raise ValueError("Touchdown catenary requires positive submerged weight")
 
         # Section 19.3 cited in solve_catenary: in the grounded model
         # T_top = H + w*z exactly, so H follows directly; any positive H is
         # admissible (no lower clamp).
         H = target_fairlead_tension - w * z
-        if H > 0:
-            return self.solve_catenary(line, H, z)
-        if w > 0:
+        if H <= 0:
             raise ValueError(
                 f"Target fairlead tension {target_fairlead_tension:.3f} kN does not "
                 f"exceed the suspended weight w*z = {w * z:.3f} kN; no positive "
                 "horizontal tension exists in the grounded model"
             )
-        H = 0.8 * target_fairlead_tension
-
-        for iteration in range(max_iterations):
-            # Calculate fairlead tension with current H
-            result = self.solve_catenary(line, H, z)
-            T_current = result.fairlead_tension
-
-            # Check convergence
-            error = T_current - target_fairlead_tension
-            if abs(error) < tolerance:
-                logger.debug(f"Converged in {iteration + 1} iterations")
-                return result
-
-            # Section 19.3 cited in solve_catenary: s²=z²+2Hz/w gives
-            # T²=H²+(ws)²=(H+wz)². At fixed z and w, dT/dH=1.
-            H -= error
-
-            # Ensure H stays positive
-            H = max(0.1, H)
-
-        raise RuntimeError(
-            f"Failed to converge after {max_iterations} iterations. "
-            f"Last error: {error:.2f} kN"
-        )
+        return self.solve_catenary(line, H, z)
 
     def calculate_stiffness(
         self,

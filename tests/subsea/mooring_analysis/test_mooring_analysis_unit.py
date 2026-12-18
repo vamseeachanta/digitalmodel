@@ -87,8 +87,7 @@ class TestMooringLine:
     @pytest.fixture
     def sample_line(self):
         """Create sample mooring line"""
-        chain = CHAIN_R3_84MM
-        chain.length = 400.0
+        chain = replace(CHAIN_R3_84MM, length=400.0)
 
         anchor = AnchorProperties(
             anchor_type="suction_pile",
@@ -130,8 +129,7 @@ class TestCatenaryAnalyzer:
     @pytest.fixture
     def chain_segment(self):
         """Create chain segment"""
-        chain = CHAIN_R3_84MM
-        chain.length = 500.0
+        chain = replace(CHAIN_R3_84MM, length=500.0)
         return chain
 
     def test_solve_catenary_basic(self, analyzer, chain_segment):
@@ -317,8 +315,7 @@ class TestMooringDesigner:
     @pytest.fixture
     def simple_system(self):
         """Create simple 4-line mooring system"""
-        chain = CHAIN_R3_84MM
-        chain.length = 500.0
+        chain = replace(CHAIN_R3_84MM, length=500.0)
 
         vessel = VesselParticulars(
             vessel_type="fpso",
@@ -555,8 +552,7 @@ class TestOrcaFlexModelGenerator:
     @pytest.fixture
     def simple_system(self):
         """Create simple mooring system"""
-        chain = CHAIN_R3_84MM
-        chain.length = 400.0
+        chain = replace(CHAIN_R3_84MM, length=400.0)
 
         vessel = VesselParticulars(
             vessel_type="tanker",
