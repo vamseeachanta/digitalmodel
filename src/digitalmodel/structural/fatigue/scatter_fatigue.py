@@ -15,11 +15,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from decimal import Decimal
-from numbers import Real
 from typing import Callable, Literal, Sequence
 
 import numpy as np
+
+from digitalmodel.spectral_fatigue._occurrence import occurrence_weight
 
 from .frequency_domain import (
     DirlikMethod,
@@ -172,14 +172,7 @@ def scatter_fatigue_damage(
             if len(scatter_table) != 1:
                 raise ValueError("Probability is required for each row of a multi-state scatter")
             probability = 1.0
-        if (
-            isinstance(probability, bool)
-            or not isinstance(probability, (Real, Decimal))
-            or (isinstance(probability, Decimal) and not probability.is_finite())
-            or not 0 <= probability <= 1
-        ):
-            raise ValueError("Probability must be a finite number in [0, 1]")
-        probabilities.append(float(probability))
+        probabilities.append(occurrence_weight(probability, "Probability"))
     prob_sum = math.fsum(probabilities)
     if abs(prob_sum - 1.0) > 1e-3 + _TOTAL_EPSILON:
         raise ValueError(

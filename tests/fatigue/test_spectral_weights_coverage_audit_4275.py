@@ -61,7 +61,8 @@ def run_workflow(tmp_path, workflow, fractions, band=(0.0, 0.5), gains=(1.0, 1.0
     (OMITTED, OMITTED), (0.25, OMITTED), (0.0, OMITTED), (0.5, 0.5, 0.25),
     (0.0, 0.0), (True,), (False, 1.0), ("0.5", 0.5), (np.bool_(True),),
     (-0.25, 1.25), (1.25,), (math.nan,), (math.inf,), (-math.inf,), (None,),
-    (Decimal("1.00000000000000001"),), (Decimal("-1e-400"), 1),
+    (np.timedelta64(1, "ns"),), (Decimal("1.00000000000000001"),),
+    (Decimal("-1e-400"), 1), (Decimal("sNaN"),),
 ])
 def test_invalid_exposure(tmp_path, workflow, fractions):
     with pytest.raises(ValueError, match="occurrence_fraction"):
@@ -77,6 +78,7 @@ def test_single_state_default_and_weighted_years(tmp_path, workflow):
     assert full > 0
     assert damage([OMITTED]) == pytest.approx(full)
     assert damage([0.25, 0.75]) == pytest.approx(full)
+    assert damage([Decimal("0.25"), np.int64(0)]) == pytest.approx(0.25 * full)
     assert damage([0.0, 0.25]) == pytest.approx(0.25 * full)
     assert damage([0.1] * 10) == pytest.approx(full)
 
@@ -140,6 +142,12 @@ def test_invalid_complete_scatter(probabilities):
         scatter([SeaStateEntry(4, 10, first), SeaStateEntry(0, 10, calm)])
 
 
+@pytest.mark.parametrize("weight", [np.timedelta64(1, "ns"), Decimal("1.00000000000000001")])
+def test_invalid_single_scatter_probability(weight):
+    with pytest.raises(ValueError, match="Probability must be a finite number"):
+        scatter([SeaStateEntry(4, 10, weight)])
+
+
 @pytest.mark.parametrize("calm", [0.4995, 0.5005, 0.499, 0.501])
 def test_rounded_scatter_within_existing_tolerance_is_accepted(calm):
     # Published scatter tables are rounded; the existing +/- 1e-3 sum tolerance stays.
@@ -149,7 +157,7 @@ def test_rounded_scatter_within_existing_tolerance_is_accepted(calm):
 
 def test_scatter_single_state_default_and_multiple_omission():
     state = SeaStateEntry(4, 10)
-    expected = scatter([SeaStateEntry(4, 10, 1.0)])
+    expected = scatter([SeaStateEntry(4, 10, np.int64(1))])
     result = scatter([state])
     assert result.total_damage == pytest.approx(expected.total_damage)
     assert result.per_sea_state[0]["probability"] == 1.0
@@ -178,7 +186,7 @@ def test_reported_out_of_band_stress_variance(tmp_path, band, gains):
     assert result["rao_continuation"] == "constant_endpoint"
     shares = result["locations"][0]["extrapolated_stress_variance_fractions"]
     assert len(shares) == len(periods)
-    with open(result["results_csv"], newline="") as stream:
+    with open(result["results_csv"], encoding="utf-8", newline="") as stream:
         rows = list(csv.DictReader(stream))
     for share, period, row in zip(shares, periods, rows, strict=True):
         omega, wave = WaveSpectra().jonswap(hs=4, tp=period, gamma=3.3, freq_max=2.0, n_points=100)

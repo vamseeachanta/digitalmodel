@@ -83,6 +83,95 @@ class FFSReport:
     """Generate an HTML FFS assessment report."""
 
     @staticmethod
+    def generate_campaign_html(campaign: Mapping[str, Any]) -> str:
+        """Render the field list, ranked as-found plan and conditional repairs."""
+        def table(headers, rows):
+            headings = "".join(f'<th scope="col">{name}</th>' for name in headers)
+            body = []
+            for row in rows:
+                cells = "".join(
+                    f'<td data-label="{label}">{html.escape(str(value))}</td>'
+                    for label, value in zip(headers, row, strict=True)
+                )
+                body.append(f"<tr>{cells}</tr>")
+            return (f'<div class="register"><table><thead><tr>{headings}</tr></thead>'
+                    f'<tbody>{"".join(body)}</tbody></table></div>')
+
+        name = html.escape(str(campaign["campaign_id"]))
+        parts = [
+            '<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">',
+            '<meta name="viewport" content="width=device-width, initial-scale=1">',
+            f"<title>FFS inspection campaign — {name}</title>{_CSS}",
+            "<style>body{max-width:82rem;margin:1.5rem auto;padding:0 1rem;line-height:1.4}"
+            ".register{overflow-x:auto}.register td:first-child{font-weight:bold}"
+            "@media screen and (max-width:48rem){.register thead{position:absolute;clip-path:inset(100%)}"
+            ".register tr{display:block;margin-bottom:1rem}.register td{display:grid;"
+            "grid-template-columns:44% 56%;overflow-wrap:anywhere}.register td:before{"
+            "content:attr(data-label);font-family:Arial,sans-serif;font-weight:bold}}"
+            "</style></head><body>",
+            f"<h1>FFS inspection campaign — {name}</h1>",
+        ]
+        if campaign.get("synthetic_data", False):
+            parts.append("<p>All components and readings are synthetic and illustrate the workflow only.</p>")
+        parts.extend([
+            "<h2>Field measurement sufficiency</h2>",
+            "<p>GML indicates general metal loss and LML indicates local metal loss. "
+            "Resolve TAKE_MORE on site. Send ESCALATE to engineering. "
+            "A passing strength screen alone cannot close either action.</p>",
+        ])
+        field = []
+        for item in campaign["sufficiency"]:
+            actions = []
+            for action in item["actions"]:
+                count = f" (×{action['count']})" if action["count"] else ""
+                label = action["action"].replace("_", " ").capitalize()
+                actions.append(f"{label}{count} — {action['location']}")
+            field.append((
+                item["component_id"], item["assessment_type"], item["metrics"]["n_readings"],
+                item["status"], item["verdict"], " • ".join(actions) or "None",
+            ))
+        parts.append(table(("Component", "Loss", "Readings", "Field status", "Verdict",
+                            "Action and location"), field))
+        parts.extend([
+            "<h2>RBI rank register and next inspection</h2>",
+            "<p>Qualitative API RP 580 screening ranks probability of failure (PoF) × "
+            "consequence of failure (CoF), then shortest remaining life. "
+            "The RBI estimate is the shortest of half-life, the campaign cap and the risk-band cap. "
+            "<strong>Zero means act now.</strong> Resolve outstanding field and "
+            "engineering actions before using any positive estimate. "
+            "The Action column flags work due now independently of risk rank.</p>",
+        ])
+        rows = []
+        for row in campaign["rbi_rank_register"]:
+            inputs = row["inputs"]
+            life = inputs["remaining_life_yr"]
+            rows.append((
+                row["rank"], row["component_id"],
+                "Act now" if row["next_inspection_interval_yr"] == 0 else "Planned",
+                row["pof_category"], row["cof_class"],
+                row["risk_score"], row["risk_band"], f"{inputs['current_mm']:.3f}",
+                f"{inputs['required_mm']:.3f}", f"{inputs['rsf']:.4f}",
+                "Zero rate" if life is None else f"{life:g}",
+                f"{row['recommended_interval_yr']:g}", f"{row['next_inspection_interval_yr']:g}",
+                row["next_inspection_basis"],
+            ))
+        parts.append(table((
+            "Rank", "Component", "Action", "PoF", "CoF", "Score", "Band", "Min (mm)", "Required (mm)",
+            "RSF", "Life (yr)", "RBI estimate (yr)", "Next inspection (yr)", "Basis",
+        ), rows))
+        repairs = campaign["repair_recommendations"]
+        if repairs:
+            parts.append("<h2>Repair candidates</h2><p>Intervals below apply only after "
+                         "an engineered repair. They cannot extend the as-found intervals above. "
+                         "Candidate letters are local screening labels.</p>")
+            for key, recommendation in repairs.items():
+                parts.append(FFSReport._section_repair_recommendation(recommendation, key))
+        parts.append('<p class="disclaimer">Screening only. The risk bands, caps and repair '
+                     'filters are practice assumptions. Engineering review is required '
+                     'before any operating decision.</p></body></html>')
+        return "\n".join(parts) + "\n"
+
+    @staticmethod
     def generate_screening_html(component_id, title, decision, sections, limitations):
         """Render mechanism-specific screening without inferred metal-loss metrics."""
         from .screening_report import generate_screening_html
@@ -276,8 +365,11 @@ class FFSReport:
         )
 
     @staticmethod
-    def _section_repair_recommendation(recommendation: Mapping[str, Any]) -> str:
+    def _section_repair_recommendation(
+        recommendation: Mapping[str, Any], component_id: str = "",
+    ) -> str:
         """Render composite-repair class screening for REPAIR verdict reports."""
+        prefix = f"{html.escape(component_id)} — " if component_id else ""
         candidates = recommendation.get("candidate_classes", []) or []
         candidate_text = ", ".join(str(c) for c in candidates) or "none"
         excluded = recommendation.get("excluded", {}) or {}
@@ -301,7 +393,7 @@ class FFSReport:
         iso_type = html.escape(str(recommendation.get("iso_defect_type", "")))
         return (
             "<div class='section'>\n"
-            "<h2>Composite Repair Recommendation</h2>\n"
+            f"<h2>{prefix}Composite Repair Recommendation</h2>\n"
             f"<p><strong>{summary}</strong></p>\n"
             "<table>\n"
             "<tr><th>Parameter</th><th>Value</th></tr>\n"

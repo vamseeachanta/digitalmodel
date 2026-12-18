@@ -340,9 +340,19 @@ class TestBoundaryEdgeCases:
         assert d["p10"] <= d["p50"] <= d["p90"]
 
 
-@pytest.mark.parametrize("projects", [[], [_make_project("synthetic", "synthetic")]])
+@pytest.mark.parametrize(
+    "projects",
+    [
+        pytest.param([], id="no-projects"),
+        pytest.param([_make_project("synthetic", "synthetic")], id="missing-years"),
+        pytest.param(
+            [_make_project("synthetic", "synthetic", 2003, 2002, 2001, 2000)],
+            id="all-retrograde",
+        ),
+    ],
+)
 def test_empty_timeline_statistics_are_unknown(projects):
-    """No complete date pair supplies zero observations, not a measured duration."""
+    """Phases without a valid date pair have zero observations and unknown durations."""
     expected = {
         pair: {"count": 0, "mean": None, "p10": None, "p50": None, "p90": None}
         for pair in (
