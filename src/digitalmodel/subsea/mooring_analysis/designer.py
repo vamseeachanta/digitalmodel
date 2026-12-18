@@ -163,6 +163,9 @@ class MooringDesigner:
         Raises:
             ValueError: If a uniform grounded catenary cannot match the line geometry.
         """
+        if not line.segments:
+            raise ValueError(f"Line {line.line_id} requires at least one segment")
+
         # The geometry sets the line tension here. The pretension input is not used
         # in the solve, so reject a value that no line of this strength can carry.
         if not 0 <= line.pretension < line.min_mbl:
