@@ -30,7 +30,7 @@ import csv
 import json
 import math
 import warnings
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 
 from digitalmodel.hydrodynamics import roll_damping_components as rc
@@ -107,32 +107,16 @@ def ship_case(p: dict, wiki_root=None):
     stiff = RHO * G * vol * gm
     wn = math.sqrt(stiff / (inertia + added))
     w = wn * p.get("w_factor", 1.0)
-    og = T - KG
-    amp = math.radians(p["amp"])
-    area = rc.ship_wetted_area(L, T, B, cb)
-    rf = rc.friction_radius(cb, area, L, og)
-    bf = rc.friction_damping_turbulent(RHO, NU, area, rf, amp, w)
-    strip = rc.eddy_damping_strip(st, RHO, og, amp, w, exclude_non_positive=True)
-    bbk = 0.0
-    if p["bk"] > 0:
-        bbk = p["bkl"] * rc.bilge_keel_damping_section(
-            RHO, B, T, p["sig_mid"], og, p["bk"], amp, w, p["Rb"])
-    flags = list(strip.flags)
-    if amp > rc.PAPER_EXAMPLE_AMPLITUDE:
-        flags.append(rc.FLAG_AMPLITUDE_ABOVE_PAPER_EXAMPLES)
-    sections = [
-        "eqs. 4-5, p. 918 (equivalent linearisation and component sum)",
-        "eqs. 8-10, pp. 919-920 (skin friction)",
-        "eqs. 18-34, pp. 920-923 (sectional eddy making and strip integration)",
-    ]
-    if p["bk"] > 0:
-        sections.append("eqs. 46-60, pp. 926-927 (bilge keel)")
-    citations = tuple(replace(rc.SOURCE_CITATION, section=s) for s in sections)
-    parts = rc.RollDampingComponents(bf, strip.damping, 0.0, 0.0, bbk, tuple(flags), citations)
-    rc.validate_citations(parts, wiki_root)
+    parts = rc.hull_roll_damping(
+        rho=RHO, nu=NU, length=L, beam=B, draft=T, kg=KG,
+        amplitude=math.radians(p["amp"]), omega=w, wave_damping=0.0,
+        block_coefficient=cb, midship_coefficient=p["sig_mid"], sections=st,
+        bilge_keel_breadth=p["bk"], bilge_keel_length=p["bkl"] if p["bk"] else 0.0,
+        bilge_radius=p["Rb"], exclude_non_positive=True, citation_root=wiki_root,
+    )
     return parts, parts.percent_critical(stiff, inertia, added), dict(
         GM=gm, wn=wn, Tn=2 * math.pi / wn, cb=cb, I=inertia, A=added, C=stiff, m=m,
-        eddy_excluded_length_share=strip.excluded_length_share,
+        eddy_excluded_length_share=parts.eddy_strip_zero_speed.excluded_length_share,
     )
 
 
