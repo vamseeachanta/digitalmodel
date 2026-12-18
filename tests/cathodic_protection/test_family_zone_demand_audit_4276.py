@@ -19,7 +19,7 @@ PHASES = ("initial", "mean", "final")
 
 
 def _audit_case(*families):
-    inputs = yaml.safe_load(JACKET.read_text())["inputs"]
+    inputs = yaml.safe_load(JACKET.read_text(encoding="utf-8"))["inputs"]
     structure = inputs["structure"]
     template = structure["zones"][0]
     structure["zones"] = [
@@ -139,7 +139,7 @@ def test_no_allowances_keeps_distinct_published_phase_densities():
     assert result["anode_families"]["steel"]["current_demand_A"] == pytest.approx(
         {"initial": 0.1, "mean": 0.2, "final": 0.4}
     )
-    assert result["connected_current_allowance_A"] == 0
+    assert "connected_current_allowance_A" not in result
 
 
 @pytest.mark.parametrize(
@@ -157,3 +157,20 @@ def test_family_route_validates_the_same_published_inputs(target, key, message):
     del rows[0][key]
     with pytest.raises(ValueError, match=message):
         run_cathodic_protection(cfg)
+
+
+def test_audit_fixture_preserves_citations_with_a_non_utf8_default(monkeypatch):
+    expected = yaml.safe_load(JACKET.read_text(encoding="utf-8"))["inputs"]
+    original_open = Path.open
+
+    def legacy_default_open(path, mode="r", buffering=-1, encoding=None,
+                            errors=None, newline=None):
+        if path == JACKET and encoding in (None, "locale") and "b" not in mode:
+            encoding = "cp1252"
+        return original_open(path, mode, buffering, encoding, errors, newline)
+
+    monkeypatch.setattr(Path, "open", legacy_default_open)
+    zone = _audit_case()["inputs"]["structure"]["zones"][0]
+    original_zone = expected["structure"]["zones"][0]
+    assert zone["area_source"] == original_zone["area_source"]
+    assert zone["density_source"] == original_zone["density_source"]
