@@ -648,6 +648,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/workflows/fpso-spread-mooring/`](../examples/workflows/fpso-spread-mooring/) | This example supplies vessel particulars and mooring geometry for a floating production vessel. | — | — |
 | [`examples/workflows/free-span-atlas-query/`](../examples/workflows/free-span-atlas-query/) | This example queries pipeline free-span screening results by span, section dimensions, and current speed. | — | — |
 | [`examples/workflows/free-span-f105/`](../examples/workflows/free-span-f105/) | This example screens a pipeline free span for vortex-induced vibration under DNV-RP-F105. | — | — |
+| [`examples/workflows/hanging-monopile/`](../examples/workflows/hanging-monopile/) | This example couples a monopile hanging from a crane with the sway of its jack-up as the pile is lowered. | — | — |
 | [`examples/workflows/hull-girder-report-pack/`](../examples/workflows/hull-girder-report-pack/) | This report example separates calculated still-water hull-girder demand from unresolved strength inputs. | — | — |
 | [`examples/workflows/hull-resistance/`](../examples/workflows/hull-resistance/) | This example estimates vessel resistance from hull geometry. | — | — |
 | [`examples/workflows/hull-seakeeping/`](../examples/workflows/hull-seakeeping/) | This example screens natural periods and wave response from vessel particulars. | — | — |
