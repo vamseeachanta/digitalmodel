@@ -8,10 +8,9 @@ import argparse
 import csv
 import importlib.util
 import json
-from hashlib import sha256
+from hashlib import sha1, sha256
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import quote
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECKER = Path(__file__).with_name("check_legacy_library_sanitisation.py")
@@ -30,9 +29,12 @@ def build_inventory(root: Path, ref: str, retrieved: str, repository_id: int) ->
     record = inspection.publication_records(inspection.audit(root), root)
     record["source_ref"] = ref
     for item in record["inputs"]:
+        content = (root / item["path"]).read_bytes()
+        # Git object identity includes the type and byte count before the payload.
+        blob = sha1(b"blob " + str(len(content)).encode("ascii") + b"\0" + content,
+                    usedforsecurity=False).hexdigest()
         item["source_url"] = (
-            f"https://api.github.com/repositories/{repository_id}/contents/"
-            f"{quote(item['path'])}?ref={ref}"
+            f"https://api.github.com/repositories/{repository_id}/git/blobs/{blob}"
         )
         item["retrieval_date"] = retrieved
         item["record_count"] = 1

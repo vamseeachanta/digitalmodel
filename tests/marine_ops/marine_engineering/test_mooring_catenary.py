@@ -271,12 +271,13 @@ class TestCatenarySolver:
         """
         Test Case 1: Single Chain Segment (Excel "Poly Mooring" reference)
 
-        Closed-form general catenary values for the stated inputs:
+        Elastic catenary values for the stated inputs (the reconciled fixture
+        tests/fixtures/test_vectors/mooring_risers/mooring_catenary_solver.yaml):
         - Input: L=1000m, span=800m, w=1962 N/m, EA=64e9 N
-        - Expected H_tension ≈ 671,495 N (±1% tolerance)
-        - Expected V_tension ≈ 1,100,062 N
-        - Expected Total_tension ≈ 1,288,814 N
-        - Expected elongation ≈ 0.0105 m
+        - Expected H_tension ≈ 671,447 N (±1% tolerance)
+        - Expected V_tension ≈ 1,100,067 N
+        - Expected Total_tension ≈ 1,288,794 N
+        - Expected elongation ≈ 0.0136 m (integral of T/EA over unstretched length)
         """
         params = CatenaryInput(
             length=1000,
@@ -291,10 +292,10 @@ class TestCatenarySolver:
         # Validate convergence
         assert results.converged, "Solver failed to converge"
 
-        expected_H_tension = 671_494.5846  # N
-        expected_V_tension = 1_100_062.3837  # N
-        expected_total_tension = 1_288_814.2710  # N
-        expected_elongation = 0.0104921029  # m
+        expected_H_tension = 671_447.4424  # N
+        expected_V_tension = 1_100_067.3633  # N
+        expected_total_tension = 1_288_793.9602  # N
+        expected_elongation = 0.0135918220  # m
 
         # Horizontal tension validation (±1%)
         H_error = (
@@ -376,13 +377,13 @@ class TestCatenarySolver:
         assert results.catenary_parameter == pytest.approx(expected_a, rel=1e-8)
 
     def test_shape_coordinates(self, solver):
-        """Validate line shape follows catenary equation."""
+        """Validate line shape follows the catenary equation (inextensible limit)."""
         params = CatenaryInput(
             length=500,
             horizontal_span=400,
             vertical_span=50,
             weight_per_length=1000,
-            ea_stiffness=50e9
+            ea_stiffness=np.inf
         )
 
         results = solver.solve(params)
@@ -393,6 +394,7 @@ class TestCatenarySolver:
 
         # Shape should end at horizontal span
         assert results.shape_x[-1] == pytest.approx(params.horizontal_span, rel=1e-6)
+        assert results.shape_y[-1] == pytest.approx(params.vertical_span, rel=1e-6)
 
         # Verify general catenary equation from the signed low-point coordinate.
         a = results.catenary_parameter
@@ -473,29 +475,37 @@ class TestCatenarySolver:
         )
 
     def test_energy_balance(self, solver):
-        """Validate energy balance: work done by tension equals potential energy."""
-        params = CatenaryInput(
-            length=1000,
-            horizontal_span=800,
-            vertical_span=100,
-            weight_per_length=1962,
-            ea_stiffness=64e9
+        """Balance fairlead and gravity work along a proportional elastic load path."""
+        length, ea = 1000.0, 64e9  # unstretched m, axial stiffness N
+        a = 800.0  # constant H/w [m]; level supports, fixed anchor, no seabed
+        w0, w1 = 1962.0, 2 * 1962.0  # quasi-static submerged load ramp [N/m]
+
+        # For material coordinate s from midspan, V=w*s and H=w*a. Tangent
+        # angles stay fixed; horizontal stretch per unstretched metre is H/EA.
+        unstrained_span = 2 * a * np.arcsinh(length / (2 * a))
+
+        def fairlead_force(w):
+            span = unstrained_span + w * a * length / ea
+            params = CatenaryInput(length, span, 0.0, w, ea)
+            return solver.solve(params).horizontal_tension
+
+        # H is linear in w, so the trapezoid gives exact horizontal fairlead work.
+        delta_span = (w1 - w0) * a * length / ea
+        fairlead_work = 0.5 * (fairlead_force(w0) + fairlead_force(w1)) * delta_span
+        # Vertical stretch gradient is V/EA. With the ends at y=0, average
+        # (w1-w0)*((L/2)^2-s^2)/(2*EA) over s to get the mean downward motion.
+        mean_drop = (w1 - w0) * length**2 / (12 * ea)
+        gravity_work = 0.5 * (w0 + w1) * length * mean_drop
+        work = fairlead_work + gravity_work
+
+        # U = integral[(H^2 + V^2)/(2*EA)] ds over -L/2 <= s <= L/2.
+        delta_energy = (w1**2 - w0**2) * length * (a**2 + length**2 / 12) / (2 * ea)
+        residual = work - delta_energy
+        # Closed-form path and exact quadrature; 1 ppm allows for solver root tolerance.
+        assert abs(residual) <= 1e-6 * abs(delta_energy), (
+            f"external work {work:.6f} J, elastic energy change {delta_energy:.6f} J, "
+            f"residual {residual:.6f} J"
         )
-
-        results = solver.solve(params)
-
-        # Potential energy is reference-level dependent; measure above low point.
-        y_cm_approx = np.mean(results.shape_y - np.min(results.shape_y))
-
-        # Potential energy (approximate)
-        PE = params.weight_per_length * params.length * y_cm_approx
-
-        # Elastic strain energy
-        SE = 0.5 * results.horizontal_tension * results.elongation
-
-        # Work done should be positive
-        assert PE > 0, "Potential energy should be positive"
-        assert SE > 0, "Strain energy should be positive"
 
 
 class TestCatenaryPerformance:
