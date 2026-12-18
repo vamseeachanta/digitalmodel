@@ -248,7 +248,9 @@ class RollSectionCase:
         """Half-length so a wave leaving the hull at t = 0 at 1.5 times the
         group velocity cannot return before the end of the run."""
         travel = 1.5 * self.group_velocity * self.end_time / 2.0
-        return math.ceil((self.m(self.beam) / 2.0 + max(travel, 2.0 * self.wavelength)) * 10.0) / 10.0
+        half = self.m(self.beam) / 2.0 + max(travel, 2.0 * self.wavelength)
+        # Short periods: keep a graded run outside the uniform central region.
+        return math.ceil(max(half, 1.5 * self.central_half_width) * 10.0) / 10.0
 
     @property
     def water_depth(self) -> float:
@@ -1253,7 +1255,7 @@ if reconstructPar -newTimes > logs/reconstructPar.log 2>&1; then
 fi
 rm -rf processor*
 for d in [0-9]*; do
-    [ "$d" = "0" ] && continue
+    case "$d" in 0|0.orig) continue ;; esac
     [ -d "$d" ] && rm -rf "$d"
 done
 exit "$rc"
@@ -1269,10 +1271,16 @@ def _allrun(case: RollSectionCase) -> str:
     )
 
 
-def write_case(case: RollSectionCase, root: Path | str) -> Path:
-    """Write the full case under ``root/case.name``; returns the case path."""
+def write_case(case: RollSectionCase, root: Path | str, overwrite: bool = False) -> Path:
+    """Write the full case under ``root/case.name``; returns the case path.
+
+    An existing case directory may hold finished results. It is replaced only
+    with ``overwrite=True``; otherwise ``FileExistsError`` is raised.
+    """
     d = Path(root) / case.name
     if d.exists():
+        if not overwrite:
+            raise FileExistsError(f"{d} exists; pass overwrite=True to delete and rewrite it")
         shutil.rmtree(d)
     files = {
         "mesh3d/system/controlDict": _control_dict(case, mesh_only=True),
@@ -1302,7 +1310,7 @@ def write_case(case: RollSectionCase, root: Path | str) -> Path:
     for rel, text in files.items():
         p = d / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+        p.write_text(text, encoding="utf-8", newline="\n")
     allrun = d / "Allrun"
     allrun.chmod(allrun.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP)
     return d
@@ -1319,7 +1327,7 @@ def read_moment_dat(path: Path | str) -> dict[str, np.ndarray]:
     Duplicate times from a restart keep the last value.
     """
     rows = []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         s = line.strip()
         if not s or s.startswith("#"):
             continue

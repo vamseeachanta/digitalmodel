@@ -92,3 +92,12 @@ def test_case_numbers_and_dynamic_mesh_dict():
     assert "(0 0 2)" in text
     with pytest.raises(ForcedRollDataError):
         ForcedRollCase(30, 5, 2, math.radians(50), 8)
+
+
+def test_constant_moment_does_not_bias_damping_between_samples():
+    # 7.3 samples per unit phase: no sample falls on a cycle boundary.
+    omega, b44, offset = 1.3, 0.7, 50.0
+    t = np.arange(0.0, 30.0, 0.0371)
+    roll = 0.1 * np.sin(omega * t)
+    moment = offset - b44 * 0.1 * omega * np.cos(omega * t)
+    assert forced_roll_coefficients(t, roll, moment, omega).damping == pytest.approx(b44, rel=2e-2)

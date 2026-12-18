@@ -1,3 +1,8 @@
+# SOURCE STATUS: UNSOURCED - digitised curve; originating document, edition and figure not recorded (git history before 2026-11-22 archived; no reader in the repository).
+# Quantity: tanker wind yaw moment coefficient Cxyw, ballast condition.
+# Columns (no header row): heading_deg, coefficient (dimensionless); signs as digitised, not normalised.
+# Probable parent (not verified): OCIMF tanker wind-coefficient figures, OCIMF (1994) Prediction of Wind and Current Loads on VLCCs, 2nd ed., or their reproduction in OCIMF MEG; figure number not established; no in-repo digitisation to compare.
+# Provenance notes: README.md in this folder (digitalmodel#4650).
 179.6581196581197, 0.0007017543859651476
 175.21367521367526, 0.01298245614035115
 169.74358974358978, 0.0252631578947371

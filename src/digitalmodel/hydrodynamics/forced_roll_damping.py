@@ -33,6 +33,8 @@ from typing import Sequence
 
 import numpy as np
 
+_trapezoid = getattr(np, "trapezoid", None) or np.trapz  # NumPy 1.26 has no trapezoid
+
 __all__ = [
     "DecayFit",
     "ForcedRollCase",
@@ -107,20 +109,23 @@ def forced_roll_coefficients(
     if cycles < 1:
         raise ForcedRollDataError("fewer than one whole cycle after the start-up window")
     end = start + cycles * period
-    mask = (t >= start - 1e-12) & (t <= end + 1e-12)
-    tw = t[mask]
-    if len(tw) < 16:
+    end = min(end, t[-1])
+    inside = t[(t > start) & (t < end)]
+    if len(inside) < 14:
         raise ForcedRollDataError("too few samples in the analysis window")
+    # Whole cycles exactly: samples rarely fall on the window ends, and a
+    # shorter window lets a constant moment leak into the first harmonic.
+    tw = np.concatenate(([start], inside, [end]))
     s, c = np.sin(omega * tw), np.cos(omega * tw)
-    span = tw[-1] - tw[0]
+    span = end - start
 
     def project(y: np.ndarray) -> complex:
-        a = 2.0 / span * np.trapezoid(y * s, tw)
-        b = 2.0 / span * np.trapezoid(y * c, tw)
+        a = 2.0 / span * _trapezoid(y * s, tw)
+        b = 2.0 / span * _trapezoid(y * c, tw)
         return complex(a, b)  # y ~ a sin + b cos
 
-    phi = project(roll[mask])
-    mom = project(moment[mask])
+    phi = project(np.interp(tw, t, roll))
+    mom = project(np.interp(tw, t, moment))
     amp = abs(phi)
     if amp == 0.0:
         raise ForcedRollDataError("roll has no first-harmonic content at omega")

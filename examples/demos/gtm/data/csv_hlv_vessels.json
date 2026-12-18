@@ -1,6 +1,30 @@
 {
   "_description": "Construction Support Vessel (CSV) and Heavy Lift Vessel (HLV) database for GTM demos 3 and 5. Vessel parameters are representative of real vessel classes but are not exact specifications of any named vessel.",
-  "_version": "1.0",
+  "_version": "1.1",
+  "_sources": {
+    "standard": {
+      "title": "DNV-ST-N001, Marine operations and marine warranty",
+      "url": "https://www.dnv.com/energy/standards-guidelines/dnv-st-n001-marine-operations-and-marine-warranty/"
+    },
+    "motion": {
+      "title": "Orcina, displacement RAO amplitude convention",
+      "url": "https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltheory%2CRAOsandphases.htm"
+    },
+    "CSV-001": {
+      "title": "Heerema Aegir, heavy lift with dynamic positioning",
+      "url": "https://www.heerema.com/fleet/aegir"
+    },
+    "CSV-002": {
+      "title": "Solstad Normand Maximus, subsea construction crane",
+      "url": "https://www.solstad.com/vessel/normand-maximus/"
+    }
+  },
+  "_assumptions": [
+    "Crane curves, hook heights, wire strengths, DP classes, depth limits, RAO peaks, natural periods and weather limits are demo assumptions. Public examples describe the vessel roles only.",
+    "Interpolate safe working load (SWL) linearly within the crane chart. Use operating draft as a depth floor. Check under-keel clearance separately.",
+    "Use the heavy lift limits for every lift. Multiply each peak response amplitude operator (RAO) by half the significant wave height as a regular wave proxy. This omits heading, spectra, phasing and crane tip offsets.",
+    "Supply a factored hook load and a separate minimum wire breaking load (MBL) for the planned reeving. Verify working loads, wire length and rigging separately."
+  ],
   "_references": [
     "DNV-RP-H103 (2011) - Modelling and Analysis of Marine Operations",
     "DNV-ST-N001 (2021) - Marine Operations and Marine Warranty",
@@ -19,7 +43,7 @@
     {
       "id": "CSV-001",
       "name": "Large CSV",
-      "representative_class": "Heerema Aegir / Seven Borealis class",
+      "representative_class": "Large construction and heavy lift vessel",
       "type": "CSV",
       "general": {
         "loa_m": 210.0,
@@ -100,7 +124,7 @@
     {
       "id": "CSV-002",
       "name": "Medium CSV",
-      "representative_class": "Normand Maximus / iv02 class",
+      "representative_class": "Medium construction support vessel",
       "type": "CSV",
       "general": {
         "loa_m": 157.0,

@@ -223,6 +223,8 @@ def section_contour(hull: HullForm, panels: int = 120) -> np.ndarray:
     total = sum(lengths)
     pts = [np.array([[b2, 0.0]])]
     for (kind, geo), seg_len in zip(segments, lengths):
+        if seg_len <= 1e-12 * total:  # the largest corner leaves no flat side or bottom
+            continue
         n = max(3, int(round(panels * seg_len / total)))
         if kind == "arc":
             u = np.linspace(0.0, 1.0, n + 1)[1:]
@@ -428,7 +430,7 @@ def evaluate(
         gm=gm,
         c44=c44,
         i44=i44,
-        a44=a44_n,
+        a44=rad.a44() * hull.length,
         b_crit=b_crit,
         friction=friction,
         eddy=eddy,
@@ -577,8 +579,8 @@ def sweep(
     for hull in hulls:
         for amp in amplitudes_deg:
             for period in periods or [None]:
-                omega = None if period is None else 2.0 * math.pi / period
                 try:
+                    omega = None if period is None else 2.0 * math.pi / rdc._positive("period", period)
                     row = evaluate(hull, math.radians(amp), omega, **kwargs).as_row()
                     row["error"] = ""
                 except rdc.RollDampingComponentError as exc:

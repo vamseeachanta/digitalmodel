@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import importlib.util
+import json
 import math
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -94,38 +97,38 @@ def test_case_files(tmp_path):
         "0.orig/alpha.water", "0.orig/cellDisplacement", "case.json",
     ):
         assert (d / rel).is_file(), rel
-    dyn = (d / "constant/dynamicMeshDict").read_text()
+    dyn = (d / "constant/dynamicMeshDict").read_text(encoding="utf-8")
     assert "dynamicMotionSolverFvMesh" in dyn and "displacementLaplacian" in dyn
     assert "quadratic inverseDistance (hull)" in dyn
-    pd = (d / "0.orig/pointDisplacement").read_text()
+    pd = (d / "0.orig/pointDisplacement").read_text(encoding="utf-8")
     assert "solidBodyMotionDisplacement" in pd and "oscillatingRotatingMotion" in pd
     assert f"{case.omega:.9g}" in pd and "(10 0 0)" in pd and "(0 0 0.04)" in pd
-    cd = (d / "system/controlDict").read_text()
+    cd = (d / "system/controlDict").read_text(encoding="utf-8")
     assert "type            forces;" in cd and "patches         (hull);" in cd
     assert "purgeWrite      4;" in cd and "interFoam" in cd
-    ex = (d / "system/extrudeMeshDict").read_text()
+    ex = (d / "system/extrudeMeshDict").read_text(encoding="utf-8")
     assert "sourcePatches   (front);" in ex and "exposedPatchName back;" in ex
-    sn = (d / "mesh3d/system/snappyHexMeshDict").read_text()
+    sn = (d / "mesh3d/system/snappyHexMeshDict").read_text(encoding="utf-8")
     assert "keelZone1" in sn and "keelZone2" in sn
-    al = (d / "Allrun").read_text()
+    al = (d / "Allrun").read_text(encoding="utf-8")
     assert "timeout" in al and "rm -rf processor*" in al and "exit 3" in al
     assert (d / "Allrun").stat().st_mode & 0o100
-    assert (d / "constant/turbulenceProperties").read_text().count("laminar") == 1
+    assert (d / "constant/turbulenceProperties").read_text(encoding="utf-8").count("laminar") == 1
 
 
 def test_sst_option_writes_turbulence_fields(tmp_path):
     d = rc.write_case(rc.RollSectionCase(turbulence="kOmegaSST"), tmp_path)
-    assert "kOmegaSST" in (d / "constant/turbulenceProperties").read_text()
+    assert "kOmegaSST" in (d / "constant/turbulenceProperties").read_text(encoding="utf-8")
     for f in ("k", "omega", "nut"):
         assert (d / "0.orig" / f).is_file()
-    assert "omegaWallFunction" in (d / "0.orig/omega").read_text()
+    assert "omegaWallFunction" in (d / "0.orig/omega").read_text(encoding="utf-8")
 
 
 def test_no_dashes_in_generated_text(tmp_path):
     d = rc.write_case(rc.RollSectionCase(keels=True), tmp_path)
     for p in d.rglob("*"):
         if p.is_file() and p.suffix != ".stl":
-            assert "\u2013" not in p.read_text() and "\u2014" not in p.read_text()
+            assert "\u2013" not in p.read_text(encoding="utf-8") and "\u2014" not in p.read_text(encoding="utf-8")
 
 
 def _synthetic(case, b44_per_m, n_per_period=200):
@@ -214,3 +217,38 @@ def test_validation():
 def test_openfoam_available_reports_reason(tmp_path):
     ok, note = rc.openfoam_available(str(tmp_path / "etc" / "bashrc"))
     assert isinstance(ok, bool) and note
+
+
+def test_existing_case_is_kept_unless_overwrite(tmp_path, box):
+    d = rc.write_case(box, tmp_path)
+    (d / "results").mkdir()
+    (d / "results/moment.dat").write_text("finished", encoding="utf-8")
+    with pytest.raises(FileExistsError, match="overwrite=True"):
+        rc.write_case(box, tmp_path)
+    assert (d / "results/moment.dat").is_file()
+    rc.write_case(box, tmp_path, overwrite=True)
+    assert not (d / "results").exists()
+
+
+def test_cleanup_keeps_initial_fields(tmp_path, box):
+    run = (rc.write_case(box, tmp_path) / "Allrun").read_text(encoding="utf-8")
+    assert 'case "$d" in 0|0.orig) continue ;; esac' in run
+
+
+def test_short_period_keeps_a_graded_run_outside_the_centre():
+    case = rc.RollSectionCase(period=3.0)
+    assert case.tank_half_length > case.central_half_width
+
+
+def test_runner_collects_with_saved_settings_and_keeps_cases(tmp_path, capsys):
+    script = Path(__file__).parents[2] / "examples/hydrodynamics/roll_damping/cfd_2d/run_roll_cfd_2d.py"
+    spec = importlib.util.spec_from_file_location("run_roll_cfd_2d", script)
+    runner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(runner)
+    only = ["--work", str(tmp_path), "--only", "box_coarse"]
+    assert runner.main([*only, "--scale", "20"]) == 0
+    assert runner.main([*only, "--collect"]) == 0
+    row = json.loads((tmp_path / "results.json").read_text(encoding="utf-8"))["cases"][0]
+    assert row["summary"]["scale"] == 20.0
+    with pytest.raises(SystemExit, match="--overwrite"):
+        runner.main(only)

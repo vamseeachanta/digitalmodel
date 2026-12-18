@@ -161,3 +161,24 @@ def test_explorer_constants_reject_chamfer():
 
     with pytest.raises(lib.rdc.RollDampingComponentError):
         lib.explorer_constants(lib.HullForm("c", "chamfer", 100.0, 30.0, 5.0, 7.0, corner=1.5))
+
+
+@pytest.mark.parametrize("shape", ["rounded", "chamfer"])
+def test_largest_corner_has_no_zero_length_panel(shape):
+    hull = lib.HullForm("full", shape, 100.0, 30.0, 5.0, 7.0, corner=5.0)
+    pts = lib.section_contour(hull, 60)
+    assert np.min(np.hypot(*np.diff(pts, axis=0).T)) > 0.0
+
+
+def test_forced_roll_reports_added_inertia_at_the_forced_frequency():
+    hull = lib.HullForm("box", "box", 100.0, 30.0, 5.0, 7.0)
+    natural = lib.evaluate(hull, 0.1)
+    forced = lib.evaluate(hull, 0.1, omega=1.5 * natural.omega)
+    assert forced.a44 != pytest.approx(natural.a44, rel=1e-3)
+    assert forced.b_crit == pytest.approx(natural.b_crit)
+
+
+def test_sweep_reports_a_zero_period_and_continues():
+    hull = lib.HullForm("box", "box", 100.0, 30.0, 5.0, 7.0)
+    bad, good = lib.sweep([hull], [5.0], [0.0, 9.0])
+    assert "period" in bad["error"] and good["error"] == ""
