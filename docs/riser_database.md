@@ -281,15 +281,33 @@ coverage, and populates `EnvelopeResult.dynamic_provenance` with the STUB marker
 
 ## Public example catalogue ([issue 3955](https://github.com/vamseeachanta/digitalmodel/issues/3955))
 
-The fourteen `orcaflex_public_example` rows describe the primary named line and
-its bare section, selected explicitly in `sources.yml:public_example_configs`.
-Auxiliary lines and buoyed sections are excluded.
-Types are `catenary`, `lazy_wave`, `steep_wave`, `pliant_wave`, `lazy_s`, `steep_s`,
-`pliant_s`, `tower_jumper`, `drilling` and `running_bop`. Each master and its
-general, environment, line-type and line includes supply cited dimensions.
-SI lengths are metres; User/ft lengths use `ft_to_m` and `m_to_mm` from the spec.
-Only `Homogeneous pipe` establishes wall thickness as `(OD-ID)/2`; `General`
-wall thickness is not established, even if a nominal ID is present.
+Filter `config_catalog` by `analysis_kind == "orcaflex_public_example"` for
+14 references across ten riser types. A01 and A05 cover `catenary` and
+`lazy_wave`, with `steep_wave` and `pliant_wave` in A01. A02 covers `lazy_s`
+(simple and detailed), `steep_s` and `pliant_s`. A03 covers `tower_jumper`,
+B01 covers `drilling` and B06 covers `running_bop`.
+
+Each `source_path` points to a public [modular example](domains/orcaflex/examples/modular/)
+`master.yml`. The generator follows its includes and checks that the named
+line uses the bare section selected in [sources.yml](../scripts/riser_database/sources.yml).
+This excludes auxiliary lines, flex joints and buoyancy modules from the OD.
+The row notes identify the cited environment field, line and line type.
+
+* Depth comes from `Environment.WaterDepth`. A03 omits this field. Its
+  `SeabedOriginDepth` represents the water depth because the seabed is flat
+  with zero slope.
+* The general include specifies metres for SI or feet for the A05 examples.
+  The generator applies `ft_to_m` and `m_to_mm` from the source specification.
+* For `Homogeneous pipe`, wall thickness is half the difference between the
+  cited OD and ID. For `General`, the equivalent line type supplies no physical
+  wall evidence, so thickness is not established and `wt_mm` stays blank.
+
+![Fourteen riser elevations grouped by public example](domains/risers/public-example-elevations.svg)
+
+Figure 1. Schematic elevations of the public examples. The upper dashed line
+marks the water surface and the lower solid line marks the seabed. Curves show
+connections only. Static profiles are not established because no equilibrium
+solution was calculated.
 
 | Example | Depth (m) | OD (mm) | Wall (mm) |
 |---|---:|---:|---:|
@@ -300,12 +318,18 @@ wall thickness is not established, even if a nominal ID is present.
 | A05 FPSO | 899.16 | 304.8 | 25.400 |
 | B01 drilling | 1020 | 650 | 25.000 |
 
-Table 1. Source readings before CSV rounding. Independent YAML readings test
-serialization within 0.005 m depth and 0.0005 mm OD/wall, with no relative tolerance;
-these bounds qualify serialization only. The CSV retains `%g` (semisub: `1999.49`).
-These rows are catalogue references, not qualified engineering inputs. Models in
-`docs/domains/orcaflex/risers/` are excluded: `PROVENANCE.md` records origin as
-not stated. Fourteen elevation sketches remain a separate documentation slice.
+Table 1. Selected cited dimensions before CSV rounding. The independent
+[YAML comparison](../tests/riser_database/test_public_examples.py) checks all
+14 rows. The absolute error limits for six-significant-digit `%g` serialization
+are 0.005 m for depth and 0.0005 mm for OD and wall, with zero relative
+tolerance. For example, the semisub depth rounds to 1999.49 m in the CSV.
+These limits apply only to data transcription.
+
+Models under `docs/domains/orcaflex/risers/` remain excluded. The original
+exclusion in issue #3955 cited `PROVENANCE.md` files recording the origin as
+“not stated”. The [current inventory](domains/risers/riser-capability-inventory.md)
+records “own work” for all five folders. Their dates, bases and permitted
+uses remain unstated.
 
 ## Reproduce
 
@@ -321,4 +345,4 @@ PYTHONPATH=src uv run python -m pytest tests/riser_database/ tests/riser_capabil
 
 Regenerate the public example catalogue and inventory, run both drift checks and
 the non-solver suites above, and compare dimensions with independent YAML readings.
-Report unknown wall thickness as not established; perform no licensed solver runs.
+Report unknown wall thickness as not established and use no licensed solver.

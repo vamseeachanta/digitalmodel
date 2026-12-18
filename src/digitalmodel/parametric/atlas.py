@@ -269,6 +269,8 @@ class Atlas:
 
     @classmethod
     def load(cls, root: Path, basename: str, atlas_id: str | None = None) -> "Atlas":
+        from pyarrow.parquet import ParquetFile
+
         base = Path(root) / basename
         if atlas_id is None:
             atlas_id = (base / "default.txt").read_text().strip()
@@ -276,13 +278,17 @@ class Atlas:
         spec = json.loads((out / "surrogate.json").read_text())
         manifest = yaml.safe_load((out / "manifest.yaml").read_text())
         validation = json.loads((out / "validation.json").read_text())
+        # Each grid is one local file. Read it synchronously so Arrow dataset
+        # workers cannot race interpreter shutdown in the refresh CLI.
+        with ParquetFile(out / "grid.parquet") as parquet:
+            grid = parquet.read(use_threads=False).to_pandas(use_threads=False)
         return cls(
             basename=spec["basename"],
             atlas_id=spec["atlas_id"],
             physics=spec["physics"],
             response=spec["response"],
             axes=[Axis.from_dict(a) for a in spec["axes"]],
-            grid=pd.read_parquet(out / "grid.parquet"),
+            grid=grid,
             validation=validation,
             provenance=manifest.get("provenance", {}),
         )

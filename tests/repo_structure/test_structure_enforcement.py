@@ -31,25 +31,14 @@ def test_local_structure_hook_checks_all_paths_on_every_commit():
     assert not any(key in hook for key in ("files", "exclude", "types", "types_or"))
 
 
-def test_structure_workflow_covers_restricted_paths_and_rule_changes():
+def test_structure_workflow_runs_for_every_ready_pull_request():
     config = workflow("repo-structure.yml")
     assert set(config["on"]) == {"pull_request", "push", "workflow_dispatch"}
-    trigger = config["on"]["pull_request"]
-    assert trigger["types"] == ["opened", "synchronize", "reopened", "ready_for_review"]
-    paths = trigger["paths"]
-    assert paths[0] == "**"  # New and forbidden top-level directories.
-    rules = yaml.safe_load((ROOT / "config/repo_structure.yml").read_text())
-    for path in [*rules["forbidden_patterns"], *rules["generated_retirement_patterns"],
-                 CHECKER, "config/repo_structure.yml", "config/generated_retirements.yml",
-                 "tests/repo_structure/**"]:
-        assert paths.index("!" + path.split("/")[0] + "/**") < paths.index(path)
-    for group in ("generated_patterns", "ci_artifact_patterns"):
-        for path in rules[group]:
-            excluded_root = "!" + path.split("/")[0] + "/**"
-            if excluded_root in paths:
-                assert path in paths, (group, path)
-                assert paths.index(excluded_root) < paths.index(path), (group, path)
-    assert paths.index("**/*.ipynb") > max(i for i, path in enumerate(paths) if path.startswith("!"))
+    # No path or branch filter: only the draft state delays the check, and
+    # ready_for_review starts it when the draft is marked ready.
+    assert config["on"]["pull_request"] == {
+        "types": ["opened", "synchronize", "reopened", "ready_for_review"]
+    }
     assert config["on"]["push"]["branches"] == ["main"]
     job = config["jobs"]["repo-structure"]
     assert job["if"] == (
@@ -62,14 +51,26 @@ def test_structure_workflow_covers_restricted_paths_and_rule_changes():
     assert any(CHECKER in step["run"] for step in commands)
     assert any("tests/repo_structure" in step["run"] for step in commands)
     for step in commands:
-        assert "if" not in step
+        # The ~80 s structure tests skip pull requests (owner decision, 17 Dec 2026:
+        # PR checks in 2 to 3 minutes); pushes and the nightly full run keep them.
+        if "tests/repo_structure" in step["run"]:
+            assert step["if"] == "github.event_name != 'pull_request'"
+        elif "git update-ref" in step["run"]:
+            # Shallow PR checkout: the merge commit's first parent stands in for
+            # origin/<base>, so the retirement check needs no full history.
+            assert step["if"] == "github.event_name == 'pull_request'"
+            assert step["run"] == 'git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1'
+        else:
+            assert "if" not in step
         assert step.get("continue-on-error", "false") == "false"
     assert any(step.get("uses", "").startswith("actions/checkout@") for step in steps)
 
 
 def test_docs_workflow_covers_structure_and_domain_docs_with_routing_tests():
     config = workflow("docs.yml")
-    for event in ("push", "pull_request"):
+    # Pull requests no longer build the docs (owner decision, 17 Dec 2026).
+    assert "pull_request" not in config["on"]
+    for event in ("push",):
         assert {"docs/standards/**", "docs/domains/**"} <= set(config["on"][event]["paths"])
     steps = config["jobs"]["docs"]["steps"]
     validations = [step for step in steps
@@ -93,7 +94,7 @@ def test_docs_workflow_checks_structure_standard_links():
     assert "docs/standards/repo-structure.md" in step["run"]
     assert "if" not in step
     assert step.get("continue-on-error", "false") == "false"
-    for event in ("push", "pull_request"):
+    for event in ("push",):
         assert {"tests/repo_structure/**", "config/markdown-link-check.json"} <= set(
             config["on"][event]["paths"]
         )

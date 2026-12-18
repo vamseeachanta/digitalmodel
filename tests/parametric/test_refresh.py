@@ -644,7 +644,6 @@ def test_parametric_tests_retain_canonical_default_branch():
     command = history_step["run"]
     assert 'git fetch --no-tags "$DEFAULT_REPOSITORY_URL"' in command
     assert '"+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"' in command
-    assert '"+refs/heads/${DEFAULT_BRANCH}:refs/ci/retained-default"' in command
     assert "--depth" not in command
     first_fetch = command.index("git fetch ")
     for setting in ("gc.auto 0", "maintenance.auto false"):
@@ -660,15 +659,3 @@ def test_fatigue_atlases_track_the_deterministic_power_module():
     rel = "src/digitalmodel/fatigue/_deterministic.py"
     for basename in ("mooring_fatigue", "riser_fatigue"):
         assert rel in refresh.SOURCE_FILES[basename], basename
-
-
-def test_atlas_trigger_covers_every_response_source():
-    import yaml
-
-    path = refresh.REPO_ROOT / ".github/workflows/parametric-atlas-drift.yml"
-    workflow = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
-    paths = set(workflow["on"]["pull_request"]["paths"])
-    assert "src/**" not in paths
-    assert {"src/digitalmodel/parametric/**", "docs/registry/**", "examples/workflows/**",
-            "atlases/**", "tests/parametric/**"} <= paths
-    assert {source for sources in refresh.SOURCE_FILES.values() for source in sources} <= paths

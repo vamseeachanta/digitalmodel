@@ -3,31 +3,6 @@ name: Repository Structure
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-    # Unknown roots still need validation. Re-include restricted paths inside
-    # allowed roots and everything that changes the contract or its tests.
-    paths:
-      - '**'
-      - '!src/**'
-      - '!tests/**'
-      - '!docs/**'
-      - '!examples/**'
-      - '!scripts/**'
-      - '!data/**'
-      - '!atlases/**'
-      - '!assets/**'
-      - '!config/**'
-      - 'src/**/tests/**'
-      - 'src/tests/**'
-      - '**/*.ipynb'
-      - 'tests/repo_structure/**'
-      - 'tests/conftest.py'
-      - 'scripts/maintenance/verify_repo_structure.py'
-      - 'scripts/maintenance/generated_retirements.py'
-      - 'config/repo_structure.yml'
-      - 'config/generated_retirements.yml'
-      - 'docs/standards/repo-structure.md'
-      - 'docs/api/capabilities/pdf/**'
-      - 'examples/demos/gtm/output/**'
   push:
     branches: [main]
   workflow_dispatch:
@@ -45,27 +20,38 @@ permissions:
 jobs:
   repo-structure:
     name: Repository structure contract
+    # No paths filter: a file added anywhere can break the structure contract.
     # Draft pull requests wait: the gates start when the pull request is marked ready.
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-    # Pushes and same-repository pull requests run on our own runners; hosted runners are
-    # capped at about 20 concurrent jobs for the account. Fork pull requests always use a
-    # GitHub-hosted runner. Setting the repository variable DM_PR_RUNNER to hosted sends
-    # same-repository pull requests back to GitHub-hosted runners.
-    runs-on: ${{ (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && vars.DM_PR_RUNNER != 'hosted')) && fromJSON('["self-hosted","Linux"]') || 'ubuntu-latest' }}
+    # GitHub-hosted runner: no queue behind the self-hosted test shards.
+    runs-on: ubuntu-latest
     steps:
+      # A pull request checks out its merge commit; its first parent is the base
+      # tip. The retirement check diffs against origin/<base>, so point that ref
+      # at HEAD^1 instead of fetching the whole history.
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          persist-credentials: false
+      - name: Point the base ref at the merge commit's base parent
+        if: github.event_name == 'pull_request'
+        run: git update-ref "refs/remotes/origin/${GITHUB_BASE_REF}" HEAD^1
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
       - name: Validate repository structure
         run: >-
           uv run --no-project --with pyyaml python
           scripts/maintenance/verify_repo_structure.py
           --repo . --config config/repo_structure.yml
+      # About 80 s of tests: pushes to main run them here, and the nightly full
+      # run covers them too (contracts shard). A PR that changes them runs them
+      # in the PR fast gate.
       - name: Test structure contract and enforcement
+        if: github.event_name != 'pull_request'
         run: >-
           uv run --no-project --with pytest --with pytest-asyncio --with pyyaml
           python -m pytest tests/repo_structure

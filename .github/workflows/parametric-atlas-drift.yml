@@ -15,61 +15,9 @@
 name: Parametric atlas drift
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
-    # The atlas fingerprint covers the registry spec, the workflow input, the
-    # listed source files and the standards table, all under these paths. Pushes
-    # to main and develop stay unfiltered, so a missed path still shows on main.
-    paths:
-      - 'src/digitalmodel/__init__.py'
-      - 'src/digitalmodel/legacy_evidence.py'
-      - 'src/digitalmodel/parametric/**'
-      - 'scripts/maintenance/generate_legacy_evidence.py'
-      - 'conftest.py'
-      - 'src/digitalmodel/asset_integrity/inspection_planning.py'
-      - 'src/digitalmodel/fatigue/_deterministic.py'
-      - 'src/digitalmodel/fatigue/c203_sn_tables.py'
-      - 'src/digitalmodel/fatigue/damage.py'
-      - 'src/digitalmodel/fatigue/sn_curves.py'
-      - 'src/digitalmodel/fatigue/spectral_fatigue.py'
-      - 'src/digitalmodel/geotechnical/anchors.py'
-      - 'src/digitalmodel/geotechnical/mudmat.py'
-      - 'src/digitalmodel/geotechnical/pile_capacity.py'
-      - 'src/digitalmodel/hydrodynamics/interpolator.py'
-      - 'src/digitalmodel/hydrodynamics/models.py'
-      - 'src/digitalmodel/hydrodynamics/wave_spectra.py'
-      - 'src/digitalmodel/lifting_lug/mechanics.py'
-      - 'src/digitalmodel/lifting_lug/workflow.py'
-      - 'src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py'
-      - 'src/digitalmodel/orcaflex/code_check_engine.py'
-      - 'src/digitalmodel/orcaflex/mooring_design_fowt.py'
-      - 'src/digitalmodel/orcaflex/weather_window.py'
-      - 'src/digitalmodel/production_engineering/esp_pump_hydraulics.py'
-      - 'src/digitalmodel/riser_fatigue/touchdown.py'
-      - 'src/digitalmodel/riser_fatigue/validation.py'
-      - 'src/digitalmodel/riser_fatigue/workflow.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/__init__.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/models.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py'
-      - 'src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py'
-      - 'src/digitalmodel/subsea/pipeline/span_rectification.py'
-      - 'src/digitalmodel/subsea/viv_analysis/viv_analysis.py'
-      - 'src/digitalmodel/subsea/viv_analysis/viv_tubular_members.py'
-      - 'src/digitalmodel/synthetic_rope_mooring_fatigue/workflow.py'
-      - 'atlases/**'
-      - 'docs/registry/**'
-      - 'docs/plans/parametric-refresh/**'
-      - 'examples/workflows/**'
-      - 'config/**'
-      - 'tests/parametric/**'
-      - 'tests/conftest.py'
-      - 'pytest.ini'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.github/workflows/parametric-atlas-drift.yml'
+  # Pull requests no longer run this (about 3 minutes); pushes to main and
+  # develop do, and the nightly full run covers tests/parametric.
+  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
   push:
     branches: [main, develop]
 
@@ -173,7 +121,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Install uv
         run: |
@@ -214,11 +162,10 @@ jobs:
           git config gc.auto 0
           git config maintenance.auto false
           git fetch --no-tags "$DEFAULT_REPOSITORY_URL" \
-            "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}" \
-            "+refs/heads/${DEFAULT_BRANCH}:refs/ci/retained-default"
+            "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - uses: astral-sh/setup-uv@v5
       - name: Test parametric package
         run: |
