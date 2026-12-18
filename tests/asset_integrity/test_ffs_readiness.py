@@ -20,14 +20,24 @@ class Page(HTMLParser):
     def __init__(self, text):
         super().__init__()
         self.engines, self.links = [], []
+        self.engine_links = {}
+        self.current = None
         self.feed(text)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
         if tag == "tr" and "data-engine" in attrs:
             self.engines.append(attrs["data-engine"])
+            self.current = attrs["data-engine"]
+            self.engine_links[self.current] = []
         if tag == "a":
             self.links.append(attrs["href"])
+            if self.current:
+                self.engine_links[self.current].append(attrs["href"])
+
+    def handle_endtag(self, tag):
+        if tag == "tr":
+            self.current = None
 
 
 @pytest.fixture
@@ -44,8 +54,8 @@ def test_complete_coverage_and_historical_traceability(inputs):
     text = builder.render(cat, review, registry, available)
     counts = Counter(Page(text).engines)
     assert all(counts[key] == 1 for key in cat.ffs["engines"])
-    assert set(counts) - set(cat.ffs["engines"]) == {
-        "legacy-bs7910", "acceptance-curves-lookup", "rsf-calculations"}
+    assert set(counts) == set(cat.ffs["engines"])
+    assert set(builder.historical_rows(review)) <= set(counts)
     assert {key: value[1] for key, value in builder.historical_rows(review).items()} == {
         "ffs-metal-loss": "R3", "measurement-sufficiency": "R3", "level3-handoff": "R1",
         "api579-legacy": "R4*", "corroded-pipe": "R2", "rstreng-2d": "R2", "dnv-f101": "R2",
@@ -63,6 +73,26 @@ def test_complete_coverage_and_historical_traceability(inputs):
     assert "R4*" in text and "R3-" in text and "Not Evaluated" in text
     assert "independent multi-asset qualification not established" in text
     assert "interacting-defect method and PSF tables" in text
+
+
+def test_every_implemented_engine_links_to_a_run_or_record(inputs):
+    builder, cat, review, registry, available = inputs
+    page = Page(builder.render(cat, review, registry, available))
+    assert "ffs-campaign-demo.html" in page.links
+    assert builder.evidence_targets(cat, registry) == available
+    engines = yaml.safe_load(oc.CAPABILITY_MAP.read_text())["engines"]["ffs"]
+    for key, engine in engines.items():
+        if "module" in engine:
+            assert any(link.endswith(("/input.yml", ".py")) or "validation-" in link
+                       for link in page.engine_links[key]), key
+    for key in ("measurement-sufficiency", "rbi", "composite-repair", "inspection-planning"):
+        engine = engines[key]
+        assert engine["status"] == "workflow"
+        assert builder.REPOSITORY_FILES + engine["validation"] in page.engine_links[key]
+        if key != "inspection-planning":
+            assert engine["workflow"] == "ffs-campaign-demo"
+        assert any(link.endswith(f'/{engine["workflow"]}/input.yml')
+                   for link in page.engine_links[key])
 
 
 def test_links_resolve_from_the_published_page(inputs):

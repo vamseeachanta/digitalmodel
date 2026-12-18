@@ -17,6 +17,8 @@ def _details(value, field="", ratios=False):
             for key, item in value.items()
         ) + "</ul>"
     if isinstance(value, list):
+        if not value:
+            return "None"
         return "<ul>" + "".join(f"<li>{_details(item)}</li>" for item in value) + "</ul>"
     if isinstance(value, float):
         if not ratios and field.endswith(("_m2", "_m3", "_m4")):
@@ -25,39 +27,86 @@ def _details(value, field="", ratios=False):
     return escape(str(value))
 
 
+def _pitting_report(check):
+    fields = check.get("fields", {})
+    if not fields:
+        return _details(check)
+    rows = []
+    for key, field in fields.items():
+        if "intensity_percent" not in field:
+            rows.append(f'<tr><td>{escape(key)}</td><td colspan="6">{_details(field)}</td></tr>')
+            continue
+        rows.append(
+            f"<tr><td>{escape(key)}</td><td>{field['pitted_cells']} / {field['total_cells']}</td>"
+            f"<td>{field['pit_count']}</td><td>{field['intensity_percent']:.3f}</td>"
+            f"<td>{escape(field['intensity_class'])}</td><td>{field['lower_bound_mm']:.3f}</td>"
+            f"<td>{escape(field['status'])}</td></tr>"
+        )
+    return (
+        '<table><tr><th>Element</th><th>Pitted cells / total</th><th>Pits</th>'
+        '<th>Intensity (%)</th><th>Class</th><th>Minimum less uncertainty (mm)</th>'
+        '<th>Disposition</th></tr>' + "".join(rows) + '</table>'
+        '<p>Fields at or above the scattered limit require survey review. Missing grids '
+        'prevent acceptance.</p>' + _details({k: v for k, v in check.items() if k != "fields"})
+    )
+
+
 def _report(result):
+    checks = result["checks"]
     rows = "".join(
-        f"<tr><td>{escape(row['id'])}</td><td>{row['measured_mm']:.3f}</td>"
-        f"<td>{row['lower_bound_mm']:.3f}</td><td>{row['renewal_mm']:.3f}</td>"
-        f"<td>{row['monitor_boundary_mm']:.3f}</td><td>{escape(row['status'])}</td></tr>"
+        f"<tr><td>{escape(row['id'])}</td><td>{row['as_built_mm']:.3f}</td>"
+        f"<td>{row['measured_mm']:.3f}</td><td>{row['diminution_mm']:.3f}</td>"
+        f"<td>{row['allowable_margin_mm']:.3f}</td><td>{row['lower_bound_mm']:.3f}</td>"
+        f"<td>{row['renewal_mm']:.3f}</td><td>{row['monitor_boundary_mm']:.3f}</td>"
+        f"<td>{escape(row['status'])}</td></tr>"
         for row in result["elements"]
     )
+    governing = ", ".join(item.replace(":", " ", 1) for item in result["governing"])
+    governing = f"Governing findings · {governing}" if governing else "All supplied checks pass"
     return (
-        '<!doctype html><html lang="en"><meta charset="utf-8">'
-        '<title>Hull-structure wastage analysis</title><body>'
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        '<title>Hull-structure wastage analysis</title>'
+        '<style>body{font:1rem/1.5 system-ui;color:#173249;max-width:72rem;margin:2rem auto;'
+        'padding:0 1rem;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;'
+        'font-variant-numeric:tabular-nums}th,td{padding:.5rem;border-bottom:1px solid #ccd7dd;'
+        'text-align:right}th{background:#eaf2f6}th:first-child,td:first-child{text-align:left}'
+        'strong{border-left:.3rem solid #287078;padding-left:.7rem}h2{margin-top:1.6rem}'
+        '@media print{body{font-size:9pt}tr,h2{break-inside:avoid}}</style></head><body>'
         '<h1>Hull-structure wastage analysis</h1><h2>Summary</h2>'
-        f"<p>Disposition: {escape(result['status'])}; "
-        f"shared FFS action: {escape(result['decision']['action'])}.</p>"
-        '<h2>Revision history</h2><table><tr><th>Revision</th><th>Date</th>'
+        f"<p><strong>{escape(result['verdict'])}</strong></p><p>{escape(governing)}</p>"
+        f"<p>Hull girder &middot; {escape(checks['global']['status'])} &nbsp; "
+        f"Buckling &middot; {escape(checks['buckling']['status'])} &nbsp; "
+        f"Grid checks &middot; {escape(checks['pitting']['status'])}</p>"
+        f"<p>Shared FFS action &middot; {escape(result['decision']['action'])}</p>"
+        '<p>Class survey review remains required.</p>'
+        '<h2>Representative thickness measurements</h2>'
+        '<table><tr><th>Element</th><th>As built (mm)</th><th>Measured (mm)</th>'
+        '<th>Diminution (mm)</th><th>Allowance (mm)</th><th>Lower bound (mm)</th>'
+        '<th>Renewal (mm)</th><th>Monitor below (mm)</th><th>Disposition</th></tr>'
+        + rows + '</table>'
+        '<p>Diminution uses the measured value. The lower bound deducts measurement '
+        'uncertainty before checking renewal, monitoring and remaining strength.</p>'
+        '<h2>Hull girder</h2>' + _details(checks["global"])
+        + '<h2>Buckling</h2>' + _details(checks["buckling"])
+        + '<h2>Pitting intensity</h2>' + _pitting_report(checks["pitting"])
+        + '<h2>Method and basis</h2>'
+        f"<p>Selected family &middot; {escape(result['rule_family'])}</p>"
+        '<p>CSR renewal deducts corrosion and voluntary additions from as-built thickness. '
+        'The reserve sets the monitoring band. The percentage family uses the supplied '
+        'renewal thickness and the selected fraction of the allowable margin.</p>'
+        + _details(result["limits"])
+        + '<h2>CSR input deviations</h2>' + _details(result["csr_deviations"])
+        + '<h2>Way forward</h2><p>Refer renewal findings for repair assessment. '
+        'Arrange survey follow-up for monitoring findings. Resolve every NOT_EVALUATED '
+        'check before accepting the screen.</p><h2>Limitations</h2>'
+        + _details(result["limitations"]) + '<h2>Sources and selected basis</h2>'
+        + _details(result["sources"]) + _details(result.get("ingestion", {}))
+        + '<h2>Revision history</h2><table><tr><th>Revision</th><th>Date</th>'
         '<th>What changed and why</th></tr>'
         f'<tr><td>0</td><td>{date.today().isoformat()}</td>'
         '<td>Initial analysis of the supplied representative thickness inputs.</td></tr></table>'
-        '<h2>Method and basis</h2><p>Renewal thickness equals as-built thickness less '
-        'corrosion and voluntary additions for CSR. The percentage family uses the '
-        'supplied renewal thickness. Measured thickness less the stated uncertainty '
-        'is compared with renewal and the selected monitor boundary. Global modulus '
-        'and neutral-axis area checks use the gross offered section basis.</p>'
-        '<table><tr><th>Element</th><th>Measured (mm)</th><th>Lower bound (mm)</th>'
-        '<th>Renewal (mm)</th><th>Monitor boundary (mm)</th><th>Disposition</th></tr>'
-        + rows + '</table><p>Table 1. Local representative-item thickness screen.</p>'
-        '<h2>Strength and pitting checks</h2>' + _details(result["checks"])
-        + '<h2>CSR input deviations</h2>' + _details(result["csr_deviations"])
-        + '<h2>Way forward</h2><p>Renewal findings require repair assessment. '
-        'Monitor findings require survey follow-up. Every NOT_EVALUATED check '
-        'requires the named evidence before overall acceptance can be established. '
-        'Class survey review remains required.</p><h2>Limitations</h2>'
-        + _details(result["limitations"]) + '<h2>Sources and selected basis</h2>'
-        + _details(result["sources"]) + '</body></html>'
+        '</body></html>'
     )
 
 
@@ -82,7 +131,9 @@ def router(cfg):
             raise ValueError("Supply either elements or elements_csv, never both")
         imported = read_elements_csv(block["elements_csv"], block.get("rule_family"),
                                      base_dir=_config_directory(cfg))
-        cfg = deepcopy(cfg)
+        # AttributeDict binds __dict__ to itself in its constructor. Deep-copying
+        # the wrapper loses that binding and breaks the engine's cfg.Analysis.
+        cfg = type(cfg)(deepcopy(dict(cfg)))
         block = cfg["hull_wastage_screen"]
         block["elements"] = imported["elements"]
         ingestion = imported["provenance"]

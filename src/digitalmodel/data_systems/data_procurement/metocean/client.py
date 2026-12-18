@@ -29,7 +29,7 @@ Example:
         analyze_metocean(record)
 
 Configuration:
-    Uses YAML config from specs/modules/data-procurement/metocean-data/configs/
+    Uses tests/fixtures/data_procurement/metocean_example_config.yml
     Supports primary API + fallbacks for resilience
 """
 
@@ -94,7 +94,7 @@ class MetoceanClient:
 
         Example:
             client = MetoceanClient.from_config(
-                "specs/modules/data-procurement/metocean-data/configs/example_config.yml"
+                "tests/fixtures/data_procurement/metocean_example_config.yml"
             )
         """
         config_loader = ConfigLoader(config_path)
@@ -104,33 +104,76 @@ class MetoceanClient:
 
         return cls(config_loader.to_dict())
 
+    @staticmethod
+    def _provider_settings(apis: Dict[str, Any], name: str) -> Dict[str, Any]:
+        """Return a provider's settings; a null value means none given (defaults apply)."""
+        settings = apis.get(name)
+        if settings is None:
+            return {}
+        if not isinstance(settings, dict):
+            raise ValueError(
+                # The type only: a ${ENV} substitution can put a secret in the value.
+                f"apis.{name} must be a mapping or empty, got {type(settings).__name__}"
+            )
+        return settings
+
+    @classmethod
+    def _provider_enabled(cls, apis: Dict[str, Any], name: str, default: bool) -> bool:
+        """Read ``apis.<name>.enabled``; only a real bool is accepted.
+
+        A string such as "false" (for example from ${ENV} substitution) is truthy,
+        so it is rejected rather than read as on.
+        """
+        enabled = cls._provider_settings(apis, name).get('enabled', default)
+        if not isinstance(enabled, bool):
+            raise ValueError(
+                # The type only: a ${ENV} substitution can put a secret in the value.
+                f"apis.{name}.enabled must be true or false, got {type(enabled).__name__}"
+            )
+        return enabled
+
     def _initialize_clients(self) -> None:
         """Initialize API clients based on configuration."""
         apis = self.config.get('apis', {})
 
         # ERA5
-        if 'ERA5' in apis and apis['ERA5'].get('enabled', False):
-            api_config = apis['ERA5']
-            auth_config = api_config.get('authentication', {})
+        if 'ERA5' in apis and self._provider_enabled(apis, 'ERA5', False):
+            api_config = self._provider_settings(apis, 'ERA5')
+            # A null `authentication:` is treated like an omitted one (no key, no client).
+            auth_config = api_config.get('authentication')
+            if auth_config is None:
+                auth_config = {}
+            elif not isinstance(auth_config, dict):
+                raise ValueError(
+                    # The type only: `authentication: ${ERA5_API_KEY}` holds the key.
+                    "apis.ERA5.authentication must be a mapping or empty, "
+                    f"got {type(auth_config).__name__}"
+                )
 
             if auth_config.get('key'):
                 self.clients['ERA5'] = ERA5Client(
                     api_key=auth_config['key']
                 )
                 logger.info("Initialized ERA5 client")
+            else:
+                logger.warning(
+                    "ERA5 is enabled but apis.ERA5.authentication.key is missing "
+                    "or empty; ERA5 client not initialized"
+                )
 
         # NOAA
-        if 'NOAA' in apis and apis['NOAA'].get('enabled', True):
+        if 'NOAA' in apis and self._provider_enabled(apis, 'NOAA', True):
             self.clients['NOAA'] = NOAAClient()
             logger.info("Initialized NOAA client")
 
         # Open-Meteo
-        if 'Open-Meteo' in apis and apis['Open-Meteo'].get('enabled', True):
+        if 'Open-Meteo' in apis and self._provider_enabled(apis, 'Open-Meteo', True):
             self.clients['Open-Meteo'] = OpenMeteoClient()
             logger.info("Initialized Open-Meteo client")
 
-        # GEBCO
-        if 'GenericRAO' not in apis or apis.get('GEBCO', {}).get('enabled', True):
+        # GEBCO: on by default, including a null `GEBCO:` key (get_bathymetry needs it);
+        # `GEBCO: {enabled: false}` turns it off
+        if self._provider_enabled(apis, 'GEBCO', True):
             self.clients['GEBCO'] = GEBCOClient()
             logger.info("Initialized GEBCO client")
 
@@ -335,9 +378,70 @@ class MetoceanClient:
 
     def calculate_extremes(self, stream: Iterator[Dict[str, Any]],
                           parameter: str,
-                          return_periods: List[int] = [1, 10, 50, 100]) -> Dict[int, float]:
+                          return_periods: List[float] = (10, 50, 100)) -> Dict[float, float]:
         """
-        Calculate extreme values from streaming data (in-memory).
+        Annual-maxima return levels from a record stream, by metocean-stats.
+
+        Adapter over ``digitalmodel.data_systems.metocean_statistics.
+        annual_maxima_return_levels`` (metocean-stats 1.2.0
+        ``return_levels_annual_max``, Gumbel by maximum likelihood on
+        calendar-year maxima, annual exceedance probability ``1/T``).
+        Requires the optional ``digitalmodel[metocean]`` extra.
+
+        The previous implementation, which fitted every record and treated
+        ``T`` as a record count, is kept as the deprecated
+        ``calculate_extremes_all_records``.
+
+        Args:
+            stream: Metocean records, each with a datetime ``timestamp``.
+                Records whose ``parameter`` is None are skipped. The stream
+                must cover at least three complete calendar years.
+            parameter: Parameter for extreme analysis (e.g., "wave_height")
+            return_periods: Return periods in years, each greater than one.
+
+        Returns:
+            Return level for each return period, in the parameter's units.
+
+        Raises:
+            ValueError: Missing timestamps, fewer than three calendar years,
+                or a return period of one year or less.
+            ImportError: The optional metocean-stats backend is unavailable.
+        """
+        import pandas as pd
+
+        from digitalmodel.data_systems.metocean_statistics import (
+            annual_maxima_return_levels,
+        )
+
+        times, values = [], []
+        for record in stream:
+            value = record.get(parameter)
+            if value is None:
+                continue
+            timestamp = record.get('timestamp')
+            if not isinstance(timestamp, datetime):
+                raise ValueError("each record needs a datetime 'timestamp'")
+            times.append(timestamp)
+            values.append(float(value))
+
+        series = pd.Series(values, index=pd.DatetimeIndex(times), name=parameter).sort_index()
+        levels = annual_maxima_return_levels(series, return_periods, distribution="GUM")
+        logger.info(f"Calculated {len(levels)} annual-maxima return levels from {len(values)} records")
+        return {period: levels[float(period)] for period in return_periods}
+
+    def calculate_extremes_all_records(self, stream: Iterator[Dict[str, Any]],
+                                       parameter: str,
+                                       return_periods: List[int] = [1, 10, 50, 100]) -> Dict[int, float]:
+        """
+        Deprecated: superseded by ``calculate_extremes`` (2026-12-16).
+
+        This was the body of ``calculate_extremes`` until 2026-12-16. It fits a
+        Gumbel distribution to every record, not to annual maxima, and evaluates
+        the quantile at ``1 - 1/T``. ``T`` is therefore a record count, not years:
+        on a 3-hourly hindcast the "50-year" level is the level exceeded once in
+        50 records (150 h), 52 to 56 % below annual-maxima methods, and ``T = 1``
+        gives minus infinity. Kept only so that old results can be reproduced.
+        See docs/domains/metocean/metocean-stats-adoption.md.
 
         Args:
             stream: Metocean data stream
@@ -350,6 +454,15 @@ class MetoceanClient:
         Note: Accumulates data in-memory for statistical analysis
               (avoids storing full dataset to disk)
         """
+        import warnings
+
+        warnings.warn(
+            "calculate_extremes_all_records treats the return period as a record "
+            "count and understates extremes; use calculate_extremes (annual maxima, "
+            "metocean-stats). See docs/domains/metocean/metocean-stats-adoption.md.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         # Collect values (in-memory)
         values = []
 

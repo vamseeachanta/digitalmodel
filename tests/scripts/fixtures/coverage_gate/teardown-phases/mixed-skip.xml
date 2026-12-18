@@ -1,0 +1,14 @@
+<testsuites name="pytest tests">
+  <!-- pytest 8.4.2, xunit1. Call failure and teardown error, then a passing call and teardown skip. Timing, host and tracebacks omitted. -->
+  <testsuite name="pytest" errors="1" failures="1" skipped="1" tests="3">
+    <testcase classname="test_pair" name="test_double" file="test_pair.py" line="15">
+      <failure message="assert False" />
+    </testcase>
+    <testcase classname="test_pair" name="test_double" file="test_pair.py" line="15">
+      <error message="failed on teardown with &quot;RuntimeError: teardown&quot;" />
+    </testcase>
+    <testcase classname="test_pair" name="test_skip_at_teardown" file="test_pair.py" line="18">
+      <skipped type="pytest.skip" message="optional" />
+    </testcase>
+  </testsuite>
+</testsuites>

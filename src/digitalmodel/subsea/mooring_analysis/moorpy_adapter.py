@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from math import hypot, isfinite
 from typing import Sequence
 
+from digitalmodel.common.validate import finite, non_negative, positive
+
 
 @dataclass(frozen=True)
 class SingleLineResult:
@@ -30,25 +32,23 @@ class SingleLineResult:
 
 def _endpoint(value: Sequence[float], name: str) -> tuple[float, ...]:
     """Validate a Cartesian endpoint without importing the optional solver."""
+    requirement = f"{name} must contain three finite coordinates"
+    if isinstance(value, (str, bytes, bytearray)):
+        raise TypeError(f"{requirement}, got {value!r}")
     try:
-        point = tuple(float(component) for component in value)
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError(f"{name} must contain three finite coordinates") from error
-    if len(point) != 3 or not all(isfinite(component) for component in point):
-        raise ValueError(f"{name} must contain three finite coordinates")
-    return point
-
-
-def _scalar(value: float, name: str, *, allow_zero: bool = False) -> float:
-    """Validate a positive property, or a nonnegative submerged weight."""
-    try:
-        number = float(value)
-    except (TypeError, ValueError, OverflowError) as error:
-        raise ValueError(f"{name} must be finite") from error
-    if not isfinite(number) or number < 0 or (number == 0 and not allow_zero):
-        requirement = "nonnegative" if allow_zero else "positive"
-        raise ValueError(f"{name} must be finite and {requirement}")
-    return number
+        components = iter(value)
+    except TypeError as error:
+        raise TypeError(f"{requirement}, got {value!r}") from error
+    # Validate lazily: stop at the first bad coordinate, and draw at most a
+    # fourth item to detect an over-long iterator.
+    point = []
+    for index, component in enumerate(components):
+        if index == 3:
+            raise ValueError(f"{requirement}, got more than three items")
+        point.append(finite(f"{name}[{index}]", component))
+    if len(point) != 3:
+        raise ValueError(f"{requirement}, got {tuple(point)!r}")
+    return tuple(point)
 
 
 def solve_single_line(
@@ -74,6 +74,7 @@ def solve_single_line(
         SingleLineResult. Coordinates may be translated or rotated about z.
 
     Raises:
+        TypeError: A coordinate or property has a nonnumeric type or nonscalar shape.
         ValueError: Inputs violate the stated geometry or property domain.
         ImportError: MoorPy or one of its dependencies is unavailable.
         RuntimeError: MoorPy fails to solve, returns nonfinite loads, or uses
@@ -87,11 +88,9 @@ def solve_single_line(
     """
     a = _endpoint(endpoint_a, "endpoint_a")
     b = _endpoint(endpoint_b, "endpoint_b")
-    length = _scalar(unstretched_length, "unstretched_length")
-    stiffness = _scalar(ea, "ea")
-    weight = _scalar(
-        submerged_weight_per_length, "submerged_weight_per_length", allow_zero=True,
-    )
+    length = positive("unstretched_length", unstretched_length)
+    stiffness = positive("ea", ea)
+    weight = non_negative("submerged_weight_per_length", submerged_weight_per_length)
     dx, dy, dz = (end - start for start, end in zip(a, b))
     horizontal = hypot(dx, dy)
     span = hypot(horizontal, dz)
