@@ -2436,17 +2436,17 @@ def test_vessel_seakeeping_significant_amplitude_matches_library(tmp_path):
 
     cfg = engine(inputfile=str(input_path))
 
-    # independent recomputation through the library primitives
-    rao_freqs = np.asarray(freqs, dtype=float)
+    # Independent recomputation through the library primitives on a converged
+    # grid, with the RAO linear between its samples.
     omega, s_wave = WaveSpectra().jonswap(
         hs=hs,
         tp=tp,
         gamma=gamma,
-        freq_min=float(rao_freqs[0]),
-        freq_max=float(rao_freqs[-1]),
-        n_points=len(rao_freqs),
+        freq_min=freqs[0],
+        freq_max=freqs[-1],
+        n_points=20001,
     )
-    s_resp = compute_response_spectrum(np.asarray(rao, dtype=float), s_wave)
+    s_resp = compute_response_spectrum(np.interp(omega, freqs, rao), s_wave)
     m0 = spectral_moments(omega, s_resp, orders=[0])[0]
     expected_sig = significant_amplitude(m0)
 
@@ -2455,7 +2455,7 @@ def test_vessel_seakeeping_significant_amplitude_matches_library(tmp_path):
         results_path = REPO_ROOT / results_path
     results = pd.read_csv(results_path)
     heave_row = results[results["dof"] == "heave"].iloc[0]
-    assert heave_row["significant_amplitude"] == pytest.approx(expected_sig, rel=1e-9)
+    assert heave_row["significant_amplitude"] == pytest.approx(expected_sig, rel=1e-3)
     assert cfg["vessel_seakeeping"]["response_transfer"] == (
         "S_response(w) = |RAO(w)|^2 * S_wave(w)"
     )
