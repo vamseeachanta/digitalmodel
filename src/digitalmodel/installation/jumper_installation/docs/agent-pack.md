@@ -14,6 +14,8 @@
 
 Citations refer to the code revision above, except all implementation-map YAML citations use the map file revision in section 9; checks below are proposed acceptance criteria, not solver clearance.
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## Revision history
 
 | Revision | Date | Change and reason |
@@ -23,7 +25,7 @@ Citations refer to the code revision above, except all implementation-map YAML c
 
 ## 1. Purpose and scope
 
-The main path loads two JSON catalogs, sweeps selected combinations, evaluates five installation phases, and writes case CSV and summary JSON through `router`. [src/digitalmodel/installation/jumper_installation/workflow.py:L24-L49]
+The main path loads two JSON catalogs, sweeps selected combinations, evaluates five installation phases, and writes case CSV and summary JSON through `router`. [src/digitalmodel/installation/jumper_installation/workflow.py:L24-L49] On main, when the settings carry a `metrology` block, `router` also adds `summary["metrology"]` from `check_metrology` (fixed A/B end poses against survey means and seeded Gaussian draws, validated by pydantic models that forbid extra keys, NaN/inf and booleans); this pack's sections do not otherwise cover it. [src/digitalmodel/installation/jumper_installation/workflow.py:L33-L36] (main 205ab782a) [src/digitalmodel/installation/jumper_installation/metrology.py:L194-L240] (main 205ab782a)
 
 `run_single_case` combines lift-off, in-air bending, splash-zone loading, lowering and tie-in deflection; its verdict uses the maximum of the rounded phase utilisations. [src/digitalmodel/installation/jumper_installation/calculations.py:L294-L335]
 
@@ -37,7 +39,7 @@ UNVERIFIED: physical applicability outside a checked design basis, independent b
 
 ### Input contract
 
-Ranges below distinguish implemented acceptance from the stricter proposed G0 checks; `_float` enforces finiteness but not positivity. [src/digitalmodel/installation/jumper_installation/workflow.py:L221-L238]
+Ranges below distinguish implemented acceptance from the stricter proposed G0 checks; `_float` enforces finiteness but not positivity; on main it also rejects booleans before conversion [src/digitalmodel/installation/jumper_installation/workflow.py:L221-L229] (main 205ab782a). [src/digitalmodel/installation/jumper_installation/workflow.py:L221-L238]
 
 | Input | Unit | Implemented range / default | Source |
 | --- | --- | --- | --- |
@@ -291,7 +293,7 @@ This is a curated inventory of 123 inspected sites, not the match count of the t
 | S116 | Default: Lookup `'_config_file_path'` supplies a default or implicit None; check missing values separately from a real zero/empty result | C01/C03/C05 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L216-L216] |
 | S117 | Default: Lookup `'basename'` supplies a default or implicit None; check missing values separately from a real zero/empty result | C01/C03/C05 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L218-L218] |
 | S118 | Default: Lookup `name` supplies a default or implicit None; check missing values separately from a real zero/empty result | C01/C03/C05 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L222-L222] |
-| S119 | Conversion: `float` coerces external/config or persisted values; int can truncate, bool accepts nonempty strings, float does not normalize localized separators; finite checks cover only `_float` and `_optional_float` | C01/C04 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L225-L225] |
+| S119 | Conversion: `float` coerces external/config or persisted values; int can truncate, bool accepts nonempty strings, float does not normalize localized separators; finite checks cover only `_float` and `_optional_float` (on main `_float` also rejects booleans; the `metrology` block is validated separately by pydantic with `allow_inf_nan=False` [src/digitalmodel/installation/jumper_installation/metrology.py:L32-L33] (main 205ab782a)) | C01/C04 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L225-L225] |
 | S120 | Default: Lookup `name` supplies a default or implicit None; check missing values separately from a real zero/empty result | C01/C03/C05 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L232-L232] |
 | S121 | Optional None: Missing override returns None deliberately; it switches calculation to the fractional-span path rather than indicating a calculation error | C01/C07 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L234-L234] |
 | S122 | Conversion: `float` coerces external/config or persisted values; int can truncate, bool accepts nonempty strings, float does not normalize localized separators; finite checks cover only `_float` and `_optional_float` | C01/C04 (manual recipe; not a claim of shipped negative-case coverage) | O3 [src/digitalmodel/installation/jumper_installation/workflow.py:L235-L235] |
@@ -313,7 +315,7 @@ Proposed review assignment: OrcaFlex installation quality manager; deputy: riser
 
 | Dependency / consumer | Interface and inventory boundary |
 | --- | --- |
-| Python standard library, pandas | JSON/path/math support and DataFrame export; no solver import appears in these module imports [src/digitalmodel/installation/jumper_installation/calculations.py:L3-L11] [src/digitalmodel/installation/jumper_installation/workflow.py:L3-L18] |
+| Python standard library, pandas | JSON/path/math support and DataFrame export; no solver import appears in these module imports [src/digitalmodel/installation/jumper_installation/calculations.py:L3-L11] [src/digitalmodel/installation/jumper_installation/workflow.py:L3-L18]; on main the workflow also imports `metrology`, which uses numpy and pydantic [src/digitalmodel/installation/jumper_installation/workflow.py:L18] (main 205ab782a) [src/digitalmodel/installation/jumper_installation/metrology.py:L1-L10] (main 205ab782a) |
 | Engine | `basename: jumper_installation` dispatches to `router` [src/digitalmodel/engine.py:L293-L298] |
 | Catalogs | Explicit UTF-8 JSON loaders; defaults resolve from the package repository root; the durable input supplies explicit catalog paths [src/digitalmodel/installation/jumper_installation/calculations.py:L51-L69] [examples/workflows/jumper-installation/input.yml:L3-L12] |
 | Durable workflow | `jumper-installation` names input, outputs and R1; no inventory row ID for upstream dependencies is declared there [docs/registry/workflows.yaml:L48-L56] |
@@ -422,7 +424,7 @@ rg -n 'tiein_deflection_coeff|TIEIN_DEFLECTION_COEFF|lift_moment_coeff|LIFT_MOME
 | 73 | `src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py` | `EnvironmentalForces.calculate_total_forces`, line 642 | [docs/registry/implementation-map.yaml:L16137-L16146] |
 | 74 | `src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py` | `create_sample_database`, line 875 | [docs/registry/implementation-map.yaml:L16147-L16156] |
 | 75 | `src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py` | `FPSOMooringFullWorkflow._environmental_forces`, line 77 | [docs/registry/implementation-map.yaml:L16157-L16168] |
-| 76 | `src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py` | `FPSOMooringFullWorkflow._ocimf_database_path`, line 103 | [docs/registry/implementation-map.yaml:L16169-L16178] |
+| 76 | `src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py` | `FPSOMooringFullWorkflow._ocimf_database_path`, line 103 (the method is `_ocimf_database` on main [src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py:L110] (main 205ab782a)) | [docs/registry/implementation-map.yaml:L16169-L16178] |
 | 77 | `src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py` | `_resolve_arrow_direction_in_body_frame`, line 39 | [docs/registry/implementation-map.yaml:L16179-L16188] |
 | 78 | `src/digitalmodel/marine_ops/marine_engineering/visualization/polar_force_overlay.py` | `polar_force_overlay`, line 273 | [docs/registry/implementation-map.yaml:L16189-L16198] |
 | 79 | `src/digitalmodel/naval_architecture/maneuvering_envelope.py` | `threshold_speed_for_steerage`, line 211 | [docs/registry/implementation-map.yaml:L16199-L16208] |
