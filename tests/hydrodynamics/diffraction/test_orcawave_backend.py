@@ -60,6 +60,30 @@ def _multibody_spec() -> DiffractionSpec:
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("mode", ["single", "modular"])
+@pytest.mark.parametrize("high_precision", [False, True])
+def test_explicit_period_precision_is_opt_in(tmp_path, mode, high_precision):
+    """Ordinary output keeps four decimals; paired output can retain precision."""
+    from digitalmodel.hydrodynamics.diffraction.orcawave_backend import (
+        OrcaWaveBackend,
+    )
+
+    spec = _ship_spec()
+    periods = [7.5157719, 5.00004, 5.00001]
+    spec.frequencies = spec.frequencies.model_validate(
+        {"input_type": "period", "values": periods}
+    )
+    # Exercise the default constructor as well as the explicit precision option.
+    backend = OrcaWaveBackend(high_precision=True) if high_precision else OrcaWaveBackend()
+    path = getattr(backend, f"generate_{mode}")(spec, tmp_path)
+    expected = sorted(periods) if high_precision else [5.0, 5.0, 7.5158]
+    assert _load_orcawave_yml(path)["PeriodOrFrequency"] == expected
+    if mode == "modular":
+        assert _load_orcawave_yml(tmp_path / "05_frequencies.yml")[
+            "PeriodOrFrequency"
+        ] == expected
+
+
 class TestOrcaWaveBackendSingleMode:
     """Test single .yml file generation from DiffractionSpec."""
 
