@@ -57,6 +57,9 @@ def test_design_numbers(tmp_path):
     assert "adequate        False" in text
     deck = (tmp_path / "pv_hydrotest.inp").read_text(encoding="utf-8")
     assert "SFL,ALL,PRES,13.0" in deck
+    # The test is at ambient temperature, so no operating temperature is applied.
+    assert "BFUNIF" not in deck
+    assert "BFUNIF,TEMP,200.0" in (tmp_path / "pv_design.inp").read_text(encoding="utf-8")
 
 
 def test_load_case_numbers(tmp_path):

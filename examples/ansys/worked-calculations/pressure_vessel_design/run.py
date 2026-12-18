@@ -101,7 +101,9 @@ def build(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     decks = {
         "pv_design.inp": gen.generate_pv_apdl(geom, cond),
-        "pv_hydrotest.inp": gen.generate_pv_apdl(geom, cond, include_hydrotest=True),
+        "pv_hydrotest.inp": gen.generate_pv_apdl(
+            geom, cond, include_thermal=False, include_hydrotest=True
+        ),
     }
     for name, text in decks.items():
         (out / name).write_text(text + "\n", encoding="utf-8", newline="\n")

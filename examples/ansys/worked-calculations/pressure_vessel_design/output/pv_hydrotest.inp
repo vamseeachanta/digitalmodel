@@ -44,11 +44,6 @@ LSEL,S,LOC,X,750.0
 SFL,ALL,PRES,13.0
 ALLSEL,ALL
 
-! --- thermal body load (uniform operating delta-T) ---
-! delta-T = 175.0 C above ambient
-TREF,25.0
-BFUNIF,TEMP,200.0
-
 ! --- solve (static structural) ---
 /SOLU
 ANTYPE,STATIC
