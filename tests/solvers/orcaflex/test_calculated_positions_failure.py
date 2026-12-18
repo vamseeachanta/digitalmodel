@@ -195,8 +195,10 @@ def test_workflow_failure_stops_before_dynamics_and_final_saves(module, failure,
     }
     analysis.iterate_to_target_value = lambda *args: pytest.fail("iteration after failure")
     analysis.save_data = lambda: pytest.fail("aggregate save after failure")
-    with pytest.raises(RuntimeError, match="Static analysis failed.*case.yml"):
-        analysis.perform_simulations()
+    # An earlier test can leave the root logger at INFO; count errors only.
+    with caplog.at_level(logging.ERROR):
+        with pytest.raises(RuntimeError, match="Static analysis failed.*case.yml"):
+            analysis.perform_simulations()
     assert model.events == [
         ("load", "case.yml"), "statics", ("positions", {}),
         ("save_data", "case_calculated_all.yml"), "statics"
