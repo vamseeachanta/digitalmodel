@@ -1,14 +1,10 @@
-# ABOUTME: Gyradius (radius of gyration) calculator for floating platforms
-# ABOUTME: 6-DOF mass distribution per SNAME PNA and DNV standards
-"""
-Gyradius calculator for floating platforms.
+"""Centroidal roll, pitch and yaw radii from mass distribution or inertia.
 
-Computes radius of gyration (k = sqrt(I/m)) for 6-DOF motions:
-  surge, sway, heave, roll, pitch, yaw
-
-Supports FPSO, semi-submersible, spar, TLP, and barge platforms.
+Use ``gyradius_from_mass_distribution`` for lightship, cargo and ballast
+geometry. Legacy platform estimates also return translational scale factors.
 
 References:
+    DNV-RP-C205 (October 2010), 7.2.1.10-12, mass distribution and axes
     SNAME, Principles of Naval Architecture, Ch. 3
     DNV-RP-H103: Modelling and analysis of marine operations
 """
@@ -17,7 +13,39 @@ import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from fractions import Fraction
-from typing import Union
+from typing import NamedTuple
+
+from .mass_properties import BodyInput, MassGroupInput, cuboid_centroidal_inertia
+from .tank_gauging.calibration import positive
+
+
+class GyradiusRatios(NamedTuple):
+    """Dimensionless ship ratios for comparison with a loading condition."""
+
+    kxx_over_beam: float
+    kyy_over_lpp: float
+    kzz_over_lpp: float
+
+
+# ITTC 7.5-02-07-02.3 (2021), p. 5, permits 0.35-0.40 B and 0.25 Lpp
+# when radii are unknown. Keep the historical upper roll value for fallback.
+SHIP_RATIOS = GyradiusRatios(0.40, 0.25, 0.25)
+
+# Roll values from ClassNK CSR-B&T (2015) Pt 1 Ch 4 Sec 3, Tables 1-2.
+# Pitch and yaw use the generic ITTC estimate. Compare by load case without
+# inferring acceptance limits. Legacy platform estimates scale yaw by beam.
+TYPICAL_GYRADIUS_RATIOS = {
+    "oil_tanker": {
+        "full_load": GyradiusRatios(0.35, 0.25, 0.25),
+        "partial_load": GyradiusRatios(0.40, 0.25, 0.25),
+        "ballast": GyradiusRatios(0.45, 0.25, 0.25),
+    },
+    "bulk_carrier": {
+        "homogeneous_full_load": GyradiusRatios(0.35, 0.25, 0.25),
+        "heavy_ballast": GyradiusRatios(0.40, 0.25, 0.25),
+        "normal_ballast": GyradiusRatios(0.45, 0.25, 0.25),
+    },
+}
 
 
 @dataclass
@@ -198,7 +226,7 @@ def gyradius_from_inertia(
 
 
 @dataclass(frozen=True)
-class PointMassGyradiusResult:
+class CentroidalGyradiusResult:
     """Centroidal rotational properties along the supplied coordinate axes.
 
     Mass is in kg, the centroid in m, inertias in kg·m², and radii in m.
@@ -226,6 +254,21 @@ class PointMassGyradiusResult:
     def yaw(self) -> float:
         """Return sqrt(Izz/M), the radius about the centroidal z axis."""
         return _point_mass_radius(self.izz, self.mass_kg)
+
+    kxx = roll
+    kyy = pitch
+    kzz = yaw
+
+    def ratios(self, *, beam_m: float, lpp_m: float) -> GyradiusRatios:
+        """Normalise for comparison with ``TYPICAL_GYRADIUS_RATIOS``."""
+        beam = positive(beam_m, "beam_m")
+        lpp = positive(lpp_m, "lpp_m")
+        return GyradiusRatios(self.roll / beam, self.pitch / lpp, self.yaw / lpp)
+
+
+@dataclass(frozen=True)
+class PointMassGyradiusResult(CentroidalGyradiusResult):
+    """Centroidal balance of points without intrinsic inertia."""
 
 
 def _point_mass_radius(inertia: float, mass: float) -> float:
@@ -331,6 +374,35 @@ def gyradius_from_point_masses(
         raise ValueError("nonzero inertias must be representable as nonzero floats")
 
     return PointMassGyradiusResult(total_mass, centroid, *inertias)
+
+
+def gyradius_from_mass_distribution(
+    lightship: Iterable[BodyInput],
+    *,
+    cargo: Iterable[BodyInput] = (),
+    ballast: Iterable[BodyInput] = (),
+) -> CentroidalGyradiusResult:
+    """Combine rigid loads about the loaded vessel's centre of gravity.
+
+    Each BodyInput is a uniform cuboid in kg and m in a common frame
+    (x longitudinal, y transverse, z up). Zero dimensions allow points,
+    rods and plates. Represent a tank by the occupied liquid volume.
+    Sloshing, free-surface corrections and hydrodynamic inertia are excluded.
+
+    The point balance already includes each parallel-axis contribution.
+    Only the inertia about each component's own centre remains to be added.
+    """
+    bodies = MassGroupInput((*lightship, *cargo, *ballast)).bodies
+    points = gyradius_from_point_masses(
+        (body.mass_kg for body in bodies), (body.centre_m for body in bodies)
+    )
+    transfers = (points.ixx, points.iyy, points.izz)
+    intrinsic = [cuboid_centroidal_inertia(body) for body in bodies]
+    try:
+        totals = tuple(math.fsum(axis) for axis in zip(transfers, *intrinsic))
+    except OverflowError as exc:
+        raise ValueError("total inertia must be finite") from exc
+    return CentroidalGyradiusResult(points.mass_kg, points.centroid_m, *totals)
 
 
 def estimate_inertia_from_gyradius(

@@ -6,9 +6,11 @@
 from __future__ import annotations
 
 import copy
+import hashlib
 import io
 import json
 import subprocess
+from functools import partial
 from pathlib import Path
 from urllib.error import URLError
 
@@ -501,6 +503,38 @@ def test_fork_main_cannot_bypass_destination_merge_policy(repository, monkeypatc
         history.verify_git(case["row"], case["root"])
 
 
+@pytest.mark.parametrize("kind", ["retained", "modified"])
+def test_stacked_ci_compares_with_parent_but_requires_default_retention(repository, monkeypatch, kind):
+    case = repository(kind)
+    git = case["git"]
+    parent = case["head"]
+    child = case["commit"]("Child with unchanged inventory", parent)
+    merged = case["commit"]("Local check merge", parent, child)
+    git("update-ref", "--no-deref", "HEAD", merged)
+    # A fork can point its own main at the parent, including branch-only sources.
+    git("update-ref", "refs/remotes/origin/main", parent)
+    path = case["root"].parent / "event.json"
+    path.write_text(json.dumps({"pull_request": {
+        "head": {"sha": child},
+        "base": {"sha": parent, "ref": "feature/parent",
+                 "repo": {"full_name": "example/repository", "default_branch": "main"}},
+    }}), encoding="utf-8")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(path))
+    monkeypatch.setenv("GITHUB_REF", "refs/pull/17/merge")
+    monkeypatch.setenv("GITHUB_BASE_REF", "feature/parent")
+    with pytest.raises(history.EvidenceError, match="CI destination base"):
+        history.verify_git(case["row"], case["root"])
+    git("update-ref", "refs/ci/retained-default", case["base"])
+    if kind == "retained":
+        assert history.verify_git(case["row"], case["root"])["status"] == "VERIFIED"
+    else:
+        with pytest.raises(history.EvidenceError, match="unchanged.*default branch"):
+            history.verify_git(case["row"], case["root"])
+    monkeypatch.setenv("GITHUB_BASE_REF", "feature/other")
+    with pytest.raises(history.EvidenceError, match="CI destination base"):
+        history.verify_git(case["row"], case["root"])
+
+
 def test_ci_rejects_invalid_destination_base(repository, monkeypatch):
     case = repository()
     local_ci_merge(case, monkeypatch, event=True)
@@ -682,6 +716,66 @@ def test_regeneration_selection_cannot_bypass_pinned_retention(repository):
     row["source_publication"] = "first-matching-artifact-publication"
     with pytest.raises(history.EvidenceError, match="Ambiguous source publication"):
         history.verify_git(row, case["root"])
+
+
+def test_publication_search_sees_retained_artifact_only_update(repository):
+    # A retained regeneration that rewrites only an artifact (no manifest or
+    # source change) is still a matching publication for the search.
+    case = repository("retained")
+    git, root = case["git"], case["root"]
+    git("checkout", "-f", "main")
+    row = copy.deepcopy(case["row"])
+    source = row.pop("source_revision")
+    row["source_publication"] = "first-matching-artifact-publication"
+    grid = next(name for name in row["artifacts"] if name.endswith("/grid.parquet"))
+    data = b"regenerated grid bytes\n"
+    (root / grid).write_bytes(data)
+    update = case["commit"]("Grid-only regeneration", case["base"])
+    git("update-ref", "refs/heads/main", update)
+    git("update-ref", "refs/remotes/origin/main", update)
+    git("reset", "-q", "--hard", "main")
+    row["artifacts"][grid] = hashlib.sha256(data).hexdigest()
+    assert update != source
+    result = history.verify_git(row, root)
+    assert result["status"] == "VERIFIED"
+    assert result["source_revision"] == update
+    assert result["working_tree_drift"] == []
+
+
+@pytest.mark.parametrize("field", ["artifacts", "sources"])
+def test_publication_search_rejects_nul_evidence_key(repository, field):
+    # A NUL in a recorded key must reject the row, not escape as a bare
+    # ValueError from the git log argument list and stop the CLI.
+    case = repository("retained")
+    row = copy.deepcopy(case["row"])
+    del row["source_revision"]
+    row["source_publication"] = "first-matching-artifact-publication"
+    folder = row["manifest"].rsplit("/", 1)[0]
+    row[field][f"{folder}/x\x00y"] = "0" * 64
+    with pytest.raises(history.EvidenceError, match="normalized relative path"):
+        history.verify_git(row, case["root"])
+
+
+@pytest.mark.parametrize("artifacts", [[1], None])
+def test_cli_continues_after_malformed_regeneration_artifacts(
+    repository, tmp_path, monkeypatch, capsys, artifacts,
+):
+    case = repository("retained")
+    row = case["row"]
+    del row["source_revision"]
+    row["source_publication"] = "first-matching-artifact-publication"
+    index = tmp_path / "index.json"
+    index.write_text(
+        json.dumps({"atlases": [{**row, "artifacts": artifacts}, row]}), encoding="utf-8",
+    )
+    monkeypatch.setattr(history, "verify_git", partial(history.verify_git, root=case["root"]))
+
+    assert history.main(["--index", str(index)]) == 1
+    rejected, verified = map(json.loads, capsys.readouterr().out.splitlines())
+    assert rejected["status"] == "REJECTED"
+    assert "artifact inventory" in rejected["reason"]
+    assert verified["status"] == "VERIFIED"
+    assert verified["source_revision"] == case["source"]
 
 
 def test_publication_search_rejects_source_only_on_feature_branch(repository):

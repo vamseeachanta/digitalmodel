@@ -257,7 +257,9 @@ def design_curve(
     slope k_2, scaling the knee life ND at fixed knee stress SD shifts
     log10(N) equally on both branches. Without one (k_2 absent or
     infinite, as in pyLife fits), pyLife shifts the endurance limit using
-    TS and adjusts ND to preserve the finite-life shift given by TN.
+    TS and adjusts ND to preserve the finite-life shift given by TN. A
+    missing or NaN TS is taken as TN ** (1 / k_1); TS below 1 raises
+    ValueError.
 
     Parameters
     ----------
@@ -291,6 +293,11 @@ def design_curve(
     if not np.isfinite(result.get("k_2", np.inf)):
         from pylife.materiallaws.woehlercurve import WoehlerCurve
 
+        TS = result.get("TS", np.nan)
+        if TS < 1.0:
+            raise ValueError(f"TS must be at least 1.0, got {TS:g}.")
+        if np.isnan(TS):
+            result["TS"] = TN ** (1.0 / result["k_1"])
         curve = WoehlerCurve(result).transform_to_failure_probability(failure_probability)
         return curve.to_pandas()
 

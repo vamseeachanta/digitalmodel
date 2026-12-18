@@ -38,8 +38,13 @@ def _scientific(value: Decimal) -> str:
 
 
 def _constant(value: float | None, name: str) -> str:
-    field = format(_positive(value, name).normalize(), "f")
-    if len(field) > 10:
+    number = _positive(value, name)
+    field = format(number.normalize(), "f")
+    if len(field) > 9:  # round, leaving a blank between the keyword and the value
+        places = 8 - len(str(int(number)))
+        if places > 0:
+            field = f"{number:.{places}f}".rstrip("0").rstrip(".")
+    if len(field) > 9 or not float(field):
         raise ValueError(f"{name} exceeds the AQWA field width")
     return field.rjust(10)
 
@@ -126,6 +131,7 @@ def write_ocimf_blocks(
     loading: str = "full",
     bow: str = "conventional",
     air_density: float = 1.225,
+    cog_from_midships_m: float = 0.0,
 ) -> str:
     """Render six Deck 10 blocks per squared m/s, in N and N m.
 
@@ -136,8 +142,12 @@ def write_ocimf_blocks(
     (20% length, 80% beam and 80% moulded depth). Treat these as screening
     assumptions for a barge.
 
+    The curves give yaw moments about midships, while Deck 10 takes them about
+    the centre of gravity. Give its distance forward of midships as
+    cog_from_midships_m; both yaw blocks then subtract that arm times F_y.
+
     Order matches basis.headings_deg, defaulting to -180 to 180 every 15
-    degrees. Use matching DIRN cards in the enclosing HLD block. The lookup
+    degrees. Deck 10 takes at most 41 headings in ascending order. Use matching DIRN cards in the enclosing HLD block. The lookup
     interpolates heading only. WD/T selects separate surge and sway/yaw bands.
     """
     length = _positive(length_m, "length")
@@ -158,16 +168,19 @@ def write_ocimf_blocks(
     sway = _band(ratio, ("1.05", "1.1", "1.2", "1.5", "3.0", "6.0"))
     curves = _curves(loading, bow)
     headings = basis.headings_deg or _HEADINGS
-    if len(headings) > 99999:
-        raise ValueError("Too many direction identifiers")
+    if len(headings) > 41 or any(a >= b for a, b in zip(headings, headings[1:])):
+        raise ValueError("AQWA headings must be distinct, ascending and at most 41")
+    arm = Decimal(str(cog_from_midships_m))
+    if not arm.is_finite() or abs(arm) > length / 2:
+        raise ValueError("The centre of gravity must lie within the hull length")
     lines = []
-    for column, scale in (
-        ("WIFX", air * transverse),
-        ("WIFY", air * lateral),
-        ("WIRZ", air * lateral * length),
-        (f"CUFX_{surge}", current),
-        (f"CUFY_{sway}", current),
-        (f"CURZ_{sway}", current * length),
+    for column, scale, side in (
+        ("WIFX", air * transverse, None),
+        ("WIFY", air * lateral, None),
+        ("WIRZ", air * lateral * length, ("WIFY", air * lateral)),
+        (f"CUFX_{surge}", current, None),
+        (f"CUFY_{sway}", current, None),
+        (f"CURZ_{sway}", current * length, (f"CUFY_{sway}", current)),
     ):
         keyword = column[:4]
         fluid = "WIND" if keyword.startswith("WI") else "CURRENT"
@@ -177,5 +190,7 @@ def write_ocimf_blocks(
         lines.append(f"* {fluid} {kind} COEFFICIENTS FOR THE {axis} {direction}")
         for index, angle in enumerate(headings, 1):
             value = _interpolate(curves, column, angle) * scale
+            if side is not None:
+                value -= arm * _interpolate(curves, side[0], angle) * side[1]
             lines.append(f"      {keyword}{index:5d}{index:5d}{_scientific(value)}")
     return "\n".join(lines) + "\n"
