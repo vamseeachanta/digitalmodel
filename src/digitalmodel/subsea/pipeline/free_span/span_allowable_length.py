@@ -14,14 +14,24 @@ Two complementary Level-1 checks are applied; the controlling (smaller) limit go
        fn     = C1 / (2π L²) × √(EI/m_e)
        → L_max_freq = √( C1 × √(EI/m_e) × D × Vr_onset_IL / (2π × Uc) )
 
-Governing limit: min(L_max_static, L_max_freq).
+3. Axial stability, for a compressive effective axial force only:
+       P_cr = k_bc × EI / L²  (Euler load for the selected supports)
+       → L_max_axial = √( k_bc × EI / |S_eff| ); lengths at or above it buckle.
+
+Governing limit: the smallest of the three. The onset criterion uses the current
+only. If neither weight, current nor compression bounds the span while a wave
+velocity or sea state is present, no limit is returned: ValueError is raised.
 """
 from __future__ import annotations
 
 import math
 
 from .models import BoundaryConditionF105, PipeSpanInput
-from .span_natural_frequency import _validate_finite, _validate_span_input
+from .span_natural_frequency import (
+    _EULER_FACTORS,
+    _validate_finite,
+    _validate_span_input,
+)
 
 # C1 factors — same as span_natural_frequency
 _C1 = {
@@ -131,6 +141,18 @@ class SpanAllowableLength:
         freq_factor = C1 / (_TWO_PI * fn_min) * math.sqrt(self._EI / self._m_e)
         return math.sqrt(freq_factor)
 
+    def _L_max_axial(self) -> float:
+        """Span length at which effective compression equals the Euler load [m].
+
+        The next lower representable length is returned, so the limit itself is
+        stable under the strict check in SpanNaturalFrequency.
+        """
+        compression = -self._inp.effective_axial_force_N
+        if compression <= 0.0:
+            return math.inf
+        length = math.sqrt(_EULER_FACTORS[self._inp.bc] * self._EI / compression)
+        return length * (1.0 - 1e-12)
+
     # ------------------------------------------------------------------
     # Public interface
     # ------------------------------------------------------------------
@@ -138,8 +160,13 @@ class SpanAllowableLength:
     def max_span_m(self) -> float:
         """Governing Level-1 allowable free span length [m].
 
-        Returns min(L_static, L_freq).
+        Returns min(L_static, L_freq, L_axial).
         """
-        L_static = self._L_max_static()
-        L_freq = self._L_max_freq()
-        return min(L_static, L_freq)
+        limit = min(self._L_max_static(), self._L_max_freq(), self._L_max_axial())
+        inp = self._inp
+        if math.isinf(limit) and (inp.wave_velocity_ms or inp.Hs_m):
+            raise ValueError(
+                "No allowable span: weight, current and axial force give no limit, and "
+                "the Level-1 onset criterion does not cover wave velocity alone"
+            )
+        return limit

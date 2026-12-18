@@ -59,6 +59,39 @@ def test_item4_zero_weight_has_no_static_limit():
     assert SpanAllowableLength(inp, 0, m_e=200).max_span_m() == pytest.approx(expected)
 
 
+@pytest.mark.parametrize("wave", [{"wave_velocity_ms": 1.0},
+                                  {"Hs_m": 4.0, "Tp_s": 10.0, "water_depth_m": 30.0}])
+def test_item4_wave_only_span_has_no_stated_limit(wave):
+    inp = pipe(current_velocity_ms=0, **wave)
+    with pytest.raises(ValueError, match="No allowable span"):
+        SpanAllowableLength(inp, 0).max_span_m()
+    assert math.isfinite(SpanAllowableLength(inp, 850).max_span_m())
+
+
+@pytest.mark.parametrize("bc", list(BC))
+def test_item5_compression_limits_the_allowable_span(bc):
+    inp = pipe(bc=bc, current_velocity_ms=0, effective_axial_force_N=-200e3)
+    limit = SpanAllowableLength(inp, 0).max_span_m()
+    assert limit == pytest.approx(euler_root(bc) * math.sqrt(stiffness(inp) / 200e3))
+    SpanNaturalFrequency(replace(inp, span_length_m=limit)).require_axial_stability()
+    tension = replace(inp, effective_axial_force_N=200e3)
+    assert math.isinf(SpanAllowableLength(tension, 0).max_span_m())
+
+
+def test_item5_rectification_supports_a_buckling_span(tmp_path):
+    """34 m pinned under 200 kN exceeds its Euler load of about 156 kN."""
+    from digitalmodel.subsea.pipeline.span_rectification import router
+
+    cfg = {"_config_dir_path": str(tmp_path), "span_rectification": {
+        "pipe_span": {"od_m": 0.2731, "wt_m": 0.0127, "span_length_m": 34.0,
+                      "current_velocity_ms": 0.0, "effective_axial_force_N": -200e3,
+                      "bc": "pinned-pinned", "environment": "seawater_cp"},
+        "submerged_weight_N_m": 0.0}}
+    result = router(cfg)["span_rectification"]["result"]
+    assert result["screening_status"] == "fail"
+    assert result["n_supports"] == 1
+
+
 @pytest.mark.parametrize("bc", list(BC))
 @pytest.mark.parametrize("fraction", [-0.75, 0.0, 1.0])
 def test_item5_axial_factor_support_specific(bc, fraction):

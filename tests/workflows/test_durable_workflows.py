@@ -1809,7 +1809,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
     elif workflow["id"] == "span-rectification":
         result = cfg["span_rectification"]["result"]
         allowable = result["allowable_span_m"]
-        # as-built 60 m span exceeds the ~12.4 m allowable -> rectification required
+        # as-built 60 m span exceeds the 10.036 m allowable: five intermediate supports
+        assert result["n_supports"] == 5
         assert result["actual_span_m"] == pytest.approx(60.0)
         assert result["rectification_required"] is True
         assert result["screening_status"] == "fail"
