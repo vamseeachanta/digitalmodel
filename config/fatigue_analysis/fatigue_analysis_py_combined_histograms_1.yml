@@ -66,6 +66,9 @@ histogram:
       - 0
       - 1000000
     flag: True
+    # Unused by both yearly VIV histogram paths: the count is scaled by the
+    # SHEAR7 upcrossing frequency of the single mode above cutoff (#4274 item 36).
+    # Retained for direct fundamental-frequency method callers.
     fundamental_natural_frequency:
       from_ascii:
         label: natural_frequency
@@ -82,6 +85,7 @@ histogram:
         scale: 1
 
   wave:
+    range: [0, 1000000]
     flag: True
     io: <private-data>\app_orcaflex_analysis_app_ETL_fe_fatigue_models_lid002_2500ft_WT0750_064pcf_wave_histogram_histograms.xlsx
     sheet_name: cummulative_histograms
