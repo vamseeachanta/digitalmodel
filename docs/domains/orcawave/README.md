@@ -64,6 +64,11 @@ Pydantic-validated). Top-level sections: `vessel` (geometry + inertia),
 for a minimal complete instance, and `L00_validation_wamit/*/spec.yml` in this
 directory for the WAMIT validation suite.
 
+For a full QTF run, set `free_surface_zone` as described in the
+[convergence procedure](qtf-convergence-procedure.md); the
+[full QTF example](../../../examples/hydrodynamics/diffraction/full_qtf_cylinder/spec.yml)
+shows every input.
+
 ---
 
 ## Mesh paths and output layout

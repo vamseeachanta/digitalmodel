@@ -263,6 +263,9 @@ class OrcaFlexCustomAnalysis:
         model.SaveData(calculated_positions_filename)
 
     def iterate_to_target_value(self, model, iterate_cfg):
+        # #1629: refuse before the seed solve, so no solver time is spent and no
+        # .sim file is replaced while the driven output cannot be measured.
+        self._require_summary_extraction()
         iterations_df = pd.DataFrame(columns=["variable", "output"])
         model.CalculateStatics()
         # #3838: an iteration seeded from a non-converged statics solve chases a
@@ -380,12 +383,20 @@ class OrcaFlexCustomAnalysis:
             self.save_RAOs()
     
     def save_RAOs(self):
-        # Placeholder for RAOs saving - to be implemented
-        pass
+        raise NotImplementedError(
+            "Saving RAOs is not implemented; set default.Analysis.RAOs.flag to False"
+        )
     
     def process_summary_by_model_and_cfg(self, model, column_cfg):
-        # Placeholder for summary processing - to be implemented
-        return 0.0
+        self._require_summary_extraction()
+
+    @staticmethod
+    def _require_summary_extraction():
+        """Refuse: no summary column is read from a model yet (#1629)."""
+        raise NotImplementedError(
+            "Iterating to a target value is not implemented: the summary output "
+            "cannot be read from the model; turn off iterate.to_target_value"
+        )
     
     def process_files_parallel(self, file_list: List[str], num_threads: int = 30):
         self._ensure_orcaflex()

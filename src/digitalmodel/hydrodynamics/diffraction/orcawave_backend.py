@@ -40,6 +40,7 @@ from digitalmodel.hydrodynamics.diffraction.diffraction_units import (
 from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     BodySpec,
     DiffractionSpec,
+    FreeSurfaceZoneSpec,
     FrequencyInputType,
     IrregularFrequencyMethod,
 )
@@ -627,8 +628,14 @@ def _build_headings_section(spec: DiffractionSpec) -> dict[str, Any]:
         section["QTFMinPeriodOrFrequency"] = qtf_min_period
         section["QTFMaxPeriodOrFrequency"] = qtf_max_period
         if solve_type == "full_qtf":
-            section["QTFFrequencyTypes"] = "Sum frequencies"
-            section["IncludeMeanDriftFullQTFs"] = "No"
+            section["QTFFrequencyTypes"] = _QTF_FREQUENCY_TYPES[qtf.frequency_types]
+            # Difference frequencies down to zero (infinite period) already
+            # contain the mean drift, and OrcaWave then hides this item.
+            # Writing a hidden item fails at load.
+            if qtf.frequency_types == "sum" or qtf.min_frequency is not None:
+                section["IncludeMeanDriftFullQTFs"] = _bool_to_yn(
+                    qtf.include_mean_drift
+                )
     return section
 
 
@@ -715,6 +722,60 @@ def _build_damping_lid_section(spec: DiffractionSpec) -> dict[str, Any]:
     }
 
 
+_QTF_FREQUENCY_TYPES = {
+    "sum": "Sum frequencies",
+    "difference": "Difference frequencies",
+    "both": "Both",
+}
+
+
+def _build_free_surface_zone(
+    fsz: FreeSurfaceZoneSpec | None,
+) -> dict[str, Any]:
+    """Build the panelled, quadrature and asymptotic zone data of a QTF run.
+
+    Data names and option strings follow the native OrcaWave files under
+    docs/domains/orcawave/L00_validation_wamit and the observed values in
+    docs/domains/orcawave/examples/PARAMETER_REFERENCE.md.
+    """
+    if fsz is None:
+        return {}
+    section: dict[str, Any] = {}
+    if fsz.type == "auto":
+        section["FreeSurfacePanelledZoneType"] = "Automatically generated"
+        section["FreeSurfacePanelledZonePanelSize"] = fsz.panel_size
+    elif fsz.type == "none":
+        # A blank mesh file leaves the surface forcing out (data-qtfs.md).
+        section["FreeSurfacePanelledZoneType"] = "Defined by mesh file"
+        section["FreeSurfacePanelledZoneMeshFileName"] = ""
+        return section
+    elif fsz.mesh_file:
+        section["FreeSurfacePanelledZoneType"] = "Defined by mesh file"
+        section["FreeSurfacePanelledZoneMeshFileName"] = Path(fsz.mesh_file).name
+        section["FreeSurfacePanelledZoneMeshFormat"] = _resolve_mesh_format(
+            fsz.mesh_format, fsz.mesh_file, section="free surface zone",
+            formats={"gdf": "Wamit gdf", "fdf": "Wamit fdf"},
+        )
+        section["FreeSurfacePanelledZoneMeshLengthUnits"] = fsz.length_units
+    else:
+        return {}
+    if fsz.inner_radius is not None:
+        section["FreeSurfacePanelledZoneInnerRadius"] = fsz.inner_radius
+
+    quadrature = fsz.quadrature
+    if quadrature is not None:
+        prefix = "FreeSurfaceQuadratureZone"
+        section[f"{prefix}NumberOfAnnuli"] = quadrature.number_of_annuli
+        section[f"{prefix}RadiusStep"] = quadrature.radius_step
+        section[f"{prefix}NumberOfRadialNodes"] = quadrature.radial_nodes
+        section[f"{prefix}NumberOfAzimuthalNodes"] = quadrature.azimuthal_nodes
+    if fsz.outer_circle_segments is not None:
+        section["FreeSurfaceOuterCircleNumberOfSegments"] = fsz.outer_circle_segments
+    if fsz.expansion_order is not None:
+        section["FreeSurfaceAsymptoticZoneExpansionOrder"] = fsz.expansion_order
+    return section
+
+
 def _build_qtf_section(spec: DiffractionSpec) -> dict[str, Any]:
     """Build QTF-specific properties for Full QTF / diagonal QTF solve types."""
     solve_type = _effective_solve_type(spec)
@@ -732,20 +793,7 @@ def _build_qtf_section(spec: DiffractionSpec) -> dict[str, Any]:
         else "Indirect method"
     )
 
-    # Free surface zone
-    fsz = getattr(spec, "free_surface_zone", None)
-    if fsz is not None and fsz.mesh_file:
-        section["FreeSurfacePanelledZoneType"] = "Defined by mesh file"
-        section["FreeSurfacePanelledZoneMeshFileName"] = Path(fsz.mesh_file).name
-        mesh_fmt = _resolve_mesh_format(
-            fsz.mesh_format, fsz.mesh_file, section="free surface zone",
-            formats={"gdf": "Wamit gdf", "fdf": "Wamit fdf"},
-        )
-        section["FreeSurfacePanelledZoneMeshFormat"] = mesh_fmt
-        section["FreeSurfacePanelledZoneMeshLengthUnits"] = fsz.length_units
-        if fsz.inner_radius is not None:
-            section["FreeSurfacePanelledZoneInnerRadius"] = fsz.inner_radius
-
+    section.update(_build_free_surface_zone(getattr(spec, "free_surface_zone", None)))
     return section
 
 

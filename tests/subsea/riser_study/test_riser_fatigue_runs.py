@@ -140,6 +140,9 @@ def test_strength_exchange_schema():
         "run": record()["run"],
     }
     schema().validate_result(data, "strength")
+    data["top_angle_deg"].update(dynamic_min=11.0, dynamic_max=9.0)
+    with pytest.raises(ValueError, match="extrema are reversed"):
+        schema().validate_result(data, "strength")
     data["effective_tension_kN"].pop()
     with pytest.raises(ValueError, match="length"):
         schema().validate_result(data, "strength")
@@ -665,3 +668,76 @@ def test_common_exchange_campaign_preserves_source_and_factor(tmp_path):
                for row in result["inputs"])
     assert all(row["thickness_factor"] == 1.0 for row in result["hot_spots"])
     assert result["manifest"]["values"]["V-FAT-WT-DELTA"] == pytest.approx(-87.5)
+
+
+@pytest.mark.parametrize("curve, point, message", [
+    ({"thickness_correction": {"thickness_mm": 1e-300, "reference_thickness_mm": 1e300,
+                               "exponent": 1.0, "source_label": "ASSUMED"}}, {}, "thickness factor"),
+    ({}, {"scf": 1e308}, "corrected stress is nonfinite"),
+    ({"log_a": 400.0}, {}, "damage underflows"),
+])
+def test_numeric_range_limits_are_named(curve, point, message):
+    data = record(distribution=False)
+    data["sn_curve"].update(curve)
+    data["hot_spots"][0].update(point)
+    with pytest.raises(ValueError, match=message):
+        api().calculate(data)
+
+
+def test_empty_and_malformed_result_folders_are_rejected(tmp_path):
+    (tmp_path / "results").mkdir()
+    with pytest.raises(ValueError, match="no fatigue exports found"):
+        api().produce(tmp_path / "results", tmp_path / "out")
+    root = campaign(tmp_path / "results")
+    (root / "R08-W1-SCR/fatigue-S1.json").write_text("{")
+    with pytest.raises(ValueError, match="invalid fatigue JSON export"):
+        api().produce(root, tmp_path / "out")
+
+
+def test_one_hot_spot_per_case_is_not_enough(tmp_path):
+    root = campaign(tmp_path / "results", distribution=False)
+    for path in (root / "R08-W1-SCR").glob("*.json"):
+        data = json.loads(path.read_text())
+        data["hot_spots"] = data["hot_spots"][:1]
+        path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match="both touchdown and hang_off"):
+        api().produce(root, tmp_path / "out")
+
+
+def test_zero_reference_damage_leaves_the_wall_change_undefined(tmp_path):
+    root = campaign(tmp_path / "results", distribution=False)
+    for path in root.glob("*/*.json"):
+        data = json.loads(path.read_text())
+        for point in data["hot_spots"]:
+            point["stress_range_MPa"] = 0.0
+        path.write_text(json.dumps({**data, "damage_per_year": 0.0}))
+    result = api().produce(root, tmp_path / "out", g4_checks=g4_evidence())
+    assert result["manifest"]["values"]["V-FAT-WT-DELTA"] is None
+    assert result["manifest"]["resolution"]["status"] == "not resolved"
+    assert "zero reference damage" in result["manifest"]["resolution"]["reason"]
+
+
+def test_equal_damage_everywhere_keeps_a_finite_colour_scale(tmp_path):
+    root = campaign(tmp_path / "results", distribution=False)
+    for path in root.glob("*/*.json"):
+        data = benchmark_record(path.parent.name, path.stem.removeprefix("fatigue-"), 100.0, False)
+        data["hot_spots"][1]["stress_range_MPa"] = 100.0
+        path.write_text(json.dumps(data))
+    heat = api().produce(root, tmp_path / "out")["manifest"]["artifacts"]["FIG-FAT-HEAT-01"]
+    # 0.2 * 1e6 / 2e6 * (120/80)**3 = 0.3375 per year in every cell.
+    assert heat["log_min"] == pytest.approx(math.log10(0.3375))
+    assert heat["log_max"] == pytest.approx(heat["log_min"] + 1.0)
+
+
+def test_command_line_reports_invalid_exports(tmp_path, monkeypatch, capsys):
+    (tmp_path / "results").mkdir()
+    monkeypatch.setattr(sys, "argv", ["riser_fatigue_runs", str(tmp_path / "results"), str(tmp_path / "out")])
+    with pytest.raises(SystemExit) as stopped:
+        api().main()
+    assert stopped.value.code == 2
+    assert "no fatigue exports found" in capsys.readouterr().err
+
+
+def test_unknown_exchange_kind_is_rejected():
+    with pytest.raises(ValueError, match="unknown result kind"):
+        schema().validate_result(record(), "motion")

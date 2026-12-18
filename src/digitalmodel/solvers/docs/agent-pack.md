@@ -215,7 +215,7 @@ rg -n 'frequencies\.values|wave_headings\.values|spec_sweep_|parametric-sweep-|d
 
 | Other implementation or helper | Classification and follow-up | Evidence |
 | --- | --- | --- |
-| `hydrodynamics/diffraction/parametric_spec_generator.py`, `generate_diffraction_spec` | Separate implementation: constructs a schema from a hull profile, generates and exports a mesh and estimates inertia; outside this package, hence a map follow-up rather than an A8 miss. | [src/digitalmodel/hydrodynamics/diffraction/parametric_spec_generator.py:L243-L285] |
+| `hydrodynamics/diffraction/parametric_spec_generator.py`, `generate_diffraction_spec` | Separate implementation: constructs a schema from a hull profile, generates and exports a mesh, and takes explicit inertia (an estimate needs an opt-in and is labelled uncited, #4645); outside this package, hence a map follow-up rather than an A8 miss. | [src/digitalmodel/hydrodynamics/diffraction/parametric_spec_generator.py:L243-L285] |
 | Same module, `generate_batch_specs` | Batch helper over a separate hull-parameter space; delegates profile variation and spec generation. | [src/digitalmodel/hydrodynamics/diffraction/parametric_spec_generator.py:L397-L425] |
 | `hydrodynamics/diffraction/resolver.py` | Imports the separate hull-profile bridge; not a second implementation of the top-level sweep expander. | [src/digitalmodel/hydrodynamics/diffraction/resolver.py:L432-L436] |
 
