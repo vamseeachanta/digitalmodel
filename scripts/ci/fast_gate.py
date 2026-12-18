@@ -16,8 +16,21 @@ Three commands, one per workflow step of the advisory ``fast-gate (shadow)`` job
               full matrix;
             * a path the detector routes to no domain selects nothing.
 
-``run``     runs the selected files in one pytest process and records the
-            outcome and the time it took.
+            With ``--pr`` (the required pull request gate) the selection is
+            kept small so the check finishes in a few minutes:
+
+            * a new test file not yet in OWNERS.toml selects itself;
+            * a path that would fall back to whole domains (packaging,
+              conftest, CI files, documents, source no test imports) selects
+              nothing beyond the smoke set and is left to the nightly full run;
+            * an unchanged test file that took longer than ``--slow-seconds``
+              in the last full run (``scripts/ci/test_durations.json``) is
+              left to the nightly full run;
+            * the smoke set (``scripts/ci/smoke_tests.txt``) is always added.
+
+``run``     runs the selected files in one pytest process (``--workers`` spreads
+            them over pytest-xdist workers) and records the outcome and the
+            time it took.
 
 ``agree``   records the fast gate's verdict beside the domain matrix's verdict
             for the same head, as JSON and as a job summary.
@@ -43,6 +56,7 @@ import detect_touched_domains as detector  # noqa: E402
 from generate_owners import OUTPUT as OWNERS_PATH, expand, unit_of  # noqa: E402
 
 TEST_NAME = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+CI_PATHS = (".github/", "scripts/ci/", "tests/DOMAINS.md", "tests/OWNERS.toml", ".claude/quality-gates.yaml")
 LISTED = 200  # paths listed in the JSON record; counts are always complete
 
 
@@ -68,8 +82,12 @@ def source_unit(path: str, sources: dict) -> str | None:
     return None
 
 
-def select(changed: list[str], owners: dict, domains: list[detector.Domain], root: Path = ROOT) -> dict:
-    """Map changed paths to test files. Every path gets a recorded reason."""
+def select(changed: list[str], owners: dict, domains: list[detector.Domain], root: Path = ROOT,
+           pr: bool = False) -> dict:
+    """Map changed paths to test files. Every path gets a recorded reason.
+
+    ``pr`` is the pull request gate: whole-domain fallbacks are deferred to the
+    nightly full run, and a new test file selects itself."""
     shards = {name: set(entry["tests"]) for name, entry in owners["shards"].items()}
     universe = set().union(*shards.values()) if shards else set()
     sources = owners.get("sources", {})
@@ -81,6 +99,9 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
         names = [domain.name for domain in detector.touched_domains([path], domains)]
         if not names:
             reasons[path] = "no domain owns this path"
+            return
+        if pr:
+            reasons[path] = f"{why}: smoke set only; the nightly full run covers it"
             return
         missing = [name for name in names if name not in shards]
         if missing:
@@ -100,6 +121,9 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
             reasons[path] = "changed test file"
         elif path.startswith("tests/") and TEST_NAME.search(path) and not (root / path).exists():
             reasons[path] = "deleted test file"
+        elif pr and path.startswith("tests/") and TEST_NAME.search(path):
+            selected.add(path)
+            reasons[path] = "changed test file (not yet in OWNERS.toml)"
         elif path.startswith("src/digitalmodel/") and detector.package_document_domains(path, domains) is None:
             unit = source_unit(path, sources)
             if unit is None:
@@ -111,18 +135,44 @@ def select(changed: list[str], owners: dict, domains: list[detector.Domain], roo
         else:
             domain_fallback(path, "path with no OWNERS.toml row")
 
-    involved = sorted(name for name, tests in shards.items() if tests & selected)
-    extras = sorted({extra for name in involved for extra in owners["shards"][name].get("extras", [])})
     return {
         "changed": sorted(reasons),
         "reasons": reasons,
         "fallback": fallback,
+        **needs(selected, owners),
+    }
+
+
+def needs(selected: set[str], owners: dict) -> dict:
+    """The selection with the shards it touches and what those shards install."""
+    shards = {name: set(entry["tests"]) for name, entry in owners["shards"].items()}
+    involved = sorted(name for name, tests in shards.items() if tests & selected)
+    extras = sorted({extra for name in involved for extra in owners["shards"][name].get("extras", [])})
+    return {
         "selected": sorted(selected),
         "shards": involved,
         "extras": extras,
         "node": "contracts" in involved,
         "gmsh": bool({"solver-smoke", "specialized"} & set(involved)),
     }
+
+
+def trim_for_pr(result: dict, changed: list[str], owners: dict, durations: dict[str, float],
+                smoke: list[str], slow_seconds: float, root: Path = ROOT) -> dict:
+    """Leave slow unchanged test files to the nightly run and add the smoke set."""
+    touched = {detector.normalize_root(path) for path in changed}
+    selected = set(result["selected"])
+    deferred = sorted(path for path in selected
+                      if durations.get(path, 0.0) > slow_seconds and path not in touched)
+    selected.difference_update(deferred)
+    selected.update(path for path in smoke if (root / path).is_file())
+    return {**result, **needs(selected, owners), "deferred_slow": deferred}
+
+
+def read_list(path: Path) -> list[str]:
+    """Non-blank, non-comment lines of a text file."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    return [line.strip() for line in lines if line.strip() and not line.lstrip().startswith("#")]
 
 
 def git(*args: str) -> str:
@@ -160,7 +210,15 @@ def command_select(args: argparse.Namespace) -> int:
     text, current = owners_text(ROOT)
     domains = detector.parse_domains(ROOT / "tests/DOMAINS.md")
     changed = changed_files(args.base, args.head)
-    result = select(changed, load_owners(text), domains)
+    owners = load_owners(text)
+    result = select(changed, owners, domains, pr=args.pr)
+    if args.pr:
+        if any(detector.normalize_root(path).startswith(CI_PATHS) for path in changed):
+            # A CI change runs the CI harness tests (slow ones still wait for the nightly run).
+            harness = [path for path in read_list(args.harness) if (ROOT / path).is_file()]
+            result["selected"] = sorted(set(result["selected"]) | set(harness))
+        durations = json.loads(args.durations.read_text(encoding="utf-8")) if args.durations.is_file() else {}
+        result = trim_for_pr(result, changed, owners, durations, read_list(args.smoke), args.slow_seconds)
     result.update(base=args.base, head=args.head, owners_current=current)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -172,6 +230,10 @@ def command_select(args: argparse.Namespace) -> int:
     })
     print(f"{len(changed)} changed paths -> {len(result['selected'])} test files "
           f"in {len(result['shards'])} shards ({', '.join(result['shards']) or 'none'})")
+    for path, reason in sorted(result["reasons"].items()):
+        print(f"  {path}: {reason}")
+    if result.get("deferred_slow"):
+        print(f"{len(result['deferred_slow'])} slow unchanged test files left to the nightly run")
     if not current:
         print("tests/OWNERS.toml is stale; selected from a fresh generation")
     return 0
@@ -205,6 +267,8 @@ def command_run(args: argparse.Namespace) -> int:
     if files:
         command = [sys.executable, "-m", "pytest", *files, "-rfE", "-p", "no:randomly", "-p", "no:sugar",
                    "--no-header", "-q", "--tb=line", f"--junitxml={args.junit}", "-o", "junit_family=xunit2"]
+        if args.workers:
+            command += ["-n", args.workers]
         code = subprocess.run(command, cwd=ROOT).returncode
     seconds = round(time.monotonic() - started, 1)
     result = {
@@ -216,7 +280,9 @@ def command_run(args: argparse.Namespace) -> int:
         "junit": junit_counts(args.junit),
     }
     args.out.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"fast gate (shadow): {result['verdict']} in {seconds} s over {len(files)} test files")
+    print(f"fast gate: {result['verdict']} in {seconds} s over {len(files)} test files")
+    if args.enforce:
+        return 0 if result["verdict"] == "pass" else 1
     return 0  # advisory: the verdict is recorded, never enforced
 
 
@@ -312,10 +378,17 @@ def main(argv: list[str] | None = None) -> int:
     chooser.add_argument("--base", required=True)
     chooser.add_argument("--head", required=True)
     chooser.add_argument("--out", type=Path, required=True)
+    chooser.add_argument("--pr", action="store_true", help="pull request gate: small selection plus smoke set")
+    chooser.add_argument("--durations", type=Path, default=ROOT / "scripts/ci/test_durations.json")
+    chooser.add_argument("--smoke", type=Path, default=ROOT / "scripts/ci/smoke_tests.txt")
+    chooser.add_argument("--harness", type=Path, default=ROOT / "scripts/ci/ci_harness_tests.txt")
+    chooser.add_argument("--slow-seconds", type=float, default=5.0)
     runner = commands.add_parser("run")
     runner.add_argument("--selection", type=Path, required=True)
     runner.add_argument("--junit", type=Path, required=True)
     runner.add_argument("--out", type=Path, required=True)
+    runner.add_argument("--workers", default="", help="pytest-xdist worker count, e.g. auto")
+    runner.add_argument("--enforce", action="store_true", help="exit 1 when the selected tests fail")
     judge = commands.add_parser("agree")
     judge.add_argument("--selection", type=Path)
     judge.add_argument("--result", type=Path)
