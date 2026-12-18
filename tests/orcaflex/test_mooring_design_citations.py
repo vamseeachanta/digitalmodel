@@ -95,6 +95,54 @@ def test_check_mbl_with_sf_applies_sf():
         assert r["results"][seg.material_key]["utilisation_no_sf"] == expected_no
 
 
+@pytest.mark.parametrize("condition, factor, utilisation, passes", [
+    ("intact", 1.67, 1.002, False),
+    ("damaged", 1.25, 0.75, True),
+])
+def test_dynamic_factor_changes_verdict_and_carries_source(
+    condition, factor, utilisation, passes
+):
+    """At 60% MBL the two dynamic screens straddle the acceptance limit."""
+    key = "R4_84mm_chain"
+    segment = md.MooringLineSegment(material_key=key, length=300)
+    design = MooringLineDesign(segments=[segment])
+    tension = 0.6 * md.MOORING_MATERIAL_LIBRARY[key].mbl
+    assert design.check_mbl(tension) == {key: 0.6}
+
+    result = design.check_mbl_with_safety_factor(
+        tension, condition=condition, repo_root=_fixture_repo_root()
+    )
+    assert result["safety_factor"] == factor
+    assert result["results"][key] == {
+        "utilisation_no_sf": 0.6,
+        "utilisation_with_sf": utilisation,
+        "passes": passes,
+    }
+    (citation,) = result["citations"]
+    assert isinstance(citation, Citation)
+    assert citation.code_id == "ABS-POSITION-MOORING"
+    assert citation.source_sibling == "generic"
+    assert citation.source_project is None
+    assert citation.section.endswith(", dynamic)")
+    validate_citation(citation, repo_root=_fixture_repo_root())
+
+
+def test_override_still_requires_matching_revision(tmp_path):
+    """An override still cites the reference factor and must validate its page."""
+    page = tmp_path / "wikis/engineering/wiki/standards/abs-position-mooring.md"
+    page.parent.mkdir(parents=True)
+    page.write_text(
+        "---\ncode_id: ABS-POSITION-MOORING\npublisher: ABS\nrevision: stale\n---\n",
+        encoding="utf-8",
+    )
+    with pytest.raises(CitationResolutionError) as exc:
+        MooringLineDesign(safety_factor_damaged=1.5).check_mbl_with_safety_factor(
+            3000, condition="damaged", repo_root=tmp_path
+        )
+    assert exc.value.code_id == "ABS-POSITION-MOORING"
+    assert exc.value.reason.startswith("frontmatter_mismatch:revision:")
+
+
 def test_check_mbl_with_sf_fail_closed_on_missing_wiki(tmp_path, monkeypatch):
     # tmp_path has knowledge/wikis/ shape so _default_repo_root accepts it,
     # but the cited page doesn't exist -> registry should raise.
@@ -146,6 +194,20 @@ def test_standalone_no_repo_root_graceful_warn():
     assert all(
         "utilisation_with_sf" in seg_result for seg_result in r["results"].values()
     )
+
+
+@pytest.mark.parametrize("condition", ["intact", "damaged"])
+def test_standalone_getters_require_a_source_and_warn_once(condition):
+    design = MooringLineDesign()
+    getter = getattr(design, f"get_{condition}_safety_factor")
+    with patch.object(md, "_default_repo_root", return_value=None):
+        with pytest.warns(RuntimeWarning, match="standalone mode"):
+            result = design.check_mbl_with_safety_factor(3000, condition=condition)
+        assert result["citations"] == []
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+            with pytest.raises(CitationResolutionError, match="standalone_no_citation"):
+                getter()
 
 
 # -- AC2 fix #5: bounded parent walk + env var resolution ---------------------
