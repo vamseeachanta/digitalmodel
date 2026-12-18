@@ -8,6 +8,8 @@ Converts unified diffraction output schemas to OrcaFlex-compatible formats:
 - Excel workbooks with formatted tables
 """
 
+import logging
+
 import yaml
 import pandas as pd
 import numpy as np
@@ -28,6 +30,8 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     validate_rao_completeness,
 )
 
+
+logger = logging.getLogger(__name__)
 
 _RAO_TABLE = "RAOPeriodOrFrequency, " + ", ".join(
     f"RAO{dof.name.title()}{part}" for dof in DOF for part in ("Amp", "Phase")
@@ -125,18 +129,30 @@ class OrcaFlexExporter:
         self.output_dir.mkdir(parents=True, exist_ok=True)
 
         self.vessel_name = results.vessel_name.replace(" ", "_")
+        #: Why export_all left out the native vessel type; None when it was written.
+        self.native_export_skipped: str | None = None
 
     def export_all(self) -> Dict[str, Path]:
         """
         Export all results to OrcaFlex formats
+
+        The native vessel type needs one aligned OrcaWave body with solver
+        matrices. For a workbook outside that envelope the native file is left
+        out, the reason goes in the summary report and a warning, and the other
+        outputs are still written.
 
         Returns:
             Dictionary mapping output type to file path
         """
         outputs = {}
 
+        self.native_export_skipped = None
         if self.results.orcawave_source is not None:
-            outputs['native_vessel_type'] = self.export_native_vessel_type()
+            try:
+                outputs['native_vessel_type'] = self.export_native_vessel_type()
+            except ValueError as error:
+                self.native_export_skipped = str(error)
+                logger.warning("Native vessel type not written: %s", error)
 
         # Export vessel type YAML
         outputs['vessel_type'] = self.export_vessel_type()
@@ -460,7 +476,9 @@ class OrcaFlexExporter:
 
         # Output files
         lines.append("Generated Files:")
-        if self.results.orcawave_source is not None:
+        if self.native_export_skipped is not None:
+            lines.append(f"  - native vessel type not written: {self.native_export_skipped}")
+        elif self.results.orcawave_source is not None:
             lines.append(f"  - {self.vessel_name}_native.yml")
         lines.append(f"  - {self.vessel_name}_vessel_type.yml")
         lines.append(f"  - {self.vessel_name}_RAOs.csv")

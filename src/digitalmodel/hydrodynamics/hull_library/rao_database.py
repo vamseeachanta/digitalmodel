@@ -60,7 +60,9 @@ class RAODatabaseEntry:
 
     def __post_init__(self) -> None:
         # Keep the source basis with the raw arrays in the existing JSON column.
-        source = getattr(self.rao_data, "orcawave_source", None)
+        from digitalmodel.hydrodynamics.orcawave_source import orcawave_source_of
+
+        source = orcawave_source_of(self.rao_data)
         if source is not None:
             self.metadata = {**self.metadata, "orcawave_source": asdict(source)}
 
@@ -221,7 +223,8 @@ class RAODatabase:
             If *path* does not exist.
         """
         import pandas as pd
-        from digitalmodel.hydrodynamics.models import OrcaWaveSource, RAOData
+        from digitalmodel.hydrodynamics.models import RAOData
+        from digitalmodel.hydrodynamics.orcawave_source import OrcaWaveRAOData, OrcaWaveSource
 
         path = Path(path)
         if not path.exists():
@@ -239,13 +242,16 @@ class RAODatabase:
 
             metadata = json.loads(row["metadata"])
             source = metadata.get("orcawave_source")
-            rao_data = RAOData(
+            values = dict(
                 frequencies=frequencies,
                 directions=directions,
                 amplitudes=amplitudes,
                 phases=phases,
                 vessel_name=row["vessel_name"],
-                orcawave_source=OrcaWaveSource(**source) if source else None,
+            )
+            rao_data = (
+                OrcaWaveRAOData(**values, orcawave_source=OrcaWaveSource(**source))
+                if source else RAOData(**values)
             )
             hull_params = json.loads(row["hull_params"])
 

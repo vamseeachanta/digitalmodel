@@ -13,7 +13,7 @@ from typing import Dict, List, Literal, Optional, Union
 import numpy as np
 from enum import Enum
 
-from digitalmodel.hydrodynamics.models import OrcaWaveSource
+from digitalmodel.hydrodynamics.orcawave_source import OrcaWaveSource
 
 
 class DOF(Enum):

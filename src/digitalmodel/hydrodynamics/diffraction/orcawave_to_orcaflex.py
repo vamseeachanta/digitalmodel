@@ -61,6 +61,7 @@ from digitalmodel.hydrodynamics.hull_library.rao_extractor import (
     xlsx_to_rao_data,
 )
 from digitalmodel.hydrodynamics.models import RAOData
+from digitalmodel.hydrodynamics.orcawave_source import orcawave_source_of
 
 
 # ---------------------------------------------------------------------------
@@ -102,7 +103,7 @@ def rao_data_to_diffraction_results(
     DiffractionResults
         Populated schema ready for OrcaFlexExporter.
     """
-    source = rao.orcawave_source
+    source = orcawave_source_of(rao)
     if source is not None:
         if source_file and Path(source_file).name != source.file_name:
             raise ValueError("Source filename disagrees with the native RAOs")

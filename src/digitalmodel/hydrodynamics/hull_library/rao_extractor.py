@@ -25,7 +25,12 @@ from typing import Any, Literal
 import numpy as np
 import openpyxl
 
-from digitalmodel.hydrodynamics.models import OrcaWaveSource, RAOData
+from digitalmodel.hydrodynamics.models import RAOData
+from digitalmodel.hydrodynamics.orcawave_source import (
+    OrcaWaveRAOData,
+    OrcaWaveSource,
+    orcawave_source_of,
+)
 from digitalmodel.hydrodynamics.hull_library.rao_database import (
     RAODatabase,
     RAODatabaseEntry,
@@ -295,6 +300,9 @@ class NativeXlsxReader:
     def read_rao_data(self, vessel_name: str | None = None) -> RAOData:
         """Extract displacement RAOs from native OrcaWave format.
 
+        Only this fixed layout is supported, with the DOF labels in row 6 and
+        data from row 10. Any other row below the data, such as a note, is refused.
+
         The 'Displacement RAOs' sheet layout:
           - Rows 1-9: headers (sheet title, version, DOF labels, unit labels)
           - The second column is Frequency (rad/s) or Period (s); periods
@@ -316,14 +324,17 @@ class NativeXlsxReader:
             raise ValueError("Unsupported native displacement RAO units")
 
         if list(all_rows[5][2::2]) != DOF_NAMES:
-            raise ValueError("Expected one body in native RAO DOF order")
+            raise ValueError("Expected one body in native RAO DOF order in row 6")
 
         # Check each heading independently. A missing or reordered response
         # must never inherit the frequency of the same row at another heading.
         rows = [row for row in all_rows[9:] if any(v is not None for v in row)]
         if not rows:
             raise ValueError("No displacement RAO data")
-        data = np.asarray(rows, dtype=float)
+        try:
+            data = np.asarray(rows, dtype=float)
+        except (TypeError, ValueError) as error:
+            raise ValueError("Expected only numeric native RAO rows from row 10 down") from error
         if not np.isfinite(data).all() or np.any(data[:, 1] <= 0):
             raise ValueError("Expected finite native RAO rows and positive frequencies or periods")
         if np.any(data[:, 2::2] < 0):
@@ -346,7 +357,7 @@ class NativeXlsxReader:
 
         name = vessel_name or self._path.stem
 
-        return RAOData(
+        return OrcaWaveRAOData(
             frequencies=frequencies,
             directions=directions,
             amplitudes=amplitudes,
@@ -555,7 +566,7 @@ def populate_database_from_xlsx(
     rao_data = xlsx_to_rao_data(xlsx_path, vessel_name=vessel_name)
 
     entry_metadata = metadata.copy() if metadata else {}
-    source = rao_data.orcawave_source
+    source = orcawave_source_of(rao_data)
     entry_metadata.setdefault("source_file", source.file_name if source else str(xlsx_path))
 
     entry = RAODatabaseEntry(

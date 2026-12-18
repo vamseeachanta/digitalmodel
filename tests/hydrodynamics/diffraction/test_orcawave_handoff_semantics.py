@@ -58,6 +58,25 @@ def test_bridge_converts_native_rotations_once_and_preserves_phase_leads(handoff
         np.testing.assert_array_equal(component.phase, data[:, :, 3 + 2 * i].T)
 
 
+def test_bridge_reproduces_pinned_workbook_values(handoff):
+    """Literals read from the workbook at 0 deg and 1.0 rad/s.
+
+    A regenerated fixture moves the sheet and the extractor together, so the
+    other comparisons with the sheet would not notice it.
+    """
+    _, results = handoff
+    k = int(np.argmin(abs(results.raos.surge.frequencies.values - 1.0)))
+    assert results.raos.surge.frequencies.values[k] == 1.0
+    raos = results.raos
+    assert raos.heave.magnitude[k, 0] == pytest.approx(1.0024604011, rel=1e-9)
+    assert raos.surge.phase[k, 0] == pytest.approx(270.0002278274, rel=1e-9)
+    # 0.1686621441 rad/m is 9.6636290 deg/m.
+    assert raos.pitch.magnitude[k, 0] == pytest.approx(9.6636290, rel=1e-7)
+    # Heave-heave: 2.4528901177 te and 0.3809074243 kN.s/m, in kg and N.s/m.
+    assert results.added_mass.matrices[k].matrix[2][2] == pytest.approx(2452.8901177, rel=1e-9)
+    assert results.damping.matrices[k].matrix[2][2] == pytest.approx(380.9074243, rel=1e-9)
+
+
 @pytest.mark.parametrize(
     "sheet, family, units",
     [
@@ -262,6 +281,7 @@ def test_invalid_matrix_evidence_cannot_be_labelled_solver(edited_workbook, shee
         ("I9", "m/m", "units"),
         ("C6", "Heave", "DOF"),
         ("D10", None, "RAO"),
+        ("A14", "Note below the data", "row 10"),
         ("C10", -0.5, "magnitude"),
     ],
 )
@@ -295,6 +315,17 @@ def test_offset_body_uses_global_phase_origin_in_vessel_coordinates(edited_workb
     draught = native["VesselTypes"][0]["Draughts"][0]
     assert draught["ReferenceOrigin"] == draught["DisplacementRAOs"]["RAOOrigin"] == [0, 0, 0]
     assert draught["DisplacementRAOs"]["PhaseOrigin"] == [-12.5, 0, 0]
+
+
+def test_rotated_body_keeps_the_other_outputs(edited_workbook, tmp_path):
+    path = edited_workbook(("Summary", "D104", 90))
+    outputs = convert_orcawave_xlsx_to_orcaflex(path, tmp_path)
+    assert "native_vessel_type" not in outputs
+    assert not list(tmp_path.glob("*_native.yml"))
+    for name in ("vessel_type", "rao_csv", "added_mass_csv", "damping_csv", "excel", "summary"):
+        assert outputs[name].is_file(), name
+    summary = outputs["summary"].read_text(encoding="utf-8")
+    assert "native vessel type not written: Native export requires one aligned" in summary
 
 
 @pytest.mark.parametrize("provenance", ["placeholder", "unknown"])
