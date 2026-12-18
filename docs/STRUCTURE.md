@@ -258,6 +258,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`docs/domains/blender/`](../docs/domains/blender/) | The Blender guides cover automation, extensions and handling of drawing files. | — | — |
 | [`docs/domains/catenary/`](../docs/domains/catenary/) | The records trace the consolidation, integration and migration of catenary analysis tools. | — | — |
 | [`docs/domains/cathodic_protection/`](../docs/domains/cathodic_protection/) | Design notes and benchmark reports cover coatings, anode materials and cathodic protection calculations. | — | — |
+| [`docs/domains/cfd/`](../docs/domains/cfd/) | The evaluation note and benchmark inputs cover free-surface flow solvers used beside OpenFOAM. | — | — |
 | [`docs/domains/charts/`](../docs/domains/charts/) | Animations and plots visualise hydrodynamic added mass and coupling across frequencies. | — | — |
 | [`docs/domains/coiled-tubing/`](../docs/domains/coiled-tubing/) | Hydraulics theory, equipment data and reference materials support coiled tubing analysis. | — | — |
 | [`docs/domains/connections/`](../docs/domains/connections/) | The notes and diagram explain flange classes. | — | — |
@@ -647,6 +648,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/workflows/fpso-spread-mooring/`](../examples/workflows/fpso-spread-mooring/) | This example supplies vessel particulars and mooring geometry for a floating production vessel. | — | — |
 | [`examples/workflows/free-span-atlas-query/`](../examples/workflows/free-span-atlas-query/) | This example queries pipeline free-span screening results by span, section dimensions, and current speed. | — | — |
 | [`examples/workflows/free-span-f105/`](../examples/workflows/free-span-f105/) | This example screens a pipeline free span for vortex-induced vibration under DNV-RP-F105. | — | — |
+| [`examples/workflows/hanging-monopile/`](../examples/workflows/hanging-monopile/) | This example couples a monopile hanging from a crane with the sway of its jack-up as the pile is lowered. | — | — |
 | [`examples/workflows/hull-girder-report-pack/`](../examples/workflows/hull-girder-report-pack/) | This report example separates calculated still-water hull-girder demand from unresolved strength inputs. | — | — |
 | [`examples/workflows/hull-resistance/`](../examples/workflows/hull-resistance/) | This example estimates vessel resistance from hull geometry. | — | — |
 | [`examples/workflows/hull-seakeeping/`](../examples/workflows/hull-seakeeping/) | This example screens natural periods and wave response from vessel particulars. | — | — |

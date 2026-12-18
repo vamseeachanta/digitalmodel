@@ -381,3 +381,13 @@ def test_shipped_config_declares_shear7_kpa_only(pytestconfig):
     histogram = yaml.safe_load(config_file.read_text(encoding="utf-8"))["histogram"]
     assert histogram["shear7"]["stress_unit"] == "kPa"
     assert "stress_unit" not in histogram["wave"]
+
+
+@pytest.mark.parametrize("upper", [2000, 1999, float("inf"), "3000"])
+def test_combined_terminal_edge_must_close_a_finite_interval(analysis, upper):
+    analysis.cfg["histogram"] = {s: {"range": [0, upper]} for s in ("wave", "shear7")}
+    counts = pd.DataFrame({"bins": [0, 1000, 2000], "pipe": [0, 0, 1]})
+    analysis.wave_cummulative_histograms = counts
+    analysis.viv_cummulative_histograms = counts.copy()
+    with pytest.raises(ValueError, match="upper edge"):
+        analysis.get_combined_histograms()
