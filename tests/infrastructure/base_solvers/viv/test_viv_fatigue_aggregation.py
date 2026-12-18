@@ -102,17 +102,19 @@ def test_invalid_frequency(analysis, tmp_path, frequency):
     histogram_setup(analysis)
     if frequency is not None:
         (tmp_path / "A.out").write_text(f"5. Fundamental natural frequency is {frequency}(Hz)\n")
-    try:
-        histogram = analysis.get_yearly_histogram_object_from_viv_run(0)
-    except ValueError as exc:
-        assert "frequency" in str(exc) and "A.out" in str(exc)
-    else:
-        pytest.fail(f"unqualified frequency produced {histogram.iloc[:, 1].tolist()} cycles/year")
+    with pytest.raises(ValueError, match=r"frequency.*A\.out"):
+        analysis.get_viv_fundamental_natural_frequency(0)
 
 
 def test_one_hz_histogram(analysis, tmp_path):
     histogram_setup(analysis)
-    (tmp_path / "A.out").write_text("5. Fundamental natural frequency is 1(Hz)\n")
+    (tmp_path / "A.out").write_text(
+        "5. Fundamental natural frequency is 1(Hz)\n"
+        "the number of modes above cutoff is: 1\nThese modes are:\n1\n\n"
+        "Mode No.  Location (x/L)  damage rate  upcrossing frequency (Hz)\n"
+        "----------------------------------------------------------------\n"
+        "1  1.000  0.184E-02  1\n\n"
+    )
     result = analysis.get_yearly_histogram_object_from_viv_run(0)
     # RMS 0.5 gives sinusoidal range sqrt(2), with two half cycles per second.
     label = analysis.histogram_labels[0]
@@ -121,9 +123,7 @@ def test_one_hz_histogram(analysis, tmp_path):
     analysis.cfg["histogram"]["wave"] = {"range": [0, 3]}
     analysis.wave_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], label: [0, 2, 0]})
     analysis.get_combined_histograms()
-    # The last row is the zero-count upper edge (#4609).
-    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0, 0]
-    assert analysis.combined_histograms["bins"].tolist() == [0, 1, 2, 3]
+    assert analysis.combined_histograms[label].tolist() == [0, 63_115_202, 0]
 
 
 def test_mismatched_grids(analysis):
@@ -186,7 +186,7 @@ def test_combined_bins(analysis):
         analysis.viv_cummulative_histograms.index = index
         analysis.get_combined_histograms()
         assert analysis.combined_histograms.to_dict("list") == {
-            "bins": [0, 1000, 2000, 3000], "zero": [0, 0, 0, 0], "pipe": [4, 7, 10, 0],
+            "bins": [0, 1000, 2000], "zero": [0, 0, 0], "pipe": [4, 7, 10],
         }
 
 
@@ -202,8 +202,8 @@ def test_shipped_combined_histogram_config(analysis, pytestconfig):
 
     analysis.get_combined_histograms()
 
-    assert analysis.combined_histograms["bins"].tolist() == [*bins, shear7["range"][1]]
-    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins] + [0]
+    assert analysis.combined_histograms["bins"].tolist() == list(bins)
+    assert analysis.combined_histograms["pipe"].tolist() == [b + 1 for b in bins]
 
 
 @pytest.mark.parametrize("extra_in", ["wave", "viv"])

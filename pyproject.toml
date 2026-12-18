@@ -117,7 +117,11 @@ slope-seepage = [
     "gmsh>=4.15",
 ]
 metocean = [
-    # API tested against the published metocean-stats 1.2.0 distribution.
+    # MET Norway metocean-stats (MIT). Backend of the adapters in
+    # data_systems.metocean_statistics and MetoceanClient.calculate_extremes,
+    # and the reference for data_systems.metocean_eva_crosscheck. Pinned: the
+    # adapters guard 1.2.0 behaviour. 1.3.0 needs numpy>=2.0; move with the
+    # numpy 2 migration (docs/domains/metocean/metocean-stats-adoption.md).
     "metocean-stats==1.2.0",
 ]
 fowt = [
@@ -313,6 +317,7 @@ digitalmodel = [
     "geotechnical/basis/wikis/fhwa-hif-12-003.md",
     "riser_study/*.schema.json",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-sp-811.md",
+    "drilling_riser/wikis/engineering-standards/wiki/standards/nist-hb-44.md",
     "base_configs/**/*.yml",
     "base_configs/**/*.deck",
     "hydrodynamics/aqwa/docs/damping-basis.md",
