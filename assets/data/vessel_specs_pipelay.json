@@ -28,7 +28,9 @@
   {
     "vessel_name": "Lorelay",
     "owner": "Allseas",
-    "lay_methods": null,
+    "lay_methods": [
+      "S-lay"
+    ],
     "tensioner_capacity_tonnes": 165,
     "max_pipe_diameter_inches": 41,
     "dp_class": "DP-3",
@@ -43,7 +45,8 @@
       "tensioner_capacity_tonnes": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/lorelay-vessel-specs-2026.pdf",
       "max_pipe_diameter_inches": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/lorelay-vessel-specs-2026.pdf",
       "dp_class": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/lorelay-vessel-specs-2026.pdf",
-      "dp_notation_source": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/lorelay-vessel-specs-2026.pdf"
+      "dp_notation_source": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/lorelay-vessel-specs-2026.pdf",
+      "lay_methods": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
     },
     "dp_notation_source": "DP-3; printed page 11"
   },
@@ -75,10 +78,12 @@
   {
     "vessel_name": "Castorone",
     "owner": "Saipem",
-    "lay_methods": null,
+    "lay_methods": [
+      "S-lay"
+    ],
     "tensioner_capacity_tonnes": null,
     "max_pipe_diameter_inches": 48,
-    "dp_class": null,
+    "dp_class": "DP-3",
     "water_depth_min_m": null,
     "water_depth_max_m": null,
     "record_water_depth_m": null,
@@ -87,7 +92,345 @@
     "field_sources": {
       "vessel_name": "https://www.saipem.com/en/solutions-energy-transition/fleet-and-yards/castorone",
       "owner": "https://www.saipem.com/en/solutions-energy-transition/fleet-and-yards/castorone",
-      "max_pipe_diameter_inches": "https://www.saipem.com/en/solutions-energy-transition/fleet-and-yards/castorone"
+      "max_pipe_diameter_inches": "https://www.saipem.com/en/solutions-energy-transition/fleet-and-yards/castorone",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2025-04/CASTORONE_2025.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2025-04/CASTORONE_2025.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Audacia",
+    "owner": "Allseas",
+    "lay_methods": [
+      "S-lay"
+    ],
+    "tensioner_capacity_tonnes": 525,
+    "max_pipe_diameter_inches": 60,
+    "dp_class": "DP-3",
+    "water_depth_min_m": null,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf",
+    "retrieved_utc": "2026-12-18T08:31:25.654516+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "lay_methods": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "tensioner_capacity_tonnes": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf",
+      "max_pipe_diameter_inches": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf",
+      "dp_class": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf",
+      "dp_notation_source": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/audacia-vessel-specs-2026.pdf"
+    },
+    "dp_notation_source": "DP-3; printed page 10"
+  },
+  {
+    "vessel_name": "DB30",
+    "owner": "McDermott",
+    "lay_methods": [
+      "S-lay"
+    ],
+    "tensioner_capacity_tonnes": 249.5,
+    "max_pipe_diameter_inches": 60,
+    "dp_class": null,
+    "water_depth_min_m": 6.096,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+    "retrieved_utc": "2026-12-18T08:28:46.052695+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "lay_methods": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "tensioner_capacity_tonnes": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "max_pipe_diameter_inches": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "water_depth_min_m": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "DB50",
+    "owner": "McDermott",
+    "lay_methods": [
+      "J-lay",
+      "reel-lay"
+    ],
+    "tensioner_capacity_tonnes": null,
+    "max_pipe_diameter_inches": 20,
+    "dp_class": "DP-2",
+    "water_depth_min_m": 121.92,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+    "retrieved_utc": "2026-12-18T08:28:46.052695+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "lay_methods": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "max_pipe_diameter_inches": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "dp_class": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "water_depth_min_m": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "DB101",
+    "owner": "McDermott",
+    "lay_methods": null,
+    "tensioner_capacity_tonnes": null,
+    "max_pipe_diameter_inches": null,
+    "dp_class": null,
+    "water_depth_min_m": null,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MDR_2012.pdf",
+    "retrieved_utc": "2026-12-18T08:30:01.652117+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MDR_2012.pdf",
+      "owner": "https://www.annualreports.com/HostedData/AnnualReportArchive/m/NYSE_MDR_2012.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "North Ocean 105",
+    "owner": "McDermott",
+    "lay_methods": [
+      "reel-lay"
+    ],
+    "tensioner_capacity_tonnes": null,
+    "max_pipe_diameter_inches": 16,
+    "dp_class": "DP-2",
+    "water_depth_min_m": null,
+    "water_depth_max_m": 3000,
+    "record_water_depth_m": null,
+    "source_url": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+    "retrieved_utc": "2026-12-18T08:27:33.281257+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "owner": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "lay_methods": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "max_pipe_diameter_inches": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "dp_class": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "water_depth_max_m": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "dp_notation_source": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+    },
+    "dp_notation_source": "DP-2; printed page 63"
+  },
+  {
+    "vessel_name": "Castoro 12",
+    "owner": "Saipem",
+    "lay_methods": [
+      "S-lay"
+    ],
+    "tensioner_capacity_tonnes": 30,
+    "max_pipe_diameter_inches": 40,
+    "dp_class": null,
+    "water_depth_min_m": 1.4,
+    "water_depth_max_m": 12,
+    "record_water_depth_m": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf",
+    "retrieved_utc": "2026-12-18T08:26:00.922437+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf",
+      "tensioner_capacity_tonnes": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf",
+      "max_pipe_diameter_inches": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf",
+      "water_depth_min_m": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+      "water_depth_max_m": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Castoro Sei",
+    "owner": "Saipem",
+    "lay_methods": [
+      "S-lay"
+    ],
+    "tensioner_capacity_tonnes": null,
+    "max_pipe_diameter_inches": 60,
+    "dp_class": null,
+    "water_depth_min_m": null,
+    "water_depth_max_m": 1200,
+    "record_water_depth_m": null,
+    "source_url": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+    "retrieved_utc": "2026-12-18T08:27:33.281257+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "owner": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "lay_methods": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "max_pipe_diameter_inches": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "water_depth_max_m": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem 7000",
+    "owner": "Saipem",
+    "lay_methods": [
+      "J-lay"
+    ],
+    "tensioner_capacity_tonnes": 750,
+    "max_pipe_diameter_inches": 32,
+    "dp_class": "DP-3",
+    "water_depth_min_m": null,
+    "water_depth_max_m": 3000,
+    "record_water_depth_m": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+    "retrieved_utc": "2026-12-18T08:31:29.262176+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "tensioner_capacity_tonnes": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "max_pipe_diameter_inches": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "water_depth_max_m": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem Constellation",
+    "owner": "Saipem",
+    "lay_methods": [
+      "reel-lay"
+    ],
+    "tensioner_capacity_tonnes": 800,
+    "max_pipe_diameter_inches": 16,
+    "dp_class": "DP-3",
+    "water_depth_min_m": null,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+    "retrieved_utc": "2026-12-18T08:31:32.818014+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "tensioner_capacity_tonnes": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+      "max_pipe_diameter_inches": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem Endeavour",
+    "owner": "Saipem",
+    "lay_methods": [
+      "S-lay"
+    ],
+    "tensioner_capacity_tonnes": 260,
+    "max_pipe_diameter_inches": 60,
+    "dp_class": null,
+    "water_depth_min_m": null,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+    "retrieved_utc": "2026-12-18T08:31:36.729660+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "tensioner_capacity_tonnes": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+      "max_pipe_diameter_inches": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem FDS",
+    "owner": "Saipem",
+    "lay_methods": [
+      "J-lay"
+    ],
+    "tensioner_capacity_tonnes": null,
+    "max_pipe_diameter_inches": 22,
+    "dp_class": "DP-3",
+    "water_depth_min_m": null,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2025-06/FDS_2025_1.pdf",
+    "retrieved_utc": "2026-12-18T08:31:44.045987+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2025-06/FDS_2025_1.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2025-06/FDS_2025_1.pdf",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2025-06/FDS_2025_1.pdf",
+      "max_pipe_diameter_inches": "https://www.saipem.com/sites/default/files/2025-06/FDS_2025_1.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2025-06/FDS_2025_1.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem FDS 2",
+    "owner": "Saipem",
+    "lay_methods": [
+      "J-lay"
+    ],
+    "tensioner_capacity_tonnes": null,
+    "max_pipe_diameter_inches": 36,
+    "dp_class": "DP-3",
+    "water_depth_min_m": null,
+    "water_depth_max_m": 3000,
+    "record_water_depth_m": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+    "retrieved_utc": "2026-12-18T08:31:40.405868+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "lay_methods": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "max_pipe_diameter_inches": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "water_depth_max_m": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Seven Borealis",
+    "owner": "Subsea7",
+    "lay_methods": [
+      "S-lay",
+      "J-lay"
+    ],
+    "tensioner_capacity_tonnes": 600,
+    "max_pipe_diameter_inches": null,
+    "dp_class": "DP-3",
+    "water_depth_min_m": null,
+    "water_depth_max_m": null,
+    "record_water_depth_m": null,
+    "source_url": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+    "retrieved_utc": "2026-12-18T08:27:33.281257+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "owner": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "lay_methods": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "tensioner_capacity_tonnes": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "dp_class": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "dp_notation_source": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf"
+    },
+    "dp_notation_source": "DP-3; printed page 298"
+  },
+  {
+    "vessel_name": "Aegir",
+    "owner": "Heerema",
+    "lay_methods": [
+      "J-lay",
+      "reel-lay"
+    ],
+    "tensioner_capacity_tonnes": 2000,
+    "max_pipe_diameter_inches": 32,
+    "dp_class": "DP-3",
+    "water_depth_min_m": 91.44,
+    "water_depth_max_m": 3505.2,
+    "record_water_depth_m": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+    "retrieved_utc": "2026-12-18T08:28:46.052695+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "lay_methods": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "tensioner_capacity_tonnes": "https://www.govinfo.gov/content/pkg/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af/pdf/GOVPUB-I-6bce2d11b0f3ee9cd181574057c283af.pdf",
+      "max_pipe_diameter_inches": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "dp_class": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "water_depth_min_m": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf",
+      "water_depth_max_m": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
     },
     "dp_notation_source": null
   }
