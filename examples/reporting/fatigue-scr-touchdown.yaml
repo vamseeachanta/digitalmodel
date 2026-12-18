@@ -16,7 +16,7 @@ inputs:
     symbol: "C"
     value: "DNV E"
     unit: "-"
-    source: "DNV-RP-C203 Table 2-1"
+    source: "DNV-RP-C203 (October 2011), Table 2-2"
     notes: "Seawater with cathodic protection — welded connection"
   - name: "Stress Concentration Factor"
     symbol: "SCF"
@@ -56,7 +56,7 @@ methodology:
     for welded tubular joints in seawater with cathodic protection.
     A DFF of 10 is applied for safety-critical locations with no
     planned inspection access.
-  standard: "DNV-RP-C203 (2021)"
+  standard: "DNV-RP-C203 (October 2011 tables)"
   equations:
     - id: 1
       name: "S-N Curve"
@@ -106,7 +106,7 @@ assumptions:
   - "No planned inspection access to TDZ"
 
 references:
-  - "DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures"
+  - "DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures"
   - "DNV-OS-F201 (2010) — Dynamic Risers"
   - "API RP 2RD — Design of Risers for Floating Production Systems"
 
@@ -122,8 +122,8 @@ charts:
     y_scale: log
     datasets:
       - label: "DNV E Curve"
-        data: [[10, 6.31e8], [20, 7.89e7], [50, 5.05e6], [100, 6.31e5],
-               [200, 7.89e4], [500, 5.05e3]]
+        data: [[10, 22387211386], [20, 699600356], [50, 7163908],
+               [74.131025, 1000000], [100, 407380], [200, 50923], [500, 3259]]
         color: "#0f766e"
   - id: "damage_by_seastate"
     title: "Damage Contribution by Sea State"
