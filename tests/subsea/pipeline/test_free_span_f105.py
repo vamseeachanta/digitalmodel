@@ -144,6 +144,20 @@ class TestSpanNaturalFrequency:
         fn_sag = SpanNaturalFrequency(inp_sag).fn_IL()
         assert fn_sag >= fn_no
 
+    def test_sag_ratios_distinguish_il_and_cf_coefficients(self, ref_input):
+        """Pinned span at sag/D = 0.1 with zero axial force (#4274 item 55).
+
+        Ce_IL = 0.4 and Ce_CF = 0.2 are regression inputs from the implemented
+        model. Their agreement with DNV-RP-F105 is unverified. Relative to zero
+        sag, the in-line frequency ratio is sqrt(1 + 0.4 * 0.1**2) = sqrt(1.004)
+        and the cross-flow ratio is sqrt(1 + 0.2 * 0.1**2) = sqrt(1.002).
+        """
+        from dataclasses import replace
+        base = SpanNaturalFrequency(ref_input)
+        sag = SpanNaturalFrequency(replace(ref_input, sag_m=0.1 * ref_input.od_m))
+        assert sag.fn_IL() / base.fn_IL() == pytest.approx(math.sqrt(1.004), rel=1e-12)
+        assert sag.fn_CF() / base.fn_CF() == pytest.approx(math.sqrt(1.002), rel=1e-12)
+
     def test_tensile_axial_force_increases_fn(self, ref_input):
         """Positive Se (tension) increases natural frequency per F105 Eq 6.8-1."""
         from dataclasses import replace
