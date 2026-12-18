@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- fatigue: `fatlas_benchmark` benchmarks the DNV-RP-C203 welded classes
+  (as-welded, TIG, HFMI) and the chain T-N curves against FATLAS test data
+  (#4920). Raw data are fetched at a pinned commit and are not committed;
+  `docs/benchmarks/fatlas/` holds derived statistics with citations. The
+  `Deng2025-welded` rows (CC BY-NC-ND) are excluded.
+
 - viv_screening: optional `structure.hydrodynamic_diameter_m` sets the diameter
   used for shedding, reduced velocity and A/D on a riser with buoyancy foam.
   Stiffness still uses the pipe diameter. Values below the pipe diameter are
