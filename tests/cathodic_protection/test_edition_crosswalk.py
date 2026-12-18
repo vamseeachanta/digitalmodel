@@ -168,6 +168,7 @@ def test_b401_2021_hot_anode_changes_driving_voltage_and_capacity():
         _jacket_zones(), ClimateRegion.TEMPERATE, edition="2021", anode_length_m=2.0
     )
     assert hot.total_mean_current_A == pytest.approx(ambient.total_mean_current_A)
+    assert hot.total_anode_mass_kg > ambient.total_anode_mass_kg
     # Al seawater at 70 °C -> row 80: -1.000 V, so 0.20 V instead of 0.25 V
     assert hot.anode_current_output_initial_A < ambient.anode_current_output_initial_A
     with pytest.raises(ValueError, match="Use edition '2021'"):

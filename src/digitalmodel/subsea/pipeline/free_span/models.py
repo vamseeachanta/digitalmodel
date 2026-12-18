@@ -164,3 +164,13 @@ class SpanVIVResult:
     allowable_span_m: float
     span_length_m: float
     span_utilization: float   # span_length_m / allowable_span_m
+
+    # Origin of fn_IL / fn_CF. A plain class attribute, not a dataclass field,
+    # so asdict() of the default result is unchanged (serialised by workflows).
+    frequency_source = "straight_beam"
+
+
+@dataclass
+class ExternalFrequencySpanVIVResult(SpanVIVResult):
+    """SpanVIVResult when fn_IL / fn_CF came from an external modal analysis."""
+    frequency_source: str = "external"
