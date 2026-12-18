@@ -6,6 +6,7 @@ moment, mirror the right-fixed cases and take shear just past point loads.
 Use exact point-load expressions in place of rounded maximum coefficients.
 """
 
+import numpy as np
 import pytest
 
 from digitalmodel.structural.structural_analysis.beam_cases import (
@@ -212,3 +213,10 @@ def test_bad_geometry_and_station():
         beam_case("simple.uniform", 12, 1, 2).at(13)
     with pytest.raises(ValueError):
         portal_frame(Span(1, 1), height=-1, column_ei=1)
+
+
+def test_numpy_integers_do_not_overflow():
+    # w L / 2 = 10 * 60000 / 2; 60000**4 exceeds int64.
+    beam = beam_case("fixed.uniform", np.int64(60000), np.int64(2 * 10**16), np.int64(10))
+    assert beam.reactions == pytest.approx((300000, 300000))
+    assert beam.at(np.int64(30000)) == beam.at(30000.0)
