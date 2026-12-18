@@ -32,8 +32,9 @@ class GangwayEnvelope(BaseModel):
     """Available operating travel after reserves, and resultant tracking limits.
 
     Slew and heave are one-sided allowances about neutral. Use the smaller
-    allowance for asymmetric travel. The default inclination is for an
-    ordinary ramp per DNV-ST-0358 §5.12.1. Specify a lower limit if required.
+    allowance for asymmetric travel. Every limit is an input, including the
+    ramp inclination: take it from the applicable edition of DNV-ST-0358 and
+    the approved operating envelope.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
@@ -41,11 +42,11 @@ class GangwayEnvelope(BaseModel):
     telescope_min_m: float = Field(gt=0)
     nominal_length_m: float = Field(gt=0)
     telescope_max_m: float = Field(gt=0)
-    slew_deg: float = Field(gt=0, le=180)
+    slew_deg: float = Field(gt=0, le=90)
     heave_comp_m: float = Field(gt=0)
     max_velocity_mps: float = Field(gt=0)
     max_acceleration_mps2: float = Field(gt=0)
-    inclination_deg: float = Field(default=10.0, gt=0, le=10)
+    inclination_deg: float = Field(gt=0, lt=90)
 
     @model_validator(mode="after")
     def _check_reach(self) -> "GangwayEnvelope":

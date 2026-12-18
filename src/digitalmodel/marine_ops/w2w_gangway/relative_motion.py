@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from digitalmodel.hydrodynamics.diffraction.long_wave_limits import wavenumber
 from digitalmodel.hydrodynamics.diffraction.output_schemas import DOF, RAOSet
 from digitalmodel.marine_ops.envelope_numerics import finite_grid, validate_component
 
@@ -55,13 +56,36 @@ def _point_response(rao: RAOSet, arm, omega, headings) -> tuple[np.ndarray, np.n
     return motion[..., :3] + np.cross(rotation, arm), rotation
 
 
+def _origin_phase(rao: RAOSet, origin_xy_m, omega, headings) -> np.ndarray:
+    """Wave lag [frequency, heading, 1] from the common origin to a body origin.
+
+    A wave travelling towards ``heading`` (0 deg = +x, 90 deg = +y) reaches
+    (x, y) later by k (x cos(heading) + y sin(heading)), with k from the linear
+    dispersion relation at the water depth of the RAO set.
+    """
+    x, y = origin_xy_m
+    if not np.isfinite([x, y]).all():
+        raise ValueError("body origins must be finite")
+    k = np.array([wavenumber(float(w), rao.water_depth) for w in omega])
+    beta = np.deg2rad(headings)
+    return np.exp(-1j * np.outer(k, x * np.cos(beta) + y * np.sin(beta)))[..., None]
+
+
 def compute_relative_rao(
-    sov_rao: RAOSet, floater_rao: RAOSet, landing_point: LandingPoint
+    sov_rao: RAOSet,
+    floater_rao: RAOSet,
+    landing_point: LandingPoint,
+    *,
+    sov_origin_xy_m: tuple[float, float] | None = None,
+    floater_origin_xy_m: tuple[float, float] | None = None,
 ) -> RelativeMotionRAO:
     """Transfer both six-DOF displacement RAOs before complex subtraction.
 
-    Inputs must use common gangway axes, wave phase origin (including spatial
-    phase differences), heading convention and phase lags in degrees.
+    Inputs must use common gangway axes, heading convention (direction of wave
+    travel) and phase lags in degrees. The two sets must also share one wave
+    phase origin. When a set is referenced to its own body origin, as diffraction
+    output normally is, give that origin in the common horizontal frame and the
+    spatial phase difference is added here.
     """
     omega = np.asarray(sov_rao.surge.frequencies.values, dtype=float)
     headings = np.asarray(sov_rao.surge.headings.values, dtype=float)
@@ -69,6 +93,11 @@ def compute_relative_rao(
     target, _ = _point_response(
         floater_rao, landing_point.floater_xyz_m, omega, headings
     )
+    if sov_origin_xy_m is not None:
+        lag = _origin_phase(sov_rao, sov_origin_xy_m, omega, headings)
+        tip, rotation = tip * lag, rotation * lag
+    if floater_origin_xy_m is not None:
+        target = target * _origin_phase(floater_rao, floater_origin_xy_m, omega, headings)
     order = np.argsort(omega)
     return RelativeMotionRAO(
         omega[order], headings.copy(), (tip - target)[order], rotation[order, :, 1]

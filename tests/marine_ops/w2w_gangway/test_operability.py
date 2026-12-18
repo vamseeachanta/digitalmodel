@@ -18,7 +18,9 @@ def test_sov_spar_crossings_and_weighted_table(sov_spar):
     assert long.criterion == "heave"
     assert long.hs_limit_m == pytest.approx(0.55 / 0.25)
     assert short.criterion == "velocity"
-    assert 1 < short.hs_limit_m < 2
+    # JONSWAP gamma 3.3 at Tp = 6 s: velocity amplitude 2 * 0.5 * sqrt(m2) is
+    # 0.3342 m/s per metre of Hs, so 0.46 m/s is reached at 1.3765 m.
+    assert short.hs_limit_m == pytest.approx(1.3765, rel=1e-3)
     assert table.operable.tolist() == [[True, True], [False, True], [False, False]]
     assert table.operability_pct == pytest.approx(55)
     assert table.persistence is None
@@ -41,7 +43,7 @@ def test_persistence_uses_observed_periods_including_off_grid(sov_spar):
     "dof, criterion, limit",
     [
         ("surge", "telescope", 2),
-        ("sway", "slew", 20 * np.deg2rad(5)),
+        ("sway", "slew", 20 * np.sin(np.deg2rad(5))),
         ("heave", "inclination", 20 * np.deg2rad(10)),
     ],
 )
@@ -80,6 +82,38 @@ def test_insufficient_spectral_coverage(sov_spar):
     sov_spar[2].omega_rad_s[-1] = 1.5
     with pytest.raises(ValueError, match="coverage"):
         gangway_operability_table(*sov_spar)
+
+
+def test_peak_enhancement_is_an_input(sov_spar):
+    default = gangway_operability_table(*sov_spar).limits[0]
+    broad = gangway_operability_table(*sov_spar, gamma=1.0).limits[0]
+    # A broader spectrum has more energy above the peak, so velocity governs sooner.
+    assert broad.criterion == default.criterion == "velocity"
+    assert broad.hs_limit_m < default.hs_limit_m
+
+
+def test_scatter_is_weighted_by_counts(sov_spar):
+    scatter, gangway, relative = sov_spar
+    counts = scatter.model_copy(update={"occurrences": [[2, 3], [4, 1], [0, 0]]})
+    # Operable cells: both at Hs 1 m and the long period at Hs 2 m.
+    assert gangway_operability_table(counts, gangway, relative).operability_pct == pytest.approx(60)
+
+
+@pytest.mark.parametrize("bad", [[[1]], [[0, 0]] * 3, [[1, -1]] * 3, [[1, np.nan]] * 3])
+def test_invalid_occurrences(sov_spar, bad):
+    scatter, gangway, relative = sov_spar
+    with pytest.raises(ValueError, match="occurrences"):
+        gangway_operability_table(scatter.model_copy(update={"occurrences": bad}), gangway, relative)
+
+
+@pytest.mark.parametrize("field, value", [("slew_deg", 91), ("inclination_deg", 90), ("inclination_deg", None)])
+def test_angle_limits_are_required_and_bounded(sov_spar, field, value):
+    values = sov_spar[1].model_dump()
+    values[field] = value
+    if value is None:
+        del values[field]
+    with pytest.raises(ValueError, match=field):
+        GangwayEnvelope(**values)
 
 
 def test_invalid_envelope(sov_spar):

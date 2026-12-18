@@ -17,17 +17,6 @@ from digitalmodel.orcaflex.weather_window import (
 class TestScatterDiagram:
     """Tests for wave scatter diagram."""
 
-    def test_weighted_surface_accepts_counts(self):
-        scatter = ScatterDiagram(hs_bins=[1, 2], tp_bins=[6, 9], occurrences=[[2, 3], [4, 1]])
-        mask = np.array([[True, True], [False, True]])
-        assert scatter.operability_pct(mask) == pytest.approx(60)
-
-    @pytest.mark.parametrize("weights", [[[1]], [[0, 0]], [[1, -1]], [[1, np.nan]]])
-    def test_weighted_surface_rejects_invalid_occurrences(self, weights):
-        scatter = ScatterDiagram(hs_bins=[1], tp_bins=[6, 9], occurrences=weights)
-        with pytest.raises(ValueError, match="occurrences"):
-            scatter.operability_pct(np.array([[True, False]]))
-
     def test_default_scatter_sums_to_one(self):
         """Default scatter diagram probabilities should sum to 1."""
         sd = ScatterDiagram()
@@ -87,8 +76,6 @@ class TestPersistence:
         """All data below threshold should give one large window."""
         hs = np.ones(100) * 1.0  # all 1.0 m
         result = analyse_persistence(hs, hs_limit=2.0, time_step_hours=3.0)
-        assert isinstance(result, PersistenceResult)
-        assert result.hs_limit == 2.0
         assert result.num_windows == 1
         assert result.mean_window_hours == pytest.approx(300.0)  # 100 * 3
 

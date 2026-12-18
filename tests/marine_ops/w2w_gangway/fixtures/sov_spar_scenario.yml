@@ -13,6 +13,7 @@ gangway:
   telescope_min_m: 17
   telescope_max_m: 22
   slew_deg: 5
+  inclination_deg: 10
   heave_comp_m: 0.55
   max_velocity_mps: 0.46
   max_acceleration_mps2: 3
