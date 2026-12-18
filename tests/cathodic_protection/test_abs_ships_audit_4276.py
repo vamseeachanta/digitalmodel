@@ -44,10 +44,6 @@ def test_unequal_exposed_areas(short_flush: dict, flag: dict) -> None:
 @pytest.mark.parametrize(
     "geometry, field",
     [
-        pytest.param({}, "final_exposed_area_m2", id="missing"),
-        pytest.param(
-            {"final_exposed_area_m2": None}, "final_exposed_area_m2", id="null"
-        ),
         pytest.param({"final_exposed_area_m2": 0}, "final_exposed_area_m2", id="zero"),
         pytest.param(
             {"final_exposed_area_m2": -0.1}, "final_exposed_area_m2", id="negative"
@@ -104,6 +100,21 @@ def test_explicit_final_area_requires_boolean_flag(
     )
     with pytest.raises(ValueError, match="constant_exposed_area must be a boolean"):
         run_cathodic_protection(short_flush)
+
+
+@pytest.mark.parametrize(
+    "area", [{}, {"final_exposed_area_m2": None}], ids=["missing", "null"]
+)
+def test_default_resistance_is_unchanged_at_end_of_life(
+    short_flush: dict, area: dict
+) -> None:
+    short_flush["inputs"]["anode"]["geometry"].update(area)
+    result = run_cathodic_protection(short_flush)["results"]
+    # ABS Sec. 2/7.5.2(c): final resistance equals R = 0.315 * 0.325 / sqrt(0.25).
+    assert result["anode_performance"]["resistance_ohm"] == pytest.approx(
+        {"initial": 0.204750, "final": 0.204750}
+    )
+    assert any("2/7.5.2(c)" in note for note in result["model_assumptions"])
 
 
 @pytest.mark.parametrize(

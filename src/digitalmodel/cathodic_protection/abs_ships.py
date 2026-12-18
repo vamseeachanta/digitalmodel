@@ -217,13 +217,15 @@ def _resistances(
     if str(geometry.get("type", "long_flush")) == "short_flush":
         area = _exposed_area(geometry.get("exposed_area_m2"), "exposed_area_m2")
         final_input = geometry.get("final_exposed_area_m2")
-        constant_area = geometry.get("constant_exposed_area", False)
+        # ABS GN Ships (December 2017) Sec. 2/7.5.2(c): short-flush resistance is
+        # assumed not to change. Sec. 2/7.5.2 also allows an estimated final geometry.
+        constant_area = geometry.get("constant_exposed_area", final_input is None)
         if not isinstance(constant_area, bool):
             raise ValueError("constant_exposed_area must be a boolean")
         if final_input is None:
             if not constant_area:
                 raise ValueError(
-                    "short_flush requires final_exposed_area_m2 or constant_exposed_area: true"
+                    "constant_exposed_area: false requires final_exposed_area_m2"
                 )
             final_area = area
         else:
@@ -241,7 +243,8 @@ def _resistances(
             kernel.short_flush_or_bracelet(rho, area),
             kernel.short_flush_or_bracelet(rho, final_area),
             None,
-            "Short-flush resistance uses a project-specified constant exposed area."
+            "Short-flush resistance is unchanged at end of life: constant exposed area, "
+            "ABS GN Ships (December 2017) Sec. 2/7.5.2(c)."
             if constant_area
             else "The short-flush depletion model assumes exposed area cannot increase.",
         )
