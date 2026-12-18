@@ -15,6 +15,7 @@ References:
     - Maritime Mutual / Polestar snap-back loss-prevention guidance
 """
 
+import math
 from dataclasses import dataclass
 
 from digitalmodel.tug.constants import CLASS_TOWLINE_SAFETY_FACTOR, GRAVITY_M_S2
@@ -146,3 +147,46 @@ def snapback_recoil_energy(
     stiffness = mbl_n / (line_length_m * elongation_at_break)  # N/m
     energy_j = 0.5 * f**2 / stiffness
     return energy_j / 1000.0
+
+
+@dataclass
+class PadeyeForce:
+    """Force on one padeye in tonnes-force, positive forward, starboard and up."""
+
+    forward_t: float
+    transverse_t: float
+    vertical_t: float
+    tension_t: float
+
+
+def bridle_forces(
+    tow_force_t: float,
+    padeye_spacing_m: float,
+    reach_m: float,
+    rise_m: float = 0.0,
+) -> tuple[PadeyeForce, PadeyeForce]:
+    """Return port and starboard padeye forces for a symmetric two-leg bridle.
+
+    tow_force_t is the longitudinal pull in tonnes-force. The junction is
+    reach_m forward of the midpoint between level padeyes and rise_m above
+    them (negative below). Each straight, weightless leg carries half the
+    forward load. Its force vector is parallel to the leg. The towline must
+    also balance the sum of the vertical components at the junction.
+
+    Baker and Haynes (2020), Engineering Statics, §3.5, 3D Particle Equilibrium.
+    """
+    if not all(
+        math.isfinite(v) for v in (tow_force_t, padeye_spacing_m, reach_m, rise_m)
+    ):
+        raise ValueError("bridle load and dimensions must be finite")
+    if tow_force_t < 0 or padeye_spacing_m <= 0 or reach_m <= 0:
+        raise ValueError("pull must be nonnegative and spacing and reach positive")
+
+    forward = tow_force_t / 2
+    transverse = forward * (padeye_spacing_m / 2) / reach_m
+    vertical = forward * rise_m / reach_m
+    tension = math.hypot(forward, transverse, vertical)
+    return (
+        PadeyeForce(forward, transverse, vertical, tension),
+        PadeyeForce(forward, -transverse, vertical, tension),
+    )

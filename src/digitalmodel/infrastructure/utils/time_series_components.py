@@ -1,5 +1,9 @@
 import logging
 
+import scipy.integrate
+
+_cumtrapz = getattr(scipy.integrate, 'cumulative_trapezoid', None) or scipy.integrate.cumtrapz
+
 
 class TimeSeriesComponents():
     # https://plot.ly/python/v3/fft-filters/
@@ -408,17 +412,16 @@ class TimeSeriesComponents():
 
     def integration_for_df(self, df, data_set_info):
         cfg_integration = self.cfg['default']['analysis']['integration'].copy()
-        from scipy import integrate
         columns = df.columns
         for column_index in range(1, len(columns)):
             dx = df[columns[0]].diff().min().microseconds / 1000000
             column_name = columns[column_index]
             y = df[column_name].to_list()
             if cfg_integration['solver'] in ['trapz']:
-                df['single_integration_' + column_name] = integrate.cumtrapz(y, dx=dx, initial=0)
+                df['single_integration_' + column_name] = _cumtrapz(y, dx=dx, initial=0)
                 if cfg_integration.__contains__('double'):
                     y = df['single_integration_' + column_name].to_list()
-                    df['double_integration_' + column_name] = integrate.cumtrapz(y, dx=dx, initial=0)
+                    df['double_integration_' + column_name] = _cumtrapz(y, dx=dx, initial=0)
 
         setattr(self, 'output_integration_' + data_set_info['label'], df)
 

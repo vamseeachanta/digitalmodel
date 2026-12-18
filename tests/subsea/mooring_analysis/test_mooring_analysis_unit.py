@@ -248,21 +248,52 @@ class TestEnvironmentalLoads:
             return_period=100
         )
 
-    def test_wave_drift_force(self, vessel, environment):
-        """Test wave drift force calculation"""
-        # Simplified test - actual forces from designer
-        # Wave drift should increase with Hs²
-        assert environment.wave_hs > 0
+    @pytest.fixture
+    def designer(self, vessel):
+        """Designer whose system carries the test vessel; no lines are needed."""
+        return MooringDesigner(MooringSystem(
+            system_type=MooringType.SPREAD,
+            water_depth=100.0,
+            lines=[],
+            vessel=vessel
+        ))
 
-    def test_current_force(self, vessel, environment):
-        """Test current force calculation"""
-        # Current force proportional to V²
-        assert environment.current_speed > 0
+    # #4278 item 54: these tests call the force calculation. Expected values
+    # use the designer's stated formulas with rho_water = 1025 kg/m3,
+    # rho_air = 1.225 kg/m3, g = 9.81 m/s2 and unit drag coefficients.
 
-    def test_wind_force(self, vessel, environment):
-        """Test wind force calculation"""
-        # Wind force proportional to V²
-        assert environment.wind_speed > 0
+    def test_wave_drift_force(self, designer, environment):
+        """Wave drift F = 0.5 rho g Hs² B; doubling Hs quadruples it."""
+        loads = designer.calculate_environmental_loads(environment)
+        # 0.5 * 1025 * 9.81 * 8.0**2 * 46.0 / 1000
+        assert loads.wave_drift_force == pytest.approx(14801.328, rel=1e-9)
+
+        doubled = designer.calculate_environmental_loads(
+            replace(environment, wave_hs=16.0))
+        assert doubled.wave_drift_force == pytest.approx(
+            4 * loads.wave_drift_force, rel=1e-12)
+
+    def test_current_force(self, designer, environment):
+        """Current F = 0.5 rho Cd (L T) V²; doubling V quadruples it."""
+        loads = designer.calculate_environmental_loads(environment)
+        # 0.5 * 1025 * 1.0 * (280.0 * 17.5) * 1.0**2 / 1000
+        assert loads.current_force == pytest.approx(2511.25, rel=1e-9)
+
+        doubled = designer.calculate_environmental_loads(
+            replace(environment, current_speed=2.0))
+        assert doubled.current_force == pytest.approx(
+            4 * loads.current_force, rel=1e-12)
+
+    def test_wind_force(self, designer, environment):
+        """Wind F = 0.5 rho_air Cd A V²; doubling V quadruples it."""
+        loads = designer.calculate_environmental_loads(environment)
+        # 0.5 * 1.225 * 1.0 * 6000.0 * 20.0**2 / 1000
+        assert loads.wind_force == pytest.approx(1470.0, rel=1e-9)
+
+        doubled = designer.calculate_environmental_loads(
+            replace(environment, wind_speed=40.0))
+        assert doubled.wind_force == pytest.approx(
+            4 * loads.wind_force, rel=1e-12)
 
 
 class TestMooringDesigner:
@@ -389,7 +420,11 @@ class TestMooringDesigner:
             environment=environment, damaged_line_id="ML1",
         )
 
-        with pytest.raises(ValueError, match="positive submerged weight"):
+        message = (
+            "peak tension" if condition == ConditionType.TRANSIENT
+            else "positive submerged weight"
+        )
+        with pytest.raises(ValueError, match=message):
             if entry_point == "analyze_line_tension":
                 designer.analyze_line_tension(buoyant_line, (0.0, 0.0, 0.0))
             elif entry_point == "analyze_all_conditions":
@@ -410,11 +445,64 @@ class TestMooringDesigner:
 
         results = designer.analyze_damaged_condition(load_case)
 
-        assert len(results) == 3  # 3 remaining lines
+        assert [result.line_id for result in results] == ["ML2", "ML3", "ML4"]
         for result in results:
             assert result.max_tension > 0
             # Damaged condition has lower SF requirement
             assert result.details['condition'] == 'damaged'
+
+    @pytest.mark.parametrize("matches", [0, 2])
+    def test_damaged_case_requires_one_matching_line(self, simple_system, environment, matches):
+        for line in simple_system.lines[:matches]:
+            line.line_id = "failed"
+        case = DesignLoadCase(
+            "damage", ConditionType.DAMAGED, environment, damaged_line_id="failed"
+        )
+
+        with pytest.raises(ValueError, match="failed.*exactly one"):
+            MooringDesigner(simple_system).analyze_all_conditions([case])
+
+    def test_transient_requires_applicable_strength_criterion(self, simple_system, environment, monkeypatch):
+        designer = MooringDesigner(simple_system)
+        for line in simple_system.lines:
+            line.segments = [replace(line.segments[0], mbl=120.0)]
+        monkeypatch.setattr(
+            designer, "analyze_line_tension", lambda line, offset, factor: 50.0 * factor
+        )
+        intact = DesignLoadCase("intact", ConditionType.INTACT, environment)
+        transient = DesignLoadCase("transient", ConditionType.TRANSIENT, environment)
+
+        rows = designer.analyze_all_conditions([intact], dynamic_factor=2.0)
+        assert [row.line_id for row in rows] == [line.line_id for line in simple_system.lines]
+        for row in rows:
+            assert row.details["condition"] == "intact"
+            assert row.details["dynamic_factor"] == 2.0
+            assert row.max_tension == 100.0
+            assert row.min_mbl_required == pytest.approx(167.0)
+            assert row.passes is False
+
+        with pytest.raises(ValueError, match="transient strength criterion"):
+            designer.analyze_all_conditions([intact, transient], dynamic_factor=2.0)
+
+    @pytest.mark.parametrize(
+        "entry_point",
+        ["analyze_all_conditions", "analyze_intact_condition", "analyze_damaged_condition"],
+    )
+    def test_line_break_transient_requires_survivor_peaks(
+        self, simple_system, environment, monkeypatch, entry_point,
+    ):
+        designer = MooringDesigner(simple_system)
+        case = DesignLoadCase("line loss", ConditionType.TRANSIENT, environment, damaged_line_id="ML1")
+
+        def reject_static_estimate(*args):
+            pytest.fail("A static line estimate was requested for a line-break transient")
+
+        monkeypatch.setattr(designer, "analyze_line_tension", reject_static_estimate)
+        with pytest.raises(ValueError, match="ML1.*peak tension.*surviving lines"):
+            if entry_point == "analyze_all_conditions":
+                designer.analyze_all_conditions([case])
+            else:
+                getattr(designer, entry_point)(case)
 
     def test_safety_factors(self, simple_system):
         """Test safety factor requirements"""
@@ -531,7 +619,8 @@ class TestOrcaFlexModelGenerator:
 
         assert 'WaterDepth' in env_data
         assert env_data['WaterDepth'] == 80.0
-        assert env_data['WaterDensity'] == 1025.0
+        # te/m^3: OrcaFlex SI units are m, te, kN; 1025.0 was the old mixed-unit value (#4278 item 24).
+        assert env_data['WaterDensity'] == 1.025
 
     def test_generate_model_dict(self, simple_system):
         """Test complete model dictionary generation"""

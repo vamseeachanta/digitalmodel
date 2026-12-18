@@ -1,6 +1,5 @@
-"""Offline validation of the issue research note's survey transcription."""
+"""Offline checks for the hydrodynamics survey and its evidence register."""
 
-import copy
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -11,18 +10,19 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 DOCUMENT = ROOT / "docs/research/hydrodynamics-industry-practice.md"
 SOURCES = DOCUMENT.with_suffix(".sources.yaml")
-# The note has three literal tags, including one in Located, not read.
-NOTE_UNVERIFIED_COUNT = 3
-# Known note anomalies: no uncited read sources were found in the note.
-KNOWN_UNCITED_NOTE_SOURCES = []
 
 
-def section(text, heading):
-    match = re.search(rf"^## {re.escape(heading)}\n(.*?)(?=^## |\Z)",
-                      text, re.M | re.S)
-    if match is None:
+def section(text, heading, level=2):
+    title = f"{'#' * level} {heading}"
+    lines = text.splitlines()
+    if title not in lines:
         raise ValueError(f"missing heading: {heading}")
-    return match.group(1)
+    start = lines.index(title) + 1
+    boundaries = tuple("#" * n + " " for n in range(1, level + 1))
+    for end in range(start, len(lines)):
+        if lines[end].startswith(boundaries):
+            return "\n".join(lines[start:end])
+    return "\n".join(lines[start:])
 
 
 def table_rows(text):
@@ -50,49 +50,50 @@ def validate_url(url):
 
 def validate_sources(data, text):
     require_fields(data, ("schema_version", "document", "issue", "source_of_entries",
-                          "checked", "sources", "located_not_read", "gap_analysis", "counts"))
+                          "checked", "follow_up_checked", "sources", "located_not_read",
+                          "gap_analysis", "counts"))
     if (data["schema_version"] != 1 or data["issue"] != 1800
             or data["document"] != DOCUMENT.relative_to(ROOT).as_posix()
-            or data["source_of_entries"] != "research note on the issue"
-            or data["checked"] != "2026-10-11"):
+            or data["checked"] != "2026-10-11"
+            or data["follow_up_checked"] != "2026-12-17"
+            or any(data[key] not in text for key in ("checked", "follow_up_checked"))):
         raise ValueError("invalid document provenance")
-    expected = [f"H{i}" for i in range(1, 38)]
+    expected = [f"H{i}" for i in range(1, len(data["sources"]) + 1)]
     if [entry.get("id") for entry in data["sources"]] != expected:
-        raise ValueError("source sequence differs from note H1 to H37")
-    if data["counts"] != {"sources_read": 37, "located_not_read_documents":
-                           "about 20 documents", "located_not_read_groups": 12}:
-        raise ValueError("counts differ from note")
+        raise ValueError("source identifiers out of sequence")
+    if (data["counts"]["sources_read"] != len(expected)
+            or data["counts"]["located_not_read_groups"] != len(data["located_not_read"])):
+        raise ValueError("counts differ from register")
     read_list = section(text, "Sources read")
-    outside = text.replace(read_list, "")
+    survey = text.split("## Sources read", 1)[0]
     read_urls = set()
+    bibliography = []
     for entry in data["sources"]:
         require_fields(entry, ("id", "citation", "url", "status"))
         if entry["status"] != "read":
             raise ValueError("read status changed")
         validate_url(entry["url"])
         read_urls.add(entry["url"])
-        line = f"- [{entry['id']}] {entry['citation']} {entry['url']}"
-        if line not in read_list.splitlines():
-            raise ValueError("source list entry differs")
-        uncited = f"[{entry['id']}]" not in outside
-        if uncited != (entry["id"] in KNOWN_UNCITED_NOTE_SOURCES):
-            raise ValueError("uncited source or stale anomaly")
-    if len(re.findall(r"^- \[H\d+\]", read_list, re.M)) != 37:
-        raise ValueError("source list count differs")
+        bibliography.append(f"- [{entry['id']}] [{entry['citation']}]({entry['url']})")
+        if f"[{entry['id']}]" not in survey:
+            raise ValueError("uncited source")
+    if read_list.strip().splitlines() != bibliography:
+        raise ValueError("source list differs from register")
     if not set(re.findall(r"\[(H\d+)\]", text)) <= set(expected):
         raise ValueError("unresolved source reference")
     validate_located(data["located_not_read"], text, read_urls)
     validate_gaps(data["gap_analysis"], text, set(expected))
-    if text.count("*(unverified)*") != NOTE_UNVERIFIED_COUNT:
-        raise ValueError("unverified tag count differs from note")
+    if "*(unverified)*" in survey:
+        raise ValueError("unverified evidence in survey")
 
 
 def validate_located(entries, text, read_urls):
     block = section(text, "Located, not read (kept out of conclusions)")
     bullets = re.findall(r"^- (.+)$", block, re.M)
-    if len(bullets) != len(entries) or len(entries) != 12:
+    if len(bullets) != len(entries):
         raise ValueError("located count differs")
-    for number, (entry, bullet) in enumerate(zip(entries, bullets), 1):
+    # Keep the original IDs. The follow-up resolved L1, L11 and L12.
+    for number, (entry, bullet) in enumerate(zip(entries, bullets), 2):
         require_fields(entry, ("id", "text", "urls", "status"))
         if (entry["id"] != f"L{number}" or entry["text"] != bullet
                 or entry["status"] != "located_not_read"
@@ -123,15 +124,63 @@ def load_artifacts():
         encoding="utf-8")
 
 
-def test_survey_transcription():
+def test_survey_register():
     validate_sources(*load_artifacts())
 
 
+def test_conference_papers():
+    data, text = load_artifacts()
+    sources = {item["id"]: item for item in data["sources"]}
+    papers = section(text, "3. Key state-of-art papers (2024+)")
+    rows = table_rows(section(papers, "OMAE and ISOPE proceedings", level=3))
+    assert len(rows) == data["counts"]["conference_papers"]
+    events = []
+    urls = set()
+    for event, topic, method, finding, citation in rows:
+        assert topic and method and finding
+        source = sources[citation.removeprefix("[").removesuffix("]")]
+        assert event in source["citation"]
+        assert "presentation" not in source["citation"].lower()
+        events.append(event)
+        urls.add(source["url"])
+    assert len(urls) == len(rows)
+    assert set(events) == {f"{venue} {year}" for venue in ("OMAE", "ISOPE")
+                           for year in range(2022, 2026)}
+    assert sum(event.endswith(("2024", "2025")) for event in events) >= 5
+
+
+def test_journal_findings_cite_the_named_journals():
+    data, text = load_artifacts()
+    sources = {item["id"]: item["citation"] for item in data["sources"]}
+    rows = table_rows(section(text, "Journals and emerging methods", level=3))
+    journals = set()
+    for publication, finding, citations in rows:
+        journal = publication.split(" (", 1)[0]
+        references = re.findall(r"\[(H\d+)\]", citations)
+        assert finding and references
+        assert all(journal in sources[key] for key in references), journal
+        journals.add(journal)
+    assert {"Marine Structures", "Applied Ocean Research", "Ocean Engineering",
+            "Journal of Offshore Mechanics and Arctic Engineering"} <= journals
+
+
+@pytest.mark.parametrize(("heading", "tools"), [
+    ("4. Vendor capability matrix", ("OrcaWave", "Aqwa", "WAMIT", "HydroD", "NEMOH")),
+    ("5. Open-source landscape (NEMOH, Capytaine)", ("NEMOH", "Capytaine")),
+])
+def test_cited_tool_comparisons(heading, tools):
+    _, text = load_artifacts()
+    rows = table_rows(section(text, heading))
+    assert len(rows) >= len(tools)
+    for tool in tools:
+        assert any(tool in row[0] and re.fullmatch(r"(?:\[H\d+\])+", row[-1])
+                   for row in rows), tool
+
+
 @pytest.mark.parametrize("defect", ["missing", "order", "url", "status", "gap",
-                                    "reference", "tag", "located"])
+                                    "reference", "tag", "located", "count"])
 def test_validator_rejects_broken_entry(defect):
     data, text = load_artifacts()
-    data = copy.deepcopy(data)
     if defect == "missing":
         del data["sources"][0]["citation"]
     elif defect == "order":
@@ -143,9 +192,11 @@ def test_validator_rejects_broken_entry(defect):
     elif defect == "gap":
         data["gap_analysis"][0]["verdict"] = ""
     elif defect == "reference":
-        text += "\n[H38]\n"
+        text += "\n[H9999]\n"
     elif defect == "tag":
-        text += "\n*(unverified)*\n"
+        text = "*(unverified)*\n" + text
+    elif defect == "count":
+        data["counts"]["sources_read"] -= 1
     else:
         data["located_not_read"][0]["urls"] = [data["sources"][0]["url"]]
     with pytest.raises(ValueError):
