@@ -910,11 +910,11 @@ class FreeSurfaceZoneSpec(BaseModel):
 class ControlSurfaceSpec(BaseModel):
     """Control surface for irregular frequency removal."""
 
-    type: str = Field(
+    type: Literal["auto", "mesh"] = Field(
         default="auto",
         description=(
             "'auto' for automatic generation, or 'mesh' for explicit "
-            "mesh file"
+            "mesh file. 'auto' with a mesh_file resolves to 'mesh'."
         ),
     )
     mesh_file: Optional[str] = Field(
@@ -941,6 +941,14 @@ class ControlSurfaceSpec(BaseModel):
         None,
         description="Separation distance from body surface",
     )
+    include_free_surface: Optional[bool] = Field(
+        None,
+        description=(
+            "Include the free surface in an automatically generated control "
+            "surface (BodyControlSurfaceIncludeFreeSurface). type='auto' "
+            "without mesh_file only. None emits Yes."
+        ),
+    )
 
     @model_validator(mode="after")
     def check_control_surface_defined(self) -> "ControlSurfaceSpec":
@@ -950,7 +958,25 @@ class ControlSurfaceSpec(BaseModel):
         (or type='mesh' without mesh_file) validated cleanly and was then
         silently dropped from the generated body section while
         QuadraticLoadControlSurface stayed enabled (#324).
+
+        ``type='auto'`` with a ``mesh_file`` is resolved to ``'mesh'``, with a
+        warning when ``'auto'`` was stated; ``include_free_surface`` on a mesh
+        surface would be dropped, so it is refused (#4640).
         """
+        if self.mesh_file is not None and self.type == "auto":
+            if "type" in self.model_fields_set:
+                warnings.warn(
+                    "control_surface type='auto' with mesh_file is resolved "
+                    "to type='mesh' (#4640)",
+                    UserWarning,
+                    stacklevel=2,
+                )
+            self.type = "mesh"
+        if self.type == "mesh" and self.include_free_surface is not None:
+            raise ValueError(
+                "control_surface include_free_surface applies only to "
+                "type='auto' without mesh_file"
+            )
         if self.mesh_file is None:
             if self.type == "mesh":
                 raise ValueError(
@@ -1006,6 +1032,22 @@ class BodySpec(BaseModel):
             "Parent body name for constraints, or None for free"
         ),
     )
+
+    @model_validator(mode="after")
+    def _warn_control_surface_override(self) -> "BodySpec":
+        """Surface a body-over-vessel control surface conflict (#4640)."""
+        if (
+            self.control_surface is not None
+            and self.vessel.control_surface is not None
+            and self.control_surface != self.vessel.control_surface
+        ):
+            warnings.warn(
+                f"Body {self.vessel.name!r}: body-level control_surface "
+                "overrides the vessel-level control_surface (#609)",
+                UserWarning,
+                stacklevel=2,
+            )
+        return self
 
     def resolve_control_surface(self) -> Optional["ControlSurfaceSpec"]:
         """Resolve this body's control surface (#609).

@@ -339,7 +339,7 @@ def _build_body_dict(
     # Control surface mesh (for mean drift loads). Body-level definitions
     # take precedence over vessel-level (#609).
     cs = body_spec.resolve_control_surface()
-    if cs is not None and cs.mesh_file is not None:
+    if cs is not None and cs.type == "mesh":
         body["BodyControlSurfaceType"] = "Defined by mesh file"
         body["BodyControlSurfaceMeshFileName"] = Path(cs.mesh_file).name
         body["BodyControlSurfaceMeshFormat"] = _resolve_mesh_format(
@@ -352,12 +352,15 @@ def _build_body_dict(
         # exemplar docs/domains/orcawave/L01_aqwa_benchmark/
         # orcawave_001_ship_raos_rev2_matched.yml (BodyControlSurfaceType:
         # Automatically generated, panel size / separation / include free
-        # surface). ControlSurfaceSpec validation guarantees panel_size and
-        # separation are present when mesh_file is absent.
+        # surface). ControlSurfaceSpec validation resolves a mesh_file to
+        # type 'mesh' and guarantees panel_size and separation otherwise. An
+        # unset include_free_surface keeps the exemplar's Yes (#4640).
         body["BodyControlSurfaceType"] = "Automatically generated"
         body["BodyControlSurfacePanelSize"] = cs.panel_size
         body["BodyControlSurfaceSeparationFromBody"] = cs.separation
-        body["BodyControlSurfaceIncludeFreeSurface"] = "Yes"
+        body["BodyControlSurfaceIncludeFreeSurface"] = _bool_to_yn(
+            cs.include_free_surface is not False
+        )
 
     # OrcaFlex import settings
     body["BodyOrcaFlexImportSymmetry"] = "None"
