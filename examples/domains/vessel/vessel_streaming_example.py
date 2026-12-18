@@ -246,9 +246,13 @@ def example_complete_workflow():
 
     print("Complete Workflow: IMO → Vessel Data → RAOs → OrcaFlex YAML\n")
 
+    from digitalmodel.data_systems.data_procurement.vessel.api_clients import GenericRAOClient
+    rao_client = GenericRAOClient()
+
     # Step 1: Get vessel from database (or use generic)
     print("Step 1: Get vessel data")
     vessel_type = "VLCC"  # Fallback to generic if API query fails
+    vessel = None
 
     try:
         vessel = client.get_vessel("9321483")
@@ -257,33 +261,36 @@ def example_complete_workflow():
     except Exception as e:
         print(f"  Using generic {vessel_type} (API query failed: {e})")
 
-        # Use generic vessel
-        from digitalmodel.data_systems.data_procurement.vessel.api_clients import GenericRAOClient
-        rao_client = GenericRAOClient()
-        vessel_particulars = rao_client.get_vessel_particulars(vessel_type)
+    # Operating draft: the generic row's deepest design draft, max(drafts), the same basis
+    # as operating_draft in the vessel client. A fixed 20 m put a drillship (drafts 10-14 m)
+    # at negative GM; max(drafts) keeps GM positive on every row.
+    vessel_particulars = rao_client.get_vessel_particulars(vessel_type)
+    draft = max(vessel_particulars['drafts'])
 
+    if vessel is None:
+        # Use generic vessel
         vessel = {
             'name': f'Generic {vessel_type}',
             'length': vessel_particulars['loa'],
             'beam': vessel_particulars['beam'],
             'depth': vessel_particulars['depth'],
-            'draft': 20.0,
+            'draft': draft,
             'dwt': vessel_particulars['dwt']
         }
 
     # Step 2: Get RAOs
-    print(f"\nStep 2: Retrieve {vessel_type} RAOs")
-    raos = client.get_vessel_raos(vessel_type=vessel_type, draft=20.0)
+    print(f"\nStep 2: Retrieve {vessel_type} RAOs at {draft} m draft")
+    raos = client.get_vessel_raos(vessel_type=vessel_type, draft=draft)
     print(f"  RAOs: 6 DOF, {len(raos['wave_directions'])} directions, {len(raos['frequencies'])} frequencies")
 
     # Step 3: Calculate hydrostatics
     print("\nStep 3: Calculate hydrostatic properties")
-    hydro = client.calculate_hydrostatics(vessel, draft=20.0)
+    hydro = client.calculate_hydrostatics(vessel, draft=draft)
     print(f"  Displacement: {hydro['displacement']:,.0f} tonnes, GM: {hydro['gm_metacentric_height']:.2f} m")
 
     # Step 4: Generate OrcaFlex YAML
     print("\nStep 4: Generate OrcaFlex vessel YAML (in-memory)")
-    orcaflex_yaml = client.to_orcaflex_vessel(vessel, raos, hydro, draft=20.0)
+    orcaflex_yaml = client.to_orcaflex_vessel(vessel, raos, hydro, draft=draft)
     lines = orcaflex_yaml.split('\n')
     print(f"  Generated: {len(lines)} lines of YAML")
 

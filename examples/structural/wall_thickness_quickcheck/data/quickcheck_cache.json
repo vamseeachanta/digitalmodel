@@ -40,7 +40,7 @@
       "governing_check": "DNV-ST-F101 collapse",
       "governing_utilisation": 0.629046,
       "include_propagation": false,
-      "nonstandard_minimum_wall_mm": 14.909,
+      "nonstandard_minimum_wall_mm": 14.91,
       "selected_standard_label": "SCH 80",
       "selected_standard_wall_in": 0.688,
       "selected_standard_wall_mm": 17.475
