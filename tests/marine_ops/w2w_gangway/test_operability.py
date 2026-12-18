@@ -16,9 +16,9 @@ def test_sov_spar_crossings_and_weighted_table(sov_spar):
     # Effective vertical RAO = 1.1 - 20 * 0.01 - 0.4 = 0.5 m/m.
     # Significant amplitude = 2 * 0.5 * Hs/4. Travel governs at 12 s.
     assert long.criterion == "heave"
-    assert long.hs_limit_m == pytest.approx(0.55 / 0.25)
+    assert long.hs_limit_significant_m == pytest.approx(0.55 / 0.25)
     assert short.criterion == "velocity"
-    assert 1 < short.hs_limit_m < 2
+    assert short.hs_limit_significant_m == pytest.approx(1.3765, rel=1e-3)
     assert table.operable.tolist() == [[True, True], [False, True], [False, False]]
     assert table.operability_pct == pytest.approx(55)
     assert table.persistence is None
@@ -41,7 +41,7 @@ def test_persistence_uses_observed_periods_including_off_grid(sov_spar):
     "dof, criterion, limit",
     [
         ("surge", "telescope", 2),
-        ("sway", "slew", 20 * np.deg2rad(5)),
+        ("sway", "slew", 20 * np.sin(np.deg2rad(5))),
         ("heave", "inclination", 20 * np.deg2rad(10)),
     ],
 )
@@ -56,7 +56,7 @@ def test_travel_limits_at_worst_heading(sov_spar, make_rao, dof, criterion, limi
     for band in result.limits:
         assert band.heading_deg == 90
         assert band.criterion == criterion
-        assert band.hs_limit_m == pytest.approx(limit)
+        assert band.hs_limit_significant_m == pytest.approx(limit)
 
 
 def test_acceleration_scales_as_inverse_period_squared(sov_spar):
@@ -64,7 +64,7 @@ def test_acceleration_scales_as_inverse_period_squared(sov_spar):
     gangway = gangway.model_copy(update=dict(max_acceleration_mps2=0.01))
     short, long = gangway_operability_table(scatter, gangway, relative).limits
     assert short.criterion == long.criterion == "acceleration"
-    assert long.hs_limit_m == pytest.approx(4 * short.hs_limit_m)
+    assert long.hs_limit_significant_m == pytest.approx(4 * short.hs_limit_significant_m)
 
 
 def test_zero_relative_response_has_no_crossing(sov_spar):
@@ -134,4 +134,37 @@ def test_ramp_inclination_uses_pedestal_instead_of_uncompensated_tip(sov_spar):
     table = gangway_operability_table(scatter, gangway, relative)
     for band in table.limits:
         assert band.criterion == "inclination"
-        assert band.hs_limit_m == pytest.approx(20 * np.deg2rad(1) / 0.35)
+        assert band.hs_limit_significant_m == pytest.approx(20 * np.deg2rad(1) / 0.35)
+
+
+def test_inclination_requires_equipment_input(sov_spar):
+    values = sov_spar[1].model_dump()
+    values.pop("inclination_deg", None)
+    with pytest.raises(ValueError, match="inclination_deg"):
+        GangwayEnvelope(**values)
+    values["inclination_deg"] = 15
+    assert GangwayEnvelope(**values).inclination_deg == 15
+
+
+@pytest.mark.parametrize("angle", [30, 90])
+def test_slew_uses_lateral_tip_offset(sov_spar, make_rao, angle):
+    scatter, gangway, _ = sov_spar
+    gangway = gangway.model_copy(update=dict(
+        slew_deg=angle, heave_comp_m=100,
+        max_velocity_mps=100, max_acceleration_mps2=100,
+    ))
+    point = LandingPoint(sov_xyz_m=(20, 0, 0), floater_xyz_m=(0, 0, 0))
+    relative = compute_relative_rao(make_rao(sway=1), make_rao(), point)
+    table = gangway_operability_table(scatter, gangway, relative)
+    for band in table.limits:
+        assert band.criterion == "slew"
+        assert band.hs_limit_significant_m == pytest.approx(
+            2 * 20 * np.sin(np.deg2rad(angle))
+        )
+
+
+def test_slew_above_ninety_degrees_rejected(sov_spar):
+    values = sov_spar[1].model_dump()
+    values["slew_deg"] = 91
+    with pytest.raises(ValueError, match="slew_deg"):
+        GangwayEnvelope(**values)

@@ -51,7 +51,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/12 | 3/3 (100.0%) | 12 | 52/53 (98.1%) | 19/20 (95.0%) | PARTIAL |
 | Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/29 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
-| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/17 | 6/7 (85.7%) | 50 | 103/103 (100.0%) | 36/38 (94.7%) | STRONG |
+| Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/19 | 7/9 (77.8%) | 50 | 103/103 (100.0%) | 36/38 (94.7%) | PARTIAL |
 
 ## Per-module review
 
@@ -135,7 +135,8 @@ The public names below are defined in the modules. Package exports are narrower,
 - `vessel_seakeeping/workflow.py` uses `router` to compare each axis's occurrence-weighted percentage with a common target. Every axis must pass. The minimum percentage can exceed the proportion of states in which all axes pass together. Report tests rebuild per-axis results.
 - `marine_ops/installation/operability.py` searches Hs with `hs_limit_for_criterion`. `compute_operability` takes the lesser crane-tip heave and velocity limit per Tp, then applies a contingency factor. `weather_window_operability` weights the resulting envelope by scatter counts. Tests exercise both steps. Hook load and tilt appear in the overview but are absent from this minimum.
 - `evaluate_go_no_go` and `print_decision` apply jumper-specific rules to lift results. Tests exercise warning bands, multiple failures and missing conditions. The documented default for omitted splash-zone Hs is zero. `rolling_decision` in `motion_forecast/decision.py` instead checks one forecast series and time to threshold using `motion_forecast/criteria_defaults.yml`. Its decision tests and criteria-loading tests cover separate steps.
-- `ScatterDiagram`, `OperabilityInput` and `OperabilityTable` calculate wave-only occurrence. `analyse_persistence` returns `PersistenceResult` for consecutive windows. `SeasonalOperability` and `WoWEstimate` summarize availability and waiting time. The [worked example](../../examples/solvers/orcaflex/wave_only_operability.py) and tests verify that joint wind/current limits are rejected. The API RP 2MET citation is attached to seasonal summaries.
+- `ScatterDiagram`, `OperabilityInput` and `OperabilityTable` calculate wave-only occurrence. `analyse_window_mask` returns `WindowStatistics` for an observation mask;
+  `analyse_persistence` delegates to it and returns `PersistenceResult` for consecutive windows. `SeasonalOperability` and `WoWEstimate` summarize availability and waiting time. The [worked example](../../examples/solvers/orcaflex/wave_only_operability.py) and tests verify that joint wind/current limits are rejected. The API RP 2MET citation is attached to seasonal summaries.
 
 ## Integration diagram
 

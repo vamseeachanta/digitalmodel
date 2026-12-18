@@ -1,7 +1,7 @@
 """Significant single-amplitude screening of W2W compensation demand."""
 
 from dataclasses import dataclass
-from math import inf, radians
+from math import inf, radians, sin
 
 import numpy as np
 
@@ -29,10 +29,14 @@ from .relative_motion import RelativeMotionRAO
 
 @dataclass(frozen=True)
 class PeriodLimit:
-    """First envelope crossing over all supplied headings at one peak period."""
+    """First 2σ envelope crossing over supplied headings at one peak period.
+
+    For narrow-band Gaussian response, 13.5% of cycle amplitudes exceed 2σ.
+    This statistic does not bound extreme excursions over an exposure.
+    """
 
     tp_s: float
-    hs_limit_m: float
+    hs_limit_significant_m: float
     criterion: str | None
     heading_deg: float | None
 
@@ -81,10 +85,10 @@ def _period_limit(
         pedestal_z = heave + length * rao.sov_pitch_rad_per_m[:, column]
         resultant = x + y + z
         vertical = amplitude(z, 0)
-        # Linearised slew and inclination about a horizontal gangway.
+        # Lateral tip offset for slew; linearised ramp inclination.
         checks = (
             ("telescope", amplitude(x, 0), stroke),
-            ("slew", amplitude(y, 0), length * radians(gangway.slew_deg)),
+            ("slew", amplitude(y, 0), length * sin(radians(gangway.slew_deg))),
             ("heave", vertical, gangway.heave_comp_m),
             (
                 "inclination",
@@ -95,7 +99,7 @@ def _period_limit(
             ("acceleration", amplitude(resultant, 4), gangway.max_acceleration_mps2),
         )
         for name, demand, capacity in checks:
-            if demand > 0 and capacity / demand < best.hs_limit_m:
+            if demand > 0 and capacity / demand < best.hs_limit_significant_m:
                 best = PeriodLimit(tp, capacity / demand, name, float(heading))
     return best
 
@@ -113,6 +117,11 @@ def gangway_operability_table(
 
     All supplied headings and criteria must pass. Treat a crossing as a stop
     (including reaching an operational telescope limit, DNV-ST-0358 §6.3.2.2).
+    Limits use significant single amplitude (2σ); 13.5% of narrow-band
+    cycle amplitudes exceed it. Operability is the occurrence-weighted screen
+    against that statistic, not an extreme-excursion probability.
+    Both scatter and persistence require Hs strictly below the crossing.
+    The scalar analyse_persistence helper instead includes equality.
     Persistence uses actual observation periods, independent of scatter bins.
     """
     validate_citation(DNV_ST_0358)
@@ -131,7 +140,7 @@ def gangway_operability_table(
         return cache[period]
 
     limits = tuple(limit(t) for t in tp)
-    operable = hs[:, None] < [p.hs_limit_m for p in limits]
+    operable = hs[:, None] < [p.hs_limit_significant_m for p in limits]
     pct = scatter_diagram.operability_pct(operable)
     persistence = None
     if hs_timeseries is not None or tp_timeseries is not None:
@@ -139,6 +148,6 @@ def gangway_operability_table(
         periods = finite_grid(tp_timeseries, "Tp timeseries", positive_values=True)
         if len(heights) != len(periods) or np.any(heights < 0):
             raise ValueError("paired Hs/Tp observations required with nonnegative Hs")
-        mask = heights < [limit(t).hs_limit_m for t in periods]
+        mask = heights < [limit(t).hs_limit_significant_m for t in periods]
         persistence = analyse_window_mask(mask, time_step_hours)
     return GangwayOperabilityTable(hs, limits, operable, pct, persistence, DNV_ST_0358)
