@@ -12,6 +12,8 @@
 | Quality manager role | Riser and mooring quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The public pipeline is JSON or a schedule-assembly adapter → `StackupDrawingSpec` → SVG text → a reconciliation report. [src/digitalmodel/drilling_riser/stackup_drawing/__init__.py:L1-L16]
@@ -529,7 +531,7 @@ The package census is six Python source files with no package-local test folder 
 
 Offline execution record at `32fe066f387c13a66fd234eca2850a00c16e104a`, before and after the documentation edits: module suite **217 / 217 passed**, durable workflow **1 / 1 passed**; **0 failed, 0 skipped, 0 NOT_RUN** across those module/workflow runs. Commands used `PYTHONPATH=src uv run --no-sources python -m pytest <paths> -q -rA -p no:cacheprovider --basetemp=<temporary-directory>`, without an addopts override, parallel workers or golden regeneration. The synthetic workflow was copied to temporary storage before its repository-writing test ran.
 
-The broader contracts/routing command collected **494** cases: **493 passed, 1 failed**, 0 skipped at the initial run, before the registry edit. The final run has the same outcome. The pre-existing failure is `tests/contracts/test_string_addressed_dependencies.py::test_the_three_known_defects_are_still_derived`, at line 632, asserting that an `xlsxwriter` call remains derived; both the test and its source call are unchanged at the code pin. [tests/contracts/test_string_addressed_dependencies.py:L620-L645] [src/digitalmodel/asset_integrity/common/data.py:L449-L454]
+The broader contracts/routing command collected **494** cases: **493 passed, 1 failed**, 0 skipped at the initial run, before the registry edit. The final run has the same outcome. The pre-existing failure is `tests/contracts/test_string_addressed_dependencies.py::test_the_three_known_defects_are_still_derived`, at line 632, asserting that an `xlsxwriter` call remains derived; both the test and its source call are unchanged at the code pin. On main the source function was rewritten (it takes `self`, the undefined-workbook block is gone) and the `engine='xlsxwriter'` call remains at L456 (main 205ab782a); the test was not re-run for this update. [tests/contracts/test_string_addressed_dependencies.py:L620-L645] [src/digitalmodel/asset_integrity/common/data.py:L449-L454]
 
 UNVERIFIED claims: **0**. The open items below are explicit limitations or reproduced defects, not claims of completed functionality.
 
