@@ -1,0 +1,26 @@
+# CI harness tests for the pull request gate (scripts/ci/fast_gate.py select --pr).
+# A pull request that changes .github/, scripts/ci/, tests/DOMAINS.md,
+# tests/OWNERS.toml or .claude/quality-gates.yaml runs these. Files slower than
+# the gate's limit still wait for the nightly full run unless they changed.
+tests/scripts/test_detect_touched_domains.py
+tests/scripts/test_src_domain_routes.py
+tests/scripts/test_select_family_tests.py
+tests/scripts/test_reporting_ci_registration.py
+tests/docs/test_implementation_map.py
+tests/docs/test_implementation_map_search.py
+tests/scripts/test_ci_baseline.py
+tests/scripts/test_step_timings.py
+tests/scripts/test_coverage_gate.py
+tests/scripts/test_closure_selection.py
+tests/scripts/test_orphan_tests.py
+tests/scripts/test_run_shard.py
+tests/scripts/test_trust_report.py
+tests/contracts/test_flaky_register_schema.py
+tests/contracts/test_vba_credit.py
+tests/workflows/automation/test_quality_gates.py
+tests/workflows/test_durable_workflows.py
+tests/workflows/test_ci_triggers.py
+tests/workflows/test_sweep_parity.py
+tests/workflows/test_light_checkout.py
+tests/riser_bom/test_ci.py
+tests/scripts/test_fast_gate.py

@@ -1,6 +1,11 @@
 *.pyc
 __pycache__/
 
+# Rendered from the comparison matrix. Keep custom run data local.
+output/vessel_suitability_report.html
+output/vessel_suitability_report.pdf
+output/custom_vessels/
+
 # Results Store: the SQLite cache + WAL/SHM sidecars are rebuildable derived
 # artifacts (regenerated from per-run cases.csv + manifest.json) — never tracked.
 # Path-anchored so they do NOT swallow the tracked golden JSON fixtures.
