@@ -6,6 +6,7 @@ design verification, and OrcaFlex model generation.
 
 import click
 import json
+import math
 import sys
 import numpy as np
 from pathlib import Path
@@ -142,6 +143,20 @@ def catenary_analysis(
         sys.exit(1)
 
 
+FAIRLEAD_DEPTH = 10.0  # m below the waterline in the design command
+
+
+def default_line_length(reach: float, rise: float) -> float:
+    """Return a length between the taut chord and the slack limit (reach + rise).
+
+    Their mean is inside the grounded range: a shorter line lifts off the seabed
+    and a longer one hangs vertically at the fairlead.
+    """
+    if not (reach > 0 and rise > 0):
+        raise ValueError("The anchor must lie outside and below the fairlead")
+    return (math.hypot(reach, rise) + reach + rise) / 2
+
+
 @cli.command('design')
 @click.option('--system-type', type=click.Choice(['calm', 'salm', 'spread']), required=True, help='Mooring system type')
 @click.option('--water-depth', type=float, required=True, help='Water depth (m)')
@@ -149,7 +164,8 @@ def catenary_analysis(
 @click.option('--anchor-radius', type=float, default=400.0, help='Anchor circle radius (m)')
 @click.option('--fairlead-radius', type=float, default=20.0, help='Fairlead circle radius (m)')
 @click.option('--material', type=str, default='chain_r3_84', help='Line material from library')
-@click.option('--line-length', type=float, default=500.0, help='Total line length (m)')
+@click.option('--line-length', type=float, default=None,
+              help='Total line length (m) [default: midway between the taut and slack limits]')
 @click.option('--pretension', type=float, default=500.0, help='Pretension (kN)')
 @click.option('--wave-hs', type=float, default=8.0, help='Significant wave height (m)')
 @click.option('--current-speed', type=float, default=1.0, help='Current speed (m/s)')
@@ -163,7 +179,7 @@ def design_verification(
     anchor_radius: float,
     fairlead_radius: float,
     material: str,
-    line_length: float,
+    line_length: Optional[float],
     pretension: float,
     wave_hs: float,
     current_speed: float,
@@ -180,6 +196,9 @@ def design_verification(
         # its own weight: section 19.3 (2024) cited in catenary.py.
         if base_material.weight_water <= 0:
             raise ValueError("Touchdown catenary requires positive submerged weight")
+        if line_length is None:
+            line_length = default_line_length(
+                anchor_radius - fairlead_radius, water_depth - FAIRLEAD_DEPTH)
         base_material.length = line_length
 
         # Create vessel
@@ -218,7 +237,7 @@ def design_verification(
                 line_id=f"ML{i+1}",
                 segments=[base_material],
                 anchor=anchor,
-                fairlead_location=(fairlead_x, fairlead_y, -10.0),
+                fairlead_location=(fairlead_x, fairlead_y, -FAIRLEAD_DEPTH),
                 pretension=pretension
             )
             lines.append(line)
@@ -282,6 +301,7 @@ def design_verification(
                 'water_depth': water_depth,
                 'n_lines': n_lines,
                 'material': material,
+                'line_length': line_length,
             },
             'environmental_loads': {
                 'wave_drift': round(env_loads.wave_drift_force, 2),
@@ -297,7 +317,9 @@ def design_verification(
                     'max_tension': round(r.max_tension, 2),
                     'safety_factor': round(r.safety_factor, 2),
                     'utilization': round(r.utilization, 3),
-                    'status': 'PASS' if r.passes else 'FAIL'
+                    'status': 'PASS' if r.passes else 'FAIL',
+                    'strength_factor_basis': r.details['strength_factor_basis'],
+                    'strength_factor_citation': r.details['strength_factor_citation'],
                 }
                 for r in results
             ]

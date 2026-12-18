@@ -117,7 +117,7 @@ def test_formula_references_separate_standard_and_circuit_relation() -> None:
     assert "Eq. (20)" in joined
     assert "ideal parallel circuit" in joined
     assert "Table A-7" in joined
-    assert math.isfinite(result.banks[0].sides[0].f103_eq20_protected_length_m)
+    assert math.isfinite(result.banks[0].sides[0].isolated_bank_protected_length_m)
 
 
 def test_2010_uses_renumbered_sections_and_companion_table() -> None:
@@ -182,7 +182,7 @@ def test_fjc_extension_uses_area_weighted_side_current_per_length() -> None:
     # C=-1.05+.1798631428*.36-(-.8)=-.185249269; root=261.694831 m.
     assert bank.sides[0].extended_protected_length_m == pytest.approx(261.694831321)
     # Exact Eq. (20) uses q_metal in both A and 2*R*q, giving 159.920836 m.
-    assert bank.sides[0].f103_eq20_protected_length_m == pytest.approx(159.920836269)
+    assert bank.sides[0].isolated_bank_protected_length_m == pytest.approx(159.920836269)
 
 
 def test_finite_search_cap_is_distinct_from_physical_impossibility() -> None:

@@ -1,0 +1,142 @@
+# Benchmark case: public calm-water CFD of an 18 m planing craft at 25 kn.
+# Issue: https://github.com/vamseeachanta/digitalmodel/issues/4661
+# Test:  tests/unit/hydrodynamics/test_planing_hull_cfd_benchmark.py
+#
+# Summary of what this case can and cannot establish
+# --------------------------------------------------
+# The source is a single public post. It gives resistance, trim, heave and
+# wetted surface but no hull particulars (beam, displacement, deadrise, LCG),
+# no mesh or time-step convergence study and no comparison with model tests
+# or trials. The published values are therefore a CFD reference, not a
+# validated measurement.
+#
+# src/digitalmodel/hydrodynamics/planing_hull/ is a 2D+t seakeeping model. It
+# computes heave and pitch perturbations about a planing equilibrium that it
+# does not itself solve for. It has no calm-water equilibrium, no Savitsky
+# resistance routine, no friction model and no wetted-surface model. For that
+# reason total resistance, the pressure/friction split, trim, dynamic heave and
+# wetted surface are NOT predicted by the solver and are not compared. Even a
+# Savitsky calm-water routine could not reproduce them here, because it needs
+# the unpublished displacement, LCG, beam and deadrise.
+#
+# What is compared (section "comparison" below):
+#   1. Internal consistency of the published numbers.
+#   2. The solver run in calm water at 25 kn: it returns zero heave and pitch,
+#      which is the evidence that it carries no steady trim or heave.
+#   3. Displacement implied by the published forces through the Savitsky
+#      simplified force balance, RT = W*tan(tau) + Rf/cos(tau). This is a
+#      derived value, not a published one.
+#   4. The solver's internal mass estimate against that implied displacement,
+#      over an assumed range of beam and deadrise.
+#   5. The strip model's steady planing lift at the published trim against the
+#      implied weight.
+#   6. The published friction against the ITTC-1957 line on the published
+#      wetted surface (a plausibility check of the CFD value, not of the solver).
+
+schema_version: 1
+case_id: planing_hull_cfd_18m_25kn
+module: src/digitalmodel/hydrodynamics/planing_hull/
+
+source:
+  kind: public social-media post (calm-water CFD, no validation given)
+  url: https://www.linkedin.com/posts/hieuvu2002_cfd-navalarchitecture-shiphydrodynamics-ugcPost-7537882710665768960-DFTs
+  shared_on: 2026-12-13
+  code: Simcenter STAR-CCM+
+  setup:
+    symmetry: half hull
+    free_surface: VOF with HRIC
+    turbulence: Realizable k-epsilon, two-layer
+    motion: DFBI, 2 degrees of freedom (trim and heave), mesh morphing
+    run_duration_s: 20.0
+    time_step_s: 0.005
+    averaging_window_s: [18.0, 20.0]
+
+published:
+  craft_length_m: 18.0          # not stated whether LOA or waterline length
+  speed_kn: 25.0
+  total_resistance_kN: 39.7
+  pressure_resistance_kN: 33.0
+  pressure_share_pct: 83
+  friction_resistance_kN: 6.7
+  friction_share_pct: 17
+  effective_power_kW: 511       # "about 511 kW"
+  trim_deg: 4.26
+  dynamic_heave_m: 0.156        # positive as published; sign convention not stated
+  wetted_surface_m2: 44.2
+
+not_published:
+  - beam
+  - displacement or mass
+  - deadrise angle
+  - LCG and VCG
+  - pitch inertia
+  - chine height and hull lines
+  - wetted length
+  - water density and viscosity used in the CFD
+  - whether 18 m is overall or waterline length
+  - mesh and time-step convergence study
+  - validation against model tests or sea trials
+
+# Values assumed for the comparison only. None comes from the source.
+assumptions:
+  water_density_kg_m3: 1025.0
+  kinematic_viscosity_m2_s: 1.19e-6
+  gravity_m_s2: 9.81
+  # Beam and deadrise ranges span L/B of 3.6 to 4.5 and common planing
+  # deadrise. They are only needed by the solver's constructor and mass
+  # estimate; the calm-water result does not depend on them.
+  beam_range_m: [4.0, 4.5, 5.0]
+  deadrise_range_deg: [12.0, 18.0, 24.0]
+  placeholder_chine_height_m: 1.0
+  placeholder_lcg_fraction_of_length: 0.6
+  # Wetted length range for the ITTC-1957 Reynolds number.
+  wetted_length_range_m: [8.0, 18.0]
+
+comparison:
+  consistency:
+    resistance_sum_abs_tol_kN: 0.05
+    effective_power_rel_tol: 0.005       # 39.7 kN x 12.861 m/s = 510.6 kW
+    share_abs_tol_pct: 0.5
+  length_froude_number:
+    value: 0.968                          # V / sqrt(g L), L = 18 m
+    abs_tol: 0.001
+  calm_water_solver_run:
+    simulated_time_s: 5.0
+    max_abs_heave_m: 0.0                  # solver result; published heave is 0.156 m
+    max_abs_pitch_rad: 0.0                # solver result; published trim is 4.26 deg
+    result: >-
+      The solver returns zero heave and pitch in calm water. It cannot predict
+      trim, dynamic heave or resistance. Not compared.
+  implied_displacement:
+    method: Savitsky simplified balance, W = (RT - Rf / cos(tau)) / tan(tau)
+    value_t: 45.1
+    rel_tol: 0.01
+    note: >-
+      Derived from published forces and trim; assumes thrust and all forces
+      act through the centre of gravity and ignores spray drag.
+  solver_mass_estimate:
+    min_t: 99.5                           # B = 4.0 m, deadrise 24 deg
+    max_t: 325.5                          # B = 5.0 m, deadrise 12 deg
+    rel_tol: 0.01
+    min_ratio_to_implied_displacement: 2.2
+    result: >-
+      The RAO solver's wedge mass estimate is 2.2 to 7.2 times the implied
+      displacement over the assumed beam and deadrise range. RAOs for this
+      craft from the solver's internal mass are not representative.
+  strip_planing_lift_at_published_trim:
+    method: planing_lift_per_length x projected planform, planform = S cos(deadrise)
+    min_t: 81.5                           # deadrise 24 deg
+    max_t: 87.3                           # deadrise 12 deg
+    rel_tol: 0.01
+    ratio_to_implied_displacement: [1.80, 1.94]
+    result: >-
+      The 2-D lift slope pi*tau, applied over the whole planform, supports
+      1.8 to 1.9 times the implied weight at the published trim. Equilibrium
+      trim from this lift formula would be lower than 4.26 deg.
+  friction_vs_ittc1957:
+    published_over_ittc_ratio: [0.84, 0.94]   # wetted length 8 m to 18 m
+    abs_tol: 0.005
+    result: >-
+      The published friction is 6 to 16 percent below the ITTC-1957 line on
+      the published wetted surface. The planing_hull solver has no friction
+      model, so the pressure/friction split is not predicted.

@@ -469,6 +469,7 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         out["target_damping"] = dict(
             damping_pct=target,
             amplitude_deg=amplitude,
+            flags=target_case["flags"],
             warnings=target_case["warnings"],
             B44_MNms=target / 100 * b["critical_MNms"],
             basis="amplitude: total viscous damping solved at the base inertia; "
@@ -486,7 +487,10 @@ def screening(data: Mapping, citation_root: Optional[Path] = None) -> dict:
         p = dict(base, kxx=Quantity(k, unit))
         case = run_case(hull, p, citation_root)
         if target is not None:
-            case["amplitude_for_target_deg"] = _target_amplitude(hull, p, target, case["pct_critical"], citation_root)
+            solved = _target_amplitude(hull, p, target, case["pct_critical"], citation_root)
+            case["amplitude_for_target_deg"] = solved
+            case["amplitude_for_target_flags"] = run_case(
+                hull, dict(p, roll_amplitude_deg=solved), citation_root)["flags"]
         tp = dict(roll_period_s=period, kxx=k, kxx_unit=unit, kxx_m=p["kxx"].si,
                   kxx_over_B=p["kxx"].si / hull.beam.si, case=case)
         if amps:

@@ -198,3 +198,34 @@ class TestDesignCurve:
         assert life == pytest.approx(6.802e6, rel=1e-3)
         reference = WoehlerCurve(median).transform_to_failure_probability(0.023)
         assert life == pytest.approx(reference.cycles(45.0), rel=1e-9)
+
+    def test_unit_load_scatter_preserves_endurance_limit(self, mean_curve):
+        median = mean_curve.drop("k_2")
+        median["TS"] = 1.0
+        dc = design_curve(median, failure_probability=0.023)
+        assert dc["SD"] == median["SD"]
+        expected = WoehlerCurve(median).transform_to_failure_probability(0.023)
+        assert dc["ND"] == pytest.approx(float(expected.ND), rel=1e-12)
+        assert np.isinf(WoehlerCurve(dc).cycles(45.0))
+        std_log_n = np.log10(median["TN"]) / (2 * norm.ppf(0.9))
+        shift = np.log10(WoehlerCurve(dc).cycles(100.0) / WoehlerCurve(median).cycles(100.0))
+        assert shift == pytest.approx(norm.ppf(0.023) * std_log_n, abs=1e-12)
+
+    @pytest.mark.parametrize("ts", [0.0, 0.9])
+    def test_load_scatter_below_one_is_invalid(self, mean_curve, ts):
+        median = mean_curve.drop("k_2")
+        median["TS"] = ts
+        with pytest.raises(ValueError, match="TS"):
+            design_curve(median)
+
+    @pytest.mark.parametrize("nan", [False, True])
+    def test_missing_load_scatter_uses_life_scatter(self, mean_curve, nan):
+        median = mean_curve.drop(["k_2", "TS"])
+        if nan:
+            median["TS"] = np.nan
+        dc = design_curve(median)
+        reference = median.copy()
+        reference["TS"] = median["TN"] ** (1 / median["k_1"])
+        expected = WoehlerCurve(reference).transform_to_failure_probability(0.023)
+        assert dc["SD"] == pytest.approx(float(expected.SD), rel=1e-12)
+        assert dc["ND"] == pytest.approx(float(expected.ND), rel=1e-12)
