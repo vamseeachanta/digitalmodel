@@ -205,7 +205,7 @@ class ModularToSpecConverter:
             sort_keys=False,
         )
         tgt.parent.mkdir(parents=True, exist_ok=True)
-        tgt.write_text(f"{header}\n{content}")
+        tgt.write_text(f"{header}\n{content}", encoding="utf-8")
 
         return ConversionReport(
             success=True,

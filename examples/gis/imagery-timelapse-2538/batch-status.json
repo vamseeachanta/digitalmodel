@@ -5,10 +5,10 @@
   "addresses_total": 1,
   "addresses": [
     {
-      "slug": "11511-piping-rock",
+      "slug": "example-site",
       "stage": "aoi_prepared",
       "status": "complete",
-      "metadata": "/mnt/local-analysis/ace2-gis-timelapse/outputs/11511-piping-rock/manifests/11511-piping-rock-aoi-metadata.json"
+      "metadata": "outputs/example-site/manifests/example-site-aoi-metadata.json"
     }
   ]
 }

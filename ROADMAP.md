@@ -96,6 +96,14 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 **Current state:** 20 functions. Basic hull form and stability calculations.
 **Backlog reason:** No standards mapped, no active client demand.
 
+### Ship Resistance CFD
+
+The [ship resistance CFD road map](docs/domains/cfd/roadmaps/ship-resistance-cfd.md)
+puts a KCS validation in OpenFOAM against public tank data first, with three
+grids, a grid uncertainty and one version and host class. The standard case and
+its checks become code next, and a client hull runs only after both. The
+research basis is [current practice](docs/domains/cfd/ship-resistance-cfd-practice.md).
+
 ### Production Engineering
 
 **Current state:** Production maturity for well test quality scoring, nodal analysis (IPR/VLP), and GIGO detection. 39 functions.
