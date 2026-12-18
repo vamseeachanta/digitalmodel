@@ -74,7 +74,8 @@ class Citation:
 
     def __post_init__(self) -> None:
         for name in ("standard", "edition", "clause"):
-            if not str(getattr(self, name)).strip():
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"citation.{name} must be a non-empty string")
 
     def label(self) -> str:
@@ -485,6 +486,12 @@ def _evaluate(
     )
 
 
+def _require_supplied_angle(name: str, angle_deg: float | None) -> None:
+    """Reject an unusable limit angle; a supplied limit is never ignored."""
+    if angle_deg is not None and not (math.isfinite(angle_deg) and angle_deg > 0.0):
+        raise ValueError(f"{name} must be finite and > 0 when supplied")
+
+
 # -- IMO IS Code 2008 Part A intact criteria ---------------------------------------
 
 
@@ -511,6 +518,19 @@ class ImoIntactCriteria:
         )
     )
 
+    def __post_init__(self) -> None:
+        for name in (
+            "area_0_30_min_m_rad",
+            "area_0_40_min_m_rad",
+            "area_30_40_min_m_rad",
+            "gz_30_min_m",
+            "angle_max_gz_min_deg",
+            "gm0_min_m",
+        ):
+            value = getattr(self, name)
+            if not math.isfinite(value) or value <= 0.0:
+                raise ValueError(f"intact criteria: {name} must be finite and > 0")
+
 
 def imo_intact_criteria(
     curve: GZCurve,
@@ -526,9 +546,8 @@ def imo_intact_criteria(
     """
     c = criteria or ImoIntactCriteria()
     cap_40 = 40.0
+    _require_supplied_angle("downflooding_angle_deg", downflooding_angle_deg)
     if downflooding_angle_deg is not None:
-        if downflooding_angle_deg <= 0.0:
-            raise ValueError("downflooding_angle_deg must be > 0")
         cap_40 = min(40.0, downflooding_angle_deg)
     angle_max, _ = curve.max_gz()
     cite = c.citation
@@ -627,8 +646,9 @@ def weather_criterion_cfr_170_170(
     """46 CFR 170.170 weather criterion: GM (fluid) >= P*A*H / (W*tan(T))."""
     if displacement_t <= 0.0:
         raise ValueError("weather criterion: displacement_t must be > 0")
+    _require_supplied_angle("deck_edge_immersion_deg", deck_edge_immersion_deg)
     heel = weather.max_heel_deg
-    if deck_edge_immersion_deg is not None and deck_edge_immersion_deg > 0.0:
+    if deck_edge_immersion_deg is not None:
         heel = min(heel, deck_edge_immersion_deg)
     required = (
         weather.wind_pressure_t_m2
@@ -706,12 +726,19 @@ class LiftingCriteria:
     residual_range_limit_deg: float = 40.0
 
     def __post_init__(self) -> None:
-        if self.max_equilibrium_heel_deg <= 0.0:
-            raise ValueError("lifting criteria: max_equilibrium_heel_deg must be > 0")
-        if self.residual_area_ratio_min is not None and self.residual_area_ratio_min <= 0.0:
-            raise ValueError("lifting criteria: residual_area_ratio_min must be > 0")
-        if self.residual_range_limit_deg <= 0.0:
-            raise ValueError("lifting criteria: residual_range_limit_deg must be > 0")
+        if not 0.0 < self.max_equilibrium_heel_deg < 90.0:
+            raise ValueError(
+                "lifting criteria: max_equilibrium_heel_deg must be in (0, 90)"
+            )
+        ratio = self.residual_area_ratio_min
+        if ratio is not None and not (math.isfinite(ratio) and ratio > 0.0):
+            raise ValueError(
+                "lifting criteria: residual_area_ratio_min must be finite and > 0"
+            )
+        if not 0.0 < self.residual_range_limit_deg <= 180.0:
+            raise ValueError(
+                "lifting criteria: residual_range_limit_deg must be in (0, 180]"
+            )
 
 
 @dataclass(frozen=True)
@@ -787,11 +814,13 @@ def lifting_check(
     """
     if displacement_t <= 0.0:
         raise ValueError("lifting check: displacement_t must be > 0")
+    _require_supplied_angle("downflooding_angle_deg", downflooding_angle_deg)
+    _require_supplied_angle("deck_edge_immersion_deg", deck_edge_immersion_deg)
     eq = equilibrium_heel_deg(curve, case, displacement_t)
     cite = criteria.citation
 
     heel_limit = criteria.max_equilibrium_heel_deg
-    if deck_edge_immersion_deg is not None and deck_edge_immersion_deg > 0.0:
+    if deck_edge_immersion_deg is not None:
         heel_limit = min(heel_limit, deck_edge_immersion_deg)
 
     results = [
@@ -926,6 +955,8 @@ def max_kg_screening(
     """
     if km_m <= 0.0:
         raise ValueError("max KG screening: km_m must be > 0")
+    if not math.isfinite(tolerance_m) or tolerance_m <= 0.0:
+        raise ValueError("max KG screening: tolerance_m must be finite and > 0")
 
     def criteria_at(kg: float) -> list[CriterionResult]:
         curve = gz_from_kn(heel_deg, kn_m, kg)
@@ -979,6 +1010,8 @@ def max_kg_screening(
         lo, hi = 0.0, km_m  # passes at lo, fails at hi
         while hi - lo > tolerance_m:
             mid = 0.5 * (lo + hi)
+            if mid in (lo, hi):  # the tolerance is below float resolution
+                break
             if criteria_at(mid)[idx].passed:
                 lo = mid
             else:
