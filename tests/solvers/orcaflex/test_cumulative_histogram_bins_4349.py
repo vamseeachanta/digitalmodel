@@ -61,9 +61,10 @@ def test_base_config_bin_values_build_a_table(cls, monkeypatch):
 @pytest.mark.parametrize("cls", [oac.OrcaFlexAnalysis, ots.OPPTimeSeries])
 def test_rows_follow_the_producer_settings_when_the_flat_key_differs(cls, monkeypatch):
     # post_process_histograms counts with default.Analysis.rain_flow. Here it gives 10 bins over
-    # [0, 20] while default.rain_flow says 2 bins: rows must carry the producer's starts 0, 2, ..., 18.
+    # [0, 20] while default.rain_flow says 10 bins over [0, 30], whose starts are 0, 3, ..., 27:
+    # rows must carry the producer's starts 0, 2, ..., 18.
     counts = [5, 4, 3, 2, 1, 0, 0, 0, 0, 1]
-    obj = _make(cls, monkeypatch, 2, [0, 20], counts)
+    obj = _make(cls, monkeypatch, 10, [0, 30], counts)
     obj.cfg["default"]["Analysis"] = {"rain_flow": {"bins": 10, "range": [0, 20]}}
 
     obj.generate_cummulative_histograms()

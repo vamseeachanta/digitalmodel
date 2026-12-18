@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 
 # Third party imports
+import numpy as np
 import pandas as pd
 
 # Reader imports
@@ -358,7 +359,6 @@ class OPPTimeSeries:
             )
 
     def generate_cummulative_histograms(self):
-        import numpy as np
 
         self.all_histogram_file_dfs = []
         self.probability_array = []
