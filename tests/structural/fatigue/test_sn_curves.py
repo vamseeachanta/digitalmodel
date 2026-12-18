@@ -561,6 +561,38 @@ class TestWalkerCorrection:
 
 
 class TestThicknessCorrection:
+    @pytest.mark.parametrize("reference", [np.float64(-1.0), np.float64(0.0), None, 32.0])
+    def test_direct_correction_rejects_invalid_reference(self, dnv_d_curve, reference):
+        with pytest.raises(ValueError, match="(?i)thickness"):
+            ThicknessCorrection.apply_thickness_effect(dnv_d_curve, 50.0, reference)
+
+    @pytest.mark.parametrize("environment", ["air", "seawater_cp", "free_corrosion"])
+    def test_c203_factory_uses_reference_floor(self, environment):
+        curve = StandardSNCurves.get_dnv_c203_curve("D", environment)
+        corrected = ThicknessCorrection.apply_thickness_effect(curve, 10.0)
+        assert corrected.get_allowable_cycles(200.0) == pytest.approx(
+            curve.get_allowable_cycles(200.0)
+        )
+        if environment == "air":
+            standard = StandardSNCurves.get_curve("DNV", "D")
+            assert corrected.get_allowable_cycles(200.0) == pytest.approx(
+                ThicknessCorrection.apply_thickness_effect(standard, 10.0)
+                .get_allowable_cycles(200.0)
+            )
+
+    # DNV-RP-C203 (October 2011), Table 2-1 in-air segments and class exponents.
+    @pytest.mark.parametrize("detail, k, stress, log_a, m", [
+        ("B1", 0.0, 200.0, 15.117, 4.0),
+        ("B1", 0.0, 40.0, 17.146, 5.0),
+        ("D", 0.20, 200.0, 12.164, 3.0),
+        ("D", 0.20, 40.0, 15.606, 5.0),
+    ])
+    def test_direct_correction_defaults_to_class_exponent(self, detail, k, stress, log_a, m):
+        curve = StandardSNCurves.get_curve("DNV", detail)
+        corrected = ThicknessCorrection.apply_thickness_effect(curve, 50.0)
+        effective_stress = stress * (50.0 / 25.0)**k
+        assert corrected.get_allowable_cycles(stress) == pytest.approx(10**log_a / effective_stress**m)
+
     def test_reference_thickness_no_change(self, dnv_d_curve):
         """At reference thickness (25 mm), correction factor = 1."""
         corrected = ThicknessCorrection.apply_thickness_effect(
@@ -581,24 +613,22 @@ class TestThicknessCorrection:
         N_corrected = corrected.get_allowable_cycles(80.0)
         assert N_corrected < N_base
 
-    def test_thinner_section_increases_strength(self, dnv_d_curve):
-        """Thinner than reference should increase allowable cycles (no correction below ref)."""
+    def test_thinner_section_retains_reference_life(self, dnv_d_curve):
+        """The welded detail receives no thickness credit below 25 mm."""
         corrected = ThicknessCorrection.apply_thickness_effect(
             dnv_d_curve, actual_thickness=10.0
         )
         N_base = dnv_d_curve.get_allowable_cycles(80.0)
         N_corrected = corrected.get_allowable_cycles(80.0)
-        assert N_corrected > N_base
+        assert N_corrected == pytest.approx(N_base)
 
     def test_thickness_correction_factor_50mm(self, dnv_d_curve):
-        """Verify the correction factor calculation for 50mm thickness."""
+        """The D detail uses the Table 2-1 exponent at 50 mm."""
         t_actual = 50.0
         t_ref = 25.0
-        k = 0.25
-        factor = (t_actual / t_ref) ** k  # = 2^0.25 ~ 1.1892
-        corrected = ThicknessCorrection.apply_thickness_effect(
-            dnv_d_curve, actual_thickness=t_actual
-        )
+        k = 0.20
+        factor = (t_actual / t_ref) ** k
+        corrected = get_dnv_curve("D", thickness=t_actual)
         expected_A = dnv_d_curve.A / (factor ** dnv_d_curve.m)
         assert corrected.A == pytest.approx(expected_A, rel=1e-6)
 
@@ -634,7 +664,7 @@ class TestThicknessCorrection:
         t_actual = 50.0
         factor = (t_actual / 25.0) ** 0.25
         corrected = ThicknessCorrection.apply_thickness_effect(
-            dnv_d_curve, actual_thickness=t_actual
+            dnv_d_curve, actual_thickness=t_actual, thickness_exponent=0.25
         )
         expected_fl = dnv_d_curve.fatigue_limit / factor
         assert corrected.fatigue_limit == pytest.approx(expected_fl, rel=1e-6)
