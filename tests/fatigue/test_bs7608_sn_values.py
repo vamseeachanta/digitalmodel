@@ -3,6 +3,7 @@
 import pytest
 
 from digitalmodel.fatigue.sn_library import get_library_curve
+from digitalmodel.fatigue.sn_library_api import calculate_endurance, get_curve
 
 
 # BS 7608:2014+A1:2015, clause 16.2, Table 18: mean minus two SD.
@@ -22,8 +23,8 @@ from digitalmodel.fatigue.sn_library import get_library_curve
         ("F2", 3.0, 11.6344),
         ("G", 3.0, 11.3940),
         ("G2", 3.0, 11.2014),
-        pytest.param("W1", 3.0, 10.9699, marks=pytest.mark.xfail(strict=True, reason="library W1 log a1 11.08 differs from the design value; issue #4250")),
-        pytest.param("S1", 5.0, 16.3010, marks=pytest.mark.xfail(strict=True, reason="library S1 carries class D values; issue #4250")),
+        ("W1", 3.0, 10.9699),
+        ("S1", 5.0, 16.3010),
     ],
 )
 def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
@@ -33,11 +34,60 @@ def test_bs7608_in_air_design_parameters(curve_class, m, design_log_a1):
     assert curve.log_a1 == pytest.approx(design_log_a1, rel=0, abs=0.006)
 
 
-# Second branch (m2 = 5) must meet the first branch at N = 1e7 cycles.
-# Im and Choung (2021), Table 11, gives class C log a2 = 16.4654.
+# Preserve the existing B through G2 library curves.
 @pytest.mark.parametrize("curve_class", ["B", "C", "D", "E", "F", "F2", "G", "G2"])
 def test_bs7608_branches_meet_at_1e7_cycles(curve_class):
     curve = get_library_curve(f"BS7608:{curve_class}:air")
+    assert curve.n_transition == 1e7
+    assert curve.m2 == 5.0
     knee_from_first = (curve.log_a1 - 7.0) / curve.m1
     knee_from_second = (curve.log_a2 - 7.0) / curve.m2
     assert knee_from_second == pytest.approx(knee_from_first, rel=0, abs=0.005)
+
+
+@pytest.mark.parametrize(
+    "curve_class,n_knee,m2,log_a2,knee_mpa,limit_mpa",
+    [
+        ("W1", 5e7, 5, 13.15052, 12.31147, 21.05),
+        ("S1", 1e8, 7, 19.6214, 45.72987, 45.73),
+    ],
+)
+def test_bs7608_air_transition(curve_class, n_knee, m2, log_a2, knee_mpa, limit_mpa):
+    curve = get_library_curve(f"BS7608:{curve_class}:air")
+    assert curve.n_transition == n_knee
+    assert curve.m2 == m2
+    assert curve.log_a2 == pytest.approx(log_a2, abs=0.00005, rel=0)
+    assert curve.switch_stress == pytest.approx(knee_mpa, abs=0.00001)
+    assert curve.endurance_limit == limit_mpa
+    assert curve.cycles(curve.switch_stress) == pytest.approx(n_knee)
+
+
+@pytest.mark.parametrize(
+    "curve_class,stress_mpa,expected_cycles",
+    [
+        ("W1", 15, 27_645_613),
+        ("W1", 10, 141_422_984),
+        ("S1", 50, 63_995_580),
+        ("S1", 40, 255_258_411),
+    ],
+)
+def test_bs7608_air_life(curve_class, stress_mpa, expected_cycles):
+    curve_id = f"BS7608:{curve_class}:air"
+    expected = pytest.approx(expected_cycles, rel=1e-6)
+    assert get_library_curve(curve_id).cycles(stress_mpa) == expected
+    assert calculate_endurance(get_curve(curve_id), stress_mpa) == expected
+
+
+@pytest.mark.parametrize(
+    "curve_class,log_a1,cycles_at_50_mpa",
+    [
+        ("W1", 10.4928, 248_823),  # Im and Choung (2021), Table 11
+        ("S1", 11.88, 6_068_621),  # Pre-PR behavior; Table 11 excludes shear.
+    ],
+)
+def test_bs7608_free_corrosion(curve_class, log_a1, cycles_at_50_mpa):
+    curve = get_library_curve(f"BS7608:{curve_class}:free_corrosion")
+    assert curve.m1 == 3
+    assert curve.log_a1 == pytest.approx(log_a1)
+    assert curve.m2 is None and curve.log_a2 is None
+    assert curve.cycles(50) == pytest.approx(cycles_at_50_mpa, abs=1, rel=0)

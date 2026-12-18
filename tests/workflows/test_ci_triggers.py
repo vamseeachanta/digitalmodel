@@ -16,12 +16,13 @@ import yaml
 
 
 WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
-GATES = (
-    "quality-gates-by-domain.yml",
-    "quality-gates.yml",
-    "parametric-atlas-drift.yml",
-    "gmsh-meshing-tests.yml",
-)
+# Workflows that gate pull requests and also run on main and develop pushes.
+# Owner decision, 17 Dec 2026 (PR checks in 2 to 3 minutes): the domain matrix,
+# atlas drift and meshing workflows left pull requests; pr-fast.yml now gives
+# the "Domain test aggregate" check.
+GATES = ("quality-gates.yml",)
+# Workflows whose checkouts still build and guard a local merge of the live tip.
+MERGE_GUARDED = ("quality-gates-by-domain.yml",)
 
 
 def load_workflow(filename: str) -> dict:
@@ -114,9 +115,7 @@ def test_pull_request_activity_types(filename: str) -> None:
     assert triggers["pull_request"]["types"] == [
         "opened", "synchronize", "reopened", "edited", "ready_for_review"
     ]
-    filtered = ("gmsh-meshing-tests.yml", "parametric-atlas-drift.yml")
-    expected_keys = {"types", "paths"} if filename in filtered else {"types"}
-    assert set(triggers["pull_request"]) == expected_keys
+    assert set(triggers["pull_request"]) == {"types"}
 
 
 @pytest.mark.parametrize(("filename", "job_id"), gate_jobs())
@@ -188,17 +187,14 @@ NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.d
 # Jobs that start each pull-request workflow. Jobs that need them are skipped
 # with them, and the aggregates carry the same condition under always().
 DRAFT_GATED = {
-    "quality-gates-by-domain.yml": {
-        "detect-domains": f"${{{{ ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
-        "domain-tests-required": f"${{{{ always() && ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
+    "pr-fast.yml": {
+        "pr-tests": "${{ !github.event.pull_request.draft }}",
+        "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
     },
     "quality-gates.yml": {
         "quality-gates": f"${{{{ ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
         "quality-gates-aggregate": f"${{{{ always() && ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
     },
-    "parametric-atlas-drift.yml": {"atlas-drift": f"${{{{ ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}"},
-    "gmsh-meshing-tests.yml": {"focused-tests": f"${{{{ ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}"},
-    "docs.yml": {"docs": f"${{{{ {NOT_DRAFT} }}}}"},
     "repo-structure.yml": {"repo-structure": f"${{{{ {NOT_DRAFT} }}}}"},
     "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
 }
@@ -252,12 +248,17 @@ def test_branch_pushes_start_no_workflow() -> None:
 
 
 def test_pull_requests_test_one_interpreter() -> None:
-    """Pull requests run one interpreter; main and develop pushes run both."""
+    """Python 3.12 only (owner decision, 17 Dec 2026)."""
     matrix = load_workflow("quality-gates.yml")["jobs"]["quality-gates"]["strategy"]["matrix"]
-    assert matrix["python-version"] == (
-        "${{ fromJSON(github.event_name == 'pull_request' && "
-        """'["3.11"]' || '["3.11", "3.12"]') }}"""
-    )
+    assert matrix["python-version"] == ["3.12"]
+
+
+def test_pr_fast_gate_gives_the_required_test_check() -> None:
+    """Pull requests get "Domain test aggregate" from the fast gate, which needs the test job."""
+    jobs = load_workflow("pr-fast.yml")["jobs"]
+    assert jobs["domain-test-aggregate"]["name"] == "Domain test aggregate"
+    assert jobs["domain-test-aggregate"]["needs"] == "pr-tests"
+    assert jobs["pr-tests"]["runs-on"] == "ubuntu-latest"
 
 
 TOKEN = re.compile(
@@ -460,13 +461,25 @@ def test_required_check_names(filename: str, job_id: str, name: str) -> None:
 
 
 def test_meshing_path_filters_are_preserved() -> None:
-    """Meshing checks retain their existing incremental path selection."""
+    """Meshing checks run on matching pushes only; pull requests use the fast gate."""
     workflow = load_workflow("gmsh-meshing-tests.yml")
     triggers = workflow["on"] if "on" in workflow else workflow[True]
-    assert triggers["pull_request"]["paths"] == triggers["push"]["paths"]
-    assert "src/digitalmodel/solvers/gmsh_meshing/**" in triggers["pull_request"]["paths"]
-    assert ".github/workflows/gmsh-meshing-tests.yml" in triggers["pull_request"]["paths"]
+    assert "pull_request" not in triggers
+    assert "src/digitalmodel/solvers/gmsh_meshing/**" in triggers["push"]["paths"]
+    assert ".github/workflows/gmsh-meshing-tests.yml" in triggers["push"]["paths"]
 
+
+def test_meshing_job_keeps_the_host_uv_cache() -> None:
+    """Self-hosted meshing jobs share ~/.cache/uv-ci with the domain gates.
+
+    They neither upload nor prune it. Hosted (fork) jobs keep the GitHub cache and the
+    action's default directory (an empty input).
+    """
+    steps = load_workflow("gmsh-meshing-tests.yml")["jobs"]["focused-tests"]["steps"]
+    (options,) = [step["with"] for step in steps if step.get("uses", "").startswith("astral-sh/setup-uv@")]
+    for environment, expected in (("self-hosted", (False, "~/.cache/uv-ci")), ("github-hosted", (True, ""))):
+        context = {"runner": {"environment": environment}}
+        assert tuple(rendered(options[key], context) for key in ("enable-cache", "cache-local-path")) == expected
 
 def repository_checkouts(filename: str) -> list[tuple[dict, int]]:
     """Locate repository checkouts, including heads held in forks."""
@@ -480,7 +493,7 @@ def repository_checkouts(filename: str) -> list[tuple[dict, int]]:
     ]
 
 
-@pytest.mark.parametrize("filename", GATES)
+@pytest.mark.parametrize("filename", MERGE_GUARDED)
 def test_repository_checkouts_verify_current_merge(filename: str) -> None:
     """Every checkout builds and guards a merge of the live tip and head."""
     scripts = []
@@ -519,7 +532,7 @@ def test_repository_checkouts_verify_current_merge(filename: str) -> None:
                    if re.search(r"^\s*(?:if\b|elif\b|test\b|\[)", line))
 
 
-@pytest.mark.parametrize("filename", GATES)
+@pytest.mark.parametrize("filename", MERGE_GUARDED)
 def test_merge_fetches_disable_automatic_maintenance(filename: str) -> None:
     """Prevent detached repacking from rewriting shallow boundaries during fetch."""
     for job, index in repository_checkouts(filename):
@@ -612,7 +625,7 @@ def merge_fixture(root: Path, case: str) -> tuple[Path, Path, Path, str, str, st
     return runner, origin, head_origin, event_base, tip, head
 
 
-@pytest.mark.parametrize("filename", GATES)
+@pytest.mark.parametrize("filename", MERGE_GUARDED)
 @pytest.mark.parametrize("case", (
     "stale-event", "conflict", "shallow", "fork-shallow", "full-history",
     "descendant", "no-api", "missing-parent", "wrong-base-parent",
@@ -707,7 +720,8 @@ def test_base_consumers_use_local_tip() -> None:
     quality = load_workflow("quality-gates.yml")
     register = next(step for step in quality["jobs"]["quality-gates"]["steps"]
                     if step.get("name") == "Check engineering register changes")
-    assert register["env"]["REGISTER_BASE"] == "${{ github.event_name == 'pull_request' && steps.build_merge.outputs.tip || github.event.before }}"
+    # A pull request checks out its merge commit, whose first parent is the base tip.
+    assert register["env"]["REGISTER_BASE"] == "${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}"
 
 
 def test_trigger_tests_run_in_harness() -> None:
@@ -788,29 +802,64 @@ def test_light_jobs_run_on_hosted_runners_under_the_same_names(filename: str, jo
 PR_HOSTED_RUNS_ON = (
     "${{ (github.event_name != 'pull_request' || "
     "(github.event.pull_request.head.repo.full_name == github.repository && "
-    "vars.DM_PR_RUNNER == 'self-hosted')) && "
+    "vars.DM_PR_RUNNER != 'hosted')) && "
     "fromJSON('[\"self-hosted\",\"Linux\"]') || 'ubuntu-latest' }}"
 )
 
 
 @pytest.mark.parametrize("filename,job_id", (
     ("quality-gates-by-domain.yml", "ci-harness-tests"),
-    ("quality-gates.yml", "quality-gates"),
-    ("repo-structure.yml", "repo-structure"),
     ("parametric-atlas-drift.yml", "atlas-drift"),
 ))
-def test_pull_request_test_jobs_run_hosted_and_pushes_stay_self_hosted(filename: str, job_id: str) -> None:
-    """Pull requests queued for hours behind our runners; pushes keep our own runners.
+def test_pull_request_test_jobs_run_self_hosted_and_forks_stay_hosted(filename: str, job_id: str) -> None:
+    """Hosted runners are capped at about 20 concurrent jobs; our runners sat idle.
 
-    Forks keep the hosted runner, and DM_PR_RUNNER=self-hosted routes
-    same-repository pull requests back to our runners.
+    Pushes and same-repository pull requests use our runners. Forks keep the hosted
+    runner, and DM_PR_RUNNER=hosted routes same-repository pull requests back to it.
     """
     assert load_workflow(filename)["jobs"][job_id]["runs-on"] == PR_HOSTED_RUNS_ON
 
 
-def test_domain_shards_keep_their_matrix_runner() -> None:
+def test_domain_shards_run_self_hosted_except_capabilities_and_workflows() -> None:
+    """Shards use our runners; forks, capabilities (root Chromium install), marine-engineering
+    (capytaine has no aarch64 wheel, #4588) and workflows (hosted execution) keep matrix.runner."""
     job = load_workflow("quality-gates-by-domain.yml")["jobs"]["domain-tests"]
-    assert job["runs-on"] == "${{ matrix.runner }}"
+    assert job["runs-on"] == (
+        "${{ ((github.event_name != 'pull_request' || "
+        "(github.event.pull_request.head.repo.full_name == github.repository && "
+        "vars.DM_PR_RUNNER != 'hosted')) && "
+        "!contains(fromJSON('[\"capabilities\",\"marine-engineering\",\"workflows\"]'), matrix.domain)) && "
+        "fromJSON((matrix.domain == 'solver-smoke' || matrix.domain == 'specialized') && "
+        "'[\"self-hosted\",\"Linux\",\"X64\"]' || '[\"self-hosted\",\"Linux\"]') || matrix.runner }}"
+    )
+
+
+@pytest.mark.parametrize("filename", (
+    "quality-gates-by-domain.yml",
+))
+def test_self_hosted_jobs_keep_one_uv_cache_per_host(filename: str) -> None:
+    """A pruned GitHub cache holds no wheels, so each self-hosted job fetched them again.
+
+    Self-hosted jobs use a directory that outlives the job and neither upload nor prune it.
+    The path is an input because setup-uv v5 overwrites UV_CACHE_DIR with it. Hosted runners
+    keep the GitHub cache and the action's default directory (an empty input).
+    """
+    checked = 0
+    for job_id, job in load_workflow(filename)["jobs"].items():
+        for step in job.get("steps", []):
+            if "self-hosted" not in job["runs-on"] or "astral-sh/setup-uv@" not in step.get("uses", ""):
+                continue
+            checked += 1
+            options = step["with"]
+            assert "prune-cache" not in options, job_id
+            for environment, expected in (
+                ("self-hosted", (False, "~/.cache/uv-ci")),
+                ("github-hosted", (True, "")),
+            ):
+                context = {"runner": {"environment": environment}}
+                values = tuple(rendered(options[key], context) for key in ("enable-cache", "cache-local-path"))
+                assert values == expected, (job_id, environment)
+    assert checked, f"{filename} has no self-hosted job that installs uv"
 
 
 @pytest.mark.parametrize("filename,job_id", (
@@ -854,9 +903,9 @@ def test_full_sweep_separates_nightly_from_pushes(event: str) -> None:
 
 
 def test_full_sweep_bounds_each_shard() -> None:
-    """A hung shard releases its runner within forty minutes."""
+    """A hung shard releases its hosted runner within ninety minutes."""
     shard = load_workflow("full-matrix-sweep.yml")["jobs"]["sweep-tests"]
-    assert shard["timeout-minutes"] == 40
+    assert shard["timeout-minutes"] == 90
     assert shard["strategy"]["fail-fast"] is False
 
 
@@ -952,18 +1001,3 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     sweep = load_workflow("full-matrix-sweep.yml")
     triggers = sweep["on"] if "on" in sweep else sweep[True]
     assert set(triggers) == {"schedule", "workflow_dispatch"}
-
-
-def test_rerun_rules_name_the_jobs_that_skip_drafts() -> None:
-    """R4 lists the jobs that carry the draft condition and the ones that do not."""
-    rules = (WORKFLOWS.parents[1] / "docs" / "ci" / "rerun-rules.md").read_text(encoding="utf-8")
-    ungated = []
-    for filename in GATES:
-        for job_id, job in load_workflow(filename)["jobs"].items():
-            needs = job.get("needs", [])
-            needs = [needs] if isinstance(needs, str) else needs
-            if "pull_request.draft" not in str(job.get("if", "")) and not needs:
-                ungated.append(str(job_state(filename, job_id, "code update")[0]))
-    assert ungated, "every job is draft-gated: R4 can say so and this test can go"
-    for name in ungated:
-        assert name in rules, name
