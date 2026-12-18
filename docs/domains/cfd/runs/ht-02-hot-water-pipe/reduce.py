@@ -33,7 +33,7 @@ def heat(case, region):
     """{patch: array of (time, heat in W)} from the wallHeatFlux monitor."""
     out = {}
     f = sorted((case / "postProcessing").glob(f"{region}/q_{region}/*/wallHeatFlux.dat"))[-1]
-    for line in f.read_text().splitlines():
+    for line in f.read_text(encoding="utf-8").splitlines():
         if not line.startswith("#"):
             w = line.split()
             out.setdefault(w[1], []).append((float(w[0]), float(w[4])))
@@ -62,8 +62,8 @@ def local_nu(case, mode):
 
 
 def reduce_case(case, ref):
-    s = json.loads((case / "case_setup.json").read_text())
-    m = json.loads((case / "manifest.json").read_text())
+    s = json.loads((case / "case_setup.json").read_text(encoding="utf-8"))
+    m = json.loads((case / "manifest.json").read_text(encoding="utf-8"))
     th, nu, asym, tw, k = local_nu(case, s["mode"])
     t0 = s["averaged_from"]
     flows = {}
@@ -120,13 +120,13 @@ def main(runs, published, outdir):
         trip = {}
         for case in sorted(runs.glob(f"{mode}_*")):
             m = case / "manifest.json"
-            if not m.exists() or not json.loads(m.read_text())["finished"]:
+            if not m.exists() or not json.loads(m.read_text(encoding="utf-8"))["finished"]:
                 continue
             r, prof = reduce_case(case, ref)
             res["runs"].append(r)
             if r["grid"] in mc.GRIDS and case.name == f"{mode}_{r['grid']}":
                 trip[r["grid"]] = r
-            with open(outdir / f"nu_{case.name}.csv", "w", newline="") as f:
+            with open(outdir / f"nu_{case.name}.csv", "w", newline="", encoding="utf-8") as f:
                 w = csv.writer(f)
                 w.writerow(["theta_deg", "Nu"])
                 w.writerows([f"{a:.3f}", f"{b:.4f}"] for a, b in prof)
@@ -134,7 +134,7 @@ def main(runs, published, outdir):
             h = [1 / mc.GRIDS[g] for g in mc.GRIDS]
             res["grid_uncertainty"][mode] = {k: study.uncertainty(h, [trip[g][k] for g in mc.GRIDS]) for k in
                                              ("Nu_mean", "Nu_front", "Nu_back", *(("Cd", "Strouhal") if mode == "forced" else ()))}
-    (outdir / "results.json").write_text(json.dumps(res, indent=1) + "\n")
+    (outdir / "results.json").write_text(json.dumps(res, indent=1) + "\n", encoding="utf-8")
     return res
 
 

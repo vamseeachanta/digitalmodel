@@ -12,9 +12,9 @@ def main(runs, out):
     rec = {}
     for c in sorted(Path(runs).iterdir()):
         m, s = c / "manifest.json", c / "case_setup.json"
-        if m.exists() and s.exists() and json.loads(m.read_text())["finished"]:
-            rec[c.name] = {"setup": json.loads(s.read_text()), "manifest": json.loads(m.read_text())}
-    (Path(out) / "runs.json").write_text(json.dumps(rec, indent=1) + "\n")
+        if m.exists() and s.exists() and json.loads(m.read_text(encoding="utf-8"))["finished"]:
+            rec[c.name] = {"setup": json.loads(s.read_text(encoding="utf-8")), "manifest": json.loads(m.read_text(encoding="utf-8"))}
+    (Path(out) / "runs.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8")
     print(f"{len(rec)} runs recorded")
 
 

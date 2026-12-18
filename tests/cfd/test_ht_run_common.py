@@ -42,12 +42,12 @@ def test_other_triplets_are_not_called_converged(f, state):
 def test_patterns_are_quoted_and_lattice_has_every_outer_face(tmp_path):
     of = load("ofcase")
     of.write(tmp_path / "T", {"boundaryField": {"duct.*": {"type": "zeroGradient"}}})
-    assert '"duct.*"' in (tmp_path / "T").read_text()
+    assert '"duct.*"' in (tmp_path / "T").read_text(encoding="utf-8")
     lat = of.Lattice(([0, 1, 2], [0, 1], [0, 1]), ([(2, 1), (3, 1)], [(4, 1)], [(5, 1)]),
                      lambda i, j, k: "ab"[i], lambda i, j, k, side: "wall" + side[1], {"wallx": "wall"})
     assert lat.counts() == {"a": 40, "b": 60}
     lat.write(tmp_path / "blockMeshDict")
-    txt = (tmp_path / "blockMeshDict").read_text()
+    txt = (tmp_path / "blockMeshDict").read_text(encoding="utf-8")
     assert txt.count("hex (") == 2
     faces = txt[txt.index("boundary"):].count("(") - 1 - 3        # list brackets
     assert faces == 10                                             # 2 x 6 less the shared face twice

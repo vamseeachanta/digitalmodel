@@ -15,7 +15,7 @@ plt = st.plt
 
 def main(runs, published, out):
     runs, published, out = Path(runs), Path(published), Path(out)
-    rows = {r["run"]: r for r in json.loads((out / "results.json").read_text())["runs"]}
+    rows = {r["run"]: r for r in json.loads((out / "results.json").read_text(encoding="utf-8"))["runs"]}
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.2), sharex=True)
     for ax, mode, tag, title in ((axes[0], "free", "Free", "Free convection (reference: Saitoh, computed)"),
                                  (axes[1], "forced", "Forced", "Forced convection, time average (reference: measured)")):

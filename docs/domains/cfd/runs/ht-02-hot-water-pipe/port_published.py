@@ -84,7 +84,7 @@ def write(case, mode, np=1):
     for r in mc.REGIONS:
         (case / "system" / r / "blockMeshDict").unlink()
     s.update(grid="published", refinement=None, cells_around=139, radial_cells=None, source="Zenodo 7635861, CC BY 4.0")
-    (case / "case_setup.json").write_text(json.dumps(s, indent=2) + "\n")
+    (case / "case_setup.json").write_text(json.dumps(s, indent=2) + "\n", encoding="utf-8")
     return s
 
 

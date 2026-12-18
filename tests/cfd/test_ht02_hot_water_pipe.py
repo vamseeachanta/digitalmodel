@@ -23,9 +23,9 @@ def test_case_tree(tmp_path, mode, gravity):
     for r in m.REGIONS:
         for f in (f"system/{r}/blockMeshDict", f"0/{r}/T", f"constant/{r}/thermophysicalProperties"):
             assert (tmp_path / f).is_file(), f
-    assert gravity in (tmp_path / "constant/air/g").read_text()
+    assert gravity in (tmp_path / "constant/air/g").read_text(encoding="utf-8")
     # incompressiblePerfectGas would make the Sutherland conductivity 26 % too high
-    assert "equationOfState perfectGas" in (tmp_path / "constant/air/thermophysicalProperties").read_text()
+    assert "equationOfState perfectGas" in (tmp_path / "constant/air/thermophysicalProperties").read_text(encoding="utf-8")
 
 
 def test_air_properties_are_those_of_air():

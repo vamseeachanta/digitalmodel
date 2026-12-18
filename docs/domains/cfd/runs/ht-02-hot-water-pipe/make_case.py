@@ -304,7 +304,7 @@ def write(case, mode, grid, transient=None, end=None, dt=None, avg_from=None, np
                  cells_around=4 * n["arc"], radial_cells=n["ring"], refinement=GRIDS[grid],
                  convection="first-order upwind" if upwind else "second-order linear-upwind",
                  T_water_K=T_WATER[mode], T_air_K=T_INF)
-    (case / "case_setup.json").write_text(json.dumps(setup, indent=2) + "\n")
+    (case / "case_setup.json").write_text(json.dumps(setup, indent=2) + "\n", encoding="utf-8")
     return setup
 
 

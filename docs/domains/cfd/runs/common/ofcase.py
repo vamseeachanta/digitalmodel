@@ -151,7 +151,7 @@ def foam(cmd, case, log, check=True):
         rc = subprocess.run(["bash", "--norc", "-c", script], cwd=case, stdout=fh,
                             stderr=subprocess.STDOUT).returncode
     if rc and check:
-        tail = "\n".join((Path(case) / log).read_text(errors="replace").splitlines()[-30:])
+        tail = "\n".join((Path(case) / log).read_text(encoding="utf-8", errors="replace").splitlines()[-30:])
         raise SystemExit(f"{cmd} failed ({rc}) in {case}:\n{tail}")
     return time.time() - t
 
@@ -198,11 +198,11 @@ def map_fields(case, source, np_, regions):
             kind = "vector" if v.shape[1] == 3 else "scalar"
             rows = "\n".join("(%.9g %.9g %.9g)" % tuple(x) for x in v) if kind == "vector" else "\n".join(
                 "%.9g" % x for x in v[:, 0])
-            txt = f.read_text()
+            txt = f.read_text(encoding="utf-8")
             ref = re.search(r"internalField\s+(uniform[^;]*);", txt).group(1)
             txt = txt.replace("$internalField", ref)           # patches keep the uniform value
             f.write_text(re.sub(r"internalField\s+uniform[^;]*;",
-                                lambda _: f"internalField nonuniform List<{kind}>\n{len(v)}\n(\n{rows}\n)\n;", txt, count=1))
+                                lambda _: f"internalField nonuniform List<{kind}>\n{len(v)}\n(\n{rows}\n)\n;", txt, count=1), encoding="utf-8")
     print(f"fields mapped from {source.name} in {time.time() - t0:.0f} s", flush=True)
 
 
@@ -228,7 +228,7 @@ def execute(case, regions, np, solver, mesh_cmds, after_mesh=None):
     cells = {}
     for r in regions:
         foam(f"checkMesh -region {r} -constant", case, f"log.checkMesh.{r}")
-        txt = (case / f"log.checkMesh.{r}").read_text()
+        txt = (case / f"log.checkMesh.{r}").read_text(encoding="utf-8")
         cells[r] = int(re.search(r"^\s*cells:\s+(\d+)", txt, re.M).group(1))
         if "Mesh OK" not in txt:
             print(f"note: checkMesh {r}: " + "; ".join(x.strip() for x in txt.splitlines() if "***" in x))
@@ -236,11 +236,11 @@ def execute(case, regions, np, solver, mesh_cmds, after_mesh=None):
         wall["decomposePar"] = foam("decomposePar -allRegions -force", case, "log.decomposePar")
     run = f"mpirun --bind-to none -np {np} {solver} -parallel" if np > 1 else solver
     wall["solver"] = foam(run, case, "log.solver", check=False)
-    log = (case / "log.solver").read_text(errors="replace")
+    log = (case / "log.solver").read_text(encoding="utf-8", errors="replace")
     steps = len(re.findall(r"^Time = ", log, re.M))
     manifest = {
         "solver": solver, "openfoam_build": re.search(r"^Build\s*:\s*(.*)$", log, re.M).group(1).strip(),
-        "cpu": next((x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
+        "cpu": next((x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text(encoding="utf-8").splitlines()
                      if x.startswith("model name")), "unknown"),
         "ranks": np, "partition": "hierarchical" if np > 1 else "none (serial)",
         "partition_md5": partition_md5(case, regions) if np > 1 else None,
@@ -250,14 +250,14 @@ def execute(case, regions, np, solver, mesh_cmds, after_mesh=None):
         "us_per_cell_step": round(1e6 * wall["solver"] / max(steps, 1) / sum(cells.values()), 3),
         "machine_state": "shared with other work during the run; rates are upper bounds",
     }
-    (case / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (case / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     return manifest
 
 
 def table(path):
     """Rows of a function-object .dat file as lists of floats (vectors flattened)."""
     rows = []
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
         if line.strip() and not line.startswith("#"):
             rows.append([float(x) for x in re.sub(r"[()]", " ", line).split() if _isnum(x)])
     return rows
