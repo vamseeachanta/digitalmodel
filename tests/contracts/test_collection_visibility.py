@@ -54,6 +54,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -336,6 +337,7 @@ _SCOPE_BOUNDARIES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.La
 # against a tree containing three (#1983).
 _EXIT_CONTROL_SOURCE = '''\
 import os
+import re
 import sys
 
 try:
@@ -669,3 +671,16 @@ def test_no_module_scope_exit_under_scripts(
         "Fix: rename the file to check_* so pytest never imports it, or move "
         "the exit under an `if __name__ == \"__main__\":` guard."
     )
+
+
+def test_no_test_file_references_the_retired_docs_tree():
+    """docs/modules/ moved to docs/domains/; a test still pointing there skips (#2008)."""
+    retired = re.compile(r"""docs(?:[/\\\\]|["']\s*[,/]\s*["'])modules\b""")
+    hits = [
+        f"{path.relative_to(Path(__file__).resolve().parents[2]).as_posix()}:{number}"
+        for path in sorted((Path(__file__).resolve().parents[2] / "tests").rglob("*.py"))
+        if path != Path(__file__).resolve()
+        for number, line in enumerate(path.read_text("utf-8", "replace").splitlines(), 1)
+        if retired.search(line)
+    ]
+    assert hits == []
