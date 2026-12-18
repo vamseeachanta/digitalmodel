@@ -9,7 +9,7 @@ import math
 from typing import Any, Mapping
 
 from digitalmodel.cathodic_protection import _kernels as kernel
-from digitalmodel.cathodic_protection.anode_sizing import AnodeType, calculate_anode_resistance
+from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION
 from digitalmodel.cathodic_protection.engine_adapter import _b401_anode_geometry
 from digitalmodel.cathodic_protection.report_elevation import monitoring_conclusion, percentage_text
 from digitalmodel.reporting.spec import StatusBlock, TableBlock
@@ -32,13 +32,11 @@ def _model_outputs(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> tup
     """Reuse native geometry and resistance without rounding intermediate outputs."""
     req = results["anode_requirements"]
     ver = results["current_output_verification"]
-    geometry = _b401_anode_geometry(inputs["anode"], float(req["utilization_factor"]))
-    kind = AnodeType(str(req["anode_type"]))
+    geometry = _b401_anode_geometry(
+        inputs["anode"], float(req["utilization_factor"]), results.get("edition", DEFAULT_EDITION)
+    )
     rho = float(inputs["environment"]["seawater_resistivity_ohm_m"])
-    initial = calculate_anode_resistance(kind, geometry.length_m, geometry.radius_initial_m, rho,
-                                        width_m=geometry.width_m, thickness_m=geometry.thickness_m,
-                                        exposed_area_m2=geometry.exposed_area_m2)
-    final = calculate_anode_resistance(kind, geometry.length_m, geometry.radius_final_m, rho)
+    initial, final = geometry.resistances(rho)
     voltage = float(ver["driving_voltage_V"])
     return kernel.anode_current_output(voltage, initial), kernel.anode_current_output(voltage, final)
 

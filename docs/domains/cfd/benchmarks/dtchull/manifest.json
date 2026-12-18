@@ -1,0 +1,40 @@
+{
+  "schema": "dm-cfd-rerun-manifest/1",
+  "written_utc": "2026-12-17T04:12:01+00:00",
+  "template": "/usr/lib/openfoam/openfoam2606/tutorials/multiphase/interFoam/RAS/DTCHull",
+  "template_md5": "template-md5.txt",
+  "openfoam": {
+    "version": "v2606",
+    "dir": "/usr/lib/openfoam/openfoam2606",
+    "build": "_481094f-20260618 OPENFOAM=2606 version=2606",
+    "arch": "\"LSB;label=32;scalar=64\""
+  },
+  "hardware": {
+    "host": "class C (2-socket Xeon E5 v3, see rerun-rules.md Table 2)",
+    "os": "Linux-7.0.0-30-generic-x86_64-with-glibc2.39",
+    "logical_cpus": 32,
+    "model_name": "Intel(R) Xeon(R) CPU E5-2630 v3 @ 2.40GHz",
+    "sockets": "2",
+    "cores_per_socket": "8",
+    "threads_per_core": "2",
+    "ram_gb": 31.3
+  },
+  "decomposition": {
+    "method": "scotch",
+    "ranks": 16
+  },
+  "mesh_cells": 845539,
+  "allrun_rc": 0,
+  "wall_s": {
+    "allrun": 10512,
+    "interFoam": 10105.0,
+    "renumberMesh": 0.0,
+    "surfaceFeatureExtract": 1.0
+  },
+  "disk": {
+    "peak_bytes": 493706317,
+    "processor_bytes": 247083319,
+    "kept_bytes": 133230376,
+    "reduction_factor": 3.7
+  }
+}

@@ -8,10 +8,12 @@ coefficients from both AQWA and OrcaWave analyses.
 Compatible with OrcaFlex import requirements.
 """
 
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass
 from typing import Dict, List, Literal, Optional, Union
 import numpy as np
 from enum import Enum
+
+from digitalmodel.hydrodynamics.orcawave_source import OrcaWaveSource
 
 
 class DOF(Enum):
@@ -262,10 +264,14 @@ class AddedMassSet:
     created_date: str
     source_file: Optional[str] = None
     notes: Optional[str] = None
+    infinite_frequency: Optional[HydrodynamicMatrix] = None
 
     @classmethod
     def from_dict(cls, d: Dict) -> "AddedMassSet":
-        return _matrix_set_from_dict(cls, d)
+        result = _matrix_set_from_dict(cls, d)
+        if d.get("infinite_frequency"):
+            result.infinite_frequency = _matrix_from_dict(d["infinite_frequency"])
+        return result
 
     def get_matrix_at_frequency(self, freq: float) -> Optional[HydrodynamicMatrix]:
         """Get added mass matrix at specific frequency"""
@@ -276,7 +282,7 @@ class AddedMassSet:
 
     def to_dict(self) -> Dict:
         """Convert to dictionary"""
-        return {
+        result = {
             'vessel_name': self.vessel_name,
             'analysis_tool': self.analysis_tool,
             'water_depth': self.water_depth,
@@ -290,6 +296,12 @@ class AddedMassSet:
             },
             'matrices': [m.to_dict() for m in self.matrices]
         }
+        if self.infinite_frequency is not None:
+            # A string keeps this limiting case valid in strict JSON.
+            result["infinite_frequency"] = {
+                **self.infinite_frequency.to_dict(), "frequency": "Infinity"
+            }
+        return result
 
 
 @dataclass
@@ -391,6 +403,7 @@ class DiffractionResults:
     notes: Optional[str] = None
     phase_convention: str = "unknown"  # "orcina_lag" or "iso_lead"
     unit_system: str = "SI"            # "SI" (kg,m,s) or "orcaflex" (te,m,s)
+    orcawave_source: Optional[OrcaWaveSource] = None
 
     def to_dict(self) -> Dict:
         """Convert complete results to dictionary"""
@@ -408,6 +421,8 @@ class DiffractionResults:
             'added_mass': self.added_mass.to_dict(),
             'damping': self.damping.to_dict()
         }
+        if self.orcawave_source:
+            res['orcawave_source'] = asdict(self.orcawave_source)
         if self.hydrostatics:
             res['hydrostatics'] = self.hydrostatics.to_dict()
         return res
@@ -422,6 +437,7 @@ class DiffractionResults:
         ``to_dict()`` losslessly.
         """
         hydro = d.get('hydrostatics')
+        source = d.get('orcawave_source')
         return cls(
             vessel_name=d['vessel_name'],
             analysis_tool=d['analysis_tool'],
@@ -436,6 +452,7 @@ class DiffractionResults:
             notes=d.get('notes'),
             phase_convention=d.get('phase_convention', 'unknown'),
             unit_system=d.get('unit_system', 'SI'),
+            orcawave_source=OrcaWaveSource(**source) if source else None,
         )
 
 

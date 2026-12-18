@@ -2,9 +2,11 @@
 # Install into a separate environment only; build123d is not a digitalmodel
 # dependency and this file does not change pyproject.toml.
 #
-# The OCP bound matches the `cad` extra in pyproject.toml. The build123d bound
+# The OCP bound matches the `cad` extra in pyproject.toml. build123d 0.11 and
+# later install cadquery-ocp-novtk, a second provider of the same OCP module,
+# so they cannot share an environment with cadquery-ocp. The build123d bound
 # was not resolved against an index when this file was written; record the
 # versions the resolver selects (the screen manifest lists them) before
 # treating a run as evidence.
-build123d>=0.5,<1.0
+build123d>=0.5,<0.11
 cadquery-ocp>=7.7,<8.0
