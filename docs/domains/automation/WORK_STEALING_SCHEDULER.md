@@ -284,7 +284,7 @@ Demonstrates:
 
 - Tested with 10 agents
 - Supports 100+ concurrent tasks
-- Thread-safe for concurrent submissions
+- Accepts concurrent submissions from several threads
 - Background rebalancing doesn't block submissions
 
 ## Integration

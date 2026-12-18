@@ -221,7 +221,7 @@ jobs:
 
 ### 2. Coverage Gate
 
-**Purpose**: Verify adequate test coverage
+**Purpose**: Verify test coverage against the threshold
 
 **Tool**: pytest-cov with JSON output
 

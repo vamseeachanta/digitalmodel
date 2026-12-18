@@ -13,7 +13,7 @@ A broad category of typical development projects are:
 * Databases
 
 
-We will address the following in this article based on personal experience at our organization.
+This article addresses the following, based on personal experience.
 
 ## Summary
 

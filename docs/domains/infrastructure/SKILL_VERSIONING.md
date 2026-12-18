@@ -125,7 +125,7 @@ compatibility:
 
 ## Semantic Versioning
 
-We follow [SemVer 2.0.0](https://semver.org/):
+Versions follow [SemVer 2.0.0](https://semver.org/):
 
 - **MAJOR** (X.0.0): Breaking changes - incompatible API changes
 - **MINOR** (0.X.0): New features - backwards compatible

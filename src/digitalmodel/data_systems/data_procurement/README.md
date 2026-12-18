@@ -220,7 +220,7 @@ print(f"Water depth: {depth:.1f} m")
 
 **Data Sources:**
 1. **ERA5** - ECMWF reanalysis (1979-present, 0.25° resolution)
-2. **NOAA NCEI** - US coastal data (hourly, buoy data)
+2. **NOAA NCEI** - United States coastal data (hourly, buoy data)
 3. **Open-Meteo** - Global marine forecast (7-day forecast)
 4. **GEBCO** - Global bathymetry (15 arc-second resolution)
 
@@ -727,7 +727,7 @@ pytest tests/integration/ -v --tb=short
 1. Check design load vs. selected components
 2. Verify safety factor (default 1.67 for intact)
 3. Ensure anchor holding capacity sufficient (see `validation['issues']`)
-4. For taut-leg, ensure water depth allows adequate pretension
+4. For taut-leg, check that the water depth allows the required pretension
 
 ### Component Database Returns No Results
 

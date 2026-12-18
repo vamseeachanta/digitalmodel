@@ -54,7 +54,7 @@ tests/test_workflow_checkpoints.py                            # Tests (84.5% cov
 - ✅ Automatic SPARC phase checkpoints
 - ✅ Incremental snapshots (only changed files)
 - ✅ Automatic compression (files >1MB)
-- ✅ Safe restoration (with backup)
+- ✅ Restoration with backup
 - ✅ Automatic cleanup (time + count based)
 - ✅ Tag support for important checkpoints
 - ✅ CLI with filtering and JSON output

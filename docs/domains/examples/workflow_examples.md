@@ -178,7 +178,7 @@ data/workflows/checkpoints/auth_feature_20260107/
    - Refactoring planner creates strategy
 
 2. **Baseline Test Coverage**
-   - Baseline tester ensures adequate test coverage
+   - Baseline tester checks test coverage
 
 3. **Refactoring Implementation**
    - Refactoring specialist implements changes incrementally

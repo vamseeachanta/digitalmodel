@@ -52,7 +52,7 @@ python examples/domains/workflows/01_spread_mooring_8point.py
   - Tanker offloading scenarios
   - Breakaway force verification
 - **Standards:** OCIMF MEG4, API RP 2SK
-- **Output:** Buoy motion analysis, hawser loads, safe operating envelope
+- **Output:** Buoy motion analysis, hawser loads, operating envelope
 
 ### 4. Subsea Pipeline Installation
 **File:** `04_pipeline_installation.py`

@@ -10,7 +10,7 @@ Calculations with simple output displayed as text or chart. Only python backend 
 Python backend using Jupyter Notebook
 
 
-We will address the following in this article.
+This article addresses the following.
 
 ## Backend Python
 

@@ -15,7 +15,7 @@ Implements the three-state circuit breaker pattern (CLOSED, OPEN, HALF-OPEN) for
 - Three-state transitions (CLOSED → OPEN → HALF-OPEN → CLOSED)
 - Fallback agent selection with capability matching
 - Metrics tracking (success rate, recovery time, failure count)
-- Thread-safe concurrent access
+- Concurrent access from several threads
 - State persistence across sessions
 
 **Configuration:**

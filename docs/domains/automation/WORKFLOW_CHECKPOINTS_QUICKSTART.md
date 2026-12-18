@@ -30,7 +30,7 @@ Automatically saves complete workflow state (git, files, memory, agents) before 
 
 ## Quick Examples
 
-### 1. Safe Experimentation
+### 1. Experiments With Rollback
 
 ```bash
 # Before risky changes
