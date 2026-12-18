@@ -10,7 +10,7 @@ from pathlib import Path
 import geopandas as gpd
 from shapely.geometry import Point, mapping
 
-WORKDIR = Path('/mnt/local-analysis/ace2-gis-timelapse')
+WORKDIR = Path(__file__).resolve().parents[1]
 MANIFEST = WORKDIR / 'addresses.json'
 MILES_TO_METERS = 1609.344
 
@@ -35,9 +35,9 @@ def feature_collection(geometry, properties):
 
 def main() -> None:
     manifest = json.loads(MANIFEST.read_text())
-    output_root = Path(manifest['output_root'])
-    cache_root = Path(manifest['cache_root'])
-    log_root = Path(manifest['log_root'])
+    output_root = WORKDIR / manifest['output_root']
+    cache_root = WORKDIR / manifest['cache_root']
+    log_root = WORKDIR / manifest['log_root']
     now = datetime.now(timezone.utc).isoformat()
 
     statuses = []

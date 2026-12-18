@@ -18,7 +18,7 @@ import imageio.v2 as imageio
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
-WORKDIR = Path('/mnt/local-analysis/ace2-gis-timelapse')
+WORKDIR = Path(__file__).resolve().parents[1]
 MANIFEST = WORKDIR / 'addresses.json'
 STAC_URL = 'https://planetarycomputer.microsoft.com/api/stac/v1/search'
 
@@ -190,7 +190,7 @@ def render_address(addr: dict, output_root: Path) -> dict:
 
 def main() -> None:
     manifest = json.loads(MANIFEST.read_text())
-    output_root = Path(manifest['output_root'])
+    output_root = WORKDIR / manifest['output_root']
     status = {'generated_at': datetime.now(timezone.utc).isoformat(), 'stage': 'render_preview_artifacts', 'addresses': []}
     for addr in manifest['addresses']:
         try:
