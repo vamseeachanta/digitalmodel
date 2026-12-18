@@ -71,11 +71,16 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     # named in riser_types.yml (directories where they are dedicated, exact files
     # where the folder is shared) and the excluded models' PROVENANCE.md files.
     ("data/riser_database/", ("subsea",)),
-    ("data/riser_buoyancy/", ("subsea",)),
-    ("data/riser_tensioners/", ("subsea",)),
-    ("data/line_pipe/", ("subsea",)),
-    ("data/flexible_pipe/", ("subsea",)),
-    ("data/soil_stiffness/", ("subsea",)),
+    # Catalogue contracts are validated by loaders in infrastructure-core;
+    # subsea checks their inventory and register entries.
+    ("data/riser_database/structure_properties/", ("infrastructure-core", "subsea")),
+    ("data/riser_buoyancy/", ("infrastructure-core", "subsea")),
+    ("data/riser_coatings/", ("infrastructure-core", "subsea")),
+    ("data/riser_joints/", ("infrastructure-core", "subsea")),
+    ("data/riser_tensioners/", ("infrastructure-core", "subsea")),
+    ("data/line_pipe/", ("infrastructure-core", "subsea")),
+    ("data/flexible_pipe/", ("infrastructure-core", "subsea")),
+    ("data/soil_stiffness/", ("infrastructure-core", "subsea")),
     ("data/geotechnical/", ("subsea",)),
     ("data/fatigue/", ("subsea",)),
     ("data/rao_database.parquet", ("subsea",)),
