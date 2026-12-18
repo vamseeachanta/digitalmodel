@@ -185,7 +185,7 @@ python -m digitalmodel.solvers.orcaflex.universal --config dynamic_config.yml
 
 3. **Monitor system resources**
    - CPU usage will be high during dynamic analysis
-   - Ensure adequate disk space for .sim files
+   - Ensure enough disk space for .sim files
    - Close other OrcaFlex instances to free licenses
 
 ## OrcaFlex API Details
@@ -221,7 +221,7 @@ model.SaveSimulation('output.sim')
 
 **2. Large .sim files**
 - Expected for dynamic analysis
-- Ensure adequate disk space
+- Ensure enough disk space
 - Consider selective saving in OrcaFlex model
 
 **3. License errors during parallel dynamic**

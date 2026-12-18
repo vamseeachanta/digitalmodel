@@ -141,7 +141,7 @@ OrcaFlex visualization is primarily **I/O-bound** rather than CPU-bound:
 - Calculating statics (some CPU, but OrcaFlex handles it efficiently)
 - Saving image files to disk (I/O wait)
 
-Since workers spend most time waiting for I/O, we can have many more workers than CPU cores without overloading the system. This is why 30 workers (even on an 8-core machine) can provide excellent performance.
+Since workers spend most time waiting for I/O, the pool can have many more workers than CPU cores without overloading the system. This is why 30 workers (even on an 8-core machine) can provide excellent performance.
 
 ## Future Enhancements
 

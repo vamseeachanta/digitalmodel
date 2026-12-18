@@ -159,7 +159,7 @@ JSON file with validation results:
 ## Validation Status Meanings
 
 - **PASS**: All checks passed ✅
-- **WARNING**: Minor issues detected (often acceptable) ⚠️
+- **WARNING**: Minor issues detected (review before use) ⚠️
 - **FAIL**: Critical issues found (data may be unusable) ❌
 
 ## Common Warnings

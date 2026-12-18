@@ -184,4 +184,4 @@ python -m digitalmodel.solvers.orcaflex.universal \
 - The module automatically handles OrcaFlex license acquisition and release
 - Progress is shown in real-time during batch processing
 - Failed models are reported but don't stop the batch process
-- The module is thread-safe for parallel processing
+- The module supports parallel processing with threads

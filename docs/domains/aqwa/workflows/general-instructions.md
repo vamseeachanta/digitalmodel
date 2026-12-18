@@ -34,7 +34,7 @@ Copy these from master runs. Files required:
 .HYD files.
 .RES
 
-Is there a command line with which I can run aqwa.exe analysis1.dat ? I searched and could not find it in help
+Is there a command line to run aqwa.exe analysis1.dat? A search of the help did not find one.
 Please refer Vamsee to chapter 29 reference manual:
 <https://ansyshelp.ansys.com/account/Secured?returnurl=/Views/Secured/corp/v232/en/aqwa_ref/aqwaref_chap_appendix_options.html>
 this is how they should use the command:

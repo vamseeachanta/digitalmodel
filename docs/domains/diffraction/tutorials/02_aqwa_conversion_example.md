@@ -20,7 +20,7 @@ You have completed an AQWA diffraction analysis for an FPSO in 1200m water depth
 
 ### Step 1: Locate Your AQWA Results
 
-AQWA outputs several files, but we only need the `.LIS` file:
+AQWA outputs several files, but only the `.LIS` file is needed:
 
 ```
 aqwa_analysis/

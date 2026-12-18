@@ -16,7 +16,7 @@ The `blender_automation` module provides a robust Python API for automating Blen
 
 ### Core Components
 
-- **BlenderWrapper** - Safe subprocess-based Blender script execution
+- **BlenderWrapper** - Subprocess-based Blender script execution
 - **SceneManager** - High-level scene, camera, lighting, and material management
 - **CADImporter** - Import CAD files with automatic format conversion
 - **MeshExporter** - Export to multiple 3D formats with optimization

@@ -216,7 +216,7 @@ Evaluate performance across different metocean conditions.
 Compare different steel grades and materials.
 
 ### 5. Safety Factor Analysis
-Ensure adequate safety factors across conditions.
+Compare safety factors with the required values across conditions.
 
 ---
 

@@ -119,7 +119,7 @@ simulation_time: 200.0
 
 3. **File Sizes**:
    - Dynamic .sim files are 10-20x larger than static
-   - Ensure adequate disk space
+   - Ensure enough disk space
 
 ## Testing
 

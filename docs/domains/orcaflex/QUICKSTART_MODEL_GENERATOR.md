@@ -268,7 +268,7 @@ print(f"✅ Complete! Results in: {results}")
 print(generator.list_components("vessels"))
 ```
 
-### Q: Want to add my own components?
+### Q: Want to add custom components?
 
 **A:** Add custom components to the library:
 ```python

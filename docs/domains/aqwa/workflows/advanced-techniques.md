@@ -35,7 +35,7 @@ Warning message:
 
 #### Frequency analysis: Added damping
 
-Reza: In case you want to add additional damping, I'd recommend you use the values that you get from the radiation damping in diffraction analysis. I use those values and it damped away the shock.
+To add damping, use the radiation damping values from the diffraction analysis. In one model, those values damped away the shock.
 
 This damping may not carry into further restart analysis. This need to be reviewed and added to the restart analysis.
 These are all DECK 7 - entiries.
