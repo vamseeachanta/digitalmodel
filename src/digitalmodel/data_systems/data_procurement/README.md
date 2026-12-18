@@ -533,7 +533,7 @@ for fiber, rope in rope_comparison.items():
 
 ### Example 4: Complete FPSO Mooring Design
 
-See `examples/complete_orcaflex_workflow.py` for complete workflow integrating all three modules.
+See `examples/domains/orcaflex/complete_orcaflex_workflow.py` for complete workflow integrating all three modules.
 
 ## API Reference
 
@@ -636,7 +636,7 @@ Run integration tests:
 pytest tests/integration/
 
 # Specific test
-pytest tests/integration/test_complete_workflow.py::TestCompleteWorkflow::test_fpso_mooring_integration
+pytest tests/workflows/integration/test_complete_workflow.py::TestCompleteWorkflow::test_fpso_mooring_integration
 
 # With verbose output
 pytest tests/integration/ -v --tb=short

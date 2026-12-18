@@ -476,5 +476,5 @@ crontab -e
 ---
 
 **See also:**
-- `docs/CROSS_REPO_TESTING.md` - Full documentation
+- `docs/domains/testing/CROSS_REPO_TESTING.md` - Full documentation
 - `config/cross-repo-test-config.yaml` - Configuration reference

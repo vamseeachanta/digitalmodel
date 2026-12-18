@@ -178,7 +178,7 @@ recs = resolver.recommend_skills(
 ## Files
 
 ```
-src/digitalmodel/modules/skills/
+src/digitalmodel/workflows/skills/
 └── skill_resolver.py           # Core module
 
 scripts/

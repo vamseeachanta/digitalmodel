@@ -244,7 +244,7 @@ for sample in samples:
 Run comprehensive test suite:
 
 ```bash
-PYTHONPATH=src python -m pytest tests/domains/automation/test_work_stealing.py -v
+PYTHONPATH=src python -m pytest tests/workflows/automation/test_work_stealing.py -v
 ```
 
 ### Test Coverage
@@ -261,7 +261,7 @@ PYTHONPATH=src python -m pytest tests/domains/automation/test_work_stealing.py -
 Run interactive demo:
 
 ```bash
-python examples/work_stealing_demo.py
+python examples/domains/core/work_stealing_demo.py
 ```
 
 Demonstrates:
@@ -460,6 +460,6 @@ if not any(agent.can_execute(task) for agent in agents):
 ## References
 
 - Configuration: `config/load-balancing-config.yaml`
-- Implementation: `src/digitalmodel/modules/automation/work_stealing_scheduler.py`
-- Tests: `tests/domains/automation/test_work_stealing.py`
-- Demo: `examples/work_stealing_demo.py`
+- Implementation: `src/digitalmodel/workflows/automation/work_stealing_scheduler.py`
+- Tests: `tests/workflows/automation/test_work_stealing.py`
+- Demo: `examples/domains/core/work_stealing_demo.py`

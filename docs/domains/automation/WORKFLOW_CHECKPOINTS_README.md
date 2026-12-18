@@ -28,12 +28,12 @@ python scripts/checkpoint_cli.py clean
 ### Files & Locations
 
 ```
-src/digitalmodel/modules/automation/workflow_checkpoints.py  # Core implementation
+src/digitalmodel/workflows/automation/workflow_checkpoints.py  # Core implementation
 config/checkpoint-policies.yaml                               # Configuration
 scripts/checkpoint_cli.py                                     # CLI interface
 scripts/checkpoint_hooks.sh                                   # Hook integration
-docs/WORKFLOW_CHECKPOINTS.md                                  # Full documentation
-docs/WORKFLOW_CHECKPOINTS_QUICKSTART.md                       # Quick start guide
+docs/domains/automation/WORKFLOW_CHECKPOINTS.md                                  # Full documentation
+docs/domains/automation/WORKFLOW_CHECKPOINTS_QUICKSTART.md                       # Quick start guide
 tests/test_workflow_checkpoints.py                            # Tests (84.5% coverage)
 ```
 
@@ -67,8 +67,8 @@ tests/test_workflow_checkpoints.py                            # Tests (84.5% cov
 
 ### Documentation
 
-- **Full Guide**: `docs/WORKFLOW_CHECKPOINTS.md`
-- **Quick Start**: `docs/WORKFLOW_CHECKPOINTS_QUICKSTART.md`
+- **Full Guide**: `docs/domains/automation/WORKFLOW_CHECKPOINTS.md`
+- **Quick Start**: `docs/domains/automation/WORKFLOW_CHECKPOINTS_QUICKSTART.md`
 - **Implementation**: `IMPLEMENTATION_SUMMARY.md`
 
 ### Examples
@@ -112,6 +112,6 @@ export CLAUDE_FLOW_CHECKPOINTS_ENABLED=true   # Enable (default)
 
 ### Support
 
-- View full documentation: `docs/WORKFLOW_CHECKPOINTS.md`
+- View full documentation: `docs/domains/automation/WORKFLOW_CHECKPOINTS.md`
 - Check tests: `tests/test_workflow_checkpoints.py`
-- Source code: `src/digitalmodel/modules/automation/workflow_checkpoints.py`
+- Source code: `src/digitalmodel/workflows/automation/workflow_checkpoints.py`

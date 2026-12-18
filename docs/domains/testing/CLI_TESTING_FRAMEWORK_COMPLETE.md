@@ -649,10 +649,7 @@ pytest tests/cli/ --durations=10
 
 ### Related Documentation
 
-- [CLI Testing Best Practices](CLI_TESTING_BEST_PRACTICES.md)
-- [Mock Strategy Guide](MOCK_STRATEGY_GUIDE.md)
-- [Pytest Fixtures Reference](PYTEST_FIXTURES_REFERENCE.md)
-- [Troubleshooting Guide](CLI_TESTING_TROUBLESHOOTING.md)
+- [CLI Testing Next Steps](CLI_TESTING_NEXT_STEPS.md)
 
 ### External References
 

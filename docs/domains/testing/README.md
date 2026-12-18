@@ -51,19 +51,19 @@ tests/
 - Test individual functions and classes in isolation
 - Fast execution (<10ms per test)
 - Mock external dependencies
-- Example: `tests/domains/automation/test_analyzer.py`
+- Example: `tests/workflows/automation/go_by_folder/test_analyzer.py`
 
 ### 2. Integration Tests (`@pytest.mark.integration`)
 - Test module interactions and workflows
 - Verify data flows between components
 - Test configuration and execution chains
-- Example: `tests/integration/test_cross_module_integration.py`
+- Example: `tests/workflows/integration/test_cross_module_integration.py`
 
 ### 3. Property-Based Tests (`@pytest.mark.property`)
 - Use Hypothesis to generate test cases
 - Verify mathematical properties and invariants
 - Find edge cases automatically
-- Example: `tests/property/test_property_based_tests.py`
+- Example: `tests/infrastructure/property/test_property_based_tests.py`
 
 ### 4. Performance Tests (`@pytest.mark.benchmark`)
 - Establish performance baselines
@@ -75,7 +75,7 @@ tests/
 - Input validation and injection prevention
 - Access control verification
 - Data protection testing
-- Example: `tests/security/test_security_validation.py`
+- Example: `tests/infrastructure/security/test_security_validation.py`
 
 ## ⚡ Running Tests
 
@@ -355,10 +355,7 @@ Tests must pass these quality gates:
 ## 📚 Resources
 
 ### Documentation
-- [Testing Best Practices](./TESTING_BEST_PRACTICES.md)
 - [Current State Analysis](./CURRENT_STATE_ANALYSIS.md)
-- [Performance Guidelines](./PERFORMANCE_GUIDELINES.md)
-- [Security Testing Guide](./SECURITY_TESTING.md)
 
 ### Tools and Libraries
 - **pytest**: Primary testing framework

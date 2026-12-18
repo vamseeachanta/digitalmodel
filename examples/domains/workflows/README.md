@@ -12,7 +12,7 @@ source .venv/bin/activate  # On Unix/Mac
 .venv\Scripts\activate  # On Windows
 
 # Run any workflow example
-python examples/workflows/01_spread_mooring_8point.py
+python examples/domains/workflows/01_spread_mooring_8point.py
 ```
 
 ## Workflow Catalog

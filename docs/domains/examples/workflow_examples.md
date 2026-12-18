@@ -18,7 +18,7 @@ The enhanced workflow templates system provides reusable patterns for common dev
 ./scripts/workflow-cli.sh list
 
 # Using uv directly
-uv run python src/digitalmodel/cli/workflow_cli.py list
+uv run python src/digitalmodel/specialized/cli/workflow_cli.py list
 ```
 
 ### 2. Execute a Workflow

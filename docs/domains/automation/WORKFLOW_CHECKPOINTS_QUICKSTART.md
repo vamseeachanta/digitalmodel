@@ -210,7 +210,7 @@ jobs:
 
 ## See Also
 
-- Full documentation: `docs/WORKFLOW_CHECKPOINTS.md`
+- Full documentation: `docs/domains/automation/WORKFLOW_CHECKPOINTS.md`
 - Configuration: `config/checkpoint-policies.yaml`
-- Source code: `src/digitalmodel/modules/automation/workflow_checkpoints.py`
+- Source code: `src/digitalmodel/workflows/automation/workflow_checkpoints.py`
 - Tests: `tests/test_workflow_checkpoints.py`

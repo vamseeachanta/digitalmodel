@@ -531,11 +531,11 @@ rm -f .coverage*
 .claude/
   └── quality-gates.yaml                    # Configuration
 
-src/digitalmodel/modules/automation/
+src/digitalmodel/workflows/automation/
   ├── quality_gates.py                      # Core validator
   └── quality_gates_cli.py                  # CLI interface
 
-tests/domains/automation/
+tests/workflows/automation/
   └── test_quality_gates.py                 # Comprehensive tests
 
 .pre-commit-config.yaml                     # Pre-commit integration
@@ -550,8 +550,8 @@ reports/
 
 ## Related Documentation
 
-- **Testing Framework**: `docs/CLI_TESTING_FRAMEWORK_COMPLETE.md`
-- **HTML Standards**: `docs/domains/standards/HTML_REPORTING_STANDARDS.md`
+- **Testing Framework**: `docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md`
+- **HTML Standards**: `docs/domains/project-docs/HTML_REPORTING_STANDARDS.md`
 - **Development Workflow**: `docs/domains/workflow/DEVELOPMENT_WORKFLOW.md`
 
 ## Support
@@ -561,4 +561,4 @@ For issues or questions about quality gates:
 1. Check configuration in `.claude/quality-gates.yaml`
 2. Review gate-specific documentation above
 3. Run with `--verbose` flag for detailed logging
-4. Check test output in `tests/domains/automation/test_quality_gates.py`
+4. Check test output in `tests/workflows/automation/test_quality_gates.py`

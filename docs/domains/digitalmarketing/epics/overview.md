@@ -37,8 +37,6 @@ As an SBA owner, I want…
 should guide the user on various results of campaigns launched, 
 - Historic, current & forecast health trending. Example concept chart:
 
-<img src="Global-GHG-emissions-pathways.png" width=500, height=auto/>
-
 ## Website Service
 
 The subtasks included are as follows:

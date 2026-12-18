@@ -18,7 +18,7 @@ If you have written multiple python programs, it is highly possible that previou
 To get the non-running programs to run, one has to update certain pacakges or update the code. This is not practical at all for sustainable programming
 
 To the rescue are virtual envrionments. pipenv and conda can be used for creating environments. See Conda for Non-programmer,
-[All About Conda Environments](/blog/allAboutConda.html)
+All About Conda Environments (article not in this repository).
 It is recommended to have a dedicated virtual envronment for each program so updating one project will not influence or break the other programs.
 
 If Anaconda is used, utilize miniconda when compared to Anaconda for smaller footprint.

@@ -29,7 +29,7 @@ There are python releases which can be used for development.
 Directly get python from [python org](https://www.python.org/doc/versions/){:target="_blank"}
 A miniconda python is recommended as it is easy to maintain the bare minimum base packages.
 All projects are executed using a dedicated (or single) virtual environment.
-For detailed virtual environment and miniconda vs. anaconda, see guidelines provided in [Conda versions article](/blog/PY_allAboutCondaEnvs.html){:target="_blank"}
+For detailed virtual environment and miniconda vs. anaconda, see the Conda versions article (not in this repository)
 
 ## Python IDE
 Pycharm Community Edition is a good start See [pycharm](https://www.jetbrains.com/pycharm/download/#section=windows){:target="_blank"}.
