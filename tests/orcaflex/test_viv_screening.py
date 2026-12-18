@@ -24,9 +24,13 @@ class TestStrouhalNumber:
         assert st == pytest.approx(0.20, abs=0.02)
 
     def test_low_re(self):
-        """Low Re should give St ≈ 0.21."""
-        st = strouhal_number(100)
-        assert st == pytest.approx(0.21)
+        """Re=100 benchmark St=.1655 excludes the inherited .21 approximation.
+
+        Source: docs/api/cfd/cases/cylinder_re100/README.md, benchmark table.
+        A single benchmark does not supply a low-Re correlation.
+        """
+        with pytest.raises(ValueError, match="reynolds"):
+            strouhal_number(100)
 
     def test_supercritical(self):
         """Supercritical Re should give St ≈ 0.25."""
