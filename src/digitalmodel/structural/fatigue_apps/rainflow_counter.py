@@ -56,17 +56,20 @@ class RainflowCounter:
         logger.debug(f"Extracted {len(reversals)} reversal points")
         
         # Perform rainflow counting
-        self.cycles = self._rainflow_algorithm(reversals, reversal_indices)
+        # Work on a local list: threads can share one counter, and reading back
+        # self.cycles here could return another thread's cycles.
+        cycles = self._rainflow_algorithm(reversals, reversal_indices)
         if self.gate_value is not None:
-            self.cycles = [
-                cycle for cycle in self.cycles
+            cycles = [
+                cycle for cycle in cycles
                 if cycle.range_value >= self.gate_value
             ]
-            logger.debug(f"After gate filter: {len(self.cycles)} cycles remain")
-        logger.info(f"Identified {len(self.cycles)} cycles")
+            logger.debug(f"After gate filter: {len(cycles)} cycles remain")
+        self.cycles = cycles
+        logger.info(f"Identified {len(cycles)} cycles")
         
         # Convert to range-count format
-        ranges, counts = self._aggregate_cycles(self.cycles)
+        ranges, counts = self._aggregate_cycles(cycles)
         
         return ranges, counts
     
