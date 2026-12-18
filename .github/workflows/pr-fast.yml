@@ -1,0 +1,120 @@
+name: PR fast gate
+
+# The required test check for pull requests. Target: done in 2 to 3 minutes.
+#
+# One job on a GitHub-hosted runner, Python 3.12:
+#   1. scripts/ci/fast_gate.py select --pr maps the changed paths to test files
+#      through tests/OWNERS.toml (the tests that import each changed source
+#      folder, plus changed test files), adds the CI harness tests when CI files
+#      change, and always adds the smoke set (scripts/ci/smoke_tests.txt).
+#      Shared files that would pull in whole domains (packaging, conftest, CI
+#      files, documents) and unchanged test files slower than 5 s are left to the
+#      nightly full run (Full Matrix Sweep).
+#   2. pytest runs the selection over all CPU cores (pytest-xdist).
+#
+# "Domain test aggregate" is the required check name (protect-main ruleset), so
+# the summary job keeps that name. The per-domain matrix in
+# quality-gates-by-domain.yml no longer runs on pull requests.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: pr-fast-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Citation lookups read the knowledge pages committed in this checkout.
+env:
+  LLM_WIKI_PATH: ${{ github.workspace }}
+
+jobs:
+  pr-tests:
+    name: PR tests (touched modules + smoke)
+    # Draft pull requests wait; the gate starts when the pull request is marked ready.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      # The default pull_request checkout is the merge of the PR into its base,
+      # so HEAD^1 is the base tip and HEAD is what main will look like.
+      - name: Checkout the merge commit
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Install uv and Python 3.12 (with cache)
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Select test files
+        id: select
+        run: |
+          mkdir -p reports/fast-gate
+          uv run --no-project --with pyyaml==6.0.2 python scripts/ci/fast_gate.py select --pr \
+            --base HEAD^1 --head HEAD --out reports/fast-gate/selection.json
+
+      # Only for tests that format source locators (contracts shard).
+      - name: Set up Node for source locator formatter
+        if: steps.select.outputs.node == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Provision source locator formatter
+        if: steps.select.outputs.node == 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/source-locators-formatter" \
+            --cache "$RUNNER_TEMP/source-locators-npm-cache" \
+            --no-save --no-package-lock --no-audit --no-fund "prettier@4.0.0-alpha.8"
+          echo "SOURCE_LOCATORS_PRETTIER=$RUNNER_TEMP/source-locators-formatter/node_modules/.bin/prettier" >> "$GITHUB_ENV"
+
+      # Only for the gmsh-based shards.
+      - name: Install Gmsh runtime libraries
+        if: steps.select.outputs.gmsh == 'true'
+        run: dpkg -s libglu1-mesa >/dev/null 2>&1 || (sudo apt-get update -qq && sudo apt-get install -y -qq libglu1-mesa)
+
+      # assetutilities comes from its release tag, as in .claude/quality-gates.yaml.
+      - name: Run the selected tests
+        env:
+          EXTRAS: ${{ steps.select.outputs.extras }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          extra_args=()
+          IFS=',' read -ra extra_names <<< "$EXTRAS"
+          for e in "${extra_names[@]}"; do [ -n "$e" ] && extra_args+=(--extra "$e"); done
+          uv run --no-sources "${extra_args[@]}" \
+            --with "assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1" \
+            python scripts/ci/fast_gate.py run --enforce --workers auto \
+            --selection reports/fast-gate/selection.json \
+            --junit reports/fast-gate/junit.xml --out reports/fast-gate/result.json
+
+      - name: Upload selection and results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pr-fast-gate
+          path: reports/fast-gate/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Required check. Passes only when the test job passed.
+  domain-test-aggregate:
+    name: Domain test aggregate
+    needs: pr-tests
+    if: ${{ always() && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the PR test result
+        env:
+          RESULT: ${{ needs.pr-tests.result }}
+        run: |
+          echo "PR tests: $RESULT"
+          test "$RESULT" = success

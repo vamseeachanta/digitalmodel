@@ -209,8 +209,14 @@ def validate_evidence(data: dict) -> None:
             raise ValueError("invalid collection dispositions")
 
 
-def observe(root: Path, output: Path, timeout: float) -> dict:
-    """Compare independently enumerated candidates with collected item paths."""
+def observe(root: Path, output: Path, timeout: float,
+            controls: tuple[str, ...] = ()) -> dict:
+    """Compare independently enumerated candidates with collected item paths.
+
+    Candidates follow the child's ``python_files``, so narrowing it removes a
+    directory from both sides at once. Each named control directory must be
+    both a candidate and observed; that known-positive check catches the case.
+    """
     files, links = inventory(root)
     before = source_digest(root, files)
     data, reasons = ({}, ["untraversed_links"]) if links else run_child(root, output, timeout)
@@ -232,13 +238,20 @@ def observe(root: Path, output: Path, timeout: float) -> dict:
     nodes = data.get("nodes", [])
     observed = {Path(node["path"]).parent.as_posix() for node in nodes}
     missing = sorted(set(candidates) - observed)
+    unobserved_controls = sorted(
+        control for control in set(controls)
+        if control not in candidates or control not in observed
+    )
     for condition, reason in ((not candidates, "empty_candidates"),
                               (not nodes, "zero_nodes"),
                               (missing, "unreachable_directories"),
-                              (data.get("errors"), "collection_errors")):
+                              (data.get("errors"), "collection_errors"),
+                              (unobserved_controls, "control_unobserved")):
         if condition:
             reasons.append(reason)
     return dict(data, schema_version=1, nodes=nodes, candidates=candidates,
+                controls=sorted(set(controls)),
+                unobserved_controls=unobserved_controls,
                 observed_directories=sorted(observed), missing=missing,
                 incomplete_links=sorted(set(links + after_links)), reasons=reasons,
                 source_sha256=before, source_sha256_after=after,
@@ -270,7 +283,11 @@ def main() -> int:
     parser.add_argument("--boundary", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--timeout", type=float, default=30)
+    parser.add_argument("--control", action="append", default=[],
+                        help="root-relative POSIX directory that must be collected")
     args = parser.parse_args()
+    if not all(relative_path(control) for control in args.control):
+        parser.error("controls must be normalized root-relative POSIX directories")
     root, boundary, output = (path.resolve() for path in (
         args.root, args.boundary, args.output,
     ))
@@ -281,7 +298,7 @@ def main() -> int:
     if not math.isfinite(args.timeout) or not 0 < args.timeout <= 300:
         parser.error("timeout must be finite and between zero and 300 seconds")
     try:
-        report = observe(root, output, args.timeout)
+        report = observe(root, output, args.timeout, tuple(args.control))
     except OSError:
         report = {"schema_version": 1, "status": "fail", "reasons": ["source_io_error"]}
     output.write_text(json.dumps(shareable(report, root), indent=2, sort_keys=True)
