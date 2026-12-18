@@ -20,6 +20,7 @@ Example::
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from digitalmodel.hydrodynamics.diffraction.mesh_preflight import write_preflight_reports
 from digitalmodel.hydrodynamics.diffraction.aqwa_backend import AQWABackend
@@ -30,6 +31,10 @@ from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
     resolve_mesh_path,
 )
 from digitalmodel.hydrodynamics.diffraction.orcawave_backend import OrcaWaveBackend
+
+
+if TYPE_CHECKING:
+    from digitalmodel.hydrodynamics.diffraction.quality_gates import QualityGateResult
 
 
 class SpecConverter:
@@ -56,9 +61,10 @@ class SpecConverter:
         If the YAML file cannot be parsed or fails schema validation.
     """
 
-    def __init__(self, spec_path: Path) -> None:
+    def __init__(self, spec_path: Path, *, spec: DiffractionSpec | None = None) -> None:
+        """Use the source path for mesh resolution even for a pre-parsed spec."""
         self.spec_path = Path(spec_path)
-        self.spec = DiffractionSpec.from_yaml(self.spec_path)
+        self.spec = spec if spec is not None else DiffractionSpec.from_yaml(self.spec_path)
         # Non-blocking mesh quality warnings from the most recent convert()
         self.quality_warnings: list[str] = []
         self.preflight_reports: dict[str, list[dict]] = {}
