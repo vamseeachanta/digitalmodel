@@ -55,10 +55,10 @@ Very large (>1GB):         10 threads (Heavy I/O)
 #### Files Created/Modified
 
 ##### New Files
-- `src/digitalmodel/modules/orcaflex/deploy_production_optimization.py`
+- `src/digitalmodel/solvers/orcaflex/deploy_production_optimization.py`
 - `src/digitalmodel/modules/orcaflex/test_production_optimization.py`
-- `src/digitalmodel/modules/orcaflex/verify_optimization_deployment.py`
-- `src/digitalmodel/modules/orcaflex/THREAD_OPTIMIZATION_GUIDELINES.md`
+- `src/digitalmodel/solvers/orcaflex/verify_optimization_deployment.py`
+- `src/digitalmodel/solvers/orcaflex/THREAD_OPTIMIZATION_GUIDELINES.md`
 - `specs/modules/orcaflex/postprocess-optimization/PRODUCTION_DEPLOYMENT.md`
 
 ##### Modified Files
