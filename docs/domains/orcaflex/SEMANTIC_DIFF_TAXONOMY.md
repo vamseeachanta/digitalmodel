@@ -382,9 +382,8 @@ tolerance check passes, the diff is **C2**.
 
 ### 5.4 Unclassified Properties
 
-Any property not in the above sets that shows a difference defaults to **C6**
-(physics-significant) until explicitly classified otherwise. This is the
-conservative default.
+Differences in properties outside the sets above default to **C6**
+(physics-significant) until explicitly classified otherwise.
 
 ---
 

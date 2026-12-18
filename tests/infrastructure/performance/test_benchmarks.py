@@ -241,15 +241,19 @@ class TestConcurrencyBenchmarks:
         def sequential_processing(tasks):
             return [_cpu_intensive_task(task) for task in tasks]
 
-        tasks = [200000] * 4  # 4 tasks heavy enough to dwarf IPC overhead
+        # With only two tasks per worker, one delayed task can dominate a
+        # sample. Keep work queued so the other worker can take the next task.
+        tasks = [200_000] * 16
 
         # Reuse one executor (spawning a pool per iteration measures process
         # startup, not parallel throughput) and warm it up before timing.
         with ProcessPoolExecutor(max_workers=2) as executor:
-            list(executor.map(_cpu_intensive_task, [1000] * 2))  # warm-up
-
             def parallel_processing(tasks):
                 return list(executor.map(_cpu_intensive_task, tasks))
+
+            # Warm both paths with the same work and check the full result.
+            expected = sequential_processing(tasks)
+            assert parallel_processing(tasks) == expected
 
             # Benchmark sequential
             seq_stats = benchmark_runner.run_benchmark(
