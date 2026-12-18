@@ -29,12 +29,12 @@ from digitalmodel.asset_integrity.common.BS7910_critical_flaw_limits import (
 from digitalmodel.asset_integrity.common.data import AttributeDict
 
 APPROX_COLUMNS = [
-    "component", "service_life", "geometry", "orientation", "location",
+    "component", "service_life", "geometry", "flaw_orientation", "flaw_location",
     "theta", "initial_flaw_depth", "initial_flaw_length", "a", "c", "K_r",
     "L_r", "K_r_allowable",
 ]
 GROWTH_COLUMNS = [
-    "component", "service_life", "geometry", "orientation", "location",
+    "component", "service_life", "geometry", "flaw_orientation", "flaw_location",
     "theta", "a", "c", "K_r", "L_r", "K_r_allowable",
 ]
 TOP_ROW_GROWTH = 3.125e-4
@@ -128,3 +128,85 @@ def test_non_uniform_bins_without_declared_edge_are_rejected():
     with pytest.raises(ValueError, match="bins_upper_edge"):
         stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
             1.0, 1, 1.0, histograms, "external", 1, "circumferential")
+
+
+# --- #4431 follow-ups (#4349): bin-start validation and a single warning ---
+
+def _approximate_with_bins(bins, histogram_cfg):
+    stub = _Stub(histogram_cfg)
+    histograms = pd.DataFrame({"bins": bins, "component": [0] * len(bins)})
+    stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+        1.0, 1, 1.0, histograms, "external", 1, "circumferential")
+
+
+@pytest.mark.parametrize("bins, histogram_cfg, message", [
+    # A NaN start used to give a NaN flaw size without an error.
+    pytest.param([0, 1000, float("nan")], {"bins_upper_edge": 3000}, "finite", id="nan-start"),
+    pytest.param([0, 1000, float("inf")], {"bins_upper_edge": 3000}, "finite", id="inf-start"),
+    # Unsorted starts used to evaluate a row at the wrong midpoint.
+    pytest.param([0, 2000, 1000], {"bins_upper_edge": 3000}, "strictly increasing", id="unsorted"),
+    pytest.param([0, 1000, 1000], {"bins_upper_edge": 3000}, "strictly increasing", id="repeated"),
+    # Empty bins used to raise IndexError from starts[-1].
+    pytest.param([], {"bins_upper_edge": 3000}, "no bins", id="empty-with-edge"),
+    pytest.param([], {}, "no bins", id="empty-without-edge"),
+    # A single bin used to report "not uniform".
+    pytest.param([0], {}, "single histogram bin", id="single-bin-without-edge"),
+])
+def test_invalid_bin_starts_are_rejected(bins, histogram_cfg, message):
+    with pytest.raises(ValueError, match=message):
+        _approximate_with_bins(bins, histogram_cfg)
+
+
+def test_single_bin_with_declared_edge_grows_at_its_midpoint():
+    # [0, 3000): midpoint 1500 kPa -> dK 15 -> 3.375e-5 mm x 2 cycles.
+    stub = _Stub({"bins_upper_edge": 3000})
+    histograms = pd.DataFrame({"bins": [0], "component": [4]})
+    stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+        1.0, 1, 1.0, histograms, "external", 1, "circumferential")
+    table = stub.approximate_flaw_growth_for_single_flaw_location_and_length_df
+    assert table.loc[table.initial_flaw_depth == 1.0, "a"].iloc[0] == pytest.approx(
+        1.0 + 6.75e-5, rel=1e-12)
+
+
+# The legacy solvers concatenate onto an empty DataFrame; pandas' FutureWarning
+# about that is unrelated to the histogram bins.
+_LEGACY_CONCAT = pytest.mark.filterwarnings(
+    "ignore:The behavior of DataFrame concatenation:FutureWarning")
+
+
+def _run_both_solvers(histogram_cfg):
+    stub = _Stub({**histogram_cfg, "component_index": [1]})
+    settings = stub.cfg.default["settings"]
+    settings.update(multi_process=False, factor_of_safety=1.0,
+                    location_array=["external", "internal"],
+                    orientation_array=["circumferential"])
+    histograms = _histograms([0, 6, 4])
+    stub.get_approximate_flaw_growth_due_to_histograms(histograms, 1.0)
+    stub.get_flaw_growth_due_to_histograms(histograms, 1.0)
+
+
+def _edge_warnings(caplog):
+    return [r for r in caplog.records if "bins_upper_edge not declared" in r.getMessage()]
+
+
+@_LEGACY_CONCAT
+def test_inferred_edge_warns_once_per_run(caplog):
+    # Two solvers x two locations used to log the inferred edge four times.
+    with caplog.at_level("WARNING"):
+        _run_both_solvers({})
+    assert len(_edge_warnings(caplog)) == 1
+
+
+@_LEGACY_CONCAT
+def test_declared_edge_does_not_warn(caplog):
+    with caplog.at_level("WARNING"):
+        _run_both_solvers({"bins_upper_edge": 3000})
+    assert _edge_warnings(caplog) == []
+
+
+def test_per_location_solver_does_not_warn(caplog):
+    # The per-location solvers are the Pool worker targets.
+    with caplog.at_level("WARNING"):
+        _approximate_final_depth([0, 0, 4], {})
+        _first_year_depth([0, 0, 4], {})
+    assert _edge_warnings(caplog) == []
