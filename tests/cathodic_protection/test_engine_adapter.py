@@ -350,6 +350,15 @@ def test_b401_mass_based_radius_when_radius_omitted() -> None:
     )
 
 
+@pytest.mark.parametrize("flag", [True, False])
+def test_b401_rejects_boolean_utilisation_override(flag: bool) -> None:
+    # float(True) is 1.0: without the check the mass is sized at u = 1.0.
+    cfg = _load("jacket")
+    cfg["inputs"]["anode"]["utilization_factor"] = flag
+    with pytest.raises(ValueError, match="utilization_factor must be a number, not a boolean"):
+        run_cathodic_protection(cfg)
+
+
 def test_b401_requires_anode_length() -> None:
     cfg = _load("jacket")
     del cfg["inputs"]["anode"]["length_m"]
@@ -371,6 +380,25 @@ def test_b401_rejects_unknown_zone_and_coating() -> None:
 # ---------------------------------------------------------------------------
 # DNV-RP-F103 (new package)
 # ---------------------------------------------------------------------------
+
+
+def test_f103_2019_asphalt_enamel_with_concrete() -> None:
+    cfg = _load("pipeline")
+    cfg["inputs"]["design_data"]["edition"] = "2019"
+    cfg["inputs"]["pipeline"].update(
+        coating_type="glass_fibre_reinforced_asphalt_enamel", concrete_weight_coating=True
+    )
+    results = run_cathodic_protection(cfg)["results"]
+    # Table A-1 row 4, with concrete, for the fixture's 30-year design life.
+    assert results["coating_breakdown_factors"]["mean_factor"] == pytest.approx(0.01 + 0.0003 * 15)
+
+
+def test_f103_2019_rejects_polychloroprene_with_concrete() -> None:
+    cfg = _load("pipeline")
+    cfg["inputs"]["design_data"]["edition"] = "2019"
+    cfg["inputs"]["pipeline"].update(coating_type="polychloroprene", concrete_weight_coating=True)
+    with pytest.raises(ValueError, match=r"POLYCHLOROPRENE with concrete_weight_coating=True.*Table A-1"):
+        run_cathodic_protection(cfg)
 
 
 def test_pipeline_f103_bracelet_design() -> None:
@@ -429,6 +457,16 @@ def test_pipeline_f103_bracelet_design() -> None:
     assert status["result"] == STATUS_PASS
     assert status["governing_case"] == "mass"
     assert status["use_status"] == USE_STATUS_CLIENT_EOR
+
+
+@pytest.mark.parametrize("flag", [True, False])
+def test_f103_rejects_boolean_utilisation_override(flag: bool) -> None:
+    # float(True) is 1.0: without the check the bracelet mass is re-sized at u = 1.0
+    # instead of the Table 10-8 value 0.80.
+    cfg = _load("pipeline")
+    cfg["inputs"]["anode"]["utilization_factor"] = flag
+    with pytest.raises(ValueError, match="utilization_factor must be a number, not a boolean"):
+        run_cathodic_protection(cfg)
 
 
 def test_pipeline_f103_explicit_2010_edition_reproduces_earlier_results() -> None:
