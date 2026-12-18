@@ -170,6 +170,9 @@ def _holtrop_resistance(
 
 
 def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
+    """Use one rigid load case for both periods when the vessel supplies one."""
+    from digitalmodel.naval_architecture.gyradius import gyradius_from_mass_distribution
+    from digitalmodel.naval_architecture.mass_properties import BodyInput
     from digitalmodel.naval_architecture.seakeeping import (
         encounter_frequency,
         motion_sickness_incidence,
@@ -182,15 +185,30 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
 
     vessel = input_payload["vessel"]
     wave = input_payload["wave"]
+    rigid = None
+    if "mass_distribution" in vessel:
+        loads = {
+            group: [BodyInput(**body) for body in bodies]
+            for group, bodies in vessel["mass_distribution"].items()
+        }
+        rigid = gyradius_from_mass_distribution(**loads)
+        if not math.isclose(rigid.mass_kg, 1000 * vessel["displacement_tonnes"]):
+            raise ValueError("mass distribution must match vessel displacement_tonnes")
+
     heave_period_s = natural_heave_period(
         vessel["displacement_tonnes"], vessel["waterplane_area_m2"]
     )
     natural_heave_frequency = 2.0 * math.pi / heave_period_s
-    return {
-        "natural_roll_period_s": natural_roll_period(vessel["beam_m"], vessel["gm_m"]),
+    result: dict[str, Any] = {
+        "natural_roll_period_s": natural_roll_period(
+            vessel["beam_m"], vessel["gm_m"], inertia=rigid
+        ),
         "natural_heave_period_s": heave_period_s,
         "natural_pitch_period_s": natural_pitch_period(
-            vessel["lwl_m"], vessel["gml_m"], vessel["displacement_tonnes"]
+            vessel["lwl_m"],
+            vessel["gml_m"],
+            vessel["displacement_tonnes"],
+            inertia=rigid,
         ),
         "encounter_frequency_rad_s": encounter_frequency(
             wave["frequency_rad_s"], vessel["speed_ms"], wave["heading_deg"]
@@ -205,3 +223,10 @@ def run_hull_seakeeping(input_payload: dict[str, Any]) -> dict[str, Any]:
             wave["rao_values"], wave["spectrum_values"], wave["frequency_step_rad_s"]
         ),
     }
+    if rigid is not None:
+        result["gyradii_m"] = {
+            "roll": rigid.roll,
+            "pitch": rigid.pitch,
+            "yaw": rigid.yaw,
+        }
+    return result

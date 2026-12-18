@@ -16,7 +16,7 @@ up, couples clockwise, moments sagging. Coordinates start at the left.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import astuple, dataclass
 from math import isfinite
 from typing import Literal, Sequence
 
@@ -64,7 +64,19 @@ class Span:
 
     def __post_init__(self):
         _positive(self.length, self.ei)
-        object.__setattr__(self, "loads", tuple(self.loads))
+        # Powers of NumPy integers overflow silently, so work in floats.
+        object.__setattr__(self, "length", float(self.length))
+        object.__setattr__(self, "ei", float(self.ei))
+        object.__setattr__(
+            self,
+            "loads",
+            tuple(
+                type(v)(*map(float, astuple(v)))
+                if isinstance(v, (PointLoad, Couple, LineLoad))
+                else v
+                for v in self.loads
+            ),
+        )
         for load in self.loads:
             if isinstance(load, LineLoad):
                 if not 0 <= load.start < load.end <= self.length:
@@ -144,6 +156,7 @@ class Beam:
         """
         if not 0 <= x <= self.span.length or side not in ("left", "right"):
             raise ValueError("Invalid station or side")
+        x = float(x)
         f, m, r, y = self.span._effects(x, side == "left")
         reaction, initial = self.reactions[0], self.end_moments[0]
         return Station(
@@ -276,6 +289,7 @@ class Portal:
         """
         if not 0 <= z <= self.height:
             raise ValueError("Station outside column")
+        z = float(z)
         theta = self.beam.at(self.beam.span.length if right else 0).slope
         factor = (-1 if right else 1) * self.horizontal / self.column_ei
         return Station(
@@ -294,6 +308,7 @@ def portal_frame(span: Span, height: float, column_ei: float) -> Portal:
     Use the general point-load solution at midspan as well.
     """
     _positive(height, column_ei)
+    height, column_ei = float(height), float(column_ei)
     beam = _supported(span)
     rotation = beam.at(0).slope - beam.at(span.length).slope
     knee = -rotation / (span.length / span.ei + 2 * height / (3 * column_ei))
