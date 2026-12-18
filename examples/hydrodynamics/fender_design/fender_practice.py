@@ -238,7 +238,29 @@ class OneOrTwo:
     reaction_two_sum_kn: float | None
     utilisation_one: float
     utilisation_two: float
+    energy_two_knm: tuple[float, float]
     hull_pressure_kpa: float | None
+
+
+def _energy_at(fender, curve, deflection_m: float) -> float:
+    """Energy (kNm) absorbed at a deflection, on the case curve."""
+    pct = max(0.0, deflection_m) / (fender.diameter_mm / 1000.0) * 100.0
+    pts = curve.points
+    for (d0, _, e0), (d1, _, e1) in zip(pts, pts[1:]):
+        if pct <= d1:
+            return fender.rated_energy_knm * (e0 + (e1 - e0) * (pct - d0) / (d1 - d0)) / 100.0
+    return fender.rated_energy_knm * pts[-1][2] / 100.0
+
+
+def _shared_energy(fender, curve, energy_knm: float, gap_m: float, limit_m: float) -> tuple[float, float]:
+    """Energy of the first and second fender when the second is ``gap_m`` behind."""
+    low, high = gap_m, limit_m
+    for _ in range(80):
+        d = (low + high) / 2.0
+        total = _energy_at(fender, curve, d) + _energy_at(fender, curve, d - gap_m)
+        low, high = (d, high) if total < energy_knm else (low, d)
+    first = _energy_at(fender, curve, high)
+    return first, energy_knm - first
 
 
 def one_or_two(res, spacing_m: float) -> OneOrTwo:
@@ -246,7 +268,10 @@ def one_or_two(res, spacing_m: float) -> OneOrTwo:
     design energy: spacing x tan(angle) against the deflection of the first
     fender at the design energy (read on the case curve), straight hull side
     and angle held during the impact. Reactions are read on the nominal curve
-    and multiplied by the reaction factor (+ tolerance); a pneumatic fender's
+    The energy split follows the two compressions: the second fender is the gap
+    behind the first, so it absorbs less. Where only one fender is reached, the
+    two-fender figures are the equal split of the guide's comparison.
+    Reactions are multiplied by the reaction factor (+ tolerance); a pneumatic fender's
     hull pressure is its internal pressure and is the same for one or two."""
     f, curve, rf = res.base_fender, res.curve, res.reaction_factor
     a = res.berth.berthing_angle_deg
@@ -254,20 +279,22 @@ def one_or_two(res, spacing_m: float) -> OneOrTwo:
     if not s > 0:
         raise ValueError("practice.fender_spacing_m must be positive")
     e = res.selected.design_energy_knm
-    gap = s * math.tan(math.radians(a))
+    gap = s * math.tan(math.radians(abs(a)))  # bow-first or stern-first
     dr = rated_deflection_m(f)
     r1, d1 = fd.reaction_at_energy(f, e, curve)
     d_e = None if d1 is None or f.diameter_mm is None else f.diameter_mm / 1000.0 * d1 / 100.0
-    r2, _ = fd.reaction_at_energy(f, e / 2.0, curve)
     a_e = None if d_e is None else math.degrees(math.atan(d_e / s))
     a_r = math.degrees(math.atan((dr or 0.0) / s))
     governing = d_e if d_e is not None else dr
     one = gap > governing
+    # Without a deflection the split is unknown: the first fender is given it all.
+    share = (e / 2.0, e / 2.0) if one else (e, 0.0) if d_e is None else _shared_energy(f, curve, e, gap, d_e)
+    r2a, r2b = (fd.reaction_at_energy(f, x, curve)[0] for x in share)
     cap = res.capacity_knm
     p = None if f.hull_pressure_kpa is None else f.hull_pressure_kpa * rf
     return OneOrTwo(s, a, gap, e, d_e, dr, a_e, a_r, one, gap - governing,
-                    None if r1 is None else r1 * rf, None if r2 is None else r2 * rf,
-                    None if r2 is None else 2.0 * r2 * rf, e / cap, e / 2.0 / cap, p)
+                    None if r1 is None else r1 * rf, None if r2a is None else r2a * rf,
+                    None if r2a is None or r2b is None else (r2a + r2b) * rf, e / cap, max(share) / cap, share, p)
 
 
 # --------------------------------------------------------------------------
@@ -331,10 +358,11 @@ def derating(res, block: dict) -> Derating:
                                 velocity_factor_reaction=vf_r, temperature_factor_energy=tf_e,
                                 temperature_factor_reaction=tf_r)
     per = res.energy_per_fender_knm
+    div = res.selected.capacity_divisor  # WG211 gamma_m; 1.0 for the other methods
     return Derating(f.rated_energy_knm, f.reaction_kn, fac["energy_tolerance"], fac["reaction_tolerance"],
                     fac["angular_factor"], res.design.energy_knm, res.design.reaction_kn, compound, tol,
                     v_slow, v_fast, t_slow, t_fast, vf_e, vf_r, hi, lo, tf_e, tf_r, rub.energy_knm,
-                    rub.reaction_kn, per / res.design.energy_knm, per / rub.energy_knm)
+                    rub.reaction_kn, per / (res.design.energy_knm / div), per / (rub.energy_knm / div))
 
 
 # --------------------------------------------------------------------------

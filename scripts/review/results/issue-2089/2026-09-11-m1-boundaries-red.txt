@@ -130,7 +130,7 @@ E   AssertionError: hash called before bounds
 tests/solvers/ghs/test_boundaries.py:18: AssertionError
 _______________ test_stage_substitution_rejects[directory_link] ________________
 
-tmp_path = PosixPath('/tmp/pytest-of-vamsee/pytest-52/test_stage_substitution_reject4')
+tmp_path = PosixPath('<pytest-tmp>/test_stage_substitution_reject4')
 mutate = 'directory_link'
 
     @pytest.mark.parametrize('mutate',['geometry','runfile','output','unknown_file','directory_link'])

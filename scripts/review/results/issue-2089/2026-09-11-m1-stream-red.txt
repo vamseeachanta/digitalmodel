@@ -24,7 +24,7 @@ E       OSError: synthetic reader failed
 tests/solvers/ghs/test_boundaries.py:91: OSError
 _______________ test_oversize_substitution_rejected_before_read ________________
 
-tmp_path = PosixPath('/tmp/pytest-of-vamsee/pytest-53/test_oversize_substitution_rej0')
+tmp_path = PosixPath('<pytest-tmp>/test_oversize_substitution_rej0')
 monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x7a0c07cd6d10>
 
     def test_oversize_substitution_rejected_before_read(tmp_path,monkeypatch):
@@ -48,7 +48,7 @@ src/digitalmodel/solvers/ghs/runner.py:79: in _verify_stage
                                                ^^^^^^^^^^^^^^^^^
 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
 
-a = (PosixPath('/tmp/pytest-of-vamsee/pytest-53/test_oversize_substitution_rej0/stage/work/canary.gf'),)
+a = (PosixPath('<pytest-tmp>/test_oversize_substitution_rej0/stage/work/canary.gf'),)
 k = {}
 
 >   def forbidden(*a,**k):raise AssertionError('unbounded read_bytes forbidden')

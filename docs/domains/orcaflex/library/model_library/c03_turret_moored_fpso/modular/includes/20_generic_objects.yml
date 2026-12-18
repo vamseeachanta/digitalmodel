@@ -19,7 +19,7 @@ General:
   TimeHistoryImportFrom: ~
   TimeHistoryImportTo: ~
   RestartStateRecordingPeriodicCount: 0
-  RestartStateRecordingTest: ~
+  RestartStateRecordingTest: ''
 VariableData:
   Constraintrotationalstiffness:
   - IndependentValue, DependentValue:
