@@ -236,11 +236,15 @@ def test_test_lists_name_existing_files():
             assert (ROOT / path).is_file(), f"{name}: {path}"
 
 
-def select_for(monkeypatch, tmp_path, changed):
-    """Run the real ``select --pr`` command for a list of changed paths."""
+def select_for(monkeypatch, tmp_path, changed, *options):
+    """Run ``select --pr`` for a list of changed paths, on the committed OWNERS.toml.
+
+    A fresh generation parses every test file, which takes over 10 s."""
+    committed = (ROOT / "tests/OWNERS.toml").read_text(encoding="utf-8")
+    monkeypatch.setattr(fast_gate, "owners_text", lambda root: (committed, True))
     monkeypatch.setattr(fast_gate, "changed_files", lambda base, head: changed)
     out = tmp_path / "selection.json"
-    assert fast_gate.main(["select", "--pr", "--base", "b", "--head", "h", "--out", str(out)]) == 0
+    assert fast_gate.main(["select", "--pr", "--base", "b", "--head", "h", "--out", str(out), *options]) == 0
     return json.loads(out.read_text(encoding="utf-8"))
 
 
@@ -255,10 +259,8 @@ def test_a_ci_change_runs_the_harness_tests_past_the_usual_limit(monkeypatch, tm
     durations = {"tests/workflows/test_ci_triggers.py": 31.0, "tests/docs/test_implementation_map.py": 60.0}
     recorded = tmp_path / "durations.json"
     recorded.write_text(json.dumps(durations))
-    monkeypatch.setattr(fast_gate, "changed_files", lambda base, head: [".github/workflows/pr-fast.yml"])
-    out = tmp_path / "selection.json"
-    fast_gate.main(["select", "--pr", "--base", "b", "--head", "h", "--out", str(out), "--durations", str(recorded)])
-    selected = json.loads(out.read_text(encoding="utf-8"))["selected"]
+    selected = select_for(monkeypatch, tmp_path, [".github/workflows/pr-fast.yml"],
+                          "--durations", str(recorded))["selected"]
     assert "tests/workflows/test_ci_triggers.py" in selected  # 31 s: over 5, under 45
     assert "tests/docs/test_implementation_map.py" not in selected
 
