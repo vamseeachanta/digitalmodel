@@ -1,0 +1,18 @@
+# Illustrative pipeline unit rates for example arithmetic only.
+# They are round numbers chosen for this example. They are not market data, a quote
+# or an average. Replace every value and set basis: sourced before any real use.
+currency: USD
+basis: illustrative
+provenance: Round numbers chosen for example arithmetic; not market data.
+steel_per_te: {X60: 1500.0, X65: 1600.0}      # USD/te
+corrosion_coating_per_m2: 40.0                 # USD/m2
+concrete_per_m3: 400.0                         # USD/m3
+weld_ndt_fixed: 500.0                          # USD/weld
+weld_ndt_per_m_mm: 50.0                        # USD per m of circumference and mm of wall
+vessels:
+  small_spread: {day_rate: 200000.0, mobilisation_days: 10.0, mobilisation_cost: 1000000.0}
+  large_spread: {day_rate: 400000.0, mobilisation_days: 10.0, mobilisation_cost: 2000000.0}
+survey_fixed: 500000.0                         # USD
+survey_per_km: 10000.0                         # USD/km
+shore_approach: {hdd: 5000000.0, open_cut: 3000000.0}   # USD per landfall
+tie_in_per_end: 1500000.0                      # USD per end
