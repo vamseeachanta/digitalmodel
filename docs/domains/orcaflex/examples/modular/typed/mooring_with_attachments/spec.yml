@@ -1,9 +1,7 @@
 # Typed mooring example: chain-polyester-chain legs with a clump weight and a
 # submerged buoy on each leg (digitalmodel #3975).
 #
-# Generating the full model needs the generic host vessel accepted next to a
-# typed mooring (digitalmodel #3972). The tests for #3975 exercise the schema
-# and the mooring router on the `mooring` section of this file.
+# Each fairlead connects directly to the host in generic.vessels (#3972).
 #
 # Leg (anchor = End A to fairlead = End B): 300 m R3 76 mm chain, 500 m
 # polyester 160 mm, 100 m R3 76 mm chain. Attachments, arc length from the
@@ -34,12 +32,10 @@
 #   SubBuoy: mass 5 te, volume 25 m3; net upthrust (1.025 x 25 - 5) g
 #     = 202.3 kN.
 #   Drag areas are the side and end areas of the stated cylinders.
-#   Without #3972 the tests generate the model by placing the routed mooring
-#   in a generic-only specification with the host vessel below.
 #   Anchor positions are those of the mooring_spread_catenary example; the
 #   attachments change the static shape, so no anchor-radius check is claimed.
 #
-# Generate (after #3972):
+# Generate:
 #   python -m digitalmodel.solvers.orcaflex.modular_generator generate \
 #       --input spec.yml --output modular/
 

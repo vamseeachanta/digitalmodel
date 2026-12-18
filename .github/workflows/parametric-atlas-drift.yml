@@ -15,24 +15,9 @@
 name: Parametric atlas drift
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
-    # The atlas fingerprint covers the registry spec, the workflow input, the
-    # listed source files and the standards table, all under these paths. Pushes
-    # to main and develop stay unfiltered, so a missed path still shows on main.
-    paths:
-      - 'src/**'
-      - 'atlases/**'
-      - 'docs/registry/**'
-      - 'docs/plans/parametric-refresh/**'
-      - 'examples/workflows/**'
-      - 'config/**'
-      - 'tests/parametric/**'
-      - 'tests/conftest.py'
-      - 'pytest.ini'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - '.github/workflows/parametric-atlas-drift.yml'
+  # Pull requests no longer run this (about 3 minutes); pushes to main and
+  # develop do, and the nightly full run covers tests/parametric.
+  # Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
   push:
     branches: [main, develop]
 
@@ -136,7 +121,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
       - name: Install uv
         run: |
@@ -180,7 +165,7 @@ jobs:
             "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - uses: astral-sh/setup-uv@v5
       - name: Test parametric package
         run: |
