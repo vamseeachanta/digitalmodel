@@ -1,6 +1,6 @@
 # Orcina OrcaFlex Examples: Catalogue and Gap Review
 
-**Of Orcina's 51 published examples we hold 47 in converted form. Four are not: K05 is new, L06 and Z09 are missing, and L07 is held but not converted. One converted example, K06, has since been rebuilt with a better method.** The most useful techniques to take from them are full-QTF drift loads (L07), the QTF convergence procedure (L06) and 6x6 matrix constraints (K06).
+**Of Orcina's 51 published examples, this repository holds 47 in converted form. Four are not: K05 is new, L06 and Z09 are missing, and L07 is held but not converted. One converted example, K06, has since been rebuilt with a better method.** The most useful techniques to take from them are full-QTF drift loads (L07), the QTF convergence procedure (L06) and 6x6 matrix constraints (K06).
 
 Site read on 2026-12-18: all 14 category pages at <https://www.orcina.com/resources/examples/>, and the published PDF descriptions. K05, K06, L06 and L07 were read in full; the others were checked for model content, versions and licence wording.
 
@@ -12,11 +12,11 @@ Site read on 2026-12-18: all 14 category pages at <https://www.orcina.com/resour
 | 2026-12-14 | OrcaFlex 12.0 released. K05 (22MW rotor) published. All other examples and their PDFs re-issued the same day |
 | 2026-12-17 | K02 re-issued again |
 
-The re-issue date alone does not show whether a model changed: Orcina's news describes a model change only for K06. Our converted copies were written by OrcaFlex 11.5e and 11.6b.
+The re-issue date alone does not show whether a model changed: Orcina's news describes a model change only for K06. The converted copies held here were written by OrcaFlex 11.5e and 11.6b.
 
 ## Licence
 
-Orcina publishes no licence for the example files. This was checked by searching the example pages, the 51 PDF descriptions, the main website pages and the online help.
+Orcina publishes no licence for the example files. This was checked by searching the example pages, the 51 PDF descriptions, the main website pages, and the contents list and introduction of the online help.
 
 - The help says "Copyright Orcina Ltd. 1987-2026. All rights reserved."
 - The site's robots.txt asks automated clients not to fetch the example zip files.
@@ -25,7 +25,7 @@ So redistribution is not clearly allowed, and these rules apply:
 
 - Do not add Orcina's model files, scripts, meshes or PDFs to this public repository.
 - Keep them in the private repository `digitalmodel-data`, under `data/orcina-examples/<code>/<site date>/`. The full set is about 1.35 GB zipped, so store only what is needed, starting with the list under "Files to fetch and convert".
-- Publish our own catalogue, notes and generic models only.
+- Publish only this catalogue, original notes and generic models.
 
 Orcina's GitHub tools are different: `turbine-controllers`, `bts-header-parser` and `orcfxapi-migrate` at <https://github.com/Orcina-Ltd> are under the MIT licence.
 
@@ -33,12 +33,12 @@ Orcina's GitHub tools are different: `turbine-controllers`, `bts-header-parser` 
 
 ## Techniques to adopt, ranked
 
-Ranked by how widely each would improve our own models. The first four come from new, changed or missing examples. The next two come from examples we hold but whose method our code does not use.
+Ranked by how widely each would improve the models built with this repository. The first four come from new, changed or missing examples. The next two come from held examples whose method the code does not use.
 
-| Rank | Technique | From | Improves | What we lack today | Issue |
+| Rank | Technique | From | Improves | What is lacking today | Issue |
 |---|---|---|---|---|---|
 | 1 | Full-QTF slow drift, with drift damping, manoeuvring load and a chosen dividing period | L07 | Moorings, diffraction, floating wind | All held models use Newman's approximation; the typed generator has no drift settings | #4817 |
-| 2 | QTF free-surface inputs and a stepwise convergence study | L06 | Diffraction, TLPs | Our OrcaWave inputs stop at the panelled zone | #4818 |
+| 2 | QTF free-surface inputs and a stepwise convergence study | L06 | Diffraction, TLPs | The OrcaWave inputs stop at the panelled zone | #4818 |
 | 3 | 6x6 matrix constraints between rigid bodies, solved without a perturbation factor | K06 | Lifting, installation, renewables | The typed constraint has no matrix data | #4819 |
 | 4 | Beam-model blades built from windIO, with separate structural and aerodynamic resolution | K05 | Renewables | No windIO reader; turbine data is passed through raw | #4820 |
 | 5 | Load-offset curves from a grid of vessel positions | C10 | Moorings | Only the drilling riser code sweeps offsets in OrcaFlex | #4822 |
@@ -58,7 +58,7 @@ These are in the 12.0 release notes and worth watching for in later examples:
 - Viscous wave drift on semi-submersible columns to DNV-OS-E301: semi moorings and floating wind.
 - Aerodynamic drag on Morison elements: floating wind and topsides.
 - Wave scatter conversion by simulation: riser and mooring fatigue in broad-banded seas.
-- A machine-readable schema of every data name: checking our generated YAML.
+- A machine-readable schema of every data name: checking generated YAML.
 - The line type wizard no longer offers rope, hose or umbilical types, so those need sourced data.
 
 ## Files to fetch and convert
@@ -67,7 +67,7 @@ Conversion to YAML needs an OrcaFlex licence, so it waits for a desktop session.
 
 | Order | Example | What to do | OrcaFlex version |
 |---|---|---|---|
-| 1 | K01, K02, K03, L02, L04, L05 | Open our held YAML and save it as binary data (#4821) | 11.6, while it is installed |
+| 1 | K01, K02, K03, L02, L04, L05 | Open the held YAML and save it as binary data (#4821) | 11.6, while it is installed |
 | 2 | L07 | Export the held June `.sim` (#691) | The June file predates 12.0 |
 | 3 | K06 | Fetch the reworked version and export it | Not stated; the matrix method needs at least 11.6 |
 | 4 | L06 | Fetch; OrcaWave files, some already YAML | Not stated; its spring-damper option needs 11.5 |
@@ -199,9 +199,9 @@ Status: **converted** means the OrcaFlex model is held as YAML; **held** means o
 | Z02 | Line on line slide | Object sliding down a wire | Line contact as a slider, line clashing as a brake | 2026-12-14 | converted |
 | Z09 | Vessel time history | Vessel moved by a recorded motion file | Primary and superimposed motion from time history text files | 2026-12-14 | missing; placeholder and the two motion text files only |
 
-Note 1: contains a turbine, so OrcaFlex 12.0 cannot open the YAML we hold (#4821). Orcina says it intends to replace K01, K02, K03, L02, L04 and L05 with beam-model versions.
+Note 1: contains a turbine, so OrcaFlex 12.0 cannot open the held YAML (#4821). Orcina says it intends to replace K01, K02, K03, L02, L04 and L05 with beam-model versions.
 
-Note 2: our copy joins its modules with the older coefficient method (#4819).
+Note 2: the held copy joins its modules with the older coefficient method (#4819).
 
 ## Keeping this up to date
 
