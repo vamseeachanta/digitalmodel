@@ -22,6 +22,7 @@ from ..schema.generic import (
     TYPED_FIELD_MAP,
     GenericLineType,
     GenericObject,
+    GenericTurbine,
     GenericVariableData,
     GenericVessel,
     GenericVesselType,
@@ -406,6 +407,9 @@ class GenericModelBuilder(BaseBuilder):
         # "Change not allowed" errors across all object types.
         for skip_key in _SKIP_OBJECT_KEYS:
             merged.pop(skip_key, None)
+
+        if isinstance(obj, GenericTurbine) and obj.beam_blade is not None:
+            merged = obj.beam_blade.apply(merged, obj.name)
 
         # Ensure priority keys come first (e.g. Category before MaterialDensity)
         ordered: dict[str, Any] = {}

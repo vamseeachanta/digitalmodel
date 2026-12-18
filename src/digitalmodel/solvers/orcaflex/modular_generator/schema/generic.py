@@ -13,6 +13,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from .beam_blade import BeamBlade
 from .wave_drift import VesselSlowDrift, VesselTypeWaveDrift
 
 
@@ -273,9 +274,13 @@ class GenericTurbine(GenericObject):
 
     Attributes:
         connection: Connection string.
+        beam_blade: Beam-model blade data (OrcaFlex 12.0).
     """
 
     connection: str | None = Field(default=None, description="Connection")
+    beam_blade: BeamBlade | None = Field(
+        default=None, description="Beam-model blade data (OrcaFlex 12.0)"
+    )
 
 
 class GenericAttachedBuoy(GenericObject):
