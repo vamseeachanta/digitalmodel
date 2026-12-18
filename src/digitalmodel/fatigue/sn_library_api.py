@@ -241,9 +241,8 @@ def calculate_endurance(
 ) -> Union[float, np.ndarray]:
     """Calculate allowable cycles N for a given stress range.
 
-    Uses bi-linear log-log model with the slope change at ``S_s``: for
-    DNV-RP-C203 the knee stress ``10^((log_a1 - log10(knee_point)) / m1)``,
-    for every other standard the stated ``endurance_limit`` (#2165)::
+    Uses the same switch stress as the catalog record: the calculated knee
+    for DNV-RP-C203 and BS 7608 W1/S1 in air, otherwise the endurance limit::
 
         if S >= S_s:  N = 10^(log_a1) · S^(-m1)
         else:         N = 10^(log_a2) · S^(-m2)   (if m2 defined)
@@ -275,6 +274,7 @@ def calculate_endurance(
         curve.log_a2,
         curve.knee_point,
         curve.endurance_limit,
+        curve.curve_id,
     )
     return _bilinear_cycles(
         stress_range, curve.log_a1, curve.m1, curve.m2, curve.log_a2, s_switch

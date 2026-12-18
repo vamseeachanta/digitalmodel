@@ -22,9 +22,10 @@ References
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 from numbers import Real
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, Edition
@@ -128,8 +129,12 @@ class DepletionProfile(BaseModel):
         ..., description="Depletion percentage at each time point [%]"
     )
     end_of_life_year: float = Field(
-        ..., description="Year when the usable mass M * u is exhausted"
+        ..., description="Year when usable mass is exhausted, or infinity at zero current"
     )
+
+    @field_serializer("end_of_life_year", when_used="json")
+    def _serialize_end_of_life(self, year: float) -> float | str:
+        return "Infinity" if year == math.inf else year
 
 
 class InspectionRecommendation(BaseModel):
@@ -178,24 +183,31 @@ def calculate_remaining_life(
     )
 
     # Use the larger of calculated consumption and measured loss
-    actual_loss = original - anode_status.current_mass_kg
+    measured = anode_status.current_mass_kg
+    actual_loss = original - measured
+    usable_mass = original * u_f
+    measured_depleted = actual_loss >= usable_mass
+    if math.isfinite(original) and math.isfinite(measured):
+        # Compare the reported decimal masses at the reserve boundary exactly.
+        reserve = Fraction(str(original)) * (1 - Fraction(str(u_f)))
+        measured_depleted = Fraction(str(measured)) <= reserve
+    is_depleted = mass_consumed >= usable_mass or measured_depleted
     mass_consumed = min(max(mass_consumed, actual_loss), original)
 
     remaining = max(0.0, original - mass_consumed)
-    usable_mass = original * u_f
     usable_remaining = max(0.0, usable_mass - mass_consumed)
 
     depletion_pct = min((mass_consumed / original) * 100.0, 100.0)
 
     # Remaining life until the usable mass is exhausted
-    if anode_status.mean_current_A > 0:
+    if is_depleted:
+        remaining_life = 0.0
+    elif anode_status.mean_current_A > 0:
         remaining_life = (usable_remaining * capacity) / (
             anode_status.mean_current_A * kernel.HOURS_PER_YEAR
         )
     else:
         remaining_life = float("inf")
-
-    is_depleted = mass_consumed >= usable_mass
 
     return DepletionResult(
         anode_id=anode_status.anode_id,
@@ -281,20 +293,25 @@ def generate_depletion_profile(
     if consumption_rate > 0:
         eol_year = usable_mass / consumption_rate
     else:
-        eol_year = design_life_years
+        eol_year = math.inf
 
+    # Exact multiples of the decimal step are independent of caller precision.
+    step = Fraction(str(float(time_step_years)))
+    design_life_years = float(design_life_years)
     t = 0.0
-    while t <= design_life_years + time_step_years / 2:
+    while True:
         consumed = consumption_rate * t
         remaining = max(0.0, original_mass_kg - consumed)
         depletion = min((consumed / original_mass_kg) * 100.0, 100.0)
 
-        years.append(round(t, 2))
+        years.append(t)
         masses.append(round(remaining, 2))
         usable.append(round(max(0.0, usable_mass - consumed), 2))
         depletions.append(round(depletion, 1))
 
-        t += time_step_years
+        if t == design_life_years:
+            break
+        t = float(min(len(years) * step, design_life_years))
 
     return DepletionProfile(
         years=years,

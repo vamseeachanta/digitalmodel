@@ -128,7 +128,7 @@ class WaveSpectrumParams(BaseModel):
     spectrum_type: WaveSpectrumType = WaveSpectrumType.JONSWAP
     hs: float = Field(3.0, gt=0.0, description="Significant wave height Hs (m)")
     tp: float = Field(10.0, gt=0.0, description="Peak spectral period Tp (s)")
-    gamma: float = Field(3.3, gt=1.0, description="JONSWAP peak enhancement factor")
+    gamma: float = Field(3.3, ge=1.0, description="JONSWAP peak enhancement factor")
     direction: float = Field(0.0, ge=0.0, lt=360.0, description="Wave direction (deg from N)")
     spreading_exponent: float = Field(2.0, ge=1.0, description="Cos^n directional spreading exponent")
 
@@ -158,7 +158,7 @@ class WaveSpectrumParams(BaseModel):
         with np.errstate(divide="ignore", invalid="ignore"):
             pm_part = alpha_pm / f**5 * np.exp(-1.25 * (fp / f) ** 4)
 
-        if self.spectrum_type == WaveSpectrumType.PIERSON_MOSKOWITZ:
+        if self.spectrum_type in (WaveSpectrumType.PIERSON_MOSKOWITZ, WaveSpectrumType.ISSC):
             return np.where(f > 0, pm_part, 0.0)
 
         # JONSWAP enhancement
