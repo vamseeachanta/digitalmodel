@@ -132,13 +132,16 @@ def test_jumper_assessment_total_is_sum_and_uses_magnitude():
     assert res.damage_total >= 0.0
     # 200 deg gives a negative out-of-plane component (cos 200 < 0); the
     # damage must equal that of the reversed current 20 deg, not be dropped.
-    flipped = jumper_assessment(inp, modes, [(1.0, 20.0, 0.3)], 0.0)
-    neg = jumper_assessment(inp, modes, [(1.0, 200.0, 0.3)], 0.0)
+    still = (0.0, 0.0, 0.7)  # the rest of the year, so probabilities sum to 1
+    flipped = jumper_assessment(inp, modes, [(1.0, 20.0, 0.3), still], 0.0)
+    neg = jumper_assessment(inp, modes, [(1.0, 200.0, 0.3), still], 0.0)
     assert neg.damage_out_of_plane_current == pytest.approx(
         flipped.damage_out_of_plane_current, rel=1e-12)
     assert neg.damage_out_of_plane_current > 0.0
     with pytest.raises(ValueError):
         jumper_assessment(inp, modes, [], 0.0)
+    with pytest.raises(ValueError, match="sum to 1"):
+        jumper_assessment(inp, modes, [(1.0, 20.0, 0.3)], 0.0)
 
 
 @pytest.mark.parametrize("waves", [
