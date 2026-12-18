@@ -1,0 +1,30 @@
+# Drilling riser, uniform current. Generated for #3952.
+# Geometry (cited, 1524 m water depth, 22.225 mm wall) from data/riser_database/config_catalog.csv row pipe_py_21OD_0875in_5000ft_upper_riser.
+# Example values below are assumed from examples/workflows/riser-viv-screening/input.yml.
+basename: viv_screening
+viv_screening:
+  design_life_years: 20  # yr, assumed example
+  dff: 3  # 1, assumed example
+  n_modes: 26  # count, assumed for final Vr_hi < 1 at the lowest tension
+  structure:
+    length_m: 1524  # m, assumed straight span for #3952
+    outer_diameter_m: 0.5334  # m, cited geometry
+    inner_diameter_m: 0.488950  # m, cited geometry OD minus twice the wall
+    youngs_modulus_Pa: 207000000000  # Pa, assumed example
+    mass_per_length_kg_m: 750  # kg/m, assumed total including contents and added mass for #3952
+    effective_tension_N: 6000000  # N, assumed generic top load for #3952, assumed constant
+    boundary: pinned_pinned
+  environment:
+    kinematic_viscosity_m2_s: 1.19e-6  # m^2/s, assumed example
+    mass_ratio: 3.27447360  # 1, assumed total / displaced mass at 1025 kg/m^3 (scr-1500m-10in.yml)
+    damping_ratio: 0.01  # 1, assumed example
+    exposure_fraction: 0.05  # 1, assumed example
+    current:
+      profile:  # depth (m) and speed (m/s) both assumed for the #3952 uniform profile
+        - {depth_m: 0, speed_m_s: 0.22}
+        - {depth_m: 1524, speed_m_s: 0.22}
+default:
+  log_level: INFO
+  config:
+    overwrite:
+      output: true

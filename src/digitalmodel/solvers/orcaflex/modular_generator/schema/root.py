@@ -59,7 +59,7 @@ class ProjectInputSpec(BaseModel):
         pipeline: Pipeline definition (optional, for pipeline models).
         riser: Riser definition (optional, for riser models).
         mooring: Mooring system definition (optional, for mooring models).
-        generic: Generic OrcaFlex model or retained riser fallback (optional).
+        generic: Standalone OrcaFlex model, riser fallback or mooring hosts.
         equipment: Installation equipment (tugs, rollers, buoyancy modules).
         simulation: Simulation control parameters.
     """
@@ -73,7 +73,8 @@ class ProjectInputSpec(BaseModel):
         default=None, description="Floating offshore wind turbine definition"
     )
     generic: GenericModel | None = Field(
-        default=None, description="Generic OrcaFlex model definition"
+        default=None,
+        description="Standalone OrcaFlex model, riser fallback or mooring host objects",
     )
     equipment: Equipment = Field(
         default_factory=Equipment, description="Equipment configuration"

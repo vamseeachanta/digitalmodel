@@ -1,0 +1,9 @@
+# Smoke set for the pull request gate (scripts/ci/fast_gate.py select --pr).
+# Every pull request runs these, whatever it touches: quick import and sanity
+# checks across the main packages. Keep each file under a second and keep the
+# list short; the nightly full run covers everything else.
+tests/fatigue/test_package_imports.py
+tests/structural/pipe_capacity/test_pipe_capacity_import.py
+tests/subsea/viv_analysis/test_import_boundaries.py
+tests/hydrodynamics/diffraction/test_solver_smoke_unit.py
+tests/asset_integrity/test_dnv_rp_f101.py

@@ -2,17 +2,19 @@
 
 This document describes only the `vessel_specs_*` files.
 Refs [issue 1773](https://github.com/vamseeachanta/digitalmodel/issues/1773).
-The arrays at repo-root `assets/data/` contain five HLV rows and four pipelay
-rows read from owner/operator sources on 2026-10-11 and 2026-11-14 (UTC).
-These are partial demonstration references, not qualified operating envelopes.
-They neither replace the vessel fleet collection nor certify current capabilities.
-Existing representative-class GTM data and demo scripts are unchanged.
+The arrays in `assets/data/` cover 32 heavy-lift vessels and 18 pipelay vessels
+and barges. Operators, surveys and public reports describe different years and
+configurations. These historical references support GTM demonstrations only.
+Check the source edition before comparing vessels. The arrays do not establish
+current availability, class status or safe operating limits. Existing GTM
+class data and scripts remain unchanged.
 
 ## Fields and units
 
 Every schema property documents its meaning and unit with `description` and
 `x-unit`. All listed fields are required; an unknown technical value is `null`.
-The schemas forbid undeclared fields. Values are transcribed without estimates.
+The schemas forbid undeclared fields. The readback notes below explain
+unit conversions and rounding.
 
 | Field                                    | Unit                | Meaning                                                                                      |
 | ---------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------- |
@@ -37,16 +39,15 @@ Table 1. Schema field meanings; technical fields apply only to their respective 
 
 ## Source readback and provenance
 
-`vessel_specs_provenance.json` records nineteen retrieved documents: nine fleet pages,
-five specification PDFs and five robots policies. It records retrieval instants,
-SHA-256 digests, byte counts, final URLs, observed terms and access status.
-The downloads remain outside Git; no owner brochure or page is redistributed.
-No reuse licence was stated in the retrieved documents. Only factual
-specifications are extracted; unknown rights and document vintage are disclosed
-in the manifest. Nothing establishes engineering-use qualification.
+`vessel_specs_provenance.json` records 52 documents across three collections
+on 2026-10-11, 2026-11-14 and 2026-12-18 UTC. They include 9 fleet pages,
+30 PDFs and 13 robots policies. Each record includes the URL, UTC retrieval
+time, SHA-256 digest, size, source vintage and terms. Only extracted facts
+and source links are included. No reuse licence is assumed.
 
-Requests used one connection, a descriptive User-Agent, a 30-second timeout,
-one retry maximum and a three-second same-site pause. The initial two robots policies
+The first two collections used one connection, a descriptive User-Agent,
+a 30-second timeout, one retry maximum and a three-second same-site pause.
+The initial two robots policies
 allowed the requested pages. No site refused access on 2026-10-11.
 The 2026-11-14 UTC batch retained three further robots policies allowing the selected
 URLs; three access stops are recorded below. Two policies advertise crawl delays:
@@ -56,12 +57,27 @@ URLs; three access stops are recorded below. Two policies advertise crawl delays
 - DEME: 30 seconds advertised; 3.948, 3.666 seconds between consecutive
   manifest retrieval instants (robots policy, Orion page, Gulliver page).
 
-The unchanged helper applied its fixed three-second same-site pause. The batch
+The November helper applied its fixed three-second same-site pause. The batch
 did not meet either advertised crawl delay; robots permission for the URLs does
 not establish compliance with those delays. The intervals above describe recorded
 observations, not measured request-start spacing.
-Follow-up: `scripts/fetch_vessel_specs.py` must honor advertised crawl delays
-before further collection. Historical observations are retained without alteration.
+The November review recorded this requirement.
+
+> Follow-up: `scripts/fetch_vessel_specs.py` must honor advertised crawl delays before further collection.
+
+The December helper now waits for the greater of the configured minimum
+and the site's crawl delay for its user agent before each repeat request,
+including retries. Until robots.txt is available, the minimum applies.
+A malformed or non-integer delay anywhere in the policy stops that site.
+The historical retrieval observations are unchanged.
+
+The December readback used the helper's policy and transport functions
+sequentially with the documents held in memory. Rechecked Allseas and
+Saipem policies and the Pioneering Spirit sheet matched their existing
+digests. The manifest keeps the original retrieval for each identical URL.
+McDermott and Subsea7 again returned HTTP 403 for robots.txt. Their entries
+use independently published surveys, reports and an archived annual filing.
+Only sources used for the data and their access policies appear in the manifest.
 
 The committed `scripts/fetch_vessel_specs.py` reads source URLs and human
 statements from the manifest and emits the same manifest structure, with new
@@ -115,8 +131,10 @@ Castorone's JSON value is 48 inches without coating; the separate 60-inch limit
 includes coating and is excluded from the pipe-diameter field.
 The source calls the uncoated limit "pipe size" rather than explicitly stating
 outside diameter; the field retains that source terminology limitation.
-The page describes a future J-lay tower, so no active lay method is inferred.
-Its tensioner capacity, positioning class and depth bounds remain null.
+The 2025 Castorone sheet confirms S-lay and DP-3. The fleet page mentions
+a future J-lay tower. Tension remains null because the sheet lists three
+400 t tensioners and the 2025 annual report gives 750 t for the system.
+The equipment depth ratings do not establish the pipelay depth range.
 Les Alizés and Orion have no numbered printed-page positioning locator, so
 `dp_notation_source` remains null. Gulliver's deck area and DP class remain null.
 Gulliver is listed by both DEME and Jan De Nul in the retrieved fleet pages;
@@ -130,16 +148,72 @@ Those records contain unparsed brochure citations and flagged identifiers.
 They were used as source leads only; none of their numbers were copied.
 The research issue links in issue 1773 now point to unrelated hydrodynamics work.
 
-## Gaps and remaining work
+## December readback
 
-- Thialf and Sleipnir: usable deck area and bollard pull were not established;
-  both remain null. Sleipnir's DP class and source notation remain null.
-- All four pipelay vessels: quantitative operating water-depth bounds remain
-  null. An achieved depth or vessel draught cannot establish those bounds.
-- Lorelay: a named lay method and numerical achieved depth were not established
-  in the retrieved documents; both remain null.
-- Pioneering Spirit: an exact achieved depth was not established; the approximate
-  sheet statement is excluded.
+Use `field_sources` for the exact URL of each fact. A multi-method vessel's
+maximum diameter may apply to just one method. A null limit is unknown.
+Never substitute zero, an achieved depth, draught or a crane's subsea reach.
+
+### Heavy lift
+
+- Pioneering Spirit uses the 5,000 t special-purpose crane at 35 m radius
+  on printed page 8. The topsides and jacket lifting systems are separate.
+- Bokalift 1 and Bokalift 2 use the cargo deck and positioning particulars
+  on PDF page 1 and the main block ratings on page 2. Rambiz uses the
+  tandem lift on page 2 of the Scaldis sheet.
+- Van Oord's June 2024 fleet list, PDF page 6, supplies the Svanen and
+  Aeolus crane figures. Aeolus uses the later 1,650 rating and retains the
+  2018 leaflet's deck and positioning data. Boreas uses the February 2022
+  leaflet. Both leaflets give technical particulars on page 2. The Van Oord
+  ton labels are interpreted as metric, as for Orion.
+- Wind Pace, Wind Peak, Wind Scylla and Wind Zaratan use the June 2026
+  Cadeler sheets, page 2, for main hook, main deck area and DP class.
+- The 2023 TU Delft thesis, Appendix A, printed page 115, lists Aegir,
+  Derrick Lay Vessel 2000, Alfa Lift, Seaway Strashnov, Seven Borealis,
+  Fairplayer, Lone and Svenja. Use the first crane column. For the last
+  three, each figure applies to one of two cranes.
+- The 2008 Offshore heavy lift survey lists DB30, DB50 and DB101 maxima
+  of 3,080, 4,400 and 3,500 short tons. Convert by 0.90718474 and round to
+  whole tonnes. These maxima include restricted lift configurations.
+  McDermott's 2012 Form 10-K, printed page 28, corroborates the three ratings.
+- Saipem's 2025 annual report, printed page 52, provides Saipem 3000's
+  headline lift. Its older sheet, printed page 7, supplies the individual
+  crane basis, DP class and 288 t total bollard pull. The deck figure is
+  approximate and is omitted. Other bollard pulls remain unknown.
+
+### Pipelay and dual-purpose vessels
+
+- The 2013 Offshore pipelay survey gives S-lay for Lorelay and Audacia.
+  The Allseas sheets take precedence for equipment and DP class. Audacia's
+  sheet is printed page 10.
+- In the same survey, rows 19 and 22 give DB50 and DB30 pipe ranges and
+  minimum depths of 400 and 20 ft respectively. Use 0.3048 m per foot.
+  Neither row gives a fixed maximum. DB30's 550 kips converts to 249.5
+  tonnes-force at 0.45359237 tonnes-force per kip, rounded to one decimal.
+  DB50's two tension figures lack a single unambiguous installed total.
+  McDermott's 2012 filing lists DB101 in the pipelay/derrick category
+  without a diameter. Its pipelay row records historical identity only.
+- Aegir uses the 2013 survey's 300–11,500 ft range. Its 32-inch maximum
+  applies to J-lay, while reel-lay reaches 16 inches. BOEM 2019-070,
+  Table F.3 on printed page 298, supplies the tension figures for Aegir
+  and Seven Borealis and the latter's methods and DP class.
+- BOEM sections 6.3.1–6.3.3 give the upper depths for Castoro 12,
+  Castoro Sei and North Ocean 105. Castoro 12 also uses Saipem's sheet
+  for S-lay, diameter and tension, and the 2025 report for its 1.4 m minimum.
+  Report page 52 also gives the J-lay depths for Saipem 7000 and FDS 2.
+- Saipem vessel sheets, PDF page 2, give the main crane and pipelay
+  particulars. Saipem 7000 uses the tandem crane rating and 750 t tensioner
+  system. Clamp loads are excluded. Constellation's 4,200 m² deck assumes
+  reels removed. Its 16-inch and 800 t values describe rigid reel-lay.
+  Endeavour uses the clear deck and the 260 t system total. Both totals
+  appear on page 52 of the annual report. FDS and FDS 2 use rigid J-lay
+  limits. Optional S-lay equipment and tower holding loads are excluded.
+
+## November collection history
+
+These access stops and the selection cap apply only to the November batch.
+The December collection covers the previously omitted vessels.
+
 - Batch two retained the first four sourceable rows in the approved alternating
   selection: Castorone, Les Alizés, Orion, Gulliver. The projected fifth row would
   exceed the collection cap and was omitted. That 400-line cap applied to the
@@ -152,16 +226,6 @@ The research issue links in issue 1773 now point to unrelated hydrodynamics work
 - Bokalift 1 (hlv): refused; collection stopped for Boskalis after the challenge.
 - Svanen (hlv): batch cap; fifth row omitted under the 400-line limit.
 - DB50 (hlv): refused; McDermott robots policy returned HTTP 403.
-- Remaining HLV scope: Pioneering Spirit lifting systems, Boskalis, Van Oord,
-  McDermott and further Jan De Nul, DEME and other vessels require source readback.
-- Remaining pipelay scope: McDermott DB30, DB50, DB101 and other vessels remain
-  unsourced in these arrays. No complete vessel roster was supplied.
-- GTM demo wiring remains outside this change.
-- Issue 1773 remains open; demo scripts must not assume a complete fleet.
-- Extracted facts with source links are retained; no specification sheets,
-  page images, extracted text, or quoted or paraphrased passages are copied.
-- Merge sequencing against issue blockers and robots-policy decisions remain
-  with the owner.
 
 ## Offline validation
 
@@ -169,7 +233,7 @@ With the repository's Python environment and existing jsonschema dependency:
 
 ```sh
 PYTHONPATH=src uv run python -m digitalmodel.data_systems.vessel_specs assets/data
-PYTHONPATH=src uv run python -m pytest tests/data_systems/test_vessel_specs.py
+PYTHONPATH=src uv run python -m pytest tests/data_systems/test_*vessel_specs*.py
 ```
 
 The validator checks schemas, finite positive numbers, case-insensitive unique
