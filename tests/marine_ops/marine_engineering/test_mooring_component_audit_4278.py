@@ -183,12 +183,11 @@ def test_item63_line_model_weight_matches_component_property(monkeypatch):
 
 
 def test_item63_baseline_span_uses_component_weight(monkeypatch):
-    import digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_workflow as mod
-
     chain = ChainProperties.from_excel_formula(76, ChainGrade.R4, LinkType.STUDLESS)
     wf = FPSOMooringFullWorkflow()
     seen = []
-    monkeypatch.setattr(mod, "baseline_bounds", lambda *a, **k: (1.0, 2.0))
+    monkeypatch.setitem(FPSOMooringFullWorkflow._baseline_span.__globals__, "baseline_bounds",
+                        lambda *a, **k: (1.0, 2.0))
 
     def fake_solve(solver, length, span, depth, weight, ch):
         seen.append(weight)

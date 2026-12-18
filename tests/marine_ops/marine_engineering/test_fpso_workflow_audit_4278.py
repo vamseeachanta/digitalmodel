@@ -15,6 +15,11 @@ from digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_workf
 )
 
 
+# The namespace the workflow reads. A dotted path can resolve to the aliased package
+# digitalmodel.marine_engineering when another test imported that first.
+WORKFLOW_GLOBALS = FPSOMooringFullWorkflow._static_equilibrium.__globals__
+
+
 @pytest.fixture
 def chain():
     # Audit line properties. The placeholder MBL in kN is unused by force balance.
@@ -162,10 +167,7 @@ def test_chain_diameter_must_be_finite_and_positive(diameter, source):
 
 def test_pretension_readback_uses_relative_tolerance(chain, monkeypatch):
     workflow = FPSOMooringFullWorkflow()
-    monkeypatch.setattr(
-        "digitalmodel.marine_ops.marine_engineering.mooring_analysis."
-        "fpso_full_workflow.baseline_bounds", lambda *args: (1.0, 1.0)
-    )
+    monkeypatch.setitem(WORKFLOW_GLOBALS, "baseline_bounds", lambda *args: (1.0, 1.0))
     monkeypatch.setattr(workflow, "_solve_line", lambda *args: {
         "horizontal_tension_N": 1e8 + 0.1,
     })
@@ -177,12 +179,9 @@ def test_equilibrium_relative_force_readback(three_lines, monkeypatch, residual,
     workflow = FPSOMooringFullWorkflow()
     monkeypatch.setattr(workflow, "_line_tensions", lambda *args: [])
     monkeypatch.setattr(workflow, "_restoring_force", lambda *args: [-1e8 + residual, 0])
-    monkeypatch.setattr(
-        "digitalmodel.marine_ops.marine_engineering.mooring_analysis."
-        "fpso_full_workflow.least_squares", lambda *args, **kwargs: SimpleNamespace(
-            x=__import__("numpy").zeros(2), success=True,
-        )
-    )
+    monkeypatch.setitem(WORKFLOW_GLOBALS, "least_squares", lambda *args, **kwargs: SimpleNamespace(
+        x=__import__("numpy").zeros(2), success=True,
+    ))
     forces = {"total_force_N": 1e8, "total_heading_deg": 0}
     if accepted:
         equilibrium, _ = workflow._static_equilibrium(forces, three_lines)
@@ -199,13 +198,12 @@ def test_runtime_solver_error_has_equilibrium_context(three_lines, monkeypatch, 
     def fail(*args, **kwargs):
         raise RuntimeError("solver iteration limit")
 
-    module = "digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_workflow"
     if failure_at == "trial":
         monkeypatch.setattr(workflow, "_line_tensions", fail)
     elif failure_at == "optimizer":
-        monkeypatch.setattr(module + ".least_squares", fail)
+        monkeypatch.setitem(WORKFLOW_GLOBALS, "least_squares", fail)
     else:
-        monkeypatch.setattr(module + ".least_squares", lambda *args, **kwargs: SimpleNamespace(
+        monkeypatch.setitem(WORKFLOW_GLOBALS, "least_squares", lambda *args, **kwargs: SimpleNamespace(
             x=__import__("numpy").zeros(2), success=True,
         ))
         monkeypatch.setattr(workflow, "_line_tensions", fail)
