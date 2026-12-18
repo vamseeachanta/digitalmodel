@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from scripts.ci.detect_touched_domains import parse_domains
-from tests.workflows.test_ci_triggers import load_workflow
+from tests.workflows.test_ci_triggers import evaluate_expression, load_workflow
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,13 @@ def shard_steps(job, domain, monkeypatch, capsys):
         name = step["name"]
         if name == "Build and guard local pull request merge":
             continue
-        if not applies_to_shard(step.get("if"), domain):
+        if name == "Extract shard result":
+            # Failed tests still need extraction. A refused job never ran the gate.
+            assert "always()" in step["if"]
+            for outcome in ("success", "failure", "skipped"):
+                context = {"steps.domain-gate.outcome": outcome}
+                assert evaluate_expression(step["if"], context) == (outcome != "skipped")
+        elif not applies_to_shard(step.get("if"), domain):
             continue
         step = step.copy()
         if name == "Checkout code" and job is PR:
@@ -58,7 +64,10 @@ def shard_steps(job, domain, monkeypatch, capsys):
 
 @pytest.mark.parametrize("domain", [d.name for d in parse_domains(ROOT / "tests/DOMAINS.md")])
 def test_sweep_includes_pr_shard_steps(domain, monkeypatch, capsys):
-    for field in ("runs-on", "env", "defaults"):
+    # runs-on differs on purpose: the nightly sweep uses GitHub-hosted runners
+    # (owner decision, 17 Dec 2026), while push runs keep our own runners.
+    assert SWEEP["runs-on"] == "${{ matrix.runner }}"
+    for field in ("env", "defaults"):
         assert PR.get(field) == SWEEP.get(field)
     pr = shard_steps(PR, domain, monkeypatch, capsys)
     sweep = shard_steps(SWEEP, domain, monkeypatch, capsys)

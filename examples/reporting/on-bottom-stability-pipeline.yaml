@@ -91,7 +91,7 @@ outputs:
     notes: "0.5 * 1025 * 0.9 * 0.5 * 1.0^2"
   - name: "Inertia force"
     symbol: "F_I"
-    value: 331.56
+    value: 331.07
     unit: "N/m"
     notes: "1025 * 3.29 * pi/4 * 0.5^2 * 0.5"
   - name: "Lateral utilization"
@@ -101,9 +101,9 @@ outputs:
     notes: "< 1.0 — PASS. Computed via check_lateral_stability"
   - name: "Vertical utilization"
     symbol: "\\eta_{vert}"
-    value: 0.275
+    value: 0.12684
     unit: "-"
-    notes: "< 1.0 — PASS. gamma * F_L / W_s = 1.1 * 0.5 / 2.0"
+    notes: "< 1.0, PASS. gamma * F_L / W_s = 1.1 * 0.230625 / 2.0 (F_L in kN/m)"
 assumptions:
   - "Steady-state current (no wave-current interaction correction)"
   - "Pipe on flat seabed, no embedment"

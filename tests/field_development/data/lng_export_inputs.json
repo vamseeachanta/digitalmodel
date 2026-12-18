@@ -1,0 +1,48 @@
+{
+  "plant": {
+    "capacity_mtpa": {"value": 10.0, "source": "Worked example: two 5 mtpa trains, as in lng_typical_train_inputs.json"},
+    "utilisation": {"value": 1.0, "source": "Nameplate output; US plants often run above it, so this is the low side"},
+    "mmbtu_per_tonne": {"value": 52.0, "source": "1 tonne LNG = 52 MMBtu, IGU World LNG Report 2026, Table 9.1 Overview of Conversion Factors"},
+    "capex_usd": {"value": 11.8e9, "source": "Cost tool median for a 10 mtpa North American greenfield plant, 2026 USD (digitalmodel.economics.lng_terminal_cost, lng_cost_model.json typical case)"},
+    "fuel_share_of_feed": {"value": 0.14, "source": "EIA Today in Energy 31 Jul 2023 (id 57261): approximately 14% of LNG feed gas is used for liquefaction processes"},
+    "om_usd_per_mmbtu": {"value": 0.81, "source": "Cheniere Energy Form 10-K 2025: operating and maintenance expense USD 1,966 million over 2,424 TBtu of LNG loaded in 2025 (company-wide, includes regas terminal and pipelines)"},
+    "contracted_share": {"value": 0.9, "source": "Cheniere Form 10-K 2025: approximately 90% of total anticipated production contracted through the mid-2030s; Rio Grande Phase 1 had about 92% under SPAs at FID (LNG Prime, 13 Jul 2023)"},
+    "contract_years": {"value": 20, "source": "EIA Today in Energy 3 Mar 2026 (id 67264): about 95% of 2025 US SPAs were 20-year terms; GIIGNL 2026: contracts from under-construction projects are overwhelmingly 20-year FOB"},
+    "discount_rate": {"value": 0.08, "source": "Screening assumption of this study, not taken from a cited source; the article states it as an assumption"}
+  },
+  "prices": {
+    "henry_hub_usd_per_mmbtu": {"value": 3.52, "source": "EIA Henry Hub spot price, 2025 annual average (series RNGWHHD)"},
+    "hh_multiplier": {"value": 1.15, "source": "Cheniere Form 10-K 2025: variable fee generally equal to 115% of Henry Hub"},
+    "fixed_fee_usd_per_mmbtu": {"value": 2.75, "source": "IGU World LNG Report 2026, Fig 4.1 note: Assumed Henry Hub Term Contract Price = HH*115% + US$2.75/MMBtu; Sabine Pass SPAs USD 2.25 to 3.00 (Sabine Pass Liquefaction Form 10-K 2014)"}
+  },
+  "ship": {
+    "cargo_m3": {"value": 174000, "source": "IGU World LNG Report 2026: 174,000 cm remains the most common newbuild size"},
+    "fill": {"value": 1.0, "source": "Full ship volume; heel and filling limit ignored, so cargo energy is an upper bound"},
+    "lng_density_kg_m3": {"value": 450, "source": "IGU World LNG Report 2026 Table 9.1: 1 tonne LNG = 2.222 cubic metres, about 450 kg/m3"},
+    "charter_usd_per_day": {"value": 60000, "source": "IGU World LNG Report 2026: two-stroke spot rates above US$60,000/day in Oct to Nov 2025 after a year barely covering operating costs"},
+    "boil_off_per_day": {"value": 0.001, "source": "IGU World LNG Report 2026: boil-off in new membrane carriers at laden conditions usually below 0.10% of tank capacity per day"}
+  },
+  "routes": [
+    {
+      "name": "US Gulf to Japan via Panama",
+      "one_way_days": {"value": 29, "source": "IGU World LNG Report 2026: Sabine Pass to Kawasaki 9,400 nm and 29 days through the Panama Canal"},
+      "port_and_canal_usd": {"value": 700000, "source": "EIA Today in Energy 30 Jun 2016 (id 26892): Panama Canal transit about USD 0.20/MMBtu for a round trip of an average 3.5 Bcf carrier, about USD 0.7 million"},
+      "destination_price_usd_per_mmbtu": {"value": 12.16, "source": "IGU World LNG Report 2026: JKM averaged US$12.16/MMBtu in 2025 (DES North East Asia)"}
+    },
+    {
+      "name": "US Gulf to Japan via Cape of Good Hope",
+      "one_way_days": {"value": 49, "source": "IGU World LNG Report 2026: nearly 16,000 nm and 49 days around the Cape"},
+      "destination_price_usd_per_mmbtu": {"value": 12.16, "source": "IGU World LNG Report 2026: JKM averaged US$12.16/MMBtu in 2025"}
+    },
+    {
+      "name": "US Gulf to northwest Europe",
+      "one_way_days": {"value": 12, "source": "Assumption of this study: no public voyage time for this route was found in EIA, IGU or GIIGNL; the article states it as an assumption"},
+      "destination_price_usd_per_mmbtu": {"value": 11.96, "source": "World Bank Pink Sheet January 2026: natural gas, Europe (TTF), 2025 average USD 11.96/MMBtu; a hub price, so regasification is not deducted"}
+    }
+  ],
+  "fee_cases": [
+    {"value": 2.25, "label": "lowest Sabine Pass fee", "source": "Sabine Pass Liquefaction Form 10-K 2014: BG fixed fee of $2.25 per MMBtu"},
+    {"value": 2.75, "label": "IGU assumption", "source": "IGU World LNG Report 2026, Fig 4.1 note"},
+    {"value": 3.00, "label": "highest Sabine Pass fee", "source": "Sabine Pass Liquefaction Form 10-K 2014: fixed fee of $3.00 per MMBtu (KOGAS, GAIL, Total, Centrica)"}
+  ]
+}

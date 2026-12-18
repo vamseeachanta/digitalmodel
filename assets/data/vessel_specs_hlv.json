@@ -94,5 +94,535 @@
       "crane_capacity_basis": "https://www.deme-group.com/technologies/gulliver"
     },
     "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Pioneering Spirit",
+    "owner": "Allseas",
+    "crane_capacity_tonnes": 5000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/pioneering-spirit-vessel-specs-2026.pdf",
+    "retrieved_utc": "2026-10-11T19:46:04.207760+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.allseas.com/en/who-we-are/our-fleet/pioneering-spirit",
+      "owner": "https://www.allseas.com/en/who-we-are/our-fleet/pioneering-spirit",
+      "crane_capacity_tonnes": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/pioneering-spirit-vessel-specs-2026.pdf",
+      "crane_capacity_basis": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/pioneering-spirit-vessel-specs-2026.pdf",
+      "dp_class": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/pioneering-spirit-vessel-specs-2026.pdf",
+      "dp_notation_source": "https://www.allseas.com/sites/d10p.allseas.com/files/2026-02/pioneering-spirit-vessel-specs-2026.pdf"
+    },
+    "dp_notation_source": "DP-3; printed page 8"
+  },
+  {
+    "vessel_name": "Bokalift 1",
+    "owner": "Boskalis",
+    "crane_capacity_tonnes": 3000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 6300,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf",
+    "retrieved_utc": "2026-12-18T08:26:37.407842+00:00",
+    "field_sources": {
+      "vessel_name": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf",
+      "owner": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf",
+      "crane_capacity_tonnes": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf",
+      "crane_capacity_basis": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf",
+      "deck_area_m2": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf",
+      "dp_class": "https://boskalis.com/media/wpmpomry/bokalift-1.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Bokalift 2",
+    "owner": "Boskalis",
+    "crane_capacity_tonnes": 4000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 7500,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf",
+    "retrieved_utc": "2026-12-18T08:26:31.922015+00:00",
+    "field_sources": {
+      "vessel_name": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf",
+      "owner": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf",
+      "crane_capacity_tonnes": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf",
+      "crane_capacity_basis": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf",
+      "deck_area_m2": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf",
+      "dp_class": "https://boskalis.com/media/4hpk3bug/bokalift-2-062026.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Svanen",
+    "owner": "Van Oord",
+    "crane_capacity_tonnes": 4400,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": null,
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+    "retrieved_utc": "2026-12-18T08:26:42.598896+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "owner": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "crane_capacity_tonnes": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "crane_capacity_basis": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Boreas",
+    "owner": "Van Oord",
+    "crane_capacity_tonnes": 3200,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 7150,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF",
+    "retrieved_utc": "2026-12-18T08:32:45.624767+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF",
+      "owner": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF",
+      "crane_capacity_tonnes": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF",
+      "crane_capacity_basis": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF",
+      "deck_area_m2": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF",
+      "dp_class": "https://www.vanoord.com/drupal/media/data/default/2024-09/Leaflet%20Boreas%202022.PDF"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Aeolus",
+    "owner": "Van Oord",
+    "crane_capacity_tonnes": 1650,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 3775,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+    "retrieved_utc": "2026-12-18T08:26:42.598896+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "owner": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "crane_capacity_tonnes": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "crane_capacity_basis": "https://www.vanoord.com/data/default/2024-09/Main%20Equipment%20Brochure%202024.pdf",
+      "deck_area_m2": "https://www.vanoord.com/drupal/media/data/default/leaflet_aeolus.pdf",
+      "dp_class": "https://www.vanoord.com/drupal/media/data/default/leaflet_aeolus.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "DB30",
+    "owner": "McDermott",
+    "crane_capacity_tonnes": 2794,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": null,
+    "bollard_pull_tonnes": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+    "retrieved_utc": "2026-12-18T08:29:49.955804+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_tonnes": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_basis": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "DB50",
+    "owner": "McDermott",
+    "crane_capacity_tonnes": 3992,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+    "retrieved_utc": "2026-12-18T08:29:49.955804+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_tonnes": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_basis": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "dp_class": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/1113pipelayposter.5cf6889d85ed5.pdf?dl=1113pipelayposter.5cf6889d85ed5.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "DB101",
+    "owner": "McDermott",
+    "crane_capacity_tonnes": 3175,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": null,
+    "bollard_pull_tonnes": null,
+    "source_url": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+    "retrieved_utc": "2026-12-18T08:29:49.955804+00:00",
+    "field_sources": {
+      "vessel_name": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "owner": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_tonnes": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf",
+      "crane_capacity_basis": "https://img.offshore-mag.com/files/base/ebm/os/document/2019/06/0108_heavy_lift_poster.5cf5785d0e47b.pdf?dl=0108_heavy_lift_poster.5cf5785d0e47b.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem 7000",
+    "owner": "Saipem",
+    "crane_capacity_tonnes": 14000,
+    "crane_capacity_basis": "combined",
+    "deck_area_m2": 9000,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+    "retrieved_utc": "2026-12-18T08:31:29.262176+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "crane_capacity_tonnes": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "crane_capacity_basis": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "deck_area_m2": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2023-01/Saipem_7000.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem 3000",
+    "owner": "Saipem",
+    "crane_capacity_tonnes": 2200,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": 288,
+    "source_url": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+    "retrieved_utc": "2026-12-18T08:26:53.118988+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+      "crane_capacity_tonnes": "https://www.saipem.com/sites/default/files/2026-04/Annual_Report_2025.pdf",
+      "crane_capacity_basis": "https://www.saipem.com/sites/default/files/2023-01/Saipem_3000.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2023-01/Saipem_3000.pdf",
+      "bollard_pull_tonnes": "https://www.saipem.com/sites/default/files/2023-01/Saipem_3000.pdf",
+      "dp_notation_source": "https://www.saipem.com/sites/default/files/2023-01/Saipem_3000.pdf"
+    },
+    "dp_notation_source": "DP-3; printed page 7"
+  },
+  {
+    "vessel_name": "Saipem Constellation",
+    "owner": "Saipem",
+    "crane_capacity_tonnes": 3000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 4200,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+    "retrieved_utc": "2026-12-18T08:31:32.818014+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "crane_capacity_tonnes": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "crane_capacity_basis": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "deck_area_m2": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2023-10/00055_sai_datasheet_saipem_constellation_web.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem Endeavour",
+    "owner": "Saipem",
+    "crane_capacity_tonnes": 1100,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 3300,
+    "dp_class": null,
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+    "retrieved_utc": "2026-12-18T08:31:36.729660+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "crane_capacity_tonnes": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "crane_capacity_basis": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf",
+      "deck_area_m2": "https://www.saipem.com/sites/default/files/2025-10/Saipem_Endeavour_datasheet_2025_0.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Saipem FDS 2",
+    "owner": "Saipem",
+    "crane_capacity_tonnes": 1000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+    "retrieved_utc": "2026-12-18T08:31:40.405868+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "owner": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "crane_capacity_tonnes": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "crane_capacity_basis": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf",
+      "dp_class": "https://www.saipem.com/sites/default/files/2025-02/FDS2_vessel%20datasheet.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Rambiz",
+    "owner": "Scaldis",
+    "crane_capacity_tonnes": 3300,
+    "crane_capacity_basis": "combined",
+    "deck_area_m2": null,
+    "dp_class": null,
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf",
+    "retrieved_utc": "2026-12-18T08:29:57.990159+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf",
+      "owner": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf",
+      "crane_capacity_tonnes": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf",
+      "crane_capacity_basis": "https://www.scaldis-smc.com/media/1299/technical-leaflet-rambiz.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Wind Pace",
+    "owner": "Cadeler",
+    "crane_capacity_tonnes": 2600,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 5600,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf",
+    "retrieved_utc": "2026-12-18T08:30:06.196178+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf",
+      "owner": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf",
+      "crane_capacity_tonnes": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf",
+      "crane_capacity_basis": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf",
+      "deck_area_m2": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf",
+      "dp_class": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PACE_Tech_specs.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Wind Peak",
+    "owner": "Cadeler",
+    "crane_capacity_tonnes": 2600,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 5600,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf",
+    "retrieved_utc": "2026-12-18T08:30:10.730310+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf",
+      "owner": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf",
+      "crane_capacity_tonnes": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf",
+      "crane_capacity_basis": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf",
+      "deck_area_m2": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf",
+      "dp_class": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/PEAK_Tech_specs.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Wind Scylla",
+    "owner": "Cadeler",
+    "crane_capacity_tonnes": 1540,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 4600,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf",
+    "retrieved_utc": "2026-12-18T08:30:15.224178+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf",
+      "owner": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf",
+      "crane_capacity_tonnes": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf",
+      "crane_capacity_basis": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf",
+      "deck_area_m2": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf",
+      "dp_class": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/SCYLLA_Tech_specs.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Wind Zaratan",
+    "owner": "Cadeler",
+    "crane_capacity_tonnes": 800,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": 2000,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf",
+    "retrieved_utc": "2026-12-18T08:30:19.718104+00:00",
+    "field_sources": {
+      "vessel_name": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf",
+      "owner": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf",
+      "crane_capacity_tonnes": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf",
+      "crane_capacity_basis": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf",
+      "deck_area_m2": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf",
+      "dp_class": "https://www.cadeler.com/assets/uploads/PDFs/Vessels-Specifications/ZARATAN_Tech_specs.pdf"
+    },
+    "dp_notation_source": null
+  },
+  {
+    "vessel_name": "Aegir",
+    "owner": "Heerema",
+    "crane_capacity_tonnes": 5000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-3; printed page 115"
+  },
+  {
+    "vessel_name": "Derrick Lay Vessel 2000",
+    "owner": "McDermott",
+    "crane_capacity_tonnes": 2000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-3; printed page 115"
+  },
+  {
+    "vessel_name": "Alfa Lift",
+    "owner": "Seaway 7",
+    "crane_capacity_tonnes": 3000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-2; printed page 115"
+  },
+  {
+    "vessel_name": "Seaway Strashnov",
+    "owner": "Seaway 7",
+    "crane_capacity_tonnes": 5000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-3; printed page 115"
+  },
+  {
+    "vessel_name": "Seven Borealis",
+    "owner": "Subsea7",
+    "crane_capacity_tonnes": 5000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-3",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-3; printed page 115"
+  },
+  {
+    "vessel_name": "Fairplayer",
+    "owner": "Jumbo",
+    "crane_capacity_tonnes": 900,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-2; printed page 115"
+  },
+  {
+    "vessel_name": "Lone",
+    "owner": "Jumbo/SAL",
+    "crane_capacity_tonnes": 1000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-2",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-2; printed page 115"
+  },
+  {
+    "vessel_name": "Svenja",
+    "owner": "Jumbo/SAL",
+    "crane_capacity_tonnes": 1000,
+    "crane_capacity_basis": "individual",
+    "deck_area_m2": null,
+    "dp_class": "DP-1",
+    "bollard_pull_tonnes": null,
+    "source_url": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+    "retrieved_utc": "2026-12-18T08:27:43.866697+00:00",
+    "field_sources": {
+      "vessel_name": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "owner": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_tonnes": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "crane_capacity_basis": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_class": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1",
+      "dp_notation_source": "https://repository.tudelft.nl/file/File_9369860d-64da-4b4f-ae56-5c2fb0e98cc1?preview=1"
+    },
+    "dp_notation_source": "DP-1; printed page 115"
   }
 ]
