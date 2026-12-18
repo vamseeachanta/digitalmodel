@@ -5,8 +5,8 @@ Wirsching-Light, Benasciutti-Tovo and Dirlik damage methods reproduce the worked
 examples published on vibrationdata.com. One digitalmodel defect shows up, in
 `digitalmodel.fatigue.spectral_fatigue`; it was already known
 ([#2583](https://github.com/vamseeachanta/digitalmodel/issues/2583)) and is fixed in
-[PR #4326](https://github.com/vamseeachanta/digitalmodel/pull/4326). Every other
-mismatch is at the source and is explained below, except two small ones.**
+open [PR #4273](https://github.com/vamseeachanta/digitalmodel/pull/4273), which took
+over #4326. Every other mismatch is at the source and is explained below, except two small ones.**
 
 Tests: `tests/fatigue/test_published_benchmarks_vibrationdata.py`
 ([#4809](https://github.com/vamseeachanta/digitalmodel/issues/4809)).
@@ -72,11 +72,11 @@ refuse damage calculations.
 | 9 | KU damage rate 9.09e-16 per s: digitalmodel is 2.76e-15 | **digitalmodel** | The source leaves out `2**(b/2)` on the two Rayleigh terms and misprints Q (0.700; its own formula gives 0.120). Counting a simulated record with the same PSD gives 2.77e-15 to 2.80e-15. |
 | 10 | KU life "34.8 years" | Neither used | 1 / 9.09e-16 s is 34.9 million years. |
 
-Items 1 and 2 are marked as expected failures, not strict, so PR #4326 and these tests
+Items 1 and 2 are marked as expected failures, not strict, so PR #4273 and these tests
 can merge in either order. With that PR's module in place all five pass. The marks
 should then be removed.
 
-Until PR #4326 merges, use `digitalmodel.structural.fatigue.frequency_domain` for PSD
+Until PR #4273 merges, use `digitalmodel.structural.fatigue.frequency_domain` for PSD
 fatigue with Dirlik or narrow-band. Both pass every check here that applies to them.
 
 ### A name to watch

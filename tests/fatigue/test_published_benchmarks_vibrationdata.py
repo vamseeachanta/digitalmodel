@@ -59,11 +59,12 @@ from digitalmodel.structural.fatigue.frequency_domain import (
 from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
 
 # Known defect of digitalmodel.fatigue.spectral_fatigue, not of the benchmark:
-# issue #2583 and #4275 items 1-2, fixed in open PR #4326. Not strict, so that
-# PR and this file can merge in either order; drop the marks once it is merged.
+# issue #2583 and #4275 items 1-2, fixed in open PR #4273 (which took over #4326).
+# Not strict, so that PR and this file can merge in either order; drop the marks
+# once it is merged.
 KNOWN_DEFECT = pytest.mark.xfail(
     strict=False,
-    reason="#2583 / PR #4326: Hz moments divided by 2*pi again; Dirlik uses epsilon for alpha2",
+    reason="#2583 / PR #4273: Hz moments divided by 2*pi again; Dirlik uses epsilon for alpha2",
 )
 
 
