@@ -2,12 +2,12 @@
 # ABOUTME: Persistence of an Hs series vs an operational limit + window-fit verdict.
 """Durable workflow: weather-window (workability) screening.
 
-A marine operation can run only while the sea state is below its operational
+A marine operation can run only while the sea state is at or below its operational
 limit (Hs limit). This workflow screens a metocean Hs time series against that
 limit using persistence analysis:
 
-- **workability** — the fraction of time Hs is below the limit;
-- **weather-window durations** — the continuous spells below the limit
+- **workability** — the fraction of record hours in windows long enough for the operation;
+- **weather-window durations** — the continuous spells at or below the limit
   (mean / median / p10 / p90 / max), reused from the tested
   ``digitalmodel.orcaflex.weather_window.analyse_persistence``;
 - **window fit** — whether any continuous window is long enough for the
@@ -45,6 +45,21 @@ def window_lengths_hours(
     return windows
 
 
+def calm_hours_pct(hs_timeseries: list[float], hs_limit: float) -> float:
+    """Percentage at or below the limit regardless of operation duration."""
+    if not hs_timeseries:
+        raise ValueError("hs_timeseries must be a non-empty list")
+    return 100.0 * sum(hs <= hs_limit for hs in hs_timeseries) / len(hs_timeseries)
+
+
+def window_workability(
+    windows: list[float], required_duration_hours: float, record_hours: float
+) -> tuple[int, float]:
+    """Return qualifying window count and percentage of hours in those windows."""
+    viable = [hours for hours in windows if hours >= required_duration_hours]
+    return len(viable), 100.0 * sum(viable) / record_hours
+
+
 def assess_weather_window(
     hs_timeseries: list[float],
     hs_limit: float,
@@ -70,11 +85,9 @@ def assess_weather_window(
         np.asarray(hs_timeseries, dtype=float), hs_limit, time_step_hours
     )
     windows = window_lengths_hours(hs_timeseries, hs_limit, time_step_hours)
-    viable = [w for w in windows if w >= required_duration_hours]
-
     total_hours = len(hs_timeseries) * time_step_hours
-    workability_pct = 100.0 * persistence.total_hours_below / total_hours
-    has_window = persistence.max_window_hours >= required_duration_hours
+    count, workability_pct = window_workability(windows, required_duration_hours, total_hours)
+    has_window = count > 0
     workability_ok = (
         required_workability_pct is None or workability_pct >= required_workability_pct
     )
@@ -93,7 +106,7 @@ def assess_weather_window(
         "p10_window_hours": persistence.p10_window_hours,
         "p90_window_hours": persistence.p90_window_hours,
         "num_windows": persistence.num_windows,
-        "num_viable_windows": len(viable),
+        "num_viable_windows": count,
         "operation_fits_window": has_window,
         "screening_status": status,
     }

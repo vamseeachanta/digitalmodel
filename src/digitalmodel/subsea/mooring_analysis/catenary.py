@@ -77,7 +77,7 @@ class CatenaryAnalyzer:
             CatenaryResult with geometry and tensions
 
         Raises:
-            ValueError: If horizontal tension is too low for catenary solution
+            ValueError: If tension or weight is invalid or the suspended arc exceeds line length.
         """
         if horizontal_tension <= 0:
             raise ValueError("Horizontal tension must be positive")
@@ -117,7 +117,9 @@ class CatenaryAnalyzer:
         angle_fairlead = np.degrees(np.arctan2(w * s, H))
 
         # Grounded length (line lying on seabed)
-        grounded_length = max(0.0, line.length - s)
+        if line.length < s:
+            raise ValueError(f"line length {line.length} m is shorter than the suspended arc {s} m")
+        grounded_length = line.length - s
 
         return CatenaryResult(
             horizontal_tension=H,
@@ -158,11 +160,11 @@ class CatenaryAnalyzer:
         Raises:
             RuntimeError: If solution doesn't converge
         """
-        # Initial guess: H ≈ 0.8 * T_fairlead
-        H = 0.8 * target_fairlead_tension
-
         z = vertical_height if vertical_height is not None else self.water_depth
         w = line.weight_water * self.g / 1000.0
+        # Start at the analytical solution (LibreTexts §19.3). An arbitrary
+        # trial tension can require more line than the actual solution.
+        H = target_fairlead_tension - w * z
 
         for iteration in range(max_iterations):
             # Calculate fairlead tension with current H

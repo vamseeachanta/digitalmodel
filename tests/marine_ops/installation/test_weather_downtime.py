@@ -16,15 +16,15 @@ def hours(values, start="2024-01-01"):
     return pd.Series(values, index=pd.date_range(start, periods=len(values), freq="h", tz="UTC"))
 
 
-def test_window_equality_missing_stamp_and_missing_value_break_run():
-    hs = hours([0.5, 1, 0.5, 0.5, 0.5, np.nan, 0.5, 0.5])
+def test_missing_stamp_and_missing_value_break_run():
+    hs = hours([0.5, 1.1, 0.5, 0.5, 0.5, np.nan, 0.5, 0.5])
     hs = hs.drop(hs.index[3])
     assert find_persistence_window(hs, hs.index[0], 2, 1) == hs.index[-2]
     assert find_persistence_window(hs, hs.index[-1], 2, 1) is None
 
 
 def test_unsigned_duration_cannot_complete_with_only_one_workable_hour():
-    hs = hours([0.5, 1.0])
+    hs = hours([0.5, 1.1])
     campaign = HourlyCampaign(hs, [Activity("lift", np.uint8(2), 1.0)])
     assert campaign.simulate(hs.index[0]) is None
 
@@ -97,3 +97,11 @@ def test_percentage_estimate_uses_strict_limit_and_calendar_denominator():
     estimate = simple(hs, [Activity("lift", 2, 1)])
     assert estimate["percent_calendar_hours_below"] == {"lift": 50}
     assert estimate["estimated_wait_days"] == 2 / 24
+
+
+@pytest.mark.parametrize("interruptible", [True, False])
+def test_limit_is_workable(interruptible):
+    """Inclusive upper bound per metocean-stats WeatherWindow 1.3 and MCP weather_window."""
+    hs = hours([1, 0, 0])
+    plan = HourlyCampaign(hs, [Activity("lift", 2, 1, interruptible)])
+    assert plan.simulate(hs.index[0]).wait_hours["lift"] == 0

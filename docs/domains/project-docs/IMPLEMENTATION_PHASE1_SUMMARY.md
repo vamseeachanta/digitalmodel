@@ -324,7 +324,7 @@ stream = client.query_metocean(
 extremes = client.calculate_extremes(
     stream,
     parameter="wave_height",
-    return_periods=[1, 10, 50, 100]
+    return_periods=[10, 50, 100]
 )
 
 print(f"100-year Hs: {extremes[100]:.2f} m")

@@ -1157,3 +1157,24 @@ class TestReservoirModel:
         # Should be parseable ISO format strings
         datetime.fromisoformat(summary['model_info']['created'])
         datetime.fromisoformat(summary['model_info']['last_updated'])
+
+
+@pytest.mark.parametrize("model,b", [("harmonic", 1.0), ("hyperbolic", 0.5)])
+def test_arps_rate_r_squared(model, b):
+    """Arps (1945) q(t) = qi / (1 + b Di t)^(1/b), rate-space R²."""
+    times = np.arange(6) * 30
+    rates = 800 / (1 + b * 0.003 * times) ** (1 / b)
+    forecaster = ProductionForecast()
+    forecaster.add_production_data([
+        ProductionData("well", datetime(2020, 1, 1) + timedelta(days=int(t)), oil_rate=q)
+        for t, q in zip(times, rates)
+    ])
+    fit = forecaster.arps_decline_analysis(model)
+    assert fit["r_squared"] == pytest.approx(1)
+    assert fit["decline_rate"] == pytest.approx(0.003)
+    rates[-1] += 30
+    forecaster.production_data[-1].oil_rate = rates[-1]
+    fit = forecaster.arps_decline_analysis(model)
+    predicted = fit["initial_rate"] / (1 + b * fit["decline_rate"] * times) ** (1 / b)
+    expected = 1 - sum((rates - predicted)**2) / sum((rates - rates.mean())**2)
+    assert fit["r_squared"] == pytest.approx(expected)

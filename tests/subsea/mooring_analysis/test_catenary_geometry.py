@@ -79,6 +79,8 @@ def test_inverse_tension_matches_hand_calculation(line):
     The solver's existing default tolerance is used; acceptance remains the
     issue's 0.1%, applied to independently calculated H, T, s and x.
     """
+    # The solution fits even though a trial H = 0.8 T would overrun this line.
+    line.length = 180
     result = CatenaryAnalyzer(water_depth=100.0).solve_for_horizontal_tension(
         line, target_fairlead_tension=1962.0,
     )
@@ -99,3 +101,14 @@ def test_buoyant_line_has_no_touchdown_solution(line):
     line.weight_water = -line.weight_water
     with pytest.raises(ValueError, match="positive submerged weight"):
         CatenaryAnalyzer(water_depth=100.0).solve_catenary(line, 981.0)
+
+
+def test_line_must_cover_suspended_arc(line):
+    """LibreTexts §19.3, case B needs exactly 150 m (MCP mooring_catenary)."""
+    analyzer = CatenaryAnalyzer(50)
+    line.length = 150
+    assert analyzer.solve_catenary(line, 1962).grounded_length == 0
+    for length in (149.99999999999997, 140):  # below arc, then below chord
+        line.length = length
+        with pytest.raises(ValueError, match="shorter"):
+            analyzer.solve_catenary(line, 1962)

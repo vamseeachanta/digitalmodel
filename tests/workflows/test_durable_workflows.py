@@ -1824,7 +1824,7 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         result = cfg["weather_window"]["result"]
         # 56 steps x 3 h = 168 h record; 41 steps below the 2.0 m limit
         assert result["record_hours"] == pytest.approx(168.0)
-        assert result["workability_pct"] == pytest.approx(100.0 * 41.0 / 56.0)
+        assert result["workability_pct"] == pytest.approx(0.0)
         # four windows: 36, 30, 24, 33 h -> longest 36 h, mean 30.8 h
         assert result["longest_window_hours"] == pytest.approx(36.0)
         assert result["num_windows"] == 4
@@ -1833,8 +1833,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["num_viable_windows"] == 0
         assert result["screening_status"] == "fail"
         assert cfg["screening_status"] == "fail"
-        # workability (73%) clears the 50% requirement -> the fail is window-fit
-        assert result["workability_pct"] >= result["required_workability_pct"]
+        # No qualifying hours for the 48 h operation.
+        assert result["workability_pct"] < result["required_workability_pct"]
     elif workflow["id"] == "esp-pump-hydraulics":
         result = cfg["esp_pump_hydraulics"]["result"]
         # TDH = net lift + friction + discharge head
@@ -2676,8 +2676,8 @@ def test_weather_window_persistence_and_fit_closed_form():
     res = assess_weather_window(
         series, hs_limit=limit, required_duration_hours=9.0, time_step_hours=dt
     )
-    # workability = 5 below-limit steps / 7 total
-    assert res["workability_pct"] == pytest.approx(100.0 * 5.0 / 7.0)
+    # MCP weather_window counts the entire 9 h run and excludes the 6 h run.
+    assert res["workability_pct"] == pytest.approx(100.0 * 3.0 / 7.0)
     assert res["longest_window_hours"] == pytest.approx(9.0)
     assert res["num_viable_windows"] == 1  # only the 9 h window meets 9 h
     assert res["operation_fits_window"] is True
@@ -2694,6 +2694,16 @@ def test_weather_window_persistence_and_fit_closed_form():
     )
     assert res2["operation_fits_window"] is False
     assert res2["screening_status"] == "fail"
+
+
+def test_weather_window_workability_target_excludes_short_runs():
+    """MCP weather_window reference case, 6 h and 12 h runs in a 24 h record."""
+    from digitalmodel.weather_window.workflow import assess_weather_window
+
+    hs = [1, 1, 2.5, 1, 1.5, 1, 1, 3]
+    result = assess_weather_window(hs, 1.5, 12, 3, required_workability_pct=60)
+    assert result["workability_pct"] == 50
+    assert result["screening_status"] == "fail"
 
 
 def test_esp_pump_hydraulics_tdh_and_sizing_closed_form():

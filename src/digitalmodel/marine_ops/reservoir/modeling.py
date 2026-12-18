@@ -445,7 +445,9 @@ class ProductionForecast:
             decline_type: Type of decline ('exponential', 'hyperbolic', 'harmonic')
         
         Returns:
-            Dictionary with decline parameters
+            Dictionary with decline parameters. Hyperbolic fits hold b at 0.5.
+            R-squared uses log rates for exponential fits and oil rates for
+            harmonic and hyperbolic fits.
         """
         if len(self.production_data) < 3:
             raise ValueError("Insufficient production data for decline analysis")
@@ -474,37 +476,28 @@ class ProductionForecast:
             D = -coeffs[0]  # Decline rate (1/day)
             b = 0  # Exponential decline exponent
             
-        elif decline_type == 'hyperbolic':
-            # Hyperbolic decline: q = qi / (1 + b*D*t)^(1/b)
-            # This requires iterative fitting - simplified here
-            # Initial guess
-            qi = rates[0]
-            D = 0.1 / 365  # Initial guess for decline rate
-            b = 0.5  # Hyperbolic exponent
-            
-            # Simplified fitting (would need non-linear regression for full implementation)
-            # Using linearized form for approximation
-            
-        elif decline_type == 'harmonic':
-            # Harmonic decline: q = qi / (1 + D*t)
-            # Linearize: 1/q = 1/qi + (D/qi)*t
-            inv_rates = 1 / rates
-            coeffs = np.polyfit(times, inv_rates, 1)
-            
-            qi = 1 / coeffs[1]  # Initial rate
-            D = coeffs[0] * qi  # Decline rate
-            b = 1  # Harmonic decline exponent
-        
+        elif decline_type in ('hyperbolic', 'harmonic'):
+            # Arps (1945). For fixed b, q^(-b) = qi^(-b) * (1 + b D t).
+            b = 0.5 if decline_type == 'hyperbolic' else 1.0
+            slope, intercept = np.polyfit(times, rates ** (-b), 1)
+            if min(intercept, intercept + slope * times[-1]) <= 0:
+                raise ValueError("Arps fit requires positive rates throughout the history")
+            qi = intercept ** (-1 / b)
+            D = slope / (b * intercept)
         else:
             raise ValueError(f"Unknown decline type: {decline_type}")
-        
-        # Calculate R-squared
+
+        # Preserve the exponential fit's log-rate basis. Score the other
+        # models against measured rates using the same curve as the forecast.
         if decline_type == 'exponential':
-            predicted_log_rates = np.polyval(coeffs, times)
-            r_squared = 1 - np.sum((log_rates - predicted_log_rates)**2) / np.sum((log_rates - np.mean(log_rates))**2)
+            observed, predicted = log_rates, np.polyval(coeffs, times)
         else:
-            r_squared = 0.8  # Placeholder for more complex decline types
-        
+            observed = rates
+            predicted = qi / (1 + b * D * times) ** (1 / b)
+        residual = np.sum((observed - predicted) ** 2)
+        total = np.sum((observed - observed.mean()) ** 2)
+        r_squared = 1 - residual / total if total else float(np.allclose(observed, predicted))
+
         self.forecast_parameters = {
             'initial_rate': qi,
             'decline_rate': D,

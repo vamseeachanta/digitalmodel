@@ -211,3 +211,18 @@ def test_thickness_exponent_per_class_matches_table_2_1(weld_class, k):
     assert res.bins["applied_stress_range"].iloc[0] == pytest.approx(
         100.0 * (40.0 / 25.0) ** k, rel=1e-9
     )
+
+
+def test_low_cycle_guard_only_for_occupied_bins():
+    """MCP sn_fatigue_life screen on DNV-RP-C203 Table 2-1, N >= 10,000."""
+    weld_fatigue_quickcheck([StressBin(400, 0), StressBin(90, 10)], "G")
+    with pytest.raises(ValueError, match="low-cycle"):
+        weld_fatigue_quickcheck([StressBin(400, 10)], "G")
+
+
+def test_low_cycle_check_uses_corrected_stress():
+    """C203 Table 2-1, class F. The MCP 10,000-cycle floor applies after correction."""
+    hist = [StressBin(390, 1)]
+    assert weld_fatigue_quickcheck(hist, "F").bins.iloc[0].allowable_cycles > 10_000
+    with pytest.raises(ValueError, match="low-cycle"):
+        weld_fatigue_quickcheck(hist, "F", thickness_mm=50)
