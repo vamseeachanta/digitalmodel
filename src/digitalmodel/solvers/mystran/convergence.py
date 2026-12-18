@@ -24,12 +24,12 @@ class MeshConvergenceStudy:
     """
     Drive a mesh-convergence sweep.
 
-    ``evaluate(level)`` must return a dict with at least ``"value"`` and may
-    include ``"n_nodes"``, ``"n_elements"`` and any other keys (kept in
-    ``extra``). ``rel_change`` is ``|v_i - v_{i-1}| / |v_i|``.
+    ``evaluate(level)`` returns a dict: ``"value"``, optional ``"n_nodes"``,
+    ``"n_elements"``, others kept in ``extra``. ``tolerance`` has no default (#4646).
+    ``rel_change`` is ``|v_i - v_{i-1}| / |v_i|``, or ``None`` when ``v_i`` is 0.
     """
 
-    def __init__(self, tolerance: float = 0.01, reference: Optional[float] = None):
+    def __init__(self, tolerance: float, reference: Optional[float] = None):
         if tolerance <= 0:
             raise ValueError("tolerance must be positive")
         self.tolerance = tolerance
@@ -48,9 +48,9 @@ class MeshConvergenceStudy:
             res = evaluate(lvl)
             value = float(res["value"])
             rel = None
-            if prev is not None:
-                denom = abs(value) if value != 0 else 1.0
-                rel = abs(value - prev) / denom
+            if prev is not None and value != 0:
+                # Undefined (None) when the current value is zero; no fallback.
+                rel = abs(value - prev) / abs(value)
             err = None
             if self.reference not in (None, 0):
                 err = abs(value - self.reference) / abs(self.reference)
