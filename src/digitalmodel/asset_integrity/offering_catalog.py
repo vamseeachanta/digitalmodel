@@ -49,7 +49,7 @@ ENGINE_STATUSES_NEEDING_MODULE = frozenset({"live", "workflow", "validated", "en
 ORDER = {"none": 0, "planned": 1, "engine": 2, "workflow": 3, "validated": 3, "live": 4}
 STATUS_DOC = {
     "live": "engine, tests, validation record, registered durable workflow with example",
-    "workflow": "registered durable workflow with example, no validation record",
+    "workflow": "registered durable workflow with example, qualification incomplete",
     "validated": "engine + tests + validation record, no registered workflow",
     "engine": "engine + tests only",
     "planned": "issue filed",

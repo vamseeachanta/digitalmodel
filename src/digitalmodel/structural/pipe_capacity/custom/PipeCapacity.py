@@ -192,14 +192,20 @@ class DNVWallThickness:
         _, p_external, _ = self._get_pressures()
         return self._pressure_containment_allowable(thickness) + p_external
 
+    def _partial_safety_factors(self, section):
+        factors = self.design_factors[section]
+        gamma_m, gamma_sc = float(factors["gamma_m"]), float(factors["gamma_sc"])
+        if not all(math.isfinite(g) and g > 0.0 for g in (gamma_m, gamma_sc)):
+            raise ValueError(f"{section} gamma_m and gamma_sc must be finite and positive")
+        return gamma_m, gamma_sc
+
     def get_burst_minimum_thickness(self):
+        gamma_m, gamma_sc = self._partial_safety_factors("internal_pressure")
         fy = self._get_material_strength("SMYS", for_sizing=True)
         fu = self._get_material_strength("SMUS", for_sizing=True)
         if not all(math.isfinite(s) and s > 0 for s in (fy, fu)):
             raise ValueError("Burst sizing requires finite, positive yield and ultimate strengths")
         fcb = min(fy, fu / 1.15)
-        gamma_m = self.design_factors["internal_pressure"]["gamma_m"]
-        gamma_sc = self.design_factors["internal_pressure"]["gamma_sc"]
         strength_term = (2.0 / math.sqrt(3.0)) * fcb / (gamma_m * gamma_sc)
         if not math.isfinite(strength_term) or strength_term <= 0.0:
             raise ValueError("Burst sizing requires positive, finite design resistance")
@@ -284,9 +290,8 @@ class DNVWallThickness:
         return p_prop / (gamma_m * gamma_sc) + p_internal_min
 
     def get_propagation_minimum_thickness(self):
+        gamma_m, gamma_sc = self._partial_safety_factors("collapse_propagation")
         p_delta, _ = self._get_external_minus_min_internal()
-        gamma_m = self.design_factors["collapse_propagation"]["gamma_m"]
-        gamma_sc = self.design_factors["collapse_propagation"]["gamma_sc"]
         alpha_fab = self.design_factors["collapse_propagation"]["alpha_fab"]
         D = self._get_nominal_od()
         fy = self._get_material_strength("SMYS", for_sizing=True)
@@ -1379,7 +1384,10 @@ class VonMises_Pipe:
         # TODO Set attr to run it further. Generalize the code for reuse as common code.
         parameter_min = self.t / 8
         parameter_max = self.t * 2
-        for step in range(1, number_of_steps):
+        # Steps -1 and 0 extend the grid below the old first trial (0.1875 x the
+        # nominal wall) down to t/16, so a thinner required wall is found, not
+        # clamped to that first trial (#4608). Trials from step 1 are unchanged.
+        for step in range(-1, number_of_steps):
             self.t = (
                 parameter_min + (parameter_max - parameter_min) / number_of_steps * step
             )
@@ -1390,11 +1398,39 @@ class VonMises_Pipe:
             self.loads["allowable_stress_to_yield_ratio"]
             * self.section_properties["SMYS"]
         )
-        xp = sigma
-        fp = t
-        result = np.interp(x, xp[::-1], fp[::-1])
-        min_wall_thickness_at_limit = float(result)
+        if sigma[0] <= x:
+            # The required wall is at or below the thinnest trial. Return the floor
+            # as a conservative upper bound and warn; do not raise, so a nearly
+            # unloaded case cannot abort the load-condition loop.
+            floor = t[0]
+            nominal = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
+            logging.warning(
+                f"Required wall is at or below the search floor of {floor:.3f} in "
+                f"({floor / nominal:.4f} x the nominal wall); stress at the floor is "
+                f"{sigma[0]:.0f} psi against a limit of {x:.0f} psi. Returning the "
+                f"floor as a conservative upper bound."
+            )
+            min_wall_thickness_at_limit = float(floor)
+        else:
+            # Stress can fall and then rise with wall thickness. Only the first
+            # failing-to-passing pair brackets the thin-side crossing.
+            min_wall_thickness_at_limit = float(t[-1])
+            for index in range(len(t) - 1):
+                if sigma[index] > x >= sigma[index + 1]:
+                    result = float(np.interp(
+                        x, [sigma[index + 1], sigma[index]],
+                        [t[index + 1], t[index]],
+                    ))
+                    self.t = result
+                    # A chord need not meet the limit on a concave stress curve.
+                    # In that case use this pair's known passing endpoint.
+                    if self.get_stress() > x:
+                        result = float(t[index + 1])
+                    min_wall_thickness_at_limit = result
+                    break
 
+        # Restore the load-case state, including P_i when the argument replaced it.
+        self.P_i = self.loads["InternalPressure"][self.pipe_flag]
         self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
         self.t = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
 
