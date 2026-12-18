@@ -18,13 +18,8 @@ done
 if [ -n "$dest" ]; then case "$dest" in /*) ;; *) [ -e "$dest" ] || dest="$ROOT/$dest";; esac; fi
 [ -d "$source_case" ] && [ -n "$dest" ] && [ -n "$iterations" ] && [ -f "$variants_file" ] || die "required: --source CASE --dest DIR --iterations N --ranks LIST --variants FILE"
 mkdir -p "$dest"; : > "$dest/PREP_STATUS"; rm -f "$dest/PREP_DONE"
-set +e
-set +u
-# shellcheck disable=SC1091
-source "${WM_BASHRC:-/usr/lib/openfoam/openfoam2312/etc/bashrc}" >/dev/null 2>&1
-set -u
-set -e
-for cmd in rsync foamDictionary setFields decomposePar renumberMesh; do command -v "$cmd" >/dev/null || die "$cmd not found"; done
+cfd_load_openfoam
+for cmd in rsync foamDictionary setFields decomposePar renumberMesh mpirun; do command -v "$cmd" >/dev/null || die "$cmd not found"; done
 printf 'name\tranks\tmpirun_flags\tcorrectors\tsmoother\n' > "$dest/variants.tsv"
 declare -A wanted=()
 IFS=, read -r -a requested <<< "$ranks_csv"; for r in "${requested[@]}"; do wanted[$r]=1; done
@@ -46,8 +41,12 @@ for r in "${requested[@]}"; do
     foamDictionary -entry numberOfSubdomains -set "$r" system/decomposeParDict >/dev/null
     cp -a 0.orig 0
     setFields > log.setFields 2>&1
-    decomposePar -force > log.decomposePar 2>&1
-    renumberMesh -parallel -overwrite > log.renumberMesh 2>&1
+    if [ "$r" -gt 1 ]; then
+      decomposePar -force > log.decomposePar 2>&1
+      mpirun -np "$r" renumberMesh -parallel -overwrite > log.renumberMesh 2>&1 < /dev/null
+    else
+      renumberMesh -overwrite > log.renumberMesh 2>&1
+    fi
   )
   printf '%s state ranks=%s ready\n' "$(date -u +%FT%TZ)" "$r" | tee -a "$dest/PREP_STATUS"
 done
@@ -64,4 +63,5 @@ while IFS= read -r row; do
   printf '%s variant=%s ready\n' "$(date -u +%FT%TZ)" "$name" | tee -a "$dest/PREP_STATUS"
 done < "$dest/variants.tsv"
 printf 'iterations=%s\ninitial_time=0\n' "$iterations" > "$dest/BENCH_META"
+printf 'openfoam_version=%s\nopenfoam_path=%s\n' "$WM_PROJECT_VERSION" "$WM_PROJECT_DIR" >> "$dest/BENCH_META"
 date -u +%FT%TZ > "$dest/PREP_DONE"

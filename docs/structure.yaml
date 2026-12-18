@@ -1044,8 +1044,8 @@ entries:
     purpose: These examples cover hull resistance, effective power, and tension-leg platform setdown.
   - path: examples/openfoam/
     purpose: These examples document an OpenFOAM cavity check and illustrate the preparation of resistance, wake, and wave studies.
-  - path: examples/openfoam/cavity-v2312/
-    purpose: The instructions describe how to reproduce the cavity smoke check with OpenFOAM v2312.
+  - path: examples/openfoam/cavity/
+    purpose: The instructions describe how to reproduce the cavity smoke check with the newest installed OpenCFD release.
   - path: examples/orcaflex/
     purpose: These examples cover installation simulation diagnostics, worker configuration, and conversion of model data back into specifications.
   - path: examples/orcaflex/reverse_extraction/

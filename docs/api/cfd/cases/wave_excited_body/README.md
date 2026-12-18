@@ -51,6 +51,8 @@ Two sub-cases (the overset recipe from the v2312 `floatingBody` tutorial):
 ## Reproduce
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 # regenerate from the in-repo builder (this archive = reference mesh):
 uv run python -c "
 from digitalmodel.solvers.openfoam.validation import WaveExcitedBodyConfig, build_wave_excited_body_case

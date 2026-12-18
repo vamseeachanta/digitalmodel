@@ -52,10 +52,10 @@ _TURBULENCE_DIVS: Tuple[Tuple[str, str], ...] = (
     ("div(phi,epsilon)", "Gauss upwind"),
 )
 
-#: Single-phase momentum and viscous stress terms. Retained unchanged.
+#: Single-phase momentum and viscous stress terms for OpenCFD simpleFoam and pimpleFoam.
 _SINGLE_PHASE_DIVS: Tuple[Tuple[str, str], ...] = (
     ("div(phi,U)", "Gauss linearUpwind grad(U)"),
-    ("div((nuEff*dev(T(grad(U)))))", "Gauss linear"),
+    ("div((nuEff*dev2(T(grad(U)))))", "Gauss linear"),
 )
 
 #: Two-phase terms. interFoam's momentum equation convects with the mass flux
@@ -189,7 +189,7 @@ def render_div_schemes(contract: SolverDictContract) -> str:
 
 #: A RAS or LES model such as kOmegaSST computes a wall distance and must be
 #: told how. meshWave is the method every interFoam tutorial carrying the block
-#: uses in the pinned v2312 installation, and the most common choice across the
+#: uses in the reference tutorial, and the most common choice across the
 #: whole tutorial corpus. A laminar case computes no wall distance and carries
 #: no block at all.
 WALL_DIST_BLOCK = """wallDist

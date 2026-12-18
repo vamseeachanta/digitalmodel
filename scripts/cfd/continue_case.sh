@@ -40,10 +40,7 @@ if [ -f run.pid ] && kill -0 "$(cat run.pid)" 2>/dev/null; then echo "continue_c
 
 # The OpenFOAM bashrc dereferences unset variables: source it with -u and -e
 # off, as lib/cfd_chain.sh does, or the script dies here silently (#2023).
-set +eu
-# shellcheck disable=SC1091
-source "${WM_BASHRC:-/usr/lib/openfoam/openfoam2312/etc/bashrc}" >/dev/null 2>&1
-set -eu
+cfd_load_openfoam
 command -v foamDictionary >/dev/null || { echo "continue_case: OpenFOAM env did not load" >&2; exit 1; }
 SOLVER=$(awk '/^application/ {gsub(/;/,"",$2); print $2; exit}' system/controlDict)
 [ -n "$SOLVER" ] || { echo "continue_case: no application in system/controlDict" >&2; exit 1; }
@@ -59,7 +56,7 @@ STAMP=$(date -u +%FT%TZ)
 [ -f "log.$SOLVER" ] && mv "log.$SOLVER" "log.$SOLVER.to${LATEST}.$STAMP"
 rm -f CONT_DONE CONT_FAILED
 LEDGER="$ROOT/$NAME.log"
-echo "=== $STAMP continue $NAME from $LATEST to $END on $RANKS ranks ($SOLVER)" >> "$LEDGER"
+echo "=== $STAMP continue $NAME from $LATEST to $END on $RANKS ranks ($SOLVER) $WM_PROJECT_VERSION $WM_PROJECT_DIR" >> "$LEDGER"
 setsid nohup bash "$SCRIPT_DIR/lib/cfd_continue_worker.sh" \
   "$SOLVER" "$RANKS" "$END" "$LEDGER" "$NAME" \
   > continue.out 2>&1 < /dev/null & disown

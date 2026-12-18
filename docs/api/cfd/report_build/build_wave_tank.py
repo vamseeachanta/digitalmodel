@@ -12,7 +12,7 @@ import matplotlib.pyplot as plt
 import pyvista as pv
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div, flipbook, fig_to_jpeg_b64
+from house import solver_label, house_style, page, plot_div, flipbook, fig_to_jpeg_b64
 
 CASE = Path(sys.argv[1])      # solved 500x55 reference case
 RES = Path(sys.argv[2])       # nwt_out/results.json
@@ -121,6 +121,7 @@ affordable — no re-reflection contaminating the statistics.</li>
 ~5 m, ~30 s swell at 100:1 — the tank methodology, not the absolute size, is what carries.</p>
 </div>"""
 
+solver_release = solver_label(CASE)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 6 &middot; marine &middot; interactive</div>
@@ -130,7 +131,7 @@ relation, the input wave height, and a multi-gauge reflection split. The prerequ
 incident-wave loading workflow. Issue #1170, epic #1161.</div>
 <p><span class="badge">VERIFIED &mdash; dispersion +0.2%; H within 4.7%; reflection 1%</span></p>
 <div class="meta">
-<div><b>Solver</b><span>interFoam + waveModels, OpenFOAM ESI v2312</span></div>
+<div><b>Solver</b><span>interFoam + waveModels, {solver_release}</span></div>
 <div><b>Wave</b><span>StokesII, H = 0.05 m, T = 3.0 s, d = 0.4 m</span></div>
 <div><b>Wavelength</b><span>{LAM:.2f} m (tank = 3.5&lambda;)</span></div>
 <div><b>Dispersion</b><span>k {100*r['k_err']:+.1f}% vs &omega;&sup2; = gk&middot;tanh(kd)</span></div>
@@ -198,7 +199,7 @@ least-squares fit.</li>
 <li>digitalmodel issue #1170 under epic #1161; regression test
 <code>tests/solvers/openfoam/validation/test_wave_tank.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve. All chart data and animation frames are computed
+<p class="sub">Generated from a real {solver_release} solve. All chart data and animation frames are computed
 directly from the solved fields and gauge records &mdash; no values are hand-entered.</p>
 """
 

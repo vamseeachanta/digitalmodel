@@ -18,12 +18,7 @@ for s in interFoam simpleFoam; do ! pgrep -x "$s" >/dev/null 2>&1 || die "$s is 
 if [ -n "$max_load" ]; then
   load=$(awk '{print $1}' /proc/loadavg); awk -v a="$load" -v b="$max_load" 'BEGIN{exit !(a<=b)}' || die "1-minute load $load exceeds $max_load"
 fi
-set +e
-set +u
-# shellcheck disable=SC1091
-source "${WM_BASHRC:-/usr/lib/openfoam/openfoam2312/etc/bashrc}" >/dev/null 2>&1
-set -u
-set -e
+cfd_load_openfoam
 initial_time=$(sed -n 's/^initial_time=//p' "$dest/BENCH_META" 2>/dev/null | head -1); initial_time=${initial_time:-0}
 header=$'variant\tranks\titerations\ts_per_it\tus_per_cell_iteration\ts_per_it_1_50\ts_per_it_last_50\tCd_last_quarter\tpressure_share_pct\tviscous_share_pct\tfinal_p_rgh_initial_residual'
 printf '%s\n' "$header" > "$dest/bench_results.tsv"; : > "$dest/BENCH_STATUS"; rm -f "$dest/BENCH_DONE"
@@ -34,7 +29,16 @@ while IFS= read -r row; do
   v="$dest/variants/$name"; solver=$(awk '/^[[:space:]]*application[[:space:]]/{gsub(/;/,"",$2); print $2; exit}' "$v/system/controlDict")
   [ -n "$solver" ] || die "$name has no solver application"
   printf '%s variant=%s RUNNING\n' "$(date -u +%FT%TZ)" "$name" | tee -a "$dest/BENCH_STATUS"
-  (cd "$v" && mpirun -np "$ranks" $flags "$solver" -parallel > "log.$solver" 2>&1)
+  printf 'openfoam_version=%s\nopenfoam_path=%s\n' "$WM_PROJECT_VERSION" "$WM_PROJECT_DIR" > "$v/BENCH_META"
+  started=$(date +%s.%N)
+  rc=0
+  if [ "$ranks" -gt 1 ]; then
+    (cd "$v" && mpirun -np "$ranks" $flags "$solver" -parallel > "log.$solver" 2>&1 < /dev/null) || rc=$?
+  else
+    (cd "$v" && "$solver" > "log.$solver" 2>&1 < /dev/null) || rc=$?
+  fi
+  python3 "$CFD_OPENFOAM_RUNTIME" --record "$v/run_manifest.json" "$solver" "$ranks" "$started" "$rc"
+  [ "$rc" = 0 ] || die "$name failed with exit code $rc"
   log="$v/log.$solver"
   # Source: bench_run.sh metrics section, repository revision 6476218e.
   # Preserve the 50-step window and last-quarter sample selection policy.

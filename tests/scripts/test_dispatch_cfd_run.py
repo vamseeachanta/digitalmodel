@@ -148,7 +148,8 @@ def test_select_host_prefers_fastest_eligible_candidate(tmp_path: Path) -> None:
     assert selected.predicted_s_per_step == 0.5899
 
 
-def test_dispatch_dry_run_builds_openfoam_ssh_command(tmp_path: Path) -> None:
+def test_dispatch_dry_run_builds_openfoam_ssh_command(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("OPENFOAM_VERSION", "v2506")
     dispatcher = load_dispatcher()
     manifest = tmp_path / "gpu.json"
     write_manifest(manifest, box="fixture-dedicated", rows=[completed_row(8, 0.5899)])
@@ -169,11 +170,9 @@ def test_dispatch_dry_run_builds_openfoam_ssh_command(tmp_path: Path) -> None:
     assert argv[:4] == ["ssh", "-o", "BatchMode=yes", "-o"]
     assert "fixture-dedicated" in argv
     remote_shell = argv[-1]
-    assert "source /usr/lib/openfoam/openfoam2312/etc/bashrc" in remote_shell
-    source_offset = remote_shell.index("source /usr/lib/openfoam/openfoam2312/etc/bashrc")
-    errexit_offset = remote_shell.index("set -e")
-    assert source_offset < errexit_offset
-    assert "bashrc || exit $?; set -e;" in remote_shell
+    assert remote_shell.index("cd --") < remote_shell.index("source scripts/cfd/lib/cfd_chain.sh")
+    assert "cfd_load_openfoam; set -e;" in remote_shell
+    assert remote_shell.index("export OPENFOAM_VERSION=v2506") < remote_shell.index("cfd_load_openfoam")
     assert 'cd -- "$HOME"/digitalmodel' in remote_shell
     assert "CFD_DISPATCH_RANKS=8" in remote_shell
     assert "scripts/setup/verify-cfd-box.sh --benchmark '~/cfd_work'" in remote_shell
@@ -211,7 +210,7 @@ def test_build_ssh_command_quotes_repo_dir_with_spaces(tmp_path: Path) -> None:
         repo_dir="~/digital model",
     )
 
-    assert "cd -- \"$HOME\"/'digital model';" in argv[-1]
+    assert "cd -- \"$HOME\"/'digital model' || exit $?;" in argv[-1]
 
 
 def test_default_hosts_use_neutral_gpu_claw_target(monkeypatch) -> None:

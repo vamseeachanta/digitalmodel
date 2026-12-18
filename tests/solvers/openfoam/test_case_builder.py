@@ -212,7 +212,7 @@ class TestWallDistanceSchemes:
     Found by the issue #1959 solver-start oracle, not by inspection: the case
     read p_rgh, U and transportProperties, selected kOmegaSST, and only then
     died on a missing wallDist method. meshWave is the method every interFoam
-    tutorial in the pinned v2312 installation uses.
+    reference tutorial uses.
     """
 
     def _fv_schemes(self, tmp_path, turbulence_type, name):

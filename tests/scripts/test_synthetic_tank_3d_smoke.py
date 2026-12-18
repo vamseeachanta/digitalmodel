@@ -14,7 +14,7 @@ import pytest
 
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/cfd/run_synthetic_tank_3d_smoke.py"
-OPENFOAM_VERSION = "2312.260127-2"
+OPENFOAM_VERSION = "2606.260626-1"
 OPENMPI_VERSION = "4.1.6-7ubuntu2"
 ASSETUTILITIES_COMMIT = "993f1b5ddc90b56ecf531bedb1b84f5efe096700"
 
@@ -82,6 +82,19 @@ def test_cli_requires_projected_load_for_non_test_execution(
     assert script.main(["--work-dir", "/tmp/synthetic-smoke"]) == 2
 
 
+@pytest.fixture
+def installed_release(tmp_path, monkeypatch):
+    tree = tmp_path / "openfoam2606"
+    (tree / "etc").mkdir(parents=True)
+    (tree / "etc/bashrc").write_text(
+        'export WM_PROJECT_DIR="$OPENFOAM_ROOT/openfoam2606" WM_PROJECT_VERSION=v2606\n'
+    )
+    monkeypatch.setenv("OPENFOAM_ROOT", str(tmp_path))
+    monkeypatch.setenv("OPENFOAM_VERSION", "2606")
+    return tree
+
+
+@pytest.mark.usefixtures("installed_release")
 def test_toolchain_attests_live_package_versions(monkeypatch: pytest.MonkeyPatch) -> None:
     script = load_script()
     monkeypatch.setitem(sys.modules, "gmsh", SimpleNamespace(__version__="4.15.1"))
@@ -89,18 +102,21 @@ def test_toolchain_attests_live_package_versions(monkeypatch: pytest.MonkeyPatch
         monkeypatch,
         script,
         {
-            "openfoam2312-default": OPENFOAM_VERSION,
+            "openfoam2606-default": OPENFOAM_VERSION,
             "openmpi-bin": OPENMPI_VERSION,
         },
     )
 
-    toolchain = script._toolchain()
+    toolchain, env = script._toolchain()
+    assert env["WM_PROJECT_VERSION"] == "v2606"
 
     assert toolchain.gmsh_version == "4.15.1"
     assert toolchain.openfoam_package == OPENFOAM_VERSION
+    assert toolchain.to_dict()["openfoam_version"] == "v2606"
+    assert toolchain.openfoam_path.endswith("/openfoam2606")
     assert toolchain.openmpi_package == OPENMPI_VERSION
     assert calls == [
-        ["dpkg-query", "-W", "-f=${Version}", "openfoam2312-default"],
+        ["dpkg-query", "-W", "-f=${Version}", "openfoam2606-default"],
         ["dpkg-query", "-W", "-f=${Version}", "openmpi-bin"],
     ]
 
@@ -108,17 +124,18 @@ def test_toolchain_attests_live_package_versions(monkeypatch: pytest.MonkeyPatch
 @pytest.mark.parametrize(
     ("package", "actual"),
     [
-        ("openfoam2312-default", "2312.260127-1"),
+        ("openfoam2606-default", "2506.250630-1"),
         ("openmpi-bin", "4.1.6-7ubuntu1"),
     ],
 )
+@pytest.mark.usefixtures("installed_release")
 def test_toolchain_rejects_package_version_drift(
     monkeypatch: pytest.MonkeyPatch, package: str, actual: str
 ) -> None:
     script = load_script()
     monkeypatch.setitem(sys.modules, "gmsh", SimpleNamespace(__version__="4.15.1"))
     versions = {
-        "openfoam2312-default": OPENFOAM_VERSION,
+        "openfoam2606-default": OPENFOAM_VERSION,
         "openmpi-bin": OPENMPI_VERSION,
     }
     versions[package] = actual
@@ -142,8 +159,8 @@ def test_package_query_fails_cleanly(
         return subprocess.CompletedProcess(argv, 1, stdout=OPENFOAM_VERSION, stderr="")
 
     monkeypatch.setattr(script.subprocess, "run", run)
-    with pytest.raises(script.SmokeError, match="openfoam2312-default"):
-        script._package_version("openfoam2312-default", OPENFOAM_VERSION)
+    with pytest.raises(script.SmokeError, match="openfoam2606-default"):
+        script._package_version("openfoam2606-default", OPENFOAM_VERSION)
 
 
 def test_prepare_case_uses_exact_converted_boundary_contract(
@@ -256,9 +273,9 @@ def patch_pipeline_fakes(
         return result
 
     monkeypatch.setattr(script, "_prepare_case", lambda *_args: (spec, source, case))
-    monkeypatch.setattr(script, "_toolchain", lambda: SimpleNamespace())
+    monkeypatch.setattr(script, "_toolchain", lambda: (SimpleNamespace(), {}))
     monkeypatch.setattr(script, "prepare_gmsh_poly_mesh", lambda *_a, **_k: bridge)
-    monkeypatch.setattr(script, "prepare_prebuilt_execution", lambda *_a: execution)
+    monkeypatch.setattr(script, "prepare_prebuilt_execution", lambda *_a, **_k: execution)
     monkeypatch.setattr(script, "_prescribed_yaw_angle", lambda *_a: 0.2)
     monkeypatch.setattr(script, "execute_smoke", execute)
     monkeypatch.setattr(

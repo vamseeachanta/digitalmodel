@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -41,14 +42,30 @@ class BridgeToolchain:
     gmsh_version: str
     openfoam_package: str
     openmpi_package: str
+    openfoam_path: str | None = None
 
     def to_dict(self) -> dict[str, str]:
         return {
             "gmsh": self.gmsh_version,
             "openfoam_package": self.openfoam_package,
             "openmpi_package": self.openmpi_package,
+            **({"openfoam_version": "v" + self.openfoam_package.split(".")[0],
+                "openfoam_path": self.openfoam_path} if self.openfoam_path else {}),
         }
-PINNED_TOOLCHAIN = BridgeToolchain("4.15.1", "2312.260127-2", "4.1.6-7ubuntu2")
+
+
+def valid_toolchain(record: dict) -> bool:
+    """Read historical receipts offline. New records also bind release and tree."""
+    package = record.get("openfoam_package")
+    if not isinstance(package, str) or not re.fullmatch(r"[0-9]{4}\.[0-9][0-9a-zA-Z.+~-]*", package):
+        return False
+    path = record.get("openfoam_path")
+    if path is not None and (not isinstance(path, str) or not Path(path).is_absolute()
+                             or Path(path).name != "openfoam" + package[:4]):
+        return False
+    return record == BridgeToolchain("4.15.1", package, "4.1.6-7ubuntu2", path).to_dict()
+
+
 @dataclass(frozen=True)
 class FileDigest:
     path: str
@@ -215,7 +232,7 @@ def _validate_fresh_inputs(
         raise GmshBridgeError(f"unsafe source MSH name: {source.name}")
     if source.absolute() != (case / "source.msh").absolute():
         raise GmshBridgeError("source MSH must be the case-local source.msh")
-    if toolchain != PINNED_TOOLCHAIN:
+    if not valid_toolchain(toolchain.to_dict()):
         raise GmshBridgeError("bridge toolchain does not match pinned versions")
 def _populate_stage(
     case: Path, source: Path, stage: Path, contract: BoundaryContract

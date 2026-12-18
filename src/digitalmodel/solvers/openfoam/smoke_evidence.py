@@ -15,7 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Mapping, Sequence
 
-from .gmsh_bridge import hash_tree
+from .gmsh_bridge import hash_tree, valid_toolchain
 from .lane_config import load_lanes
 
 
@@ -97,6 +97,11 @@ def validate_privacy(value: Any, path: str = "$") -> None:
             validate_privacy(item, f"{path}[{index}]")
         return
     if not isinstance(value, str):
+        return
+    # Only the public system package path may appear in a published run.
+    if path == "$.bridge.toolchain.openfoam_path" and re.fullmatch(
+        r"/usr/lib/openfoam/openfoam[0-9]{4}", value
+    ):
         return
     absolute = value.startswith(("/", "~/", "\\")) or re.match(r"^[A-Za-z]:[\\/]", value)
     sensitive = _IPV4.search(value) or _EMAIL.search(value) or _infrastructure_pattern().search(value)
@@ -248,12 +253,8 @@ def _validate_bridge(record: Any, artifacts: Mapping) -> None:
         )
     _validate_bridge_contract(bridge["contract"])
     _validate_bridge_commands(bridge["commands"])
-    toolchain = _exact(
-        bridge["toolchain"], {"gmsh", "openfoam_package", "openmpi_package"}, "bridge toolchain"
-    )
-    expected = {"gmsh": "4.15.1", "openfoam_package": "2312.260127-2", "openmpi_package": "4.1.6-7ubuntu2"}
-    if dict(toolchain) != expected:
-        raise EvidenceValidationError("bridge toolchain is not the measured pinned toolchain")
+    if not isinstance(bridge["toolchain"], dict) or not valid_toolchain(bridge["toolchain"]):
+        raise EvidenceValidationError("invalid bridge toolchain")
 
 
 def _validate_bridge_contract(record: Any) -> None:

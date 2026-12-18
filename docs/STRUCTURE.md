@@ -526,7 +526,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/mining_lift_riser/`](../examples/mining_lift_riser/) | A synthetic lift-riser input and analysis script illustrate a mining riser calculation. | — | — |
 | [`examples/naval_architecture/`](../examples/naval_architecture/) | These examples cover hull resistance, effective power, and tension-leg platform setdown. | — | — |
 | [`examples/openfoam/`](../examples/openfoam/) | These examples document an OpenFOAM cavity check and illustrate the preparation of resistance, wake, and wave studies. | — | — |
-| [`examples/openfoam/cavity-v2312/`](../examples/openfoam/cavity-v2312/) | The instructions describe how to reproduce the cavity smoke check with OpenFOAM v2312. | — | — |
+| [`examples/openfoam/cavity/`](../examples/openfoam/cavity/) | The instructions describe how to reproduce the cavity smoke check with the newest installed OpenCFD release. | — | — |
 | [`examples/orcaflex/`](../examples/orcaflex/) | These examples cover installation simulation diagnostics, worker configuration, and conversion of model data back into specifications. | — | — |
 | [`examples/orcaflex/reverse_extraction/`](../examples/orcaflex/reverse_extraction/) | This example extracts supported model fields from OrcaFlex YAML and writes a specification and conversion report. | — | — |
 | [`examples/parametrics/`](../examples/parametrics/) | These scripts illustrate building and querying engineering response atlases from parameter sweeps. | — | — |

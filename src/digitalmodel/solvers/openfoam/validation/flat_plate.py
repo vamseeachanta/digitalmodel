@@ -152,7 +152,7 @@ class FlatPlateConfig:
 # ---------------------------------------------------------------------------
 
 _BLOCKMESHDICT = """FoamFile { version 2.0; format ascii; class dictionary; object blockMeshDict; }
-convertToMeters 1;
+scale 1;
 vertices
 (
     (-0.02  0     0      )

@@ -12,6 +12,8 @@ import pytest
 
 from digitalmodel.solvers.openfoam import mesh_store as ms
 
+pytestmark = pytest.mark.usefixtures("foam_install")
+
 REPO = Path(__file__).resolve().parents[3]
 BASH_SCRIPT = REPO / "scripts" / "cfd" / "mesh_store.sh"
 

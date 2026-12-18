@@ -14,6 +14,7 @@ from enum import Enum
 from pathlib import Path
 from typing import Callable, Optional
 
+from ..openfoam_runtime import mesh_cells, resolve_openfoam, run_metadata
 from .prebuilt_mesh import (
     PrebuiltExecution,
     PrebuiltMeshError,
@@ -149,6 +150,8 @@ class OpenFOAMRunResult:
     error_message: Optional[str] = None
     duration_seconds: float = 0.0
 
+    metadata: dict = field(default_factory=dict)
+
     @property
     def vtk_dir(self) -> Optional[Path]:
         vtk = self.case_dir / "VTK"
@@ -167,6 +170,8 @@ class OpenFOAMRunner:
                  executable_verifier: Optional[Callable[[str], Path]] = None) -> None:
         self._config = config or OpenFOAMRunConfig()
         self._executable_verifier = executable_verifier
+        self._env: dict[str, str] | None = None
+        self._metadata: dict = {}
 
     # ------------------------------------------------------------------ #
     #  public API                                                         #
@@ -199,6 +204,7 @@ class OpenFOAMRunner:
                 execution = prepare_prebuilt_execution(
                     case,
                     prebuilt_manifest,
+                    env=self._env,
                     timeout_seconds=self._config.timeout_seconds,
                 )
                 execution_case = execution.case_dir
@@ -216,6 +222,11 @@ class OpenFOAMRunner:
         finally:
             if execution is not None:
                 execution.release()
+        if result.stages and result.status is not OpenFOAMRunStatus.RUNNING:
+            result.metadata["mesh_cells"] = mesh_cells(result.case_dir)
+            result.metadata["runtime_s"] = round(result.duration_seconds, 3)
+            record = {**result.metadata, "solver": result.solver, "status": result.status.value}
+            (result.case_dir / "run_manifest.json").write_text(json.dumps(record, indent=2) + "\n")
         return result
 
     def _preflight(
@@ -257,6 +268,21 @@ class OpenFOAMRunner:
         if self._config.dry_run:
             result.status = OpenFOAMRunStatus.DRY_RUN
             return None
+        try:
+            foam = resolve_openfoam()
+            self._env = foam.environment()
+        except FileNotFoundError as exc:
+            if os.environ.get("OPENFOAM_VERSION"):
+                self._fail(result, str(exc))
+            else:
+                result.status = OpenFOAMRunStatus.DRY_RUN
+                result.error_message = f"No OpenFOAM installation available: {exc}"
+            return None
+        except (ValueError, RuntimeError, OSError) as exc:
+            self._fail(result, str(exc))
+            return None
+        self._metadata = {**run_metadata(foam), "ranks": self._config.ranks}
+        result.metadata = self._metadata
         required = self._required_executable(solver, using_prebuilt)
         if required is not None and not self._openfoam_available(required):
             result.status = OpenFOAMRunStatus.DRY_RUN
@@ -560,7 +586,7 @@ class OpenFOAMRunner:
         with log_file.open("w") as handle:
             proc = subprocess.Popen(  # noqa: S603
                 argv,
-                cwd=str(case),
+                cwd=str(case), env=self._env,
                 stdout=handle,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
@@ -569,6 +595,7 @@ class OpenFOAMRunner:
         record.write_text(
             json.dumps(
                 {
+                    **self._metadata, "mesh_cells": mesh_cells(case),
                     "pid": proc.pid,
                     "pgid": proc.pid,
                     "argv": argv,
@@ -625,9 +652,8 @@ class OpenFOAMRunner:
             return None
         return None
 
-    @staticmethod
-    def _openfoam_available(executable: str) -> bool:
-        return shutil.which(executable) is not None
+    def _openfoam_available(self, executable: str) -> bool:
+        return shutil.which(executable, path=self._env["PATH"]) is not None
 
     def _run_stage(
         self, case: Path, argv: list[str], *, check_divergence: bool = True
@@ -641,7 +667,7 @@ class OpenFOAMRunner:
         try:
             proc = subprocess.run(  # noqa: S603 - argv is a fixed utility name.
                 argv,
-                cwd=str(case),
+                cwd=str(case), env=self._env,
                 capture_output=True,
                 text=True,
                 timeout=self._config.timeout_seconds,

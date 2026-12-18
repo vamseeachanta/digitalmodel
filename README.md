@@ -11,6 +11,13 @@ Engineering calculation library for offshore, subsea, and marine analysis. Singl
 
 **Dedicated to Mark Cerkovnik** -- Chief Engineer, mentor, and inspiration.
 
+## CFD reruns
+
+Use the newest OpenCFD release. Each execution host resolves OpenFOAM at run time
+and records the release and installation path per run, alongside hardware, mesh
+and wall time. See the [CFD rerun rules](scripts/cfd/README.md#cfd-rerun-rules)
+for selection, overrides and verification.
+
 ## Why this exists — the engineering ↔ asset circle
 
 `digitalmodel` and `worldenergydata` are two halves of one loop.

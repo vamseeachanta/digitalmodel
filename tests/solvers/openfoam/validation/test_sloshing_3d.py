@@ -84,7 +84,7 @@ def test_writer_rejects_every_existing_destination(tmp_path: Path, kind: str) ->
 
 
 def test_benchmark_cleans_only_its_generated_case(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, foam_install
 ) -> None:
     work_dir = tmp_path / "work"
     case = work_dir / "s3d_bench_cpb2_np02"
@@ -105,6 +105,8 @@ def test_benchmark_cleans_only_its_generated_case(
     row = benchmark.run_at_ranks(work_dir, 2, 0.1, 0.001, 2)
 
     assert row["status"] == "blockMesh_failed"
+    assert row["openfoam_path"] == str(foam_install)
+    assert row["openfoam_version"] == "v2606"
     assert neighbor.read_text(encoding="utf-8") == "untouched"
 
 

@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div
+from house import solver_label, house_style, page, plot_div
 
 R = json.loads(Path(sys.argv[1]).read_text())
 WT = Path(sys.argv[2])
@@ -268,6 +268,7 @@ normalised at a gauge ~3.5 m upstream). The overset body's own dynamics are veri
 below is unaffected.</p>
 """
 
+solver_release = solver_label(R)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 10 &middot; marine &middot; interactive</div>
@@ -279,7 +280,7 @@ square) swept across wave period — from the long-wave wave-follower limit (RAO
 the CFD's finite depth. Issue #1324, epic #1161.</div>
 <p><span class="badge">{verdict}</span></p>
 <div class="meta">
-<div><b>Solver</b><span>overInterDyMFoam + sixDoF, v2312</span></div>
+<div><b>Solver</b><span>overInterDyMFoam + sixDoF, {solver_release}</span></div>
 <div><b>Reference</b><span>capytaine BEM (FK + diffraction), depth 0.4 m, long box &asymp; 2D slab</span></div>
 <div><b>Inviscid resonance</b><span>reference RAO &asymp; {peak_rao:.2f} at T &asymp; {peak_T:.2f} s</span></div>
 <div><b>Long-wave check</b><span>reference RAO {[p['rao_reference'] for p in pts if p['period_s']==3.0][0]:.3f} reproduces CFD #1302 (1.017)</span></div>
@@ -371,7 +372,7 @@ finite depth 0.4 m; frozen in <code>rao_reference_capytaine.csv</code>.</li>
 <li>digitalmodel issue #1324 (this sweep) under epic #1161; precursor #1302; regression test
 <code>tests/solvers/openfoam/validation/test_wave_excited_body_rao.py</code>.</li>
 </ol>
-<p class="sub">Generated from real OpenFOAM v2312 solves and a capytaine BEM reference. All chart data is
+<p class="sub">Generated from real {solver_release} solves and a capytaine BEM reference. All chart data is
 computed directly from solved fields, gauge records and body-state histories — no values are hand-entered.</p>
 """
 

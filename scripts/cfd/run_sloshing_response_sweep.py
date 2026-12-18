@@ -36,6 +36,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
+from digitalmodel.solvers.openfoam_runtime import recorded_run
 from digitalmodel.solvers.openfoam.runner import OpenFOAMRunConfig, OpenFOAMRunner
 from digitalmodel.solvers.openfoam.validation.sloshing_2d import (
     _CASE_DEPTH,
@@ -159,7 +160,7 @@ def _run_one(case_dir: Path) -> Dict[str, Any]:
             return prev
     runner = OpenFOAMRunner(OpenFOAMRunConfig(run_set_fields=True, to_vtk=False))
     res = runner.run(case_dir)
-    row: Dict[str, Any] = {**spec, "status": res.status.value,
+    row: Dict[str, Any] = {**spec, **res.metadata, "status": res.status.value,
                            "runtime_s": round(res.duration_seconds, 1)}
     if res.status.value == "completed":
         if spec["kind"] == "free-decay":
@@ -228,7 +229,9 @@ def _collect(
             "freedecay_rel_error": fd.get("rel_error"),
             "resonant_period_cfd_s": resonant,
             "resonance_metric": "wall run-up amplitude (runup_amp_m)",
+            "free_decay_run": recorded_run(fd),
             "forced": [{
+                **recorded_run(p),
                 "period_ratio": p.get("ratio"),
                 "drive_period_s": p.get("drive_period"),
                 "drive_freq_hz": round(1.0 / p["drive_period"], 5) if p.get("drive_period") else None,
@@ -240,7 +243,7 @@ def _collect(
         })
     manifest = {
         "meta": {"generated_by": "scripts/cfd/run_sloshing_response_sweep.py",
-                 "solver": "interFoam (VOF), OpenFOAM ESI v2312",
+                 "solver": "interFoam (VOF), OpenCFD OpenFOAM",
                  "epic": "#1429", "issue": "#1433", "g": G,
                  "roll_amplitude_deg": roll_amplitude_deg},
         "tank": {"shape": "rectangular", "breadth_m": breadth, "tank_height_m": tank_height,

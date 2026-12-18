@@ -18,7 +18,7 @@ dimensionless surge front `Z = x/a` vs `T = t·√(2g/a)` is compared to the Mar
 | Surge front Z(T), uncorrected | mean 9.8% (early-time offset = finite experimental gate removal) |
 | Mass conservation (total `alpha.water` volume drift) | ~1×10⁻⁶ (gate < 1%) |
 | Mesh | 288×144×1 uniform (41,472 cells), `checkMesh` OK, non-orthogonality 0 |
-| Solver | OpenFOAM ESI v2312 `interFoam` (VOF, laminar) |
+| Solver in archived run | OpenFOAM ESI v2312 `interFoam` (VOF, laminar) |
 
 A 144×72 mesh (the in-repo test builder default, `DamBreakConfig(cells_per_width=18)`)
 reproduces the same deviations (mean 2.9%, max 8.1%) — the comparison is mesh-independent
@@ -53,10 +53,11 @@ and gated in the regression test.
 
 ## Reproduce
 
-Requires a solver-capable host (run `uv run openfoam doctor`; source the OpenFOAM
-environment first, e.g. `source /usr/lib/openfoam/openfoamXXXX/etc/bashrc`).
+Run `uv run openfoam doctor` on the solver host.
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 # Regenerate this case from the in-repo builder (this archive = cells_per_width=36):
 uv run python -c "
 from digitalmodel.solvers.openfoam.validation import DamBreakConfig, build_dam_break_case

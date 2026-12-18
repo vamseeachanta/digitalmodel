@@ -26,8 +26,7 @@ Rules that are not negotiable:
    CONT_FAILED, PAUSED) and /proc/<pid>/cwd, and use scripts/cfd/lane_probe.sh for status.
 3. One solver at a time per lane: interFoam is memory-bandwidth bound, so a second job
    slows both and corrupts any timing. Ranks = physical cores in use, launched with
-   --map-by numa --bind-to core; hyperthreads are not ranks. Wrap OpenFOAM's bashrc in
-   set +u / set -u.
+   --map-by numa --bind-to core; hyperthreads are not ranks. Use `cfd_load_openfoam` to load OpenCFD.
 4. Meshes are shared only as serial polyMesh through the read-only master mesh store
    (scripts/cfd/mesh_store.sh: identity = sha256 of the meshing dicts + STL, comment
    normalised; find/link/promote/verify/status). Processor directories are never copied
@@ -47,17 +46,11 @@ Do this, in order, and stop to report after each numbered step:
 1. Inventory the machine read-only: OS/arch, lscpu (physical cores, sockets, NUMA),
    memory, disk free on the home filesystem, existing OpenFOAM/MPI, other users' jobs.
    Refuse to proceed if another CFD or GPU job is running without the owner's say-so.
-2. Install OpenFOAM v2312. Linux x86_64/aarch64: dl.openfoam.com package
-   openfoam2312-default (the other lanes run 2312.260127-2 with system Open MPI 4.1.6),
-   or build v2312 from source if no package exists. macOS (Apple silicon): use a native
-   build, not Docker (Docker on macOS runs a VM with poor memory bandwidth and breaks the
-   timing comparison); the gerlero openfoam-app project ships native v2312 builds with
-   bundled Open MPI (github.com/gerlero/openfoam-app), or build from source with Homebrew
-   open-mpi; ranks = performance cores only. Verify: source the bashrc; foamVersion;
-   mpirun --version; run the interFoam damBreak tutorial in parallel on 4 ranks. Record
-   the exact versions and the bashrc path (the chain scripts default to
-   /usr/lib/openfoam/openfoam2312/etc/bashrc; on macOS set DM_CFD_OPENFOAM_BASHRC or the
-   equivalent override and report if the scripts need a patch, which goes to digitalmodel).
+2. Use the newest native OpenCFD installation. Load it from the checkout with
+   `source scripts/cfd/lib/cfd_chain.sh` followed by `cfd_load_openfoam`. Check
+   `foamVersion` and `mpirun --version`. Run the interFoam damBreak tutorial
+   on four ranks. Record hardware, ranks, resolved release and installation
+   path, mesh and wall time per run. See the CFD rerun rules in `scripts/cfd/README.md`.
 3. Create the lane tree <data-root>/cfd/<campaign>/ {geometry, meshes, cases, scripts, docs, runs,
    stage, status} (root = control plane only: registries, lane entry points, the
    <case>.log/.marker ledger, status/). Deploy the chain with deploy_lane.sh from this

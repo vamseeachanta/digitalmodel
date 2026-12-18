@@ -6,6 +6,8 @@ on:
     paths:
       - "src/digitalmodel/solvers/gmsh_meshing/**"
       - "src/digitalmodel/solvers/openfoam/**"
+      - "src/digitalmodel/solvers/openfoam_runtime.py"
+      - "scripts/cfd/lib/cfd_chain.sh"
       - "tests/solvers/gmsh_meshing/**"
       - "tests/solvers/openfoam/**"
       - "examples/hydrodynamics/oc4-semisub/**"
@@ -207,6 +209,7 @@ jobs:
             tests/solvers/gmsh_meshing/test_tank_fixture.py \
             tests/solvers/openfoam/test_poly_mesh_contract.py \
             tests/solvers/openfoam/test_gmsh_bridge.py \
+            tests/solvers/openfoam/test_runtime.py \
             tests/solvers/openfoam/test_runner.py \
             tests/solvers/openfoam/test_runner_prebuilt.py \
             tests/solvers/openfoam/test_smoke.py \
@@ -224,6 +227,7 @@ jobs:
             src/digitalmodel/solvers/openfoam/gmsh_bridge.py \
             src/digitalmodel/solvers/openfoam/poly_mesh_contract.py \
             src/digitalmodel/solvers/openfoam/prebuilt_mesh.py \
+            src/digitalmodel/solvers/openfoam_runtime.py \
             src/digitalmodel/solvers/openfoam/runner.py \
             src/digitalmodel/solvers/openfoam/smoke.py \
             src/digitalmodel/solvers/openfoam/validation/sloshing_3d.py \

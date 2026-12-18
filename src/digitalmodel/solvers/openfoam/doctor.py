@@ -23,6 +23,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
+from ..openfoam_runtime import resolve_openfoam
+
 # Utilities the runner invokes (mesh -> solve -> convert). blockMesh is the
 # availability sentinel used by OpenFOAMRunner._openfoam_available().
 _CORE_UTILITIES = ("blockMesh", "foamToVTK")
@@ -39,19 +41,6 @@ class DoctorCheck:
     name: str
     status: str
     detail: str
-
-
-def _which(name: str) -> Optional[str]:
-    return shutil.which(name)
-
-
-def _openfoam_version() -> Optional[str]:
-    """Best-effort OpenFOAM version from the environment (set by etc/bashrc)."""
-    for var in ("WM_PROJECT_VERSION", "FOAM_API"):
-        val = os.environ.get(var)
-        if val:
-            return val
-    return None
 
 
 def _module_available(module: str) -> bool:
@@ -83,17 +72,27 @@ def run_doctor(
     checks: list[DoctorCheck] = []
 
     # --- OpenFOAM core utilities -----------------------------------------
+    try:
+        foam = resolve_openfoam()
+        path = foam.environment()["PATH"]
+        version = f"{foam.version} at {foam.root}"
+    except (OSError, RuntimeError, ValueError) as exc:
+        path = None
+        version = str(exc)
+
+    def _which(name: str) -> str | None:
+        return shutil.which(name, path=path) if path is not None else None
+
     missing_core = [u for u in _CORE_UTILITIES if _which(u) is None]
     core_present = not missing_core
     checks.append(
         DoctorCheck(
             "OpenFOAM utilities",
             "PASS" if core_present else "WARN",
-            "blockMesh + foamToVTK on PATH"
+            "blockMesh + foamToVTK available"
             if core_present
             else (
-                f"missing {missing_core} — is the OpenFOAM environment sourced? "
-                "(source .../etc/bashrc)"
+                f"missing {missing_core} in the selected OpenCFD installation"
             ),
         )
     )
@@ -111,16 +110,7 @@ def run_doctor(
     )
 
     # --- version (informational) -----------------------------------------
-    version = _openfoam_version()
-    checks.append(
-        DoctorCheck(
-            "OpenFOAM version",
-            "PASS" if version else "WARN",
-            f"WM_PROJECT_VERSION={version}"
-            if version
-            else "version env not set (etc/bashrc not sourced?)",
-        )
-    )
+    checks.append(DoctorCheck("OpenFOAM version", "PASS" if path else "WARN", version))
 
     # --- Python post-processing / meshing stack --------------------------
     for module, role in (("pyvista", "post-processing"), ("meshio", "mesh I/O")):

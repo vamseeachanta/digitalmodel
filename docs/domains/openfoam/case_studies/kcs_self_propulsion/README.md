@@ -15,8 +15,8 @@ not establish a self-propulsion point or agreement with experimental scatter.
 ## Reproduce
 
 Run from a repository checkout. Set `CASE` to a new external output directory,
-set `RESULT` to a JSON output beside it, and source the environment file of
-the newest installed OpenFOAM version. The smoke was exercised with v2312.
+and set `RESULT` to a JSON output beside it. The smoke resolves the newest
+installed OpenCFD release at run time and records the version and path. The smoke was exercised with v2312.
 No Python package beyond the standard library is needed by these commands.
 The builder refuses an existing destination and prints its measured wall time.
 

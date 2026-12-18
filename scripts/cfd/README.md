@@ -1,5 +1,38 @@
 # scripts/cfd: the solve-host chain
 
+## CFD rerun rules
+
+Keep the newest [OpenCFD release](https://www.openfoam.com/download/release-history)
+on each execution host. At run time, an explicit `OPENFOAM_VERSION` selects
+`NNNN`, `vNNNN` or `openfoamNNNN`. Otherwise the runner uses the highest
+four-digit `openfoamNNNN` directory with a readable `etc/bashrc` under
+`/usr/lib/openfoam`. An unavailable or malformed override fails. The loader
+checks that the sourced environment matches the selected tree. `OPENFOAM_ROOT`
+can point to a different parent with the same layout for testing.
+
+From the repository root, load the environment for direct utility calls with
+
+```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
+echo "$WM_PROJECT_VERSION $WM_PROJECT_DIR"
+```
+
+Python runners use `digitalmodel.solvers.openfoam_runtime.resolve_openfoam()`.
+Remote dispatch resolves on the solver host. Case generation and offline
+reduction can run without an installation.
+
+Keep the hardware class, ranks, mesh size or identity, solver, measured wall
+time, `openfoam_version` and `openfoam_path` with each run. The Python runner
+writes `run_manifest.json` for attached stages. Detached runs use
+`detached_run.json` and the solver timing log. Shell benchmarks write a
+`run_manifest.json` in each variant. Restarts use `continuation.<start>.json`
+and the polar sweep writes `run_manifest.<angle>.json`. Retain per-case records when
+combining sweeps. Never assign the collecting host's version to earlier data.
+Use a fresh work directory for a new release. Recheck mesh quality, force
+coefficients and wall treatment before comparing results across releases.
+See the [compatibility review and inventory](../../docs/domains/openfoam/release-audit.md).
+
 ## Ship-hydrodynamics ladder, step 1
 
 Step 1 prepares the Tokyo 2015 Case 2.1 calm-water QA gate. Native runs
@@ -105,7 +138,7 @@ credentials and its raw series. Access does not establish reuse rights.
 
 ## Existing solve-host chain
 
-Bash that runs ON a CFD lane under OpenFOAM v2312, driven by a case registry at
+Bash that runs on a CFD lane under the selected OpenCFD release, driven by a case registry at
 the campaign root and the environment `DM_CFD_ROOT`, `DM_CFD_CONFIG`,
 `DM_CFD_CASES_DIR`. `DM_CFD_ROOT` and `DM_CFD_CAMPAIGN` are authoritative when
 set. Otherwise the shared resolver infers the first component below

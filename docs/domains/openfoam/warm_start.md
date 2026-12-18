@@ -1,6 +1,6 @@
 # Warm starts for calm-water resistance
 
-`scripts/cfd/warm_start.py` prepares and supervises OpenFOAM v2312 warm starts. It is
+`scripts/cfd/warm_start.py` prepares and supervises OpenCFD OpenFOAM warm starts. It is
 fail-closed: a case is touched only after all admissibility checks pass and the expected
 iteration saving clears the configured margin. Campaign and lane identity remain external.
 `DM_CFD_ROOT` and `DM_CFD_CAMPAIGN` are authoritative when set. Without either override,
@@ -11,7 +11,7 @@ identity in `DM_CFD_LANES_FILE`; do not put deployment identifiers in cases.
 
 ## Usage
 
-The concise forms are:
+Use the [CFD rerun rules](../../../scripts/cfd/README.md#cfd-rerun-rules) to load OpenFOAM before running the commands below.
 
 ```bash
 scripts/cfd/warm_start.py --from speed SOURCE --target CASE --mesh-level L2 --calibrate

@@ -159,6 +159,11 @@ class TestDdtSchemes:
         )
 
 
+@pytest.mark.parametrize("case_type", [CaseType.VIV, CaseType.CURRENT_LOADING])
+def test_single_phase_stress_div(tmp_path, case_type):
+    assert "div((nuEff*dev2(T(grad(U)))))" in _fv_schemes(tmp_path, case_type)
+
+
 class TestInterFoamFvSchemes:
     """Under `default none` every div key interFoam looks up must be declared."""
 
@@ -179,7 +184,7 @@ class TestInterFoamFvSchemes:
     def test_fvschemes_drops_single_phase_stress_div(self, tmp_path):
         """The single-phase nuEff/dev stress term must not remain."""
         content = _fv_schemes(tmp_path, CaseType.SLOSHING)
-        assert "div((nuEff*dev(T(grad(U)))))" not in content
+        assert "div((nuEff*dev2(T(grad(U)))))" not in content
 
     def test_fvschemes_has_alpha_advection_div(self, tmp_path):
         """alphaEqn looks up div(phi,alpha), not div(phi,alpha.water)."""

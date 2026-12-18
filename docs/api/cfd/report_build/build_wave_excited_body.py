@@ -18,7 +18,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div, flipbook, fig_to_jpeg_b64
+from house import solver_label, house_style, page, plot_div, flipbook, fig_to_jpeg_b64
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -195,6 +195,7 @@ collapse that kills deforming-mesh runs at wave arrival; the same machinery exte
 lowering, float-over mating and hull sections in steep waves.</li>
 </ul></div>"""
 
+solver_release = solver_label(bg_case)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 9 &middot; marine &middot; interactive</div>
@@ -205,7 +206,7 @@ quasi-static limit pins the answer: a small floating body is a wave follower, he
 Issue #1302, epic #1161.</div>
 <p><span class="badge">VERIFIED &mdash; heave RAO {resp['rao']:.3f} ({rao_pct:+.1f}% vs the wave-follower limit); draft {draft_pct:+.1f}%; periodic at T</span></p>
 <div class="meta">
-<div><b>Solver</b><span>overInterDyMFoam + sixDoF, v2312</span></div>
+<div><b>Solver</b><span>overInterDyMFoam + sixDoF, {solver_release}</span></div>
 <div><b>Wave</b><span>StokesII H = {cfg['wave']['H']:g} m, T = {cfg['wave']['T']:g} s, d = {cfg['wave']['depth']:g} m, &lambda; = {cfg['wave']['wavelength']:.2f} m</span></div>
 <div><b>Body</b><span>{BEAM:g}&times;{BH:g} m section, &rho; = {cfg['body']['density']:g} kg/m&sup3;, &lambda;/B = {cfg['wave']['lambda_over_beam']:.0f}</span></div>
 <div><b>Heave RAO</b><span>{resp['rao']:.3f} vs 1.0 (gate &plusmn;15%)</span></div>
@@ -296,7 +297,7 @@ experiments — gauge-array split (N-gauge least-squares form, as in the #1170 c
 <li>digitalmodel issue #1302 (diagnosis of the morphing collapse + this fix) under epic #1161;
 regression test <code>tests/solvers/openfoam/validation/test_wave_excited_body.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve. All chart data and animation frames are computed
+<p class="sub">Generated from a real {solver_release} solve. All chart data and animation frames are computed
 directly from the solved fields, gauge records and body-state history &mdash; no values are hand-entered.</p>
 """
 

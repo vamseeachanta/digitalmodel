@@ -86,3 +86,37 @@ def stl_file(tmp_path: Path) -> Path:
         "endsolid hull\n"
     )
     return path
+
+
+@pytest.fixture
+def foam_install(tmp_path, monkeypatch):
+    """An isolated OpenCFD tree. Tests provide their own utility stubs."""
+    root = tmp_path / "OpenFOAM installations"
+    tree = root / "openfoam2606"
+    (tree / "etc").mkdir(parents=True)
+    (tree / "etc/bashrc").write_text(
+        'export WM_PROJECT_DIR="$OPENFOAM_ROOT/openfoam2606" WM_PROJECT_VERSION=v2606\n'
+        'export PATH="$WM_PROJECT_DIR/bin:$PATH"\n'
+    )
+    monkeypatch.setenv("OPENFOAM_ROOT", str(root))
+    monkeypatch.delenv("OPENFOAM_VERSION", raising=False)
+    return tree
+
+
+@pytest.fixture
+def native_foam():
+    """Use the same installation as production even in an unsourced shell."""
+    from digitalmodel.solvers.openfoam_runtime import resolve_openfoam
+
+    try:
+        return resolve_openfoam()
+    except FileNotFoundError as exc:
+        pytest.skip(str(exc))
+
+
+@pytest.fixture
+def dtc_tutorial(native_foam):
+    tutorial = native_foam.root / "tutorials/multiphase/interFoam/RAS/DTCHull"
+    if not tutorial.is_dir():
+        pytest.skip("selected installation lacks the DTCHull tutorial")
+    return tutorial

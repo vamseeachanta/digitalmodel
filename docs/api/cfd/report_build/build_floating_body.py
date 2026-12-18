@@ -13,7 +13,7 @@ import matplotlib.tri as mtri
 import pyvista as pv
 
 sys.path.insert(0, str(Path(__file__).parent))
-from house import house_style, page, plot_div, flipbook, fig_to_jpeg_b64
+from house import solver_label, house_style, page, plot_div, flipbook, fig_to_jpeg_b64
 
 CASE = Path(sys.argv[1])      # solved 14 s reference case
 RES = Path(sys.argv[2])       # fob_out/results.json
@@ -113,6 +113,7 @@ fed to frequency-domain RAO models (see the diffraction dashboards under /hydro/
 motions, the path to CFD RAO spot-checks against the OrcaWave/AQWA pipeline.</li>
 </ul></div>"""
 
+solver_release = solver_label(CASE)
 body = f"""
 <header>
 <div class="kicker">digitalmodel &middot; CFD verification suite &middot; case 7 &middot; marine &middot; interactive</div>
@@ -123,7 +124,7 @@ against Archimedes; decay period against the hydrostatic period with the differe
 added mass. Issue #1169, epic #1161.</div>
 <p><span class="badge">VERIFIED &mdash; draft +1.1% vs Archimedes; 11 damped cycles; Ca = 0.39 (physical)</span></p>
 <div class="meta">
-<div><b>Solver</b><span>interFoam + sixDoFRigidBodyMotion, v2312</span></div>
+<div><b>Solver</b><span>interFoam + sixDoFRigidBodyMotion, {solver_release}</span></div>
 <div><b>Body</b><span>0.3&times;0.2&times;0.5 m cuboid, &rho; = 500 kg/m&sup3; (15 kg)</span></div>
 <div><b>Draft</b><span>{r['draft_measured']:.4f} m vs {r['draft_theory']:.4f} m (+1.1%)</span></div>
 <div><b>Heave period</b><span>{r['T_measured']:.3f} s = 1.18 &times; T<sub>hydrostatic</sub></span></div>
@@ -194,7 +195,7 @@ periods and added mass.</li>
 <li>digitalmodel issue #1169 under epic #1161; regression test
 <code>tests/solvers/openfoam/validation/test_floating_body.py</code>.</li>
 </ol>
-<p class="sub">Generated from a real OpenFOAM v2312 solve. All chart data and animation frames are computed
+<p class="sub">Generated from a real {solver_release} solve. All chart data and animation frames are computed
 directly from the solved fields and body-state history &mdash; no values are hand-entered.</p>
 """
 

@@ -19,7 +19,7 @@ laminar).
 | `Cf` level | ~0.0034, ≈ 5× the laminar Blasius value (unambiguously turbulent) |
 | Near-wall resolution | `y+ = 0.12–0.31` (wall-resolved, no wall functions) |
 | Mesh | two-block, 50,400 cells |
-| Solver | OpenFOAM ESI v2312 `simpleFoam` + `kOmegaSST` (RANS, steady) |
+| Solver in archived run | OpenFOAM ESI v2312 `simpleFoam` + `kOmegaSST` (RANS, steady) |
 
 ## Conditions
 
@@ -39,11 +39,12 @@ resolved near-leading-edge transition; the **law-of-the-wall collapse is the pri
 
 ## Reproduce
 
-Requires a solver-capable host (run `uv run openfoam doctor`; source the OpenFOAM environment
-first, e.g. `source /usr/lib/openfoam/openfoamXXXX/etc/bashrc`). Note: `kOmegaSST` needs
+Run `uv run openfoam doctor` on the solver host. Note: `kOmegaSST` needs
 `wallDist { method meshWave; }` in `system/fvSchemes` (already present).
 
 ```bash
+source scripts/cfd/lib/cfd_chain.sh
+cfd_load_openfoam
 cd <a writable copy of this case>
 blockMesh
 simpleFoam                 # steady RANS; ~converges by ~1200 iterations

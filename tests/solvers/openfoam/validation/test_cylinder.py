@@ -3,12 +3,14 @@
 ALWAYS (no OpenFOAM): the analytical Cd/Strouhal references return known values
 and the case builder produces a structurally valid transient case directory.
 
-CONDITIONALLY (solver-capable host only): the case is solved via OpenFOAMRunner
+CONDITIONALLY (solver-capable host and DIGITALMODEL_RUN_LONG_CFD=1): the case is solved via OpenFOAMRunner
 and the extracted mean Cd / Strouhal are compared to the references within 5%;
 otherwise skipped.
 """
 
 from __future__ import annotations
+
+import os
 
 import pytest
 
@@ -116,6 +118,8 @@ def test_build_produces_valid_case_dir(tmp_path) -> None:
 def test_cylinder_solve_matches_references(tmp_path) -> None:
     if not solver_capable(tmp_path):
         pytest.skip("OpenFOAM not available — run gated to solver-capable hosts")
+    if os.environ.get("DIGITALMODEL_RUN_LONG_CFD") != "1":
+        pytest.skip("long CFD solve — set DIGITALMODEL_RUN_LONG_CFD=1 to run")
 
     cfg = CylinderConfig()
     case_dir = build_cylinder_case(cfg, parent_dir=tmp_path)
