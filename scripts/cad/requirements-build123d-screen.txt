@@ -1,0 +1,10 @@
+# Isolated requirements for scripts/cad/build123d_plate_screen.py (issue #1786).
+# Install into a separate environment only; build123d is not a digitalmodel
+# dependency and this file does not change pyproject.toml.
+#
+# The OCP bound matches the `cad` extra in pyproject.toml. The build123d bound
+# was not resolved against an index when this file was written; record the
+# versions the resolver selects (the screen manifest lists them) before
+# treating a run as evidence.
+build123d>=0.5,<1.0
+cadquery-ocp>=7.7,<8.0
