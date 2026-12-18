@@ -1,20 +1,20 @@
 # CFD programme: tools, machines, life cycle and first ten runs
 
-**Answer.** Run the programme on OpenFOAM, on the machines we own, and buy no commercial licence now. The evidence does not show commercial codes to be more accurate on our case types; set-up and validation decide accuracy. Chip cooling and data-center airflow are the new capability. Ten runs, about 150 solver-hours in total and nearly all on one machine (M3), take them from first cases to benchmarked methods. Two of the ten use published OpenFOAM cases with measured data under an open licence.
+**Answer.** Run the programme on OpenFOAM, on the machines already owned, and buy no commercial licence now. The evidence does not show commercial codes to be more accurate on these case types; set-up and validation decide accuracy. Chip cooling and data-center airflow are the new capability. Ten runs, about 150 solver-hours in total and nearly all on one machine (M3), take them from first cases to benchmarked methods. Two of the ten use published OpenFOAM cases with measured data under an open licence.
 
 As of 18 December 2026. Case matrix: [cfd-programme-2026-12-cases.yaml](cfd-programme-2026-12-cases.yaml). Run hours are planning estimates, good to about a factor of two, unless marked *measured*.
 
 ## Executive summary
 
 1. **Commercial or open source.**
-   - In the one blind workshop with a per-code breakdown that we have, mean propeller thrust error was 2.7 % for OpenFOAM, 1.8 % for Fluent, 3.0 % for STAR-CCM+ and 1.2 % for CFX (one entry). Groups using the same code differed as much as the codes did [1].
-   - A commercial seat costs roughly $12 000 to $35 000 a year for the tools with a price we could find (Table 2). OpenFOAM costs nothing per seat or core.
-   - What we give up is vendor support, easier meshing of complex CAD and, for electronics, libraries of chip-package and fan models.
+   - In the one blind workshop with a per-code breakdown found, mean propeller thrust error was 2.7 % for OpenFOAM, 1.8 % for Fluent, 3.0 % for STAR-CCM+ and 1.2 % for CFX (one entry). Groups using the same code differed as much as the codes did [1].
+   - A commercial seat costs roughly $12 000 to $35 000 a year for the tools with a price found in public (Table 2). OpenFOAM costs nothing per seat or core.
+   - The cost of open source is the loss of vendor support, easier meshing of complex CAD and, for electronics, libraries of chip-package and fan models.
 2. **When to pay.** Rent a commercial tool by the hour or month only if a client names the code, or if a job needs vendor chip-package models. That is an owner decision.
 3. **Machines.** M3 does the main runs, M2 takes independent benchmarks up to about 6 million cells, and M4 takes small cases of under two hours. M1 stays on its hull study. M3's limit is about 30 million cells for a steady run.
 4. **GPUs.** GPU acceleration of OpenFOAM is real but young. It entered the main release only in v2612 (16 December 2026) and suits shared-memory chips such as M3 better than the separate cards in M4. Do not plan on it yet. The RTX 3090 cards pay off for lattice-Boltzmann airflow and for post-processing.
 5. **A licence trap.** FluidX3D, the best-known GPU lattice-Boltzmann code, forbids commercial use. Use XLB (Apache-2.0), OpenLB (GPL-2.0) or waLBerla (GPL-3.0) instead.
-6. **What we already have.** Hull, wave and sloshing cases are the mature part. Draft PR #4745 holds first runs of a cold plate, a data-center pod, an engine room and a subsea vessel. None of the four has been compared with detailed measurements.
+6. **What exists already.** Hull, wave and sloshing cases are the mature part. Draft PR #4745 holds first runs of a cold plate, a data-center pod, an engine room and a subsea vessel. None of the four has been compared with detailed measurements.
 7. **What is missing.** Heat-transfer cases cannot be set up from YAML, there is no cooling geometry or multi-region mesh gate, no heat-balance stop rule, and no list of which case class has a passed benchmark. Nine issues cover the gaps (Table 9).
 8. **Main limit.** No open measured data was found for a high-power hall or a production cold plate. Those results stay "screening" until a vendor curve or site data is available.
 
@@ -31,7 +31,7 @@ As of 18 December 2026. Case matrix: [cfd-programme-2026-12-cases.yaml](cfd-prog
 
 Table 1. Linux machines, all with OpenFOAM v2606. A client-managed Windows workstation exists and is treated as unavailable.
 
-### 1.2 Lessons from our own runs that shape the plan
+### 1.2 Lessons from earlier runs that shape the plan
 
 - **Fix the partition.** Identical cases have differed by up to 2.5 % because the scotch decomposition changed between runs. A smaller difference between two designs means nothing unless both used the same partition.
 - **Judge the parts, not only the total.** A steady free-surface solution can settle in two states with the same total but different friction and pressure. The same check for cooling is the heat path: chip, interface layer, base, fins and coolant.
@@ -42,12 +42,12 @@ Table 1. Linux machines, all with OpenFOAM v2606. A client-managed Windows works
 
 ### 2.1 Commercial tools
 
-| Tool | Licence cost | Basis of the price | Strong for | Weak for us |
+| Tool | Licence cost | Basis of the price | Strong for | Weak for this programme |
 |---|---|---|---|---|
 | Ansys Fluent / CFX | About $22 000 per seat-year (range $14 000 to $32 000), 4 cores; a 32-core pack adds about $12 500 a year | Third-party estimates; no list price is published [1][2] | Widest physics; mature meshing; GPU solver covers conjugate heat transfer [3] | Cost rises with cores |
 | Simcenter STAR-CCM+ | $17 847.50 per seat-year; or about $22 per hour on demand, unlimited cores and GPUs | Government contract 2025-26; third-party figure [1]; terms [4] | Hulls, free surface, one tool from CAD to report | Hourly pool expires after 12 months |
 | COMSOL with CFD module | About $11 700 to $13 300 per year | Converted from a Czech price list [1] | Coupled physics at small scale | Large turbulent flows |
-| SimScale (cloud) | Free plan with 2 000 core-hours and 10 simulations, for testing and learning; paid plans on quote | Vendor page [5] | Quick start in a browser. Its heat-sink and data-center validation pages state "Tool Type: OpenFOAM" [6][7] | Data leaves our machines; pay per core-hour |
+| SimScale (cloud) | Free plan with 2 000 core-hours and 10 simulations, for testing and learning; paid plans on quote | Vendor page [5] | Quick start in a browser. Its heat-sink and data-center validation pages state "Tool Type: OpenFOAM" [6][7] | Data leaves the owned machines; pay per core-hour |
 | Simcenter Flotherm | Quote only | Reseller page [8] | Chip-package models, board import, fan and heat-sink libraries | General flows |
 | Celsius EC Solver (was 6SigmaET); 6SigmaDCX for halls | "Starting price" £25 000 for Celsius EC; period not stated; none found for the hall tool | Software directory [9], not a vendor quote | Equipment and hall libraries | As above |
 
@@ -66,7 +66,7 @@ Table 2. Commercial tools. Every price is approximate; get a quote before any de
 | Nek5000 / NekRS | BSD-3-Clause style | Very accurate reference runs in simple shapes; conjugate heat transfer | Yes, designed for it | Fair; needs all-hexahedral meshes | Later, for reference data |
 | XLB; OpenLB; waLBerla (lattice-Boltzmann) | Apache-2.0; GPL-2.0; GPL-3.0 | Unsteady airflow round buildings and in rooms | XLB: yes [13] | XLB is Python | Trial XLB on M4 after WL-01 |
 | FluidX3D | Own licence: **no commercial or military use** [14] | | Yes | | **Do not use** |
-| PhysicsNeMo (was Modulus) | Apache-2.0 | Surrogates trained on our own runs; has a data-center example | Yes; that example needs 80 GB of GPU memory [15] | Python | After about 50 finished runs of one case family |
+| PhysicsNeMo (was Modulus) | Apache-2.0 | Surrogates trained on in-house runs; has a data-center example | Yes; that example needs 80 GB of GPU memory [15] | Python | After about 50 finished runs of one case family |
 
 Table 3. Open-source tools. Licences were read from each project's repository on 18 December 2026, except Basilisk (from papers that use it).
 
@@ -105,11 +105,11 @@ Table 5. Case classes. Hours = cells × iterations × rate (Table 6). Grid tripl
 
 Choices that decide the answer:
 
-- **Boussinesq or variable density.** Boussinesq is adequate while the temperature spread is small against absolute temperature (our limit: 30 K in air). Use variable density for engine rooms and hot aisles above that.
+- **Boussinesq or variable density.** Boussinesq is adequate while the temperature spread is small against absolute temperature (limit used here: 30 K in air). Use variable density for engine rooms and hot aisles above that.
 - **Steady or transient.** Start steady. Go transient when monitored values oscillate without settling, as happened in the wake of the subsea vessel case (draft PR #4745).
 - **Porous blocks** need a resolved model or a measured pressure curve behind them. Run HT-06 produces the first one.
-- **Radiation.** Ignore it for liquid cooling. Include it for passive heat sinks and engine rooms. The ray-based model diverged in our engine room, so use view factors.
-- **Near the wall.** With wall functions keep y+ at 30 to 100. For liquids with a high Prandtl number, resolve the wall: wall functions put our subsea hull coefficient 37 % above the flat-plate value.
+- **Radiation.** Ignore it for liquid cooling. Include it for passive heat sinks and engine rooms. The ray-based model diverged in the engine-room case, so use view factors.
+- **Near the wall.** With wall functions keep y+ at 30 to 100. For liquids with a high Prandtl number, resolve the wall: wall functions put the subsea hull coefficient 37 % above the flat-plate value.
 
 ## 4. Compute plan
 
@@ -136,15 +136,15 @@ Table 6. Planning rates in microseconds of wall time per cell and iteration, who
 
 Table 7. Assignment. A study stays on one machine from its benchmark to its last run. One run at a time per machine, on physical cores.
 
-**Memory.** Plan 2 GB per million cells for a steady solver and 2.5 GB for conjugate heat transfer. Our own lane notes give 1.5 to 2 GB for free-surface runs; users report 0.6 to 4 GB [19]. Allow 4 GB per million cells for snappyHexMesh (estimate) and record the peak of each first run.
+**Memory.** Plan 2 GB per million cells for a steady solver and 2.5 GB for conjugate heat transfer. The repository lane notes give 1.5 to 2 GB for free-surface runs; users report 0.6 to 4 GB [19]. Allow 4 GB per million cells for snappyHexMesh (estimate) and record the peak of each first run.
 
 ### 4.3 Is GPU acceleration real for OpenFOAM?
 
-| Route | What is shown | Verdict for us |
+| Route | What is shown | Verdict for this programme |
 |---|---|---|
 | Pressure solver only (AmgX through PETSc4FOAM) | NVIDIA reported up to 9 times on the pressure solve, one A100 against a CPU server node [20]. If pressure is 60 % of the run, the whole run gains only 2.1 times (arithmetic) | Not worth the build effort on M4 |
 | GPU code in the v2612 main release | Linear solvers, field algebra and most discretisation; tested on AMD MI300A and NVIDIA. Better support for separate cards is listed as future work [10] | The route to watch, on M3 |
-| The C++ method behind that class of port | 2.25 to 11.1 times on matrix assembly for a simple diffusion solver; small meshes can run slower than the CPU [21] | Not evidence for our solvers |
+| The C++ method behind that class of port | 2.25 to 11.1 times on matrix assembly for a simple diffusion solver; small meshes can run slower than the CPU [21] | Not evidence for the solvers used here |
 
 Table 8. GPU routes for OpenFOAM.
 
@@ -253,7 +253,7 @@ Table 12. First ten analyses. Hours cover all grids and conditions listed, for t
 The order has three stages, and each must pass before the next:
 
 1. **Physics (runs 1 and 2).** Buoyancy and heat passing between fluid and solid. If these fail, the settings are wrong and nothing later counts.
-2. **Chip cooling (runs 3 to 6).** Measured cases first, then our plate. At the end we can quote a cold-plate resistance with a stated uncertainty.
+2. **Chip cooling (runs 3 to 6).** Measured cases first, then the GPU plate. After run 6 a cold-plate resistance can be quoted with a stated uncertainty.
 3. **Rooms (runs 7 to 10).** Turbulence model, then racks, then the hall. Run 7 can go in parallel on M4.
 
 **Before run 1.**
@@ -267,7 +267,7 @@ The order has three stages, and each must pass before the next:
 ## 8. Limits of this report
 
 - **Nothing was run for it.** Rates come from earlier runs, and those marked as estimates are scaled.
-- **Pass criteria are our proposals,** set from published errors where they exist.
+- **Pass criteria are proposals,** set from published errors where they exist.
 - **Prices are weak.** Only STAR-CCM+ (one government contract) and the free SimScale plan rest on a stated figure for the product itself.
 - **Several sources were read second-hand:** Betts and Bokhari, Saitoh, Ventola, Kuehn and Goldstein, the Silsoe cube papers and the sources inside [1].
 - **No open measured data** was found for a hall above a few kilowatts per rack, a production cold plate, or a full-scale engine room.
@@ -298,7 +298,7 @@ Accessed 18 December 2026.
 20. Martineau (2021). NVIDIA abstract, OpenFOAM Conference (search summary only). https://www.esi-group.com/sites/default/files/resource/other/2611/OpenFOAM_Conference_2021_Abstract_Martineau_NVIDIA.pdf
 21. Building an accelerated OpenFOAM proof-of-concept application using modern C++ (2025). arXiv:2507.18268. https://arxiv.org/html/2507.18268v1
 22. NVIDIA. DGX Spark specifications (GB10). https://www.nvidia.com/en-us/products/workstations/dgx-spark/
-23. Vantage ($9.08). https://instances.vantage.sh/aws/ec2/hpc7a.96xlarge ; $7.20 in US East (Ohio) from other price trackers (search summary only).
+23. Vantage ($9.08). https://instances.vantage.sh/aws/ec2/hpc7a.96xlarge ; $7.20 in AWS region us-east-2 from other price trackers (search summary only).
 24. Betts, P. L., Bokhari, I. H. (2000). Experiments on turbulent natural convection in an enclosed tall cavity. Int. J. Heat and Fluid Flow 21(6):675-683. Cited in the OpenFOAM v2606 `buoyantCavity` README. https://kbwiki.ercoftac.org/w/index.php/UFR_4-10_Test_Case
 25. OpenFOAM cases for the validation of the CHT model (2023). https://doi.org/10.5281/zenodo.7635861
 26. Conjugate heat transfer modeling of a cold plate design for hybrid-cooled data centers (2023). Energies 16(7):3088. https://www.mdpi.com/1996-1073/16/7/3088
