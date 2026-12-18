@@ -198,7 +198,7 @@ where:
 S-N Curve: log(N) = log(a) - m × log(Δσ / σ_ref)
 ```
 
-**Available S-N Curves**. Reference: DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, October 2011, section 2.4, S-N curves, Table 2-1; consult the cited edition for coefficients. The following in-air classes apply to plated details with the appropriate detail classification and stress basis; tubular joints require the separate T-curve route and its hot-spot stress basis. W1, W2 and W3 are fatigue detail classes. B2 is included in the library for reference because the VIV calculator omits it. Registry membership does not establish that a curve is qualified for a particular detail.
+**Available S-N Curves**. Reference: DNV-RP-C203, *Fatigue Design of Offshore Steel Structures*, October 2011, section 2.4, S-N curves, Table 2-1; consult the cited edition for coefficients. The following in-air classes apply to plated details with the appropriate detail classification and stress basis; tubular joints require the separate T-curve route and its hot-spot stress basis. That route covers cracks from the outside weld toe. A joint welded from one side can fail from the weld root first, so it needs a separate root assessment to the cited standard. W1, W2 and W3 are fatigue detail classes. B2 is included in the library for reference because the VIV calculator omits it. Registry membership does not establish that a curve is qualified for a particular detail.
 
 | Detail class | Library registry ID |
 | --- | --- |
@@ -336,7 +336,8 @@ screen_result = screening.screen_member(riser, current_velocity=1.5, mode=1)
 if screen_result.is_susceptible:
     fatigue_calc = VIVFatigueCalculator()
 
-    # Analyze multiple sea states
+    # Class D is an illustrative input. Select the class from the actual weld
+    # detail and stress basis before using the resulting life.
     sea_states = [
         (0.3, 0.5, 8760 * 0.4),   # A/D, freq (Hz), duration (h, 40% of year)
         (0.5, 0.6, 8760 * 0.3),   # 30% of year
@@ -351,7 +352,7 @@ if screen_result.is_susceptible:
         total_damage += result.fatigue_damage
 
     print(f"Annual Damage: {total_damage:.4f}")
-    print(f"Design Life: {1.0/total_damage:.1f} years")
+    print(f"Illustrative Life: {1.0/total_damage:.1f} years")
 ```
 
 ### Example 4: Material Comparison

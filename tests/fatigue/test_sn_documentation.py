@@ -37,6 +37,7 @@ def test_class_d_comparison(run_plot):
     assert [trace.name for trace in traces] == [
         "DNV-RP-C203:D:air", "BS7608:D:air (library demonstration, transition unverified)",
     ]
+    assert all("%{fullData.name}" in trace.hovertemplate for trace in traces)
 
 
 def test_environment_plot_includes_all_three_environments(run_plot):
@@ -54,7 +55,7 @@ def test_explorer_plots_both_families(run_plot):
         *(f"DNV-RP-C203 {cls}" for cls in ("B1", "C", "D", "E", "F", "F3", "W3")),
         "BS7608 C", "BS7608 D (library demonstration, transition unverified)",
         *(f"BS7608 {cls}" for cls in ("E", "F", "F2", "G")),
-        "BS7608 W1 (unverified before #4258)",
+        "BS7608 W1 (overpredicts endurance before #4258)",
     ]
     assert [trace.name for trace in traces] == expected
 
@@ -63,7 +64,7 @@ def test_explorer_w1_hover_shows_qualified_name(run_plot):
     traces = run_plot("09d3b5af")["fig_all"].data
     w1 = next(trace for trace in traces if trace.name.startswith("BS7608 W1"))
     assert "%{fullData.name}" in w1.hovertemplate
-    assert w1.name == "BS7608 W1 (unverified before #4258)"
+    assert w1.name == "BS7608 W1 (overpredicts endurance before #4258)"
 
 
 def test_explorer_propagates_missing_key(run_plot):
@@ -129,3 +130,11 @@ def test_notebook_states_library_limits():
     assert "not a qualified design curve" in sources["09d3b5af"]
     assert "pending" not in sources["09d3b5af"]
     assert all(cell.get("execution_count") is None and not cell.get("outputs") for cell in cells)
+
+
+def test_viv_guide_flags_weld_root_and_illustrative_class():
+    guide = (DOCS / "domains/viv/VIV_ANALYSIS_IMPLEMENTATION.md").read_text(encoding="utf-8")
+    curves = guide.split("**Available S-N Curves**", 1)[1].split("**Fatigue Life**", 1)[0]
+    assert "outside weld toe" in curves and "separate root assessment" in curves
+    example = guide.split("### Example 3: Complete Fatigue Assessment", 1)[1].split("### Example 4", 1)[0]
+    assert "illustrative input" in example and "Design Life" not in example
