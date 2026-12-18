@@ -601,7 +601,7 @@ All package Python files, the module README, the ten test modules, test configur
 | `docs/plans/2026-05-05-issue-575-fowt-coupled-aero-hydro-facade.md` | [docs/plans/2026-05-05-issue-575-fowt-coupled-aero-hydro-facade.md:L8-L10] |
 | `docs/plans/2026-05-15-issue-608-orcawave-mesh-quality-gates.md` | [docs/plans/2026-05-15-issue-608-orcawave-mesh-quality-gates.md:L36-L42] |
 | `docs/plans/reviews/2319/code-review.md` | [docs/plans/reviews/2319/code-review.md:L18-L20] |
-| `docs/research/hydrodynamics-industry-practice.md` | [docs/research/hydrodynamics-industry-practice.md:L23-L168] |
+| `docs/research/hydrodynamics-industry-practice.md` | [docs/research/hydrodynamics-industry-practice.md:L7-L222] |
 | `docs/capability-map/capability-report-2026-02-14.md` | [docs/capability-map/capability-report-2026-02-14.md:L88-L90] |
 | `docs/domains/project-docs/MODULE_SURVEY.md` | [docs/domains/project-docs/MODULE_SURVEY.md:L38-L40] |
 | `docs/domains/orcawave/LICENSED_E2E_ACCEPTANCE.md` | [docs/domains/orcawave/LICENSED_E2E_ACCEPTANCE.md:L7-L9] |
