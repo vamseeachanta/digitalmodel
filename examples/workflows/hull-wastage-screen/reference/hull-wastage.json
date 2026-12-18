@@ -1,0 +1,225 @@
+{
+  "status": "MONITOR",
+  "governing": [
+    "element:deck",
+    "grid:deck"
+  ],
+  "verdict": "SUBSTANTIAL CORROSION MONITOR",
+  "decision": {
+    "verdict": "MONITOR",
+    "action": "SUBSTANTIAL CORROSION"
+  },
+  "rule_family": "csr",
+  "elements": [
+    {
+      "id": "deck",
+      "as_built_mm": 13.0,
+      "measured_mm": 11.1,
+      "uncertainty_mm": 0.1,
+      "lower_bound_mm": 11.0,
+      "allowable_margin_mm": 2.4,
+      "renewal_margin_mm": 0.4,
+      "renewal_mm": 10.6,
+      "monitor_boundary_mm": 11.1,
+      "diminution_mm": 1.9,
+      "status": "MONITOR"
+    },
+    {
+      "id": "bottom",
+      "as_built_mm": 12.0,
+      "measured_mm": 11.0,
+      "uncertainty_mm": 0.0,
+      "lower_bound_mm": 11.0,
+      "allowable_margin_mm": 4.0,
+      "renewal_margin_mm": 3.0,
+      "renewal_mm": 8.0,
+      "monitor_boundary_mm": 8.5,
+      "diminution_mm": 1.0,
+      "status": "ACCEPT"
+    },
+    {
+      "id": "upper-web",
+      "as_built_mm": 12.0,
+      "measured_mm": 10.0,
+      "uncertainty_mm": 0.0,
+      "lower_bound_mm": 10.0,
+      "allowable_margin_mm": 4.0,
+      "renewal_margin_mm": 2.0,
+      "renewal_mm": 8.0,
+      "monitor_boundary_mm": 8.5,
+      "diminution_mm": 2.0,
+      "status": "ACCEPT"
+    },
+    {
+      "id": "lower-web",
+      "as_built_mm": 12.0,
+      "measured_mm": 10.0,
+      "uncertainty_mm": 0.0,
+      "lower_bound_mm": 10.0,
+      "allowable_margin_mm": 4.0,
+      "renewal_margin_mm": 2.0,
+      "renewal_mm": 8.0,
+      "monitor_boundary_mm": 8.5,
+      "diminution_mm": 2.0,
+      "status": "ACCEPT"
+    },
+    {
+      "id": "middle",
+      "as_built_mm": 12.0,
+      "measured_mm": 10.0,
+      "uncertainty_mm": 0.0,
+      "lower_bound_mm": 10.0,
+      "allowable_margin_mm": 4.0,
+      "renewal_margin_mm": 2.0,
+      "renewal_mm": 8.0,
+      "monitor_boundary_mm": 8.5,
+      "diminution_mm": 2.0,
+      "status": "ACCEPT"
+    }
+  ],
+  "checks": {
+    "global": {
+      "status": "ACCEPT",
+      "gross": {
+        "area_m2": 0.036,
+        "neutral_axis_m": 1.0000000000000002,
+        "inertia_m4": 0.028120288000000004,
+        "sm_deck_m3": 0.02812028800000001,
+        "sm_keel_m3": 0.028120287999999997
+      },
+      "failed_checks": [],
+      "na_corrosion_fraction": 0.5,
+      "measured": {
+        "area_m2": 0.032,
+        "neutral_axis_m": 1.0,
+        "inertia_m4": 0.025433555166666663,
+        "sm_deck_m3": 0.025433555166666663,
+        "sm_keel_m3": 0.025433555166666663
+      },
+      "modulus_ratios": {
+        "sm_deck_m3": 0.9044557142041594,
+        "sm_keel_m3": 0.9044557142041598
+      },
+      "modulus_fraction": 0.9,
+      "na_area_m2": 0.006,
+      "na_required_m2": 0.006,
+      "source": "Synthetic complete transverse section and approved-plan zones",
+      "age_applicability": {
+        "status": "AGE_THRESHOLD_MET",
+        "age_years": 15.0,
+        "special_survey": true,
+        "applicable": true,
+        "basis": "CSR Ch13 Sec2 [2.2.1] covers special surveys over 10 years of age."
+      }
+    },
+    "buckling": {
+      "element_id": "deck",
+      "source": "Synthetic uniform longitudinal compression at the reduced section",
+      "sigma_x_mpa": 10,
+      "gamma_m": 1,
+      "code_qualified": false,
+      "status": "ACCEPT",
+      "plate_utilization": 0.11430034353040586,
+      "column_utilization": 0.041078641009024176,
+      "torsional_utilization": 0.040939903083161644,
+      "governing_mode": "plate_induced",
+      "utilization": 0.11430034353040586,
+      "capacity_retained_fraction": 0.7159763313609466,
+      "remaining_thickness_mm": 11.0,
+      "web_element_id": "upper-web",
+      "web_thickness_mm": 10.0,
+      "flange_element_id": null,
+      "flange_thickness_mm": 0.0,
+      "section_area_mm2": 13000.0,
+      "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
+      "limitation": "Full spacing effective. Pinned span and torsional restraint at frames. Uniform compression only, without lateral pressure."
+    },
+    "pitting": {
+      "status": "MONITOR",
+      "fields": {
+        "deck": {
+          "status": "MONITOR",
+          "intensity_class": "NONE",
+          "intensity_percent": 0.0,
+          "pit_count": 0,
+          "pitted_cells": 0,
+          "total_cells": 4,
+          "threshold_mm": 9.99,
+          "minimum_mm": 11.1,
+          "lower_bound_mm": 11.0
+        },
+        "bottom": {
+          "status": "ACCEPT",
+          "intensity_class": "SCATTERED",
+          "intensity_percent": 10.0,
+          "pit_count": 1,
+          "pitted_cells": 1,
+          "total_cells": 10,
+          "threshold_mm": 9.9,
+          "minimum_mm": 9.5,
+          "lower_bound_mm": 9.5
+        },
+        "upper-web": {
+          "status": "ACCEPT",
+          "intensity_class": "NONE",
+          "intensity_percent": 0.0,
+          "pit_count": 0,
+          "pitted_cells": 0,
+          "total_cells": 4,
+          "threshold_mm": 9.0,
+          "minimum_mm": 10.0,
+          "lower_bound_mm": 10.0
+        },
+        "lower-web": {
+          "status": "ACCEPT",
+          "intensity_class": "NONE",
+          "intensity_percent": 0.0,
+          "pit_count": 0,
+          "pitted_cells": 0,
+          "total_cells": 4,
+          "threshold_mm": 9.0,
+          "minimum_mm": 10.0,
+          "lower_bound_mm": 10.0
+        },
+        "middle": {
+          "status": "ACCEPT",
+          "intensity_class": "NONE",
+          "intensity_percent": 0.0,
+          "pit_count": 0,
+          "pitted_cells": 0,
+          "total_cells": 4,
+          "threshold_mm": 9.0,
+          "minimum_mm": 10.0,
+          "lower_bound_mm": 10.0
+        }
+      },
+      "missing_grids": [],
+      "pit_threshold_fraction": 0.9,
+      "scattered_limit_fraction": 0.2,
+      "source": "Synthetic equal-area thickness grids with UR Z10.4 Rev.18 intensity reference",
+      "basis": "IACS Rec. 84 Rev.1 gives survey context. UR Z10.4 Rev.18 Fig. 1 and 8.2.1 provide the scattered-pitting reference for double-hull oil tankers.",
+      "limitation": "Equal-area cell coverage estimates intensity. The grid minimum is screened against general renewal without local pit credit."
+    }
+  },
+  "limits": {
+    "reserve_mm": 0.5,
+    "source": "Synthetic special survey using CSR BC&OT July 2025 Ch 13",
+    "use_defaults": true
+  },
+  "csr_deviations": [],
+  "sources": [
+    "IACS CSR BC&OT, 01 July 2025, Pt 1 Ch 13 Sec 2 [2.1, 2.2]; https://rulesexplorer-docs.bureauveritas.com/documents/nr606/jan2025/606-NR_2025-01.pdf",
+    "Synthetic special survey using CSR BC&OT July 2025 Ch 13"
+  ],
+  "limitations": [
+    "Screening only. Class survey acceptance is not established.",
+    "Confirm survey applicability, zone membership and representative readings.",
+    "Strength results cover only the supplied section and load cases."
+  ],
+  "ingestion": {
+    "schema": "hull-wastage-elements/v1",
+    "units": "mm",
+    "sha256": "9c98719ea58454e3a63b39a9f2d25c4b7aba33f599d158c4979f056b76d375b7",
+    "record_count": 5
+  }
+}
