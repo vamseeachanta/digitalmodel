@@ -29008,6 +29008,11 @@ rejected_candidates:
   families: *ad83741651f
   reason: *a84a0e01901
 - path: *abace7a18e8
+  symbol: _verification_references
+  line: 1771
+  families: *ad83741651f
+  reason: *a84a0e01901
+- path: *abace7a18e8
   symbol: *aa0cb1ab6d6
   line: 1759
   families: *ad83741651f

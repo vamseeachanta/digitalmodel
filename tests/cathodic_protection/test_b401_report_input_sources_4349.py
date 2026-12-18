@@ -3,6 +3,7 @@
 import warnings
 from pathlib import Path
 
+import pytest
 import yaml
 
 from digitalmodel.cathodic_protection.report_adapters import anode_design_report
