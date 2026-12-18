@@ -120,6 +120,36 @@ def test_spring_negative_linear_term_is_rejected():
         _spring_constants(spring)
 
 
+def test_spring_calibration_on_decreasing_branch_is_rejected():
+    # p = -20.833 e**2 + 95.833 e peaks at 2.3%, so the 3% point is never returned.
+    spring = NonlinearSpring(length_ft=100, breaking_strength_kips=1,
+                             ep1=1, p1=75, ep2=3, p2=100)
+    with pytest.raises(ValueError, match=r"3% stretch lies beyond .* 2.3%"):
+        _spring_constants(spring)
+
+
+def test_purely_quadratic_spring_calibration_is_accepted():
+    # 90 / 10 = (3.3 / 1.1)**2, so the exact linear term is zero.
+    spring = NonlinearSpring(length_ft=100, breaking_strength_kips=1,
+                             ep1=1.1, p1=10, ep2=3.3, p2=90)
+    constants = _spring_constants(spring)
+    assert constants[1] == 0.0
+    assert _spring_stretch(100, *constants) == pytest.approx(1.1)
+    assert _spring_stretch(900, *constants) == pytest.approx(3.3)
+
+
+def test_anchor_table_adds_segment_and_spring_stretch():
+    # EA = 10 kips, 300 ft segment at 100 lb: 3 ft; spring at 10% load: 1% of 100 ft.
+    spring = NonlinearSpring(length_ft=100, breaking_strength_kips=1,
+                             ep1=1, p1=10, ep2=2, p2=24)
+    line = DynmoorLineType(segment1=DynmoorSegment("none", 300, 0.2, 1, 10, 0.1),
+                           water_depth_ft=100)
+    rigid = replace(line, segment1=replace(line.segment1, modulus_ksi=0))
+    assert build_line_table(line).u[-1] - build_line_table(rigid).u[-1] == pytest.approx(3)
+    both = build_line_table(replace(line, spring=spring))
+    assert both.u[-1] - build_line_table(rigid).u[-1] == pytest.approx(4)
+
+
 @pytest.mark.parametrize("percent", [-2, float("nan"), float("inf"), -float("inf")])
 @pytest.mark.parametrize("source", ["workflow", "direct"])
 def test_invalid_bottom_friction_is_rejected(percent, source):

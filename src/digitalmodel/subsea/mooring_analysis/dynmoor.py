@@ -98,7 +98,7 @@ a skipped test skeleton for that follow-up.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Optional, Sequence
 
 __all__ = [
@@ -312,7 +312,7 @@ class LineTable:
     lb and ft. For CATINB on a sloped bed, ``ha`` and ``p`` are resolved
     along the bed and normal to it, respectively. For FULCAT, negative
     ``p`` denotes downward pull on the pile. ``vertical_anchor_pull_lb``
-    stores the global vertical projection used by lookups and exports.
+    gives the global vertical projection used by lookups and exports.
     """
 
     h: list[float]  # HC: horizontal tension at fairlead, lb
@@ -324,18 +324,31 @@ class LineTable:
     model: str = ""  # catinb | fulcat | catnry
     total_length_ft: float = 0.0  # S1+S2+S3 (for suspended-length reports)
     bottom_slope_deg: float = 0.0
-    vertical_anchor_pull_lb: list[float] = field(init=False)
 
-    def __post_init__(self):
-        """Resolve each anchor reaction into global vertical once per row."""
-        if self.model == "catinb":
-            angle = math.radians(self.bottom_slope_deg)
-            self.vertical_anchor_pull_lb = [
-                tangent * math.sin(angle) + normal * math.cos(angle)
-                for tangent, normal in zip(self.ha, self.p)
-            ]
-        else:
-            self.vertical_anchor_pull_lb = self.p.copy()
+    @property
+    def vertical_anchor_pull_lb(self) -> list[float]:
+        """Resolve the current anchor reactions into global vertical."""
+        if self.model != "catinb":
+            return self.p.copy()
+        angle = math.radians(self.bottom_slope_deg)
+        sine, cosine = math.sin(angle), math.cos(angle)
+        return [tangent * sine + normal * cosine for tangent, normal in zip(self.ha, self.p)]
+
+    def span_from_coordinates(
+        self, fairlead: tuple[float, float], anchor: tuple[float, float]
+    ) -> float:
+        """Return the horizontal span in ft for interp_table and qinter_table."""
+        xc, yc = fairlead
+        xan, yan = anchor
+        span = math.sqrt((xan - xc) ** 2 + (yan - yc) ** 2)
+        endpoint = self.u[-1]
+        if math.isfinite(span) and span > endpoint:
+            # Coordinate placement, subtraction and norm evaluation each round.
+            roundoff = sum(math.ulp(v) for v in (xan, yan, xc, yc))
+            roundoff += 2 * math.ulp(span) + math.ulp(endpoint)
+            if span - endpoint <= roundoff:
+                return endpoint
+        return span
 
 
 # ---------------------------------------------------------------------------
@@ -351,11 +364,21 @@ def _spring_constants(spring: Optional[NonlinearSpring]):
     p1, p2 = spring.p1, spring.p2
     den = ep1 * ep2 * (ep1 - ep2)
     sk1 = (p1 * ep2 - p2 * ep1) / den
-    sk2 = (p2 * ep1 * ep1 - p1 * ep2 * ep2) / den
+    linear = p2 * ep1 * ep1, p1 * ep2 * ep2
+    sk2 = (linear[0] - linear[1]) / den
+    if abs(linear[0] - linear[1]) <= 1e-12 * max(linear):
+        sk2 = 0.0  # a purely quadratic calibration, apart from roundoff
     if sk2 < 0.0:
         raise ValueError(
             "spring fit has a negative linear term and nonzero zero-load stretch"
         )
+    if sk1 < 0.0:
+        peak = -sk2 / (2.0 * sk1)
+        if max(ep1, ep2) > peak * (1.0 + 1e-9):
+            raise ValueError(
+                f"spring calibration point at {max(ep1, ep2):g}% stretch lies beyond the "
+                f"fitted maximum load at {peak:g}%"
+            )
     brspr = spring.breaking_strength_kips * 1000.0
     return sk1, sk2, brspr
 
@@ -437,7 +460,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
             u[j] = xh + ue
             if has_spring:
                 stretch = _spring_stretch(hj, sk1, sk2, brspr)
-                u[j] = xh + stretch * sp / 100.0
+                u[j] += stretch * sp / 100.0  # in series with the segment stretch
             p[j] = 0.0
         else:
             # fully suspended: vertical pull on the anchor
@@ -447,7 +470,7 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
             u[j] = xh + s1 * hj / ea
             if has_spring:
                 stretch = _spring_stretch(hj, sk1, sk2, brspr)
-                u[j] = xh + stretch * sp / 100.0
+                u[j] += stretch * sp / 100.0  # in series with the segment stretch
             z[j] = 0.0
             slope = (-s1 + za * _func1(y) / y) / (2.0 * c)
             va = hj * slope
@@ -468,17 +491,18 @@ def _catinb(lt: DynmoorLineType) -> LineTable:
 def _stretc(h, s1, w, z, ea, fact, cc):
     """Subroutine STRETC: elastic stretch + anchor pull, grounded case.
 
-    Returns ``(ue, ha)``: total elastic elongation (ft) and horizontal
+    Returns ``(ue, ha)``: horizontal elastic elongation (ft) and bed-tangent
     anchor pull (lb). ``z`` is the grounded length, ``fact`` combines the
     bottom slope and friction.
     """
-    if h > fact * w * z:
-        ht = 2.0 * h / cc - fact * w * z
+    tangent = h / cc
+    if tangent > fact * w * z:
+        ht = 2.0 * tangent - fact * w * z
         ueb = ht * z / (2.0 * ea) * cc
-        ha = h / cc - fact * w * z
+        ha = tangent - fact * w * z
     else:
-        z0 = h / (fact * w)
-        ueb = h * z0 / (2.0 * ea) * cc
+        z0 = tangent / (fact * w)
+        ueb = tangent * z0 / (2.0 * ea) * cc
         ha = 0.0
     z2 = s1 - z
     ue1 = h * z2 / ea
@@ -765,7 +789,8 @@ def interp_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
 
     Quadratic through rows i-2..i once i >= 5 (1-based); linear below;
     row-1 values at/below the table foot. Raises ValueError outside the
-    supported excursion range.
+    supported excursion range. For coordinate inputs, obtain the distance
+    with ``table.span_from_coordinates(fairlead, anchor)``.
     """
     _check_excursion(table, distance_ft)
     n = N_TABLE
@@ -818,14 +843,15 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
     if k1 == 2:
         k = 2  # legacy K=3 (1-based)
     f = horizontal_lb
+    vertical = table.vertical_anchor_pull_lb
     v = _qintrp(
         f,
         table.h[k - 2],
         table.h[k - 1],
         table.h[k],
-        table.vertical_anchor_pull_lb[k - 2],
-        table.vertical_anchor_pull_lb[k - 1],
-        table.vertical_anchor_pull_lb[k],
+        vertical[k - 2],
+        vertical[k - 1],
+        vertical[k],
     )
     s = _qintrp(
         f,
@@ -842,7 +868,8 @@ def anchor_pull(table: LineTable, horizontal_lb: float) -> tuple[float, float]:
 def qinter_table(table: LineTable, distance_ft: float) -> tuple[float, float]:
     """Subroutine QINTER: (grounded length ft, global vertical anchor pull kips)
     at a fairlead-anchor horizontal distance. Uses the same excursion
-    range and slack row as interp_table."""
+    range and slack row as interp_table. For coordinate inputs, obtain the
+    distance with ``table.span_from_coordinates(fairlead, anchor)``."""
     _check_excursion(table, distance_ft)
     if distance_ft <= table.u[0]:
         return table.z[0], table.vertical_anchor_pull_lb[0] / 1000.0
@@ -998,16 +1025,8 @@ def restoring_force(
         xc = surge_ft + line.fairlead_x_ft * c - line.fairlead_y_ft * s
         yc = sway_ft + line.fairlead_x_ft * s + line.fairlead_y_ft * c
         xan, yan = anchors[i]
-        hd = math.sqrt((xan - xc) ** 2 + (yan - yc) ** 2)
         table = tables[line.line_type - 1]
-        # Coordinate placement, subtraction and norm evaluation each round.
-        # Bound their absolute error using the actual coordinate precision;
-        # a tolerance based only on the span misses translated endpoints.
-        if math.isfinite(hd) and hd > table.u[-1]:
-            roundoff = sum(math.ulp(v) for v in (xan, yan, xc, yc))
-            roundoff += 2 * math.ulp(hd) + math.ulp(table.u[-1])
-            if hd - table.u[-1] <= roundoff:
-                hd = table.u[-1]
+        hd = table.span_from_coordinates((xc, yc), anchors[i])
         hff, tnn = interp_table(table, hd)
         hf.append(hff)
         tt.append(tnn)
