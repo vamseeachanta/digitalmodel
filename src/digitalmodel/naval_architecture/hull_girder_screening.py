@@ -60,7 +60,9 @@ References (public):
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
+from math import isfinite
 
 import numpy as np
 
@@ -584,6 +586,51 @@ def buoyancy_direct(
 # --------------------------------------------------------------------------- #
 # Still-water SF/BM
 # --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class LoadStrip:
+    """Uniform loads in t/m from the preceding end (initially x=0) to x_end_m."""
+
+    x_end_m: float
+    weight_t_per_m: float
+    buoyancy_t_per_m: float
+
+
+def still_water_from_strips(strips: Sequence[LoadStrip]) -> StillWaterResult:
+    """Integrate contiguous uniform loads, including peaks between boundaries.
+
+    Barrass & Derrett, Ship Stability for Masters and Mates, 6th ed.,
+    ch. 51, Fig. 51.3. Use this package's positive-hogging convention.
+    Paired stations at a load step retain both one-sided densities. Within
+    each strip shear is linear, so trapezoids integrate both curves exactly.
+    Require force and moment balance to 1e-9 relative to W and W*length.
+    """
+    stations = []
+    start = shear = 0.0
+    for strip in strips:
+        end, w, b = strip.x_end_m, strip.weight_t_per_m, strip.buoyancy_t_per_m
+        if not isfinite(end) or end <= start:
+            raise ValueError("strip ends must be finite and strictly increasing from 0")
+        if not (isfinite(w) and isfinite(b)) or min(w, b) < 0:
+            raise ValueError("weight and buoyancy must be finite and nonnegative")
+        stations.append((start, w, b))
+        next_shear = shear + (w - b) * (end - start)
+        if shear < 0 < next_shear or next_shear < 0 < shear:
+            # An interior zero of shear is a stationary bending moment.
+            stations.append((start - shear / (w - b), w, b))
+        stations.append((end, w, b))
+        start, shear = end, next_shear
+
+    if not any(w > 0 for _, w, _ in stations):
+        raise ValueError("load strips must give positive displacement")
+    x, weight, buoyancy = np.asarray(stations).T
+    result = still_water_sf_bm(
+        x, weight, buoyancy, closure_correction=False, closure_tolerance=1e-9
+    )
+    if not result.closure_ok:
+        raise ValueError("weight and buoyancy must balance in force and moment")
+    return result
+
+
 def still_water_sf_bm(
     x: np.ndarray,
     w_per_m: np.ndarray,
