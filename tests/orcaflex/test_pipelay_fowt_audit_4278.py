@@ -85,10 +85,26 @@ def test_item60_feasible_tension_reports_angle():
     slay = SLayConfig(lay_tension=500.0)
     w = slay.pipe.submerged_weight_per_m
     r_min = slay.pipe.outer_diameter / (2.0 * slay.strain_limit_sagbend)
-    expected = round(math.degrees(math.acos(w * r_min / 500e3)), 1)
+    expected = math.floor(math.degrees(math.acos(w * r_min / 500e3)) * 10) / 10
     for row in slay.calculate_departure_angle_table():
         assert row["feasible"] is True
         assert row["departure_angle_deg"] == pytest.approx(expected)
+
+
+def test_item60_departure_table_rejects_buoyant_pipe():
+    slay = SLayConfig(pipe=_buoyant_pipe())
+    with pytest.raises(ValueError, match="positive submerged weight"):
+        slay.calculate_departure_angle_table()
+
+
+@pytest.mark.parametrize("tension_kN", [450.0, 500.0, 600.0, 800.0])
+def test_item60_reported_angle_keeps_strain_within_limit(tension_kN):
+    slay = SLayConfig(lay_tension=tension_kN)
+    angle = slay.calculate_departure_angle_table()[0]["departure_angle_deg"]
+    horizontal = tension_kN * 1e3 * math.cos(math.radians(angle))
+    radius = horizontal / slay.pipe.submerged_weight_per_m
+    strain = slay.pipe.outer_diameter / (2.0 * radius)
+    assert strain <= slay.strain_limit_sagbend
 
 
 # ---------------------------------------------------------------------------
