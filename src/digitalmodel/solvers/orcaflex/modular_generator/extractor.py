@@ -1,8 +1,10 @@
-"""Extract spec.yml-compatible dicts from monolithic OrcaFlex YAML files.
+"""Extract spec.yml-compatible dicts from native OrcaFlex YAML files.
 
 Monolithic OrcaFlex YAML files are exported by OrcFxAPI (.dat -> .yml) as
 multi-document YAML with ``---`` separators. This module converts them into
-a dict structure that can be loaded into ``ProjectInputSpec``.
+a dict structure that can be loaded into ``ProjectInputSpec``. For generic
+models written by ModularModelGenerator, use GeneratedModelExtractor on
+the generated master.yml instead.
 
 Usage::
 
@@ -18,11 +20,13 @@ Usage::
 from __future__ import annotations
 
 import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import yaml
 
+from ..yaml_utils import OrcaFlexLoader, read_compound_table
 from .schema.generic import (
     FIELD_TO_SECTION,
     SECTION_REGISTRY,
@@ -618,3 +622,114 @@ class MonolithicExtractor:
             for item in items
             if isinstance(item, dict) and "Name" in item
         ]
+
+
+class GeneratedModelExtractor(MonolithicExtractor):
+    """Recover generic spec fields from a generated master.yml and its includes.
+
+    Only the flat master produced by ModularModelGenerator is supported.
+    The returned generic lines retain their native properties and expose
+    ordered, resolved section names in ``line_type_refs``.
+    """
+
+    _SECTIONS = {"Environment", *SECTION_TO_FIELD, *SINGLETON_SECTIONS}
+
+    def _unique_names(self, section: str) -> set[str]:
+        objects = self._raw.get(section, [])
+        if not isinstance(objects, list):
+            raise ValueError(f"Expected a list in {section}")
+        names = {
+            name for name in self.get_object_names(section)
+            if isinstance(name, str) and name
+        }
+        if len(names) != len(objects):
+            raise ValueError(f"Expected a list of uniquely named objects in {section}")
+        return names
+
+    def _extract_generic_model(self) -> dict[str, Any]:
+        self._unique_names("Lines")
+        defined = self._unique_names("LineTypes")
+        generic = super()._extract_generic_model()
+        for line in generic.get("lines", []):
+            try:
+                refs = self._line_type_refs(line["properties"])
+                for ref in refs:
+                    if not isinstance(ref, str) or ref not in defined:
+                        raise ValueError(f"undefined LineType {ref!r}")
+                line["line_type_refs"] = refs
+            except ValueError as exc:
+                raise ValueError(f"Line {line['name']!r}: {exc}") from exc
+        return generic
+
+    @staticmethod
+    def _line_type_refs(props: dict[str, Any]) -> list[str]:
+        """Keep one reference per section, including repetitions and tapered ends."""
+        if "Sections" in props:
+            if any("LineType" in map(str.strip, str(key).split(",")) for key in props):
+                raise ValueError("Ambiguous section tables")
+            sections = props["Sections"]
+            if not isinstance(sections, list) or not sections or not all(
+                isinstance(row, dict) and "LineType" in row for row in sections
+            ):
+                raise ValueError("Expected Sections rows with a LineType")
+            return [row["LineType"] for row in sections]
+
+        _, columns, rows = read_compound_table(props, {"LineType", "Length"})
+        index = columns.index("LineType")
+        return [row[index] for row in rows]
+
+    @staticmethod
+    def _read_document(path: Path) -> Any:
+        if path.suffix.lower() not in {".yml", ".yaml"}:
+            raise ValueError("Only OrcaFlex YAML inputs are supported")
+        with path.open(encoding="utf-8-sig") as stream:
+            return yaml.load(stream, Loader=OrcaFlexLoader)
+
+    def _include_paths(self) -> Iterator[Path]:
+        directives = self._read_document(self.yaml_path)
+        if not isinstance(directives, list) or not directives:
+            raise ValueError("Expected a nonempty list of includefile directives")
+        root = self.yaml_path.parent.resolve()
+        for directive in directives:
+            if not isinstance(directive, dict) or set(directive) != {"includefile"}:
+                raise ValueError("Expected a single includefile directive per entry")
+            ref = directive["includefile"]
+            if not isinstance(ref, str) or Path(ref).parent != Path("includes"):
+                raise ValueError("Expected an includefile directly under includes/")
+            path = (root / ref).resolve()
+            if path.parent != root / "includes":
+                raise ValueError("Resolved includefile is outside includes/")
+            yield path
+
+    def _load_yaml(self) -> dict[str, Any]:
+        # The best-effort format converter skips missing files and concatenates
+        # lists. Both can hide lost data in a generated model.
+        merged: dict[str, Any] = {}
+        for path in self._include_paths():
+            sections = self._read_document(path)
+            if not isinstance(sections, dict) or not sections:
+                raise ValueError(f"Expected a section mapping in {path.name}")
+            for key, value in sections.items():
+                if key == "General":
+                    if not isinstance(value, dict):
+                        raise ValueError(f"Expected a General mapping in {path.name}")
+                    merged.setdefault(key, {}).update(value)
+                    continue
+                if key in merged:
+                    raise ValueError(f"Repeated section {key} in {path.name}")
+                if key not in self._SECTIONS:
+                    raise ValueError(f"Unsupported section {key} in {path.name}")
+                merged[key] = value
+
+        # These are always written by GeneralBuilder and EnvironmentBuilder.
+        # Do not let the monolithic reader or schema fill in missing values.
+        general = merged.get("General", {})
+        for key in ("StageDuration", "ImplicitConstantTimeStep"):
+            if general.get(key) is None:
+                raise ValueError(f"Missing General.{key}")
+        env = merged.get("Environment")
+        if not isinstance(env, dict) or env.get("Density") is None:
+            raise ValueError("Missing Environment.Density")
+        if env.get("WaterDepth") is None and env.get("SeabedOriginDepth") is None:
+            raise ValueError("Missing Environment.WaterDepth or SeabedOriginDepth")
+        return merged

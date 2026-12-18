@@ -242,6 +242,39 @@ class TestDNVWallThicknessDesignFactors:
         # gamma_m exists in all three sections, so first matching section gets it
         assert dnv.design_factors["internal_pressure"]["gamma_m"] == 1.30
 
+    @pytest.mark.parametrize("section", ["internal_pressure", "external_pressure", "collapse_propagation"])
+    @pytest.mark.parametrize("factor", ["gamma_m", "gamma_sc"])
+    @pytest.mark.parametrize("value", [-1.0, 0.0, float("nan"), float("inf"), True, "1.15"])
+    def test_invalid_partial_safety_factor_rejected(self, section, factor, value):
+        overrides = {"DNV-OS-F101-2013": {section: {factor: value}}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        with pytest.raises(ValueError, match=f"{section}.{factor}"):
+            DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+
+    def test_negative_gamma_m_does_not_return_zero_propagation_wall(self):
+        # #4277 items 26/27: gamma_m = -1 previously returned 0.0 in.
+        overrides = {"DNV-OS-F101-2013": {"collapse_propagation": {"gamma_m": -1.0}}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        with pytest.raises(ValueError, match="positive"):
+            DNVWallThickness(
+                cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013"
+            ).get_propagation_minimum_thickness()
+
+    def test_zero_gamma_m_burst_sizing_raises_value_error(self):
+        # #4277 items 26/27: gamma_m = 0 previously raised ZeroDivisionError.
+        overrides = {"DNV-OS-F101-2013": {"internal_pressure": {"gamma_m": 0.0}}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        with pytest.raises(ValueError, match="positive"):
+            DNVWallThickness(
+                cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013"
+            ).get_burst_minimum_thickness()
+
+    def test_top_level_invalid_factor_rejected(self):
+        overrides = {"DNV-OS-F101-2013": {"gamma_sc": 0.0}}
+        cfg = _make_dnv_cfg(design_factors_overrides=overrides)
+        with pytest.raises(ValueError, match="gamma_sc"):
+            DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+
 
 class TestDNVWallThicknessTemperatureDerating:
 
@@ -514,6 +547,33 @@ class TestDNVWallThicknessPropagation:
         cfg = _make_dnv_cfg(p_external=0.0, p_min_internal=500.0)
         dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
         assert dnv.get_propagation_minimum_thickness() == 0.0
+
+
+class TestDNVWallThicknessInversePartialSafetyFactors:
+    """#4349 leftover (#4416): burst and propagation inverses reject gamma <= 0."""
+
+    @pytest.mark.parametrize("factor", ["gamma_m", "gamma_sc"])
+    @pytest.mark.parametrize("value", [0.0, -1.0, math.nan, math.inf])
+    @pytest.mark.parametrize(
+        ("section", "method"),
+        [
+            ("internal_pressure", "get_burst_minimum_thickness"),
+            ("collapse_propagation", "get_propagation_minimum_thickness"),
+        ],
+    )
+    def test_invalid_partial_safety_factor_is_rejected(self, section, method, factor, value):
+        overrides = {"DNV-OS-F101-2013": {section: {factor: value}}}
+        cfg = _make_dnv_cfg(p_internal=10000.0, p_external=3000.0,
+                            design_factors_overrides=overrides)
+        with pytest.raises(ValueError, match=rf"{section}\.{factor} must be"):
+            DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+
+        # Exercise the inverse separately if a factor changes after construction.
+        cfg = _make_dnv_cfg(p_internal=10000.0, p_external=3000.0)
+        dnv = DNVWallThickness(cfg, "Outer_Pipe", 0, "DNV-OS-F101-2013")
+        dnv.design_factors[section][factor] = value
+        with pytest.raises(ValueError, match="gamma_m and gamma_sc"):
+            getattr(dnv, method)()
 
 
 # ---------------------------------------------------------------------------
@@ -1148,6 +1208,7 @@ class TestCollapsePropagationAPIRP1111:
     @pytest.mark.parametrize(("external", "pressure_psi"), [
         (1000, 1000), ({"fluid_density": 0.1, "fluid_column": 2500 / 3}, 1000),
         (0, 0), ({"fluid_density": 0.1, "fluid_column": 0}, 0),
+        ({"fluid_density": 0, "fluid_column": 2500 / 3}, 0),
     ])
     def test_propagation_wall_reproduces_external_pressure(self, external, pressure_psi):
         cfg = _make_api_rp_1111_cfg(od=12, smys=65000, Fp=0.8, p_external=external)
@@ -1159,10 +1220,20 @@ class TestCollapsePropagationAPIRP1111:
         forward = pc.evaluate_collapse_propagation_pressure_API_RP_1111(
             "Outer_Pipe", "API RP 1111-2009", 0, t_min
         )
+        # The pressure law is from API RP 1111 (4th ed., 2009),
+        # 4.3.2.3 "Propagating Buckles", specifically 4.3.2.3.2.
+        # 0.615307 in (inches) from t = OD (p/(24 Fp SMYS))^(1/2.4), with
+        # OD = 12 in, p = 1000 psi, SMYS = 65000 psi and Fp = 0.8 as a test input.
         assert t_min == pytest.approx(0.615307 if pressure_psi else 0.0)
         assert forward == pytest.approx(pressure_psi)
 
-    @pytest.mark.parametrize("external", [None, -1, {"fluid_density": 0.1}, False, True])
+    @pytest.mark.parametrize("external", [
+        None, -1, {"fluid_density": 0.1}, False, True,
+        {"fluid_density": True, "fluid_column": 2500 / 3},
+        {"fluid_density": False, "fluid_column": 2500 / 3},
+        {"fluid_density": 0.1, "fluid_column": True},
+        {"fluid_density": 0.1, "fluid_column": False},
+    ])
     def test_propagation_rejects_invalid_external_pressure(self, external):
         cfg = _make_api_rp_1111_cfg(p_external=external)
         cfg["Design"][0]["Load Condition"]["Outer_Pipe"] = "collapse_propagation"
