@@ -124,12 +124,7 @@ def test_cylinder_solve_matches_references(tmp_path) -> None:
     assert result.status == OpenFOAMRunStatus.COMPLETED, result.error_message
 
     pp_dir = case_dir / "postProcessing"
-    if not pp_dir.is_dir():
-        pytest.skip(
-            "solver ran but the minimal golden mesh emits no forceCoeffs "
-            "postProcessing — full Cd/St extraction needs the cylinder body "
-            "+ forceCoeffs wiring (see #1166 acceptance criteria)"
-        )
+    assert pp_dir.is_dir(), "completed run missing postProcessing force measurements"
     from digitalmodel.solvers.openfoam.post_processing import OpenFOAMPostProcessor
     from digitalmodel.solvers.openfoam.spectral_analysis import (
         extract_natural_frequency,

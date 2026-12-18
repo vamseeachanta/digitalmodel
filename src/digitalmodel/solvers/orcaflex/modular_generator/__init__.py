@@ -13,7 +13,7 @@ from typing import Any, Dict
 
 import yaml
 
-from ..yaml_utils import _represent_none
+from ..yaml_utils import _represent_none, load_yaml_document
 
 from .input_manifest import write_input_manifest
 from .schema import ProjectInputSpec
@@ -231,8 +231,7 @@ class ModularModelGenerator:
             )
 
     def _load_and_validate_spec(self) -> ProjectInputSpec:
-        with open(self.spec_file) as f:
-            data = yaml.safe_load(f)
+        data = load_yaml_document(self.spec_file)
         return ProjectInputSpec(**data)
 
     def generate(

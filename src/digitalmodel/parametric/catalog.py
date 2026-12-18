@@ -29,15 +29,16 @@ def _axis_summary(ax: Any) -> str:
 def _summarize(atlas: Atlas) -> dict[str, Any]:
     prov = atlas.provenance
     kind = prov.get("kind", "computed")
+    # #2118: held-out error shows only with evidence; never a defaulted zero.
+    reason = atlas.validation_unavailable_reason
+    err = ("unavailable" if reason is not None
+           else f"{float(atlas.validation['max_rel_error']):.3f}")
     if kind == "library":
         solver = prov.get("solver", {})
-        err = "library"
         provenance = f"{solver.get('name', '?')} {solver.get('version', '?')}"
         if solver.get("licensed") is False:
             provenance += " (STUB)"
     else:
-        max_err = atlas.validation.get("max_rel_error")
-        err = f"{max_err:.3f}" if max_err is not None else "n/a"
         standards = ",".join(s.get("id", "") for s in prov.get("standards", [])) or "—"
         provenance = f"{prov.get('code_version', '?')} · {standards}"
     return {
@@ -48,6 +49,8 @@ def _summarize(atlas: Atlas) -> dict[str, Any]:
         "axes": ", ".join(_axis_summary(a) for a in atlas.axes),
         "cells": len(atlas.grid),
         "max_err": err,
+        "validation_available": reason is None,
+        "validation_reason": reason or "",
         "provenance": provenance,
     }
 

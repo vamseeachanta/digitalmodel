@@ -30,7 +30,6 @@ Environment:
   WindType: Constant
   AirDensity: 0.00128
   AirSpeedOfSound: 343
-  VerticalWindVariationFactor: ~
   SeabedSlope: 0.0
   SeabedNormalStiffness: 100.0
   SeabedShearStiffness: 100.0
@@ -46,7 +45,7 @@ Environment:
     - 0
     - 0
     WaveTimeOrigin: 0
-    WaveStreamFunctionOrder: 5
+    WaveStreamFunctionOrder: 10
     WaveCurrentSpeedInWaveDirectionAtMeanWaterLevel: ~
   RefCurrentSpeed: 2.0
   RefCurrentDirection: 125.0

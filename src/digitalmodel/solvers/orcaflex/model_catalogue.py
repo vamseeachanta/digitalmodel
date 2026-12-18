@@ -201,7 +201,7 @@ def catalogue_entries(root: Path, groups: list, omissions: list) -> Iterable:
             continue
         for path, source_header in zip(paths, headers):
             relative = path.relative_to(root).as_posix()
-            if path.name in ("catalog.yaml", "audit_results.yaml"):
+            if path.name in ("catalog.yaml", "audit_results.yaml", "semantic_diff.yml"):
                 omissions.append(relative + ": catalogue/audit metadata, not a model")
                 continue
             origin = classify_provenance(model_name(relative), readme, source_header)
