@@ -395,5 +395,369 @@
         "summary": "Shallow Water Barge dominates in shallow water with 100% GO at all depths including 7m. Large PLV fails at 7m for all pipe sizes (vessel draft limitation) but handles deeper water with higher tension capacity."
       }
     }
+  },
+  "suitability": {
+    "scenarios": [
+      {
+        "requirements": {
+          "operation": "mudmat",
+          "water_depth_m": 2000,
+          "hs_m": 2,
+          "wind_ms": 9,
+          "current_ms": 0.6,
+          "tp_s": 9,
+          "window_h": 18,
+          "required_window_h": 12,
+          "min_dp_class": 2,
+          "hook_load_te": 240,
+          "radius_m": 37.5,
+          "hook_height_m": 36,
+          "min_wire_mbl_te": 900,
+          "max_heave_m": 1,
+          "max_roll_deg": 4,
+          "max_pitch_deg": 3
+        },
+        "catalog": "csv_hlv_vessels.json",
+        "ranking": [
+          {
+            "vessel_id": "CSV-001",
+            "name": "Large CSV",
+            "go_nogo": "GO",
+            "suitability_score": 43.0,
+            "limiting_drivers": [
+              "Wave height Hs (m)",
+              "Heave (m)"
+            ],
+            "checks": {
+              "Wave height Hs (m)": {
+                "value": 2,
+                "max": 2.5
+              },
+              "Wind (m/s)": {
+                "value": 9,
+                "max": 15.0
+              },
+              "Current (m/s)": {
+                "value": 0.6,
+                "max": 1.5
+              },
+              "Water depth (m)": {
+                "value": 2000,
+                "min": 12.0,
+                "max": 3000
+              },
+              "DP class": {
+                "value": "DP3",
+                "required": "DP2 or higher",
+                "passed": true
+              },
+              "Peak period Tp (s)": {
+                "value": 9,
+                "min": 6,
+                "max": 14
+              },
+              "Weather window (h)": {
+                "value": 18,
+                "min": 12
+              },
+              "Crane radius (m)": {
+                "value": 37.5,
+                "min": 20.0,
+                "max": 50.0
+              },
+              "Hook height (m)": {
+                "value": 36,
+                "max": 60.0
+              },
+              "Wire MBL (t)": {
+                "value": 6500,
+                "min": 900
+              },
+              "Heave (m)": {
+                "value": 0.8,
+                "max": 1
+              },
+              "Roll (deg)": {
+                "value": 3.0,
+                "max": 4
+              },
+              "Pitch (deg)": {
+                "value": 1.5,
+                "max": 3
+              },
+              "Crane SWL (t)": {
+                "value": 240,
+                "max": 3150.0
+              }
+            },
+            "rank": 1
+          },
+          {
+            "vessel_id": "CSV-002",
+            "name": "Medium CSV",
+            "go_nogo": "NO_GO",
+            "suitability_score": 0,
+            "limiting_drivers": [
+              "Heave (m)",
+              "Roll (deg)"
+            ],
+            "checks": {
+              "Wave height Hs (m)": {
+                "value": 2,
+                "max": 2.0
+              },
+              "Wind (m/s)": {
+                "value": 9,
+                "max": 12.0
+              },
+              "Current (m/s)": {
+                "value": 0.6,
+                "max": 1.0
+              },
+              "Water depth (m)": {
+                "value": 2000,
+                "min": 8.0,
+                "max": 3000
+              },
+              "DP class": {
+                "value": "DP2",
+                "required": "DP2 or higher",
+                "passed": true
+              },
+              "Peak period Tp (s)": {
+                "value": 9,
+                "min": 5,
+                "max": 12
+              },
+              "Weather window (h)": {
+                "value": 18,
+                "min": 12
+              },
+              "Crane radius (m)": {
+                "value": 37.5,
+                "min": 15.0,
+                "max": 40.0
+              },
+              "Hook height (m)": {
+                "value": 36,
+                "max": 45.0
+              },
+              "Wire MBL (t)": {
+                "value": 3500,
+                "min": 900
+              },
+              "Heave (m)": {
+                "value": 1.2,
+                "max": 1
+              },
+              "Roll (deg)": {
+                "value": 5.0,
+                "max": 4
+              },
+              "Pitch (deg)": {
+                "value": 2.5,
+                "max": 3
+              },
+              "Crane SWL (t)": {
+                "value": 240,
+                "max": 900.0
+              }
+            },
+            "rank": 2
+          }
+        ]
+      },
+      {
+        "requirements": {
+          "operation": "pipelay",
+          "water_depth_m": 7,
+          "hs_m": 1,
+          "wind_ms": 9,
+          "current_ms": 0.5,
+          "lay_method": "S-lay",
+          "pipe_od_in": 16,
+          "tension_te": 150,
+          "min_stinger_length_m": 60,
+          "departure_angle_deg": 6,
+          "min_lay_rate_km_per_day": 1.5,
+          "max_cost_units_per_km": 0.8
+        },
+        "catalog": "pipelay_vessels.json",
+        "ranking": [
+          {
+            "vessel_id": "PLV-002",
+            "name": "Shallow Water Barge",
+            "go_nogo": "GO",
+            "suitability_score": 40.2,
+            "limiting_drivers": [
+              "Stinger length (m)",
+              "Lay rate (km/day)"
+            ],
+            "checks": {
+              "Wave height Hs (m)": {
+                "value": 1,
+                "max": 2.0
+              },
+              "Wind (m/s)": {
+                "value": 9,
+                "max": 15.0
+              },
+              "Current (m/s)": {
+                "value": 0.5,
+                "max": 1.0
+              },
+              "Lay method": {
+                "value": "S-lay",
+                "required": "S-lay",
+                "passed": true
+              },
+              "Water depth (m)": {
+                "value": 7,
+                "min": 5,
+                "max": 200
+              },
+              "Pipe OD (in)": {
+                "value": 16,
+                "min": 4,
+                "max": 36
+              },
+              "Tension (t)": {
+                "value": 150,
+                "max": 250
+              },
+              "Stinger length (m)": {
+                "value": 80.0,
+                "min": 60
+              },
+              "Departure angle (deg)": {
+                "value": 6,
+                "min": 3.0,
+                "max": 12.0
+              },
+              "Lay rate (km/day)": {
+                "value": 2.0,
+                "min": 1.5
+              },
+              "Cost (units/km)": {
+                "value": 0.5,
+                "max": 0.8
+              }
+            },
+            "rank": 1
+          },
+          {
+            "vessel_id": "PLV-001",
+            "name": "Large PLV",
+            "go_nogo": "NO_GO",
+            "suitability_score": 0,
+            "limiting_drivers": [
+              "Water depth (m)"
+            ],
+            "checks": {
+              "Wave height Hs (m)": {
+                "value": 1,
+                "max": 3.5
+              },
+              "Wind (m/s)": {
+                "value": 9,
+                "max": 18.0
+              },
+              "Current (m/s)": {
+                "value": 0.5,
+                "max": 1.5
+              },
+              "Lay method": {
+                "value": "S-lay",
+                "required": "S-lay",
+                "passed": true
+              },
+              "Water depth (m)": {
+                "value": 7,
+                "min": 10,
+                "max": 3000
+              },
+              "Pipe OD (in)": {
+                "value": 16,
+                "min": 4,
+                "max": 60
+              },
+              "Tension (t)": {
+                "value": 150,
+                "max": 600
+              },
+              "Stinger length (m)": {
+                "value": 140.0,
+                "min": 60
+              },
+              "Departure angle (deg)": {
+                "value": 6,
+                "min": 2.0,
+                "max": 8.0
+              },
+              "Lay rate (km/day)": {
+                "value": 4.0,
+                "min": 1.5
+              },
+              "Cost (units/km)": {
+                "value": 0.625,
+                "max": 0.8
+              }
+            },
+            "rank": 2
+          }
+        ]
+      }
+    ],
+    "catalogs": {
+      "csv_hlv_vessels.json": {
+        "version": "1.1",
+        "sources": {
+          "standard": {
+            "title": "DNV-ST-N001, Marine operations and marine warranty",
+            "url": "https://www.dnv.com/energy/standards-guidelines/dnv-st-n001-marine-operations-and-marine-warranty/"
+          },
+          "motion": {
+            "title": "Orcina, displacement RAO amplitude convention",
+            "url": "https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltheory%2CRAOsandphases.htm"
+          },
+          "CSV-001": {
+            "title": "Heerema Aegir, heavy lift with dynamic positioning",
+            "url": "https://www.heerema.com/fleet/aegir"
+          },
+          "CSV-002": {
+            "title": "Solstad Normand Maximus, subsea construction crane",
+            "url": "https://www.solstad.com/vessel/normand-maximus/"
+          }
+        },
+        "assumptions": [
+          "Crane curves, hook heights, wire strengths, DP classes, depth limits, RAO peaks, natural periods and weather limits are demo assumptions. Public examples describe the vessel roles only.",
+          "Interpolate safe working load (SWL) linearly within the crane chart. Use operating draft as a depth floor. Check under-keel clearance separately.",
+          "Use the heavy lift limits for every lift. Multiply each peak response amplitude operator (RAO) by half the significant wave height as a regular wave proxy. This omits heading, spectra, phasing and crane tip offsets.",
+          "Supply a factored hook load and a separate minimum wire breaking load (MBL) for the planned reeving. Verify working loads, wire length and rigging separately."
+        ]
+      },
+      "pipelay_vessels.json": {
+        "version": "1.1",
+        "sources": {
+          "standard": {
+            "title": "DNV-ST-F101, Submarine pipeline systems",
+            "url": "https://www.dnv.com/energy/standards-guidelines/dnv-st-f101-submarine-pipeline-systems"
+          },
+          "PLV-001": {
+            "title": "Saipem Castorone, DP S-lay vessel with articulated stinger",
+            "url": "https://www.saipem.com/sites/default/files/2025-04/CASTORONE_2025.pdf"
+          },
+          "PLV-002": {
+            "title": "Saipem Castoro 12, shallow water S-lay barge",
+            "url": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf"
+          }
+        },
+        "assumptions": [
+          "Tensioner capacities, stinger geometry, pipe and depth envelopes, production rates and weather limits are demo assumptions. Public examples illustrate the equipment types only.",
+          "Plan at the midpoint of each typical lay rate range. Divide illustrative daily cost units by this rate for cost per kilometre. One barge day sets the unit. These relative costs exclude mobilisation, anchor handling and downtime.",
+          "Check conditions during laying only. Confirm stinger recovery, anchor handling, positioning, pipe stresses and route clearance separately."
+        ]
+      }
+    }
   }
 }

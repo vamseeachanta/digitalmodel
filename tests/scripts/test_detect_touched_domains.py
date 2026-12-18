@@ -1566,6 +1566,24 @@ def test_riser_inventory_inputs_select_subsea(path: str) -> None:
     assert "subsea" in selected
 
 
+
+@pytest.mark.parametrize("directory", [
+    "line_pipe", "flexible_pipe", "riser_database/structure_properties",
+    "soil_stiffness", "riser_buoyancy", "riser_coatings", "riser_joints",
+    "riser_tensioners",
+])
+@pytest.mark.parametrize("filename", ["data.json", "schema.json", "sources.yml"])
+def test_engineering_catalogues_select_loader_and_inventory_domains(directory, filename):
+    detector = load_detector_module()
+    domains = detector.parse_domains(SCRIPT.parents[2] / "tests/DOMAINS.md")
+    selected = {
+        domain.name for domain in detector.touched_domains(
+            [f"data/{directory}/{filename}"], domains
+        )
+    }
+    assert selected == {"infrastructure-core", "subsea"}
+
+
 def test_riser_inventory_database_paths_are_all_routed() -> None:
     import yaml
 

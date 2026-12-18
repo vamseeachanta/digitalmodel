@@ -1,7 +1,7 @@
 # # Copyright (c) 2024 Digital Model Project
 # # Licensed under the MIT License. See LICENSE file for details.
 
-"""Offline vessel-spec contracts using synthetic, hand-written records."""
+"""Offline contracts for the public vessel datasets and synthetic records."""
 
 import json
 import re
@@ -99,7 +99,7 @@ def assert_queue_rows(kind, queue, rows, readme, retrieved):
     return count, owners, picked, available
 
 
-def assert_batch_two(data_dir):
+def assert_batch_two(data_dir, *, retrieval_day=None):
     """Apply the same acceptance contract to committed and synthetic batches."""
     readme = (data_dir / "vessel_specs_README.md").read_text(encoding="utf-8")
     manifest = json.loads(
@@ -113,6 +113,9 @@ def assert_batch_two(data_dir):
         rows = json.loads(
             (data_dir / f"vessel_specs_{kind}.json").read_text(encoding="utf-8")
         )
+        if retrieval_day:
+            # The allocation cap applied only to the November collection.
+            rows = [r for r in rows if r["retrieved_utc"][:10] == retrieval_day]
         count, queue_owners, queue_picked, available[kind] = assert_queue_rows(
             kind, queue, rows, readme, retrieved
         )
@@ -132,7 +135,73 @@ def assert_batch_two(data_dir):
 
 
 def test_committed_datasets_cover_batch_two():
-    assert_batch_two(DATA)
+    assert_batch_two(DATA, retrieval_day="2026-11-14")
+
+
+def fleet(kind):
+    rows = json.loads((DATA / f"vessel_specs_{kind}.json").read_text(encoding="utf-8"))
+    return {row["vessel_name"]: row for row in rows}
+
+
+def test_heavy_lift_fleet_coverage_and_crane_ratings():
+    vessels = fleet("hlv")
+    assert len(vessels) >= 30
+    for name, owner in (
+        ("Thialf", "Heerema"),
+        ("Sleipnir", "Heerema"),
+        ("Pioneering Spirit", "Allseas"),
+        ("Bokalift 1", "Boskalis"),
+        ("Bokalift 2", "Boskalis"),
+        ("Svanen", "Van Oord"),
+        ("Les Alizés", "Jan De Nul"),
+        ("Orion", "DEME"),
+        ("DB30", "McDermott"),
+        ("DB50", "McDermott"),
+        ("DB101", "McDermott"),
+    ):
+        assert vessels[name]["owner"] == owner
+    assert all(row["crane_capacity_tonnes"] for row in vessels.values())
+    assert vessels["Thialf"]["crane_capacity_tonnes"] == 14200
+    assert vessels["Thialf"]["crane_capacity_basis"] == "combined"
+    spirit = vessels["Pioneering Spirit"]
+    assert spirit["crane_capacity_tonnes"] == 5000
+    assert spirit["crane_capacity_basis"] == "individual"
+    assert vessels["Bokalift 2"]["deck_area_m2"] == 7500
+    assert vessels["Bokalift 2"]["dp_class"] == "DP-2"
+    assert vessels["Saipem 3000"]["bollard_pull_tonnes"] == 288
+
+
+def test_survey_units_are_converted_to_metric():
+    hlv = fleet("hlv")
+    for name, short_tons in (("DB30", 3080), ("DB50", 4400), ("DB101", 3500)):
+        assert hlv[name]["crane_capacity_tonnes"] == round(short_tons * 0.90718474)
+    pipe = fleet("pipelay")
+    assert pipe["DB30"]["tensioner_capacity_tonnes"] == round(550 * 0.45359237, 1)
+    assert pipe["DB30"]["water_depth_min_m"] == pytest.approx(20 * 0.3048)
+    assert pipe["DB50"]["water_depth_min_m"] == pytest.approx(400 * 0.3048)
+    assert pipe["DB50"]["water_depth_max_m"] is None
+
+
+def test_pipelay_fleet_covers_methods_and_operating_depths():
+    vessels = fleet("pipelay")
+    for name in ("Solitaire", "Pioneering Spirit", "Lorelay"):
+        assert vessels[name]["owner"] == "Allseas"
+        assert vessels[name]["lay_methods"] == ["S-lay"]
+    for name in ("DB30", "DB50", "DB101"):
+        assert vessels[name]["owner"] == "McDermott"
+    assert vessels["DB30"]["lay_methods"] == ["S-lay"]
+    assert vessels["DB30"]["max_pipe_diameter_inches"] == 60
+    assert set(vessels["DB50"]["lay_methods"]) == {"J-lay", "reel-lay"}
+    assert vessels["DB50"]["max_pipe_diameter_inches"] == 20
+    assert vessels["DB101"]["max_pipe_diameter_inches"] is None
+    assert vessels["North Ocean 105"]["lay_methods"] == ["reel-lay"]
+    assert vessels["Saipem 7000"]["lay_methods"] == ["J-lay"]
+    assert vessels["Saipem 7000"]["water_depth_max_m"] == 3000
+    shallow = vessels["Castoro 12"]
+    assert shallow["tensioner_capacity_tonnes"] == 30
+    assert (shallow["water_depth_min_m"], shallow["water_depth_max_m"]) == (1.4, 12)
+    assert vessels["Solitaire"]["record_water_depth_m"] == 2775
+    assert vessels["Solitaire"]["water_depth_max_m"] is None
 
 
 @pytest.fixture

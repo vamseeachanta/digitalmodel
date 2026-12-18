@@ -93,7 +93,15 @@ def _duration_values(
 
 
 def _stats(values: list[float]) -> DurationStats:
-    """Return count, mean, P10, P50, P90 for a list of duration values."""
+    """Return the observation count, mean, P10, P50 and P90 for durations in years.
+
+    Empty samples have a count of zero and ``None`` for the mean and percentiles.
+    A single observation supplies the mean and all three percentiles.
+
+    With 2 to 8 observations, the default exclusive method in
+    ``statistics.quantiles`` uses linear extrapolation. P10 can fall below
+    the minimum and P90 can exceed the maximum.
+    """
     n = len(values)
     if n == 0:
         return {"count": 0, "mean": None, "p10": None, "p50": None, "p90": None}
@@ -182,8 +190,9 @@ def schedule_distributions(
     dict[str, SchedulePercentiles]
         Keys are phase-pair labels.
         Values contain ``p10``, ``p50``, ``p90`` (years).
-        Empty phases retain these keys with None values. Nonempty percentiles
-        follow the exclusive convention described above.
+        Phases with no valid year pairs retain these keys with ``None`` values.
+        Same-year transitions contribute 0.0 years. Nonempty percentiles follow
+        the exclusive convention described above.
     """
     result: dict[str, SchedulePercentiles] = {}
     for label, from_attr, to_attr in _PHASE_PAIRS:
