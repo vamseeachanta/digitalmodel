@@ -33,7 +33,7 @@ Traceback (most recent call last):
 ### Way Forward
 
 - Create a Python3 server (more flexibility). But many things have to be changed.
-  - I am assuming we have to use Python2 server (i.e. Python.exe) for our AqwaServerMgr is primary Python 2. Going to Python 3 requires some handling of another python 3 virtual environment/server etc.? However, wanted to hear from the professionals.
+  - The initial assumption was that AqwaServerMgr required a Python 2 server. Does Python 3 require a separate virtual environment or server? This assumption requires confirmation.
 
 -
 
@@ -49,71 +49,71 @@ Python Interpreter Versions
 
 ### Reference - Python 3 vs. Python 2
 
-Alex,
+<vendor support engineer>,
 
-The driving example files did not change between versions and I assumed that the Cpython is still old. I see that the newer versions are using Python3 interpreter.  Thank you for making me investigate this aspect further. I will start running in 2022 and take it further.
+The driving example files were unchanged between versions, which led to an assumption that the interpreter was still old. The newer versions use a Python 3 interpreter. A run in the 2022 version was planned.
 
 You can close this ticket for now.
 
 Thank you,
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Friday, May 10, 2024 10:11 AM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | External Force Calculation Python2 vs. Python 3
 
 Well, you are running an old version of the software. ?? R18.1 is considered old at this point? not quite ancient but getting there. ??
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
 From: Vamsee Achanta [email removed]
-Sent: Friday, May 10, 2024 10:10 AM
-To: Alex Austin [email removed]
+Sent: [date removed]
+To: <vendor support engineer> [email removed]
 Subject: RE: ANSYS AQWA | External Force Calculation Python2 vs. Python 3
 
-The print statements in the AqwaServerMgr.py are my cue. I will try running today/Monday and will reach out for any help.
+The print statements in AqwaServerMgr.py prompted the interpreter question. A trial run was planned.
 
-Programming in Py3 is relatively easier as I am well versed with the syntax. Py2 is old and even python organization does not support it.
+Python 3 was the preferred programming language because its syntax was familiar and Python 2 support had ended.
 
 Vamsee
 
-From: Alex Austin [email removed]
-Sent: Thursday, May 9, 2024 2:07 PM
+From: <vendor support engineer> [email removed]
+Sent: [date removed]
 To: Vamsee Achanta [email removed]
 Subject: RE: ANSYS AQWA | External Force Calculation Python2 vs. Python 3
 
 Vamsee,
 
-I do not see an issue with using Python 3? and I?m not sure how you?ve determined the AqwaServerMgr.py is Python 2. In any case, you can choose to use your own Python installation with this external force module, per the docs:
+Python 3 can be used. The basis for classifying AqwaServerMgr.py as Python 2 was unclear. A separate Python installation can be selected for the external force module, per the documentation:
 
 <https://ansyshelp.ansys.com/account/Secured?returnurl=/Views/Secured/corp/v241/en/aqwa_ref/aqwaref_ext_forces_server_pythonmod.html>
 
-Frankly, I would simply use what is built into the installation, rather than jumping through many hoops to make something work, unless the built in functionality of Python does not work for some reason.
+The bundled Python installation is recommended unless its functionality does not meet the application requirements.
 
-Alex Austin
+<vendor support engineer>
 DRD Technology
 Technical Support: 918.743.3013 x 1
-Office: 918.743.3013 x 612
+Office: [direct line removed]
 
 From: Vamsee Achanta [email removed]
-Sent: Thursday, May 9, 2024 1:03 PM
+Sent: [date removed]
 To: support [email removed]
 Subject: ANSYS AQWA | External Force Calculation Python2 vs. Python 3
 
 Dear Support Representative,
 
-I am currently using the External Force calculation module given in AQWA Utils.
+The External Force calculation module supplied in AQWA Utils is being used.
 
 C:\Program Files\ANSYS Inc\v181\aqwa\utils\ExternalForceCalculation
 
-Please clarify if we can Python 3 programming language? My thoughts are below but wanted to hear from the professionals before I develop bunch of code.
+Can the module use Python 3? The following assumptions require confirmation before further code development:
 
-a/ I am assuming we have to use Python2 server (i.e. Python.exe) as our AqwaServerMgr.py is primary Python 2.
-b/ I am also assuming that going to Python 3 requires some handling of another python 3 virtual environment/server etc.? However, wanted to hear from the professionals.
+a/ The initial assumption was that AqwaServerMgr.py required a Python 2 server.
+b/ A second assumption was that Python 3 would require a separate virtual environment or server. Confirmation was requested.
 
 Thank you,
 Vamsee
