@@ -56,9 +56,10 @@ class TestCLICatenary:
     def test_catenary_fairlead_tension(self, tmp_path):
         """Test catenary with target fairlead tension.
 
-        The 500 m, 145 kg/m line in 100 m of water lifts off its anchor above a
-        fairlead tension of about 1849 kN (H = w(L^2 - z^2)/(2z) = 1706 kN plus
-        wz), so the target stays below lift-off on the grounded branch (#4340).
+        w = 145*9.81/1000 = 1.42245 kN/m, h = 100 m, T = w*(a + h) = 2000 kN:
+        a = 1306.025 m, H = T - w*h = 1857.755 kN and
+        s = sqrt(h^2 + 2*a*h) = 520.773 m. The line must be longer than s to
+        stay grounded; L = 600 m leaves 79.227 m on the seabed.
         """
         output = tmp_path / "catenary_result.json"
 
@@ -66,9 +67,9 @@ class TestCLICatenary:
             [
                 "mooring-analysis", "catenary",
                 "--water-depth", "100",
-                "--line-length", "500",
+                "--line-length", "600",
                 "--line-weight", "145",
-                "--fairlead-tension", "1500",
+                "--fairlead-tension", "2000",
                 "--output", str(output)
             ],
             capture_output=True,
@@ -81,7 +82,11 @@ class TestCLICatenary:
         with open(output) as f:
             data = json.load(f)
             assert data['solve_method'] == 'fairlead_tension'
-            assert abs(data['catenary']['fairlead_tension'] - 1500.0) < 10.0
+            assert abs(data['catenary']['fairlead_tension'] - 2000.0) < 10.0
+            # The inverse solve stops within 0.01 kN of the target tension.
+            assert data['catenary']['horizontal_tension'] == pytest.approx(1857.755, abs=0.02)
+            assert data['catenary']['arc_length'] == pytest.approx(520.773, abs=0.02)
+            assert data['catenary']['grounded_length'] == pytest.approx(79.227, abs=0.02)
 
     def test_catenary_fairlead_tension_above_liftoff_fails(self):
         """A target above the lift-off tension has no grounded solution (#4340)."""

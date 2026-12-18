@@ -10,6 +10,7 @@ Closed-form / solver-free: no OrcaFlex licence required.
 
 import json
 import logging
+import shutil
 from pathlib import Path
 
 import pytest
@@ -19,8 +20,7 @@ from digitalmodel.engine import engine
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INPUT_YML = REPO_ROOT / "examples" / "workflows" / "fowt-mooring" / "input.yml"
 SUMMARY_JSON = (
-    REPO_ROOT
-    / "examples"
+    Path("examples")
     / "workflows"
     / "fowt-mooring"
     / "results"
@@ -43,7 +43,13 @@ def test_fowt_mooring_workflow_offline(tmp_path, monkeypatch):
         if isinstance(handler, logging.FileHandler):
             logging.root.removeHandler(handler)
             handler.close()
-    cfg = engine(inputfile=str(INPUT_YML))
+    # Run on a copy: the engine writes logs and results, and the registry tests
+    # check in parallel that the committed examples do not change.
+    input_path = tmp_path / INPUT_YML.relative_to(REPO_ROOT)
+    input_path.parent.mkdir(parents=True)
+    shutil.copy(INPUT_YML, input_path)
+    monkeypatch.chdir(tmp_path)
+    cfg = engine(inputfile=str(input_path))
 
     assert isinstance(cfg, dict)
     assert cfg["basename"] == "fowt_mooring"
@@ -65,7 +71,6 @@ def test_fowt_mooring_workflow_offline(tmp_path, monkeypatch):
     assert result["mooring_type"] == "hybrid"
     assert result["floater_type"] == "semi"
 
-    # Summary JSON written to the committed results dir.
-    assert SUMMARY_JSON.exists()
-    written = json.loads(SUMMARY_JSON.read_text())
+    # Summary JSON written under the copied example.
+    written = json.loads((tmp_path / SUMMARY_JSON).read_text())
     assert written["result"]["passes"] is True
