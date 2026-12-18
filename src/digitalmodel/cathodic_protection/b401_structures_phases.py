@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import copy
 import math
 from collections.abc import Mapping
 from typing import Any
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import DEFAULT_EDITION, normalize_edition
-from digitalmodel.cathodic_protection.b401_family_route import run_b401_families
+from digitalmodel.cathodic_protection.b401_family_route import (
+    b401_family_results,
+    finish_b401_assessment,
+)
 from digitalmodel.cathodic_protection.b401_structures_phases_retrofit import (
     retrofit_result,
 )
@@ -85,8 +87,17 @@ def _phase_family_row(
 def _output_checks(raw: Mapping[str, Any], family: Mapping[str, Any]) -> dict[str, Any]:
     checks: dict[str, Any] = {}
     for case in ("initial", "final"):
-        demand = number(raw.get(f"{case}_current_A", 0.0), f"{case}_current_A")
+        demand_key = f"{case}_current_A"
         output = float(family[f"total_output_{case}_A"])
+        if demand_key not in raw:
+            checks[f"{case}_output"] = {
+                "demand_A": None,
+                "output_A": output,
+                "ratio": None,
+                "result": "NOT_EVALUATED",
+            }
+            continue
+        demand = number(raw[demand_key], demand_key)
         ratio = demand / output if output else math.inf
         checks[f"{case}_output"] = {
             "demand_A": demand,
@@ -209,19 +220,19 @@ def _set_assessment_status(
     phases: list[dict[str, Any]],
     retrofit: Mapping[str, Any] | None,
 ) -> None:
-    output_failed = any(
-        check["result"] == "FAIL"
+    output_results = {
+        check["result"]
         for phase in phases
         for family in phase["families"].values()
         for check in family["output_checks"].values()
-    )
+    }
     mass_failed = any(
         family["mass_shortfall_kg"] > 0.0
         for phase in phases
         for family in phase["families"].values()
     )
     retrofit_failed = bool(retrofit and retrofit["recommended_additional_count"] > 0)
-    if output_failed:
+    if "FAIL" in output_results:
         status.update(
             result="FAIL",
             governing_case="phase_output",
@@ -239,6 +250,14 @@ def _set_assessment_status(
             governing_case="retrofit_additions",
             reason="the existing system requires additional retrofit anodes",
         )
+    elif status["result"] == "PASS" and "NOT_EVALUATED" in output_results:
+        status.update(
+            result="FAIL",
+            governing_case="phase_output:not_evaluated",
+            governing_family=None,
+            governing_ratio=None,
+            reason="phase output adequacy cannot be evaluated for a missing peak demand",
+        )
 
 
 def run_b401_structures_phases(cfg: dict[str, Any]) -> dict[str, Any]:
@@ -248,11 +267,7 @@ def run_b401_structures_phases(cfg: dict[str, Any]) -> dict[str, Any]:
     if inputs.get("structure") is not None:
         raise ValueError("riser_base_assessment cannot be combined with inputs.structure")
     flat_zones, summaries = flatten_components(assessment)
-    flat_cfg = copy.deepcopy(cfg)
-    flat_cfg["inputs"]["structure"] = {"zones": flat_zones}
-    flat_cfg["inputs"].pop("riser_base_assessment", None)
-    routed = run_b401_families(flat_cfg)
-    results = routed["results"]
+    results = b401_family_results({**inputs, "structure": {"zones": flat_zones}})
     edition = normalize_edition(
         str(inputs.get("design_data", {}).get("edition", DEFAULT_EDITION))
     )
@@ -277,8 +292,7 @@ def run_b401_structures_phases(cfg: dict[str, Any]) -> dict[str, Any]:
     }
     results["citations"] = sorted(set(results["citations"] + rule_citations(edition)))
     _set_assessment_status(results["status"], phases, retrofit)
-    cfg["results"] = results
-    return cfg
+    return finish_b401_assessment(cfg, results)
 
 
 __all__ = ["run_b401_structures_phases"]
