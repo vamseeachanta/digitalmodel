@@ -1776,6 +1776,25 @@ def _verification_wording(text: str, published: bool) -> str:
     return text.strip()
 
 
+def _append_published_references(
+    blocks: list[Block], rows: list[Row], results: Mapping[str, Any], first: int,
+    records: Sequence[Mapping[str, Any]],
+) -> None:
+    """Number one reference per document (title and URL) and list every read date."""
+    numbers: dict[tuple[str, str], int] = {}
+    read_on: dict[tuple[str, str], set[str]] = {}
+    items = {id(r): item for r, (item, _) in
+             zip(_input_source_records(results), _input_source_usage(results))}
+    for record in records:
+        key = (record["title"], record["url"])
+        numbers.setdefault(key, first + len(numbers))
+        read_on.setdefault(key, set()).add(str(record["read_on"]))
+        rows.append([items[id(record)], f"[{numbers[key]}], {record['locator']}"])
+    for key, k in numbers.items():
+        dates = ", ".join(sorted(read_on[key]))
+        blocks.append(TextBlock(markdown=f"[{k}] {key[0]}. {key[1]}. Read {dates}."))
+
+
 def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, Any]) -> Section:
     """List each public reference once, with locators for each use."""
     evidence = _mapping(_mapping(inputs.get("structure")).get("verification_evidence"))
@@ -1790,14 +1809,20 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
         title = str(source["title"]).replace("Engineering Advances, 2023, pp.", "Engineering Advances 3(3) (2023), pp.")
         # Allowances read from the same paper cite their own locator (#4450 P2),
         # and [1] lists every date the paper was read (#4450 P3).
-        allowances = [r for r in _input_source_records(results)
-                      if "current_A_each" in r and r["url"] == source["url"]]
+        connected = [r for r in _input_source_records(results) if "current_A_each" in r]
+        allowances = [r for r in connected if r["url"] == source["url"]]
+        # An allowance from another document gets its own reference (#4456 P2).
+        rows_other: list[Row] = []
+        _append_published_references(
+            blocks, rows_other, results, number + 1,
+            [r for r in connected if r["url"] != source["url"]])
         dates = ", ".join(sorted({str(source["read_on"]), *(str(r["read_on"]) for r in allowances)}))
         blocks.insert(0, TextBlock(markdown=f"[1] {title}. {source['url']}. Read {dates}."))
         rows.extend([["Zone areas", "[1], p. 242, Table 1"],
                      ["Effective phase densities", "[1], p. 242, Table 2"],
                      *[[f"Connected allowance: {r['count']:g} x {r['current_A_each']:g} A", f"[1], {r['locator']}"]
                        for r in allowances],
+                     *rows_other,
                      ["Installed arrangement and printed outputs", "[1], p. 242, Section 2"],
                      ["Measured potentials", "[1], pp. 243–244, Section 3"],
                      ["Higher bare-seawater densities", "[1], p. 244, Table 3"],
@@ -1820,20 +1845,8 @@ def _verification_references(inputs: Mapping[str, Any], results: Mapping[str, An
         else:
             rows.append(["Zone densities", f"[{number}], design current density"])
             rows.append(["Coating", f"[{number}], coating breakdown"])
-        # One reference per document (title and URL); every read date is listed.
-        records = _input_source_records(results)
-        numbers: dict[tuple[str, str], int] = {}
-        read_on: dict[tuple[str, str], list[str]] = {}
-        for record in records:
-            key = (record["title"], record["url"])
-            numbers.setdefault(key, number + 1 + len(numbers))
-            if record["read_on"] not in read_on.setdefault(key, []):
-                read_on[key].append(record["read_on"])
-        for (title, url), k in numbers.items():
-            dates = ", ".join(sorted(read_on[(title, url)]))
-            blocks.append(TextBlock(markdown=f"[{k}] {title}. {url}. Read {dates}."))
-        for record, (item, _) in zip(records, _input_source_usage(results)):
-            rows.append([item, f"[{numbers[(record['title'], record['url'])]}], {record['locator']}"])
+        _append_published_references(
+            blocks, rows, results, number + 1, _input_source_records(results))
     blocks.append(TableBlock(title="Where each cited table was used", columns=["Item", "Reference and locator"], rows=rows))
     return Section(key="references", title="References", blocks=blocks)
 

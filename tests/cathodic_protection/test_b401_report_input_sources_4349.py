@@ -17,7 +17,7 @@ JACKET = (
 
 
 def _references(keep_geometry=False, tabulated_zone=None):
-    cfg = yaml.safe_load(JACKET.read_text())
+    cfg = yaml.safe_load(JACKET.read_text(encoding="utf-8"))
     if tabulated_zone is not None:  # mixed variant: one zone loses its published density
         (zone,) = [z for z in cfg["inputs"]["structure"]["zones"] if z["zone"] == tabulated_zone]
         zone.pop("effective_current_density_A_m2")
@@ -110,7 +110,7 @@ ALLOWANCE_LOCATOR = "p. 242, Table 2, oil well casing (9 wells), 2 A/well"
 
 
 def test_fixture_allowance_has_its_own_locator():
-    cfg = yaml.safe_load(JACKET.read_text())
+    cfg = yaml.safe_load(JACKET.read_text(encoding="utf-8"))
     structure = cfg["inputs"]["structure"]
     (allowance,) = structure["connected_current_allowances"]
     assert (allowance["count"], allowance["current_A_each"]) == (9, 2)
@@ -140,7 +140,7 @@ def test_one_reference_per_document_with_every_read_date():
 
 # Density locator narrowed to Table 2 (Table 1 areas carry area_source).
 def test_fixture_density_locator_is_table_2():
-    cfg = yaml.safe_load(JACKET.read_text())
+    cfg = yaml.safe_load(JACKET.read_text(encoding="utf-8"))
     structure = cfg["inputs"]["structure"]
     for zone in structure["zones"]:
         assert zone["density_source"]["locator"] == "p. 242, Table 2"
@@ -164,8 +164,11 @@ def test_mixed_zones_coating_row_names_tabulated_and_published_zones():
 # ENG-01 #4450 P2/P3: the published-verification layout (verification evidence
 # present, as shipped) cites the well-casing allowance at Table 2 only, and
 # reference [1] lists the date that locator was read.
-def _evidence_references():
-    cfg = yaml.safe_load(JACKET.read_text())
+def _evidence_references(other_source=None):
+    cfg = yaml.safe_load(JACKET.read_text(encoding="utf-8"))
+    if other_source:
+        (allowance,) = cfg["inputs"]["structure"]["connected_current_allowances"]
+        allowance["source"] = other_source
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         cfg = run_cathodic_protection(cfg)
@@ -190,3 +193,12 @@ def test_evidence_layout_reference_1_lists_both_read_dates():
     _, texts = _evidence_references()
     (ref1,) = [t for t in texts if t.startswith("[1] ")]
     assert ref1.endswith("Read 2026-10-13, 2026-12-05.")
+
+
+def test_evidence_layout_cites_an_allowance_from_another_document():
+    other = {"title": "Synthetic well survey", "url": "https://example.com/survey",
+             "locator": "Table 7", "read_on": "2026-12-18"}
+    rows, texts = _evidence_references(other)
+    assert rows["Connected allowances: 9 x 2.0 A"] == "[3], Table 7"
+    assert texts[-1] == "[3] Synthetic well survey. https://example.com/survey. Read 2026-12-18."
+    assert not any(value.startswith("[1], Table 7") for value in rows.values())
