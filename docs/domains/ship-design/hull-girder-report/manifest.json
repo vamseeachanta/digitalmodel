@@ -17,8 +17,8 @@
       "sha256": "d97d7f5a618ef55216e43829af10b3f0298ddd5257d8b00f441990b159774b50"
     },
     "src/digitalmodel/naval_architecture/hull_girder_screening.py": {
-      "bytes": 38497,
-      "sha256": "e3feb924e50ad6b0e5deedd36e78f0403aa7b2dd3383dddfad307ea152cf0846"
+      "bytes": 40497,
+      "sha256": "3866889d74051a2bc740be01a60be3d13b5cace501a4d1a5df36643129a689b1"
     },
     "src/digitalmodel/naval_architecture/hull_girder_strength.py": {
       "bytes": 15589,

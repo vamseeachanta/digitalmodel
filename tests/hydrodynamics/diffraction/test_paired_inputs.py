@@ -1,0 +1,218 @@
+"""Published input examples, serialization checks and deliberate deck drift."""
+
+import json
+import math
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pytest
+import yaml
+
+from digitalmodel.hydrodynamics.bemrosetta.models.mesh_models import PanelMesh
+from digitalmodel.hydrodynamics.hull_library import MoonpoolFootprint, cut_moonpool
+from digitalmodel.hydrodynamics.hull_library.line_generator.exporter import export_gdf
+from digitalmodel.hydrodynamics.diffraction.aqwa_deck_basis import read_aqwa_basis
+from digitalmodel.hydrodynamics.diffraction.input_consistency import compare_models
+from digitalmodel.hydrodynamics.diffraction.mesh_orientation import orientation_report
+from digitalmodel.hydrodynamics.diffraction.paired_inputs import (
+    BenchmarkInput,
+    write_pair,
+)
+
+
+@pytest.fixture
+def row(tmp_path):
+    """Ansys Workbench Verification Manual 2024 R2, VM-AQWA-MECH-004.
+
+    The 'Principal Dimensions of the Model' table gives displacement 73752 m³,
+    KG 5 m, draft 7 m and the three radii. Assume seawater at 1025 kg/m³.
+    The transfer tests use a small box. The worked example replaces it
+    with a coarse model of the published hull before writing the pair.
+    """
+    mesh = Path(__file__).parents[1] / "bemrosetta/fixtures/sample_box.gdf"
+    (tmp_path / "meshes").mkdir()
+    shutil.copyfile(mesh, tmp_path / "meshes/hull.gdf")
+    return {
+        "name": "barge",
+        "mesh_file": "meshes/hull.gdf",
+        "mass_kg": 73752 * 1025,
+        "centre_of_gravity_m": [0, 0, 5 - 7],
+        "radii_of_gyration_m": [20.4, 48.6, 48.6],
+        "water_depth_m": 120.5,
+        "headings_deg": [0, 45, 90, 180, 270],
+        "periods_s": [12, 2 * math.pi / 0.836, 5],
+    }
+
+
+def generate(tmp_path, row):
+    path = tmp_path / "row.yml"
+    path.write_text(yaml.safe_dump(row), encoding="utf-8")
+    return write_pair(path, tmp_path / "out")
+
+
+def test_published_barge_inputs(row, tmp_path):
+    """VM-AQWA-MECH-004, principal dimensions and piston-frequency tables."""
+    # The published 2 m grid on the flat bottom, with a single 7 m layer on the walls.
+    bottom = np.array(
+        [[x, y, -7.0] for y in range(-30, 31, 2) for x in range(-90, 91, 2)]
+    )
+    grid = np.arange(len(bottom)).reshape(31, 91)
+    faces = [[i, i + 91, i + 92, i + 1] for i in grid[:-1, :-1].flat]
+    perimeter = np.concatenate(
+        [grid[0, :-1], grid[:-1, -1], grid[-1, :0:-1], grid[:0:-1, 0]]
+    )
+    for a, b in zip(perimeter, np.roll(perimeter, -1)):
+        faces.append([a, b, b + len(bottom), a + len(bottom)])
+    box = PanelMesh(
+        vertices=np.vstack([bottom, bottom + [0, 0, 7]]),
+        panels=np.array(faces),
+        name="barge",
+    )
+    pool = MoonpoolFootprint.circle(center=(0, 0), radius=9.1667, segments=32)
+    barge = cut_moonpool(box, pool, wall_layers=4).mesh
+    # The reference displacement is tabulated to the nearest cubic metre.
+    assert round(orientation_report(barge).volume) == 73752
+    export_gdf(barge, tmp_path / row["mesh_file"])
+    paths = generate(tmp_path, row)
+    report = json.loads(paths["report"].read_text())
+    assert report["consistent"], report
+    assert not report["differences"]
+    basis = read_aqwa_basis(paths["aqwa"])
+    assert basis.displaced_volume_if_balanced == pytest.approx(73752)
+    assert basis.frequencies_rad_s[1] == pytest.approx(0.836, rel=5e-6)
+    assert basis.inertia == pytest.approx(
+        [31459948128, 0, 0, 178554255768, 0, 178554255768],
+        rel=5e-5,
+    )
+    native = yaml.safe_load(paths["orcawave"].read_text())
+    assert native["Bodies"][0]["BodyMass"] == pytest.approx(75595.8)
+    assert native["WaterDensity"] == pytest.approx(1.025)
+    for solver in ("aqwa", "orcawave"):
+        settings = report[solver]
+        assert settings["inertia_origin"] == "Centre of mass"
+        assert settings["centre_of_gravity_m"] == [0, 0, -2]
+        assert settings["radii_of_gyration_m"] == pytest.approx(
+            [20.4, 48.6, 48.6], rel=5e-5
+        )
+        assert settings["water_depth_m"] == 120.5
+        assert settings["headings_deg"] == [0, 45, 90, 180, 270, 315]
+        assert settings["periods_s"] == pytest.approx(
+            sorted(row["periods_s"]), rel=5e-6
+        )
+        assert settings["hull"]["panels"] == barge.n_panels
+        assert not settings["damping_lid"]
+
+
+@pytest.fixture
+def with_lid(row, tmp_path):
+    """Aqwa Reference Manual 2025 R1 section 6.9, worked record on p. 79."""
+    (tmp_path / "lid.gdf").write_text(
+        "External lid\n1 9.81\n0 0\n1\n2 0 0\n12 0 0\n12 10 0\n2 10 0\n"
+    )
+    row["damping_lid"] = {
+        "mesh_file": "lid.gdf",
+        "damping_factor": 0.02,
+        "aqwa_gap_m": 10,
+    }
+    return row
+
+
+def test_vlid_worked_card_and_readback(with_lid, tmp_path):
+    paths = generate(tmp_path, with_lid)
+    deck = paths["aqwa"].read_text()
+    assert "     1VLID       135(DAMP=0.02,GAP=10.0)" in deck
+    assert "QPPL DIFF  135(1)(    9)(   10)(   11)(   12)" in deck
+    assert (paths["orcawave"].parent / "lid.gdf").is_file()
+    report = json.loads(paths["report"].read_text())
+    assert report["consistent"], report
+    assert report["aqwa_gap_m"] == 10
+    assert report["aqwa"]["interior_panels"]
+    assert report["orcawave"]["lid_mesh"]["panels"] == 1
+    assert report["orcawave"]["damping_factor"] == 0.02
+    paths["aqwa"].write_text(deck.replace("DAMP=0.02", "DAMP=0.03"))
+    assert compare_models(paths["aqwa"], paths["orcawave"])["differences"] == [
+        "damping_factor"
+    ]
+
+
+def test_report_reads_both_files_and_packaged_mesh(row, tmp_path):
+    paths = generate(tmp_path, row)
+    aq, ow = paths["aqwa"], paths["orcawave"]
+    aq.write_text(aq.read_text().replace("120.5", "121.5"))
+    model = yaml.safe_load(ow.read_text())
+    model["WaveHeading"].pop()
+    model["PeriodOrFrequency"][0] += 1
+    model["Bodies"][0]["BodyAddInteriorSurfacePanels"] = False
+    model["Bodies"][0]["BodyMass"] *= 2
+    model["Bodies"][0]["BodyInertiaTensorOriginType"] = "Body origin"
+    ow.write_text(yaml.safe_dump(model))
+    mesh = ow.parent / "hull.gdf"
+    mesh.write_text(mesh.read_text().replace("-1.000000", "-1.200000"))
+    report = compare_models(aq, ow)
+    assert not report["consistent"]
+    assert set(report["differences"]) == {
+        "mass_kg",
+        "radii_of_gyration_m",
+        "inertia_origin",
+        "water_depth_m",
+        "periods_s",
+        "headings_deg",
+        "hull",
+        "interior_panels",
+    }
+
+
+@pytest.mark.parametrize(
+    ("key", "bad"),
+    [
+        ("mass_kg", -1),
+        ("mass_kg", True),
+        ("radii_of_gyration_m", [1, 0, 1]),
+        ("centre_of_gravity_m", [1, 2]),
+        ("water_depth_m", float("inf")),
+        ("periods_s", list(range(1, 102))),
+        ("periods_s", [0]),
+        ("periods_s", [1, 1]),
+        ("headings_deg", []),
+        ("headings_deg", list(range(25))),
+        ("mesh_file", "boat.stl"),
+        ("damping_lid", {"mesh_file": "lid.gdf", "damping_factor": 0.02}),
+    ],
+)
+def test_invalid_inputs(row, key, bad):
+    with pytest.raises(ValueError):
+        BenchmarkInput.model_validate({**row, key: bad})
+
+
+def test_lid_must_be_at_waterline(with_lid, tmp_path):
+    with_lid["damping_lid"]["mesh_file"] = "meshes/hull.gdf"
+    with pytest.raises(ValueError, match="upwards at z=0"):
+        generate(tmp_path, with_lid)
+
+
+def test_same_basename_and_close_periods(with_lid, tmp_path):
+    """Mesh packaging and period formatting must preserve distinct inputs."""
+    shutil.copyfile(tmp_path / "lid.gdf", tmp_path / "hull.gdf")
+    with_lid["damping_lid"]["mesh_file"] = "hull.gdf"
+    with_lid["periods_s"] = [5.00001, 5.00004]
+    paths = generate(tmp_path, with_lid)
+    report = json.loads(paths["report"].read_text())
+    assert report["consistent"], report
+    assert report["orcawave"]["periods_s"] == [5.00001, 5.00004]
+    assert report["orcawave"]["lid_mesh"] != report["orcawave"]["hull"]
+
+
+def test_lid_rejects_downward_normal(with_lid, tmp_path):
+    lid = tmp_path / "lid.gdf"
+    lines = lid.read_text().splitlines()
+    lid.write_text("\n".join(lines[:4] + lines[4:][::-1]) + "\n")
+    with pytest.raises(ValueError, match="upwards at z=0"):
+        generate(tmp_path, with_lid)
+
+
+def test_missing_lid_fails_before_writing_either_model(with_lid, tmp_path):
+    with_lid["damping_lid"]["mesh_file"] = "absent.gdf"
+    with pytest.raises(FileNotFoundError, match="absent.gdf"):
+        generate(tmp_path, with_lid)
+    assert not (tmp_path / "out").exists()
