@@ -167,6 +167,66 @@ PYTHONPATH=examples/demos/gtm:src uv run python \
     examples/demos/gtm/demo_05_deepwater_rigid_jumper_installation.py
 ```
 
+#### OrcaFlex installation references
+
+The separate `orcaflex_reference` entry in [rigid_jumpers.json](data/rigid_jumpers.json)
+describes the 10.75-inch OD pipe. The 300 screening cases above still use the
+8-inch series. The [Excel workbook](inputs/rigid_jumpers.xlsx) and
+[YAML tables](inputs/rigid_jumpers.yml) come from four OrcaFlex 11.6b exports
+at 1,996 m water depth. Lengths exclude the connectors.
+
+| Route | Sections | Pipe length | Splash zone | Deep zone, AHC off |
+| --- | ---: | ---: | --- | --- |
+| manifold_to_plet | 25 | 71.6416 m | [SZ](../../../docs/domains/orcaflex/jumper/manifold_to_plet/monolithic/SZ.yml) | [DZ_AHCoff](../../../docs/domains/orcaflex/jumper/manifold_to_plet/monolithic/DZ_AHCoff.yml) |
+| plet_to_plem | 21 | 74.9894 m | [SZ](../../../docs/domains/orcaflex/jumper/plet_to_plem/monolithic/SZ.yml) | [DZ_AHCoff](../../../docs/domains/orcaflex/jumper/plet_to_plem/monolithic/DZ_AHCoff.yml) |
+
+Run from the repository root. The first command creates a fresh workbook
+for editing. Use `extract` with a `.yml` suffix to refresh the reviewable tables.
+Generation defaults to the checked-in YAML when `--inputs` is omitted.
+
+```bash
+export PYTHONPATH=src
+module=digitalmodel.marine_ops.installation.rigid_jumper
+python -m "$module" extract rigid_jumpers.xlsx
+python -m "$module" generate manifold_to_plet SZ models --inputs rigid_jumpers.xlsx \
+    --depths 500 1500 --hs 1 2.5
+python -m "$module" generate plet_to_plem DZ_AHCoff models
+```
+
+Edit blue numeric cells as literals. Keep the identifiers and row counts.
+The `Pipe` row applies to all three variants. `Geometry` stores section length,
+target segment length and signed pre-bend curvatures. `Clamps` moves each
+attached sling with its clamp. The selected export supplies the original
+starting shapes, RAOs, winch controls and stage durations. Review starting
+shapes and mesh consistency after length, curvature or rigging edits.
+
+Each depth and Hs pair gets a separate modular model. Sweep flags override
+the input rows. SZ uses JONSWAP Hs and Tz, with 10 and 300 s stages.
+DZ_AHCoff uses regular Dean stream H and T, with 10, 10 and 1 s stages.
+Edit `regular_h_m` for DZ. Its `--hs` option is rejected. Depth moves the
+seabed only. The generation check rejects a seabed at or above the lowest
+jumper or connector starting node. Both deep exports contain sling starting
+points below the reference seabed. These guesses are preserved for comparison.
+
+For an unedited baseline, compare the source with the emitted master.
+The first command checks the total vertical reaction below the slings using
+the initial immersion, pipe and contents, coating layers, free-flooded
+connectors and clamps. It requires a wholly dry or wholly submerged payload.
+The second requires a licensed OrcaFlex installation with OrcFxAPI and any
+required model dependencies. The exports declare an external AHC function.
+
+```bash
+master=models/plet_to_plem/DZ_AHCoff/depth_1996.0_h_2.0/master.yml
+python -m "$module" validate plet_to_plem DZ_AHCoff "$master" --loads-only
+python -m "$module" validate plet_to_plem DZ_AHCoff "$master"
+```
+
+Full validation runs statics on both files and compares crane and sling
+tensions, jumper end elevations, peak absolute effective tension and bending
+moment. It fails on solve errors or disagreement beyond the greater of
+1e-5 relative and 1e-5 in the reported units. These are regression tolerances.
+Only a successful native run establishes agreement of those solver results.
+
 ## Common Flags
 
 | Flag | Behaviour |
