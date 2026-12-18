@@ -1,0 +1,19 @@
+# Synthetic sharp rectangular barge in SI units.
+hull_type: barge
+length: 100
+beam: 30
+draft: 5
+kg: 7
+block_coefficient: 1.0
+midship_coefficient: 1.0
+rho: 1025
+nu: 1.19e-6
+speed: 0
+roll_amplitude_deg: 5
+roll_period_s: 8
+
+# Illustrative solver inputs. Replace B44 and A44 at this period and speed.
+wave_damping: 6000000       # N m s/rad
+added_inertia: 423773437.5  # kg m²
+inertia: 1695093750         # kg m²
+stiffness: 1583161059.4     # N m/rad

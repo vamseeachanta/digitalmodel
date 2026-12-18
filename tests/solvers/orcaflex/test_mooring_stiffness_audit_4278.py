@@ -567,14 +567,17 @@ def test_float16_subnormal_reading_keeps_half_gap(line_stiffness, stored_column)
      (np.nan, "non-finite tension"), (np.inf, "non-finite tension"),
      (-np.inf, "non-finite tension")],
 )
-def test_invalid_tension_reports_line_value_and_reason(mooring, caplog, dtype, tension, reason):
+def test_invalid_tension_reports_line_value_and_reason(mooring, dtype, tension, reason):
     frame = pd.DataFrame([line(3.0, 0.0, 5.0, end_Gz_force=-4.0),
                           line(0.0, 0.0, tension)])
     columns = ["current_tension", "end_Gx_force", "end_Gy_force", "end_Gz_force"]
     frame = frame.astype(dict.fromkeys(columns, dtype))
     frame.loc[1, "ObjectName"] = "invalid-line"
     logger = type(mooring).calculate_mooring_stiffness_3d.__globals__["logger"]
-    sink = logger.add(caplog.handler, format="{message}")
+    # The engine may already forward Loguru events to pytest's logging handler.
+    # Count emissions directly so a forwarded copy cannot double the warning.
+    warnings_seen = []
+    sink = logger.add(warnings_seen.append, level="WARNING", format="{message}")
     try:
         result = mooring.calculate_mooring_stiffness_3d(frame)
     finally:
@@ -584,9 +587,9 @@ def test_invalid_tension_reports_line_value_and_reason(mooring, caplog, dtype, t
     assert detail.loc[1, ["cos_x", "cos_y", "cos_z"]].isna().all()
     assert detail.at[1, "invalid_tension_reason"] == reason
     assert detail.at[0, "invalid_tension_reason"] == ""
-    records = [record for record in caplog.records if record.levelname == "WARNING"]
-    assert len(records) == 1
-    message = records[0].getMessage()
+    assert len(warnings_seen) == 1
+    message = warnings_seen[0]
+    assert message.record["level"].name == "WARNING"
     assert "invalid-line" in message
     assert str(frame.at[1, "current_tension"]) in message
     assert reason in message
