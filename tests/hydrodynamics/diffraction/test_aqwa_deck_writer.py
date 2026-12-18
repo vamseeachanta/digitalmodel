@@ -66,7 +66,7 @@ def test_barge_all_six_blocks_exact():
     [
         (1.05, 0, -3.26, 0.115),
         (1.10, 0, -2.86, 0.095),
-        (1.20, -0.06, -2.32, 0.055),
+        (1.20, -0.006, -2.32, 0.055),
         (1.50, 0.02, -1.68, 0.035),
         (2.99, 0.02, -1.68, 0.035),
         (3.00, 0.01, -0.99, 0.025),
@@ -129,6 +129,36 @@ def test_invalid_basis(changes):
 def test_invalid_hull(changes):
     with pytest.raises(ValueError):
         write_ocimf_blocks(BARGE, **(HULL | changes))
+
+
+def test_yaw_moment_moves_to_the_centre_of_gravity():
+    # M_cog = M_midships - x_cog * F_y at 90 degrees, WD/T = 8.
+    case = replace(BARGE, headings_deg=(90,))
+    mid = [float(c[20:]) for c in write_ocimf_blocks(case, **HULL).splitlines()[1::2]]
+    cog = [
+        float(c[20:])
+        for c in write_ocimf_blocks(case, **HULL, cog_from_midships_m=-4).splitlines()[1::2]
+    ]
+    assert cog[0::3] == mid[0::3] and cog[1::3] == mid[1::3]
+    assert cog[2] == pytest.approx(mid[2] + 4 * mid[1], rel=2e-3)
+    assert cog[5] == pytest.approx(mid[5] + 4 * mid[4], rel=2e-3)
+    with pytest.raises(ValueError, match="within the hull"):
+        write_ocimf_blocks(case, **HULL, cog_from_midships_m=41)
+
+
+@pytest.mark.parametrize("headings", [(0, 0), (10, 0), tuple(range(42))])
+def test_headings_follow_the_direction_cards(headings):
+    with pytest.raises(ValueError, match="headings"):
+        write_ocimf_blocks(replace(BARGE, headings_deg=headings), **HULL)
+
+
+def test_long_constants_stay_readable(tmp_path):
+    deck = tmp_path / "long.dat"
+    basis = replace(BARGE, water_density=1025.12345, gravity=9.80654321)
+    deck.write_text(write_decks_3_4_5(basis), encoding="ascii")
+    parsed = read_aqwa_basis(deck)
+    assert parsed.water_density == pytest.approx(1025.12345, rel=1e-6)
+    assert parsed.gravity == pytest.approx(9.80654321, rel=1e-6)
 
 
 def test_no_heading_extrapolation():

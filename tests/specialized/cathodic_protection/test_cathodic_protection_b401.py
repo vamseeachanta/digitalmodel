@@ -54,6 +54,8 @@ def b401_base_config():
                 "utilization_factor": 0.85,
                 "length_m": 1.0,
                 "radius_m": 0.05,
+                "final_length_m": 1.0,
+                "final_radius_m": 0.04,
             },
         }
     }
@@ -326,7 +328,7 @@ class TestB401AnodeResistance:
 
     def test_anode_resistance_flush_mounted(self, b401_base_config):
         inputs = b401_base_config["inputs"]
-        inputs["anode"]["type"] = "flush_mounted"
+        inputs["anode"].update(type="flush_mounted", width_m=0.10, thickness_m=0.05)
         result = _b401_anode_resistance(inputs)
         assert result > 0
 
@@ -405,6 +407,8 @@ class TestB401AnodeRequirements:
     def test_utilisation_defaults_from_table_10_8(self, b401_base_config, anode_type, expected_u):
         inputs = b401_base_config["inputs"]
         inputs["anode"]["type"] = anode_type
+        if anode_type == "flush_mounted":
+            inputs["anode"].update(width_m=0.10, thickness_m=0.05)
         del inputs["anode"]["utilization_factor"]
         demand = _pipeline(inputs)
         result = _b401_anode_requirements(inputs, demand)
@@ -460,12 +464,12 @@ class TestB401VerifyCurrentOutput:
         result = _b401_verify_current_output(inputs, anode_req, resistance, demand)
         # driving voltage = -0.80 - (-1.05) = 0.25 V (Sec. 5, Table 10-6)
         # I/anode = 0.25 / 0.16148 = 1.5482 A; N (mass) = 323
-        # N_initial = ceil(100 / 1.5482) = 65; N_final = ceil(650 / 1.5482) = 420
+        # N_initial = ceil(100 / 1.5482) = 65; N_final = ceil(650 / 1.45236) = 448
         assert result["driving_voltage_V"] == pytest.approx(0.25)
         assert result["anode_current_output_per_anode_A"] == pytest.approx(1.5482, abs=1e-4)
         assert result["count_by_initial_current"] == 65
-        assert result["count_by_final_current"] == 420
-        assert result["recommended_anode_count"] == 420
+        assert result["count_by_final_current"] == 448
+        assert result["recommended_anode_count"] == 448
         assert result["governing_case"] == "final"
         assert result["initial_meets_demand"] is True
         assert result["final_meets_demand"] is False
@@ -473,6 +477,7 @@ class TestB401VerifyCurrentOutput:
         # sorted labels: "Table 8-6" sorts before "[2.4.2]"
         assert result["citations"] == [
             "dnv-rp-b401 2021-05 Table 8-6",
+            "dnv-rp-b401 2021-05 Table 8-7",
             "dnv-rp-b401 2021-05 [2.4.2] (design protective potential)",
         ]
 
@@ -491,6 +496,8 @@ class TestB401VerifyCurrentOutput:
                 "utilization_factor": 0.85,
                 "length_m": 1.0,
                 "radius_m": 0.05,
+                "final_length_m": 1.0,
+                "final_radius_m": 0.04,
             },
         }
         demand = _pipeline(inputs)
@@ -499,10 +506,10 @@ class TestB401VerifyCurrentOutput:
         result = _b401_verify_current_output(inputs, anode_req, resistance, demand)
         # I_initial = 1000 * 0.200 = 200 A; I_mean = 100 A; I_final = 130 A
         # mass: 100 * 25 * 8760 / (2000 * 0.85) / 200 = 64.4 -> 65 anodes
-        # N_initial = ceil(200 / 1.5482) = 130; N_final = ceil(130 / 1.5482) = 84
+        # N_initial = ceil(200 / 1.5482) = 130; N_final = ceil(130 / 1.45236) = 90
         assert anode_req["anode_count"] == 65
         assert result["count_by_initial_current"] == 130
-        assert result["count_by_final_current"] == 84
+        assert result["count_by_final_current"] == 90
         assert result["recommended_anode_count"] == 130
         assert result["governing_case"] == "initial"
         assert result["adequate"] is False
@@ -529,6 +536,8 @@ class TestB401VerifyCurrentOutput:
                 "utilization_factor": 0.85,
                 "length_m": 0.9,
                 "radius_m": 0.06,
+                "final_length_m": 0.9,
+                "final_radius_m": 0.05,
             },
         }
         demand = _pipeline(inputs, 30.0)
@@ -539,9 +548,9 @@ class TestB401VerifyCurrentOutput:
         # I_initial = 1200 * 0.200 * 0.10 = 24 A; I_mean = 120 A; I_final = 156 A
         # mass = 120 * 30 * 8760 / (2000 * 0.85) = 18550.6 kg -> 124 anodes
         # R = 0.28 / (2pi 0.9) * (ln 60 - 1) = 0.15322 ohm; I/anode = 1.6317 A
-        # N_initial = 15, N_final = 96 -> mass governs, adequate
+        # N_initial = 15, N_final = ceil(156 / 1.54089) = 102 -> mass governs
         assert anode_req["anode_count"] == 124
-        assert result["count_by_final_current"] == 96
+        assert result["count_by_final_current"] == 102
         assert result["governing_case"] == "mass"
         assert result["recommended_anode_count"] == 124
         assert result["adequate"] is True
@@ -614,6 +623,7 @@ class TestB401Integration:
             "dnv-rp-b401 2021-05 Table 8-2",
             "dnv-rp-b401 2021-05 Table 8-4",
             "dnv-rp-b401 2021-05 Table 8-6",
+            "dnv-rp-b401 2021-05 Table 8-7",
             "dnv-rp-b401 2021-05 [2.4.2] (design protective potential)",
         ]
 
@@ -779,7 +789,8 @@ class TestB401Integration:
         # recommended_count satisfies both current output criteria
         I_per_anode = result["anode_current_output_per_anode_A"]
         assert result["recommended_anode_count"] * I_per_anode >= result["initial_current_demand_A"]
-        assert result["recommended_anode_count"] * I_per_anode >= result["final_current_demand_A"]
+        I_final = result["anode_current_output_final_A"]
+        assert result["recommended_anode_count"] * I_final >= result["final_current_demand_A"]
         assert result["governing_case"] in ("initial", "final", "mass")
 
     def test_verification_result_has_recommended_count(self, b401_base_config):
@@ -898,18 +909,16 @@ class TestB401Integration:
         with pytest.raises(ValueError, match="missing required 'area_m2' field"):
             _b401_surface_areas(inputs)
 
-    def test_bracelet_stubby_geometry_raises(self):
-        """Bracelet anode with 2πL/r <= e raises ValueError."""
+    def test_bracelet_short_cylinder_uses_outer_area(self):
+        """A short bracelet uses its exposed cylindrical outer face."""
         inputs = {
             "structure": {"zones": [{"zone": "submerged", "area_m2": 100.0}]},
             "environment": {"seawater_resistivity_ohm_m": 0.30},
             "anode": {
                 "type": "bracelet",
-                # For bracelet to fail: 2πL/r <= e -> L/r <= e/(2π) ≈ 0.433
-                # L=0.03, r=0.10 -> L/r=0.3 -> 2πL/r ≈ 1.88 < e
                 "length_m": 0.03,
                 "radius_m": 0.10,
             },
         }
-        with pytest.raises(ValueError, match="Bracelet anode geometry invalid"):
-            _b401_anode_resistance(inputs)
+        area = 2.0 * math.pi * 0.10 * 0.03
+        assert _b401_anode_resistance(inputs) == pytest.approx(0.315 * 0.30 / math.sqrt(area))

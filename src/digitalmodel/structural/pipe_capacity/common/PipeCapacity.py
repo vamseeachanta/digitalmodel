@@ -954,11 +954,45 @@ class API_TR_5C3:
                 self.get_collapse_pressure(self.D_o / self.d_over_t)
             )
 
-        x = self.loads["ExternalPressure"][self.pipe_flag]
+        # The argument sets the target when given; otherwise the load case (#4629).
+        x = (external_pressure if external_pressure is not None
+             else self.loads["ExternalPressure"][self.pipe_flag])
+        if not math.isfinite(x):
+            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
+            self.d_over_t = self.D_o / self.t
+            raise ValueError(f"external pressure must be finite, got {x}")
+        if not math.isfinite(self.t):
+            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
+            raise ValueError(f"wall thickness must be finite, got {self.t}")
         xp = collapse_pressure
         fp = d_over_t
-        result = np.interp(x, xp[::-1], fp[::-1])
-        target_d_over_t = float(result)
+        if x > max(xp):
+            # The required wall is thicker than the thickest trial (#4626): refuse
+            # rather than return that trial, which would be unconservative.
+            ceiling = self.D_o / min(fp)
+            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
+            self.d_over_t = self.D_o / self.t
+            raise ValueError(
+                f"Required wall is above the search ceiling of {ceiling:.4f} in "
+                f"(D/t {min(fp):.3f}); collapse pressure at the ceiling is "
+                f"{max(xp):.0f} psi against an external pressure of {x:.0f} psi."
+            )
+        if x < min(xp):
+            # Below the thinnest trial the conservative thinnest trial is kept (#4626).
+            target_d_over_t = float(np.interp(x, xp[::-1], fp[::-1]))
+        else:
+            # Root-solve Pe(D/t) = x inside the bracketing trials (#4629). Linear
+            # interpolation on the convex collapse curve returned a thin wall. The
+            # thicker end (lower D/t, Pe >= x) of the final bracket is returned.
+            k = next(i for i in range(len(xp) - 1) if xp[i] >= x >= xp[i + 1])
+            lo, hi = fp[k], fp[k + 1]
+            for _ in range(100):
+                mid = (lo + hi) / 2
+                if self.get_collapse_pressure(self.D_o / mid) >= x:
+                    lo = mid
+                else:
+                    hi = mid
+            target_d_over_t = lo
         min_wall_thickness_at_limit = self.D_o / target_d_over_t
 
         self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
@@ -1102,6 +1136,19 @@ class VonMises_Pipe:
                 f"floor as a conservative upper bound."
             )
             min_wall_thickness_at_limit = float(floor)
+        elif x < min(sigma):
+            # The required wall is thicker than the thickest trial (#4626): refuse
+            # rather than return that trial, which would be unconservative.
+            ceiling = t[-1]
+            nominal = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
+            self.P_i = self.loads["InternalPressure"][self.pipe_flag]
+            self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
+            self.t = nominal
+            raise ValueError(
+                f"Required wall is above the search ceiling of {ceiling:.4f} in "
+                f"({ceiling / nominal:.4f} x the nominal wall); stress at the ceiling is "
+                f"{sigma[-1]:.0f} psi against a limit of {x:.0f} psi."
+            )
         else:
             # Stress can fall and then rise with wall thickness. Only the first
             # failing-to-passing pair brackets the thin-side crossing.

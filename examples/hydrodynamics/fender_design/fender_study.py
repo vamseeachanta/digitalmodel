@@ -1050,7 +1050,9 @@ def practice_values(res) -> dict[str, str]:
          f"Hull pressure x {res.reaction_factor:.2f} (kPa)"],
         [["1" + (" (this geometry)" if o.one_fender else ""), _f(o.design_energy_knm), _util(o.utilisation_one),
           _f(o.reaction_one_kn, 0), _f(o.reaction_one_kn, 0), _f(o.hull_pressure_kpa, 0)],
-         ["2" + ("" if o.one_fender else " (this geometry)"), _f(o.design_energy_knm / 2.0), _util(o.utilisation_two),
+         ["2" + ("" if o.one_fender else " (this geometry)"), (_f(o.design_energy_knm / 2.0) if o.one_fender else
+                                                             " and ".join(_f(x) for x in o.energy_two_knm)),
+          _util(o.utilisation_two),
           _f(o.reaction_two_each_kn, 0), _f(o.reaction_two_sum_kn, 0), _f(o.hull_pressure_kpa, 0)]])
 
     # 8.7 derating
@@ -1077,7 +1079,8 @@ def practice_values(res) -> dict[str, str]:
          ["Temperature factor for maximum reaction", "1.00", f"{d.tf_reaction:.3f} at {d.t_low_c:g} °C",
           "TFADM p. 35, lowest site temperature"],
          ["Design reaction (kN)", _f(d.design_reaction_kn, 0), _f(d.rubber_reaction_kn, 0), "product of the terms above"],
-         ["Energy utilisation", _util(d.utilisation_case), _util(d.utilisation_rubber), "energy per fender / capacity"]])
+         ["Energy utilisation", _util(d.utilisation_case), _util(d.utilisation_rubber), "energy per fender / capacity"
+          + (f" / {sel.capacity_divisor:.2f} ({sel.label})" if sel.capacity_divisor != 1.0 else "")]])
     v.update(der_cap=_f(d.capacity_knm), der_cap_r=_f(d.rubber_capacity_knm), der_u=_util(d.utilisation_case),
              der_u_r=_util(d.utilisation_rubber), der_R=_f(d.design_reaction_kn, 0), der_R_r=_f(d.rubber_reaction_kn, 0),
              der_R_pct=_signed_pct((d.rubber_reaction_kn / d.design_reaction_kn - 1.0) * 100.0),

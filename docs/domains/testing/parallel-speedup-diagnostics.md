@@ -13,15 +13,19 @@ The precise cause remains unestablished.
 | --- | --- | --- |
 | Initial | 2026-10-19 | Add timing and CPU observations and independent result checks to support investigation. |
 | 1 | 2026-10-25 | Link the issue and unchanged retry so the timing evidence and retained limit can be audited. |
+| 2 | 2026-12-17 | Record the larger batch: 32 tasks of 200,000 terms each, with each path warmed by one untimed full batch just before it is timed. |
 
 ## Test contract
 
 `tests/infrastructure/performance/test_benchmarks.py` continues to require the
 sequential mean divided by the parallel mean to exceed the existing limit.
 [Issue #2103](https://github.com/vamseeachanta/digitalmodel/issues/2103) (2026)
-records that limit; this change supplies no new acceptance
-criterion. The existing workload, pool size, warm-up and repetition counts are
-retained. Means use the sum of samples divided by their count, as defined in the
+records that limit. Each sample now runs 32 tasks of 200,000 terms each.
+The larger queue lets either worker take more tasks when the other is delayed.
+Each path is warmed with one untimed full batch just before it is timed, and the
+warm-up checks that both paths return the same results. The benchmark retains
+two workers and all five timed samples per path.
+Means use the sum of samples divided by their count, as defined in the
 [Python statistics documentation, edition 3.11](https://docs.python.org/3.11/library/statistics.html#statistics.mean)
 (retrieved 2026-10-19).
 
