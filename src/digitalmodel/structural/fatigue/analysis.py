@@ -271,7 +271,8 @@ class FatigueAnalysisEngine:
         else:
             # Get standard curve
             if self.config.sn_standard.upper() == 'DNV':
-                self.sn_curve = get_dnv_curve(self.config.sn_curve_class)
+                self.sn_curve = get_dnv_curve(self.config.sn_curve_class, self.config.thickness)
+                return
             elif self.config.sn_standard.upper() == 'API':
                 self.sn_curve = get_api_curve(self.config.sn_curve_class)
             elif self.config.sn_standard.upper() == 'BS':
@@ -804,7 +805,7 @@ class FatigueAnalysisEngine:
         # Check spectral parameters
         if 'spectral_moments' in freq_result:
             moments = freq_result['spectral_moments']
-            if moments.get('irregularity_factor', 0) > 0.9:
+            if moments.get('irregularity_factor', 1) < 0.9:
                 validation.add_warning("Highly irregular spectrum - may need time domain analysis")
 
         return validation
