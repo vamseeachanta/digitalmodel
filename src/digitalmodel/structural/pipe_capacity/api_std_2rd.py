@@ -23,7 +23,7 @@ def resolve_pressure_value(value):
         if value.get("fluid_density") is None or value.get("fluid_column") is None:
             raise ValueError("Column pressure requires both fluid_density and fluid_column")
         if any(isinstance(value[field], bool) for field in ("fluid_density", "fluid_column")):
-            raise ValueError("Boolean fluid-column fields are invalid")
+            raise ValueError("Boolean fluid-column fields are invalid for column pressure")
         density = float(value["fluid_density"])
         if not math.isfinite(density) or density < 0:
             raise ValueError("Fluid density must be finite and nonnegative")

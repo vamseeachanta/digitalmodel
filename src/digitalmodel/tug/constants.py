@@ -7,6 +7,7 @@ References:
     - Classification-society towing-gear breaking-strength factors
       (LR ~2.5x, ABS/DNV ~2.0x of design/static load); see PWSRCAC class review
     - IMO MARPOL Annex VI fuel CO2 carbon factors; representative MGO/methanol/H2 figures
+    - Det Norske Veritas, DNV-RP-H103 (April 2011), §7.2.6.4, Table 7-1
 """
 
 from enum import Enum
@@ -83,3 +84,15 @@ FUEL_LHV_MJ_PER_KG = {
 
 GRAVITY_M_S2 = 9.80665
 SEAWATER_DENSITY_T_M3 = 1.025
+AIR_DENSITY_T_M3 = 0.00122
+
+# Typical wave reflection R, Det Norske Veritas, DNV-RP-H103 (April 2011),
+# Modelling and Analysis of Marine Operations, §7.2.6.4, Table 7-1, p. 108.
+REFLECTION_COEFFICIENTS = {
+    "square_face": 1.00,
+    "condeep_base": 0.97,
+    "vertical_cylinder": 0.88,
+    "barge_raked_bow": 0.67,
+    "barge_spoon_bow": 0.55,
+    "ship_bow": 0.45,
+}
