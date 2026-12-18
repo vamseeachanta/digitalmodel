@@ -145,7 +145,7 @@ def test_cli_can_record_missing_git_without_host_identifier(tmp_path, monkeypatc
     monkeypatch.setattr(diagnostic.subprocess, 'run', missing_git)
     monkeypatch.setattr('sys.argv', ['study', '--preliminary-pressure', '--output', str(output)])
     diagnostic.main()
-    runtime = json.loads(output.read_text())['meta']['runtime']
+    runtime = json.loads(output.read_text(encoding="utf-8"))['meta']['runtime']
     assert runtime['executing_revision'] is None
     assert runtime['revision_status'] == 'GIT_PROVENANCE_UNAVAILABLE'
     assert 'host' not in runtime

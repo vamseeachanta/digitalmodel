@@ -7,7 +7,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from .ocimf import (
+from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
     EnvironmentalConditions,
     EnvironmentalForces,
     OCIMFDatabase,

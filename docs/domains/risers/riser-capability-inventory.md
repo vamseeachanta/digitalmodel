@@ -124,7 +124,7 @@ Table 2. Riser input databases; record counts are computed at generation.
 
 ## Excluded model folders
 
-The PROVENANCE.md file in each folder records the origin class, source statement, date, basis and permitted use as not stated. These models are not used as worked configurations or comparators until the origin is established (issue [#3956](https://github.com/vamseeachanta/digitalmodel/issues/3956)).
+The PROVENANCE.md file in each folder records the models as own work, by the repository owner's decision of 10 December 2026, and the date, basis and permitted use as not stated. These models are not used as worked configurations or comparators until those are established (issue [#3956](https://github.com/vamseeachanta/digitalmodel/issues/3956)).
 
 - `docs/domains/orcaflex/risers/completion`
 - `docs/domains/orcaflex/risers/disconnect`
