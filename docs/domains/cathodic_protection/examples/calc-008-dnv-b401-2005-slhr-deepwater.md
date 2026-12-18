@@ -335,7 +335,7 @@ print("Anode resistance, initial (ohm):", result["anode_resistance_ohm"])
 ## Gaps Found
 - Foundation buried-section current drain of 5 A was applied as a flat value per DNV-RP-B401 §6.9.3
   (equivalent to well-casing recommendation for ~2500 m² external surface); actual buried pile area
-  is 333.6 m² so this is conservative. Implementation should allow a configurable value.
+  is 333.6 m², so the flat value overstates the drain. Implementation should allow a configurable value.
 - The 30% spare contingency (fleet total 780 vs. 600 design) comes from a separate spares philosophy
   document and is NOT part of the code-based CP calculation; it should be tracked separately.
 - Flexible riser jumper anodes (21 total, from subcontractor calculation) are included in the source

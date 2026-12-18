@@ -106,7 +106,7 @@ zones and the seawater temperature is taken as 25 °C (tropical region per the s
 value itself is not stated). The values come from DNV-RP-B401 Tables 10-1 / 10-2 / 10-4 and
 Sec. 6.3 as of #2207: 0.180 / 0.090 / 0.130 A/m² for the suction pile and 0.140 / 0.070 /
 0.090 A/m² for the cans — identical to the source's 16.7 / 8.4 / 12.1 and 13.0 / 6.5 / 8.4
-mA/ft² — buried 0.020 A/m², Cat I f_ci / f_cm / f_cf = 0.100 / 0.1125 / 0.125 (source Cat 1
+mA/ft² — buried 0.020 A/m², category 1 f_ci / f_cm / f_cf = 0.100 / 0.1125 / 0.125 (source Cat 1
 0.100 / 0.113 / 0.125) and Cat III 0.020 / 0.022 / 0.024 at 0.5 yr. The code returns total
 initial / mean / final currents of 33.173 / 21.064 / 25.863 A, a net anode mass of 54.27 kg,
 and 5 anodes on the mass basis. The 24 × 5 × 2.5 in hull anode qualifies as long flush.
@@ -253,7 +253,7 @@ print("Anode count, initial current basis:",
 - The buoyancy can is governed by initial polarisation (Cat 1 CBF 0.10) rather than mean or final
   current demand, because this is a temporary structure with no depolarisation from wave turbulence.
 - LRA and URA were originally designed for CP but anodes were removed by client decision (e-mail
-  correspondence included in source Appendix 3); the corrosion impact was judged acceptable
+  correspondence included in source Appendix 3); the source accepted the corrosion impact
   over the short service life given coating and TSA protection.
 - The DQ Air Can anodes serve primarily to protect the TSA coating from excessive galvanic drain
   by uncoated chain hardware — they do not protect bare steel per standard methodology.
