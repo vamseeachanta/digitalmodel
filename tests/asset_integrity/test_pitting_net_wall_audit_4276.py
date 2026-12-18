@@ -13,13 +13,16 @@ from digitalmodel.asset_integrity.assessment.ffs_coordinator import (
 from .test_pitting_workflow import pitting_cfg
 
 
-def _assess(route, fca, *, mixed_depth=False):
+def _assess(route, fca, *, mixed_depth=False, uniform_wall=None):
     cfg = pitting_cfg()
     block = cfg["pitting_assessment"]
     block["fca_in"] = fca
     if mixed_depth:
         # Keep one pit deeper than the others so its wall, not the mean, governs.
         block["grid"][1][1] = 0.280
+    if uniform_wall is not None:
+        block["grid"] = [[uniform_wall if wall == 0.3 else wall for wall in row]
+                         for row in block["grid"]]
     if route == "workflow":
         result = pitting.router(cfg)[cfg["basename"]]
         return result["level2"], result["decision"]["verdict"]
@@ -77,10 +80,25 @@ def test_consumed_deepest_ligament_has_no_strength(route, fca, mixed_depth):
 
 
 def test_ligament_just_above_zero_retains_strength_estimate(route):
-    fca = math.nextafter(0.300, 0.0)
+    fca = 0.300 - 1e-6
     l2, _ = _assess(route, fca)
     assert l2["equivalent_lta"]["effective_thickness_in"] == 0.300 - fca
     assert 0 < l2["rsf"] < 0.9
+
+
+def test_ligament_equal_to_fca_after_unit_conversion_is_consumed(route):
+    # 7.62 mm is exactly 0.300 in, but the conversion lands one step above it.
+    assert 7.62 / 25.4 > 0.300
+    l2, _ = _assess(route, 0.300, uniform_wall=7.62 / 25.4)
+    assert l2["verdict"].upper().replace(" ", "_") == "NOT_EVALUATED"
+    assert "deepest ligament" in l2["assessment_basis"].lower()
+
+
+def test_mean_wall_never_rounds_below_deepest_reading():
+    grid = pd.DataFrame([[0.270] * 20 + [0.500] * 20])
+    char = pitting.characterize_pit_field(grid, 0.500)
+    mean, deepest = pitting._net_pit_walls(char, 0.270 - 1e-6)
+    assert mean >= deepest > 0
 
 
 @pytest.mark.parametrize("fca", [-0.020, math.nan, math.inf, -math.inf, False, True])

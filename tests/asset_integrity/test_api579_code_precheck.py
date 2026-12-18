@@ -9,10 +9,7 @@ from digitalmodel.asset_integrity.common.API579_components import API579_compone
 from digitalmodel.asset_integrity.common.data import AttributeDict
 
 
-UNROUTED_MESSAGE = (
-    "Unrouted temperature de-rating code 'DNV-OS-F101-2013'. Routed families: "
-    "ASME, API STD 2RD-2013, API RP 1111-2009, API RP 16Q, API TR 5C3, 30 CFR Part 250"
-)
+UNROUTED_MESSAGE = "no temperature de-rating route for Code 'DNV-OS-F101-2013'"
 OTHER_MESSAGE = "temperature de-rating for Code 'Other' is not implemented"
 
 

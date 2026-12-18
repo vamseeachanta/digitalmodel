@@ -71,6 +71,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/fowt_mooring/0af02c3aaf14/`](../atlases/fowt_mooring/0af02c3aaf14/) | The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision 79f28b96 alongside the validation record. | — | — |
 | [`atlases/fowt_mooring/15372d97a52f/`](../atlases/fowt_mooring/15372d97a52f/) | The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision a9f09147 alongside the validation record. | — | — |
 | [`atlases/fowt_mooring/1f1871cd817d/`](../atlases/fowt_mooring/1f1871cd817d/) | The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision a1fed2cf0 alongside the validation record. | — | — |
+| [`atlases/fowt_mooring/5cbbbbbc0caa/`](../atlases/fowt_mooring/5cbbbbbc0caa/) | The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision dc413dcfc alongside the validation record. | — | — |
 | [`atlases/fowt_mooring/7ac02c8bc7f0/`](../atlases/fowt_mooring/7ac02c8bc7f0/) | The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision 0fb9dfcc alongside the validation record. | — | — |
 | [`atlases/fowt_mooring/b4046a89d219/`](../atlases/fowt_mooring/b4046a89d219/) | The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision 493e73176 alongside the validation record. | — | — |
 | [`atlases/fpso_mooring_full/`](../atlases/fpso_mooring_full/) | This family groups lookup tables for maximum mooring line tension on a floating production vessel. | — | — |
@@ -82,6 +83,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`atlases/free_span/914ec0881a84/`](../atlases/free_span/914ec0881a84/) | The grid and surrogate tabulate pipeline free-span utilisation for code revision 571ecdcb alongside the validation record. | — | — |
 | [`atlases/free_span/eac25055a83d/`](../atlases/free_span/eac25055a83d/) | The grid and surrogate tabulate pipeline free-span utilisation for code revision a3a67b4b alongside the validation record. | — | — |
 | [`atlases/inspection_planning/`](../atlases/inspection_planning/) | This family groups lookup tables for remaining life for inspection planning. | — | — |
+| [`atlases/inspection_planning/02ffe617696a/`](../atlases/inspection_planning/02ffe617696a/) | The grid and surrogate tabulate remaining life for inspection planning for code revision dc413dcfc alongside the validation record. | — | — |
 | [`atlases/inspection_planning/ad2fc3ee7a73/`](../atlases/inspection_planning/ad2fc3ee7a73/) | The grid and surrogate tabulate remaining life for inspection planning for code revision 0cefe0c8 alongside the validation record. | — | — |
 | [`atlases/legacy-evidence/`](../atlases/legacy-evidence/) | The manifest maps historical evidence references to their archived contents. | — | — |
 | [`atlases/legacy-evidence/blobs/`](../atlases/legacy-evidence/blobs/) | The files preserve historical evidence under content digests used by the archive manifest. | — | — |
@@ -182,8 +184,10 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/line_pipe/`](../data/line_pipe/) | Catalogs line pipe records with their schema and sources. | — | — |
 | [`data/riser_buoyancy/`](../data/riser_buoyancy/) | Catalogs riser buoyancy records with their schema and sources. | — | — |
 | [`data/riser_capability/`](../data/riser_capability/) | Defines riser types used for capability screening. | — | — |
+| [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
+| [`data/riser_joints/`](../data/riser_joints/) | Catalogs riser flex, stress and keel joints with their schema and sources. | — | — |
 | [`data/riser_tensioners/`](../data/riser_tensioners/) | Catalogs riser tensioner records with their schema and sources. | — | — |
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
 | [`data/ship_structure_reference/`](../data/ship_structure_reference/) | Stores elastic reference inputs, research schemas and source metadata for ship structures. | — | — |

@@ -63,14 +63,13 @@ def test_setup_routed_codes_keep_unit_factor(code, pipe_flag):
 
 
 UNROUTED_CODE = "DNV-OS-F101-2013"
-UNROUTED_MESSAGE = (
-    f"Unrouted temperature de-rating code {UNROUTED_CODE!r}. Routed families: "
-    + ", ".join(["ASME", *NAMED_CODES[1:]])
-)
+UNROUTED_MESSAGE = f"no temperature de-rating route for Code {UNROUTED_CODE!r}"
 INVALID_CODES = [
+    ("ASME Section VIII", "no temperature de-rating route for Code 'ASME Section VIII'"),
+    ("API 579-1/ASME FFS-1", "no temperature de-rating route for Code 'API 579-1/ASME FFS-1'"),
     (UNROUTED_CODE, UNROUTED_MESSAGE),
-    (None, "Temperature de-rating code must be a string. Received None (NoneType)."),
-    (["ASME"], "Temperature de-rating code must be a string. Received ['ASME'] (list)."),
+    (None, "Code None must be a string"),
+    (["ASME"], "Code ['ASME'] must be a string"),
 ]
 
 
@@ -122,7 +121,7 @@ def test_setup_keeps_family_substrings_and_load_destinations(pipe_flag):
 @pytest.mark.parametrize("refusing_pipe", ["Inner_Pipe", "Outer_Pipe"])
 @pytest.mark.parametrize(("code", "error", "message"), [
     (UNROUTED_CODE, ValueError, UNROUTED_MESSAGE),
-    (None, ValueError, "Received None (NoneType)."),
+    (None, ValueError, "Code None must be a string"),
     ("Other", NotImplementedError, REFUSAL),
 ])
 def test_evaluation_refuses_code_before_either_pipe_is_modified(refusing_pipe, code, error, message):

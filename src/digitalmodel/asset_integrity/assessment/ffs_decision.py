@@ -598,10 +598,7 @@ class FFSDecision:
         )
         d = decide(
             rsf, rsf_a, life, "pressure", derate=derate,
-            screening_pass=(
-                level1_verdict == "ACCEPT" and level2_verdict == "ACCEPT"
-                and not wall_at_or_below_minimum
-            ),
+            screening_pass=strength_pass and not wall_at_or_below_minimum,
             applicability=applicability,
         )
         out = d.to_dict()

@@ -3,7 +3,11 @@
 
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
-"""Validated concept-screening facade for ITC 1969 gross and net tonnage.
+"""Concept screening for ITC 1969 tonnage and US gross register tonnage.
+
+The US Standard Regulatory Measurement System uses measured cubic feet
+and register tons in gross_register_tonnage. The following conventions
+apply to the separate ITC functions gross_tonnage and tonnage.
 
 Source: International Convention on Tonnage Measurement of Ships, 1969,
 Annex I, Regulations 3 and 4, UN Treaty Series volume 1291, pages 15-16:
@@ -39,7 +43,7 @@ from digitalmodel.alt_fuel_ship_sizing.tonnage import TonnageResult
 
 _equations = import_module("digitalmodel.alt_fuel_ship_sizing.tonnage")
 
-__all__ = ["TonnageResult", "gross_tonnage", "tonnage"]
+__all__ = ["TonnageResult", "gross_register_tonnage", "gross_tonnage", "tonnage"]
 
 
 def _positive_finite(name: str, value: float) -> None:
@@ -54,6 +58,24 @@ def _positive_finite(name: str, value: float) -> None:
         valid = False
     if not valid:
         raise ValueError(f"{name} must be a finite positive real number")
+
+
+def gross_register_tonnage(
+    measured_volume_ft3: float, *, exempt_volume_ft3: float = 0.0
+) -> float:
+    """Return unrounded GRT under the US Standard Regulatory Measurement System.
+
+    US Coast Guard (2025), 46 CFR §§69.9, 69.107(a) and 69.117. Supply the
+    summed volumes of all applicable §69.107(a) spaces before exemptions.
+    The caller determines which spaces qualify and includes each exemption
+    once. Net tonnage deductions do not enter this calculation.
+    """
+    _positive_finite("measured_volume_ft3", measured_volume_ft3)
+    if isinstance(exempt_volume_ft3, bool) or not isinstance(exempt_volume_ft3, Real):
+        raise ValueError("exempt_volume_ft3 must be a real number")
+    if not 0 <= exempt_volume_ft3 <= measured_volume_ft3:
+        raise ValueError("exempt_volume_ft3 must be between zero and measured_volume_ft3")
+    return (measured_volume_ft3 - exempt_volume_ft3) / 100.0
 
 
 def gross_tonnage(total_enclosed_volume_m3: float) -> float:

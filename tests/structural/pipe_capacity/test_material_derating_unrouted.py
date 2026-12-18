@@ -17,10 +17,7 @@ def test_unrouted_code_is_refused_by_name():
     data = {"Code": UNROUTED}
     with pytest.raises(ValueError) as error:
         MaterialProperties({}).temperatureDerating(data)
-    assert str(error.value) == (
-        f"Unrouted temperature de-rating code {UNROUTED!r}. Routed families: "
-        "ASME, API STD 2RD-2013, API RP 1111-2009, API RP 16Q, API TR 5C3, 30 CFR Part 250"
-    )
+    assert str(error.value) == f"no temperature de-rating route for Code {UNROUTED!r}"
     assert data == {"Code": UNROUTED}
 
 
@@ -30,9 +27,7 @@ def test_non_string_code_is_refused_by_name(code):
     original = deepcopy(data)
     with pytest.raises(ValueError) as error:
         MaterialProperties({}).temperatureDerating(data)
-    assert str(error.value) == (
-        f"Temperature de-rating code must be a string. Received {code!r} ({type(code).__name__})."
-    )
+    assert f"Code {code!r}" in str(error.value)
     assert data == original
 
 
