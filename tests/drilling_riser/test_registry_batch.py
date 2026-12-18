@@ -15,7 +15,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from digitalmodel.drilling_riser.calc_contracts import find_contract, resolve_wiki_root
+from digitalmodel.drilling_riser.calc_contracts import (
+    REGISTRY_REL,
+    find_contract,
+    resolve_wiki_root,
+)
 
 
 def _load_batch_module():
@@ -38,6 +42,10 @@ def _explicit_wiki_root() -> Path:
     raw = os.environ.get("LLM_WIKI_PATH")
     if raw is None:
         pytest.skip("set LLM_WIKI_PATH to the reviewed knowledge-base checkout")
+    if not (Path(raw) / REGISTRY_REL).is_file():
+        # CI pins LLM_WIKI_PATH to this checkout, whose public knowledge
+        # overlay does not carry the private riser stack-up registry.
+        pytest.skip(f"LLM_WIKI_PATH has no {REGISTRY_REL}; private registry not present")
     root = resolve_wiki_root()
     expected = Path(raw).resolve()
     assert root == expected

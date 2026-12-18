@@ -3,6 +3,7 @@
 # ABOUTME: Geotechnical engineering module — pile capacity, foundations, soil models.
 """Geotechnical screening and CPT interpretation public interfaces."""
 
+from . import pile_resistance, tabulated_py
 from .cpt import (
     EVALUATED,
     NOT_EVALUATED,
@@ -25,9 +26,24 @@ from .cpt import (
     to_database_rows,
     undrained_strength,
 )
-
+from .pile_resistance import (
+    AxialComponents,
+    AxialInputs,
+    FrictionCurve,
+    PileSection,
+    ResistanceNode,
+    RigidPileResponse,
+    SandLateralResistance,
+    SandPoint,
+    axial_components,
+    capped_sand_friction,
+    cohesive_friction_from_curve,
+    rigid_pile_response,
+    sand_lateral_resistance,
+)
 from .soil_profile import SoilLayer, SoilProfile, SoilType
 from .soil_profile_yaml import dump_soil_profile, load_soil_profile
+from .tabulated_py import TabulatedPYInputs, tabulated_py_curve
 
 __all__ = [
     "SoilLayer", "SoilProfile", "SoilType",
@@ -52,4 +68,21 @@ __all__ = [
     "sand_state",
     "to_database_rows",
     "undrained_strength",
+    "pile_resistance",
+    "AxialComponents",
+    "AxialInputs",
+    "FrictionCurve",
+    "PileSection",
+    "ResistanceNode",
+    "RigidPileResponse",
+    "SandLateralResistance",
+    "SandPoint",
+    "axial_components",
+    "capped_sand_friction",
+    "cohesive_friction_from_curve",
+    "rigid_pile_response",
+    "sand_lateral_resistance",
+    "tabulated_py",
+    "TabulatedPYInputs",
+    "tabulated_py_curve",
 ]
