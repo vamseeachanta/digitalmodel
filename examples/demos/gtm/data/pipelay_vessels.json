@@ -1,8 +1,27 @@
 {
   "_description": "Pipelay vessel database for GTM demo 4 (shallow water S-lay focus). Vessel parameters are representative of real vessel classes.",
-  "_version": "1.0",
+  "_version": "1.1",
+  "_sources": {
+    "standard": {
+      "title": "DNV-ST-F101, Submarine pipeline systems",
+      "url": "https://www.dnv.com/energy/standards-guidelines/dnv-st-f101-submarine-pipeline-systems"
+    },
+    "PLV-001": {
+      "title": "Saipem Castorone, DP S-lay vessel with articulated stinger",
+      "url": "https://www.saipem.com/sites/default/files/2025-04/CASTORONE_2025.pdf"
+    },
+    "PLV-002": {
+      "title": "Saipem Castoro 12, shallow water S-lay barge",
+      "url": "https://www.saipem.com/sites/default/files/2023-03/Castoro%2012%20-%20Brochure.pdf"
+    }
+  },
+  "_assumptions": [
+    "Tensioner capacities, stinger geometry, pipe and depth envelopes, production rates and weather limits are demo assumptions. Public examples illustrate the equipment types only.",
+    "Plan at the midpoint of each typical lay rate range. Divide illustrative daily cost units by this rate for cost per kilometre. One barge day sets the unit. These relative costs exclude mobilisation, anchor handling and downtime.",
+    "Check conditions during laying only. Confirm stinger recovery, anchor handling, positioning, pipe stresses and route clearance separately."
+  ],
   "_references": [
-    "DNV-ST-F101 (2021) - Submarine Pipeline Systems, Sec 5 (Installation)",
+    "DNV-ST-F101 (2021) - Submarine Pipeline Systems",
     "DNV-OS-F101 (2013) - Submarine Pipeline Systems",
     "API RP 1111 (2015) - Design, Construction, Operation, and Maintenance of Offshore Hydrocarbon Pipelines"
   ],
@@ -16,7 +35,8 @@
     {
       "id": "PLV-001",
       "name": "Large PLV",
-      "representative_class": "Castorone / Seven Navica class (S-lay)",
+      "representative_class": "Dynamically positioned S-lay vessel",
+      "daily_cost_units": 2.5,
       "type": "S-lay_vessel",
       "general": {
         "loa_m": 200.0,
@@ -86,6 +106,7 @@
       "id": "PLV-002",
       "name": "Shallow Water Barge",
       "representative_class": "Conventional S-lay barge (DLB class)",
+      "daily_cost_units": 1.0,
       "type": "S-lay_barge",
       "general": {
         "loa_m": 120.0,

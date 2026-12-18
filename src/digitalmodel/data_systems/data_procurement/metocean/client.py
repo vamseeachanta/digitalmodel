@@ -155,6 +155,11 @@ class MetoceanClient:
                     api_key=auth_config['key']
                 )
                 logger.info("Initialized ERA5 client")
+            else:
+                logger.warning(
+                    "ERA5 is enabled but apis.ERA5.authentication.key is missing "
+                    "or empty; ERA5 client not initialized"
+                )
 
         # NOAA
         if 'NOAA' in apis and self._provider_enabled(apis, 'NOAA', True):
@@ -373,9 +378,70 @@ class MetoceanClient:
 
     def calculate_extremes(self, stream: Iterator[Dict[str, Any]],
                           parameter: str,
-                          return_periods: List[int] = [1, 10, 50, 100]) -> Dict[int, float]:
+                          return_periods: List[float] = (10, 50, 100)) -> Dict[float, float]:
         """
-        Calculate extreme values from streaming data (in-memory).
+        Annual-maxima return levels from a record stream, by metocean-stats.
+
+        Adapter over ``digitalmodel.data_systems.metocean_statistics.
+        annual_maxima_return_levels`` (metocean-stats 1.2.0
+        ``return_levels_annual_max``, Gumbel by maximum likelihood on
+        calendar-year maxima, annual exceedance probability ``1/T``).
+        Requires the optional ``digitalmodel[metocean]`` extra.
+
+        The previous implementation, which fitted every record and treated
+        ``T`` as a record count, is kept as the deprecated
+        ``calculate_extremes_all_records``.
+
+        Args:
+            stream: Metocean records, each with a datetime ``timestamp``.
+                Records whose ``parameter`` is None are skipped. The stream
+                must cover at least three complete calendar years.
+            parameter: Parameter for extreme analysis (e.g., "wave_height")
+            return_periods: Return periods in years, each greater than one.
+
+        Returns:
+            Return level for each return period, in the parameter's units.
+
+        Raises:
+            ValueError: Missing timestamps, fewer than three calendar years,
+                or a return period of one year or less.
+            ImportError: The optional metocean-stats backend is unavailable.
+        """
+        import pandas as pd
+
+        from digitalmodel.data_systems.metocean_statistics import (
+            annual_maxima_return_levels,
+        )
+
+        times, values = [], []
+        for record in stream:
+            value = record.get(parameter)
+            if value is None:
+                continue
+            timestamp = record.get('timestamp')
+            if not isinstance(timestamp, datetime):
+                raise ValueError("each record needs a datetime 'timestamp'")
+            times.append(timestamp)
+            values.append(float(value))
+
+        series = pd.Series(values, index=pd.DatetimeIndex(times), name=parameter).sort_index()
+        levels = annual_maxima_return_levels(series, return_periods, distribution="GUM")
+        logger.info(f"Calculated {len(levels)} annual-maxima return levels from {len(values)} records")
+        return {period: levels[float(period)] for period in return_periods}
+
+    def calculate_extremes_all_records(self, stream: Iterator[Dict[str, Any]],
+                                       parameter: str,
+                                       return_periods: List[int] = [1, 10, 50, 100]) -> Dict[int, float]:
+        """
+        Deprecated: superseded by ``calculate_extremes`` (2026-12-16).
+
+        This was the body of ``calculate_extremes`` until 2026-12-16. It fits a
+        Gumbel distribution to every record, not to annual maxima, and evaluates
+        the quantile at ``1 - 1/T``. ``T`` is therefore a record count, not years:
+        on a 3-hourly hindcast the "50-year" level is the level exceeded once in
+        50 records (150 h), 52 to 56 % below annual-maxima methods, and ``T = 1``
+        gives minus infinity. Kept only so that old results can be reproduced.
+        See docs/domains/metocean/metocean-stats-adoption.md.
 
         Args:
             stream: Metocean data stream
@@ -388,6 +454,15 @@ class MetoceanClient:
         Note: Accumulates data in-memory for statistical analysis
               (avoids storing full dataset to disk)
         """
+        import warnings
+
+        warnings.warn(
+            "calculate_extremes_all_records treats the return period as a record "
+            "count and understates extremes; use calculate_extremes (annual maxima, "
+            "metocean-stats). See docs/domains/metocean/metocean-stats-adoption.md.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         # Collect values (in-memory)
         values = []
 
