@@ -1,5 +1,6 @@
 """Synthetic geometry and force checks for digitalmodel issue 4278, items 8 to 11."""
 
+import json
 from dataclasses import replace
 from math import acosh, asinh, hypot, isnan, sqrt
 
@@ -8,7 +9,7 @@ import pytest
 from digitalmodel.subsea.mooring_analysis.designer import MooringDesigner
 from digitalmodel.subsea.mooring_analysis.models import (
     AnchorProperties, ConditionType, DesignLoadCase, EnvironmentalConditions,
-    LineType, MooringLine, MooringLineProperties, MooringSystem, MooringType,
+    EnvironmentalLoads, LineType, MooringLine, MooringLineProperties, MooringSystem, MooringType,
     VesselParticulars,
 )
 
@@ -172,3 +173,12 @@ def test_line_without_segments_is_rejected(designer):
     line.segments = []
     with pytest.raises(ValueError, match="segment"):
         designer.analyze_line_tension(line, (0, 0, 0))
+
+
+def test_zero_resultant_bearing_is_null_in_workflow_json():
+    from digitalmodel.subsea.mooring_analysis.fpso_workflow import FPSOMooringWorkflow
+
+    loads = EnvironmentalLoads(1.0, 0.0, 1.0, 0.0, float("nan"))
+    data = FPSOMooringWorkflow()._output(loads, {}, [])
+    assert data["environmental_loads"]["direction"] is None
+    json.dumps(data, allow_nan=False)

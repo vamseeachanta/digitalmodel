@@ -190,7 +190,7 @@ class EnvironmentalLoads:
     current_force: float          # kN
     wind_force: float             # kN
     total_force: float            # kN
-    direction: float              # degrees from North
+    direction: float              # degrees from North; NaN for a zero resultant
 
 
 @dataclass
