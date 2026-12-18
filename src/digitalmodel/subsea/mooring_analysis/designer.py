@@ -23,7 +23,8 @@ from .models import (
     DesignLoadCase,
     MooringDesignResult,
     EnvironmentalLoads,
-    ConditionType
+    ConditionType,
+    MooringType
 )
 from .catenary import CatenaryAnalyzer
 
@@ -50,7 +51,7 @@ class MooringDesigner:
         },
         # Retained for compatibility. These values do not qualify a transient.
         ConditionType.TRANSIENT: {
-            # Legacy transient factors have no source in the cited table.
+            # Not registered with a citation; transient cases are refused.
             'quasi_static': 1.10,
             'dynamic': 1.05
         }
@@ -162,6 +163,14 @@ class MooringDesigner:
         Raises:
             ValueError: If a uniform grounded catenary cannot match the line geometry.
         """
+        # The geometry sets the line tension here. The pretension input is not used
+        # in the solve, so reject a value that no line of this strength can carry.
+        if not 0 <= line.pretension < line.min_mbl:
+            raise ValueError(
+                f"Line {line.line_id} pretension {line.pretension:g} kN must be nonnegative "
+                f"and below the minimum breaking load {line.min_mbl:g} kN"
+            )
+
         # Calculate fairlead position with vessel offset
         fairlead = np.array(line.fairlead_location)
         anchor = np.array(line.anchor.location)
@@ -178,6 +187,20 @@ class MooringDesigner:
         # Vertical height
         z = fairlead[2] - anchor[2]
 
+        if not line.segments:
+            raise ValueError(f"Line {line.line_id} requires at least one segment")
+        if not all(np.isfinite(part.length) and part.length > 0 for part in line.segments):
+            raise ValueError(
+                f"Line {line.line_id} segment lengths must be finite and positive"
+            )
+        # The grounded branch rests the line on the seabed at the anchor, so the
+        # anchor must lie on the modelled bed (z = -water_depth, surface at 0).
+        bed = -self.system.water_depth
+        if not isclose(anchor[2], bed, rel_tol=1e-9, abs_tol=1e-6):
+            raise ValueError(
+                f"Line {line.line_id} anchor elevation {anchor[2]:g} m is not on the "
+                f"modelled bed at {bed:g} m; a grounded catenary needs bed support"
+            )
         segment = replace(line.segments[0], length=line.total_length)
         if any(part.weight_water != segment.weight_water for part in line.segments):
             raise ValueError(f"Line {line.line_id} requires uniform submerged weight")
@@ -239,7 +262,7 @@ class MooringDesigner:
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
         strength_details = mooring_strength_factor_details(
-            MooringCondition.INTACT_DYNAMIC if load_case.condition == ConditionType.INTACT else None,
+            self._abs_condition(load_case.condition),
             sf_required,
         )
 
@@ -316,7 +339,7 @@ class MooringDesigner:
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED]['dynamic']
         strength_details = mooring_strength_factor_details(
-            MooringCondition.DAMAGED_DYNAMIC if load_case.condition == ConditionType.DAMAGED else None,
+            self._abs_condition(load_case.condition),
             sf_required,
         )
 
@@ -383,6 +406,18 @@ class MooringDesigner:
             ))
 
         return results
+
+    def _abs_condition(self, condition: ConditionType) -> Optional[MooringCondition]:
+        """Return the registered ABS row, which covers mobile and permanent moorings.
+
+        CALM and SALM systems are mooring terminals, outside the registered rows.
+        """
+        if self.system.system_type in (MooringType.CALM, MooringType.SALM):
+            return None
+        return {
+            ConditionType.INTACT: MooringCondition.INTACT_DYNAMIC,
+            ConditionType.DAMAGED: MooringCondition.DAMAGED_DYNAMIC,
+        }.get(condition)
 
     @staticmethod
     def _transient_error(load_case: DesignLoadCase) -> ValueError:

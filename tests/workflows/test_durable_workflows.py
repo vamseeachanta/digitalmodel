@@ -257,6 +257,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # The host's paths.json is hidden as well: it outranks the checkout walk, and
         # on ace-linux-1 it names a wiki without the ASME VIII App 2 page.
         _without_wiki_settings(monkeypatch, tmp_path)
+    elif workflow["id"] == "fpso-spread-mooring":
+        # The ABS strength-factor citation resolves from the committed test pages.
+        monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT / "tests/citations/fixtures"))
     elif workflow["id"] == "hull-wastage-screen":
         # The registry supplies its own input, independent of the caller's CLI flags.
         monkeypatch.setattr("sys.argv", ["digitalmodel"])

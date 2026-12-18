@@ -128,3 +128,21 @@ def test_abs_basis_requires_valid_source(designer, monkeypatch, tmp_path, condit
     monkeypatch.setattr(designer, "analyze_line_tension", lambda *args: 500)
     with pytest.raises(CitationResolutionError):
         analyze(designer, condition)
+
+
+@pytest.mark.parametrize("system_type", [MooringType.CALM, MooringType.SALM])
+def test_terminal_systems_have_no_abs_attribution(designer, monkeypatch, system_type):
+    designer.system.system_type = system_type
+    monkeypatch.setattr(designer, "analyze_line_tension", lambda *args: 500)
+    for condition in (ConditionType.INTACT, ConditionType.DAMAGED):
+        details = analyze(designer, condition)[0].details
+        assert "ABS" not in details["strength_factor_basis"]
+        assert details["strength_factor_citation"] is None
+
+
+@pytest.mark.parametrize("pretension", [-1.0, float("nan"), CHAIN_R3_84MM.mbl, 13000.0])
+def test_pretension_beyond_line_strength_is_refused(designer, pretension):
+    for line in designer.system.lines:
+        line.pretension = pretension
+    with pytest.raises(ValueError, match="pretension .* below the minimum breaking load"):
+        analyze(designer, ConditionType.INTACT)

@@ -216,29 +216,27 @@ class TestCLIDesign:
                 assert result.returncode == 0
 
 
-@pytest.mark.parametrize("water_depth", [100.0, 80.0])
-def test_design_default_line_fits_default_geometry(water_depth):
-    """The default line can span the default anchor-to-fairlead reach as a catenary.
+@pytest.mark.parametrize("water_depth", [12.0, 80.0, 100.0, 130.0, 200.0, 1000.0, 3000.0])
+def test_design_default_line_fits_default_geometry(water_depth, tmp_path):
+    """The real solver accepts the default geometry at every depth.
 
-    Fairlead at -10 m, so the rise is z = depth - 10. The grounded catenary
-    reaches from the slack limit L - z (zero horizontal tension) to lift-off,
-    which lies inside the taut chord sqrt(L**2 - z**2). Hand values for the
-    405 m default at 100 m depth: L - z = 405 - 90 = 315 m, chord
-    sqrt(405**2 - 90**2) = 394.87 m, reach 400 - 20 = 380 m. The former 500 m
-    default gave L - z = 410 m, longer than the reach.
+    Hand value at 100 m: reach 380 m, rise 90 m, chord 390.51 m, slack limit 470 m,
+    mean 430.26 m.
     """
-    import math
+    from click.testing import CliRunner
 
     from digitalmodel.subsea.mooring_analysis.cli import design_verification
 
-    defaults = {p.name: p.default for p in design_verification.params}
-    length = defaults["line_length"]
-    reach = defaults["anchor_radius"] - defaults["fairlead_radius"]
-    rise = water_depth - 10.0
-    assert length - rise < reach < math.sqrt(length**2 - rise**2)
+    output = tmp_path / "design.json"
+    result = CliRunner().invoke(design_verification, [
+        "--system-type", "spread", "--water-depth", str(water_depth), "--output", str(output)])
+    assert result.exit_code == 0, result.output
+    data = json.loads(output.read_text())
     if water_depth == 100.0:
-        assert length - rise == pytest.approx(315.0)
-        assert math.sqrt(length**2 - rise**2) == pytest.approx(394.87, abs=0.005)
+        assert data["system"]["line_length"] == pytest.approx(430.256, abs=0.001)
+    for line in data["results"]:
+        assert "ABS Guide for Position Mooring Systems" in line["strength_factor_basis"]
+        assert line["strength_factor_citation"]["code_id"] == "ABS-POSITION-MOORING"
 
 
 class TestCLIListMaterials:
