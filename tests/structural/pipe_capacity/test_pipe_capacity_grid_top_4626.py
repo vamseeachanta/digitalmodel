@@ -7,9 +7,9 @@ wall thinner than required, which is unconservative and gives no sign of it.
 1. VonMises_Pipe.get_burst_minimum_thickness: trial walls run up to
    t0/8 + (2*t0 - t0/8)*29/30 = 1.9375*t0. Hand case: OD 8.5 in, t0 = 0.25 in
    (bore 8.0 in), P_o = 0, effective tension 0, no bending, limit 0.8*52,000 =
-   41,600 psi. The module's stress (wall tension fixed at the nominal bore) at the
-   top trial wall 0.484375 in is 46,457 psi at P_i = 6,000 psi, above the limit,
-   so the required wall is above the grid; at 5,000 psi it is 38,714 psi (in grid).
+   41,600 psi. The module's stress (closed-end thrust at each trial bore) at the
+   top trial wall 0.484375 in is 42,837 psi at P_i = 6,000 psi, above the limit,
+   so the required wall is above the grid; at 5,000 psi it is 35,697 psi (in grid).
 2. API_TR_5C3.get_collapse_minimum_thickness: trial D/t runs from 0.795*(D/t0) to
    29.705*(D/t0); collapse pressure Pe = 46.95e6/(x*(x-1)^2) falls with x = D/t.
    Hand case: OD 10.75 in, t0 = 0.5 in. The thickest trial is D/t = 17.0925
@@ -104,8 +104,8 @@ def _vm_pipe(module_name, p_i):
 
 
 def _vm_stress(t, p_i):
-    tension = p_i * (VM_OD - 2 * VM_T0)
     d_i = VM_OD - 2 * t
+    tension = p_i * math.pi / 4 * d_i**2
     area = math.pi / 4 * (VM_OD**2 - d_i**2)
     radial = -(p_i * d_i) / (VM_OD + d_i)
     hoop = p_i * VM_OD / (2 * t) - p_i
@@ -121,8 +121,8 @@ def _vm_grid_value(p_i):
 
 def test_vm_hand_case_brackets_the_grid_top():
     assert VM_TOP == pytest.approx(0.484375, rel=1e-15)
-    assert _vm_stress(VM_TOP, 6000.0) == pytest.approx(46457, abs=1)
-    assert _vm_stress(VM_TOP, 5000.0) == pytest.approx(38714, abs=1)
+    assert _vm_stress(VM_TOP, 6000.0) == pytest.approx(42837, abs=1)
+    assert _vm_stress(VM_TOP, 5000.0) == pytest.approx(35697, abs=1)
 
 
 @pytest.mark.parametrize("module_name", MODULES)
