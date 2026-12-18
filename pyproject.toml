@@ -316,6 +316,7 @@ digitalmodel = [
     "process_piping/basis/wikis/*.md",
     "geotechnical/basis/wikis/fhwa-hif-12-003.md",
     "riser_study/*.schema.json",
+    "drilling_riser/operations_generic.yml",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-sp-811.md",
     "drilling_riser/wikis/engineering-standards/wiki/standards/nist-hb-44.md",
     "base_configs/**/*.yml",
