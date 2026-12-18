@@ -305,7 +305,7 @@ def ochi_hubble(
     Each component is a modified Bretschneider::
 
         S_j(omega) = ((4*lam_j+1)/4 * omega_pj^4)^lam_j / (Gamma(lam_j))
-                     * Hs_j^2 / omega^(4*lam_j+1)
+                     * Hs_j^2 / 4 / omega^(4*lam_j+1)
                      * exp(-(4*lam_j+1)/4 * (omega_pj/omega)^4)
 
     where lam_j = gamma_j.

@@ -161,10 +161,12 @@ coating category in the route and are omitted. The values come from DNV-RP-B401 
 f_ci / f_cm / f_cf = 0.020 / 0.128 / 0.236 at 27 yr, identical to the tabulated source values.
 The code returns a total initial / mean / final current of 1.804 / 5.774 / 16.453 A (source
 9.290 A total design current, which also carries the omitted insulated and bare areas), a net
-anode mass of 758.73 kg (source 679.65 kg) and 9 SO-90 anodes with `governing_case` "mass"
-(`recommended_anode_count` 9; count by final current 8), where the source distributes 16 SO-90
-+ 24 FM-65 + 6 FM-15 across the anode types. The SO-90 resistance, 0.1192 Ω, matches the
-tabulated 0.119 Ω. Provenance flag for the 2017 edition: `inherited-2011-unverified`. The
+anode mass of 758.73 kg (source 679.65 kg), 9 SO-90 anodes on the mass basis and 1 on the
+initial current basis. The source distributes 16 SO-90 + 24 FM-65 + 6 FM-15 across the
+anode types. The fresh SO-90 resistance of 0.1192 Ω agrees with the tabulated 0.119 Ω.
+The source reports final resistance of 0.175 Ω without depleted SO-90 dimensions. The router
+therefore leaves final output, governing case and recommended count unevaluated. Provenance flag for the 2017 edition:
+`verified-2017-tables`. The
 tabulated source values are left as extracted.
 
 ## CP Protection Philosophy
