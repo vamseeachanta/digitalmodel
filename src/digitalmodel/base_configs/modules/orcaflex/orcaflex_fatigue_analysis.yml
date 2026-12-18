@@ -68,9 +68,9 @@ histogram:
       - 0
       - 1000000
     flag: True
-    # Unused by VIVFatigueAnalysisComponents: the yearly VIV histogram is scaled by the
+    # Unused by both yearly VIV histogram paths: the count is scaled by the
     # SHEAR7 upcrossing frequency of the single mode above cutoff (#4274 item 36).
-    # FatigueAnalysisComponents still reads this block (open on #4349).
+    # Retained for direct fundamental-frequency method callers.
     fundamental_natural_frequency:
       from_ascii:
         label: natural_frequency

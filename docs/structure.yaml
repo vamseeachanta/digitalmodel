@@ -92,6 +92,8 @@ entries:
     purpose: This family groups lookup tables for anchor holding capacity.
   - path: atlases/anchor_capacity/597341b1f32b/
     purpose: The grid and surrogate tabulate anchor holding capacity for code revision 2a9f5e4a9 alongside the validation record.
+  - path: atlases/anchor_capacity/8a4c6161728c/
+    purpose: The grid and surrogate tabulate anchor holding capacity for code revision ed74ae49e alongside the validation record.
   - path: atlases/anchor_capacity/c8f67ad7b69c/
     purpose: The grid and surrogate tabulate anchor holding capacity for code revision a3a67b4b alongside the validation record.
   - path: atlases/code_check/
@@ -188,6 +190,8 @@ entries:
     purpose: The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 0cefe0c8 alongside the validation record.
   - path: atlases/mudmat_bearing_capacity/857c35d04107/
     purpose: The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision 7207ec61 alongside the validation record.
+  - path: atlases/mudmat_bearing_capacity/d13b181053b8/
+    purpose: The grid and surrogate tabulate mudmat bearing capacity utilisation for code revision ed74ae49e alongside the validation record.
   - path: atlases/orcaflex_library/
     purpose: This library holds a synthetic placeholder for maximum effective line tension.
   - path: atlases/orcaflex_library/c198e029c428/

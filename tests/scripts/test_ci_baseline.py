@@ -125,6 +125,7 @@ def test_health_workflow_names_and_soft_failure_are_preserved():
         'full-matrix': 'Build full shard matrix',
         'sweep-tests': 'sweep-tests-${{ matrix.domain }}',
         'sweep-result': 'Full matrix sweep result',
+        'nightly-health-issue': 'Update main health issue',
     }
     steps = workflow['jobs']['sweep-result']['steps']
     assert [step['name'] for step in steps] == [

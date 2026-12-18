@@ -118,31 +118,29 @@ class TestCalculateAnodeMass:
 # ────────────────────────────────────────────────
 
 class TestCalculateAnodeResistance:
-    """Tests for anode resistance formulas (McCoy, Dwight)."""
+    """Anode resistance by geometry per DNV-RP-B401 Table 10-7."""
 
-    def test_mccoy_standoff(self):
-        """McCoy formula for slender stand-off anode in seawater."""
+    def test_b401_long_standoff_logarithmic_resistance(self):
         result = calculate_anode_resistance(
             anode_type=AnodeType.STAND_OFF,
             length_m=1.0,
             radius_m=0.08,
             resistivity_ohm_m=0.30,
         )
-        # R = (0.30 / (2*pi*1.0)) * (ln(4*1.0/0.08) - 1)
-        # = 0.04775 * (ln(50) - 1) = 0.04775 * (3.912 - 1) = 0.139 ohm
-        assert result > 0.0
-        assert result == pytest.approx(0.139, rel=0.05)
+        # At L = 1 m and r = 0.08 m, the logarithm argument 4L/r is 50.
+        expected_ohm = 0.30 * (math.log(50.0) - 1.0) / (2.0 * math.pi)
+        assert result == pytest.approx(expected_ohm, rel=1e-12)
 
-    def test_dwight_bracelet(self):
-        """Dwight formula for bracelet anode on pipeline."""
+    def test_b401_bracelet_resistance_from_cylindrical_area(self):
         result = calculate_anode_resistance(
             anode_type=AnodeType.BRACELET,
             length_m=0.3,
             radius_m=0.20,
             resistivity_ohm_m=0.30,
         )
-        # Bracelet uses Dwight formula with different geometry
-        assert result > 0.0
+        area_m2 = 2.0 * math.pi * 0.20 * 0.30
+        expected_ohm = 0.315 * 0.30 / math.sqrt(area_m2)
+        assert result == pytest.approx(expected_ohm, rel=1e-12)
 
     def test_flush_mount_higher_resistance(self):
         """Flush-mount anodes have higher resistance (half-space radiation)."""

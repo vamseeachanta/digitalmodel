@@ -91,6 +91,32 @@ def test_zero_stress_needs_no_rate(run):
     assert yearly(analysis) == [0, 0, 0]
 
 
+@pytest.mark.parametrize("empty_stack", [False, True])
+def test_empty_stress_profile_is_not_a_sampled_zero(run, empty_stack):
+    analysis, report = run
+    report.with_suffix(".plt").write_text("")
+    analysis.read_shear7_viv_plt_files()
+    if empty_stack:
+        analysis.riser_stack_up_properties = analysis.riser_stack_up_properties.iloc[:0]
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
+        yearly(analysis)
+
+
+def test_conflicting_rates_separated_by_blank_line_stop_histogram(run):
+    analysis, report = run
+    report.write_text(response_table() + "4 0.5 0.2 2\n")
+    with pytest.raises(ValueError, match=r"run\.out.*responding mode 4, found 2"):
+        yearly(analysis)
+
+
+def test_direct_histogram_rejects_empty_profile(run):
+    analysis, report = run
+    analysis.shear7_bins = [0, 1, 2]
+    analysis.viv_plt_df_array = [pd.DataFrame()]
+    with pytest.raises(ValueError, match=r"empty SHEAR7 result.*run\.plt"):
+        analysis.get_histogram_object_at_shear7_x_by_L_from_viv_run(0, 0)
+
+
 # #4349 ruling: the sibling's histogram chain is the VIV class's chain. Stress
 # ranges 2 x sqrt(2) x RMS, two half cycles per period, half-open bins.
 from digitalmodel.infrastructure.base_solvers.viv import shear7_histograms

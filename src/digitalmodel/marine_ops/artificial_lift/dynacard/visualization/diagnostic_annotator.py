@@ -222,7 +222,7 @@ def generate_sample_diagnostic(
 
     annotator = DiagnosticAnnotator()
     svg_content = annotator.render(card, mode_name)
-    output_path.write_text(svg_content)
+    output_path.write_text(svg_content, encoding="utf-8")
     return output_path
 
 
