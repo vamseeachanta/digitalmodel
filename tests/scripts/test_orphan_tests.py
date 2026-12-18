@@ -1,6 +1,6 @@
 """File selection across gated, auxiliary and manual workflows."""
 
-import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -8,8 +8,12 @@ import sys
 
 import pytest
 
+from scripts.ci import orphan_tests as audit
+
 
 SCRIPT = Path(__file__).resolve().parents[2] / "scripts/ci/orphan_tests.py"
+ROOT = SCRIPT.parents[2]
+LEDGER = SCRIPT.with_name("orphan_exceptions.toml")
 
 
 @pytest.fixture
@@ -140,13 +144,10 @@ def test_shard_commands_follow_gate_and_pr_extension(selection_tree):
     (root / ".claude/quality-gates.yaml").write_text(
         'gates:\n  tests-alpha:\n    command: "python -m pytest tests/test_gate.py"\n'
     )
-    spec = importlib.util.spec_from_file_location("inventory", SCRIPT)
-    tool = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(tool)
     base = 'command = gates[os.environ["GATE_NAME"]]["command"]'
     extension = '\nif os.environ["GATE_NAME"] == "tests-alpha":\n    command += " tests/other_test.py"'
     for text, suffix in [(base, ""), (base + extension, " tests/other_test.py")]:
-        assert list(tool.domain_commands(root, text)) == [
+        assert list(audit.domain_commands(root, text)) == [
             ("alpha", "python -m pytest tests/test_gate.py" + suffix)]
 
 
@@ -251,3 +252,235 @@ def test_plain_multiline_selector_does_not_expand_to_all(selection_tree):
     )
     _, data = inventory_cli(root, out)
     assert data["automatic_orphans"] == ["tests/test_missed.py"]
+
+
+@pytest.mark.parametrize("marker", ["<<'PY'", "<<PY", "<<-PY"])
+def test_heredoc_body_is_not_a_pytest_command(selection_tree, monkeypatch, marker):
+    root, _ = selection_tree
+    workflow = root / ".github/workflows/setup.yml"
+    opaque = ['echo "command<<EOF"', "read item <<<EOF", f"python - {marker}",
+              'raise ValueError("a python -m pytest x")', "PY"]
+    digest = hashlib.sha256("\n".join(opaque).encode()).hexdigest()[:20]
+    monkeypatch.setitem(audit.OPAQUE_STEPS, "setup", digest)
+    text = "on: [push]\njobs:\n  check:\n    steps:\n      - run: |\n          "
+    text += "\n          ".join([*opaque, "pytest tests/test_gate.py"])
+    assert audit.workflow_commands(root, workflow, text) == [("", "pytest tests/test_gate.py")]
+    with pytest.raises(ValueError, match="unterminated"):
+        audit.workflow_commands(root, workflow, text.replace("\n          PY\n", "\n"))
+
+
+def ledger(root, text=""):
+    path = root / "exceptions.toml"
+    path.write_text(text, encoding="utf-8")
+    return audit.load_exceptions(path)
+
+
+GROUP = '[[unselected]]\nissue = 2083\nreason = "manual only"\npaths = '
+
+
+def test_unlisted_orphan_is_rejected(selection_tree):
+    root, _ = selection_tree
+    data = audit.inventory(root, require_base=False)
+    assert audit.selection_violations(data, ledger(root)) == ["unselected: tests/test_missed.py"]
+    allowed = ledger(root, GROUP + '["tests/test_missed.py"]')
+    assert audit.selection_violations(data, allowed) == []
+    data["unknown"].append("unresolved workflow")
+    assert audit.selection_violations(data, allowed) == ["unresolved workflow"]
+
+
+def test_backlog_exception_does_not_hide_new_siblings(selection_tree):
+    root, _ = selection_tree
+    folder = root / "tests/solvers/smoke_new"
+    folder.mkdir(parents=True)
+    (folder / "test_old.py").touch()
+    (folder / "test_probe.py").write_text("def test_probe(): pass\n")
+    allowed = ledger(root, GROUP + '["tests/test_missed.py", "tests/solvers/smoke_new/test_old.py"]')
+    data = audit.inventory(root, require_base=False)
+    assert audit.selection_violations(data, allowed) == ["unselected: tests/solvers/smoke_new/test_probe.py"]
+
+
+def test_stale_exception_is_rejected(selection_tree):
+    root, _ = selection_tree
+    allowed = ledger(root, GROUP + '["tests/test_missed.py", "tests/test_gate.py"]')
+    data = audit.inventory(root, require_base=False)
+    assert audit.selection_violations(data, allowed) == ["stale: tests/test_gate.py"]
+
+
+@pytest.mark.parametrize("entry", [
+    GROUP + '["tests/"]', GROUP + '["tests/*.py"]', GROUP + '["tests/a.py", "tests/a.py"]',
+    GROUP.replace("manual only", " ") + '["tests/a.py"]',
+    '[[divergence]]\ngate = "tests-alpha"\npath = "tests/sub"\nreason = ""',
+])
+def test_malformed_ledger_entries_are_rejected(selection_tree, entry):
+    with pytest.raises(ValueError):
+        ledger(selection_tree[0], entry)
+
+
+def test_metadata_only_root_is_rejected(selection_tree):
+    root, _ = selection_tree
+    gates = {"tests-alpha": {"test_roots": ["tests/"], "command": "python -m pytest tests/test_gate.py"}}
+    assert audit.gate_divergence(gates, *audit.candidates(root), root, ledger(root), set()) == [
+        "tests-alpha: tests/other_test.py", "tests-alpha: tests/test_missed.py"]
+
+
+def test_intentional_exclusion_requires_another_selector(selection_tree):
+    root, _ = selection_tree
+    path = "tests/sub/test_sub.py"
+    (root / path).parent.mkdir()
+    (root / path).touch()
+    gate = {"test_roots": ["tests/"], "command": "pytest tests/ --ignore=tests/sub"}
+    allowed = ledger(root, '[[divergence]]\ngate = "tests-alpha"\npath = "tests/sub"\nreason = "push"')
+
+    def violations():
+        data = audit.inventory(root, require_base=False)
+        automatic = set(data["selected"]) - set(data["automatic_orphans"])
+        return audit.gate_divergence({"tests-alpha": gate}, *audit.candidates(root), root, allowed, automatic)
+
+    assert violations() == [f"tests-alpha: {path}"]
+    (root / ".github/workflows/harness.yml").write_text(
+        "on: [push]\njobs:\n  check:\n    steps:\n      - run: pytest tests/sub/\n")
+    assert violations() == []
+    gate["command"] = "pytest tests/"
+    assert violations() == ["stale: tests-alpha: tests/sub"]
+
+
+def test_new_test_directory_omission_is_reproduced(monkeypatch):
+    files, ignored = audit.candidates(ROOT)
+    missed = "tests/solvers/smoke_new/test_probe.py"
+    covered = "tests/solvers/smoke/test_probe.py"
+    monkeypatch.setattr(audit, "candidates", lambda root: (files | {missed, covered}, ignored))
+    data = audit.inventory(ROOT, require_base=False)
+    violations = audit.selection_violations(data, audit.load_exceptions(LEDGER))
+    assert [v for v in violations if v.startswith("unselected:")] == [f"unselected: {missed}"]
+    assert "quality-gates-by-domain/solver-smoke" in data["selected"][covered]
+
+
+def test_live_repository_selection_is_reconciled():
+    data = audit.inventory(ROOT, require_base=False)
+    findings = audit.selection_findings(ROOT, data)
+    if findings:
+        pytest.fail(audit.selection_failure_message(findings), pytrace=False)
+
+
+@pytest.mark.parametrize("kind", ["unselected", "stale", "divergence", "accepted", "malformed"])
+def test_list_mode_checks_selection_rules(selection_tree, monkeypatch, capsys, kind):
+    root, out = selection_tree
+    exceptions = root / "scripts/ci/orphan_exceptions.toml"
+    exceptions.parent.mkdir(parents=True)
+    exceptions.write_text(GROUP + '["tests/test_missed.py"]')
+    config = root / ".claude/quality-gates.yaml"
+    config.parent.mkdir()
+    config.write_text("gates: {}\n")
+    expected = []
+    if kind == "unselected":
+        exceptions.write_text("")
+        expected = ["unselected: tests/test_missed.py"]
+    elif kind == "stale":
+        exceptions.write_text(GROUP + '["tests/test_missed.py", "tests/test_gate.py"]')
+        expected = ["stale: tests/test_gate.py"]
+    elif kind == "divergence":
+        config.write_text(
+            "gates:\n  tests-alpha:\n    test_roots: [tests/]\n"
+            '    command: "pytest tests/test_gate.py"\n'
+        )
+        expected = ["tests-alpha: tests/other_test.py", "tests-alpha: tests/test_missed.py"]
+    elif kind == "malformed":
+        exceptions.write_text(GROUP + '["tests/*.py"]')
+    monkeypatch.setattr(audit, "base_revision", lambda root, unknown: "fixture")
+    monkeypatch.setattr(sys, "argv", [str(SCRIPT), "list", "--root", str(root),
+                                      "--output-dir", str(out)])
+    assert audit.main() == int(kind != "accepted")
+    data = json.loads((out / "list.json").read_text())
+    if kind == "malformed":
+        assert "invalid or duplicate unselected file" in data["selection_violations"][0]
+    else:
+        assert data["selection_violations"] == expected
+    output = capsys.readouterr().err
+    for finding in data["selection_violations"]:
+        assert finding in output.splitlines()
+    if expected:
+        assert "domain command" in output
+        assert "exception with an issue and a reason" in output
+
+
+def test_live_selection_failure_lists_every_path_and_remedies(monkeypatch):
+    data = audit.inventory(ROOT, require_base=False)
+    paths = ["tests/new/test_first.py", "tests/new/test_second.py"]
+    data["automatic_orphans"].extend(paths)
+    monkeypatch.setattr(audit, "inventory", lambda *args, **kwargs: data)
+    with pytest.raises(pytest.fail.Exception) as failure:
+        test_live_repository_selection_is_reconciled()
+    lines = str(failure.value).splitlines()
+    for path in paths:
+        assert f"unselected: {path}" in lines
+    assert "domain command" in str(failure.value)
+    assert "exception with an issue and a reason" in str(failure.value)
+
+
+@pytest.mark.parametrize("declared_root", [
+    "tests/marine_ops/test_envelope_*.py", "tests/marine_*/", "tests/marine_ops/test_envelope_?.py",
+])
+def test_wildcard_domain_root_reports_omitted_envelope_files(selection_tree, declared_root):
+    root, _ = selection_tree
+    paths = {"tests/marine_ops/test_envelope_a.py", "tests/marine_ops/test_envelope_b.py"}
+    for path in paths:
+        target = root / path
+        target.parent.mkdir(exist_ok=True)
+        target.touch()
+    gate = {"test_roots": [declared_root],
+            "command": "pytest tests/test_gate.py tests/marine_ops/test_envelope_*.py"}
+    gates = {"tests-marine-ops-other": gate}
+    files, ignored = audit.candidates(root)
+    assert audit.gate_divergence(gates, files, ignored, root, ledger(root), paths) == []
+    gate["command"] = "pytest tests/test_gate.py"
+    assert audit.gate_divergence(gates, files, ignored, root, ledger(root), paths) == [
+        f"tests-marine-ops-other: {path}" for path in sorted(paths)]
+
+
+@pytest.mark.parametrize("broken_file, content", [
+    ("pytest.ini", "[unfinished"), ("tests/conftest.py", "def unfinished("),
+])
+def test_selection_findings_records_discovery_errors(selection_tree, broken_file, content):
+    root, _ = selection_tree
+    exceptions = root / "scripts/ci/orphan_exceptions.toml"
+    exceptions.parent.mkdir(parents=True)
+    exceptions.write_text("")
+    config = root / ".claude/quality-gates.yaml"
+    config.parent.mkdir()
+    config.write_text("gates: {}\n")
+    (root / broken_file).write_text(content)
+    data = audit.inventory(root, require_base=False)
+    findings = audit.selection_findings(root, data)
+    assert any(item.startswith("discovery:") for item in findings)
+    assert any(item.startswith("selection configuration:") for item in findings)
+
+
+@pytest.mark.parametrize("issue", ["true", "false", '" "', '"2083"', "0", "-1", "1.5", "[]"])
+def test_exception_issue_requires_positive_integer(selection_tree, issue):
+    entry = GROUP.replace("issue = 2083", f"issue = {issue}") + '["tests/test_missed.py"]'
+    with pytest.raises(ValueError, match="issue"):
+        ledger(selection_tree[0], entry)
+
+
+@pytest.mark.parametrize("pattern", ["tests/typo/", "tests/missing_*.py"])
+def test_unmatched_declared_root_is_reported(selection_tree, pattern):
+    root, _ = selection_tree
+    gates = {"tests-alpha": {"test_roots": [pattern], "command": "pytest tests/"}}
+    assert audit.gate_divergence(gates, *audit.candidates(root), root, ledger(root), set()) == [
+        f"tests-alpha: declared root {pattern} matches no path"]
+
+
+def test_absolute_declared_root_is_a_configuration_finding(selection_tree):
+    root, _ = selection_tree
+    exceptions = root / "scripts/ci/orphan_exceptions.toml"
+    exceptions.parent.mkdir(parents=True)
+    exceptions.write_text("")
+    config = root / ".claude/quality-gates.yaml"
+    config.parent.mkdir()
+    pattern = (root / "tests").as_posix()
+    config.write_text(
+        f"gates:\n  tests-alpha:\n    test_roots: [{json.dumps(pattern)}]\n"
+        '    command: "pytest tests/"\n')
+    data = audit.inventory(root, require_base=False)
+    assert audit.selection_findings(root, data) == [
+        f"selection configuration: tests-alpha: declared root {pattern} must be relative"]
