@@ -20,6 +20,7 @@ from ..schema.generic import (
     FIELD_TO_SECTION,
     SINGLETON_SECTIONS,
     TYPED_FIELD_MAP,
+    GenericConstraint,
     GenericLineType,
     GenericObject,
     GenericVariableData,
@@ -100,12 +101,16 @@ _PRIORITY_KEYS: list[str] = [
     "BuoyType",        # 6DBuoys: Spar buoy, Lumped buoy, etc.
     "Connection",      # Various: affects available sub-properties
     "InFrameConnection",   # Constraints: resets InFrameInitialPosition when set
-    "OutFrameConnection",  # Constraints: resets OutFrame position when set
     "ConstraintType",      # Constraints: must precede DOFFree, stiffness props
+    "SolutionMethod",      # Constraints: Indirect allows a double-sided connection
+    "DoubleSidedConnection",  # Constraints: makes the OutFrame data active
+    "OutFrameConnection",  # Constraints: resets OutFrame position when set
     "LinkType",        # Links: Tether, Spring/damper, etc.
     "Geometry",        # SupportTypes: U shaped, etc.
     "WaveType",        # Environment wave trains
     "DegreesOfFreedomInStatics",  # 6DBuoys: must precede stiffness props
+    "DOFFree, DOFInitialValue",   # Constraints: the method acts on free DOFs
+    "StiffnessAndDampingMethod",  # Constraints: coefficients, matrices or Python
 ]
 
 # General-section keys to skip when emitting general_properties.
@@ -394,6 +399,8 @@ class GenericModelBuilder(BaseBuilder):
 
         if isinstance(obj, GenericLineType):
             obj.validate_displacement_override(merged)
+        if isinstance(obj, GenericConstraint):
+            merged.update(obj.native_properties())
 
         # Strip dormant mode-dependent properties that cause
         # "Change not allowed" errors across all object types.
