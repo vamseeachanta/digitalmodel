@@ -4,12 +4,12 @@
 Forced tank sloshing can be tested too, but without mesh refinement: in 26.12 the refined patches never receive the tank motion, and REEF3D does not warn about it.
 The two benchmarks are:
 
-- **A. Regular wave on a vertical cylinder.** The published answer is a measured force of 30.3 N. Our MacCamy-Fuchs function gives 31.4 N and our Morison function 30.5 N.
+- **A. Regular wave on a vertical cylinder.** The published answer is a measured force of 30.3 N. The MacCamy-Fuchs function in digitalmodel gives 31.4 N and the Morison function 30.5 N.
 - **B. Sloshing in a rectangular tank.** The published answers are the linear natural frequency and the SPHERIC Test 10 impact pressures.
 
 This note covers steps 1 and 2 of issue #4811. Nothing was installed, built or run.
 The exact inputs are in [`reef3d-benchmarks/`](reef3d-benchmarks/benchmarks.yml).
-Steps 3 and 4 wait for the owner's yes to install REEF3D on a Linux machine of ours.
+Steps 3 and 4 wait for the owner's yes to install REEF3D on an owned Linux machine.
 
 ## What was read
 
@@ -20,17 +20,17 @@ Steps 3 and 4 wait for the owner's yes to install REEF3D on a Linux machine of o
 | [LAGOON](https://github.com/REEF3D/LAGOON) README and user guide | `main`, `a0fd3c5`, 1.0 release candidate |
 
 REEF3D, DIVEMesh and the LAGOON application are GPL-3.0 (the `lagoon-format` package is MIT).
-We would run them as separate programs through input files.
+They would run as separate programs through input files.
 No REEF3D code or input file is copied here. The decks were written from the command references.
 
 ## The models
 
-| Module | Solves | Free surface | Fixed structure | Use for us |
+| Module | Solves | Free surface | Fixed structure | Use here |
 |---|---|---|---|---|
 | CFD (`A 10 6`) | 3D two-phase Navier-Stokes | Level set by default, can overturn | Solids from DIVEMesh; force from surface pressure (`P 81`) | Loads near a structure, impact, sloshing, scour |
 | NHFLOW (`A 10 5`) | 3D non-hydrostatic flow on a sigma grid | Single-valued | Fixed cylinders and bodies, `P 81` | Nearshore waves; a cheaper load check |
 | FNPF (`A 10 3`) | Fully nonlinear potential flow | Single-valued, breaking is modelled | None; `P 85` applies Morison to the computed wave | Long wave fields, and waves fed into CFD |
-| SFLOW (`A 10 2`) | Depth-averaged flow | Single-valued | Depth-averaged only | Rivers, tides, long waves; little use for us |
+| SFLOW (`A 10 2`) | Depth-averaged flow | Single-valued | Depth-averaged only | Rivers, tides, long waves; little use here |
 
 What is new in 26.12:
 
@@ -57,24 +57,24 @@ The default build needs a C++ compiler, OpenMPI and zlib, with make or CMake.
 
 The main tutorials, and what the guide compares them with:
 
-| Case in `Tutorials/` | Compared with | Our interest |
+| Case in `Tutorials/` | Compared with | Interest here |
 |---|---|---|
 | CFD 11_14 non-breaking wave forces | Measured force and gauge files in the folder (Chen et al. 2014) | **Benchmark A** |
 | CFD 11_15 breaking wave forces | Measured force and gauge files (large flume, Hannover) | Slamming on a monopile, later |
 | CFD 11_10, NHFLOW 2, FNPF 9_2 submerged bar | Beji and Battjes (1993) | Wave propagation |
 | CFD 11_11 and 11_12 plunging breakers | Ting and Kirby (1995) | Breaking waves |
 | CFD 11_13 shoaling over a bar | Boers case | Irregular waves |
-| CFD 11_1 and 11_2 dam break | No measurement in the guide | Close to our dam-break and impact cases |
+| CFD 11_1 and 11_2 dam break | No measurement in the guide | Close to the existing dam-break and impact cases |
 | CFD 11_16 sphere heave decay | No measurement in the guide | Floating bodies |
 | CFD 11_17 and 11_18 abutment and pier scour | No measurement in the guide | Scour around piles |
 
 - There is **no sloshing tutorial and no green-water tutorial**. The sloshing regression cases are short free-surface checks, not comparisons with measurements.
-- A search found papers on REEF3D for a rotating rectangular tank (Grotle et al., [OMAE2016-54533](https://doi.org/10.1115/omae2016-54533) and a [2018 paper](https://hdl.handle.net/11250/2580997)). We could not open the full texts, so no number from them is used.
+- A search found papers on REEF3D for a rotating rectangular tank (Grotle et al., [OMAE2016-54533](https://doi.org/10.1115/omae2016-54533) and a [2018 paper](https://hdl.handle.net/11250/2580997)). The full texts could not be opened, so no number from them is used.
 - The large `Regression/` folder compares one build with another. It points to a `Validation/` folder that is not in the public repository.
 
-## Where it fits our work
+## Where it fits
 
-| Our case | Verdict |
+| Case | Verdict |
 |---|---|
 | Numerical wave tank | Good fit: FNPF for the wave field, CFD near the structure, with built-in coupling |
 | Load on a pile or monopile | Good fit: benchmark A |
@@ -122,8 +122,8 @@ A REEF3D runner should wait until benchmark A has passed. It can then reuse the 
 **Why this one.**
 
 - It has a measured force, a closed-form answer, a REEF3D result and an OpenFOAM result, all published.
-- Our own case at ka = 0.955 has a wave of only 0.03 m, so the same cells per wave height would need a much larger grid.
-- Its weak point: MacCamy-Fuchs and Morison differ by only 3 % here, so it cannot tell them apart. Run our ka = 0.955 case next, where they differ by 28 %.
+- The existing digitalmodel case at ka = 0.955 has a wave of only 0.03 m, so the same cells per wave height would need a much larger grid.
+- Its weak point: MacCamy-Fuchs and Morison differ by only 3 % here, so it cannot tell them apart. Run the ka = 0.955 case next, where they differ by 28 %.
 
 | Reference | Force amplitude |
 |---|---|
@@ -131,7 +131,7 @@ A REEF3D runner should wait until benchmark A has passed. It can then reuse the 
 | MacCamy-Fuchs at H = 0.07 m | 31.41 N, or 449 N per metre; force leads velocity by 83.9 degrees |
 | Morison inertia, Cm = 2 | 30.50 N |
 
-The measured value is our fit to the data file in the tutorial folder. The paper shows forces only as plots.
+The measured value is a fit made for this note to the data file in the tutorial folder. The paper shows forces only as plots.
 
 | Run | Base cells | Finest cell | Refinement |
 |---|---|---|---|
@@ -140,19 +140,19 @@ The measured value is our fit to the data file in the tutorial folder. The paper
 | `fine` | 5,376,000 | 25 x 25 x 12.6 mm | None |
 
 `amr` against `fine` shows what refinement costs in accuracy and saves in time.
-The same case for OpenFOAM is the `openfoam_twin` block in `benchmarks.yml`, and our existing builder accepts it.
+The same case for OpenFOAM is the `openfoam_twin` block in `benchmarks.yml`, and the existing builder accepts it.
 For scale, Chen et al. report 11.3 hours on 8 cores for 24.5 wave periods with 2.04 million cells in OpenFOAM 2.1.
 
 **Pass, over eight wave periods from 12 s:**
 
 - force per metre of wave height within 10 % of the measurement;
-- force within 15 % of MacCamy-Fuchs at the wave height the run produced, and phase within 15 degrees (our existing gates);
+- force within 15 % of MacCamy-Fuchs at the wave height the run produced, and phase within 15 degrees (the existing gates);
 - `amr` within 3 % of `fine`;
 - inline force below 0.3 N before the wave arrives, which checks the patch edges.
 
 ## Benchmark B: sloshing in a rectangular tank
 
-**Why a rectangular tank and not the L-tank.** No published answer exists for the L-tank. Test 10 is the same physics (a part-filled tank in forced roll), has public data and is already in our OpenFOAM suite.
+**Why a rectangular tank and not the L-tank.** No published answer exists for the L-tank. Test 10 is the same physics (a part-filled tank in forced roll), has public data and is already in the OpenFOAM suite.
 
 **B1, free decay (with and without refinement).** A 1.0 m tank filled to 0.30 m starts with a tilted surface.
 
@@ -169,17 +169,17 @@ For scale, Chen et al. report 11.3 hours on 8 cores for 24.5 wave periods with 2
 | Pass: first peak | 22.5 to 51.7 mbar | 6.18 to 7.55 mbar |
 | Pass: time of the first peak | within 0.05 s | within 0.05 s |
 
-- **Grade on oil.** Its first peak varies by 2 % between tests; water varies by 20 %. Water is kept because our OpenFOAM run used it.
+- **Grade on oil.** Its first peak varies by 2 % between tests; water varies by 20 %. Water is kept because the stored OpenFOAM run used it.
 - **Use the recorded motion, not the nominal one.** The test document gives 1.6295 s for water, but the recorded angle has a period of 1.6365 s.
 - **Shift the time.** The real tank starts smoothly, while REEF3D starts a pure sine at once. Subtracting 0.1705 s (water) or 0.1725 s (oil) from the test time lines them up. The remaining difference is up to 0.5 degrees at the start and about 0.03 degrees after the first cycle.
 - The model is 2D. The test tank was 62 mm wide.
 - Rerun OpenFOAM with the same fitted motion, for water and oil. The stored run used 4.0 degrees and 1.630 s.
 
-All pass limits are our choices, not published tolerances.
+All pass limits are project choices, not published tolerances.
 
 ## Next steps
 
-1. Owner: approve installing REEF3D and DIVEMesh 26.12 on one Linux machine of ours. LAGOON is optional, because every graded result is a text file.
+1. Owner: approve installing REEF3D and DIVEMesh 26.12 on one owned Linux machine. LAGOON is optional, because every graded result is a text file.
 2. Run B1 first. It is 2D and small, and it shows whether the build and refinement work.
 3. Run A (`coarse`, `amr`, `fine`), then B2. Record run time, cores and the answers.
 4. Run the OpenFOAM twins on the same machine, then write the "when to use which" note.

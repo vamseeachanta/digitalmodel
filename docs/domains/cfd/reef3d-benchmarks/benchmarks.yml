@@ -23,7 +23,7 @@ benchmarks:
       cylinder_x_m: 7.5
       density_kg_m3: 998.2
       gravity_m_s2: 9.81
-    # Our closed forms at the nominal height, digitalmodel.solvers.openfoam.validation.maccamy_fuchs
+    # digitalmodel closed forms at the nominal height, digitalmodel.solvers.openfoam.validation.maccamy_fuchs
     closed_form:
       maccamy_fuchs_n: 31.41
       morison_inertia_cm2_n: 30.50
