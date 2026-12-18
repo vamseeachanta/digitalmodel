@@ -19,17 +19,39 @@ from digitalmodel.common.histogram_stress_unit import require_bs7910_bins, stres
 from digitalmodel.infrastructure.utils.data import ReadData
 
 
-def shear7_cycles_per_year(io):
-    """Full cycles in a 365.25-day year for the single responding mode in a SHEAR7 .out file.
+def _is_section_after_14_2(line):
+    """True for a numbered heading after 14.2, e.g. "14.3 the overall ..." or "15. re,st".
 
-    Reads the section 14.2 stress upcrossing frequency (Hz) of the one mode above
-    cutoff. Raises ValueError naming the file when that evidence is missing,
-    ambiguous or invalid.
+    The first field after the number must be a word: a field that parses as a
+    number, including nan and inf ("15.0 nan 0.2 2"), marks a table row. A line
+    of exactly four fields has the table-row shape and is never a heading
+    ("15.0 nanx 1 2", "14.3 e5 x y"); no v4.3e heading has four fields.
+    """
+    if len(line.split()) == 4:
+        return False
+    match = re.match(r"(\d+)\.(\d*) ([a-z]\S*)", line)
+    if not match or (int(match[1]), int(match[2] or 0)) <= (14, 2):
+        return False
+    try:
+        float(match[3])
+    except ValueError:
+        return True
+    return False
+
+
+def read_viv_cycles_per_year(report_path):
+    """Qualify a single-mode response rate from a SHEAR7 report path.
+
+    The layout follows the SHEAR7 v4.3e sample output, section 14.2, read on
+    2026-12-05: https://web.mit.edu/shear7/shear7out.html. There the table is
+    followed by section 14.3, then 14.4, 14.5, 15 and 16. The version 4.11b
+    guide linked from https://shear7.com/support/ returned HTTP 404 on
+    2026-12-05; v4.11/4.12 mode-frequency tables are not qualified.
     """
     try:
-        with open(io) as report:
+        with open(report_path, encoding="utf-8") as report:
             lines = [" ".join(line.lower().split()) for line in report]
-        lines.append("")  # A table can end at EOF or at a blank line.
+        lines.append("")  # Permit a final mode list or table at EOF.
         cutoff = "the number of modes above cutoff is:"
         counts = [line for line in lines if line.startswith(cutoff)]
         if counts != [cutoff + " 1"]:
@@ -50,22 +72,36 @@ def shear7_cycles_per_year(io):
         if mode <= 0:
             raise ValueError(f"invalid responding mode {mode}")
 
-        # Section 14.2 can list a stress upcrossing rate for each excited mode
-        # at its maximum-damage location. The row of the single mode above
-        # cutoff gives the run-wide rate; other excited-mode rows are ignored.
+        # Supported legacy layout: SHEAR7 v4.3e sample output, section 14.2:
+        # https://web.mit.edu/shear7/shear7out.html
+        # The header and dashed rule below follow that output example.
+        # Each excited mode has a stress upcrossing rate at maximum damage.
+        # Use only the single mode above cutoff; ignore other excited rows.
+        # v4.11/4.12 mode-frequency tables are not qualified by this parser.
         header = "mode no. location (x/l) damage rate upcrossing frequency (hz)"
         if lines.count(header) != 1:
             raise ValueError("expected one upcrossing frequency table in Hz")
         i = lines.index(header)
         if not re.fullmatch("-+", lines[i + 1]):
             raise ValueError("expected an upcrossing frequency table rule")
-        rows = lines[i + 2:lines.index("", i + 2)]
+        rows = lines[i + 2:]
         matches = []
         for row in rows:
+            if not row:
+                continue
+            # The table ends at EOF or at a later numbered section heading; the
+            # v4.3e sample follows 14.2 with "14.3 The Overall Maximum ...".
+            # Any other content, including an earlier heading number, is a row.
+            if _is_section_after_14_2(row):
+                break
             fields = row.split()
             if len(fields) != 4:
                 raise ValueError(f"malformed upcrossing frequency row: {row!r}")
-            if int(fields[0]) == mode:
+            try:
+                row_mode = int(fields[0])
+            except ValueError as exc:
+                raise ValueError(f"malformed upcrossing frequency row: {row!r}") from exc
+            if row_mode == mode:
                 matches.append(fields[3])
         if len(matches) != 1:
             raise ValueError(
@@ -73,12 +109,20 @@ def shear7_cycles_per_year(io):
             )
         rate = matches[0]
         frequency = float(rate)
+        # Retain the existing histogram's 365.25-day annualization convention;
+        # this is a year-duration choice, not a SHEAR7 output-table value.
+        # The table reports Hz (full cycles per second).
         cycles = frequency * (365.25 * 24 * 3600)
         if not np.isfinite(cycles) or cycles <= 0:
             raise ValueError(f"invalid annual cycle count for {frequency} Hz")
         return cycles
     except (OSError, IndexError, ValueError) as exc:
-        raise ValueError(f"Could not qualify SHEAR7 response frequency in {io}: {exc}") from exc
+        raise ValueError(f"Could not qualify SHEAR7 response frequency in {report_path}: {exc}") from exc
+
+
+def shear7_cycles_per_year(io):
+    """Full cycles in a 365.25-day year for the single responding mode in a SHEAR7 .out file."""
+    return read_viv_cycles_per_year(io)
 
 
 def _histogram_upper_edge(histogram_cfg, source):
@@ -215,7 +259,15 @@ class Shear7HistogramMixin:
         }
         save_data.DataFrameArray_To_xlsx_openpyxl(self.viv_histogram_df_array, cfg_temp)
 
+    def _histogram_profile(self, file_index):
+        profile = self.viv_plt_df_array[file_index]
+        if profile.empty:
+            source = self.cfg["Shear7_sets"][file_index]["io"]
+            raise ValueError(f"Incomplete VIV histogram: empty SHEAR7 result in {source}")
+        return profile
+
     def get_yearly_histogram_object_from_viv_run(self, file_index):
+        self._histogram_profile(file_index)
         self.shear7_bins = list(
             range(
                 self.cfg["histogram"]["shear7"]["range"][0],
@@ -276,13 +328,10 @@ class Shear7HistogramMixin:
     def get_histogram_object_at_shear7_x_by_L_from_viv_run(
         self, file_index, shear7_x_by_L
     ):
-        x = shear7_x_by_L
-        if self.viv_plt_df_array[file_index].empty:
-            return [0] * len(self.shear7_bins)
-
-        xp = self.viv_plt_df_array[file_index]["x/L"].tolist()
-        fp = self.viv_plt_df_array[file_index]["RMS Stress"].tolist()
-        rms_stress = np.interp(x, xp, fp) / 1000
+        profile = self._histogram_profile(file_index)
+        xp = profile["x/L"].tolist()
+        fp = profile["RMS Stress"].tolist()
+        rms_stress = np.interp(shear7_x_by_L, xp, fp) / 1000
         # A sinusoidal period supplies two rainflow half cycles at the peak-to-peak range.
         stress_range = 2 * np.sqrt(2) * rms_stress
         edges = [*self.shear7_bins, self.cfg["histogram"]["shear7"]["range"][1]]
@@ -326,13 +375,8 @@ class Shear7HistogramMixin:
         combined = wave.copy()
         for label in wave.columns.drop("bins"):
             combined[label] = wave[label] + viv[label].to_numpy()
-        # BS 7910 reads adjacent edges and the count on the lower edge.
-        terminal = dict.fromkeys(combined.columns, 0)
-        terminal["bins"] = wave_upper
-        row_label = len(combined)
-        while row_label in combined.index:
-            row_label += 1
-        combined.loc[row_label] = terminal
+        # No terminal row: the BS 7910 readers close the top bin themselves and
+        # reject a bin start at the declared upper edge (#4428).
         self.combined_histograms = combined
 
     def save_combined_histograms(self):

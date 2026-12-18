@@ -9,8 +9,9 @@ from assetutilities.common.data import ReadData
 from assetutilities.common.data import SaveData
 from assetutilities.common.visualizations import Visualization
 
-from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import (
+from digitalmodel.infrastructure.base_solvers.viv.shear7_histograms import (  # noqa: F401
     Shear7HistogramMixin,
+    read_viv_cycles_per_year,
     validate_histogram_stress_units,
 )
 

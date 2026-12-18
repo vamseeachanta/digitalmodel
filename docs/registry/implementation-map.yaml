@@ -354,7 +354,7 @@ searched:
     registry_outputs: 2
   excluded_generated_folder_names: [__pycache__, .pytest_cache, _build, build, dist, generated, htmlcov, node_modules, output, outputs, results, site]
   method: Tracked files are searched independently with recorded regular expressions; Python definitions are confirmed with AST and name matches are reconciled individually.
-  beyond_seed_implementations: 1959
+  beyond_seed_implementations: 1956
   non_candidate_search_hits: Documentation, generated model instances and single-case input settings were searched but are not implementation candidates; rejected_candidates retains named definitions and executable method candidates.
   exclusion_rules: [Binary files, Files over one MiB, Lock files, Generated output folders listed below]
   python_ast_parse_failures: 8
@@ -15890,36 +15890,6 @@ families:
     module: *adf89d469d1
     file_sha256: 9f437cb6a00aaeab97da22ea41c52e08c668cde409b27e6a226537dbc464d6ab
     body_sha256: 6e30d1946b72576255f42fb38a1bd2367e3d8f69af68f895e9d9a3d48dbe51d1
-  - path: &a4ca6bcaabe src/digitalmodel/marine_ops/marine_analysis/environmental_loading/ocimf.py
-    symbol: &ac0bc803b8b OCIMFDatabase.get_coefficients
-    line: 306
-    kind: function
-    what: *a7ae0a82610
-    signals: *a786da6059f
-    relation: independent
-    module: *adf89d469d1
-    file_sha256: 1c92889252f6fcef3972cfd693e4f9eb39024fddf8f8b609bb6611339978009f
-    body_sha256: 1238b9742228bc16d212c067952a0e401ee15e6ac07c00c119eda1b64fefc3ec
-  - path: *a4ca6bcaabe
-    symbol: &a1308af30e7 EnvironmentalForces.calculate_total_forces
-    line: 628
-    kind: function
-    what: *a7ae0a82610
-    signals: *ac7e985efc8
-    relation: independent
-    module: *adf89d469d1
-    file_sha256: 1c92889252f6fcef3972cfd693e4f9eb39024fddf8f8b609bb6611339978009f
-    body_sha256: 9956e8413b07feac7a72e2fe4e312299e417981ffc35dfaea3b214083f68b83d
-  - path: *a4ca6bcaabe
-    symbol: create_sample_database
-    line: 861
-    kind: function
-    what: *a7ae0a82610
-    signals: *a786da6059f
-    relation: independent
-    module: *adf89d469d1
-    file_sha256: 1c92889252f6fcef3972cfd693e4f9eb39024fddf8f8b609bb6611339978009f
-    body_sha256: b526299f508f874a9e1f2df95e7fee7c9e61e73dbeff9e82064473a0f4ce0d9d
   - path: &a1ff5f44b91 src/digitalmodel/marine_ops/marine_analysis/environmental_loading/workflow.py
     symbol: OCIMFWorkflow.router
     line: 48
@@ -15959,7 +15929,7 @@ families:
     module: *adf89d469d1
     file_sha256: 2ffe834c913b549f6ec58f0e56fc093d1f551a950e628d152a49aa7972f1ab9d
     delegates_to: &a44be9d1eb3
-    - {path: *a4ca6bcaabe, symbol: create_sample_database}
+    - {path: src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py, symbol: create_sample_database}
     body_sha256: 8380c6707cf4dc892b3d0010858f7e44ac799ee11165f3322705357924de0810
   - path: *a9d9c13d158
     symbol: *a012128857c
@@ -16101,34 +16071,34 @@ families:
     - {path: *a3cf89fb5de, symbol: load_data}
     body_sha256: 50de2e7bda830f8d6886153ec483b445e0a9ea1f51f4ddc6e344c1839d9a9514
   - path: &a15b46bcaab src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py
-    symbol: *ac0bc803b8b
-    line: 323
+    symbol: &ac0bc803b8b OCIMFDatabase.get_coefficients
+    line: 330
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
-    relation: copy
+    relation: independent
     module: *aede32f5f2c
-    file_sha256: 3bfd37eea33b8be9f21adb1046a57fe24f79941bccd8a10f3d0f476c6a11395c
+    file_sha256: ffd5368df7701e0ea7aeb3422137cd624c607dc89e360718a63e995beb65dc8b
     body_sha256: 1238b9742228bc16d212c067952a0e401ee15e6ac07c00c119eda1b64fefc3ec
   - path: *a15b46bcaab
-    symbol: *a1308af30e7
-    line: 645
+    symbol: &a1308af30e7 EnvironmentalForces.calculate_total_forces
+    line: 652
     kind: function
     what: *a7ae0a82610
     signals: *ac7e985efc8
-    relation: copy
+    relation: independent
     module: *aede32f5f2c
-    file_sha256: 3bfd37eea33b8be9f21adb1046a57fe24f79941bccd8a10f3d0f476c6a11395c
+    file_sha256: ffd5368df7701e0ea7aeb3422137cd624c607dc89e360718a63e995beb65dc8b
     body_sha256: 9956e8413b07feac7a72e2fe4e312299e417981ffc35dfaea3b214083f68b83d
   - path: *a15b46bcaab
     symbol: create_sample_database
-    line: 878
+    line: 885
     kind: function
     what: *a7ae0a82610
     signals: *a786da6059f
-    relation: copy
+    relation: independent
     module: *aede32f5f2c
-    file_sha256: 3bfd37eea33b8be9f21adb1046a57fe24f79941bccd8a10f3d0f476c6a11395c
+    file_sha256: ffd5368df7701e0ea7aeb3422137cd624c607dc89e360718a63e995beb65dc8b
     body_sha256: 7cfed66e9e3a88afed0b8449377a2417d8451a48d4445975e9f22e4a15f242f3
   - path: *a21014874bc
     symbol: FPSOMooringFullWorkflow._environmental_forces
@@ -16766,7 +16736,7 @@ families:
     module: subsea/on_bottom_stability
     file_sha256: 93c8a2b07b7ac5b11a3bc1f4eb6dc74ff741f0b962ad9c49769c512247d6db6c
     body_sha256: 4cf690781925c4d365ed0e915813233f3070179f56b1447628de30cbb3173230
-  identical_groups: [body-005, body-009, body-011, body-014, body-018, body-023, body-028, body-036, body-044, body-055, body-057]
+  identical_groups: [body-009, body-011, body-014, body-018, body-023, body-028, body-044, body-055, body-057]
   notes: Routes include coefficient interpolation, quadratic drag, height or depth profiles and combined-load callers.
   first_module: examples
   search_audit:
@@ -26678,17 +26648,19 @@ families:
     what: Fits a two-parameter current-speed Weibull from exceedance ordinates.
     relation: independent
     module: subsea/pipeline/free_span/weibull_current.py
-    file_sha256: cefe4243f898afcdd3a1b7bf5f23af01c2130aaca48d91dfb333ee1a7aac8e64
-    body_sha256: 153f5fc3d33bae997f646e30ecb708be81b3e6d32414728d4759e37f12d81e01
+    file_sha256: b6fd802a280dac2cf5183fd6a176d6f2db25427c915d5e297662b0ec5ae2a5c0
+    body_sha256: 1801a8145bec5fdfc4c0695f778383a8434829c60334ecbd65e3eda8a2dd3ecf
+    signals: []
   - path: src/digitalmodel/subsea/pipeline/free_span/weibull_current.py
     symbol: extrapolate_current
-    line: 130
+    line: 139
     kind: function
     what: Extrapolates current speed from reference return-period values.
     relation: independent
     module: subsea/pipeline/free_span/weibull_current.py
-    file_sha256: cefe4243f898afcdd3a1b7bf5f23af01c2130aaca48d91dfb333ee1a7aac8e64
-    body_sha256: c1462200f474d4dd78cdfedb64117246710ecf5001ba0daf1311fffa5ad1ec15
+    file_sha256: b6fd802a280dac2cf5183fd6a176d6f2db25427c915d5e297662b0ec5ae2a5c0
+    body_sha256: 0ca90e7d263bb6987d81ee1febfb6b09a9cde6361f1a875f60c783056d12cc90
+    signals: []
   identical_groups: []
   search_audit:
   - search: algorithm
@@ -27267,15 +27239,6 @@ identical_body_groups:
   - path: *a07b58b662f
     symbol: *a4163e2ad75
     line: 438
-- id: body-005
-  sha256: 1238b9742228bc16d212c067952a0e401ee15e6ac07c00c119eda1b64fefc3ec
-  members:
-  - path: *a4ca6bcaabe
-    symbol: *ac0bc803b8b
-    line: 306
-  - path: *a15b46bcaab
-    symbol: *ac0bc803b8b
-    line: 323
 - id: body-006
   sha256: 12755dafb4a53ebc75e430829d5aa24c64a2869d20a0653f4391e0d0c28fb99c
   members:
@@ -27559,15 +27522,6 @@ identical_body_groups:
   - path: *ab092e62f8a
     symbol: *ad15ba1b9c7
     line: 378
-- id: body-036
-  sha256: 9956e8413b07feac7a72e2fe4e312299e417981ffc35dfaea3b214083f68b83d
-  members:
-  - path: *a4ca6bcaabe
-    symbol: *a1308af30e7
-    line: 628
-  - path: *a15b46bcaab
-    symbol: *a1308af30e7
-    line: 645
 - id: body-037
   sha256: 9f7c6e6ba871d90e3fcd6394e9c07e8c012ae87516b11d410e14b16e400000f1
   members:
@@ -30563,51 +30517,6 @@ rejected_candidates:
   symbol:
   reason: *a060311478d
   families: [*a39dabc73ba]
-- path: *a4ca6bcaabe
-  symbol: OCIMFCoefficients
-  line: 43
-  reason: *a0957e52299
-  families: [*a39dabc73ba]
-- path: *a4ca6bcaabe
-  symbol: &a04aa8b4416 OCIMFCoefficients.to_dict
-  line: 67
-  reason: *a0957e52299
-  families: [*a39dabc73ba]
-- path: *a4ca6bcaabe
-  symbol: &affeb84667d OCIMFDatabase._validate_data
-  line: 281
-  reason: *a0957e52299
-  families: *a00f36e86af
-- path: *a4ca6bcaabe
-  symbol: &a4c321b7122 OCIMFDatabase._setup_interpolators
-  line: 293
-  reason: *a0957e52299
-  families: *a00f36e86af
-- path: *a4ca6bcaabe
-  symbol: &a21a55d4f34 OCIMFDatabase.plot_coefficient_surface
-  line: 359
-  reason: *a0957e52299
-  families: *a00f36e86af
-- path: *a4ca6bcaabe
-  symbol: &a92633e67e7 OCIMFDatabase.plot_polar_diagram
-  line: 444
-  reason: *a0957e52299
-  families: *a00f36e86af
-- path: *a4ca6bcaabe
-  symbol: &a0b3cfe65b0 OCIMFDatabase.plot_interpolation_quality
-  line: 498
-  reason: *a0957e52299
-  families: *a00f36e86af
-- path: *a4ca6bcaabe
-  symbol: &aa6ac1b7975 EnvironmentalForces.calculate_wind_forces
-  line: 560
-  reason: *a0957e52299
-  families: *a00f36e86af
-- path: *a4ca6bcaabe
-  symbol: &a0b26fb4c09 EnvironmentalForces.calculate_current_forces
-  line: 595
-  reason: *a0957e52299
-  families: *a00f36e86af
 - path: *a1ff5f44b91
   symbol: OCIMFWorkflow._write_outputs
   line: 88
@@ -30964,42 +30873,42 @@ rejected_candidates:
   reason: *a0957e52299
   families: [*a39dabc73ba]
 - path: *a15b46bcaab
-  symbol: *a04aa8b4416
+  symbol: &a04aa8b4416 OCIMFCoefficients.to_dict
   line: 82
   reason: *a0957e52299
   families: [*a39dabc73ba]
 - path: *a15b46bcaab
-  symbol: *affeb84667d
+  symbol: &affeb84667d OCIMFDatabase._validate_data
   line: 298
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
-  symbol: *a4c321b7122
+  symbol: &a4c321b7122 OCIMFDatabase._setup_interpolators
   line: 310
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
-  symbol: *a21a55d4f34
+  symbol: &a21a55d4f34 OCIMFDatabase.plot_coefficient_surface
   line: 376
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
-  symbol: *a92633e67e7
+  symbol: &a92633e67e7 OCIMFDatabase.plot_polar_diagram
   line: 461
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
-  symbol: *a0b3cfe65b0
+  symbol: &a0b3cfe65b0 OCIMFDatabase.plot_interpolation_quality
   line: 515
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
-  symbol: *aa6ac1b7975
+  symbol: &aa6ac1b7975 EnvironmentalForces.calculate_wind_forces
   line: 577
   reason: *a0957e52299
   families: *a00f36e86af
 - path: *a15b46bcaab
-  symbol: *a0b26fb4c09
+  symbol: &a0b26fb4c09 EnvironmentalForces.calculate_current_forces
   line: 612
   reason: *a0957e52299
   families: *a00f36e86af
@@ -43003,20 +42912,6 @@ rejected_candidates:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: *affeb84667d
-  line: 281
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: EnvironmentalForces.plot_validation_chart
-  line: 758
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *ab929dda68b
   symbol: AQWAParser.validate_data_quality
   line: 348
@@ -46135,13 +46030,6 @@ rejected_candidates:
 - path: src/digitalmodel/marine_ops/artificial_lift/dynacard/pump_efficiency.py
   symbol: PumpEfficiencyCalculator
   line: 12
-  families:
-  - wind-and-current-force-routes
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: OCIMFDatabase
-  line: 258
   families:
   - wind-and-current-force-routes
   disposition: needs_review
@@ -51382,9 +51270,9 @@ rejected_candidates:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a6fd4a39df1
-  symbol: _resolve_pressure_value
-  line: 18
+- path: src/digitalmodel/structural/pipe_capacity/api_std_2rd.py
+  symbol: resolve_pressure_value
+  line: 17
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
@@ -52631,48 +52519,6 @@ rejected_candidates:
 - path: *ae01826e973
   symbol: calculate_forces_dict
   line: 366
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: EnvironmentalForceResults
-  line: 124
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: EnvironmentalForces
-  line: 546
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: *aa6ac1b7975
-  line: 560
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: *a0b26fb4c09
-  line: 595
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: *a1308af30e7
-  line: 628
-  families:
-  - dnv-rp-e305-on-bottom-stability
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a4ca6bcaabe
-  symbol: EnvironmentalForces.plot_force_diagram
-  line: 679
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review

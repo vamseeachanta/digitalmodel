@@ -9,6 +9,7 @@ from dataclasses import replace
 from math import pi
 from sys import float_info
 
+import numpy as np
 import pytest
 import yaml
 
@@ -61,7 +62,8 @@ def test_item25_chain_dry_mass_from_archimedes():
     seg = replace(CHAIN_R3_84MM, length=400.0)
     line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
     expected = 145.0 / (1.0 - RHO_WATER / RHO_STEEL)  # 166.777 kg/m
-    assert line_type["MassPerUnitLength"] == pytest.approx(round(expected, 2))
+    # Exported in te/m (OrcaFlex SI: m, te, kN; #4278 item 24, PR #4339).
+    assert line_type["MassPerUnitLength"] == pytest.approx(round(expected / 1000, 6))
 
 
 @pytest.mark.parametrize("seg", [CHAIN_R3_84MM, CHAIN_R3_102MM])
@@ -70,8 +72,10 @@ def test_item25_dry_mass_reproduces_wet_mass(seg, tmp_path):
     OrcaFlexModelGenerator(_system(seg)).generate_model_yml(str(path))
     model = yaml.safe_load(path.read_text())
     line_type = model["LineTypes"][0]
-    displaced = model["Environment"]["WaterDensity"] * pi * line_type["OD"]**2 / 4
-    assert line_type["MassPerUnitLength"] - displaced == pytest.approx(seg.weight_water, abs=0.005)
+    # Native Density (te/m^3) and mass (te/m); submerged result back in kg/m.
+    displaced = model["Environment"]["Density"] * pi * line_type["OD"]**2 / 4
+    submerged = (line_type["MassPerUnitLength"] - displaced) * 1000
+    assert submerged == pytest.approx(seg.weight_water, abs=0.005)
     for key in ("OuterContactDiameter", "NormalDragLiftDiameter", "AxialDragLiftDiameter", "StressOD"):
         assert line_type[key] == seg.diameter / 1000
 
@@ -85,7 +89,8 @@ def test_chain_invalid_mass_or_diameter(field, value):
 
 
 @pytest.mark.parametrize(("field", "value"), [
-    ("weight_water", float_info.max), ("weight_water", 0.001), ("diameter", 0.049),
+    # 0.0001 kg/m wet gives 0.000115 kg/m dry, zero at the 1 g/m (1e-6 te/m) export precision.
+    ("weight_water", float_info.max), ("weight_water", 0.0001), ("diameter", 0.049),
 ])
 def test_chain_rejects_unrepresentable_export(field, value):
     seg = replace(CHAIN_R3_84MM, **{field: value})
@@ -96,7 +101,8 @@ def test_chain_rejects_unrepresentable_export(field, value):
 def test_small_positive_chain_at_export_precision():
     seg = replace(CHAIN_R3_84MM, diameter=0.051, weight_water=0.005)
     line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
-    assert line_type["MassPerUnitLength"] == 0.01
+    # 0.005 / (1 - 1025/7850) = 0.00575 kg/m, 0.000006 te/m at export precision.
+    assert line_type["MassPerUnitLength"] == 0.000006
     assert line_type["OuterContactDiameter"] == 0.0001
     assert 0 < line_type["OD"] < 0.001
 
@@ -105,8 +111,9 @@ def test_small_positive_chain_at_export_precision():
 def test_nonchain_nominal_displacement(seg):
     line_type = OrcaFlexModelGenerator(_system(seg)).generate_line_type(seg)
     assert line_type["OD"] == seg.diameter / 1000
-    displaced = RHO_WATER * pi * line_type["OD"]**2 / 4
-    assert line_type["MassPerUnitLength"] - displaced == pytest.approx(seg.weight_water, abs=0.005)
+    displaced = RHO_WATER * pi * line_type["OD"]**2 / 4  # kg/m
+    submerged = line_type["MassPerUnitLength"] * 1000 - displaced  # te/m to kg/m
+    assert submerged == pytest.approx(seg.weight_water, abs=0.005)
 
 
 # ---------------------------------------------------------------------------
@@ -117,7 +124,7 @@ def test_nonchain_nominal_displacement(seg):
 def test_item26_generator_rejects_name_collision_with_unequal_mbl(tmp_path):
     # R3/84 and R4/84 share the name "chain_84mm" but MBL 8500 vs 9800 kN.
     gen = OrcaFlexModelGenerator(_system(CHAIN_R3_84MM, CHAIN_R4_84MM))
-    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*8500000.*9800000"):
+    with pytest.raises(ValueError, match=r"chain_84mm.*MBL.*8500\.0.*9800\.0"):
         gen.generate_model_yml(str(tmp_path / "model.yml"))
 
 
@@ -129,6 +136,43 @@ def test_item26_generator_identical_segments_still_share_one_type(tmp_path):
     assert len(model["LineTypes"]) == 1
     name = model["LineTypes"][0]["Name"]
     assert [line["LineType"] for line in model["Lines"]] == [[name], [name]]
+
+
+@pytest.mark.parametrize(
+    "length", [-50.0, 0.0, 0.004, float("nan"), float("inf"), "", None,
+               True, False, np.bool_(True)],
+)
+def test_generator_rejects_invalid_segment_length(length):
+    # #4349 leftover from the #4339 review: negative and NaN lengths exported.
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=length)
+    with pytest.raises(ValueError, match="ML1: segment length"):
+        OrcaFlexModelGenerator(system).generate_model_dict()
+
+
+def test_generator_keeps_smallest_exportable_segment_length():
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=0.005)
+    line = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"][0]
+    assert line["Length"] == [0.01]
+    assert line["TargetSegmentLength"] == [0.01]
+
+
+@pytest.mark.parametrize("length", [0.005, 0.05, 0.099])
+def test_generator_short_segment_target_length_is_positive(length):
+    # Below 0.1 m, length / 20 rounds to 0.00; a zero target is not a valid
+    # OrcaFlex segmentation, so the target is floored at the exported 0.01 m.
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=length)
+    line = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"][0]
+    assert line["TargetSegmentLength"] == [0.01]
+
+
+def test_generator_target_segment_length_unchanged_for_normal_sections():
+    system = _system(CHAIN_R3_84MM, CHAIN_R3_84MM)
+    system.lines[1].segments[0] = replace(CHAIN_R3_84MM, length=100.0)
+    lines = OrcaFlexModelGenerator(system).generate_model_dict()["Lines"]
+    assert [line["TargetSegmentLength"] for line in lines] == [[10.0], [5.0]]
 
 
 def test_empty_generator_has_no_line_types():
@@ -167,3 +211,12 @@ def test_router_rejects_invalid_ea_at_input(ea):
 def test_router_rejects_empty_lines_at_input():
     with pytest.raises(ValueError, match="lines"):
         ModularMooringSystem(lines=[])
+
+
+def test_generator_half_precision_length_stays_finite_at_export():
+    system = _system(CHAIN_R3_84MM)
+    system.lines[0].segments[0] = replace(CHAIN_R3_84MM, length=np.float16(1000.0))
+    model = OrcaFlexModelGenerator(system).generate_model_dict()
+    assert model["Lines"][0]["Length"] == [1000.0]
+    assert isinstance(model["Lines"][0]["Length"][0], float)
+    assert model["Lines"][0]["TargetSegmentLength"] == [10.0]

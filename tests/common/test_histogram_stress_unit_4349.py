@@ -271,7 +271,7 @@ def test_saved_top_bin_workbook(top_bin_analysis, tmp_path):
     sheets = pd.read_excel(tmp_path / "test_combined_histograms.xlsx", sheet_name=None, index_col=0)
     assert list(sheets) == ["combined_fatigue", "wave_fatigue", "viv fatigue"]
     assert sheets["combined_fatigue"].to_dict("list") == {
-        "bins": [0, 1000, 2000, 3000], "pipe": [0, 0, 63_115_200, 0],
+        "bins": [0, 1000, 2000], "pipe": [0, 0, 63_115_200],
     }
     assert sheets["wave_fatigue"].to_dict("list") == {"bins": [0, 1000, 2000], "pipe": [0, 0, 0]}
     assert sheets["viv fatigue"].to_dict("list") == {"bins": [0, 1000, 2000], "pipe": [0, 0, 63_115_200]}
