@@ -85,7 +85,7 @@ def test_stretch_in_air_matches_hanging_bar_closed_form():
     _, _, a_s = areas(od, wall)
     w = rho * G * a_s
     expected = p * length / (e * a_s) + w * length**2 / (2 * e * a_s)
-    assert res.axial_force_stretch_m == pytest.approx(expected, rel=1e-12)
+    assert res.axial_stretch_m == pytest.approx(expected, rel=1e-12)
     assert res.hook_load_n == pytest.approx(p + w * length, rel=1e-12)
     top = res.sections[0]
     assert top.axial_stress_top_pa == pytest.approx((p + w * length) / a_s, rel=1e-12)
@@ -102,7 +102,7 @@ def test_hand_value_single_section_in_air():
         case([section("S1", od, wall, 100.0, 1000.0, 1e9)], payload=1000.0)
     )
     assert res.hook_load_n == pytest.approx(10806.65, rel=1e-12)
-    assert res.axial_force_stretch_m == pytest.approx(0.0590332500, rel=1e-9)
+    assert res.axial_stretch_m == pytest.approx(0.0590332500, rel=1e-9)
 
 
 def test_hook_load_is_air_weight_less_archimedes_buoyancy():
@@ -218,7 +218,7 @@ def test_stretch_uses_wall_tension_and_sums_sections():
         )
         assert sec.stretch_m == pytest.approx(exp, rel=1e-12)
         total += exp
-    assert res.axial_force_stretch_m == pytest.approx(total, rel=1e-12)
+    assert res.axial_stretch_m == pytest.approx(total, rel=1e-12)
 
 
 # --- unit checks and input rejection -----------------------------------------

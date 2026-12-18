@@ -115,7 +115,7 @@ class SectionResult:
 class LandingStringResult:
     sections: tuple[SectionResult, ...]
     hook_load_n: float
-    axial_force_stretch_m: float
+    axial_stretch_m: float
 
 
 def _value(qty: Quantity, name: str, unit: str, *, positive: bool = False) -> float:
