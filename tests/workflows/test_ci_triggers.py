@@ -189,11 +189,9 @@ NOT_DRAFT = "github.event_name != 'pull_request' || !github.event.pull_request.d
 DRAFT_GATED = {
     "pr-fast.yml": {
         "pr-tests": "${{ !github.event.pull_request.draft }}",
-        "domain-test-aggregate": "${{ always() && !github.event.pull_request.draft }}",
     },
     "quality-gates.yml": {
         "quality-gates": f"${{{{ ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
-        "quality-gates-aggregate": f"${{{{ always() && ({NOT_DRAFT}) && !({METADATA_EDIT}) }}}}",
     },
     "repo-structure.yml": {"repo-structure": f"${{{{ {NOT_DRAFT} }}}}"},
     "store-data-tests.yml": {"content-store": f"${{{{ {NOT_DRAFT} }}}}"},
@@ -249,16 +247,33 @@ def test_branch_pushes_start_no_workflow() -> None:
 
 def test_pull_requests_test_one_interpreter() -> None:
     """Python 3.12 only (owner decision, 17 Dec 2026)."""
-    matrix = load_workflow("quality-gates.yml")["jobs"]["quality-gates"]["strategy"]["matrix"]
-    assert matrix["python-version"] == ["3.12"]
+    for name in pull_request_workflows():
+        for job_id, job in load_workflow(name)["jobs"].items():
+            matrix = job.get("strategy", {}).get("matrix", {}).get("python-version", ["3.12"])
+            assert matrix == ["3.12"], (name, job_id)
+            for step in job.get("steps", []):
+                version = step.get("with", {}).get("python-version", "3.12")
+                assert version in ("3.12", "${{ matrix.python-version }}"), (name, job_id)
 
 
 def test_pr_fast_gate_gives_the_required_test_check() -> None:
-    """Pull requests get "Domain test aggregate" from the fast gate, which needs the test job."""
-    jobs = load_workflow("pr-fast.yml")["jobs"]
-    assert jobs["domain-test-aggregate"]["name"] == "Domain test aggregate"
-    assert jobs["domain-test-aggregate"]["needs"] == "pr-tests"
-    assert jobs["pr-tests"]["runs-on"] == "ubuntu-latest"
+    """The test job is the required check, so a failure, a time-out or a cancel all block it.
+
+    A summary job would queue for a second runner only to repeat the result."""
+    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    assert job["name"] == "Domain test aggregate"
+    assert job["runs-on"] == "ubuntu-latest"
+    assert "continue-on-error" not in job
+    (run,) = [step for step in job["steps"] if "fast_gate.py run" in step.get("run", "")]
+    assert "--enforce" in run["run"]
+    assert not {"if", "continue-on-error"} & set(run)
+
+
+def test_pr_fast_gate_checks_out_the_history_citation_tests_read() -> None:
+    """Evidence tests read source at older commits of main; a shallow checkout fails them."""
+    (job,) = load_workflow("pr-fast.yml")["jobs"].values()
+    (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
+    assert checkout["with"]["fetch-depth"] == 0
 
 
 TOKEN = re.compile(
@@ -451,7 +466,7 @@ def test_non_pr_runs_are_never_cancelled(filename: str, event: str) -> None:
     "filename,job_id,name",
     (
         ("quality-gates-by-domain.yml", "domain-tests-required", "Domain test aggregate"),
-        ("quality-gates.yml", "quality-gates-aggregate", "Run Quality Gates"),
+        ("quality-gates.yml", "quality-gates", "Run Quality Gates"),
     ),
 )
 def test_required_check_names(filename: str, job_id: str, name: str) -> None:
@@ -787,7 +802,7 @@ def test_no_pull_request_workflow_starts_on_edits_labels_or_reviews() -> None:
 LIGHT_JOBS = (
     ("quality-gates-by-domain.yml", "detect-domains", "Detect touched test domains"),
     ("quality-gates-by-domain.yml", "domain-tests-required", "Domain test aggregate"),
-    ("quality-gates.yml", "quality-gates-aggregate", "Run Quality Gates"),
+    ("quality-gates.yml", "quality-gates", "Run Quality Gates"),
 )
 
 

@@ -94,7 +94,7 @@ GitHub repository (`[tool.uv.sources]`), because the PyPI release 0.1.0 lacks
 `assetutilities.workflow_api`:
 
 ```bash
-uv venv --python 3.11
+uv venv --python 3.12
 uv pip install .
 ```
 
@@ -118,7 +118,7 @@ From a public checkout, one command installs digitalmodel in a uv-managed
 environment and runs the newsletter's F103 comparison:
 
 ```bash
-uv run --no-project --python 3.11 --with . python examples/cathodic_protection/run_edition_study.py
+uv run --no-project --python 3.12 --with . python examples/cathodic_protection/run_edition_study.py
 ```
 
 The script holds the public 1,500 m pipeline inputs fixed and prints and checks
@@ -209,12 +209,12 @@ package and the complete `test` extra, including pytest plugins and collection-t
 dependencies, using the same extra and public-index dependencies as CI.
 `--no-project` uses an isolated cached environment without resolving the project
 or rewriting `uv.lock`; an existing project environment is preserved.
-`--python 3.11` selects the interpreter version used by the domain test gates.
+`--python 3.12` selects the interpreter version used by the domain test gates.
 
 Start with the offline-capable documentation contract:
 
 ```bash
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
+uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/test_test_environment_docs.py -q -p no:cacheprovider
 ```
 
 Dependency installation may access the public package index; the contract tests
@@ -224,7 +224,7 @@ to `uv run` to prohibit network access during subsequent runs.
 Select a bounded test directory separately, for example:
 
 ```bash
-uv run --no-project --python 3.11 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/ -q
+uv run --no-project --python 3.12 --no-sources --with-editable '.[test]' python -m pytest tests/contracts/ -q
 ```
 
 With `make` available, `make install-test` provisions the isolated cached test
