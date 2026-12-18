@@ -104,6 +104,17 @@ APIs such as `design_bracelet_cp` accept the equivalent `edition="2010"` keyword
 omitting that keyword emits `UserWarning` and uses the F103 default. The engine
 routes in Table 2 supply their defaults without a missing-edition warning.
 
+## Anode catalogue selection
+
+`anode_selection.py` picks the best size from a user-supplied catalogue of stand-off anodes.
+
+- Catalogue: a YAML file with `currency`, `cost_basis` (`user_supplied` or `illustrative`), `provenance` and `entries`. Each entry has `id`, `material` (`Al-based` or `Zn-based`), `net_mass_kg`, `length_m`, `density_kg_m3` and `unit_cost`. Nothing has a default. Duplicate ids, duplicate YAML keys, unknown fields and non-positive sizes are rejected.
+- `optimize_anode_selection(demand, catalog, design_life_years=..., electrolyte_resistivity_ohm_m=..., environment=..., edition=..., constraints=...)` sizes every entry with `design_anode_family()` (mass, initial-current and final-current cases), so capacities and utilisation factors come from the cited B401 tables.
+- The search is exhaustive, so the result is the exact optimum of the catalogue. Candidates are ranked by total cost or total net mass (`objective`); the other metric, then the id, breaks ties.
+- Optional limits: `max_individual_mass_kg`, `max_count`, `max_total_mass_kg`. Excluded candidates stay in the result with named reasons. If none is feasible the status is `NO_FEASIBLE_CANDIDATE` and nothing is selected.
+- The result echoes `cost_basis`, `currency` and `provenance`. The test catalogue (`tests/fixtures/cathodic_protection/anode_catalog_illustrative.yml`) is synthetic and is not vendor or market data.
+- Not covered: magnesium anodes, minimum spacing, current-density limits, bracelet and flush-mount entries, and ICCP weight comparison.
+
 ## One-at-a-time sensitivity
 
 Run a sweep with the existing B401 engine:
