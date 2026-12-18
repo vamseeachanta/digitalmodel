@@ -24,7 +24,7 @@ import numpy as np
 
 from .models import GRAVITY, WaveComponent, WaveForecast
 from .reconstruct import wavenumber
-from .wave_source import jonswap_spectrum
+from .wave_source import bin_spectrum
 
 
 # ---- horizons ---------------------------------------------------------------
@@ -132,7 +132,7 @@ def synthesize_directional_forecast(
     edges = np.linspace(0.4 * wp, 3.2 * wp, n_freq + 1)
     omega = 0.5 * (edges[:-1] + edges[1:])
     d_omega = np.diff(edges)
-    s_i = jonswap_spectrum(omega, hs, tp, gamma)
+    s_i = bin_spectrum(omega, d_omega, hs, tp, gamma)
 
     if n_dir <= 1:
         headings = np.array([mean_heading])
