@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# JBC calm-water resistance validation (Tokyo 2015 case 1.1a), end to end.
+#
+#   usage: Allrun <work dir> [grid ...]      grids: coarse medium fine (default: coarse medium)
+#
+# Environment:
+#   NP            MPI ranks (default 16)
+#   END_TIME      LTS iterations per grid (default 4000)
+#   WARM_FINE     1: map the medium grid's final fields onto the fine grid (default 1)
+#   FINE_END_TIME iterations for a warm-started fine grid (default 3000)
+#   PY_OCP        python with cadquery-ocp and numpy (default: uv run --with cadquery-ocp --with numpy python)
+#   PY_POST       python with numpy and matplotlib (default: uv run --with numpy --with matplotlib python)
+#
+# Steps: download the public NMRI geometry; IGES -> closed STL at the measured sinkage and trim;
+# one case per grid (jbc_case.py); each grid through scripts/cfd/rerun_case.sh (pinned v2606,
+# scotch, final time only, scratch deleted); post-processing (jbc_post.py). Runs are sequential:
+# one run per host at a time (docs/domains/cfd/rerun-rules.md).
+set -euo pipefail
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO="$(cd "$HERE/../../../.." && pwd)"
+WORK="${1:?usage: Allrun <work dir> [grid ...]}"; shift || true
+GRIDS=("${@:-coarse medium}")
+read -r -a GRIDS <<< "${GRIDS[*]}"
+NP="${NP:-16}"; END_TIME="${END_TIME:-4000}"; WARM_FINE="${WARM_FINE:-1}"; FINE_END_TIME="${FINE_END_TIME:-3000}"
+PY_OCP="${PY_OCP:-uv run --no-project --with cadquery-ocp --with numpy python}"
+PY_POST="${PY_POST:-uv run --no-project --with numpy --with matplotlib python}"
+URL=https://t2015.nmri.go.jp/file/Geometry_IGES_files/jbc/JBC_IGES.zip
+
+mkdir -p "$WORK"/{dl,cases,runs,scratch}
+cd "$WORK"
+if [ ! -f dl/JBC_IGES.zip ]; then
+  curl -fsSL -o dl/JBC_IGES.zip "$URL" || { echo "geometry download failed: $URL" >&2; exit 2; }
+fi
+if [ ! -f geom/hull.stl ]; then
+  # Measured attitude, NMRI EFD (case 1.1a sheet): sinkage -0.086 %Lpp, trim -0.18 %Lpp (bow down)
+  $PY_OCP -I "$HERE/jbc_geometry.py" --zip dl/JBC_IGES.zip --out geom --sinkage-pct -0.086 --trim-pct -0.18
+fi
+
+for g in "${GRIDS[@]}"; do
+  [ -d "runs/jbc-$g" ] && { echo "runs/jbc-$g exists, skipped"; continue; }
+  extra=(); n="$END_TIME"
+  if [ "$g" = fine ] && [ "$WARM_FINE" = 1 ] && [ -f runs/jbc-medium/final.tar.zst ]; then
+    extra=(--warm runs/jbc-medium/final.tar.zst); n="$FINE_END_TIME"
+  fi
+  rm -rf "cases/$g"
+  python3 -I "$HERE/jbc_case.py" --stl geom/hull.stl --grid "$g" --out "cases/$g" --np "$NP" \
+    --end-time "$n" "${extra[@]}" > /dev/null
+  "$REPO/scripts/cfd/rerun_case.sh" --case "cases/$g" --out runs --np "$NP" --name "jbc-$g" \
+    --work "$WORK/scratch" --functions "$HERE/functions.txt" --pin v2606 --keep-final
+done
+
+$PY_POST -I "$HERE/jbc_post.py" --runs runs --cases cases --geom geom --out post

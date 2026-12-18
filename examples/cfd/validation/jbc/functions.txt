@@ -1,0 +1,4 @@
+# Named function objects for the JBC runs (rerun_case.sh --functions). One per line: <name>|<dictionary body>.
+# Half model, y <= 0; AP at x = 0, FP at x = 7.0, calm waterline z = 0. Probes along y = -0.0964 Lpp and -0.2 Lpp.
+waveProbes|{ type interfaceHeight; libs (fieldFunctionObjects); alpha alpha.water; locations ((7.5 -0.675 0) (6.0 -0.675 0) (3.5 -0.675 0) (1.0 -0.675 0) (-0.5 -0.675 0) (-2.0 -0.675 0) (3.5 -1.4 0) (-1.0 -1.4 0)); }
+snapshots|{ type surfaces; libs (sampling); surfaceFormat vtk; fields (alpha.water p p_rgh); interpolationScheme cellPoint; writeControl writeTime; surfaces { freeSurface { type isoSurface; isoField alpha.water; isoValue 0.5; interpolate true; } hull { type patch; patches (hull); interpolate true; } }; }
