@@ -2,8 +2,14 @@
 
 import logging
 import math
+import numbers
 import re
 
+from digitalmodel.structural.pipe_capacity.api_std_2rd import (
+    APIStd2RDCollapseInverse,
+    is_finite_real,
+    resolve_pressure_value as _resolve_pressure_value,
+)
 from digitalmodel.units import Q_
 from assetutilities.common.update_deep import update_deep_dictionary
 
@@ -13,22 +19,6 @@ def _extract_year_from_code(specification_code):
     if match:
         return int(match.group(0))
     return None
-
-
-def _resolve_pressure_value(value):
-    if value is None:
-        raise ValueError("A pressure value is required")
-    if isinstance(value, bool):
-        raise ValueError("A Boolean pressure is invalid")
-    if isinstance(value, dict):
-        if value.get("fluid_density") is None or value.get("fluid_column") is None:
-            raise ValueError("Column pressure requires both fluid_density and fluid_column")
-        pressure = float(value["fluid_density"]) * float(value["fluid_column"]) * 12.0
-    else:
-        pressure = float(value)
-    if not math.isfinite(pressure):
-        raise ValueError("The resolved pressure must be finite")
-    return pressure
 
 
 def _is_dnv_f101(specification_code):
@@ -108,26 +98,50 @@ class DNVWallThickness:
                             defaults[section][top_key] = top_value
                 break
 
+        for section, factors in defaults.items():
+            for name in ("gamma_m", "gamma_sc"):
+                value = factors[name]
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, numbers.Real)
+                    or not math.isfinite(value)
+                    or value <= 0.0
+                ):
+                    raise ValueError(
+                        f"DNV partial safety factor {section}.{name} must be a "
+                        f"positive finite number, got {value!r}"
+                    )
+
         return defaults
 
     def _get_temperature_derating(self):
         try:
-            return float(
-                self.cfg["Design"][self.load_condition_index]["Material"][
-                    "temperature_derating"
-                ][self.pipe_flag][self.specification_code]
-            )
+            value = self.cfg["Design"][self.load_condition_index]["Material"][
+                "temperature_derating"
+            ][self.pipe_flag][self.specification_code]
         except KeyError:
             return 1.0
+        return float(value) if isinstance(value, str) else value
+
+    def _get_material_strength(self, field, *, for_sizing=False):
+        strength = self.cfg[self.pipe_flag]["Material"][field]
+        if isinstance(strength, str):
+            strength = float(strength)
+        alpha_u = self.design_factors["internal_pressure"]["alpha_u"]
+        derating = self._get_temperature_derating()
+        if for_sizing:
+            inputs = (
+                (field, strength),
+                ("temperature derating", derating),
+                ("strength factor", alpha_u),
+            )
+            for name, value in inputs:
+                if not is_finite_real(value) or value <= 0:
+                    raise ValueError(f"DNV sizing requires a finite, positive {name}")
+        return float(strength) * alpha_u * float(derating)
 
     def _get_material_strengths(self):
-        alpha_u = self.design_factors["internal_pressure"]["alpha_u"]
-        temp_derating = self._get_temperature_derating()
-        smys = float(self.cfg[self.pipe_flag]["Material"]["SMYS"])
-        smus = float(self.cfg[self.pipe_flag]["Material"]["SMUS"])
-        fy = smys * alpha_u * temp_derating
-        fu = smus * alpha_u * temp_derating
-        return fy, fu
+        return self._get_material_strength("SMYS"), self._get_material_strength("SMUS")
 
     def _get_material_modulus(self):
         material = self.cfg[self.pipe_flag]["Material"]
@@ -178,18 +192,27 @@ class DNVWallThickness:
         _, p_external, _ = self._get_pressures()
         return self._pressure_containment_allowable(thickness) + p_external
 
+    def _partial_safety_factors(self, section):
+        factors = self.design_factors[section]
+        gamma_m, gamma_sc = float(factors["gamma_m"]), float(factors["gamma_sc"])
+        if not all(math.isfinite(g) and g > 0.0 for g in (gamma_m, gamma_sc)):
+            raise ValueError(f"{section} gamma_m and gamma_sc must be finite and positive")
+        return gamma_m, gamma_sc
+
     def get_burst_minimum_thickness(self):
+        gamma_m, gamma_sc = self._partial_safety_factors("internal_pressure")
+        fy = self._get_material_strength("SMYS", for_sizing=True)
+        fu = self._get_material_strength("SMUS", for_sizing=True)
+        if not all(math.isfinite(s) and s > 0 for s in (fy, fu)):
+            raise ValueError("Burst sizing requires finite, positive yield and ultimate strengths")
+        fcb = min(fy, fu / 1.15)
+        strength_term = (2.0 / math.sqrt(3.0)) * fcb / (gamma_m * gamma_sc)
+        if not math.isfinite(strength_term) or strength_term <= 0.0:
+            raise ValueError("Burst sizing requires positive, finite design resistance")
         p_design = self._get_internal_minus_external()
         if p_design <= 0.0:
             return 0.0
         D = self._get_nominal_od()
-        fy, fu = self._get_material_strengths()
-        fcb = min(fy, fu / 1.15)
-        gamma_m = self.design_factors["internal_pressure"]["gamma_m"]
-        gamma_sc = self.design_factors["internal_pressure"]["gamma_sc"]
-        strength_term = (2.0 / math.sqrt(3.0)) * fcb / (gamma_m * gamma_sc)
-        if strength_term <= 0.0:
-            return 0.0
         return (p_design * D) / (p_design + 2.0 * strength_term)
 
     def _collapse_pressure(self, thickness):
@@ -267,19 +290,23 @@ class DNVWallThickness:
         return p_prop / (gamma_m * gamma_sc) + p_internal_min
 
     def get_propagation_minimum_thickness(self):
+        gamma_m, gamma_sc = self._partial_safety_factors("collapse_propagation")
         p_delta, _ = self._get_external_minus_min_internal()
-        gamma_m = self.design_factors["collapse_propagation"]["gamma_m"]
-        gamma_sc = self.design_factors["collapse_propagation"]["gamma_sc"]
         alpha_fab = self.design_factors["collapse_propagation"]["alpha_fab"]
         D = self._get_nominal_od()
-        fy, _ = self._get_material_strengths()
+        fy = self._get_material_strength("SMYS", for_sizing=True)
+        if not math.isfinite(fy) or fy <= 0.0:
+            raise ValueError("Propagation sizing requires a finite, positive yield strength")
+        # Supported sizing domain excludes a fabrication strength enhancement.
+        if not is_finite_real(alpha_fab) or not 0.0 < alpha_fab <= 1.0:
+            raise ValueError("Propagation sizing requires 0 < fabrication factor <= 1")
         target = p_delta * gamma_m * gamma_sc
-        if target <= 0.0 or fy <= 0.0 or alpha_fab <= 0.0:
+        if target <= 0.0:
             return 0.0
         return D * ((target / (35.0 * fy * alpha_fab)) ** (1.0 / 2.5))
 
 
-class PipeCapacity:
+class PipeCapacity(APIStd2RDCollapseInverse):
     def __init__(self, cfg):
         self.cfg = cfg
 
@@ -548,8 +575,8 @@ class PipeCapacity:
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
-            pressure = dnv.get_burst_pressure(thickness)
             minimum_thickness = dnv.get_burst_minimum_thickness()
+            pressure = dnv.get_burst_pressure(thickness)
 
         return minimum_thickness, pressure
 
@@ -823,11 +850,11 @@ class PipeCapacity:
         self, load_condition_index, pipe_flag, specification_code, thickness
     ):
         if "API STD 2RD-2013" in specification_code:
-            pressure = self.evaluate_collapse_pressure_API_STD_2RD(
-                pipe_flag, specification_code, load_condition_index, thickness
-            )
             minimum_thickness = self.evaluate_collapse_minimum_thickness_API_STD_2RD(
                 pipe_flag, specification_code, load_condition_index
+            )
+            pressure = self.evaluate_collapse_pressure_API_STD_2RD(
+                pipe_flag, specification_code, load_condition_index, thickness
             )
 
         if "API TR 5C3-2018" in specification_code:
@@ -847,6 +874,10 @@ class PipeCapacity:
     def evaluate_collapse_pressure_API_STD_2RD(
         self, pipe_flag, specification_code, load_condition_index, thickness
     ):
+        # The elastic/plastic collapse allowance tends to zero with the wall.
+        self._validate_collapse_wall(pipe_flag, thickness)
+        if thickness == 0:
+            return 0.0
         load_condition = self.cfg["Design"][load_condition_index]["Load Condition"][
             pipe_flag
         ]
@@ -863,20 +894,6 @@ class PipeCapacity:
         Pe = Pc * self.cfg["DesignFactors"][specification_code][load_condition]["Fd"]
 
         return Pe
-
-    def evaluate_collapse_minimum_thickness_API_STD_2RD(
-        self, pipe_flag, specification_code, load_condition_index
-    ):
-        d_over_t = (
-            self.cfg[pipe_flag]["Geometry"]["Nominal_OD"]
-            / self.cfg[pipe_flag]["Geometry"]["Design_WT"]
-        )
-        t_over_d = 1 / d_over_t
-        material = self.cfg[pipe_flag]["Material"]["Material"]
-        E = self.cfg["Material"][material]["E"]
-        Poissionsratio = self.cfg["Material"][material]["Poissionsratio"]
-        # TODO Calculation to be completed.
-        return 100
 
     def collapse_propagation_specification_code_based_evaluation(
         self, load_condition_index, pipe_flag, specification_code, thickness
@@ -898,8 +915,8 @@ class PipeCapacity:
             dnv = DNVWallThickness(
                 self.cfg, pipe_flag, load_condition_index, specification_code
             )
-            pressure = dnv.get_propagation_pressure(thickness)
             minimum_thickness = dnv.get_propagation_minimum_thickness()
+            pressure = dnv.get_propagation_pressure(thickness)
 
         return minimum_thickness, pressure
 
@@ -1277,18 +1294,34 @@ class VonMises_Pipe:
         self.section_properties = self.cfg.equivalent_pipe["section_properties"]["pipe"]
 
         self.M = self.loads["BendingMoment"] * 8.850746 * 1000
+        # Closed-end equilibrium: T_wall = T_eff + P_i*A_i - P_o*A_o, all in lbf
+        # (#4277 item 24); pressure times diameter is a force per length.
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
         if self.loads["AxialForce"] is None:
             self.T_eff = Q_(self.loads["EffectiveTension"], 'kN').to('lbf').magnitude
-            self.T = self.T_eff + self.P_i * self.D_i - self.P_o * self.D_o
+            self.T = self.T_eff + self.P_i * A_i - self.P_o * A_o
         elif self.loads["EffectiveTension"] is None:
             self.T = Q_(self.loads["AxialForce"], 'kN').to('lbf').magnitude
-            self.T_eff = (
-                self.loads["AxialForce"] - self.P_i * self.D_i + self.P_o * self.D_o
-            )
+            self.T_eff = self.T - self.P_i * A_i + self.P_o * A_o
         else:
             raise (
                 "Set Axial force or Effective tension to None to proceed with calculation"
             )
+
+    def _wall_tension(self):
+        """Wall tension (lbf) at the current trial pressure and bore.
+
+        A supplied axial (wall) force stays fixed. Otherwise closed-end equilibrium
+        T_wall = T_eff + P_i*A_i - P_o*A_o is evaluated with the pressures and the
+        bore of the current trial, so the burst and thickness searches see the
+        pressure thrust change with each trial.
+        """
+        if self.loads["AxialForce"] is not None:
+            return self.T
+        A_i = math.pi / 4 * self.D_i**2
+        A_o = math.pi / 4 * self.D_o**2
+        return self.T_eff + self.P_i * A_i - self.P_o * A_o
 
     def get_stress(self):
         import copy
@@ -1305,6 +1338,7 @@ class VonMises_Pipe:
         self.D_i = cfg_temp["Outer_Pipe"]["Geometry"]["Nominal_ID"]
         Pipe = PipeSizing(cfg_temp)
         Pipe.evaluate_pipe_system_properties()
+        T_wall = self._wall_tension()
         section_properties = cfg_temp["Outer_Pipe"]["section_properties"]["pipe"]
 
         import math
@@ -1313,10 +1347,10 @@ class VonMises_Pipe:
             -1 * (self.P_o * self.D_o + self.P_i * self.D_i) / (self.D_o + self.D_i)
         )
         sigma_hoop = (self.P_i - self.P_o) * self.D_o / (2 * self.t) - self.P_i
-        sigma_axial_addition = self.T / section_properties["A"] + (
+        sigma_axial_addition = T_wall / section_properties["A"] + (
             self.M / 2 / section_properties["I"]
         ) * (self.D_o - self.t)
-        sigma_axial_subtraction = self.T / section_properties["A"] - (
+        sigma_axial_subtraction = T_wall / section_properties["A"] - (
             self.M / 2 / section_properties["I"]
         ) * (self.D_o - self.t)
         sigma_under_root_addition = (

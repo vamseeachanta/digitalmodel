@@ -31,7 +31,7 @@ class LogFileAnalysisComponents():
         self.file_list = []
 
         for folder_index in range(0, len(self.cfg.files['folder'])):
-            folder_with_file_type = self.cfg.files['folder'][folder_index] + '\*' + self.cfg.files['file_type']
+            folder_with_file_type = self.cfg.files['folder'][folder_index] + r'\*' + self.cfg.files['file_type']
             file_list_for_folder = read_data.get_file_list_from_folder(folder_with_file_type)
             self.file_list.append(file_list_for_folder)
 

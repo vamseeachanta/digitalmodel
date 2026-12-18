@@ -550,6 +550,7 @@ class FFSDecision:
                     validity record (all-clear when none was supplied).
         """
         finite_walls = math.isfinite(t_mm_in) and math.isfinite(t_min_in)
+        wall_at_or_below_minimum = finite_walls and t_mm_in <= t_min_in
         invalid_inputs = []
         if not finite_walls:
             invalid_inputs.append(Applicability(
@@ -582,7 +583,10 @@ class FFSDecision:
         )
         d = decide(
             rsf, rsf_a, life, "pressure", derate=derate,
-            screening_pass=(level1_verdict == "ACCEPT" and level2_verdict == "ACCEPT"),
+            screening_pass=(
+                level1_verdict == "ACCEPT" and level2_verdict == "ACCEPT"
+                and not wall_at_or_below_minimum
+            ),
             applicability=applicability,
         )
         out = d.to_dict()
@@ -595,6 +599,8 @@ class FFSDecision:
                 f"Measured wall t_mm={t_mm_in:.3f} in {comparator} "
                 f"t_min={t_min_in:.3f} in"
             )
+            if wall_at_or_below_minimum:
+                wall_comparison += " (at or below the required minimum)"
         else:
             measured = f"{t_mm_in:.3f} in" if math.isfinite(t_mm_in) else "Not evaluated"
             required = f"{t_min_in:.3f} in" if math.isfinite(t_min_in) else "Not evaluated"
