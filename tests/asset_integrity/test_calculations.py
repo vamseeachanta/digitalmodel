@@ -974,31 +974,41 @@ class TestEngineeringFormulas:
     def test_api_std_2rd_collapse_pressure_formula(self):
         """API STD 2RD collapse: Pc = Py * Pel / sqrt(Py^2 + Pel^2).
 
-        For 10.75in OD, 0.625in WT, X65:
-            t/D = 0.058139
-            Py = 2 * SMYS * t/D = 2 * 65000 * 0.058139 = 7558.1 psi
-            Pel = 2 * E * (t/D)^3 / (1 - nu^2)
-                = 2 * 30E6 * 0.000196546 / (1 - 0.09)
-                = 11793 / 0.91
-                = 12960 psi
-            Pc = 7558.1 * 12960 / sqrt(7558.1^2 + 12960^2)
-               = 97952736 / sqrt(57125959 + 167961600)
-               = 97952736 / 15008
-               = 6527 psi
+        For 10.75in OD, 0.625in WT, X65, E = 30E6 psi, nu = 0.3:
+            t/D = 0.0581395
+            Py  = 2 * 65000 * t/D               = 7558.14 psi
+            Pel = 2 * E * (t/D)^3 / (1 - nu^2)  = 12957.60 psi
+            Pc  = Py * Pel / hypot(Py, Pel)     = 6528.66 psi
+
+        The production evaluator is called with a unit design factor so
+        its return value is Pc (#4277 item 52). For positive Py and Pel,
+        Pc is below both components, so the bound uses ``min``.
         """
-        smys = 65000
-        e_mod = 30_000_000
-        poisson = 0.3
-        t_over_d = 0.625 / 10.75
+        from digitalmodel.asset_integrity.custom.PipeCapacity import PipeCapacity
 
-        py = 2 * smys * t_over_d
-        pel = 2 * e_mod * (t_over_d ** 3) / (1 - poisson ** 2)
-        pc = py * pel / math.sqrt(py ** 2 + pel ** 2)
+        spec_code = "API STD 2RD-2013"
+        cfg = _make_pipe_cfg(
+            nominal_od=10.75,
+            design_wt=0.625,
+            smys=65000,
+            smus=77000,
+            spec_code=spec_code,
+            design_factor={"Fd": 1.0},
+            internal_pressure=0,
+            e_modulus=30_000_000.0,
+            poisson=0.3,
+        )
+        pc = PipeCapacity(cfg).evaluate_collapse_pressure_API_STD_2RD(
+            pipe_flag="Outer_Pipe",
+            specification_code=spec_code,
+            load_condition_index=0,
+            thickness=0.625,
+        )
 
-        assert py == pytest.approx(2 * 65000 * (0.625 / 10.75), rel=1e-6)
-        assert pc > 0
-        # Verify Pc is between Py and Pel (always the case for this formula)
-        assert pc < max(py, pel)
+        py = 7558.13953488372
+        pel = 12957.59845321519
+        assert pc == pytest.approx(6528.66223618228, rel=1e-9)
+        assert 0 < pc < min(py, pel)
 
 
 if __name__ == "__main__":

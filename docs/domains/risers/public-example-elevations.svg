@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 660" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+  <title>Public OrcaFlex riser examples in elevation</title>
+  <desc>Fourteen schematic profiles. The dashed upper line is the surface and the lower line is the seabed. The sketches show connections, without a common scale.</desc>
+  <style>
+    @media (prefers-color-scheme: dark) { :root { color: white } }
+    text { fill: currentColor; stroke: none; font: 600 17px sans-serif }
+    .key { font: 16px sans-serif }
+    .tie { stroke-width: 1.5; stroke-dasharray: 4 3 }
+    .floats { stroke-width: 8; stroke-dasharray: 5 3 }
+  </style>
+  <defs>
+    <g id="water" stroke-width="1.5" opacity=".55">
+      <path d="M12 46H238" stroke-dasharray="7 4"/>
+      <path d="M12 146H238"/>
+    </g>
+    <path id="fpso" d="M16 38H76L66 52H24Z M25 38V30H42V38"/>
+    <path id="arch" d="M123 93Q141 71 159 93Z M133 93V99H149V93"/>
+    <path id="arch-ties" class="tie" d="M133 99L125 146 M149 99L157 146"/>
+    <path id="rig" d="M88 37H162 M97 37V52H109V37 M141 37V52H153V37 M115 37L125 24L135 37Z"/>
+  </defs>
+
+  <svg id="orcaflex_a01_catenary" width="250" height="165">
+    <text x="12" y="19">A01 · Catenary</text>
+    <use href="#water"/><use href="#fpso"/>
+    <path d="M48 52C60 125 114 144 177 144H226"/>
+  </svg>
+  <svg id="orcaflex_a01_lazy_wave" x="250" width="250" height="165">
+    <text x="12" y="19">A01 · Lazy wave</text>
+    <use href="#water"/><use href="#fpso"/>
+    <path d="M48 52C61 155 96 84 133 84S160 144 207 144H229"/>
+    <path class="floats" d="M104 92Q135 75 150 91"/>
+  </svg>
+  <svg id="orcaflex_a01_steep_wave" x="500" width="250" height="165">
+    <text x="12" y="19">A01 · Steep wave</text>
+    <use href="#water"/><use href="#fpso"/>
+    <path d="M48 52C61 155 96 84 133 84S178 106 178 139 M169 146V139H187V146"/>
+    <path class="floats" d="M104 92Q135 77 157 88"/>
+  </svg>
+  <svg id="orcaflex_a01_pliant_wave" x="750" width="250" height="165">
+    <text x="12" y="19">A01 · Pliant wave</text>
+    <use href="#water"/><use href="#fpso"/>
+    <path d="M48 52C61 155 96 84 133 84S152 127 178 127Q189 144 216 144H229"/>
+    <path class="floats" d="M104 92Q135 75 150 91"/>
+    <path class="tie" d="M178 127V146"/>
+  </svg>
+
+  <svg id="orcaflex_a02_lazy_s_simple" y="165" width="250" height="165">
+    <text x="12" y="19">A02 · Lazy S simple</text>
+    <use href="#water"/><use href="#fpso"/><use href="#arch"/><use href="#arch-ties"/>
+    <path d="M48 52C67 164 105 80 141 80S162 144 209 144H229"/>
+  </svg>
+  <svg id="orcaflex_a02_lazy_s_detailed" x="250" y="165" width="250" height="165">
+    <text x="12" y="19">A02 · Lazy S detailed</text>
+    <use href="#water"/><use href="#fpso"/><use href="#arch"/><use href="#arch-ties"/>
+    <path d="M48 52C67 164 105 80 138 80 M144 80C180 80 162 144 209 144H229"/>
+    <path d="M138 76V84 M144 76V84"/>
+  </svg>
+  <svg id="orcaflex_a02_steep_s" x="500" y="165" width="250" height="165">
+    <text x="12" y="19">A02 · Steep S</text>
+    <use href="#water"/><use href="#fpso"/><use href="#arch"/><use href="#arch-ties"/>
+    <path d="M48 52C67 164 105 80 141 80S178 119 178 139 M169 146V139H187V146"/>
+  </svg>
+  <svg id="orcaflex_a02_pliant_s" x="750" y="165" width="250" height="165">
+    <text x="12" y="19">A02 · Pliant S</text>
+    <use href="#water"/><use href="#fpso"/><use href="#arch"/><use href="#arch-ties"/>
+    <path d="M48 52C67 164 105 80 141 80S157 127 182 127Q196 144 216 144H229"/>
+    <path class="tie" d="M182 127V146"/>
+  </svg>
+
+  <svg id="orcaflex_a03_tower_jumper" y="330" width="250" height="165">
+    <text x="12" y="19">A03 · Tower jumper</text>
+    <use href="#water"/><use href="#fpso"/>
+    <path d="M48 52Q92 131 166 68 M166 62H186V84H166Z M172 84V146 M180 84V146"/>
+  </svg>
+  <svg id="orcaflex_a05_semisub_catenary" x="250" y="330" width="250" height="165">
+    <text x="12" y="19">A05 · Semisub catenary</text>
+    <use href="#water"/>
+    <path d="M14 32H85 M23 32V56H35V32 M63 32V56H75V32 M18 56H80V63H18Z"/>
+    <path d="M75 63C86 123 131 144 191 144H229"/>
+  </svg>
+  <svg id="orcaflex_a05_spar_catenary" x="500" y="330" width="250" height="165">
+    <text x="12" y="19">A05 · Spar catenary</text>
+    <use href="#water"/>
+    <path d="M20 32H73 M36 32V82H58V32 M58 75C70 123 129 144 191 144H229"/>
+  </svg>
+  <svg id="orcaflex_a05_fpso_lazy_wave" x="750" y="330" width="250" height="165">
+    <text x="12" y="19">A05 · FPSO lazy wave</text>
+    <use href="#water"/><use href="#fpso"/>
+    <path d="M48 52C61 155 96 84 133 84S160 144 207 144H229"/>
+    <path class="floats" d="M104 92Q135 75 150 91"/>
+  </svg>
+
+  <svg id="orcaflex_b01_drilling" y="495" width="250" height="165">
+    <text x="12" y="19">B01 · Drilling</text>
+    <use href="#water"/><use href="#rig"/>
+    <path d="M115 37L125 60L135 37 M116 60H134 M125 60V126 M117 126H133V146H117Z"/>
+  </svg>
+  <svg id="orcaflex_b06_running_bop" x="250" y="495" width="250" height="165">
+    <text x="12" y="19">B06 · Running BOP</text>
+    <use href="#water"/><use href="#rig"/>
+    <path d="M125 37V84 M115 84H135V108H115Z"/>
+    <path class="tie" d="M111 37V146 M139 37V146"/>
+  </svg>
+  <g transform="translate(518 520)">
+    <text>Elevation key</text>
+    <path class="floats" d="M0 29H48"/><text class="key" x="65" y="34">Distributed buoyancy</text>
+    <path class="tie" d="M0 57H48"/><text class="key" x="65" y="62">Tether or guide wire</text>
+    <use href="#arch" x="-117" y="-3"/>
+    <text class="key" x="65" y="91">Midwater arch</text>
+  </g>
+</svg>

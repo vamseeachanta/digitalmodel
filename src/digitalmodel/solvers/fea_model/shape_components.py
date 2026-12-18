@@ -24,7 +24,7 @@ class Shape:
         shape.update(drawing)
 
         shaded_drawing = {
-            "ShadedDrawingFileName": "! '%ApplicationFolder%\Shaded Drawing Samples\Subsea Template\Subsea Template.x'",
+            "ShadedDrawingFileName": r"! '%ApplicationFolder%\Shaded Drawing Samples\Subsea Template\Subsea Template.x'",
             "ShadedDrawingDrawSize": 11,
             "ShadedDrawingCullingMode": "Anticlockwise",
             "ShadedDrawingOrigin": [3, 3, 0],
