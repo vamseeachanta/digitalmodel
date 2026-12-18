@@ -224,3 +224,27 @@ class TestCylinderSymmetry:
         assert np.all(rel_diff < 0.05), (
             f"Roll/pitch asymmetry: max relative diff = {rel_diff.max():.4f}"
         )
+
+
+def test_finer_mesh_is_closer_to_the_reference(reference):
+    """Surge and heave at 2.5 rad/s on 240 and 960 panels, from the same generator."""
+    omega = 2.5
+    index = int(np.argmin(np.abs(reference["omegas"] - omega)))
+    assert reference["omegas"][index] == pytest.approx(omega)
+    held = [reference["added_mass"][index, 0, 0], reference["added_mass"][index, 2, 2],
+            reference["damping"][index, 2, 2]]
+    errors = []
+    for factor in (1, 2):
+        mesh = cpt.mesh_vertical_cylinder(
+            radius=1.0, length=1.0, center=(0, 0, 0),
+            resolution=(5 * factor, 24 * factor, 10 * factor)).immersed_part()
+        body = cpt.FloatingBody(mesh=mesh)
+        body.add_translation_dof(name="Surge")
+        body.add_translation_dof(name="Heave")
+        surge, heave = (cpt.BEMSolver().solve(cpt.RadiationProblem(
+            body=body, omega=omega, radiating_dof=dof, water_depth=np.inf, rho=1000.0,
+            g=9.80665)) for dof in ("Surge", "Heave"))
+        values = [surge.added_masses["Surge"], heave.added_masses["Heave"],
+                  heave.radiation_dampings["Heave"]]
+        errors.append(np.abs(np.array(values) / held - 1.0))
+    assert np.all(errors[1] < errors[0])

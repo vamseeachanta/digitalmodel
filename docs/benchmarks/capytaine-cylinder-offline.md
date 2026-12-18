@@ -21,9 +21,24 @@ largest differences in the three coefficients were 2.2 to 2.5 % of the reference
 - The limits are this repository's screening tolerances. They do not come from a standard.
 - A correlation says nothing about size. Only heave added mass has a size criterion, and
   only at one frequency.
-- One mesh was run, so mesh convergence is not shown.
+- The held mesh is not fully converged. See the next section.
 - The reference file does not state matrix units. Tonnes and kN.s/m are this
   repository's reading of it.
+
+## Mesh convergence
+
+Finer meshes of the same cylinder bring all three coefficients closer to the reference.
+The table gives the difference from the reference at 2.5 rad/s:
+
+| Panels | Surge added mass | Heave added mass | Heave damping |
+| --- | --- | --- | --- |
+| 240 | +6.1 % | -3.8 % | -7.1 % |
+| 960 | +2.8 % | -2.7 % | -3.0 % |
+| 2,160 | +1.6 % | -2.3 % | -1.6 % |
+| 3,840 | +1.0 % | -2.1 % | -1.0 % |
+
+From 2,160 to 3,840 panels the coefficients still change by up to 1 %. The reference was
+computed on a mesh too, so the differences that remain are not a pure Capytaine error.
 
 ## Compare your own results
 
