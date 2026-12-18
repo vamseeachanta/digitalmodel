@@ -105,6 +105,18 @@ def test_class_c_damage_rejects_conflicting_curve_type(curve_type, empty):
         FatigueDamageCalculator().calculate_damage(cycles, params)
 
 
+@pytest.mark.parametrize("method", ["miners", "modified_miners", "nonlinear"])
+def test_class_c_damage_accepts_catalogue_id_alone(method):
+    full = SNCurve("standard", standard="BS", **{"class": "C"}).get_curve_parameters()
+    cycles = pd.DataFrame({"range": [40.0, 60.0], "count": 1.0})
+    expected = FatigueDamageCalculator(method).calculate_damage(cycles, full)["total_damage"]
+    reference = {"curve_id": "BS7608:C:air"}
+    actual = FatigueDamageCalculator(method).calculate_damage(cycles, reference)["total_damage"]
+    assert actual > 0
+    assert actual == pytest.approx(expected, rel=1e-12)
+    assert reference == {"curve_id": "BS7608:C:air"}
+
+
 def test_thickness_correction_preserves_class_c_citation():
     base = get_bs_curve("C")
     corrected = ThicknessCorrection.apply_thickness_effect(base, 30.0)

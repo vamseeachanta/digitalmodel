@@ -74,8 +74,11 @@ class FatigueDamageCalculator:
             if not np.isfinite(ranges.to_numpy(dtype=float)).all():
                 raise ValueError("A counted cycle needs a finite stress range")
             cycles_df = cycles_df.assign(range=ranges)
-        if sn_curve.get('curve_id') == 'BS7608:C:air' and sn_curve.get('type') != 'bilinear':
-            raise ValueError("BS7608:C:air requires a bilinear curve type")
+        if sn_curve.get('curve_id') == 'BS7608:C:air':
+            # The catalogue ID selects the curve type; only a conflicting type is an error.
+            sn_curve = {'type': 'bilinear', **sn_curve}
+            if sn_curve['type'] != 'bilinear':
+                raise ValueError("BS7608:C:air requires a bilinear curve type")
         if sn_curve.get('type') == 'bilinear':
             sn_curve = resolve_bilinear_parameters(sn_curve)
         
