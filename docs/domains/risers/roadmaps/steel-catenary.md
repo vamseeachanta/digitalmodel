@@ -8,7 +8,7 @@ effective tension and curvature alongside pipe weight and pressure.
 
 **Starting point.** The [static solver](../../../../src/digitalmodel/riser_configuration_screen/static.py)
 moves touchdown on a frictionless bed. Three [worked SCRs](../worked-configurations/scr-slwr-worked-configurations.md)
-cover near, far and cross offsets. The [1,000 m wall study](../worked-configurations/code-check-scr-1000m.md)
+cover near, far and cross offsets. The [worked wall study](../worked-configurations/code-check-scr-slwr.md)
 uses API STD 2RD. The [touchdown fatigue calculation](../../../../src/digitalmodel/riser_fatigue/touchdown.py)
 cites DNV-RP-C203 and DNV-OS-F201.
 

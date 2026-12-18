@@ -4,6 +4,7 @@ Closed-form / license-free. Physical-relationship and inversion checks plus an
 offline engine smoke test through basename ``swab_surge``.
 """
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -110,9 +111,15 @@ def test_invalid_geometry_raises():
         _calc(pipe_config="weird")
 
 
-def test_swab_surge_workflow_offline(tmp_path):
+def test_swab_surge_workflow_offline(tmp_path, monkeypatch):
     assert INPUT_YML.exists()
-    cfg = engine(inputfile=str(INPUT_YML))
+    # Run on a copy: the engine writes logs and results, and the registry tests
+    # check in parallel that the committed examples do not change.
+    input_path = tmp_path / INPUT_YML.relative_to(REPO_ROOT)
+    input_path.parent.mkdir(parents=True)
+    shutil.copy(INPUT_YML, input_path)
+    monkeypatch.chdir(tmp_path)
+    cfg = engine(inputfile=str(input_path))
     result = cfg["swab_surge"]["result"]
     assert "at_trip_speed" in result and "safe_trip_speed" in result
     assert result["at_trip_speed"]["pressure_psi"] > 0
