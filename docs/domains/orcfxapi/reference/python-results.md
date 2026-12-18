@@ -14,7 +14,7 @@ resultVars = myobject.vars(ResultType.TimeHistory, objectExtra)
 
 See `OrcaFlexObject.vars` for more information on this function.
 
-The `period` parameter is a Python interface object representing the C API structure `TPeriod`. For the whole simulation, use `Period(PeriodNum.WholeSimulation)` or for part of a simulation use `SpecifiedPeriod(fromtime, totime)`, see [Python interface: Period](Pythonreference,Period.htm). If period is omitted then the default period is used. This default will depend on the model state. If the model state is `ModelState.InStaticState` then the period will be `Period(PeriodNum.StaticState)`, for `ModelState.SimulationStopped` the period will be `Period(PeriodNum.WholeSimulation)`.
+The `period` parameter is a Python interface object representing the C API structure `TPeriod`. For the whole simulation, use `Period(PeriodNum.WholeSimulation)` or for part of a simulation use `SpecifiedPeriod(fromtime, totime)`, see [Python interface: Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm). If period is omitted then the default period is used. This default will depend on the model state. If the model state is `ModelState.InStaticState` then the period will be `Period(PeriodNum.StaticState)`, for `ModelState.SimulationStopped` the period will be `Period(PeriodNum.WholeSimulation)`.
 
 `objectExtra` is a Python interface object representing the C API structure `TObjectExtra2`. The Python interface provides some helper functions for constructing these objects, see Python interface: `ObjectExtra`.
 

@@ -293,7 +293,7 @@ If you need to clone multiple objects, or browser groups, use the model function
 
 SampleTimes(period=None)
 
-Returns an array of the sample times falling within the specified period, where `period` is a [Period](Pythonreference,Period.htm) object. If `period` is omitted then the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm).
+Returns an array of the sample times falling within the specified period, where `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object. If `period` is omitted then the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm).
 
 If the model uses either the implicit or explicit time domain dynamics solution methods, this function returns the sample times that fall within the simulation period defined by `period`. It is implemented with calls to the C API functions `C_GetNumOfSamples` and `C_GetSampleTimes`.
 
@@ -311,7 +311,7 @@ SampleTimesCollated(period=None, restartModels=None)
 
 Returns an array of the sample times falling within the specified period, collated for the specified restart models. If a `progressHandler` has been set, it will be called during this operation.
 
-If `period` is omitted then all sample times are returned. For a [specified period](Pythonreference,Period.htm), a value of `OrcinaDefaultReal()` for `FromTime` or `ToTime` means the first sample of the first model or the last sample of the last model, respectively.
+If `period` is omitted then all sample times are returned. For a [specified period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm), a value of `OrcinaDefaultReal()` for `FromTime` or `ToTime` means the first sample of the first model or the last sample of the last model, respectively.
 
 The `restartModels` argument is an iterable of integer indices specifying which models are to be included. You can use `restartFileNames` to obtain the file names of the models in the restart chain, and also the length of the restart chain. If `restartModels` is omitted, then all models in the restart chain are included.
 
@@ -403,7 +403,7 @@ The following examples demonstrate how to specify some commonly used units:
 
 TimeHistory(varNames, period=None, objectExtra=None)
 
-Returns time histories for the specified variable name(s). `period` is a Period object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). `objectExtra` is only required for specific results, and is otherwise omitted.
+Returns time histories for the specified variable name(s). `period` is a Period object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). `objectExtra` is only required for specific results, and is otherwise omitted.
 
 If `varNames` contains a string, then a single time history is returned. If `varNames` contains a tuple or list of strings, then a 2D numpy array is returned. The rows of the array correspond to the time axis, and each specified variable is a column in the array.
 
@@ -425,7 +425,7 @@ TimeHistoryCollated(varNames, period=None, objectExtra=None, restartModels=None)
 
 Returns time histories for the specified variable name(s), that fall within the specified period, collated for the specified restart models. If a `progressHandler` has been set, it will be called during this operation.
 
-If `period` is omitted then all sample times are returned. For a [specified period](Pythonreference,Period.htm), a value of `OrcinaDefaultReal()` for `FromTime` or `ToTime` means the first sample of the first model or the last sample of the last model, respectively.
+If `period` is omitted then all sample times are returned. For a [specified period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm), a value of `OrcinaDefaultReal()` for `FromTime` or `ToTime` means the first sample of the first model or the last sample of the last model, respectively.
 
 `objectExtra` is only required for specific results, and is otherwise omitted.
 
@@ -453,7 +453,7 @@ UnorderedRainflowHalfCycles(varName, period=None, objectExtra=None)
 
 RainflowAssociatedMean(varName, period=None, objectExtra=None)
 
-`varName` is the result name for which the time history summary is required. `period` is a [Period](Pythonreference,Period.htm) object, if omitted or set to `None` the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some object types and results variables.
+`varName` is the result name for which the time history summary is required. `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object, if omitted or set to `None` the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some object types and results variables.
 
 The return value of `EmpiricalDistribution` is an object containing attributes named `X` and `Y`. These contain the result value and the associated distribution, respectively.
 
@@ -467,7 +467,7 @@ Returns a tuple containing the binned rainflow cycles for the specified time his
 
 CycleHistogramBins(varName, period=None, objectExtra=None, binSize=None)
 
-`varName` is the result name for which the time history summary is required. `period` is a [Period](Pythonreference,Period.htm) object, if omitted or set to `None` the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some object types and results variables. `binSize` determines the width of each bin. The first bin covers the range 0 to `binSize`, the second bin covers the range `binSize` to `2*binSize`, etc. If `None` is passed then OrcaFlex chooses a default bin size based on the range of the data and the total number of cycles.
+`varName` is the result name for which the time history summary is required. `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object, if omitted or set to `None` the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some object types and results variables. `binSize` determines the width of each bin. The first bin covers the range 0 to `binSize`, the second bin covers the range `binSize` to `2*binSize`, etc. If `None` is passed then OrcaFlex chooses a default bin size based on the range of the data and the total number of cycles.
 
 The return value is a tuple containing the cycle bins. Each element of the tuple is an object containing attributes named `Value` and `Count`, corresponding to the fields of the C API type `TCycleBin`.
 
@@ -482,25 +482,25 @@ SpectralResponseRAO(varName, objectExtra=None)
 AnalyseExtrema(varName, period=None, objectExtra=None)
 
 This function calls the C API function `C_AnalyseExtrema`. It returns an object with the following attributes: Max, Min, `IndexOfMax`, `IndexOfMin`.
-`varName` is the result name for which extrema are required. `period` is a [Period](Pythonreference,Period.htm) object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some specific `varNames`, and is omitted otherwise.
+`varName` is the result name for which extrema are required. `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some specific `varNames`, and is omitted otherwise.
 
 ### ExtremeStatistics
 
 ExtremeStatistics(self, varName, period=None, objectExtra=None)
 
-The `varName` parameter is the result name, `period` is a [Period](Pythonreference,Period.htm) object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some `varNames`, and is omitted otherwise. This function returns an `ExtremeStatistics` object.
+The `varName` parameter is the result name, `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some `varNames`, and is omitted otherwise. This function returns an `ExtremeStatistics` object.
 
 ### LinkedStatistics
 
 LinkedStatistics(self, varNames, period=None, objectExtra=None)
 
-The `varNames` parameter is a list of result names of interest, `period` is a [Period](Pythonreference,Period.htm) object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some `varNames`, and is omitted otherwise. This function returns a `LinkedStatistics` object.
+The `varNames` parameter is a list of result names of interest, `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object, if omitted or set to `None` then the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). `objectExtra` is an `ObjectExtra` object that is required for some `varNames`, and is omitted otherwise. This function returns a `LinkedStatistics` object.
 
 ### TimeSeriesStatistics
 
 TimeSeriesStatistics(varName, period=None, objectExtra=None)
 
-This function calls the C API function `C_CalculateTimeSeriesStatistics` and returns a `TimeSeriesStats` object. The `TimeSeriesStats` object represents the C API structure `TTimeSeriesStatistics` and has the same attributes. The parameter `period` is a [Period](Pythonreference,Period.htm) object, if omitted or set to `None` the default value depends on the model state, see [Python interface: Results](Pythoninterface,Results.htm). The parameter `objectExtra` is an `ObjectExtra` object that is required for some `varNames`, and is omitted otherwise.
+This function calls the C API function `C_CalculateTimeSeriesStatistics` and returns a `TimeSeriesStats` object. The `TimeSeriesStats` object represents the C API structure `TTimeSeriesStatistics` and has the same attributes. The parameter `period` is a [Period](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Period.htm) object, if omitted or set to `None` the default value depends on the model state, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm). The parameter `objectExtra` is an `ObjectExtra` object that is required for some `varNames`, and is omitted otherwise.
 
 ### FrequencyDomainResults
 

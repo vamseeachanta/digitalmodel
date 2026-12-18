@@ -7,9 +7,9 @@ $\newcommand{\rmax}{r\_\textrm{max}}$
 $\newcommand{\f}[2]{f\_{\mathrm{#1}{\mathrm{#2}}}}\!$
 $\newcommand{\NDir}{N\_\textrm{Dir}}$
 
-The wave spectrum defines a sea state that is used for [stochastic linearisation](Theory,Hydrodynamicdrag.htm#DragLinearisation) of hydrodynamic drag.
+The wave spectrum defines a sea state that is used for [stochastic linearisation](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm#TheoryHydrodynamicDragDragLinearisation) of hydrodynamic drag.
 
-In most cases you define an energy spectrum, together with data for how OrcaWave will discretise the spectrum into a finite set of wave components for the calculation. Various types of spectrum are available via the **wave type** data item. We refer to these wave types as [random waves](#DataForRandomWaves):
+In most cases you define an energy spectrum, together with data for how OrcaWave will discretise the spectrum into a finite set of wave components for the calculation. Various types of spectrum are available via the **wave type** data item. We refer to these wave types as [random waves](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Wavespectrum.htm#DataWaveSpectrumDataForRandomWaves):
 
 * [JONSWAP spectrum](https://www.orcina.com/webhelp/OrcaFlex/Redirector.htm?Environment,DataforJONSWAPandISSCspectra.htm)
 * [ISSC spectrum](https://www.orcina.com/webhelp/OrcaFlex/Redirector.htm?Environment,DataforJONSWAPandISSCspectra.htm) (also known as Bretschneider or modified Pierson-Moskowitz)
@@ -18,12 +18,12 @@ In most cases you define an energy spectrum, together with data for how OrcaWave
 * [Gaussian swell](https://www.orcina.com/webhelp/OrcaFlex/Redirector.htm?Environment,DataforGaussianswellspectrum.htm)
 * [User-defined spectrum](https://www.orcina.com/webhelp/OrcaFlex/Redirector.htm?Environment,Dataforuserdefinedwavespectrum.htm)
 
-Alternatively, you can provide [user-specified components](#DataForUserSpecifiedComponents). This wave type gives you complete control over the wave components used in the calculation. It is typically used when comparing OrcaWave results with those produced by a different program, to ensure that the sea state is identical in the two programs.
+Alternatively, you can provide [user-specified components](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Wavespectrum.htm#DataWaveSpectrumDataForUserSpecifiedComponents). This wave type gives you complete control over the wave components used in the calculation. It is typically used when comparing OrcaWave results with those produced by a different program, to ensure that the sea state is identical in the two programs.
 
 |  |  |
 | --- | --- |
-| Notes: | The wave spectrum [has no direction](Theory,Hydrodynamicdrag.htm#ValidityOfL1) of its own. For each [wave heading](Data,Environment.htm#WaveHeadings), $\beta$, in the environment data, OrcaWave performs a separate drag linearisation in which the **sea state direction** is $\beta$. |
-|  | The wave spectrum has no phase data. This is because it is only used to evaluate [expectations](Theory,Hydrodynamicdrag.htm#DragLinearisation), for which phase is irrelevant. |
+| Notes: | The wave spectrum [has no direction](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm#TheoryHydrodynamicDragValidityOfL1) of its own. For each [wave heading](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Environment.htm#DataEnvironmentWaveHeadings), $\beta$, in the environment data, OrcaWave performs a separate drag linearisation in which the **sea state direction** is $\beta$. |
+|  | The wave spectrum has no phase data. This is because it is only used to evaluate [expectations](https://www.orcina.com/webhelp/OrcaWave/Content/html/Theory,Hydrodynamicdrag.htm#TheoryHydrodynamicDragDragLinearisation), for which phase is irrelevant. |
 
 ## Data for random waves
 
@@ -41,7 +41,7 @@ If $\NDir>1$, a spreading function proportional to $\cos^n$ is used, where $n$ i
 
 |  |  |
 | --- | --- |
-| Note: | If $\NDir>1$, OrcaWave will [interpolate over heading](Data,Environment.htm#WaveSpectrumForDragLinearisation) during drag linearisation. In this case the [wave headings](Data,Environment.htm#WaveHeadings) must cover the full 360° range of directions. |
+| Note: | If $\NDir>1$, OrcaWave will [interpolate over heading](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Environment.htm#DataEnvironmentWaveSpectrumForDragLinearisation) during drag linearisation. In this case the [wave headings](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Environment.htm#DataEnvironmentWaveHeadings) must cover the full 360° range of directions. |
 
 ### Number of components
 
@@ -49,7 +49,7 @@ The number of wave components that will represent the random wave in the calcula
 
 |  |  |
 | --- | --- |
-| Note: | If the [maximum component frequency range](#MaximumComponentFrequencyRange) is not '~', then the actual number of components used can be greater than the number specified here. |
+| Note: | If the [maximum component frequency range](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Wavespectrum.htm#DataWaveSpectrumMaximumComponentFrequencyRange) is not '~', then the actual number of components used can be greater than the number specified here. |
 
 ### Frequency spectrum discretisation method
 
@@ -81,7 +81,7 @@ The **view wave components** button displays a spreadsheet giving details of the
 
 |  |  |
 | --- | --- |
-| Note: | The direction spectrum graph and the wave components spreadsheet both report directions **relative** to the [sea state direction](#SeaStateDirection). |
+| Note: | The direction spectrum graph and the wave components spreadsheet both report directions **relative** to the [sea state direction](https://www.orcina.com/webhelp/OrcaWave/Content/html/Data,Wavespectrum.htm#SeaStateDirection). |
 
 ### Other spectrum properties
 

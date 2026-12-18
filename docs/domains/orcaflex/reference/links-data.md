@@ -15,15 +15,15 @@ May be one of:
 
 ### Connect to object
 
-Each end of the link can be **fixed**, **anchored** or [connected to another object](Objectconnections.htm).
+Each end of the link can be **fixed**, **anchored** or [connected to another object](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Objectconnections.htm).
 
 ### Position
 
-$x$, $y$ and $z$ [connection coordinates](Objectconnections.htm#ConnectionCoordinates) that determine the initial position of each end of the link.
+$x$, $y$ and $z$ [connection coordinates](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Objectconnections.htm#ConnectionCoordinates) that determine the initial position of each end of the link.
 
 ### Release at start of stage
 
-The link can be [released](Generaldata,Analysis.htm#AnalysisStageRelease) at the start of a given stage of the simulation, by setting this number to the stage number required. Once released a link no longer applies any forces to the objects it connects. If no release is required, then set this item to '~'.
+The link can be [released](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Analysis.htm#AnalysisStageRelease) at the start of a given stage of the simulation, by setting this number to the stage number required. Once released a link no longer applies any forces to the objects it connects. If no release is required, then set this item to '~'.
 
 ## Tethers
 

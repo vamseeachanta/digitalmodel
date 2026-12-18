@@ -4,8 +4,6 @@
 
 The example C program below illustrates the techniques described in the previous topics.
 
-[Download this example as a text file.](c_example.txt)
-
 ```
 #include <stdio.h>
 #include <stdlib.h>
