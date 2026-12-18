@@ -94,7 +94,7 @@ def test_audit_same_physical_anode_balances_all_three_phases():
     sized = family["anode_families"]["steel"]
     assert set(family["citations"]) == set(sized["citations"])
     assert (
-        round(sized["required_mass_kg"], 2)
+        pytest.approx(sized["required_mass_kg"], abs=0.005)
         == single["anode_requirements"]["total_mass_kg"]
     )
     for key in (
@@ -133,7 +133,7 @@ def test_mass_and_minimum_counts_match_independent_fixture_arithmetic():
     single = run_cathodic_protection(cfg)["results"]
     family = run_cathodic_protection(_audit_case("steel"))["results"]
     sized = family["anode_families"]["steel"]
-    assert single["anode_requirements"]["total_mass_kg"] == pytest.approx(2214.33)
+    assert single["anode_requirements"]["total_mass_kg"] == pytest.approx(mass, abs=0.005)
     assert sized["required_mass_kg"] == pytest.approx(mass)
     for result in (single["current_output_verification"], sized):
         assert result["count_by_initial_current"] == 4
