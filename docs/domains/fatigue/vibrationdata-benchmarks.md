@@ -2,7 +2,7 @@
 
 **Rainflow counting, zero-crossing and peak rates, and the narrow-band,
 Wirsching-Light, Benasciutti-Tovo and Dirlik damage methods reproduce the worked
-examples published on vibrationdata.com. One defect on our side shows up, in
+examples published on vibrationdata.com. One digitalmodel defect shows up, in
 `digitalmodel.fatigue.spectral_fatigue`; it was already known
 ([#2583](https://github.com/vamseeachanta/digitalmodel/issues/2583)) and is fixed in
 [PR #4326](https://github.com/vamseeachanta/digitalmodel/pull/4326). Every other
@@ -28,7 +28,7 @@ All by Tom Irvine, read 18 Dec 2026.
 **Licence: none found.** The pages, the seven documents and the four scripts
 checked state no licence or permission. The blog footer reads "© 2026
 Vibrationdata Engineering Blog". No code, text or figure was copied. The tests hold
-only published inputs and answers, and the calculations are our own.
+only published inputs and answers; the calculations were written for this repository.
 
 ## What matches
 
@@ -54,7 +54,8 @@ RMS values confirm them. The tutorials put S-N strength on stress amplitude; thi
 repository uses range, so strengths are multiplied by `2**m`.
 
 Three counters (`calm_buoy`, `fapps_counting`, `struct_fatigue`) are not tested here.
-They are already recorded as non-conservative and refuse damage calculations.
+`counting_contract.py` already records that they under-count cycle ranges, and they
+refuse damage calculations.
 
 ## Mismatches, and which side is right
 
@@ -62,13 +63,13 @@ They are already recorded as non-conservative and refuse damage calculations.
 | --- | --- | --- | --- |
 | 1 | `fatigue.spectral_fatigue` rates from a PSD in Hz: 31.8 and 36.8 Hz against 200 and 231 Hz | **Source** | `compute_spectral_moments` integrates in Hz and `nu_0`, `nu_p` divide by 2*pi again. Damage comes out 6.28 times too low (#2583). |
 | 2 | `fatigue.spectral_fatigue.dirlik_damage` coefficients | **Source** | The bandwidth epsilon is used where Dirlik uses alpha2. Given correct moments, damage against the published values is 3 % to 33 % high in EP Examples 2 and 3. In Example 1 it is 8 times high at m = 3.5 and thousands of times high at m = 9.25 (#4275). |
-| 3 | EP Dirlik damage at m = 6.54 and 9.25: ours is 5 % and 17 to 18 % higher | **Ours** | Ours is the full integral of the source's Eq. (A-11). Stopping at 4 sigma amplitude recovers the five entries tested within 0.6 %, so the source appears to use a finite histogram. The 4 sigma limit is inferred, not stated there. |
-| 4 | DX Dirlik damage index: ours is 7 % higher in both examples | **Ours** | Same equations, but the source interpolates cycles from a histogram. Ours is nearer the source's own rainflow result in both cases (10 % and 2 % below it, against 16 % and 9 %). |
-| 5 | NR damage R: source is 1.253 times higher | **Ours** | NR Eq. (7) holds for even n but is used with n = 5. The factor is exactly sqrt(pi/2). The correct Rayleigh value for b = 4 is `8*rms**4`. |
-| 6 | EP Wirsching-Light, m = 3.5: ours is 1.9 to 3.3 % lower | Not settled | Ours follows the source's Eqs. (9) to (11), and the other slopes agree within 1.8 %. EP Eq. (10) also prints 0.0926 for 0.926. |
-| 7 | SM Example 2: ours is 0.5 % higher | Not settled | The source's RMS (14.5 G) is also 0.4 % below the 14.56 G its inputs give. A coarser frequency grid does not explain it. |
-| 8 | EP Table 4, stainless column: ours is 3.6 to 3.8 % higher in every row | Scale only | A common factor means a different stress level or strength at the source. Ratios between methods agree within 0.5 %. |
-| 9 | KU damage rate 9.09e-16 per s: ours is 2.76e-15 | **Ours** | The source leaves out `2**(b/2)` on the two Rayleigh terms and misprints Q (0.700; its own formula gives 0.120). Counting a simulated record with the same PSD gives 2.77e-15 to 2.80e-15. |
+| 3 | EP Dirlik damage at m = 6.54 and 9.25: digitalmodel is 5 % and 17 to 18 % higher | **digitalmodel** | digitalmodel evaluates the full integral of the source's Eq. (A-11). Stopping at 4 sigma amplitude recovers the five entries tested within 0.6 %, so the source appears to use a finite histogram. The 4 sigma limit is inferred, not stated there. |
+| 4 | DX Dirlik damage index: digitalmodel is 7 % higher in both examples | **digitalmodel** | Same equations, but the source interpolates cycles from a histogram. digitalmodel is nearer the source's own rainflow result in both cases (10 % and 2 % below it, against 16 % and 9 %). |
+| 5 | NR damage R: source is 1.253 times higher | **digitalmodel** | NR Eq. (7) holds for even n but is used with n = 5. The factor is exactly sqrt(pi/2). The correct Rayleigh value for b = 4 is `8*rms**4`. |
+| 6 | EP Wirsching-Light, m = 3.5: digitalmodel is 1.9 to 3.3 % lower | Not settled | digitalmodel follows the source's Eqs. (9) to (11), and the other slopes agree within 1.8 %. EP Eq. (10) also prints 0.0926 for 0.926. |
+| 7 | SM Example 2: digitalmodel is 0.5 % higher | Not settled | The source's RMS (14.5 G) is also 0.4 % below the 14.56 G its inputs give. A coarser frequency grid does not explain it. |
+| 8 | EP Table 4, stainless column: digitalmodel is 3.6 to 3.8 % higher in every row | Scale only | A common factor means a different stress level or strength at the source. Ratios between methods agree within 0.5 %. |
+| 9 | KU damage rate 9.09e-16 per s: digitalmodel is 2.76e-15 | **digitalmodel** | The source leaves out `2**(b/2)` on the two Rayleigh terms and misprints Q (0.700; its own formula gives 0.120). Counting a simulated record with the same PSD gives 2.77e-15 to 2.80e-15. |
 | 10 | KU life "34.8 years" | Neither used | 1 / 9.09e-16 s is 34.9 million years. |
 
 Items 1 and 2 are marked as expected failures, not strict, so PR #4326 and these tests
@@ -83,13 +84,14 @@ fatigue with Dirlik or narrow-band. Both pass every check here that applies to t
 `SingleMomentMethod` is the narrow-band method: it uses m0 and m2, and it matches the
 narrow-band rows. In the literature, and in EP Eq. (13), "single moment" means the
 Lutes-Larsen method, which uses the moment of order 2/m and gives up to 28 % less damage
-in these examples. The method errs on the safe side; the name misleads.
+in these examples. The damage estimate is therefore the higher of the two; the
+name misleads.
 
 ## Gap: shock response spectrum
 
 **Not in digitalmodel, and not worth adding now.** A search of `src/` finds no shock
 response spectrum code. It serves base-shock problems: equipment qualification,
-pyroshock, transport drops and underwater shock. Our current work is wave, vortex and
+pyroshock, transport drops and underwater shock. The current modules cover wave, vortex and
 operational loading, where fatigue and extreme response govern. No open issue other than #4809 asks
 for it.
 
@@ -97,6 +99,6 @@ Add it when a project brings a measured or specified shock pulse. It is a small 
 single-degree-of-freedom recursive filter over a list of natural frequencies, checked
 against the closed-form half-sine response.
 
-Other published methods we do not have are Lutes-Larsen single moment, Ortiz-Chen,
+Other published methods not in digitalmodel are Lutes-Larsen single moment, Ortiz-Chen,
 alpha 0.75 and Zhao-Baker. EP Tables 2 to 4 already hold answers for all four if one is
 added. Lutes-Larsen would be first: it is one line and would settle the name above.
