@@ -16,8 +16,12 @@ is supplied by the new modules. The elementary screens require independently
 qualified capacities; they do not establish API 17P design qualification.
 Hydraulic/electrical distribution layout belongs to the controls package.
 
-Deferred: tree (17D) -> manifold -> flowline network wiring and a full transient,
-multiphase network solver.
+Field wiring: ``digitalmodel.subsea.field`` feeds tree flow handoffs through
+supplied jumper losses into ``aggregate_flow`` and ``manifold_balance`` and
+returns the proposed flowline inlet (prescribed single-phase liquid rates).
+
+Deferred: jumper mechanics derived from tree and manifold hub geometry (issue
+2006) and a full transient, multiphase network solver.
 """
 
 from digitalmodel.subsea.manifolds.chemical_injection import (

@@ -27,7 +27,12 @@ public_example_configs:  # explicit primary line and bare section; dimensions re
   - {config_id: orcaflex_a02_lazy_s_detailed, example: A02/A02 Lazy S detailed, riser_type: lazy_s, line: 10" up N, bare_type: 10"}
   - {config_id: orcaflex_a02_steep_s, example: A02/A02 Steep S, riser_type: steep_s, line: 10" upper East, bare_type: 10"}
   - {config_id: orcaflex_a02_pliant_s, example: A02/A02 Pliant S, riser_type: pliant_s, line: 10" upper East, bare_type: 10"}
-  - {config_id: orcaflex_a03_tower_jumper, example: A03/A03 Jumper to high tower, riser_type: tower_jumper, line: Product N Out, bare_type: Production Jumper}
+  - config_id: orcaflex_a03_tower_jumper
+    example: A03/A03 Jumper to high tower
+    riser_type: tower_jumper
+    line: Product N Out
+    bare_type: Production Jumper
+    depth_field: SeabedOriginDepth  # WaterDepth absent, valid only on a flat zero-slope seabed
   - {config_id: orcaflex_a05_semisub_catenary, example: A05/A05 Catenary with semisub, riser_type: catenary, line: Riser with Flexjoint, bare_type: Riser Pipe}
   - {config_id: orcaflex_a05_spar_catenary, example: A05/A05 Catenary with spar, riser_type: catenary, line: Riser, bare_type: Riser Pipe}
   - {config_id: orcaflex_a05_fpso_lazy_wave, example: A05/A05 Lazy wave with FPSO, riser_type: lazy_wave, line: Riser with Flexjoint, bare_type: Lazy Bare}
