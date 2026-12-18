@@ -7,6 +7,8 @@ import numpy as np
 import logging
 from datetime import datetime
 
+from digitalmodel.common.validate import non_negative, positive
+
 from .models import (
     PretensionLineData,
     PretensionData,
@@ -28,8 +30,8 @@ class PretensionAnalyzer:
             tolerance: Convergence tolerance (default 5%)
             warning_threshold: Warning threshold (default 10%)
         """
-        self.tolerance = tolerance
-        self.warning_threshold = warning_threshold
+        self.tolerance = positive("tolerance", tolerance)
+        self.warning_threshold = non_negative("warning_threshold", warning_threshold)
     
     def parse_pretension_csv(self, file: Path) -> PretensionData:
         """Parse pretension CSV file.
