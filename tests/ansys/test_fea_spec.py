@@ -248,3 +248,11 @@ def test_fea_spec_imports_only_text_generators():
         "digitalmodel.ansys.pressure_vessel",
         "digitalmodel.ansys.weld_assessment",
     }
+
+
+def test_flange_is_meshed_with_its_own_material():
+    data = load("flange")
+    data["materials"].insert(0, {"mat_id": 7, "name": "Bolt_example"})
+    deck = FEASpecRunner(FEASpec.model_validate(data)).generate("bolt_up")
+    before_mesh = deck[:deck.index("\nVMESH")].splitlines()
+    assert [line for line in before_mesh if line.startswith("MAT,")][-1] == "MAT,1"

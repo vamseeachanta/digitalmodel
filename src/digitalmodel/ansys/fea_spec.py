@@ -318,17 +318,18 @@ class FEASpecRunner:
         case = cases[case_name]
         gen = APDLGenerator()
         et0 = spec.element_types[0]
-        mat0 = spec.materials[0]
+        mat_id = spec.materials[0].mat_id
 
         g = spec.geometry
         if isinstance(g, VesselGeometrySpec):
             geometry = PressureVesselGenerator().generate_vessel_geometry(g.vessel)
         else:
             geometry = BoltAnalysisGenerator().generate_flange_model(g.flange)
+            mat_id = g.flange.material_id
         geometry = _drop_first_line(geometry, "/PREP7")  # materials block opens it
 
-        attrs = ["! Default attributes for meshing: first material and element type",
-                 f"TYPE,{et0.type_id}", f"MAT,{mat0.mat_id}"]
+        attrs = ["! Meshing attributes: first element type; flange or first material",
+                 f"TYPE,{et0.type_id}", f"MAT,{mat_id}"]
         if et0.real_constants:
             attrs.append(f"REAL,{et0.type_id}")
         attrs.append("")
