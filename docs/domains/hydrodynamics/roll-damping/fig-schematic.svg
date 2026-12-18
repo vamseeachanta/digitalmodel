@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 300" width="100%" role="img" aria-label="Barge and ship section schematics" style="max-width:860px">
+
+<style>
+.sv-bg{fill:var(--surface,#fcfcfb)}
+.sv-ink{fill:var(--ink,#0b0b0b);font:12px system-ui,-apple-system,Segoe UI,sans-serif}
+.sv-muted{fill:var(--ink2,#52514e);font:11px system-ui,-apple-system,Segoe UI,sans-serif}
+.sv-grid{stroke:var(--grid,#e4e3df);stroke-width:1}
+.sv-axis{stroke:var(--ink2,#52514e);stroke-width:1}
+.sv-s1{fill:var(--s1,#2a78d6)} .sv-s2{fill:var(--s2,#eb6834)} .sv-s3{fill:var(--s3,#1baf7a)} .sv-s4{fill:var(--s4,#6250d6)}
+.sv-l1{stroke:var(--s1,#2a78d6);fill:none;stroke-width:2} .sv-l2{stroke:var(--s2,#eb6834);fill:none;stroke-width:2}
+.sv-l3{stroke:var(--s3,#1baf7a);fill:none;stroke-width:2} .sv-l4{stroke:var(--s4,#6250d6);fill:none;stroke-width:2}
+.sv-dash{stroke-dasharray:5 4}
+.sv-hull{fill:var(--hull,#cde2fb);stroke:var(--ink,#0b0b0b);stroke-width:1.5}
+.sv-water{stroke:var(--s1,#2a78d6);stroke-width:1.5;stroke-dasharray:6 4}
+.sv-dim{stroke:var(--ink2,#52514e);stroke-width:1;fill:none}
+.sv-keel{stroke:var(--s2,#eb6834);stroke-width:4}
+</style>
+<rect class="sv-bg" x="0" y="0" width="860" height="300"/>
+<text class="sv-ink" x="60" y="24" font-weight="600">Barge section (sharp bilge)</text>
+<rect class="sv-hull" x="60" y="50" width="300" height="95"/>
+<line class="sv-water" x1="30" y1="70" x2="390" y2="70"/>
+<circle class="sv-s2" cx="210.0" cy="58" r="5"/><text class="sv-ink" x="220.0" y="52">G (roll axis)</text>
+<circle class="sv-s1" cx="210.0" cy="70" r="3"/><text class="sv-ink" x="220.0" y="88">O (on waterline)</text>
+<text class="sv-muted" x="72" y="88">OG &lt; 0 when G is above O</text>
+<path class="sv-dim" d="M60,163 L360,163"/><text class="sv-ink" x="210.0" y="179" text-anchor="middle">B</text>
+<path class="sv-dim" d="M378,70 L378,145"/><text class="sv-ink" x="384" y="107.5">T</text>
+<path class="sv-dim" d="M42,145 L42,58"/><text class="sv-ink" x="12" y="101.5">KG</text>
+<text class="sv-muted" x="60" y="205">Eddy: eq. 35, depends on H0 = B/2T and OG/T only</text>
+<text class="sv-muted" x="60" y="221">Optional bilge keel b_BK at the corner</text>
+<text class="sv-ink" x="520" y="24" font-weight="600">Ship midship section (bilge radius R, bilge keel)</text>
+<path class="sv-hull" d="M520,50 L520,156 A34,34 0 0 0 554,190 L746,190 A34,34 0 0 0 780,156 L780,50 Z"/>
+<line class="sv-water" x1="490" y1="70" x2="810" y2="70"/>
+<line class="sv-keel" x1="530.0" y1="180.0" x2="516.0" y2="194.0"/>
+<line class="sv-keel" x1="770.0" y1="180.0" x2="784.0" y2="194.0"/>
+<circle class="sv-s2" cx="650.0" cy="60" r="5"/><text class="sv-ink" x="658.0" y="56">G</text>
+<path class="sv-dim" d="M520,208 L780,208"/><text class="sv-ink" x="650.0" y="224" text-anchor="middle">B</text>
+<path class="sv-dim" d="M798,70 L798,190"/><text class="sv-ink" x="804" y="130.0">T</text>
+<text class="sv-ink" x="740" y="150">R</text>
+<text class="sv-ink" x="784" y="200">b_BK</text>
+<text class="sv-muted" x="520" y="250">Eddy: sectional eqs. 18-34 (H0, sigma, R, OG)</text>
+<text class="sv-muted" x="520" y="266">Bilge keel: eqs. 46-60 at the bilge-circle midpoint</text>
+</svg>

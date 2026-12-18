@@ -6,6 +6,7 @@ Closed-form / solver-free: no OrcaFlex or OrcaWave licence required.
 """
 
 import json
+import shutil
 from pathlib import Path
 
 import pytest
@@ -18,8 +19,7 @@ INPUT_YML = (
     REPO_ROOT / "examples" / "workflows" / "floating-wind-sizing" / "input.yml"
 )
 SUMMARY_JSON = (
-    REPO_ROOT
-    / "examples"
+    Path("examples")
     / "workflows"
     / "floating-wind-sizing"
     / "results"
@@ -27,10 +27,16 @@ SUMMARY_JSON = (
 )
 
 
-def test_floating_wind_sizing_workflow_offline():
+def test_floating_wind_sizing_workflow_offline(tmp_path, monkeypatch):
     assert INPUT_YML.exists(), f"missing example input: {INPUT_YML}"
 
-    cfg = engine(inputfile=str(INPUT_YML))
+    # Run on a copy: the engine writes logs and results, and the registry tests
+    # check in parallel that the committed examples do not change.
+    input_path = tmp_path / INPUT_YML.relative_to(REPO_ROOT)
+    input_path.parent.mkdir(parents=True)
+    shutil.copy(INPUT_YML, input_path)
+    monkeypatch.chdir(tmp_path)
+    cfg = engine(inputfile=str(input_path))
 
     result = cfg["floating_wind_sizing"]["result"]
     assert result["n_concepts"] == 3
@@ -47,8 +53,7 @@ def test_floating_wind_sizing_workflow_offline():
     assert by_arch["barge"]["n_passed"] == 0
 
     # Summary JSON is written and round-trips.
-    assert SUMMARY_JSON.exists()
-    on_disk = json.loads(SUMMARY_JSON.read_text())
+    on_disk = json.loads((tmp_path / SUMMARY_JSON).read_text())
     assert on_disk["total_variants"] == 12
 
 
