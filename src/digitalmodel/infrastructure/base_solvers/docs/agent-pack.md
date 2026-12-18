@@ -902,7 +902,6 @@ Each numbered record below identifies one map implementation by its symbol and t
 | 77 | `CatenaryAnalyzer.solve_for_horizontal_tension` | [docs/registry/implementation-map.yaml:L1298-L1311] |
 | 78 | `CatenaryAnalyzer.calculate_stiffness` | [docs/registry/implementation-map.yaml:L1312-L1323] |
 | 79 | `CatenaryAnalyzer.check_touchdown` | [docs/registry/implementation-map.yaml:L1324-L1335] |
-| 80 | `CatenaryAnalyzer.check_touchdown.s_from_a` | [docs/registry/implementation-map.yaml:L1336-L1347] |
 | 81 | `catenary_analysis` | [docs/registry/implementation-map.yaml:L1348-L1361] |
 | 82 | `MooringDesigner.analyze_line_tension` | [docs/registry/implementation-map.yaml:L1362-L1373] |
 | 83 | `_catinb` | [docs/registry/implementation-map.yaml:L1374-L1387] |
