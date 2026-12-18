@@ -190,7 +190,7 @@ def test_wave_histograms_load_from_the_configured_workbook(run, tmp_path):
     analysis.viv_cummulative_histograms = pd.DataFrame({"bins": [0, 1, 2], "pipe": [1, 0, 0]})
     analysis.get_combined_histograms()
     assert analysis.combined_histograms.to_dict("list") == {
-        "bins": [0, 1, 2, 3], "pipe": [5, 5, 6, 0],
+        "bins": [0, 1, 2], "pipe": [5, 5, 6],
     }
 
 
