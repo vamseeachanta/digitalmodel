@@ -1,4 +1,4 @@
-atlas_id: ab19ee78e081
+atlas_id: 47ab02640033
 basename: free_span
 physics: utilization_threshold
 response: span_utilisation
@@ -43,11 +43,11 @@ validation:
   passes: true
 provenance:
   basename: free_span
-  code_version: e31f553b6
+  code_version: 31acbfbab
   standards:
   - id: DNV-RP-F105
     edition: 2017-06
   response_kwargs: {}
   workflow_id: free-span-f105
-  content_fingerprint: ab19ee78e0817e825728bf9d21b6cc7a7b340ca7fd636ff03e37e08baa2d8819
+  content_fingerprint: 47ab02640033e8406b6205be9aaff6a2b06958b447df2d75748a7b7c2205f12a
   input_template_sha256: 66eff5cf59b0cbe6b3c624056bc6c09a015c7a79530911c912fa1d7dccdaf1fa

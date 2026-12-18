@@ -248,9 +248,11 @@ _FPSO_REF_VESSEL = {"loa": 330.0, "beam": 60.0, "draft": 22.0,
                     "freeboard": 25.0, "displacement": 320000.0}
 _FPSO_REF_ENV = {"gamma": 3.3, "wave_heading": 45.0, "wind_speed": 20.0,
                  "wind_heading": 45.0, "current_speed": 1.5, "current_heading": 30.0}
+# chain_source: the public chain table has no records, so the reference case
+# names its formula chain as empirical screening input (#4278 item 21).
 _FPSO_REF_MOORING = {"n_lines": 8, "chain_diameter": 120.0, "chain_grade": "R4",
                      "chain_link_type": "Studless", "line_length": 2000.0,
-                     "pretension": 1500000.0}
+                     "pretension": 1500000.0, "chain_source": "empirical_screening"}
 
 
 def _fpso_max_line_tension_N(point: dict[str, Any]) -> float:

@@ -107,9 +107,10 @@ class MooringClient:
 
     # Component database access methods
 
-    def get_chain(self, grade: str, diameter: float) -> Dict[str, Any]:
-        """Get chain specification."""
-        return self.chain_client.get_chain(grade, diameter)
+    def get_chain(self, grade: str, diameter: float,
+                  stud_type: Optional[str] = None) -> Dict[str, Any]:
+        """Get a chain specification, optionally selecting studless or studlink construction."""
+        return self.chain_client.get_chain(grade, diameter, stud_type=stud_type)
 
     def get_wire_rope(self, construction: str, diameter: float) -> Dict[str, Any]:
         """Get wire rope specification."""
@@ -553,7 +554,10 @@ class MooringClient:
                     include_nonlinear=True
                 )
 
-            line_types.append(line_type_yaml)
+            else:
+                raise ValueError(f"Unsupported segment type: {segment['type']!r}")
+
+            line_types.append(yaml.safe_load(line_type_yaml)["LineType"])
 
         # Build mooring line definition
         segments_list = []
@@ -573,10 +577,9 @@ class MooringClient:
             }
         }
 
-        # Combine line types and mooring definition
-        all_yaml = "\n\n".join(line_types)
-        all_yaml += "\n\n" + yaml.dump(orcaflex_mooring,
-                                      default_flow_style=False,
-                                      sort_keys=False)
-
-        return all_yaml
+        # One document retains all definitions and their segment references.
+        return yaml.safe_dump(
+            {"LineTypes": line_types, **orcaflex_mooring},
+            default_flow_style=False,
+            sort_keys=False,
+        )
