@@ -642,7 +642,9 @@ pytest tests/domains/viv_analysis/ -v
    - Fatigue assessment guidelines
 
 3. **DNV-RP-C203** (October 2011): "Fatigue Design of Offshore Steel Structures"
-   - The VIV in-air S-N parameters use Table 2-1, as cited in `digitalmodel.subsea.viv_analysis.sn_parameters`.
+   - The VIV calculator imports `SN_CITATION` from `src/digitalmodel/subsea/viv_analysis/sn_parameters.py`, which cites the October 2011 edition.
+   - Library tests check the in-air parameters against Table 2-1. Calculator tests check class D endurance against hand calculations. These checks do not qualify a particular weld.
+   - Section 2.4, S-N curves, Table 2-1: consult the edition for coefficients.
    - Thickness correction factors
    - Damage accumulation methodology
 
