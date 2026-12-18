@@ -1,8 +1,8 @@
 """Committed GTM comparison matrices agree with the demo 04 results JSON.
 
-No code writes ``vessel_comparison_matrix.json`` or
-``structure_comparison_matrix.json``; both are hand-maintained summaries of the
-cached demo results.  These checks derive the demo 04 fields from
+Both matrices retain hand-maintained summaries of the cached demo results.
+The vessel suitability demo refreshes only the separate ``suitability`` section
+of ``vessel_comparison_matrix.json``. These checks derive the demo 04 fields from
 ``demo_04_shallow_pipelay_results.json`` and compare them cell by cell so a
 results refresh that is not carried into the matrices fails here.
 
