@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import math
 import re
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,7 @@ def _run_check(code: CodeStandard, inputs: dict[str, Any]) -> list[dict[str, Any
 
 def _run_api_rp_2rd(inputs: dict[str, Any]) -> list[dict[str, Any]]:
     pipe = APIRP2RDInput(**_model_input_fields(APIRP2RDInput, inputs))
+    _require_usable_pipe(pipe)
     arc_lengths = _required_array(inputs, ("arc_lengths", "arc_length_m"))
     tensions = _required_array_like(
         inputs,
@@ -81,6 +83,12 @@ def _run_api_rp_2rd(inputs: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _run_dnv_os_f201(inputs: dict[str, Any]) -> list[dict[str, Any]]:
     pipe = DNVOSF201Input(**_model_input_fields(DNVOSF201Input, inputs))
+    _require_usable_pipe(pipe)
+    if pipe.condition_factor != 1.0:
+        raise ValueError(
+            "code_check inputs.condition_factor is not applied by the DNV-OS-F201 "
+            "check; only 1.0 is supported"
+        )
     arc_lengths = _required_array(inputs, ("arc_lengths", "arc_length_m"))
     tensions = _required_array_like(
         inputs,
@@ -163,11 +171,22 @@ def _model_input_fields(model_type: Any, inputs: dict[str, Any]) -> dict[str, An
     return {name: inputs[name] for name in fields if name in inputs}
 
 
+def _require_usable_pipe(pipe: APIRP2RDInput | DNVOSF201Input) -> None:
+    """Reject a pipe whose capacity would be infinite or zero and so hide demand."""
+    for name, value in pipe:
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError(f"code_check inputs.{name} must be finite")
+    if pipe.inner_diameter <= 0.0:
+        raise ValueError(
+            "code_check inputs.outer_diameter must exceed twice wall_thickness"
+        )
+
+
 def _required_array(inputs: dict[str, Any], aliases: tuple[str, ...]) -> np.ndarray:
     value = _first_value(inputs, aliases)
     if value is None:
         raise ValueError(f"code_check inputs.{aliases[0]} is required")
-    values = _float_array(value)
+    values = _float_array(value, aliases[0])
     if len(values) == 0:
         raise ValueError(f"code_check inputs.{aliases[0]} must not be empty")
     return values
@@ -197,7 +216,7 @@ def _optional_array_like(
 
 
 def _array_like(value: Any, size: int, display_name: str) -> np.ndarray:
-    values = _float_array(value)
+    values = _float_array(value, display_name)
     if len(values) == 1 and size != 1:
         values = np.repeat(values[0], size)
     if len(values) != size:
@@ -207,14 +226,19 @@ def _array_like(value: Any, size: int, display_name: str) -> np.ndarray:
     return values
 
 
-def _float_array(value: Any) -> np.ndarray:
+def _float_array(value: Any, display_name: str) -> np.ndarray:
     if isinstance(value, np.ndarray):
         values = value
     elif isinstance(value, (list, tuple)):
         values = np.array(value, dtype=float)
     else:
         values = np.array([value], dtype=float)
-    return values.astype(float)
+    values = values.astype(float)
+    if values.ndim != 1:
+        raise ValueError(f"code_check inputs.{display_name} must be one-dimensional")
+    if not np.isfinite(values).all():
+        raise ValueError(f"code_check inputs.{display_name} must be finite")
+    return values
 
 
 def _required_float(
