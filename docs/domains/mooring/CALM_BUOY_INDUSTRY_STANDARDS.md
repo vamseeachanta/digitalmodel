@@ -712,6 +712,6 @@ The Ras Issa project demonstrates that similar buoy dimensions can accommodate s
 **Last Updated:** 2025-10-28
 **Maintained By:** Digital Model Repository — Phase 5 CALM Buoy Analysis
 **Related Documents:**
-- Phase 5 Findings Report: `docs/PHASE5_CALM_BUOY_OPERATIONAL_ANALYSIS.md`
+- Phase 5 Findings Report: `docs/domains/mooring/PHASE5_CALM_BUOY_OPERATIONAL_ANALYSIS.md`
 - Project 1 Data: `data/mooring/results/calm_buoy/project_specific/south_east_asia_project_1/`
 - Interactive Reports: `reports/mooring/calm_buoy/south_east_asia_project_1_report.html`

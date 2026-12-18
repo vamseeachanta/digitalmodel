@@ -233,16 +233,16 @@ Run the comprehensive test suite:
 
 ```bash
 # Run all tests
-pytest tests/marine_engineering/environmental_loading/ -v
+pytest tests/marine_ops/marine_engineering/environmental_loading/ -v
 
 # Run with coverage
-pytest tests/marine_engineering/environmental_loading/ --cov=marine_engineering.environmental_loading
+pytest tests/marine_ops/marine_engineering/environmental_loading/ --cov=marine_engineering.environmental_loading
 
 # Run benchmarks only
-pytest tests/marine_engineering/environmental_loading/ -m benchmark
+pytest tests/marine_ops/marine_engineering/environmental_loading/ -m benchmark
 
 # Run slow tests (chart generation)
-pytest tests/marine_engineering/environmental_loading/ -m slow
+pytest tests/marine_ops/marine_engineering/environmental_loading/ -m slow
 ```
 
 ## Demo Scripts
@@ -250,7 +250,7 @@ pytest tests/marine_engineering/environmental_loading/ -m slow
 ### Command Line Demo
 
 ```bash
-python examples/ocimf_demo.py
+python examples/domains/ocimf/ocimf_demo.py
 ```
 
 This generates:
@@ -265,7 +265,7 @@ All outputs saved to: `examples/outputs/ocimf_demo/`
 ### Jupyter Notebook
 
 ```bash
-jupyter notebook examples/ocimf_visualization_example.ipynb
+jupyter notebook examples/domains/ocimf/ocimf_visualization_example.ipynb
 ```
 
 Interactive notebook demonstrating:
@@ -388,7 +388,7 @@ To add new features:
 
 1. Add methods to appropriate class (OCIMFDatabase or EnvironmentalForces)
 2. Include comprehensive docstrings
-3. Add unit tests in `tests/marine_engineering/environmental_loading/`
+3. Add unit tests in `tests/marine_ops/marine_engineering/environmental_loading/`
 4. Update this README with examples
 
 ## License

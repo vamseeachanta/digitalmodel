@@ -27,7 +27,7 @@ This guide describes the complete workflow for creating, configuring, and analyz
 cp templates/calm_buoy/project_template.yml projects/my_calm_project.yml
 
 # Or use the example
-cp examples/north_sea_calm_project.yml projects/my_calm_project.yml
+cp examples/domains/calm_buoy/north_sea_calm_project.yml projects/my_calm_project.yml
 ```
 
 ### 2. Edit Configuration
