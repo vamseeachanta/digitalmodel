@@ -20,7 +20,6 @@ Reference: OrcaWave 11.x YAML format (see docs/domains/orcawave/examples).
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 from typing import Any
 
@@ -42,7 +41,6 @@ from digitalmodel.hydrodynamics.diffraction.input_schemas import (
     BodySpec,
     DiffractionSpec,
     FrequencyInputType,
-    LoadRAOMethod,
     IrregularFrequencyMethod,
 )
 
@@ -186,7 +184,9 @@ def _bool_to_yn(value: bool) -> str:
     return "Yes" if value else "No"
 
 
-def _periods_from_spec(spec: DiffractionSpec) -> list[float]:
+def _periods_from_spec(
+    spec: DiffractionSpec, *, high_precision: bool = False
+) -> list[float]:
     """Get sorted period list from spec, converting from freq if needed."""
     if spec.frequencies.input_type == FrequencyInputType.PERIOD:
         if spec.frequencies.values is not None:
@@ -208,7 +208,7 @@ def _periods_from_spec(spec: DiffractionSpec) -> list[float]:
         freqs_rad_s = spec.frequencies.to_frequencies_rad_s()
         periods = [rad_per_s_to_period_s(float(w)) for w in freqs_rad_s if w > 0]
 
-    periods = sorted(round(t, 4) for t in periods)
+    periods = sorted(periods if high_precision else (round(t, 4) for t in periods))
     return periods
 
 
@@ -591,11 +591,13 @@ def _build_bodies_section(spec: DiffractionSpec) -> dict[str, Any]:
     }
 
 
-def _build_frequencies_section(spec: DiffractionSpec) -> dict[str, Any]:
+def _build_frequencies_section(
+    spec: DiffractionSpec, *, high_precision: bool = False
+) -> dict[str, Any]:
     """Build the frequency section."""
     return {
         "WavesReferredToBy": "period (s)",
-        "PeriodOrFrequency": _periods_from_spec(spec),
+        "PeriodOrFrequency": _periods_from_spec(spec, high_precision=high_precision),
     }
 
 
@@ -795,7 +797,9 @@ class OrcaWaveBackend:
         path = backend.generate_single(spec, Path("output/"))
     """
 
-    def __init__(self) -> None:
+    def __init__(self, *, high_precision: bool = False) -> None:
+        """Optionally preserve period precision for paired solver inputs."""
+        self.high_precision = high_precision
         self.preflight_reports: list[dict] = []
 
     def generate_single(
@@ -831,7 +835,7 @@ class OrcaWaveBackend:
         data.update(_build_environment_section(spec))
 
         # Frequencies
-        data.update(_build_frequencies_section(spec))
+        data.update(_build_frequencies_section(spec, high_precision=self.high_precision))
 
         # Headings
         data.update(_build_headings_section(spec))
@@ -884,29 +888,24 @@ class OrcaWaveBackend:
             ("02_units.yml", _build_units_section()),
             ("03_environment.yml", _build_environment_section(spec)),
             ("04_bodies.yml", _build_bodies_section(spec)),
-            ("05_frequencies.yml", _build_frequencies_section(spec)),
+            (
+                "05_frequencies.yml",
+                _build_frequencies_section(spec, high_precision=self.high_precision),
+            ),
             ("06_headings.yml", _build_headings_section(spec)),
             ("07_solver.yml", _build_solver_section(spec)),
             ("08_outputs.yml", _build_outputs_section(spec)),
         ]
 
-        section_files = []
         for filename, section_data in sections:
             _write_yml(section_data, output_dir / filename)
-            section_files.append(filename)
-
-        # Write master file that references all section files
-        master_data: dict[str, Any] = {
-            "# OrcaWave modular project": None,
-            "# Section files": section_files,
-        }
 
         # For the master, merge all sections into one loadable file
         merged: dict[str, Any] = {}
         merged.update(_build_units_section())
         merged.update(_build_general_section(spec))
         merged.update(_build_environment_section(spec))
-        merged.update(_build_frequencies_section(spec))
+        merged.update(_build_frequencies_section(spec, high_precision=self.high_precision))
         merged.update(_build_headings_section(spec))
         merged.update(_build_bodies_section(spec))
         merged.update(_build_outputs_section(spec))
