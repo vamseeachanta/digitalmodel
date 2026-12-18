@@ -271,7 +271,8 @@ class FatigueAnalysisEngine:
         else:
             # Get standard curve
             if self.config.sn_standard.upper() == 'DNV':
-                self.sn_curve = get_dnv_curve(self.config.sn_curve_class)
+                self.sn_curve = get_dnv_curve(self.config.sn_curve_class, self.config.thickness)
+                return
             elif self.config.sn_standard.upper() == 'API':
                 self.sn_curve = get_api_curve(self.config.sn_curve_class)
             elif self.config.sn_standard.upper() == 'BS':
