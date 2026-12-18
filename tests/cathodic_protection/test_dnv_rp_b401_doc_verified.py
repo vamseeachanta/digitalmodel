@@ -29,7 +29,7 @@ import math
 import pytest
 
 from digitalmodel.cathodic_protection._kernels import (
-    short_flush_or_bracelet,
+    long_flush,
     short_slender_standoff,
 )
 from digitalmodel.cathodic_protection.dnv_rp_b401 import (
@@ -52,7 +52,6 @@ AFA1190_LENGTH_M = 1.530
 AFA1190_NET_MASS_KG = 119.0
 
 # calc-009 flush-mount 29 lb hull anode: 24 in x 5 in face.
-FLUSH_FACE_AREA_M2 = (24.0 * 0.0254) * (5.0 * 0.0254)  # 0.077419 m2
 
 
 class TestCurrentDemand:
@@ -271,79 +270,78 @@ class TestAnodeCurrentOutput:
     def test_flush_mount_suction_pile_initial(self):
         """calc-009 suction pile: 29 lb flush anode, 24 in x 5 in face, 31 ohm-cm.
 
-        Table 10-7 short flush: A = 24 * 5 * 0.0254^2 = 0.077419 m2,
-        R_a = 0.315 * 0.31 / sqrt(0.077419) = 0.35095 ohm,
-        I_a = 0.25 / 0.35095 = 0.7123 A.
+        L = 24 in >= 4W (20 in) and >= 4H (10 in): Table 10-7 long flush,
+        R_a = rho / (L + W) = 0.31 / (29 * 0.0254) = 0.420853 ohm,
+        I_a = 0.25 / 0.420853 = 0.5940 A. (The short-flush value 0.35095 ohm,
+        0.7123 A, was the #4393 review's non-conservative wrapper defect.)
         """
         with pytest.warns(DeprecationWarning):
             R_a = flush_anode_resistance(
                 rho_ohm_cm=31.0, L_a_in=24.0, W_in=5.0, H_in=2.5, r_eq_in=2.39
             )
         I_a = 0.25 / R_a
-        assert I_a == pytest.approx(0.7123, abs=5e-4)
+        assert I_a == pytest.approx(0.5940, abs=5e-4)
 
     def test_flush_mount_buoyancy_can_initial(self):
         """calc-009 buoyancy can: same anode face in 24 ohm-cm seawater.
 
-        R_a = 0.315 * 0.24 / sqrt(0.077419) = 0.27170 ohm,
-        I_a = 0.25 / 0.27170 = 0.9201 A.
+        Long flush: R_a = 0.24 / 0.7366 = 0.325821 ohm,
+        I_a = 0.25 / 0.325821 = 0.7673 A.
         """
         with pytest.warns(DeprecationWarning):
             R_a = flush_anode_resistance(
                 rho_ohm_cm=24.0, L_a_in=24.0, W_in=5.0, H_in=2.5, r_eq_in=2.39
             )
         I_a = 0.25 / R_a
-        assert I_a == pytest.approx(0.9201, abs=5e-4)
+        assert I_a == pytest.approx(0.7673, abs=5e-4)
 
 
 class TestFlushAnodeResistance:
-    """Deprecated ``flush_anode_resistance`` = Table 10-7 short flush in SI.
+    """Deprecated ``flush_anode_resistance`` = Table 10-7 flush formulas in SI.
 
     Inputs are the calc-009 flush-mount hull anode (24 in x 5 in x 2.5 in,
     29 lb net) in the calc-009 resistivities (31 ohm-cm suction pile,
     24 ohm-cm buoyancy can). calc-009 does not print resistance values
     (its calculation sheets are scanned and not in the repo), so the
-    expected values are hand-derived from ``R_a = 0.315 rho / sqrt(A)``.
+    expected values are hand-derived. The 24 in anode satisfies L >= 4W
+    and L >= 4H, so Table 10-7 long flush ``R_a = rho / (L + W)`` applies.
     """
 
     def test_suction_pile_initial(self):
-        """rho = 0.31 ohm-m; A = 0.077419 m2; sqrt(A) = 0.27824 m.
-
-        R_a = 0.315 * 0.31 / 0.27824 = 0.35095 ohm.
-        """
+        """rho = 0.31 ohm-m; L + W = 29 in = 0.7366 m; R_a = 0.420853 ohm."""
         with pytest.warns(DeprecationWarning):
             R_a = flush_anode_resistance(
                 rho_ohm_cm=31.0, L_a_in=24.0, W_in=5.0, H_in=2.5, r_eq_in=2.39
             )
-        assert R_a == pytest.approx(0.35095, rel=1e-4)
+        assert R_a == pytest.approx(0.420853, rel=1e-5)
 
     def test_buoyancy_can_initial(self):
-        """rho = 0.24 ohm-m; R_a = 0.315 * 0.24 / 0.27824 = 0.27170 ohm."""
+        """rho = 0.24 ohm-m; R_a = 0.24 / 0.7366 = 0.325821 ohm."""
         with pytest.warns(DeprecationWarning):
             R_a = flush_anode_resistance(
                 rho_ohm_cm=24.0, L_a_in=24.0, W_in=5.0, H_in=2.5, r_eq_in=2.39
             )
-        assert R_a == pytest.approx(0.27170, rel=1e-4)
+        assert R_a == pytest.approx(0.325821, rel=1e-5)
 
     def test_suction_pile_final_ignores_equivalent_radius(self):
-        """The short flush form depends on the exposed area only.
+        """``r_eq_in`` is accepted for signature compatibility only.
 
-        ``r_eq_in`` (and ``H_in``) are accepted for signature compatibility
-        and do not change the result: a 0.90 in radius gives the same
-        0.35095 ohm as 2.39 in. A depleted flush anode is modelled by
-        passing its reduced exposed face.
+        A 0.90 in radius gives the same 0.420853 ohm as 2.39 in. A depleted
+        flush anode is modelled by passing its reduced dimensions.
         """
         with pytest.warns(DeprecationWarning):
             R_a = flush_anode_resistance(
                 rho_ohm_cm=31.0, L_a_in=24.0, W_in=5.0, H_in=2.5, r_eq_in=0.90
             )
-        assert R_a == pytest.approx(0.35095, rel=1e-4)
+        assert R_a == pytest.approx(0.420853, rel=1e-5)
 
-    def test_matches_kernel_short_flush(self):
+    def test_matches_kernel_long_flush(self):
         """The wrapper is the kernel formula after the unit conversion."""
         with pytest.warns(DeprecationWarning):
             R_a = flush_anode_resistance(31.0, 24.0, 5.0, 2.5, 2.39)
-        assert R_a == pytest.approx(short_flush_or_bracelet(0.31, FLUSH_FACE_AREA_M2), rel=1e-12)
+        assert R_a == pytest.approx(
+            long_flush(0.31, 24.0 * 0.0254, 5.0 * 0.0254, 2.5 * 0.0254), rel=1e-12
+        )
 
 
 class TestEquivalentRadius:
