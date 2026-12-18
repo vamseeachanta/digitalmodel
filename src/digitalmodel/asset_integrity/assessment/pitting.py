@@ -280,11 +280,19 @@ DEFAULT_RT_MIN = 0.20
 
 
 def _net_pit_walls(c: PitFieldCharacterization, fca_in: float) -> tuple[float, float]:
-    """Return the mean and deepest remaining pit walls after FCA (inches)."""
+    """Return the mean and deepest remaining pit walls after FCA (inches).
+
+    A deepest ligament within 1e-9 of the FCA is consumed: a wall converted
+    from millimetres can sit one rounding step above an equal inch value.
+    """
     if (isinstance(fca_in, (bool, np.bool_)) or not isinstance(fca_in, Real)
             or not math.isfinite(fca_in) or fca_in < 0):
         raise ValueError("fca_in must be nonnegative and finite")
-    return c.t_avg_pit_in - fca_in, c.t_min_pit_in - fca_in
+    net_min = c.t_min_pit_in - fca_in
+    if math.isclose(c.t_min_pit_in, fca_in, rel_tol=1e-9):
+        net_min = 0.0
+    # The mean of equal readings can round just below the deepest reading.
+    return max(c.t_avg_pit_in, c.t_min_pit_in) - fca_in, net_min
 
 
 def screen_pitting_level1(
