@@ -2,6 +2,7 @@
 import csv
 import importlib.util
 import shutil
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -40,7 +41,17 @@ def test_public_example_ids():
     rows = [r for r in RiserDatabase.load().configs if r.analysis_kind == "orcaflex_public_example"]
     assert {r.config_id for r in rows} == {"orcaflex_" + case[0] for case in CASES}
     assert len(rows) == 14
-    assert len({r.riser_type for r in rows}) == 10
+    assert {r.riser_type for r in rows} == {case[2] for case in CASES}
+    assert len({r.source_path for r in rows}) == len(rows)
+    assert all((ROOT / r.source_path).is_file() for r in rows)
+
+
+def test_each_example_has_an_elevation():
+    sheet = ET.parse(ROOT / "docs/domains/risers/public-example-elevations.svg")
+    drawings = sheet.findall("{http://www.w3.org/2000/svg}svg")
+    assert sorted(d.get("id") for d in drawings) == sorted("orcaflex_" + case[0] for case in CASES)
+    for drawing in drawings:
+        assert drawing.find("{http://www.w3.org/2000/svg}path") is not None
 
 
 @pytest.mark.parametrize("key,example,kind,line_name,type_name", CASES)
@@ -57,15 +68,20 @@ def test_public_example_source_readings(key, example, kind, line_name, type_name
     assert type_name in {v[0] for v in lines[0]["LineType, Length, TargetSegmentLength"]}
     units, env, lt = doc["General"], doc["Environment"], types[0]
     scale = 0.3048 if units["UnitsSystem"] == "User" and units["LengthUnits"] == "ft" else 1
-    depth = env["WaterDepth"] if "WaterDepth" in env else env["SeabedOriginDepth"]
+    depth_field = "WaterDepth" if "WaterDepth" in env else "SeabedOriginDepth"
+    depth = env[depth_field]
+    assert f"Environment.{depth_field} (cited)" in row.notes
+    assert f"{type_name} on {line_name}" in row.notes
     if "WaterDepth" not in env:
         assert env["SeabedType"] == "Flat" and env["SeabedSlope"] == 0
     assert row.water_depth_m == pytest.approx(depth * scale, abs=0.005, rel=0)
     assert row.od_mm == pytest.approx(lt["OD"] * scale * 1000, abs=0.0005, rel=0)
     if lt["Category"] == "Homogeneous pipe":
+        assert "cited OD and ID" in row.notes
         assert row.wt_mm == pytest.approx((lt["OD"] - lt["ID"]) * scale * 500, abs=0.0005, rel=0)
     else:
         assert row.wt_mm is None
+        assert "cited OD" in row.notes and "wall not established" in row.notes
     assert row.material_grade == ""
     if key == "a05_semisub_catenary":
         with (ROOT / "data/riser_database/config_catalog.csv").open() as fh:
@@ -75,7 +91,8 @@ def test_public_example_source_readings(key, example, kind, line_name, type_name
 @pytest.mark.parametrize("defect", [
     "units", "si_ft", "missing_line", "duplicate_line", "missing_type", "duplicate_type",
     "section", "od", "nan", "infinity", "id", "depth", "slope", "escape", "absolute",
-    "duplicate_include", "missing_include", "duplicate_section", "id_nan", "depth_nan"])
+    "duplicate_include", "missing_include", "duplicate_section", "id_nan", "depth_nan",
+    "other_example", "outside_public_set", "unselected_origin", "unsupported_depth"])
 def test_public_example_rejects_invalid_evidence(tmp_path, monkeypatch, defect):
     doc = {"General": {"UnitsSystem": "SI"}, "Environment": {"WaterDepth": 100},
            "LineTypes": [{"Name": "bare", "Category": "Homogeneous pipe", "OD": 0.3, "ID": 0.2}],
@@ -97,8 +114,11 @@ def test_public_example_rejects_invalid_evidence(tmp_path, monkeypatch, defect):
         doc["LineTypes"][0]["ID"] = 0.4 if defect == "id" else float("nan")
     if defect in {"depth", "depth_nan"}:
         doc["Environment"]["WaterDepth"] = 0 if defect == "depth" else float("nan")
-    if defect == "slope":
-        doc["Environment"] = {"SeabedOriginDepth": 100, "SeabedType": "Flat", "SeabedSlope": 1}
+    if defect == "unsupported_depth":
+        doc["Environment"]["NominalDepth"] = 100
+    if defect in {"slope", "unselected_origin"}:
+        doc["Environment"] = {"SeabedOriginDepth": 100, "SeabedType": "Flat",
+                              "SeabedSlope": 1 if defect == "slope" else 0}
     base = tmp_path / BASE / "sample"
     (base / "includes").mkdir(parents=True)
     includes = []
@@ -108,6 +128,8 @@ def test_public_example_rejects_invalid_evidence(tmp_path, monkeypatch, defect):
         includes.append({"includefile": "includes/" + path.name})
     if defect in {"escape", "absolute"}:
         includes[0]["includefile"] = "../" * 8 + "outside.yml" if defect == "escape" else str(tmp_path / "outside.yml")
+    if defect == "other_example":
+        includes.append({"includefile": "../other/includes/02_var_data.yml"})
     if defect == "duplicate_include":
         includes.append(includes[0])
     if defect == "missing_include":
@@ -117,6 +139,12 @@ def test_public_example_rejects_invalid_evidence(tmp_path, monkeypatch, defect):
     (base / "master.yml").write_text(yaml.safe_dump(includes))
     monkeypatch.setattr(builder, "REPO_ROOT", tmp_path)
     selection = dict(config_id="sample", example="sample", riser_type="catenary", line="primary", bare_type="bare")
+    if defect == "outside_public_set":
+        selection["example"] = "../../risers/sample"
+    if defect == "slope":
+        selection["depth_field"] = "SeabedOriginDepth"
+    if defect == "unsupported_depth":
+        selection["depth_field"] = "NominalDepth"
     with pytest.raises(ValueError):
         builder._public_example_row(selection, {"ft_to_m": 0.3048, "m_to_mm": 1000})
 
