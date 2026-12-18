@@ -1,0 +1,11 @@
+# Copy outside the checkout and set SOLVER_QUEUE_HOSTS to that local file.
+collector-example:
+  task: ingest
+  every_minutes: 5
+  workspace: /example/workspace
+  shared_inbox: /example/inbox
+worker-example:
+  task: process
+  every_minutes: 5
+  workspace: 'W:\example'
+  capability: orcina

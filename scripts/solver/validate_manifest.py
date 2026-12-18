@@ -1,6 +1,7 @@
 """Validate or submit flat, portable solver bundles. No solver imports here."""
 
 import argparse
+import os
 import re
 import shutil
 import tempfile
@@ -44,7 +45,11 @@ def check_name(name, pattern):
     if (
         not isinstance(name, str)
         or not re.fullmatch(SCHEMA[pattern], name)
-        or PureWindowsPath(name).is_reserved()
+        or (
+            os.path.isreserved(name)
+            if hasattr(os.path, "isreserved")
+            else PureWindowsPath(name).is_reserved()
+        )
     ):
         raise ValueError(f"invalid {pattern} {name!r} (expected {SCHEMA[pattern]})")
 

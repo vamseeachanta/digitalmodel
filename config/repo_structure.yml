@@ -46,6 +46,8 @@ root_allowlist:
     - examples
     - knowledge
     - notebooks
+    # Portable solver queue contract and inbox; runtime outputs are ignored.
+    - queue
     - references
     - scripts
     - src

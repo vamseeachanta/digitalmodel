@@ -6,13 +6,14 @@ import shutil
 import socket
 import subprocess
 import sys
+import time
 from contextlib import chdir
 from pathlib import Path
 
 import yaml
 
 from .queue_git import transition
-from .render_schedule import HOSTS
+from .render_schedule import load_hosts
 from .validate_manifest import Job, validate_manifest
 
 
@@ -36,7 +37,7 @@ def local_host():
 
 
 def can_run(job: Job, host: str, platform: str) -> bool:
-    task = HOSTS.get(host, {})
+    task = load_hosts().get(host, {})
     return (
         platform == "win32"
         and task.get("task") == "process"
@@ -96,7 +97,7 @@ def run_solver(job: Job, work: Path):
 def _run_claim(root, source, job):
     work = root / "queue/runs" / source.name
     shutil.copytree(source, work)
-    result = dict(host=local_host(), solver=job.solver)
+    result = dict(solver=job.solver)
     try:
         run_solver(job, work)
     except Exception as exc:
@@ -113,15 +114,21 @@ def _run_claim(root, source, job):
 def _finish(root, source, sync):
     receipt = root / "queue/runs" / source.name / "result.yaml"
     if not receipt.is_file():
-        logging.warning("%s still claimed, no local receipt", source.name)
+        if time.time() - source.stat().st_mtime > 7200:
+            logging.error("stale claim %s: no local receipt after two hours", source.name)
+        else:
+            logging.warning("%s still claimed, no local receipt", source.name)
         return
     result = yaml.safe_load(receipt.read_bytes())
-    if result["host"] == local_host() and result["status"] in ("completed", "failed"):
+    if "host" in result:
+        del result["host"]
+        receipt.write_text(yaml.safe_dump(result), encoding="utf-8")
+    if result["status"] in ("completed", "failed"):
         transition(root, source, result["status"], sync, receipt)
 
 
 def process(root, sync):
-    if sys.platform != "win32" or HOSTS.get(local_host(), {}).get("task") != "process":
+    if sys.platform != "win32" or load_hosts().get(local_host(), {}).get("task") != "process":
         raise PermissionError("processing requires a configured licensed Windows host")
     for state in ("running", "pending"):
         for source in sorted((root / "queue" / state).glob("*")):

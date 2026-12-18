@@ -5,19 +5,30 @@ it to `queue/pending/`. A licensed Windows poller claims it in `queue/running/`
 before execution. Check `queue/completed/<id>/result.yaml` or
 `queue/failed/<id>/result.yaml` on the `solver-queue` branch for the outcome.
 
-**Use only trusted, public inputs.** Both inboxes publish accepted files to Git.
+Only trusted submitters may write to inboxes. Accepted files are published to
+Git only with `--sync`, which requires an explicit remote marked private:
+
+```bash
+git config solverQueue.remote private-store
+git config remote.private-store.solverQueuePrivate true
+```
+
+Configure `private-store` separately as the intended private repository and
+verify its access controls before marking it. This local declaration is a
+required operator assertion, not a hosted visibility lookup. No default remote
+is used. Published receipts contain no worker hostname.
+
 Restrict write access to the branch and shared directory. Review solver models
 and their external references before submission. The validator checks the
 file contract. A native model can still reference local resources.
 
-## Hosts and drop locations
+## Local configuration
 
-| Host | Role | Local paths |
-| --- | --- | --- |
-| ace-linux-1 | Control plane and ingestion, owns the optional shared store | `/mnt/ace/solver-queue/inbox` |
-| ace-linux-2 | Ingestion, preprocessing and overflow worker, no licensed execution | `/mnt/remote/ace-linux-1/ace/solver-queue/inbox` on the same share |
-| licensed-win-1 | Orcina worker for OrcaWave and OrcaFlex | `D:\workspace-hub\digitalmodel` |
-| licensed-win-2 | ANSYS worker for AQWA | `D:\workspace-hub\digitalmodel` |
+Keep the host map outside Git. Copy the
+[example schedule](../../config/scheduled-tasks/schedule-tasks.example.yaml)
+to a local file, replace its placeholder hosts and paths, and set
+`SOLVER_QUEUE_HOSTS` to that file in each polling environment. The renderer,
+installer and worker load this setting; no live host map is shipped.
 
 The Git inbox is `queue/inbox/` relative to the digitalmodel checkout on
 `solver-queue`. Publish the whole bundle in one Git commit, or place it in a
@@ -63,16 +74,15 @@ python3 scripts/solver/validate_manifest.py queue/inbox/barge-01/job.yaml
 ## Configure polling once
 
 Use Python 3.11 with PyYAML and Git on each host. Provision a trusted
-`origin/solver-queue` branch based on the reviewed code and check it out on
+`solver-queue` on the configured private remote branch based on the reviewed code and check it out on
 each polling machine. The task account needs a Git identity and noninteractive
 read/write access to that branch. Keep these checkouts free of staged files
-and local commits. Review the [schedule](../../config/scheduled-tasks/schedule-tasks.yaml)
-against the installation paths, hostnames and licenses before enabling it.
+and local commits. Review the local map against installation paths and
+licenses before enabling it.
 The default interval is five minutes.
 
 ### Linux cron
 
-The rendered checkout is `/mnt/local-analysis/workspace-hub/digitalmodel`.
 Run from the repo root. For an existing crontab, save it and generate a
 replacement. The renderer supersedes the previous inbox wrapper entry and
 keeps unrelated tasks. Review the generated file before installing it.
@@ -128,8 +138,17 @@ connection is needed.
 - The worker keeps raw results, logs and the local receipt in
   `queue/runs/<id>/`. Only the submitted bundle and a summary travel to the
   terminal Git directory. A failed result push retries from the receipt.
-  If a worker stops mid-run with no receipt, inspect that claim and its files
+  Claims without a receipt log an error when their directory timestamp is
+  more than two hours old. If a worker stops mid-run, inspect its files
   before resubmitting under a new ID. Pollers never replay an ambiguous run.
 - A completed job has a nonempty expected output. AQWA also requires a zero
   exit code and no recognized failure markers in the console log or listing.
   Engineering review of the output remains separate.
+
+## Existing processor
+
+This implementation does not replace or retire the existing workspace queue
+processor. Integration with its retries, post-processing and result
+qualification remains unresolved. Do not enable this processor as a
+replacement until the maintainers approve that change. Refs #1796; the issue
+remains open.

@@ -25,7 +25,22 @@ def git(root, *args, **env):
     ).stdout.strip()
 
 
+def publication_remote(root):
+    try:
+        remote = git(root, "config", "--get", "solverQueue.remote")
+        private = git(
+            root, "config", "--bool", "--get", f"remote.{remote}.solverQueuePrivate"
+        )
+        if not remote or remote.startswith("-") or private != "true":
+            raise ValueError("remote is not marked private")
+        git(root, "remote", "get-url", remote)
+    except (subprocess.CalledProcessError, ValueError) as exc:
+        raise RuntimeError("--sync requires an explicit private publication remote") from exc
+    return remote
+
+
 def refresh(root):
+    remote = publication_remote(root)
     if git(root, "branch", "--show-current") != BRANCH:
         raise RuntimeError(f"--sync requires a dedicated {BRANCH} checkout")
     if git(root, "diff", "--cached", "--name-only"):
@@ -34,7 +49,7 @@ def refresh(root):
     # would block the local fast-forward after its remote acceptance.
     if git(root, "diff", "--name-only", "--diff-filter=d", "--", "queue/inbox"):
         raise RuntimeError("commit edits to tracked inbox files before syncing")
-    git(root, "fetch", "--no-tags", "origin", f"refs/heads/{BRANCH}")
+    git(root, "fetch", "--no-tags", remote, f"refs/heads/{BRANCH}")
     tip = git(root, "rev-parse", "FETCH_HEAD")
     git(root, "merge-base", "--is-ancestor", "HEAD", tip)  # never push local commits
     git(root, "merge", "--ff-only", tip)
@@ -53,6 +68,7 @@ def refresh(root):
 
 
 def _publish(root, stage, source, dest):
+    remote = publication_remote(root)
     # Never stage from the checkout. Only the validated snapshot and the removal
     # of its previous queue path are allowed in the new commit.
     env = dict(
@@ -89,7 +105,7 @@ def _publish(root, stage, source, dest):
     )
     # A competing writer advancing origin rejects this push. No local branch
     # has diverged and no worker starts until the claim is acknowledged.
-    git(root, "push", "origin", f"{commit}:refs/heads/{BRANCH}")
+    git(root, "push", remote, f"{commit}:refs/heads/{BRANCH}")
     git(root, "merge", "--ff-only", commit)
     logging.info("published %s at %s", dest, commit)
 

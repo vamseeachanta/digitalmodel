@@ -4,7 +4,7 @@ import argparse
 import logging
 import os
 import tempfile
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
 from .queue_git import refresh, transition
@@ -53,10 +53,8 @@ def ingest(root, inbox, sync):
                 quarantine(source, exc)
                 continue
             transition(root, source, "pending", sync)
-        except FileNotFoundError:
-            if source.exists():
-                raise
-            logging.info("%r collected by another poller", source.name)
+        except OSError as exc:
+            logging.error("skipping %r after filesystem error: %s", source.name, exc)
 
 
 def main():
@@ -66,7 +64,7 @@ def main():
     parser.add_argument(
         "--sync",
         action="store_true",
-        help="sync and publish transitions to origin/solver-queue",
+        help="sync and publish transitions to the configured private remote",
     )
     args = parser.parse_args()
     queue = ROOT / "queue"
@@ -78,7 +76,12 @@ def main():
         handlers=[logging.StreamHandler(), logging.FileHandler(logs / "poll.log")],
     )
     try:
-        with poll_lock(queue):
+        with ExitStack() as stack:
+            try:
+                stack.enter_context(poll_lock(queue))
+            except (BlockingIOError, PermissionError):
+                logging.info("another poll is running")
+                return 0
             logging.info("starting %s sync=%s", args.task, args.sync)
             if args.sync:
                 refresh(ROOT)

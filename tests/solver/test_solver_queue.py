@@ -17,6 +17,32 @@ from scripts.solver import poll, queue_git, render_schedule, worker
 from scripts.solver.validate_manifest import ROOT, submit, validate_manifest
 
 
+@pytest.fixture(autouse=True)
+def host_map(tmp_path, monkeypatch):
+    hosts = {
+        "collector-a": dict(task="ingest", every_minutes=5,
+                            workspace=str(tmp_path / "workspace"),
+                            shared_inbox=str(tmp_path / "shared")),
+        "collector-b": dict(task="ingest", every_minutes=5,
+                            workspace=str(tmp_path / "workspace"),
+                            shared_inbox=str(tmp_path / "shared")),
+        "worker-orcina": dict(task="process", every_minutes=5,
+                              workspace="W:/example", capability="orcina"),
+        "worker-ansys": dict(task="process", every_minutes=5,
+                             workspace="W:/example", capability="ansys"),
+    }
+    path = tmp_path / "hosts.yaml"
+    path.write_text(yaml.safe_dump(hosts))
+    monkeypatch.setenv("SOLVER_QUEUE_HOSTS", str(path))
+    return hosts
+
+
+def test_host_map_is_explicit_and_local(monkeypatch):
+    monkeypatch.delenv("SOLVER_QUEUE_HOSTS", raising=False)
+    with pytest.raises(ValueError, match="SOLVER_QUEUE_HOSTS"):
+        render_schedule.load_hosts()
+
+
 @pytest.fixture
 def inbox(tmp_path):
     path = tmp_path / "queue/inbox"
@@ -36,18 +62,18 @@ def drop(inbox, name="barge", solver="aqwa", deck="hull.dat", **extra):
 @pytest.mark.parametrize(
     "solver,deck,output,host",
     [
-        ("orcawave", "hull.owd", "hull.owr", "licensed-win-1"),
-        ("orcawave", "hull.yml", "hull.owr", "licensed-win-1"),
-        ("orcaflex", "hull.dat", "hull.sim", "licensed-win-1"),
-        ("orcaflex", "hull.yaml", "hull.sim", "licensed-win-1"),
-        ("ansys-aqwa", "hull.DAT", "hull.LIS", "licensed-win-2"),
-        ("aqwa", "hull.dat", "hull.LIS", "licensed-win-2"),
+        ("orcawave", "hull.owd", "hull.owr", "worker-orcina"),
+        ("orcawave", "hull.yml", "hull.owr", "worker-orcina"),
+        ("orcaflex", "hull.dat", "hull.sim", "worker-orcina"),
+        ("orcaflex", "hull.yaml", "hull.sim", "worker-orcina"),
+        ("ansys-aqwa", "hull.DAT", "hull.LIS", "worker-ansys"),
+        ("aqwa", "hull.dat", "hull.LIS", "worker-ansys"),
     ],
 )
 def test_dispatch(inbox, solver, deck, output, host):
     job = validate_manifest(drop(inbox, solver=solver, deck=deck))
     assert job.output == output
-    for candidate in [*render_schedule.HOSTS, "unknown"]:
+    for candidate in [*render_schedule.load_hosts(), "unknown"]:
         assert worker.can_run(job, candidate, "win32") == (candidate == host)
         assert not worker.can_run(job, candidate, "linux")
 
@@ -129,8 +155,7 @@ def test_interrupted_staging_never_exposes_partial_job(tmp_path, inbox, monkeypa
         raise OSError("copy interrupted")
 
     monkeypatch.setattr(shutil, "copytree", interrupt)
-    with pytest.raises(OSError, match="interrupted"):
-        poll.ingest(tmp_path, inbox, False)
+    poll.ingest(tmp_path, inbox, False)
     assert manifest.exists()
     assert not list((tmp_path / "queue").glob(".stage-*"))
 
@@ -138,9 +163,6 @@ def test_interrupted_staging_never_exposes_partial_job(tmp_path, inbox, monkeypa
 def test_cron_and_batch_scripts_from_other_directory(tmp_path, inbox):
     shutil.copytree(ROOT / "scripts/solver", tmp_path / "scripts/solver")
     shutil.copyfile(ROOT / "queue/job-schema.yaml", tmp_path / "queue/job-schema.yaml")
-    schedule = Path("config/scheduled-tasks/schedule-tasks.yaml")
-    (tmp_path / schedule).parent.mkdir(parents=True)
-    shutil.copyfile(ROOT / schedule, tmp_path / schedule)
     for case in ("one.dat", "two.dat"):
         (tmp_path / case).write_text("synthetic")
     env = dict(os.environ, SOLVER_PYTHON=sys.executable)
@@ -169,7 +191,9 @@ def git_checkout(tmp_path, inbox, monkeypatch):
     git(tmp_path, "init", "-b", "solver-queue")
     git(tmp_path, "config", "user.name", "Test")
     git(tmp_path, "config", "user.email", "test@example.invalid")
-    git(tmp_path, "remote", "add", "origin", ".")
+    git(tmp_path, "remote", "add", "private-store", ".")
+    git(tmp_path, "config", "solverQueue.remote", "private-store")
+    git(tmp_path, "config", "remote.private-store.solverQueuePrivate", "true")
     drop(inbox)
     drop(inbox, "invalid", solver="unknown")
     git(tmp_path, "add", "queue/inbox")
@@ -183,7 +207,7 @@ def git_checkout(tmp_path, inbox, monkeypatch):
         if command == "push":
             remote, refspec = args
             commit, branch = refspec.split(":")
-            assert (remote, branch) == ("origin", "refs/heads/solver-queue")
+            assert (remote, branch) == ("private-store", "refs/heads/solver-queue")
             git(
                 root,
                 "update-ref",
@@ -280,7 +304,7 @@ def test_orcina_routes_and_results(tmp_path, inbox, monkeypatch):
     drop(inbox, "wave", "orcawave", "case.owd")
     drop(inbox, "ansys")
     poll.ingest(tmp_path, inbox, False)
-    windows(monkeypatch, "licensed-win-1")
+    windows(monkeypatch, "worker-orcina")
     api = Mock()
     api.Model.return_value.SaveSimulation.side_effect = lambda p: Path(p).write_bytes(
         b"sim"
@@ -310,7 +334,7 @@ def test_aqwa_batch_contract_and_output_checks(
 ):
     drop(inbox)
     poll.ingest(tmp_path, inbox, False)
-    windows(monkeypatch, "licensed-win-2")
+    windows(monkeypatch, "worker-ansys")
     exe = tmp_path / "Aqwa.exe"
     exe.touch()
     monkeypatch.setenv("AQWA_PATH", str(exe))
@@ -332,7 +356,7 @@ def test_terminal_retry_does_not_repeat_solve(
     tmp_path, inbox, git_checkout, monkeypatch
 ):
     poll.ingest(tmp_path, inbox, True)
-    windows(monkeypatch, "licensed-win-2")
+    windows(monkeypatch, "worker-ansys")
 
     def conflict(*args):
         assert len(git_checkout) == 2  # accepted and claimed
@@ -351,7 +375,7 @@ def test_terminal_retry_does_not_repeat_solve(
 
 def test_lost_claim_cannot_start_a_solver(tmp_path, inbox, git_checkout, monkeypatch):
     poll.ingest(tmp_path, inbox, True)
-    windows(monkeypatch, "licensed-win-2")
+    windows(monkeypatch, "worker-ansys")
     solve = Mock()
     monkeypatch.setattr(worker, "run_solver", solve)
     queue_git.git(tmp_path, "update-ref", "-d", "refs/test/tip")
@@ -361,23 +385,108 @@ def test_lost_claim_cannot_start_a_solver(tmp_path, inbox, git_checkout, monkeyp
     assert (tmp_path / "queue/pending/barge/job.yaml").is_file()
 
 
-def test_replace_stale_cron_is_idempotent():
+def test_replace_stale_cron_is_idempotent(tmp_path):
     keep = "SHELL=/bin/bash\n# keep comments\n0 1 * * * other-job"
-    stale = "0 * * * * /mnt/workspace-hub/digitalmodel/scripts/solver/ingest-inbox.sh"
-    updated = render_schedule.replace_cron("ace-linux-2", keep + "\n" + stale)
-    assert updated == keep + "\n" + render_schedule.render("ace-linux-2")
-    assert render_schedule.replace_cron("ace-linux-2", updated) == updated
+    stale = f"0 * * * * {tmp_path}/digitalmodel/scripts/solver/ingest-inbox.sh"
+    updated = render_schedule.replace_cron("collector-b", keep + "\n" + stale)
+    assert updated == keep + "\n" + render_schedule.render("collector-b")
+    assert render_schedule.replace_cron("collector-b", updated) == updated
 
 
-def test_schedules_and_linux_guard(tmp_path, monkeypatch):
-    cron = render_schedule.render("ace-linux-2")
-    assert "/mnt/local-analysis/workspace-hub/digitalmodel" in cron
-    assert "/mnt/remote/ace-linux-1/ace/solver-queue/inbox" in cron
-    assert "/mnt/workspace-hub" not in cron and "--sync" in cron
-    assert "/mnt/ace/solver-queue/inbox" in render_schedule.render("ace-linux-1")
-    task = json.loads(render_schedule.render("licensed-win-1"))
-    assert task["directory"] == r"D:\workspace-hub\digitalmodel"
+def test_schedules_and_linux_guard(tmp_path, monkeypatch, host_map):
+    cron = render_schedule.render("collector-b")
+    assert str(tmp_path / "workspace/digitalmodel") in cron
+    assert str(tmp_path / "shared") in cron
+    assert "--sync" in cron
+    task = json.loads(render_schedule.render("worker-orcina"))
+    assert task["directory"] == str(Path("W:/example/digitalmodel")).replace("/", "\\")
     assert "process --sync" in task["arguments"]
-    monkeypatch.setattr(worker, "local_host", lambda: "ace-linux-2")
+    monkeypatch.setattr(worker, "local_host", lambda: "collector-b")
     with pytest.raises(PermissionError):
         worker.process(tmp_path, False)
+
+
+@pytest.mark.parametrize("setting,value", [
+    ("solverQueue.remote", ""),
+    ("remote.private-store.solverQueuePrivate", "false"),
+])
+def test_sync_requires_explicit_private_remote(tmp_path, inbox, git_checkout, setting, value):
+    queue_git.git(tmp_path, "config", setting, value)
+    with pytest.raises(RuntimeError, match="private"):
+        queue_git.refresh(tmp_path)
+    with pytest.raises(RuntimeError, match="private"):
+        poll.ingest(tmp_path, inbox, True)
+    assert not git_checkout
+    assert (inbox / "barge/job.yaml").exists()
+
+
+def test_receipt_omits_host(tmp_path, inbox, monkeypatch):
+    manifest = drop(inbox)
+    source = queue_git.transition(tmp_path, manifest.parent, "running", False)
+    monkeypatch.setattr(worker, "run_solver", Mock())
+    worker._run_claim(tmp_path, source, validate_manifest(source / "job.yaml"))
+    worker._finish(tmp_path, source, False)
+    result = yaml.safe_load((tmp_path / "queue/completed/barge/result.yaml").read_bytes())
+    assert result == dict(solver="aqwa", status="completed", output="hull.LIS")
+
+
+def test_unreadable_bundle_does_not_block_later_job(tmp_path, inbox, monkeypatch, caplog):
+    drop(inbox, "aaa")
+    drop(inbox, "zzz")
+    original = poll.transition
+
+    def transition(root, source, *args):
+        if source.name == "aaa":
+            raise PermissionError("unreadable deck")
+        return original(root, source, *args)
+
+    monkeypatch.setattr(poll, "transition", transition)
+    poll.ingest(tmp_path, inbox, False)
+    assert (inbox / "aaa/job.yaml").exists()
+    assert (tmp_path / "queue/pending/zzz/job.yaml").exists()
+    assert "unreadable deck" in caplog.text
+
+
+@pytest.mark.parametrize("error", [BlockingIOError, PermissionError])
+def test_busy_poll_exits_cleanly(tmp_path, inbox, monkeypatch, caplog, error):
+    from contextlib import contextmanager
+
+    @contextmanager
+    def busy(queue):
+        raise error("locked")
+        yield
+
+    monkeypatch.setattr(poll, "ROOT", tmp_path)
+    monkeypatch.setattr(poll, "poll_lock", busy)
+    monkeypatch.setattr(sys, "argv", ["poll", "ingest"])
+    caplog.set_level(logging.INFO)
+    assert poll.main() == 0
+    assert "another poll is running" in caplog.text
+
+
+def test_reserved_name_uses_current_api(tmp_path, inbox, monkeypatch):
+    monkeypatch.setattr(os.path, "isreserved", lambda name: name == "hull.dat", raising=False)
+    with pytest.raises(ValueError, match="filename"):
+        validate_manifest(drop(inbox))
+
+
+def test_old_unresolved_claim_is_an_error(tmp_path, inbox, caplog):
+    import time
+
+    source = queue_git.transition(tmp_path, drop(inbox).parent, "running", False)
+    old = time.time() - 7201
+    os.utime(source, (old, old))
+    worker._finish(tmp_path, source, False)
+    assert any(record.levelno == logging.ERROR and "stale claim" in record.message
+               for record in caplog.records)
+
+
+def test_legacy_receipt_host_is_not_published(tmp_path, inbox):
+    source = queue_git.transition(tmp_path, drop(inbox).parent, "running", False)
+    work = tmp_path / "queue/runs/barge"
+    work.mkdir(parents=True)
+    (work / "result.yaml").write_text(yaml.safe_dump(dict(
+        host="worker-example", solver="aqwa", status="failed", error="RuntimeError")))
+    worker._finish(tmp_path, source, False)
+    result = yaml.safe_load((tmp_path / "queue/failed/barge/result.yaml").read_bytes())
+    assert "host" not in result

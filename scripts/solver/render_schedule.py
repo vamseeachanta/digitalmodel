@@ -2,21 +2,29 @@
 
 import argparse
 import json
+import os
 import shlex
 import sys
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import yaml
 
-SCHEDULE = (
-    Path(__file__).resolve().parents[2] / "config/scheduled-tasks/schedule-tasks.yaml"
-)
-HOSTS = yaml.safe_load(SCHEDULE.read_bytes())
+
+def load_hosts():
+    location = os.environ.get("SOLVER_QUEUE_HOSTS")
+    if not location:
+        raise ValueError("set SOLVER_QUEUE_HOSTS to a local host map")
+    hosts = yaml.safe_load(Path(location).read_bytes())
+    if not isinstance(hosts, dict):
+        raise ValueError("host map must be a mapping")
+    return hosts
+
+
 CRON_TAG = "# digitalmodel-solver-queue"
 
 
 def render(host):
-    task = HOSTS[host]
+    task = load_hosts()[host]
     minutes = task["every_minutes"]
     if task["task"] == "process":
         return json.dumps(
@@ -26,7 +34,7 @@ def render(host):
                 "arguments": "-m scripts.solver.poll process --sync",
             }
         )
-    repo = Path(task["workspace"]) / "digitalmodel"
+    repo = PurePosixPath(task["workspace"]) / "digitalmodel"
     return (
         f"*/{minutes} * * * * cd {shlex.quote(str(repo))} && "
         f"./scripts/solver/ingest-inbox.sh --sync "
@@ -49,14 +57,14 @@ def replace_cron(host, existing):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("host", choices=HOSTS, type=str.lower)
+    parser.add_argument("host", choices=load_hosts(), type=str.lower)
     parser.add_argument(
         "--replace-cron",
         action="store_true",
         help="read existing crontab on stdin and emit a replacement",
     )
     args = parser.parse_args()
-    if args.replace_cron and HOSTS[args.host]["task"] != "ingest":
+    if args.replace_cron and load_hosts()[args.host]["task"] != "ingest":
         parser.error("--replace-cron requires a Linux ingestion host")
     print(
         replace_cron(args.host, sys.stdin.read())
