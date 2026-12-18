@@ -1,7 +1,7 @@
 metadata:
   title: "Spectral Fatigue Assessment -- DNV-RP-C203"
   doc_id: "CALC-007"
-  revision: 1
+  revision: 2
   date: "2026-03-14"
   author: "Vamsee Achanta"
   reviewer: "Independent Reviewer"
@@ -11,6 +11,9 @@ metadata:
     - rev: 1
       date: "2026-03-14"
       description: "Initial calculation -- spectral fatigue validation"
+    - rev: 2
+      date: "2026-12-18"
+      description: "Narrow-band rate includes the Rayleigh moment factor; adequacy conclusion corrected"
 
 scope:
   objective: "Determine fatigue life of welded tubular joint under wave-induced spectral loading using DNV-RP-C203 frequency-domain methods"
@@ -146,13 +149,13 @@ calculations:
     description: "Narrow-band spectral fatigue"
     detail: |
       Given sigma = sqrt(m0) = 40 MPa (RMS stress), m = 3.0:
-        Equivalent stress range = 2 * sigma = 80 MPa
-        N_80 = 5.73e11 / 80^3 = 1,119,141 cycles
+        Rayleigh stress-range moment E[S^3] = (2*sqrt(2)*40)^3 * Gamma(2.5)
+                                            = 1.448e6 * 1.3293 = 1.925e6 MPa^3
 
       With zero-crossing rate nu_0 = 0.1 Hz (10 s period):
-        Damage per second = 0.1 / 1,119,141 = 8.94e-8
-        Damage per hour   = 3.22e-4
-        Fatigue life       = 1 / (8.94e-8) = 1.12e7 s = 129 days
+        Damage per second = 0.1 * 1.925e6 / 5.73e11 = 3.36e-7
+        Damage per hour   = 1.21e-3
+        Fatigue life       = 1 / (3.36e-7) = 2.98e6 s = 34.5 days
 
       This is the conservative narrow-band estimate.  Dirlik and
       Tovo-Benasciutti reduce damage for broadband processes by
@@ -195,7 +198,7 @@ outputs:
     notes: "Sum of individual D_i agrees to 6 significant figures"
   - name: "Narrow-band damage rate"
     symbol: "\\dot{D}_{NB}"
-    value: 8.94e-8
+    value: 3.36e-7
     unit: "per second"
     notes: "sigma=40 MPa; consistent with analytical formula"
   - name: "SW+CP reduction factor"
@@ -226,7 +229,7 @@ results:
     unit: "-"
     acceptance: "Sum of individual D_i agrees to 6 significant figures"
   - name: "Narrow-band damage rate (sigma=40 MPa)"
-    value: 8.94e-8
+    value: 3.36e-7
     unit: "per second"
     acceptance: "Consistent with analytical formula"
   - name: "SW+CP reduction factor"
@@ -249,11 +252,11 @@ verification:
   checker: "Independent Reviewer"
   date: "2026-03-14"
   method: "Independent spreadsheet calculation"
-  findings: "All damage rates within 0.1% of analytical solution"
-  status: "verified"
+  findings: "The 2026-03-14 check preceded revision 2. The narrow-band rate now includes the Rayleigh moment factor and is recomputed by tests/fatigue/test_c203_reporting_examples.py."
+  status: "pending"
 
 conclusions:
-  adequacy: "Fatigue life exceeds 25-year design life with DFF=3.0 for all S-N curve classes assessed"
+  adequacy: "The example fails a 25-year design life with DFF=3.0: the narrow-band life at sigma=40 MPa is 34.5 days"
   governing_check: "Narrow-band damage rate at sigma=40 MPa governs (conservative upper bound)"
   compliance_statement: "The illustrative single-slope inputs differ from the October 2011 D-curve in air. Later-edition compliance is unverified."
 

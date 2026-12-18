@@ -47,7 +47,7 @@ validation:
   passes: true
 provenance:
   basename: mooring_fatigue
-  code_version: 0106a1a97
+  code_version: ba942b098
   standards:
   - id: DNV-RP-C203
     edition: 2011-10

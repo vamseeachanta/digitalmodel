@@ -38,6 +38,8 @@ code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
   color:var(--accent);font-weight:700;margin:0 0 6px;}
 h1.report-title{margin:0 0 8px;font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.1;}
 .lede{color:var(--muted);font-size:.92rem;margin:0 0 14px;max-width:72ch;}
+.report-notice{color:var(--muted);font-size:.88rem;font-weight:400;margin:4px 0 12px;
+  max-width:72ch;}
 
 .meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px;}
 .meta-chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;
@@ -110,12 +112,12 @@ details[open] summary{margin-bottom:8px;}
   <div class="hero-inner">
     <div class="eyebrow">CALC-001</div>
     <h1 class="report-title">Pipeline Girth Weld Fatigue Assessment</h1>
+    <p class="report-notice">Illustrative example: values are typed inputs for demonstration, not a project calculation.</p>
     <div class="meta-chips">
       <div class="meta-chip"><strong>Status</strong><span class="badge badge-draft">DRAFT</span></div>
       <div class="meta-chip"><strong>Revision</strong>1</div>
       <div class="meta-chip"><strong>Date</strong>2026-03-13</div>
-      <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
-        <div class="meta-chip"><strong>Reviewer</strong>Independent Reviewer</div>
+        <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
         <div class="meta-chip"><strong>Project</strong>Generic Pipeline Fatigue</div>
       <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (October 2011 tables)</div>
     </div>
@@ -123,6 +125,10 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+
+
+
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -173,13 +179,15 @@ details[open] summary{margin-bottom:8px;}
       <tr>
         <td><strong>Number of Stress Cycles</strong></td>
         <td class="katex-inline">$N_{total}$</td>
-        <td>1.0e8</td>
+        <td>95238000</td>
         <td>cycles</td>
-        <td>20-year wave loading</td>
+        <td>20-year wave loading, sum of the histogram bins</td>
       </tr>
     </tbody>
   </table>
 </div>
+
+
 
 <div class="card">
   <h2>Methodology</h2>
@@ -223,6 +231,8 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
   </div>
 </div>
 
+
+
 <div class="card">
   <h2>Outputs</h2>
   <table>
@@ -263,6 +273,14 @@ Stress ranges are multiplied by the SCF before entering the S-N lookup.</p>
     </tbody>
   </table>
 </div>
+
+
+
+
+
+
+
+
 
 <div class="card">
   <h2>Charts</h2>
@@ -347,8 +365,8 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV D Curve","data":[{"x": 10, "y": 40364539297}, {"x": 20, "y": 1261391853}, {"x": 50, "y": 12916653}, {"x": 83.432131, "y": 1000000}, {"x": 100, "y": 580764}, {"x": 200, "y": 72596}, {"x": 500, "y": 4646}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"Applied Stress Ranges","data":[{"x": 30, "y": "5.0e7"}, {"x": 50, "y": "1.0e7"}, {"x": 80, "y": "2.5e6"}, {"x": 120, "y": "8.0e5"}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
-new Chart(document.getElementById("chart-stress_histogram"), {"type":"bar","data":{"labels":[10, 20, 30, 40, 50, 60, 70, 80, 90, 100],"datasets":[{"label":"Cycle Count","data":["5.0e7", "2.5e7", "1.2e7", "5.0e6", "2.0e6", "8.0e5", "3.0e5", "1.0e5", "3.0e4", "8.0e3"],"backgroundColor":"#0f766ecc","borderColor":"#0f766e","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"Stress Range Bin"}},"y":{"title":{"display":true,"text":"Number of Cycles"}}}}}});
+new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV D Curve","data":[{"x": 10, "y": 40364539297}, {"x": 20, "y": 1261391853}, {"x": 50, "y": 12916653}, {"x": 83.432131, "y": 1000000}, {"x": 100, "y": 580764}, {"x": 200, "y": 72596}, {"x": 500, "y": 4646}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"Applied Stress Ranges (with SCF)","data":[{"x": 15, "y": "5.0e7"}, {"x": 30, "y": "2.5e7"}, {"x": 45, "y": "1.2e7"}, {"x": 60, "y": "5.0e6"}, {"x": 75, "y": "2.0e6"}, {"x": 90, "y": "8.0e5"}, {"x": 105, "y": "3.0e5"}, {"x": 120, "y": "1.0e5"}, {"x": 135, "y": "3.0e4"}, {"x": 150, "y": "8.0e3"}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
+new Chart(document.getElementById("chart-stress_histogram"), {"type": "bar", "data": {"labels": [10, 20, 30, 40, 50, 60, 70, 80, 90, 100], "datasets": [{"label": "Cycle Count", "data": ["5.0e7", "2.5e7", "1.2e7", "5.0e6", "2.0e6", "8.0e5", "3.0e5", "1.0e5", "3.0e4", "8.0e3"], "backgroundColor": "#0f766ecc", "borderColor": "#0f766e", "borderWidth": 1}]}, "options": {"responsive": true, "scales": {"x": {"title": {"display": true, "text": "Stress Range Bin"}}, "y": {"title": {"display": true, "text": "Number of Cycles"}}}}});
 });
 </script>
 </body>

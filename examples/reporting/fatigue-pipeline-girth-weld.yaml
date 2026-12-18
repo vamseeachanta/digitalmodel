@@ -45,9 +45,9 @@ inputs:
     source: "Long-term stress analysis"
   - name: "Number of Stress Cycles"
     symbol: "N_{total}"
-    value: 1.0e8
+    value: 95238000
     unit: "cycles"
-    source: "20-year wave loading"
+    source: "20-year wave loading, sum of the histogram bins"
 
 methodology:
   description: |
@@ -150,8 +150,10 @@ charts:
         data: [[10, 40364539297], [20, 1261391853], [50, 12916653],
                [83.432131, 1000000], [100, 580764], [200, 72596], [500, 4646]]
         color: "#0f766e"
-      - label: "Applied Stress Ranges"
-        data: [[30, 5.0e7], [50, 1.0e7], [80, 2.5e6], [120, 8.0e5]]
+      - label: "Applied Stress Ranges (with SCF)"
+        data: [[15, 5.0e7], [30, 2.5e7], [45, 1.2e7], [60, 5.0e6],
+               [75, 2.0e6], [90, 8.0e5], [105, 3.0e5], [120, 1.0e5],
+               [135, 3.0e4], [150, 8.0e3]]
         color: "#b91c1c"
   - id: "stress_histogram"
     title: "Stress Range Histogram"
