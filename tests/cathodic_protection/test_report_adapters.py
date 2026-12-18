@@ -220,7 +220,7 @@ def test_anode_bank_report_preserves_unequal_sides_and_names_both_lengths() -> N
     figures = [b for s in spec.sections for b in s.blocks if isinstance(b, FigureBlock)]
     assert len(figures) == 2
     table = _tables(spec)["Protected length and far-end potential"]
-    assert "F103 Eq. (20) length" in table.columns
+    assert "Isolated-bank protected length" in table.columns
     assert "Fixed-load extension length" in table.columns
     assert len(table.rows) == 2
 

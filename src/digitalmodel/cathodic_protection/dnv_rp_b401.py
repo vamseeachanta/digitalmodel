@@ -335,12 +335,13 @@ def protected_length(
     i_cm: float,
     edition: Edition | None = None,
 ) -> float:
-    """Protected length of rigid riser line pipe (DNV-RP-F103 §5.6.7, Eq 14).
+    """Protected length of rigid riser line pipe under F103 metallic voltage drop.
 
     Compatibility wrapper for
     :func:`digitalmodel.cathodic_protection.dnv_rp_f103.protected_length`;
     the B401 ``edition`` is mapped to its companion F103 edition
-    (2005/2010 -> 2010, 2017/2021 -> 2019).
+    (2005/2010 -> F103:2010 Sec. 5.6 Eq. (14),
+    2017/2021 -> F103:2019 Sec. 6.7 Eq. (16)).
 
     PL = sqrt((delta_E_me * WT * (D - WT)) / (rho_me * D * f_cf * i_cm))
 
@@ -386,15 +387,15 @@ def flush_anode_resistance(
         ``AnodeType.FLUSH_MOUNT``, passing ``width_m`` and ``thickness_m``.
         Without them that function takes the width as ``2 * radius_m`` and
         the thickness as the width, so an anode short only by its thickness
-        is evaluated with the long flush formula. That function selects the
-        long or short flush formula by the Table 10-7 length ratios; this
-        wrapper always uses the short flush formula. This wrapper converts
-        inches and ohm-cm to SI and evaluates the DNV-RP-B401 Table 10-7
-        short flush-mounted formula ``R_a = 0.315 rho / sqrt(A)`` with the
-        exposed area ``A = L * W``. The earlier implementation ignored
-        ``W_in`` and ``H_in`` and evaluated a half-space slender-body
-        expression mis-attributed to McCoy; ``W_in`` is now used, ``H_in``
-        and ``r_eq_in`` are accepted for signature compatibility only.
+        is evaluated with the long flush formula. This wrapper converts
+        inches and ohm-cm to SI and evaluates DNV-RP-B401 Table 10-7: the
+        long flush-mounted formula ``R_a = rho / (L + W)`` when
+        ``L >= 4 W`` and ``L >= 4 H``, otherwise the short flush-mounted
+        formula ``R_a = 0.315 rho / sqrt(A)`` with the exposed area
+        ``A = L * W``. The earlier implementation ignored ``W_in`` and
+        ``H_in`` and evaluated a half-space slender-body expression
+        mis-attributed to McCoy; ``r_eq_in`` is accepted for signature
+        compatibility only.
 
     Parameters
     ----------
@@ -405,8 +406,8 @@ def flush_anode_resistance(
     W_in : float
         Anode width [inches]; with the length it gives the exposed area.
     H_in : float
-        Anode height [inches]; unused (the Table 10-7 short flush formula
-        depends on the exposed area only).
+        Anode height (thickness) [inches]; with the width it selects the
+        long (L >= 4 W and L >= 4 H) or short flush formula.
     r_eq_in : float
         Anode equivalent radius [inches]; unused.
 
@@ -417,7 +418,8 @@ def flush_anode_resistance(
     """
     warnings.warn(
         "flush_anode_resistance is deprecated: it now evaluates the DNV-RP-B401 "
-        "Table 10-7 short flush-mounted formula 0.315 rho / sqrt(L * W) in SI; "
+        "Table 10-7 flush-mounted formulas (long rho / (L + W) when L >= 4W and "
+        "L >= 4H, else short 0.315 rho / sqrt(L * W)) in SI; "
         "call _kernels.short_flush_or_bracelet or "
         "anode_sizing.calculate_anode_resistance instead, passing width_m and "
         "thickness_m (without them the width defaults to 2 * radius_m and the "
@@ -426,7 +428,13 @@ def flush_anode_resistance(
         stacklevel=2,
     )
     _ = normalize_edition(edition, stacklevel=3)
-    _ = H_in, r_eq_in  # accepted for signature compatibility, not used
+    _ = r_eq_in  # accepted for signature compatibility, not used
     rho = rho_ohm_cm * _OHM_CM_TO_OHM_M
-    exposed_area_m2 = (L_a_in * _INCH_M) * (W_in * _INCH_M)
-    return kernel.short_flush_or_bracelet(rho, exposed_area_m2)
+    length_m, width_m, height_m = (v * _INCH_M for v in (L_a_in, W_in, H_in))
+    if (
+        height_m > 0.0
+        and length_m >= kernel.FLUSH_LENGTH_RATIO * width_m
+        and length_m >= kernel.FLUSH_LENGTH_RATIO * height_m
+    ):
+        return kernel.long_flush(rho, length_m, width_m, height_m)
+    return kernel.short_flush_or_bracelet(rho, length_m * width_m)

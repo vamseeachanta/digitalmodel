@@ -23,7 +23,7 @@ and ``"2019"`` via :func:`~digitalmodel.cathodic_protection._edition.normalize_f
    face against the pipe (B401 (2010) Clause 7.9.6), and the design driving
    voltage of the same anode table;
 7. anode spacing ``L / N`` checked against twice the protected length of
-   Eq. 14 (Sec. 5.6.7), so that every point on the pipe lies within one
+   2010 Sec. 5.6 Eq. (14) or 2019 Sec. 6.7 Eq. (16), so that every point on the pipe lies within one
    protected length of an anode.
 
 All formulas are evaluated by :mod:`digitalmodel.cathodic_protection._kernels`;
@@ -36,7 +36,7 @@ import math
 from fractions import Fraction
 from typing import Any, Final
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import (
@@ -51,6 +51,7 @@ from digitalmodel.cathodic_protection.b401_tables import (
     citation_label,
 )
 from digitalmodel.cathodic_protection.f103_tables import (
+    METALLIC_DROP_LENGTH_REFERENCE,
     Exposure,
     FieldJointCoating,
     FieldJointCoating2019,
@@ -280,7 +281,7 @@ class BraceletDesignResult(BaseModel):
     )
     governing_case: str = Field(..., description="'mass' or 'final'")
     anode_spacing_m: float = Field(..., description="Anode spacing L / N [m]")
-    protected_length_m: float = Field(..., description="Protected length, Eq. 14 [m]")
+    protected_length_m: float = Field(..., description="Protected length under metallic voltage drop [m]")
     spacing_ok: bool = Field(..., description="Spacing <= 2 * protected length")
     bracelet_exposed_area_m2: float = Field(
         ..., description="Final exposed area of one bracelet, B401 (2010) Clause 7.9.6 [m2]"
@@ -295,6 +296,12 @@ class BraceletDesignResult(BaseModel):
     edition_used: F103Edition = Field(..., description="DNV-RP-F103 edition token")
     standard: str = Field(..., description="Report-facing standard string")
     provenance: str = Field(..., description="Table provenance flag for the edition")
+
+    @computed_field
+    @property
+    def protected_length_reference(self) -> str:
+        """Equation for the metallic-drop length in the result edition."""
+        return METALLIC_DROP_LENGTH_REFERENCE[self.edition_used]
 
     @model_validator(mode="before")
     @classmethod
@@ -321,7 +328,7 @@ def protected_length(
     i_cm: float,
     edition: F103Edition | None = None,
 ) -> float:
-    """Protected length of a line pipe (DNV-RP-F103 Sec. 5.6.7, Eq. 14).
+    """Protected length of a line pipe under metallic voltage drop.
 
     ``PL = sqrt(delta_E_me * WT * (D - WT) / (rho_me * D * f_cf * i_cm))``
 
@@ -340,8 +347,8 @@ def protected_length(
     i_cm : float
         Design mean current density [A/m2].
     edition : F103Edition, optional
-        F103 edition token; ``None`` warns and defaults to 2019. Eq. 14 is
-        the same in both editions (Equation (14) of the 2019 print, [6.7]).
+        F103 edition token; ``None`` warns and defaults to 2019. The relation
+        is 2010 Sec. 5.6 Eq. (14) and 2019 Sec. 6.7 Eq. (16).
 
     Returns
     -------
@@ -450,7 +457,7 @@ def design_bracelet_cp(
     governing = GOVERNING_MASS if n_mass >= n_final else GOVERNING_FINAL
     spacing = inp.length_m / n_anodes
 
-    # Eq. 14 with the area-weighted final breakdown factor: equals f_cf of the
+    # Metallic drop with the area-weighted final breakdown factor: equals f_cf of the
     # linepipe coating when there is no field-joint area, and is larger (a
     # shorter, conservative protected length) when bare or lesser-coated
     # field joints share the surface.
