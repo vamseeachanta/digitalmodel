@@ -506,6 +506,8 @@ entries:
     purpose: The records trace the consolidation, integration and migration of catenary analysis tools.
   - path: docs/domains/cathodic_protection/
     purpose: Design notes and benchmark reports cover coatings, anode materials and cathodic protection calculations.
+  - path: docs/domains/cfd/
+    purpose: The evaluation note and benchmark inputs cover free-surface flow solvers used beside OpenFOAM.
   - path: docs/domains/charts/
     purpose: Animations and plots visualise hydrodynamic added mass and coupling across frequencies.
   - path: docs/domains/coiled-tubing/

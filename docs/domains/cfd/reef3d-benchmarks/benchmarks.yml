@@ -1,0 +1,115 @@
+# Two REEF3D benchmarks for issue 4811 (step 2). Specification only: nothing here has been run.
+# The decks next to this file are the exact inputs. Method and sources: ../reef3d-26-12-evaluation.md
+schema_version: 1
+issue: 4811
+status: specified_not_run
+solver:
+  name: REEF3D
+  release: "26.12"
+  commit: 43fd6aaeea2ad45db323e59df7602d469181715d
+  mesher: DIVEMesh
+  mesher_release: "26.12"
+  mesher_commit: 7200250d2816b71cefb4655e4662236486a9bcd3
+  licence: GPL-3.0
+
+benchmarks:
+  a-cylinder-wave-load:
+    title: Regular wave on a vertical surface-piercing cylinder
+    case:
+      wave_height_m: 0.07
+      wave_period_s: 1.22
+      depth_m: 0.505
+      diameter_m: 0.25
+      cylinder_x_m: 7.5
+      density_kg_m3: 998.2
+      gravity_m_s2: 9.81
+    # Our closed forms at the nominal height, digitalmodel.solvers.openfoam.validation.maccamy_fuchs
+    closed_form:
+      maccamy_fuchs_n: 31.41
+      morison_inertia_cm2_n: 30.50
+      ka: 0.3729
+      wavelength_m: 2.106
+      force_lead_over_velocity_deg: 83.9
+    # First harmonic at T = 1.22 s fitted to the measured series shipped with REEF3D tutorial 11_14
+    measured:
+      first_harmonic_force_n: 30.3
+      wave_height_at_gauge_m: 0.0711
+      force_per_wave_height_n_per_m: 426
+      source: "Chen, Zang, Hillis, Morgan, Plummer (2014), Ocean Engineering 88, 91-109, case R1; DHI tests of Zang et al. (2010)"
+    analysis_window_s: [12.0, 21.76]   # eight wave periods
+    # Project choices, not published tolerances
+    pass:
+      force_per_wave_height_rel_to_measured: 0.10
+      force_rel_to_maccamy_fuchs_at_run_height: 0.15
+      phase_lead_error_deg: 15.0
+      still_water_inline_force_max_n: 0.3   # before the wave arrives, t < 3 s
+      amr_rel_to_fine: 0.03
+    runs:
+      coarse: {cells: 672000, finest_cell_m: [0.05, 0.05, 0.02525], amr: false}
+      amr: {cells: 672000, finest_cell_m: [0.025, 0.025, 0.012625], amr: true}
+      fine: {cells: 5376000, finest_cell_m: [0.025, 0.025, 0.012625], amr: false}
+    # Keyword arguments of CylinderWaveLoadingConfig for the same case in OpenFOAM (half domain)
+    openfoam_twin:
+      wave_height: 0.07
+      wave_period: 1.22
+      depth: 0.505
+      diameter: 0.25
+      tank_length: 14.0
+      tank_height: 1.01
+      y_half_width: 1.5
+      cylinder_x: 7.5
+      nx: 280
+      ny: 30
+      nz: 40
+      gauges_x: [3.8, 4.2, 4.6, 5.0]
+      end_time: 22.0
+      steady_window: [12.0, 21.76]
+      name: reef3d_twin_cylinder
+
+  b-tank-sloshing:
+    title: Sloshing in a rectangular tank, free decay and SPHERIC Test 10 forced roll
+    free_decay:
+      breadth_m: 1.0
+      tank_height_m: 1.0
+      fill_depth_m: 0.30
+      gravity_m_s2: 9.80665
+      first_mode_amplitude_m: 0.02
+      first_mode_frequency_hz: 0.758054
+      openfoam_80x80_frequency_hz: 0.755701   # docs/api/cfd/sloshing-convergence.json
+      pass: {frequency_rel_error: 0.01, amr_rel_to_fine: 0.005}
+      runs:
+        coarse: {cells: 1600, finest_cell_m: 0.025, amr: false}
+        amr: {cells: 1600, finest_cell_m: 0.0125, amr: true}
+        fine: {cells: 6400, finest_cell_m: 0.0125, amr: false}
+    forced_roll:
+      breadth_m: 0.9
+      tank_height_m: 0.508
+      fill_depth_m: 0.093
+      rotation_axis_m: [0.45, 0.0]
+      sensor_1_m: [0.0, 0.093]
+      source: "SPHERIC benchmark test 10, Souto-Iglesias and Botia-Vera; https://spheric-sph.org/tests/test-10"
+      amr: not_usable_in_26_12   # the refined patches do not receive the tank motion
+      # Sine fitted to the recorded roll angle: theta = amplitude sin(2 pi f (t_test - shift))
+      water:
+        roll_amplitude_deg: 3.988
+        roll_frequency_hz: 0.61106
+        test_time_shift_s: 0.1705
+        density_kg_m3: 998
+        kinematic_viscosity_m2_s: 8.96e-7
+        surface_tension_n_m: 0.0728
+        first_four_peaks_mbar: {mean: [37.10, 48.16, 46.91, 46.42], sd: [7.32, 15.01, 17.06, 13.23], repeats: 102}
+        first_peak_run_time_s: 2.204
+        pass: {first_peak_mbar: [22.5, 51.7], first_peak_time_error_s: 0.05}
+      oil:
+        roll_amplitude_deg: 3.991
+        roll_frequency_hz: 0.64904
+        test_time_shift_s: 0.1725
+        density_kg_m3: 990
+        kinematic_viscosity_m2_s: 4.55e-5
+        surface_tension_n_m: 0.033
+        first_four_peaks_mbar: {mean: [6.86, 6.49, 5.44, 5.53], sd: [0.16, 0.25, 0.25, 0.24], repeats: 102}
+        first_peak_run_time_s: 2.258
+        pass: {first_peak_mbar: [6.18, 7.55], first_peak_time_error_s: 0.05}
+      runs:
+        coarse: {cells: 4590, finest_cell_m: 0.01}
+        fine: {cells: 18360, finest_cell_m: 0.005}
