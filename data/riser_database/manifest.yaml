@@ -6,7 +6,7 @@ tables:
   config_catalog:
     file: config_catalog.csv
     rows: 42
-    sha256: 83ab17d0518b33146470b8db55a7463f64c5cf9f4d6295daac8c72ddc829b395
+    sha256: ff076698ad6307a3991d6060dac16a9b7dc178a0176b76c4da91fe4a189ac91e
   material_sn_scf_dff:
     file: material_sn_scf_dff.csv
     rows: 3

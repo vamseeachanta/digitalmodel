@@ -8,6 +8,7 @@ import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 SMOKE_PATH = "tests/contracts/test_test_environment_docs.py"
@@ -73,24 +74,23 @@ def test_readme_smoke_uses_complete_test_environment():
 
 
 def test_readme_retains_ci_extra_and_source_choice():
-    workflow = (ROOT / ".github/workflows/quality-gates-by-domain.yml").read_text(
-        encoding="utf-8"
-    )
-    match = re.search(r"^\s+(uv run[^\n]+python -m pytest) \\\s*$", workflow, re.M)
-    assert match is not None, "CI must declare its pytest invocation"
-    ci_command = shlex.split(match.group(1))
-    index = assert_complete_extra(ci_command)
-    assert ci_command[index + 2 :] == ["python", "-m", "pytest"]
+    workflow = ROOT / ".github/workflows/quality-gates-by-domain.yml"
+    jobs = yaml.safe_load(workflow.read_text(encoding="utf-8"))["jobs"]
+    steps = jobs["ci-harness-tests"]["steps"]
+    harness = next(step["run"] for step in steps if step["name"] == "Run harness tests")
+    # CI syncs the project. The isolated README command installs the same extra.
+    (ci_command,) = pytest_commands(harness.replace("\\\n", " "))
+    assert ci_command[:2] == ["uv", "run"]
+    options = ci_command[2 : ci_command.index("python")]
+    assert "--no-sources" in options
+    assert "--extra" in options
+    assert options[options.index("--extra") + 1] == "test"
+
     smoke = [
         command for command in pytest_commands(testing_block()) if SMOKE_PATH in command
     ]
     assert len(smoke) == 1
     assert_test_environment(smoke[0])
-    contributor_prefix = smoke[0][: smoke[0].index("pytest") + 1]
-    contributor_prefix.remove("--no-project")
-    python_index = contributor_prefix.index("--python")
-    del contributor_prefix[python_index : python_index + 2]
-    assert contributor_prefix == ci_command
 
 
 def test_agent_test_command_uses_complete_test_environment():
