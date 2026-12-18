@@ -3,9 +3,9 @@
 """Closed-form arithmetic checks for the bounded mudmat slice of issue #264.
 
 Equation locations in src/digitalmodel/geotechnical/mudmat.py:
-* Module docstring, lines 11-14: written Nq, Nc and Ngamma equations.
-* Function docstring, lines 110-114: dimension_eff = dimension - 2*abs(M)/V.
-* Base sliding resistance, lines 198-200: undrained resistance = su*A_eff.
+* Module docstring: written Nq, Nc and Ngamma equations.
+* mudmat_bearing_capacity docstring: dimension_eff = dimension - 2*abs(M)/V.
+* Base sliding resistance: undrained resistance = su*A_eff.
 
 Expected factors follow from the written mathematical limit; expected areas
 below are independent rectangular-geometry hand calculations. These checks do
