@@ -1,0 +1,71 @@
+# Typed example: four-leg spread mooring for load-offset curves.
+#
+# Generic input values, not a design: 76 mm grade R4 chain, 900 m per leg at
+# 45 degrees, 200 m water depth, fairleads at (+-40, +-10, -10) m on the vessel.
+#
+# Start position: each anchor is 833 m from its fairlead. Catenary hand check with
+# submerged weight 1.058 kN/m, rise 190 m and horizontal tension 299 kN
+# (a = H / w = 282.6 m): suspended 378.8 m over 311.6 m, so the span is
+# 900 - 378.8 + 311.6 = 832.8 m and the fairlead tension is 299 + 1.058 x 190 = 500 kN.
+#
+# The vessel is held in place, so the model gives the mooring loads at one position.
+# load_offset.py moves it over a grid of offsets:
+#
+#   python -m digitalmodel.solvers.orcaflex.load_offset spec.yml \
+#       --directions 0 45 90 --offsets 0 5 10 15 20 25 30 35 40 --output curves
+#
+# Add "--engine orcaflex --vessel FPSO" with a generated model to use OrcaFlex.
+
+metadata:
+  name: "load_offset_spread"
+  description: "Four-leg spread mooring held at a grid of offsets"
+  structure: mooring
+  operation: inplace
+  project: "OrcaFlex typed examples"
+
+environment:
+  water:
+    depth: 200                    # m
+    density: 1.025                # te/m3
+  seabed:
+    stiffness:
+      normal: 100                 # kN/m/m2
+      shear: 100                  # kN/m/m2
+
+mooring:
+  lines:
+    - name: "Leg1"
+      segments:
+        - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
+      anchor: {type: anchor, position: [629.0, 599.0, -200]}
+      fairlead: {type: fairlead, position: [40, 10, -10], vessel: "FPSO"}
+    - name: "Leg2"
+      segments:
+        - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
+      anchor: {type: anchor, position: [-629.0, 599.0, -200]}
+      fairlead: {type: fairlead, position: [-40, 10, -10], vessel: "FPSO"}
+    - name: "Leg3"
+      segments:
+        - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
+      anchor: {type: anchor, position: [-629.0, -599.0, -200]}
+      fairlead: {type: fairlead, position: [-40, -10, -10], vessel: "FPSO"}
+    - name: "Leg4"
+      segments:
+        - {type: chain, diameter: 0.076, length: 900, grade: R4, segment_length: 10}
+      anchor: {type: anchor, position: [629.0, -599.0, -200]}
+      fairlead: {type: fairlead, position: [40, -10, -10], vessel: "FPSO"}
+
+generic:
+  vessel_types:
+    - name: "FPSO Type"
+      length: 100                 # m
+  vessels:
+    - name: "FPSO"
+      vessel_type: "FPSO Type"
+      connection: "Free"
+      initial_position: [0, 0, 0]
+      properties:
+        Orientation: [0, 0, 0]
+        IncludedInStatics: "None"
+        PrimaryMotion: "None"
+        SuperimposedMotion: "None"
