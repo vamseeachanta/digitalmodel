@@ -323,6 +323,7 @@ digitalmodel = [
     "base_configs/**/*.yml",
     "base_configs/**/*.deck",
     "hydrodynamics/aqwa/docs/damping-basis.md",
+    "data/marine_engineering/aqwa/*.csv",
     "hydrodynamics/basis/wikis/naval-architecture/wiki/sources/*.md",
     "data_systems/data/*.yml",
     # Deckhand server: annual BSEE production table and its provenance.

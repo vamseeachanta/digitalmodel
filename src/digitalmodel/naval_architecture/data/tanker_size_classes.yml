@@ -1,0 +1,434 @@
+# Oil tanker size classes: deadweight bands, typical principal dimensions,
+# governing constraints and typical trades.
+#
+# Curated 2026-12-08 from public sources only:
+#   - U.S. EIA (2014) AFRA scale article and chart (deadweight bands, barrels)
+#   - MAN Energy Solutions (2021) "Propulsion trends in tankers", Table 1 and text
+#   - Panama Canal Authority (2026) OP Notice to Shipping N-1-2026 (lock limits)
+#   - Suez Canal limits as cited by MAN (2021) from the SCA Rules of Navigation,
+#     August 2015 edition (suezcanal.gov.eg returned HTTP 403 on 2026-12-08)
+#
+# Conventions:
+#   Every number is a quantity record:
+#     {min, max, kind, source, status, scheme?, locator?, note?}
+#   min == max marks a single typical value.
+#   kind:   limit   = class-scale boundary or regulatory/canal limit
+#           typical = representative value reported by the source
+#   status: SOURCED = taken from the cited source (source id required)
+#           ASSUMED = no source; must not be used as fact in tests
+#   scheme: names the classification scheme a dwt band belongs to; bands within
+#           one scheme are checked for overlap (afra_scale, man_2021_table1).
+#   The EIA chart prints shared whole-thousand endpoints, without edge ownership.
+#   Lookup uses half-open [min, max) bands; uppermost endpoints are excluded.
+#   Canal quantities retain only the governing tanker values for the cited basis;
+#   definition lengths, exceptions and former limits are context in notes.
+#   The Suez basis is secondary and dated, not current transit limits.
+#   Scantling draught (MAN Table 1) is recorded, not design draught. MAN (2021,
+#   p. 8) states that design draught is commonly less than scantling draught.
+#   No public source read for this file gives a design draught per class.
+#
+# Screening-level class data, not particulars of any specific vessel.
+
+meta:
+  schema_version: 1
+  description: Oil tanker size classes for screening, vessel selection and lookup by deadweight.
+  curated: "2026-12-08"
+  lookup_limits: "Half-open bands exclude 550,000 t (AFRA) and 320,000 t (MAN). MAN Table 1 has a gap from 165,000 t up to 200,000 t."
+  units:
+    dwt_t: "t (metric tonnes deadweight; MAN 2021 Table 1 values are at scantling draught, seawater 1.025 t/m3)"
+    loa_m: m
+    beam_m: m
+    scantling_draft_m: m
+    cargo_capacity_bbl: "bbl (US oil barrel, 42 US gal, 0.1590 m3)"
+    cross_section_m2: m2
+    draft_tfw_m: "m (tropical fresh water)"
+    example_max_draft_at_beam_50m_m: m
+  kinds: [limit, typical]
+  statuses: [SOURCED, ASSUMED]
+  schemes:
+    afra_scale: "AFRA scale (fixed), as charted by U.S. EIA 2014; official AFRA classes only"
+    man_2021_table1: "MAN Energy Solutions 2021, Table 1 main and sub classes"
+
+sources:
+  - id: eia_2014_afra
+    title: "Oil tanker sizes range from general purpose to ultra-large crude carriers on AFRA scale"
+    publisher: "U.S. Energy Information Administration, Today in Energy"
+    author: "T. Mason Hamilton"
+    year: 2014
+    date: "2014-09-16"
+    url: "https://www.eia.gov/todayinenergy/detail.php?id=17991"
+    accessed: "2026-12-08"
+    note: >-
+      Deadweight bands read from the article chart "Average Freight Rate Assessment (AFRA)
+      Scale - Fixed" (https://www.eia.gov/todayinenergy/images/2014.09.16/chart2.png,
+      credited to EIA and the London Tanker Brokers' Panel), in thousand deadweight metric
+      tons. Barrel capacities are from the article text and assume 90 percent of
+      deadweight is cargo. The article states AFRAMAX is not an official AFRA class.
+      Chart endpoints (thousand dwt) are GP 10-25, MR 25-45, LR1 45-80, LR2 80-160,
+      VLCC 160-320 and ULCC 320-550; no .99 endpoints are printed.
+  - id: man_2021_tankers
+    title: "Propulsion trends in tankers"
+    publisher: "MAN Energy Solutions"
+    year: 2021
+    document: "5510-0031-03ppr, Oct 2021"
+    url: "https://www.man-es.com/docs/default-source/marine/tools/propulsion-trends-in-tankers_5510-0031-03ppr.pdf"
+    accessed: "2026-12-08"
+    note: >-
+      Table 1 (p. 8): typical main and sub classes with scantling dwt, typical LOA, typical
+      max. breadth and typical scantling max. draught. Class descriptions pp. 9-10. The
+      paper states that some owners and yards use other subdivisions and that adjacent
+      groups can overlap. Suez Canal figures (p. 9) cite SCA Rules of Navigation, August
+      edition 2015.
+  - id: acp_n1_2026
+    title: "OP Notice to Shipping N-1-2026, Vessel Requirements"
+    publisher: "Panama Canal Authority (ACP), Vice Presidency for Operations"
+    year: 2026
+    date: "2026-01-01"
+    url: "https://pancanal.com/wp-content/uploads/2021/08/N01-2026-Vessel-Requirements_BMV.pdf"
+    accessed: "2026-12-08"
+    note: "Section 1 definitions (m, p) and Section 2 size and draft limitations (2.a Panamax locks, 2.b Neopanamax locks)."
+
+# Canal and lock limits referenced by class governing constraints.
+canal_limits:
+  panamax_locks:
+    name: Panama Canal, original (Panamax) locks
+    loa_m:
+      - {min: 289.6, max: 289.6, kind: limit, source: acp_n1_2026, status: SOURCED, locator: "2.a(1)(a)",
+         note: "Regular transit: 289.6 m (950 feet). Passenger and container exception: 294.43 m (966 feet), as printed in 2.a(1)(a). The separate Panamax definition in 1.p prints 294.13 m (965 feet); neither exception nor definition governs tanker regular transit."}
+    beam_m:
+      - {min: 32.31, max: 32.31, kind: limit, source: acp_n1_2026, status: SOURCED, locator: "2.a(2)(a)",
+         note: "Regular beam: 32.31 m (106 feet). Section 2.a(2)(b) prints 32.4 m (106.2 feet) to 32.9 m (108 feet), subject to prior approval and immersion no greater than 11.3 m (37 feet) TFW."}
+    draft_tfw_m:
+      - {min: 12.04, max: 12.04, kind: limit, source: acp_n1_2026, status: SOURCED, locator: "2.a(3)(a)",
+         note: "12.04 m (39.50 feet). Tropical fresh water (Gatun Lake, 0.9954 t/m3) at a Gatun Lake level of 24.01 m or higher."}
+  neopanamax_locks:
+    name: Panama Canal, expanded (Neopanamax) locks
+    loa_m:
+      - {min: 370.33, max: 370.33, kind: limit, source: acp_n1_2026, status: SOURCED, locator: "2.b(2)(a)", note: "370.33 m (1215 feet), as printed."}
+    beam_m:
+      - {min: 51.25, max: 51.25, kind: limit, source: acp_n1_2026, status: SOURCED, locator: "2.b(3)(a)", note: "51.25 m (168.14 feet), as printed."}
+    draft_tfw_m:
+      - {min: 15.24, max: 15.24, kind: limit, source: acp_n1_2026, status: SOURCED, locator: "2.b(4)",
+         note: "15.24 m (50.00 feet). TFW at a Gatun Lake level of 25.91 m or higher."}
+  suez_canal:
+    name: Suez Canal
+    loa_m:
+      - {min: 400.0, max: 400.0, kind: limit, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "Secondary, dated basis: MAN 2021 citing SCA Rules of Navigation, August 2015 edition; not current transit limits."}
+    cross_section_m2:
+      - {min: 1005.0, max: 1005.0, kind: limit, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "Approximate breadth x draught limit, about 1,005 m2. Secondary, dated basis: MAN 2021 citing SCA 2015; not current transit limits. The same page reports a former section of less than about 820 m2 behind the traditional Suezmax term; this is context only."}
+    example_max_draft_at_beam_50m_m:
+      - {min: 20.12, max: 20.12, kind: limit, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "A 50.0 m beam ship is allowed a maximum draught of 20.12 m (MAN 2021 citing SCA 2015). Secondary, dated basis; not current transit limits. The current SCA table was not read directly."}
+
+classes:
+  - key: ulcc
+    name: Ultra Large Crude Carrier
+    aliases: [ULCC]
+    cargo: crude
+    afra_band: ULCC
+    dwt_t:
+      - {min: 320000, max: 550000, kind: limit, scheme: afra_scale, source: eia_2014_afra, status: SOURCED}
+      - {min: 440000, max: 440000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "10",
+         note: "Most ULCCs have a size of 440,000 dwt; last delivery around 2002."}
+    loa_m: []
+    beam_m: []
+    scantling_draft_m: []
+    cargo_capacity_bbl:
+      - {min: 2000000, max: 3700000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Crude oil."}
+    governing_constraint:
+      text: "Terminal and port capacity; few facilities can load or discharge a fully laden ULCC."
+      source: eia_2014_afra
+    typical_trades:
+      text: "Crude oil to and from the few terminals able to handle them (EIA cites LOOP as the only US port taking them fully laden)."
+      source: eia_2014_afra
+    notes: >-
+      Typical LOA, beam and draught are not established: no public class-level source read
+      for this file gives them. MAN 2021 (p. 7) gives one extreme single ship, the
+      565,000 dwt Seawise Giant (1976): LOA 458.5 m, B 68.9 m, scantling draught 24.6 m.
+      That ship exceeds the 550,000 t upper AFRA band edge.
+
+  - key: vlcc
+    name: Very Large Crude Carrier
+    aliases: [VLCC]
+    cargo: crude
+    afra_band: VLCC
+    dwt_t:
+      - {min: 160000, max: 320000, kind: limit, scheme: afra_scale, source: eia_2014_afra, status: SOURCED}
+      - {min: 200000, max: 320000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8"}
+      - {min: 250000, max: 320000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "10",
+         note: "MAN text: 'Normally, VLCC sizes are within the deadweight range of 250,000-320,000 dwt'."}
+    loa_m:
+      - {min: 333.0, max: 333.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    beam_m:
+      - {min: 61.0, max: 61.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 22.0, max: 22.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    cargo_capacity_bbl:
+      - {min: 1900000, max: 2200000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "WTI-type crude oil."}
+      - {min: 2000000, max: 2000000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "'A VLCC is a two million-barrel crude oil tanker.'"}
+    governing_constraint:
+      text: >-
+        Port and terminal draught; the number of ports a VLCC can call is limited. The typical
+        laden section 61 m x 22 m = 1,342 m2 exceeds the Suez Canal limit of about 1,005 m2
+        (derived from the MAN values in this file).
+      source: man_2021_tankers
+      limit_ref: suez_canal
+    typical_trades:
+      text: "Crude oil; most crude oil shipments worldwide."
+      source: eia_2014_afra
+    notes: "EIA AFRA lower edge (160,000 t) and MAN Table 1 lower edge (200,000 dwt) disagree; both kept."
+
+  - key: suezmax
+    name: Suezmax
+    aliases: [Suezmax]
+    cargo: crude
+    afra_band: "LR2 / VLCC (MAN band 120,000-165,000 dwt straddles the 160,000 t AFRA edge)"
+    dwt_t:
+      - {min: 120000, max: 165000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8"}
+      - {min: 150000, max: 160000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "Traditional Suezmax term, tied to the former ~820 m2 canal section."}
+    loa_m:
+      - {min: 243.0, max: 285.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    beam_m:
+      - {min: 46.0, max: 50.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 15.0, max: 18.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Suez Canal beam and draught table (laden section about 1,005 m2; 400 m length), secondary MAN 2021 citing SCA 2015; not current transit limits."
+      source: man_2021_tankers
+      limit_ref: suez_canal
+    typical_trades:
+      text: "Crude oil, sized to transit the Suez Canal laden."
+      source: man_2021_tankers
+    notes: "No barrel capacity for Suezmax is given by the sources read; not established."
+
+  - key: aframax
+    name: Aframax
+    aliases: [Aframax, AFRAMAX]
+    cargo: crude
+    afra_band: "LR2 (EIA shows AFRAMAX for comparison only; not an official AFRA class)"
+    dwt_t:
+      - {min: 80000, max: 120000, kind: typical, source: eia_2014_afra, status: SOURCED,
+         note: "EIA: AFRAMAX is not an official AFRA classification; shown for comparison."}
+      - {min: 85000, max: 120000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "MAN Table 1 row Aframax/LR2."}
+      - {min: 110000, max: 120000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "'A typical size of an Aframax is 110-120,000 dwt.'"}
+    loa_m:
+      - {min: 228.6, max: 260.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    beam_m:
+      - {min: 42.0, max: 46.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 14.0, max: 16.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Port draught; wide beam with relatively low draught to reach the largest number of ports."
+      source: man_2021_tankers
+    typical_trades:
+      text: "Crude oil; low draught gives access to many ports worldwide."
+      source: man_2021_tankers
+    notes: "EIA lower edge 80,000 t and MAN lower edge 85,000 dwt disagree; both kept. No barrel capacity for Aframax is given by the sources read; not established."
+
+  - key: lr2
+    name: Long Range 2
+    aliases: [LR2, "Long Range 2"]
+    cargo: products_or_crude
+    afra_band: LR2
+    dwt_t:
+      - {min: 80000, max: 160000, kind: limit, scheme: afra_scale, source: eia_2014_afra, status: SOURCED}
+      - {min: 85000, max: 120000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "MAN Table 1 row Aframax/LR2; MAN states most owners use the same range for Aframax and LR2."}
+    loa_m:
+      - {min: 228.6, max: 260.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Aframax/LR2 row."}
+    beam_m:
+      - {min: 42.0, max: 46.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Aframax/LR2 row."}
+    scantling_draft_m:
+      - {min: 14.0, max: 16.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Aframax/LR2 row."}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Port draught, as for Aframax."
+      source: man_2021_tankers
+    typical_trades:
+      text: "Refined products and crude oil; can access most large oil ports."
+      source: eia_2014_afra
+    notes: "AFRA LR2 band (80,000-160,000 t) is wider than the MAN Aframax/LR2 row (85,000-120,000 dwt). No barrel capacity for LR2 is given by the sources read; not established."
+
+  - key: lr1
+    name: Long Range 1
+    aliases: [LR1, "Long Range 1"]
+    cargo: products_or_crude
+    afra_band: LR1
+    dwt_t:
+      - {min: 45000, max: 80000, kind: limit, scheme: afra_scale, source: eia_2014_afra, status: SOURCED}
+      - {min: 55000, max: 85000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "MAN Table 1 row Panamax/LR1. MAN notes LR1 is loosely defined; in the 1970s LR1 meant above 45,000 dwt."}
+    loa_m:
+      - {min: 225.0, max: 230.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Panamax/LR1 row."}
+    beam_m:
+      - {min: 32.26, max: 32.26, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Panamax/LR1 row."}
+      - {min: 36.0, max: 36.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "Upper end: some LR1 designs now have a breadth of up to 36 m (not Panamax-lock compatible)."}
+    scantling_draft_m:
+      - {min: 14.5, max: 14.5, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Panamax/LR1 row."}
+    cargo_capacity_bbl:
+      - {min: 345000, max: 615000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Motor gasoline."}
+      - {min: 310000, max: 550000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Light sweet crude oil."}
+    governing_constraint:
+      text: "Panama Canal original locks beam for most designs; see the referenced limits."
+      source: man_2021_tankers
+      limit_ref: panamax_locks
+    typical_trades:
+      text: "Refined products and crude oil; can access most large oil ports."
+      source: eia_2014_afra
+    notes: "AFRA LR1 (45,000-80,000 t) and MAN Panamax/LR1 (55,000-85,000 dwt) disagree at both edges; both kept."
+
+  - key: panamax
+    name: Panamax tanker
+    aliases: [Panamax]
+    cargo: products_or_crude
+    afra_band: "LR1 (MAN band 55,000-85,000 dwt; the upper 80,000-85,000 falls in AFRA LR2)"
+    dwt_t:
+      - {min: 55000, max: 85000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "MAN Table 1 row Panamax/LR1."}
+    loa_m:
+      - {min: 225.0, max: 230.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+      - {min: 228.6, max: 228.6, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "Panamax term for tankers uses 228.6 m (750 ft) LOA because many ports are based on this length; the lock limit is 289.6 m."}
+    beam_m:
+      - {min: 32.26, max: 32.26, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 14.5, max: 14.5, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "Scantling draught; Panama transit draught is limited to 12.04 m TFW."}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Panama Canal original locks beam, length and transit draught; see the referenced limits."
+      source: acp_n1_2026
+      limit_ref: panamax_locks
+    typical_trades:
+      text: "Crude oil and refined products through the original Panama Canal locks."
+      source: man_2021_tankers
+    notes: "MAN (p. 11) notes the Panamax segment share fell after the Neopanamax locks opened (5.3 percent of fleet, 2.0 percent of orders, end 2020)."
+
+  - key: mr
+    name: Medium Range
+    aliases: [MR, "Medium Range"]
+    cargo: products
+    afra_band: MR
+    dwt_t:
+      - {min: 25000, max: 45000, kind: limit, scheme: afra_scale, source: eia_2014_afra, status: SOURCED}
+      - {min: 35000, max: 55000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "MR1 plus MR2 rows of MAN Table 1; MAN states MR1 and MR2 are sometimes grouped as MR."}
+    loa_m:
+      - {min: 170.0, max: 190.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "MR1 plus MR2 rows."}
+    beam_m:
+      - {min: 28.0, max: 32.2, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "MR1 plus MR2 rows."}
+    scantling_draft_m:
+      - {min: 9.0, max: 13.3, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "MR1 plus MR2 rows."}
+    cargo_capacity_bbl:
+      - {min: 190000, max: 345000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Motor gasoline."}
+    governing_constraint:
+      text: "Port access; small enough to call at most ports."
+      source: eia_2014_afra
+    typical_trades:
+      text: "Refined products over shorter distances, for example Europe to the US East Coast."
+      source: eia_2014_afra
+    notes: "AFRA MR (25,000-45,000 t) and MAN MR1+MR2 (35,000-55,000 dwt) disagree; both kept."
+
+  - key: mr1
+    name: Medium Range 1
+    aliases: [MR1, Handymax]
+    cargo: products
+    afra_band: MR
+    dwt_t:
+      - {min: 35000, max: 45000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8"}
+      - {min: 38000, max: 38000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "Most common MR1 size; sometimes called Handymax."}
+    loa_m:
+      - {min: 170.0, max: 180.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    beam_m:
+      - {min: 28.0, max: 31.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 9.0, max: 13.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Port access; small enough to call at most ports (EIA statement for the MR class as a whole)."
+      source: eia_2014_afra
+    typical_trades:
+      text: "Refined products (often product tankers)."
+      source: man_2021_tankers
+
+  - key: mr2
+    name: Medium Range 2
+    aliases: [MR2]
+    cargo: products
+    afra_band: "MR / LR1 (MAN band 45,000-55,000 dwt lies at and above the 45,000 t AFRA edge)"
+    dwt_t:
+      - {min: 45000, max: 55000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8"}
+      - {min: 50000, max: 50000, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9", note: "Capacity around 50,000 dwt."}
+    loa_m:
+      - {min: 180.0, max: 190.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    beam_m:
+      - {min: 31.0, max: 32.2, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 11.0, max: 13.3, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Port access and the Panama Canal original locks; fits most ports and the old Panama locks."
+      source: man_2021_tankers
+      limit_ref: panamax_locks
+    typical_trades:
+      text: "Refined products; flexible port coverage."
+      source: man_2021_tankers
+
+  - key: handysize
+    name: Handysize product tanker
+    aliases: [Handysize, "Handy size"]
+    cargo: products
+    afra_band: MR
+    dwt_t:
+      - {min: 25000, max: 35000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    loa_m:
+      - {min: 155.0, max: 170.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "MAN Table 1."}
+      - {min: 185.0, max: 185.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "9",
+         note: "MAN text gives 'an overall length of about 185 m', which disagrees with Table 1 in the same paper."}
+    beam_m:
+      - {min: 25.0, max: 28.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    scantling_draft_m:
+      - {min: 10.0, max: 11.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8"}
+    cargo_capacity_bbl: []
+    governing_constraint:
+      text: "Port access; small enough to call at most ports (EIA statement for the MR class, which contains this band)."
+      source: eia_2014_afra
+    typical_trades:
+      text: "Refined products and chemicals."
+      source: man_2021_tankers
+    notes: "Handysize is not an AFRA class; its MAN band (25,000-35,000 dwt) lies inside AFRA MR."
+
+  - key: gp
+    name: General Purpose
+    aliases: [GP, "General Purpose", Intermediate]
+    cargo: products
+    afra_band: GP
+    dwt_t:
+      - {min: 10000, max: 25000, kind: limit, scheme: afra_scale, source: eia_2014_afra, status: SOURCED}
+      - {min: 10000, max: 25000, kind: typical, scheme: man_2021_table1, source: man_2021_tankers, status: SOURCED, locator: "8",
+         note: "MAN Table 1 row Intermediate."}
+    loa_m:
+      - {min: 145.0, max: 145.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Intermediate row."}
+    beam_m:
+      - {min: 24.0, max: 24.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Intermediate row."}
+    scantling_draft_m:
+      - {min: 9.0, max: 9.0, kind: typical, source: man_2021_tankers, status: SOURCED, locator: "8", note: "Intermediate row."}
+    cargo_capacity_bbl:
+      - {min: 70000, max: 190000, kind: typical, source: eia_2014_afra, status: SOURCED, note: "Motor gasoline."}
+    governing_constraint:
+      text: "Port access; small enough to call at most ports."
+      source: eia_2014_afra
+    typical_trades:
+      text: "Refined products over shorter distances; access to most ports."
+      source: eia_2014_afra
+    notes: "MAN names the 10,000-25,000 dwt band Intermediate; EIA names it General Purpose."
