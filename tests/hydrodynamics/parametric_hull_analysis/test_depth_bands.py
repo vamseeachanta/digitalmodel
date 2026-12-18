@@ -64,7 +64,8 @@ def test_bem_sweep_propagates_pianc_bands_with_stubbed_solver(monkeypatch, tmp_p
     import digitalmodel.hydrodynamics.capytaine as bem
 
     profile = SimpleNamespace(length_bp=100, beam=20, draft=10, block_coefficient=0.7)
-    space = SimpleNamespace(fixed_params={}, generate_profiles=lambda _: [("synthetic", profile)])
+    space = SimpleNamespace(fixed_params={}, combinations=lambda: [{}],
+                            generate_profiles=lambda _: [("synthetic", profile)])
     monkeypatch.setattr(library, "HullParametricSpace", lambda **_: space)
     monkeypatch.setattr(library, "HullMeshGenerator", MagicMock())
     monkeypatch.setattr(library, "MeshGeneratorConfig", MagicMock())
