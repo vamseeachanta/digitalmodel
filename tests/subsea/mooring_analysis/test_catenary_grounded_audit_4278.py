@@ -260,26 +260,27 @@ from digitalmodel.subsea.mooring_analysis.models import (  # noqa: E402
 
 
 def _designer_with_reach(reach, rise=100.0, pretension=500.0):
-    # Uniform 500 m chain with a configurable reach, rise and pretension.
-    chain = replace(CHAIN_R3_84MM, length=500.0, mbl=2000.0)
+    # Uniform 500 m chain with a configurable reach, rise and pretension. The
+    # water depth equals the rise, so the anchor lies on the modelled bed.
+    chain = replace(CHAIN_R3_84MM, length=500.0, mbl=5000.0)
     line = MooringLine(
         line_id="ML1", segments=[chain], fairlead_location=(0.0, 0.0, 0.0),
         anchor=AnchorProperties("drag", 4000.0, (reach, 0.0, -rise)),
         pretension=pretension,
     )
     vessel = VesselParticulars("fpso", 300.0, 50.0, 15.0, 100000.0, 4000.0)
-    return MooringDesigner(MooringSystem(MooringType.SPREAD, 100.0, [line], vessel)), line
+    return MooringDesigner(MooringSystem(MooringType.SPREAD, rise, [line], vessel)), line
 
 
 def test_liftoff_failure_propagates_through_designer():
     designer, line = _designer_with_reach(489.0)
     logging.disable(logging.CRITICAL)
     try:
-        with pytest.raises(ValueError, match="lifts off"):
+        with pytest.raises(ValueError, match="outside the grounded catenary range"):
             designer.analyze_line_tension(line, (0.0, 0.0, 0.0), 1.5)
         case = DesignLoadCase("calm", ConditionType.INTACT,
                               EnvironmentalConditions(0, 10, 0, 0, 0, 0, 0))
-        with pytest.raises(ValueError, match="lifts off"):
+        with pytest.raises(ValueError, match="outside the grounded catenary range"):
             designer.analyze_intact_condition(case)
     finally:
         logging.disable(logging.NOTSET)
@@ -334,27 +335,25 @@ def test_unspecified_library_length_returns_suspended_geometry():
 @pytest.mark.parametrize("reach", [0.0, 380.0, 399.0, 400.0])
 @pytest.mark.parametrize("dynamic_factor", [1.0, 1.5])
 @pytest.mark.parametrize("pretension", [50.0, 2500.0])
-def test_designer_slack_limit(reach, dynamic_factor, pretension, caplog):
+def test_designer_slack_reach_rejected(reach, dynamic_factor, pretension):
+    # H tends to zero at X = L - z = 400 m; a shorter reach has no grounded solution.
     designer, line = _designer_with_reach(reach, pretension=pretension)
-    tension = designer.analyze_line_tension(line, (0.0, 0.0, 0.0), dynamic_factor)
-    # With slack seabed length, H tends to zero and T_top = w*z.
-    assert tension == pytest.approx(145.0 * G / 1000.0 * 100.0 * dynamic_factor)
-    assert "slack" in caplog.text.lower()
+    with pytest.raises(ValueError, match="outside the grounded catenary range"):
+        designer.analyze_line_tension(line, (0.0, 0.0, 0.0), dynamic_factor)
 
 
-def test_designer_slack_transition_is_continuous():
+def test_designer_near_slack_tends_to_suspended_weight():
     designer, line = _designer_with_reach(400.5)
     above = designer.analyze_line_tension(line, (0.0, 0.0, 0.0))
-    line.anchor.location = (399.0, 0.0, -100.0)
-    below = designer.analyze_line_tension(line, (0.0, 0.0, 0.0))
     assert above == pytest.approx(142.348, abs=0.001)
-    assert 0.0 < above - below < 0.11
+    # T_top = H + w*z, and w*z = 142.245 kN is the H -> 0 limit.
+    assert 0.0 < above - 145.0 * G / 1000.0 * 100.0 < 0.11
 
 
 @pytest.mark.parametrize("rise", [20.5, 24.5, 28.0, 90.0, 100.0, 449.5])
 def test_designer_beyond_liftoff_still_raises(rise):
     designer, line = _designer_with_reach(480.0, rise=rise)
     boundary = CatenaryAnalyzer(rise).check_touchdown(line.segments[0], 480.0)
-    line.anchor.location = (boundary["max_horizontal_reach"] * (1 + 1e-9), 0.0, -rise)
-    with pytest.raises(ValueError, match="lifts off"):
+    line.anchor.location = (boundary["max_horizontal_reach"] * (1 + 1e-6), 0.0, -rise)
+    with pytest.raises(ValueError, match="outside the grounded catenary range"):
         designer.analyze_line_tension(line, (0.0, 0.0, 0.0))

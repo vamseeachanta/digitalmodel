@@ -257,6 +257,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         # The host's paths.json is hidden as well: it outranks the checkout walk, and
         # on ace-linux-1 it names a wiki without the ASME VIII App 2 page.
         _without_wiki_settings(monkeypatch, tmp_path)
+    elif workflow["id"] == "fpso-spread-mooring":
+        # The ABS strength-factor citation resolves from the committed test pages.
+        monkeypatch.setenv("LLM_WIKI_PATH", str(REPO_ROOT / "tests/citations/fixtures"))
     elif workflow["id"] == "hull-wastage-screen":
         # The registry supplies its own input, independent of the caller's CLI flags.
         monkeypatch.setattr("sys.argv", ["digitalmodel"])
@@ -1280,14 +1283,10 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary = result["summary"]
         assert summary["overall_status"] == "PASS"
         assert summary["n_results"] == 8
-        # Slack geometry: L-z = 1200-132 = 1068 m exceeds reach 565 m.
-        # H tends to zero; T_top = w*z, with w = 210*9.81/1000 kN/m.
-        # DAF = 1, MBL = 12200 kN. Match the summary's output precision.
-        tension = (210.0 * 9.81 / 1000.0) * 132.0
-        expected_sf = 12200.0 / tension
-        expected_utilization = tension / 12200.0
-        assert summary["min_safety_factor"] == pytest.approx(round(expected_sf, 2))
-        assert summary["max_utilization"] == pytest.approx(round(expected_utilization, 3))
+        # Independent grounded-catenary solution: L=650 m, z=132 m, X=565 m,
+        # w=2.0601 kN/m; T=343.153 kN, MBL=12200 kN, DAF=1.
+        assert summary["min_safety_factor"] == pytest.approx(35.55)
+        assert summary["max_utilization"] == pytest.approx(0.028)
         assert result["environmental_loads"]["total_force"] == pytest.approx(2280.94225)
 
         summary_path = Path(cfg["outputs"]["summary_json"])
@@ -1295,6 +1294,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         summary_path = case_output_path(summary_path, output_root, output_root)
         summary_json = yaml.safe_load(summary_path.read_text(encoding="utf-8"))
         assert summary_json["summary"]["critical_line"]["line_id"] == "ML1"
+        assert all(line["max_tension"] == pytest.approx(343.152862857984)
+                   for line in summary_json["line_results"])
     elif workflow["id"] == "fpso-mooring-full":
         result = cfg["fpso_mooring_full"]
         summary = result["summary"]
