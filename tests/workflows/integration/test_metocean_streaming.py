@@ -37,7 +37,8 @@ from digitalmodel.data_systems.data_procurement.metocean import (
 )
 
 # #1282: these hit live provider APIs. OPT-IN so offline CI never flakes on a
-# fetch; set RUN_LIVE_METOCEAN=1 to run them. When run, wrap each live call in
+# fetch; set RUN_LIVE_METOCEAN=1 and DIGITALMODEL_NETWORK_TESTS=1 (#4448: the
+# live tests are also `network`-marked) to run them. When run, wrap each live call in
 # tests.metocean.netskip.skip_on_network_error so a 5xx/timeout SKIPS not errors.
 pytestmark = pytest.mark.skipif(
     os.environ.get("RUN_LIVE_METOCEAN") != "1",
@@ -48,6 +49,7 @@ pytestmark = pytest.mark.skipif(
 class TestNOAAStreaming:
     """Test NOAA NDBC buoy data streaming (real API, no mocks)."""
 
+    @pytest.mark.network
     def test_noaa_real_time_data(self):
         """Test streaming real-time buoy data from NOAA."""
         client = NOAAClient()
@@ -77,6 +79,7 @@ class TestNOAAStreaming:
 
         print(f"✓ Received {len(records)} real-time buoy records (zero storage)")
 
+    @pytest.mark.network
     def test_noaa_historical_data_streaming(self):
         """Test streaming historical buoy data (1 year)."""
         client = NOAAClient()
@@ -129,6 +132,7 @@ class TestNOAAStreaming:
 class TestOpenMeteoStreaming:
     """Test Open-Meteo marine forecast streaming (real API, no mocks)."""
 
+    @pytest.mark.network
     def test_marine_forecast_streaming(self):
         """Test streaming 7-day marine forecast."""
         client = OpenMeteoClient()
@@ -162,6 +166,7 @@ class TestOpenMeteoStreaming:
 
         print(f"✓ Streamed {len(records)} forecast records (zero storage)")
 
+    @pytest.mark.network
     def test_real_time_vs_storage(self):
         """Verify forecasts are fresh (not cached/stored)."""
         client = OpenMeteoClient()
@@ -187,6 +192,7 @@ class TestOpenMeteoStreaming:
 class TestGEBCOBathymetry:
     """Test GEBCO bathymetry queries (real API, no mocks)."""
 
+    @pytest.mark.network
     def test_water_depth_query(self):
         """Test single-point water depth query."""
         client = GEBCOClient()
@@ -200,6 +206,7 @@ class TestGEBCOBathymetry:
 
         print(f"✓ Water depth at (29.5, -88.5): {depth:.1f} m")
 
+    @pytest.mark.network
     def test_bathymetry_streaming(self):
         """Test bathymetry grid streaming (no file storage)."""
         client = GEBCOClient()
@@ -241,14 +248,14 @@ class TestMetoceanClientIntegration:
     @pytest.fixture
     def client(self):
         """Create MetoceanClient from config."""
-        config_path = Path(__file__).parent.parent.parent / \
-                      'specs/modules/data-procurement/metocean-data/configs/example_config.yml'
+        config_path = Path(__file__).resolve().parents[2] / \
+                      'fixtures/data_procurement/metocean_example_config.yml'
 
-        if not config_path.exists():
-            pytest.skip(f"Config not found: {config_path}")
+        assert config_path.is_file(), f"Required test config not found: {config_path}"
 
         return MetoceanClient.from_config(str(config_path))
 
+    @pytest.mark.network
     def test_automatic_provider_selection(self, client):
         """Test automatic provider fallback mechanism."""
         # Query recent data (should use Open-Meteo or NOAA)
@@ -267,6 +274,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Auto-selected provider, received {len(records)} records")
 
+    @pytest.mark.network
     def test_bathymetry_integration(self, client):
         """Test bathymetry query through unified client."""
         location = {"lat": 29.5, "lon": -88.5}
@@ -278,6 +286,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Bathymetry query: {depth:.1f} m")
 
+    @pytest.mark.network
     def test_quality_control_streaming(self, client):
         """Test quality control on streaming data."""
         start_date = datetime.now() - timedelta(days=1)
@@ -304,6 +313,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ QC passed {len(qc_records)} records (streaming)")
 
+    @pytest.mark.network
     def test_orcaflex_streaming(self, client):
         """Test streaming to OrcaFlex format (in-memory)."""
         start_date = datetime.now() - timedelta(days=1)
@@ -328,6 +338,7 @@ class TestMetoceanClientIntegration:
 
         print(f"✓ Generated {len(yaml_blocks)} OrcaFlex YAML blocks (in-memory)")
 
+    @pytest.mark.network
     def test_zero_storage_architecture(self, client):
         """
         Critical test: Verify zero storage footprint.
@@ -381,6 +392,7 @@ class TestMetoceanClientIntegration:
 class TestStreamingPerformance:
     """Test streaming performance and memory efficiency."""
 
+    @pytest.mark.network
     def test_memory_efficient_streaming(self):
         """Verify streaming uses constant memory (not accumulating data)."""
         import psutil
@@ -417,14 +429,8 @@ class TestStreamingPerformance:
         print(f"  Memory increase: {total_increase:.1f} MB (constant memory usage)")
 
 
-def test_all_components():
-    """
-    Run all integration tests.
-
-    Critical: All tests use real APIs (NO MOCKS per CLAUDE.md).
-    """
-    pytest.main([__file__, '-v', '-s'])
-
-
+# #4448 P3: no in-file test re-runs this file with pytest.main; under pytest that
+# call recursed into itself. Run the file directly, with RUN_LIVE_METOCEAN=1 and
+# DIGITALMODEL_NETWORK_TESTS=1 set, to get the verbose live run.
 if __name__ == "__main__":
-    test_all_components()
+    pytest.main([__file__, '-v', '-s'])

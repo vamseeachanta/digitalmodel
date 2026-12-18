@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 import warnings
 from enum import Enum
+from fractions import Fraction
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -380,36 +381,55 @@ def calculate_anode_spacing(
     anode_output_A: float,
     max_spacing_m: float = 5000.0,
 ) -> tuple[float, int]:
-    """Calculate anode spacing and count for a pipeline.
+    """Calculate uniform anode spacing and count for a pipeline.
+
+    Each anode covers one segment of length L / n, with half a pitch from
+    each pipeline end to the nearest anode. The count is the larger of the
+    current-demand and spacing-cap ceilings, with at least one anode.
+    Both ceilings use exact fractions of the shortest round-trip decimal
+    representation after conversion to a Python float: Fraction(repr(float(x))).
+    Thus 19 / 3.8 and 964 / 192.8 each require five pitches, while a cap of
+    192.79999999999998 on a 964 m line requires six.
 
     Parameters
     ----------
     pipeline_length_m : float
-        Total pipeline length [m].
+        Finite, positive total pipeline length [m].
     total_current_demand_A : float
-        Total current demand [A].
+        Finite, non-negative total current demand [A]. Zero demand still
+        requires enough anodes to meet the spacing cap.
     anode_output_A : float
-        Current output per anode [A].
+        Finite, positive current output per anode [A].
     max_spacing_m : float
-        Maximum allowable spacing [m] (default 5000 m).
+        Finite, positive maximum allowable spacing [m] (default 5000 m).
 
     Returns
     -------
     tuple[float, int]
-        (anode_spacing_m, number_of_anodes)
+        (anode_spacing_m, number_of_anodes), with pitch rounded to a float.
+
+    Raises
+    ------
+    ValueError
+        If length, cap or anode output is non-finite or non-positive, or
+        current demand is non-finite or negative.
     """
-    if total_current_demand_A <= 0 or anode_output_A <= 0:
-        return (max_spacing_m, 1)
+    def decimal_fraction(value: float, name: str, *, allow_zero: bool = False) -> Fraction:
+        number = float(value)
+        invalid_sign = number < 0 if allow_zero else number <= 0
+        if not math.isfinite(number) or invalid_sign:
+            requirement = "non-negative" if allow_zero else "positive"
+            raise ValueError(f"{name} must be finite and {requirement}")
+        return Fraction(repr(number))
 
-    n_anodes = max(1, math.ceil(total_current_demand_A / anode_output_A))
-    spacing = pipeline_length_m / n_anodes
+    length = decimal_fraction(pipeline_length_m, "pipeline_length_m")
+    cap = decimal_fraction(max_spacing_m, "max_spacing_m")
+    demand = decimal_fraction(total_current_demand_A, "total_current_demand_A", allow_zero=True)
+    output = decimal_fraction(anode_output_A, "anode_output_A")
+    n_anodes = max(1, math.ceil(demand / output), math.ceil(length / cap))
 
-    # Cap spacing
-    if spacing > max_spacing_m:
-        spacing = max_spacing_m
-        n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
-
-    return (spacing, n_anodes)
+    # The exact pitch tiles L and is at most the cap; no clamp is needed.
+    return (float(length / n_anodes), n_anodes)
 
 
 def soil_resistivity_correction(
