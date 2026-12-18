@@ -12,6 +12,8 @@ no original figure is promoted to an engineering result.
 | R2 | 2026-10-15 | The pinned source digest of the mooring design module is updated because merged change #2481 added a licence header and one module-docstring sentence. No numerical result changed. Python 3.11.14 replaces 3.11.15 as patch-version run metadata only. |
 | R3 | 2026-10-18 | The citation-registry source pin is refreshed after a depth-band reference getter is added. The run-record link is made relative and the website export includes the linked record archive. Static solutions and acceptance criteria remain unchanged. |
 | R4 | 2026-12-03 | The factor issuer is corrected to ABS. Quasi-static factors 2.00/1.43 replace dynamic factors 1.67/1.25 in the mooring_resilience static-equilibrium screen. This separate static-line record applies no standard factors; its source pins and citation prose are refreshed, and its outputs are regenerated. Static results and acceptance criteria remain unchanged. |
+| R5 | 2026-12-04 | The source pins now include the spread and turret anchor radius correction and its regression tests. The five static line solutions use a separate force-based solver and retain the same geometry and tensions. |
+| R6 | 2026-12-04 | The layout tests now require complete anchor counts, exact zero coordinates at equal line length and depth, and independently calculated spread radii. The test digest and dependent record are refreshed; the five static line solutions and acceptance criteria remain unchanged. |
 
 | Source row or quantity | Original illustrative value | Computed replacement or removal | Reason |
 | --- | --- | --- | --- |
