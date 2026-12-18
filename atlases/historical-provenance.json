@@ -4221,12 +4221,12 @@
       }
     },
     {
-      "manifest": "atlases/free_span/d56773b73e13/manifest.yaml",
+      "manifest": "atlases/free_span/ab19ee78e081/manifest.yaml",
       "workflow_id": "free-span-f105",
-      "recorded_code_version": "79fe59cf",
+      "recorded_code_version": "e31f553b6",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "d56773b73e13b7f34cf3eecddc16bbdee1536df6f819505c4b2caab37aae234d",
+      "content_fingerprint": "ab19ee78e0817e825728bf9d21b6cc7a7b340ca7fd636ff03e37e08baa2d8819",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -4299,32 +4299,32 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "5dd7fb104c20aa66cf6d0d9a0498857fc91d709d17cc2126e3d342a10d16e508",
+        "docs/registry/workflows.yaml": "95bc9643f071c271b502751a0fe27d2ef775e9604a3f96063a3908e18d32aa9d",
         "src/digitalmodel/parametric/refresh.py": "7ef51cf7f729c4081cb3c1f3e486c958b2422eb7c116f0d5c735aaa4162a0c93",
-        "src/digitalmodel/parametric/generate.py": "5b0447c62beaffcdbd936816f49f062357232a8b1f8cdbaf101a20563fc69028",
+        "src/digitalmodel/parametric/generate.py": "afa1b13028982f91c955e25f05180a291f363a5349a0737fae3f6a20cf0816b5",
         "examples/workflows/free-span-f105/input.yml": "66eff5cf59b0cbe6b3c624056bc6c09a015c7a79530911c912fa1d7dccdaf1fa",
         "src/digitalmodel/subsea/pipeline/free_span/__init__.py": "05a00ec7bba8f07f5695ed94cad19fed5fc3bee4973660c55a5d80d31dfa0b56",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "943d0268c69e10ae3ac3029436d05309d857fc42a0372b766d14e6064e6031fb",
-        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "66e31b29080f903fb76cf84df88b63cfda85ea7117ef05b2dd169cf725ed0931",
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "989cb292b598edd0cdb83fb4e8dafdeb7bdcfed5be78049bca27b82b319352b4",
         "src/digitalmodel/subsea/pipeline/free_span/span_natural_frequency.py": "df430447372b161a92635711c9c6e589a2da41d38dec53584fcd68fd5522e431",
         "src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py": "16582e18b5828acd8e67a8908804e6d48000507e75c8714507b83c0fc5233092",
         "src/digitalmodel/subsea/pipeline/free_span/span_viv_response.py": "5fe90b56505cd6901d0e92b9be520172fc1cfb41d671a775ead5022445a1454e",
-        "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py": "ae562d8fda22b4e53b218852dece0089e62fe9ee3931f5a6eec6c723f6aee426"
+        "src/digitalmodel/subsea/pipeline/free_span/span_fatigue_damage.py": "aed446d8747a58c65e43cbde25b223c9c3cf3a4d6664d583feb669531d494fdf"
       },
       "artifacts": {
-        "atlases/free_span/d56773b73e13/grid.parquet": "d1c0bcd0419f0f0185150dfaabb53092a218a2cb83a257fcbefc9ff3e9ee5e87",
-        "atlases/free_span/d56773b73e13/manifest.yaml": "570126c886d6a5341dcdde0adb27fe8b79584820c97d995b3dfef5d3123cf4a6",
-        "atlases/free_span/d56773b73e13/surrogate.json": "5bc8a5d8742f18e9538e4995f96ca05d1546fb8c197456b3f72f6fb8423eb720",
-        "atlases/free_span/d56773b73e13/validation.json": "f1e99e39e697d45beeac3e1481048079a1e79a95169819db7b9898391ef9b426"
+        "atlases/free_span/ab19ee78e081/grid.parquet": "06d8f5e8601b06af9ddb8b7effbbc5a33621814e6b371b4c4b159271272c63f7",
+        "atlases/free_span/ab19ee78e081/manifest.yaml": "d88de208f634465ebea04fa99dbfe252f385dca3dad1672adec68a189a3cbaad",
+        "atlases/free_span/ab19ee78e081/surrogate.json": "57bf596486ac21e4e7f05f9d1a2b86b31cfcb6a7f3e05f2d849ab6894417411c",
+        "atlases/free_span/ab19ee78e081/validation.json": "f1e99e39e697d45beeac3e1481048079a1e79a95169819db7b9898391ef9b426"
       }
     },
     {
-      "manifest": "atlases/span_rectification/da45ba0d5ebf/manifest.yaml",
+      "manifest": "atlases/span_rectification/06fbc8b921ab/manifest.yaml",
       "workflow_id": "span-rectification",
-      "recorded_code_version": "79fe59cf",
+      "recorded_code_version": "e31f553b6",
       "source_publication": "first-matching-artifact-publication",
       "algorithm": "legacy-raw-v1",
-      "content_fingerprint": "da45ba0d5ebf6e616d6cfcfd94ac3d2e97ff42e2164c6726c928687201ea184b",
+      "content_fingerprint": "06fbc8b921ab306224b547c2f72253f6a413a1a5c28e7cd21b9be8a4fe9a0571",
       "status": "VERIFIED",
       "basis": {
         "spec": {
@@ -4370,19 +4370,19 @@
         ]
       },
       "sources": {
-        "docs/registry/workflows.yaml": "5dd7fb104c20aa66cf6d0d9a0498857fc91d709d17cc2126e3d342a10d16e508",
+        "docs/registry/workflows.yaml": "95bc9643f071c271b502751a0fe27d2ef775e9604a3f96063a3908e18d32aa9d",
         "src/digitalmodel/parametric/refresh.py": "7ef51cf7f729c4081cb3c1f3e486c958b2422eb7c116f0d5c735aaa4162a0c93",
-        "src/digitalmodel/parametric/generate.py": "5b0447c62beaffcdbd936816f49f062357232a8b1f8cdbaf101a20563fc69028",
+        "src/digitalmodel/parametric/generate.py": "afa1b13028982f91c955e25f05180a291f363a5349a0737fae3f6a20cf0816b5",
         "examples/workflows/span-rectification/input.yml": "6de0ad2b54becdf81e9e6efbfd8cbeaa3ee38b7af7eded41b21b7efaf36db078",
         "src/digitalmodel/subsea/pipeline/span_rectification.py": "97801c385851eba1430d7ad0dc010ee0db8a62f4da471456d1af827be4c0ee02",
         "src/digitalmodel/subsea/pipeline/free_span/models.py": "943d0268c69e10ae3ac3029436d05309d857fc42a0372b766d14e6064e6031fb",
-        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "66e31b29080f903fb76cf84df88b63cfda85ea7117ef05b2dd169cf725ed0931"
+        "src/digitalmodel/subsea/pipeline/free_span/span_allowable_length.py": "989cb292b598edd0cdb83fb4e8dafdeb7bdcfed5be78049bca27b82b319352b4"
       },
       "artifacts": {
-        "atlases/span_rectification/da45ba0d5ebf/grid.parquet": "290b89c99ccfffe4a1b43e2e5f54e1303004ae7ddafa124b740b393be8cbe0eb",
-        "atlases/span_rectification/da45ba0d5ebf/manifest.yaml": "23650eef0b87b937d3c82c92a505cfbf21149034c3b103d3b595852b0e4351d9",
-        "atlases/span_rectification/da45ba0d5ebf/surrogate.json": "d1a45766f2522386c5722d994f4cebbdd84d66f29d76447dae163955098d824d",
-        "atlases/span_rectification/da45ba0d5ebf/validation.json": "199179678c7d275639f11705b22041c63254c9148d289950ffe1a4a907f15ab5"
+        "atlases/span_rectification/06fbc8b921ab/grid.parquet": "778c46bbd4adc854c7c9272c6b2a7e18a56f2d5b0c347cc37e09191803f27cc4",
+        "atlases/span_rectification/06fbc8b921ab/manifest.yaml": "b5d932f7b64d219cedc110cba8a676719be466456076327ff813efec8f2956ff",
+        "atlases/span_rectification/06fbc8b921ab/surrogate.json": "c26ac1ca7af69e11a006b9edf20be5656711bbda3865dde00e658c1c58df9036",
+        "atlases/span_rectification/06fbc8b921ab/validation.json": "199179678c7d275639f11705b22041c63254c9148d289950ffe1a4a907f15ab5"
       }
     }
   ]
