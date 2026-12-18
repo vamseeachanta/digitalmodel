@@ -47,3 +47,12 @@ def test_equivalent_stress_reproduces_miner_damage():
 def test_equivalent_stress_rejects_nonpositive_slope():
     with pytest.raises(ValueError, match="slope"):
         FatigueDamageCalculator().calculate_equivalent_stress(_cycles(), m=0.0)
+
+
+def test_equivalent_stress_integer_columns_do_not_overflow():
+    # 1e5 * 10000^5 = 1e25 exceeds int64; equal cycles must return the range.
+    cycles = pd.DataFrame({"range": [10_000], "mean": [0], "count": [100_000]})
+    s_eq = FatigueDamageCalculator().calculate_equivalent_stress(
+        cycles, reference_cycles=1e5, m=5
+    )
+    assert s_eq == pytest.approx(10_000.0, rel=1e-12)

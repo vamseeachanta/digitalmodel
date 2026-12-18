@@ -262,6 +262,14 @@ def test_dirlik_near_line_with_capped_curve():
     assert result.damage_rate == pytest.approx(1 / curve.cutoff_cycles, rel=1e-12, abs=0)
 
 
+@pytest.mark.parametrize("background", [5e-16, 7e-16, 8e-16, 1e-15])
+def test_dirlik_near_line_with_uncapped_curve(background):
+    result = DirlikMethod().calculate_damage_rate([0, 1, 2], [0, 1, background], power_law())
+    # Unit-variance, 1 Hz Rayleigh limit: (2*sqrt(2))**3 * Gamma(2.5).
+    assert result.damage_rate == pytest.approx(30.0795, rel=2e-6)
+    assert math.isfinite(result.fatigue_life)
+
+
 def test_capped_narrow_band_equivalent_range_reproduces_damage():
     curve = PowerLawSNCurve("capped", A=1e12, m=3)
     result = NarrowBandMethod().calculate_damage_rate([0, 1, 2], [0, 1000, 0], curve)
@@ -436,3 +444,109 @@ def test_bilinear_nominal_knee_rejects_higher_fatigue_limit():
     with pytest.raises(ValueError, match="fatigue_limit.*transition_stress"):
         BilinearSNCurve("synthetic", A1=1e12, m1=3, A2=1e16, m2=5,
                         transition_cycles=1e6, fatigue_limit=101)
+
+
+
+def test_dirlik_preserves_genuine_small_tail_weight():
+    hz = np.array([0, 1, 2], dtype=np.float64)
+    psd = np.array([48, 1, 1e-14], dtype=np.float64)
+    result = DirlikMethod().calculate_damage_rate(hz, psd, power_law(fatigue_limit=20))
+    # Independent 70-digit coefficient arithmetic and Rayleigh tail integration.
+    # The moment-ratio difference is only 4e-15, so float64 moment roundoff
+    # permits 2% relative uncertainty in this small component, but not its loss.
+    assert result.parameters["D3"] == pytest.approx(1.153846153846034e-15, rel=0.02, abs=0)
+    assert result.damage_rate == pytest.approx(2.383585e-12, rel=0.02, abs=0)
+    assert math.isfinite(result.fatigue_life)
+
+
+@pytest.mark.parametrize("dtype", [np.int32, np.int64, np.float32, np.float64])
+def test_dirlik_numeric_types_have_positive_tail_damage(dtype):
+    hz = np.array([0, 1, 2], dtype=dtype)
+    psd = np.array([20, 1, 0], dtype=dtype)
+    result = DirlikMethod().calculate_damage_rate(hz, psd, power_law(fatigue_limit=14))
+    # Only the R=1/sqrt(11) Rayleigh component survives; its range scale is 2.
+    expected = quad(lambda stress: stress**4 / 4 * math.exp(-stress**2 / 8),
+                    14, math.inf, epsabs=0)[0]
+    assert result.damage_rate == pytest.approx(6.675407e-08, rel=1e-7, abs=0)
+    assert result.damage_rate == pytest.approx(expected, rel=1e-12, abs=0)
+    assert result.fatigue_life == pytest.approx(1 / expected, rel=1e-12)
+    assert result.parameters["D3"] == 0
+    reference = DirlikMethod().calculate_damage_rate(hz.astype(np.float64),
+                                                    psd.astype(np.float64),
+                                                    power_law(fatigue_limit=14))
+    assert result.spectral_moments == reference.spectral_moments
+
+
+def test_continuous_bilinear_knee_has_no_roundoff_life_gap():
+    curve = BilinearSNCurve("synthetic", A1=1e12, m1=3, A2=1e16, m2=5,
+                            transition_cycles=1e6)
+    high_life = curve.A1 * curve.transition_stress**(-curve.m1)
+    low_life = curve.get_allowable_cycles(curve.transition_stress)
+    assert high_life < low_life
+    target = (high_life + low_life) / 2
+    stress, attainable = _equivalent_range(curve, rate=target, damage=1)
+    assert attainable is True
+    assert curve.get_allowable_cycles(stress) == pytest.approx(target, rel=KNEE_REL_TOL)
+
+
+
+def test_float32_moments_match_promoted_nonuniform_grid():
+    hz = np.array([0.1, 1.3, 4.7], dtype=np.float32)
+    psd = np.array([20, 1, 0], dtype=np.float32)
+    method = NarrowBandMethod()
+    assert method._calculate_spectral_moments(hz, psd) == method._calculate_spectral_moments(
+        hz.astype(np.float64), psd.astype(np.float64))
+
+
+
+@pytest.mark.parametrize("method", [NarrowBandMethod, DirlikMethod])
+def test_spectral_damage_honors_power_law_override(method):
+    class HalfLife(PowerLawSNCurve):
+        def get_allowable_cycles(self, stress_range):
+            return super().get_allowable_cycles(stress_range) / 2
+
+    curve = HalfLife("synthetic", A=1, m=3, cutoff_cycles=math.inf)
+    result = method().calculate_damage_rate([0, 1, 2], [0, 1, 0], curve)
+    assert result.damage_rate == pytest.approx(2 * (2 * math.sqrt(2))**3 * math.gamma(2.5))
+
+
+@pytest.mark.parametrize("method,cutoff", [
+    (NarrowBandMethod, math.inf), (DirlikMethod, math.inf),
+    (TovoBenasciuttiMethod, math.inf), (SingleMomentMethod, math.inf),
+    (NarrowBandMethod, 1e7), (DirlikMethod, 1e7), (TovoBenasciuttiMethod, 1e7),
+])
+def test_inherited_power_law_keeps_base_behavior(rectangle, method, cutoff):
+    class InheritedLaw(PowerLawSNCurve):
+        pass
+
+    options = dict(A=1e12, m=3, cutoff_cycles=cutoff)
+    reference = method().calculate_damage_rate(*rectangle, PowerLawSNCurve("synthetic", **options))
+    result = method().calculate_damage_rate(*rectangle, InheritedLaw("synthetic", **options))
+    assert result.damage_rate == pytest.approx(reference.damage_rate, rel=1e-12, abs=0)
+    assert result.expected_cycles_per_second == reference.expected_cycles_per_second
+    assert result.equivalent_stress == pytest.approx(reference.equivalent_stress, rel=1e-12)
+    assert result.parameters == reference.parameters
+
+
+@pytest.mark.parametrize("method", [NarrowBandMethod, DirlikMethod])
+def test_multislope_gap_has_no_equivalent_range(method):
+    from digitalmodel.structural.fatigue.analysis import MultislopeSNCurve
+
+    curve = MultislopeSNCurve("synthetic", slopes=[3, 5], constants=[1, 32],
+                              transition_cycles=[1])
+    result = method().calculate_damage_rate([0, 1, 2], [0, 0.04, 0], curve)
+    target = result.expected_cycles_per_second / result.damage_rate
+    assert 1 < target < 32
+    assert math.isnan(result.equivalent_stress)
+
+
+
+@pytest.mark.parametrize("spectral_line", [True, False])
+def test_analysis_irregularity_warning_direction(rectangle, spectral_line):
+    from digitalmodel.structural.fatigue.analysis import FatigueAnalysisConfig, FatigueAnalysisEngine
+
+    hz, psd = (np.array([0., 1., 2.]), np.array([0., 1., 0.])) if spectral_line else rectangle
+    engine = FatigueAnalysisEngine(FatigueAnalysisConfig(custom_sn_curve=power_law()))
+    result = engine.analyze_psd(psd, hz)
+    warned = any("Highly irregular spectrum" in warning for warning in result["validation"].warnings)
+    assert warned is not spectral_line

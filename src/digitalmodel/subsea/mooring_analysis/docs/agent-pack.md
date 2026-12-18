@@ -72,11 +72,11 @@ Numerical safety-factor constants are identified by their source locations rathe
 
 ### Catenary, offset and workflow paths
 
-For submerged mass per length q, the local analyzer converts w=q*g/1000 to kN/m and sets a=H/w; it computes s=a*sinh(z/a), x=a*(cosh(z/a)−1), T=hypot(H,w*s), angle=atan2(w*s,H), and grounded length=max(0,L−s). These are the implemented equations, not an independent hand reference for a stated vertical height. [src/digitalmodel/subsea/mooring_analysis/catenary.py:L65-L118]
+For submerged mass per length q, the local analyzer converts w=q*g/1000 to kN/m and sets a=H/w; for vertical span z it computes s=sqrt(z²+2az), x=a*acosh(1+z/a), T=hypot(H,w*s)=w(a+z), angle=atan2(w*s,H), and grounded length=max(0,L−s). `check_touchdown` uses the lift-off boundary s=L, a=(L²−z²)/(2z). Hand-value regressions for four (a, z) cases, including a=1000 m, z=100 m (x=443.568 m), are in tests/subsea/mooring_analysis/test_catenary_textbook_cases.py. [src/digitalmodel/subsea/mooring_analysis/catenary.py:L81-L132] [src/digitalmodel/subsea/mooring_analysis/catenary.py:L257-L312]
 
 By comparison, the canonical simplified solver documents y=a*(cosh(x/a)−1) and T=H+w*y; the general canonical solver accepts length, horizontal span and signed vertical span in metres with force quantities in N. Converting units alone does not reconcile the local height/coordinate formulation. [src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py:L9-L14] [src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py:L30-L39] [src/digitalmodel/subsea/mooring_analysis/catenary.py:L78-L104]
 
-The target-tension iteration uses an approximate derivative H/T, a positive lower clamp and an absolute tension residual; stiffness combines the coded geometric expression with EA/s in series and approximates vertical stiffness with tan²(angle). [src/digitalmodel/subsea/mooring_analysis/catenary.py:L148-L175] [src/digitalmodel/subsea/mooring_analysis/catenary.py:L196-L238]
+The target-tension iteration uses the exact derivative dT/dH=1 at fixed z and w, a positive lower clamp and an absolute tension residual. Horizontal stiffness combines the grounded-line geometric term k_geom=w/[acosh(1+z/a)−2z/s] (dH/dX at fixed z and L) with EA/s in series. Vertical stiffness is the inextensible fixed-reach derivative dV/dz=w(z+a)/s+k_geom(z/s)²; elastic coupling is excluded. Stiffness raises when s exceeds L. The touchdown check uses the analyzer's water depth without a height override, rejects negative reach, and retains the deprecated `min_horizontal_tension` key as an alias for the lift-off upper limit. [src/digitalmodel/subsea/mooring_analysis/catenary.py:L164-L188] [src/digitalmodel/subsea/mooring_analysis/catenary.py:L190-L321]
 
 For an offset, `analyze_line_tension` translates the fairlead in surge/sway, computes horizontal separation and vertical span, evaluates the first segment at a pretension-based H, then applies at most one squared distance-ratio correction and a dynamic multiplier; it does not solve compatibility to a reported distance residual. [src/digitalmodel/subsea/mooring_analysis/designer.py:L145-L193]
 
@@ -258,7 +258,6 @@ The following location ledger includes every mapped entry for the three families
 | `CatenaryAnalyzer.solve_for_horizontal_tension`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/catenary.py:L121-L176] |
 | `CatenaryAnalyzer.calculate_stiffness`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/catenary.py:L178-L238] |
 | `CatenaryAnalyzer.check_touchdown`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/catenary.py:L240-L298] |
-| `CatenaryAnalyzer.check_touchdown.s_from_a`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/catenary.py:L264-L268] |
 | `catenary_analysis`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/cli.py:L50-L142] |
 | `MooringDesigner.analyze_line_tension`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/designer.py:L126-L207] |
 | `_catinb`; mapped independent | [src/digitalmodel/subsea/mooring_analysis/dynmoor.py:L339-L414] |

@@ -413,8 +413,9 @@ class FatigueDamageCalculator:
         denominator = 0
         
         for _, cycle in cycles_df.iterrows():
-            stress_range = cycle['range']
-            n_cycles = cycle['count']
+            # Integer columns overflow at realistic slopes (m = 5).
+            stress_range = float(cycle['range'])
+            n_cycles = float(cycle['count'])
             
             numerator += n_cycles * (stress_range ** m)
             denominator += n_cycles

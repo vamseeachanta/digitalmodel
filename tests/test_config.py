@@ -234,14 +234,16 @@ class TestEnvironmentVariables:
         assert settings.orcaflex_workers == 50
         assert settings.log_level == "DEBUG"
 
-    def test_environment_variable_path_override(self):
+    def test_environment_variable_path_override(self, tmp_path):
         """Test that environment variables work for paths"""
-        os.environ["DM_DATA_DIR"] = "/custom/data"
+        data_dir = tmp_path / "custom" / "data"
+        os.environ["DM_DATA_DIR"] = str(data_dir)
 
         reset_settings()
         settings = get_settings()
 
-        assert settings.data_dir == Path("/custom/data").resolve()
+        assert settings.data_dir == data_dir.resolve()
+        assert data_dir.is_dir()
 
     def test_environment_variable_boolean_override(self):
         """Test that environment variables work for booleans"""
