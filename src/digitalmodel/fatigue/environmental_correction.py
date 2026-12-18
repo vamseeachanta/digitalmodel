@@ -17,16 +17,20 @@ or as divisors on the allowable fatigue life.
 References
 ----------
 - DNV-RP-C203 (2021), Section 2.4 — S-N curves in seawater
-- DNV-RP-C203 (2021), Section 2.11 — Effect of elevated temperature
+- DNV-RP-C203 (October 2011), Section 1.2.2 — free-corrosion temperature reduction
 - API RP 2A-WSD (2014), Section 5.3 — Environmental effects
 - NORSOK N-004 (2013), Annex C.2.6 — Environmental factors
 """
 
 import math
+from dataclasses import asdict
 from typing import Optional, Union
 
 import numpy as np
 from pydantic import BaseModel, Field
+
+from digitalmodel.citations import Citation
+from . import c203_sn_tables as c203
 
 
 # ---------------------------------------------------------------------------
@@ -48,11 +52,14 @@ class EnvironmentInput(BaseModel):
     cp_potential : float
         Cathodic protection potential (mV vs Ag/AgCl). Default -800.
         Only relevant for ``"seawater_cp"``.
+    detail_class : str, optional
+        Table 2-1 welded detail class, required for free-corrosion S-N conversion.
     """
     environment: str = "air"
     zone: str = "submerged"
     temperature: float = 20.0
     cp_potential: float = -800.0
+    detail_class: Optional[str] = None
 
 
 class EnvironmentResult(BaseModel):
@@ -121,9 +128,10 @@ def temperature_derating_factor(
 ) -> float:
     """Temperature derating factor for fatigue.
 
-    DNV-RP-C203 (2021) Section 2.11: No reduction needed for T ≤ 100°C.
-    For T > 100°C, the allowable stress range is reduced by a factor
-    based on the ratio of elastic modulus at temperature to that at 20°C.
+    The DNV option retains a linear modulus-ratio approximation above
+    100°C, with no reduction at or below 100°C. It is not the equation in
+    DNV-RP-C203 (October 2011), section 1.2.2. Only the free-corrosion
+    conversion in :func:`apply_environment_to_sn` uses that equation.
 
     API RP 2A Section 5.3: Similar approach, using ASME yield/UTS derating.
 
@@ -143,7 +151,7 @@ def temperature_derating_factor(
         return 1.0
 
     if standard.upper() == "DNV":
-        # DNV-RP-C203 Sec 2.11: linear reduction in E beyond 100°C
+        # Legacy approximation: linear reduction in E beyond 100°C
         # E(T)/E(20) approximation for carbon steel
         # At 200°C: ~0.95, at 300°C: ~0.88, at 400°C: ~0.79
         E_ratio = 1.0 - 0.0007 * (temperature - 100.0)
@@ -162,13 +170,31 @@ def temperature_derating_factor(
 # Main environment correction
 # ---------------------------------------------------------------------------
 
+def _environment_temperature_factor(inp: EnvironmentInput) -> float:
+    if inp.environment.lower() != "free_corrosion":
+        return temperature_derating_factor(inp.temperature, standard="DNV")
+    t = inp.temperature
+    if t <= 100.0:
+        return 1.0
+    # DNV-RP-C203 (October 2011), Eq. (1.2.1); used here for free corrosion only.
+    factor = 1.0376 - 0.239e-3 * t - 1.372e-6 * t * t
+    if not factor > 0.0:
+        raise ValueError("Free-corrosion temperature gives a nonpositive or undefined DNV factor")
+    return factor
+
+
 def environment_correction(
     inp: EnvironmentInput,
 ) -> EnvironmentResult:
     """Calculate comprehensive environmental correction factors.
 
     Combines environment type, zone, and temperature effects into
-    a single set of correction factors.
+    a single set of correction factors. Only free corrosion uses the
+    DNV-RP-C203 (October 2011), section 1.2.2 temperature equation;
+    air and seawater-CP retain :func:`temperature_derating_factor`'s
+    approximation. No upper temperature validity bound is enforced for
+    free corrosion; only a positive, defined equation result is required.
+    This check does not establish applicability at high temperatures.
 
     Parameters
     ----------
@@ -211,7 +237,7 @@ def environment_correction(
         # DNV-RP-C203 (2021) Table 2-4: free corrosion (Table 2-3 in 2011)
         # Single slope, no endurance limit
         life_f = 0.33  # roughly factor 3 on life vs CP, factor 10 vs air
-        log_a_adj = -0.4
+        log_a_adj = -0.4  # Class-independent estimate. Curve conversion uses Table 2-3.
         el_factor = 0.0  # no endurance limit
         slope_chg = True
         desc = "Seawater free corrosion (single slope, no endurance limit)"
@@ -229,7 +255,7 @@ def environment_correction(
         desc += f"; {zone} zone penalty (×{z_factor})"
 
     # Temperature derating
-    t_factor = temperature_derating_factor(inp.temperature, standard="DNV")
+    t_factor = _environment_temperature_factor(inp)
     if t_factor < 1.0:
         # Temperature affects allowable stress range, hence life as S^m
         life_f *= t_factor ** 3.0  # assuming m=3
@@ -259,7 +285,9 @@ def apply_environment_to_sn(
     Parameters
     ----------
     log_a : float
-        log10(a) intercept of the S-N curve.
+        log10(a) intercept of the S-N curve. For free corrosion, the
+        intercept and slope must identify a DNV-RP-C203 (October 2011)
+        Table 2-1 air segment for the supplied detail class.
     m : float
         Slope of the S-N curve.
     endurance_limit : float or None
@@ -269,11 +297,41 @@ def apply_environment_to_sn(
     Returns
     -------
     dict
-        Keys: ``"log_a"``, ``"m"``, ``"endurance_limit"``, ``"environment"``.
+        Free-corrosion results report the class-independent environmental
+        estimate as ``legacy_life_factor_estimate``. Calculate the curve life
+        ratio from the two S-N equations at the stress range of interest.
+
+    Notes
+    -----
+    Only free corrosion uses the DNV-RP-C203 (October 2011), section 1.2.2
+    temperature equation. For air and seawater-CP the returned ``log_a``
+    has no temperature reduction; the modulus approximation is applied only
+    to ``life_factor``. Against section 1.2.2, that approximation is slightly
+    conservative from 100°C to about 235°C and unconservative above.
+    No upper temperature validity bound is enforced for
+    free corrosion; a positive equation result alone does not establish
+    that the standard applies at the supplied temperature.
     """
     result = environment_correction(inp)
+    factor_key = "life_factor"
 
-    new_log_a = log_a + result.log_a_adjustment
+    if inp.environment.lower() == "free_corrosion":
+        detail = inp.detail_class
+        if detail not in c203.FREE_CORROSION:
+            raise ValueError("Free-corrosion conversion requires a supported Table 2-3 detail class")
+        air = c203.BILINEAR[detail]
+        # Allow the rounding error of a float32 air intercept.
+        tolerance = np.finfo(np.float32).eps / 2
+        if not ((m == air.m1 and math.isclose(log_a, air.log_a1_air, rel_tol=tolerance))
+                or (m == air.m2 and math.isclose(log_a, air.log_a2, rel_tol=tolerance))):
+            raise ValueError(f"Expected a Table 2-1 air intercept and slope for {detail}")
+        new_log_a = c203.FREE_CORROSION[detail].log_a
+        m = c203.M_FREE_CORROSION
+        # Eq. (1.2.2) uses the slope of the free-corrosion curve.
+        new_log_a += m * math.log10(_environment_temperature_factor(inp))
+        factor_key = "legacy_life_factor_estimate"
+    else:
+        new_log_a = round(log_a + result.log_a_adjustment, 4)
 
     if endurance_limit is not None:
         new_el = endurance_limit * result.endurance_limit_factor
@@ -282,11 +340,19 @@ def apply_environment_to_sn(
     else:
         new_el = None
 
-    return {
-        "log_a": round(new_log_a, 4),
+    curve = {
+        "log_a": new_log_a,
         "m": m,
         "endurance_limit": round(new_el, 2) if new_el is not None else None,
         "environment": inp.environment,
-        "life_factor": result.life_factor,
+        factor_key: result.life_factor,
         "description": result.description,
     }
+    if inp.environment.lower() == "free_corrosion" and inp.temperature > 100.0:
+        curve["citations"] = [asdict(Citation(
+            code_id="DNV-RP-C203", publisher="DNV", revision="2011-10",
+            section="1.2.2, equations (1.2.1) and (1.2.2)",
+            wiki_path="wikis/marine-engineering/wiki/papers/"
+                      "dnv-rp-c203-2011-fatigue-design-of-offshore-steel-structure.md",
+        ))]
+    return curve
