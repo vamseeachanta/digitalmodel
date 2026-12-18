@@ -1,12 +1,19 @@
 #!/usr/bin/env python3
 """
-ABOUTME: Mooring system designer with safety factor verification per DNV-OS-E301,
-environmental load calculations, and intact/damaged condition analysis.
+Mooring system designer with scalar line-strength checks, environmental load
+calculations, and intact/damaged condition analysis.
 """
 
+from dataclasses import replace
+from math import isclose
+
 import numpy as np
+from scipy.optimize import brentq
+from scipy.special import cosdg, sindg
 from typing import List, Dict, Tuple, Optional
 import logging
+
+from digitalmodel.citations.registry import MooringCondition, mooring_strength_factor_details
 
 from .models import (
     MooringSystem,
@@ -16,7 +23,8 @@ from .models import (
     DesignLoadCase,
     MooringDesignResult,
     EnvironmentalLoads,
-    ConditionType
+    ConditionType,
+    MooringType
 )
 from .catenary import CatenaryAnalyzer
 
@@ -25,13 +33,13 @@ logger = logging.getLogger(__name__)
 
 class MooringDesigner:
     """
-    Design and verify mooring systems per DNV-OS-E301.
+    Check line strength by applying a scalar factor to maximum line tension.
 
-    Implements safety factor verification, environmental load calculations,
-    and analysis of intact and damaged conditions.
+    The default intact and damaged factors use the ABS Guide for Position
+    Mooring Systems, April 2022, Section 3/7.7, Table 3 (DEC).
     """
 
-    # Safety factors per DNV-OS-E301 Table 4-1
+    # The ABS rows cover intact lines and one broken line at new equilibrium.
     SAFETY_FACTORS = {
         ConditionType.INTACT: {
             'quasi_static': 2.0,
@@ -43,6 +51,7 @@ class MooringDesigner:
         },
         # Retained for compatibility. These values do not qualify a transient.
         ConditionType.TRANSIENT: {
+            # Not registered with a citation; transient cases are refused.
             'quasi_static': 1.10,
             'dynamic': 1.05
         }
@@ -106,9 +115,17 @@ class MooringDesigner:
         V_wind = environment.wind_speed
         F_wind = 0.5 * rho_air * Cd_wind * A_wind * V_wind**2 / 1000  # kN
 
-        # Total force (vectorial sum based on directions)
-        # Simplified: assume all loads in same direction
-        F_total = F_wave_drift + F_current + F_wind
+        headings = [environment.wave_direction, environment.current_direction,
+                    environment.wind_direction]
+        forces = np.array([F_wave_drift, F_current, F_wind])
+        north = forces @ cosdg(headings)
+        east = forces @ sindg(headings)
+        F_total = np.hypot(north, east)
+        if F_total <= np.finfo(float).eps * forces.sum():
+            F_total = 0.0
+            direction = float("nan")  # Exact cancellation has no bearing.
+        else:
+            direction = np.degrees(np.arctan2(east, north)) % 360
 
         logger.info(
             f"Environmental loads: Wave={F_wave_drift:.1f} kN, "
@@ -121,7 +138,7 @@ class MooringDesigner:
             current_force=F_current,
             wind_force=F_wind,
             total_force=F_total,
-            direction=environment.wave_direction
+            direction=direction
         )
 
     def analyze_line_tension(
@@ -144,76 +161,86 @@ class MooringDesigner:
             Maximum line tension (kN)
 
         Raises:
-            ValueError: If the main segment is buoyant.
+            ValueError: If a uniform grounded catenary cannot match the line geometry.
         """
+        if not line.segments:
+            raise ValueError(f"Line {line.line_id} requires at least one segment")
+
+        # The geometry sets the line tension here. The pretension input is not used
+        # in the solve, so reject a value that no line of this strength can carry.
+        if not 0 <= line.pretension < line.min_mbl:
+            raise ValueError(
+                f"Line {line.line_id} pretension {line.pretension:g} kN must be nonnegative "
+                f"and below the minimum breaking load {line.min_mbl:g} kN"
+            )
+
         # Calculate fairlead position with vessel offset
         fairlead = np.array(line.fairlead_location)
         anchor = np.array(line.anchor.location)
 
         offset_x, offset_y, yaw = vessel_offset
 
-        # Apply surge and sway offsets
-        fairlead_offset = fairlead.copy()
-        fairlead_offset[0] += offset_x
-        fairlead_offset[1] += offset_y
-
-        # Calculate horizontal distance
-        h_dist = np.sqrt(
-            (fairlead_offset[0] - anchor[0])**2 +
-            (fairlead_offset[1] - anchor[1])**2
-        )
+        # Rotate the vessel-local fairlead before translating to its global position.
+        angle = np.radians(yaw)
+        cos_yaw, sin_yaw = np.cos(angle), np.sin(angle)
+        x = cos_yaw * fairlead[0] - sin_yaw * fairlead[1] + offset_x
+        y = sin_yaw * fairlead[0] + cos_yaw * fairlead[1] + offset_y
+        h_dist = np.hypot(x - anchor[0], y - anchor[1])
 
         # Vertical height
         z = fairlead[2] - anchor[2]
 
-        # Use main segment for catenary (simplified - should iterate all segments)
-        main_segment = line.segments[0]
-
-        # Reject unsupported buoyancy before the fallback can mask the error
-        # and turn an invalid touchdown model into a passing design.
-        if main_segment.weight_water < 0:
-            raise ValueError("Touchdown catenary requires positive submerged weight")
-
-        # Estimate horizontal tension needed
-        # Start with pretension
-        H_guess = max(line.pretension, 100.0)
-
-        try:
-            result = self.analyzer.solve_catenary(
-                main_segment,
-                horizontal_tension=H_guess,
-                vertical_height=abs(z)
+        if not line.segments:
+            raise ValueError(f"Line {line.line_id} requires at least one segment")
+        if not all(np.isfinite(part.length) and part.length > 0 for part in line.segments):
+            raise ValueError(
+                f"Line {line.line_id} segment lengths must be finite and positive"
             )
+        # The grounded branch rests the line on the seabed at the anchor, so the
+        # anchor must lie on the modelled bed (z = -water_depth, surface at 0).
+        bed = -self.system.water_depth
+        if not isclose(anchor[2], bed, rel_tol=1e-9, abs_tol=1e-6):
+            raise ValueError(
+                f"Line {line.line_id} anchor elevation {anchor[2]:g} m is not on the "
+                f"modelled bed at {bed:g} m; a grounded catenary needs bed support"
+            )
+        segment = replace(line.segments[0], length=line.total_length)
+        if any(part.weight_water != segment.weight_water for part in line.segments):
+            raise ValueError(f"Line {line.line_id} requires uniform submerged weight")
+        if segment.weight_water <= 0:
+            raise ValueError("Touchdown catenary requires positive submerged weight")
+        length = segment.length
+        if not 0 < z < length:
+            raise ValueError(f"Line {line.line_id} requires a positive rise below its length")
 
-            # Check if horizontal distance matches
-            if result.horizontal_distance < h_dist:
-                # Need higher tension
-                scale = (h_dist / result.horizontal_distance) ** 2
-                H_guess *= scale
-                result = self.analyzer.solve_catenary(
-                    main_segment,
-                    horizontal_tension=H_guess,
-                    vertical_height=abs(z)
-                )
+        # Cable Structures (1981): X = L - s + x. As H tends to zero
+        # X tends to L - z. At lift-off s = L and H = w*(L² - z²)/(2*z).
+        w = segment.weight_water * self.analyzer.g / 1000
+        h_liftoff = w * (length - z) * (length + z) / (2 * z)
 
-            # Apply dynamic factor
-            max_tension = result.fairlead_tension * dynamic_factor
+        def reach(horizontal_tension):
+            if horizontal_tension == 0:
+                return length - z
+            result = self.analyzer.solve_catenary(segment, horizontal_tension, z)
+            return result.grounded_length + result.horizontal_distance
 
-            return float(max_tension)
-
-        except Exception as e:
-            logger.warning(f"Catenary solution failed for {line.line_id}: {e}")
-            # Fallback: simple geometric estimate
-            line_length = line.total_length
-            straight_length = np.sqrt(h_dist**2 + z**2)
-            if straight_length > line_length:
-                logger.error(f"Line {line.line_id} too short: {line_length}m < {straight_length}m")
-                return float('inf')
-
-            # Estimate tension from geometry
-            w = main_segment.weight_water * 9.81 / 1000
-            T_estimate = w * line_length + line.pretension
-            return float(T_estimate * dynamic_factor)
+        max_reach = reach(h_liftoff)
+        at_liftoff = isclose(h_dist, max_reach)
+        if h_dist <= length - z or (h_dist > max_reach and not at_liftoff):
+            raise ValueError(
+                f"Line {line.line_id} reach {h_dist:g} m is outside the grounded catenary range"
+            )
+        if at_liftoff:
+            horizontal_tension = h_liftoff
+        else:
+            horizontal_tension = brentq(lambda h: reach(h) - h_dist, 0, h_liftoff)
+        result = self.analyzer.solve_catenary(segment, horizontal_tension, z)
+        if not isclose(result.grounded_length + result.horizontal_distance, h_dist):
+            raise ValueError(f"Line {line.line_id} grounded catenary reach did not close")
+        max_tension = result.fairlead_tension * dynamic_factor
+        if not np.isfinite(max_tension):
+            raise ValueError(f"Line {line.line_id} returned a nonfinite tension")
+        return float(max_tension)
 
     def analyze_intact_condition(
         self,
@@ -237,6 +264,11 @@ class MooringDesigner:
 
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
+        strength_details = mooring_strength_factor_details(
+            self._abs_condition(load_case.condition),
+            sf_required,
+        )
+
         logger.info(f"Analyzing intact condition: {load_case.name}")
 
         for line in self.system.lines:
@@ -273,6 +305,7 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'intact',
+                    **strength_details,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -302,8 +335,16 @@ class MooringDesigner:
         if load_case.damaged_line_id is None:
             raise ValueError("damaged_line_id must be specified for damaged condition")
 
+        matches = sum(line.line_id == load_case.damaged_line_id for line in self.system.lines)
+        if matches != 1:
+            raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
+
         results = []
         sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED]['dynamic']
+        strength_details = mooring_strength_factor_details(
+            self._abs_condition(load_case.condition),
+            sf_required,
+        )
 
         logger.info(
             f"Analyzing damaged condition: {load_case.name}, "
@@ -315,8 +356,6 @@ class MooringDesigner:
             line for line in self.system.lines
             if line.line_id != load_case.damaged_line_id
         ]
-        if len(self.system.lines) - len(remaining_lines) != 1:
-            raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
 
         if not remaining_lines:
             logger.error("No remaining lines after damage")
@@ -361,6 +400,7 @@ class MooringDesigner:
                 passes=passes,
                 details={
                     'condition': 'damaged',
+                    **strength_details,
                     'failed_line': load_case.damaged_line_id,
                     'load_increase_factor': load_increase_factor,
                     'dynamic_factor': dynamic_factor,
@@ -369,6 +409,18 @@ class MooringDesigner:
             ))
 
         return results
+
+    def _abs_condition(self, condition: ConditionType) -> Optional[MooringCondition]:
+        """Return the registered ABS row, which covers mobile and permanent moorings.
+
+        CALM and SALM systems are mooring terminals, outside the registered rows.
+        """
+        if self.system.system_type in (MooringType.CALM, MooringType.SALM):
+            return None
+        return {
+            ConditionType.INTACT: MooringCondition.INTACT_DYNAMIC,
+            ConditionType.DAMAGED: MooringCondition.DAMAGED_DYNAMIC,
+        }.get(condition)
 
     @staticmethod
     def _transient_error(load_case: DesignLoadCase) -> ValueError:
@@ -469,6 +521,9 @@ class MooringDesigner:
             'by_load_case': {
                 lc: {
                     'n_lines': len(res),
+                    'strength_factor_bases': sorted({
+                        r.details['strength_factor_basis'] for r in res if 'strength_factor_basis' in r.details
+                    }),
                     'all_pass': all(r.passes for r in res),
                     'min_sf': round(min(r.safety_factor for r in res if r.safety_factor > 0), 2)
                 }
