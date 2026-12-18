@@ -885,13 +885,14 @@ def _f103_field_joint_coating(
 
 def _f103_number(value: Any, path: str) -> float:
     """Read a finite project input without interpreting a boolean as a number."""
-    if not isinstance(value, bool):
-        try:
-            number = float(value)
-            if math.isfinite(number):
-                return number
-        except (TypeError, ValueError, OverflowError):
-            pass
+    if isinstance(value, bool):
+        raise ValueError(f"{path} must be a number, not a boolean")
+    try:
+        number = float(value)
+        if math.isfinite(number):
+            return number
+    except (TypeError, ValueError, OverflowError):
+        pass
     raise ValueError(f"{path} must be a finite number, got {value!r}")
 
 
