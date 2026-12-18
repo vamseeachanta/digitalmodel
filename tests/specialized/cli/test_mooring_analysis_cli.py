@@ -457,6 +457,9 @@ class TestDesignCommand:
         mock_result.safety_factor = 4.2
         mock_result.utilization = 0.238
         mock_result.passes = True
+        mock_result.details = {
+            'strength_factor_basis': 'basis', 'strength_factor_citation': None,
+        }
         mock_designer_instance.analyze_all_conditions.return_value = [mock_result]
 
         mock_summary = {
