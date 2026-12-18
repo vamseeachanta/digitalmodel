@@ -258,6 +258,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`docs/domains/blender/`](../docs/domains/blender/) | The Blender guides cover automation, extensions and handling of drawing files. | — | — |
 | [`docs/domains/catenary/`](../docs/domains/catenary/) | The records trace the consolidation, integration and migration of catenary analysis tools. | — | — |
 | [`docs/domains/cathodic_protection/`](../docs/domains/cathodic_protection/) | Design notes and benchmark reports cover coatings, anode materials and cathodic protection calculations. | — | — |
+| [`docs/domains/cfd/`](../docs/domains/cfd/) | The evaluation note and benchmark inputs cover free-surface flow solvers used beside OpenFOAM. | — | — |
 | [`docs/domains/charts/`](../docs/domains/charts/) | Animations and plots visualise hydrodynamic added mass and coupling across frequencies. | — | — |
 | [`docs/domains/coiled-tubing/`](../docs/domains/coiled-tubing/) | Hydraulics theory, equipment data and reference materials support coiled tubing analysis. | — | — |
 | [`docs/domains/connections/`](../docs/domains/connections/) | The notes and diagram explain flange classes. | — | — |

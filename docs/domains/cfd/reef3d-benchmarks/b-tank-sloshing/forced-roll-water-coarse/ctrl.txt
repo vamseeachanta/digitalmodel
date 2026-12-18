@@ -1,0 +1,35 @@
+// Benchmark B, forced roll, water, coarse: solver (REEF3D)
+// Written for digitalmodel issue 4811 from the REEF3D 26.12 and DIVEMesh 26.12 command references.
+// Not run yet.
+A 10 6                                       // module: CFD; do not use NHFLOW here, see the note
+
+B 180 1                                      // tank frame: gravity turns, the grid stays
+B 192 3.988 0.61106 0.45 0.0                 // pitch: amplitude deg, frequency Hz, axis x and z in m
+
+D 10 4                                       // convection: fifth-order WENO, flux form
+D 20 2                                       // implicit diffusion
+D 30 1                                       // projection method
+
+F 30 3                                       // level set, third-order Runge-Kutta
+F 40 3                                       // level set reinitialisation
+F 50 4                                       // level set free at the boundaries
+F 60 0.093                                   // still water level, m
+I 12 2                                       // hydrostatic start from the level set
+
+N 40 3                                       // momentum, third-order Runge-Kutta
+N 41 8.2                                     // end time, s: covers the fourth peak
+N 47 0.1                                     // CFL factor
+T 10 0                                       // laminar
+
+W 1 998                                      // liquid density, kg/m3
+W 2 8.96e-7                                  // liquid kinematic viscosity, m2/s
+W 5 0.0728                                   // surface tension, N/m
+W 22 -9.81                                   // gravity, m/s2
+M 10 4                                       // MPI ranks
+
+P 10 0                                       // no 3D fields
+P 64 0.005 0.005 0.093                       // Sensor 1: first cell at the left wall, still water line
+P 64 0.45 0.005 0.50                         // air pressure under the roof, subtract from Sensor 1
+P 51 0.005 0.005                             // surface gauge at the left wall
+P 51 0.895 0.005                             // surface gauge at the right wall
+P 101 0.45 0.0 0.0 0.508 0.0 0.9             // wall force and moment; six values needed, not used
