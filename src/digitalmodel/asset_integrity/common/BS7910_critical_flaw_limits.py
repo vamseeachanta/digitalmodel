@@ -1028,6 +1028,8 @@ class BS7910_2013():
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
         # One unit lookup per run, not per histogram row (#4349).
         bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
@@ -1253,6 +1255,8 @@ class BS7910_2013():
         a_end = self.cfg.default['settings']['a_array']['end']
         a_step = self.cfg.default['settings']['a_array']['step']
         a_nsteps = int((a_end - a_start) / a_step + 1)
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
         # One unit lookup per run, not per histogram row (#4349).
         bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()

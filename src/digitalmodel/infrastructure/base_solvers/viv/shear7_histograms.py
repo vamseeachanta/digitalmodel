@@ -375,6 +375,8 @@ class Shear7HistogramMixin:
         combined = wave.copy()
         for label in wave.columns.drop("bins"):
             combined[label] = wave[label] + viv[label].to_numpy()
+        # No terminal row: the BS 7910 readers close the top bin themselves and
+        # reject a bin start at the declared upper edge (#4428).
         self.combined_histograms = combined
 
     def save_combined_histograms(self):

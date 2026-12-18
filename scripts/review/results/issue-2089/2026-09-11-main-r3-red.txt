@@ -1,7 +1,7 @@
 COMMAND ["/usr/local/bin/uv", "run", "--no-project", "--python", "3.11", "--with", "pytest==8.4.2", "--with", "numpy==2.4.4", "--with", "scipy==1.17.1", "--with", "pyyaml==6.0.3", "--with", "loguru==0.7.3", "python", "-B", "-m", "pytest", "tests/solvers/ghs/test_boundaries.py", "-k", "text_limit_precedes or never_claims_race", "-q", "-p", "no:cacheprovider"]
 ============================= test session starts ==============================
 platform linux -- Python 3.11.14, pytest-8.4.2, pluggy-1.6.0
-rootdir: /mnt/ace/ws/agent-worktrees/dm-2089-plan
+rootdir: .
 configfile: pytest.ini
 collected 20 items / 18 deselected / 2 selected
 

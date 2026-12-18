@@ -118,6 +118,8 @@ entries:
     purpose: This family groups lookup tables for governing drilling riser utilisation.
   - path: atlases/drilling_riser_operability/229487678a1a/
     purpose: The grid screens static drilling riser utilisation using the 2025 edition of API Standard 2RD.
+  - path: atlases/drilling_riser_operability/5088068026b4/
+    purpose: The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD, rebuilt after the mooring input checks. The values are unchanged.
   - path: atlases/drilling_riser_operability/bcc370f46b9c/
     purpose: The grid screens static drilling riser utilisation using the 2013 edition of API Standard 2RD.
   - path: atlases/esp_pump_hydraulics/
