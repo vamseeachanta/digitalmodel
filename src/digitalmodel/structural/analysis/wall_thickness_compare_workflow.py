@@ -45,18 +45,8 @@ def run_wall_thickness_compare(cfg: dict) -> dict:
     m = wc["material"]
     ld = wc.get("loads", {})
 
-    geometry = PipeGeometry(
-        outer_diameter=g["outer_diameter"],
-        wall_thickness=g["wall_thickness"],
-        corrosion_allowance=g.get("corrosion_allowance", 0.0),
-    )
-    material = PipeMaterial(
-        grade=m.get("grade", "unspecified"),
-        smys=m["smys"],
-        smts=m["smts"],
-        youngs_modulus=m.get("youngs_modulus", 207e9),
-        poissons_ratio=m.get("poissons_ratio", 0.3),
-    )
+    geometry = PipeGeometry(**g)
+    material = PipeMaterial.from_config(m)
     loads = DesignLoads(
         internal_pressure=ld.get("internal_pressure", 0.0),
         external_pressure=ld.get("external_pressure", 0.0),
@@ -67,6 +57,8 @@ def run_wall_thickness_compare(cfg: dict) -> dict:
         safety_class=_SAFETY_CLASS[wc.get("safety_class", "medium").lower()]
     )
     codes = [DesignCode(c) for c in wc["codes"]]
+    if not codes:
+        raise ValueError("At least one design code is required for comparison")
 
     results = compare_codes(geometry, material, loads, codes, factors)
 
@@ -117,6 +109,9 @@ def build_compare_note(
     title: str,
 ) -> str:
     """Markdown calc note: code x check utilisation matrix + envelope."""
+    if not results:
+        raise ValueError("The comparison note requires at least one code result")
+
     all_checks: List[str] = []
     seen = set()
     for r in results:
