@@ -123,6 +123,7 @@ positions from the aft perpendicular; trim positive by the stern.
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -872,13 +873,19 @@ def _citation(item: Any, label: str) -> Citation:
         )
     try:
         return Citation(
-            standard=str(item.get("standard", "")),
-            edition=str(item.get("edition", "")),
-            clause=str(item.get("clause", "")),
-            note=str(item.get("note", "")),
+            standard=_citation_text(item, "standard"),
+            edition=_citation_text(item, "edition"),
+            clause=_citation_text(item, "clause"),
+            note=_citation_text(item, "note"),
         )
     except ValueError as exc:
         raise ValueError(f"vessel_stability_screening {label}.{exc}") from exc
+
+
+def _citation_text(item: dict, name: str) -> str:
+    """Text of a citation field; a null stays empty instead of becoming 'None'."""
+    value = item.get(name)
+    return "" if value is None else str(value)
 
 
 # --------------------------------------------------------------------------- #
@@ -988,7 +995,12 @@ def _req_float(source: dict, name: str, label: str) -> float:
 
 def _opt_float(source: dict, name: str) -> float | None:
     value = source.get(name)
-    return None if value is None else float(value)
+    if value is None:
+        return None
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"vessel_stability_screening {name} must be finite")
+    return value
 
 
 def _output_path(cfg: dict, settings: dict, suffix: str) -> Path:

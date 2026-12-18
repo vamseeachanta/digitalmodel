@@ -129,6 +129,10 @@ def wave_bending_moment(length_m: float, beam_m: float,
     ``Cb >= 0.6`` (rule floor, applied here). Values along the length follow
     from :func:`bending_distribution_factor`.
     """
+    for name, value in (("length_m", length_m), ("beam_m", beam_m),
+                        ("block_coefficient", block_coefficient)):
+        if not isfinite(value) or value <= 0.0:
+            raise ValueError(f"{name} must be finite and positive")
     c = wave_coefficient(length_m)
     cb = rule_block_coefficient(block_coefficient)
     base = c * length_m ** 2 * beam_m
@@ -282,6 +286,10 @@ class SectionModulusCheck:
 
 def bending_stress_mpa(moment_kn_m: float, section_modulus_m3: float) -> float:
     """Hull-girder bending stress (MPa) for a moment (kN·m) and Z (m^3)."""
+    if not isfinite(moment_kn_m):
+        raise ValueError("moment_kn_m must be finite")
+    if not isfinite(section_modulus_m3) or section_modulus_m3 <= 0.0:
+        raise ValueError("section_modulus_m3 must be finite and positive")
     return abs(moment_kn_m) / (section_modulus_m3 * _KNM_PER_MPA_M3)
 
 

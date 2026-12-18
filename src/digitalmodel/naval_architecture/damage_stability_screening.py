@@ -153,6 +153,13 @@ class DirectDamageCondition:
     draft_m: float | None = None
 
     def __post_init__(self) -> None:
+        for name in (
+            "displacement_t", "gm_fluid_m", "heel_deg", "trim_m",
+            "kg_fluid_m", "draft_m",
+        ):
+            value = getattr(self, name)
+            if value is not None and not math.isfinite(value):
+                raise ValueError(f"damaged condition: {name} must be finite")
         if self.displacement_t <= 0.0:
             raise ValueError("damaged condition: displacement_t must be > 0")
         if self.heel_deg is not None and self.heel_deg < 0.0:
@@ -298,6 +305,15 @@ def damage_gz_analysis(
     Residual area is the integral of ``max(GZ - HA, 0)`` over that range;
     the area ratio divides it by the heeling energy up to equilibrium.
     """
+    for name, value in (
+        ("displacement_t", displacement_t),
+        ("transverse_moment_t_m", transverse_moment_t_m),
+        ("wind_heeling_arm_m", wind_heeling_arm_m),
+        ("limit_angle_deg", limit_angle_deg),
+        ("static_heel_deg", static_heel_deg),
+    ):
+        if value is not None and not math.isfinite(value):
+            raise ValueError(f"damage GZ analysis: {name} must be finite")
     if displacement_t <= 0.0:
         raise ValueError("damage GZ analysis: displacement_t must be > 0")
     if transverse_moment_t_m < 0.0:
@@ -465,8 +481,11 @@ class DamageCriteria:
         )
         if all(value is None for value in thresholds):
             raise ValueError("damage criteria: at least one threshold must be set")
+        if any(v is not None and not math.isfinite(v) for v in thresholds):
+            raise ValueError("damage criteria: thresholds must be finite")
         for name in (
             "max_equilibrium_heel_deg",
+            "min_gm_m",
             "min_range_beyond_equilibrium_deg",
             "min_residual_area_m_rad",
             "min_area_ratio",

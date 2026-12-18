@@ -91,6 +91,7 @@ Units: t, t/m, t·m (kN·m in the summary via g = 9.81).
 from __future__ import annotations
 
 import csv
+import math
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -409,7 +410,7 @@ def _section_modulus(
         sm_keel = (
             None
             if approved.get("keel_m3") is None
-            else float(approved["keel_m3"])
+            else _positive_float(approved, "keel_m3", "approved_sm.keel_m3")
         )
         source = f"approved: {approved.get('source', 'unspecified')}"
     else:
@@ -428,6 +429,11 @@ def _section_modulus(
     # The SM screen's own wave block wins; otherwise reuse the S11 inputs
     # from the top-level wave_loads block so they are supplied only once.
     wave_cfg = raw.get("wave")
+    if wave_cfg is not None and not wave_cfg:
+        raise ValueError(
+            "hull_girder_screening section_modulus.wave must not be empty; omit "
+            "it to reuse wave_loads"
+        )
     if wave_cfg is None and wave is not None:
         wave_cfg = {
             "length_m": wave.length_m,
@@ -443,6 +449,17 @@ def _section_modulus(
 def _element(item: dict) -> SectionElement:
     name = str(item.get("name", "element"))
     z_m = float(item["z_m"])
+    supplied = [
+        key for key in ("area_m2", "breadth_m", "height_m")
+        if item.get(key) is not None
+    ]
+    if len(supplied) > 1 or (
+        supplied == ["area_m2"] and item.get("thickness_m") is not None
+    ):
+        raise ValueError(
+            f"section element {name!r} must use one geometry: area_m2, "
+            "breadth_m x thickness_m or height_m x thickness_m"
+        )
     if item.get("area_m2") is not None:
         return SectionElement(
             name=name, z_m=z_m, area_m2=float(item["area_m2"]),
@@ -539,8 +556,8 @@ def _positive_float(source: dict, name: str, label: str | None = None) -> float:
     if value is None:
         raise ValueError(f"hull_girder_screening {label} is required")
     value = float(value)
-    if value <= 0.0:
-        raise ValueError(f"hull_girder_screening {label} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"hull_girder_screening {label} must be finite and positive")
     return value
 
 
