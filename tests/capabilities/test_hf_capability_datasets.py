@@ -242,7 +242,8 @@ def test_existing_large_sweep_is_a_lossless_pass_through():
         ("digitalmodel-corrosion", "cathodic_protection", 2 * 2 * 4 * 7),
         ("digitalmodel-corrosion", "galvanic_compatibility", 3 * 16 * 16),
         ("digitalmodel-artificial-lift", "ipr", 3 * 10 * 11),
-        ("digitalmodel-mooring", "anchor_holding", 3 * 2 * 19),
+        # 4 models in soft clay and 3 in each hard soil (no Stevpris MK5 value), 16 weights.
+        ("digitalmodel-mooring", "anchor_holding", (4 + 3 + 3) * 16),
         ("digitalmodel-hydro", "ship_resistance", 3 * 25),
         ("digitalmodel-hydro", "viv", 3 * 25),
         ("digitalmodel-well", "pore_pressure", 19),

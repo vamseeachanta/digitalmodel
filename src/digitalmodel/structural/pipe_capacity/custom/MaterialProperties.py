@@ -58,10 +58,7 @@ class MaterialProperties:
     def temperatureDerating(self, data):
         code = data["Code"]
         if not isinstance(code, str):
-            raise ValueError(
-                f"Temperature de-rating code must be a string. Received {code!r} "
-                f"({type(code).__name__})."
-            )
+            raise ValueError(f"Code {code!r} must be a string")
         if code == "Other":
             # No replacement curve is established for this selector (#4349).
             raise NotImplementedError(
@@ -70,12 +67,11 @@ class MaterialProperties:
                 "Figure 2 for C-Mn de-rating. No replacement calculation is provided."
             )
         if not any(family in code for family in ROUTED_FAMILIES):
-            raise ValueError(
-                f"Unrouted temperature de-rating code {code!r}. "
-                f"Routed families: {', '.join(ROUTED_FAMILIES)}"
-            )
+            raise ValueError(f"no temperature de-rating route for Code {code!r}")
         data["temperature_derating"] = 1
         return data
+
+        raise ValueError(f"no temperature de-rating route for Code {data['Code']!r}")
 
     def get_material_properties(self, pipe_flag):
         pass

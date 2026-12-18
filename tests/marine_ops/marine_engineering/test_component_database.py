@@ -122,6 +122,12 @@ class TestChainProperties:
 
         assert chain.weight_force_water == pytest.approx(expected_force, rel=1e-6)
 
+    @pytest.mark.parametrize("diameter", [-120.0, 0.0, float("nan"), float("inf")])
+    def test_rejects_nonpositive_or_nonfinite_diameter(self, diameter):
+        """The squared-diameter fits must not turn -120 mm into a 120 mm chain (#4349)."""
+        with pytest.raises(ValueError, match="diameter"):
+            ChainProperties.from_excel_formula(diameter, ChainGrade.R4, LinkType.STUDLESS)
+
 
 class TestWireRopeProperties:
     """Test wire rope property calculations."""
@@ -204,8 +210,11 @@ class TestComponentDatabase:
     def test_find_chain_with_safety_factor(self, synthetic_chain_database):
         database, _, _ = synthetic_chain_database
         chain = database.find_chain_by_mbl(100, grade="R4", safety_factor=1.5)
-        # At 100 * 1.5 = 150 kN, the inclusive boundary selects the 30 mm row.
+        # The synthetic 79 mm row meets the 150 kN threshold exactly.
         assert chain.part_number == "medium-stud"
+        assert chain.grade == "R4"
+        assert chain.diameter == 79
+        assert chain.mbl == 150
 
     def test_database_performance(self, synthetic_chain_database):
         import time
@@ -223,9 +232,9 @@ class TestComponentDatabase:
 class TestComponentDatabaseIntegration:
     """Integration tests with multiple components."""
 
-    # Original 24 test diameters in mm, sampled across the three historical grades.
+    # Match the legacy fixture diameters across the three historical grades.
     diameters = (16, 19, 20, 22, 24, 28, 32, 34, 36, 38, 40, 44, 46, 48, 50,
-                 52, 56, 58, 60, 62, 64, 66, 76, 81)
+                 52, 56, 58, 60, 62, 64, 66, 76, 78, 79, 81)
 
     def test_all_chains_have_positive_properties(self):
         # Submerged steel chain has positive linear mass, breaking load and rigidity.
