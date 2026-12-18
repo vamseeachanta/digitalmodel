@@ -3,7 +3,7 @@
 | Header | Value |
 |---|---|
 | Package | `src/digitalmodel/tug` |
-| Code pin | `09089a121a16069c4b657d1a320a630a23ab1dd5` |
+| Baseline code pin | `09089a121a16069c4b657d1a320a630a23ab1dd5` |
 | Status | DRAFT; implementation inventory and synthetic arithmetic only |
 | Analysis family | EC |
 | Import route | `digitalmodel.tug.<submodule>` |
@@ -20,13 +20,13 @@ criteria and operating envelopes is NOT_EVALUATED.
 |---|---|---|
 | Initial | 2026-10-28 | Record public interfaces, independent speed arithmetic and qualification gaps so callers can distinguish code behavior from design evidence. |
 | QA command | 2026-10-28 | Declare the YAML dependency needed for test collection and distinguish recorded failures from environment-dependent missing imports. |
+| Static tow demand (#4676) | 2026-12-14 | Added the barge cross-check, reflection coefficients and two-leg bridle equilibrium. |
 
 ## 1. Purpose and scope
 
-The scope is the tug package at the code pin. Source locators below describe
-existing behavior, not primary engineering references. No rule edition or
-equipment-specific suitability is established by a source comment or passing
-test. The pack and tests introduce no calculation changes.
+The inventory covers the baseline tug package and the static tow calculations
+in #4676. Source locators refer to the current implementation. The synthetic
+cases check arithmetic only. Equipment suitability remains unevaluated.
 
 The inventory includes every authored public function, class and public class
 member under the existing AST checker's contract. Dataclass fields and enum
@@ -49,11 +49,14 @@ Defaults cited below are implementation assumptions, not recommendations.
 
 | Public symbol | Inputs, units and validation | Output contract and public data members | Evidence |
 |---|---|---|---|
-| `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L33-L40] |
-| `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L44-L50] |
-| `bollard_pull` | Positive `installed_power_kw` by comparison; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override is unchecked | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L53-L90] |
-| `escort_force` | Nonnegative `speed_kn`, positive `lateral_area_m2` by comparisons; `bp_ahead_t`, lift and drag coefficients unchecked; coefficient defaults exist | `EscortForceResult`; dynamic-pressure forces in tonnes-force; comparison flag uses steering force only | [src/digitalmodel/tug/bollard_pull.py:L93-L142] |
-| `Propulsion` | Enum string values `conventional`, `conventional_nozzle`, `asd`, `tractor_vsp`, `rotor` | Members `CONVENTIONAL`, `CONVENTIONAL_NOZZLE`, `ASD`, `TRACTOR_VSP`, `ROTOR`; unknown value raises `ValueError` | [src/digitalmodel/tug/constants.py:L15-L22] |
+| `BollardPullResult` | Required fields; no checks | `propulsion` string, `installed_power_kw`, `bp_ahead_t`, `bp_astern_t`, `transverse_pull_t` | [src/digitalmodel/tug/bollard_pull.py:L36-L43] |
+| `EscortForceResult` | Required fields; no checks | `speed_kn`, `steering_force_t`, `braking_force_t`, `exceeds_bollard_pull` boolean | [src/digitalmodel/tug/bollard_pull.py:L47-L53] |
+| `bollard_pull` | Positive `installed_power_kw` by comparison; `propulsion` case-normalized through `Propulsion`; optional `factor_t_per_kw` override is unchecked | `BollardPullResult`; ahead from power times factor; astern and transverse pull still use package factors even with an override | [src/digitalmodel/tug/bollard_pull.py:L56-L93] |
+| `escort_force` | Nonnegative `speed_kn`, positive `lateral_area_m2` by comparisons; `bp_ahead_t`, lift and drag coefficients unchecked; coefficient defaults exist | `EscortForceResult`; dynamic-pressure forces in tonnes-force; comparison flag uses steering force only | [src/digitalmodel/tug/bollard_pull.py:L96-L145] |
+| `WindPart` | Frontal `area_m2`, `shape_coefficient` and `height_coefficient` | One wind load contribution, validated when used | [src/digitalmodel/tug/bollard_pull.py:L149-L154] |
+| `RequiredBollardPull` | Required fields, no checks | `wind_t`, `current_t`, `wave_drift_t`, `tow_force_t`, `required_bp_t` | [src/digitalmodel/tug/bollard_pull.py:L158-L165] |
+| `required_bollard_pull` | Finite nonnegative wind parts, speeds, bow area, drag coefficient and significant wave height. Positive beam and gravity, reflection in [0, 1] and efficiency in (0, 1] | `RequiredBollardPull` for aligned loads at zero tow speed | [src/digitalmodel/tug/bollard_pull.py:L168-L231] |
+| `Propulsion` | Enum string values `conventional`, `conventional_nozzle`, `asd`, `tractor_vsp`, `rotor` | Members `CONVENTIONAL`, `CONVENTIONAL_NOZZLE`, `ASD`, `TRACTOR_VSP`, `ROTOR`; unknown value raises `ValueError` | [src/digitalmodel/tug/constants.py:L16-L23] |
 | `OperatingPhase` | Required `name`, `power_fraction`, `duration_h`; constructor unchecked | Phase record; fraction is dimensionless, duration in hours | [src/digitalmodel/tug/emissions.py:L28-L33] |
 | `HybridSizingResult` | Required fields; constructor unchecked | `total_energy_kwh`, `peak_power_kw`, `baseline_engine_kw`, `battery_power_kw`, `battery_energy_kwh`, dimensionless `peak_energy_fraction` | [src/digitalmodel/tug/emissions.py:L37-L45] |
 | `EmissionsResult` | Required fields; constructor unchecked | `fuel_mass_t`, `co2_t`, `nox_rate_g_per_kwh`, `tier_iii_nox_limit_g_per_kwh`, `tier_iii_compliant` boolean | [src/digitalmodel/tug/emissions.py:L49-L56] |
@@ -72,18 +75,20 @@ Defaults cited below are implementation assumptions, not recommendations.
 | `assess_girting` | Caller-supplied `gz_curve`, `towline_force_t`, `tow_point_lever_m`, `displacement_t`, `deck_edge_angle_deg`; validation is delegated and branch-dependent | `GirtingResult`; missing equilibrium sets heel/margin to `None`; `girting_safe` needs positive margin and force strictly below computed critical force | [src/digitalmodel/tug/stability_girting.py:L186-L244] |
 | `angle_of_vanishing_stability` | Nonempty ordered `gz_curve`; shape, finite values and sign convention unchecked | Degrees from first positive-to-nonpositive crossing; otherwise returns last sampled angle, which does not establish an actual zero crossing | [src/digitalmodel/tug/stability_girting.py:L247-L258] |
 | `is_self_righting` | `gz_curve` as above; `threshold_deg` default is an encoded assumption | Boolean comparing the previous function's returned angle with threshold; no independent self-righting qualification | [src/digitalmodel/tug/stability_girting.py:L261-L266] |
-| `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate` | [src/digitalmodel/tug/towline.py:L24-L34] |
-| `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L37-L65] |
-| `towline_load` | Positive `bollard_pull_t`, `dynamic_factor` at least unity by comparisons; case-normalized `society` must be a stored key; optional `selected_mbl_t` unchecked | `TowlineLoadResult`; stored class factor multiplies design load; absent selection returns `None` for adequacy; no rule-edition qualification | [src/digitalmodel/tug/towline.py:L68-L114] |
-| `snapback_recoil_energy` | `line_load_t` unchecked; `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L117-L148] |
+| `TowlineLoadResult` | Required fields; no checks | `static_load_t`, `dynamic_factor`, `design_load_t`, `society`, `safety_factor`, `required_mbl_t`, optional `selected_mbl_t`, optional `adequate` | [src/digitalmodel/tug/towline.py:L25-L35] |
+| `speed_amplification_factor` | Nonnegative `assist_speed_kn`, positive `reference_speed_kn` by comparisons; `exponent`, `cap` and finite values unchecked; the example supplies every parameter explicitly | Dimensionless float from upper/lower clipping of speed-ratio power; section 4 demonstrates synthetic parameters only | [src/digitalmodel/tug/towline.py:L38-L66] |
+| `towline_load` | Positive `bollard_pull_t`, `dynamic_factor` at least unity by comparisons; case-normalized `society` must be a stored key; optional `selected_mbl_t` unchecked | `TowlineLoadResult`; stored class factor multiplies design load; absent selection returns `None` for adequacy; no rule-edition qualification | [src/digitalmodel/tug/towline.py:L69-L115] |
+| `snapback_recoil_energy` | `line_load_t` unchecked; `line_length_m`, `line_mbl_t`, `elongation_at_break` positive by comparisons; elongation default exists | kJ linear-spring energy proxy; no recoil velocity, exclusion-zone geometry or injury criterion | [src/digitalmodel/tug/towline.py:L118-L149] |
+| `PadeyeForce` | Required fields, no checks | `forward_t`, `transverse_t` positive to starboard, `vertical_t` positive up and `tension_t` | [src/digitalmodel/tug/towline.py:L153-L159] |
+| `bridle_forces` | Finite longitudinal `tow_force_t` ? 0, positive spacing and reach, signed rise | Pair of `PadeyeForce` records in port, starboard order | [src/digitalmodel/tug/towline.py:L162-L192] |
 
 The source-file census also includes the initializer described in section 1.
 `constants.py` defines the enum above and the following data: `BP_FACTOR_T_PER_KW`,
 `ASTERN_FRACTION`, `CLASS_TOWLINE_SAFETY_FACTOR`, `DNV_TRANSVERSE_PULL_FRACTION`,
 `TRANSVERSE_PULL_FRACTION`, `FUEL_CO2_FACTOR`, `FUEL_LHV_MJ_PER_KG`,
-`GRAVITY_M_S2` and `SEAWATER_DENSITY_T_M3`. These are data, not AST function/class
-definitions. Their numbers are deliberately not reproduced as qualified inputs.
-[src/digitalmodel/tug/constants.py:L25-L85]
+`GRAVITY_M_S2`, `SEAWATER_DENSITY_T_M3`, `AIR_DENSITY_T_M3` and
+`REFLECTION_COEFFICIENTS`. These data require a case-specific input basis.
+[src/digitalmodel/tug/constants.py:L26-L98]
 
 `SFOC_MGO_G_PER_KWH` is a separate empirical default in `emissions.py`.
 [src/digitalmodel/tug/emissions.py:L22-L24]
@@ -94,7 +99,15 @@ The implementation routes are:
 
 - Power and propulsion factors produce bollard pull; a caller override changes
   only the ahead factor. Escort forces use dynamic pressure and supplied hull
-  area/coefficients. [src/digitalmodel/tug/bollard_pull.py:L53-L142]
+  area/coefficients. [src/digitalmodel/tug/bollard_pull.py:L56-L145]
+- To estimate continuous pull demand, sum wind by part, bow drag and wave
+  drift, then divide by tug efficiency. The six reflection coefficients come
+  from [Det Norske Veritas, DNV-RP-H103 (April 2011), ?7.2.6.4, Table 7-1](https://home.hvl.no/ansatte/gste/ftp/MarinLab_files/Litteratur/DNV/rp-h103_2011-04.pdf#page=108).
+  [src/digitalmodel/tug/bollard_pull.py:L168-L231]
+- Pass `tow_force_t` to `bridle_forces` for the equilibrium split. Each leg
+  carries half the forward pull. The transverse forces cancel, and the
+  vertical components depend on junction elevation.
+  [src/digitalmodel/tug/towline.py:L162-L192]
 - Girting compares sampled GZ against a cosine heeling arm, interpolates the
   first rising equilibrium and bisects a load bound. A strict margin/load
   comparison creates the returned boolean.
@@ -104,22 +117,20 @@ The implementation routes are:
   [src/digitalmodel/tug/fendering.py:L61-L160]
 - Towline speed amplification is a clipped power law. Required MBL is a stored
   factor times amplified pull; snapback is a linear-spring energy proxy.
-  [src/digitalmodel/tug/towline.py:L37-L148]
+  [src/digitalmodel/tug/towline.py:L38-L149]
 - Duty-cycle energy is summed by phase, battery demand is the portion above
   baseline, and fuel/emissions estimates use stored fuel factors and an encoded
   RPM-based limit. [src/digitalmodel/tug/emissions.py:L59-L188]
 
-No accessible primary rule text is supplied with this change. Generic standards
-mentions in source docstrings do not establish title, edition, applicability or
-qualified numeric criteria. A primary-source review and project-specific input
-basis are required before using the encoded defaults for an engineering decision.
+Review the governing rules and project-specific input basis before using the
+encoded defaults for an engineering decision.
 
 ## 4. Worked examples and regression examples
 
 Example E1 is synthetic arithmetic, based on the independent hand calculation
 in the executable docstring below. The reference speed, exponent and cap are
 synthetic, not recommendations. The floor and cap operations describe the public
-implementation [src/digitalmodel/tug/towline.py:L61-L65]. No towline class factor,
+implementation [src/digitalmodel/tug/towline.py:L62-L66]. No towline class factor,
 bollard-pull assumption, emission factor or stability criterion is exercised.
 
 ```python
@@ -188,10 +199,10 @@ these negative tests. This is inventory consistency, not equation verification.
 - The speed function does not validate exponent or cap. A cap below the unity
   floor can return below-floor factors; a negative exponent at zero speed can
   raise `ZeroDivisionError`. E1 does not qualify these domains.
-  [src/digitalmodel/tug/towline.py:L61-L65]
+  [src/digitalmodel/tug/towline.py:L62-L66]
 - Supplying a bollard-pull factor does not override astern/transverse fractions.
   A comparison flag does not establish an operating limit or class compliance.
-  [src/digitalmodel/tug/bollard_pull.py:L75-L90]
+  [src/digitalmodel/tug/bollard_pull.py:L78-L93]
 - Fender search requires an ordered finite contact-band basis and positive
   finite resolution from the caller. Zero resolution divides by zero; negative
   resolution does not define a meaningful search. Tied optima retain the first
@@ -204,7 +215,7 @@ these negative tests. This is inventory consistency, not equation verification.
 - `None` for absent selected MBL or missing equilibrium is not a measured zero.
   Nonpositive fender rating yields infinite utilization. Dataclass construction
   alone establishes no domain validity.
-  [src/digitalmodel/tug/towline.py:L101-L114]
+  [src/digitalmodel/tug/towline.py:L102-L115]
   [src/digitalmodel/tug/stability_girting.py:L221-L244]
   [src/digitalmodel/tug/fendering.py:L147-L160]
 - Battery sizing omits efficiencies, reserve, degradation and transient response.
@@ -213,7 +224,7 @@ these negative tests. This is inventory consistency, not equation verification.
   [src/digitalmodel/tug/emissions.py:L111-L188]
 - Spring energy does not establish recoil dynamics or a personnel exclusion zone.
   A negative line-load input is squared rather than rejected.
-  [src/digitalmodel/tug/towline.py:L136-L148]
+  [src/digitalmodel/tug/towline.py:L137-L149]
 
 ## 7. Lessons log
 
@@ -234,9 +245,9 @@ require independently sourced criteria and evidence for its intended use.
 ## 9. Dependencies and other implementations
 
 The pack imports no package during AST inventory. The E1 runtime imports only
-the towline module and its constants/dataclass dependencies.
+the towline module and its constants, math and dataclass dependencies.
 [scripts/docs/check_agent_pack_functions.py:L76-L122]
-[src/digitalmodel/tug/towline.py:L18-L20]
+[src/digitalmodel/tug/towline.py:L19-L21]
 
 `stability_girting` imports and re-exports `compute_gz_curve` and
 `compute_area_under_gz` from
@@ -254,6 +265,7 @@ The following is executable test coverage, not measured engineering performance:
 
 | Existing test file | Supported observation | Evidence |
 |---|---|---|
+| `test_required_bollard_pull.py` | Generic raked barge, tug capacity comparison, reflection coefficients and padeye force balance | [tests/tug/test_required_bollard_pull.py:L18-L130] |
 | `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, towline factors and recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L59-L315] |
 | `test_towline_explicit_parameters.py` | Explicit reference/exponent behavior and clipping around explicit caps | [tests/tug/test_towline_explicit_parameters.py:L19-L132] |
 | `test_girting_similarity.py` | Force/displacement scaling and zero-margin deck-edge behavior on synthetic curves | [tests/tug/test_girting_similarity.py:L48-L93] |
@@ -287,8 +299,7 @@ and `test_no_args_goes_to_engine` (the run-contract import reaches an unavailabl
 dependency depends on the environment. A repeat on 2026-10-28 with PyYAML
 declared explicitly collected 148 items: 143 passed, the same 5 routing cases
 failed, and 0 skipped; the four routing imports reached missing `numpy`.
-The relevant source and tests match the code pin; no routing implementation or
-project dependency change is part of this pack.
+These baseline counts predate the additional static tow tests in #4676.
 [tests/test_main_module_routing.py:L19-L59]
 [src/digitalmodel/__main__.py:L51-L64]
 [src/digitalmodel/__main__.py:L117-L117]
@@ -304,8 +315,9 @@ project dependency change is part of this pack.
 
 Table: engineering qualification gaps; no acceptance criterion is established by the arithmetic example.
 
-The independent example covers only speed-factor floor, interior and cap behavior
-with finite synthetic inputs. The full repository suite, external benchmarks,
-imported GZ-helper implementation, live equipment response, transient tow dynamics,
-material recoil dynamics and environmental-load coupling are uninspected here.
+Example E1 covers speed-factor clipping. The generic barge regression checks
+static demand against an independent in-house calculation and checks padeye
+forces by equilibrium. The full repository suite, imported GZ-helper implementation,
+live equipment response, transient tow dynamics and material recoil dynamics
+remain outside these checks.
 The parent issue remains open for the other packages and qualification follow-up.

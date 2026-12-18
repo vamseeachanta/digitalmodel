@@ -878,7 +878,7 @@ All 17 package Python files and all 15 module test files were inspected at the c
 | `docs/domains/articles/ENG_FloatingWindPower.md` | Relevant sections inspected; [docs/domains/articles/ENG_FloatingWindPower.md:L1-L4] |
 | `docs/research/mooring-industry-practice.md` | Matching sections only; remainder open under issue pending (6); [docs/research/mooring-industry-practice.md:L18-L21] |
 | `docs/research/ffs-mooring-chain-degradation-screen.md` | Matching sections only; remainder open under issue pending (6); [docs/research/ffs-mooring-chain-degradation-screen.md:L77-L80] |
-| `docs/research/hydrodynamics-industry-practice.md` | Matching sections only; remainder open under issue pending (6); [docs/research/hydrodynamics-industry-practice.md:L40-L43] |
+| `docs/research/hydrodynamics-industry-practice.md` | Matching sections only; remainder open under issue pending (6); [docs/research/hydrodynamics-industry-practice.md:L30-L36] |
 | `docs/plans/2026-05-05-issue-574-fowt-wiki-standards-pages.md` | Relevant sections inspected; [docs/plans/2026-05-05-issue-574-fowt-wiki-standards-pages.md:L1-L4] |
 | `docs/research/mooring-academic-references.md` | Matching sections only; remainder open under issue pending (6); [docs/research/mooring-academic-references.md:L28-L31] |
 | `docs/domains/wind/wind_turbines.md` | Relevant sections inspected; [docs/domains/wind/wind_turbines.md:L11-L14] |
