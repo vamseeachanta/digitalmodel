@@ -94,7 +94,7 @@ occurs June–July (near-freshwater). FST vessel summer draft approximately 11.5
 | 14.0 | 113 282 | 0.908 | 0.904 | 13 032 |
 | 15.0 | 121 969 | 0.912 | 0.908 | 13 446 |
 
-Reference draft for preliminary CP calculation: 15 m (maximum surface draft, which gives the largest wetted area).
+Reference draft for preliminary CP calculation: 15 m (the largest submerged surface of the drafts listed).
 
 ## Coating Breakdown Factors (Appendix 1, Example Calc)
 | Stage | CBF value | Effective current density (mA/m²) |

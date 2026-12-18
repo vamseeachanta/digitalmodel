@@ -186,7 +186,7 @@ The tabulated source values are left as extracted.
 ## Gaps Found
 
 - Exact sediment burial depth assumed to be full lower face area (320.5 m²); actual burial progression
-  is not modelled dynamically — a uniform burial over the full lower face area, which gives a larger buried area than progressive burial, is assumed for the buried zone.
+  is not modelled dynamically — uniform burial over the full lower face is assumed for the buried zone.
 - FM-02 hatch cover anode dimensions give small resistance values at end-of-life (Ra_fin = 0.920 Ω)
   which dominates the hatch cover current output. Two per cover ensure adequate redundancy.
 - The 27-yr CBF for CAT III (mean 0.128, final 0.236) is extrapolated beyond the Table 6-5 25-yr
