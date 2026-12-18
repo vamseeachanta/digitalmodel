@@ -18,6 +18,8 @@ import tomllib
 # Fingerprints of reviewed opaque setup, reporting, build and action steps.
 # Any change needs inspection for indirect test commands before repinning.
 OPAQUE_STEPS = {
+    # Compares the published capabilities page with the census file; runs no test.
+    "capabilities-surface-monitor": "018517ba252fe4da5c2f",
     "capability-card-links": "aba52666a5a1423219cd",
     "docs": "353d11fe0834ad4c8bc1",
     "full-matrix-sweep": "d1154645af1ff8a56a3d",
@@ -25,7 +27,7 @@ OPAQUE_STEPS = {
     "pages": "50d2a08a6b213216900a",
     "parametric-atlas-drift": "ebc497e82720eb056812",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
-    "pr-fast": "b06f5df1787c629b59b1",
+    "pr-fast": "b88b709249cd3d8fe5cb",
     "publish": "9f7edf6e4675003a16d6",
     "quality-gates-by-domain": "25963e411c4acba16fd0",
     "quality-gates": "ecf404742c534eea439b",

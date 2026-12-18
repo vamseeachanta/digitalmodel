@@ -24,6 +24,7 @@ paths = [
 issue = 2083
 reason = "Only the manual publish workflow selects these files at the baseline. Adding them to automatic CI requires separate runner checks."
 paths = [
+    "tests/cad/test_build123d_plate_screen.py",
     "tests/cad/test_converter.py",
     "tests/cad/test_dxf.py",
     "tests/cad/test_mesh.py",

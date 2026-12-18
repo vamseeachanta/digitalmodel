@@ -269,11 +269,19 @@ def test_pr_fast_gate_gives_the_required_test_check() -> None:
     assert not {"if", "continue-on-error"} & set(run)
 
 
-def test_pr_fast_gate_checks_out_the_history_citation_tests_read() -> None:
-    """Evidence tests read source at older commits of main; a shallow checkout fails them."""
+def test_pr_fast_gate_fetches_the_history_citation_tests_read() -> None:
+    """Evidence tests read source at older commits of main; a shallow checkout fails them.
+
+    fast_gate.py sets the ``history`` output when it selects one (tests/scripts/test_fast_gate.py).
+    Git refuses ``--unshallow`` on a full checkout, so the checkout has to stay shallow."""
     (job,) = load_workflow("pr-fast.yml")["jobs"].values()
     (checkout,) = [step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")]
-    assert checkout["with"]["fetch-depth"] == 0
+    assert checkout["with"]["fetch-depth"] == 2
+    names = [step["name"] for step in job["steps"]]
+    fetch = job["steps"][names.index("Fetch the history of main")]
+    assert fetch["if"] == "steps.select.outputs.history == 'true'"
+    assert "--unshallow" in fetch["run"]
+    assert names.index("Select test files") < names.index(fetch["name"]) < names.index("Run the selected tests")
 
 
 TOKEN = re.compile(
