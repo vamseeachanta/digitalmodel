@@ -43,5 +43,10 @@
     "revision": "I",
     "date": "2026-12-05",
     "change": "The seakeeping module source digest is refreshed after the response is integrated on the union of the spectrum and RAO frequency grids with both factors interpolated by frequency; the example RAO grid is uniform and equals the spectrum grid, so calculation inputs and results are unchanged."
+  },
+  {
+    "revision": "J",
+    "date": "2026-12-18",
+    "change": "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, so the result no longer depends on the number of response samples; the example results are recalculated."
   }
 ]

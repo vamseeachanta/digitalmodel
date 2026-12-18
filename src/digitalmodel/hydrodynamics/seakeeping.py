@@ -236,11 +236,16 @@ def operability_analysis(
         grid = np.union1d(omega, rao_freqs)
         rao_on_grid = np.interp(grid, rao_freqs, rao_amplitudes)
         S_on_grid = np.interp(grid, omega, S_wave)
+        rao_mid = (rao_on_grid[:-1] + rao_on_grid[1:]) / 2.0
+        S_mid = (S_on_grid[:-1] + S_on_grid[1:]) / 2.0
 
-        # Response spectrum and m0
+        # |H(w)|^2 * S(w) is cubic between nodes, so Simpson's rule on each
+        # interval integrates it exactly. The trapezoid rule overestimates m0
+        # for a narrow resonance.
         S_resp = compute_response_spectrum(rao_on_grid, S_on_grid)
-        moments = spectral_moments(grid, S_resp, orders=[0])
-        m0 = moments[0]
+        S_resp_mid = compute_response_spectrum(rao_mid, S_mid)
+        m0 = float(np.sum(
+            np.diff(grid) / 6.0 * (S_resp[:-1] + 4.0 * S_resp_mid + S_resp[1:])))
         sig_amp = significant_amplitude(m0)
 
         is_operable = sig_amp <= criterion_value

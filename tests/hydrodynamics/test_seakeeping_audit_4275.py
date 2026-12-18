@@ -77,7 +77,7 @@ def test_narrow_resonance_is_kept_for_any_band(upper):
         {"heave": 0.1}, spectrum_type="pm",
     )["sea_state_results"][0]
     expected = 2.0 * np.sqrt(_quadrature_m0(rao_freqs, amplitudes))
-    assert result["significant_amplitude"] == pytest.approx(expected, rel=5e-3)
+    assert result["significant_amplitude"] == pytest.approx(expected, rel=2e-3)
     if upper == 6.0:
         assert expected == pytest.approx(0.2438, abs=5e-4)
     assert result["operable"] is False
