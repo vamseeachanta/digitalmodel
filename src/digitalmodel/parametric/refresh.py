@@ -138,6 +138,8 @@ SOURCE_FILES: dict[str, list[str]] = {
     ],
     "fpso_mooring_full": [
         "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_workflow.py",
+        "src/digitalmodel/marine_ops/marine_engineering/mooring_analysis/fpso_full_catenary.py",
+        "src/digitalmodel/marine_ops/marine_analysis/catenary/solver.py",
     ],
     "viv_analysis": [
         "src/digitalmodel/subsea/viv_analysis/viv_analysis.py",

@@ -59,7 +59,7 @@ def test_shipped_query_interpolates_instead_of_escalating(tmp_path: Path):
     )
     assert result["value"] == pytest.approx(midpoint, rel=1e-9)
 
-    # archived-run pin: value from the atlas regenerated at f8e52309.
-    assert result["value"] == pytest.approx(8656899.305738594, rel=1e-6)
+    # archived-run pin: value from atlas 1e5aa37d689b (exact elastic catenary solver).
+    assert result["value"] == pytest.approx(8654157.953267828, rel=1e-6)
     lo, hi = result["confidence"]["band"]
     assert lo <= result["value"] <= hi

@@ -471,14 +471,12 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
                             + retention_hint)
 
 
-def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main",
-                           *, pr_head: str | None = None) -> str:
+def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main") -> str:
     """Find the first reachable publication matching every recorded byte.
 
     Regenerations cannot pin their own commit ID inside that commit. Bind the
-    artifact and source digests instead. Publications must be reachable from
-    HEAD and retained main, or a validated CI head containing the changed record.
-    Migrated publications continue to use their exact archived commit.
+    artifact and source digests instead. New publications must be reachable
+    from HEAD and retained main. Migrated ones use their exact archived commit.
     """
     if "source_revision" in record:
         raise EvidenceError("Ambiguous source publication")
@@ -499,39 +497,13 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
         paths = [manifest, *(_relative(name) for name in record["sources"])]
         commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
         candidates = (sha for sha in commits.decode("ascii").splitlines()
-                      if _ancestor(root, sha, retained)
-                      or (pr_head is not None and _ancestor(root, sha, pr_head)))
+                      if _ancestor(root, sha, retained))
     for revision in candidates:
         try:
             verify_artifacts(record, root, revision=revision)
             verify_sources(record, git_reader(root, revision))
         except EvidenceError:
             continue
-        if not published and pr_head is not None and not _ancestor(root, revision, retained):
-            base = _git(root, "merge-base", retained, pr_head).decode().strip()
-            before = _inventory_at(root, base).get(record["manifest"])
-            current = _inventory_at(root, pr_head).get(record["manifest"])
-            if current != record:
-                raise EvidenceError(
-                    "Regeneration entry does not match the committed inventory "
-                    "at the pull request head"
-                )
-            if current == before:
-                raise EvidenceError(
-                    "An unchanged regeneration entry requires publication "
-                    "retention on the default branch"
-                )
-            # Digest-selected publications survive a squash only as matching
-            # bytes at the head; an intermediate commit is not integrated.
-            try:
-                verify_artifacts(record, root, revision=pr_head)
-                verify_sources(record, git_reader(root, pr_head))
-            except EvidenceError:
-                raise EvidenceError(
-                    "Branch-only regeneration publication does not match the pull "
-                    "request head bytes and would not survive a squash merge"
-                ) from None
-            # Pinned source revisions retain their separate merge-only policy.
         return revision
     raise EvidenceError("No committed publication matches regeneration evidence")
 
@@ -540,16 +512,15 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
                pr_head: str | None = None) -> dict:
     """Verify committed evidence and report checkout artifact drift separately.
 
-    Changed pinned entries may use pull-request ancestry under merge-only policy.
-    Digest-selected regenerations may use validated changed-entry CI publications.
+    Changed, committed entries may use pull-request ancestry under merge-only policy.
     Default-branch checks require pinned sources in the retained default ref.
     Regeneration records resolve the first digest-matched committed publication.
     """
     regeneration = "source_publication" in record
     revision = _git(root, "rev-parse", "HEAD").decode("ascii").strip()
     if regeneration:
-        retained, head = _retention_context(root, retained_ref, revision, pr_head)
-        source_revision = _regeneration_revision(record, root, retained, pr_head=head)
+        retained, _ = _retention_context(root, retained_ref, revision, pr_head)
+        source_revision = _regeneration_revision(record, root, retained)
     else:
         source_revision = record["source_revision"]
         _verify_retention(record, root, retained_ref, revision, pr_head)

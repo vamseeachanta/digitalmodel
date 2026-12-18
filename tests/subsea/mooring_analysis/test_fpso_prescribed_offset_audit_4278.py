@@ -26,10 +26,24 @@ def test_item12_workflow_reports_prescribed_offset_residual(tmp_path, wind_speed
     result = FPSOMooringWorkflow().router(cfg)["fpso_mooring"]
 
     assert result["analysis_type"] == "prescribed_offset"
-    assert result["environmental_load_basis"] == "scalar sum; loads assumed co-directional"
+    assert result["environmental_load_basis"] == "vector resultant of wave, current and wind loads"
     assert result["summary"]["status_basis"] == "prescribed-offset line check"
     assert result["environmental_residual_kN"] == pytest.approx(residual_kn)
     assert json.loads(summary.read_text()) == result
+
+
+def test_opposing_loads_leave_the_vector_residual(tmp_path):
+    repo_root = Path(__file__).resolve().parents[3]
+    cfg = yaml.safe_load((repo_root / "examples/workflows/fpso-spread-mooring/input.yml").read_text())
+    cfg["vessel"]["windage_area"] = 6000
+    cfg["environment"].update(wave_hs=0, current_speed=1.0, current_direction=180.0,
+                              wind_speed=20, wind_direction=0.0)
+    cfg["output"]["summary_json"] = str(tmp_path / "result.json")
+    result = FPSOMooringWorkflow().router(cfg)["fpso_mooring"]
+    loads = result["environmental_loads"]
+    assert loads["wind_force"] == pytest.approx(1470)
+    assert result["environmental_residual_kN"] == pytest.approx(
+        abs(loads["current_force"] - loads["wind_force"]))
 
 
 @pytest.mark.parametrize("wind_speed,residual_kn", [(0, 0), (20, 1470)])
@@ -48,11 +62,10 @@ def test_item12_cli_reports_prescribed_offset_residual(
 
     assert run.exit_code == 0, run.output
     assert "prescribed-offset check" in run.output.lower()
-    assert "loads assumed co-directional" in run.output.lower()
     assert "overall status (prescribed-offset line check)" in run.output.lower()
-    assert f"unbalanced environmental scalar sum: {residual_kn:.2f} kn" in run.output.lower()
+    assert f"unbalanced environmental resultant: {residual_kn:.2f} kn" in run.output.lower()
     result = json.loads(output.read_text())
     assert result["analysis_type"] == "prescribed_offset"
-    assert result["environmental_load_basis"] == "scalar sum; loads assumed co-directional"
+    assert result["environmental_load_basis"] == "vector resultant of wave, current and wind loads"
     assert result["summary"]["status_basis"] == "prescribed-offset line check"
     assert result["environmental_residual_kN"] == pytest.approx(residual_kn)

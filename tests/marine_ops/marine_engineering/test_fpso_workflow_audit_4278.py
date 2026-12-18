@@ -216,21 +216,22 @@ def test_runtime_solver_error_has_equilibrium_context(three_lines, monkeypatch, 
 
 
 @pytest.mark.parametrize("heading,expected", [
-    (0, (14.9080275053, 0.0)),
-    (20, (14.0290793998, 5.2261854187)),
-    (-20, (14.0290793998, -5.2261854187)),
-    (140, (-11.5405490374, 9.5364464426)),
+    (0, (14.9081352776, 0.0)),
+    (20, (14.0291814189, 5.2262264675)),
+    (-20, (14.0291814189, -5.2262264675)),
+    (140, (-11.5406355962, 9.5365142693)),
 ])
 @pytest.mark.parametrize("scale", [1.0, 1e6])
 def test_independent_offset_pins(chain, heading, expected, scale):
     """Independent arc-length worksheet, with no workflow solver calls.
 
-    For a=H/w, S=L-H*L/EA and Y=100 m, the baseline is
-    B=2*a*asinh(sqrt(S*S-Y*Y)/(2*a))=57.8216705158 m at H=1000 N.
-    For each displaced span X, bisect
-    hypot(Y, 2*a*sinh(X/(2*a))) + a*w*L/EA - L = 0.
-    A separate two-component Newton iteration sums H towards three anchors
-    and the 1000 N applied load. These literals are its displacement roots.
+    Exact elastic catenary, ends free of the seabed, V the fairlead vertical force
+    and U=V-w*L the anchor one: rise
+    (V^2-U^2)/(2*EA*w) + (hypot(H,V)-hypot(H,U))/w = 100 m fixes V, and the span is
+    H*L/EA + H/w*(asinh(V/H)-asinh(U/H)) = 57.8219641780 m at H=1000 N.
+    For each displaced span, bisect that relation for H; a two-component root then
+    balances H towards three anchors against the 1000 N applied load. These
+    literals are its displacement roots.
     Scaling weight, EA and all forces equally preserves these offsets.
     """
     scaled = SimpleNamespace(
@@ -243,7 +244,7 @@ def test_independent_offset_pins(chain, heading, expected, scale):
         {"n_lines": 3, "line_length": 200.0, "water_depth": 100.0,
          "pretension": 1000.0 * scale}, scaled,
     )
-    assert model["baseline_span"] == pytest.approx(57.8216705158, abs=1e-7)
+    assert model["baseline_span"] == pytest.approx(57.8219641780, abs=1e-7)
     equilibrium, _ = workflow._static_equilibrium(
         {"total_heading_deg": heading, "total_force_N": 1000.0 * scale}, model,
     )
@@ -269,3 +270,26 @@ def test_invalid_applied_load_has_equilibrium_context(three_lines, force, headin
         FPSOMooringFullWorkflow()._static_equilibrium(
             {"total_heading_deg": heading, "total_force_N": force}, three_lines,
         )
+
+
+@pytest.mark.parametrize("status, basis", [
+    ({"mbl": "placeholder, not a certified property"}, "placeholder, not a certified property"),
+    (None, "component database record"),
+])
+def test_tensions_csv_states_the_strength_basis(tmp_path, status, basis):
+    import csv
+
+    from digitalmodel.marine_ops.marine_engineering.mooring_analysis.fpso_full_output import (
+        write_outputs,
+    )
+
+    row = {"line_id": "L1", "heading_deg": 0.0, "horizontal_span_m": 1.0, "top_tension_N": 2.0,
+           "horizontal_tension_N": 1.0, "anchor_tension_N": 1.0, "safety_factor": 3.0}
+    result = {"line_tensions": [row], **({"chain_property_status": status} if status else {})}
+    tensions = tmp_path / "tensions.csv"
+    cfg = {"output": {"summary_json": str(tmp_path / "summary.json"),
+                      "line_tensions_csv": str(tensions)}}
+    write_outputs(cfg, result, tmp_path)
+    with tensions.open(newline="", encoding="utf-8") as stream:
+        (written,) = csv.DictReader(stream)
+    assert (written["safety_factor"], written["mbl_basis"]) == ("3.0", basis)

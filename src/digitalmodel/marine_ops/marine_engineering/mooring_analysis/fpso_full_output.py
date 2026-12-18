@@ -41,7 +41,9 @@ def write_outputs(cfg: dict, result: dict, result_folder: Path) -> None:
         "fpso_mooring_full_line_tensions.csv",
     )
     summary_path.write_text(json.dumps(result, indent=2))
-    _write_tensions_csv(tensions_path, result["line_tensions"])
+    status = result.get("chain_property_status")
+    _write_tensions_csv(tensions_path, result["line_tensions"],
+                        status["mbl"] if status else "component database record")
     cfg.setdefault("outputs", {})["summary_json"] = _display_path(summary_path)
     cfg["outputs"]["line_tensions_csv"] = _display_path(tensions_path)
 
@@ -94,7 +96,8 @@ def json_safe(value: Any) -> Any:
     return value
 
 
-def _write_tensions_csv(path: Path, rows: list[dict]) -> None:
+def _write_tensions_csv(path: Path, rows: list[dict], mbl_basis: str) -> None:
+    """Write one row per line, with the basis of the safety factor beside it."""
     fieldnames = [
         "line_id",
         "heading_deg",
@@ -103,11 +106,12 @@ def _write_tensions_csv(path: Path, rows: list[dict]) -> None:
         "horizontal_tension_N",
         "anchor_tension_N",
         "safety_factor",
+        "mbl_basis",
     ]
     with path.open("w", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fieldnames)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({**row, "mbl_basis": mbl_basis} for row in rows)
 
 
 def _output_path(
