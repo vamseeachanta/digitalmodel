@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ..custom.API579.plotContourf import plotContourf
 from ..custom.API579.customInputs import ExcelRead
+from ..custom.MaterialProperties import MaterialProperties
 from .data import AttributeDict
 from .pipe_components import PipeComponents
 
@@ -47,6 +48,8 @@ class API579_components():
         import numpy as np
         import pandas as pd
 
+        # Refuse unsupported design codes before any plot, file or folder write.
+        MaterialProperties(self.cfg).check_design_codes()
         self.cfg['Result'] = {}
         self.cfg['Result']['Circumference'] = []
         self.cfg['Result']['GML_MAWP'] = []
@@ -230,6 +233,8 @@ class API579_components():
         import numpy as np
         import pandas as pd
 
+        # Refuse unsupported design codes before any plot, file or folder write.
+        MaterialProperties(self.cfg).check_design_codes()
         LMLSummaryDFArray = []
         LMLFileNameArray = []
         self.cfg.setdefault('Result', {})

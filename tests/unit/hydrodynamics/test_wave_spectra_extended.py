@@ -94,20 +94,28 @@ class TestJonswapExtended:
         # High gamma should have higher peak density
         assert np.max(S_high) > np.max(S_low)
 
-    def test_gamma_effect_recovered_hs_increases_with_gamma(self):
-        """Higher gamma concentrates energy at peak, so recovered Hs (via m0)
-        increases monotonically with gamma when input Hs is held constant.
-        At gamma=3.3 (default), the formula is calibrated so Hs ~ input."""
+    def test_gamma_redistributes_energy_at_fixed_hs(self):
+        """At a prescribed Hs, gamma redistributes energy; it does not add it.
+
+        jonswap() scales the sampled shape so its trapezoidal m0 equals
+        Hs^2/16 (#4275 item 39). The variance is checked with an independent
+        trapezoid at every gamma: m0 = 4^2/16 = 1 m^2 and recovered Hs = 4 m.
+        The peak ordinate rises with gamma because the same variance is
+        concentrated near omega_p.
+        """
         ws = _ws()
         hs_in = 4.0
-        gammas = [1.0, 2.0, 3.3, 5.0, 7.0]
-        hs_out_list = []
-        for gamma in gammas:
+        target_m0 = hs_in**2 / 16.0
+        peaks = []
+        for gamma in [1.0, 2.0, 3.3, 5.0, 7.0]:
             omega, S = ws.jonswap(hs=hs_in, tp=12.0, gamma=gamma, n_points=400)
-            hs_out_list.append(ws.significant_height_from_spectrum(omega, S))
-        # Recovered Hs should be monotonically non-decreasing as gamma increases
-        for i in range(len(hs_out_list) - 1):
-            assert hs_out_list[i] <= hs_out_list[i + 1] + 1e-6
+            m0 = float(np.sum(0.5 * (S[1:] + S[:-1]) * np.diff(omega)))
+            assert m0 == pytest.approx(target_m0, rel=1e-12)
+            assert ws.significant_height_from_spectrum(omega, S) == pytest.approx(
+                hs_in, rel=1e-12
+            )
+            peaks.append(float(np.max(S)))
+        assert all(lo < hi for lo, hi in zip(peaks, peaks[1:]))
 
     def test_high_frequency_tail_decays_to_near_zero(self):
         """Spectrum at very high frequency (far from peak) should be tiny."""
