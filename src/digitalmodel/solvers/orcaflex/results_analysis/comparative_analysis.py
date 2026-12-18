@@ -227,6 +227,10 @@ class ComparativeAnalysisService:
                     if np.std(env_values) == 0:
                         continue
                     
+                    # A constant response has no defined correlation either.
+                    if self._is_constant(response_array):
+                        continue
+
                     corr_coef, p_value = stats.pearsonr(env_values, response_array)
                     correlations[param] = {
                         'correlation': corr_coef,
@@ -321,7 +325,7 @@ class ComparativeAnalysisService:
                 percent_diff = (mean_diff / benchmark_stats['mean']) * 100 if benchmark_stats['mean'] != 0 else 0
                 
                 # Statistical significance test
-                stat, p_value = stats.ttest_ind(current_values, benchmark_values)
+                stat, p_value = self._two_sample_t_test(current_values, benchmark_values, metric)
                 is_significant = p_value < 0.05
                 
                 # Effect size (Cohen's d)
@@ -379,15 +383,17 @@ class ComparativeAnalysisService:
             # Choose appropriate test
             if test_type == "auto":
                 # Use normality tests to decide
-                _, p1 = stats.shapiro(data1[:min(len(data1), 5000)])
-                _, p2 = stats.shapiro(data2[:min(len(data2), 5000)])
-                use_parametric = p1 > 0.05 and p2 > 0.05
+                # (constant data has no spread to test; scipy also reports p=1 for it)
+                use_parametric = all(
+                    self._is_constant(d) or stats.shapiro(d[:5000])[1] > 0.05
+                    for d in (data1, data2)
+                )
             else:
                 use_parametric = test_type == "parametric"
             
             if use_parametric:
                 # t-test
-                stat, p_value = stats.ttest_ind(data1, data2)
+                stat, p_value = self._two_sample_t_test(data1, data2, metric)
                 test_name = "t-test"
             else:
                 # Mann-Whitney U test
@@ -521,7 +527,7 @@ class ComparativeAnalysisService:
             return None
 
         all_groups_constant = all(
-            bool(np.all(group_data == group_data.flat[0])) for group_data in values
+            self._is_constant(group_data) for group_data in values
         )
         if not all_groups_constant:
             return None
@@ -538,12 +544,43 @@ class ComparativeAnalysisService:
         if use_parametric:
             self.logger.warning(
                 f"Every group for metric '{metric}' is constant with differing "
-                "values; within-group variance is zero so the F statistic is "
+                "values; within-group variance is zero so the test statistic is "
                 "infinite"
             )
             return float('inf'), 0.0
 
         return None
+
+    @staticmethod
+    def _is_constant(values: np.ndarray) -> bool:
+        """Whether every observation in a non-empty sample is the same value."""
+        values = np.asarray(values)
+        return values.size > 0 and bool(np.all(values == values.flat[0]))
+
+    def _two_sample_t_test(
+        self, data1: np.ndarray, data2: np.ndarray, metric: str
+    ) -> Tuple[float, float]:
+        """Pooled two-sample t-test that resolves constant samples analytically.
+
+        Two constant samples follow ``_constant_input_statistic``, with the sign
+        of the mean difference on an infinite statistic. One constant sample has
+        exactly zero variance, so the usual formula still applies. Two single
+        observations leave no degrees of freedom and are undefined.
+        """
+        samples = [np.asarray(data1), np.asarray(data2)]
+        constant = [self._is_constant(sample) for sample in samples]
+        if not any(constant):
+            return stats.ttest_ind(*samples)
+        if sum(sample.size for sample in samples) < 3:
+            return float('nan'), float('nan')
+        means = [np.mean(sample) for sample in samples]
+        if all(constant):
+            stat, p_value = self._constant_input_statistic(samples, True, metric)
+            return (-stat if means[0] < means[1] else stat), p_value
+        stds = [0.0 if c else np.std(s, ddof=1) for s, c in zip(samples, constant)]
+        return stats.ttest_ind_from_stats(
+            means[0], stds[0], samples[0].size, means[1], stds[1], samples[1].size
+        )
 
     def _calculate_descriptive_statistics(
         self,
@@ -553,6 +590,7 @@ class ComparativeAnalysisService:
         stats_dict = {}
         
         for group_name, group_data in data.items():
+            constant = self._is_constant(group_data)
             stats_dict[group_name] = {
                 'count': len(group_data),
                 'mean': np.mean(group_data),
@@ -563,8 +601,9 @@ class ComparativeAnalysisService:
                 'max': np.max(group_data),
                 'q25': np.percentile(group_data, 25),
                 'q75': np.percentile(group_data, 75),
-                'skewness': stats.skew(group_data),
-                'kurtosis': stats.kurtosis(group_data)
+                # Undefined for constant data: both divide by the variance.
+                'skewness': float('nan') if constant else stats.skew(group_data),
+                'kurtosis': float('nan') if constant else stats.kurtosis(group_data)
             }
         
         return stats_dict

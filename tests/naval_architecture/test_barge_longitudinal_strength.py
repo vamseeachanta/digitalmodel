@@ -205,9 +205,10 @@ def test_missing_conditions_and_invalid_elements():
     with pytest.raises(ValueError):
         check_barge_strength(BARGE, SECTION, {})
     for row in [
-        SectionElement("bad area", 1, -0.01),
-        SectionElement("bad I", 1, 1, -0.01),
-        SectionElement("bad z", math.nan, 1),
+        ("bad area", 1, -0.01),
+        ("bad I", 1, 1, -0.01),
+        ("bad z", math.nan, 1),
     ]:
-        with pytest.raises(ValueError):
-            check_barge_strength(BARGE, SECTION + [row], {"a": [LoadStrip(40, 1, 1)]})
+        # The element itself now refuses these values (#3285, H15).
+        with pytest.raises(ValueError, match=row[0]):
+            SectionElement(*row)

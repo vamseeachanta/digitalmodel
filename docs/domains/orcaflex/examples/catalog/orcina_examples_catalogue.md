@@ -40,7 +40,7 @@ Ranked by how widely each would improve the models built with this repository. T
 | 1 | Full-QTF slow drift, with drift damping, manoeuvring load and a chosen dividing period | L07 | Moorings, diffraction, floating wind | All held models use Newman's approximation; the typed generator has no drift settings | #4817 |
 | 2 | QTF free-surface inputs and a stepwise convergence study | L06 | Diffraction, TLPs | The OrcaWave inputs stop at the panelled zone | #4818 |
 | 3 | 6x6 matrix constraints between rigid bodies, solved without a perturbation factor | K06 | Lifting, installation, renewables | The typed constraint has no matrix data | #4819 |
-| 4 | Beam-model blades built from windIO, with separate structural and aerodynamic resolution | K05 | Renewables | No windIO reader; turbine data is passed through raw | #4820 |
+| 4 | Beam-model blades built from windIO, with separate structural and aerodynamic resolution | K05 | Renewables | Built: [IEA 15 MW rotor](../modular/typed/iea15_beam_rotor/README.md). Not yet loaded with a 12.0 licence | #4820 |
 | 5 | Load-offset curves from a grid of vessel positions | C10 | Moorings | Only the drilling riser code sweeps offsets in OrcaFlex | #4822 |
 | 6 | Automated lay table between the near and far limits | E08 | Installation | No lay table or limit search | #4823 |
 | 7 | Vessel motion from a recorded time history | Z09 | Installation, lifting, risers | Little: the drilling riser model builder already does this | none |

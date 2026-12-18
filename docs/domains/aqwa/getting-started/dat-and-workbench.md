@@ -31,7 +31,7 @@ Explanation
 
 - Note the above expanation is valid only if no parametric analysis is performed i.e. only 1 design point. If multiple design points are used, the above dp0 reference folder needs to be changed.
 
-![Screenshot](wb_vs_dat.png)
+![Screenshot](../assets/wb_vs_dat.png)
 
 ### Workbench to .dat
 

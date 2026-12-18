@@ -323,3 +323,28 @@ def test_baseline_heuristics_constant_shape():
     }
     for lo, hi in NON_RBI_BASELINE_INTERVALS_YR.values():
         assert 0 < lo <= hi <= 5.0
+
+
+@pytest.mark.parametrize(
+    ("column", "value"),
+    [
+        ("joint_id", None),
+        ("joint_id", "nan"),  # what rbi_rank_register makes of a missing id
+        ("risk_band", None),
+        ("recommended_interval_yr", float("nan")),
+        ("recommended_interval_yr", float("inf")),
+        ("risk_score", float("nan")),
+    ],
+)
+def test_summary_refuses_a_row_it_would_otherwise_skip(register, column, value):
+    """#2334: pandas drops these from min() and value_counts() without a word."""
+    ranked = rbi_rank_register(register)
+    ranked[column] = ranked[column].astype(object)
+    ranked.loc[3, column] = value
+    with pytest.raises(ValueError, match=r"invalid rows: \[3\]"):
+        summarize_ranking(ranked)
+
+
+def test_summary_refuses_an_empty_ranking(register):
+    with pytest.raises(ValueError, match="no rows"):
+        summarize_ranking(rbi_rank_register(register).iloc[:0])

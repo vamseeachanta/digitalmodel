@@ -1,6 +1,6 @@
-# Python interface: Running models
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Python interface: Running models
 
 To open an existing OrcaFlex file with the Python interface you can create a new `Model` object with a file name as a constructor parameter:
 
@@ -44,7 +44,7 @@ model.SaveSimulation("MyFile.sim")
 
 model.SaveData("MyFile.dat")
 
-Results can now be extracted from the model object, see [Python interface: Results](Pythoninterface,Results.htm)
+Results can now be extracted from the model object, see [Python interface: Results](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythoninterface,Results.htm)
 
 ### OrcaFlex Batch Scripts
 
@@ -56,7 +56,7 @@ model.LoadSimulation("GeneratedModel.sim")
 
 ### Progress Reporting and Cancelling
 
-If progress updates are required then progress handlers can be set for statics, dynamics, processing batch scripts and other `TOrcFxAPIHandle` operations, see [Progress handlers](Pythonreference,Model.htm#ProgressHandlers). The progress handler also gives an opportunity to cancel or pause a long running operation, the following example sets a dynamics progress handler:
+If progress updates are required then progress handlers can be set for statics, dynamics, processing batch scripts and other `TOrcFxAPIHandle` operations, see [Progress handlers](https://www.orcina.com/webhelp/OrcFxAPI/Content/html/Pythonreference,Model.htm#ProgressHandlers). The progress handler also gives an opportunity to cancel or pause a long running operation, the following example sets a dynamics progress handler:
 
 def DynamicsProgressHandler(model, time, start, stop):
 

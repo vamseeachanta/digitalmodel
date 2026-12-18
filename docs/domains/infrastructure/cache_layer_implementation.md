@@ -134,7 +134,7 @@ cache.reset_stats()
 uv run python -m pytest tests/test_cache.py -v
 
 # Run with coverage
-uv run python -m pytest tests/test_cache.py --cov=src/digitalmodel/core/cache
+uv run python -m pytest tests/test_cache.py --cov=src/digitalmodel/infrastructure/core/cache
 ```
 
 ## Architecture
@@ -235,7 +235,7 @@ Based on test results:
 ## Implementation Files
 
 ```
-src/digitalmodel/core/
+src/digitalmodel/infrastructure/core/
 ├── cache.py                    # Main implementation
 └── database_manager.py         # Similar pooling pattern
 
@@ -252,7 +252,7 @@ docs/
 ## Test Coverage
 
 ```
-src/digitalmodel/core/cache.py: 92.75% coverage
+src/digitalmodel/infrastructure/core/cache.py: 92.75% coverage
 - CacheConfig: 100%
 - CacheStats: 100%
 - LRUCache: 95%
@@ -333,16 +333,16 @@ Potential improvements (not yet implemented):
 
 ## Related Documentation
 
-- Database pooling: `src/digitalmodel/core/database_manager.py`
-- Testing framework: `docs/CLI_TESTING_FRAMEWORK_COMPLETE.md`
-- Configuration system: `docs/CONFIG_USAGE_GUIDE.md`
+- Database pooling: `src/digitalmodel/infrastructure/core/database_manager.py`
+- Testing framework: `docs/domains/testing/CLI_TESTING_FRAMEWORK_COMPLETE.md`
+- Configuration system: `docs/domains/infrastructure/CONFIG_USAGE_GUIDE.md`
 
 ## Support
 
 For issues or questions:
 - File issue on GitHub
 - Check test examples: `tests/test_cache.py`
-- Run example: `python examples/cache_example.py`
+- Run example: `python examples/domains/core/cache_example.py`
 
 ---
 

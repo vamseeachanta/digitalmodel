@@ -13,12 +13,14 @@
 
 The code revision applies to repository citations throughout this pack; section 9 separately pins the implementation-map evidence.
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The public API provides tubular section properties, member tension/compression/bending/interaction checks, joint classification, and simplified punching-shear checks. [src/digitalmodel/structural/jacket_topside/__init__.py:L10-L47]
 The workflow delegates member and joint calculations and writes optional JSON and CSV summaries. [src/digitalmodel/structural/jacket_topside/workflow.py:L22-L62] [src/digitalmodel/structural/jacket_topside/workflow.py:L92-L119]
 A separately imported dented-axial function predicts normalized residual capacity and compares demand; it does not establish engineering acceptance or an API assessment level. [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L4-L9] [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L90-L111]
-The structural domain is registered as stable; this is domain metadata, not a qualification of each calculation. [docs/registry/module-routing.yaml:L400-L405]
+On main the package also contains `damaged_member_screen.py` (offline damaged tubular screening; its docstring states that no API/ISO fitness verdict is established), which this pack's code revision does not cover and which was not reviewed here [src/digitalmodel/structural/jacket_topside/damaged_member_screen.py:L1-L5] (main 205ab782a). The structural domain is registered as stable; this is domain metadata, not a qualification of each calculation. [docs/registry/module-routing.yaml:L400-L405]
 The dented subset excludes applied bending and hydrostatic pressure and requires explicit support, dent and bow-reference conditions. [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L149-L158] [src/digitalmodel/structural/jacket_topside/dented_axial_screen.py:L173-L190]
 The member/joint checks are local capacity calculations; the workflow supplies no global structural solution or coordinate transformation. [src/digitalmodel/structural/jacket_topside/workflow.py:L22-L62] [src/digitalmodel/structural/jacket_topside/workflow.py:L77-L90]
 
@@ -68,8 +70,8 @@ The source-reference tuple is a local `SourceReference` sidecar, while member/jo
 The plan names edition 22, whereas implementation docstrings name edition 21; reconciliation and standard citation emission are tracked by #581. [docs/plans/2026-05-05-issue-581-api-rp-2a-wsd-structural.md:L8-L16] [src/digitalmodel/structural/jacket_topside/member_checks.py:L1-L12] [src/digitalmodel/structural/jacket_topside/joint_checks.py:L1-L14]
 API RP 2SIM, *Structural Integrity Management of Fixed Offshore Structures*, edition 1 (2014), appears in the method note as an unavailable assessment-level basis, not an implemented capacity method; clause title is unresolved and clause text not checked against the licensed copy. [docs/domains/asset-integrity/jacket-dented-axial-method.md:L111-L113] [src/digitalmodel/asset_integrity/data/ffs_offering_catalog.yml:L59-L59]
 
-UNVERIFIED: U1 — normative compliance and appropriate edition of the member/joint calculations, including the simplified factors and corrosion reuse; #581 and #2198. [docs/domains/asset-integrity/jacket-dented-axial-method.md:L105-L110]
-UNVERIFIED: U2 — complete primary equation rendering, experimental qualification and fixed-platform applicability of the dented-axial prediction; #2198. [docs/domains/asset-integrity/jacket-dented-axial-method.md:L88-L99]
+UNVERIFIED: U1 — normative compliance and appropriate edition of the member/joint calculations, including the simplified factors and corrosion reuse; #581 (open) and #2198 (closed on GitHub after the damaged-member screen shipped; the qualification items listed here are not shown to be resolved by that closure). [docs/domains/asset-integrity/jacket-dented-axial-method.md:L105-L110]
+UNVERIFIED: U2 — complete primary equation rendering, experimental qualification and fixed-platform applicability of the dented-axial prediction; #2198 (closed on GitHub; the qualification items are not shown to be resolved by that closure). [docs/domains/asset-integrity/jacket-dented-axial-method.md:L88-L99]
 
 ## 4. Validated worked examples
 

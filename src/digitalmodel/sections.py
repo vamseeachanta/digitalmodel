@@ -18,6 +18,7 @@ from numbers import Integral, Real
 from typing import Optional
 
 import matplotlib
+import pint
 
 matplotlib.use("Agg")
 
@@ -75,12 +76,12 @@ class SectionProperties:
 def compute_section_properties(
     section_type: str, dimensions: Mapping[str, object]
 ) -> SectionProperties:
-    """Dispatch explicit shape selectors with millimetre-based plain numbers.
+    """Dispatch explicit shape selectors with plain millimetre numbers or Pint quantities.
 
     Dimensions and options match the selected compute_* wrapper. Mesh size is
     an area in mm^2; n/n_r must be integers, excluding booleans.
     The input mapping is copied.
-    Unit-bearing values are unsupported. Elastic sx/sy use positive fibres,
+    Pint lengths and areas are converted. Elastic sx/sy use positive fibres,
     which need not govern for asymmetric sections. See the sections API guide.
 
     Raises:
@@ -108,6 +109,7 @@ def compute_section_properties(
         elif name in {"n", "n_r"} and not isinstance(value, Integral):
             raise TypeError(f"{name} must be an integer point count")
         else:
+            value = arguments[name] = _in_mm(value, name, "mm^2" if name == "mesh_size" else "mm")
             try:
                 valid_number = (
                     not isinstance(value, bool) and not hasattr(value, "units")
@@ -117,8 +119,8 @@ def compute_section_properties(
                 valid_number = False
             if not valid_number:
                 raise TypeError(
-                    f"{name} must be a finite plain number (mm; mesh_size in mm^2); "
-                    "unit-bearing values are unsupported"
+                    f"{name} must be a finite plain number (mm; mesh_size in mm^2) "
+                    "or a Pint quantity"
                 )
     return wrapper(**arguments)
 
@@ -341,6 +343,16 @@ def compute_tee(
     return _analyze_section(geom, label or f"T {d:.0f}x{b:.0f}x{t_f:.1f}", "tee", mesh_size)
 
 
+def _in_mm(value: object, name: str, unit: str) -> object:
+    """Return a Pint quantity as its magnitude in ``unit``; pass anything else through."""
+    if not isinstance(value, pint.Quantity):
+        return value
+    try:
+        return value.to(unit).magnitude
+    except pint.DimensionalityError as error:
+        raise TypeError(f"{name} must be convertible to {unit}: {error}") from error
+
+
 def _ring(points: object, name: str) -> list[tuple[float, float]]:
     """Return one polygon ring as finite float pairs, or raise TypeError."""
     message = f"{name} must be a sequence of at least three finite (x, y) pairs in mm"
@@ -350,6 +362,7 @@ def _ring(points: object, name: str) -> list[tuple[float, float]]:
     for point in points:
         if not isinstance(point, Sequence) or isinstance(point, str) or len(point) != 2:
             raise TypeError(message)
+        point = [_in_mm(value, name, "mm") for value in point]
         for value in point:
             if (isinstance(value, bool) or hasattr(value, "units")
                     or not isinstance(value, Real) or not isfinite(value)):
@@ -376,7 +389,7 @@ def compute_custom(
         SectionProperties dataclass about centroidal axes parallel to x and y.
 
     Raises:
-        TypeError: A coordinate is not a finite plain number.
+        TypeError: A coordinate is not a finite plain number or Pint length.
         ValueError: The boundary crosses itself, encloses no area, or a hole is
             not inside it.
     """

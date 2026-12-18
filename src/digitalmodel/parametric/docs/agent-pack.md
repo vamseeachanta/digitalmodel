@@ -11,6 +11,8 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package exports `Atlas`, `Axis` and `Prediction` for precomputed response surfaces. [src/digitalmodel/parametric/__init__.py:L1-L9]
@@ -37,7 +39,7 @@ The query output labels atlas answers screening estimates and retains a full on-
 | Prediction | Scalar response and boolean in-range flag | No extrapolated value; invalid value NaN | [src/digitalmodel/parametric/atlas.py:L91-L99] [src/digitalmodel/parametric/atlas.py:L156-L200] |
 | Atlas | Axis and response units retained by field name | Parquet grid, JSON surrogate/validation, YAML manifest, text default pointer | [src/digitalmodel/parametric/atlas.py:L235-L288] |
 | Query result | Response units; confidence band; utilisation dimensionless | YAML in configured output directory | [src/digitalmodel/parametric/query.py:L184-L208] [src/digitalmodel/parametric/query.py:L339-L356] |
-| Catalog | Cell count, axis ranges, provenance and held-out error | Markdown text | [src/digitalmodel/parametric/catalog.py:L29-L72] |
+| Catalog | Cell count, axis ranges, provenance and held-out error (shown as `unavailable` unless the atlas carries held-out evidence; rows also carry `validation_available` and `validation_reason`) [src/digitalmodel/parametric/catalog.py:L30-L54] (main 205ab782a) | Markdown text | [src/digitalmodel/parametric/catalog.py:L29-L72] |
 
 UNVERIFIED: A single coordinate frame, origin, sign and phase convention for all atlas responses is not established; the generic schema has no such fields, and the RAO adapter forwards database phases without a convention declaration; issue pending (1). [src/digitalmodel/parametric/atlas.py:L235-L242] [src/digitalmodel/parametric/generate.py:L100-L123]
 
@@ -50,13 +52,13 @@ The fatigue-bin handler sums interpolated damage and derives fatigue life and DF
 The synthetic-rope response implements its own tension-range power-law damage formula rather than calling the workflow. [src/digitalmodel/parametric/generate.py:L48-L62]
 The weather-window response multiplies below-limit workability by an exponential persistence factor against a deterministic synthetic reference record. [src/digitalmodel/parametric/generate.py:L429-L475]
 The capacity-demand handler divides factored demand by capacity and propagates the inverse capacity-error band; the utilisation handler escalates a band crossing unity. [src/digitalmodel/parametric/query.py:L184-L236]
-The spectral response delegates spectrum and damage computation and applies a fixed stress gain with angular-to-cyclic frequency conversion. [src/digitalmodel/parametric/generate.py:L208-L238]
+The spectral response delegates spectrum and damage computation and applies a fixed stress gain with angular-to-cyclic frequency conversion; it now passes `LEGACY_FREQ_MAX` and `LEGACY_N_POINTS` to the JONSWAP call to keep the legacy frequency grid [src/digitalmodel/parametric/generate.py:L225-L236] (main 205ab782a). [src/digitalmodel/parametric/generate.py:L208-L238]
 The remaining response adapters delegate to the corresponding calculation packages, including combined stress, RAO interpolation, free span, pile, anchor, mooring, VIV, cable bend radius, lifting lug, pump sizing, mudmat, inspection and riser fatigue. [src/digitalmodel/parametric/generate.py:L65-L205] [src/digitalmodel/parametric/generate.py:L253-L426] [src/digitalmodel/parametric/generate.py:L478-L554]
 
 | Standard named in package | Edition recorded | Implementation / documentary trace | Qualification |
 |---|---|---|---|
-| DNV-RP-F105 | 2017-06 | Free span, VIV and span rectification; [src/digitalmodel/parametric/refresh.py:L38-L47] [src/digitalmodel/parametric/generate.py:L141-L175] [src/digitalmodel/parametric/generate.py:L327-L365] | Clause text not checked against the licensed copy |
-| DNV-RP-C203 | 2021-09 | Mooring, spectral and riser fatigue; [src/digitalmodel/parametric/refresh.py:L34-L54] [src/digitalmodel/parametric/generate.py:L28-L45] [src/digitalmodel/parametric/generate.py:L522-L554] | Clause text not checked against the licensed copy |
+| DNV-RP-F105 | 2017-06 | Free span, VIV and span rectification (`viv_analysis` also lists a second standard, DNV-RP-C205 edition 2010-10 [src/digitalmodel/parametric/refresh.py:L52-L53] (main 205ab782a)); [src/digitalmodel/parametric/refresh.py:L38-L47] [src/digitalmodel/parametric/generate.py:L141-L175] [src/digitalmodel/parametric/generate.py:L327-L365] | Clause text not checked against the licensed copy |
+| DNV-RP-C203 | 2011-10 (registry value now `2011-10` for mooring, spectral and riser fatigue [src/digitalmodel/parametric/refresh.py:L39] [src/digitalmodel/parametric/refresh.py:L50] [src/digitalmodel/parametric/refresh.py:L60] (main 205ab782a); the pin recorded `2021-09`) | Mooring, spectral and riser fatigue; [src/digitalmodel/parametric/refresh.py:L34-L54] [src/digitalmodel/parametric/generate.py:L28-L45] [src/digitalmodel/parametric/generate.py:L522-L554] | Clause text not checked against the licensed copy |
 | API 510 | 2014 | Inspection remaining life; [src/digitalmodel/parametric/refresh.py:L51-L53] [src/digitalmodel/parametric/generate.py:L505-L519] | Clause text not checked against the licensed copy |
 | API RP 2RD | 2013 | Combined-load response adapter; [src/digitalmodel/parametric/refresh.py:L36-L36] [src/digitalmodel/parametric/generate.py:L65-L97] | Clause text not checked against the licensed copy |
 | API RP 2GEO | 2011 | Alpha-method capacity adapter; [src/digitalmodel/parametric/refresh.py:L42-L43] [src/digitalmodel/parametric/generate.py:L178-L190] | Clause text not checked against the licensed copy |
@@ -100,9 +102,9 @@ The sweep inventories conversion, fallback, skip and fixed-input sites; inclusio
 
 | Confirmed symptom / historical concern | Cause and source at code revision | Detection | Tracking |
 |---|---|---|---|
-| Missing validation reads as zero error | Missing key defaults to zero; [src/digitalmodel/parametric/atlas.py:L124-L126] | no detection check exists for missing validation | #2118 |
+| Missing validation reads as zero error | Missing key defaults to zero; [src/digitalmodel/parametric/atlas.py:L124-L126]. The `max_rel_error` property still defaults to 0.0, but `Atlas.validation_unavailable_reason` / `validation_available` now report absent or malformed held-out evidence and the catalog shows `unavailable` instead of a zero [src/digitalmodel/parametric/atlas.py:L297-L336] (main 205ab782a) | no detection check exists for missing validation at the pin; `tests/parametric/test_validation_availability.py` now covers the availability rule and catalog display [tests/parametric/test_validation_availability.py:L52-L170] (main 205ab782a) | #2118 |
 | Staleness failure can serve an unchecked answer | Library exceptions, absent fingerprint, fingerprint exceptions return no stale reason; [src/digitalmodel/parametric/query.py:L72-L97] | no detection check exists for exception paths | issue pending (2) |
-| Failed rebuild replacement and exit status | Current implementation gates replacement and counts failures; historical issue status alone does not establish a current defect; [src/digitalmodel/parametric/refresh.py:L313-L330] [src/digitalmodel/parametric/refresh.py:L362-L378] | P5c | #2348; #2451 |
+| Failed rebuild replacement and exit status | Current implementation gates replacement and counts failures (`_rebuild_atlas` now returns the rejection reason or `None`; `main` collects `(workflow, reason)` pairs, warns about leftover `.refresh-*` directories and re-checks staleness after each rebuild [src/digitalmodel/parametric/refresh.py:L324-L356] [src/digitalmodel/parametric/refresh.py:L366-L421] (main 205ab782a)); historical issue status alone does not establish a current defect; [src/digitalmodel/parametric/refresh.py:L313-L330] [src/digitalmodel/parametric/refresh.py:L362-L378] | P5c | #2348; #2451 |
 | Import can produce an unrelated sample CSV | Reference mooring response calls the downstream workflow chain; [src/digitalmodel/parametric/generate.py:L253-L272] | no detection check exists in the module suite for import-side output | #2442; #2071 |
 | Consumer atlas cannot be built | Summary lacks the requested `max_utilisation` response; [tests/parametrics/test_atlas_serving.py:L20-L39] [src/digitalmodel/parametrics/atlas_bridge.py:L39-L48] | P1b; both serving tests fail before the query route | issue pending (4) |
 | Stub output is not a solver result | Library expectation explicitly remains STUB; [src/digitalmodel/parametric/refresh.py:L144-L165] | P5b | #801; #1469 |
@@ -280,7 +282,7 @@ UNVERIFIED: A module-specific deputy appointment and shared-log registration are
 
 ## 9. Dependencies and implementation inventory
 
-The upstream calculation files are enumerated by `SOURCE_FILES`; the downstream query router dispatches by atlas basename. [src/digitalmodel/parametric/refresh.py:L60-L136] [src/digitalmodel/parametric/query.py:L296-L336]
+The upstream calculation files are enumerated by `SOURCE_FILES` (main now also lists `fatigue/_deterministic.py`, `lifting_lug/mechanics.py`, `riser_fatigue/validation.py`, and the `fpso_full_catenary.py` and `catenary/solver.py` mooring files [src/digitalmodel/parametric/refresh.py:L66-L148] (main 205ab782a)); the downstream query router dispatches by atlas basename. [src/digitalmodel/parametric/refresh.py:L60-L136] [src/digitalmodel/parametric/query.py:L296-L336]
 
 | Solver-related text dependency | All package occurrences | Treatment |
 |---|---|---|

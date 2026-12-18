@@ -87,6 +87,18 @@ RHO_SEAWATER_T_M3 = 1.025
 DEFAULT_CLOSURE_TOLERANCE = 0.005
 
 
+def _require_finite(owner: str, **values: float | None) -> None:
+    """Reject NaN and infinity; an omitted (``None``) value is left alone."""
+    for name, value in values.items():
+        if value is not None and not isfinite(value):
+            raise ValueError(f"{name} must be finite for {owner}")
+
+
+def _require_utilization_limit(limit: float) -> None:
+    if not isfinite(limit) or limit <= 0.0:
+        raise ValueError("utilization_limit must be finite and positive")
+
+
 # --------------------------------------------------------------------------- #
 # Inputs
 # --------------------------------------------------------------------------- #
@@ -108,6 +120,10 @@ class DistributedWeight:
     lcg_m: float | None = None
 
     def __post_init__(self) -> None:
+        _require_finite(
+            repr(self.name), weight_t=self.weight_t, x_start_m=self.x_start_m,
+            x_end_m=self.x_end_m, lcg_m=self.lcg_m,
+        )
         if self.weight_t < 0.0:
             raise ValueError(f"weight_t must be non-negative for {self.name!r}")
         if self.x_end_m <= self.x_start_m:
@@ -146,8 +162,14 @@ class PointWeight:
     extent_m: float | None = None  # default: one grid interval
 
     def __post_init__(self) -> None:
+        _require_finite(
+            repr(self.name), weight_t=self.weight_t, x_m=self.x_m,
+            extent_m=self.extent_m,
+        )
         if self.weight_t < 0.0:
             raise ValueError(f"weight_t must be non-negative for {self.name!r}")
+        if self.extent_m is not None and self.extent_m <= 0.0:
+            raise ValueError(f"extent_m must be positive for {self.name!r}")
 
 
 @dataclass(frozen=True)
@@ -233,8 +255,26 @@ class SectionElement:
     area_m2: float
     i_self_m4: float = 0.0
 
+    def __post_init__(self) -> None:
+        _require_finite(
+            repr(self.name), z_m=self.z_m, area_m2=self.area_m2,
+            i_self_m4=self.i_self_m4,
+        )
+        if self.area_m2 <= 0.0:
+            raise ValueError(f"area_m2 must be positive for {self.name!r}")
+        if self.i_self_m4 < 0.0:
+            raise ValueError(f"i_self_m4 must be non-negative for {self.name!r}")
+
+    @staticmethod
+    def _require_dimensions(name: str, *dimensions: float) -> None:
+        if not all(isfinite(value) and value > 0.0 for value in dimensions):
+            raise ValueError(
+                f"strake dimensions must be finite and positive for {name!r}"
+            )
+
     @staticmethod
     def horizontal(name: str, breadth_m: float, thickness_m: float, z_m: float) -> "SectionElement":
+        SectionElement._require_dimensions(name, breadth_m, thickness_m)
         return SectionElement(
             name=name, z_m=z_m, area_m2=breadth_m * thickness_m,
             i_self_m4=breadth_m * thickness_m**3 / 12.0,
@@ -242,6 +282,7 @@ class SectionElement:
 
     @staticmethod
     def vertical(name: str, height_m: float, thickness_m: float, z_m: float) -> "SectionElement":
+        SectionElement._require_dimensions(name, height_m, thickness_m)
         return SectionElement(
             name=name, z_m=z_m, area_m2=height_m * thickness_m,
             i_self_m4=thickness_m * height_m**3 / 12.0,
@@ -580,6 +621,14 @@ def buoyancy_direct(
 ) -> tuple[np.ndarray, dict]:
     if len(x_b) != len(b_per_m) or len(x_b) < 2:
         raise ValueError("direct buoyancy needs matching x/value lists (>= 2 points)")
+    x_b = np.asarray(x_b, dtype=float)
+    b_per_m = np.asarray(b_per_m, dtype=float)
+    if not (np.isfinite(x_b).all() and np.isfinite(b_per_m).all()):
+        raise ValueError("direct buoyancy positions and values must be finite")
+    if np.any(np.diff(x_b) <= 0.0):
+        raise ValueError("direct buoyancy positions must ascend")
+    if x_b[0] > x[0] + 1e-9 or x_b[-1] < x[-1] - 1e-9:
+        raise ValueError("direct buoyancy positions must cover the whole hull")
     return np.interp(x, x_b, b_per_m), {"method": "direct"}
 
 
@@ -648,6 +697,8 @@ def still_water_sf_bm(
     exactly (standard loadicator practice); the correction never hides a bad
     balance because the raw residuals are what is checked.
     """
+    if not 0.0 < closure_tolerance < 1.0:
+        raise ValueError("closure_tolerance must be a fraction between 0 and 1")
     x = np.asarray(x, dtype=float)
     w = np.asarray(w_per_m, dtype=float)
     b = np.asarray(b_per_m, dtype=float)
@@ -705,6 +756,7 @@ def utilization_at_frames(
     utilization_limit: float = 1.0,
 ) -> list[FrameUtilization]:
     """Interpolate SF/BM and the allowable curves at the reporting frames."""
+    _require_utilization_limit(utilization_limit)
     x = np.asarray(result.x_m)
     sf = np.asarray(result.shear_force_t)
     bm = np.asarray(result.bending_moment_t_m)
@@ -825,6 +877,7 @@ def total_utilization_at_frames(
     utilisation is reported. SCREENING TIER ONLY: the class-approved loading
     instrument governs compliance conclusions.
     """
+    _require_utilization_limit(utilization_limit)
     x = np.asarray(result.x_m)
     if wave.x_m != result.x_m:
         raise ValueError("wave loads must be sampled on the still-water grid")

@@ -25,7 +25,7 @@ This module provides a complete production-ready toolkit for handling diffractio
 ## Module Structure
 
 ```
-src/digitalmodel/modules/diffraction/
+src/digitalmodel/hydrodynamics/diffraction/
 ├── __init__.py                    # Module exports
 ├── output_schemas.py              # Unified data schemas (Phase 1)
 ├── aqwa_converter.py              # AQWA converter (Phase 2/4)

@@ -509,7 +509,21 @@ def summarize_ranking(ranked_df: pd.DataFrame) -> dict[str, Any]:
     Returns band counts (all four bands always present), PoF distribution,
     the fleet-minimum recommended interval, and the 7-phase framing so the
     summary drops straight into an RBI programme document.
+
+    Raises ValueError when a row lacks a joint identifier, a known risk band, or
+    a finite interval or score: pandas would skip it and the totals would look
+    complete (#2334).
     """
+    ids = ranked_df["joint_id"].astype("string").str.strip().str.lower()
+    numbers = ranked_df[["recommended_interval_yr", "risk_score"]].astype(float)
+    bad = (
+        ids.isna()
+        | ids.isin(["", "nan", "none"])
+        | ~ranked_df["risk_band"].isin(list(RISK_BANDS))
+        | ~numbers.map(math.isfinite).all(axis=1)
+    )
+    if ranked_df.empty or bad.any():
+        raise ValueError(f"ranking has no rows or invalid rows: {list(ranked_df.index[bad])}")
     band_counts = {band: 0 for band in RISK_BANDS}
     for band, n in ranked_df["risk_band"].value_counts().items():
         band_counts[str(band)] = int(n)

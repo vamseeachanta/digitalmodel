@@ -198,18 +198,18 @@ data/
 ## Examples Location
 
 See full examples:
-- `examples/provenance_integration_examples.py`
-- `tests/core/test_provenance.py`
-- `docs/core/PROVENANCE_SYSTEM.md`
+- `examples/domains/core/provenance_integration_examples.py`
+- `tests/infrastructure/core/test_provenance.py`
+- `docs/domains/core/PROVENANCE_SYSTEM.md`
 
 ## Testing
 
 ```bash
 # Run all provenance tests
-uv run python -m pytest tests/core/test_provenance.py -v
+uv run python -m pytest tests/infrastructure/core/test_provenance.py -v
 
 # Run integration examples
-uv run python examples/provenance_integration_examples.py
+uv run python examples/domains/core/provenance_integration_examples.py
 ```
 
 ## Performance Tips

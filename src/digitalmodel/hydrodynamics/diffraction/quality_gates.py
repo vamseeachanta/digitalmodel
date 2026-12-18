@@ -29,8 +29,9 @@ from digitalmodel.hydrodynamics.diffraction.geometry_quality import (
 
 QUALITY_REPORT_FILENAME = "mesh_quality_report.json"
 
-# Quality checks apply to panel meshes the pipeline can load; solver-native
-# auxiliary formats (e.g. .fdf free-surface zones) have no panel topology.
+# Quality checks apply to panel meshes the pipeline can load. Solver-native
+# auxiliary formats have no panel topology; .fdf free-surface zones get a
+# structural check only (#4641).
 _CHECKABLE_EXTENSIONS = {".gdf", ".dat", ".stl"}
 
 
@@ -150,6 +151,78 @@ def _gdf_structural_issues(mesh_path: Path) -> list[str]:
     return issues
 
 
+def _fields_parse(line: str, *casters) -> bool:
+    """True if the first fields of *line* convert with *casters*, in order."""
+    parts = line.split()
+    if len(parts) < len(casters):
+        return False
+    try:
+        for caster, part in zip(casters, parts):
+            caster(part)
+    except ValueError:
+        return False
+    return True
+
+
+def _fdf_structural_issues(mesh_path: Path) -> list[str]:
+    """Structural validity of a WAMIT-style ``.fdf`` free-surface zone (#4641).
+
+    Checks field order, field type, NPF >= 1 and record count only. The order
+    and types come from the labels in the committed L00 validation fixtures,
+    not from a cited manual clause: title; RINNER; NPF NTCL; NAL DELR NCIRE
+    NGSP; then NPF records of 8 values. A record may span lines, and text after
+    a complete record (``end of panel N``) is a comment.
+    """
+    try:
+        lines = mesh_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError as error:
+        return [f"FDF file unreadable: {error}"]
+    if len(lines) < 4:
+        return [
+            "FDF file has fewer than 4 lines "
+            "(title, RINNER, NPF NTCL, NAL DELR NCIRE NGSP)"
+        ]
+
+    issues: list[str] = []
+    if not _fields_parse(lines[1], float):
+        issues.append(f"FDF line 2 must be 'RINNER' (float); got {lines[1]!r}.")
+    if not _fields_parse(lines[2], int, int):
+        issues.append(
+            f"FDF line 3 must be 'NPF NTCL' (two integers); got {lines[2]!r}."
+        )
+    if not _fields_parse(lines[3], int, float, int, int):
+        issues.append(
+            "FDF line 4 must be 'NAL DELR NCIRE NGSP' "
+            f"(integer, float, integer, integer); got {lines[3]!r}."
+        )
+    if issues:
+        return issues
+
+    n_panels = int(lines[2].split()[0])
+    if n_panels < 1:
+        return [f"FDF declares NPF = {n_panels}; at least 1 panel is required."]
+
+    n_values = 0
+    for line in lines[4:]:
+        for token in line.split():
+            try:
+                float(token)
+            except ValueError:
+                if n_values % 8:
+                    return [
+                        f"FDF panel record {n_values // 8 + 1} holds a "
+                        f"non-numeric value: {token!r}."
+                    ]
+                break  # trailing comment after a complete record
+            n_values += 1
+            if n_values == 8 * n_panels:
+                return []
+    return [
+        f"FDF declares NPF = {n_panels} panel records but holds "
+        f"{n_values // 8} complete record(s) of 8 values."
+    ]
+
+
 def _collect_issues(report: GeometryQualityReport) -> list[str]:
     return (
         list(report.watertight_issues)
@@ -170,8 +243,10 @@ def run_mesh_quality_gate(
 ) -> QualityGateResult:
     """Run the geometry quality checks on one mesh file.
 
-    Non-panel formats are SKIPPED. The checker's console narration is
-    suppressed; callers present the result themselves.
+    Non-panel formats are SKIPPED; an ``.fdf`` free-surface zone only after its
+    structural check, which FAILs an invalid file. A mesh the reader cannot
+    load is a FAIL that names the file (#4641). The checker's console narration
+    is suppressed; callers present the result themselves.
 
     With ``curvature=True`` (default) and the optional ``hullprod`` extra
     installed, the HullProd curvature gate (#2170 D4) also runs: POOR mesh
@@ -180,6 +255,15 @@ def run_mesh_quality_gate(
     (typically Lpp) makes the stored signature comparable across hulls.
     """
     mesh_path = Path(mesh_path)
+    if mesh_path.suffix.lower() == ".fdf":
+        structural = _fdf_structural_issues(mesh_path)
+        if structural:
+            return QualityGateResult(
+                label=label,
+                mesh=mesh_path.name,
+                status="FAIL",
+                blocking=structural,
+            )
     if mesh_path.suffix.lower() not in _CHECKABLE_EXTENSIONS:
         return QualityGateResult(
             label=label, mesh=mesh_path.name, status="SKIPPED"
@@ -198,9 +282,20 @@ def run_mesh_quality_gate(
                 blocking=structural,
             )
 
+    from digitalmodel.hydrodynamics.bemrosetta.core.exceptions import MeshError
     from digitalmodel.hydrodynamics.diffraction.mesh_pipeline import MeshPipeline
 
-    mesh = MeshPipeline().load(mesh_path)
+    try:
+        mesh = MeshPipeline().load(mesh_path)
+    except MeshError as exc:
+        return QualityGateResult(
+            label=label,
+            mesh=mesh_path.name,
+            status="FAIL",
+            blocking=[
+                f"{mesh_path.name}: mesh file could not be read: {exc.message}"
+            ],
+        )
     checker = GeometryQualityChecker()
     with contextlib.redirect_stdout(io.StringIO()):
         report = checker.generate_report(

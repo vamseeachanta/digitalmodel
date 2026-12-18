@@ -168,11 +168,11 @@ Start with the [chain failure records](../../knowledge/seeds/mooring/README.md) 
 
 | Question | Existing research entry | Related evidence here |
 |---|---|---|
-| How do inspection findings affect the integrity review? | [#1806 M1](mooring-academic-references.md#a-textbooks-handbooks-and-guidance-documents) and [degradation mechanisms](ffs-mooring-chain-degradation-screen.md#2-damage-mechanisms-that-drive-the-work) | [M65][M67] |
-| How do local flaws and bending affect chain fatigue? | [#1806 M37–M40](mooring-academic-references.md#f-fatigue-cycle-counting-chain-t-n-data-out-of-plane-bending) | [M64] |
+| How do inspection findings affect the integrity review? | [#1806 M1](mooring-academic-references.md#a-textbooks-manuals-guidance-and-training) and [degradation mechanisms](ffs-mooring-chain-degradation-screen.md#2-damage-mechanisms-that-drive-the-work) | [M65][M67] |
+| How do local flaws and bending affect chain fatigue? | [#1806 M37–M40](mooring-academic-references.md#f-cycle-counting-chain-fatigue-and-out-of-plane-bending) | [M64] |
 | What changes rope stiffness in service? | [#1806 M18–M22](mooring-academic-references.md#c-synthetic-polyester-rope-behaviour) | [M59][M61] |
 | What controls anchor selection and installation? | [#1806 M30–M31](mooring-academic-references.md#e-anchors-and-embedded-chain) | [M49][M62] |
-| How can line dynamics be checked? | [#1806 M16](mooring-academic-references.md#b-line-statics-and-dynamics) | [M45][M63] |
+| How can line dynamics be checked? | [#1806 M16](mooring-academic-references.md#b-line-mechanics-and-vessel-motions) | [M45][M63] |
 
 ## Sources read
 

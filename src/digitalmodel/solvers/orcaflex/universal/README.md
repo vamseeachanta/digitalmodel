@@ -244,7 +244,7 @@ results = runner.run(
 ### Run Tests
 ```bash
 # Run all tests
-python tests/domains/orcaflex/universal/test_universal_runner.py
+python tests/solvers/orcaflex/universal/test_universal_runner.py
 
 # Run with real .dat files
 python tests/domains/orcaflex/universal/test_real_orcaflex.py
@@ -391,8 +391,7 @@ result = subprocess.run([
 ## 📚 Related Documentation
 
 - [OrcaFlex Module Documentation](../README.md)
-- [Batch Processing Guide](../batch_processing/README.md)
-- [Universal Sim Runner Specification](../../../../specs/modules/orcaflex/universal-sim-runner/spec.md)
+- [Universal runner guide](../../../../../docs/domains/orcaflex/universal_runner_guide.md)
 
 ## 📄 License
 

@@ -31,6 +31,8 @@ from digitalmodel.structural.pipe_capacity.custom.PipeCapacity import (
     PipeCapacity,
 )
 
+from .collapse_oracle import collapse_psi
+
 
 # ---------------------------------------------------------------------------
 # Helper function tests
@@ -1365,6 +1367,7 @@ class TestAPITR5C3:
                     "Nominal_ID": id_,
                     "Design_WT": wt,
                 },
+                "Material": {"SMYS": 80_000.0},
             },
             "Design": [
                 {
@@ -1398,10 +1401,11 @@ class TestAPITR5C3:
 
         cfg = self._make_5c3_cfg(od=13.375, wt=0.48)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        pe = api.get_collapse_pressure()
-        d_over_t = 13.375 / 0.48
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert pe == pytest.approx(expected)
+        # D/t 27.865 at 80 ksi is the transition regime (#4634).
+        assert api.get_collapse_regime() == "transition"
+        assert api.get_collapse_pressure() == pytest.approx(
+            collapse_psi(13.375 / 0.48), rel=1e-9
+        )
 
     def test_collapse_pressure_with_custom_thickness(self):
         try:
@@ -1411,10 +1415,10 @@ class TestAPITR5C3:
 
         cfg = self._make_5c3_cfg(od=13.375, wt=0.48)
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        pe = api.get_collapse_pressure(t=0.6)
-        d_over_t = 13.375 / 0.6
-        expected = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-        assert pe == pytest.approx(expected)
+        # Elastic regime: 46.95e6 / (x*(x - 1)^2) at x = 13.375/0.4 = 33.4375.
+        pe = api.get_collapse_pressure(t=0.4)
+        assert pe == pytest.approx(46.95e6 / (33.4375 * 32.4375**2))
+        assert api.get_collapse_regime(t=0.4) == "elastic"
 
 
 # ---------------------------------------------------------------------------

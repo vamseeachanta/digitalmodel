@@ -403,16 +403,16 @@ db.load_frequency_range(omega_min=0.3, omega_max=1.5)  # Subset
 ### Run Tests
 ```bash
 # All marine engineering tests
-pytest tests/marine_engineering/ -v
+pytest tests/marine_ops/marine_engineering/ -v
 
 # Integration tests only
-pytest tests/marine_engineering/integration/ -v
+pytest tests/marine_ops/marine_engineering/integration/ -v
 
 # Performance benchmarks
-pytest tests/marine_engineering/test_performance.py --benchmark-only
+pytest tests/marine_ops/marine_engineering/test_performance.py --benchmark-only
 
 # With coverage report
-pytest tests/marine_engineering/ --cov=marine_engineering --cov-report=html
+pytest tests/marine_ops/marine_engineering/ --cov=marine_engineering --cov-report=html
 ```
 
 ### Validation Against Excel
@@ -628,15 +628,15 @@ for spectrum in generate_wave_spectra(Hs_range, Tp_range):
 ## 🔗 Related Resources
 
 ### Documentation Files
-- **Main Summary:** `docs/MARINE_ENGINEERING_PHASE_1-3_SUMMARY.md`
-- **Performance Report:** `docs/performance_optimization_report.md`
-- **Integration Guide:** `tests/marine_engineering/integration/README.md`
-- **Implementation Details:** `docs/marine_engineering/IMPLEMENTATION_SUMMARY.md`
+- **Main Summary:** `docs/domains/marine-engineering/MARINE_ENGINEERING_PHASE_1-3_SUMMARY.md`
+- **Performance Report:** `docs/domains/project-docs/performance_optimization_report.md`
+- **Integration Guide:** `tests/marine_ops/marine_engineering/integration/README.md`
+- **Implementation Details:** `docs/domains/marine-engineering/IMPLEMENTATION_SUMMARY.md`
 
 ### Example Scripts
-- **Integration Example:** `tests/marine_engineering/integration/integration_example.py`
-- **FPSO Analysis:** `examples/fpso_mooring_analysis.py`
-- **Lazy Wave Example:** `examples/lazy_wave_example.py`
+- **Integration Example:** `tests/marine_ops/marine_engineering/integration/integration_example.py`
+- **FPSO Analysis:** `examples/domains/fpso/fpso_mooring_analysis.py`
+- **Lazy Wave Example:** `examples/domains/mooring/lazy_wave_example.py`
 
 ### Industry Standards
 - DNV-OS-E301: Position Mooring

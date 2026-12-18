@@ -135,7 +135,7 @@ KNOWN_UNDECLARED: frozenset[str] = frozenset({
     "services", "xlsx-to-dataframe",
     # (b) real packages, legacy corners only
     "bokeh", "exchangelib", "flask-cors", "flask-flatpages",
-    "finvizfinance", "flask-wtf", "markitdown", "oyaml",
+    "finvizfinance", "flask-wtf", "markitdown",
     "pandas-datareader",
     "pdfplumber", "pygame", "sec-edgar-downloader", "webdriver-manager",
     "wtforms", "yahoo-fin", "yfinance",

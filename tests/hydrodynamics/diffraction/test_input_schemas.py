@@ -3,10 +3,12 @@
 TDD: These tests define the expected behavior of the input_schemas module.
 """
 import math
+import warnings
 from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import ValidationError
 
 
 # Fixtures directory
@@ -392,3 +394,58 @@ class TestControlSurfaceSpecValidation:
         )
         cs = ControlSurfaceSpec(type="mesh", mesh_file="cs.gdf")
         assert cs.mesh_format is None
+
+    def test_unknown_type_rejected(self):
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            ControlSurfaceSpec,
+        )
+        with pytest.raises(ValidationError, match="type"):
+            ControlSurfaceSpec(type="banana", mesh_file="cs.gdf")
+
+    def test_omitted_type_with_mesh_file_resolves_to_mesh(self):
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            ControlSurfaceSpec,
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")  # pytest.ini ignores UserWarning
+            cs = ControlSurfaceSpec(mesh_file="cs.gdf")
+        assert cs.type == "mesh"
+        assert not [w for w in caught if "resolved to type" in str(w.message)]
+
+    def test_explicit_auto_with_mesh_file_resolves_with_warning(self):
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            ControlSurfaceSpec,
+        )
+        with pytest.warns(UserWarning, match="resolved to type='mesh'"):
+            cs = ControlSurfaceSpec(type="auto", mesh_file="cs.gdf")
+        assert cs.type == "mesh"
+
+    @pytest.mark.parametrize("kwargs", [{"type": "mesh"}, {}])
+    def test_include_free_surface_on_mesh_rejected(self, kwargs):
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            ControlSurfaceSpec,
+        )
+        with pytest.raises(ValidationError, match="include_free_surface"):
+            ControlSurfaceSpec(
+                mesh_file="cs.gdf", include_free_surface=False, **kwargs
+            )
+
+    def test_baseline_serialized_auto_mesh_file_spec_loads(self, tmp_path):
+        """Specs saved before #4640 carry ``type: auto`` plus ``mesh_file``.
+
+        They must still load, and save as ``type: mesh`` from then on.
+        """
+        from digitalmodel.hydrodynamics.diffraction.input_schemas import (
+            DiffractionSpec,
+        )
+        data = yaml.safe_load((FIXTURES_DIR / "spec_ship_raos.yml").read_text())
+        data["vessel"]["control_surface"] = {"type": "auto", "mesh_file": "cs.gdf"}
+        old = tmp_path / "old.yml"
+        old.write_text(yaml.safe_dump(data))
+        with pytest.warns(UserWarning, match="resolved to type='mesh'"):
+            spec = DiffractionSpec.from_yaml(old)
+        assert spec.vessel.control_surface.type == "mesh"
+        new = tmp_path / "new.yml"
+        spec.to_yaml(new)
+        saved = yaml.safe_load(new.read_text())["vessel"]["control_surface"]
+        assert saved == {"type": "mesh", "mesh_file": "cs.gdf"}
