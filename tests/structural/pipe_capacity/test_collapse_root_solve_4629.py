@@ -118,3 +118,12 @@ def test_external_pressure_argument_above_ceiling_restores_load_case(module_name
         api.get_collapse_minimum_thickness(external_pressure=15000.0)
     assert api.P_o == 2000.0
     assert api.d_over_t == C_OD / C_T0
+
+
+@pytest.mark.parametrize("module_name", MODULES)
+def test_nonfinite_wall_is_rejected_and_load_case_restored(module_name):
+    api = _collapse(module_name, 2000.0)
+    api.t = float("nan")
+    with pytest.raises(ValueError, match="wall thickness must be finite"):
+        api.get_collapse_minimum_thickness(external_pressure=3000.0)
+    assert api.P_o == 2000.0

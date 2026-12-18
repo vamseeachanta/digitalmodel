@@ -369,21 +369,26 @@ class OPPTimeSeriesV2:
         return None
     
     def _calculate_rao(self, ref_spectrum: pd.DataFrame, resp_spectrum: pd.DataFrame) -> Dict:
-        """Calculate RAO from reference and response spectra."""
+        """Calculate RAO magnitude from reference and response autospectra.
+
+        For a single linear transfer S_y / S_x = |H|^2, so the RAO amplitude
+        is sqrt(S_y / S_x). Two autospectra do not determine phase; 'phase'
+        and 'complex' are NaN until a cross-spectrum is used.
+        """
         # Ensure same frequency grid
         freq = ref_spectrum['frequency'].values
         ref_power = ref_spectrum['power'].values
         resp_power = resp_spectrum['power'].values
-        
+
         # Avoid division by zero
         eps = 1e-10
         ref_power = np.where(ref_power < eps, eps, ref_power)
-        
-        # Calculate transfer function
-        H = resp_power / ref_power
-        amplitude = np.abs(H)
-        phase = np.angle(H)
-        
+
+        # |H| from the autospectrum (power) ratio; phase is not identifiable
+        amplitude = np.sqrt(np.abs(resp_power / ref_power))
+        phase = np.full(amplitude.shape, np.nan)
+        H = np.full(amplitude.shape, np.nan, dtype=complex)
+
         return {
             'frequency': freq,
             'amplitude': amplitude,
