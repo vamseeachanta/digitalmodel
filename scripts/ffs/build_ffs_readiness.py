@@ -57,11 +57,12 @@ def historical_rows(review):
 
 
 def evidence_targets(cat, registry):
-    """Collect only explicit validation records and registered example inputs."""
+    """Collect explicit validation records, executable tests and example inputs."""
     workflows = {row["id"]: row["input"] for row in registry["workflows"]}
     return {REVIEW} | {
         path for engine in cat.ffs["engines"].values()
-        for path in (engine.get("validation"), workflows.get(engine.get("workflow")))
+        for path in (engine.get("validation"), workflows.get(engine.get("workflow")),
+                     engine.get("test", "").partition("::")[0])
         if path
     }
 
@@ -87,41 +88,76 @@ def render(cat, review, registry, available):
         '<!doctype html><html lang="en"><head><meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         '<title>FFS readiness evidence</title>',
-        '<style>body{font:1rem system-ui;margin:2rem;line-height:1.5}table{border-collapse:collapse}',
-        'th,td{border:1px solid #aaa;padding:.5rem;text-align:left;vertical-align:top}</style></head><body>',
+        '<style>body{font:1rem system-ui;margin:2rem auto;padding:0 1rem;max-width:86rem;color:#182b40;line-height:1.5}',
+        'table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccd5df;padding:.6rem;text-align:left;vertical-align:top}',
+        'th{background:#edf3f8}thead th{background:#163958;color:white}a{color:#055f93}',
+        'code{overflow-wrap:anywhere}caption{text-align:left;font-size:1.3em;font-weight:bold;margin:1rem 0}',
+        '.matrix{overflow:auto}small{display:block;font-weight:400;overflow-wrap:anywhere}',
+        '.matrix small+br{display:none}.matrix a{display:inline-block}',
+        '@media(max-width:48rem){.matrix thead{position:absolute;clip-path:inset(100%)}',
+        '.matrix tr,.matrix th,.matrix td{display:block}.matrix tr{margin-bottom:1rem}',
+        '.matrix td:empty{display:none}.matrix td:nth-child(2):before{content:"Review score  ";font-weight:bold}',
+        '.matrix td:nth-child(3):before{content:"Catalog status  ";font-weight:bold}}',
+        '</style></head><body>',
         '<!-- GENERATED: python scripts/ffs/build_ffs_readiness.py --output docs/api/ffs/ffs-readiness.html -->',
         '<h1>FFS readiness evidence</h1>',
         '<p>Historical scores describe the 2026-09-25 review, amended 2026-09-27. They do not establish current qualification.',
-        'Current catalog status is shown separately; unscored engines are Not Evaluated.</p>',
-        '<h2>Revision history</h2><table><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr>',
-        '<tr><td>1</td><td>2026-11-16</td><td>Publish dated scores with current evidence links and explicit gaps.</td></tr></table>',
-        '<p>R0: engine only or ineffective tests; R1: engine and tests; R2: validation record added;',
-        'R3: workflow added; R4: committed report and public page added. Scores retain the review qualifiers:',
-        'R4* applies only to the legacy path; R3- is retained as recorded for inspection planning.</p>',
-        '<p>Evidence links identify catalog records and registered example inputs; their presence does not independently validate a method.',
-        'Campaign composition, published RBI and repair examples, and current requalification remain open.</p>',
-        link(REVIEW, 'Historical review (not a validation record)'),
-        '<table><caption>FFS catalog engines and historical-only capabilities</caption>',
+        'Current catalog status is shown separately. Unscored engines are marked Not Evaluated.</p>',
+        link(REVIEW, 'Read the historical review'),
+    ]
+    campaign = workflows.get("ffs-campaign-demo")
+    if campaign in available:
+        lines.extend([
+            '<h2>Inspection campaign</h2>',
+            '<p>Follow five synthetic components from field measurements to risk ranking, repair candidates and next inspection.',
+            link("docs/api/ffs/ffs-campaign-demo.html", "Open the offline report"),
+            '·', link(campaign, "View the input"), '</p>',
+            f'<p>Run from the repository root with <code>python -m digitalmodel {escape(campaign)}</code>.</p>',
+        ])
+    lines.extend([
+        '<h2>Reading the matrix</h2>',
+        '<p>R0 covers code alone or ineffective tests. R1 adds effective tests, R2 a validation record,',
+        'R3 a workflow and R4 a committed report and public page. R4* applies only to the legacy path.',
+        'R3- is retained as recorded for inspection planning.</p>',
+        '<p>Use the commands below from the repository root. A test demonstrates engine behavior,',
+        'and each validation record describes the limits of its comparisons.</p>',
+        '<div class="matrix"><table><caption>FFS readiness matrix</caption>',
         '<thead><tr><th>Engine / capability</th><th>Historical score (2026-09-25)</th>',
         '<th>Current catalog status</th><th>Evidence</th><th>Limits</th></tr></thead><tbody>',
-    ]
-    for key in sorted(set(cat.ffs["engines"]) | set(historical)):
+    ])
+    for key in [*historical, *sorted(set(cat.ffs["engines"]) - set(historical))]:
         engine = cat.ffs["engines"].get(key, {})
         label, score = historical.get(key, (key, "Not Evaluated"))
         evidence = []
-        for field, target in (("workflow", workflows.get(engine.get("workflow"))),
-                              ("validation", engine.get("validation"))):
-            evidence.append(link(target, f'{field}: {engine[field]}') if target in available else
-                            f'Evidence gap: {field} unavailable')
-        evidence.append(link(REVIEW, "Historical review (not validation)"))
+        workflow = workflows.get(engine.get("workflow"))
+        test = engine.get("test", "")
+        test_path = test.partition("::")[0]
+        if workflow in available:
+            evidence.append(link(workflow, f'{engine["workflow"]} input')
+                            + f'<small><code>python -m digitalmodel {escape(workflow)}</code></small>')
+        elif test_path in available:
+            evidence.append(link(test_path, 'Run tests')
+                            + f'<small><code>python -m pytest "{escape(test)}"</code></small>')
+        else:
+            evidence.append('Evidence gap: workflow unavailable')
+        validation = engine.get("validation")
+        evidence.append(link(validation, "Validation record") if validation in available else
+                        'Evidence gap: validation unavailable')
         note = engine.get("note", "")
         if key == "riser-joint-ffs":
             note = "anonymized C-scan composition record; independent multi-asset qualification not established"
         limits = "; ".join(filter(None, (engine.get("caveat"), note)))
-        lines.append(f'<tr data-engine="{escape(key, quote=True)}"><th scope="row">{escape(key)}: {escape(label)}</th>'
+        module = escape(engine.get("module", ""))
+        lines.append(f'<tr data-engine="{escape(key, quote=True)}"><th scope="row">{escape(label)}<small>{module}</small></th>'
                      f'<td>{escape(score)}</td><td>{escape(engine.get("status", "Not in FFS catalog"))}</td>'
                      f'<td>{"<br>".join(evidence)}</td><td>{escape(limits)}</td></tr>')
-    return "\n".join([*lines, '</tbody></table></body></html>', ''])
+    return "\n".join([
+        *lines, '</tbody></table></div>',
+        '<h2>Revision history</h2><table><tr><th>Revision</th><th>Date</th><th>Change and reason</th></tr>',
+        '<tr><td>2</td><td>2026-12-14</td><td>Add the campaign, category checks and runnable engine evidence.</td></tr>',
+        '<tr><td>1</td><td>2026-11-16</td><td>Publish dated scores with current evidence links and explicit gaps.</td></tr>',
+        '</table></body></html>', '',
+    ])
 
 
 def main():

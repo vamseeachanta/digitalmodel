@@ -1341,6 +1341,18 @@ workflows:
       kind: in_memory
       key: mooring_mbl
 
+  - id: ffs-campaign-demo
+    basename: ffs_campaign
+    title: Field measurement sufficiency, RBI ranking, repair candidates and inspection intervals
+    input: examples/workflows/ffs-campaign-demo/input.yml
+    outputs:
+      - examples/workflows/ffs-campaign-demo/results/ffs-report.html
+    test: tests/workflows/test_durable_workflows.py::test_workflow_registry[ffs-campaign-demo]
+    runtime: offline
+    result:
+      kind: in_memory
+      key: ffs_campaign
+
   - id: api579-part9-crack-fad
     basename: api579_part9_crack_fad
     title: Part 9 inspection readiness with explicit calculation blockers

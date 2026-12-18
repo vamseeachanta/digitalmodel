@@ -131,7 +131,9 @@ def router(cfg):
             raise ValueError("Supply either elements or elements_csv, never both")
         imported = read_elements_csv(block["elements_csv"], block.get("rule_family"),
                                      base_dir=_config_directory(cfg))
-        cfg = deepcopy(cfg)
+        # AttributeDict binds __dict__ to itself in its constructor. Deep-copying
+        # the wrapper loses that binding and breaks the engine's cfg.Analysis.
+        cfg = type(cfg)(deepcopy(dict(cfg)))
         block = cfg["hull_wastage_screen"]
         block["elements"] = imported["elements"]
         ingestion = imported["provenance"]

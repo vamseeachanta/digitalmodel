@@ -813,7 +813,7 @@
   "calculation_sources_sha256_lf": {
     "src/digitalmodel/asset_integrity/applicability.py": "be4a47ed436f8f3d8072c2112792e75ad61c5c281fae59fc03af244fda9694b6",
     "src/digitalmodel/asset_integrity/assessment/ffs_coordinator.py": "c2db340292f129ea085fc2d6c3f9990de5641d272d16cf496eedd6d107a78a2c",
-    "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "82d3fd63c1f432a6d84d63d75dffb996eb589aa66d0d10967f3a105b66cfdba8",
+    "src/digitalmodel/asset_integrity/assessment/ffs_decision.py": "a05981d7e738085848eb1a110d51efd82384a8270a5e3619cf9254eb005c9880",
     "src/digitalmodel/asset_integrity/assessment/ffs_router.py": "68dc2e60c87e65799956e0c0fbcadcbfa115ad948e3493222d99d611972216b9",
     "src/digitalmodel/asset_integrity/assessment/grid_parser.py": "ef3c73a838a00e08980f67ca34d94791347efd9abf7ddb32f9481751bfc9f969",
     "src/digitalmodel/asset_integrity/assessment/level1_screener.py": "84fb0b073f02ee9a0f1be532f977c4054dfb8ab44e6a699b3addd0de774d1d62",

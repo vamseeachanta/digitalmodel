@@ -251,6 +251,8 @@ def test_complete_engine_loads_base_config(
     # The programmatic engine call supplies its own input, without pytest CLI arguments.
     monkeypatch.setattr("sys.argv", ["digitalmodel"])
     result = configured_engine(inputfile=str(input_path))
+    # Configuration savers use attribute access as well as dictionary lookup.
+    assert result.Analysis is result["Analysis"]
     screen = result["hull_wastage_screen"]["result"]
     assert result["default"]["log_level"] == "INFO"
     assert result["default"]["config"]["overwrite"]["output"] is True
