@@ -62,7 +62,7 @@ Module IDs reference `docs/registry/module-routing.yaml`. Maturity levels (produ
 
 ### Subsea Pipeline -- Installation and Free-Span
 
-**Current state:** Stable maturity across `subsea/pipeline/` and `subsea/on_bottom_stability/` (DNV-RP-F109, 5 functions, 20 tests). Pipe capacity (burst, collapse, propagation) in `structural/pipe_capacity/`.
+**Current state:** Stable maturity across `subsea/pipeline/` and `subsea/on_bottom_stability/` (DNV-RP-F109, 5 functions, 20 tests). Pipe capacity (burst, collapse, propagation) in `structural/pipe_capacity/`. Wall thickness across codes (nine registered strategies in `structural/analysis/wall_thickness_codes/`, sizing in `subsea/pipeline/pipeline_pressure_workflow.py`): see the [wall thickness road map](docs/domains/pipelines/roadmaps/wall-thickness.md).
 **Key gap:** Installation window weather criteria not implemented. Free-span VIV full response model missing (screening exists in `subsea/viv_analysis/`).
 **Calculator potential:** Medium -- on-bottom stability calculator already exists on aceengineer.com.
 
@@ -159,7 +159,7 @@ aceengineer.com calculators consume digitalmodel as their calculation engine. Cu
 | fatigue-sn-curve | structural/fatigue | Live -- 221 S-N curves from 17 standards |
 | npv-field-development | worldenergydata (cross-repo) | Live -- NPV/MIRR with carbon cost |
 | on-bottom-stability | subsea/on_bottom_stability | Live -- DNV-RP-F109 |
-| wall-thickness | structural/analysis | Live -- ASME B31.4 wall thickness |
+| wall-thickness | structural/analysis | Live -- ASME B31.4 wall thickness (separate JavaScript copy; see [road map](docs/domains/pipelines/roadmaps/wall-thickness.md)) |
 
 **Gap opportunities for next calculators:**
 - Cathodic Protection sizing calculator (cathodic_protection module, Tier 1) -- anode quantity, coating breakdown, current demand
