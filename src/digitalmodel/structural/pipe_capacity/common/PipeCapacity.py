@@ -1113,10 +1113,10 @@ class VonMises_Pipe:
                 f"floor as a conservative upper bound."
             )
             min_wall_thickness_at_limit = float(floor)
-        elif x < min(xp):
+        elif x < min(sigma):
             # The required wall is thicker than the thickest trial (#4626): refuse
             # rather than return that trial, which would be unconservative.
-            ceiling = max(fp)
+            ceiling = t[-1]
             nominal = self.cfg[self.pipe_flag]["Geometry"]["Design_WT"]
             self.P_i = self.loads["InternalPressure"][self.pipe_flag]
             self.P_o = self.loads["ExternalPressure"][self.pipe_flag]
@@ -1124,7 +1124,7 @@ class VonMises_Pipe:
             raise ValueError(
                 f"Required wall is above the search ceiling of {ceiling:.4f} in "
                 f"({ceiling / nominal:.4f} x the nominal wall); stress at the ceiling is "
-                f"{min(xp):.0f} psi against a limit of {x:.0f} psi."
+                f"{sigma[-1]:.0f} psi against a limit of {x:.0f} psi."
             )
         else:
             # Stress can fall and then rise with wall thickness. Only the first
