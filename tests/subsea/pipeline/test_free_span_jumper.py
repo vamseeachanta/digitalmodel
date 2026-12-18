@@ -139,3 +139,14 @@ def test_jumper_assessment_total_is_sum_and_uses_magnitude():
     assert neg.damage_out_of_plane_current > 0.0
     with pytest.raises(ValueError):
         jumper_assessment(inp, modes, [], 0.0)
+
+
+@pytest.mark.parametrize("waves", [
+    {"wave_velocity_ms": 0.6}, {"Hs_m": 2.0, "Tp_s": 8.0, "water_depth_m": 30.0},
+])
+def test_jumper_assessment_rejects_waves_without_a_direction(waves):
+    modes, bins = load_modal_export(FIXTURE), [(0.0, 0.0, 1.0)]
+    with pytest.raises(ValueError, match="current only"):
+        jumper_assessment(_inp(**waves), modes, bins, 0.0)
+    # An explicit zero wave velocity is still current only.
+    assert jumper_assessment(_inp(wave_velocity_ms=0.0), modes, bins, 0.0).damage_total == 0

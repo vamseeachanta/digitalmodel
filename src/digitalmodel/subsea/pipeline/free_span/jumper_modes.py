@@ -121,7 +121,13 @@ def jumper_assessment(
     current_bins: (speed_ms, direction_deg, probability) triples. Each is
     decomposed with :func:`decompose_current`; the magnitude of each signed
     component drives VIV. A zero component gives zero damage.
+
+    Current only: a wave velocity or sea state in ``inp`` is rejected, because
+    it has no direction here and would add in full to both load cases.
     """
+    waves = inp.wave_velocity_ms
+    if waves or (waves is None and (inp.Hs_m is not None or inp.Tp_s is not None)):
+        raise ValueError("jumper_assessment covers current only; remove the wave inputs")
     if not current_bins:
         raise ValueError("current_bins must not be empty")
     fn = lowest_by_direction(modes)
