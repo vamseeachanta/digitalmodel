@@ -28,6 +28,8 @@ INPUTS = (
     ("Flexible pipe", "data/flexible_pipe/data.json", "records", "records"),
     ("Structural sections", "data/riser_database/structure_properties/data.json", "records", "records"),
     ("Buoyancy modules", "data/riser_buoyancy/data.json", "records", "records"),
+    ("Coatings, insulation and vortex-induced vibration suppression", "data/riser_coatings/data.json", "records", "records"),
+    ("Flex joints, stress joints and keel joints", "data/riser_joints/data.json", "records", "records"),
     ("Tensioners", "data/riser_tensioners/data.json", "records", "records"),
     ("Soil", "data/soil_stiffness/data.json", "records", "records"),
     ("Soil", "data/geotechnical/geotech_database.yaml", "parameters", "parameter rows"),
@@ -313,7 +315,8 @@ def render(register: dict) -> dict[str, bytes]:
              "| Revision | Date | What changed and why |", "| --- | --- | --- |",
              "| 1 | 2026-11-16 | Count the line-type and buoy-type library members to expose remaining input coverage. |",
              "| 2 | 2026-12-05 | Count `config/pipe/`, `data/vessels/` and the fatigue and line-pipe code tables to close the remaining scope. |",
-             "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |", "",
+             "| 3 | 2026-12-12 | Aggregate pipe filenames, validate records and literal keys, correct metocean units and retain deferred catalogues. |",
+             "| 4 | 2026-12-14 | Count the new coatings and joints catalogues to distinguish empty records from missing catalogues. |", "",
              "Table 1. Register revision history.", "",
              "| Category | Path | Format | Count | Unit | Status | Provenance mechanism | Open issue |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |"]
