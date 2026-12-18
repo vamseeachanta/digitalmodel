@@ -88,6 +88,23 @@ class TestCLICatenary:
             assert data['catenary']['arc_length'] == pytest.approx(520.773, abs=0.02)
             assert data['catenary']['grounded_length'] == pytest.approx(79.227, abs=0.02)
 
+    def test_catenary_fairlead_tension_above_liftoff_fails(self):
+        """A target above the lift-off tension has no grounded solution (#4340)."""
+        result = subprocess.run(
+            [
+                "mooring-analysis", "catenary",
+                "--water-depth", "100",
+                "--line-length", "500",
+                "--line-weight", "145",
+                "--fairlead-tension", "2000",
+            ],
+            capture_output=True,
+            text=True
+        )
+
+        assert result.returncode != 0
+        assert "lifts off" in result.stderr
+
     def test_catenary_missing_tension(self):
         """Test error when no tension specified"""
         result = subprocess.run(
