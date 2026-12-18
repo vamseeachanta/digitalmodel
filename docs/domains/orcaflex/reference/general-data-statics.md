@@ -1,6 +1,6 @@
-# General data: Statics
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# General data: Statics
 
 ## Buoy degrees of freedom included in static analysis
 

@@ -1,6 +1,6 @@
-# General data: Dynamics
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# General data: Dynamics
 
 ## Solution method
 

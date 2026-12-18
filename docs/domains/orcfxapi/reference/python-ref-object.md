@@ -1,6 +1,6 @@
-# Python reference: OrcaFlexObject
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Python reference: OrcaFlexObject
 
 The class `OrcaFlexObject` is the Python interface representation of an OrcaFlex model object such as a vessel, line type or buoy.
 

@@ -1,6 +1,6 @@
-# Line types: Added mass, inertia, slam data
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Line types: Added mass, inertia, slam data
 
 ## Added mass coefficients
 

@@ -1,6 +1,6 @@
-# Line types: Geometry, mass & expansion data
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Line types: Geometry, mass & expansion data
 
 ## Outer and inner diameter
 

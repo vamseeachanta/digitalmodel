@@ -1,6 +1,6 @@
-# Data: Inertia
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Data: Inertia
 
 $\newcommand{\Mxyz}{\mat{M}\_{\xyz}} %Mesh coordinates $
 

@@ -1,6 +1,6 @@
-# Data: Spring/dampers
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Data: Spring/dampers
 
 $\newcommand{\Mxyz}{\mat{M}\_{\xyz}} %Mesh coordinates $
 

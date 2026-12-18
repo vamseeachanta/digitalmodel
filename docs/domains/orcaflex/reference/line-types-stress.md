@@ -1,6 +1,6 @@
-# Line types: Stress data
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Line types: Stress data
 
 $\newcommand{\Te}{T\_\mathrm{e}}$
 $\newcommand{\Tw}{T\_\mathrm{w}}$

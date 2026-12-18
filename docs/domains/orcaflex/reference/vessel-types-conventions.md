@@ -1,6 +1,6 @@
-# Vessel types: Conventions
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Vessel types: Conventions
 
 The conventions page (on the [vessel types data form](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes.htm)) contains settings that define the meaning of the [RAO](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes,RAOs.htm), [QTF](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes,WavedriftandsumfrequencyQTFs.htm), and (in the case of the direction conventions)  [stiffness, added mass and damping](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Vesseltypes,Stiffness,addedmassanddamping.htm) data. This enables you to enter these data directly from many other programs without having to convert the values between different sets of conventions. Instead you can tell OrcaFlex the conventions that apply to those data and OrcaFlex will then automatically allow for those conventions when it uses the data.
 

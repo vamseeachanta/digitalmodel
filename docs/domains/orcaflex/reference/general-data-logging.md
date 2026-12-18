@@ -1,6 +1,6 @@
-# General data: Logging
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# General data: Logging
 
 OrcaFlex stores the results of a simulation by sampling at regular intervals and storing the samples in a temporary [log file](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Logfiles.htm). When you save the simulation OrcaFlex writes the data to the simulation file, followed by a copy of the log file, so that the sampled values can be read back in again at a later date. The [location of any log files](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Logfiles.htm#LogFilesLogFileLocation) used by OrcaFlex is given in the [general data properties report](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Propertiesreport.htm) and the [general data results](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Results.htm).
 

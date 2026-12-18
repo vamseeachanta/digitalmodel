@@ -1,6 +1,6 @@
-# Python interface: Running models
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Python interface: Running models
 
 To open an existing OrcaFlex file with the Python interface you can create a new `Model` object with a file name as a constructor parameter:
 

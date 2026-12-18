@@ -1,6 +1,6 @@
-# Python interface: Creating objects
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Python interface: Creating objects
 
 To create an empty OrcaFlex model, create an instance of the class `Model` with no parameters:
 

@@ -1,6 +1,6 @@
-# Model building: An example
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# Model building: An example
 
 The example C program below illustrates the techniques described in the previous topics.
 

@@ -1,6 +1,6 @@
-# 6D buoys: Common data
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# 6D buoys: Common data
 
 All types of [6D buoy](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoys.htm) use a local buoy axes coordinate system. The origin of the buoy axes $\Bxyz$ can be anywhere, but the axes directions should be coincident with the principal axes of [structural inertia of the buoy](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoys,Commondata.htm).
 
