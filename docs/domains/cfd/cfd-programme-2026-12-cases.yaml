@@ -143,7 +143,7 @@ cases:
     benchmark: Saitoh et al. 1993 data with ready OpenFOAM cases, Zenodo 7635861, CC BY 4.0
     pass_criterion: Time-averaged Nusselt number around the pipe within 5 % of the data (the source reports 2.4
       % at 0.55 M cells); solid-side and fluid-side heat flow equal within 1 %
-    status: not run
+    status: 'run; pass: mean Nu +2.5 % free and +4.7 % forced; see runs/ht-02-hot-water-pipe'
     first_ten_order: 2
     note: The published cases use OpenFOAM 8; they need porting to v2606.
   - id: HT-03
