@@ -56,6 +56,19 @@ CITATIONS = [
 ]
 
 
+def screening_response(res) -> tuple[float | None, float | None]:
+    """Largest A/D over the checked modes and its fatigue proxy.
+
+    Shared with the publication replay, so both use the same unrounded Vr.
+    A stability failure has no established vibration response or proxy.
+    """
+    if res.disposition == "unstable":
+        return None, None
+    a_d = max(check["a_d_ratio"] for check in res.details)
+    frequency = res.details[0]["vortex_shedding_freq_Hz"]
+    return a_d, None if frequency is None else round(frequency * (a_d ** M_EXP), 6)
+
+
 class VIVParametricScreeningWorkflow:
     """Engine adapter for the VIV screening calc (basename ``viv_parametric_screening``)."""
 
@@ -71,13 +84,7 @@ class VIVParametricScreeningWorkflow:
 
         res = viv_screening(vin, beam, n_modes=n_modes)
 
-        # A stability failure has no established vibration response or proxy.
-        if res.disposition == "unstable":
-            a_d = fatigue_proxy = None
-        else:
-            a_d = max(check["a_d_ratio"] for check in res.details)
-            frequency = res.details[0]["vortex_shedding_freq_Hz"]
-            fatigue_proxy = None if frequency is None else round(frequency * (a_d ** M_EXP), 6)
+        a_d, fatigue_proxy = screening_response(res)
 
         out_dir = _result_dir(cfg)
         # timestamp=None => no generated_at => byte-stable results.json (golden).

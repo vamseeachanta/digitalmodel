@@ -241,9 +241,14 @@ class BeamProperties(BaseModel):
 
     @property
     def is_unstable(self) -> bool:
-        """Pinned Euler boundary, Pcr=pi^2*EI/L^2, including equality."""
+        """Pinned Euler boundary, Pcr=pi^2*EI/L^2, including equality.
+
+        Compression within 1e-9 of Pcr counts as equality: the rounded critical
+        load can land on either side, and the frequency there is roundoff.
+        """
+        critical = math.pi**2 * self.bending_stiffness / self.length**2
         return (self.boundary == BoundaryCondition.PINNED_PINNED
-                and self.effective_tension <= -math.pi**2 * self.bending_stiffness / self.length**2)
+                and self.effective_tension <= -critical * (1 - 1e-9))
 
     def _modal_root(self, mode: int) -> float:
         """Solve uniform Euler-Bernoulli boundary determinants, without tables.

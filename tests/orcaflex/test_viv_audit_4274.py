@@ -1,7 +1,9 @@
 """Independent beam and response regressions for audit items 2, 3, 12 and 13."""
 import csv
+import importlib.util
 import json
 import math
+from pathlib import Path
 
 import pytest
 
@@ -27,6 +29,29 @@ def test_euler_load_cannot_pass_screen(load_ratio):
     assert result.details == []
     with pytest.raises(ValueError, match="effective_tension"):
         beam.natural_frequency(2)
+
+
+def test_rounded_euler_load_cannot_pass_screen():
+    # The default beam's critical load rounds to either side of pi^2*EI/L^2.
+    critical = math.pi**2 * BeamProperties().bending_stiffness / BeamProperties().length**2
+    for tension in (-38674.16587444713, -math.nextafter(critical, 0.0), -critical):
+        result = viv_screening(VIVScreeningInput(current_speed=0.01),
+                               BeamProperties(effective_tension=tension))
+        assert (result.disposition, result.screening_pass) == ("unstable", False)
+
+
+@pytest.mark.parametrize("name", ["C-lockin", "C-mid", "C-nolockin"])
+def test_publication_replay_matches_workflow(tmp_path, name):
+    path = Path(__file__).resolve().parents[2] / "scripts/pilots/viv_pilot.py"
+    spec = importlib.util.spec_from_file_location("viv_pilot_replay", path)
+    pilot = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pilot)
+    case = pilot.CASES[name]
+    cfg = {"basename": "viv_parametric_screening", "Analysis": {"result_folder": str(tmp_path)},
+           "viv_parametric_screening": {**case, "n_modes": pilot.N_MODES}}
+    out = VIVParametricScreeningWorkflow().router(cfg)["viv_parametric_screening"]
+    _, a_d, fatigue_proxy, _ = pilot.compute_case(case)
+    assert (out["a_d_ratio"], out["fatigue_proxy"]) == (a_d, fatigue_proxy)
 
 
 def test_just_below_euler_load_matches_beam_column():
