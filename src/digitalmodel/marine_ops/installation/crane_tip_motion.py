@@ -46,6 +46,32 @@ def _rotational_to_rad(amplitude: np.ndarray, unit: str = "deg/m") -> np.ndarray
     return amplitude
 
 
+def _point_motion(
+    translation: tuple[np.ndarray, np.ndarray, np.ndarray],
+    rotation: tuple[np.ndarray, np.ndarray, np.ndarray],
+    offset_m: tuple[float, float, float],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Linear rigid-body transfer for displacements or their time derivatives.
+
+    Forward, port, up axes with right-hand rotations in radians.
+    J.M.J. Journée and W.W. Massie, Offshore Hydromechanics, first edition,
+    Delft University of Technology, 2001, Eqs. 8.52-8.54, pp. 8-22 to 8-23.
+    https://ocw.tudelft.nl/wp-content/uploads/OffshoreHydromechanics_Journee_Massie.pdf
+
+    Equation 8.54 prints a minus sign for the roll term, unlike the plus
+    sign in its derivatives 8.57 and 8.60. The right-hand cross product
+    used here agrees with those derivatives.
+    """
+    surge, sway, heave = translation
+    roll, pitch, yaw = rotation
+    x, y, z = offset_m
+    return (
+        surge + z * pitch - y * yaw,
+        sway - z * roll + x * yaw,
+        heave + y * roll - x * pitch,
+    )
+
+
 def crane_tip_raos(
     vessel: Vessel,
     crane_tip: CraneTipConfig | None = None,
@@ -91,13 +117,9 @@ def crane_tip_raos(
     pitch_c = pitch_amp_rad * np.exp(1j * np.deg2rad(rao["pitch"]["phase"]))
     yaw_c = yaw_amp_rad * np.exp(1j * np.deg2rad(rao["yaw"]["phase"]))
 
-    # Geometric transfer: CoG -> crane tip
-    # heave_tip = heave + y*roll - x*pitch
-    # surge_tip = surge + z*pitch - y*yaw
-    # sway_tip  = sway  - z*roll  + x*yaw
-    heave_tip_c = heave_c + y * roll_c - x * pitch_c
-    surge_tip_c = surge_c + z * pitch_c - y * yaw_c
-    sway_tip_c = sway_c - z * roll_c + x * yaw_c
+    surge_tip_c, sway_tip_c, heave_tip_c = _point_motion(
+        (surge_c, sway_c, heave_c), (roll_c, pitch_c, yaw_c), (x, y, z)
+    )
 
     result = {}
     for name, complex_rao in [
