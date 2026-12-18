@@ -347,3 +347,38 @@ def test_native_export_refuses_conflicting_metadata(handoff, tmp_path, field):
         payload["damping"]["source_file"] = "another.xlsx"
     with pytest.raises(ValueError):
         OrcaFlexExporter(DiffractionResults.from_dict(payload), tmp_path).export_native_vessel_type()
+
+
+@pytest.mark.parametrize("field", ["orientation", "position", "matrices"])
+def test_export_all_refuses_native_workbooks_outside_envelope(handoff, tmp_path, field):
+    entry, original = handoff
+    if field == "matrices":
+        results = rao_data_to_diffraction_results(entry.rao_data)
+    else:
+        payload = original.to_dict()
+        if field == "orientation":
+            payload["orcawave_source"]["mesh_orientation_deg"] = [0, 0, 90]
+        else:
+            payload["orcawave_source"]["body_position_m"] = None
+        results = DiffractionResults.from_dict(payload)
+    with pytest.raises(ValueError, match="aligned|solver matrices"):
+        OrcaFlexExporter(results, tmp_path).export_all()
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_native_reader_refuses_trailing_notes_in_fixed_layout(edited_workbook):
+    path = edited_workbook(("Displacement RAOs", "A14", "Trailing note"))
+    with pytest.raises(ValueError):
+        xlsx_to_rao_data(path)
+
+
+def test_native_workbook_numeric_regression_pins(handoff):
+    entry, results = handoff
+    index, = np.flatnonzero(entry.rao_data.frequencies == 1.0)
+    # Independent literals keep fixture changes from moving both oracles.
+    assert entry.rao_data.amplitudes[index, 0, 2] == pytest.approx(1.0024604011081513)
+    assert entry.rao_data.phases[index, 0, 2] == pytest.approx(359.9997354348946)
+    assert entry.rao_data.amplitudes[index, 0, 3] == pytest.approx(1.3356959395784668e-15, abs=1e-28)
+    assert entry.rao_data.phases[index, 0, 3] == pytest.approx(179.55013477635512)
+    assert results.added_mass.matrices[index].matrix[2, 2] == pytest.approx(2452.8901177085025)
+    assert results.damping.matrices[index].matrix[2, 2] == pytest.approx(380.90742430842867)

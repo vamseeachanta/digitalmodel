@@ -44,3 +44,11 @@ The exporter averages reciprocal entries only in the native tables and records
 that policy in `General.Comments` with the workbook digest. The source and
 bridge retain both entries. The infinite-frequency row carries added mass
 alone. No damping measurement is inferred at that limit.
+
+The native path in `export_all()` refuses workbooks outside the supported
+single aligned body envelope before writing any outputs, including CSV,
+Excel and manifest files. Missing body position, nonzero mesh orientation
+and placeholder radiation matrices are unsupported. The native RAO reader
+supports DOF labels on row 6, units on row 9 and numeric data from row 10;
+trailing notes and partially populated formatted rows are unsupported.
+Completely empty rows are ignored.

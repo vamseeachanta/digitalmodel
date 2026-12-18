@@ -271,7 +271,7 @@ def _native_axis_is_period(rows: list[tuple]) -> bool:
 class NativeXlsxReader:
     """Read RAO data from native OrcaWave xlsx export files.
 
-    Native format has sheets with 2-3 header rows, then structured tables.
+    Native format uses fixed sheet layouts, with header rows before data.
     Key sheets:
       - 'Displacement RAOs': per-heading blocks of (freq, surge_amp, surge_phase, ...)
       - 'Added mass': per-frequency 6x6 matrix blocks
@@ -296,7 +296,10 @@ class NativeXlsxReader:
         """Extract displacement RAOs from native OrcaWave format.
 
         The 'Displacement RAOs' sheet layout:
-          - Rows 1-9: headers (sheet title, version, DOF labels, unit labels)
+          - Only the fixed native layout is supported: DOF labels on row 6,
+            unit labels on row 9 and numeric data starting on row 10.
+            Trailing notes and partially populated formatted rows are refused;
+            completely empty rows are ignored.
           - The second column is Frequency (rad/s) or Period (s); periods
             are converted using omega = 2*pi/T before frequency sorting.
           - Data rows: [heading_deg, frequency_or_period, surge_amp, surge_phase,

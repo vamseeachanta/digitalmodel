@@ -128,7 +128,12 @@ class OrcaFlexExporter:
 
     def export_all(self) -> Dict[str, Path]:
         """
-        Export all results to OrcaFlex formats
+        Export all results to OrcaFlex formats.
+
+        Native workbook exports require one aligned body with a recorded
+        position and solver radiation matrices. A workbook outside this
+        envelope raises ValueError before any output is written, including
+        the CSV, Excel and manifest outputs.
 
         Returns:
             Dictionary mapping output type to file path
