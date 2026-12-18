@@ -77,13 +77,18 @@ def catenaryForces(data):
 
 
 def sagHogEquation(data):
+    buoyed_weight = data["WeightPerUnitLengthWithBuoyancy"]
+    if not math.isfinite(buoyed_weight) or buoyed_weight >= 0:
+        raise ValueError("The buoyed section requires a finite negative submerged weight")
+    uplift = -buoyed_weight
+
     # Sag to Buoyancy Configuration
     BendRadius = data["HangOff"]["BendRadius"]
     d = (
         (data["HogBendAboveSeabed"] - data["SagBendElevationAboveSeabed"])
-        * abs(data["WeightPerUnitLengthWithBuoyancy"])
+        * uplift
         / (
-            abs(data["WeightPerUnitLengthWithBuoyancy"])
+            uplift
             + abs(data["WeightPerUnitLengthWithOutBuoyancy"])
         )
     )
@@ -95,13 +100,13 @@ def sagHogEquation(data):
     BendRadius = (
         BendRadius
         * data["WeightPerUnitLengthWithOutBuoyancy"]
-        / (abs(data["WeightPerUnitLengthWithBuoyancy"]))
+        / uplift
     )
     d = (
         (data["HogBendAboveSeabed"] - data["SagBendElevationAboveSeabed"])
         * abs(data["WeightPerUnitLengthWithOutBuoyancy"])
         / (
-            abs(data["WeightPerUnitLengthWithBuoyancy"])
+            uplift
             + abs(data["WeightPerUnitLengthWithOutBuoyancy"])
         )
     )
@@ -114,7 +119,7 @@ def sagHogEquation(data):
         data["HogBendAboveSeabed"]
         * abs(data["WeightPerUnitLengthWithOutBuoyancy"])
         / (
-            abs(data["WeightPerUnitLengthWithBuoyancy"])
+            uplift
             + abs(data["WeightPerUnitLengthWithOutBuoyancy"])
         )
     )
@@ -126,9 +131,9 @@ def sagHogEquation(data):
     BendRadius = data["HangOff"]["BendRadius"]
     d = (
         data["HogBendAboveSeabed"]
-        * abs(data["WeightPerUnitLengthWithBuoyancy"])
+        * uplift
         / (
-            abs(data["WeightPerUnitLengthWithBuoyancy"])
+            uplift
             + abs(data["WeightPerUnitLengthWithOutBuoyancy"])
         )
     )
@@ -148,7 +153,7 @@ def lazyWaveCatenaryEquation(data):
     data = sagHogEquation(data)
     # Summarize the lazy wave catenary
     Fh = data["HangOff"]["BendRadius"] * data["WeightPerUnitLengthWithOutBuoyancy"]
-    Fv = Fh + data["WeightPerUnitLengthWithOutBuoyancy"] * data["HangOff"]["S"]
+    Fv = data["WeightPerUnitLengthWithOutBuoyancy"] * data["HangOff"]["S"]
 
     HangOffToBuoyancy = {
         "S": data["HangOff"]["S"] + data["SagToBuoyancy"]["S"],

@@ -59,16 +59,23 @@ class MaterialProperties():
     def temperatureDerating(self, data):
         """Calculate temperature derating factor based on specification code.
 
-        Applies code-specific temperature derating rules. For 'Other' codes,
-        applies a temperature-dependent strength reduction. For ASME, API,
-        and CFR codes, returns a derating factor of 1.
+        For Code 'Other', reduces 'S' and 'U' (psi) by a curve that is zero
+        up to 50, 25 MPa at 100 and 68 MPa at 200, linear between those
+        points and extrapolated above 200; no source for this curve is
+        documented (#4349). Codes containing 'ASME', 'API STD 2RD-2013',
+        'API RP 1111-2009', 'API RP 16Q', 'API TR 5C3' or '30 CFR Part 250'
+        get a derating factor of 1.
 
         Args:
-            data: Dictionary with 'Code' key and optionally 'temperature',
-                'S' (yield strength), and 'U' (ultimate strength) keys.
+            data: Dictionary with a 'Code' key. Code 'Other' also requires
+                'temperature', 'S' (yield strength) and 'U' (ultimate
+                strength) and raises KeyError without them.
 
         Returns:
-            dict: Updated data dictionary with 'temperature_derating' factor.
+            dict or None: For the factor-1 codes, the data dictionary with
+            'temperature_derating' set to 1. For 'Other', the data
+            dictionary with reduced 'S' and 'U' and no 'temperature_derating'
+            key. None for any other code (for example DNV codes).
         """
         if data['Code'] == "Other":
             if data['temperature'] > 50 and data['temperature'] <= 100:

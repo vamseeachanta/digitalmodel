@@ -837,6 +837,12 @@ modules:
       rao_spectral_fatigue:
         agent_pack: src/digitalmodel/rao_spectral_fatigue/docs/agent-pack.md
         qa_family: EC
+  - module: riser
+    entry_point: src/digitalmodel/riser/
+    maturity: development
+    owner_wiki: docs/domains/risers/risers.md
+    key_tests: [tests/riser/test_effective_tension.py]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#riser
   - module: riser_configuration_screen
     entry_point: src/digitalmodel/riser_configuration_screen/
     maturity: development

@@ -4,7 +4,7 @@ There are no scripts for these plots, they were created in Excel, after pasting 
 https://www.orcina.com/webhelp/OrcaFlex/Redirector.htm?Vesselresponsereports.htm
 
 
-If you still wish to proceed using Python, I can provide pointers into the documentation to assist you in starting your scripts, but we cannot write them for you.
+The documentation can provide starting points for Python scripts; writing application-specific scripts remains the user’s responsibility.
 
 You can access results from OrcaWave directly using the API by following the guidance here:
 https://www.orcina.com/webhelp/OrcFxAPI/Redirector.htm?Pythonreference,Diffraction.htm
@@ -28,23 +28,23 @@ For L01, the OrcaWave data for percentage critical damping was not used, that 36
 
 
 
-I hope that something here is useful.
+The references provide starting points for the scripting workflow.
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
 ==============================
 
 
-Colin,
+<vendor support engineer>,
 
-I am currently working on the OrcaWave diffraction analysis and am learning the “L01 Default vessel”. 
+The OrcaWave diffraction analysis is being explored through the L01 Default vessel example.
 
 a/ Please can you let me know or provide brief guidance on how to create the RAOs and QTF plots (below) in the L01? Any existing starter scripts will help. Would like to create these comparisons in 2 workflows as follows:
 i/ In OrcaWave directly (before importing into OrcaFlex).
 ii/ In OrcaFlex to help compare between already existing models 
 
-b/ Also, can we get the OrcaWave input files for the water depth sensitivity (100 m vs. 400 m) and % roll critical damping? At minimum, please provide the % critical damping used so I can replicate on my end.
+b/ Are OrcaWave inputs available for the water-depth sensitivity (100 m versus 400 m) and percentage critical roll damping? At minimum, the critical-damping percentage is needed to reproduce the results.
 
 
 ![alt text](image.png)
@@ -55,18 +55,18 @@ b/ Also, can we get the OrcaWave input files for the water depth sensitivity (10
 
 Dear Vamsee,
 
-Automation scripts are usually produced by our clients for their internal use. We have written automation scripts in-house to suit our needs in the same way, but there is not yet any repository where clients can browse through these.
+Automation scripts are generally developed for internal use. At the time of the correspondence, no repository was available for browsing the vendor’s internal automation scripts.
 
-If you have a specific activity that you are automating, please give us as much detail as you can, and we can see if there is a script here that matches. If you have started a script and it is giving you error messages, or the behaviour is not as expected, we can support with that too, so please do share it.
+A detailed description of the automation task is needed to identify a matching script. Existing scripts with errors or unexpected behaviour can also be submitted for support.
 
 In case you have not seen it, this page is a good start into the documentation of the Python interface to OrcaWave:
 https://www.orcina.com/webhelp/OrcFxAPI/Redirector.htm?Pythonreference,Diffraction.htm
 
-I hope that something here is useful.
+The references provide starting points for the scripting workflow.
 
 Regards,
 
-Colin Lewis.
+<vendor support engineer>.
  
 T :  +44(0)1229 584742
 E :  [email removed]
@@ -77,13 +77,13 @@ W:  www.orcina.com
 ==============================
 
 From: Vamsee Achanta [email removed] 
-Sent: 13 February 2025 05:02
+Sent: [date removed]
 To: Orcina [email removed]
 Subject: OrcaWave | Python Scripts
 
 Dear Support Representative,
 
-Similar to 58 or so OrcaFlex python scripts, do we have access to any OrcaWave scripts that we can leverage to run, postprocess etc. and save results, plots etc.?
+Are OrcaWave scripts available for running analyses, post-processing and saving results and plots, similar to the approximately 58 OrcaFlex Python scripts?
 
 Thank you very much,
 Vamsee

@@ -38,26 +38,26 @@ def router(cfg: dict) -> dict:
     # Build a spectral_fatigue-schema config: convert each (RAO, wave spectrum)
     # into a stress PSD, then delegate to the tested damage chain.
     sf_locations: list[dict[str, Any]] = []
+    coverage_by_location: list[list[float]] = []
     for location in locations:
         location_id = str(location.get("id", location.get("name", "location")))
         rao_freq, rao_stress = _stress_rao(location, location_id)
         sea_states_out: list[dict[str, Any]] = []
+        extrapolated_fractions = []
         for sea_state in _sea_states(location, location_id):
-            occurrence = _occurrence(sea_state, location_id)
-            frequency_hz, stress_psd = _stress_psd_from_rao(
+            frequency_hz, stress_psd, extrapolated_fraction = _stress_psd_from_rao(
                 rao_freq,
                 rao_stress,
                 _wave_spectrum(sea_state, location_id),
                 location_id,
             )
-            sea_states_out.append(
-                {
-                    "occurrence_fraction": occurrence,
-                    "frequency_Hz": frequency_hz,
-                    "stress_psd_MPa2_Hz": stress_psd,
-                }
-            )
+            state: dict[str, Any] = {"frequency_Hz": frequency_hz, "stress_psd_MPa2_Hz": stress_psd}
+            if "occurrence_fraction" in sea_state:
+                state["occurrence_fraction"] = sea_state["occurrence_fraction"]
+            sea_states_out.append(state)
+            extrapolated_fractions.append(extrapolated_fraction)
         sf_locations.append({"id": location_id, "sea_states": sea_states_out})
+        coverage_by_location.append(extrapolated_fractions)
 
     sf_settings = {
         "design_life_years": settings.get("design_life_years"),
@@ -76,6 +76,9 @@ def router(cfg: dict) -> dict:
 
     result = dict(inner["spectral_fatigue"])
     result["wave_to_stress_transfer"] = "S_stress(f) = |H(f)|**2 * S_wave(f)"
+    result["rao_continuation"] = "constant_endpoint"
+    for summary, fractions in zip(result["locations"], coverage_by_location, strict=True):
+        summary["extrapolated_stress_variance_fractions"] = fractions
     cfg["rao_spectral_fatigue"] = result
     cfg["screening_status"] = inner["screening_status"]
     return cfg
@@ -86,13 +89,14 @@ def _stress_psd_from_rao(
     rao_stress: list[float],
     wave_spectrum: dict[str, Any],
     location_id: str,
-) -> tuple[list[float], list[float]]:
+) -> tuple[list[float], list[float], float]:
     """S_stress(f) = |H(f)|**2 * S_wave(f), on the wave spectrum's frequency grid.
 
     Mirrors ``parametric.generate._spectral_fatigue_annual_damage`` exactly, with
     the constant ``stress_gain_MPa_per_m`` replaced by the interpolated RAO H(f).
     """
     import numpy as np
+    from scipy.integrate import trapezoid
 
     from digitalmodel.hydrodynamics.wave_spectra import (
         LEGACY_FREQ_MAX, LEGACY_N_POINTS, WaveSpectra,
@@ -120,9 +124,28 @@ def _stress_psd_from_rao(
     f_hz = omega / (2.0 * np.pi)  # rad/s -> Hz
     s_wave_hz = s_omega * 2.0 * np.pi  # m^2*s (per rad/s) -> m^2/Hz
 
+    lo = max(rao_freq[0], f_hz[0])
+    hi = min(rao_freq[-1], f_hz[-1])
+    if lo >= hi:
+        raise ValueError(
+            f"{location_id} RAO band [{rao_freq[0]:g}, {rao_freq[-1]:g}] Hz has no "
+            f"positive-width overlap with wave grid [{f_hz[0]:g}, {f_hz[-1]:g}] Hz"
+        )
     rao_interp = np.interp(f_hz, rao_freq, rao_stress)  # MPa/m, clamped to RAO ends
     stress_psd = (rao_interp**2) * s_wave_hz  # MPa^2/Hz
-    return f_hz.tolist(), stress_psd.tolist()
+    variance = trapezoid(stress_psd, f_hz)
+    if not math.isfinite(variance) or variance <= 0.0:
+        raise ValueError(f"{location_id} stress variance must be positive and finite")
+
+    # Split crossing trapezoids at the actual band edges on the same piecewise
+    # linear PSD used for m0. Integrate the tails separately across the gap.
+    below = np.append(f_hz[f_hz < lo], lo)
+    above = np.insert(f_hz[f_hz > hi], 0, hi)
+    tails = trapezoid(np.interp(below, f_hz, stress_psd), below)
+    tails += trapezoid(np.interp(above, f_hz, stress_psd), above)
+    # Separate trapezoidal sums can round the tails one ULP above the total.
+    fraction = min(float(tails / variance), 1.0)
+    return f_hz.tolist(), stress_psd.tolist(), fraction
 
 
 def _stress_rao(
@@ -140,6 +163,8 @@ def _stress_rao(
         )
     freq = [float(v) for v in freq]
     stress = [float(v) for v in stress]
+    if not all(map(math.isfinite, freq)) or not all(map(math.isfinite, stress)):
+        raise ValueError(f"{location_id} RAO frequencies and stress gains must be finite")
     if any(b <= a for a, b in zip(freq, freq[1:])):
         raise ValueError(f"{location_id} rao_frequency_Hz must be strictly increasing")
     if any(v < 0.0 for v in stress):
@@ -166,13 +191,6 @@ def _wave_spectrum(sea_state: dict[str, Any], location_id: str) -> dict[str, Any
     if not isinstance(wave_spectrum, dict):
         raise ValueError(f"{location_id} sea_state needs a wave_spectrum mapping")
     return wave_spectrum
-
-
-def _occurrence(sea_state: dict[str, Any], location_id: str) -> float:
-    value = float(sea_state.get("occurrence_fraction", 1.0))
-    if value <= 0.0:
-        raise ValueError(f"{location_id} occurrence_fraction must be positive")
-    return value
 
 
 def _positive(source: dict[str, Any], name: str, label: str) -> float:
