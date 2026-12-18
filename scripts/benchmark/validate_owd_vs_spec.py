@@ -914,7 +914,7 @@ def run_comparison(
                 )
             nav_links.append('<a href="../index.html">Overview</a>')
             nav_links.append('<a href="../coupling/">Coupling</a>')
-            nav_links.append('<a href="../../validation_summary.html">Master Summary</a>')
+            nav_links.append('<a href="../../../validation_summary.html">Master Summary</a>')
             nav_html = (
                 '<div class="nav-bar" style="margin:0.5em 0;padding:0.5em;'
                 'background:#f0f4f8;border-radius:4px;font-size:0.95em">'
@@ -1222,7 +1222,7 @@ def _build_multibody_index_html(
             f'Body {b["body_index"]}: {html_mod.escape(b["vessel_name"])}</a>'
         )
     nav_links.append('<a href="coupling/">Coupling Details</a>')
-    nav_links.append('<a href="../validation_summary.html">Master Summary</a>')
+    nav_links.append('<a href="../../validation_summary.html">Master Summary</a>')
     nav_bar = " | ".join(nav_links)
 
     # --- Assemble page ---
