@@ -9,8 +9,6 @@ Standardizing file preperation helps to:
 
 ### Summary
 
-<img src="flowcharts/aqwa_naming_.svg" width=400, height=auto/>
-
 #### .DAT Filenaming Conventions
 
 - The maximum length of the filename is 28 characters (32 with the extension).

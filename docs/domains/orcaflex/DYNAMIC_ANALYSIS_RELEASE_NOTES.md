@@ -22,7 +22,7 @@ The Universal OrcaFlex Runner now supports full dynamic time-domain analysis cap
 --both      # Run both analyses
 
 # With simulation time
-python -m digitalmodel.orcaflex.universal --dynamic simulation_time=200
+python -m digitalmodel.solvers.orcaflex.universal --dynamic simulation_time=200
 ```
 
 ### 3. Simulation Time Control
@@ -154,8 +154,8 @@ simulation_time: 200.0
 ## Support
 
 ### Documentation
-- [Dynamic Analysis Guide](docs/domains/orcaflex/dynamic-analysis-guide.md)
-- [Universal Runner README](src/digitalmodel/modules/orcaflex/universal/README.md)
+- [Dynamic Analysis Guide](dynamic-analysis-guide.md)
+- [Universal Runner README](../../../src/digitalmodel/solvers/orcaflex/universal/README.md)
 - [API Reference](https://www.orcina.com/webhelp/OrcFxAPI/)
 
 ### Getting Help
@@ -177,14 +177,14 @@ git pull origin master
 uv pip install -r requirements.txt
 
 # Verify installation
-python -m digitalmodel.orcaflex.universal --help
+python -m digitalmodel.solvers.orcaflex.universal --help
 ```
 
 ## Quick Start
 
 ```bash
 # Run your first dynamic analysis
-python -m digitalmodel.orcaflex.universal \
+python -m digitalmodel.solvers.orcaflex.universal \
     --dynamic \
     pattern="*.yml" \
     simulation_time=200 \

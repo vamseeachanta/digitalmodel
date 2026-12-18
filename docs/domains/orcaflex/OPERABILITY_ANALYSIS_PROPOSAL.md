@@ -346,7 +346,7 @@ class OperabilityAnalyzer:
 
 **Files to Create**:
 1. `scripts/analyze_operability_results.py`
-2. `src/digitalmodel/modules/orcaflex/operability_analysis.py`
+2. `src/digitalmodel/solvers/orcaflex/operability_analysis.py`
 
 **Expected Outcome**:
 - Automated operability envelope generation

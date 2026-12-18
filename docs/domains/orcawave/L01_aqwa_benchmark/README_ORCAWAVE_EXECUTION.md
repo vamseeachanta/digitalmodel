@@ -137,7 +137,7 @@ python execute_orcawave_parallel.py \
 
 **Purpose:** Process multiple vessels/configurations in parallel
 
-**Location:** `src/digitalmodel/modules/diffraction/batch_processor.py`
+**Location:** `src/digitalmodel/hydrodynamics/diffraction/batch_processor.py`
 
 **Usage:**
 ```python
@@ -277,7 +277,7 @@ L01_aqwa_benchmark/
 - **Comparison Guide:** `COMPARISON_SUMMARY.md`
 - **Peak Analysis:** `run_comparison_peaks.py`
 - **OrcaWave Skill:** `.claude/skills/orcawave-analysis/SKILL.md`
-- **Full API:** `src/digitalmodel/modules/diffraction/`
+- **Full API:** `src/digitalmodel/hydrodynamics/diffraction/`
 
 ---
 

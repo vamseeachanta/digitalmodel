@@ -456,7 +456,7 @@ python scripts/analyze_operability_results.py \
 - **Key Mapper**: `scripts/yaml_key_mapper.py`
 
 ### Source Code:
-- **Analyzer Class**: `src/digitalmodel/modules/orcaflex/operability_analysis.py`
+- **Analyzer Class**: `src/digitalmodel/solvers/orcaflex/operability_analysis.py`
 
 ---
 

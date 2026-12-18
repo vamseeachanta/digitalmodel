@@ -7,8 +7,6 @@ Instructions to run AQWA and the associated suite of softwares
 
 #### General Working and License requirements
 
-<img src="flowcharts/aqwa_general.svg" width=400, height=auto/>
-
 ### Command Line Method
 
 How to open powershell and run the analysis:

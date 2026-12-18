@@ -1,17 +1,8 @@
-# orcaflex_browser (moved)
+# browser
 
-> Now at `digitalmodel.solvers.orcaflex.browser`
+> `digitalmodel.solvers.orcaflex.browser`
 
-## Overview
+OrcaFlex Browser package.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.solvers.orcaflex.browser import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/solvers/orcaflex/browser](../../../../src/digitalmodel/solvers/orcaflex/browser/)
+- [Package README](../../../../src/digitalmodel/solvers/orcaflex/browser/README.md)

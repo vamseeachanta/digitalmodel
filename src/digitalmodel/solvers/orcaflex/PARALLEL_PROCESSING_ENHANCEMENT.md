@@ -76,7 +76,7 @@ parallel_processing:
 
 ### Basic Usage (Automatic Parallel)
 ```python
-from digitalmodel.infrastructure.engine import engine
+from digitalmodel.engine import engine
 
 # Automatically uses parallel processing if multiple files detected
 engine("viz.yml")
@@ -114,7 +114,7 @@ parallel_processing:
 - Results are aggregated after all processing completes
 
 ### Files Modified
-1. `src/digitalmodel/modules/orcaflex/opp_visualization.py`
+1. `src/digitalmodel/solvers/orcaflex/opp_visualization.py`
    - Added `_process_single_file()` for parallel execution
    - Added `_save_views_parallel()` for managing parallel workers
    - Enhanced `get_visualizations()` to detect and route to parallel processing

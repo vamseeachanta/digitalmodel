@@ -241,4 +241,4 @@ diffraction batch <config.json>
 
 ---
 
-**Next Tutorial**: [Loading Results in OrcaFlex](02_loading_in_orcaflex.md)
+**Next Tutorial**: [AQWA Conversion Example](02_aqwa_conversion_example.md)
