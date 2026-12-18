@@ -314,7 +314,7 @@ class TestDesignCommand:
         assert_output_contains(result,
             'Mooring Design Verification',
             'SPREAD',
-            'Overall Status:',
+            'Overall Status (prescribed-offset line check): PASS',
             'PASS',
             'Min Safety Factor:'
         )

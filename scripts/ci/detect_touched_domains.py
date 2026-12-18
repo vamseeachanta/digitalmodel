@@ -66,6 +66,7 @@ DOMAIN_PATHS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("data/bha_standards/", ("subsea",)),
     ("scripts/bha_database/", ("subsea",)),
     ("data/riser_capability/", ("subsea",)),
+    ("data/riser_fleet_study/", ("subsea",)),
     ("scripts/riser_capability/", ("subsea",)),
     # Inputs read by the inventory generator and its checks: the database files
     # named in riser_types.yml (directories where they are dedicated, exact files

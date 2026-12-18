@@ -186,6 +186,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`data/riser_coatings/`](../data/riser_coatings/) | Catalogs riser coatings, insulation and VIV suppression with their schema and sources. | — | — |
 | [`data/riser_database/`](../data/riser_database/) | Catalogs riser configurations, stackups, interfaces and fatigue design inputs. | — | — |
 | [`data/riser_database/structure_properties/`](../data/riser_database/structure_properties/) | Stores structural property records for riser components with their schema and sources. | — | — |
+| [`data/riser_fleet_study/`](../data/riser_fleet_study/) | Holds the inputs, case results and summaries of the fleet-wide riser screening study. | — | — |
 | [`data/riser_joints/`](../data/riser_joints/) | Catalogs riser flex, stress and keel joints with their schema and sources. | — | — |
 | [`data/riser_tensioners/`](../data/riser_tensioners/) | Catalogs riser tensioner records with their schema and sources. | — | — |
 | [`data/roll_damping/`](../data/roll_damping/) | Collects roll damping benchmarks, calculation methods, sources and acceptance criteria. | — | — |
@@ -338,6 +339,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`docs/domains/reporting/`](../docs/domains/reporting/) | The guides describe calculation report layouts, evidence checks and report assembly. | — | — |
 | [`docs/domains/reservoir/`](../docs/domains/reservoir/) | The notes and figures cover well-test derivatives, stratigraphy and petroleum economics. | — | — |
 | [`docs/domains/rigging/`](../docs/domains/rigging/) | Illustrations and checklists document sling selection, rigging arrangements and lift points. | — | — |
+| [`docs/domains/riser/`](../docs/domains/riser/) | Reports the fleet-wide riser screening run of December 2026 with its charts. | — | — |
 | [`docs/domains/riser_analysis/`](../docs/domains/riser_analysis/) | The index and schematic illustrate a riser stack-up. | — | — |
 | [`docs/domains/risers/`](../docs/domains/risers/) | The references document riser installation, damping, component costing and global model evidence. | — | — |
 | [`docs/domains/risk/`](../docs/domains/risk/) | The reference and illustration present an aviation safety timeline. | — | — |
@@ -831,6 +833,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`scripts/review/`](../scripts/review/) | Collects issue review records and supporting evidence. | — | — |
 | [`scripts/review/results/`](../scripts/review/results/) | Retains reviewer findings, syntheses and baseline test output for individual issues. | — | — |
 | [`scripts/riser_capability/`](../scripts/riser_capability/) | Builds riser inventory and capability registers and reports worked configurations. | — | — |
+| [`scripts/riser_capability/fleet_brute_force/`](../scripts/riser_capability/fleet_brute_force/) | Runs the open-source riser screens across the public fleet and writes the report. | — | — |
 | [`scripts/riser_database/`](../scripts/riser_database/) | Builds riser database tables from the listed sources. | — | — |
 | [`scripts/riser_study/`](../scripts/riser_study/) | Records and derives wall thickness inputs for the riser study. | — | — |
 | [`scripts/risers/`](../scripts/risers/) | Replays analytical riser cases and compares them with closed-form results. | — | — |

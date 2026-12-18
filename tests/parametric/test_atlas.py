@@ -266,6 +266,17 @@ def test_fpso_value_atlas(tmp_path):
     assert pred.value == pytest.approx(truth, rel=1e-6)  # on a grid knot
 
 
+def test_committed_fpso_atlas_matches_current_line_model():
+    """The shipped atlas is built from the current line weight and catenary solver."""
+    from digitalmodel.parametric import refresh
+
+    assert refresh.refresh_status("fpso-mooring-full")["stale"] is False
+    atlas = Atlas.load(refresh.DEFAULT_ATLAS_ROOT, "fpso_mooring_full")
+    point = {"Hs": 4.0, "Tp": 11.0, "water_depth_m": 1000.0}
+    truth = RESPONSE_FUNCS["fpso_mooring_full"](point)
+    assert atlas.predict(point).value == pytest.approx(truth, rel=1e-9)
+
+
 def test_viv_safety_factor_atlas_is_log_log_exact():
     from digitalmodel.parametric.generate import RESPONSE_FUNCS
 

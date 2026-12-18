@@ -16,6 +16,7 @@ import pytest
 
 from digitalmodel.marine_ops.jackup_inputs import (
     frozen_inputs,
+    frozen_annual_maxima,
     frozen_environment,
     gumbel_return_levels,
     observation_summary,
@@ -190,6 +191,25 @@ def test_environment_extract_integrity_and_replayed_extremes(tmp_path, corrupted
     (tmp_path / corrupted_file).write_text('corrupted')
     with pytest.raises(ValueError, match='digest'):
         frozen_environment(tmp_path)
+
+
+def test_frozen_annual_maxima_returns_selected_year_values(tmp_path):
+    """The expected lists were read by hand from the WVHT and WSPD columns."""
+    root = Path(__file__).resolve().parents[2] / 'examples/data/jackup_screening'
+    result = frozen_annual_maxima(root)
+    assert result['fit_years'] == [2005, 2006, 2007, 2008, 2013, 2016, 2017, 2018, 2021, 2022, 2024]
+    assert result['wave_height'] == [5.92, 4.89, 4.26, 6.31, 3.99, 4.18, 7.08, 4.28, 6.15, 4.87, 6.83]
+    assert result['wind_speed'] == [16.7, 18.7, 17.2, 21.5, 17.0, 22.5, 17.8, 17.9, 18.2, 17.4, 24.3]
+    assert result['units'] == {'wave_height': 'm', 'wind_speed': 'm/s'}
+    assert result['qualification'] == 'screening_only'
+    fitted = frozen_environment(root)['noaa']
+    for key in ('wave_height', 'wind_speed'):
+        assert gumbel_return_levels(result[key]) == fitted[key]
+    for name in ('manifest.json', 'environment.json', 'ndbc_annual_maxima.txt'):
+        (tmp_path / name).write_bytes((root / name).read_bytes())
+    (tmp_path / 'ndbc_annual_maxima.txt').write_text('corrupted')
+    with pytest.raises(ValueError, match='digest'):
+        frozen_annual_maxima(tmp_path)
 
 
 def test_example_consumes_existing_clients_and_depth_in_loads():

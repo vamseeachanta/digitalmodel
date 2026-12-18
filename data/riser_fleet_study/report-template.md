@@ -1,0 +1,138 @@
+# Fleet-wide brute-force riser run, December 2026
+
+## Answer
+
+The run covered {{cases}} cases and made {{runs}} tool runs in {{wall}} s. The closed-form tools do their arithmetic correctly: every closed-form comparator agrees within 0.1 %, and no run ended in an unexpected error ({{exceptions}} exceptions). The weak points are modelling choices and missing inputs:
+
+- **Lower flex-joint angle is understated.** The static tool uses one constant tension. With tension varying along the riser, the angle is {{angle_ratio_bare_min}} to {{angle_ratio_bare_max}} times larger on bare joints. Of the {{static_pass}} cases that pass the 2° mean limit, {{static_pass_lost}} exceed it with varying tension.
+- **The moonpool check is wrong.** It compares vessel offset from the well with the moonpool size, although the riser top moves with the vessel. It is the only failed limit in {{moonpool_only}} cases.
+- **The wave-drift force is 8 times the full-reflection bound** in the drift-off screen.
+- **The drillship tensioner row reads as 57,600 kips**, so no drillship case can fail on tension.
+- **Foam drag is missing from the operating envelope.** The tool puts current on the 21 in pipe, not the 49 in foam. Of {{foam_pass_tool}} foamed cases inside its angle limit, {{foam_pass_lost}} exceed it with drag on the foam.
+- **The VIV screen escalates in all {{viv_escalated}} of {{viv_ran}} runs** and never clears or fails a riser.
+
+For the fleet itself, required top tension grows linearly with depth, and foam matters more than any other input. A bare riser at 3,000 m needs 16 to 20 MN, against 4 to 7 MN with 90 % foam. Nearly all SCR and SLWR cases have a feasible static shape from 500 m to 3,000 m; the failures are in shallow water.
+
+All values are static screening results for generic risers. They do not qualify any rig, host or riser.
+
+## What ran
+
+| Family | Cases | Built from |
+|---|---|---|
+| Marine drilling riser | {{drilling_cases}} | 222 rated rigs at standard depths within their rating and at the rating; 5 metocean classes; 2 mud densities; 2 foam levels; 2 current profiles. 257 unrated rigs give one stopped case each |
+| SCR, lazy-wave SCR, flexible | {{production_cases}} | 33 floating hosts at their own depth and 4 generic host types at the 6 standard depths; 8 line choices; 5 metocean classes; 2 contents. 20 hosts without a depth give one stopped case each |
+| Completion/workover riser | {{workover_cases}} | rated rigs at 500 m, 1,000 m and 2,000 m; 3 top tensions |
+
+Table 1. Case matrix. Inputs and their status (cited or assumed) are in `data/riser_fleet_study/study.yml`.
+
+Many rigs share a depth rating and type, so the {{cases}} cases reduce to {{unique}} distinct inputs. Each distinct input was evaluated once and joined back. Inside the riser configuration cases, {{grid}} grid shapes were solved. The run used {{workers}} worker processes and {{cpu}} minutes of processor time. Other jobs were active on the machine, so the run time is indicative.
+
+Named FPSO and host tables are withheld from the public fleet repository. Floating hosts therefore come from the public sanctioned-projects table. Rigs and hosts are identified by number only; `source_row` in `rigs.csv` and `hosts.csv` points to the row of the public table at the commit named in `study.yml`.
+
+The results use digitalmodel {{version}} with tool sources `{{sources}}`. That includes one fix made with this study: `structure.hydrodynamic_diameter_m` lets the VIV screen use the foam diameter for shedding and the pipe for stiffness. Before the fix, 26,740 foamed cases could not be represented.
+
+## Results by tool
+
+{{status_table}}
+
+Table 2. Tool runs by outcome. Pass and fail refer to the criterion named in the `reason` column of the result table. Computed means that no criterion applies.
+
+The large failure counts for static response and operating envelope come mostly from the chosen conditions. The 100-yr class uses a 4 % offset, which alone gives 2.3°, and the 10-yr, 100-yr and Brazil currents are applied to a connected riser. A drilling rig would disconnect or stop drilling before those conditions.
+
+## Required top tension
+
+![Required top tension against rated depth](figures/required-top-tension.png)
+
+Figure 1. Top tension is 1.25 times the minimum slip-ring tension (ABS 2017 Eq. 3.2, with factors 1.05 and 0.96). All rigs use the same 21 in joint, so marks at one depth coincide.
+
+{{tension_table}}
+
+Table 3. Required top tension in MN at the standard depths. Mud density is in kg/m³.
+
+## Flex-joint angle
+
+![Flex-joint angle utilisation against depth](figures/flexjoint-angle.png)
+
+Figure 2. Median over the two mud densities. A foamed riser needs less tension and catches more current, so its angle is larger.
+
+![Effect of varying tension on the lower angle](figures/lower-angle-tension-variation.png)
+
+Figure 3. Each mark is one distinct case with a tool angle up to 10°. A separate beam solution with varying tension confirmed the vertical axis (7.05° against 7.16° for a case where the tool gives 3.42°). {{angle_over_10}} cases return more than 10° (largest {{angle_max}}°) without a warning that the small-angle model no longer holds.
+
+## Catenary risers
+
+![SCR and lazy-wave utilisation by host](figures/scr-utilisation.png)
+
+Figure 4. Best grid shape for each host, oil-filled 10 in pipe. The criterion is von Mises stress at 0.67 of yield (assumed). Axial stress from top tension governs in deep water, touchdown bending in shallow water. Below 2,500 m depth the selected SCR sits at the 20° edge of the angle grid.
+
+![Touchdown bending stress against depth](figures/touchdown-bending.png)
+
+Figure 5. Touchdown bending falls with depth, because the touchdown radius of the best shape grows. Beyond about 2,500 m the tension limit forces a steeper SCR and the stress rises slightly.
+
+{{screen_table}}
+
+Table 4. Riser configuration screen. Utilisation is stress over 0.67 of yield.
+
+The flexible line passes its allowable tension and bend radius everywhere (largest utilisation {{flexible_max}}). It is one public example line type with no pressure, collapse or layer check, so this does not select a flexible pipe.
+
+Touchdown fatigue ran on {{fatigue_ran}} cases and failed {{fatigue_fail}}, with a median usage of {{fatigue_median}}. The loading is an assumed quasi-static one, without dynamic touchdown motion, so fatigue life is not established. A dynamic stress history is needed.
+
+## Completion/workover riser
+
+{{workover_table}}
+
+Table 5. Generic 8.625 in open-water riser. Tension ratio is top tension over weight in water. The rise time assumes that tension is held after release. The tensioner-rating result carries the drillship row error described above.
+
+## Spot checks
+
+{{spot_table}}
+
+Table 6. Relative difference from an independent calculation: five spot cases per tool, and every distinct input. The comparator for modal and open-water periods is a string estimate that leaves out bending and end fixity, so a difference is expected. For `viv_screening` the value is the difference in the number of locked-in modes. The cases are listed in `data/riser_fleet_study/spot-checks.csv`. Drift-off, operability-atlas and lookup rows without a comparator are not included.
+
+A zero difference shows that the code evaluates its formula correctly. It does not show that the formula suits the case; the angle, moonpool and wave-drift findings all come from tools with zero difference.
+
+## Why cases could not run
+
+{{stop_table}}
+
+Table 7. The 15 most frequent reasons that a tool gave no verdict. Rules T1 to T4 belong to the VIV screen: no modal stress, high amplitude, three or more modes, and modal coverage. The full list is `data/riser_fleet_study/not-run-reasons.csv`.
+
+## Ranked tool failures
+
+Ranked by effect on a verdict, then by cases affected.
+
+| Rank | Failure | Cases affected | Issue |
+|---|---|---|---|
+| 1 | Constant tension understates the lower flex-joint angle; no small-angle warning | {{static_pass_lost}} of {{static_pass}} passes would change; {{angle_over_10}} above 10° | [#4860](https://github.com/vamseeachanta/digitalmodel/issues/4860) |
+| 2 | Moonpool check uses vessel offset from the well | governs {{moonpool_governs}} of {{moonpool_cases}} cases with moonpool data | [#4862](https://github.com/vamseeachanta/digitalmodel/issues/4862) |
+| 3 | Drillship tensioner row read as capacity per unit | {{drillship_fail_total}} of {{drillship_cases}} drillship cases wrongly pass if the row is a total | [#4866](https://github.com/vamseeachanta/digitalmodel/issues/4866) |
+| 4 | Envelope has no foam diameter for drag | {{foam_pass_lost}} of {{foam_pass_tool}} foamed passes would change | [#4873](https://github.com/vamseeachanta/digitalmodel/issues/4873) |
+| 5 | Wave-drift force 8 times the full-reflection bound | {{drift_ran}} drift-off runs; {{drift_flip}} verdicts | [#4864](https://github.com/vamseeachanta/digitalmodel/issues/4864) |
+| 6 | VIV screen never reaches a verdict | all {{viv_ran}} runs | [#4868](https://github.com/vamseeachanta/digitalmodel/issues/4868) |
+| 7 | Operability atlas holds two depths and a hidden tension | 38,080 cases outside it | [#4870](https://github.com/vamseeachanta/digitalmodel/issues/4870) |
+| 8 | Input gaps: no fatigue loading, named-rig rows, rig drafts, catalogue rows, flexible pipe or spar and TLP motions | up to 53,480 per tool | [#4872](https://github.com/vamseeachanta/digitalmodel/issues/4872) |
+| 9 | Rig table rows that contradict each other, and joint weights in water | at least 15 rigs; all bare joints | [worldenergydata #2298](https://github.com/vamseeachanta/worldenergydata/issues/2298) |
+| 10 | Lazy-wave analyser in `subsea.catenary_riser` is quarantined | 1,710 cases; the configuration screen covers them | known, #1949 |
+
+Table 8. Ranked failures. Numbers are counts of cases, not of distinct inputs.
+
+## Further checks on the tools
+
+- **Operability atlas.** Where its depth matches, its verdict differs from a direct envelope run in {{atlas_pass_envelope_fail}} cases that pass in the atlas only and {{atlas_fail_envelope_pass}} that pass in the direct run only. Part of the difference is the moonpool check, which the atlas leaves out; the rest is the atlas's fixed tension, {{atlas_tension_min}} to {{atlas_tension_max}} times the tension each case needs, and its pipe-only drag.
+- **Drift-off.** The watch circle is zero in {{drift_zero_circle}} of {{drift_ran}} runs, because the current alone exceeds the angle limit. With the wave-drift bound in place of the tool's force, {{drift_flip}} failed cases would have more than 60 s.
+- **Tensioners.** With 3,600 kips read as a system total, {{drillship_fail_total}} of {{drillship_cases}} drillship cases exceed capacity instead of {{drillship_fail}}.
+
+## Reproduce
+
+```bash
+uv sync --frozen --python 3.12 --extra test
+uv run --frozen python scripts/riser_capability/fleet_brute_force/run.py --output data/riser_fleet_study
+uv run --frozen python scripts/riser_capability/fleet_brute_force/report.py
+uv run --frozen python scripts/riser_capability/fleet_brute_force/report.py --check
+```
+
+The case matrix is rebuilt from `rigs.csv`, `hosts.csv` and `study.yml`. To refresh the two host tables, run `matrix.py --refresh <worldenergydata checkout>`. The result table is `data/riser_fleet_study/results.parquet`, one row per case and tool, with the input hash, tool version and source hash in every row.
+
+## Run-it-yourself prompt
+
+> Run the fleet-wide riser study in `scripts/riser_capability/fleet_brute_force`. Change one assumed value in `data/riser_fleet_study/study.yml`, for example the rig offset of one metocean class, rerun `run.py` and `report.py`, and list which counts in Table 2 moved and why.

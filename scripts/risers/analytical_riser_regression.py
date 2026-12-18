@@ -32,7 +32,7 @@ class SourcePin(TypedDict):
 
 PINS: dict[str, SourcePin] = {
     "REPORT": {"path": "docs/domains/risers/scr-slwr-coverage-2026-10.md",
-               "sha256": "e62d49cbaa8a35ab77a90378548da6ee7291fd1f6a2222e479c77734a5febae9", "bytes": 30230},
+               "sha256": "022d4780febb38b9919502ec2b85b544b008b581b09d690eb49d0a5e99b17180", "bytes": 32272},
     "FIXTURE": {"path": "tests/fixtures/test_vectors/mooring_risers/scr_slwr_generic_cases.json",
                 "sha256": "0bec18e98cafd840a898b7e23da15e0eb2bbf96b7a4fd1518e16b79e0a231459", "bytes": 12266},
     "CLOSED": {"path": "docs/benchmarks/catenary_closed_form/benchmark.json",
@@ -48,7 +48,7 @@ PINS: dict[str, SourcePin] = {
     "LICENSE": {"path": "LICENSE",
                 "sha256": "abe9282066701ba45ec516e77329e14f5e27e5ae462fd1fd23fe9f62e27d4d91", "bytes": 1071},
     "SCR_INTERFACE": {"path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-                      "sha256": "5a0e89d7f4b07f70bb78fd90ed9dc621fae49c7e079c6b43ed81045ab4b5c969"},
+                      "sha256": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1"},
     "SLWR_INTERFACE": {"path": "src/digitalmodel/marine_ops/marine_analysis/catenary/lazy_wave.py",
                        "sha256": "a22950e6640006721649df7db82e686bfce4037c7895469d5b23d01c4a37a17b"},
     "INTEGRATION_INTERFACE": {"path": "docs/benchmarks/catenary_closed_form/catenary_hand_values.py",

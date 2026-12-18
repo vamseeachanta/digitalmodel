@@ -11,6 +11,10 @@ writes a deterministic CSV + JSON sweep summary under ``results/<dir>/``.
 Two methods are supported, mirroring the underlying module:
     - ``soding``  -> :func:`soding_forces` (Söding/Brix, primary)
     - ``actuator_disk_flat_plate`` -> :func:`ad_flat_plate_forces` (fallback)
+
+With ``propulsion.open_water`` (torque coefficients, the J range they cover and their
+source) each row also holds J, K_T, K_Q, thrust, torque and power in open water.
+A stopped shaft, or J outside that range, is NOT_EVALUATED.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ from digitalmodel.hydrodynamics.propeller_rudder import (
     RudderGeometry,
     VesselPropulsion,
     ad_flat_plate_forces,
+    kt_from_poly,
     soding_forces,
 )
 
@@ -43,6 +48,16 @@ CSV_HEADERS = [
     "F_sway_N",
     "F_yaw_Nm",
 ]
+
+OPEN_WATER_UNITS = {
+    "J": "-",
+    "K_T": "-",
+    "K_Q": "-",
+    "thrust_N": "N",
+    "torque_Nm": "N*m",
+    "power_W": "W",
+}
+OPEN_WATER_HEADERS = [*OPEN_WATER_UNITS, "open_water_status", "open_water_reason"]
 
 SUPPORTED_METHODS = {"soding", "actuator_disk_flat_plate"}
 SUPPORTED_TABLE_FORMATS = {"csv", "json"}
@@ -123,6 +138,7 @@ class PropellerRudderInput:
         output_directory: str,
         table_formats: tuple[str, ...],
         raw: dict[str, Any],
+        open_water: dict[str, Any] | None = None,
     ) -> None:
         self.case_id = case_id
         self.case_description = case_description
@@ -136,6 +152,29 @@ class PropellerRudderInput:
         self.output_directory = output_directory
         self.table_formats = table_formats
         self.raw = raw
+        self.open_water = open_water
+
+
+def _validate_open_water(value: Any) -> dict[str, Any] | None:
+    """Check the optional torque curve, its J range and its source."""
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ValueError("propulsion.open_water must be a mapping")
+    missing = sorted({"kq_coeffs", "J_min", "J_max", "source"} - set(value))
+    if missing:
+        raise ValueError(f"propulsion.open_water lacks {missing}")
+    kq_coeffs = tuple(
+        _validate_finite("propulsion.open_water.kq_coeffs", c) for c in value["kq_coeffs"]
+    )
+    J_min = _validate_nonnegative("propulsion.open_water.J_min", value["J_min"])
+    J_max = _validate_finite("propulsion.open_water.J_max", value["J_max"])
+    source = str(value["source"] or "").strip()
+    if not kq_coeffs or J_max <= J_min or not source:
+        raise ValueError(
+            "propulsion.open_water needs torque coefficients, J_max > J_min and a source"
+        )
+    return {"kq_coeffs": kq_coeffs, "J_min": J_min, "J_max": J_max, "source": source}
 
 
 def validate_propeller_rudder_input(payload: dict[str, Any]) -> PropellerRudderInput:
@@ -235,7 +274,42 @@ def validate_propeller_rudder_input(payload: dict[str, Any]) -> PropellerRudderI
         ),
         table_formats=table_formats,
         raw=payload,
+        open_water=_validate_open_water(propulsion.get("open_water")),
     )
+
+
+def _open_water_point(
+    V_s: float, n: float, vessel: VesselPropulsion, open_water: dict[str, Any]
+) -> dict[str, Any]:
+    """Return J, coefficients, thrust, torque and power at one speed pair.
+
+    T = K_T rho n^2 D^4, Q = K_Q rho n^2 D^5 and P = 2 pi n Q, with the advance speed
+    reduced by the wake fraction. The relative rotative efficiency is taken as one.
+    """
+    point: dict[str, Any] = dict.fromkeys(OPEN_WATER_HEADERS)
+    point["open_water_status"] = "NOT_EVALUATED"
+    if n == 0.0:
+        point["open_water_reason"] = (
+            "stopped shaft: needs locked or free-wheeling propeller data"
+        )
+        return point
+    J = V_s * (1.0 - vessel.w) / (n * vessel.D)
+    point["J"] = J
+    if not open_water["J_min"] <= J <= open_water["J_max"]:
+        point["open_water_reason"] = "J is outside the range of the coefficients"
+        return point
+    K_T = kt_from_poly(J, vessel.kt_coeffs)
+    K_Q = kt_from_poly(J, open_water["kq_coeffs"])
+    torque = K_Q * vessel.rho * n**2 * vessel.D**5
+    point.update(
+        K_T=K_T,
+        K_Q=K_Q,
+        thrust_N=K_T * vessel.rho * n**2 * vessel.D**4,
+        torque_Nm=torque,
+        power_W=2.0 * math.pi * n * torque,
+        open_water_status="EVALUATED",
+    )
+    return point
 
 
 def run_propeller_rudder_sweep(config: PropellerRudderInput) -> dict[str, Any]:
@@ -245,6 +319,11 @@ def run_propeller_rudder_sweep(config: PropellerRudderInput) -> dict[str, Any]:
     rows: list[dict[str, Any]] = []
     for V_s, V_kn in zip(config.ship_speeds_m_s, config.ship_speeds_kn):
         for n in config.shaft_speeds_rev_s:
+            open_water = (
+                _open_water_point(V_s, n, config.vessel, config.open_water)
+                if config.open_water
+                else {}
+            )
             for delta_deg in config.rudder_angles_deg:
                 forces: RudderForces = force_fn(
                     V_s, n, delta_deg, config.vessel, config.rudder
@@ -260,16 +339,25 @@ def run_propeller_rudder_sweep(config: PropellerRudderInput) -> dict[str, Any]:
                         "F_surge_N": forces.F_surge,
                         "F_sway_N": forces.F_sway,
                         "F_yaw_Nm": forces.F_yaw,
+                        **open_water,
                     }
                 )
 
+    metadata: dict[str, Any] = {
+        "case_id": config.case_id,
+        "case_description": config.case_description,
+        "method": config.method,
+        "units": _units_metadata(),
+    }
+    if config.open_water:
+        metadata["units"].update(OPEN_WATER_UNITS)
+        metadata["open_water"] = {
+            "source": config.open_water["source"],
+            "J_range": [config.open_water["J_min"], config.open_water["J_max"]],
+            "tangential_slipstream": "NOT_EVALUATED",
+        }
     return {
-        "metadata": {
-            "case_id": config.case_id,
-            "case_description": config.case_description,
-            "method": config.method,
-            "units": _units_metadata(),
-        },
+        "metadata": metadata,
         "provenance": _provenance_metadata(),
         "rows": rows,
     }
@@ -289,11 +377,14 @@ def write_propeller_rudder_results(
 
     if "csv" in table_formats:
         csv_path = output_path / "propeller_rudder_sweep.csv"
+        headers = CSV_HEADERS + (
+            OPEN_WATER_HEADERS if "open_water" in result["metadata"] else []
+        )
         with csv_path.open("w", newline="", encoding="utf-8") as stream:
-            writer = csv.DictWriter(stream, fieldnames=CSV_HEADERS)
+            writer = csv.DictWriter(stream, fieldnames=headers)
             writer.writeheader()
             for row in result["rows"]:
-                writer.writerow({header: row[header] for header in CSV_HEADERS})
+                writer.writerow({header: row[header] for header in headers})
         manifest["csv"] = str(csv_path)
 
     if "json" in table_formats:

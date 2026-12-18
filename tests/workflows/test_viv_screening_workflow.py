@@ -432,3 +432,28 @@ def test_modal_coverage_rejects_invalid_frequency(
     monkeypatch.setattr(BeamProperties, "natural_frequency", lambda self, mode: frequency)
     with pytest.raises(ValueError, match="natural frequency"):
         run_input(tmp_path, screening_input)
+
+
+def test_hydrodynamic_diameter_sets_reduced_velocity_not_stiffness(
+    tmp_path, screening_input
+):
+    """Vr = U/(f D) and Re = U D/nu use the foam; the frequency keeps the pipe EI."""
+    block = screening_input["viv_screening"]
+    bare = run_input(tmp_path, copy.deepcopy(screening_input))
+    block["structure"]["hydrodynamic_diameter_m"] = 0.5462  # twice the pipe diameter
+    foam = run_input(tmp_path, screening_input)
+    foam_rows = pd.read_csv(tmp_path / "results/input_viv_screening.csv")
+    inertia = math.pi / 64 * (0.2731**4 - 0.2287**4)
+    frequency = math.pi / 2 / 60.0**2 * math.sqrt(2.07e11 * inertia / 180.0)
+    row = foam_rows.iloc[0]  # the second run overwrote the first
+    assert row["f_n_Hz"] == pytest.approx(frequency, rel=1e-9)
+    assert row["Vr_hi"] == pytest.approx(0.22 / (frequency * 0.5462), rel=1e-9)
+    assert row["reynolds"] == pytest.approx(0.22 * 0.5462 / 1.19e-6, rel=1e-9)
+    assert foam["structure"]["outer_diameter_m"] == bare["structure"]["outer_diameter_m"]
+
+
+@pytest.mark.parametrize("value", [0.2, 0.0, -1.0, float("nan"), "wide"])
+def test_invalid_hydrodynamic_diameter_fails_closed(tmp_path, screening_input, value):
+    screening_input["viv_screening"]["structure"]["hydrodynamic_diameter_m"] = value
+    with pytest.raises(ValueError, match="hydrodynamic_diameter_m"):
+        run_input(tmp_path, screening_input)
