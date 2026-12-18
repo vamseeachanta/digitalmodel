@@ -18,8 +18,8 @@ import time
 import json
 import yaml
 
-# Add src to Python path
-sys.path.insert(0, str(Path(__file__).parent.parent.parent / "src"))
+# Add the repository src to the Python path (parents[3] is the repository root)
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
 
 # Import test data generator
 try:
@@ -419,8 +419,24 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.performance)
 
 
+# Same rule as tests/conftest.py. Naming a file here bypasses the root
+# norecursedirs, and without -c the nested pytest.ini becomes rootdir, so
+# tests/conftest.py is not loaded; this directory must gate on its own.
+NETWORK_OPT_IN_ENV = "DIGITALMODEL_NETWORK_TESTS"
+
+
+def network_tests_opted_in(config):
+    """Opt in with DIGITALMODEL_NETWORK_TESTS=1 or by passing exactly ``-m network``."""
+    if os.environ.get(NETWORK_OPT_IN_ENV) == "1":
+        return True
+    return (getattr(config.option, "markexpr", "") or "").strip() == "network"
+
+
 def pytest_runtest_setup(item):
     """Setup for each integration test."""
+    if item.get_closest_marker("network") is not None and not network_tests_opted_in(item.config):
+        pytest.skip(f"live network test: set {NETWORK_OPT_IN_ENV}=1 or pass -m network to run")
+
     if item.get_closest_marker("external") and os.getenv("CI") == "true":
         if os.getenv("SKIP_EXTERNAL_TESTS", "true").lower() == "true":
             pytest.skip("External tests disabled in CI")
