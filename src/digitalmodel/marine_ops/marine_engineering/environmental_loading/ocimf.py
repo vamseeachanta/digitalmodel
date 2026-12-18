@@ -19,16 +19,24 @@ References (off-repo per feedback_offrepo_intel_routing):
 - Cross-project prompt — docs/domains/charts/phase2/ocimf/PROMPT_TEMPLATE.md
 
 Citation contract: standards-derived coefficients should emit a Citation sidecar
-binding to knowledge/wikis/engineering/wiki/standards/ocimf-meg4.md (tracked at
-workspace-hub#2284). Precedent: orcaflex/mooring_design.py::check_mbl_with_safety_factor.
+from digitalmodel.citations.ocimf_meg.get_ocimf_meg_reference("MEG3"|"MEG4", ...),
+which binds to wikis/marine-engineering/wiki/standards/ocimf-meg{3,4}.md
+(mirror decision tracked at workspace-hub#2284). Precedent:
+orcaflex/mooring_design.py::check_mbl_with_safety_factor.
 
-Current state: this module uses a synthetic 118-row sample CSV from
+The former twin at marine_analysis/environmental_loading/ocimf.py is a
+deprecated alias of this module (#1823).
+
+Current state: this module uses a synthetic 117-row sample CSV from
 create_sample_database(); real-corpus ingestion via OCIMFExcelAdapter is
-scope-tracked at digitalmodel#563. The 2D RBF interpolator can produce
-unphysical extrapolations outside the sample hull (cf. #556).
+scope-tracked at digitalmodel#563. Interpolation clips queries to the
+tabulated heading/displacement range, so it does not extrapolate; bounding
+against the physical coefficient envelope of the real corpus remains open
+(cf. #556).
 """
 
 from dataclasses import dataclass, field
+import io
 from typing import Tuple, Optional, Dict, List
 from typing import TextIO, Union
 from pathlib import Path
@@ -270,6 +278,29 @@ class _CoefficientInterpolator:
         return clipped
 
 
+def read_coefficient_csv(source: Union[str, Path, TextIO]) -> pd.DataFrame:
+    """Read a coefficient CSV, skipping leading '#' provenance header lines.
+
+    Only lines before the column header are skipped, so a '#' inside a data
+    field (for example a vessel name) is preserved. A path that is not an
+    existing local file is passed to pandas unchanged, keeping its error
+    behaviour (FileNotFoundError) and URL support.
+
+    Binary handles and compressed local files are not supported.
+    """
+    if hasattr(source, 'read'):
+        text = source.read()
+    elif Path(source).is_file():
+        text = Path(source).read_text(encoding='utf-8-sig')
+    else:
+        return pd.read_csv(source)
+    lines = text.splitlines(keepends=True)
+    skip = 0
+    while skip < len(lines) and lines[skip].lstrip().startswith('#'):
+        skip += 1
+    return pd.read_csv(io.StringIO(''.join(lines[skip:])))
+
+
 class OCIMFDatabase:
     """
     OCIMF coefficient database with 2D interpolation.
@@ -289,9 +320,12 @@ class OCIMFDatabase:
 
         CSV Format:
             vessel_type, displacement, heading, CXw, CYw, CMw, CXc, CYc, CMc, ...
+
+            Leading lines starting with '#' (provenance or SYNTHETIC labels)
+            are skipped; see read_coefficient_csv().
         """
         self.csv_path = None if hasattr(csv_path, 'read') else Path(csv_path)
-        self.data = pd.read_csv(csv_path)
+        self.data = read_coefficient_csv(csv_path)
         self._validate_data()
         self._setup_interpolators()
 

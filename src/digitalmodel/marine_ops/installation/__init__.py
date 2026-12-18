@@ -37,6 +37,17 @@ from digitalmodel.marine_ops.installation.models import (
     Structure,
     Vessel,
 )
+from digitalmodel.marine_ops.installation.motion_accelerations import (
+    ABSAccelerations,
+    ABSCase,
+    ABSDesign,
+    Acceleration,
+    Harmonic,
+    SpectralAcceleration,
+    abs_accelerations,
+    harmonic_accelerations,
+    spectral_accelerations,
+)
 from digitalmodel.marine_ops.installation.operability import (
     compute_operability,
     hs_limit_for_criterion,
@@ -89,6 +100,16 @@ __all__ = [
     "crane_tip_raos",
     "crane_tip_significant_motion",
     "crane_tip_significant_velocity",
+    # Vessel point accelerations
+    "ABSAccelerations",
+    "ABSCase",
+    "ABSDesign",
+    "Acceleration",
+    "Harmonic",
+    "SpectralAcceleration",
+    "abs_accelerations",
+    "harmonic_accelerations",
+    "spectral_accelerations",
     # Splash zone
     "slamming_force",
     "splash_zone_assessment",

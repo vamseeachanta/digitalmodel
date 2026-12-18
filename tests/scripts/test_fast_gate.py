@@ -193,3 +193,48 @@ def test_imports_resolve_relative_and_string_references(tmp_path):
         {"python -m digitalmodel.subsea.catenary", "src/digitalmodel/subsea/riser/data/table.yml"},
         modules, tmp_path)
     assert found == {"digitalmodel.subsea.catenary", "unit:src/digitalmodel/subsea/riser/"}
+
+
+# ------------------------------------------------ pull request gate (--pr) --
+# Owner decision, 17 Dec 2026: PR checks finish in 2 to 3 minutes.
+
+
+def test_pr_new_test_file_selects_only_itself(tmp_path):
+    new = tmp_path / "tests/subsea/test_new.py"
+    new.parent.mkdir(parents=True)
+    new.write_text("def test_new(): pass\n")
+    result = fast_gate.select(["tests/subsea/test_new.py"], OWNERS, DOMAINS, root=tmp_path, pr=True)
+    assert result["selected"] == ["tests/subsea/test_new.py"]
+    assert result["fallback"] == {}
+
+
+def test_pr_shared_files_leave_whole_domains_to_the_nightly_run(tmp_path):
+    result = fast_gate.select(["uv.lock"], OWNERS, DOMAINS, root=tmp_path, pr=True)
+    assert result["selected"] == []
+    assert "nightly" in result["reasons"]["uv.lock"]
+
+
+def test_pr_trim_defers_slow_unchanged_files_and_adds_smoke(tmp_path):
+    smoke = tmp_path / "tests/subsea/test_catenary.py"
+    smoke.parent.mkdir(parents=True)
+    smoke.write_text("def test_smoke(): pass\n")
+    result = {"selected": ["tests/subsea/riser/test_joint.py", "tests/docs/test_routing.py"]}
+    durations = {"tests/subsea/riser/test_joint.py": 60.0, "tests/docs/test_routing.py": 60.0}
+    trimmed = fast_gate.trim_for_pr(result, ["tests/docs/test_routing.py"], OWNERS, durations,
+                                    ["tests/subsea/test_catenary.py"], 5.0, root=tmp_path)
+    # The changed slow file stays; the unchanged slow one waits for the nightly run.
+    assert trimmed["selected"] == ["tests/docs/test_routing.py", "tests/subsea/test_catenary.py"]
+    assert trimmed["deferred_slow"] == ["tests/subsea/riser/test_joint.py"]
+
+
+def test_smoke_and_harness_lists_name_existing_files():
+    for name in ("smoke_tests.txt", "ci_harness_tests.txt"):
+        for path in fast_gate.read_list(ROOT / "scripts/ci" / name):
+            assert (ROOT / path).is_file(), f"{name}: {path}"
+
+
+def test_history_is_fetched_only_for_tests_that_read_earlier_commits(tmp_path):
+    (tmp_path / "test_plain.py").write_text("def test_plain(): pass\n")
+    (tmp_path / "test_cited.py").write_text("from digitalmodel.legacy_evidence import read_evidence\n")
+    assert fast_gate.needs_history(["test_plain.py", "test_gone.py"], tmp_path) is False
+    assert fast_gate.needs_history(["test_plain.py", "test_cited.py"], tmp_path) is True

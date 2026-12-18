@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 450" role="img" aria-label="hybrid-slor-1500m elevation">
+  <title>SLOR at 1500 m water depth</title>
+  <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M20 56H740 M20 408H740" opacity=".65"/>
+    <path d="M32 56V408 M26 62L32 56L38 62 M26 402L32 408L38 402"/>
+    <path d="M526 36H708L686 69H548Z M584 36V14H638V36 M572 69V74" stroke-width="2.5"/>
+    <path d="M184 114H240V194H184Z M170 114H105 M170 194H105" stroke-width="2"/>
+    <path d="M184 124h56 M184 134h56 M184 144h56 M184 154h56 M184 164h56 M184 174h56 M184 184h56" stroke-width="1"/>
+    <path d="M212 194V394" stroke-width="3"/>
+    <polyline points="212.00,194.00 223.25,200.00 234.50,205.31 245.75,209.97 257.00,213.99 268.25,217.41 279.50,220.24 290.75,222.50 302.00,224.20 313.25,225.34 324.50,225.95 335.75,226.01 347.00,225.54 358.25,224.52 369.50,222.95 380.75,220.82 392.00,218.13 403.25,214.85 414.50,210.97 425.75,206.46 437.00,201.30 448.25,195.47 459.50,188.92 470.75,181.63 482.00,173.55 493.25,164.63 504.50,154.83 515.75,144.09 527.00,132.35 538.25,119.55 549.50,105.61 560.75,90.45 572.00,74.00" stroke-width="3"/>
+    <path d="M186 408L212 394L238 408Z M163 408H261 M171 416L179 408 M191 416L199 408 M211 416L219 408 M231 416L239 408 M251 416L259 408"/>
+    <path d="M122 288H180L171 283 M180 288L171 293 M122 310H180L171 305 M180 310L171 315"/>
+    <path d="M212 107V73L207 82 M212 73L217 82 M247 155H315 M232 317H307" />
+    <g fill="currentColor"><circle cx="212" cy="194" r="4"/><circle cx="572" cy="74" r="4"/><circle cx="212" cy="394" r="4"/></g>
+  </g>
+  <g fill="currentColor" font-family="sans-serif" font-size="15">
+    <text x="24" y="34">Sea surface</text><text x="656" y="26" font-weight="bold">Host</text>
+    <text x="588" y="96">Hang-off · 10 m</text>
+    <text x="227" y="96">Uplift</text><text x="177" y="103" text-anchor="end">Can top</text>
+    <text x="325" y="151" font-weight="bold">Buoyancy can</text>
+    <text x="325" y="171">Ø 4.6 × 20 m</text>
+    <text x="178" y="215" text-anchor="end">Gooseneck</text>
+    <text x="407" y="269" font-weight="bold">Flexible jumper</text>
+    <text x="407" y="290">250 m span · 340 m arc</text>
+    <text x="111" y="271">Current</text><text x="316" y="322" font-weight="bold">SLOR tower · 1360 m</text>
+    <text x="248" y="393">Pinned base</text><text x="25" y="435">Seabed</text>
+    <text x="57" y="243" transform="rotate(-90 57 243)" text-anchor="middle">1500 m water depth</text>
+    <text x="738" y="435" text-anchor="end">Upright reference · not to scale</text>
+  </g>
+</svg>
