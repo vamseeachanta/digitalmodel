@@ -1,5 +1,9 @@
 # scripts/cfd: the solve-host chain
 
+## Rerun rules: one script per run
+
+New resistance studies use `rerun_case.sh` (with `rerun_extract.py`) only. It copies a case template, pins the OpenFOAM version, writes only the final time, adds residuals, y+ and named probes and snapshots, runs `Allrun`, extracts a manifest and results, and deletes the scratch case. The rules and sizing are in [docs/domains/cfd/rerun-rules.md](../../docs/domains/cfd/rerun-rules.md). The lane, chain, poller and mesh-store scripts below are kept for existing campaigns and are not used by new studies.
+
 ## Ship-hydrodynamics ladder, step 1
 
 Step 1 prepares the Tokyo 2015 Case 2.1 calm-water QA gate. Native runs
