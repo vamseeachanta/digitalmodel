@@ -38,6 +38,29 @@ def test_implementation_map_references(map_document):
             "Implementation map snapshot has %s staleness diagnostics; run the generator to inspect drift.", len(stale))
 
 
+def test_ocimf_snapshot_has_one_canonical_implementation(map_document):
+    """The removed twin must not survive as duplicate canonical evidence."""
+    path = "src/digitalmodel/marine_ops/marine_engineering/environmental_loading/ocimf.py"
+    family = next(f for f in map_document["families"]
+                  if f["id"] == "wind-and-current-force-routes")
+    rows = [row for row in family["implementations"] if row["path"] == path]
+    assert len(rows) == 3
+    assert {row["symbol"] for row in rows} == {
+        "OCIMFDatabase.get_coefficients",
+        "EnvironmentalForces.calculate_total_forces",
+        "create_sample_database",
+    }
+    # Snapshot coordinates and digests may drift; consistency within the
+    # snapshot must hold without turning staleness into a reference failure.
+    assert len({row["file_sha256"] for row in rows}) == 1
+    for row in rows:
+        assert row["relation"] == "independent"
+    for group in map_document["identical_body_groups"]:
+        if any(row["path"] == path for row in group["members"]):
+            identities = [(row["path"], row["symbol"]) for row in group["members"]]
+            assert len(identities) == len(set(identities))
+
+
 @pytest.mark.parametrize("write", [False, True])
 @pytest.mark.parametrize("text,problem", [
     ("agent_packs: {first: retained}\nagent_packs: {second: retained}\n", "duplicate mapping key"),
