@@ -636,11 +636,15 @@ class ResponsePSDCalculator:
             H_squared = np.abs(H_values) ** 2
         else:
             # An array is a power gain |H(f)|^2: real and nonnegative.
+            masked = np.ma.is_masked(transfer_function)
             transfer_function = np.asarray(transfer_function)
-            if np.iscomplexobj(transfer_function) or np.any(transfer_function < 0):
+            if (masked or transfer_function.ndim != 1 or np.iscomplexobj(transfer_function)
+                    or not np.all(np.isfinite(transfer_function))
+                    or np.any(transfer_function < 0)):
                 raise ValueError(
-                    "Array transfer_function must be the real, nonnegative "
-                    "power gain |H(f)|^2; pass np.abs(H)**2 or a callable H(f)"
+                    "Array transfer_function must be the real, nonnegative, finite, "
+                    "unmasked and one-dimensional power gain |H(f)|^2; "
+                    "pass np.abs(H)**2 or a callable H(f)"
                 )
             if len(transfer_function) != len(freq_response):
                 # Interpolate transfer function

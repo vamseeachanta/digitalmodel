@@ -33,3 +33,13 @@ def test_sdof_power_gain_at_resonance_is_real_and_positive():
     assert np.isrealobj(psd)
     assert psd[0] == pytest.approx(1.0 / (2 * 0.05 * wn**2) ** 2, rel=1e-12)
     assert psd[0] == pytest.approx(4.01015e-7, rel=1e-5)
+
+
+@pytest.mark.parametrize("gain", [
+    np.array([1.0, np.nan, 1.0]), np.array([1.0, np.inf, 1.0]), np.ones((3, 1)),
+    np.ma.array([1.0, 1.0, 1.0], mask=[False, True, False]),
+], ids=["nan", "inf", "column", "masked"])
+def test_unusable_gain_array_is_rejected(gain):
+    freq = np.array([1.0, 2.0, 3.0])
+    with pytest.raises(ValueError, match="finite, unmasked and one-dimensional"):
+        ResponsePSDCalculator().calculate_response_psd(freq, np.ones(3), gain)

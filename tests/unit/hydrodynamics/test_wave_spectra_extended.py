@@ -214,7 +214,7 @@ class TestBretschneiderExtended:
     def test_bretschneider_peak_near_tp(self):
         ws = _ws()
         tp = 12.0
-        omega, S = ws.bretschneider(hs=4.0, tp=tp, n_points=300)
+        omega, S = ws.bretschneider(hs=4.0, tp=tp, n_points=3000)
         peak_omega = omega[np.argmax(S)]
         # d/dw [w^-5 exp(-(5/4)(wp/w)^4)] = 0 gives w = wp exactly; the
         # sampled maximum is a node bracketing wp, so within one grid step.

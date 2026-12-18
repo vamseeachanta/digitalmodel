@@ -66,6 +66,7 @@ class ShortTermStatistics(BaseModel):
     mean_zero_crossing_period: float = Field(..., description="Tz in seconds")
     duration_s: float = Field(
         ...,
+        gt=0,
         description="Exposure duration (s) of the maximum statistics",
     )
     most_probable_maximum: float = Field(
@@ -116,7 +117,9 @@ class ShortTermStatistics(BaseModel):
                 key = f"{name}_3hr"
                 if info.include is not None and key not in info.include:
                     continue
-                if info.exclude is not None and key in info.exclude:
+                if info.exclude is not None and (
+                    key in info.exclude or "__all__" in info.exclude
+                ):
                     continue
                 data[key] = getattr(self, name)
         return data

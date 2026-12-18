@@ -127,3 +127,17 @@ def test_three_hour_dump_honours_exclude():
     assert "expected_maximum_3hr" not in dumped
     assert dumped["most_probable_maximum_3hr"] == stats.most_probable_maximum
     assert dumped["expected_maximum"] == stats.expected_maximum
+
+
+def test_three_hour_dump_honours_wildcard_exclude():
+    stats = short_term_statistics(_unit_response())
+    for dumped in (stats.model_dump(exclude={"__all__"}),
+                   json.loads(stats.model_dump_json(exclude={"__all__"}))):
+        assert not any(name.endswith("_3hr") for name in dumped)
+
+
+@pytest.mark.parametrize("duration", [0.0, -10800.0])
+def test_nonpositive_duration_is_rejected(duration):
+    record = short_term_statistics(_unit_response()).model_dump()
+    with pytest.raises(ValueError, match="duration_s"):
+        ShortTermStatistics(**{**record, "duration_s": duration})

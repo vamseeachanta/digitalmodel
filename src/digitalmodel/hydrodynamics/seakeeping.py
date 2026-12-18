@@ -28,6 +28,9 @@ from .wave_spectra import WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
+SPECTRUM_STEP_PER_PEAK = 0.01
+"""Largest spectrum grid step in an operability check, as a fraction of the peak frequency."""
+
 
 def compute_response_spectrum(
     rao_amplitudes: np.ndarray,
@@ -145,7 +148,7 @@ def operability_analysis(
     Args:
         rao_freqs: Strictly increasing frequency array for the RAO (rad/s).
             Spacing may be nonuniform: the wave spectrum is built on a uniform
-            grid over the same band, and the response is integrated on the
+            grid over the same band, fine enough for the spectral peak, and the response is integrated on the
             union of that grid and the RAO frequencies, with the RAO and the
             spectrum linearly interpolated by frequency.
         rao_amplitudes: RAO amplitude array at those frequencies.
@@ -166,7 +169,7 @@ def operability_analysis(
     Raises:
         ValueError: If any probability is negative, or if the RAO frequencies
             are not strictly increasing, do not match the amplitudes, or
-            contain masked samples.
+            contain masked or nonfinite samples.
     """
     # Validate probabilities
     for entry in scatter_diagram:
@@ -182,6 +185,8 @@ def operability_analysis(
     rao_amplitudes = np.asarray(rao_amplitudes)
     if rao_freqs.ndim != 1 or rao_freqs.shape != rao_amplitudes.shape:
         raise ValueError("RAO frequencies and amplitudes must be 1-D and equal length")
+    if not np.all(np.isfinite(rao_freqs)) or not np.all(np.isfinite(rao_amplitudes)):
+        raise ValueError("RAO frequencies and amplitudes must be finite")
     if rao_freqs.size < 2 or np.any(np.diff(rao_freqs) <= 0):
         raise ValueError("RAO frequencies must be strictly increasing")
 
@@ -201,7 +206,10 @@ def operability_analysis(
         # Generate wave spectrum on the RAO frequency grid
         freq_min = float(rao_freqs[0])
         freq_max = float(rao_freqs[-1])
-        n_points = len(rao_freqs)
+        # The sea state sets the resolution: a step of at most 1% of the peak
+        # frequency resolves the spectrum whatever the number of RAO samples.
+        step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
+        n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
 
         if spectrum_type == "jonswap":
             omega, S_wave = ws.jonswap(
