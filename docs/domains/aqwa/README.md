@@ -45,6 +45,7 @@ Official ANSYS AQWA documentation:
 - [Advanced Techniques](workflows/advanced-techniques.md) - Advanced modeling techniques
 - [AQWA-GS](workflows/aqwa-gs.md) - Graphical Supervisor details
 - [AQWA Reader](workflows/aqwa-reader.md) - Reading AQWA output files
+- [Binary PLT curves](../../../src/digitalmodel/hydrodynamics/aqwa/aqwa_plt.py) — `digitalmodel.hydrodynamics.aqwa.read_plt(path)` returns one DataFrame per four-level selector. Check `labels`, `x_unit` and `y_unit` in `frame.attrs` before comparing time histories or RAOs. `write_plt` round-trips small shared-grid plots.
 - [Scripting Guide](workflows/scripting-guide.md) - Automation and scripting
 - [External Forces](workflows/external-forces/) - External force implementation
 

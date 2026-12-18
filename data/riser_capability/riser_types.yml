@@ -205,19 +205,29 @@ riser_types:
   - id: hybrid_tower_slor
     name: Hybrid riser tower and single-line offset riser
     family: production
-    status: absent
-    open_source_solver: None.
-    modules: []
-    tests: []
-    example_inputs: []
+    status: static_screen
+    open_source_solver: >-
+      Compartment flooding, effective tension, rigid-body inclination under
+      current and a free-hanging catenary jumper for a single line or bundle.
+    modules:
+      - src/digitalmodel/subsea/riser/free_standing_riser.py
+    tests:
+      - tests/subsea/riser/test_free_standing_riser.py
+      - tests/riser_capability/test_free_standing_riser_worked_configurations.py
+    example_inputs:
+      - examples/workflows/riser-worked-configurations/hybrid-slor-1500m.yml
+      - examples/workflows/riser-worked-configurations/hybrid-slor-2500m.yml
+      - examples/workflows/riser-worked-configurations/hybrid-bundle-2000m.yml
     public_solver_examples:
       - docs/domains/orcaflex/examples/modular/A03/A03 Jumper to high tower/master.yml
     databases: []
-    worked_configurations: []
-    open_issues: [3949]
+    worked_configurations:
+      - docs/domains/risers/worked-configurations/free-standing-riser-worked-configurations.md
+    open_issues: []
     not_established: >-
-      Buoyancy-can uplift, tower tension, inclination and jumper loads are not
-      established; no calculation exists.
+      Dynamic response, tower VIV, can-tether fatigue and installation require
+      motion histories, modal properties, stress cycles and deployment cases.
+      Inclination is a one-way rigid-body estimate at the upright jumper geometry.
   - id: buoyancy_supported
     name: Buoyancy-supported riser
     family: production
@@ -262,6 +272,14 @@ databases:
     category: Buoyancy modules
     path: data/riser_buoyancy/data.json
     provenance: citation_id per row resolved in sources.yml
+  - id: riser_coatings
+    category: Coatings, insulation and vortex-induced vibration suppression
+    path: data/riser_coatings/data.json
+    provenance: citation_id per row resolved in sources.yml
+  - id: riser_joints
+    category: Flex joints, stress joints and keel joints
+    path: data/riser_joints/data.json
+    provenance: citation_id per row resolved in sources.yml
   - id: riser_tensioners
     category: Tensioners
     path: data/riser_tensioners/data.json
@@ -295,9 +313,5 @@ databases:
     path: data/vessels/processed/metocean_criteria.csv
     provenance: n_citations column; citations in the raw JSON
 absent_database_categories:
-  - category: Coatings, insulation and vortex-induced vibration suppression
-    issue: 3953
-  - category: Flex joints, stress joints and keel joints
-    issue: 3953
   - category: Current profiles by region
     issue: null
