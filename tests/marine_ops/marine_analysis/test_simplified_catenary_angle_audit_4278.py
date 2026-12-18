@@ -23,6 +23,20 @@ def test_geometry_to_forces_preserves_vertical_datum():
     assert (forces["Fh"], forces["F"]) == pytest.approx((horizontal, tension))
 
 
+def test_geometry_honours_explicit_horizontal_datum():
+    # 30 deg from horizontal, 100 m drop, 100 N/m: T = w*d/(1 - cos 30) = 74.641 kN.
+    record = {"q": 30.0, "q_reference_axis": "horizontal", "d": 100.0,
+              "weightPerUnitLength": 100.0}
+    forces = calculate_forces_dict(solve_catenary_dict(record))
+    assert forces["F"] == pytest.approx(100.0 * 100.0 / (1 - math.cos(math.radians(30.0))))
+    assert (forces["q"], forces["q_reference_axis"]) == (30.0, "horizontal")
+
+
+def test_geometry_rejects_unknown_datum():
+    with pytest.raises(ValueError, match="q_reference_axis"):
+        solve_catenary_dict({"q": 30.0, "q_reference_axis": "east", "d": 100.0})
+
+
 def test_explicit_vertical_input_and_legacy_angle():
     named = SimplifiedCatenaryInput(angle_from_vertical_deg=30.0, vertical_distance=100.0)
     assert named == SimplifiedCatenaryInput(30.0, 100.0)

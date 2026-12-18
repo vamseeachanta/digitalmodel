@@ -93,14 +93,17 @@ def calculate_catenary_anchor_position(
 
     # At horizontal touchdown T_fairlead - H = w * drop and S² = drop * (drop + 2H/w).
     horizontal_tension = pretension - chain_weight_per_meter * drop
-    if horizontal_tension < 0:
+    if horizontal_tension <= 0:
+        # At H = 0 the chain hangs vertically and the grounded part carries no tension.
         raise ValueError("Fairlead pretension is insufficient for the vertical drop")
     a = horizontal_tension / chain_weight_per_meter
     suspended = math.sqrt(drop * (drop + 2 * a))
     suspended_bottom = suspended - top_chain_length
-    if not 0 <= suspended_bottom <= bottom_chain_length:
+    roundoff = 1e-9 * max(suspended, top_chain_length, bottom_chain_length)
+    if not -roundoff <= suspended_bottom <= bottom_chain_length + roundoff:
         raise ValueError("Touchdown lies outside the available bottom chain")
-    touchdown = a * math.asinh(suspended / a) if a else 0.0
+    suspended_bottom = min(max(suspended_bottom, 0.0), bottom_chain_length)
+    touchdown = a * math.asinh(suspended / a)
     layback = bottom_chain_length - suspended_bottom
     return touchdown + layback, touchdown, layback
 

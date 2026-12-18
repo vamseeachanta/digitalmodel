@@ -46,3 +46,19 @@ def test_finite_loaded_clump_requires_load_model(baltic):
     # T exceeds the suspended weight for any bottom-chain lift-off length here.
     with pytest.raises(ValueError, match="clump.*model"):
         baltic.calculate_catenary_anchor_position(-1, 4, 1, 2, 8, 1, 4, 20)
+
+
+def test_touchdown_at_anchor_survives_roundoff(baltic):
+    # The 3 m suspended arc ends exactly at the anchor; 3 - 2.3 rounds above 0.7.
+    assert 3 - 2.3 > 0.7
+    reach, touchdown, grounded = baltic.calculate_catenary_anchor_position(
+        -1, 2, 2.3, 0, 0.7, 1, 0, pretension=5,
+    )
+    assert grounded == 0
+    assert reach == touchdown == pytest.approx(4 * math.log(2))
+
+
+def test_vertical_chain_without_horizontal_tension_rejected(baltic):
+    # T = w*z leaves H = 0.
+    with pytest.raises(ValueError, match="insufficient"):
+        baltic.calculate_catenary_anchor_position(-1, 2, 0, 0, 5, 1, 0, pretension=1)

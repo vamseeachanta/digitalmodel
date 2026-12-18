@@ -334,7 +334,8 @@ def solve_catenary_dict(data: dict) -> dict:
     Args:
         data: Dictionary with keys:
               - For force-based: 'F', 'w', 'd'
-              - For angle-based: 'angle_from_vertical_deg' (legacy 'q'), 'd'
+              - For angle-based: 'angle_from_vertical_deg' (legacy 'q'), 'd'.
+                'q' is from vertical unless 'q_reference_axis' is 'horizontal'
               - For distance-based: 'X', 'd' (raises NotImplementedError)
 
     Returns:
@@ -352,8 +353,15 @@ def solve_catenary_dict(data: dict) -> dict:
     """
     solver = SimplifiedCatenarySolver()
     angle_from_vertical_deg = data.get("angle_from_vertical_deg")
+    axis = data.get("q_reference_axis")
+    if axis not in (None, "vertical", "horizontal"):
+        raise ValueError(
+            f"q_reference_axis must be 'vertical' or 'horizontal', got {axis!r}"
+        )
     if angle_from_vertical_deg is None:
         angle_from_vertical_deg = data.get("q")
+        if angle_from_vertical_deg is not None and axis == "horizontal":
+            angle_from_vertical_deg = 90.0 - angle_from_vertical_deg
 
     # Determine which method to use.
     if data.get("F") is not None:
@@ -388,7 +396,7 @@ def solve_catenary_dict(data: dict) -> dict:
             "BendRadius": result.bend_radius,
             # The datum of 'q' travels with the record, so a rounded or
             # re-used geometry record is never re-interpreted.
-            "q_reference_axis": "vertical",
+            "q_reference_axis": axis or "vertical",
         })
         return data
 
