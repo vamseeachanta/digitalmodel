@@ -161,7 +161,7 @@ class EconomicsInput:
     fiscal_regime: FiscalRegime
     field_life_years: int
 
-    # Optional — used for reserves-based analysis in future fiscal regime work
+    # Optional original oil in place (OOIP) for EUR-based decline derivation
     reservoir_size_mmbbl: Optional[float] = None
 
     # Optional overrides — bypass backend estimation when provided
@@ -177,6 +177,7 @@ class EconomicsInput:
     decline_type: DeclineType = DeclineType.LINEAR
     decline_rate: Optional[float] = None
     b_factor: float = 0.5
+    reservoir_recovery_factor: float = 0.15  # Fraction of OOIP used to derive EUR
 
     def __post_init__(self) -> None:
         # Validate host_type against HostType enum values
@@ -206,6 +207,12 @@ class EconomicsInput:
             raise ValueError(
                 f"field_life_years must be >= 1, got {self.field_life_years!r}"
             )
+        if not (0 < self.reservoir_recovery_factor < 1):
+            raise ValueError(
+                "reservoir_recovery_factor must be in (0, 1), "
+                f"got {self.reservoir_recovery_factor!r}"
+            )
+
         # EUR-based decline rate derivation — only fires when caller did NOT
         # explicitly provide decline_rate (None sentinel).  An explicit
         # decline_rate=0.0 is preserved as-is and will fail later validation
@@ -220,6 +227,7 @@ class EconomicsInput:
                 self.reservoir_size_mmbbl,
                 self.production_capacity_bopd,
                 self.field_life_years,
+                recovery_factor=self.reservoir_recovery_factor,
             )
 
         # For LINEAR with no rate provided: default to 0.0 (not used in calc)

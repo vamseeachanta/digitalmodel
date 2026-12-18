@@ -2,7 +2,7 @@ schema_version: 1
 document: docs/research/mooring-industry-practice.md
 issue: 1807
 source_of_entries: research note on the issue
-checked: '2026-10-11'
+checked: '2026-12-17'
 companion_file: mooring-industry-practice.records.yaml
 sources:
 - id: M1
@@ -180,7 +180,7 @@ sources:
   status: read
 - id: M42
   citation: Advanced Sensors and Digital Twin Technology for Reliable Mooring Integrity Assessment Through Physics
-    Based Models (submission 157554). ASME OMAE2025 session gallery.
+    Based Models (submission 157554). ASME OMAE 2025 session gallery.
   url: https://omae.secure-platform.com/a/solicitations/246/sessiongallery/20278/application/157554
   status: read
 - id: M43
@@ -205,4 +205,84 @@ sources:
 - id: M48
   citation: Aqwa product page. Ansys (Synopsys), 2026.
   url: https://ansys.synopsys.com/products/structures/ansys-aqwa
+  status: read
+- id: M49
+  citation: Vryhof. Testing anchoring procedures by using STEVTENSIONER with acoustic telemetry, project case.
+  url: https://delmarsystems.com/project-case-testing-anchoring-procedures-by-using-stevtensioner-with-acoustic-telemetry/
+  status: read
+- id: M50
+  citation: Bridon-Bekaert. Bridon Spiral Strand, permanent mooring lines.
+  url: https://ropes.bekaert.com/gb/en/home/products/spiral-strand
+  status: read
+- id: M51
+  citation: Bridon-Bekaert. Offshore Energy catalogue, spiral strand, pp. 60–61.
+  url: https://ropes.bekaert.com/content/dam/bridon-bekaert/en/product-catalog/pdfs/brochures/Offshore%20Energy%20-%20Bekaert2024.pdf#page=60
+  status: read
+- id: M52
+  citation: Ramnäs. Product catalogue, quality control and proof and break load tables, PDF pages 3 and 8.
+  url: https://ramnas.com/wp-content/uploads/2012/11/Ramnas-Technical-Broschure.pdf
+  status: read
+- id: M53
+  citation: Sotra Anchor & Chain. Offshore moorings, stock and services.
+  url: https://www.sotra.net/markets/offshore/
+  status: read
+- id: M54
+  citation: Sotra Anchor & Chain. Catalogue, weight for stud link and studless chain, p. 18.
+  url: https://www.sotra.net/wp-content/uploads/2021/08/Catalogue-8.pdf#page=18
+  status: read
+- id: M55
+  citation: Lankhorst Offshore. Deepwater Moorings, the first 25 years, 2024.
+  url: https://www.lankhorstoffshore.com/about-us/news-events/deepwater-moorings-lankhorst-first-25-years-the-drive-for-innovation
+  status: read
+- id: M56
+  citation: DNV. Mimosa, mooring system and individual mooring line analysis.
+  url: https://www.dnv.com/services/mooring-system-and-individual-mooring-line-analysis-mimosa-2313/
+  status: read
+- id: M57
+  citation: Ansys. Aqwa Theory Manual, 2025 R2, §9.7 Dynamic Composite Catenary Mooring Line.
+  url: https://ansyshelp.ansys.com/public/Views/Secured/corp/v252/en/aqwa_thy/aqwathy_moorfend_dynamiccatenary.html
+  status: read
+- id: M58
+  citation: Pan & Cheng. Sensitivity Analysis of Mooring Tension Fatigue for a 15 MW Spar-type Floating Offshore Wind Turbine. ISOPE 2022, TPC-0686.
+  url: https://publications.isope.org/proceedings/ISOPE/ISOPE%202022/data/pdfs_Vol1/146-TPC-0686.pdf
+  status: read
+- id: M59
+  citation: Gabrielsen et al. Polyester Mooring Lines – Change-in-Length and Stiffness Properties in Operation. ISOPE 2023, TPC-0632.
+  url: https://publications.isope.org/proceedings/ISOPE/ISOPE%202023/data/pdfs/285-2023-TPC-0632.pdf#page=1
+  status: read
+- id: M60
+  citation: Kamizawa (presenter). The Field Test of a Shallow-Water Mooring System for FOWT Using Nylon Synthetic Fiber Ropes. OMAE 2024, 126265.
+  url: https://omae.secure-platform.com/a/solicitations/214/sessiongallery/15869/application/126265
+  status: read
+- id: M61
+  citation: Silva (presenter). Survivability Analysis of a MODU Platform With Fibre Ropes and Automatic Thruster-Assisted Mooring, Intact and Damaged Conditions. OMAE 2025, 157068.
+  url: https://omae.secure-platform.com/a/solicitations/246/sessiongallery/20240/application/157068
+  status: read
+- id: M62
+  citation: Sirkis et al. Floating Offshore Wind Farm Array Optimization considering Mooring Lines, Anchors, and Array Cables. OTC 2025, DOI 10.4043/35814-MS.
+  url: https://research-hub.nlr.gov/en/publications/floating-offshore-wind-farm-array-optimization-considering-moorin-2/
+  status: read
+- id: M63
+  citation: Wei (presenter). Low Frequency Dynamic Response of Floating Offshore Wind Farms With Shared Mooring Systems. OMAE 2026, 175535.
+  url: https://omae.secure-platform.com/a/solicitations/267/sessiongallery/23516/application/175535
+  status: read
+- id: M64
+  citation: Kim (presenter). Characterisation of Localised Flaws in FOWT Mooring Chains Under In-Plane and Out-Of-Plane Bendings via Engineering Critical Assessment. OMAE 2026, 180753.
+  url: https://omae.secure-platform.com/a/solicitations/267/sessiongallery/23520/application/180753
+  status: read
+- id: M65
+  citation: UK HSE. Research report series 1001 to 1100, entries RR1090–RR1098.
+  url: https://www.hse.gov.uk/research/rrhtm/1001-1100.htm
+  status: read
+- id: M66
+  citation: FABIG. HSE RR1090, Mooring integrity for floating offshore installations, Phase 2 summary.
+  url: https://www.fabig.com/external-publications/hse-rr1090/
+  status: read
+- id: M67
+  citation: BSEE. District Investigation Reports, entries 07-18-2021 (AC 25) and 06-19-2023 (MC 941 A). See sections 17–19 in each linked accident report.
+  url: https://www.bsee.gov/what-we-do/incident-investigations/offshore-incident-investigations/district-investigation-reports
+  status: read
+- id: M68
+  citation: NLRWindSystems. RAFT repository, model description and licence.
+  url: https://github.com/NLRWindSystems/RAFT
   status: read
