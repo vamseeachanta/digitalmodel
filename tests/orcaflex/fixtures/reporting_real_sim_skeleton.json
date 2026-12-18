@@ -1,0 +1,14 @@
+{
+  "title": "OrcaFlex Analysis Report",
+  "headings": [
+    "1. Model Summary",
+    "2. Static Config",
+    "3. Time Series",
+    "4. Range Graphs",
+    "5. Code Check",
+    "6. Mooring Loads",
+    "7. Modal Analysis",
+    "8. QA Summary"
+  ],
+  "disabled": 4
+}
