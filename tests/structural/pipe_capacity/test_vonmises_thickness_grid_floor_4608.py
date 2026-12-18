@@ -4,20 +4,20 @@ The search interpolates the wall against von Mises stress over trial walls
 t_k = t0/8 + (2*t0 - t0/8)*k/30. With k from 1 to 29 the first trial is
 0.1875*t0, and np.interp clamps any thinner required wall to that point.
 
-Hand case: OD 8.5 in, nominal wall t0 = 1.25 in (bore 6.0 in), P_i = 2,200 psi,
+Hand case: OD 8.5 in, nominal wall t0 = 1.25 in (bore 6.0 in), P_i = 2,500 psi,
 P_o = 0, effective tension 0, no bending, SMYS 52,000 psi, limit 0.8*SMYS =
-41,600 psi. The stress follows the module's own equations, including its wall
-tension T = T_eff + P_i*D_i0 - P_o*D_o fixed at the nominal bore D_i0:
+41,600 psi. The stress follows the module's own equations, including the
+closed-end wall tension T = T_eff + P_i*A_i - P_o*A_o at each trial bore (#4277):
   radial  -(P_o*D_o + P_i*D_i)/(D_o + D_i)
   hoop    (P_i - P_o)*D_o/(2t) - P_i
   axial   T/A, A = pi/4*(D_o^2 - D_i^2), D_i = D_o - 2t
-The exact root of sigma_vm(t) = 41,600 psi is 0.211 in, below the old floor of
+The exact root of sigma_vm(t) = 41,600 psi is 0.215 in, below the old floor of
 0.234 in. The search reports the grid-interpolated value, which is checked here
 against the same interpolation over the extended trial walls, and against the
 exact root within the grid's interpolation error. The governing independent hand
 check is the 3 % band against the scalar bisection root, rather than the grid
 comparator (which checks compatibility only). For these assumed case inputs,
-the chord between 0.156 and 0.234 in gives a wall 2.9 % above the scalar root;
+the chord between 0.156 and 0.234 in gives a wall 2.4 % above the scalar root;
 the 3 % band rounds that case-specific chord error upward. It is not a bound
 for other load cases.
 """
@@ -106,9 +106,9 @@ def _pipe(module_name, p_i, *, p_o=0.0, axial_force=None, ratio=RATIO):
 
 
 def _hand_stress(t, p_i):
-    """von Mises stress at wall t with the wall tension fixed at the nominal bore."""
-    tension = p_i * (D_O - 2 * T0)
+    """von Mises stress at wall t with the pressure thrust on the trial bore."""
     d_i = D_O - 2 * t
+    tension = p_i * math.pi / 4 * d_i**2
     area = math.pi / 4 * (D_O**2 - d_i**2)
     radial = -(p_i * d_i) / (D_O + d_i)
     hoop = p_i * D_O / (2 * t) - p_i
@@ -132,25 +132,25 @@ def _grid_value(p_i, k_min):
 
 def test_hand_case_lies_below_the_old_floor():
     assert OLD_FLOOR == pytest.approx(0.234375, rel=1e-15)
-    assert _hand_root(2200.0) == pytest.approx(0.21079, abs=5e-6)
-    assert _hand_root(2200.0) < OLD_FLOOR
+    assert _hand_root(2500.0) == pytest.approx(0.21544, abs=5e-6)
+    assert _hand_root(2500.0) < OLD_FLOOR
 
 
 @pytest.mark.parametrize("module_name", MODULES)
 def test_required_wall_below_old_floor_is_found(legacy_chain, module_name):
-    result = _pipe(module_name, 2200.0).get_burst_minimum_thickness()
-    exact = _hand_root(2200.0)
+    result = _pipe(module_name, 2500.0).get_burst_minimum_thickness()
+    exact = _hand_root(2500.0)
     assert result < OLD_FLOOR  # was clamped to 0.234375 in
-    assert result == pytest.approx(_grid_value(2200.0, k_min=-1), rel=1e-9)
+    assert result == pytest.approx(_grid_value(2500.0, k_min=-1), rel=1e-9)
     # Linear interpolation over the trial walls overstates the wall (stress ~ 1/t is convex).
     assert exact <= result <= exact * 1.03
 
 
 @pytest.mark.parametrize("module_name", MODULES)
 def test_in_grid_result_is_unchanged(legacy_chain, module_name):
-    result = _pipe(module_name, 2500.0).get_burst_minimum_thickness()
+    result = _pipe(module_name, 3000.0).get_burst_minimum_thickness()
     assert result > OLD_FLOOR
-    assert result == pytest.approx(_grid_value(2500.0, k_min=1), rel=1e-12)
+    assert result == pytest.approx(_grid_value(3000.0, k_min=1), rel=1e-12)
 
 
 @pytest.mark.parametrize("module_name", MODULES)
@@ -170,15 +170,15 @@ def test_required_wall_below_the_new_floor_returns_the_floor_with_a_warning(
 
 
 @pytest.mark.parametrize("module_name", MODULES)
-@pytest.mark.parametrize("p_arg", [3000.0, 100.0], ids=["in-grid", "below-floor"])
+@pytest.mark.parametrize("p_arg", [3500.0, 100.0], ids=["in-grid", "below-floor"])
 def test_internal_pressure_argument_is_restored(legacy_chain, module_name, p_arg):
     # The internal_pressure argument overwrote P_i, and the exit paths restored
     # P_o instead, so the load case's P_i leaked into later calls.
-    vm = _pipe(module_name, 2500.0)
+    vm = _pipe(module_name, 3000.0)
     vm.get_burst_minimum_thickness(internal_pressure=p_arg)
-    assert vm.P_i == 2500.0
+    assert vm.P_i == 3000.0
     assert vm.get_burst_minimum_thickness() == pytest.approx(
-        _grid_value(2500.0, k_min=1), rel=1e-12)
+        _grid_value(3000.0, k_min=1), rel=1e-12)
 
 
 @pytest.mark.parametrize("module_name", MODULES)
@@ -211,7 +211,10 @@ def test_nonmonotone_stress_uses_first_crossing(legacy_chain, module_name):
 @pytest.mark.parametrize("ratio", [0.8, 0.08], ids=["41600-psi", "4160-psi"])
 def test_floor_warning_uses_floor_stress_for_nonmonotone_curve(
         legacy_chain, module_name, ratio, caplog):
-    vm = _pipe(module_name, 5000.0, p_o=5000.0, ratio=ratio)
+    # A supplied wall force of -12,500 lbf (4.4482216152605 N per lbf) stays fixed.
+    # Equal pressures with only the closed-end thrust would give zero stress.
+    vm = _pipe(module_name, 5000.0, p_o=5000.0, ratio=ratio,
+               axial_force=-12.5 * 4.4482216152605)
     floor = T0 / 16
     floor_stress = abs(5000.0 - 12500.0 / (math.pi * floor * (D_O - floor)))
     with caplog.at_level(logging.WARNING):
