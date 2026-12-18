@@ -1024,3 +1024,54 @@ class TestBenchmarkPerformance:
         assert result["overall_assessment"]["overall_assessment"] in (
             "improved", "mixed", "degraded"
         )
+
+
+# ===========================================================================
+# Constant input (#1919)
+# ===========================================================================
+
+@pytest.mark.filterwarnings("error")
+class TestConstantInput:
+    """Constant samples are resolved before SciPy, without warnings."""
+
+    FIVE, SIX = np.full(4, 5.0), np.full(4, 6.0)
+
+    def test_identical_constants_are_undefined(self, service):
+        stat, p_value = service._two_sample_t_test(self.FIVE, self.FIVE, "m")
+        assert np.isnan(stat) and np.isnan(p_value)
+
+    @pytest.mark.parametrize("swap,expected", [(False, -np.inf), (True, np.inf)])
+    def test_differing_constants_keep_the_sign(self, service, swap, expected):
+        pair = (self.SIX, self.FIVE) if swap else (self.FIVE, self.SIX)
+        assert service._two_sample_t_test(*pair, "m") == (expected, 0.0)
+
+    def test_one_constant_sample_matches_hand_calculation(self, service):
+        """Means 5 and 2.5, pooled variance (0 + 5)/6: t = 2.5/sqrt(5/12)."""
+        stat, _ = service._two_sample_t_test(self.FIVE, np.array([1.0, 2, 3, 4]), "m")
+        assert stat == pytest.approx(2.5 / np.sqrt(5 / 12))
+
+    def test_two_single_observations_are_undefined(self, service):
+        stat, p_value = service._two_sample_t_test(np.array([5.0]), np.array([6.0]), "m")
+        assert np.isnan(stat) and np.isnan(p_value)
+
+    def test_pairwise_auto_is_not_significant(self, service):
+        data = {"a": self.FIVE, "b": self.FIVE}
+        result = service._perform_pairwise_comparisons(data, "m", 0.95, "auto")[0]
+        assert np.isnan(result.p_value) and not result.is_significant
+
+    def test_benchmark_is_not_significant(self, service):
+        frame = pd.DataFrame({"m": self.FIVE})
+        result = service.benchmark_performance(frame, frame, ["m"])
+        assert not result["benchmark_results"]["m"]["statistical_test"]["is_significant"]
+
+    def test_shape_statistics_are_undefined(self, service):
+        result = service._calculate_descriptive_statistics({"a": self.FIVE})["a"]
+        assert np.isnan(result["skewness"]) and np.isnan(result["kurtosis"])
+
+    def test_constant_response_has_no_correlation(self, service):
+        """Three sea states, one unchanged response: no parameter is influential."""
+        sea = {f"c{i}": {"hs": float(i)} for i in (1, 2, 3)}
+        response = {case: pd.DataFrame({"m": self.FIVE}) for case in sea}
+        result = service.compare_environmental_conditions(sea, response, ["m"])
+        metric = result["sensitivity_analysis"]["m"]
+        assert metric["correlations"] == {} and metric["most_influential"] is None

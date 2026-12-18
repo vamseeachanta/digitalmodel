@@ -18,6 +18,7 @@
     <tr><td>1</td><td>2026-11-13</td><td>Add dispatch and correct modulus meanings for pipeline use.</td></tr>
     <tr><td>2</td><td>2026-11-13</td><td>Require integer point counts, normalize oversized-number errors and cite the modulus definitions.</td></tr>
     <tr><td>3</td><td>2026-12-18</td><td>Add the catalogue lookup, tee sections and custom polygons.</td></tr>
+    <tr><td>4</td><td>2026-12-18</td><td>Accept Pint quantities.</td></tr>
   </table>
   <p>Table 1. API guide revision history.</p>
 
@@ -25,8 +26,8 @@
   <p><code>dimensions</code> is a mapping copied before dispatch. Lengths are finite plain
   numbers in mm; <code>mesh_size</code> is target element area in mm². Point counts
   <code>n</code>/<code>n_r</code> must be integers, excluding booleans. Defaults and
-  optional string <code>label</code> match the direct wrappers. Unit-bearing values
-  are rejected without conversion.</p>
+  optional string <code>label</code> match the direct wrappers. Pint quantities are
+  converted to mm (<code>mesh_size</code> to mm²); other unit-bearing values are rejected.</p>
   <table>
     <tr><th>Selector</th><th>Required dimensions (mm)</th><th>Optional point count</th></tr>
     <tr><td>i_section</td><td>d, b, t_f, t_w, r</td><td>n_r</td></tr>
