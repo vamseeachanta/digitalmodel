@@ -5,20 +5,23 @@ amplitudes and S-N curve methodology per DNV standards.
 """
 
 from dataclasses import asdict
-import math
-
-import numpy as np
-from typing import Optional
 import logging
+import math
+from numbers import Integral
+from typing import Optional
 
 from .models import (
+    BoundaryCondition,
     TubularMember,
-    VIVFatigueResult
+    VIVFatigueResult,
+    canonical_boundary_condition,
 )
 
 from digitalmodel.citations import validate_citation
 from digitalmodel.fatigue.c203_sn_tables import T_REF_WELDED_MM
+from .frequency_calculator import beam_modal_length
 from .sn_parameters import SN_CITATION, SN_CURVES
+from .validation import require_nonnegative, require_positive
 
 logger = logging.getLogger(__name__)
 
@@ -73,61 +76,61 @@ class VIVFatigueCalculator:
 
     def calculate_stress_range(
         self,
-        viv_amplitude: float,
-        member: TubularMember,
-        location: str = "crown"
+        *positional,
+        viv_amplitude: Optional[float] = None,
+        member: Optional[TubularMember] = None,
+        location: str = "crown",
+        viv_amplitude_ratio: Optional[float] = None,
+        mode: int = 1,
     ) -> float:
+        """Return the full bending stress range in MPa.
+
+        All arguments are keyword-only. Supply exactly one peak displacement:
+        `viv_amplitude` in metres, or `viv_amplitude_ratio` as A/D using the
+        member outer diameter. Positional calls are rejected because earlier
+        releases read a positional value as A/D for small magnitudes. For pinned
+        ends a sine mode of order `mode` has peak curvature A * (mode * pi / L)**2,
+        where L is the modal length used for beam vibration. A tension-controlled
+        member uses the same sine modes on its physical length (taut-string model).
+        Bending is planar through the crown (extreme fibre). The orthogonal
+        springline lies on the neutral axis. The range is evaluated at a
+        curvature antinode over a fully reversed cycle.
         """
-        Calculate stress range from VIV amplitude.
-
-        For a circular cylinder in bending:
-        σ = M * c / I
-        where M = EI * (∂²w/∂x²)
-
-        Simplified: σ ≈ E * A / D * k²
-        where A = amplitude, D = diameter, k = wave number
-
-        Args:
-            viv_amplitude: VIV amplitude (m or in diameters)
-            member: Tubular member properties
-            location: "crown" or "springline"
-
-        Returns:
-            Stress range (MPa)
-        """
-        # If amplitude given as ratio of diameter
-        if viv_amplitude < 5.0:  # Assume it's A/D ratio
-            A = viv_amplitude * member.outer_diameter
+        if positional:
+            raise TypeError(
+                "calculate_stress_range takes keyword arguments only: "
+                "viv_amplitude= (m) or viv_amplitude_ratio= (A/D), member=, location="
+            )
+        if member is None:
+            raise TypeError("member is required")
+        boundary = canonical_boundary_condition(member.boundary_condition)
+        if boundary not in (BoundaryCondition.PINNED_PINNED, BoundaryCondition.TENSION_CONTROLLED):
+            raise ValueError(
+                "The sine-mode stress calculation requires a pinned-pinned or tension-controlled member"
+            )
+        if isinstance(mode, bool) or not isinstance(mode, Integral) or mode < 1:
+            raise ValueError("mode must be a positive integer")
+        if (viv_amplitude is None) == (viv_amplitude_ratio is None):
+            raise ValueError("Supply exactly one of viv_amplitude (m) or viv_amplitude_ratio (A/D)")
+        if viv_amplitude_ratio is not None:
+            require_nonnegative("viv_amplitude_ratio", viv_amplitude_ratio)
+            displacement = viv_amplitude_ratio * member.outer_diameter
         else:
-            A = viv_amplitude
+            require_nonnegative("viv_amplitude", viv_amplitude)
+            displacement = viv_amplitude
 
-        D = member.outer_diameter
-        t = member.wall_thickness
-        E = member.material.youngs_modulus_pa
-
-        # Radius to neutral axis
         if location == "crown":
-            c = D / 2  # Maximum stress at outer fiber
-        else:  # springline
-            c = D / 2
+            fibre_distance = member.outer_diameter / 2
+        elif location == "springline":
+            fibre_distance = 0.0
+        else:
+            raise ValueError("location must be 'crown' or 'springline'")
 
-        # Second moment of area
-        I = member.second_moment_of_area
-
-        # Curvature approximation for vibration
-        # κ ≈ A * (π / L)²  for first mode
-        L = member.length
-        kappa = A * (np.pi / L)**2
-
-        # Bending stress range
-        # Δσ = 2 * E * c * κ  (factor of 2 for full cycle)
-        stress_range = 2 * E * c * kappa / 1e6  # Convert to MPa
-
-        # Alternative simplified formula (more conservative)
-        # Δσ ≈ E * (A/D) * (D/L)²
-        # stress_range = E * (A/D) * (D/L)**2 / 1e6
-
-        return stress_range
+        # The taut-string frequency model uses sine modes on the physical length.
+        span = member.length if boundary == BoundaryCondition.TENSION_CONTROLLED else beam_modal_length(member)
+        require_positive("Length", span)
+        curvature = displacement * (mode * math.pi / span)**2
+        return 2 * member.material.youngs_modulus_pa * fibre_distance * curvature / 1e6
 
     def calculate_damage(
         self,
@@ -205,7 +208,9 @@ class VIVFatigueCalculator:
         viv_amplitude_ratio: float,
         viv_frequency: float,
         duration_hours: float,
-        sn_curve: str = "DNV-D"
+        sn_curve: str = "DNV-D",
+        *,
+        mode: int = 1,
     ) -> VIVFatigueResult:
         """
         Complete VIV fatigue analysis.
@@ -216,15 +221,17 @@ class VIVFatigueCalculator:
             viv_frequency: VIV frequency (Hz)
             duration_hours: Duration of VIV exposure (hours)
             sn_curve: S-N curve to use
+            mode: Responding pinned sine mode (positive integer, default 1)
 
         Returns:
             VIVFatigueResult with damage and life
         """
         # Calculate stress range
         stress_range = self.calculate_stress_range(
-            viv_amplitude_ratio,
-            member,
-            location="crown"
+            member=member,
+            viv_amplitude_ratio=viv_amplitude_ratio,
+            location="crown",
+            mode=mode,
         )
 
         # Duration in seconds
@@ -271,7 +278,7 @@ class VIVFatigueCalculator:
         sn_curve: str = "DNV-D"
     ) -> float:
         """
-        Calculate cumulative fatigue damage from multiple VIV conditions.
+        Sum Miner damage from matched stress, frequency and duration lists.
 
         Args:
             stress_ranges: List of stress ranges (MPa)
@@ -282,6 +289,8 @@ class VIVFatigueCalculator:
         Returns:
             Total cumulative damage
         """
+        if not (len(stress_ranges) == len(frequencies) == len(durations)):
+            raise ValueError("stress_ranges, frequencies and durations must have equal lengths")
         total_damage = 0.0
 
         for S_range, freq, duration in zip(stress_ranges, frequencies, durations):
