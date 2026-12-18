@@ -15,7 +15,10 @@ from pydantic import ValidationError
 from digitalmodel.cathodic_protection.anode_sizing import AnodeType
 from digitalmodel.cathodic_protection.anode_selection import (
     AnodeCatalog,
+    FreshwaterMagnesiumDemand,
+    OptimalDesign,
     SelectionConstraints,
+    SelectionDemand,
     load_catalog,
     optimize_anode_selection,
 )
@@ -249,4 +252,180 @@ def test_bad_scalar_inputs_raise(catalog, bad):
             electrolyte_resistivity_ohm_m=RHO,
             environment=ENV,
             edition="2021",
+        )
+
+
+def test_minimum_spacing_checks_available_span_between_end_centres(catalog):
+    # Four AL-01 anodes have three gaps. A single anode needs no gap.
+    limits = SelectionConstraints(min_spacing_m=3, available_span_m=9)
+    result = _select(catalog, limits)
+    for row in result.candidates:
+        assert row.feasible == (row.anode_count <= 4)
+    assert next(r for r in result.candidates if r.id == "AL-01").anode_count == 4
+    tighter = _select(
+        catalog, SelectionConstraints(min_spacing_m=3, available_span_m=8.9)
+    )
+    first = next(r for r in tighter.candidates if r.id == "AL-01")
+    assert first.exclusion_reasons == ("min_spacing_m",)
+    with pytest.raises(ValidationError, match="available_span_m"):
+        SelectionConstraints(min_spacing_m=3)
+
+
+def test_density_sizes_the_bank_before_cost_mass_and_spacing_checks(catalog):
+    # AL-01 has 50 kg over 1 m. Use depleted cylindrical lateral area and
+    # peak demand (2 A). Set the allowable output to 0.36 A per anode.
+    u = utilisation_factor(AnodeShape.LONG_SLENDER_STANDOFF, "2021").value
+    radius = math.sqrt(50 * (1 - u) / (2750 * math.pi))
+    area = 2 * math.pi * radius
+    limits = SelectionConstraints(
+        max_current_density_A_m2=0.36 / area,
+        min_spacing_m=2,
+        available_span_m=9,
+    )
+    result = _select(catalog, limits)
+    row = next(r for r in result.candidates if r.id == "AL-01")
+    assert row.anode_count == 6
+    assert row.total_cost == 600
+    assert row.total_mass_kg == 300
+    assert row.governing_case == "current_density"
+    assert row.governing_ratio == pytest.approx(2 / (6 * 0.36))
+    assert row.current_density_A_m2 == pytest.approx(2 / (6 * area))
+    assert row.exclusion_reasons == ("min_spacing_m",)
+    assert all(
+        r.current_density_A_m2 <= limits.max_current_density_A_m2
+        for r in result.candidates
+    )
+
+
+def test_packaged_catalog_has_priced_commercial_sizes_and_reference_resistance():
+    standard = load_catalog()
+    assert standard.cost_basis.value == "illustrative"
+    assert standard.currency == "USD"
+    assert len(standard.entries) >= 10
+    assert {entry.material for entry in standard.entries} == {
+        "Al-based",
+        "Zn-based",
+        "Mg-based",
+    }
+    for entry in standard.entries:
+        assert entry.width_m > 0 and entry.height_m > 0
+        assert entry.gross_mass_kg >= entry.net_mass_kg
+        assert entry.cost_per_kg > 0
+        assert entry.unit_cost == pytest.approx(entry.cost_per_kg * entry.net_mass_kg)
+        # Fresh slender stand-off at unit electrolyte resistivity.
+        length = entry.length_m
+        radius = math.sqrt(entry.net_mass_kg / (entry.density_kg_m3 * math.pi * length))
+        expected = (math.log(4 * length / radius) - 1) / (2 * math.pi * length)
+        assert entry.resistance_ohm == pytest.approx(expected)
+    assert AnodeCatalog.model_validate_json(standard.model_dump_json()) == standard
+
+
+def test_three_argument_selection_uses_gross_weight_and_excludes_magnesium_at_sea():
+    demand = SelectionDemand(
+        initial=1,
+        mean=2,
+        final=1,
+        design_life_years=LIFE,
+        electrolyte_resistivity_ohm_m=RHO,
+        environment=ENV,
+        edition="2021",
+    )
+    catalog = load_catalog()
+    limits = SelectionConstraints(objective="weight", max_weight_per_anode_kg=45)
+    result = optimize_anode_selection(demand, catalog, limits)
+    assert isinstance(result, OptimalDesign)
+    assert result == _select(catalog, limits)
+    assert set(result.incompatible_ids) == {
+        entry.id for entry in catalog.entries if entry.material == "Mg-based"
+    }
+    by_id = {entry.id: entry for entry in catalog.entries}
+    for row in result.candidates:
+        entry = by_id[row.id]
+        assert row.material != "Mg-based"
+        assert row.gross_total_mass_kg == pytest.approx(
+            row.anode_count * entry.gross_mass_kg
+        )
+        assert row.feasible == (entry.gross_mass_kg <= 45)
+        assert row.resistance_ohm == pytest.approx(entry.resistance_ohm * RHO)
+    assert result.selected.gross_total_mass_kg == min(
+        row.gross_total_mass_kg for row in result.candidates if row.feasible
+    )
+    # 42 kg of alloy but 45.1 kg with the core.
+    heavy = next(row for row in result.candidates if row.id == "AW12C-1500x100x100")
+    assert heavy.exclusion_reasons == ("max_weight_per_anode_kg",)
+
+
+@pytest.mark.parametrize("final", [0.01, 1.0])
+def test_freshwater_magnesium_uses_supplied_properties_and_depleted_output(final):
+    demand = FreshwaterMagnesiumDemand(
+        initial=0.01,
+        mean=0.1,
+        final=final,
+        design_life_years=10,
+        electrolyte_resistivity_ohm_m=10,
+        capacity_Ah_kg=1000,
+        driving_voltage_V=0.5,
+        utilization_factor=0.75,
+        provenance="Synthetic Mg data",
+    )
+    result = optimize_anode_selection(demand, load_catalog(), SelectionConstraints())
+    assert result.status == "OK"
+    assert {row.material for row in result.candidates} == {"Mg-based"}
+    assert demand.provenance in result.citations
+    row = next(r for r in result.candidates if r.id == "MA12C-1000x50x50")
+    # Net 4.5 kg over 1 m. At 75% usage, radius is halved.
+    final_radius = 0.5 * math.sqrt(4.5 / (1800 * math.pi))
+    resistance = 10 * (math.log(4 / final_radius) - 1) / (2 * math.pi)
+    mass_count = math.ceil(0.1 * 10 * 8760 / (1000 * 0.75 * 4.5))
+    assert row.anode_count == max(mass_count, math.ceil(final * resistance / 0.5))
+    assert row.governing_case == ("mass" if final == 0.01 else "final")
+
+
+def test_exact_decimal_spacing_is_feasible(catalog):
+    # Three 0.1 m gaps fit a 0.3 m span even though 3 * 0.1 rounds upward.
+    limits = SelectionConstraints(min_spacing_m=0.1, available_span_m=0.3)
+    row = next(r for r in _select(catalog, limits).candidates if r.id == "AL-01")
+    assert row.feasible
+
+
+def test_gross_weight_objective_requires_insert_weights(catalog):
+    result = _select(catalog, SelectionConstraints(objective="weight"))
+    assert result.status == "NO_FEASIBLE_CANDIDATE"
+    assert result.selected is None
+    assert all(
+        r.exclusion_reasons == ("missing_gross_mass_kg",) for r in result.candidates
+    )
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"gross_mass_kg": 1},
+        {"resistance_ohm": 100},
+        {"cost_per_kg": 1},
+        {"width_m": -1},
+    ],
+)
+def test_inconsistent_catalog_data_is_rejected(change):
+    data = _raw()
+    data["entries"][0].update(change)
+    with pytest.raises(ValidationError):
+        AnodeCatalog.model_validate(data)
+
+
+def test_selection_rejects_boolean_currents_and_duplicate_design_basis(catalog):
+    basis = dict(
+        initial=1,
+        mean=2,
+        final=1,
+        design_life_years=LIFE,
+        electrolyte_resistivity_ohm_m=RHO,
+        environment=ENV,
+        edition="2021",
+    )
+    with pytest.raises(ValidationError):
+        SelectionDemand(**{**basis, "mean": True})
+    with pytest.raises(ValueError, match="only once"):
+        optimize_anode_selection(
+            SelectionDemand(**basis), catalog, design_life_years=10
         )

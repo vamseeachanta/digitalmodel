@@ -14,6 +14,7 @@ from pydantic import ValidationError
 from digitalmodel.cathodic_protection.cp_comparison import (
     ComparisonInput,
     ComparisonResult,
+    StructureInput,
     compare_systems,
 )
 
@@ -254,3 +255,77 @@ def test_large_rate_does_not_prematurely_underflow(cashflows):
     ]
     result = compare_systems(ComparisonInput.model_validate(cashflows))
     assert result.iccp.npv.total_cost == pytest.approx(1e-308, rel=1e-12, abs=0)
+
+
+def test_installed_mass_difference_is_signed_and_independent_of_cashflows(cashflows):
+    baseline = compare_systems(inputs=ComparisonInput.model_validate(cashflows))
+    assert baseline.mass_difference_iccp_minus_sacp_kg is None
+
+    cashflows["iccp"]["installed_mass_kg"] = 130
+    with pytest.raises(ValidationError, match="both"):
+        ComparisonInput.model_validate(cashflows)
+    cashflows["sacp"]["installed_mass_kg"] = 400
+    result = compare_systems(ComparisonInput.model_validate(cashflows))
+    assert result.iccp.installed_mass_kg == 130
+    assert result.sacp.installed_mass_kg == 400
+    assert result.mass_difference_iccp_minus_sacp_kg == -270
+    assert (
+        result.npv_difference_iccp_minus_sacp == baseline.npv_difference_iccp_minus_sacp
+    )
+
+
+@pytest.fixture
+def structure():
+    return {
+        "currency": "USD",
+        "provenance": "Synthetic constant dollars with no salvage.",
+        "discount_rate": 0.1,
+        "iccp": {
+            "rectifier_cost": 600,
+            "ground_bed_cost": 400,
+            "annual_energy_kwh": 900,
+            "cost_per_kwh": 0.1,
+            "annual_monitoring_cost": 20,
+            "installed_mass_kg": 130,
+            "replacements": [{"year": 2, "cost": 242}],
+            "provenance": "Synthetic installed equipment and energy.",
+        },
+        "sacp": {
+            "anode_cost": 1200,
+            "annual_monitoring_cost": 22,
+            "installed_mass_kg": 400,
+            "replacements": [{"year": 1, "cost": 110}],
+            "provenance": "Synthetic installed anode bank.",
+        },
+    }
+
+
+def test_structure_costs_expand_into_discounted_schedules(structure):
+    basis = StructureInput.model_validate(structure)
+    result = compare_systems(structure_input=basis, design_life=2)
+    assert result.iccp.undiscounted.initial_cost == 1000
+    assert result.iccp.undiscounted.operating_cost == 220
+    assert result.sacp.undiscounted.operating_cost == 44
+    iccp = 1000 + 110 / 1.1 + (110 + 242) / 1.21
+    sacp = 1200 + (22 + 110) / 1.1 + 22 / 1.21
+    assert result.iccp.npv.total_cost == pytest.approx(iccp)
+    assert result.sacp.npv.total_cost == pytest.approx(sacp)
+    assert result.npv_difference_iccp_minus_sacp == pytest.approx(iccp - sacp)
+    assert result.mass_difference_iccp_minus_sacp_kg == -270
+    assert result.structure_input == basis
+    assert ComparisonResult.model_validate_json(result.model_dump_json()) == result
+
+
+@pytest.mark.parametrize("life", [True, 2.5, "2", 0, -1, 1])
+def test_component_schedule_rejects_invalid_life_or_late_replacement(structure, life):
+    with pytest.raises(ValueError):
+        compare_systems(structure, life)
+
+
+def test_simultaneous_replacements_and_zero_discount(structure):
+    structure["discount_rate"] = 0
+    structure["iccp"]["replacements"].append({"year": 2, "cost": 50})
+    structure["sacp"]["replacements"] = []
+    result = compare_systems(structure, 2)
+    assert result.iccp.npv.total_cost == 1000 + 220 + 242 + 50
+    assert result.sacp.npv.total_cost == 1200 + 44

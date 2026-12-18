@@ -133,16 +133,82 @@ APIs such as `design_bracelet_cp` accept the equivalent `edition="2010"` keyword
 omitting that keyword emits `UserWarning` and uses the F103 default. The engine
 routes in Table 2 supply their defaults without a missing-edition warning.
 
-## Anode catalogue selection
+## Anode selection and ICCP versus SACP costs
 
-`anode_selection.py` picks the best size from a user-supplied catalogue of stand-off anodes.
+This synthetic example selects a sacrificial anode bank and compares it with
+an already-sized impressed current system. All prices are illustrative USD.
+Both installed masses must cover the same structural boundary.
 
-- Catalogue: a YAML file with `currency`, `cost_basis` (`user_supplied` or `illustrative`), `provenance` and `entries`. Each entry has `id`, `material` (`Al-based` or `Zn-based`), `net_mass_kg`, `length_m`, `density_kg_m3` and `unit_cost`. Nothing has a default. Duplicate ids, duplicate YAML keys, unknown fields and non-positive sizes are rejected.
-- `optimize_anode_selection(demand, catalog, design_life_years=..., electrolyte_resistivity_ohm_m=..., environment=..., edition=..., constraints=...)` sizes every entry with `design_anode_family()` (mass, initial-current and final-current cases), so capacities and utilisation factors come from the cited B401 tables.
-- The search is exhaustive, so the result is the exact optimum of the catalogue. Candidates are ranked by total cost or total net mass (`objective`); the other metric, then the id, breaks ties.
-- Optional limits: `max_individual_mass_kg`, `max_count`, `max_total_mass_kg`. Excluded candidates stay in the result with named reasons. If none is feasible the status is `NO_FEASIBLE_CANDIDATE` and nothing is selected.
-- The result echoes `cost_basis`, `currency` and `provenance`. The test catalogue (`tests/fixtures/cathodic_protection/anode_catalog_illustrative.yml`) is synthetic and is not vendor or market data.
-- Not covered: magnesium anodes, minimum spacing, current-density limits, bracelet and flush-mount entries, and ICCP weight comparison.
+```python
+from digitalmodel.cathodic_protection.anode_selection import (
+    SelectionConstraints, SelectionDemand, load_catalog, optimize_anode_selection,
+)
+from digitalmodel.cathodic_protection.cp_comparison import (
+    ICCPInput, SACPInput, StructureInput, compare_systems,
+)
+
+life = 20
+demand = SelectionDemand(
+    initial=3, mean=2, final=4, design_life_years=life,
+    electrolyte_resistivity_ohm_m=0.3, environment="seawater", edition="2021",
+)
+limits = SelectionConstraints(
+    objective="cost", max_weight_per_anode_kg=100, min_spacing_m=3,
+    available_span_m=60, max_current_density_A_m2=5,
+)
+design = optimize_anode_selection(demand, load_catalog(), limits)
+bank = design.selected
+if bank is None:
+    raise ValueError(design.status)
+
+structure = StructureInput(
+    currency=design.currency, discount_rate=0.05,
+    provenance="Synthetic constant USD, no escalation or salvage.",
+    iccp=ICCPInput(
+        rectifier_cost=800, ground_bed_cost=400, installed_mass_kg=110,
+        annual_energy_kwh=450, cost_per_kwh=0.12, annual_monitoring_cost=25,
+        replacements=[{"year": 10, "cost": 300}], provenance="Synthetic system.",
+    ),
+    sacp=SACPInput(
+        anode_cost=bank.total_cost, installed_mass_kg=bank.gross_total_mass_kg,
+        annual_monitoring_cost=15, replacements=[], provenance=design.provenance,
+    ),
+)
+result = compare_systems(structure, life)
+print(bank.id, bank.anode_count, result.npv_difference_iccp_minus_sacp,
+      result.mass_difference_iccp_minus_sacp_kg)
+```
+
+Positive differences mean ICCP costs more or weighs more. Initial costs are
+paid at year zero. Monitoring, electricity and replacements are discounted
+at year end using the annual effective rate. Supply an empty replacement list
+for no replacements. For varying annual costs use the original
+`compare_systems(ComparisonInput(...))` interface with installed mass on both
+alternatives or neither.
+
+### Catalogue and sizing assumptions
+
+- [The packaged YAML](data/anode_catalog.yml) lists 12 commercial block sizes.
+  It cites the sources for dimensions and nominal masses. Densities, prices
+  per net kg and stand-off mounting are screening assumptions. For project
+  data, use `load_catalog(path)` with `unit_cost` or `cost_per_kg` per entry.
+  Optional `resistance_ohm` is the fresh equivalent-cylinder value at 1 Ω·m.
+  Each candidate reports resistance at the supplied electrolyte resistivity.
+- `SelectionDemand` uses the B401 family calculation for Al-Zn-In and zinc.
+  The original `FamilyDemand` with separate design keywords still works.
+  For freshwater magnesium use `FreshwaterMagnesiumDemand` with the same
+  currents in amperes, life and resistivity. Replace environment and edition
+  with project `capacity_Ah_kg`, `driving_voltage_V`, `utilization_factor` and
+  `provenance`. Incompatible entries appear in `incompatible_ids`.
+- Each candidate uses a single size. The optional anode current-density
+  limit assumes the highest of the three demands shared equally over the
+  depleted cylindrical side areas. It can increase the count. A straight
+  run of N anodes must fit N − 1 centre spacings within `available_span_m`.
+  The caller supplies the usable span after end clearances.
+- `weight` and `max_weight_per_anode_kg` require gross mass including inserts.
+  `mass`, `max_individual_mass_kg` and `max_total_mass_kg` use net alloy.
+  Cost ties use net mass, mass and weight ties use cost, then ID.
+  Inspect `candidates` for exclusion reasons if status is `NO_FEASIBLE_CANDIDATE`.
 
 ## One-at-a-time sensitivity
 

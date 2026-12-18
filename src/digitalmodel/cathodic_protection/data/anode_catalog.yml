@@ -1,0 +1,136 @@
+# Nominal commercial block dimensions and masses from AMAC, large block tables.
+# https://www.amacgroup.com.au/corrosion/products/galvanic-sacrificial-anodes/aluminium/
+# https://www.amacgroup.com.au/corrosion/products/galvanic-sacrificial-anodes/zinc/
+# https://www.amacgroup.com.au/corrosion/products/galvanic-sacrificial-anodes/magnesium/
+# https://www.amacgroup.com.au/corrosion/products/galvanic-sacrificial-anodes/chemical-analysis-tables/
+# Screening assumptions: stand-off mounting, Al-Zn-In for Al-based blocks,
+# representative alloy densities, USD per net kg. Verify insert and alloy.
+# resistance_ohm is calculated for fresh equivalent cylinders at 1 ohm.m,
+# rounded to eight significant digits. The optimizer uses site resistivity.
+currency: USD
+cost_basis: illustrative
+provenance: >-
+  AMAC AW12C (Al-Zn-In assumed), NW12C (zinc) and MA12C (freshwater magnesium)
+  nominal block sizes and masses. Illustrative prices and densities.
+  Calculated reference resistances. Obtain project quotes before procurement.
+entries:
+  - id: AW12C-1000x50x50
+    material: Al-based
+    length_m: 1.0
+    width_m: 0.05
+    height_m: 0.05
+    net_mass_kg: 6.5
+    gross_mass_kg: 8.5
+    density_kg_m3: 2750
+    resistance_ohm: 0.63382442
+    cost_per_kg: 5.0
+  - id: AW12C-1200x65x65
+    material: Al-based
+    length_m: 1.2
+    width_m: 0.065
+    height_m: 0.065
+    net_mass_kg: 14.0
+    gross_mass_kg: 15.2
+    density_kg_m3: 2750
+    resistance_ohm: 0.51357855
+    cost_per_kg: 5.0
+  - id: AW12C-1500x100x100
+    material: Al-based
+    length_m: 1.5
+    width_m: 0.1
+    height_m: 0.1
+    net_mass_kg: 42.0
+    gross_mass_kg: 45.1
+    density_kg_m3: 2750
+    resistance_ohm: 0.38809405
+    cost_per_kg: 5.0
+  - id: AW12C-2400x170x200
+    material: Al-based
+    length_m: 2.4
+    width_m: 0.17
+    height_m: 0.2
+    net_mass_kg: 200.0
+    gross_mass_kg: 225.0
+    density_kg_m3: 2750
+    resistance_ohm: 0.23756407
+    cost_per_kg: 5.0
+  - id: NW12C-340x65x65
+    material: Zn-based
+    length_m: 0.34
+    width_m: 0.065
+    height_m: 0.065
+    net_mass_kg: 9.8
+    gross_mass_kg: 10.3
+    density_kg_m3: 7130
+    resistance_ohm: 1.2335851
+    cost_per_kg: 3.0
+  - id: NW12C-1000x50x50
+    material: Zn-based
+    length_m: 1.0
+    width_m: 0.05
+    height_m: 0.05
+    net_mass_kg: 17.0
+    gross_mass_kg: 18.0
+    density_kg_m3: 7130
+    resistance_ohm: 0.63313203
+    cost_per_kg: 3.0
+  - id: NW12C-1500x50x50
+    material: Zn-based
+    length_m: 1.5
+    width_m: 0.05
+    height_m: 0.05
+    net_mass_kg: 25.4
+    gross_mass_kg: 26.8
+    density_kg_m3: 7130
+    resistance_ohm: 0.46531766
+    cost_per_kg: 3.0
+  - id: NW12C-1500x100x100
+    material: Zn-based
+    length_m: 1.5
+    width_m: 0.1
+    height_m: 0.1
+    net_mass_kg: 101.6
+    gross_mass_kg: 108.7
+    density_kg_m3: 7130
+    resistance_ohm: 0.39177246
+    cost_per_kg: 3.0
+  - id: MA12C-550x125x125
+    material: Mg-based
+    length_m: 0.55
+    width_m: 0.125
+    height_m: 0.125
+    net_mass_kg: 14.0
+    gross_mass_kg: 14.5
+    density_kg_m3: 1800
+    resistance_ohm: 0.72058011
+    cost_per_kg: 6.0
+  - id: MA12C-770x50x50
+    material: Mg-based
+    length_m: 0.77
+    width_m: 0.05
+    height_m: 0.05
+    net_mass_kg: 3.6
+    gross_mass_kg: 3.8
+    density_kg_m3: 1800
+    resistance_ohm: 0.75937912
+    cost_per_kg: 6.0
+  - id: MA12C-1000x50x50
+    material: Mg-based
+    length_m: 1.0
+    width_m: 0.05
+    height_m: 0.05
+    net_mass_kg: 4.5
+    gross_mass_kg: 5.5
+    density_kg_m3: 1800
+    resistance_ohm: 0.62936097
+    cost_per_kg: 6.0
+  - id: MA12C-1500x65x65
+    material: Mg-based
+    length_m: 1.5
+    width_m: 0.065
+    height_m: 0.065
+    net_mass_kg: 11.0
+    gross_mass_kg: 13.6
+    density_kg_m3: 1800
+    resistance_ohm: 0.43668724
+    cost_per_kg: 6.0
