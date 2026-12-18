@@ -9,12 +9,12 @@ mudline is modelled as a semi-infinite beam on an elastic (Winkler) foundation
 loaded at its top by ``H`` and ``M0``:
 
     EI_c y'''' + k y = 0,     b = (k / (4 EI_c))^(1/4)
-    M(x) = M0 e^{-bx}(cos bx + sin bx) - (H/b) e^{-bx} sin bx
+    M(x) = M0 e^{-bx}(cos bx + sin bx) + (H/b) e^{-bx} sin bx
 
-with ``x`` the depth below mudline. The bending moment peaks at the mudline
-(x=0, value M0) and decays over ~1/b. The stand-off moment M0 dominates the
-pure soil-reaction peak (~0.32 H/b), so it is the governing static term for the
-wellhead moment — omitting it understates the moment ~10x (non-conservative).
+with ``x`` the depth below mudline. H and M0 act in the same sense, so the moment
+rises below the mudline (dM/dx = H at x=0), peaks at tan bx = 1/(1 + 2 b h_stack)
+and decays over ~1/b. M0 usually dominates the pure soil-reaction peak
+(~0.32 H/b); omitting it understates the moment ~10x (non-conservative).
 
 Provenance: standard beam-on-elastic-foundation theory (Hetényi, *Beams on
 Elastic Foundation*, 1946; public), NOT any licensed project material. This is a
@@ -83,7 +83,7 @@ def solve_conductor_moment(
     e = np.exp(-beta * x)
     c = np.cos(beta * x)
     s = np.sin(beta * x)
-    moment = m0 * e * (c + s) - (float(shear_n) / beta) * e * s
+    moment = m0 * e * (c + s) + (float(shear_n) / beta) * e * s
 
     return ConductorResponse(
         x_m=x,
