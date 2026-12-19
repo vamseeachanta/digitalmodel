@@ -1,10 +1,10 @@
 {
   "anode_counts": {
-    "final": 556,
+    "final": 595,
     "initial": 575,
     "installed": 569,
     "mass": 547,
-    "recommended": 575
+    "recommended": 595
   },
   "current_A": {
     "final": 1892.0520000000001,

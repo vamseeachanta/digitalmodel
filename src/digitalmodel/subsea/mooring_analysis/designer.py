@@ -70,7 +70,8 @@ class MooringDesigner:
     def calculate_environmental_loads(
         self,
         environment: EnvironmentalConditions,
-        vessel: Optional[VesselParticulars] = None
+        vessel: Optional[VesselParticulars] = None,
+        wave_drift_reflection: float = 1.0,
     ) -> EnvironmentalLoads:
         """
         Calculate environmental loads on vessel.
@@ -81,6 +82,9 @@ class MooringDesigner:
         Args:
             environment: Environmental conditions
             vessel: Vessel particulars (defaults to system vessel)
+            wave_drift_reflection: Wave reflection coefficient R in [0, 1]
+                for the mean wave-drift force. The default 1.0 is full
+                reflection, the upper bound for a wall-sided body.
 
         Returns:
             EnvironmentalLoads with force components
@@ -92,12 +96,25 @@ class MooringDesigner:
         rho_air = 1.225   # kg/m³
         g = 9.81          # m/s²
 
-        # Wave drift force (Newman approximation)
-        # F_drift ≈ 0.5 * rho * g * Hs² * B
+        # Mean wave drift force on a wall-sided body, long-crested irregular sea
+        # (#4864). A regular wave of amplitude a that is reflected with
+        # coefficient R gives a mean force of 0.5 * rho * g * a² * R² per metre
+        # of beam (Faltinsen, Sea Loads on Ships and Offshore Structures,
+        # Cambridge University Press, 1990, Ch. 5, mean wave loads on a
+        # vertical wall). Summed over the components of a spectrum,
+        # sum(a_i² / 2) = m0 = Hs² / 16, so
+        #   F_drift = rho * g * Hs² * B * R² / 16.
+        # R = 1 is the full-reflection bound. The previous form,
+        # 0.5 * rho * g * Hs² * B, used Hs where the amplitude belongs and
+        # was 8 times this bound.
+        R = float(wave_drift_reflection)
+        if not (0.0 <= R <= 1.0):
+            raise ValueError(
+                f"wave_drift_reflection must be in [0, 1], got {wave_drift_reflection}"
+            )
         Hs = environment.wave_hs
         B = vessel.beam
-        Cwd = 0.5  # Wave drift coefficient (conservative)
-        F_wave_drift = Cwd * rho_water * g * Hs**2 * B / 1000  # kN
+        F_wave_drift = rho_water * g * Hs**2 * B * R**2 / 16.0 / 1000  # kN
 
         # Current force
         # F_current = 0.5 * rho * Cd * A * V²

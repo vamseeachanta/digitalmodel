@@ -134,10 +134,14 @@ def pytest_collection_modifyitems(config, items):
 # skips itself, or collects without a recorded reason, fails that guard (#1923).
 _tests_dir = Path(__file__).parent
 collect_ignore = [
-    # Missing local modules (standalone scripts, not real tests)
+    # Standalone scripts, not tests: zero asserts, and the modules they import
+    # moved under digitalmodel.* or no longer exist (#4982).
     str(_tests_dir / "solvers/orcaflex/examples_integration/test_converter.py"),
+    # Same, and once repointed it downloads live from www.orcina.com (#4982).
     str(_tests_dir / "solvers/orcaflex/examples_integration/test_single_download.py"),
+    # Imports production_data_handler, which exists nowhere in the repo (#4982).
     str(_tests_dir / "structural/fatigue_analysis/test_reference_seastate_scaling.py"),
+    # Zero-assert script importing integrated_workflow via sys.path '..' (#4982).
     str(_tests_dir / "visualization/design_tools/pilot_program/test_case_1_separator.py"),
     # Not missing modules: stale test APIs (#1923, measured). Each entry needs a
     # migration, not an import repoint. tests/contracts/
@@ -147,29 +151,20 @@ collect_ignore = [
     # LoadScalingProcessor. Repointing to strut_foundation_processor.LoadScaler
     # does not fix it: that class takes a data handler, not CSV paths, and has
     # no scale_time_series / select_reference_seastate / scaling_factors;
-    # 9 of 16 fail with that repoint.
+    # 9 of 16 fail with that repoint (#4982).
     str(_tests_dir / "structural/fatigue_apps/test_load_scaling.py"),
     # digitalmodel.subsea.pipeline.on_bottom_stability moved to
     # digitalmodel.subsea.on_bottom_stability and its API was redesigned
     # (generalized_stability_number, stability_check, full_stability_assessment
     # are gone). Its expected safety factors were computed with the old method;
     # porting them needs an engineering-basis review. The current API is covered
-    # by tests/subsea/on_bottom_stability/.
+    # by tests/subsea/on_bottom_stability/ (#4982).
     str(_tests_dir / "subsea/pipeline/test_on_bottom_stability.py"),
-    # Reasons below were measured, not assumed (#1923). None of these four is
-    # blocked by a platform or a missing dependency any more:
-    #   - the eager `win32com` import that used to make the whole
-    #     digitalmodel.workflows.mcp_server.orcawave package unimportable off
-    #     Windows is now lazy, so these modules import fine on Linux;
-    #   - test_end_to_end.py no longer pip-installs at collection time; its
-    #     `aiohttp` need is declared in the [test] extra.
-    # What is left is stale-path rot, and each entry names its own.
+    # OrcaWave MCP server tree (#4980). Off Windows the package imports fine
+    # (win32com is lazy) and test_end_to_end.py no longer pip-installs at
+    # collection time. test_com_connection.py is collected again; its two
+    # server-construction tests are strict xfails citing #4980.
     #
-    # Collects and runs; 4 of 9 fail on @patch targets 'api.orcawave_com...' and
-    # 'core.mcp_server...' -- top-level module names that stopped existing when
-    # the tree moved under digitalmodel.workflows.mcp_server. The one genuinely
-    # Windows-only test (live COM connect) self-skips.
-    str(_tests_dir / "workflows/orcawave/test_com_connection.py"),
     # Collects; 3 of 11 fail importing `src.mcp.orcawave.*` inside test bodies.
     # `src/mcp/` does not exist, and client/cli_client.py is gone entirely.
     str(_tests_dir / "workflows/orcawave/test_end_to_end.py"),
@@ -178,11 +173,11 @@ collect_ignore = [
     str(_tests_dir / "workflows/orcawave/test_integration.py"),
     # Without the markitdown extra, the converter fails to import. With the
     # extra installed, three tests patch markitdown.MarkItDown after converter.py
-    # has already bound the class in its own namespace.
+    # has already bound the class in its own namespace (#4982).
     str(_tests_dir / "workflows/standalone/markitdown/test_converter.py"),
     # Collects 26 tests; all are red (21 failed, 5 errors) because the WRK-110
     # hull profiles, panels and catalog entries were never added under
-    # data/hull_library/. This is undelivered data, not a collection failure (#1923).
+    # data/hull_library/. This is undelivered data, not a collection failure (#4981).
     str(_tests_dir / "hydrodynamics/hull_library/test_hull_library_expansion.py"),
 ]
 
