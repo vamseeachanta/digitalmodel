@@ -50,6 +50,7 @@ from .installation import (
     simulate_operation,
 )
 from .monopile import SupportInputs, WindLoadInputs, arany_wind_cases, size_monopile
+from .monopile_checks import check_inputs, size_tapered_monopile
 from .power_curve import DATA_DIR, HOURS_PER_YEAR, PowerCurve
 from .wake import farm_table, grid_layout
 
@@ -111,6 +112,15 @@ def apply_cost_basis(config: dict, basis: str | None) -> dict:
 
 def _r(x, n=3):
     return float(round(float(x), n))
+
+
+def _round_all(x, n=4):
+    """Round every float in nested dicts and lists."""
+    if isinstance(x, dict):
+        return {k: _round_all(v, n) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_round_all(v, n) for v in x]
+    return _r(x, n) if isinstance(x, float) else x
 
 
 def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, Any]:
@@ -187,7 +197,15 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
                   "E-3 extreme gust + 1-year wave": (wind_cases["eog_kn"], fd["hs_1yr_m"], fd["tp_1yr_s"])}
     sup = SupportInputs(water_depth_m=site["water_depth_m"], hub_height_m=hub, load_cases=load_cases,
                         tp_mass_t=fd["tp_mass_t"], **fd["structure"])
-    pile = size_monopile(sup)
+    if fd.get("checks"):  # tapered wall, soil capacity and fatigue
+        hub_wind = _hourly_hub_wind(met, ok_w, u_hub)
+        running = np.where((hub_wind >= curve.cut_in) & (hub_wind <= curve.cut_out),
+                           1.0 - loss.get("availability", 0.0), 0.0)
+        running[~np.isfinite(hub_wind)] = running[np.isfinite(hub_wind)].mean()
+        pile = size_tapered_monopile(sup, check_inputs(fd["checks"], cfg["finance"]["life_years"]),
+                                     met["hs"], met["tp"], running, fd["checks"].get("diameters_m"))
+    else:
+        pile = size_monopile(sup)
     pile["wind_cases"] = dict(wind_cases, rated_speed_ms=u_rated)
 
     # --- 5. installation campaign from the hourly sea states --------------
@@ -291,7 +309,7 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
                    "total_loss_pct": _r(100 * (1 - net_mwh / gross_mwh), 2)},
         "foundation": {k: (v if not isinstance(v, float) else _r(v, 4)) for k, v in pile.items()
                        if k not in ("trials", "inputs")},
-        "foundation_trials": pile["trials"],
+        "foundation_trials": _round_all(pile["trials"]) if fd.get("checks") else pile["trials"],
         "installation": {"start_month": cfg["installation"]["start_month"], "campaign": campaign,
                          "mobilisation_days_per_vessel": cfg["rates"].get("mobilisation_days", 0.0),
                          "programme_days": _r(programme_days, 1),
@@ -305,6 +323,8 @@ def run(config: dict | None = None, cost_basis: str | None = None) -> dict[str, 
         basis = cfg["cost_bases"][cost_basis]
         out["cost_basis"] = {"name": cost_basis, "description": basis.get("description", ""),
                              "sources": basis.get("sources", {})}
+        if fd.get("checks"):
+            out["foundation"] = _round_all(out["foundation"])
         if substation is not None:
             out["electrical"]["offshore_substation"] = {k: v for k, v in substation.items()
                                                         if k != "lines"}
