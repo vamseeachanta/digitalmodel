@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional, Union
 import pandas as pd
 import yaml
+from digitalmodel.common.yaml_dump import NoAliasDumper
 from datetime import datetime
 import logging
 
@@ -259,7 +260,7 @@ class OrcaFlexModelGenerator:
             output_path.parent.mkdir(parents=True, exist_ok=True)
 
             with open(output_path, 'w') as f:
-                yaml.dump(model, f, default_flow_style=False, sort_keys=False)
+                yaml.dump(model, f, Dumper=NoAliasDumper, default_flow_style=False, sort_keys=False)
 
             logger.info(f"Model saved to: {output_path}")
 
