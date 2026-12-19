@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   thickness. `stress_histogram` rejects explicit bins that leave cycles out. An
   empty fatigue report is `NOT_EVALUATED`.
 
+- orcaflex reporting (#5071): line type diameters, EA and EI are converted from
+  the model's units to m, kN and kN·m². A model in feet and kips was shown with SI
+  labels on unconverted values. Unknown units and missing stiffness are shown
+  as not available, not as zero.
+
 - orcaflex: failures are no longer reported as success. The universal runner
   exits non-zero on failed or zero models, a parallel batch with failed files
   raises, and modular input validation fails empty documents and Level 3
