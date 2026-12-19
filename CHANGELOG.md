@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- asset_integrity.dent_assessment (#5058): the combined dent strain follows
+  ASME B31.8-2018 Appendix R, (2/sqrt 3) sqrt(x² + xy + y²). The former
+  expression had a minus sign and no factor and understated the strain (2.70 %
+  instead of 3.72 % for OD 24 in, WT 0.5 in, depth 1 in). Dents accepted on the
+  6 % strain limit before this change need to be screened again.
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
