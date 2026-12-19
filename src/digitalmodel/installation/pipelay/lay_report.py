@@ -283,13 +283,21 @@ def catenary(case: Case, weight: float, touchdown_distance: float) -> LayGeometr
     return geometry(brentq(gap, low, high, xtol=1e-6, rtol=1e-13))
 
 
-def checks(case: Case, weight: float, touchdown_distance: float) -> tuple[list[Check], dict]:
-    """Criteria and tabulated values at one touchdown distance."""
+SAGBEND = "Sagbend equivalent stress"
+
+
+def checks(case: Case, weight: float, touchdown_distance: float,
+           contents: str = "empty") -> tuple[list[Check], dict]:
+    """Criteria and tabulated values at one touchdown distance.
+
+    ``sagbend_stress`` models an empty pipe (no internal pressure), so a flooded
+    pipe gets no sagbend check here; :func:`run_case` reports it NOT EVALUATED.
+    """
     geo = catenary(case, weight, touchdown_distance)
     sec = section(case)
     horizontal = geo.top_tension_n - weight * suspended_height(case)
     result = [
-        sagbend_check("Sagbend equivalent stress", bending_strain=geo.sagbend_strain,
+        sagbend_check(SAGBEND, bending_strain=geo.sagbend_strain,
                       effective_tension_n=horizontal,
                       depth_m=case.si("environment", "water_depth"), section=sec),
         overbend_check("Overbend strain", bending_strain=geo.overbend_strain,
@@ -298,6 +306,8 @@ def checks(case: Case, weight: float, touchdown_distance: float) -> tuple[list[C
         Check("Top tension", geo.top_tension_n / 1e3,
               case.si("vessel", "tensioner_capacity") / 1e3, "kN"),
     ]
+    if contents != "empty":
+        result = result[1:]
     values = {
         "horizontal_tension_kn": horizontal / 1e3,
         "top_tension_kn": geo.top_tension_n / 1e3,
@@ -339,7 +349,7 @@ def run_case(case: Case) -> CaseResult:
     table = lay_table(evaluate, limits, case.rows)
     load_rows = []
     for lc in case.load_cases:
-        result, values = checks(case, weights[lc.contents], base)
+        result, values = checks(case, weights[lc.contents], base, lc.contents)
         load_rows.append((lc, LayRow(base, tuple(result), values)))
     solver = solver_status()
     dynamic_limit = OVERBEND_STRAIN_LIMITS[case.grade][1]
@@ -356,6 +366,11 @@ def run_case(case: Case) -> CaseResult:
          "The natural catenary has no bending stiffness and can underestimate touchdown "
          f"strain; {solver}.", f"87 % SMYS, {CRITERIA_STANDARD}"),
     ]
+    not_evaluated += [
+        (f"Sagbend stress, {lc.case_id} ({lc.contents} pipe)",
+         "The existing sagbend stress function models an empty pipe; internal pressure "
+         "in a flooded bore is not modelled.", f"87 % SMYS, {CRITERIA_STANDARD}")
+        for lc in case.load_cases if lc.contents != "empty"]
     return CaseResult(case, weights, limits, table, load_rows, not_evaluated, solver)
 
 
@@ -373,9 +388,13 @@ def _verdict(row: LayRow) -> str:
 
 
 def _check_cells(row: LayRow) -> list[str]:
-    sag, over, top = row.checks
-    return [_f(row.values["top_tension_kn"], 1), _f(sag.demand, 1), _f(over.demand * 100, 4),
-            _f(sag.utilisation, 3), _f(over.utilisation, 3), _f(top.utilisation, 3)]
+    by_name = {c.name: c for c in row.checks}
+    over, top = by_name["Overbend strain"], by_name["Top tension"]
+    sag = by_name.get(SAGBEND)
+    sag_cells = ((_f(sag.demand, 1), _f(sag.utilisation, 3)) if sag else
+                 (NOT_EVALUATED, NOT_EVALUATED))
+    return [_f(row.values["top_tension_kn"], 1), sag_cells[0], _f(over.demand * 100, 4),
+            sag_cells[1], _f(over.utilisation, 3), _f(top.utilisation, 3)]
 
 
 # Short headers keep the numeric tables inside the page; the legend explains them.

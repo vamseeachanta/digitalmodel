@@ -23,6 +23,8 @@ No licensed program is needed. Nothing is published.
 - Load case LC2, flooded pipe, fails: top tension 426.1 kN against 350.0 kN.
 - Dynamic strains, stinger roller reactions, tension at the tensioner and
   touchdown bending with stiffness are NOT EVALUATED; they need a solver.
+- The flooded sagbend stress is NOT EVALUATED: the existing stress function
+  models an empty pipe, without internal pressure.
 
 ## Case file
 

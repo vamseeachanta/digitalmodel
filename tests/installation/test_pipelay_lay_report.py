@@ -112,7 +112,10 @@ def test_smys_must_match_grade(raw):
 
 
 def test_no_solver_results_are_claimed(result):
-    assert len(result.not_evaluated) == 4
+    assert len(result.not_evaluated) == 5
+    # The sagbend helper models an empty pipe, so the flooded case has no sagbend check.
+    assert "Sagbend stress, LC2" in result.not_evaluated[-1][0]
+    assert [c.name for c in result.load_cases[1][1].checks] == ["Overbend strain", "Top tension"]
     payload = lay_report.result_payload(result)
     assert {item["status"] for item in payload["not_evaluated"]} == {"NOT EVALUATED"}
 
