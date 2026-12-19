@@ -13,11 +13,16 @@ PIPE = {
     "arc_lengths": [0.0, 10.0], "effective_tension_kN": 100.0, "bending_moment_kNm": 10.0,
 }
 CODES = ("api-rp-2rd", "dnv-os-f201")
+ROUTE_FIELDS = {
+    "api-rp-2rd": {"design_factor": 0.67},
+    "dnv-os-f201": {"safety_class": "normal", "fab_factor": 0.93},
+}
 
 
 def _run(tmp_path, code, **changes):
+    inputs = {**PIPE, **ROUTE_FIELDS[code], **changes}
     return router({"code_check": {
-        "code": code, "inputs": {**PIPE, **changes}, "output_dir": str(tmp_path / "results"),
+        "code": code, "inputs": inputs, "output_dir": str(tmp_path / "results"),
     }})
 
 

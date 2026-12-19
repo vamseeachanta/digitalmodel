@@ -456,7 +456,8 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert 4.0 <= summary["critical_vr"] <= 5.12
         rate = summary["screening_damage_rate_per_year"]
         assert rate > 0
-        assert rate == pytest.approx(0.09283365625182298)
+        # Unrounded A/D in the damage path (#3283 V03).
+        assert rate == pytest.approx(0.09284600890335798)
         assert summary["screening_life_years"] == pytest.approx(1 / rate)
         assert set(results.columns) == {
             "mode", "f_n_Hz", "Vr_lo", "Vr_hi", "governing_Vr", "reynolds",
@@ -1960,8 +1961,9 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
         assert result["assessment_type"] == "LML"  # 2-cell deep local thin spot
         assert result["verdict"] == "ACCEPT"
         # the measurement-sufficiency catch: an L1-ACCEPT that is under-measured
+        # is provisional, so clearance is withheld (#3279 A11)
         assert result["sufficiency_status"] == "TAKE_MORE"
-        assert result["passes"] is True
+        assert result["passes"] is False
         assert result["t_nominal_in"] == pytest.approx(0.5)
         assert result["t_measured_min_in"] == pytest.approx(0.3)
         assert result["folias_factor"] >= 1.0
