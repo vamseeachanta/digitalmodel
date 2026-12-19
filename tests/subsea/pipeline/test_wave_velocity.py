@@ -320,7 +320,8 @@ def test_mcp_worked_case_matches_independent_quadrature():
     def velocity_density(w, n):
         k = brentq(lambda kk: w**2 - G * kk * math.tanh(kk * h), 1e-9, 10 * w**2 / G + 10)
         spectrum = (5.0 / 16.0) * hs**2 * wp**4 * w**-5 * math.exp(-1.25 * (wp / w) ** 4)
-        transfer = w * math.cosh(k * z) / math.sinh(k * h)
+        # cosh(kz)/sinh(kh) multiplied through by 2exp(-kh): no overflow at kh > 710.
+        transfer = w * math.exp(k * (z - h)) * (1 + math.exp(-2 * k * z)) / (1 - math.exp(-2 * k * h))
         return w**n * spectrum * transfer**2
 
     m0 = quad(velocity_density, 0.01 * wp, 20 * wp, args=(0,), limit=200)[0]
