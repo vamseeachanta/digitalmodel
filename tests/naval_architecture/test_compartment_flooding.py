@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
 import pytest
@@ -148,7 +149,9 @@ def _prism_equilibrium(lost_rect, kg, lcg_x, guess):
         et = np.array([0.0, -math.cos(phi), math.sin(phi)])
         return [m[0] - L * B * T, (b - g) @ exh, (b - g) @ et]
 
-    sol = fsolve(residual, guess, xtol=1e-14)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)     # "xtol too small" on some BLAS
+        sol = fsolve(residual, guess, xtol=1e-14)
     # judge the reference by its residuals, not the solver status (BLAS-dependent at this xtol)
     res = residual(sol)
     assert abs(res[0]) <= 1e-8 * L * B * T and max(abs(res[1]), abs(res[2])) <= 1e-11 * L, res
