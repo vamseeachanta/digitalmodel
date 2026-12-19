@@ -28,16 +28,18 @@ dimensionless):
     eps1 = (t / 2) * (1/R0 - 1/R1)      circumferential bending strain
     eps2 = -(t / 2) * (1/R2)            longitudinal bending strain
     eps3 = (1/2) * (d / L)**2           longitudinal membrane strain
-    eps_i = sqrt(eps1**2 - eps1*(eps2 + eps3) + (eps2 + eps3)**2)   (inside)
+    eps = (2/sqrt(3)) * sqrt(x**2 + x*y + y**2)
 
-``eps_i`` is the Appendix R inside-surface combined strain as widely
-reproduced in the dent-assessment literature.  The outside surface is checked
-with the same effective-strain combination with the bending signs reversed
-(membrane unchanged):
-
-    eps_o = sqrt(eps1**2 + eps1*(eps3 - eps2) + (eps3 - eps2)**2)
-
-and the maximum of the two governs.  When only depth and lengths are
+with ``x = eps1, y = eps2 + eps3`` on the inside surface and
+``x = -eps1, y = -eps2 + eps3`` on the outside surface (the bending strains
+change sign, the membrane strain stays tensile).  This is the combination of
+the 2018 edition, as printed in two public sources: PRCI PR-214-203806-R01
+(PHMSA research report "Improve Dent/Cracking Assessment Methods"),
+Eq. (4.1) to (4.4), and Yu et al., Latin American Journal of Solids and
+Structures 22(9), 2025, e8183, Eq. (19) to (22).  It is the von Mises
+equivalent strain for zero volume change.  Before #5058 this module used
+``sqrt(x**2 - x*y + y**2)``, the form for stresses, which understated the
+combined strain.  The larger of the two surfaces governs.  When only depth and lengths are
 measured, the apex radii are estimated with the parabolic-profile relation
 ``R = L**2 / (8 d)`` (pure geometry; slightly smaller than the circular-arc
 sagitta radius, hence conservative) and the dent is assumed to *reverse* the
@@ -156,8 +158,13 @@ class DentAssessment:
 
 
 def _effective_strain(eps_x: float, eps_y: float) -> float:
-    """Plane effective-strain combination sqrt(x^2 - x*y + y^2)."""
-    return math.sqrt(eps_x * eps_x - eps_x * eps_y + eps_y * eps_y)
+    """Equivalent strain (2/sqrt(3)) sqrt(x^2 + x*y + y^2), ASME B31.8-2018 App. R.
+
+    Equal to the von Mises equivalent strain when the through-wall strain is
+    -(x + y), that is, zero volume change.
+    """
+    return 2.0 / math.sqrt(3.0) * math.sqrt(
+        eps_x * eps_x + eps_x * eps_y + eps_y * eps_y)
 
 
 def dent_strain_b31_8(
@@ -176,8 +183,9 @@ def dent_strain_b31_8(
         eps1  = (t/2) * (1/R0 - 1/R1)   with  1/R1 = -8 d / Lc^2
         eps2  = -(t/2) * (1/R2)         with  R2   = -LL^2 / (8 d)
         eps3  = (1/2) * (d / LL)^2
-        eps_i = sqrt(eps1^2 - eps1*(eps2 + eps3) + (eps2 + eps3)^2)
-        eps_o = sqrt(eps1^2 + eps1*(eps3 - eps2) + (eps3 - eps2)^2)
+        eps   = (2/sqrt(3)) * sqrt(x^2 + x*y + y^2)
+                inside:  x =  eps1, y =  eps2 + eps3
+                outside: x = -eps1, y = -eps2 + eps3
 
     Args:
         od_in: pipe outside diameter (in).
@@ -185,14 +193,22 @@ def dent_strain_b31_8(
         dent_depth_in: dent depth d (in), measured from original surface.
         dent_length_axial_in: dent length LL along the pipe axis (in).
         dent_length_circ_in: dent length Lc around the circumference (in).
+
+    Raises:
+        ValueError: naming the input, when one is missing, nonfinite or
+            nonpositive, when the wall is not less than half the OD, or when
+            the depth is not less than the OD.
     """
     _validate_geometry(od_in, wt_in)
-    d = dent_depth_in
-    if d <= 0:
-        raise ValueError(f"dent depth must be > 0 for a strain estimate (got {d}).")
-    ll, lc = dent_length_axial_in, dent_length_circ_in
-    if ll is None or lc is None or ll <= 0 or lc <= 0:
-        raise ValueError("dent lengths (axial and circumferential) must be > 0.")
+    for name, value in (("dent_depth_in", dent_depth_in),
+                        ("dent_length_axial_in", dent_length_axial_in),
+                        ("dent_length_circ_in", dent_length_circ_in)):
+        _require_finite(name, value)
+        if value <= 0:
+            raise ValueError(f"{name} must be > 0 for a strain estimate (got {value}).")
+    if dent_depth_in >= od_in:
+        raise ValueError(f"dent_depth_in {dent_depth_in} must be smaller than od_in {od_in}.")
+    d, ll, lc = dent_depth_in, dent_length_axial_in, dent_length_circ_in
 
     t = wt_in
     r0 = od_in / 2.0
@@ -452,7 +468,9 @@ def _validate_geometry(od_in: float, wt_in: float) -> None:
     _require_finite("od_in", od_in)
     _require_finite("wt_in", wt_in)
     if od_in <= 0 or wt_in <= 0 or wt_in >= od_in / 2.0:
-        raise ValueError(f"Invalid geometry: OD={od_in}, t={wt_in}.")
+        raise ValueError(
+            f"Invalid geometry: od_in={od_in}, wt_in={wt_in}; od_in and wt_in "
+            "must be > 0 and wt_in less than od_in / 2.")
 
 
 def router(cfg):
