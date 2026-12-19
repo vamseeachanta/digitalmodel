@@ -274,9 +274,8 @@ The following is executable test coverage, not measured engineering performance:
 | Existing test file | Supported observation | Evidence |
 |---|---|---|
 | `test_required_bollard_pull.py` | Generic raked barge, tug capacity comparison, reflection coefficients and padeye force balance | [tests/tug/test_required_bollard_pull.py:L18-L130] |
-| `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, towline factors and recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L59-L315] |
+| `test_tug_toolkit.py` | Pull/escort behavior, sampled girting, contact/energy screens, DNV 2010, DNV 2020 and ABS 2014 towline factors at hand-worked pulls, LR refusal, recoil trend, duty-cycle and emissions behavior | [tests/tug/test_tug_toolkit.py:L60-L403] |
 | `test_towline_explicit_parameters.py` | Explicit reference/exponent behavior and clipping around explicit caps | [tests/tug/test_towline_explicit_parameters.py:L19-L132] |
-| `test_towline_class_rules.py` | DNV 2010, DNV 2020 and ABS 2014 factors at hand-worked pulls; LR and invalid inputs refused | [tests/tug/test_towline_class_rules.py:L16-L94] |
 | `test_girting_similarity.py` | Force/displacement scaling and zero-margin deck-edge behavior on synthetic curves | [tests/tug/test_girting_similarity.py:L48-L93] |
 | `test_fender_geometry_invariants.py` | Contact-band translation and input-permutation invariance on synthetic geometry | [tests/tug/test_fender_geometry_invariants.py:L63-L101] |
 | `test_hybrid_input_validation.py` | Invalid phase/power rejection, phase endpoints and independent energy/peak-shaving arithmetic | [tests/tug/test_hybrid_input_validation.py:L17-L117] |
