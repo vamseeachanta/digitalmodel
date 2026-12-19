@@ -1,0 +1,29 @@
+{
+  "artifacts": {
+    "README.md": "c839108465147dc16e3cdbebc5340b50f32cab57bde36e6e62831886062eff62",
+    "changes.json": "6b0daba0c524c81a1a7e523a6378491c12c937121a0722d20abc0f646a1fa77b",
+    "index.html": "59322408c8ee47dca699c40eaccd47d57ac6d154ef1bbefbd4b047d40e613acf",
+    "results.json": "90a808f48e972bab04bd7abe3c0a60bf9e670f5373ebd3d6680f957bbb289fa2"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "reviewed_source_revision": "bb41176db30a370ebfc59edf892e3fd067f7672f",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_mooring_analysis_module_report.py": "5addb5f158abe88f0c77e97a8f86b383ef5684456f1856674e0e3be7cf50b69e",
+    "src/digitalmodel/subsea/mooring_analysis/README.md": "7e4cc68ad31d3e9276fa51461fc3245039c656794d473b4d2b407b2068c4a251",
+    "src/digitalmodel/subsea/mooring_analysis/__init__.py": "f9daaae5b3379602452e72e6eb38982aa7395446862e50163e613634db901c4f",
+    "src/digitalmodel/subsea/mooring_analysis/catenary.py": "3016a0429c8caadedd2994bc931e9dd6751fbf45272b47434500f949b5f61feb",
+    "src/digitalmodel/subsea/mooring_analysis/cli.py": "0fabf8aa8afe36856b565a36b107030e13a9863fafb47f69521712c1a34ecb89",
+    "src/digitalmodel/subsea/mooring_analysis/designer.py": "793247881d10bca50808fcdeadc21312b5607f78d49c68dd4fcfdab909c0276e",
+    "src/digitalmodel/subsea/mooring_analysis/dynmoor.py": "1a3431d825d1fc14be413a27bee7574dd354d6d307e1899c69ec0608188a03fe",
+    "src/digitalmodel/subsea/mooring_analysis/endpoint_geometry.py": "48a8f011d85299ef12765eb6ac1109a6f4f4bddf66623529b0881e16856c3517",
+    "src/digitalmodel/subsea/mooring_analysis/fpso_workflow.py": "19c226f06539bb3c6a3070bbda62a9a6c431d07745a16d404865324bd079415d",
+    "src/digitalmodel/subsea/mooring_analysis/models.py": "ff01460e827cb1f61cf38caace3e78fb018148abceca11ce8c4126645670a410",
+    "src/digitalmodel/subsea/mooring_analysis/moorpy_adapter.py": "934125a585de860afa77e3e51c44389a66a80bbd9907055b0155e3ac39343b32",
+    "src/digitalmodel/subsea/mooring_analysis/orcaflex_generator.py": "c4245af566430729e4550554efca78c0725925d310a3985d7b3e1857b4dcee42",
+    "tests/reporting/test_mooring_analysis_module_report.py": "dc43f2e6122dd691a22978bef47beecdf393df28df05b72cd6c8c14cb86b4cf0",
+    "tests/subsea/mooring_analysis/test_cli_catalog_isolation.py": "3b228a01b57e23fa1ba92186063d51e8bd1d95b8a39fd4d4a4577f67565e0429"
+  }
+}

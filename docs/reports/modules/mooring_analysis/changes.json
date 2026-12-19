@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report for the grounded catenary, the scalar line-strength screen and the command line; the design command no longer writes its line length into the shared material catalog.",
+    "date": "2026-12-18",
+    "revision": "A"
+  }
+]

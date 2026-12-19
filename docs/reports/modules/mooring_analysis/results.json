@@ -1,0 +1,108 @@
+{
+  "anchor_reach_m": 585.3106848895313,
+  "catenary": {
+    "arc_length": 458.257569495584,
+    "catenary_parameter": 1000.0,
+    "fairlead_angle": 24.619977328657104,
+    "fairlead_tension": 1079.1000000000001,
+    "grounded_length": 141.742430504416,
+    "horizontal_distance": 443.5682543851154,
+    "horizontal_tension": 981.0,
+    "touchdown_tension": 981.0,
+    "vertical_height": 100.0
+  },
+  "drift": {
+    "total_force_kn": 402.21,
+    "wave_drift_force_kn": 402.21
+  },
+  "fd_geometric_stiffness_kn_m": 137.53993439847423,
+  "finding_f2": {
+    "elastic_full_length_kn_m": 833.3333333333334,
+    "ratio_reported_to_full": 1.0346256667579945,
+    "series_full_length_kn_m": 118.05517403635754
+  },
+  "implemented_g_m_s2": 9.81,
+  "inputs": {
+    "drift_beam_m": 40.0,
+    "drift_hs_m": 4.0,
+    "drift_reflection": 1.0,
+    "dynamic_factor": 1.0,
+    "ea_kn": 500000.0,
+    "fixture": "synthetic arithmetic values; not a material, site or vessel",
+    "horizontal_tension_kn": 981.0,
+    "line_length_m": 600.0,
+    "mbl_kn": [
+      3000.0,
+      1700.0
+    ],
+    "n_lines": 4,
+    "span_z_m": 100.0,
+    "submerged_mass_kg_m": 100.0,
+    "target_fairlead_tension_kn": 1079.1,
+    "touchdown_check_reach_m": 585.0
+  },
+  "inverse_horizontal_tension_kn": 980.9999999999999,
+  "screens": [
+    {
+      "case": "intact",
+      "load_increase_factor": 1.0,
+      "max_tension_kn": 1079.1000000000001,
+      "mbl_kn": 3000.0,
+      "n_results": 4,
+      "passes": true,
+      "required_factor": 1.67,
+      "safety_factor": 2.780094523213789,
+      "strength_factor_basis": "Unsourced scalar line-strength check",
+      "utilization": 0.3597
+    },
+    {
+      "case": "damaged",
+      "load_increase_factor": 1.3333333333333333,
+      "max_tension_kn": 1438.8000000000002,
+      "mbl_kn": 3000.0,
+      "n_results": 3,
+      "passes": true,
+      "required_factor": 1.25,
+      "safety_factor": 2.0850708924103416,
+      "strength_factor_basis": "Unsourced scalar line-strength check",
+      "utilization": 0.4796000000000001
+    },
+    {
+      "case": "intact",
+      "load_increase_factor": 1.0,
+      "max_tension_kn": 1079.1000000000001,
+      "mbl_kn": 1700.0,
+      "n_results": 4,
+      "passes": false,
+      "required_factor": 1.67,
+      "safety_factor": 1.5753868964878137,
+      "strength_factor_basis": "Unsourced scalar line-strength check",
+      "utilization": 0.634764705882353
+    },
+    {
+      "case": "damaged",
+      "load_increase_factor": 1.3333333333333333,
+      "max_tension_kn": 1438.8000000000002,
+      "mbl_kn": 1700.0,
+      "n_results": 3,
+      "passes": false,
+      "required_factor": 1.25,
+      "safety_factor": 1.1815401723658603,
+      "strength_factor_basis": "Unsourced scalar line-strength check",
+      "utilization": 0.8463529411764706
+    }
+  ],
+  "stiffness": {
+    "elastic_stiffness": 1091.089451179962,
+    "geometric_stiffness": 137.53993522416303,
+    "horizontal_stiffness": 122.14291315159751,
+    "vertical_stiffness": 8.904309978496737
+  },
+  "touchdown": {
+    "has_touchdown": true,
+    "liftoff_horizontal_tension": 1716.75,
+    "margin": 3.826414087122771,
+    "max_horizontal_reach": 588.8264140871228,
+    "required_horizontal_distance": 585.0
+  }
+}
