@@ -50,6 +50,17 @@ class AQWAResultExtractor:
                 success=False,
                 error_message=f"Run failed: {run_result.error_message or 'unknown'}",
             )
+        if run_result.status != AQWARunStatus.COMPLETED:
+            # D1-05: only a completed solver run has results of its own; a
+            # cancelled, dry-run, pending or running result must not adopt
+            # whatever listing is present in the output directory.
+            return AQWAExtractionResult(
+                success=False,
+                error_message=(
+                    f"Run status is {run_result.status.value}; extraction "
+                    "requires a completed AQWA run"
+                ),
+            )
 
         if run_result.output_dir is None:
             return AQWAExtractionResult(
@@ -57,11 +68,11 @@ class AQWAResultExtractor:
                 error_message="AQWARunResult has no output_dir set",
             )
 
-        lis_file = self.find_lis_file(run_result.output_dir)
+        lis_file, selection_error = self._select_lis_file(run_result)
         if lis_file is None:
             return AQWAExtractionResult(
                 success=False,
-                error_message=f"No .LIS file found in {run_result.output_dir}",
+                error_message=selection_error,
             )
 
         water_depth = self._extract_water_depth(run_result)
@@ -71,6 +82,7 @@ class AQWAResultExtractor:
             converter = AQWAConverter(
                 analysis_folder=run_result.output_dir,
                 vessel_name=vessel_name,
+                lis_file=lis_file,
             )
             results = converter.convert_to_unified_schema(water_depth=water_depth)
         except Exception as exc:
@@ -85,6 +97,45 @@ class AQWAResultExtractor:
             results=results,
             lis_file=lis_file,
         )
+
+    def _select_lis_file(
+        self, run_result: AQWARunResult
+    ) -> tuple[Path | None, str | None]:
+        """Select the listing that belongs to *run_result* (D1-04).
+
+        The runner-captured ``lis_file`` takes precedence. Otherwise the
+        listing named after the input deck is required when the deck is
+        known, and a single unambiguous listing is required when it is not.
+        Returns ``(path, None)`` or ``(None, reason)``.
+        """
+        output_dir = run_result.output_dir
+        if run_result.lis_file is not None:
+            lis_file = Path(run_result.lis_file)
+            if not lis_file.is_absolute():
+                lis_file = output_dir / lis_file
+            if not lis_file.is_file():
+                return None, f"Captured .LIS file not found: {lis_file}"
+            return lis_file, None
+
+        candidates = sorted(
+            {p for pattern in LIS_FILE_PATTERNS for p in output_dir.glob(pattern)}
+        )
+        if not candidates:
+            return None, f"No .LIS file found in {output_dir}"
+        if run_result.input_file is not None:
+            stem = Path(run_result.input_file).stem
+            named = [p for p in candidates if p.stem == stem]
+            if not named:
+                return None, (
+                    f"No .LIS file named after input deck '{stem}' in {output_dir}"
+                )
+            return named[0], None
+        if len(candidates) > 1:
+            return None, (
+                f"Ambiguous AQWA output in {output_dir}: "
+                f"{[p.name for p in candidates]}"
+            )
+        return candidates[0], None
 
     def find_lis_file(self, output_dir: Path) -> Path | None:
         """Locate the primary .LIS output file in *output_dir*.

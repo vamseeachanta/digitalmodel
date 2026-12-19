@@ -37,6 +37,20 @@ def _load_spec(path: Path) -> DiffractionSpec:
     return DiffractionSpec.from_yaml(path)
 
 
+def _writes_lis(proc):
+    """subprocess.run side effect: write ``<deck stem>.LIS`` and return *proc*.
+
+    A zero exit code without a current listing is a FAILED run (D1-03), so
+    mocked successful solver calls produce the listing AQWA would write.
+    """
+
+    def _run(cmd, *args, cwd=None, **kwargs):
+        Path(cwd, f"{Path(cmd[-1]).stem}.LIS").write_text("")
+        return proc
+
+    return _run
+
+
 # ---------------------------------------------------------------------------
 # TestAQWARunStatus
 # ---------------------------------------------------------------------------
@@ -287,7 +301,9 @@ class TestAQWARunnerExecute:
         with patch.object(
             runner, "_detect_executable", return_value=Path("aqwa.exe")
         ):
-            with patch("subprocess.run", return_value=mock_result) as mock_run:
+            with patch(
+                "subprocess.run", side_effect=_writes_lis(mock_result)
+            ) as mock_run:
                 result = runner.execute()
                 mock_run.assert_called_once()
                 # Verify /nowind flag is in the command args
@@ -449,7 +465,7 @@ class TestAQWARunnerRun:
         with patch.object(
             runner, "_detect_executable", return_value=Path("aqwa.exe")
         ):
-            with patch("subprocess.run", return_value=mock_result):
+            with patch("subprocess.run", side_effect=_writes_lis(mock_result)):
                 result = runner.run(spec)
                 assert result.status == AQWARunStatus.COMPLETED
                 assert result.input_file.exists()
@@ -665,7 +681,7 @@ def _run_solver_success(runner):
     mock_proc.stdout = "AQWA completed"
     mock_proc.stderr = ""
     with patch.object(runner, "_detect_executable", return_value=Path("aqwa.exe")), \
-            patch("subprocess.run", return_value=mock_proc):
+            patch("subprocess.run", side_effect=_writes_lis(mock_proc)):
         return runner.execute()
 
 

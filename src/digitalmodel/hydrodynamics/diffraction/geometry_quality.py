@@ -58,6 +58,89 @@ class GeometryQualityReport:
     recommendations: List[str] = field(default_factory=list)
 
 
+def _require_finite_nodes(nodes: np.ndarray) -> np.ndarray:
+    """Return *nodes* as a float array; raise ValueError on NaN/inf (D1-08)."""
+    arr = np.asarray(nodes, dtype=float)
+    if not np.all(np.isfinite(arr)):
+        bad = int(np.count_nonzero(~np.all(np.isfinite(arr), axis=-1)))
+        raise ValueError(
+            f"Mesh has {bad} node(s) with non-finite coordinates; "
+            "geometry quality cannot be evaluated"
+        )
+    return arr
+
+
+def _panel_cycle(panel) -> List[int]:
+    """Panel vertex indices with the collapsed edge of a triangle-as-quad and
+    any repeated consecutive index removed."""
+    idx = [int(i) for i in panel]
+    out = [i for k, i in enumerate(idx) if i != idx[k - 1]] if len(idx) > 1 else idx
+    return out or idx[:1]
+
+
+def _edge_topology(panels) -> Tuple[Dict, Dict]:
+    """Undirected edge use counts and directed edge use counts."""
+    undirected: Dict[Tuple[int, int], int] = {}
+    directed: Dict[Tuple[int, int], int] = {}
+    for panel in panels:
+        cyc = _panel_cycle(panel)
+        n = len(cyc)
+        for k in range(n):
+            a, b = cyc[k], cyc[(k + 1) % n]
+            if a == b:
+                continue
+            key = (a, b) if a < b else (b, a)
+            undirected[key] = undirected.get(key, 0) + 1
+            directed[(a, b)] = directed.get((a, b), 0) + 1
+    return undirected, directed
+
+
+def _boundary_planes(
+    nodes: np.ndarray, boundary_edges: List[Tuple[int, int]]
+) -> Tuple[Optional[float], int]:
+    """Classify boundary edges against the planes a wetted surface may be open on.
+
+    A wetted surface may be open at a horizontal waterline plane z = z0 (taken
+    as the highest boundary level off the symmetry planes) and on the
+    symmetry planes x = 0 and y = 0. A closing cap on any of these planes adds
+    nothing to the axis volumes integral(x n_x dA), integral(y n_y dA) and
+    integral((z - z0) n_z dA), so those integrals remain the enclosed volume.
+
+    Returns ``(z0, off_plane_edges)`` where *off_plane_edges* counts boundary
+    edges lying on none of these planes (holes in the surface).
+    """
+    if not boundary_edges:
+        return None, 0
+    extent = float(np.ptp(nodes, axis=0).max()) if len(nodes) else 0.0
+    tol = 1e-6 * max(extent, 1.0)
+    ends = np.array([[nodes[a], nodes[b]] for a, b in boundary_edges])
+    on_x0 = np.all(np.abs(ends[:, :, 0]) <= tol, axis=1)
+    on_y0 = np.all(np.abs(ends[:, :, 1]) <= tol, axis=1)
+    off_sym = ~(on_x0 | on_y0)
+    if not np.any(off_sym):
+        z0 = 0.0
+    else:
+        z0 = float(ends[off_sym][:, :, 2].max())
+    on_z0 = np.all(np.abs(ends[:, :, 2] - z0) <= tol, axis=1)
+    off_plane = int(np.count_nonzero(~(on_x0 | on_y0 | on_z0)))
+    return z0, off_plane
+
+
+def _axis_volumes(nodes: np.ndarray, panels, z0: float) -> np.ndarray:
+    """Axis volumes from fan-triangulated panels (divergence theorem)."""
+    vols = np.zeros(3)
+    shift = np.array([0.0, 0.0, z0])
+    for panel in panels:
+        cyc = _panel_cycle(panel)
+        pts = nodes[cyc] - shift
+        v0 = pts[0]
+        for k in range(1, len(cyc) - 1):
+            vec = 0.5 * np.cross(pts[k] - v0, pts[k + 1] - v0)
+            cen = (v0 + pts[k] + pts[k + 1]) / 3.0
+            vols += cen * vec
+    return vols
+
+
 class GeometryQualityChecker:
     """Validate geometry quality for diffraction analysis"""
 
@@ -166,8 +249,18 @@ class GeometryQualityChecker:
 
         Returns:
             (normals_consistent, list of issues)
+
+        Winding consistency is checked on every mesh. Outward orientation is
+        checked through the enclosed volume when the surface closes (directly,
+        or through a cap on the waterline plane or an x=0/y=0 symmetry plane).
+        A sheet that encloses no volume, such as a free-surface lid, has no
+        outward direction to test and is judged on winding alone. A surface
+        with holes records orientation as not established without failing
+        this check; ``generate_report`` blocks the hole itself.
         """
         issues = []
+        failed = False
+        nodes = _require_finite_nodes(nodes)
 
         # Calculate panel normals
         normals = []
@@ -180,30 +273,65 @@ class GeometryQualityChecker:
 
             norm_mag = np.linalg.norm(normal)
             if norm_mag > 1e-10:
-                normal = normal / norm_mag
-                normals.append(normal)
+                normals.append(normal / norm_mag)
 
-        normals = np.array(normals)
+        # D1-07: an empty set of normals is not evidence of consistency.
+        if not normals:
+            issues.append(
+                f"No valid panel normals: all {len(panels)} panel(s) are "
+                "degenerate; normal orientation not evaluated"
+            )
+            return False, issues
 
-        # Check if most normals point outward (positive Z for simple check)
-        avg_normal = np.mean(normals, axis=0)
+        # Relative consistency: on a consistently wound surface every edge
+        # shared by two panels is traversed once in each direction.
+        undirected, directed = _edge_topology(panels)
+        same_direction = sum(
+            1
+            for (a, b), count in undirected.items()
+            if count == 2
+            and (directed.get((a, b), 0) != 1 or directed.get((b, a), 0) != 1)
+        )
+        if same_direction > 0:
+            failed = True
+            issues.append(
+                f"{same_direction} shared edge(s) traversed in the same direction "
+                "by adjacent panels: inconsistent normals (winding)"
+            )
 
-        # Count panels with inconsistent normals
-        inconsistent = 0
-        for normal in normals:
-            if np.dot(normal, avg_normal) < 0:
-                inconsistent += 1
+        # Absolute orientation (D1-07): the enclosed volume from the
+        # divergence theorem is negative when normals point inward.
+        boundary = [e for e, count in undirected.items() if count == 1]
+        z0, off_plane = _boundary_planes(nodes, boundary)
+        if off_plane:
+            issues.append(
+                f"Normal orientation not established: {off_plane} boundary "
+                "edge(s) lie off the waterline plane and the x=0/y=0 symmetry "
+                "planes, so the enclosed volume is undefined"
+            )
+        else:
+            vols = _axis_volumes(nodes, panels, z0 if z0 is not None else 0.0)
+            extent = float(np.ptp(nodes, axis=0).max())
+            vol_tol = 1e-9 * max(extent, 1e-12) ** 3
+            spread = float(vols.max() - vols.min())
+            scale = float(np.abs(vols).max())
+            if scale <= vol_tol:
+                pass  # sheet or lid: no enclosed volume, winding check only
+            elif spread > 1e-5 * scale:
+                failed = True
+                issues.append(
+                    "Axis volumes disagree "
+                    f"({vols[0]:.6g}, {vols[1]:.6g}, {vols[2]:.6g}): "
+                    "inconsistent normals"
+                )
+            elif vols.mean() < 0:
+                failed = True
+                issues.append(
+                    f"Normals point inward: signed enclosed volume "
+                    f"{vols.mean():.6g} < 0 (inverted mesh)"
+                )
 
-        if inconsistent > 0:
-            pct = (inconsistent / len(normals)) * 100
-            issues.append(f"{inconsistent} panels ({pct:.1f}%) have inconsistent normals")
-
-            if pct > 10:
-                issues.append("More than 10% inconsistent - check normal orientation")
-
-        normals_consistent = len(issues) == 0
-
-        return normals_consistent, issues
+        return not failed, issues
 
     def check_panel_count(
         self,
@@ -366,6 +494,9 @@ class GeometryQualityChecker:
         print("Running geometry quality checks...")
         print("=" * 80)
 
+        # D1-08: NaN/inf coordinates make every check below meaningless.
+        nodes = _require_finite_nodes(nodes)
+
         report = GeometryQualityReport(
             geometry_file=geometry_file,
             check_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -414,8 +545,28 @@ class GeometryQualityChecker:
         else:
             print(f"   [WARNING] {len(report.element_size_issues)} issue(s) found")
 
+        # D1-08: blocking defects set FAIL whatever the pass count. Openings
+        # at the waterline or on x=0/y=0 symmetry planes are expected for a
+        # wetted surface and remain non-blocking; any other open edge is a hole.
+        undirected, _ = _edge_topology(panels)
+        _, holes = _boundary_planes(
+            nodes, [e for e, count in undirected.items() if count == 1]
+        )
+        blocking = []
+        if holes:
+            msg = (
+                f"{holes} open edge(s) lie off the waterline plane and the "
+                "x=0/y=0 symmetry planes (hole in surface)"
+            )
+            report.watertight_issues.append(msg)
+            blocking.append(msg)
+        if not report.normals_consistent:
+            blocking.append("normal orientation check failed")
+
         # Overall status
-        if report.passed_checks == report.total_checks:
+        if blocking:
+            report.overall_status = "FAIL"
+        elif report.passed_checks == report.total_checks:
             report.overall_status = "PASS"
         elif report.passed_checks >= 3:
             report.overall_status = "WARNING"
