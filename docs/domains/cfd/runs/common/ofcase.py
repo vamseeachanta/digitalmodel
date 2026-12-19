@@ -171,8 +171,10 @@ def _internal(path):
     return a.reshape(n, comp)
 
 
-def map_fields(case, source, np_, regions):
+def map_fields(case, source, np_, regions, scale=None):
     """Give ``case`` (meshed, not decomposed) the nearest-cell values of the last fields of ``source``.
+
+    ``scale`` maps a field name to (factor, old zero, new zero), for a source at another flow.
 
     A search tree over the cell centres: seconds, where mapFields and mapFieldsPar
     took over eight minutes for 1.2 million cells.
@@ -194,7 +196,8 @@ def map_fields(case, source, np_, regions):
             parts = [_internal(d / f.name) for d in src if (d / f.name).exists()]
             if len(parts) != np_ or any(q is None for q in parts):
                 continue
-            v = np.vstack(parts)[idx]
+            factor, old, new = (scale or {}).get(f.name, (1.0, 0.0, 0.0))
+            v = new + factor * (np.vstack(parts)[idx] - old)
             kind = "vector" if v.shape[1] == 3 else "scalar"
             rows = "\n".join("(%.9g %.9g %.9g)" % tuple(x) for x in v) if kind == "vector" else "\n".join(
                 "%.9g" % x for x in v[:, 0])

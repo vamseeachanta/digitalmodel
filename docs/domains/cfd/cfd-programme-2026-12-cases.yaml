@@ -184,7 +184,7 @@ cases:
       1.2 % for the five lower speeds
     pass_criterion: Junction-to-air resistance within 5 % of the measured value at 5.47, 8.59 and 11.23 m/s; grid
       uncertainty at most 3 %
-    status: not run
+    status: 'run; pass: resistance +0.4 to +2.4 % against measurement, grid uncertainty 1.3 to 1.8 %; see runs/ht-04-plate-fin'
     first_ten_order: 4
     note: Read the resistances in the original paper first; the secondary table has two different powers for one
       point.
