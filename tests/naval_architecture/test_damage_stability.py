@@ -5,10 +5,12 @@
 import math
 
 import pytest
-import yaml
-from pathlib import Path
 
-FIXTURES = Path(__file__).parent.parent / "fixtures" / "test_vectors" / "naval_architecture"
+from digitalmodel.naval_architecture.damage_stability import check_imo_intact_stability
+from digitalmodel.naval_architecture.vessel_stability_screening import (
+    GZCurve,
+    imo_intact_criteria,
+)
 
 
 @pytest.fixture
@@ -110,10 +112,6 @@ class TestIMOIntactStability:
         assert angle >= 25.0, f"Max GZ angle = {angle:.1f}°, need ≥25°"
 
     def test_check_imo_intact_all_pass(self, ddg51_gz_curve):
-        from digitalmodel.naval_architecture.damage_stability import (
-            check_imo_intact_stability,
-        )
-
         result = check_imo_intact_stability(
             ddg51_gz_curve["angles_deg"],
             ddg51_gz_curve["gz_m"],
@@ -123,10 +121,6 @@ class TestIMOIntactStability:
         assert all(c["pass"] for c in result["criteria"])
 
     def test_check_imo_intact_detects_failures(self, failing_gz_curve):
-        from digitalmodel.naval_architecture.damage_stability import (
-            check_imo_intact_stability,
-        )
-
         result = check_imo_intact_stability(
             failing_gz_curve["angles_deg"],
             failing_gz_curve["gz_m"],
@@ -173,9 +167,8 @@ class TestFloodingCalculations:
             lost_waterplane_inertia_m4=5000.0,
             displacement_tonnes=10000.0,
         )
-        # GM_damaged = GM - I_lost / displacement
-        expected = 1.5 - 5000.0 / 10000.0  # = 1.0 m
-        assert abs(gm - expected) < 0.01
+        # V = 10000 / 1.025 = 9756.1 m3; GM_damaged = 1.5 - 5000 / V = 0.9875 m
+        assert gm == pytest.approx(0.9875)
 
 
 class TestInterpolation:
@@ -206,3 +199,70 @@ class TestInterpolation:
         # Linear interpolation between 10° (0.286) and 20° (0.594)
         expected = 0.286 + (0.594 - 0.286) * 0.5
         assert abs(gz - expected) < 0.001
+
+
+def test_imo_2_2_2_righting_arm_may_reach_threshold_after_30_degrees():
+    """A value of 0.19 m at 30° and 0.20 m at 35° satisfies §2.2.2."""
+    angles = [0, 10, 20, 30, 35, 40]
+    gz = [0, 0.11, 0.16, 0.19, 0.20, 0.18]
+    report = check_imo_intact_stability(angles, gz, 0.15)
+    assert report["overall_pass"] is True
+    assert report["criteria"][3]["value"] == 0.20
+    assert "35" in report["criteria"][3]["name"]
+    rows = imo_intact_criteria(GZCurve(tuple(angles), tuple(gz)), 0.15)
+    assert all(row.passed for row in rows)
+    lever = next(row for row in rows if row.key == "imo_gz_30")
+    assert lever.value == 0.20
+    assert "35" in lever.description
+
+
+def test_imo_2_2_1_interpolates_downflooding_and_excludes_later_levers():
+    """At 35° the final trapezoid is 5° wide with mean arm 0.1875 m."""
+    angles = [0, 10, 20, 30, 40]
+    gz = [0, 0.10, 0.18, 0.18, 0.21]
+    assert check_imo_intact_stability(angles, gz, 0.15)["overall_pass"]
+    report = check_imo_intact_stability(angles, gz, 0.15, downflooding_angle_deg=35)
+    assert not report["overall_pass"]
+    rows = report["criteria"]
+    assert [row["value"] for row in rows] == pytest.approx(
+        [0.0646, 0.0809, 0.0164, 0.195, 35.0, 0.15], abs=0.00005
+    )
+    assert [row["pass"] for row in rows] == [True, False, False, False, True, True]
+    assert "35" in rows[1]["name"]
+    typed = imo_intact_criteria(
+        GZCurve(tuple(angles), tuple(gz)), 0.15, downflooding_angle_deg=35
+    )
+    assert [r.passed for r in typed] == [r["pass"] for r in rows]
+    assert typed[2].value == pytest.approx(math.radians(5) * 0.1875)
+    assert typed[3].value == pytest.approx(0.195)
+    assert typed[4].value == 35.0
+
+
+def test_imo_preserves_tabulated_threshold_on_descending_branch():
+    # Floating-point interpolation of the exact 30° sample can lose one
+    # unit in the last place when subtracting the 25° ordinate.
+    report = check_imo_intact_stability(
+        [0, 25, 30, 40], [0, 0.8, 0.2, 0.18], gm_m=0.15
+    )
+    assert report["overall_pass"]
+    assert report["criteria"][3]["value"] == 0.2
+    assert report["criteria"][4]["value"] == 25.0
+
+
+@pytest.mark.parametrize("limit", [25, 30])
+def test_early_downflooding_leaves_no_area_above_30(limit):
+    report = check_imo_intact_stability(
+        [0, 30, 40], [0, 0.9, 1.1], 1.0, downflooding_angle_deg=limit
+    )
+    assert not report["overall_pass"]
+    interval = report["criteria"][2]
+    assert interval["value"] == 0.0
+    assert interval["status"] == "fail"
+
+
+@pytest.mark.parametrize("limit", [0, -1, math.nan, math.inf])
+def test_imo_rejects_invalid_downflooding_angles(limit):
+    with pytest.raises(ValueError, match="downflooding_angle_deg"):
+        check_imo_intact_stability(
+            [0, 30, 40], [0, 0.9, 1.1], 1.0, downflooding_angle_deg=limit
+        )

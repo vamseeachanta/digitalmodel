@@ -144,8 +144,11 @@ def parse_ah1(file_path: str | Path) -> AH1ParseResult:
     idx = _parse_header(lines, idx, result)
 
     # --- Section-based parsing ---
+    seen_sections: set[str] = set()
     while idx < len(lines):
         line = lines[idx].strip().upper()
+        if line in _SECTION_NAMES:
+            seen_sections.add(line)
 
         if line == "GENERAL":
             idx = _parse_general(lines, idx + 1, result)
@@ -166,7 +169,37 @@ def parse_ah1(file_path: str | Path) -> AH1ParseResult:
         else:
             idx += 1
 
+    # D1-02: a truncated database must not yield default environment values
+    # or zero-filled coefficient arrays for sections that are absent.
+    missing = [name for name in _REQUIRED_SECTIONS if name not in seen_sections]
+    if missing:
+        raise ValueError(
+            f"AH1 file {file_path} is missing required section(s): "
+            f"{', '.join(missing)}"
+        )
+
     return result
+
+
+_SECTION_NAMES = frozenset(
+    {
+        "GENERAL",
+        "DRAFT",
+        "COG",
+        "MASS",
+        "HYDSTIFFNESS",
+        "ADDEDMASS",
+        "DAMPING",
+        "FORCERAO",
+    }
+)
+_REQUIRED_SECTIONS = ("GENERAL", "ADDEDMASS", "DAMPING", "FORCERAO")
+
+
+def _require_line(lines: list[str], idx: int, what: str) -> None:
+    """Raise ValueError if *idx* is past the end of the file."""
+    if idx >= len(lines):
+        raise ValueError(f"AH1 file ends before {what} (line {idx + 1})")
 
 
 # ---------------------------------------------------------------------------
@@ -200,6 +233,11 @@ def _read_n_floats(
         if idx < len(lines):
             values.extend(_read_floats(lines[idx]))
             idx += 1
+    if len(values) < count:
+        raise ValueError(
+            f"AH1 value list is short of the declared count: expected {count}, "
+            f"found {len(values)} (ending at line {idx})"
+        )
     return values[:count], idx
 
 
@@ -210,12 +248,20 @@ def _read_6x6(lines: list[str], idx: int) -> tuple[np.ndarray, int]:
     """
     matrix = np.zeros((6, 6))
     for row in range(6):
-        if idx < len(lines):
-            vals = _read_floats(lines[idx])
-            for col, v in enumerate(vals[:6]):
-                matrix[row, col] = v
-            idx += 1
+        _require_line(lines, idx, f"6x6 matrix row {row + 1}")
+        vals = _read_floats(lines[idx])
+        _require_six(vals, idx, f"6x6 matrix row {row + 1}")
+        matrix[row, :] = vals[:6]
+        idx += 1
     return matrix, idx
+
+
+def _require_six(vals: list[float], idx: int, what: str) -> None:
+    """Raise ValueError if a row holds fewer than six values."""
+    if len(vals) < 6:
+        raise ValueError(
+            f"AH1 {what} on line {idx + 1} has {len(vals)} values; 6 required"
+        )
 
 
 def _read_6x6_prefixed(
@@ -238,13 +284,13 @@ def _read_6x6_prefixed(
     """
     matrix = np.zeros((6, 6))
     for row in range(6):
-        if idx < len(lines):
-            vals = _read_floats(lines[idx])
-            if row == 0 and first_row_prefix_count > 0 and len(vals) > 6:
-                vals = vals[first_row_prefix_count:]
-            for col, v in enumerate(vals[:6]):
-                matrix[row, col] = v
-            idx += 1
+        _require_line(lines, idx, f"6x6 matrix row {row + 1}")
+        vals = _read_floats(lines[idx])
+        if row == 0 and first_row_prefix_count > 0 and len(vals) > 6:
+            vals = vals[first_row_prefix_count:]
+        _require_six(vals, idx, f"6x6 matrix row {row + 1}")
+        matrix[row, :] = vals[:6]
+        idx += 1
     return matrix, idx
 
 
@@ -307,8 +353,7 @@ def _parse_general(
         ``1  200.000  1025.000  9.807  0  0``
     We skip the leading body number.
     """
-    if idx >= len(lines):
-        return idx
+    _require_line(lines, idx, "GENERAL data")
     vals = _read_floats(lines[idx])
     # vals[0] is body number; actual data starts at index 1
     if len(vals) >= 4:
@@ -320,6 +365,11 @@ def _parse_general(
         result.water_depth = vals[0]
         result.water_density = vals[1]
         result.gravity = vals[2]
+    else:
+        raise ValueError(
+            f"AH1 GENERAL line {idx + 1} has {len(vals)} values; "
+            "water depth, density and gravity are required"
+        )
     return idx + 1
 
 
@@ -469,16 +519,18 @@ def _parse_force_rao(
     for bi in range(nb):
         for hi in range(nh):
             for fi in range(nf):
-                if idx < len(lines):
-                    vals = _read_floats(lines[idx])
-                    # Skip 3 prefix tokens (body, heading, freq index)
-                    data = vals[3:] if len(vals) > 6 else vals
-                    mag[bi, hi, fi, :len(data[:6])] = data[:6]
-                    idx += 1
-                if idx < len(lines):
-                    vals = _read_floats(lines[idx])
-                    phase[bi, hi, fi, :len(vals[:6])] = vals[:6]
-                    idx += 1
+                _require_line(lines, idx, "FORCERAO magnitude row")
+                vals = _read_floats(lines[idx])
+                # Skip 3 prefix tokens (body, heading, freq index)
+                data = vals[3:] if len(vals) > 6 else vals
+                _require_six(data, idx, "FORCERAO magnitude row")
+                mag[bi, hi, fi, :] = data[:6]
+                idx += 1
+                _require_line(lines, idx, "FORCERAO phase row")
+                vals = _read_floats(lines[idx])
+                _require_six(vals, idx, "FORCERAO phase row")
+                phase[bi, hi, fi, :] = vals[:6]
+                idx += 1
 
     result.excitation_magnitude = mag
     result.excitation_phase = phase

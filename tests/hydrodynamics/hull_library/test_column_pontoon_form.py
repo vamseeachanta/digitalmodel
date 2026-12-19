@@ -170,11 +170,11 @@ def test_oc4_published_geometry(record_property):
     # An independent circular-section integral catches union errors separately
     # from the published comparator's allowance for omitted cross braces.
     assert abs(report.displacement / modeled - 1) <= 0.0005
-    record_property("oc4_mesh_volume_m3", report.displacement)
-    record_property("oc4_max_aspect_ratio", report.max_aspect_ratio)
+    record_property("oc4_mesh_volume_m3", float(report.displacement))
+    record_property("oc4_max_aspect_ratio", float(report.max_aspect_ratio))
     record_property("oc4_panel_count", mesh.n_panels)
     assert report.max_aspect_ratio < 20
-    record_property("oc4_unbraced_analytic_volume_m3", float(modeled))  # xdist sends plain types only
+    record_property("oc4_unbraced_analytic_volume_m3", float(modeled))
     record_property("oc4_published_volume_m3", 13917)
     assert report.winding.volume == pytest.approx(report.displacement, rel=1e-6)
     assert abs(report.waterplane_area / (pi * (3 * 6**2 + 3.25**2)) - 1) <= 0.005

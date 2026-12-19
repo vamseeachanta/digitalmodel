@@ -13,8 +13,8 @@ class LineTypeData(BaseModel):
     youngs_modulus_mpa: Optional[float] = None
     density_kg_m3: Optional[float] = Field(None, description="Material density [kg/m³]")
     content_density_kg_m3: Optional[float] = None
-    ea_kn: Optional[float] = Field(None, description="Axial stiffness")
-    ei_knm2: Optional[float] = Field(None, description="Bending stiffness")
+    ea_kn: Optional[float] = Field(None, description="Axial stiffness [kN]")
+    ei_knm2: Optional[float] = Field(None, description="Bending stiffness [kN·m²]")
     gj_knm2: Optional[float] = Field(None, description="Torsional stiffness")
     mass_per_m_kg_m: Optional[float] = None
     mass_per_length: Optional[float] = Field(
