@@ -33,7 +33,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/17 (70.6%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/35 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
 | Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/17 | 6/8 (75.0%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
-| Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/102 | 1/2 (50.0%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
+| Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/102 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
 | Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
 | Joint motion limits by vessel class and operation | — | No verified criterion | — | — | — | — | — | GAP |
@@ -114,6 +114,7 @@ The public names below are defined in the modules. Package exports are narrower,
 ### `hydrodynamics/wave_spectra.py`
 
 - `default_frequency_grid` and `WaveSpectra.generate_spectrum` dispatch `jonswap`, `pierson_moskowitz`, `bretschneider` and `issc`. `spectral_moment` supports inverse moments. `significant_height_from_spectrum`, `zero_crossing_period_from_spectrum`, `energy_period_from_spectrum`, `peak_frequency_from_spectrum`, `wave_power` and `spectrum_statistics` supply derived quantities.
+- `SpectrumBandCoverageError` is raised instead of rescaling a sampled band that excludes the spectral peak or holds less than `MIN_BAND_ENERGY_FRACTION` (50 %, a screening choice of the module, not a sourced value) of the spectrum m0. `operability_analysis` marks such a sea state as not evaluated.
 - Grid docstrings quantify truncation errors. Tail tests check quadrature, power and downstream fatigue. In `tests/marine_ops/marine_engineering/test_wave_spectra.py`, 1,000-point JONSWAP generation and moment integration passed the respective 10 ms and 1 ms limits. These are local timing checks.
 - **Observed overlap.** For Hs 4 m, Tp 10 s, gamma 3.3 and 21 equally spaced points from 0.2 to 1.2 rad/s, trapezoidal m0 was **1.0000 m²** here and **0.9421 m²** for `orcawave.wave_spectrum.jonswap`. This library scales the sampled band to Hs²/16. OrcaWave retains the analytical normalization and finite-band loss.
 

@@ -306,3 +306,46 @@ def test_r2_reference_meshes_open_off_plane_do_not_block(rel):
     assert report.overall_status == "WARNING"
     # The opening is still reported, not hidden.
     assert any("possible hole" in i for i in report.watertight_issues)
+
+
+# ------------------------------------------------------------------ R5
+
+from digitalmodel.hydrodynamics.seakeeping import operability_analysis
+
+
+def test_r5_unsupported_sea_state_is_not_evaluated_not_fatal():
+    f = np.linspace(0.3, 2.0, 60)
+    rao = np.ones_like(f)
+    scatter = [
+        {"hs": 2.0, "tp": 8.0, "probability": 0.5},  # omega_p 0.785: in band
+        {"hs": 3.0, "tp": 30.0, "probability": 0.2},  # omega_p 0.209: below band
+        {"hs": 6.0, "tp": 10.0, "probability": 0.3},  # in band, exceeds limit
+    ]
+    out = operability_analysis(f, rao, scatter, {"heave": 2.0})
+    states = out["sea_state_results"]
+    assert [s["operable"] for s in states] == [True, None, False]
+    assert states[1]["significant_amplitude"] is None
+    assert "excludes the spectral peak" in states[1]["not_evaluated_reason"]
+    assert out["not_evaluated_probability"] == pytest.approx(0.2)
+    assert out["not_evaluated_pct"] == pytest.approx(20.0)
+    # Not-evaluated probability counts as not operable: never overstated.
+    assert out["operability_pct"] == pytest.approx(50.0)
+    assert out["operability_upper_pct"] == pytest.approx(70.0)
+
+
+def test_r5_fully_supported_scatter_is_unchanged():
+    f = np.linspace(0.2, 2.0, 50)
+    sd = [{"hs": 3.0, "tp": 10.0, "probability": 1.0}]
+    out = operability_analysis(f, np.ones(50), sd, {"heave": 10.0})
+    assert out["operability_pct"] == 100.0
+    assert out["not_evaluated_probability"] == 0.0
+    assert out["operability_upper_pct"] == 100.0
+
+
+def test_r5_invalid_sea_state_still_raises():
+    f = np.linspace(0.2, 2.0, 50)
+    with pytest.raises(ValueError):
+        operability_analysis(
+            f, np.ones(50), [{"hs": 3.0, "tp": -1.0, "probability": 1.0}],
+            {"heave": 1.0},
+        )

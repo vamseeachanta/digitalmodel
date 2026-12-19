@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
-from .wave_spectra import WaveSpectra
+from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -166,8 +166,24 @@ def operability_analysis(
 
     Returns:
         Dictionary with:
-            - ``operability_pct``: weighted percentage of operable sea states
-            - ``sea_state_results``: per-sea-state breakdown
+            - ``operability_pct``: probability-weighted percentage of sea
+              states evaluated as operable. Sea states that are not evaluated
+              count as not operable, so this is a lower bound.
+            - ``operability_upper_pct``: the same with every not-evaluated
+              sea state counted as operable (upper bound).
+            - ``not_evaluated_probability``: summed probability of the sea
+              states that were not evaluated, and ``not_evaluated_pct`` as a
+              percentage of the total probability.
+            - ``sea_state_results``: per-sea-state breakdown; a sea state the
+              RAO band cannot support has ``operable``, ``m0`` and
+              ``significant_amplitude`` set to None and a
+              ``not_evaluated_reason``.
+
+    A sea state whose spectrum the RAO frequency band cannot support (the
+    band misses the spectral peak or holds less than
+    ``wave_spectra.MIN_BAND_ENERGY_FRACTION`` of its energy) is not rescaled
+    and is not evaluated; the other sea states are still evaluated (review
+    finding 5 on HY-02).
 
     Raises:
         ValueError: If any probability is negative, or if the RAO frequencies
@@ -213,6 +229,7 @@ def operability_analysis(
 
     operable_weight = 0.0
     total_weight = 0.0
+    not_evaluated_weight = 0.0
     sea_state_results = []
 
     for entry in scatter_diagram:
@@ -229,23 +246,36 @@ def operability_analysis(
         step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
         n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
 
-        if spectrum_type == "jonswap":
-            omega, S_wave = ws.jonswap(
-                hs=hs, tp=tp, gamma=gamma,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-            )
-        elif spectrum_type == "pm":
-            omega, S_wave = ws.pierson_moskowitz(
-                hs=hs, tp=tp,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-            )
-        elif spectrum_type == "bretschneider":
-            omega, S_wave = ws.bretschneider(
-                hs=hs, tp=tp,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-            )
-        else:
-            raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+        try:
+            if spectrum_type == "jonswap":
+                omega, S_wave = ws.jonswap(
+                    hs=hs, tp=tp, gamma=gamma,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            elif spectrum_type == "pm":
+                omega, S_wave = ws.pierson_moskowitz(
+                    hs=hs, tp=tp,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            elif spectrum_type == "bretschneider":
+                omega, S_wave = ws.bretschneider(
+                    hs=hs, tp=tp,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            else:
+                raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+        except SpectrumBandCoverageError as exc:
+            not_evaluated_weight += prob
+            sea_state_results.append({
+                "hs": hs,
+                "tp": tp,
+                "probability": prob,
+                "m0": None,
+                "significant_amplitude": None,
+                "operable": None,
+                "not_evaluated_reason": str(exc),
+            })
+            continue
 
         # The spectrum grid is uniform over the RAO band; the RAO may be
         # nonuniform. Integrate on the union of both grids so every supplied
@@ -279,9 +309,19 @@ def operability_analysis(
             "operable": is_operable,
         })
 
-    operability_pct = (operable_weight / total_weight * 100.0) if total_weight > 0 else 0.0
+    if total_weight > 0:
+        operability_pct = operable_weight / total_weight * 100.0
+        operability_upper_pct = (
+            (operable_weight + not_evaluated_weight) / total_weight * 100.0
+        )
+        not_evaluated_pct = not_evaluated_weight / total_weight * 100.0
+    else:
+        operability_pct = operability_upper_pct = not_evaluated_pct = 0.0
 
     return {
         "operability_pct": operability_pct,
+        "operability_upper_pct": operability_upper_pct,
+        "not_evaluated_probability": not_evaluated_weight,
+        "not_evaluated_pct": not_evaluated_pct,
         "sea_state_results": sea_state_results,
     }
