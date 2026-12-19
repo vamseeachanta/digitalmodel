@@ -1,0 +1,27 @@
+{
+  "written_utc": "2026-12-16T16:53:43+00:00",
+  "hardware": {
+    "cpu_model": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+    "logical_cpus_on_host": 8,
+    "mpi_ranks_used": 4,
+    "os": "Linux-7.0.0-43-generic-x86_64-with-glibc2.39"
+  },
+  "openfoam": {
+    "version": "v2606",
+    "install_dir": "/usr/lib/openfoam/openfoam2606",
+    "distribution": "OpenCFD (openfoam.com)",
+    "policy": "newest installed OpenCFD release, resolved at run time"
+  },
+  "mesh_cells": {
+    "log.checkMesh": 41800
+  },
+  "solver_runs": [
+    {
+      "log": "log.buoyantPimpleFoam",
+      "wall_time_s": 4248.0,
+      "iterations": 10955
+    }
+  ],
+  "repo_commit_at_run": "71131dc1e",
+  "note": "Natick vessel wedge, 0.5 m/s, 240000 W hull"
+}

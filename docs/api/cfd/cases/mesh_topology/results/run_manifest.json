@@ -1,0 +1,422 @@
+{
+ "study": "CFDMESH1 mesh topology study",
+ "openfoam": {
+  "version": "2606",
+  "install": "/usr/lib/openfoam/openfoam2606",
+  "meshers": "blockMesh, snappyHexMesh, cfMesh cartesian2DMesh (bundled), tri2d.py (distmesh + median dual; gmsh not installed)"
+ },
+ "hardware": {
+  "cpu": "AMD Ryzen Threadripper PRO 3955WX 16-Cores",
+  "logical_cpus": 8,
+  "cores_per_run": 1,
+  "max_concurrent_runs": 6,
+  "note": "Shared host. Runs were serial (one MPI rank) and 1 to 6 ran side by side, so wall times carry a few per cent of contention noise; compare within a case, not across hosts."
+ },
+ "scripts_commit": "7a3c7ac4c",
+ "runs": [
+  {
+   "case": "cavity",
+   "topology": "hex",
+   "level": "coarse",
+   "h_core_m": 0.0333333,
+   "cells": 3600,
+   "cell_shapes": {
+    "hexahedra": 3600
+   },
+   "max_non_orthogonality_deg": 0.0,
+   "max_skewness": 5.77316e-14,
+   "mesh_time_s": 0.11,
+   "solver_wall_time_s": 16.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "hex",
+   "level": "fine",
+   "h_core_m": 0.0148148,
+   "cells": 18225,
+   "cell_shapes": {
+    "hexahedra": 18225
+   },
+   "max_non_orthogonality_deg": 0.0,
+   "max_skewness": 1.19904e-13,
+   "mesh_time_s": 0.42,
+   "solver_wall_time_s": 323.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "hex",
+   "level": "medium",
+   "h_core_m": 0.0222222,
+   "cells": 8100,
+   "cell_shapes": {
+    "hexahedra": 8100
+   },
+   "max_non_orthogonality_deg": 0.0,
+   "max_skewness": 7.99361e-14,
+   "mesh_time_s": 0.21,
+   "solver_wall_time_s": 64.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "poly",
+   "level": "coarse",
+   "h_core_m": 0.0333333,
+   "cells": 2469,
+   "cell_shapes": {
+    "hexahedra": 2,
+    "polyhedra": 2467
+   },
+   "max_non_orthogonality_deg": 37.3783,
+   "max_skewness": 1.70565,
+   "mesh_time_s": 2.48,
+   "solver_wall_time_s": 13.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "poly",
+   "level": "fine",
+   "h_core_m": 0.0148148,
+   "cells": 11753,
+   "cell_shapes": {
+    "polyhedra": 11753
+   },
+   "max_non_orthogonality_deg": 32.7689,
+   "max_skewness": 1.62743,
+   "mesh_time_s": 17.03,
+   "solver_wall_time_s": 259.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "poly",
+   "level": "medium",
+   "h_core_m": 0.0222222,
+   "cells": 5349,
+   "cell_shapes": {
+    "polyhedra": 5349
+   },
+   "max_non_orthogonality_deg": 32.5105,
+   "max_skewness": 1.6205,
+   "mesh_time_s": 5.79,
+   "solver_wall_time_s": 55.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "polyhex",
+   "level": "coarse",
+   "h_core_m": 0.0333333,
+   "cells": 2116,
+   "cell_shapes": {
+    "hexahedra": 2024,
+    "polyhedra": 92
+   },
+   "max_non_orthogonality_deg": 9.53,
+   "max_skewness": 0.272188,
+   "mesh_time_s": 0.75,
+   "solver_wall_time_s": 7.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "polyhex",
+   "level": "fine",
+   "h_core_m": 0.0148148,
+   "cells": 9748,
+   "cell_shapes": {
+    "hexahedra": 9536,
+    "polyhedra": 212
+   },
+   "max_non_orthogonality_deg": 9.52394,
+   "max_skewness": 0.272453,
+   "mesh_time_s": 1.5,
+   "solver_wall_time_s": 112.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "polyhex",
+   "level": "medium",
+   "h_core_m": 0.0222222,
+   "cells": 4576,
+   "cell_shapes": {
+    "hexahedra": 4436,
+    "polyhedra": 140
+   },
+   "max_non_orthogonality_deg": 9.52388,
+   "max_skewness": 0.27245,
+   "mesh_time_s": 0.89,
+   "solver_wall_time_s": 27.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "snappy",
+   "level": "coarse",
+   "h_core_m": 0.0333333,
+   "cells": 1872,
+   "cell_shapes": {
+    "hexahedra": 1780,
+    "polyhedra": 92
+   },
+   "max_non_orthogonality_deg": 18.4349,
+   "max_skewness": 0.333333,
+   "mesh_time_s": 0.31,
+   "solver_wall_time_s": 4.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "snappy",
+   "level": "fine",
+   "h_core_m": 0.0148148,
+   "cells": 9748,
+   "cell_shapes": {
+    "hexahedra": 9536,
+    "polyhedra": 212
+   },
+   "max_non_orthogonality_deg": 18.4349,
+   "max_skewness": 0.333333,
+   "mesh_time_s": 1.02,
+   "solver_wall_time_s": 95.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "snappy",
+   "level": "medium",
+   "h_core_m": 0.0222222,
+   "cells": 4299,
+   "cell_shapes": {
+    "hexahedra": 4161,
+    "polyhedra": 138
+   },
+   "max_non_orthogonality_deg": 18.4349,
+   "max_skewness": 0.333333,
+   "mesh_time_s": 0.65,
+   "solver_wall_time_s": 22.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "tet",
+   "level": "coarse",
+   "h_core_m": 0.0333333,
+   "cells": 4696,
+   "cell_shapes": {
+    "prisms": 4696
+   },
+   "max_non_orthogonality_deg": 22.4549,
+   "max_skewness": 0.396654,
+   "mesh_time_s": 2.24,
+   "solver_wall_time_s": 26.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "tet",
+   "level": "fine",
+   "h_core_m": 0.0148148,
+   "cells": 22964,
+   "cell_shapes": {
+    "prisms": 22964
+   },
+   "max_non_orthogonality_deg": 22.9962,
+   "max_skewness": 0.311152,
+   "mesh_time_s": 15.31,
+   "solver_wall_time_s": 519.0,
+   "status": "completed"
+  },
+  {
+   "case": "cavity",
+   "topology": "tet",
+   "level": "medium",
+   "h_core_m": 0.0222222,
+   "cells": 10336,
+   "cell_shapes": {
+    "prisms": 10336
+   },
+   "max_non_orthogonality_deg": 22.8879,
+   "max_skewness": 0.287156,
+   "mesh_time_s": 5.42,
+   "solver_wall_time_s": 111.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "hex",
+   "level": "coarse",
+   "h_core_m": 0.02,
+   "cells": 3800,
+   "cell_shapes": {
+    "hexahedra": 3800
+   },
+   "max_non_orthogonality_deg": 0.0,
+   "max_skewness": 8.88178e-14,
+   "mesh_time_s": 0.11,
+   "solver_wall_time_s": 155.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "hex",
+   "level": "fine",
+   "h_core_m": 0.00888889,
+   "cells": 19350,
+   "cell_shapes": {
+    "hexahedra": 19350
+   },
+   "max_non_orthogonality_deg": 0.0,
+   "max_skewness": 2.40943e-13,
+   "mesh_time_s": 0.53,
+   "solver_wall_time_s": 778.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "hex",
+   "level": "medium",
+   "h_core_m": 0.013333333333333334,
+   "cells": 8400,
+   "cell_shapes": {
+    "hexahedra": 8400
+   },
+   "max_non_orthogonality_deg": 0.0,
+   "max_skewness": 1.52907989293e-13,
+   "mesh_time_s": 0.25,
+   "solver_wall_time_s": 333.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "poly",
+   "level": "medium",
+   "h_core_m": 0.013333333333333334,
+   "cells": 7566,
+   "cell_shapes": {
+    "hexahedra": 2,
+    "polyhedra": 7564
+   },
+   "max_non_orthogonality_deg": 49.6850135808,
+   "max_skewness": 2.410652206,
+   "mesh_time_s": 9.77,
+   "solver_wall_time_s": 699.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "polyhex",
+   "level": "coarse",
+   "h_core_m": 0.02,
+   "cells": 2716,
+   "cell_shapes": {
+    "hexahedra": 2620,
+    "polyhedra": 96
+   },
+   "max_non_orthogonality_deg": 22.4523,
+   "max_skewness": 0.501825,
+   "mesh_time_s": 0.85,
+   "solver_wall_time_s": 125.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "polyhex",
+   "level": "fine",
+   "h_core_m": 0.00888889,
+   "cells": 13852,
+   "cell_shapes": {
+    "hexahedra": 13628,
+    "polyhedra": 224
+   },
+   "max_non_orthogonality_deg": 24.9856,
+   "max_skewness": 0.353087,
+   "mesh_time_s": 2.16,
+   "solver_wall_time_s": 681.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "polyhex",
+   "level": "medium",
+   "h_core_m": 0.013333333333333334,
+   "cells": 6704,
+   "cell_shapes": {
+    "hexahedra": 6556,
+    "polyhedra": 148
+   },
+   "max_non_orthogonality_deg": 27.6511954619,
+   "max_skewness": 0.535666958563,
+   "mesh_time_s": 1.16,
+   "solver_wall_time_s": 307.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "snappy",
+   "level": "coarse",
+   "h_core_m": 0.02,
+   "cells": 2700,
+   "cell_shapes": {
+    "hexahedra": 2600,
+    "polyhedra": 100
+   },
+   "max_non_orthogonality_deg": 18.4349,
+   "max_skewness": 0.333333,
+   "mesh_time_s": 0.53,
+   "solver_wall_time_s": 125.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "snappy",
+   "level": "fine",
+   "h_core_m": 0.00888889,
+   "cells": 13664,
+   "cell_shapes": {
+    "hexahedra": 13440,
+    "polyhedra": 224
+   },
+   "max_non_orthogonality_deg": 18.6393,
+   "max_skewness": 0.333333,
+   "mesh_time_s": 1.45,
+   "solver_wall_time_s": 674.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "snappy",
+   "level": "medium",
+   "h_core_m": 0.013333333333333334,
+   "cells": 6258,
+   "cell_shapes": {
+    "hexahedra": 6108,
+    "polyhedra": 150
+   },
+   "max_non_orthogonality_deg": 18.4349488246,
+   "max_skewness": 0.333333333456,
+   "mesh_time_s": 0.74,
+   "solver_wall_time_s": 287.0,
+   "status": "completed"
+  },
+  {
+   "case": "sloshing",
+   "topology": "tet",
+   "level": "medium",
+   "h_core_m": 0.013333333333333334,
+   "cells": 14855,
+   "cell_shapes": {
+    "prisms": 14855
+   },
+   "max_non_orthogonality_deg": 33.2742569221,
+   "max_skewness": 0.7244852803,
+   "mesh_time_s": 9.1,
+   "solver_wall_time_s": 699.0,
+   "status": "completed"
+  }
+ ]
+}

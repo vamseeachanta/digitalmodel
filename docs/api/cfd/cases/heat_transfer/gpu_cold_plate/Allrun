@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# GPU cold plate CHT: mesh, split regions, solve on NP ranks (default 6), write manifest.
+# usage: Allrun <run_dir> [power_W] [flow_lpm] [iterations]
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN="${1:?run dir}"; PW="${2:-700}"; LPM="${3:-1.5}"; ITERS="${4:-4000}"; NP="${NP:-6}"
+# shellcheck disable=SC1091
+. "$HERE/../common/openfoam_env.sh" || exit 1
+set -euo pipefail
+mkdir -p "$RUN"
+python3 "$HERE/make_case.py" "$RUN" --power "$PW" --flow-lpm "$LPM" --iters "$ITERS"
+cd "$RUN"
+blockMesh > log.blockMesh 2>&1
+topoSet -dict system/topoSetDict.void > log.topoSet.void 2>&1
+subsetMesh keep -patch adiabatic -overwrite > log.subsetMesh 2>&1
+topoSet -dict system/topoSetDict.zones > log.topoSet.zones 2>&1
+splitMeshRegions -cellZonesOnly -overwrite > log.splitMeshRegions 2>&1
+rm -rf 0 && cp -r 0.orig 0
+for r in water die tim copper; do checkMesh -region "$r" > "log.checkMesh.$r" 2>&1; done
+decomposePar -allRegions -force > log.decomposePar 2>&1
+mpirun -np "$NP" chtMultiRegionSimpleFoam -parallel > log.chtMultiRegionSimpleFoam 2>&1
+reconstructPar -allRegions -latestTime > log.reconstructPar 2>&1
+for r in water die tim copper; do postProcess -region "$r" -func writeCellCentres -latestTime > "log.cc.$r" 2>&1; done
+python3 "$HERE/../common/run_manifest.py" . run_manifest.json --solver-log log.chtMultiRegionSimpleFoam \
+    --checkmesh-log log.checkMesh.water --checkmesh-log log.checkMesh.die --checkmesh-log log.checkMesh.tim \
+    --checkmesh-log log.checkMesh.copper --cores "$NP" --note "GPU cold plate, ${PW} W, ${LPM} L/min (half model)"
