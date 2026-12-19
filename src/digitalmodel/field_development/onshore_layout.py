@@ -59,8 +59,6 @@ import matplotlib
 import numpy as np
 import yaml
 
-from digitalmodel.common.hydraulics import swamee_jain_friction_factor
-
 matplotlib.use("Agg")  # non-interactive backend for file output
 import matplotlib.pyplot as plt  # noqa: E402
 
@@ -323,11 +321,37 @@ def darcy_weisbach_pressure_drop(
 
     Reference for Darcy-Weisbach: e.g. White, F.M., "Fluid Mechanics",
     McGraw-Hill, ch. 6 (viscous flow in ducts).
+
+    Inputs are SI. Non-finite values, non-positive density or viscosity,
+    negative roughness and relative roughness above the Swamee-Jain fit range
+    (1e-2, see the helper) raise ValueError. The range check catches roughness
+    entered in millimetres instead of metres for common bore sizes.
     """
+    values = {
+        "rate_m3_per_s": rate_m3_per_s,
+        "length_m": length_m,
+        "inner_diameter_m": inner_diameter_m,
+        "roughness_m": roughness_m,
+        "density_kg_per_m3": density_kg_per_m3,
+        "viscosity_pa_s": viscosity_pa_s,
+        "elevation_change_m": elevation_change_m,
+    }
+    for name, value in values.items():
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value!r}")
     if inner_diameter_m <= 0 or length_m < 0:
         raise ValueError("inner_diameter_m must be > 0 and length_m >= 0")
     if rate_m3_per_s <= 0:
         raise ValueError(f"rate_m3_per_s must be > 0, got {rate_m3_per_s!r}")
+    if density_kg_per_m3 <= 0 or viscosity_pa_s <= 0:
+        raise ValueError("density_kg_per_m3 and viscosity_pa_s must be > 0")
+    if roughness_m < 0:
+        raise ValueError(f"roughness_m must be >= 0, got {roughness_m!r}")
+    if roughness_m / inner_diameter_m > 1e-2:
+        raise ValueError(
+            "relative roughness exceeds the Swamee-Jain fit range 1e-2; "
+            "check that roughness_m is in metres"
+        )
     area = math.pi * inner_diameter_m**2 / 4.0
     velocity = rate_m3_per_s / area
     reynolds = density_kg_per_m3 * velocity * inner_diameter_m / viscosity_pa_s

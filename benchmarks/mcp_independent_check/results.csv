@@ -1,363 +1,671 @@
-tool,case,field,expected,returned,difference_percent,verdict
-berthing_energy,ordinary,berthing_energy_kj,134.17604928,134.17604928,0,match
-berthing_energy,ordinary,utilisation,0.5963379968,0.5963379968,0,match
-berthing_energy,ordinary,adequate,True,True,,match
-berthing_energy,limit,berthing_energy_kj,257.23692288,257.23692287999995,-2.20976904e-14,match
-berthing_energy,limit,utilisation,1.0001435570762054,1.0001435570762052,-2.22012733e-14,match
-berthing_energy,limit,adequate,False,False,,match
-berthing_energy,scale,validation,refuse or warn,Input refused. approach_speed_m_s: must be at most 5,,refused
-berthing_energy,negative,validation,refuse or warn,Input refused. displacement_t: must be at least 1,,refused
-berthing_energy,missing,validation,refuse or warn,Input refused. fender_rated_energy_kj: field required,,refused
-berthing_energy,equality,berthing_energy_kj,52.5,52.50000000000001,1.35341473e-14,match
-berthing_energy,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match
-berthing_energy,equality,adequate,True,False,,wrong decision
-bollard_pull_required,ordinary,required_bollard_pull_tf,11.346454896207648,11.346454896207648,0,match
-bollard_pull_required,ordinary,current_force_tf,8.623305721117813,8.623305721117813,0,match
-bollard_pull_required,ordinary,tow_force_tf,8.623305721117813,8.623305721117813,0,match
-bollard_pull_required,ordinary,wind_force_tf,0,0,,match
-bollard_pull_required,ordinary,wave_drift_force_tf,0,0,,match
-bollard_pull_required,limit,required_bollard_pull_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match
-bollard_pull_required,limit,current_force_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match
-bollard_pull_required,limit,tow_force_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match
-bollard_pull_required,limit,wind_force_tf,0,0,,match
-bollard_pull_required,limit,wave_drift_force_tf,0,0,,match
-bollard_pull_required,scale,validation,refuse or warn,Input refused. current_speed_m_s: must be at most 10,,refused
-bollard_pull_required,negative,validation,refuse or warn,Input refused. bow_area_m2: must be at least 0,,refused
-bollard_pull_required,missing,validation,refuse or warn,Input refused. tug_efficiency: field required,,refused
-bsee_production_lookup,ordinary,total.oil_bbl,18737513,18737513,0,match
-bsee_production_lookup,ordinary,total.gas_mcf,2006961,2006961,0,match
-bsee_production_lookup,ordinary,total.water_bbl,9564,9564,0,match
-bsee_production_lookup,limit,total.oil_bbl,0,null,,source discrepancy
-bsee_production_lookup,limit,total.gas_mcf,0,null,,source discrepancy
-bsee_production_lookup,limit,total.water_bbl,0,null,,source discrepancy
-bsee_production_lookup,scale,validation,refuse or warn,Input refused. first_year: must be at most 2026,,refused
-bsee_production_lookup,negative,validation,refuse or warn,Input refused. first_year: must be at least 2005,,refused
-bsee_production_lookup,missing,validation,refuse or warn,Input refused. code: field required,,refused
-cathodic_protection_anode_design,ordinary,number_of_anodes,128,128,0,match
-cathodic_protection_anode_design,ordinary,required_total_net_anode_mass_kg,13289.542933333334,13289.54,-2.20724922e-05,rounded kg
-cathodic_protection_anode_design,ordinary,installed_net_anode_mass_kg,13384.21012013465,13384.21012013465,0,match
-cathodic_protection_anode_design,limit,number_of_anodes,1,1,0,match
-cathodic_protection_anode_design,limit,required_total_net_anode_mass_kg,3.45436,3.45,-0.126217302,rounded kg
-cathodic_protection_anode_design,limit,installed_net_anode_mass_kg,104.56414156355196,104.56414156355196,0,match
-cathodic_protection_anode_design,scale,validation,refuse or warn,Input refused. anode_length_m: must be at most 5,,refused
-cathodic_protection_anode_design,negative,validation,refuse or warn,Input refused. anode_net_mass_kg: must be at least 0.5,,refused
-cathodic_protection_anode_design,missing,validation,refuse or warn,Input refused. design_life_years: field required,,refused
-corrosion_capacity,ordinary,capacity_pressure_psi,2725.1958571316404,2725.1958571316404,0,match
-corrosion_capacity,ordinary,intact_pressure_psi,3274.4186046511627,3274.4186046511627,0,match
-corrosion_capacity,ordinary,Q,1.5817108114029854,1.5817108114029854,0,match
-corrosion_capacity,limit,capacity_pressure_psi,1061.7275077783602,1061.7275077783602,0,match
-corrosion_capacity,limit,intact_pressure_psi,3274.4186046511627,3274.4186046511627,0,match
-corrosion_capacity,limit,Q,1.5817108114029854,1.5817108114029854,0,match
-corrosion_capacity,scale,validation,refuse or warn,Input refused. outside_diameter_in: must be at most 200,,refused
-corrosion_capacity,negative,validation,refuse or warn,Input refused. wall_thickness_in: must be at least 0.04,,refused
-corrosion_capacity,missing,validation,refuse or warn,Input refused. defect_depth_in: field required,,refused
-corrosion_capacity,equality,result,"{""capacity_pressure_psi"": 325.5884044236768, ""d_over_t"": 0.85, ""Q"": 2.163539838917025}",Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85,,wrong refusal
-cost_escalation_factor,ordinary,factor,0.8551663067279816,0.8551663067279816,0,match
-cost_escalation_factor,ordinary,amount_usd,373472.50530577777,373472.50530577777,0,match
-cost_escalation_factor,limit,factor,2.3444450404498958,2.3444450404498958,0,match
-cost_escalation_factor,limit,amount_usd,1023877.7602904807,1023877.7602904807,0,match
-cost_escalation_factor,scale,validation,refuse or warn,"{""factor"": 0.8551663067279816, ""amount_usd"": 37347250.53057777} The 2026 index values are part-year means and provisional. They affect the factor between any two different years.",,missed warning
-cost_escalation_factor,scale,amount_usd,373472.50530577777,37347250.53057777,9900,unit impact
-cost_escalation_factor,negative,validation,refuse or warn,Input refused. amount_usd: must be at least 0,,refused
-cost_escalation_factor,missing,validation,refuse or warn,Input refused. target_year: field required,,refused
-current_drag,ordinary,drag_n_per_m,1009.15808175,1009.1580817500001,1.12655133e-14,match
-current_drag,ordinary,reynolds_number,1100347.8260869563,1100347.8260869563,0,match
-current_drag,limit,drag_n_per_m,0.0003451175,0.00034511750000000004,1.57077252e-14,match
-current_drag,limit,reynolds_number,643.4782608695652,643.4782608695652,0,match
-current_drag,scale,validation,refuse or warn,Input refused. diameter_m: must be at most 50,,refused
-current_drag,negative,validation,refuse or warn,Input refused. diameter_m: must be at least 0.001,,refused
-current_drag,missing,validation,refuse or warn,Input refused. current_speed_m_s: field required,,refused
-decline_and_eur,ordinary,eur_bbl,262088.30317549777,262088.30317549777,0,match
-decline_and_eur,ordinary,produced_in_history_bbl,197383.176091744,197383.17609174404,1.47448385e-14,match
-decline_and_eur,ordinary,remaining_bbl,64705.12708375377,64705.12708375372,-6.74687581e-14,match
-decline_and_eur,ordinary,initial_rate_qi_bopd,714,713.9999999999998,-3.18450526e-14,match
-decline_and_eur,ordinary,nominal_decline_di_per_year,0.48,0.4800000000000001,2.31296463e-14,match
-decline_and_eur,ordinary,economic_limit_reached,True,True,,match
-decline_and_eur,limit,eur_bbl,136154.81364176306,136154.81364176306,0,match
-decline_and_eur,limit,produced_in_history_bbl,118628.70477079532,118628.70477079532,0,match
-decline_and_eur,limit,remaining_bbl,17526.108870967746,17526.10887096774,-4.1514963e-14,match
-decline_and_eur,limit,initial_rate_qi_bopd,714,713.9999999999999,-1.59225263e-14,match
-decline_and_eur,limit,nominal_decline_di_per_year,0.48,0.4799999999999998,-3.46944695e-14,match
-decline_and_eur,limit,economic_limit_reached,False,False,,match
-decline_and_eur,scale,validation,refuse or warn,Input refused. economic_limit_bopd: must be at most 100000,,refused
-decline_and_eur,negative,validation,refuse or warn,Input refused. max_forecast_months: must be at least 1,,refused
-decline_and_eur,missing,validation,refuse or warn,Input refused. first_month: field required,,refused
-mooring_catenary,ordinary,fairlead_tension_kn,592.46461,592.46461,0,match
-mooring_catenary,ordinary,horizontal_distance_m,280.2289145809449,280.2289145809449,0,match
-mooring_catenary,ordinary,arc_length_m,292.52902071436955,292.52902071436955,0,match
-mooring_catenary,ordinary,grounded_length_m,347.47097928563045,347.47097928563045,0,match
-mooring_catenary,ordinary,fairlead_angle_deg,28.02372133335358,28.02372133335359,2.53550457e-14,match
-mooring_catenary,limit,fairlead_tension_kn,592.46461,592.46461,0,match
-mooring_catenary,limit,horizontal_distance_m,280.2289145809449,280.2289145809449,0,match
-mooring_catenary,limit,arc_length_m,292.52902071436955,292.52902071436955,0,match
-mooring_catenary,limit,grounded_length_m,0.0009792856304216002,0.0009792856304216002,0,match
-mooring_catenary,limit,fairlead_angle_deg,28.02372133335358,28.02372133335359,2.53550457e-14,match
-mooring_catenary,scale,validation,refuse or warn,"The submerged weight is above 700 kg/m, heavier than 200 mm studless chain. Check that it is in kg/m and not N/m. submerged_weight_kn_per_m gives the weight the calculation used.",,unit warning
-mooring_catenary,scale,fairlead_tension_kn,592.46461,1204.4478240999997,103.294476,unit impact
-mooring_catenary,negative,validation,refuse or warn,Input refused. length: must be at least 0.01,,refused
-mooring_catenary,missing,validation,refuse or warn,Input refused. H: field required,,refused
-morison_pipe_loads,ordinary,total_horizontal_n_per_m,-294.9978013182377,-294.9978013182377,-0,match
-morison_pipe_loads,ordinary,drag_n_per_m,-677.4039417599998,-677.4039417599998,-0,match
-morison_pipe_loads,ordinary,inertia_n_per_m,382.40614044176215,382.40614044176215,0,match
-morison_pipe_loads,ordinary,lift_n_per_m,561.7496102399999,561.7496102399998,-2.02379914e-14,match
-morison_pipe_loads,limit,total_horizontal_n_per_m,382.40614044176215,382.40614044176215,0,match
-morison_pipe_loads,limit,drag_n_per_m,0.0,0,,match
-morison_pipe_loads,limit,inertia_n_per_m,382.40614044176215,382.40614044176215,0,match
-morison_pipe_loads,limit,lift_n_per_m,0.0,0,,match
-morison_pipe_loads,scale,validation,refuse or warn,Input refused. coated_diameter_m: must be at most 6,,refused
-morison_pipe_loads,negative,validation,refuse or warn,Input refused. coated_diameter_m: must be at least 0.01,,refused
-morison_pipe_loads,missing,validation,refuse or warn,Input refused. cm: field required,,refused
-mudmat_bearing_capacity,ordinary,vertical_capacity_kn,3678.439348972438,3678.439348972438,0,match
-mudmat_bearing_capacity,ordinary,sliding_capacity_kn,642.6,642.6,0,match
-mudmat_bearing_capacity,ordinary,effective_width_m,5.1,5.1,0,match
-mudmat_bearing_capacity,ordinary,bearing_utilisation,0.25445573820905026,0.25445573820905026,0,match
-mudmat_bearing_capacity,limit,vertical_capacity_kn,2.4919078667312284,2.4919078667312284,0,match
-mudmat_bearing_capacity,limit,sliding_capacity_kn,0.4846153846153829,0.4846153846153829,0,match
-mudmat_bearing_capacity,limit,effective_width_m,0.0038461538461538325,0.0038461538461538325,0,match
-mudmat_bearing_capacity,limit,bearing_utilisation,375.61581328759246,375.61581328759246,0,match
-mudmat_bearing_capacity,scale,validation,refuse or warn,Input refused. length_l_m: must be at most 100,,refused
-mudmat_bearing_capacity,negative,validation,refuse or warn,Input refused. width_b_m: must be at least 0.1,,refused
-mudmat_bearing_capacity,missing,validation,refuse or warn,Input refused. vertical_load_kn: field required,,refused
-ovality_collapse,ordinary,collapse_pressure_mpa,24.603809658423067,24.603809658423067,0,match
-ovality_collapse,ordinary,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
-ovality_collapse,ordinary,plastic_collapse_pressure_mpa,34.58333333333333,34.58333333333333,0,match
-ovality_collapse,limit,collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
-ovality_collapse,limit,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
-ovality_collapse,limit,plastic_collapse_pressure_mpa,34.58333333333333,34.58333333333333,0,match
-ovality_collapse,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-ovality_collapse,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-ovality_collapse,missing,validation,refuse or warn,Input refused. ovality_fraction: field required,,refused
-pile_axial_capacity_clay,ordinary,total_capacity_kn,2260.2732581725695,2260.2732581725695,0,match
-pile_axial_capacity_clay,ordinary,shaft_friction_kn,1972.933219518572,1972.933219518572,0,match
-pile_axial_capacity_clay,ordinary,end_bearing_kn,287.3400386539976,287.3400386539977,1.97826308e-14,match
-pile_axial_capacity_clay,ordinary,alpha,0.6841674549282352,0.6841674549282352,0,match
-pile_axial_capacity_clay,limit,total_capacity_kn,1483.641602879153,1483.6416028791534,3.06507549e-14,match
-pile_axial_capacity_clay,limit,shaft_friction_kn,1349.2031464961442,1349.2031464961447,3.37048837e-14,match
-pile_axial_capacity_clay,limit,end_bearing_kn,134.43845638300868,134.4384563830087,2.11410561e-14,match
-pile_axial_capacity_clay,limit,alpha,1,1,0,match
-pile_axial_capacity_clay,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 3,,refused
-pile_axial_capacity_clay,negative,validation,refuse or warn,Input refused. embedded_length_m: must be at least 10,,refused
-pile_axial_capacity_clay,missing,validation,refuse or warn,Input refused. effective_overburden_kpa: field required,,refused
-pipe_bending_external_pressure,ordinary,utilisation,0.6761434018587731,0.676143401858773,-1.64199343e-14,match
-pipe_bending_external_pressure,ordinary,pure_bending_buckling_strain_percent,2.083333333333333,2.083333333333333,0,match
-pipe_bending_external_pressure,ordinary,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match
-pipe_bending_external_pressure,ordinary,pass_fail,PASS,PASS,,match
-pipe_bending_external_pressure,limit,utilisation,1.25233358727852,1.25233358727852,0,match
-pipe_bending_external_pressure,limit,pure_bending_buckling_strain_percent,1.000109649122807,1.0001096491228072,2.22020261e-14,match
-pipe_bending_external_pressure,limit,collapse_pressure_mpa,3.556248498747501,3.5562484987475007,-1.24875753e-14,match
-pipe_bending_external_pressure,limit,pass_fail,FAIL,FAIL,,match
-pipe_bending_external_pressure,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-pipe_bending_external_pressure,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-pipe_bending_external_pressure,missing,validation,refuse or warn,Input refused. load_condition: field required,,refused
-pipe_bending_external_pressure,equality,result,"{""utilisation"": 3.4052305583657287, ""collapse_pressure_mpa"": 3.555114700541234, ""pass_fail"": ""FAIL""}","Input refused. outside_diameter_m / wall_thickness_m must not exceed 50, the limit of Equation (13)",,wrong refusal
-pipe_burst,ordinary,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match
-pipe_burst,ordinary,allowable_pressure_mpa,26.53982608695652,26.53982608695652,0,match
-pipe_burst,ordinary,utilisation,0.7460485963670678,0.7460485963670678,0,match
-pipe_burst,ordinary,pass_fail,PASS,PASS,,match
-pipe_burst,limit,burst_pressure_mpa,60.68190059127413,60.68190059127413,0,match
-pipe_burst,limit,allowable_pressure_mpa,43.69096842571737,43.69096842571737,0,match
-pipe_burst,limit,utilisation,1.0002067149026002,1.0002067149026002,0,match
-pipe_burst,limit,pass_fail,FAIL,FAIL,,match
-pipe_burst,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-pipe_burst,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-pipe_burst,missing,validation,refuse or warn,Input refused. smts_mpa: field required,,refused
-pipe_burst,equality,burst_pressure_mpa,28.26,28.259999999999998,-1.25715275e-14,match
-pipe_burst,equality,allowable_pressure_mpa,20.3472,20.347199999999997,-1.74604549e-14,match
-pipe_burst,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match
-pipe_burst,equality,pass_fail,PASS,FAIL,,wrong decision
-pipe_collapse,ordinary,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match
-pipe_collapse,ordinary,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
-pipe_collapse,ordinary,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match
-pipe_collapse,ordinary,utilisation,0.5645733822019118,0.5645733822019118,0,match
-pipe_collapse,ordinary,pass_fail,PASS,PASS,,match
-pipe_collapse,limit,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match
-pipe_collapse,limit,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match
-pipe_collapse,limit,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match
-pipe_collapse,limit,utilisation,2.4100715810772964,2.4100715810772964,0,match
-pipe_collapse,limit,pass_fail,FAIL,FAIL,,match
-pipe_collapse,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-pipe_collapse,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-pipe_collapse,missing,validation,refuse or warn,Input refused. poisson_ratio: field required,,refused
-pipe_combined_loading,ordinary,utilisation,0.5499301931986555,0.5499301931986555,0,match
-pipe_combined_loading,ordinary,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match
-pipe_combined_loading,ordinary,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match
-pipe_combined_loading,ordinary,pass_fail,PASS,PASS,,match
-pipe_combined_loading,limit,utilisation,1.000758065476232,1.000758065476232,0,match
-pipe_combined_loading,limit,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match
-pipe_combined_loading,limit,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match
-pipe_combined_loading,limit,pass_fail,FAIL,FAIL,,match
-pipe_combined_loading,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-pipe_combined_loading,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-pipe_combined_loading,missing,validation,refuse or warn,Input refused. effective_tension_kn: field required,,refused
-pipe_combined_loading,equality,burst_pressure_mpa,28.26,28.259999999999998,-1.25715275e-14,match
-pipe_combined_loading,equality,combined_load_ratio,0.9,0.9000000000000001,1.23358114e-14,match
-pipe_combined_loading,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match
-pipe_combined_loading,equality,pass_fail,PASS,FAIL,,wrong decision
-pipe_pressure_containment_dnv,ordinary,burst_resistance_mpa,32.06879872672878,32.06879872672878,0,match
-pipe_pressure_containment_dnv,ordinary,maop_mpa,22.276651171341985,22.276651171341985,0,match
-pipe_pressure_containment_dnv,ordinary,t1_m,0.0158,0.0158,0,match
-pipe_pressure_containment_dnv,ordinary,f_cb_mpa,386.88,386.88,0,match
-pipe_pressure_containment_dnv,limit,burst_resistance_mpa,0.2018129828867256,0.20181298288672558,-1.3753117e-14,match
-pipe_pressure_containment_dnv,limit,maop_mpa,0.14018976700454,0.14018976700453997,-1.97985746e-14,match
-pipe_pressure_containment_dnv,limit,t1_m,9.99999999999994e-05,9.99999999999994e-05,0,match
-pipe_pressure_containment_dnv,limit,f_cb_mpa,398.4,398.4,0,match
-pipe_pressure_containment_dnv,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-pipe_pressure_containment_dnv,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-pipe_pressure_containment_dnv,missing,validation,refuse or warn,Input refused. safety_class: field required,,refused
-pipe_wall_thickness,ordinary,governing_nominal_thickness_mm,15.090335535691148,15.090335535691148,0,match
-pipe_wall_thickness,ordinary,thinnest_nominal_thickness_mm,12.687951807228913,12.687951807228913,0,match
-pipe_wall_thickness,limit,governing_nominal_thickness_mm,8.325088589652728,8.325088589652728,0,match
-pipe_wall_thickness,limit,thinnest_nominal_thickness_mm,7.75518849591916,7.75518849591916,0,match
-pipe_wall_thickness,scale,validation,refuse or warn,Input refused. design_pressure_mpa: must be at most 100,,refused
-pipe_wall_thickness,negative,validation,refuse or warn,Input refused. outside_diameter_mm: must be at least 10,,refused
-pipe_wall_thickness,missing,validation,refuse or warn,Input refused. corrosion_allowance_mm: field required,,refused
-propagating_buckle,ordinary,propagating_buckle_pressure_mpa,4.8501185975018,4.8501185975018,0,match
-propagating_buckle,ordinary,transition_water_depth_m,482.346893165441,482.346893165441,0,match
-propagating_buckle,limit,propagating_buckle_pressure_mpa,4.8501185975018,4.8501185975018,0,match
-propagating_buckle,limit,transition_water_depth_m,482.346893165441,482.346893165441,0,match
-propagating_buckle,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-propagating_buckle,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-propagating_buckle,missing,validation,refuse or warn,Input refused. smys_mpa: field required,,refused
-scatter_workability,ordinary,operability_pct,38.297872340425535,38.297872340425535,0,match
-scatter_workability,limit,operability_pct,6.382978723404255,6.382978723404255,0,match
-scatter_workability,scale,validation,refuse or warn,Input refused. Hs.0: must be at most 30; Hs.1: must be at most 30; Hs.2: must be at most 30,,refused
-scatter_workability,negative,validation,refuse or warn,Input refused. Tp.0: must be greater than 0,,refused
-scatter_workability,missing,validation,refuse or warn,Input refused. counts: field required,,refused
-seabed_pressure,inventory,,listed,unavailable,,not independently checked
-slay_strain,ordinary,overbend_strain,0.003842105263157895,0.003842105263157895,0,match
-slay_strain,ordinary,sagbend_strain,0.0027721518987341774,0.0027721518987341774,0,match
-slay_strain,ordinary,overbend_utilisation,0.768421052631579,0.768421052631579,0,match
-slay_strain,ordinary,sagbend_utilisation,0.5544303797468355,0.5544303797468355,0,match
-slay_strain,ordinary,pass_fail,PASS,PASS,,match
-slay_strain,limit,overbend_strain,0.005000114157857486,0.005000114157857486,0,match
-slay_strain,limit,sagbend_strain,0.0027721518987341774,0.0027721518987341774,0,match
-slay_strain,limit,overbend_utilisation,1.0000228315714972,1.0000228315714972,0,match
-slay_strain,limit,sagbend_utilisation,0.5544303797468355,0.5544303797468355,0,match
-slay_strain,limit,pass_fail,FAIL,FAIL,,match
-slay_strain,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused
-slay_strain,negative,validation,refuse or warn,Input refused. outside_diameter_m: must be at least 0.01,,refused
-slay_strain,missing,validation,refuse or warn,Input refused. sagbend_radius_m: field required,,refused
-slay_strain,equality,overbend_strain,0.005,0.005000000000000001,1.73472348e-14,match
-slay_strain,equality,overbend_utilisation,1,1.0000000000000002,2.22044605e-14,match
-slay_strain,equality,pass_fail,PASS,FAIL,,wrong decision
-sling_tension,ordinary,tension_per_leg_kn,80.7737206303036,80.7737206303036,0,match
-sling_tension,ordinary,vertical_force_per_leg_kn,68.5,68.5,0,match
-sling_tension,ordinary,left_horizontal_force_kn,-42.80355060578893,-42.80355060578893,-0,match
-sling_tension,ordinary,right_horizontal_force_kn,42.80355060578893,42.80355060578893,0,match
-sling_tension,limit,tension_per_leg_kn,1317.8056049761924,1317.8056049761924,0,match
-sling_tension,limit,vertical_force_per_leg_kn,4.6,4.6,0,match
-sling_tension,limit,left_horizontal_force_kn,-1317.797576453481,-1317.797576453481,-0,match
-sling_tension,limit,right_horizontal_force_kn,1317.797576453481,1317.797576453481,0,match
-sling_tension,scale,validation,refuse or warn,"{""tension_per_leg_kn"": 80773.72063030361, ""vertical_force_per_leg_kn"": 68500, ""left_horizontal_force_kn"": -42803.55060578893, ""right_horizontal_force_kn"": 42803.55060578893} ",,missed warning
-sling_tension,scale,tension_per_leg_kn,80.7737206303036,80773.72063030361,99900,unit impact
-sling_tension,negative,validation,refuse or warn,Input refused. load_kn: must be greater than 0,,refused
-sling_tension,missing,validation,refuse or warn,Input refused. angle_from_vertical_deg: field required,,refused
-sn_fatigue_life,ordinary,miner_damage_over_design_life,0.4549233641597041,0.4549233641597044,7.32138495e-14,match
-sn_fatigue_life,ordinary,fatigue_life_years,19.78355193214584,19.783551932145826,-7.18316648e-14,match
-sn_fatigue_life,ordinary,pass_fail,PASS,PASS,,match
-sn_fatigue_life,limit,miner_damage_over_design_life,0.4994621253344101,0.4986960108032765,-0.153387913,continuous knee
-sn_fatigue_life,limit,fatigue_life_years,18.019384340652728,18.047066359129715,0.153623553,continuous knee
-sn_fatigue_life,limit,pass_fail,PASS,PASS,,match
-sn_fatigue_life,scale,validation,refuse or warn,Input refused. thickness_mm: must be at least 3,,refused
-sn_fatigue_life,negative,validation,refuse or warn,Input refused. thickness_mm: must be at least 3,,refused
-sn_fatigue_life,missing,validation,refuse or warn,Input refused. environment: field required,,refused
-snapback_energy,ordinary,stored_energy_kj,1322.4577208684211,1322.4577208684211,0,match
-snapback_energy,ordinary,line_stretch_m,4.281052631578948,4.281052631578948,0,match
-snapback_energy,ordinary,load_to_mbl_ratio,0.3684210526315789,0.3684210526315789,0,match
-snapback_energy,limit,stored_energy_kj,9743.0048415,9743.004841500002,1.86696962e-14,match
-snapback_energy,limit,line_stretch_m,11.620000000000001,11.620000000000001,0,match
-snapback_energy,limit,load_to_mbl_ratio,1.0,1,0,match
-snapback_energy,scale,validation,refuse or warn,Input refused. line_length_m: must be at most 5000,,refused
-snapback_energy,negative,validation,refuse or warn,Input refused. line_length_m: must be at least 1,,refused
-snapback_energy,missing,validation,refuse or warn,Input refused. line_mbl_t: field required,,refused
-stability_weight,ordinary,required_weight_n_per_m,558.35,558.35,0,match
-stability_weight,ordinary,weight_margin_n_per_m,123.64999999999998,123.64999999999998,0,match
-stability_weight,ordinary,lateral_utilisation,0.8186950146627566,0.8186950146627566,0,match
-stability_weight,ordinary,vertical_utilisation,0.16583577712609973,0.16583577712609973,0,match
-stability_weight,ordinary,is_stable,True,True,,match
-stability_weight,limit,required_weight_n_per_m,558.35,558.35,0,match
-stability_weight,limit,weight_margin_n_per_m,-0.009999999999990905,-0.009999999999990905,-0,match
-stability_weight,limit,lateral_utilisation,1.0000179102339077,1.0000179102339077,0,match
-stability_weight,limit,vertical_utilisation,0.20256474549557618,0.20256474549557618,0,match
-stability_weight,limit,is_stable,False,False,,match
-stability_weight,scale,validation,refuse or warn,"{""required_weight_n_per_m"": 558.35, ""weight_margin_n_per_m"": -557.668, ""lateral_utilisation"": 818.6950146627565, ""vertical_utilisation"": 165.8357771260997, ""is_stable"": false} The supplied submerged weight fails the lateral slip check. The supplied submerged weight fails the uplift check.",,missed warning
-stability_weight,scale,lateral_utilisation,0.8186950146627566,818.6950146627565,99900,unit impact
-stability_weight,negative,validation,refuse or warn,Input refused. submerged_weight_n_per_m: must be greater than 0,,refused
-stability_weight,missing,validation,refuse or warn,Input refused. mu_soil: field required,,refused
-stability_weight,scale_horizontal,validation,refuse or warn,"{""required_weight_n_per_m"": 113.54525000000002, ""weight_margin_n_per_m"": 444.79475, ""lateral_utilisation"": 0.20336219866031455, ""vertical_utilisation"": 0.20256474549557618, ""is_stable"": true} ",,missed warning
-stability_weight,scale_horizontal,required_weight_n_per_m,558.35,113.54525000000002,-79.6641444,unit impact
-stability_weight,equality,required_weight_n_per_m,379.6,379.6000000000001,1.49745571e-14,match
-stability_weight,equality,lateral_utilisation,1,1.0000000000000002,2.22044605e-14,match
-stability_weight,equality,is_stable,True,False,,wrong decision
-submerged_pipe_weight,ordinary,submerged_weight_n_per_m,1989.2404656712279,1989.2404656712279,0,match
-submerged_pipe_weight,ordinary,steel_mass_kg_per_m,186.4409576199396,186.44095761993964,1.52443486e-14,match
-submerged_pipe_weight,ordinary,coating_mass_kg_per_m,114.9491159029645,114.94911590296451,1.23627351e-14,match
-submerged_pipe_weight,ordinary,contents_mass_kg_per_m,107.50419162363602,107.504191623636,-1.32188843e-14,match
-submerged_pipe_weight,ordinary,displaced_water_mass_kg_per_m,206.11745926771977,206.11745926771977,0,match
-submerged_pipe_weight,limit,submerged_weight_n_per_m,-0.76151296384935,-0.7615129638499148,7.41788389e-11,match
-submerged_pipe_weight,limit,steel_mass_kg_per_m,154.36314719621825,154.3631471962182,-3.68244752e-14,match
-submerged_pipe_weight,limit,coating_mass_kg_per_m,0.0,0,,match
-submerged_pipe_weight,limit,contents_mass_kg_per_m,0.0,0,,match
-submerged_pipe_weight,limit,displaced_water_mass_kg_per_m,154.44077339029056,154.44077339029056,0,match
-submerged_pipe_weight,scale,validation,refuse or warn,Input refused. coating_thickness_m: must be at most 0.5,,refused
-submerged_pipe_weight,negative,validation,refuse or warn,Input refused. wall_thickness_m: must be at least 0.001,,refused
-submerged_pipe_weight,missing,validation,refuse or warn,Input refused. contents_density_kg_m3: field required,,refused
-tank_sloshing_period,ordinary,convective_period_s,6.0912541342793745,6.0912541342793745,0,match
-tank_sloshing_period,ordinary,sloshing_period_coefficient_ks,0.6077897436161601,0.6077897436161601,0,match
-tank_sloshing_period,limit,convective_period_s,52.90391914206451,52.90391914206451,0,match
-tank_sloshing_period,limit,sloshing_period_coefficient_ks,5.27879131995032,5.27879131995032,0,match
-tank_sloshing_period,scale,validation,refuse or warn,Input refused. tank_diameter_m: must be at most 200,,refused
-tank_sloshing_period,negative,validation,refuse or warn,Input refused. tank_diameter_m: must be at least 1,,refused
-tank_sloshing_period,missing,validation,refuse or warn,Input refused. liquid_height_m: field required,,refused
-tank_sloshing_period,below_minimum,validation,refuse or warn,Input refused. liquid_height_m: must be at least 0.1,,refused
-thermal_growth,inventory,,listed,unavailable,,not independently checked
-towline_load,ordinary,required_towline_mbl_t,182.4,182.4,0,match
-towline_load,ordinary,required_bridle_leg_ulc_t,222.4,222.4,0,match
-towline_load,ordinary,towline_utilisation,0.8685714285714285,0.8685714285714285,0,match
-towline_load,ordinary,towline_strong_enough,True,True,,match
-towline_load,limit,required_towline_mbl_t,119.97,119.97,0,match
-towline_load,limit,required_bridle_leg_ulc_t,149.9625,149.9625,0,match
-towline_load,limit,towline_utilisation,1.0000833611203734,1.0000833611203734,0,match
-towline_load,limit,towline_strong_enough,False,False,,match
-towline_load,scale,validation,refuse or warn,Input refused. continuous_bollard_pull_t: must be at most 1000,,refused
-towline_load,negative,validation,refuse or warn,Input refused. continuous_bollard_pull_t: must be at least 0.1,,refused
-towline_load,missing,validation,refuse or warn,Input refused. towing_area: field required,,refused
-towline_load,equality,required_towline_mbl_t,99.6,99.60000000000001,1.42679264e-14,match
-towline_load,equality,towline_utilisation,1,1.0000000000000002,2.22044605e-14,match
-towline_load,equality,towline_strong_enough,True,False,,wrong decision
-wave_number,ordinary,wavelength_m,115.82200395054502,115.82200395054504,1.22695638e-14,match
-wave_number,ordinary,wave_number_rad_per_m,0.054248632322597794,0.05424863232259779,-1.27909103e-14,match
-wave_number,ordinary,phase_speed_m_s,12.453978919413442,12.453978919413444,1.4263368e-14,match
-wave_number,ordinary,depth_regime,intermediate,intermediate,,match
-wave_number,limit,wavelength_m,13.942206010950041,13.942206010950043,1.27408592e-14,match
-wave_number,limit,wave_number_rad_per_m,0.450659336280417,0.450659336280417,0,match
-wave_number,limit,phase_speed_m_s,1.4991619366612947,1.499161936661295,1.48112488e-14,match
-wave_number,limit,depth_regime,shallow,shallow,,match
-wave_number,scale,validation,refuse or warn,"{""wavelength_m"": 141780.78595108155, ""wave_number_rad_per_m"": 4.431619746661205e-05, ""phase_speed_m_s"": 15.245245801191563, ""depth_regime"": ""shallow""} The depth is not deep water (h/L is at most 1/2). Use wavelength_m, not deep_water_wavelength_m.",,missed warning
-wave_number,scale,wavelength_m,115.82200395054502,141780.78595108155,122312.651,unit impact
-wave_number,negative,validation,refuse or warn,Input refused. water_depth_m: must be at least 0.01,,refused
-wave_number,missing,validation,refuse or warn,Input refused. period_s: field required,,refused
-weather_window,ordinary,workability_pct,62.5,62.5,0,match
-weather_window,ordinary,calm_hours_pct,75,75,0,match
-weather_window,ordinary,number_of_windows_long_enough,2,2,0,match
-weather_window,ordinary,operation_fits_a_window,True,True,,match
-weather_window,ordinary,pass_fail,PASS,PASS,,match
-weather_window,limit,workability_pct,0.0,0,,match
-weather_window,limit,calm_hours_pct,75,75,0,match
-weather_window,limit,number_of_windows_long_enough,0,0,,match
-weather_window,limit,operation_fits_a_window,False,False,,match
-weather_window,limit,pass_fail,FAIL,FAIL,,match
-weather_window,scale,validation,refuse or warn,Input refused. hs_limit_m: must be at most 15,,refused
-weather_window,negative,validation,refuse or warn,Input refused. time_step_hours: must be at least 0.5,,refused
-weather_window,missing,validation,refuse or warn,Input refused. required_duration_hours: field required,,refused
-wind_lcoe,ordinary,lcoe_usd_per_mwh,80.34215450414328,80.3421545041433,1.76879184e-14,match
-wind_lcoe,ordinary,capital_part_usd_per_mwh,58.155573376102645,58.15557337610265,1.22179646e-14,match
-wind_lcoe,ordinary,operating_part_usd_per_mwh,22.18658112804063,22.18658112804063,0,match
-wind_lcoe,ordinary,net_capacity_factor_percent,42.705479452054796,42.705479452054796,0,match
-wind_lcoe,limit,lcoe_usd_per_mwh,34.31050228310502,34.31050228310503,2.07091907e-14,match
-wind_lcoe,limit,capital_part_usd_per_mwh,24.835616438356166,24.83561643835617,1.43049144e-14,match
-wind_lcoe,limit,operating_part_usd_per_mwh,9.474885844748858,9.474885844748858,0,match
-wind_lcoe,limit,net_capacity_factor_percent,100.0,100,0,match
-wind_lcoe,scale,validation,refuse or warn,Input refused. net_energy_mwh_per_mw_yr: must be at most 8760,,refused
-wind_lcoe,negative,validation,refuse or warn,Input refused. net_energy_mwh_per_mw_yr: must be at least 1,,refused
-wind_lcoe,missing,validation,refuse or warn,Input refused. fixed_charge_rate_percent: field required,,refused
+tool,case,field,expected,returned,difference_percent,verdict,inputs
+berthing_energy,ordinary,unit warning,none,none,,match,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225}"
+berthing_energy,ordinary,berthing_energy_kj,134.17604928,134.17604928,0,match,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225}"
+berthing_energy,ordinary,utilisation,0.5963379968,0.5963379968,0,match,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225}"
+berthing_energy,ordinary,adequate,True,True,,match,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225}"
+berthing_energy,limit,berthing_energy_kj,257.23692288,257.23692287999995,-2.20976904e-14,match,"{""approach_speed_m_s"":0.18,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":257.2}"
+berthing_energy,limit,utilisation,1.0001435570762054,1.0001435570762052,-2.22012733e-14,match,"{""approach_speed_m_s"":0.18,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":257.2}"
+berthing_energy,limit,adequate,False,False,,match,"{""approach_speed_m_s"":0.18,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":257.2}"
+berthing_energy,scale,validation,refuse or warn,Input refused. approach_speed_m_s: must be at most 5,,refused,"{""approach_speed_m_s"":130,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225}"
+berthing_energy,negative,validation,refuse,Input refused. displacement_t: must be at least 1,,refused,"{""approach_speed_m_s"":0.13,""displacement_t"":-2,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225}"
+berthing_energy,missing,validation,refuse,Input refused. fender_rated_energy_kj: field required,,refused,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97}"
+berthing_energy,equality,unit warning,none,none,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.5}"
+berthing_energy,equality,berthing_energy_kj,52.5,52.50000000000001,1.35341473e-14,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.5}"
+berthing_energy,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.5}"
+berthing_energy,equality,adequate,True,True,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.5}"
+berthing_energy,just_below,unit warning,none,none,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.500000105000005}"
+berthing_energy,just_below,adequate,True,True,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.500000105000005}"
+berthing_energy,within,unit warning,none,none,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.49999997375}"
+berthing_energy,within,adequate,True,True,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.49999997375}"
+berthing_energy,beyond,unit warning,none,none,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.499999895}"
+berthing_energy,beyond,adequate,False,False,,match,"{""approach_speed_m_s"":0.1,""displacement_t"":10000,""mass_coefficient"":1.5,""eccentricity_coefficient"":0.7,""softness_coefficient"":1,""fender_rated_energy_kj"":52.499999895}"
+berthing_energy,warn_joules,unit warning,fender_rated_energy_kj,"Check the unit of fender_rated_energy_kj. It is read in kJ, and the value is above the ordinary range of 1 to 10000 kJ (10,000 kJ stops a 650,000 t ship at about 0.17 m/s, more than one fender is asked to do). An energy in J must be divided by 1000.",,unit warning,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225000}"
+berthing_energy,warn_joules,adequate,null,null,,match,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225000}"
+berthing_energy,warn_joules,berthing_energy_kj,134.17604928,134.17604928,0,match,"{""approach_speed_m_s"":0.13,""displacement_t"":18270,""mass_coefficient"":1.4,""eccentricity_coefficient"":0.64,""softness_coefficient"":0.97,""fender_rated_energy_kj"":225000}"
+bollard_pull_required,ordinary,unit warning,none,none,,match,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,ordinary,required_bollard_pull_tf,11.346454896207648,11.346454896207648,0,match,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,ordinary,current_force_tf,8.623305721117813,8.623305721117813,0,match,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,ordinary,tow_force_tf,8.623305721117813,8.623305721117813,0,match,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,ordinary,wind_force_tf,0,0,,match,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,ordinary,wave_drift_force_tf,0,0,,match,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,limit,required_bollard_pull_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match,"{""current_speed_m_s"":0.02,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":1}"
+bollard_pull_required,limit,current_force_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match,"{""current_speed_m_s"":0.02,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":1}"
+bollard_pull_required,limit,tow_force_tf,0.0015962433654713895,0.0015962433654713893,-1.3584422e-14,match,"{""current_speed_m_s"":0.02,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":1}"
+bollard_pull_required,limit,wind_force_tf,0,0,,match,"{""current_speed_m_s"":0.02,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":1}"
+bollard_pull_required,limit,wave_drift_force_tf,0,0,,match,"{""current_speed_m_s"":0.02,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":1}"
+bollard_pull_required,scale,validation,refuse or warn,Input refused. current_speed_m_s: must be at most 10,,refused,"{""current_speed_m_s"":147,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,negative,validation,refuse,Input refused. bow_area_m2: must be at least 0,,refused,"{""current_speed_m_s"":1.47,""bow_area_m2"":-4,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0,""tug_efficiency"":0.76}"
+bollard_pull_required,missing,validation,refuse,Input refused. tug_efficiency: field required,,refused,"{""current_speed_m_s"":1.47,""bow_area_m2"":83,""drag_coefficient"":0.92,""beam_m"":23,""hs_m"":0,""reflection_coefficient"":0.55,""wind_parts"":[],""wind_speed_m_s"":0}"
+bsee_production_lookup,ordinary,unit warning,none,none,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,total.oil_bbl,18737513,18737513,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,total.gas_mcf,2006961,2006961,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,total.water_bbl,9564,9564,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.0.year,2018,2018,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.0.record_status,volumes_reported,volumes_reported,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.0.oil_bbl,9055260,9055260,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.0.gas_mcf,971568,971568,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.0.water_bbl,5388,5388,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.1.year,2019,2019,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.1.record_status,volumes_reported,volumes_reported,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.1.oil_bbl,9682253,9682253,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.1.gas_mcf,1035393,1035393,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,ordinary,annual_production.1.water_bbl,4176,4176,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,limit,total.oil_bbl,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,total.gas_mcf,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,total.water_bbl,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,annual_production.0.year,2015,2015,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,annual_production.0.record_status,zero_reported,zero_reported,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,annual_production.0.oil_bbl,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,annual_production.0.gas_mcf,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,limit,annual_production.0.water_bbl,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2015}"
+bsee_production_lookup,scale,validation,refuse or warn,Input refused. first_year: must be at most 2026,,refused,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":201801,""last_year"":2019}"
+bsee_production_lookup,negative,validation,refuse,Input refused. first_year: must be at least 2005,,refused,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":-2018,""last_year"":2019}"
+bsee_production_lookup,missing,validation,refuse,Input refused. code: field required,,refused,"{""lookup_by"":""field"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,no_record,unit warning,none,none,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,annual_production.0.year,2019,2019,0,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,annual_production.0.record_status,no_record,no_record,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,annual_production.0.oil_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,annual_production.0.gas_mcf,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,annual_production.0.water_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,total.oil_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,total.gas_mcf,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,no_record,total.water_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2019,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,unit warning,none,none,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.0.year,2018,2018,0,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.0.record_status,zero_reported,zero_reported,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.0.oil_bbl,0,0,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,total.oil_bbl,0,0,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.0.gas_mcf,0,0,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,total.gas_mcf,0,0,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.0.water_bbl,0,0,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,total.water_bbl,0,0,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.1.year,2019,2019,0,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.1.record_status,no_record,no_record,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.1.oil_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.1.gas_mcf,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_absent,annual_production.1.water_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G20361"",""first_year"":2018,""last_year"":2019}"
+bsee_production_lookup,zero_then_producing,unit warning,none,none,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.0.year,2015,2015,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.0.record_status,zero_reported,zero_reported,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.0.oil_bbl,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,total.oil_bbl,3665204,3665204,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.0.gas_mcf,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,total.gas_mcf,364348,364348,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.0.water_bbl,0,0,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,total.water_bbl,18829,18829,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.1.year,2016,2016,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.1.record_status,volumes_reported,volumes_reported,,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.1.oil_bbl,3665204,3665204,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.1.gas_mcf,364348,364348,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,zero_then_producing,annual_production.1.water_bbl,18829,18829,0,match,"{""lookup_by"":""field"",""code"":""WR627"",""first_year"":2015,""last_year"":2016}"
+bsee_production_lookup,absent_then_producing,unit warning,none,none,,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.0.year,2016,2016,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.0.record_status,no_record,no_record,,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.0.oil_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.0.gas_mcf,null,null,,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.0.water_bbl,null,null,,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.1.year,2017,2017,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.1.record_status,volumes_reported,volumes_reported,,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.1.oil_bbl,586945,586945,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,total.oil_bbl,586945,586945,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.1.gas_mcf,66749,66749,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,total.gas_mcf,66749,66749,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,annual_production.1.water_bbl,4185,4185,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+bsee_production_lookup,absent_then_producing,total.water_bbl,4185,4185,0,match,"{""lookup_by"":""lease"",""code"":""G25251"",""first_year"":2016,""last_year"":2017}"
+cathodic_protection_anode_design,ordinary,unit warning,none,none,,match,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":22,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,ordinary,number_of_anodes,128,128,0,match,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":22,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,ordinary,required_total_net_anode_mass_kg,13289.542933333334,13289.54,-2.20724922e-05,rounded kg,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":22,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,ordinary,installed_net_anode_mass_kg,13384.21012013465,13384.21012013465,0,match,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":22,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,limit,number_of_anodes,1,1,0,match,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":7.8,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":1,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,limit,required_total_net_anode_mass_kg,3.45436,3.45,-0.126217302,rounded kg,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":7.8,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":1,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,limit,installed_net_anode_mass_kg,104.56414156355196,104.56414156355196,0,match,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":7.8,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":1,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,scale,validation,refuse or warn,Input refused. anode_length_m: must be at most 5,,refused,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":22,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1800,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,negative,validation,refuse,Input refused. anode_net_mass_kg: must be at least 0.5,,refused,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""design_life_years"":22,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":-1,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+cathodic_protection_anode_design,missing,validation,refuse,Input refused. design_life_years: field required,,refused,"{""component"":""structure"",""b401_edition"":""2010"",""surface_area_m2"":1364,""initial_current_density_ma_m2"":183,""mean_current_density_ma_m2"":91,""final_current_density_ma_m2"":124,""initial_coating_breakdown_factor"":1,""mean_coating_breakdown_factor"":1,""final_coating_breakdown_factor"":1,""seawater_resistivity_ohm_m"":0.28,""anode_type"":""stand_off"",""anode_net_mass_kg"":104.56414156355196,""anode_length_m"":1.8,""anode_equivalent_radius_m"":0.082,""anode_utilisation_factor"":0.9}"
+corrosion_capacity,ordinary,unit warning,none,none,,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.177,""defect_length_in"":7.3}"
+corrosion_capacity,ordinary,capacity_pressure_psi,2725.1958571316404,2725.1958571316404,0,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.177,""defect_length_in"":7.3}"
+corrosion_capacity,ordinary,intact_pressure_psi,3274.4186046511627,3274.4186046511627,0,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.177,""defect_length_in"":7.3}"
+corrosion_capacity,ordinary,Q,1.5817108114029854,1.5817108114029854,0,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.177,""defect_length_in"":7.3}"
+corrosion_capacity,limit,capacity_pressure_psi,1061.7275077783602,1061.7275077783602,0,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.425,""defect_length_in"":7.3}"
+corrosion_capacity,limit,intact_pressure_psi,3274.4186046511627,3274.4186046511627,0,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.425,""defect_length_in"":7.3}"
+corrosion_capacity,limit,Q,1.5817108114029854,1.5817108114029854,0,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.425,""defect_length_in"":7.3}"
+corrosion_capacity,scale,validation,refuse or warn,Input refused. outside_diameter_in: must be at most 200,,refused,"{""outside_diameter_in"":558.8,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_depth_in"":0.177,""defect_length_in"":7.3}"
+corrosion_capacity,negative,validation,refuse,Input refused. wall_thickness_in: must be at least 0.04,,refused,"{""outside_diameter_in"":22,""wall_thickness_in"":-0.5,""smts_psi"":70400,""defect_depth_in"":0.177,""defect_length_in"":7.3}"
+corrosion_capacity,missing,validation,refuse,Input refused. defect_depth_in: field required,,refused,"{""outside_diameter_in"":22,""wall_thickness_in"":0.5,""smts_psi"":70400,""defect_length_in"":7.3}"
+corrosion_capacity,equality,unit warning,none,none,,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1734,""defect_length_in"":7.3}"
+corrosion_capacity,equality,capacity_pressure_psi,325.5884044236768,325.58840442367676,-1.74586742e-14,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1734,""defect_length_in"":7.3}"
+corrosion_capacity,equality,d_over_t,0.85,0.8500000000000001,1.30614473e-14,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1734,""defect_length_in"":7.3}"
+corrosion_capacity,equality,Q,2.163539838917025,2.1635398389170244,-2.05260473e-14,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1734,""defect_length_in"":7.3}"
+corrosion_capacity,just_below,unit warning,none,none,,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1733999996532,""defect_length_in"":7.3}"
+corrosion_capacity,just_below,d_over_t,0.8499999983,0.8499999983000001,1.30614474e-14,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1733999996532,""defect_length_in"":7.3}"
+corrosion_capacity,within,unit warning,none,none,,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1734000000867,""defect_length_in"":7.3}"
+corrosion_capacity,within,d_over_t,0.850000000425,0.8500000004250001,1.30614473e-14,match,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.1734000000867,""defect_length_in"":7.3}"
+corrosion_capacity,beyond,validation,refuse,Input refused. defect_depth_in / wall_thickness_in (d/t) must be at most 0.85,,refused,"{""outside_diameter_in"":22,""wall_thickness_in"":0.204,""smts_psi"":70400,""defect_depth_in"":0.17340000034679998,""defect_length_in"":7.3}"
+cost_escalation_factor,ordinary,unit warning,none,none,,match,"{""base_year"":2014,""target_year"":2017,""amount_usd"":436725}"
+cost_escalation_factor,ordinary,factor,0.8551663067279816,0.8551663067279816,0,match,"{""base_year"":2014,""target_year"":2017,""amount_usd"":436725}"
+cost_escalation_factor,ordinary,amount_usd,373472.50530577777,373472.50530577777,0,match,"{""base_year"":2014,""target_year"":2017,""amount_usd"":436725}"
+cost_escalation_factor,limit,factor,2.3444450404498958,2.3444450404498958,0,match,"{""base_year"":1998,""target_year"":2026,""amount_usd"":436725}"
+cost_escalation_factor,limit,amount_usd,1023877.7602904807,1023877.7602904807,0,match,"{""base_year"":1998,""target_year"":2026,""amount_usd"":436725}"
+cost_escalation_factor,scale,validation,refuse or warn,"The amount was read as 43,672,500 whole US dollars. A cost has no physical limit, so the tool cannot detect an amount entered in cents, thousands or millions. Check it. The equal weights of the two indices are a method assumption, not measured cost shares. Each index value is the mean of the monthly values published for that year.",,disclosure only,"{""base_year"":2014,""target_year"":2017,""amount_usd"":43672500}"
+cost_escalation_factor,scale,amount_usd,373472.50530577777,37347250.53057777,9900,unit impact,"{""base_year"":2014,""target_year"":2017,""amount_usd"":43672500}"
+cost_escalation_factor,negative,validation,refuse,Input refused. amount_usd: must be at least 0,,refused,"{""base_year"":2014,""target_year"":2017,""amount_usd"":-5}"
+cost_escalation_factor,missing,validation,refuse,Input refused. target_year: field required,,refused,"{""base_year"":2014,""amount_usd"":436725}"
+current_drag,ordinary,unit warning,none,none,,match,"{""current_speed_m_s"":1.71,""diameter_m"":0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,ordinary,drag_n_per_m,1009.15808175,1009.1580817500001,1.12655133e-14,match,"{""current_speed_m_s"":1.71,""diameter_m"":0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,ordinary,reynolds_number,1100347.8260869563,1100347.8260869563,0,match,"{""current_speed_m_s"":1.71,""diameter_m"":0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,limit,drag_n_per_m,0.0003451175,0.00034511750000000004,1.57077252e-14,match,"{""current_speed_m_s"":0.001,""diameter_m"":0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,limit,reynolds_number,643.4782608695652,643.4782608695652,0,match,"{""current_speed_m_s"":0.001,""diameter_m"":0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,scale,validation,refuse or warn,Input refused. diameter_m: must be at most 50,,refused,"{""current_speed_m_s"":1.71,""diameter_m"":740,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,negative,validation,refuse,Input refused. diameter_m: must be at least 0.001,,refused,"{""current_speed_m_s"":1.71,""diameter_m"":-0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+current_drag,missing,validation,refuse,Input refused. current_speed_m_s: field required,,refused,"{""diameter_m"":0.74,""drag_coefficient"":0.91,""kinematic_viscosity_m2_s"":1.15e-06}"
+decline_and_eur,ordinary,unit warning,none,none,,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,ordinary,eur_bbl,262088.30317549777,262088.30317549777,0,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,ordinary,produced_in_history_bbl,197383.176091744,197383.17609174404,1.47448385e-14,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,ordinary,remaining_bbl,64705.12708375377,64705.12708375372,-6.74687581e-14,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,ordinary,initial_rate_qi_bopd,714,713.9999999999998,-3.18450526e-14,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,ordinary,nominal_decline_di_per_year,0.48,0.4800000000000001,2.31296463e-14,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,ordinary,economic_limit_reached,True,True,,match,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+decline_and_eur,limit,eur_bbl,136154.81364176306,136154.81364176306,0,match,"{""model"":""harmonic"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,686.0508247178597,661.8157594213932,637.7338419778446,616.0406774856494,595.1222016841241],""max_forecast_months"":1,""economic_limit_bopd"":389}"
+decline_and_eur,limit,produced_in_history_bbl,118628.70477079532,118628.70477079532,0,match,"{""model"":""harmonic"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,686.0508247178597,661.8157594213932,637.7338419778446,616.0406774856494,595.1222016841241],""max_forecast_months"":1,""economic_limit_bopd"":389}"
+decline_and_eur,limit,remaining_bbl,17526.108870967746,17526.10887096774,-4.1514963e-14,match,"{""model"":""harmonic"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,686.0508247178597,661.8157594213932,637.7338419778446,616.0406774856494,595.1222016841241],""max_forecast_months"":1,""economic_limit_bopd"":389}"
+decline_and_eur,limit,initial_rate_qi_bopd,714,713.9999999999999,-1.59225263e-14,match,"{""model"":""harmonic"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,686.0508247178597,661.8157594213932,637.7338419778446,616.0406774856494,595.1222016841241],""max_forecast_months"":1,""economic_limit_bopd"":389}"
+decline_and_eur,limit,nominal_decline_di_per_year,0.48,0.4799999999999998,-3.46944695e-14,match,"{""model"":""harmonic"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,686.0508247178597,661.8157594213932,637.7338419778446,616.0406774856494,595.1222016841241],""max_forecast_months"":1,""economic_limit_bopd"":389}"
+decline_and_eur,limit,economic_limit_reached,False,False,,match,"{""model"":""harmonic"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,686.0508247178597,661.8157594213932,637.7338419778446,616.0406774856494,595.1222016841241],""max_forecast_months"":1,""economic_limit_bopd"":389}"
+decline_and_eur,scale,validation,refuse or warn,Input refused. economic_limit_bopd: must be at most 100000,,refused,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389000}"
+decline_and_eur,negative,validation,refuse,Input refused. max_forecast_months: must be at least 1,,refused,"{""model"":""exponential"",""first_month"":""2024-01"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":-1,""economic_limit_bopd"":389}"
+decline_and_eur,missing,validation,refuse,Input refused. first_month: field required,,refused,"{""model"":""exponential"",""monthly_oil_rate_bopd"":[714.0,685.4967395124788,659.863410404635,633.5213114229159,609.0306462071165,584.7178182607232,562.1137983571585,539.6739159787215,518.1298456629482,498.09998343156684,478.21556665764535],""max_forecast_months"":48,""economic_limit_bopd"":389}"
+mooring_catenary,ordinary,unit warning,none,none,,match,"{""height"":73,""length"":640,""H"":523,""weight"":97}"
+mooring_catenary,ordinary,fairlead_tension_kn,592.46461,592.46461,0,match,"{""height"":73,""length"":640,""H"":523,""weight"":97}"
+mooring_catenary,ordinary,horizontal_distance_m,280.2289145809449,280.2289145809449,0,match,"{""height"":73,""length"":640,""H"":523,""weight"":97}"
+mooring_catenary,ordinary,arc_length_m,292.52902071436955,292.52902071436955,0,match,"{""height"":73,""length"":640,""H"":523,""weight"":97}"
+mooring_catenary,ordinary,grounded_length_m,347.47097928563045,347.47097928563045,0,match,"{""height"":73,""length"":640,""H"":523,""weight"":97}"
+mooring_catenary,ordinary,fairlead_angle_deg,28.02372133335358,28.02372133335359,2.53550457e-14,match,"{""height"":73,""length"":640,""H"":523,""weight"":97}"
+mooring_catenary,limit,fairlead_tension_kn,592.46461,592.46461,0,match,"{""height"":73,""length"":292.53,""H"":523,""weight"":97}"
+mooring_catenary,limit,horizontal_distance_m,280.2289145809449,280.2289145809449,0,match,"{""height"":73,""length"":292.53,""H"":523,""weight"":97}"
+mooring_catenary,limit,arc_length_m,292.52902071436955,292.52902071436955,0,match,"{""height"":73,""length"":292.53,""H"":523,""weight"":97}"
+mooring_catenary,limit,grounded_length_m,0.0009792856304216002,0.0009792856304216002,0,match,"{""height"":73,""length"":292.53,""H"":523,""weight"":97}"
+mooring_catenary,limit,fairlead_angle_deg,28.02372133335358,28.02372133335359,2.53550457e-14,match,"{""height"":73,""length"":292.53,""H"":523,""weight"":97}"
+mooring_catenary,scale,validation,refuse or warn,"The submerged weight is above 700 kg/m, heavier than 200 mm studless chain. Check that it is in kg/m and not N/m. submerged_weight_kn_per_m gives the weight the calculation used.",,unit warning,"{""height"":73,""length"":640,""H"":523,""weight"":951.57}"
+mooring_catenary,scale,fairlead_tension_kn,592.46461,1204.4478240999997,103.294476,unit impact,"{""height"":73,""length"":640,""H"":523,""weight"":951.57}"
+mooring_catenary,negative,validation,refuse,Input refused. length: must be at least 0.01,,refused,"{""height"":73,""length"":-4,""H"":523,""weight"":97}"
+mooring_catenary,missing,validation,refuse,Input refused. H: field required,,refused,"{""height"":73,""length"":640,""weight"":97}"
+morison_pipe_loads,ordinary,unit warning,none,none,,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,ordinary,total_horizontal_n_per_m,-294.9978013182377,-294.9978013182377,-0,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,ordinary,drag_n_per_m,-677.4039417599998,-677.4039417599998,-0,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,ordinary,inertia_n_per_m,382.40614044176215,382.40614044176215,0,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,ordinary,lift_n_per_m,561.7496102399999,561.7496102399998,-2.02379914e-14,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,limit,total_horizontal_n_per_m,382.40614044176215,382.40614044176215,0,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":0,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,limit,drag_n_per_m,0.0,0,,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":0,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,limit,inertia_n_per_m,382.40614044176215,382.40614044176215,0,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":0,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,limit,lift_n_per_m,0.0,0,,match,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":0,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,scale,validation,refuse or warn,Input refused. coated_diameter_m: must be at most 6,,refused,"{""water_density_kg_m3"":1027,""coated_diameter_m"":570,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,negative,validation,refuse,Input refused. coated_diameter_m: must be at least 0.01,,refused,"{""water_density_kg_m3"":1027,""coated_diameter_m"":-0.57,""cd"":0.82,""cl"":0.68,""cm"":1.92,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+morison_pipe_loads,missing,validation,refuse,Input refused. cm: field required,,refused,"{""water_density_kg_m3"":1027,""coated_diameter_m"":0.57,""cd"":0.82,""cl"":0.68,""water_velocity_m_s"":-1.68,""water_acceleration_m_s2"":0.76}"
+mudmat_bearing_capacity,ordinary,unit warning,none,none,,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,ordinary,vertical_capacity_kn,3678.439348972438,3678.439348972438,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,ordinary,sliding_capacity_kn,642.6,642.6,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,ordinary,effective_width_m,5.1,5.1,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,ordinary,bearing_utilisation,0.25445573820905026,0.25445573820905026,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,limit,vertical_capacity_kn,2.4919078667312284,2.4919078667312284,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":2619}"
+mudmat_bearing_capacity,limit,sliding_capacity_kn,0.4846153846153829,0.4846153846153829,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":2619}"
+mudmat_bearing_capacity,limit,effective_width_m,0.0038461538461538325,0.0038461538461538325,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":2619}"
+mudmat_bearing_capacity,limit,bearing_utilisation,375.61581328759246,375.61581328759246,0,match,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":2619}"
+mudmat_bearing_capacity,scale,validation,refuse or warn,Input refused. length_l_m: must be at most 100,,refused,"{""width_b_m"":5.6,""length_l_m"":9000,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,negative,validation,refuse,Input refused. width_b_m: must be at least 0.1,,refused,"{""width_b_m"":-1,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""vertical_load_kn"":936,""moment_knm"":234}"
+mudmat_bearing_capacity,missing,validation,refuse,Input refused. vertical_load_kn: field required,,refused,"{""width_b_m"":5.6,""length_l_m"":9,""embedment_depth_m"":0,""condition"":""undrained"",""undrained_shear_strength_kpa"":14,""submerged_unit_weight_kn_m3"":7,""moment_knm"":234}"
+ovality_collapse,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0.0073}"
+ovality_collapse,ordinary,collapse_pressure_mpa,24.603809658423067,24.603809658423067,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0.0073}"
+ovality_collapse,ordinary,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0.0073}"
+ovality_collapse,ordinary,plastic_collapse_pressure_mpa,34.58333333333333,34.58333333333333,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0.0073}"
+ovality_collapse,limit,collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0}"
+ovality_collapse,limit,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0}"
+ovality_collapse,limit,plastic_collapse_pressure_mpa,34.58333333333333,34.58333333333333,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0}"
+ovality_collapse,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0.0073}"
+ovality_collapse,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""ovality_fraction"":0.0073}"
+ovality_collapse,missing,validation,refuse,Input refused. ovality_fraction: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3}"
+pile_axial_capacity_clay,ordinary,unit warning,none,none,,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,ordinary,total_capacity_kn,2260.2732581725695,2260.2732581725695,0,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,ordinary,shaft_friction_kn,1972.933219518572,1972.933219518572,0,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,ordinary,end_bearing_kn,287.3400386539976,287.3400386539977,1.97826308e-14,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,ordinary,alpha,0.6841674549282352,0.6841674549282352,0,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,limit,total_capacity_kn,1483.641602879153,1483.6416028791534,3.06507549e-14,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":21.99,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,limit,shaft_friction_kn,1349.2031464961442,1349.2031464961447,3.37048837e-14,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":21.99,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,limit,end_bearing_kn,134.43845638300868,134.4384563830087,2.11410561e-14,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":21.99,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,limit,alpha,1,1,0,match,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":21.99,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 3,,refused,"{""embedded_length_m"":21,""outside_diameter_m"":930,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,negative,validation,refuse,Input refused. embedded_length_m: must be at least 10,,refused,"{""embedded_length_m"":-1,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47,""effective_overburden_kpa"":88}"
+pile_axial_capacity_clay,missing,validation,refuse,Input refused. effective_overburden_kpa: field required,,refused,"{""embedded_length_m"":21,""outside_diameter_m"":0.93,""undrained_shear_strength_kpa"":47}"
+pipe_bending_external_pressure,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,ordinary,utilisation,0.6761434018587731,0.676143401858773,-1.64199343e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,ordinary,pure_bending_buckling_strain_percent,2.083333333333333,2.083333333333333,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,ordinary,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,ordinary,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,limit,utilisation,1.25233358727852,1.25233358727852,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.009121,""smys_mpa"":415,""bending_strain_percent"":0.41,""ovality_percent"":0.3,""external_pressure_mpa"":0.9,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,limit,pure_bending_buckling_strain_percent,1.000109649122807,1.0001096491228072,2.22020261e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.009121,""smys_mpa"":415,""bending_strain_percent"":0.41,""ovality_percent"":0.3,""external_pressure_mpa"":0.9,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,limit,collapse_pressure_mpa,3.556248498747501,3.5562484987475007,-1.24875753e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.009121,""smys_mpa"":415,""bending_strain_percent"":0.41,""ovality_percent"":0.3,""external_pressure_mpa"":0.9,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,limit,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.009121,""smys_mpa"":415,""bending_strain_percent"":0.41,""ovality_percent"":0.3,""external_pressure_mpa"":0.9,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,missing,validation,refuse,Input refused. load_condition: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw""}"
+pipe_bending_external_pressure,equality,unit warning,none,none,,match,"{""outside_diameter_m"":0.224,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,equality,utilisation,3.4052305583657287,3.40523055836573,3.91241535e-14,match,"{""outside_diameter_m"":0.224,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,equality,collapse_pressure_mpa,3.555114700541234,3.555114700541233,-2.49831157e-14,match,"{""outside_diameter_m"":0.224,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,equality,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.224,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.22399999955199998,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,just_below,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.22399999955199998,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666645833332,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_just_below,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666645833332,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_exact,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666666666665,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_exact,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666666666665,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,within,unit warning,none,none,,match,"{""outside_diameter_m"":0.22400000011200003,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,within,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.22400000011200003,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_within,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666671875,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_within,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666671875,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,beyond,validation,refuse,"Input refused. outside_diameter_m / wall_thickness_m must not exceed 50, the limit of Equation (13)",,refused,"{""outside_diameter_m"":0.224000000448,""wall_thickness_m"":0.00448,""smys_mpa"":415,""bending_strain_percent"":0.24,""ovality_percent"":0.3,""external_pressure_mpa"":6.8,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_beyond,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666687499998,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_bending_external_pressure,strain_beyond,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""bending_strain_percent"":1.0416666687499998,""ovality_percent"":0,""external_pressure_mpa"":0,""internal_pressure_mpa"":0,""manufacturing"":""erw"",""load_condition"":""in_place""}"
+pipe_burst,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,ordinary,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,ordinary,allowable_pressure_mpa,26.53982608695652,26.53982608695652,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,ordinary,utilisation,0.7460485963670678,0.7460485963670678,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,ordinary,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,limit,burst_pressure_mpa,60.68190059127413,60.68190059127413,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.03041,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":43.7}"
+pipe_burst,limit,allowable_pressure_mpa,43.69096842571737,43.69096842571737,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.03041,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":43.7}"
+pipe_burst,limit,utilisation,1.0002067149026002,1.0002067149026002,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.03041,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":43.7}"
+pipe_burst,limit,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.03041,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":43.7}"
+pipe_burst,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,missing,validation,refuse,Input refused. smts_mpa: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":19.8}"
+pipe_burst,equality,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472}"
+pipe_burst,equality,burst_pressure_mpa,28.26,28.259999999999998,-1.25715275e-14,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472}"
+pipe_burst,equality,allowable_pressure_mpa,20.3472,20.347199999999997,-1.74604549e-14,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472}"
+pipe_burst,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472}"
+pipe_burst,equality,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472}"
+pipe_burst,just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3471999593056}"
+pipe_burst,just_below,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3471999593056}"
+pipe_burst,within,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472000101736}"
+pipe_burst,within,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472000101736}"
+pipe_burst,beyond,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472000406944}"
+pipe_burst,beyond,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""burst_design_factor"":0.72,""net_internal_pressure_mpa"":20.3472000406944}"
+pipe_collapse,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,ordinary,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,ordinary,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,ordinary,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,ordinary,utilisation,0.5645733822019118,0.5645733822019118,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,ordinary,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,limit,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":3999.9}"
+pipe_collapse,limit,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":3999.9}"
+pipe_collapse,limit,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":3999.9}"
+pipe_collapse,limit,utilisation,2.4100715810772964,2.4100715810772964,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":3999.9}"
+pipe_collapse,limit,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":3999.9}"
+pipe_collapse,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,missing,validation,refuse,Input refused. poisson_ratio: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""manufacturing"":""seamless"",""water_depth_m"":937}"
+pipe_collapse,just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602455318998}"
+pipe_collapse,just_below,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602455318998}"
+pipe_collapse,exact,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602488512203}"
+pipe_collapse,exact,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602488512203}"
+pipe_collapse,within,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602496810506}"
+pipe_collapse,within,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602496810506}"
+pipe_collapse,beyond,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602521705408}"
+pipe_collapse,beyond,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":1659.6602521705408}"
+pipe_collapse,control_shallow,unit warning,none,"Check the unit of water_depth_m. It is read in m, and the value is below the ordinary range of 10 to 4000 m (at less than 10 m the external pressure is below 1 bar and cannot govern collapse). A depth in km must be multiplied by 1000.",,unexpected warning,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":5}"
+pipe_collapse,control_shallow,collapse_pressure_mpa,23.840426738944622,23.84042673894462,-1.49020557e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":5}"
+pipe_collapse,control_shallow,elastic_collapse_pressure_mpa,32.909798534798526,32.909798534798526,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":5}"
+pipe_collapse,control_shallow,yield_pressure_mpa,34.58333333333333,34.58333333333333,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":5}"
+pipe_collapse,control_shallow,utilisation,0.003012664792966445,0.003012664792966445,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":5}"
+pipe_collapse,control_shallow,pass_fail,PASS,CHECK_UNITS,,wrong decision,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""youngs_modulus_mpa"":207000,""poisson_ratio"":0.3,""manufacturing"":""seamless"",""water_depth_m"":5}"
+pipe_combined_loading,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,ordinary,utilisation,0.5499301931986555,0.5499301931986555,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,ordinary,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,ordinary,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,ordinary,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,limit,utilisation,1.000758065476232,1.000758065476232,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":9750,""internal_pressure_mpa"":3,""external_pressure_mpa"":3}"
+pipe_combined_loading,limit,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":9750,""internal_pressure_mpa"":3,""external_pressure_mpa"":3}"
+pipe_combined_loading,limit,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":9750,""internal_pressure_mpa"":3,""external_pressure_mpa"":3}"
+pipe_combined_loading,limit,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":9750,""internal_pressure_mpa"":3,""external_pressure_mpa"":3}"
+pipe_combined_loading,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,missing,validation,refuse,Input refused. effective_tension_kn: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,equality,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434,""external_pressure_mpa"":3}"
+pipe_combined_loading,equality,burst_pressure_mpa,28.26,28.259999999999998,-1.25715275e-14,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434,""external_pressure_mpa"":3}"
+pipe_combined_loading,equality,combined_load_ratio,0.9,0.9000000000000001,1.23358114e-14,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434,""external_pressure_mpa"":3}"
+pipe_combined_loading,equality,utilisation,1,1.0000000000000002,2.22044605e-14,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434,""external_pressure_mpa"":3}"
+pipe_combined_loading,equality,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434,""external_pressure_mpa"":3}"
+pipe_combined_loading,just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.433999949131998,""external_pressure_mpa"":3}"
+pipe_combined_loading,just_below,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.433999949131998,""external_pressure_mpa"":3}"
+pipe_combined_loading,within,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434000012717004,""external_pressure_mpa"":3}"
+pipe_combined_loading,within,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434000012717004,""external_pressure_mpa"":3}"
+pipe_combined_loading,beyond,unit warning,none,none,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434000050868,""external_pressure_mpa"":3}"
+pipe_combined_loading,beyond,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.403,""wall_thickness_m"":0.013,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":28.434000050868,""external_pressure_mpa"":3}"
+pipe_combined_loading,control_kn,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10000,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,control_kn,utilisation,1.1610034098601842,1.1610034098601842,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10000,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,control_kn,burst_pressure_mpa,36.86086956521739,36.86086956521739,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10000,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,control_kn,yield_tension_kn,10825.12717814376,10825.127178143763,1.68033998e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10000,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,control_kn,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10000,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,slip_mn,unit warning,effective_tension_kn,none,,unflagged unit risk,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,slip_mn,pass_fail,CHECK_UNITS,PASS,,unflagged unit risk,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,slip_mn,utilisation,0.5425817682124006,0.5425817682124006,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":10,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,warn_ksi,unit warning,smys_mpa,"Check the unit of smys_mpa. It is read in MPa, and the value is below the ordinary range of 170 to 1100 MPa (API 5L Grade A25 is 172 MPa and the strongest 150 ksi casing is 1034 MPa). A strength in ksi must be multiplied by 6.895.",,unit warning,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":60,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,warn_ksi,pass_fail,CHECK_UNITS,CHECK_UNITS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":60,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":21,""external_pressure_mpa"":3}"
+pipe_combined_loading,warn_fail,unit warning,smys_mpa,"Check the unit of smys_mpa. It is read in MPa, and the value is below the ordinary range of 170 to 1100 MPa (API 5L Grade A25 is 172 MPa and the strongest 150 ksi casing is 1034 MPa). A strength in ksi must be multiplied by 6.895.",,unit warning,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":60,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":60,""external_pressure_mpa"":3}"
+pipe_combined_loading,warn_fail,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":60,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":873,""internal_pressure_mpa"":60,""external_pressure_mpa"":3}"
+pipe_combined_loading,control_zero,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":21,""external_pressure_mpa"":0}"
+pipe_combined_loading,control_zero,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""load_condition"":""operational"",""effective_tension_kn"":0,""internal_pressure_mpa"":21,""external_pressure_mpa"":0}"
+pipe_pressure_containment_dnv,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,ordinary,burst_resistance_mpa,32.06879872672878,32.06879872672878,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,ordinary,maop_mpa,22.276651171341985,22.276651171341985,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,ordinary,t1_m,0.0158,0.0158,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,ordinary,f_cb_mpa,386.88,386.88,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,limit,burst_resistance_mpa,0.2018129828867256,0.20181298288672558,-1.3753117e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.017,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":0,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,limit,maop_mpa,0.14018976700454,0.14018976700453997,-1.97985746e-14,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.017,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":0,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,limit,t1_m,9.99999999999994e-05,9.99999999999994e-05,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.017,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":0,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,limit,f_cb_mpa,398.4,398.4,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.017,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":0,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal""}"
+pipe_pressure_containment_dnv,missing,validation,refuse,Input refused. safety_class: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12}"
+pipe_pressure_containment_dnv,just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.276651126788682}"
+pipe_pressure_containment_dnv,just_below,design_pressure_within_maop,True,True,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.276651126788682}"
+pipe_pressure_containment_dnv,exact,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.276651171341985}"
+pipe_pressure_containment_dnv,exact,design_pressure_within_maop,True,True,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.276651171341985}"
+pipe_pressure_containment_dnv,within,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.27665118248031}"
+pipe_pressure_containment_dnv,within,design_pressure_within_maop,True,True,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.27665118248031}"
+pipe_pressure_containment_dnv,beyond,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.276651215895285}"
+pipe_pressure_containment_dnv,beyond,design_pressure_within_maop,False,False,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":10,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":22.276651215895285}"
+pipe_pressure_containment_dnv,warn_fraction,unit warning,fabrication_tolerance_pct,"Check the unit of fabrication_tolerance_pct. It is read in percent, and the value is below the ordinary range of 1 to 20 percent (mill tolerances on wall thickness are ordinarily 5 to 15 %). A tolerance given as a fraction must be multiplied by 100: 0.125 is 12.5 percent.",,unit warning,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":0.1,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":20}"
+pipe_pressure_containment_dnv,warn_fraction,design_pressure_within_maop,null,null,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""smts_mpa"":527,""corrosion_allowance_m"":0.0013,""fabrication_tolerance_pct"":0.1,""temperature_derating_mpa"":12,""safety_class"":""normal"",""design_pressure_mpa"":20}"
+pipe_wall_thickness,ordinary,unit warning,none,none,,match,"{""outside_diameter_mm"":456,""design_pressure_mpa"":13.6,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,ordinary,governing_nominal_thickness_mm,15.090335535691148,15.090335535691148,0,match,"{""outside_diameter_mm"":456,""design_pressure_mpa"":13.6,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,ordinary,thinnest_nominal_thickness_mm,12.687951807228913,12.687951807228913,0,match,"{""outside_diameter_mm"":456,""design_pressure_mpa"":13.6,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,limit,governing_nominal_thickness_mm,8.325088589652728,8.325088589652728,0,match,"{""outside_diameter_mm"":456,""design_pressure_mpa"":8.2,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.8,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,limit,thinnest_nominal_thickness_mm,7.75518849591916,7.75518849591916,0,match,"{""outside_diameter_mm"":456,""design_pressure_mpa"":8.2,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.8,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,scale,validation,refuse or warn,Input refused. design_pressure_mpa: must be at most 100,,refused,"{""outside_diameter_mm"":456,""design_pressure_mpa"":13600000,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,negative,validation,refuse,Input refused. outside_diameter_mm: must be at least 10,,refused,"{""outside_diameter_mm"":-456,""design_pressure_mpa"":13.6,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,missing,validation,refuse,Input refused. corrosion_allowance_mm: field required,,refused,"{""outside_diameter_mm"":456,""design_pressure_mpa"":13.6,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,control_small_bore,unit warning,none,"Check the unit of outside_diameter_mm. It is read in mm, and the value is below the ordinary range of 60 to 1500 mm (NPS 2 is 60.3 mm and NPS 56 is 1422 mm, while every size in inches is a number below 60). A diameter in inches must be multiplied by 25.4. For pipe smaller than NPS 2 the result stands.",,unexpected warning,"{""outside_diameter_mm"":48.3,""design_pressure_mpa"":13.6,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+pipe_wall_thickness,control_small_bore,governing_nominal_thickness_mm,3.118318435030444,3.118318435030444,0,match,"{""outside_diameter_mm"":48.3,""design_pressure_mpa"":13.6,""corrosion_allowance_mm"":1.7,""mill_undertolerance_fraction"":0.125,""smys_mpa"":415,""b31_4"":{""design_factor"":0.68,""joint_factor"":1},""b31_8"":{""design_factor"":0.6,""joint_factor"":1,""temperature_derating_factor"":0.93}}"
+propagating_buckle,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""water_depth_m"":340}"
+propagating_buckle,ordinary,propagating_buckle_pressure_mpa,4.8501185975018,4.8501185975018,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""water_depth_m"":340}"
+propagating_buckle,ordinary,transition_water_depth_m,482.346893165441,482.346893165441,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""water_depth_m"":340}"
+propagating_buckle,limit,propagating_buckle_pressure_mpa,4.8501185975018,4.8501185975018,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""water_depth_m"":482.35}"
+propagating_buckle,limit,transition_water_depth_m,482.346893165441,482.346893165441,0,match,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""smys_mpa"":415,""water_depth_m"":482.35}"
+propagating_buckle,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":456,""wall_thickness_m"":0.019,""smys_mpa"":415,""water_depth_m"":340}"
+propagating_buckle,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":-0.019,""smys_mpa"":415,""water_depth_m"":340}"
+propagating_buckle,missing,validation,refuse,Input refused. smys_mpa: field required,,refused,"{""outside_diameter_m"":0.456,""wall_thickness_m"":0.019,""water_depth_m"":340}"
+scatter_workability,ordinary,unit warning,none,none,,match,"{""Hs"":[0.7,1.3,2.6],""Tp"":[6.7,9.4],""counts"":[[7,3],[8,19],[4,6]],""limits"":[1.7,1.2]}"
+scatter_workability,ordinary,operability_pct,38.297872340425535,38.297872340425535,0,match,"{""Hs"":[0.7,1.3,2.6],""Tp"":[6.7,9.4],""counts"":[[7,3],[8,19],[4,6]],""limits"":[1.7,1.2]}"
+scatter_workability,limit,operability_pct,6.382978723404255,6.382978723404255,0,match,"{""Hs"":[0.7,1.3,2.6],""Tp"":[6.7,9.4],""counts"":[[7,3],[8,19],[4,6]],""limits"":[0.6999,0.7]}"
+scatter_workability,scale,validation,refuse or warn,Input refused. Hs.0: must be at most 30; Hs.1: must be at most 30; Hs.2: must be at most 30,,refused,"{""Hs"":[700,1300,2600],""Tp"":[6.7,9.4],""counts"":[[7,3],[8,19],[4,6]],""limits"":[1.7,1.2]}"
+scatter_workability,negative,validation,refuse,Input refused. Tp.0: must be greater than 0,,refused,"{""Hs"":[0.7,1.3,2.6],""Tp"":[-1,9.4],""counts"":[[7,3],[8,19],[4,6]],""limits"":[1.7,1.2]}"
+scatter_workability,missing,validation,refuse,Input refused. counts: field required,,refused,"{""Hs"":[0.7,1.3,2.6],""Tp"":[6.7,9.4],""limits"":[1.7,1.2]}"
+seabed_pressure,ordinary,unit warning,none,none,,match,"{""height_m"":158,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,ordinary,seabed_pressure_pa,1686954.5400000003,1686954.5400000003,0,match,"{""height_m"":158,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,ordinary,column_pressure_rise_pa,1585629.5400000003,1585629.5400000003,0,match,"{""height_m"":158,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,ordinary,seabed_pressure_bar,16.869545400000003,16.869545400000003,0,match,"{""height_m"":158,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,limit,seabed_pressure_pa,120518849.37000002,120518849.37000002,0,match,"{""height_m"":11999,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,limit,column_pressure_rise_pa,120417524.37000002,120417524.37000002,0,match,"{""height_m"":11999,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,limit,seabed_pressure_bar,1205.1884937000002,1205.1884937000002,0,match,"{""height_m"":11999,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,scale,validation,refuse or warn,Input refused. height_m: must be at most 12000,,refused,"{""height_m"":158000,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,negative,validation,refuse,Input refused. height_m: must be at least 0,,refused,"{""height_m"":-158,""density_kg_m3"":1023,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+seabed_pressure,missing,validation,refuse,Input refused. density_kg_m3: field required,,refused,"{""height_m"":158,""gravity_m_s2"":9.81,""surface_pressure_pa"":101325}"
+slay_strain,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,ordinary,overbend_strain,0.003842105263157895,0.003842105263157895,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,ordinary,sagbend_strain,0.0027721518987341774,0.0027721518987341774,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,ordinary,overbend_utilisation,0.768421052631579,0.768421052631579,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,ordinary,sagbend_utilisation,0.5544303797468355,0.5544303797468355,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,ordinary,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,limit,overbend_strain,0.005000114157857486,0.005000114157857486,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":43.799,""sagbend_radius_m"":79}"
+slay_strain,limit,sagbend_strain,0.0027721518987341774,0.0027721518987341774,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":43.799,""sagbend_radius_m"":79}"
+slay_strain,limit,overbend_utilisation,1.0000228315714972,1.0000228315714972,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":43.799,""sagbend_radius_m"":79}"
+slay_strain,limit,sagbend_utilisation,0.5544303797468355,0.5544303797468355,0,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":43.799,""sagbend_radius_m"":79}"
+slay_strain,limit,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.438,""overbend_radius_m"":43.799,""sagbend_radius_m"":79}"
+slay_strain,scale,validation,refuse or warn,Input refused. outside_diameter_m: must be at most 5,,refused,"{""outside_diameter_m"":438,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,negative,validation,refuse,Input refused. outside_diameter_m: must be at least 0.01,,refused,"{""outside_diameter_m"":-1,""overbend_radius_m"":57,""sagbend_radius_m"":79}"
+slay_strain,missing,validation,refuse,Input refused. sagbend_radius_m: field required,,refused,"{""outside_diameter_m"":0.438,""overbend_radius_m"":57}"
+slay_strain,equality,unit warning,none,none,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.4,""sagbend_radius_m"":79}"
+slay_strain,equality,overbend_strain,0.005,0.005000000000000001,1.73472348e-14,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.4,""sagbend_radius_m"":79}"
+slay_strain,equality,overbend_utilisation,1,1.0000000000000002,2.22044605e-14,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.4,""sagbend_radius_m"":79}"
+slay_strain,equality,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.4,""sagbend_radius_m"":79}"
+slay_strain,just_below,unit warning,none,none,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.4000000468,""sagbend_radius_m"":79}"
+slay_strain,just_below,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.4000000468,""sagbend_radius_m"":79}"
+slay_strain,within,unit warning,none,none,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.3999999883,""sagbend_radius_m"":79}"
+slay_strain,within,pass_fail,PASS,PASS,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.3999999883,""sagbend_radius_m"":79}"
+slay_strain,beyond,unit warning,none,none,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.3999999532,""sagbend_radius_m"":79}"
+slay_strain,beyond,pass_fail,FAIL,FAIL,,match,"{""outside_diameter_m"":0.234,""overbend_radius_m"":23.3999999532,""sagbend_radius_m"":79}"
+sling_tension,ordinary,unit warning,none,none,,match,"{""load_kn"":137,""angle_from_vertical_deg"":32}"
+sling_tension,ordinary,tension_per_leg_kn,80.7737206303036,80.7737206303036,0,match,"{""load_kn"":137,""angle_from_vertical_deg"":32}"
+sling_tension,ordinary,vertical_force_per_leg_kn,68.5,68.5,0,match,"{""load_kn"":137,""angle_from_vertical_deg"":32}"
+sling_tension,ordinary,left_horizontal_force_kn,-42.80355060578893,-42.80355060578893,-0,match,"{""load_kn"":137,""angle_from_vertical_deg"":32}"
+sling_tension,ordinary,right_horizontal_force_kn,42.80355060578893,42.80355060578893,0,match,"{""load_kn"":137,""angle_from_vertical_deg"":32}"
+sling_tension,limit,tension_per_leg_kn,1317.8056049761924,1317.8056049761924,0,match,"{""load_kn"":9.2,""angle_from_vertical_deg"":89.8}"
+sling_tension,limit,vertical_force_per_leg_kn,4.6,4.6,0,match,"{""load_kn"":9.2,""angle_from_vertical_deg"":89.8}"
+sling_tension,limit,left_horizontal_force_kn,-1317.797576453481,-1317.797576453481,-0,match,"{""load_kn"":9.2,""angle_from_vertical_deg"":89.8}"
+sling_tension,limit,right_horizontal_force_kn,1317.797576453481,1317.797576453481,0,match,"{""load_kn"":9.2,""angle_from_vertical_deg"":89.8}"
+sling_tension,scale,validation,refuse or warn,"Check the unit of load_kn. It is read in kN, and the value is above the ordinary range of 1 to 10000 kN (1 kN is the weight of 100 kg, and 10,000 kN is 1,020 t, above what a pair of slings ordinarily lifts). A force in N must be divided by 1000. A mass in tonnes must be multiplied by 9.81.",,unit warning,"{""load_kn"":137000,""angle_from_vertical_deg"":32}"
+sling_tension,scale,tension_per_leg_kn,80.7737206303036,80773.72063030361,99900,unit impact,"{""load_kn"":137000,""angle_from_vertical_deg"":32}"
+sling_tension,negative,validation,refuse,Input refused. load_kn: must be greater than 0,,refused,"{""load_kn"":-137,""angle_from_vertical_deg"":32}"
+sling_tension,missing,validation,refuse,Input refused. angle_from_vertical_deg: field required,,refused,"{""load_kn"":137}"
+sling_tension,control_lower,unit warning,none,none,,match,"{""load_kn"":1,""angle_from_vertical_deg"":30}"
+sling_tension,control_lower,tension_per_leg_kn,0.5773502691896257,0.5773502691896257,0,match,"{""load_kn"":1,""angle_from_vertical_deg"":30}"
+sling_tension,control_lower,vertical_force_per_leg_kn,0.5,0.5,0,match,"{""load_kn"":1,""angle_from_vertical_deg"":30}"
+sling_tension,control_lower,left_horizontal_force_kn,-0.28867513459481287,-0.2886751345948128,-1.92296269e-14,match,"{""load_kn"":1,""angle_from_vertical_deg"":30}"
+sling_tension,control_lower,right_horizontal_force_kn,0.28867513459481287,0.2886751345948128,-1.92296269e-14,match,"{""load_kn"":1,""angle_from_vertical_deg"":30}"
+sling_tension,control_upper,unit warning,none,none,,match,"{""load_kn"":10000,""angle_from_vertical_deg"":30}"
+sling_tension,control_upper,tension_per_leg_kn,5773.502691896258,5773.502691896258,0,match,"{""load_kn"":10000,""angle_from_vertical_deg"":30}"
+sling_tension,control_upper,vertical_force_per_leg_kn,5000.0,5000,0,match,"{""load_kn"":10000,""angle_from_vertical_deg"":30}"
+sling_tension,control_upper,left_horizontal_force_kn,-2886.751345948129,-2886.7513459481283,-1.57529103e-14,match,"{""load_kn"":10000,""angle_from_vertical_deg"":30}"
+sling_tension,control_upper,right_horizontal_force_kn,2886.751345948129,2886.7513459481283,-1.57529103e-14,match,"{""load_kn"":10000,""angle_from_vertical_deg"":30}"
+sn_fatigue_life,ordinary,unit warning,none,none,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,ordinary,miner_damage_over_design_life,0.4549233641597041,0.4549233641597044,7.32138495e-14,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,ordinary,fatigue_life_years,19.78355193214584,19.783551932145826,-7.18316648e-14,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,ordinary,pass_fail,PASS,PASS,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,limit,miner_damage_over_design_life,0.4994621253344101,0.4986960108032765,-0.153387913,continuous knee,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":22,""stress_histogram"":[{""stress_range_mpa"":52.61,""cycles"":277900}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,limit,fatigue_life_years,18.019384340652728,18.047066359129715,0.153623553,continuous knee,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":22,""stress_histogram"":[{""stress_range_mpa"":52.61,""cycles"":277900}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,limit,pass_fail,PASS,PASS,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":22,""stress_histogram"":[{""stress_range_mpa"":52.61,""cycles"":277900}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,scale,validation,refuse or warn,Input refused. thickness_mm: must be at least 3,,refused,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":0.034,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,negative,validation,refuse,Input refused. thickness_mm: must be at least 3,,refused,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":-2,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,missing,validation,refuse,Input refused. environment: field required,,refused,"{""detail_class"":""D"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,just_below,unit warning,none,none,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.45492336506955083}"
+sn_fatigue_life,just_below,pass_fail,PASS,PASS,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.45492336506955083}"
+sn_fatigue_life,exact,unit warning,none,none,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.4549233641597041}"
+sn_fatigue_life,exact,pass_fail,PASS,PASS,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.4549233641597041}"
+sn_fatigue_life,within,unit warning,none,none,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.45492336393224236}"
+sn_fatigue_life,within,pass_fail,PASS,PASS,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.45492336393224236}"
+sn_fatigue_life,beyond,unit warning,none,none,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.4549233632498574}"
+sn_fatigue_life,beyond,pass_fail,FAIL,FAIL,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":34,""stress_histogram"":[{""stress_range_mpa"":86,""cycles"":48200}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.4549233632498574}"
+sn_fatigue_life,control_mpa,unit warning,none,none,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":100,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,control_mpa,pass_fail,FAIL,FAIL,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":100,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,control_mpa,miner_damage_over_design_life,1.2352113967270164,1.2352113967270164,0,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":100,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,control_mpa,fatigue_life_years,7.2862022029974955,7.2862022029974955,0,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":100,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,slip_mixed,unit warning,stress_range_mpa,none,,unflagged unit risk,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":0.1,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,slip_mixed,pass_fail,CHECK_UNITS,PASS,,unflagged unit risk,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":0.1,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,slip_mixed,miner_damage_over_design_life,0.0013325891122284285,0.0013325891122284283,-1.62721151e-14,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":0.1,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,slip_mixed,fatigue_life_years,6753.769723474407,6753.769723474409,2.69329497e-14,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":0.1,""cycles"":100000},{""stress_range_mpa"":60,""cycles"":500}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,warn_gpa,unit warning,stress_range_mpa,"Check the unit of largest stress_range_mpa in stress_histogram. It is read in MPa, and the value is below the ordinary range of 1 to 800 MPa (below 1 MPa no welded detail accumulates damage that matters, and 800 MPa is about twice the yield of structural steel). A stress range in GPa must be multiplied by 1000 and in ksi by 6.895.",,unit warning,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":0.1,""cycles"":100000}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+sn_fatigue_life,warn_gpa,pass_fail,CHECK_UNITS,CHECK_UNITS,,match,"{""detail_class"":""D"",""environment"":""air"",""thickness_mm"":25,""stress_histogram"":[{""stress_range_mpa"":0.1,""cycles"":100000}],""design_life_years"":18,""histogram_period_years"":1,""allowable_damage"":0.5}"
+snapback_energy,ordinary,unit warning,none,none,,match,"{""line_load_t"":63,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,ordinary,stored_energy_kj,1322.4577208684211,1322.4577208684211,0,match,"{""line_load_t"":63,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,ordinary,line_stretch_m,4.281052631578948,4.281052631578948,0,match,"{""line_load_t"":63,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,ordinary,load_to_mbl_ratio,0.3684210526315789,0.3684210526315789,0,match,"{""line_load_t"":63,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,limit,stored_energy_kj,9743.0048415,9743.004841500002,1.86696962e-14,match,"{""line_load_t"":171,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,limit,line_stretch_m,11.620000000000001,11.620000000000001,0,match,"{""line_load_t"":171,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,limit,load_to_mbl_ratio,1.0,1,0,match,"{""line_load_t"":171,""line_length_m"":83,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,scale,validation,refuse or warn,Input refused. line_length_m: must be at most 5000,,refused,"{""line_load_t"":63,""line_length_m"":83000,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,negative,validation,refuse,Input refused. line_length_m: must be at least 1,,refused,"{""line_load_t"":63,""line_length_m"":-2,""line_mbl_t"":171,""elongation_at_break_percent"":14}"
+snapback_energy,missing,validation,refuse,Input refused. line_mbl_t: field required,,refused,"{""line_load_t"":63,""line_length_m"":83,""elongation_at_break_percent"":14}"
+stability_weight,ordinary,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":682}"
+stability_weight,ordinary,required_weight_n_per_m,558.35,558.35,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":682}"
+stability_weight,ordinary,weight_margin_n_per_m,123.64999999999998,123.64999999999998,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":682}"
+stability_weight,ordinary,lateral_utilisation,0.8186950146627566,0.8186950146627566,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":682}"
+stability_weight,ordinary,vertical_utilisation,0.16583577712609973,0.16583577712609973,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":682}"
+stability_weight,ordinary,is_stable,True,True,,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":682}"
+stability_weight,limit,required_weight_n_per_m,558.35,558.35,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,limit,weight_margin_n_per_m,-0.009999999999990905,-0.009999999999990905,-0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,limit,lateral_utilisation,1.0000179102339077,1.0000179102339077,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,limit,vertical_utilisation,0.20256474549557618,0.20256474549557618,0,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,limit,is_stable,False,False,,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,scale,validation,refuse or warn,"Check the unit of submerged_weight_n_per_m. It is read in N/m, and the value is below the ordinary range of 10 to 50000 N/m (a small cable weighs about 10 N/m in water and a 1.4 m pipe with concrete coating less than 20,000 N/m). A weight in kN/m must be multiplied by 1000.",,unit warning,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":0.682}"
+stability_weight,scale,lateral_utilisation,0.8186950146627566,818.6950146627565,99900,unit impact,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":0.682}"
+stability_weight,scale,is_stable,False,False,,match,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":0.682}"
+stability_weight,negative,validation,refuse,Input refused. submerged_weight_n_per_m: must be greater than 0,,refused,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":-1}"
+stability_weight,missing,validation,refuse,Input refused. mu_soil: field required,,refused,"{""horizontal_peak_n_per_m"":137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""submerged_weight_n_per_m"":682}"
+stability_weight,scale_horizontal,validation,refuse or warn,"Check the unit of horizontal_peak_n_per_m. It is read in N/m, and the value is below the ordinary range of 1 to 50000 N/m (drag 0.5 ρ C D U² is about 1 N/m for a 0.05 m line at 0.2 m/s and about 50,000 N/m for a 1.5 m line at 5 m/s with C = 2.6). A load in kN/m must be multiplied by 1000.",,unit warning,"{""horizontal_peak_n_per_m"":0.137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,scale_horizontal,required_weight_n_per_m,558.35,113.54525000000002,-79.6641444,unit impact,"{""horizontal_peak_n_per_m"":0.137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,scale_horizontal,is_stable,null,null,,match,"{""horizontal_peak_n_per_m"":0.137,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,equality,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.6}"
+stability_weight,equality,required_weight_n_per_m,379.6,379.6000000000001,1.49745571e-14,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.6}"
+stability_weight,equality,lateral_utilisation,1,1.0000000000000002,2.22044605e-14,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.6}"
+stability_weight,equality,is_stable,True,True,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.6}"
+stability_weight,just_below,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.60000075920004}"
+stability_weight,just_below,is_stable,True,True,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.60000075920004}"
+stability_weight,one_percent_just_below,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1819.9999963599998}"
+stability_weight,one_percent_just_below,lateral_utilisation,0.01000000002,0.01000000002,0,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1819.9999963599998}"
+stability_weight,one_percent_just_below,is_stable,True,True,,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1819.9999963599998}"
+stability_weight,one_percent_exact,unit warning,none,"Check the units of the peak loads and the weight. All are read in N/m, and the extreme-cycle loads use less than 1 % of the sliding resistance. The ordinary range is 1 % or more. A load in kN/m must be multiplied by 1000.",,unexpected warning,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820}"
+stability_weight,one_percent_exact,lateral_utilisation,0.01,0.009999999999999998,-1.73472348e-14,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820}"
+stability_weight,one_percent_exact,is_stable,True,null,,wrong decision,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820}"
+stability_weight,within,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.5999998102}"
+stability_weight,within,is_stable,True,True,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.5999998102}"
+stability_weight,one_percent_within,unit warning,none,"Check the units of the peak loads and the weight. All are read in N/m, and the extreme-cycle loads use less than 1 % of the sliding resistance. The ordinary range is 1 % or more. A load in kN/m must be multiplied by 1000.",,unexpected warning,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820.0000009100002}"
+stability_weight,one_percent_within,lateral_utilisation,0.009999999995,0.009999999994999998,-1.73472348e-14,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820.0000009100002}"
+stability_weight,one_percent_within,is_stable,True,null,,wrong decision,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820.0000009100002}"
+stability_weight,beyond,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.59999924080006}"
+stability_weight,beyond,is_stable,False,False,,match,"{""horizontal_peak_n_per_m"":82,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":379.59999924080006}"
+stability_weight,one_percent_beyond,unit warning,peak loads,"Check the units of the peak loads and the weight. All are read in N/m, and the extreme-cycle loads use less than 1 % of the sliding resistance. The ordinary range is 1 % or more. A load in kN/m must be multiplied by 1000.",,unit warning,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820.00000364}"
+stability_weight,one_percent_beyond,lateral_utilisation,0.00999999998,0.009999999979999999,-1.73472348e-14,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820.00000364}"
+stability_weight,one_percent_beyond,is_stable,null,null,,match,"{""horizontal_peak_n_per_m"":4,""lift_peak_n_per_m"":4,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":1820.00000364}"
+stability_weight,control_newtons,unit warning,none,none,,match,"{""horizontal_peak_n_per_m"":2000,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,control_newtons,required_weight_n_per_m,6613.1,6613.1,0,match,"{""horizontal_peak_n_per_m"":2000,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,control_newtons,weight_margin_n_per_m,-6054.76,-6054.76,-0,match,"{""horizontal_peak_n_per_m"":2000,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,control_newtons,lateral_utilisation,11.844216785471218,11.844216785471218,0,match,"{""horizontal_peak_n_per_m"":2000,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,control_newtons,vertical_utilisation,0.20256474549557618,0.20256474549557618,0,match,"{""horizontal_peak_n_per_m"":2000,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,control_newtons,is_stable,False,False,,match,"{""horizontal_peak_n_per_m"":2000,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,slip_kn,unit warning,horizontal_peak_n_per_m,none,,unflagged unit risk,"{""horizontal_peak_n_per_m"":2,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,slip_kn,is_stable,null,True,,unflagged unit risk,"{""horizontal_peak_n_per_m"":2,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+stability_weight,slip_kn,required_weight_n_per_m,119.6,119.60000000000002,2.37639711e-14,match,"{""horizontal_peak_n_per_m"":2,""lift_peak_n_per_m"":87,""gamma_sc"":1.3,""mu_soil"":0.4,""submerged_weight_n_per_m"":558.34}"
+submerged_pipe_weight,ordinary,unit warning,none,none,,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,ordinary,submerged_weight_n_per_m,1989.2404656712279,1989.2404656712279,0,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,ordinary,steel_mass_kg_per_m,186.4409576199396,186.44095761993964,1.52443486e-14,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,ordinary,coating_mass_kg_per_m,114.9491159029645,114.94911590296451,1.23627351e-14,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,ordinary,contents_mass_kg_per_m,107.50419162363602,107.504191623636,-1.32188843e-14,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,ordinary,displaced_water_mass_kg_per_m,206.11745926771977,206.11745926771977,0,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,limit,submerged_weight_n_per_m,-0.76151296384935,-0.7615129638499148,7.41788389e-11,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.01479,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0,""contents_density_kg_m3"":0,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,limit,steel_mass_kg_per_m,154.36314719621825,154.3631471962182,-3.68244752e-14,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.01479,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0,""contents_density_kg_m3"":0,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,limit,coating_mass_kg_per_m,0.0,0,,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.01479,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0,""contents_density_kg_m3"":0,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,limit,contents_mass_kg_per_m,0.0,0,,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.01479,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0,""contents_density_kg_m3"":0,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,limit,displaced_water_mass_kg_per_m,154.44077339029056,154.44077339029056,0,match,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.01479,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0,""contents_density_kg_m3"":0,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,scale,validation,refuse or warn,Input refused. coating_thickness_m: must be at most 0.5,,refused,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":34,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,negative,validation,refuse,Input refused. wall_thickness_m: must be at least 0.001,,refused,"{""outside_diameter_m"":0.438,""wall_thickness_m"":-0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""contents_density_kg_m3"":847,""water_density_kg_m3"":1025}"
+submerged_pipe_weight,missing,validation,refuse,Input refused. contents_density_kg_m3: field required,,refused,"{""outside_diameter_m"":0.438,""wall_thickness_m"":0.018,""steel_density_kg_m3"":7850,""coating_density_kg_m3"":2280,""coating_thickness_m"":0.034,""water_density_kg_m3"":1025}"
+tank_sloshing_period,ordinary,unit warning,none,none,,match,"{""tank_diameter_m"":31,""liquid_height_m"":12.6}"
+tank_sloshing_period,ordinary,convective_period_s,6.0912541342793745,6.0912541342793745,0,match,"{""tank_diameter_m"":31,""liquid_height_m"":12.6}"
+tank_sloshing_period,ordinary,sloshing_period_coefficient_ks,0.6077897436161601,0.6077897436161601,0,match,"{""tank_diameter_m"":31,""liquid_height_m"":12.6}"
+tank_sloshing_period,limit,convective_period_s,52.90391914206451,52.90391914206451,0,match,"{""tank_diameter_m"":31,""liquid_height_m"":0.101}"
+tank_sloshing_period,limit,sloshing_period_coefficient_ks,5.27879131995032,5.27879131995032,0,match,"{""tank_diameter_m"":31,""liquid_height_m"":0.101}"
+tank_sloshing_period,scale,validation,refuse or warn,Input refused. tank_diameter_m: must be at most 200,,refused,"{""tank_diameter_m"":31000,""liquid_height_m"":12.6}"
+tank_sloshing_period,negative,validation,refuse,Input refused. tank_diameter_m: must be at least 1,,refused,"{""tank_diameter_m"":-3,""liquid_height_m"":12.6}"
+tank_sloshing_period,missing,validation,refuse,Input refused. liquid_height_m: field required,,refused,"{""tank_diameter_m"":31}"
+tank_sloshing_period,below_minimum,validation,refuse,Input refused. liquid_height_m: must be at least 0.1,,refused,"{""tank_diameter_m"":31,""liquid_height_m"":0.031}"
+thermal_growth,ordinary,unit warning,none,none,,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":-34}"
+thermal_growth,ordinary,free_growth_m,-0.1503684,-0.15036839999999999,-1.84583833e-14,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":-34}"
+thermal_growth,ordinary,free_growth_mm,-150.3684,-150.36839999999998,-1.89013845e-14,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":-34}"
+thermal_growth,ordinary,thermal_strain,-0.0003978,-0.0003978,-0,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":-34}"
+thermal_growth,limit,free_growth_m,2.21085774,2.21085774,0,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":499.9}"
+thermal_growth,limit,free_growth_mm,2210.85774,2210.85774,0,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":499.9}"
+thermal_growth,limit,thermal_strain,0.005848829999999999,0.005848829999999999,0,match,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":499.9}"
+thermal_growth,scale,validation,refuse or warn,Input refused. length_m: must be at most 100000,,refused,"{""length_m"":378000,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":-34}"
+thermal_growth,negative,validation,refuse,Input refused. length_m: must be at least 0,,refused,"{""length_m"":-1,""expansion_coefficient_per_c"":1.17e-05,""temperature_change_c"":-34}"
+thermal_growth,missing,validation,refuse,Input refused. temperature_change_c: field required,,refused,"{""length_m"":378,""expansion_coefficient_per_c"":1.17e-05}"
+towline_load,ordinary,unit warning,none,none,,match,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,ordinary,required_towline_mbl_t,182.4,182.4,0,match,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,ordinary,required_bridle_leg_ulc_t,222.4,222.4,0,match,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,ordinary,towline_utilisation,0.8685714285714285,0.8685714285714285,0,match,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,ordinary,towline_strong_enough,True,True,,match,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,limit,required_towline_mbl_t,119.97,119.97,0,match,"{""continuous_bollard_pull_t"":39.99,""selected_mbl_t"":119.96,""towing_area"":""other""}"
+towline_load,limit,required_bridle_leg_ulc_t,149.9625,149.9625,0,match,"{""continuous_bollard_pull_t"":39.99,""selected_mbl_t"":119.96,""towing_area"":""other""}"
+towline_load,limit,towline_utilisation,1.0000833611203734,1.0000833611203734,0,match,"{""continuous_bollard_pull_t"":39.99,""selected_mbl_t"":119.96,""towing_area"":""other""}"
+towline_load,limit,towline_strong_enough,False,False,,match,"{""continuous_bollard_pull_t"":39.99,""selected_mbl_t"":119.96,""towing_area"":""other""}"
+towline_load,scale,validation,refuse or warn,Input refused. continuous_bollard_pull_t: must be at most 1000,,refused,"{""continuous_bollard_pull_t"":76000,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,negative,validation,refuse,Input refused. continuous_bollard_pull_t: must be at least 0.1,,refused,"{""continuous_bollard_pull_t"":-1,""selected_mbl_t"":210,""towing_area"":""other""}"
+towline_load,missing,validation,refuse,Input refused. towing_area: field required,,refused,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":210}"
+towline_load,equality,unit warning,none,none,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.6,""towing_area"":""other""}"
+towline_load,equality,required_towline_mbl_t,99.6,99.60000000000001,1.42679264e-14,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.6,""towing_area"":""other""}"
+towline_load,equality,towline_utilisation,1,1.0000000000000002,2.22044605e-14,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.6,""towing_area"":""other""}"
+towline_load,equality,towline_strong_enough,True,True,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.6,""towing_area"":""other""}"
+towline_load,just_below,unit warning,none,none,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.6000001992,""towing_area"":""other""}"
+towline_load,just_below,towline_strong_enough,True,True,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.6000001992,""towing_area"":""other""}"
+towline_load,within,unit warning,none,none,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.59999995019999,""towing_area"":""other""}"
+towline_load,within,towline_strong_enough,True,True,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.59999995019999,""towing_area"":""other""}"
+towline_load,beyond,unit warning,none,none,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.5999998008,""towing_area"":""other""}"
+towline_load,beyond,towline_strong_enough,False,False,,match,"{""continuous_bollard_pull_t"":33.2,""selected_mbl_t"":99.5999998008,""towing_area"":""other""}"
+towline_load,warn_kn,unit warning,selected_mbl_t,"Check the unit of selected_mbl_t. It is read in tonnes-force, and the value is above the ordinary range of 5 to 1000 tonnes-force (twice the pull of a 500 t tug is 1,000 t). A breaking load in kN must be divided by 9.81.",,unit warning,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":2100,""towing_area"":""other""}"
+towline_load,warn_kn,towline_strong_enough,null,null,,match,"{""continuous_bollard_pull_t"":76,""selected_mbl_t"":2100,""towing_area"":""other""}"
+wave_number,ordinary,unit warning,none,none,,match,"{""period_s"":9.3,""water_depth_m"":23.7}"
+wave_number,ordinary,wavelength_m,115.82200395054502,115.82200395054504,1.22695638e-14,match,"{""period_s"":9.3,""water_depth_m"":23.7}"
+wave_number,ordinary,wave_number_rad_per_m,0.054248632322597794,0.05424863232259779,-1.27909103e-14,match,"{""period_s"":9.3,""water_depth_m"":23.7}"
+wave_number,ordinary,phase_speed_m_s,12.453978919413442,12.453978919413444,1.4263368e-14,match,"{""period_s"":9.3,""water_depth_m"":23.7}"
+wave_number,ordinary,depth_regime,intermediate,intermediate,,match,"{""period_s"":9.3,""water_depth_m"":23.7}"
+wave_number,limit,wavelength_m,13.942206010950041,13.942206010950043,1.27408592e-14,match,"{""period_s"":9.3,""water_depth_m"":0.23}"
+wave_number,limit,wave_number_rad_per_m,0.450659336280417,0.450659336280417,0,match,"{""period_s"":9.3,""water_depth_m"":0.23}"
+wave_number,limit,phase_speed_m_s,1.4991619366612947,1.499161936661295,1.48112488e-14,match,"{""period_s"":9.3,""water_depth_m"":0.23}"
+wave_number,limit,depth_regime,shallow,shallow,,match,"{""period_s"":9.3,""water_depth_m"":0.23}"
+wave_number,scale,validation,refuse or warn,"Check the unit of period_s. It is read in s, and the value is above the ordinary range of 1 to 30 s (wind waves and swell; infragravity waves, tsunamis and tides are longer, from minutes to a day). A period in ms must be divided by 1000. For a long wave entered on purpose the result stands.",,unit warning,"{""period_s"":9300,""water_depth_m"":23.7}"
+wave_number,scale,wavelength_m,115.82200395054502,141780.78595108155,122312.651,unit impact,"{""period_s"":9300,""water_depth_m"":23.7}"
+wave_number,negative,validation,refuse,Input refused. water_depth_m: must be at least 0.01,,refused,"{""period_s"":9.3,""water_depth_m"":-1}"
+wave_number,missing,validation,refuse,Input refused. period_s: field required,,refused,"{""water_depth_m"":23.7}"
+weather_window,ordinary,unit warning,none,none,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,ordinary,workability_pct,62.5,62.5,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,ordinary,calm_hours_pct,75,75,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,ordinary,number_of_windows_long_enough,2,2,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,ordinary,operation_fits_a_window,True,True,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,ordinary,pass_fail,PASS,PASS,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,limit,workability_pct,0.0,0,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.01}"
+weather_window,limit,calm_hours_pct,75,75,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.01}"
+weather_window,limit,number_of_windows_long_enough,0,0,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.01}"
+weather_window,limit,operation_fits_a_window,False,False,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.01}"
+weather_window,limit,pass_fail,FAIL,FAIL,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.01}"
+weather_window,scale,validation,refuse or warn,Input refused. hs_limit_m: must be at most 15,,refused,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1700,""required_duration_hours"":4}"
+weather_window,negative,validation,refuse,Input refused. time_step_hours: must be at least 0.5,,refused,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":-2,""hs_limit_m"":1.7,""required_duration_hours"":4}"
+weather_window,missing,validation,refuse,Input refused. required_duration_hours: field required,,refused,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7}"
+weather_window,just_below,unit warning,none,none,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":5.999999988}"
+weather_window,just_below,pass_fail,PASS,PASS,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":5.999999988}"
+weather_window,just_below,operation_fits_a_window,True,True,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":5.999999988}"
+weather_window,just_below,workability_pct,37.5,37.5,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":5.999999988}"
+weather_window,exact,unit warning,none,none,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6}"
+weather_window,exact,pass_fail,PASS,PASS,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6}"
+weather_window,exact,operation_fits_a_window,True,True,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6}"
+weather_window,exact,workability_pct,37.5,37.5,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6}"
+weather_window,within,unit warning,none,none,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000003}"
+weather_window,within,pass_fail,PASS,PASS,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000003}"
+weather_window,within,operation_fits_a_window,True,True,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000003}"
+weather_window,within,workability_pct,37.5,37.5,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000003}"
+weather_window,beyond,unit warning,none,none,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000011999999}"
+weather_window,beyond,pass_fail,FAIL,FAIL,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000011999999}"
+weather_window,beyond,operation_fits_a_window,False,False,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000011999999}"
+weather_window,beyond,workability_pct,0,0,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":6.000000011999999}"
+weather_window,control_pct,unit warning,none,none,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4,""required_workability_pct"":80}"
+weather_window,control_pct,workability_pct,62.5,62.5,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4,""required_workability_pct"":80}"
+weather_window,control_pct,pass_fail,FAIL,FAIL,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4,""required_workability_pct"":80}"
+weather_window,slip_fraction,unit warning,required_workability_pct,none,,unflagged unit risk,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4,""required_workability_pct"":0.8}"
+weather_window,slip_fraction,workability_pct,62.5,62.5,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4,""required_workability_pct"":0.8}"
+weather_window,slip_fraction,pass_fail,CHECK_UNITS,PASS,,unflagged unit risk,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":1.7,""required_duration_hours"":4,""required_workability_pct"":0.8}"
+weather_window,warn_feet,unit warning,hs_limit_m,"Check the unit of hs_limit_m. It is read in m, and the value is above the ordinary range of 0.25 to 6 m (operating limits run from a few decimetres for small craft to several metres for large floating units). A limit in feet must be multiplied by 0.3048.",,unit warning,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":10,""required_duration_hours"":4}"
+weather_window,warn_feet,pass_fail,CHECK_UNITS,CHECK_UNITS,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":10,""required_duration_hours"":4}"
+weather_window,warn_feet,operation_fits_a_window,null,null,,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":10,""required_duration_hours"":4}"
+weather_window,warn_feet,workability_pct,100,100,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":2,""hs_limit_m"":10,""required_duration_hours"":4}"
+weather_window,control_half_hour,unit warning,none,"Check the unit of required_duration_hours. It is read in h, and the value is below the ordinary range of 1 to 720 h (weather-restricted operations take hours to days, and 720 h is 30 days). A duration in days must be multiplied by 24 and in minutes divided by 60.",,unexpected warning,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":0.5,""hs_limit_m"":1.7,""required_duration_hours"":0.5}"
+weather_window,control_half_hour,operation_fits_a_window,True,null,,wrong decision,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":0.5,""hs_limit_m"":1.7,""required_duration_hours"":0.5}"
+weather_window,control_half_hour,pass_fail,PASS,CHECK_UNITS,,wrong decision,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":0.5,""hs_limit_m"":1.7,""required_duration_hours"":0.5}"
+weather_window,control_half_hour,workability_pct,75,75,0,match,"{""hs_series_m"":[0.6,1.2,1.7,2.2,1.3,2.1,1.7,0.8],""time_step_hours"":0.5,""hs_limit_m"":1.7,""required_duration_hours"":0.5}"
+wind_lcoe,ordinary,unit warning,none,none,,match,"{""net_energy_mwh_per_mw_yr"":3741,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,ordinary,lcoe_usd_per_mwh,80.34215450414328,80.3421545041433,1.76879184e-14,match,"{""net_energy_mwh_per_mw_yr"":3741,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,ordinary,capital_part_usd_per_mwh,58.155573376102645,58.15557337610265,1.22179646e-14,match,"{""net_energy_mwh_per_mw_yr"":3741,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,ordinary,operating_part_usd_per_mwh,22.18658112804063,22.18658112804063,0,match,"{""net_energy_mwh_per_mw_yr"":3741,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,ordinary,net_capacity_factor_percent,42.705479452054796,42.705479452054796,0,match,"{""net_energy_mwh_per_mw_yr"":3741,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,limit,lcoe_usd_per_mwh,34.31050228310502,34.31050228310503,2.07091907e-14,match,"{""net_energy_mwh_per_mw_yr"":8760,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,limit,capital_part_usd_per_mwh,24.835616438356166,24.83561643835617,1.43049144e-14,match,"{""net_energy_mwh_per_mw_yr"":8760,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,limit,operating_part_usd_per_mwh,9.474885844748858,9.474885844748858,0,match,"{""net_energy_mwh_per_mw_yr"":8760,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,limit,net_capacity_factor_percent,100.0,100,0,match,"{""net_energy_mwh_per_mw_yr"":8760,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,scale,validation,refuse or warn,Input refused. net_energy_mwh_per_mw_yr: must be at most 8760,,refused,"{""net_energy_mwh_per_mw_yr"":3741000,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,negative,validation,refuse,Input refused. net_energy_mwh_per_mw_yr: must be at least 1,,refused,"{""net_energy_mwh_per_mw_yr"":-1,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83,""fixed_charge_rate_percent"":7.4}"
+wind_lcoe,missing,validation,refuse,Input refused. fixed_charge_rate_percent: field required,,refused,"{""net_energy_mwh_per_mw_yr"":3741,""capex_usd_per_kw"":2940,""opex_usd_per_kw_yr"":83}"
