@@ -133,6 +133,17 @@ class OperabilityAnalyzer:
                 hovertemplate='Heading: %{theta}°<br>Mean Tension: %{r:.1f} kN<extra></extra>'
             ))
 
+        # Tension with one line broken, the one the damaged limit applies to
+        if 'max_tension_damaged' in results.columns:
+            fig.add_trace(go.Scatterpolar(
+                r=results['max_tension_damaged'],
+                theta=results['heading'],
+                mode='lines+markers',
+                name='Max Tension (Damaged)',
+                line=dict(color='rgb(148, 103, 189)', width=2),
+                hovertemplate='Heading: %{theta}°<br>Damaged: %{r:.1f} kN<extra></extra>'
+            ))
+
         # Add intact limit line
         intact_limit = mbl / sf_intact
         fig.add_trace(go.Scatterpolar(
@@ -206,18 +217,38 @@ class OperabilityAnalyzer:
         """
         Calculate weather downtime statistics based on wave scatter diagram.
 
+        Occurrences are weights: each share is taken of the table's own total, so
+        percentages, fractions and hour counts give the same result. If a percentage
+        table does not add up to 100, the missing part is taken to be spread like the
+        recorded part; 'scatter_total' shows the total so that this can be judged.
+
         Args:
-            wave_scatter: DataFrame with columns [Hs, Tp, occurrence_pct]
+            wave_scatter: DataFrame with columns [Hs, occurrence_pct]; Tp is not used
             operability_limit_hs: Operability limit Hs (m)
             location_name: Site location name
 
         Returns:
             Dictionary with downtime statistics
+
+        Raises:
+            ValueError: The table has a missing, negative or non-finite value, or a
+                zero total, or the limit is not finite.
         """
-        # Calculate annual downtime
-        downtime_pct = wave_scatter[
-            wave_scatter['Hs'] > operability_limit_hs
-        ]['occurrence_pct'].sum()
+        hs = wave_scatter['Hs'].to_numpy(dtype=float)
+        occurrence = wave_scatter['occurrence_pct'].to_numpy(dtype=float)
+        if not (np.isfinite(hs).all() and np.isfinite(occurrence).all()):
+            raise ValueError("wave scatter Hs and occurrence_pct must be finite")
+        if (hs < 0).any() or (occurrence < 0).any():
+            raise ValueError("wave scatter Hs and occurrence_pct must not be negative")
+        if not np.isfinite(operability_limit_hs):
+            raise ValueError("operability_limit_hs must be finite")
+        scatter_total = float(occurrence.sum())
+        if scatter_total <= 0:
+            raise ValueError("wave scatter occurrences add up to zero")
+
+        downtime_pct = float(
+            occurrence[hs > operability_limit_hs].sum() / scatter_total * 100
+        )
 
         operational_pct = 100 - downtime_pct
 
@@ -234,6 +265,7 @@ class OperabilityAnalyzer:
             'downtime_hours_per_year': downtime_hours,
             'operational_hours_per_year': operational_hours,
             'downtime_days_per_year': downtime_hours / 24,
+            'scatter_total': scatter_total,
         }
 
         return statistics
@@ -243,41 +275,60 @@ class OperabilityAnalyzer:
         results: pd.DataFrame,
         mbl: float,
         sf_intact: float,
-        top_n: int = 10
+        top_n: int = 10,
+        sf_damaged: Optional[float] = None
     ) -> pd.DataFrame:
         """
-        Identify critical headings with highest mooring tensions.
+        Identify the headings with the highest utilization.
+
+        The intact limit is checked against 'max_tension'. The damaged limit applies
+        to tensions with one line broken, so it is checked against
+        'max_tension_damaged' when the results have that column. Without it the
+        damaged condition is reported as not checked and no heading gets a plain PASS.
 
         Args:
-            results: DataFrame with heading and tension data
+            results: DataFrame with heading and tension data (not modified)
             mbl: Minimum Breaking Load (kN)
             sf_intact: Safety factor for intact condition
             top_n: Number of critical headings to return
+            sf_damaged: Safety factor for damaged condition (optional)
 
         Returns:
-            DataFrame with critical heading analysis
+            DataFrame with critical heading analysis. 'utilization_ratio' is the
+            higher of the checked conditions.
+
+        Raises:
+            ValueError: A tension is missing or not finite.
         """
-        # Calculate utilization ratio
-        results['utilization_ratio'] = results['max_tension'] / (mbl / sf_intact)
+        critical = results.copy()
+        checks = {'utilization_intact': ('max_tension', sf_intact)}
+        damaged_checked = sf_damaged is not None and 'max_tension_damaged' in critical
+        if damaged_checked:
+            checks['utilization_damaged'] = ('max_tension_damaged', sf_damaged)
+        for column, (tension, factor) in checks.items():
+            if not np.isfinite(critical[tension].to_numpy(dtype=float)).all():
+                raise ValueError(f"results column '{tension}' has a missing or non-finite value")
+            critical[column] = critical[tension] / (mbl / factor)
+        critical['utilization_ratio'] = critical[list(checks)].max(axis=1)
 
-        # Sort by maximum tension
-        critical = results.nlargest(top_n, 'max_tension').copy()
+        critical = critical.nlargest(top_n, 'utilization_ratio')
 
-        # Add status column
+        # A damaged condition that was asked for but not analysed must stay visible.
+        note = '' if damaged_checked or sf_damaged is None else ' (damaged not checked)'
         critical['status'] = critical['utilization_ratio'].apply(
-            lambda x: '❌ FAIL' if x > 1.0 else '⚠️ WARNING' if x > 0.9 else '✅ PASS'
+            lambda x: '❌ FAIL' if x > 1.0
+            else f'⚠️ WARNING{note}' if x > 0.9
+            else f'⚠️ INTACT PASS{note}' if note
+            else '✅ PASS'
         )
 
-        # Select relevant columns
-        report_columns = ['heading', 'max_tension', 'utilization_ratio', 'status']
-        if 'mean_tension' in results.columns:
-            report_columns.insert(2, 'mean_tension')
-        if 'std_tension' in results.columns:
-            report_columns.insert(3, 'std_tension')
+        report_columns = ['heading', 'max_tension']
+        report_columns += [c for c in ('mean_tension', 'std_tension') if c in critical]
+        if damaged_checked:
+            report_columns += ['max_tension_damaged', *checks]
+        report_columns += ['utilization_ratio', 'status']
 
-        critical_report = critical[report_columns].reset_index(drop=True)
-
-        return critical_report
+        return critical[report_columns].reset_index(drop=True)
 
     def generate_comprehensive_report(
         self,
@@ -314,7 +365,7 @@ class OperabilityAnalyzer:
 
         # Generate critical headings report
         critical_headings = self.generate_critical_headings_report(
-            results, mbl, sf_intact, top_n=10
+            results, mbl, sf_intact, top_n=10, sf_damaged=sf_damaged
         )
 
         # Calculate weather downtime if wave scatter provided
@@ -397,11 +448,14 @@ class OperabilityAnalyzer:
         critical_table_rows = ""
         for _, row in critical_headings.iterrows():
             mean_tension_str = f"{row.get('mean_tension', 0):.1f}" if pd.notna(row.get('mean_tension')) else 'N/A'
+            damaged = row.get('max_tension_damaged')
+            damaged_str = f"{damaged:.1f}" if damaged is not None else 'Not checked'
             critical_table_rows += f"""
                 <tr>
                     <td>{row['heading']:.0f}°</td>
                     <td>{row['max_tension']:.1f}</td>
                     <td>{mean_tension_str}</td>
+                    <td>{damaged_str}</td>
                     <td>{row['utilization_ratio']:.3f}</td>
                     <td>{row['status']}</td>
                 </tr>
@@ -410,13 +464,14 @@ class OperabilityAnalyzer:
         critical_section = f"""
         <div class="card">
             <h2>⚠️ Critical Headings</h2>
-            <p>Top 10 headings with highest mooring line tensions:</p>
+            <p>Top 10 headings by utilization of the checked conditions:</p>
             <table class="data-table">
                 <thead>
                     <tr>
                         <th>Heading (°)</th>
                         <th>Max Tension (kN)</th>
                         <th>Mean Tension (kN)</th>
+                        <th>Max Tension, Damaged (kN)</th>
                         <th>Utilization Ratio</th>
                         <th>Status</th>
                     </tr>
@@ -441,6 +496,7 @@ class OperabilityAnalyzer:
                 <tr><th>Weather Downtime</th><td>{downtime_stats['downtime_percentage']:.1f}%</td></tr>
                 <tr><th>Operational Hours/Year</th><td>{downtime_stats['operational_hours_per_year']:.0f} hrs</td></tr>
                 <tr><th>Downtime Hours/Year</th><td>{downtime_stats['downtime_hours_per_year']:.0f} hrs ({downtime_stats['downtime_days_per_year']:.1f} days)</td></tr>
+                <tr><th>Scatter Table Total</th><td>{downtime_stats['scatter_total']:g} (shares above are of this total)</td></tr>
             </table>
         </div>
         """
