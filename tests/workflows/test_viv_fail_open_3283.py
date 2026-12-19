@@ -6,6 +6,7 @@ f_n = n^2 * pi / (2 L^2) * sqrt(EI / m) with I = pi (D^4 - d^4) / 64.
 SI units throughout; stress in MPa.
 """
 
+import csv
 import math
 
 import pytest
@@ -19,6 +20,7 @@ from digitalmodel.orcaflex.viv_screening import (
     viv_screening,
 )
 from digitalmodel.orcaflex.viv_screening_workflow import VIVParametricScreeningWorkflow
+from digitalmodel.viv_screening import in_line_f105
 
 LENGTH, OD, ID, E, MASS = 60.0, 0.2731, 0.2287, 2.07e11, 180.0
 
@@ -176,4 +178,155 @@ def test_v10_sn_curve_selection_is_required(tmp_path, curve):
     else:
         data["viv_screening"]["sn_curve"] = curve
     with pytest.raises(ValueError, match="viv_screening sn_curve"):
+        run(tmp_path, data)
+
+
+# In-line response by DNV-RP-F105 (February 2006) Sec. 4.3 ---------------------
+
+NORMAL = {"safety_class": "normal", "span_type": "well_defined"}
+
+
+def in_line_case(vr, stress=45.0, block=None, n_modes=2, **environment):
+    data = case(speed_for_vr(vr), n_modes=n_modes, stress=stress, **environment)
+    data["viv_screening"]["in_line"] = dict(NORMAL if block is None else block)
+    return data
+
+
+def test_in_line_response_coordinates_match_hand_calculation():
+    # K_s = pi^2 * 1.8 * 0.01 = 0.177653; K_sd = K_s / 1.15 = 0.154481.
+    # A_Y2/D = 0.13 (1 - 0.154481/1.8) = 0.118843
+    # A_Y1/D = 0.18 (1 - 0.154481/1.2) = 0.156828
+    # Onset = 1/1.1 = 0.909091; end = 4.5 - 0.8 * 0.154481 = 4.376415.
+    model = in_line_f105.build("normal", "well_defined", 1.8, 0.01)
+    assert model.k_s == pytest.approx(0.177653, abs=1e-6)
+    assert model.k_sd == pytest.approx(0.154481, abs=1e-6)
+    assert model.a_2 == pytest.approx(0.118843, abs=1e-6)
+    assert model.a_1 == pytest.approx(0.156828, abs=1e-6)
+    assert model.v_onset == pytest.approx(0.909091, abs=1e-6)
+    assert model.v_end == pytest.approx(4.376415, abs=1e-6)
+    # V_R1 = 0.909091 + 1.568279 = 2.477370; V_R2 = 4.376415 - 0.237686 = 4.138729
+    assert model.amplitude(2.477370) == pytest.approx(model.a_1, abs=1e-6)
+    assert model.amplitude(4.138729) == pytest.approx(model.a_2, abs=1e-6)
+    assert model.amplitude(model.v_onset) == model.amplitude(model.v_end) == 0.0
+
+
+def test_in_line_stability_parameter_matches_clause_4_1_8():
+    # m_e = m* rho pi D^2 / 4, so 4 pi m_e zeta / (rho D^2) is free of rho and D.
+    rho, diameter, m_star, zeta = 1025.0, 0.2731, 1.8, 0.01
+    m_e = m_star * rho * math.pi * diameter**2 / 4
+    expected = 4 * math.pi * m_e * zeta / (rho * diameter**2)
+    assert in_line_f105.stability_parameter(m_star, zeta) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    "k_sd, onset, end",
+    [(0.0, 1.0, 4.5), (0.5, 1.1, 4.1), (1.0, 1.6, 3.7), (1.5, 2.1, 3.7), (2.0, 2.2, 3.7)],
+)
+def test_in_line_band_follows_clause_4_3_5(k_sd, onset, end):
+    model = in_line_f105.InLineResponse("low", "very_well_defined", k_sd, 1.0, 1.0, 1.0)
+    assert model.v_onset == pytest.approx(onset / 1.1)
+    assert model.v_end == pytest.approx(end)
+    # Figure 4-1: the peak is 0.18 without damping; no response from K_sd = 1.8.
+    if k_sd == 0.0:
+        assert model.a_1 == 0.18
+    if k_sd == 2.0:
+        assert model.maximum_amplitude(0.0, 10.0) == 0.0
+
+
+def test_in_line_flow_reduction_factors():
+    # I_c = 0.08, theta = 0: 1 - pi^2 * (pi/2) * 0.05 = 0.224843; 1 - 0.05/0.17 = 0.705882.
+    assert in_line_f105.reduction_factors(0.08, 0.0) == pytest.approx((0.224843, 0.705882), abs=1e-6)
+    assert in_line_f105.reduction_factors(0.0, 90.0) == (1.0, 1.0)
+    assert in_line_f105.reduction_factors(0.5, 0.0) == (0.0, 0.0)
+
+
+def test_in_line_maximum_over_an_envelope_is_the_curve_maximum():
+    model = in_line_f105.build("high", "not_well_defined", 1.8, 0.02)
+    for low, high in [(0.1, 1.2), (0.5, 3.0), (2.6, 3.3), (0.0, 9.0)]:
+        sampled = max(
+            model.amplitude((low + (high - low) * i / 4000) * model.gamma_f) for i in range(4001)
+        )
+        assert model.maximum_amplitude(low, high) == pytest.approx(sampled, abs=2e-4)
+
+
+def test_in_line_lock_in_with_declared_class_gives_a_verdict(tmp_path):
+    # Mode 1 at V_R = 1.6: V_Rd = 1.76, A_Y/D = (1.76 - 0.909091)/10 = 0.0850909,
+    # S = 2 * 45 * 0.0850909 * 1.3 = 9.95564 MPa at f_1. Mode 2 at V_R = 0.4 is clear.
+    result = run(tmp_path, in_line_case(1.6))
+    with open(tmp_path / "results/input_viv_screening.csv", encoding="utf-8") as stream:
+        first, second = csv.DictReader(stream)
+    assert float(first["il_A_over_D"]) == pytest.approx(0.0850909, abs=1e-7)
+    assert float(first["il_stress_range_MPa"]) == pytest.approx(9.95564, abs=1e-5)
+    assert float(second["il_damage_per_year"]) == 0.0
+    # F1 in seawater with CP, DNV-RP-C203 Table 2-2, lower branch:
+    # log a = 14.832 and m = 5, so D = n S^5 / 10^14.832. Three decimals on
+    # log a fix D to 0.12 %.
+    cycles = first_frequency() * 0.05 * 365.25 * 86400
+    assert result["il_damage_rate_per_year"] == pytest.approx(cycles * 9.95564**5 / 10**14.832, rel=1.2e-3)
+    assert result["screening_damage_rate_per_year"] == result["il_damage_rate_per_year"]
+    assert result["cf_damage_rate_per_year"] == 0.0
+    assert result["il_lock_in_unassessed"] is False
+    assert result["screening_status"] == "pass"
+    assert result["in_line_response"]["gamma_f"] == 1.1
+    assert "February 2006" in result["provenance"]["in_line"]["method"]
+
+
+def test_in_line_damage_can_fail_the_screen(tmp_path):
+    result = run(tmp_path, in_line_case(1.6, stress=900.0))
+    assert result["cf_lock_in_count"] == 0
+    assert result["screening_status"] == "fail"
+    assert result["screening_life_years"] < result["required_life_years"]
+
+
+def test_in_line_verdict_is_withheld_where_cross_flow_response_is_possible(tmp_path):
+    # V_R = 2 gives V_Rd = 2.2, above the 2.0 start of the Figure 4-5 curve.
+    result = run(tmp_path, in_line_case(2.0))
+    assert result["screening_status"] == "escalate"
+    assert "T9" in result["escalation"]["reason"]
+    assert result["il_damage_rate_per_year"] is None
+    assert result["screening_damage_rate_per_year"] is None
+
+
+def test_in_line_coverage_uses_the_factored_onset(tmp_path):
+    # Mode 1 at V_R = 0.9 is below the undeclared band but V_Rd = 0.99 > 0.909.
+    result = run(tmp_path, in_line_case(0.9, n_modes=1))
+    assert result["il_lock_in_count"] == 1
+    assert "T4" in result["escalation"]["reason"]
+
+
+@pytest.mark.parametrize("vr", [3.6, 3.99])
+def test_mode_between_the_two_bands_does_not_pass(tmp_path, vr):
+    # Mode 2 is at a quarter of V_R, below 1, so no mode is flagged in either band.
+    result = run(tmp_path, case(speed_for_vr(vr), n_modes=2))
+    assert result["lock_in_modes"] == []
+    assert result["screening_status"] == "escalate"
+    assert "T8" in result["escalation"]["reason"]
+    beam = BeamProperties(length=LENGTH, outer_diameter=OD, inner_diameter=ID, youngs_modulus=E,
+                          mass_per_length=MASS, effective_tension=0.0)
+    core = viv_screening(VIVScreeningInput(outer_diameter=OD, current_speed=speed_for_vr(vr)), beam, 2)
+    assert core.screening_pass is False
+    assert core.critical_mode == 1
+
+
+@pytest.mark.parametrize(
+    "change, message",
+    [
+        ({"safety_class": None}, "safety_class"),
+        ({"span_type": "guessed"}, "span_type"),
+        ({"turbulence_intensity": 0.05}, "required together"),
+        ({"turbulence_intensity": 5, "flow_angle_deg": 0}, "at most 1"),
+        ({"turbulence_intensity": 0.05, "flow_angle_deg": 120}, "at most 90"),
+        ({"gamma_s": 1.0}, "unknown keys"),
+    ],
+)
+def test_in_line_block_is_validated(tmp_path, change, message):
+    with pytest.raises(ValueError, match=message):
+        run(tmp_path, in_line_case(1.6, block={**NORMAL, **change}))
+
+
+def test_in_line_safety_class_sets_the_lowest_design_factor(tmp_path):
+    # eta = 0.25 for the high class, so a fatigue factor of 3 is below 1/eta = 4.
+    data = in_line_case(1.6, block={"safety_class": "high", "span_type": "well_defined"})
+    data["viv_screening"]["dff"] = 3.0
+    with pytest.raises(ValueError, match="1/eta = 4"):
         run(tmp_path, data)
