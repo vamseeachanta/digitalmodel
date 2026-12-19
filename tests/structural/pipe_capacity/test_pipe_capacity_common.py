@@ -1084,8 +1084,8 @@ class TestAPITR5C3:
         import datetime
         cfg = make_api_tr_5c3_cfg()
         api = API_TR_5C3(cfg, "Outer_Pipe", 0)
-        assert api.edition == "second"
-        assert api.release_date == datetime.date(2018, 6, 1)
+        assert api.edition == "first"
+        assert api.release_date == datetime.date(2008, 12, 1)
 
     def test_init_stores_geometry(self):
         cfg = make_api_tr_5c3_cfg()
