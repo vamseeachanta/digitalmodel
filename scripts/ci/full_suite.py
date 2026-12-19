@@ -136,15 +136,24 @@ def measure(paths: list[Path]) -> tuple[dict[str, list[float]], dict[str, str]]:
 
 
 def command_refresh(args: argparse.Namespace) -> int:
-    """A function is nightly-only when its tests take longer than the limit on average."""
+    """A function is nightly-only when its tests take longer than the limit on average.
+
+    With ``--add`` the JUnit files come from a run without the listed tests. When a
+    file that already has entries still holds a test over a second, its cost is a
+    shared fixture that moved to the next test, so the whole file is listed.
+    """
     paths = [found for path in args.junit for found in (sorted(path.rglob("*.xml")) if path.is_dir() else [path])]
     times, files = measure(paths)
     keep = set(read_list(NIGHTLY_ONLY)) if args.add else set()
     listed = keep | {nodeid for nodeid, values in times.items() if sum(values) / len(values) > args.limit}
+    partly = {entry.split("::", 1)[0] for entry in keep}
+    listed |= {files[nodeid] for nodeid, values in times.items()
+               if files[nodeid] in partly and max(values) > 1.0}
+    listed = {entry for entry in listed if "::" not in entry or entry.split("::", 1)[0] not in listed}
     NIGHTLY_ONLY.write_text(HEADER + "".join(f"{entry}\n" for entry in sorted(listed)), encoding="utf-8")
     rest: Counter[str] = Counter()
     for nodeid, values in times.items():
-        if nodeid not in listed:
+        if nodeid not in listed and files[nodeid] not in listed:
             rest[files[nodeid]] += sum(values)
     SECONDS.write_text(json.dumps({name: round(value, 1) for name, value in sorted(rest.items()) if value > 0.3},
                                   indent=0) + "\n", encoding="utf-8")
