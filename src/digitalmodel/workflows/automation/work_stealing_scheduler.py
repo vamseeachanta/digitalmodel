@@ -210,6 +210,7 @@ class WorkStealingScheduler:
         self.metrics = WorkStealingMetrics()
         self.config = self._load_config(config_path)
         self.running = False
+        self._stop_event = threading.Event()
         self.rebalance_thread: Optional[threading.Thread] = None
         self.lock = threading.RLock()
 
@@ -455,12 +456,9 @@ class WorkStealingScheduler:
         """Background thread for periodic rebalancing."""
         interval = self.config['thresholds']['rebalance_interval_sec']
 
-        while self.running:
-            time.sleep(interval)
-
-            if not self.running:
-                break
-
+        # Event.wait returns as soon as stop() is called, so a stop does not wait
+        # for the rest of the interval.
+        while not self._stop_event.wait(interval):
             try:
                 self._rebalance_push()
 
@@ -479,6 +477,7 @@ class WorkStealingScheduler:
             return
 
         self.running = True
+        self._stop_event.clear()
         self.rebalance_thread = threading.Thread(target=self._rebalance_loop, daemon=True)
         self.rebalance_thread.start()
         logger.info("WorkStealingScheduler started")
@@ -489,6 +488,7 @@ class WorkStealingScheduler:
             return
 
         self.running = False
+        self._stop_event.set()
         if self.rebalance_thread:
             self.rebalance_thread.join(timeout=5)
         logger.info("WorkStealingScheduler stopped")
