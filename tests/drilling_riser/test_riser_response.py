@@ -247,6 +247,6 @@ def test_varying_tension_moment_is_zero_at_pinned_ends_and_peak_keeps_its_coordi
     )
     assert r.bending_moment_nm[0] == pytest.approx(0.0, abs=1e-9)
     assert r.bending_moment_nm[-1] == pytest.approx(0.0, abs=1e-9)
-    assert 0.0 < r.peak_bending_moment_z_m < r.z_m[1]
+    assert 0.0 < r.peak_location_m < r.z_m[1]
     assert r.max_bending_moment_nm == pytest.approx(abs(r.peak_bending_moment_nm))
     assert r.max_bending_moment_nm > float(np.max(np.abs(r.bending_moment_nm)))

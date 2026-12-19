@@ -1,4 +1,4 @@
-atlas_id: 36b5f2da2a91
+atlas_id: a7739652198d
 basename: drilling_riser_operability
 physics: linear
 response: governing_utilisation
@@ -46,7 +46,7 @@ provenance:
     edition: '1993'
   - id: API-STD-2RD
     edition: 2e-2013
-  content_fingerprint: 36b5f2da2a91b8725eb1f0c19d9e52a2096643f3a2dea8413018220ca162e618
+  content_fingerprint: a7739652198de395778d42fcc6eeb45933644b1751cbd836e68416ec778e9220
   tier: analytical-static
   disclaimer: "Static analytical operability surface (dynamic amplification, drift-off\
     \ and VIV are the solver tier). Screening estimate \u2014 a full on-demand run\

@@ -110,7 +110,7 @@ class RiserResponse:
     #: Largest |M| of the solution [N.m] and its coordinate z [m], when the
     #: solver resolves it between the output nodes (varying tension, #4860).
     peak_bending_moment_nm: Optional[float] = None
-    peak_bending_moment_z_m: Optional[float] = None
+    peak_location_m: Optional[float] = None
 
     @property
     def angle_lower_deg(self) -> float:
@@ -338,5 +338,5 @@ def _solve_varying_tension(
         tension_n=tb + q * z,
         small_angle_limit_deg=small_angle_limit_deg,
         peak_bending_moment_nm=float(moment_fine[peak]),
-        peak_bending_moment_z_m=float(z_fine[peak]),
+        peak_location_m=float(z_fine[peak]),
     )
