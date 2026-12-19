@@ -298,20 +298,20 @@ def test_workflow_registry(workflow, monkeypatch, tmp_path):
                 handler.close()
         with pytest.raises(CitationResolutionError) as exc_info:
             engine(inputfile=str(input_path))
-        assert exc_info.value.code_id == "DNV-RP-0360"
+        assert exc_info.value.code_id == "DNV-ST-0359"
         assert exc_info.value.reason == "page_missing"
 
-        page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-rp-0360.md"
+        page = tmp_path / "wikis/engineering-standards/wiki/standards/dnv-st-0359.md"
         page.parent.mkdir(parents=True)
         page.write_text(
-            "---\ncode_id: DNV-RP-0360\npublisher: DNV\nrevision: 2016\n---\n",
+            "---\ncode_id: DNV-ST-0359\npublisher: DNV\nrevision: 2025-12\n---\n",
             encoding="utf-8",
             newline="\n",
         )
         cfg = engine(inputfile=str(input_path))
         citations = cfg["fowt_mooring"]["result"]["citations"]
         assert len(citations) == 1
-        assert citations[0]["code_id"] == "DNV-RP-0360"
+        assert citations[0]["code_id"] == "DNV-ST-0359"
     elif workflow["id"] == "pipeline-corroded-defect-screen":
         example = (REPO_ROOT / workflow["input"]).parent
         before = example_snapshot(example)
