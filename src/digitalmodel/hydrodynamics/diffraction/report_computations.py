@@ -169,7 +169,9 @@ def _bracketed_natural_frequency(
         return None
     order = np.argsort(freq)
     w, a = freq[order], a_ii[order]
-    if w[0] <= 0 or np.any(m_ii + a <= 0):
+    # A zero-frequency sample is valid: r(0) = -C / (M + A(0)). Only a
+    # negative frequency is refused.
+    if w[0] < 0 or np.any(m_ii + a <= 0):
         return None
 
     def residual(omega: float) -> float:

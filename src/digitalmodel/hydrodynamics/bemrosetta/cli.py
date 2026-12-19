@@ -310,6 +310,10 @@ def validate(input_file: Path, strict: bool, causality: bool):
     """
     from .parsers import AQWAParser
     import numpy as np
+    from .validators.causality_checker import (
+        MIN_KK_FREQUENCIES,
+        ROUGH_INDICATOR_NOTE,
+    )
 
     try:
         parser = AQWAParser()
@@ -329,14 +333,24 @@ def validate(input_file: Path, strict: bool, causality: bool):
             else:
                 kk_results = _check_kramers_kronig(results)
                 if not kk_results:
-                    errors.append("K-K check not evaluated: at least 3 frequencies are required")
+                    warnings.append(
+                        "K-K indicator not evaluated: at least "
+                        f"{MIN_KK_FREQUENCIES} frequencies are required"
+                    )
                 for key, error in kk_results.items():
-                    # AQ-01: an unevaluated or exceeded K-K relation is an error.
+                    # Review finding 3: the K-K relation on a truncated grid is
+                    # a rough indicator, so an exceedance is a warning.
+                    # Non-finite coefficients are already integrity errors.
                     if error is None or not np.isfinite(error):
                         errors.append(f"K-K check not evaluated for {key}")
                         click.echo(f"  {key}: not evaluated")
                     elif error > 0.1:
-                        errors.append(f"K-K violation for {key}: error={error:.2%}")
+                        warnings.append(
+                            f"K-K indicator for {key}: error={error:.2%} "
+                            f"exceeds 10% ({ROUGH_INDICATOR_NOTE})"
+                        )
+                        click.echo(f"  {key}: error={error:.2%}")
+                    else:
                         click.echo(f"  {key}: error={error:.2%}")
 
         # Report results
@@ -418,9 +432,17 @@ def _collect_coefficient_findings(results, strict: bool) -> tuple[list[str], lis
 
 
 def _check_kramers_kronig(results) -> dict:
-    """Simplified Kramers-Kronig check on parsed results."""
+    """Kramers-Kronig indicator for the diagonal terms of parsed results.
+
+    Uses ``kramers_kronig_error`` from the causality checker (Ogilvie
+    relation with the stated treatment of the finite frequency range).
+    Returns an empty dict when fewer than ``MIN_KK_FREQUENCIES`` are parsed.
+    """
     import numpy as np
-    from scipy import integrate
+    from .validators.causality_checker import (
+        MIN_KK_FREQUENCIES,
+        kramers_kronig_error,
+    )
 
     kk_results = {}
 
@@ -428,39 +450,22 @@ def _check_kramers_kronig(results) -> dict:
         return kk_results
 
     frequencies = np.array(sorted(results.added_mass.keys()))
-    if len(frequencies) < 3:
+    if len(frequencies) < MIN_KK_FREQUENCIES:
         return kk_results
 
-    # Check diagonal terms
+    a_all = np.array([results.added_mass[f] for f in frequencies], dtype=float)
+    scale = 0.0
+    if np.all(np.isfinite(a_all)):
+        scale = 1e-6 * max(float(np.ptp(a_all[:, k, k])) for k in range(6))
+
     for i in range(6):
         a_values = np.array([results.added_mass[f][i, i] for f in frequencies])
         b_values = np.array([results.damping[f][i, i] for f in frequencies])
-
-        if not (np.all(np.isfinite(a_values)) and np.all(np.isfinite(b_values))):
-            kk_results[f"DOF{i+1}-{i+1}"] = None
-            continue
-
-        # Estimate A(infinity)
-        a_inf = a_values[-1]
-
         try:
-            # Integrate B(w)/w
-            integrand = b_values / np.maximum(frequencies, 1e-6)
-            integral = integrate.cumulative_trapezoid(integrand, frequencies, initial=0)
-            kk_estimate = (2 / np.pi) * integral
-
-            # Compare with actual added mass variation
-            a_variation = a_values - a_inf
-
-            # Calculate relative error
-            max_variation = np.max(np.abs(a_variation))
-            if max_variation > 1e-10:
-                error = np.mean(np.abs(kk_estimate - a_variation)) / max_variation
-                kk_results[f"DOF{i+1}-{i+1}"] = float(error)
-            else:
-                kk_results[f"DOF{i+1}-{i+1}"] = 0.0
-
-        except Exception:
+            kk_results[f"DOF{i+1}-{i+1}"] = kramers_kronig_error(
+                frequencies, a_values, b_values, scale
+            )
+        except (KeyError, ValueError, FloatingPointError):
             kk_results[f"DOF{i+1}-{i+1}"] = None
 
     return kk_results

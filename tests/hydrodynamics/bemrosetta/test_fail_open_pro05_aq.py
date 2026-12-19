@@ -70,17 +70,33 @@ def _causality_case(name):
 @pytest.mark.parametrize(
     "case",
     [
-        "non_causal",
         "damping_missing",
-        "two_frequencies",
         "nan_damping",
         "mismatched_grid",
     ],
 )
-def test_aq01_causality_checker_never_passes_unevaluated_or_violated(case):
+def test_aq01_causality_checker_never_passes_unevaluated_data(case):
     report = CausalityChecker().validate(_causality_case(case))
     assert report.is_valid is False
     assert report.errors
+
+
+# Review finding 3: the Kramers-Kronig relation on a truncated grid is a rough
+# indicator, so a violation or a grid too short to evaluate is reported as a
+# warning (it is never silently dropped).
+def test_aq01_causality_violation_is_reported_as_rough_indicator_warning():
+    report = CausalityChecker().validate(_causality_case("non_causal"))
+    assert any(
+        "Kramers-Kronig indicator for heave-heave" in w and "rough indicator" in w
+        for w in report.warnings
+    )
+    assert report.metrics["kk_error_heave-heave"] > CausalityChecker().tolerance
+
+
+def test_aq01_causality_two_frequencies_reported_not_evaluated():
+    report = CausalityChecker().validate(_causality_case("two_frequencies"))
+    assert any("not evaluated" in w for w in report.warnings)
+    assert not any(k.startswith("kk_error") for k in report.metrics)
 
 
 def _coeff_case(name):
