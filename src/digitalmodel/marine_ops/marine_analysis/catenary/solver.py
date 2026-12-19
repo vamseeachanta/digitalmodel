@@ -132,7 +132,9 @@ class CatenarySolver:
                 )
 
         straight_dist = np.sqrt(params.horizontal_span**2 + params.vertical_span**2)
-        if params.length < straight_dist:
+        # A finite-EA line stretches, so its chord may exceed the unstretched
+        # length (NREL/TP-500-41958 Eq. 2-35a, #4278 item 2).
+        if np.isinf(params.ea_stiffness) and params.length < straight_dist:
             raise ValueError(f"Length {params.length}m < straight distance {straight_dist:.2f}m")
         if np.isinf(params.ea_stiffness) and params.length == straight_dist:
             raise ValueError(
