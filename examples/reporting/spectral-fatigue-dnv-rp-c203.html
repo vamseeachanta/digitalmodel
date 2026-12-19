@@ -38,6 +38,8 @@ code{font-family:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
   color:var(--accent);font-weight:700;margin:0 0 6px;}
 h1.report-title{margin:0 0 8px;font-size:clamp(1.6rem,3vw,2.4rem);line-height:1.1;}
 .lede{color:var(--muted);font-size:.92rem;margin:0 0 14px;max-width:72ch;}
+.report-notice{color:var(--muted);font-size:.88rem;font-weight:400;margin:4px 0 12px;
+  max-width:72ch;}
 
 .meta-chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 2px;}
 .meta-chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;
@@ -110,14 +112,14 @@ details[open] summary{margin-bottom:8px;}
   <div class="hero-inner">
     <div class="eyebrow">CALC-007</div>
     <h1 class="report-title">Spectral Fatigue Assessment -- DNV-RP-C203</h1>
+    <p class="report-notice">Illustrative example: values are typed inputs for demonstration, not a project calculation.</p>
     <div class="meta-chips">
       <div class="meta-chip"><strong>Status</strong><span class="badge badge-draft">DRAFT</span></div>
-      <div class="meta-chip"><strong>Revision</strong>1</div>
+      <div class="meta-chip"><strong>Revision</strong>2</div>
       <div class="meta-chip"><strong>Date</strong>2026-03-14</div>
-      <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
-        <div class="meta-chip"><strong>Reviewer</strong>Independent Reviewer</div>
+        <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
         <div class="meta-chip"><strong>Project</strong>Generic Spectral Fatigue</div>
-      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (2021) Section 5 -- Simplified fatigue analysis</div>
+      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (2021) Section 5 for the method. Library S-N values verified against the October 2011 tables.</div>
     </div>
   </div>
 </div>
@@ -142,6 +144,7 @@ details[open] summary{margin-bottom:8px;}
   <h3>Limitations</h3>
   <ul>
     <li>Single S-N curve slope assumed (no bilinear correction)</li>
+    <li>October 2011 Tables 2-1 and 2-2 give a class D first-branch CP-to-air intercept ratio of 10^(11.764 - 12.164), about 0.398. The CP slope changes from 3 to 5 at one million cycles.</li>
     <li>Results valid for Gaussian narrow-band stress processes only</li>
   </ul>
 </div>
@@ -149,7 +152,7 @@ details[open] summary{margin-bottom:8px;}
 <div class="card">
   <h2>Design Basis</h2>
   <ul>
-    <li>DNV-RP-C203 (2021) -- Fatigue design of offshore steel structures</li>
+    <li>DNV-RP-C203 (October 2011 tables) -- S-N library reference</li>
     <li>DNV-ST-F101 (2021) -- Submarine pipeline systems</li>
   </ul>
   <p><strong>Design Life:</strong> 25 years (typical offshore platform)</p>
@@ -167,14 +170,14 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$C$</td>
         <td>DNV D</td>
         <td>-</td>
-        <td>DNV-RP-C203 Table 2-1</td>
+        <td>Illustrative single-slope D-curve</td>
       </tr>
       <tr>
         <td><strong>S-N Curve Intercept</strong></td>
         <td class="katex-inline">$A$</td>
         <td>5.73e11</td>
         <td>MPa^3 cycles</td>
-        <td>DNV-RP-C203 Table 2-1</td>
+        <td>Illustrative single-slope intercept</td>
       </tr>
       <tr>
         <td><strong>S-N Curve Slope</strong></td>
@@ -249,7 +252,7 @@ For narrow-band processes the analytical damage rate is:
 
 where nu_0 is the zero-crossing rate, sigma = sqrt(m0), and
 Gamma is the gamma function.</p>
-  <p><strong>Standard:</strong> DNV-RP-C203 (2021) Section 5 -- Simplified fatigue analysis</p>
+  <p><strong>Standard:</strong> DNV-RP-C203 (2021) Section 5 for the method. Library S-N values verified against the October 2011 tables.</p>
   <div class="equation-block">
     <div class="equation-name">Equation spectral_moments: Spectral Moment</div>
     <div class="katex-display">$$m_n = \int_0^\infty (2\pi f)^n \, S_{\sigma}(f) \, df$$</div>
@@ -284,7 +287,7 @@ Gamma is the gamma function.</p>
   <h2>Calculations</h2>
   <div class="calc-step">
     <h3>Step 1: S-N curve verification</h3>
-    <div class="calc-detail">DNV-RP-C203 D-curve in air:
+    <div class="calc-detail">Illustrative single-slope D-curve in air:
   A = 5.73e11 MPa^3 cycles, m = 3.0
   At S = 100 MPa:  N = 5.73e11 / 100^3 = 573,000 cycles
   At S = 200 MPa:  N = 5.73e11 / 200^3 = 71,625 cycles
@@ -304,13 +307,13 @@ Safety factor = 1 / D = 190.5
   <div class="calc-step">
     <h3>Step 3: Narrow-band spectral fatigue</h3>
     <div class="calc-detail">Given sigma = sqrt(m0) = 40 MPa (RMS stress), m = 3.0:
-  Equivalent stress range = 2 * sigma = 80 MPa
-  N_80 = 5.73e11 / 80^3 = 1,119,141 cycles
+  Rayleigh stress-range moment E[S^3] = (2*sqrt(2)*40)^3 * Gamma(2.5)
+                                      = 1.448e6 * 1.3293 = 1.925e6 MPa^3
 
 With zero-crossing rate nu_0 = 0.1 Hz (10 s period):
-  Damage per second = 0.1 / 1,119,141 = 8.94e-8
-  Damage per hour   = 3.22e-4
-  Fatigue life       = 1 / (8.94e-8) = 1.12e7 s = 129 days
+  Damage per second = 0.1 * 1.925e6 / 5.73e11 = 3.36e-7
+  Damage per hour   = 1.21e-3
+  Fatigue life       = 1 / (3.36e-7) = 2.98e6 s = 34.5 days
 
 This is the conservative narrow-band estimate.  Dirlik and
 Tovo-Benasciutti reduce damage for broadband processes by
@@ -319,11 +322,11 @@ accounting for the bandwidth parameter alpha.
   </div>
   <div class="calc-step">
     <h3>Step 4: Seawater environment adjustments</h3>
-    <div class="calc-detail">Seawater + cathodic protection (DNV-RP-C203 Table 2-2):
+    <div class="calc-detail">Seawater with cathodic protection (illustrative single-slope model):
   A_sw_cp = A_air * 0.87 = 4.985e11
-  CAFL retained (CP suppresses corrosion below CAFL).
+  The example retains the in-air fatigue limit.
 
-Seawater free-corrosion (DNV-RP-C203 Cl. 2.4.3):
+Seawater with free corrosion (illustrative single-slope model):
   A_sw_free = A_air * 0.72 = 4.126e11
   CAFL removed (no fatigue limit in corrosive environment).
 </div>
@@ -367,7 +370,7 @@ Selection guidance per DNV-RP-C203:
       <tr>
         <td><strong>Narrow-band damage rate</strong></td>
         <td class="katex-inline">$\dot{D}_{NB}$</td>
-        <td>8.94e-08</td>
+        <td>3.36e-07</td>
         <td>per second</td>
         <td>—</td>
         <td>—</td>
@@ -411,18 +414,17 @@ Selection guidance per DNV-RP-C203:
 
 <div class="card">
   <h2>Verification</h2>
-  <p><strong>Checker:</strong> Independent Reviewer</p>
+  
   <p><strong>Date:</strong> 2026-03-14</p>
   <p><strong>Method:</strong> Independent spreadsheet calculation</p>
-  <p><strong>Findings:</strong> All damage rates within 0.1% of analytical solution</p>
-  <p><strong>Status:</strong> verified</p>
+  <p><strong>Findings:</strong> The 2026-03-14 check preceded revision 2. The narrow-band rate now includes the Rayleigh moment factor and is recomputed by tests/fatigue/test_c203_reporting_examples.py.</p>
 </div>
 
 <div class="card">
   <h2>Conclusions</h2>
-  <p><strong>Adequacy:</strong> Fatigue life exceeds 25-year design life with DFF=3.0 for all S-N curve classes assessed</p>
+  <p><strong>Adequacy:</strong> The example fails a 25-year design life with DFF=3.0: the narrow-band life at sigma=40 MPa is 34.5 days</p>
   <p><strong>Governing Check:</strong> Narrow-band damage rate at sigma=40 MPa governs (conservative upper bound)</p>
-  <p><strong>Compliance:</strong> Analysis compliant with DNV-RP-C203 (2021) Section 5</p>
+  <p><strong>Compliance:</strong> The illustrative single-slope inputs differ from the October 2011 D-curve in air. Later-edition compliance is unverified.</p>
 </div>
 
 
@@ -437,7 +439,7 @@ Selection guidance per DNV-RP-C203:
     <li>Single-slope S-N curve (DNV D class, in-air basis)</li>
     <li>No thickness correction applied</li>
     <li>Zero-crossing rate derived from spectral moments m0 and m2</li>
-    <li>Seawater correction factors per DNV-RP-C203 Table 2-2</li>
+    <li>Seawater intercept multipliers are illustrative assumptions for the single-slope example</li>
     </ol>
   </details>
 </div>
@@ -445,7 +447,7 @@ Selection guidance per DNV-RP-C203:
   <details open>
     <summary>References</summary>
     <ol>
-    <li>DNV-RP-C203 (2021) -- Fatigue design of offshore steel structures</li>
+    <li>DNV-RP-C203 (October 2011 tables) -- S-N library reference</li>
     <li>DNV-ST-F101 (2021) -- Submarine pipeline systems</li>
     <li>DNVGL-OS-E301 (2021) -- Position mooring</li>
     <li>Dirlik, T. (1985) -- Application of computers in fatigue analysis, PhD thesis, Warwick</li>
@@ -460,12 +462,13 @@ Selection guidance per DNV-RP-C203:
     <thead><tr><th>Rev</th><th>Date</th><th>Description</th></tr></thead>
     <tbody>
       <tr><td>1</td><td>2026-03-14</td><td>Initial calculation -- spectral fatigue validation</td></tr>
+      <tr><td>2</td><td>2026-12-18</td><td>Narrow-band rate includes the Rayleigh moment factor; adequacy conclusion corrected</td></tr>
     </tbody>
   </table>
 </div>
 
 <div class="report-footer">
-  Generated by calculation-report skill &middot; CALC-007 Rev 1
+  Generated by calculation-report skill &middot; CALC-007 Rev 2
 </div>
 </div>
 

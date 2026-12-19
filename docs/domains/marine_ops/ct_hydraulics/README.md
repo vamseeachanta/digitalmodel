@@ -1,17 +1,7 @@
 # ct_hydraulics
 
-> Part of `digitalmodel.marine_ops`
+> `digitalmodel.marine_ops.ct_hydraulics`
 
-## Overview
+Coiled tubing hydraulics module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.marine_ops.ct_hydraulics import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/marine_ops/ct_hydraulics](../../../../src/digitalmodel/marine_ops/ct_hydraulics/)

@@ -1,0 +1,23 @@
+# Synthetic constant, in-phase RAOs for hand calculation. No vessel data.
+# Amplitudes per metre of incident wave, translations in m, rotations in deg.
+sov:
+  heave: 1.1
+  pitch: 0.5729577951308232  # 0.01 rad/m
+spar:
+  heave: 0.4
+landing:
+  sov_xyz_m: [20, 0, 0]
+  floater_xyz_m: [-5, 0, 12]
+gangway:
+  nominal_length_m: 20
+  telescope_min_m: 17
+  telescope_max_m: 22
+  slew_deg: 5
+  inclination_deg: 10
+  heave_comp_m: 0.55
+  max_velocity_mps: 0.46
+  max_acceleration_mps2: 3
+scatter:
+  hs_bins: [1, 2, 3]
+  tp_bins: [6, 12]
+  occurrences: [[10, 15], [20, 30], [15, 10]]

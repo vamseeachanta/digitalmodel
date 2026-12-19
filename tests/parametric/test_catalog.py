@@ -21,7 +21,9 @@ def test_library_is_flagged_distinctly():
     by_name = {r["atlas"]: r for r in build_catalog()}
     lib = by_name["diffraction_library"]
     assert lib["kind"] == "library"
-    assert lib["max_err"] == "library"
+    # A library has no held-out recomputation, so its error is unavailable (#2118).
+    assert lib["max_err"] == "unavailable"
+    assert lib["validation_available"] is False
     assert "STUB" in lib["provenance"]
 
 

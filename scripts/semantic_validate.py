@@ -45,6 +45,11 @@ from typing import Any
 
 import yaml
 
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from digitalmodel.solvers.orcaflex.yaml_utils import OrcaFlexLoader
+
 
 # ---------------------------------------------------------------------------
 # Section classification
@@ -101,6 +106,7 @@ ALL_KNOWN_SECTIONS = FLAT_SECTIONS | LIST_SECTIONS | SINGLETON_SECTIONS | NESTED
 class Significance:
     MATCH = "match"
     COSMETIC = "cosmetic"
+    INTENTIONAL_OMISSION = "intentional_omission"
     MINOR = "minor"
     SIGNIFICANT = "significant"
     TYPE_MISMATCH = "type_mismatch"
@@ -239,7 +245,7 @@ class SectionResult:
 
     @property
     def has_significant_diffs(self) -> bool:
-        """True if any non-cosmetic differences exist."""
+        """Exclude cosmetic differences and documented intentional omissions."""
         _non_cosmetic = {
             Significance.MINOR, Significance.SIGNIFICANT,
             Significance.TYPE_MISMATCH, Significance.MISSING, Significance.EXTRA,
@@ -295,7 +301,8 @@ def load_monolithic(path: Path) -> dict:
     except UnicodeDecodeError:
         text = path.read_text(encoding="latin-1")
     merged: dict = {}
-    for doc in yaml.safe_load_all(text):
+    # Keep a blank native script distinct from the explicit default token ~.
+    for doc in yaml.load_all(text, Loader=OrcaFlexLoader):
         if isinstance(doc, dict):
             merged.update(doc)
     return merged
@@ -319,7 +326,7 @@ def load_modular(modular_dir: Path) -> dict:
             text = yml_path.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             text = yml_path.read_text(encoding="latin-1")
-        data = yaml.safe_load(text)
+        data = yaml.load(text, Loader=OrcaFlexLoader)
         if isinstance(data, dict):
             for key, value in data.items():
                 if key in merged:
@@ -524,6 +531,7 @@ def _compare_dicts(
 _SIG_RANK = {
     Significance.MATCH: 0,
     Significance.COSMETIC: 1,
+    Significance.INTENTIONAL_OMISSION: 1,
     Significance.MINOR: 2,
     Significance.SIGNIFICANT: 3,
     Significance.TYPE_MISMATCH: 4,
@@ -585,11 +593,22 @@ def compare_flat_section(
 
     for key in sorted(all_keys):
         if key not in mod_data:
+            # Taxonomy C3 (OQ-1), as observed on C03. Keep the omission
+            # visible and require the same dormant mode on both sides.
+            dormant_wind_factor = (
+                name == "Environment"
+                and key == "VerticalWindVariationFactor"
+                and mono_data[key] is None
+                and mono_data.get("WindType") == mod_data.get("WindType") == "Constant"
+            )
             result.missing_in_mod.append(
                 PropertyDiff(
                     key=key,
                     mono_val=mono_data[key],
-                    significance=Significance.MISSING,
+                    significance=(
+                        Significance.INTENTIONAL_OMISSION if dormant_wind_factor
+                        else Significance.MISSING
+                    ),
                 )
             )
             continue
@@ -1039,6 +1058,7 @@ def validate(
 _SIG_COLORS = {
     Significance.MATCH: "",
     Significance.COSMETIC: "\033[33m",
+    Significance.INTENTIONAL_OMISSION: "\033[33m",
     Significance.MINOR: "\033[33m",
     Significance.SIGNIFICANT: "\033[31m",
     Significance.TYPE_MISMATCH: "\033[35m",
@@ -1053,6 +1073,7 @@ def _sig_label(sig: str) -> str:
     labels = {
         Significance.MATCH: "equal",
         Significance.COSMETIC: "cosmetic",
+        Significance.INTENTIONAL_OMISSION: "C3 intentional omission",
         Significance.MINOR: "MINOR",
         Significance.SIGNIFICANT: "DIFF",
         Significance.TYPE_MISMATCH: "TYPE MISMATCH",
@@ -1131,7 +1152,8 @@ def _print_section_console(
         if section.missing_in_mod:
             print(f"  MISSING in modular: {len(section.missing_in_mod)} properties")
             for d in section.missing_in_mod:
-                print(f"    {c.get(Significance.MISSING, '')}{d.key}: {_format_val(d.mono_val, 50)}{r}")
+                label = _sig_label(d.significance)
+                print(f"    {c.get(d.significance, '')}{d.key}: {_format_val(d.mono_val, 50)} ({label}){r}")
 
         if section.extra_in_mod:
             print(f"  EXTRA in modular: {len(section.extra_in_mod)} properties")
@@ -1342,7 +1364,8 @@ def summarize(sections: list[SectionResult]) -> dict:
 
         # Determine worst significance
         sig_order = [
-            Significance.MATCH, Significance.COSMETIC, Significance.MINOR,
+            Significance.MATCH, Significance.COSMETIC,
+            Significance.INTENTIONAL_OMISSION, Significance.MINOR,
             Significance.SIGNIFICANT, Significance.TYPE_MISMATCH,
             Significance.MISSING, Significance.EXTRA,
         ]
@@ -1478,6 +1501,7 @@ def _sig_badge(sig: str) -> str:
     css_class = {
         Significance.MATCH: "badge-match",
         Significance.COSMETIC: "badge-cosmetic",
+        Significance.INTENTIONAL_OMISSION: "badge-cosmetic",
         Significance.MINOR: "badge-minor",
         Significance.SIGNIFICANT: "badge-significant",
         Significance.TYPE_MISMATCH: "badge-type-mismatch",

@@ -28,14 +28,19 @@ from dataclasses import replace
 from .models import (
     BoundaryConditionF105,
     EnvironmentType,
+    ExternalFrequencySpanVIVResult,
     NaturalFrequencyResult,
     OnsetScreeningResult,
     PipeSpanInput,
     SpanVIVResult,
 )
-from .span_allowable_length import SpanAllowableLength
+from .span_allowable_length import _VR_ONSET_IL_DEFAULT, SpanAllowableLength
 from .span_fatigue_damage import SpanFatigueDamage
-from .span_natural_frequency import SpanNaturalFrequency
+from .span_natural_frequency import (
+    SpanNaturalFrequency,
+    _validate_finite,
+    _validate_span_input,
+)
 from .span_onset_screening import SpanOnsetScreening
 from .span_viv_response import SpanVIVAmplitude
 from .wave_velocity import compute_wave_velocity
@@ -47,6 +52,24 @@ __all__ = [
     "BoundaryConditionF105",
     "EnvironmentType",
 ]
+
+
+def _validate_frequencies(
+    fn: tuple[float, float] | None,
+) -> tuple[float, float] | None:
+    """Return (fn_IL, fn_CF) as floats, or None; ValueError if not finite > 0."""
+    if fn is None:
+        return None
+    try:
+        il, cf = fn
+    except (TypeError, ValueError):
+        raise ValueError("natural_frequencies must be (fn_IL_hz, fn_CF_hz)") from None
+    for name, v in (("fn_IL_hz", il), ("fn_CF_hz", cf)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError(f"{name} must be a number")
+        if not math.isfinite(v) or v <= 0.0:
+            raise ValueError(f"{name} must be finite and strictly positive")
+    return float(il), float(cf)
 
 
 class FreespanVIVFatigue:
@@ -66,6 +89,22 @@ class FreespanVIVFatigue:
     submerged_weight_N_m  Submerged weight W_sub [N/m] for static check
     alpha                 Optional current / (current+wave) ratio override
     KC                    Optional Keulegan-Carpenter number override
+    natural_frequencies   Optional (fn_IL_hz, fn_CF_hz) from an external
+                          modal analysis (for example a jumper). Each value
+                          must be finite and positive. See below.
+
+    External natural frequencies
+    ----------------------------
+    When ``natural_frequencies`` is given, the straight-beam fn_IL and fn_CF
+    are replaced everywhere they are used: onset screening, IL and CF
+    amplitude (reduced velocity), fatigue cycle rate, and the result. The
+    straight-beam m_e and EI are kept for the stress and static-limit
+    formulas, which remain straight-span approximations. The Level-1
+    frequency limit on span length is rescaled from the external IL value
+    (fn goes as 1/L^2), not taken from the straight-beam formula. The values
+    are fixed: they do not change with current speed or added mass per call,
+    so the caller must supply them for the added mass it intends. Result
+    ``frequency_source`` is "external"; default is "straight_beam".
 
     When velocity is omitted and a sea state is supplied, the existing wave
     calculator provides Uw [m/s] and Tu [s] at the pipe centre. The dimensionless
@@ -83,7 +122,9 @@ class FreespanVIVFatigue:
         submerged_weight_N_m: float = 850.0,
         alpha: float | None = None,
         KC: float | None = None,
+        natural_frequencies: tuple[float, float] | None = None,
     ) -> None:
+        self._external_fn = _validate_frequencies(natural_frequencies)
         self._inp = inp
         self._W_sub = submerged_weight_N_m
         self._alpha = alpha
@@ -96,6 +137,11 @@ class FreespanVIVFatigue:
         # 1 — Natural frequencies
         freq_calc = SpanNaturalFrequency(inp)
         freq = freq_calc.compute()
+        external = self._external_fn is not None
+        if external:
+            freq = replace(
+                freq, fn_IL_hz=self._external_fn[0], fn_CF_hz=self._external_fn[1]
+            )
 
         # 2 — Onset screening
         scr = SpanOnsetScreening(
@@ -126,7 +172,10 @@ class FreespanVIVFatigue:
             m_e=freq.m_effective_kgm,
             EI=freq.EI_Nm2,
         )
-        L_allow = allow.max_span_m()
+        if external:
+            L_allow = self._allowable_span_external(allow, inp, freq.fn_IL_hz)
+        else:
+            L_allow = allow.max_span_m()
         utilization = inp.span_length_m / L_allow if L_allow > 0 else math.inf
 
         D_IL = fat_IL.damage_per_year()
@@ -134,7 +183,8 @@ class FreespanVIVFatigue:
         D_total = D_IL + D_CF
         life_total = 1.0 / D_total if D_total > 0.0 else math.inf
 
-        return SpanVIVResult(
+        result_cls = ExternalFrequencySpanVIVResult if external else SpanVIVResult
+        return result_cls(
             fn_IL_hz=freq.fn_IL_hz,
             fn_CF_hz=freq.fn_CF_hz,
             Ks=flags.Ks,
@@ -155,9 +205,33 @@ class FreespanVIVFatigue:
             span_utilization=utilization,
         )
 
+    @staticmethod
+    def _allowable_span_external(
+        allow: SpanAllowableLength, inp: PipeSpanInput, fn_IL_hz: float
+    ) -> float:
+        """Level-1 span limit with an external IL frequency [m].
+
+        Static limit as before. Frequency limit: fn_min = Uc / (Vr_onset D);
+        with fn proportional to 1/L^2, L_freq = L * sqrt(fn_IL / fn_min).
+        """
+        L_static = allow._L_max_static()
+        if inp.current_velocity_ms <= 0.0:
+            return L_static
+        vr_onset = _VR_ONSET_IL_DEFAULT / inp.gamma_on_IL
+        fn_min = inp.current_velocity_ms / (vr_onset * inp.od_m)
+        L_freq = inp.span_length_m * math.sqrt(fn_IL_hz / fn_min)
+        return min(L_static, L_freq)
+
     def _resolve_wave_input(self) -> tuple[PipeSpanInput, float, float]:
         """Resolve a fresh input copy and response ratios for this assessment."""
         inp = self._inp
+        _validate_span_input(inp)
+        if self._alpha is not None:
+            _validate_finite("alpha", self._alpha, minimum=0.0)
+            if self._alpha > 1.0:
+                raise ValueError("alpha must be <= 1.0")
+        if self._KC is not None:
+            _validate_finite("KC", self._KC, minimum=0.0)
         Hs, Tp, depth = inp.Hs_m, inp.Tp_s, inp.water_depth_m
         # Existing API defaults, retained outside automatic sea-state resolution.
         alpha, KC = 1.0, 30.0
@@ -166,8 +240,7 @@ class FreespanVIVFatigue:
             if Hs is None or Tp is None or depth is None:
                 raise ValueError("Hs_m, Tp_s and water_depth_m must be supplied together")
             for name, value in zip(("Hs_m", "Tp_s", "water_depth_m"), (Hs, Tp, depth)):
-                if not math.isfinite(value) or value <= 0.0:
-                    raise ValueError(f"{name} must be finite and strictly positive")
+                _validate_finite(name, value, strictly_positive=True)
             if velocity is None:
                 wave = compute_wave_velocity(
                     Hs=Hs, Tp=Tp, water_depth_m=depth,
@@ -204,26 +277,46 @@ class FreespanVIVFatigue:
         ----------
         current_bins
             List of (current_speed_ms, probability) tuples.
-            Probabilities should sum to 1.0.
+            Full-year occurrence probabilities, finite and nonnegative, must
+            sum to 1.0 (absolute roundoff tolerance 1e-12). Partial-year
+            exposures and unnormalized counts are not supported. Zero-weight
+            bins are validated but excluded from evaluation and reporting.
 
         Returns
         -------
         SpanVIVResult
             Result with probability-weighted damage.  Frequencies, onset
             screening, amplitudes, and stresses correspond to the current
-            speed that produces the maximum (unweighted) damage.
+            speed with positive exposure that produces the maximum
+            (unweighted) damage.
         """
-        if not current_bins:
-            raise ValueError("current_bins must not be empty")
+        if not isinstance(current_bins, (list, tuple)) or not current_bins:
+            raise ValueError("current_bins must be a nonempty list of speed/probability pairs")
+
+        # Validate the entire distribution before evaluating even its first bin.
+        for i, bin_values in enumerate(current_bins):
+            if not isinstance(bin_values, (tuple, list)) or len(bin_values) != 2:
+                raise ValueError(f"current_bins[{i}] must contain speed and probability")
+            speed, prob = bin_values
+            _validate_finite(f"current_bins[{i}].speed", speed, minimum=0.0)
+            _validate_finite(f"current_bins[{i}].probability", prob, minimum=0.0)
+            if prob > 1.0:
+                raise ValueError(f"current_bins[{i}].probability must be <= 1.0")
+        total_probability = math.fsum(prob for _, prob in current_bins)
+        if not math.isclose(total_probability, 1.0, rel_tol=0.0, abs_tol=1e-12):
+            raise ValueError("current_bins probabilities must sum to 1.0 for full-year exposure")
 
         weighted_damage = 0.0
         max_damage = -1.0
         worst_result = None
 
         for speed, prob in current_bins:
+            if prob == 0.0:
+                continue
             inp_i = replace(self._inp, current_velocity_ms=speed)
             facade_i = FreespanVIVFatigue(
                 inp_i, self._W_sub, self._alpha, self._KC,
+                natural_frequencies=self._external_fn,
             )
             result_i = facade_i.assess()
             weighted_damage += result_i.damage_per_year * prob
@@ -236,7 +329,8 @@ class FreespanVIVFatigue:
         assert worst_result is not None
         life = 1.0 / weighted_damage if weighted_damage > 0 else math.inf
 
-        return SpanVIVResult(
+        result_cls = type(worst_result)
+        return result_cls(
             fn_IL_hz=worst_result.fn_IL_hz,
             fn_CF_hz=worst_result.fn_CF_hz,
             Ks=worst_result.Ks,

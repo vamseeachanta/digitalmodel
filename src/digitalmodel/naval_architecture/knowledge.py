@@ -25,12 +25,17 @@ from digitalmodel.naval_architecture.ship_data import (
 
 # Module lookup for routing queries to calculation functions
 _MODULE_MAP = {
+    "weight control": "weight_control",
+    "weight register": "weight_control",
+    "swbs": "weight_control",
+    "sfi group": "weight_control",
     "stability": "stability",
     "gz": "stability",
     "righting arm": "stability",
     "metacentric": "hydrostatics",
     "buoyancy": "hydrostatics",
-    "inclining": "hydrostatics",
+    "inclining": "inclining_experiment",
+    "f1321": "inclining_experiment",
     "holtrop": "holtrop_mennen",
     "resistance": "resistance",
     "ittc": "resistance",

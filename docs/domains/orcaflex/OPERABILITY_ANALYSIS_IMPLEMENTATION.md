@@ -197,7 +197,7 @@ Environment:
    - Comprehensive CLI options
 
 ### Location:
-- Analyzer: `src/digitalmodel/modules/orcaflex/operability_analysis.py`
+- Analyzer: `src/digitalmodel/solvers/orcaflex/operability_analysis.py`
 - CLI Script: `scripts/analyze_operability_results.py`
 
 ### Usage:
@@ -373,7 +373,7 @@ python scripts/analyze_operability_results.py \
    - Added configuration examples
 
 ### New Files:
-3. **`src/digitalmodel/modules/orcaflex/operability_analysis.py`**
+3. **`src/digitalmodel/solvers/orcaflex/operability_analysis.py`**
    - Complete OperabilityAnalyzer class
    - Envelope generation
    - Downtime calculations

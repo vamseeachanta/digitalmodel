@@ -13,7 +13,7 @@ This guide will help you create your first CALM Buoy project in just a few steps
 cd <private-data>\digitalmodel
 
 # Copy example to your project
-cp examples/north_sea_calm_project.yml projects/my_first_calm_project.yml
+cp examples/domains/calm_buoy/north_sea_calm_project.yml projects/my_first_calm_project.yml
 ```
 
 ---
@@ -155,7 +155,7 @@ firefox projects/CALM_001/reports/validation/validation_*.html
 ✅ **Level 3: Physical Consistency** - Check parameters
 - Buoy geometry within ranges ✓
 - Metocean conditions realistic ✓
-- Mooring capacity adequate ✓
+- Mooring capacity within the configured ranges ✓
 
 ---
 
@@ -308,9 +308,9 @@ ls specs/modules/orcaflex/modular-input-file/output/_*.yml
 
 ## Need Help?
 
-📚 **Full Documentation:** `docs/CALM_BUOY_PROJECT_WORKFLOW.md`
+📚 **Full Documentation:** `docs/domains/mooring/CALM_BUOY_PROJECT_WORKFLOW.md`
 
-🔍 **Example Project:** `examples/north_sea_calm_project.yml`
+🔍 **Example Project:** `examples/domains/calm_buoy/north_sea_calm_project.yml`
 
 📋 **Template Reference:** `templates/calm_buoy/project_template.yml`
 
@@ -323,7 +323,7 @@ ls specs/modules/orcaflex/modular-input-file/output/_*.yml
 | File Type | Location |
 |-----------|----------|
 | **Configuration Template** | `templates/calm_buoy/project_template.yml` |
-| **Example Project** | `examples/north_sea_calm_project.yml` |
+| **Example Project** | `examples/domains/calm_buoy/north_sea_calm_project.yml` |
 | **Your Projects** | `projects/<PROJECT_CODE>/` |
 | **OrcaFlex Templates** | `specs/modules/orcaflex/modular-input-file/output/` |
 | **Reference Data** | `data/raw/`, `data/processed/`, `data/results/` |

@@ -64,7 +64,7 @@
     ]
   },
   "matrix_provenance": "Website Parameter Matrix; ship-shaped category uses a generic label; numerical sea-state inputs are not stated.",
-  "module_commit": "399627c7ad557fc74283e06e4e1276b0ee57705e",
+  "module_commit": "53d1f627747f67421af1ae37e354f199b57105ac",
   "not_reproduced": [
     {
       "quantity": "PASS, MARGIN, FAIL distributions and pass-rate percentages",
@@ -110,16 +110,16 @@
   "observed_at_utc": "2026-10-14T10:43:02.740756+00:00",
   "owner_repo": "digitalmodel",
   "readiness": "partial; synthetic static lines with held empirical data; no environmental acceptance",
-  "revision": "R6",
+  "revision": "R7",
   "run_record_url": "README.md",
   "schema_version": 1,
   "solver_module": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
   "source_files": {
-    "src/digitalmodel/citations/registry.py": "1045efdff6df8bf55429c841bc39afb8dcc4485512de03d4df1e3d0e0f201ee9",
+    "src/digitalmodel/citations/registry.py": "6bb67e667080ce83b760b865e1fcf38de08b13ddd3dce53cf24851904b85c550",
     "src/digitalmodel/data/marine_engineering/mooring_components/provenance.json": "7325f2e47cee62c9d88614c62e46b2e826de92ecff50a1dd9516e35e1204a99b",
     "src/digitalmodel/data/marine_engineering/mooring_components/sources/moorpy_coefficients.json": "dc9ec64bafdaa0015847572e40f37e47cf804cead2f72c973b3857f1fb297cad",
     "src/digitalmodel/data/marine_engineering/mooring_components/wire_properties.csv": "d9f6e963f22d5ecdcd1aa1ba9177fc2e4b5799cb778cd550cc03d2970a99271e",
-    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "5a0e89d7f4b07f70bb78fd90ed9dc621fae49c7e079c6b43ed81045ab4b5c969",
+    "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1",
     "src/digitalmodel/orcaflex/mooring_design.py": "95c6900fc76dafbd8e1eddef198d0fc549ac304d8d79680cf337bb13c2975103",
     "tests/marine_ops/marine_engineering/catenary/test_simplified.py": "6cf7d94d490c7111228fb1086af6580b4a5121e5f6614e09d35b64fc7aa5f786",
     "tests/orcaflex/test_mooring_design.py": "b007b6505264071cdef72581cccf3a3475ba7fcc1ea252102405efac8d0244b7"

@@ -234,3 +234,59 @@ def test_no_implicit_inputs_or_price_defaults(inputs, field):
 def test_unrepresentable_arithmetic_is_rejected(inputs, changes):
     with pytest.raises(ValueError):
         estimate_pipeline_cost(**{**inputs, **changes})
+
+
+# --- installed-cost layer (issue #1740) -----------------------------------
+from digitalmodel.economics.pipeline_cost_model import (  # noqa: E402
+    capex_sensitivity,
+    estimate_pipeline_capex,
+)
+
+
+def test_capex_all_categories(inputs):
+    """Hand calc: concrete t=0.1 -> pi*0.1*1.1*24 m^3 at 10; 24 m / 12 m/day = 2 d."""
+    r = estimate_pipeline_capex(
+        concrete_thickness_m=0.1, concrete_rate_per_m3=10.0,
+        vessel_day_rate=1000.0, lay_rate_m_per_day=12.0, mobilisation_cost=500.0,
+        survey_fixed_cost=50.0, survey_rate_per_km=1000.0,
+        shore_approach_cost=700.0, tie_in_cost_per_end=300.0, **inputs,
+    )
+    b = r.breakdown
+    assert b["concrete_coating"] == pytest.approx(pi * 0.1 * 1.1 * 24 * 10)
+    assert r.lay_days == pytest.approx(2.0)
+    assert b["installation"] == pytest.approx(2500.0)
+    assert b["survey"] == pytest.approx(50.0 + 24.0)
+    assert b["shore_approach"] == 700.0
+    assert b["tie_in_commissioning"] == 600.0
+    assert r.total_cost == pytest.approx(sum(b.values()))
+    assert r.cost_per_km == pytest.approx(r.total_cost / 0.024)
+    assert set(r.category_status.values()) == {"EVALUATED"}
+
+
+def test_capex_omitted_categories_not_evaluated(inputs):
+    r = estimate_pipeline_capex(**inputs)
+    assert r.breakdown["installation"] is None
+    assert r.category_status["installation"] == "NOT_EVALUATED"
+    assert r.total_cost == pytest.approx(r.base.total_cost)
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [
+        {"concrete_thickness_m": 0.1},
+        {"vessel_day_rate": 1.0},
+        {"survey_fixed_cost": 1.0},
+        {"tie_in_cost_per_end": 1.0, "tie_in_ends": -1},
+        {"vessel_day_rate": 1.0, "lay_rate_m_per_day": 0.0},
+    ],
+)
+def test_capex_rejects_bad_groups(inputs, kw):
+    with pytest.raises(ValueError):
+        estimate_pipeline_capex(**kw, **inputs)
+
+
+def test_capex_sensitivity_vessel(inputs):
+    cases = [{"vessel_day_rate": d} for d in (1000.0, 2000.0)]
+    out = capex_sensitivity(cases, lay_rate_m_per_day=12.0, **inputs)
+    a, b = (r.breakdown["installation"] for _, r in out)
+    assert b == pytest.approx(2 * a)

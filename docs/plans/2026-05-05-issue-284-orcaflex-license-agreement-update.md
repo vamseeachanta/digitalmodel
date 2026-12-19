@@ -30,7 +30,7 @@ Re-export `client-4e09-aceengineer-orcaflex.md` to `client-4e09-aceengineer-orca
 ## Acceptance Criteria
 
 - [ ] client-4e09 address (`<client address>`) appears in the parties block.
-- [ ] Achanta Aceengineer Inc. address (11511 Piping Rock Dr., Houston, TX 77077) appears in the parties block.
+- [ ] The parties block shows the company address from the approved agreement.
 - [ ] `agreement-update-notes.md` contains a clause-by-clause compliance ledger covering every numbered clause of `client-4e09-OrcaFlex-agreement.pdf`, with status entries.
 - [ ] A "3rd Party" definition and usage clause is present in the draft, scoped consistently with upstream client-4e09 terms.
 - [ ] `client-4e09-aceengineer-orcaflex.docx` regenerated from the markdown source; both committed in the contracts repo.

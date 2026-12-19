@@ -20,6 +20,10 @@ pitting-validation-2026-10-09.md, Published cases and applicability.
 The assertions deliberately record current gaps for a discovery-only issue.
 When a caller gains a reference-wall gate, revise its witness and audit row;
 a passing numeric verdict here must never be used for component acceptance.
+
+#3279 revisions: with t_mm < t_c the LML engine returns the circumferential
+extent under ``not_evaluated`` (A08), and the coordinator deducts FCA before
+the Level 1 and LML strength checks (A09).  The reference-wall gap remains.
 """
 
 import numpy as np
@@ -81,6 +85,7 @@ def test_direct_lml_formula_has_no_reference_wall_gate(reference_case):
     result = Level2Engine("LML", OD, NOMINAL, REQUIRED, RSFA).evaluate(grid)
     assert result["rsf"] >= PIT / REQUIRED > RSFA
     assert result["verdict"] == "ACCEPT"
+    assert "circumferential_extent" in result["not_evaluated"]  # #3279 A08
     assert result["applicability"].ok
 
 
@@ -129,7 +134,7 @@ def test_coordinator_numeric_verdict_is_not_reference_qualification(
     assert result.t_min_in == REQUIRED
     assert result.level1["verdict"] == "FAIL_LEVEL_1"
     assert result.level2["verdict"] == "ACCEPT"
-    l2_wall = PIT - fca if assessment_type == "PITTING" else PIT
+    l2_wall = PIT - fca  # FCA reaches both branches (#3279 A09)
     assert result.rsf >= l2_wall / REQUIRED
     assert result.rsf >= RSFA
     assert result.applicability.ok
@@ -163,15 +168,14 @@ def test_dedicated_workflow_gates_reference_independently_of_rsf(reference_case)
         assert flag in flags
 
 
-def test_lml_coordinator_fca_can_leave_a_false_passing_disposition(monkeypatch):
+def test_lml_coordinator_fca_no_longer_leaves_a_false_passing_disposition(monkeypatch):
     """Hand construction extends the issue's synthetic inputs, not a design.
 
     Required wall input 0.400 < measured pit 0.440 allows raw Level 1 to pass.
     FCA input 0.100 leaves background 0.460-0.100 = 0.360 < 0.400 and
-    pit 0.440-0.100 = 0.340 < 0.400. Because unadjusted Rt >= 1 caps at
-    unity, the existing LML engine must return RSF = 1, independent of Mt.
-    No source coefficient is required for this identity. The observed ACCEPT
-    records a caller gap; it does not qualify component acceptance.
+    pit 0.440-0.100 = 0.340 < 0.400. Before #3279 A09 the unadjusted Rt >= 1
+    capped at unity and the coordinator returned ACCEPT. The FCA is now
+    deducted, so Level 1 fails (0.340 < 0.400) and Rt = 0.340/0.400 < 1.
     """
     required, fca, background = 0.400, 0.100, 0.460
     assert background - fca < required
@@ -185,8 +189,9 @@ def test_lml_coordinator_fca_can_leave_a_false_passing_disposition(monkeypatch):
     )
     grid = pd.DataFrame([[PIT, background], [background, PIT]])
     result = assess_component(component, grid, force_type="LML")
-    assert result.level1["verdict"] == "ACCEPT"
-    assert result.level2["verdict"] == "ACCEPT"
-    assert result.rsf == 1.0
-    assert result.verdict == "ACCEPT"
-    assert result.applicability.ok
+    assert result.level1["verdict"] == "FAIL_LEVEL_1"
+    assert result.level1["t_mm_in"] == pytest.approx(PIT - fca)
+    assert result.level2["t_mm_in"] == pytest.approx(PIT - fca)
+    assert result.rsf < 1.0
+    assert result.verdict not in ("ACCEPT", "MONITOR")
+    assert not result.passes

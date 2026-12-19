@@ -23,13 +23,18 @@ It dispatches on ``cfg["inputs"]["calculation_type"]``:
     ``inputs.components[]`` selects the multi-component riser extension, with
     component-local zones, life and environment, explicitly allocated physical
     anode families and stated electrical-continuity paths.
+    With named families in a flat structure, each connected_current_allowances
+    entry can name its anode_family. The name is required for multiple
+    families. A sole family receives the full allowance at every design phase.
     ``inputs.riser_base_assessment`` selects phased riser-base assessment. It
     is mutually exclusive with the top-level ``inputs.components[]`` mode.
 ``DNV_RP_F103``
     :func:`~digitalmodel.cathodic_protection.dnv_rp_f103.design_bracelet_cp`
     mapped from the pipeline YAML schema, for the edition given in
     ``inputs.design_data.edition`` or, when absent, the DNV-RP-F103 default
-    edition (``"2019"`` since 2026-09-27).
+    edition (``"2019"`` since 2026-09-27). An optional ``inputs.anode.max_spacing_m``
+    sets a project limit on bracelet pitch (pipeline length / installed count).
+    The installed pitch is also checked against twice the protected length.
 ``DNV_RP_F103_2010``
     Deprecated alias of ``DNV_RP_F103`` pinned to edition ``"2010"`` (owner
     decision 2026-09-27), so YAMLs written before the default moved to 2019
@@ -68,7 +73,7 @@ from __future__ import annotations
 
 import math
 import warnings
-from collections.abc import Mapping
+from collections.abc import Collection, Iterator, Mapping
 from datetime import date
 from typing import Any, Final, NamedTuple, cast
 
@@ -87,14 +92,16 @@ from digitalmodel.cathodic_protection._edition import (
 from digitalmodel.cathodic_protection.abs_ships import design_abs_ships
 from digitalmodel.cathodic_protection.anode_sizing import (
     AnodeType,
+    AnodeUtilization,
+    _long_flush,
     calculate_anode_resistance,
-    depleted_equivalent_radius,
     governing_case,
+    remaining_alloy_fraction,
+    resolve_anode_utilization,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AnodeEnvironment,
     AnodeMaterial,
-    AnodeShape,
     DesignPhase,
     PaintCategory,
     anode_capacity,
@@ -104,7 +111,6 @@ from digitalmodel.cathodic_protection.b401_tables import (
     depth_band,
     design_driving_voltage,
     edition_provenance,
-    utilisation_factor,
 )
 from digitalmodel.cathodic_protection.dnv_rp_f103 import (
     DEFAULT_METALLIC_VOLTAGE_DROP_V,
@@ -113,11 +119,13 @@ from digitalmodel.cathodic_protection.dnv_rp_f103 import (
     BraceletDesignResult,
     design_bracelet_cp,
 )
+from digitalmodel.cathodic_protection.f103_tables import anode_capacity as _f103_anode_capacity
 from digitalmodel.cathodic_protection.f103_tables import (
     Exposure,
     FieldJointCoating,
     FieldJointCoating2019,
     LinepipeCoating,
+    bracelet_utilisation_factor,
     field_joint_coating_constants,
     field_joint_coating_row,
     fluid_temperature_band,
@@ -216,12 +224,11 @@ _MATERIAL_BY_NAME: Final[dict[str, AnodeMaterial]] = {
     "zn-based": AnodeMaterial.ZINC,
 }
 
-# YAML anode types -> (anode_sizing type, Table 10-8 shape for utilisation).
-_ANODE_TYPE_BY_NAME: Final[dict[str, tuple[AnodeType, AnodeShape]]] = {
-    "stand_off": (AnodeType.STAND_OFF, AnodeShape.LONG_SLENDER_STANDOFF),
-    "flush_mounted": (AnodeType.FLUSH_MOUNT, AnodeShape.LONG_FLUSH),
-    "flush_mount": (AnodeType.FLUSH_MOUNT, AnodeShape.LONG_FLUSH),
-    "bracelet": (AnodeType.BRACELET, AnodeShape.SHORT_FLUSH_BRACELET),
+_ANODE_TYPE_BY_NAME: Final[dict[str, AnodeType]] = {
+    "stand_off": AnodeType.STAND_OFF,
+    "flush_mounted": AnodeType.FLUSH_MOUNT,
+    "flush_mount": AnodeType.FLUSH_MOUNT,
+    "bracelet": AnodeType.BRACELET,
 }
 
 # Legacy F103 YAML coating names -> Table A.1 rows.
@@ -456,7 +463,10 @@ def _public_input_source(raw: Any) -> dict[str, str]:
 
 
 def _published_densities(
-    raw: Mapping[str, Any], densities: dict[str, Any], breakdown: dict[str, Any]
+    raw: Mapping[str, Any],
+    densities: dict[str, Any],
+    breakdown: dict[str, Any],
+    draws_cp_current: bool = True,
 ) -> dict[str, str] | None:
     """Apply cited effective phase densities without a second coating factor."""
     values = raw.get("effective_current_density_A_m2")
@@ -474,6 +484,12 @@ def _published_densities(
         number = float(value)
         if not math.isfinite(number) or number < 0:
             raise ValueError("published density must be a finite non-negative number")
+        if number > 0 and not draws_cp_current:
+            raise ValueError(
+                f"zone {raw.get('zone')!r} draws no CP current (B401 gives no design "
+                f"density for its exposure); a positive published {phase} density "
+                "cannot be applied there"
+            )
         densities[f"i_{phase}_A_m2"] = number
     densities["citations"] = []
     densities["climate"] = "published basis"
@@ -483,13 +499,60 @@ def _published_densities(
     return source
 
 
-def _connected_allowances(structure: Mapping[str, Any]) -> tuple[float, list[dict[str, Any]]]:
+def _b401_zone_rows(
+    structure: Mapping[str, Any],
+    zones: list[tuple[str, str, str, StructuralZone]],
+    design_life: float,
+    temp_c: float,
+    edition: Edition,
+    citations: list[str],
+    input_sources: list[dict[str, Any]],
+) -> Iterator[tuple[StructuralZone, dict[str, Any], dict[str, Any], dict[str, Any]]]:
+    """Evaluate each zone on its cited basis, before any display rounding."""
+    for raw, (zone_id, base_zone, category, zone) in zip(
+        structure["zones"], zones, strict=True
+    ):
+        fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
+        dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
+        published_source = _published_densities(
+            raw,
+            dens,
+            fc,
+            draws_cp_current=zone.exposure_zone
+            not in (ExposureZone.SPLASH, ExposureZone.ATMOSPHERIC),
+        )
+        if published_source:
+            input_sources.append({**published_source, "zone": zone_id})
+            dens_cited = []
+            fc_cited = []
+        if raw.get("area_source") is not None:
+            input_sources.append(
+                {**_public_input_source(raw["area_source"]), "zone": zone_id, "quantity": "area"}
+            )
+        fc["citations"] = sorted(citation_label(cv.citation) for cv in fc_cited)
+        dens["citations"] = sorted({citation_label(cv.citation) for cv in dens_cited})
+        _cite(citations, *fc_cited, *dens_cited)
+        row = {"area_m2": zone.design_area_m2}
+        for phase, factor in (("initial", "f_ci"), ("mean", "f_cm"), ("final", "f_cf")):
+            density = f"i_{phase}_A_m2"
+            row[density] = dens[density]
+            row[factor] = fc[factor]
+            row[f"I_{phase}_A"] = kernel.current_demand(
+                zone.design_area_m2, dens[density], fc[factor]
+            )
+        yield zone, fc, dens, row
+
+
+def _connected_allowances(
+    structure: Mapping[str, Any], family_names: Collection[str] = ()
+) -> tuple[float, dict[str, float], list[dict[str, Any]]]:
     """Sum cited connected-item allowances with one declared phase interpretation."""
     raw = structure.get("connected_current_allowances", [])
     if not isinstance(raw, list):
         raise ValueError("connected current allowances must be a list")
     total = 0.0
     sources: list[dict[str, Any]] = []
+    by_family: dict[str, float] = {}
     for item in raw:
         if not isinstance(item, Mapping):
             raise ValueError("connected current allowance must be a mapping")
@@ -497,41 +560,157 @@ def _connected_allowances(structure: Mapping[str, Any]) -> tuple[float, list[dic
         count = item.get("count")
         if isinstance(count, bool) or not isinstance(count, int) or count < 1:
             raise ValueError("connected allowance count must be a positive integer")
-        current = _positive(item.get("current_A_each"), "connected current allowance")
+        current_each = item.get("current_A_each")
+        if isinstance(current_each, bool):
+            raise ValueError("connected current allowance current_A_each must be a number, not a boolean")
+        current = _positive(current_each, "connected current allowance")
         basis = item.get("phase_basis")
         if not isinstance(basis, str) or not basis.strip():
             raise ValueError("connected allowance requires a phase basis")
-        total += count * current
-        sources.append({**source, "count": count, "current_A_each": current, "phase_basis": basis})
+        load = count * current
+        total += load
+        record = {**source, "count": count, "current_A_each": current, "phase_basis": basis}
+        if "anode_family" in item:
+            name = item["anode_family"]
+            if not family_names:
+                raise ValueError("connected allowance anode_family requires inputs.anode_families")
+            if not isinstance(name, str) or name not in family_names:
+                raise ValueError(f"unknown connected allowance anode_family {name!r}")
+        elif len(family_names) == 1:
+            name = next(iter(family_names))
+        elif family_names:
+            raise ValueError("connected allowance requires an explicit anode_family assignment")
+        else:
+            name = None
+        if name is not None:
+            record["anode_family"] = name
+            by_family[name] = by_family.get(name, 0.0) + load
+        sources.append(record)
     if not math.isfinite(total):
         raise ValueError("connected current allowance must be finite")
-    return total, sources
+    return total, by_family, sources
 
 
-class _AnodeGeometry(NamedTuple):
-    """Fresh and depleted anode geometry for the Sec. 7.8 checks."""
-
+class _ResistanceGeometry(NamedTuple):
     length_m: float
-    net_mass_kg: float
-    radius_initial_m: float
-    radius_final_m: float
-    radius_source: str
+    radius_m: float
     width_m: float | None
     thickness_m: float | None
     exposed_area_m2: float | None
 
+    def resistance(self, kind: AnodeType, rho: float) -> float:
+        return calculate_anode_resistance(
+            kind, self.length_m, self.radius_m, rho,
+            self.width_m, self.thickness_m, self.exposed_area_m2,
+        )
+
+
+class _AnodeGeometry(NamedTuple):
+    initial: _ResistanceGeometry
+    final: _ResistanceGeometry
+    net_mass_kg: float
+    radius_source: str
+    kind: AnodeType
+    utilization: AnodeUtilization
+    stand_off_factor: float | None
+
+    def resistances(self, rho: float) -> tuple[float, float]:
+        factor = self.stand_off_factor or 1.0
+        initial = self.initial.resistance(self.kind, rho) * factor
+        final = self.final.resistance(self.kind, rho) * factor
+        return initial, final
+
+
+def _optional_anode_number(anode: Mapping[str, Any], key: str) -> float | None:
+    value = anode.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValueError(f"inputs.anode.{key} must be a positive finite number")
+    try:
+        return _positive(value, f"inputs.anode.{key}")
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"inputs.anode.{key} must be a positive finite number, got {value!r}") from exc
+
+
+def _b401_stand_off_factor(anode: Mapping[str, Any], kind: AnodeType, edition: Edition) -> float | None:
+    factor = _optional_anode_number(anode, "stand_off_resistance_factor")
+    clearance = _optional_anode_number(anode, "stand_off_clearance_m")
+    if factor is None and clearance is None:
+        return None
+    if kind is not AnodeType.STAND_OFF or edition != "2005":
+        raise ValueError("stand-off proximity correction requires a 2005 edition stand-off anode")
+    if clearance is not None:
+        expected = kernel.resistance_proximity_factor(clearance)
+        if factor is not None and factor != expected:
+            raise ValueError("stand_off_resistance_factor conflicts with stand_off_clearance_m")
+        return expected
+    if factor not in (1.0, kernel.PROXIMITY_FACTOR_CLOSE):
+        raise ValueError("stand_off_resistance_factor is outside Table 10-7 note 1")
+    return factor
+
+
+def _b401_final_geometry(
+    anode: Mapping[str, Any], kind: AnodeType, initial: _ResistanceGeometry, utilization: float,
+) -> _ResistanceGeometry:
+    """Resolve only dimensions the final resistance formula can consume."""
+    remaining = remaining_alloy_fraction(utilization)
+    fields = {"final_length_m", "length_final", "final_radius_m", "final_width_m",
+              "final_thickness_m", "final_exposed_area_m2"}
+    for key in anode:
+        if isinstance(key, str) and "final" in key.split("_") and key not in fields:
+            raise ValueError(f"unsupported final anode geometry: inputs.anode.{key}")
+
+    length = _optional_anode_number(anode, "final_length_m")
+    worked_length = _optional_anode_number(anode, "length_final")
+    if length is not None and worked_length is not None and length != worked_length:
+        raise ValueError("inputs.anode.length_final conflicts with final_length_m")
+    given_length = length or worked_length
+    length = given_length or initial.length_m
+    radius = _optional_anode_number(anode, "final_radius_m")
+    width = _optional_anode_number(anode, "final_width_m")
+    thickness = _optional_anode_number(anode, "final_thickness_m")
+    area = _optional_anode_number(anode, "final_exposed_area_m2")
+
+    if kind is not AnodeType.FLUSH_MOUNT and (width is not None or thickness is not None):
+        raise ValueError("final_width_m and final_thickness_m require a flush-mounted anode")
+    if kind is AnodeType.STAND_OFF and area is not None:
+        raise ValueError("final_exposed_area_m2 is unused for a stand-off anode")
+    if kind is AnodeType.BRACELET and area is not None and (given_length or radius):
+        raise ValueError(
+            "final_exposed_area_m2 supersedes final_length_m/length_final and final_radius_m "
+            "for a bracelet"
+        )
+    if width is not None and radius is not None:
+        raise ValueError("final_width_m supersedes final_radius_m for a flush-mounted anode")
+
+    # Compare like-for-like declared dimensions; an equivalent-cylinder estimate
+    # is not a measured fresh dimension. Bracelet areas share the same area basis.
+    for key, final_value, fresh_value in (
+        ("final_length_m/length_final", given_length, initial.length_m),
+        ("final_radius_m", radius, initial.radius_m if anode.get("radius_m") is not None else None),
+        ("final_width_m", width, initial.width_m),
+        ("final_thickness_m", thickness, initial.thickness_m),
+        ("final_exposed_area_m2", area, initial.exposed_area_m2 if kind is AnodeType.BRACELET else None),
+    ):
+        if final_value is not None and fresh_value is not None and final_value > fresh_value:
+            raise ValueError(f"{key} exceeds the declared fresh anode geometry")
+
+    # With no declared final radius, conserve (1-u) of the initial cylindrical volume.
+    if radius is None:
+        radius = initial.radius_m * math.sqrt(remaining * (initial.length_m / length))
+    if kind is AnodeType.FLUSH_MOUNT and area is not None:
+        final_width = width or 2 * radius
+        if _long_flush(length, final_width, thickness or final_width):
+            raise ValueError("final_exposed_area_m2 is unused for a long flush-mounted anode")
+    return _ResistanceGeometry(length, radius, width, thickness, area)
+
 
 def _b401_anode_geometry(
-    anode: Mapping[str, Any], utilization: float
+    anode: Mapping[str, Any], utilization: float | None, edition: Edition = DEFAULT_EDITION
 ) -> _AnodeGeometry:
-    """Anode geometry from ``inputs.anode``.
-
-    ``length_m`` is required. With ``radius_m`` given, it is the fresh
-    equivalent radius and the depleted radius scales as ``r sqrt(1 - u)``
-    (remaining cross-section at the same length). Without it both radii are
-    mass based (``_kernels.equivalent_radius_from_mass`` and
-    ``anode_sizing.depleted_equivalent_radius``).
-    """
+    """Resolve the fresh utilisation row and the geometry for each output check."""
+    kind = _lookup(_ANODE_TYPE_BY_NAME, anode.get("type", "stand_off"), "anode type")
     L = _positive(_require(anode, "length_m", "anode"), "inputs.anode.length_m")
     m_a = _positive(
         _require(anode, "individual_anode_mass_kg", "anode"),
@@ -540,30 +719,28 @@ def _b401_anode_geometry(
     density = _positive(
         anode.get("density_kg_m3", kernel.ANODE_DENSITY_ALZNI), "density"
     )
-    radius_in = anode.get("radius_m")
-    if radius_in is not None:
-        r_initial = _positive(radius_in, "inputs.anode.radius_m")
-        remaining = 1.0 - utilization
-        r_final = r_initial * math.sqrt(remaining) if remaining > 0.0 else r_initial
-        radius_source = "input"
-    else:
-        r_initial = kernel.equivalent_radius_from_mass(m_a, L, density)
-        r_final = depleted_equivalent_radius(m_a, L, utilization, density)
-        radius_source = "mass"
-
-    def _optional(key: str) -> float | None:
-        value = anode.get(key)
-        return None if value is None else _positive(value, f"inputs.anode.{key}")
-
+    radius_in = _optional_anode_number(anode, "radius_m")
+    r_initial = (
+        radius_in if radius_in is not None
+        else kernel.equivalent_radius_from_mass(m_a, L, density)
+    )
+    initial = _ResistanceGeometry(
+        L, r_initial,
+        _optional_anode_number(anode, "width_m"),
+        _optional_anode_number(anode, "thickness_m"),
+        _optional_anode_number(anode, "exposed_area_m2"),
+    )
+    resolved = resolve_anode_utilization(
+        utilization, edition, kind, L, r_initial, initial.width_m, initial.thickness_m
+    )
     return _AnodeGeometry(
-        length_m=L,
+        initial=initial,
+        final=_b401_final_geometry(anode, kind, initial, resolved.factor),
         net_mass_kg=m_a,
-        radius_initial_m=r_initial,
-        radius_final_m=r_final,
-        radius_source=radius_source,
-        width_m=_optional("width_m"),
-        thickness_m=_optional("thickness_m"),
-        exposed_area_m2=_optional("exposed_area_m2"),
+        radius_source="mass" if radius_in is None else "input",
+        kind=kind,
+        utilization=resolved,
+        stand_off_factor=_b401_stand_off_factor(anode, kind, edition),
     )
 
 
@@ -628,7 +805,6 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     material_name = str(anode.get("material", "aluminium"))
     material = _lookup(_MATERIAL_BY_NAME, material_name, "anode material")
     type_name = str(anode.get("type", "stand_off"))
-    anode_type, shape = _lookup(_ANODE_TYPE_BY_NAME, type_name, "anode type")
 
     citations: list[str] = []
 
@@ -637,49 +813,23 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     breakdown: dict[str, Any] = {}
     densities: dict[str, Any] = {}
     demand: dict[str, Any] = {}
-    connected_current, input_sources = _connected_allowances(structure)
+    connected_current, _, input_sources = _connected_allowances(structure)
     total_initial = total_mean = total_final = connected_current
-    raw_zones = {str(z["zone"]): z for z in structure["zones"]}
-    for zone_id, base_zone, category, zone in zones:
+    for zone, fc, dens, row in _b401_zone_rows(
+        structure, zones, design_life, temp_c, edition, citations, input_sources
+    ):
+        zone_id = zone.zone_name
         areas[zone_id] = zone.design_area_m2
-        fc, fc_cited = _b401_breakdown(category, zone, design_life, edition)
-        dens, dens_cited = _b401_densities(zone, base_zone, temp_c, edition)
-        published_source = _published_densities(raw_zones[zone_id], dens, fc)
-        if published_source:
-            input_sources.append({**published_source, "zone": zone_id})
-            dens_cited = []
-            fc_cited = []
-        fc["citations"] = sorted(citation_label(cv.citation) for cv in fc_cited)
-        dens["citations"] = sorted({citation_label(cv.citation) for cv in dens_cited})
-        _cite(citations, *fc_cited, *dens_cited)
         breakdown[zone_id] = fc
         densities[zone_id] = dens
-        I_initial = kernel.current_demand(
-            zone.design_area_m2, dens["i_initial_A_m2"], fc["f_ci"]
-        )
-        I_mean = kernel.current_demand(
-            zone.design_area_m2, dens["i_mean_A_m2"], fc["f_cm"]
-        )
-        I_final = kernel.current_demand(
-            zone.design_area_m2, dens["i_final_A_m2"], fc["f_cf"]
-        )
-        demand[zone_id] = {
-            "area_m2": zone.design_area_m2,
-            "i_initial_A_m2": dens["i_initial_A_m2"],
-            "i_mean_A_m2": dens["i_mean_A_m2"],
-            "i_final_A_m2": dens["i_final_A_m2"],
-            "f_ci": fc["f_ci"],
-            "f_cm": fc["f_cm"],
-            "f_cf": fc["f_cf"],
-            "I_initial_A": round(I_initial, 4),
-            "I_mean_A": round(I_mean, 4),
-            "I_final_A": round(I_final, 4),
-        }
+        total_initial += row["I_initial_A"]
+        total_mean += row["I_mean_A"]
+        total_final += row["I_final_A"]
+        for key in ("I_initial_A", "I_mean_A", "I_final_A"):
+            row[key] = round(row[key], 4)
         if zone.exposure_zone is ExposureZone.CONCRETE_EMBEDDED:
-            demand[zone_id]["area_basis"] = zone.area_basis
-        total_initial += I_initial
-        total_mean += I_mean
-        total_final += I_final
+            row["area_basis"] = zone.area_basis
+        demand[zone_id] = row
     areas["total_m2"] = sum(areas.values())
     demand["total_initial_A"] = total_initial
     demand["total_mean_A"] = total_mean
@@ -694,24 +844,15 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     capacity = anode_capacity(material, AnodeEnvironment.SEAWATER, edition)
     req_cited: list[CitedValue] = [capacity]
     u_in = anode.get("utilization_factor")
-    if u_in is None:
-        u_cv = utilisation_factor(shape, edition)
-        u = u_cv.value
-        u_source = f"{u_cv.citation.section} ({shape.value})"
+    if isinstance(u_in, bool):
+        raise ValueError(
+            "inputs.anode.utilization_factor must be a number, not a boolean"
+        )
+    geometry = _b401_anode_geometry(anode, None if u_in is None else float(u_in), edition)
+    u, u_source, u_cv = geometry.utilization
+    if u_cv is not None:
         req_cited.append(u_cv)
-    else:
-        if isinstance(u_in, bool):
-            raise ValueError(
-                "inputs.anode.utilization_factor must be a number, not a boolean"
-            )
-        u = float(u_in)
-        if not 0.0 < u <= 1.0:
-            raise ValueError(
-                f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
-            )
-        u_source = "input"
     _cite(citations, *req_cited)
-    geometry = _b401_anode_geometry(anode, u)
     m_a = geometry.net_mass_kg
     total_mass = kernel.anode_mass(total_mean, design_life, capacity.value, u)
     n_mass = kernel.anode_count(total_mass, m_a)
@@ -719,19 +860,9 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     # Sec. 7.8 current-output checks: fresh anode -> N_initial, depleted -> N_final
     delta_E = design_driving_voltage(material, edition)
     _cite(citations, delta_E)
-    L = geometry.length_m
-    R_initial = calculate_anode_resistance(
-        anode_type,
-        L,
-        geometry.radius_initial_m,
-        rho,
-        width_m=geometry.width_m,
-        thickness_m=geometry.thickness_m,
-        exposed_area_m2=geometry.exposed_area_m2,
-    )
+    R_initial, R_final = geometry.resistances(rho)
     I_a_initial = kernel.anode_current_output(delta_E.value, R_initial)
     n_initial = kernel.anodes_for_current(total_initial, I_a_initial)
-    R_final = calculate_anode_resistance(anode_type, L, geometry.radius_final_m, rho)
     I_a_final = kernel.anode_current_output(delta_E.value, R_final)
     n_final = kernel.anodes_for_current(total_final, I_a_final)
     recommended = max(1, n_mass, n_initial, n_final)
@@ -753,7 +884,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     adequate = initial_ok and final_ok and mass_ok
 
     anode_req = {
-        "total_mass_kg": round(total_mass, 2),
+        "total_mass_kg": round(total_mass, 3),
         "anode_count": n_mass,
         "individual_mass_kg": round(m_a, 2),
         "anode_material": material_name,
@@ -783,14 +914,22 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
         "anode_resistance_final_ohm": round(R_final, 6),
         "anode_current_output_final_A": round(I_a_final, 4),
         "total_anode_current_output_final_A": round(n_verified * I_a_final, 3),
-        "equivalent_radius_initial_m": round(geometry.radius_initial_m, 6),
-        "equivalent_radius_final_m": round(geometry.radius_final_m, 6),
-        "radius_source": geometry.radius_source,
+        "equivalent_radius_initial_m": round(geometry.initial.radius_m, 6),
+        "equivalent_radius_final_m": round(geometry.final.radius_m, 6),
+        "radius_source": geometry.radius_source,  # Source of the fresh radius.
         "initial_current_demand_A": round(total_initial, 3),
         "mean_current_demand_A": round(total_mean, 3),
         "final_current_demand_A": round(total_final, 3),
         "citations": [citation_label(delta_E.citation)],
     }
+
+    if geometry.stand_off_factor is not None:
+        verification["stand_off_resistance_factor"] = geometry.stand_off_factor
+        if anode.get("stand_off_clearance_m") is not None:
+            verification["stand_off_clearance_m"] = float(anode["stand_off_clearance_m"])
+        note = f"{standard_for_edition(edition)}, Table 10-7 note 1"
+        verification["citations"].append(note)
+        citations.append(note)
 
     results: dict[str, Any] = {
         "standard": standard_for_edition(edition),
@@ -808,6 +947,7 @@ def _run_b401(cfg: dict[str, Any]) -> dict[str, Any]:
     }
     if input_sources:
         results["input_sources"] = input_sources
+    if any("current_A_each" in record for record in input_sources):
         results["connected_current_allowance_A"] = connected_current
     cfg["results"] = results
 
@@ -879,6 +1019,19 @@ def _f103_field_joint_coating(
         ) from None
 
 
+def _f103_number(value: Any, path: str) -> float:
+    """Read a finite project input without interpreting a boolean as a number."""
+    if isinstance(value, bool):
+        raise ValueError(f"{path} must be a number, not a boolean")
+    try:
+        number = float(value)
+        if math.isfinite(number):
+            return number
+    except (TypeError, ValueError, OverflowError):
+        pass
+    raise ValueError(f"{path} must be a finite number, got {value!r}")
+
+
 def _f103_input(
     cfg: dict[str, Any], pinned_edition: F103Edition | None = None
 ) -> tuple[BraceletDesignInput, F103Edition, dict[str, str]]:
@@ -906,6 +1059,12 @@ def _f103_input(
                 f"use calculation_type {KEY_F103!r} to run another edition"
             )
     coating_name = str(pipeline.get("coating_type", "FBE"))
+    for key in ("coating_breakdown_a", "coating_breakdown_b"):
+        if key in pipeline:
+            raise ValueError(
+                f"inputs.pipeline.{key} is unsupported by the F103 bracelet route, "
+                "which sizes from the selected edition's linepipe coating table"
+            )
     exposure_name = str(pipeline.get("burial_condition", "non_buried"))
     material_name = str(anode.get("material", "aluminium"))
 
@@ -920,6 +1079,27 @@ def _f103_input(
         pipeline.get("field_joint_coating"), pipeline.get("field_joint_infill"), edition
     )
     kwargs: dict[str, Any] = {}
+    for key in ("surface_temperature_C", "anode_surface_temperature_C", "anode_surface_temperature_c"):
+        if key in anode:
+            temperature = _f103_number(anode[key], f"inputs.anode.{key}")
+            if kwargs.get("anode_surface_temperature_c", temperature) != temperature:
+                raise ValueError("Conflicting inputs.anode surface temperature values")
+            kwargs["anode_surface_temperature_c"] = temperature
+    exposure = _lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition")
+    if "anode_surface_temperature_c" in kwargs:
+        temperature_source = "input"
+    elif exposure is Exposure.BURIED:
+        # F103 2019 [6.4.4]: the fluid temperature is a conservative estimate of
+        # a buried anode's surface temperature. For 2010 (ambient values only)
+        # the table check then rejects fluid above 30 C instead of silently
+        # sizing at ambient.
+        kwargs["anode_surface_temperature_c"] = _f103_number(
+            _require(pipeline, "internal_fluid_temperature_C", "pipeline"),
+            "inputs.pipeline.internal_fluid_temperature_C",
+        )
+        temperature_source = "fluid_temperature_default"
+    else:
+        temperature_source = "ambient_default"
     for key in (
         "concrete_weight_coating",
         "field_joint_area_fraction",
@@ -943,7 +1123,7 @@ def _f103_input(
             _LINEPIPE_COATING_BY_NAME, coating_name, "coating_type"
         ),
         field_joint_coating=fjc,
-        exposure=_lookup(_EXPOSURE_BY_NAME, exposure_name, "burial_condition"),
+        exposure=exposure,
         fluid_temperature_c=_require(
             pipeline, "internal_fluid_temperature_C", "pipeline"
         ),
@@ -966,6 +1146,7 @@ def _f103_input(
         "coating_type": coating_name,
         "burial_condition": exposure_name,
         "material": material_name,
+        "anode_surface_temperature_source": temperature_source,
     }
     return inp, edition, names
 
@@ -994,6 +1175,7 @@ def _f103_results(
         },
         "coating_breakdown_factors": {
             "linepipe_coating": names["coating_type"],
+            "concrete_weight_coating": inp.concrete_weight_coating,
             "field_joint_coating": inp.field_joint_coating.value,
             "field_joint_infill": fj_row.infill,
             "field_joint_a": fj_a.value,
@@ -1024,6 +1206,8 @@ def _f103_results(
             "anode_count_by_final_current": res.number_of_anodes_final,
             "individual_anode_mass_kg": inp.bracelet_net_mass_kg,
             "anode_material": names["material"],
+            "anode_surface_temperature_C": inp.anode_surface_temperature_c,
+            "anode_surface_temperature_source": names["anode_surface_temperature_source"],
             "anode_capacity_Ah_kg": res.anode_capacity_Ah_kg,
             "utilization_factor": res.utilisation_factor,
             "utilization_factor_source": u_source,
@@ -1040,6 +1224,7 @@ def _f103_results(
         },
         "attenuation_analysis": {
             "protected_length_m": round(res.protected_length_m, 3),
+            "protected_length_reference": res.protected_length_reference,
             "metallic_voltage_drop_V": inp.delta_E_me_V,
             "protection_adequate": res.spacing_ok and res.current_output_ok,
             "current_output_ok": res.current_output_ok,
@@ -1053,63 +1238,118 @@ def _run_f103(
 ) -> dict[str, Any]:
     inp, edition, names = _f103_input(cfg, pinned_edition)
     anode = _section(cfg, "inputs", "anode")
-    res = design_bracelet_cp(inp, edition=edition)
-    u_in = anode.get("utilization_factor")
-    u_source = "Table 10-8 (bracelet)"
-    if u_in is not None:
-        # design_bracelet_cp fixes u at the Table 10-8 bracelet value; an
-        # explicit input re-sizes the mass and the mass-based count.
-        if isinstance(u_in, bool):
-            raise ValueError(
-                "inputs.anode.utilization_factor must be a number, not a boolean"
+    design = _section(cfg, "inputs", "design")
+    margin_path = "inputs.design.design_margin"
+    margin = _f103_number(design.get("design_margin", 1.0), margin_path)
+    if margin < 1.0:
+        raise ValueError(f"{margin_path} must be at least 1.0, got {margin}")
+    if names["anode_surface_temperature_source"] == "fluid_temperature_default":
+        try:
+            _f103_anode_capacity(
+                inp.anode_material,
+                inp.resolved_anode_environment,
+                edition,
+                anode_surface_temperature_c=inp.anode_surface_temperature_c,
             )
-        u = float(u_in)
+        except ValueError as exc:
+            raise ValueError(
+                "inputs.pipeline.internal_fluid_temperature_C "
+                f"({inp.anode_surface_temperature_c!r} °C) is used as the buried anode "
+                "surface temperature (F103 2019 [6.4.4]) because no "
+                "inputs.anode.anode_surface_temperature_C is given: " + str(exc)
+            ) from exc
+    res = design_bracelet_cp(inp, edition=edition)
+    # The project margin applies to the mean charge used for mass sizing.
+    design_current = res.mean_current_demand_A * margin
+    attenuation_limit = 2.0 * res.protected_length_m
+    spacing_limit = attenuation_limit
+    limit_description = f"2 x protected length ({attenuation_limit:.1f} m)"
+    project_pitch = None
+    n_pitch = 0
+    if "max_spacing_m" in anode:
+        path = "inputs.anode.max_spacing_m"
+        project_pitch = _f103_number(anode["max_spacing_m"], path)
+        if project_pitch <= 0:
+            raise ValueError(f"{path} must be positive, got {project_pitch}")
+        count_ratio = inp.length_m / project_pitch
+        if not math.isfinite(count_ratio):
+            raise ValueError(f"{path} is too small for the pipeline length")
+        n_pitch = max(1, math.ceil(count_ratio))
+        # Floating division can round a ratio just above an integer down to it.
+        if inp.length_m / n_pitch > project_pitch:
+            n_pitch += 1
+        spacing_limit = min(attenuation_limit, project_pitch)
+        limit_description += f" and project maximum {project_pitch:g} m"
+
+    u_in = anode.get("utilization_factor")
+    u_source = citation_label(bracelet_utilisation_factor(edition).citation)
+    u = res.utilisation_factor
+    citations = res.citations
+    if u_in is not None:
+        u = _f103_number(u_in, "inputs.anode.utilization_factor")
         if not 0.0 < u <= 1.0:
             raise ValueError(
                 f"inputs.anode.utilization_factor must be in (0, 1], got {u}"
             )
+        citations = [
+            "inputs.anode.utilization_factor" if label == u_source else label
+            for label in citations
+        ]
+        u_source = "input"
+    if u_in is not None or margin != 1.0 or project_pitch is not None:
         total_mass = kernel.anode_mass(
-            res.mean_current_demand_A,
+            design_current,
             inp.design_life_years,
             res.anode_capacity_Ah_kg,
             u,
         )
         n_mass = kernel.anode_count(total_mass, inp.bracelet_net_mass_kg)
         n = max(1, n_mass, res.number_of_anodes_final)
+        governing = "mass" if n_mass >= res.number_of_anodes_final else "final"
+        if n_pitch > n:
+            n = n_pitch
+            governing = "spacing"
         spacing = inp.length_m / n
         res = res.model_copy(
             update={
-                "citations": [c for c in res.citations if "Table 10-8" not in c],
+                "citations": citations,
                 "utilisation_factor": u,
                 "total_net_mass_kg": total_mass,
                 "number_of_anodes_mass": n_mass,
                 "number_of_anodes": n,
-                "governing_case": "mass"
-                if n_mass >= res.number_of_anodes_final
-                else "final",
+                "governing_case": governing,
                 "anode_spacing_m": spacing,
-                "spacing_ok": spacing <= 2.0 * res.protected_length_m,
+                "spacing_ok": spacing <= spacing_limit,
                 "current_output_ok": n * res.anode_current_output_A
                 >= res.final_current_demand_A,
             }
         )
-        u_source = "input"
-
     results = _f103_results(inp, res, names, u_source)
+    if project_pitch is not None:
+        results["anode_requirements"]["anode_count_by_project_spacing"] = n_pitch
+        results["anode_spacing_m"].update(
+            project_max_spacing_m=project_pitch,
+            effective_max_spacing_m=spacing_limit,
+        )
+    results["current_demand_A"].update(
+        design_current_demand_A=round(design_current, 4),
+        design_margin=margin,
+        design_margin_source=margin_path if "design_margin" in design else "default",
+    )
     cfg["results"] = results
     passed = res.spacing_ok and res.current_output_ok
     if passed:
         reason = (
             f"{res.number_of_anodes} x {inp.bracelet_net_mass_kg:g} kg bracelets at "
             f"{res.anode_spacing_m:.1f} m meet the mass ({res.total_net_mass_kg:.1f} kg) "
-            f"and final current ({res.final_current_demand_A:.3f} A) requirements within "
-            f"2 x protected length ({2.0 * res.protected_length_m:.0f} m)"
+            f"and final current ({res.final_current_demand_A:.3f} A) requirements "
+            f"within {limit_description}"
         )
     else:
         reason = (
             f"{res.number_of_anodes} x {inp.bracelet_net_mass_kg:g} kg bracelets: "
-            f"spacing {res.anode_spacing_m:.1f} m vs 2 x protected length "
-            f"{2.0 * res.protected_length_m:.1f} m (ok={res.spacing_ok}); current output "
+            f"spacing {res.anode_spacing_m:.1f} m vs {limit_description} "
+            f"(ok={res.spacing_ok}); current output "
             f"ok={res.current_output_ok}"
         )
     _set_status(

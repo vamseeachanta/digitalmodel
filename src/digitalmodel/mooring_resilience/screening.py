@@ -73,6 +73,9 @@ class ResilienceFactors:
     # DNV-OS-E301 / DNV-RP-C203 studless chain T-N: N = a_D * S^-m  (S in MPa)
     sn_a_D: float = 6.0e10
     sn_m: float = 3.0
+    # Chain condition, 1 (as new) to 7 (severe corrosion), on the scale of Lone
+    # et al. Grade 1 leaves sn_a_D unchanged; see chain_corrosion_life_factor.
+    chain_corrosion_grade: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,24 @@ def foundation_capacity_kN(cfg: MooringConfig, atlas_root: Path | str | None = N
     return (p.value if p.in_range else math.nan), p.in_range, p.reason
 
 
+#: Reduction of log10(a_D) per corrosion grade: Lone et al. (2022), "Analysis of
+#: S-N data for new and corroded mooring chains at varying mean load levels using
+#: a hierarchical model", engrXiv 2377, Table 4 base case (154 tests, m = 3).
+CHAIN_CORROSION_LOG_A_PER_GRADE = 0.0977
+
+
+def chain_corrosion_life_factor(grade: float) -> float:
+    """Factor on the chain T-N intercept (and life) for corrosion ``grade``.
+
+    ``10**(-0.0977 (grade - 1))``: 1.0 as new, 0.41 at grade 5, 0.26 at grade 7.
+    The E301 studless curve has no such term. The mean load stays at the 20 %
+    MBL reference of that curve.
+    """
+    if not 1.0 <= grade <= 7.0:
+        raise ValueError("chain corrosion grade must be between 1 and 7")
+    return 10.0 ** (-CHAIN_CORROSION_LOG_A_PER_GRADE * (grade - 1.0))
+
+
 def _fatigue_life_years(met: Metocean, cfg: MooringConfig,
                         f: ResilienceFactors) -> float:
     """Closed-form DNV chain T-N screening life [years].
@@ -130,7 +151,8 @@ def _fatigue_life_years(met: Metocean, cfg: MooringConfig,
     stress_range_MPa = (tension_range_kN * 1e3) / cfg.line_area_mm2  # kN->N / mm^2
     if stress_range_MPa <= 0:
         return math.inf
-    n_allow = f.sn_a_D * stress_range_MPa ** (-f.sn_m)
+    a_d = f.sn_a_D * chain_corrosion_life_factor(f.chain_corrosion_grade)
+    n_allow = a_d * stress_range_MPa ** (-f.sn_m)
     annual_damage = f.annual_cycles / n_allow
     return math.inf if annual_damage <= 0 else 1.0 / annual_damage
 
@@ -161,6 +183,14 @@ def assess(cfg: MooringConfig, met: Metocean,
         notes.append(f"tension atlas out of range: {intact_reason}")
     if not cap_ok:
         notes.append(f"anchor-capacity atlas out of range: {cap_reason}")
+
+    if f.chain_corrosion_grade > 1.0:
+        notes.append(
+            f"chain corrosion grade {f.chain_corrosion_grade:g}: fatigue life x "
+            f"{chain_corrosion_life_factor(f.chain_corrosion_grade):.2f}"
+        )
+    else:
+        notes.append("fatigue margin is for new chain (corrosion grade 1)")
 
     t_damaged = t_intact * f.redistribution if intact_ok else math.nan
 

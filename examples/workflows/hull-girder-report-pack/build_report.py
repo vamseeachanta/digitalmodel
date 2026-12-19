@@ -53,8 +53,10 @@ INPUTS = (
 def _curve_signs(settings: dict, key: str) -> dict:
     curve = settings["allowables"][key]
     positive, negative = CURVES[key]
-    if set(curve) - {"x_m", positive, negative}:
+    if set(curve) - {"x_m", positive, negative, "symmetric"}:
         raise ValueError("unregistered curve field in allowable inventory")
+    if (negative in curve) == (curve.get("symmetric") is True):
+        raise ValueError("allowable inventory needs both signs or symmetric: true")
     values = curve[positive]
     opposite = curve.get(negative, values)
     if not all(math.isfinite(float(v)) for v in [*curve["x_m"], *values, *opposite]):

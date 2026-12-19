@@ -1,0 +1,29 @@
+// Benchmark B, free decay, amr: solver (REEF3D)
+// Written for digitalmodel issue 4811 from the REEF3D 26.12 and DIVEMesh 26.12 command references.
+// Not run yet.
+A 10 6                                       // module: CFD
+
+D 10 4                                       // convection: fifth-order WENO, flux form
+D 20 2                                       // implicit diffusion
+D 30 1                                       // projection method
+
+F 30 3                                       // level set, third-order Runge-Kutta
+F 40 3                                       // level set reinitialisation
+F 50 4                                       // level set free at the boundaries
+F 57 0.049348 0.0 1.0 0.324674               // water below z = 0.3 + 0.024674 - 0.049348 x
+I 12 2                                       // hydrostatic start from the level set
+
+G 1 1                                        // one refined level
+G 15 0.0 1.0 0.0 0.025 0.20 0.40             // band that holds the whole surface motion
+
+N 40 3                                       // momentum, third-order Runge-Kutta
+N 41 12.0                                    // end time, s
+N 47 0.1                                     // CFL factor
+T 10 0                                       // laminar
+
+W 22 -9.80665                                // gravity as in the OpenFOAM cases, m/s2
+M 10 4                                       // MPI ranks
+
+P 10 0                                       // no 3D fields
+P 51 0.0125 0.0125                           // surface gauge at the left wall
+P 51 0.9875 0.0125                           // surface gauge at the right wall

@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from digitalmodel.engine import engine
+from digitalmodel.code_checks.workflow import router
 
 
 def test_api_rp_2rd_code_check_workflow_writes_results_and_summary(tmp_path):
@@ -42,7 +43,10 @@ def test_api_rp_2rd_code_check_workflow_writes_results_and_summary(tmp_path):
         tmp_path / "results" / "case_code_check.csv"
     ).resolve()
     assert summary["code"] == "API_RP_2RD"
-    assert summary["pass"] is True
+    # Nonzero pressure is supplied but not part of the utilisation (#3280 C03).
+    assert summary["pass"] is False
+    assert summary["status"] == "not_evaluated"
+    assert all(row["pass"] for row in summary["results"])
     assert summary["governing_utilisation"] > 0.0
     assert math.isfinite(summary["governing_utilisation"])
     assert summary["governing_result"]["arc_length"] == pytest.approx(100.0)
@@ -67,3 +71,57 @@ def test_code_check_workflow_unknown_code_fails_closed(tmp_path):
 
     with pytest.raises(ValueError, match="Unsupported code_check code"):
         engine(inputfile=str(input_path))
+
+
+@pytest.mark.parametrize("capacity", [{}, {"mbl_kN": math.inf}])
+def test_api_2sk_requires_finite_line_capacity(tmp_path, capacity):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {"max_tension_kN": 3800.0, **capacity},
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="mbl_kN"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+def test_api_2sk_rejects_boolean_line_capacity_before_writing_csv(tmp_path):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": yaml.safe_load("mbl_kN: true\nmax_tension_kN: 0.5"),
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="mbl_kN"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize(
+    "measurement", ["max_tension_kN: false", "maximum_tension_kN: true"]
+)
+def test_api_2sk_rejects_boolean_tension_before_writing_csv(tmp_path, measurement):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": yaml.safe_load(f"mbl_kN: 3800\n{measurement}"),
+        "output_dir": str(tmp_path),
+    }
+    with pytest.raises(ValueError, match="max_tension_kN"):
+        router({"code_check": settings})
+    assert not list(tmp_path.glob("*.csv"))
+
+
+@pytest.mark.parametrize(
+    "tension, safety_factor, passes", [(3800.0, 1.0, False), (0, math.inf, True)]
+)
+def test_api_2sk_checks_supplied_line_capacity(tmp_path, tension, safety_factor, passes):
+    settings = {
+        "code": "api-rp-2sk",
+        "inputs": {
+            "max_tension_kN": tension, "mbl_kN": 3800.0,
+            "unloaded_case_confirmed": tension == 0,
+        },
+        "output_dir": str(tmp_path),
+    }
+    summary = router({"code_check": settings})["code_check"]
+    assert summary["governing_result"]["safety_factor"] == safety_factor
+    assert summary["pass"] is passes

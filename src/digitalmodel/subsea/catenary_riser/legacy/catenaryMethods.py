@@ -350,7 +350,6 @@ def genericPlot(data):
     plt.grid()
     if data["SaveAndShow"]:
         # plt.savefig(data["fileName"].replace(".", ""), dpi=800)
-        plt.savefig(data["fileName"], dpi=800)
         plt.legend(
             loc="upper center",
             bbox_to_anchor=(0.5, -0.05),
@@ -358,6 +357,7 @@ def genericPlot(data):
             shadow=True,
             ncol=5,
         )
+        plt.savefig(data["fileName"], dpi=800)
 
 
 def buoyancyProperties(cfg, WeightPerUnitLengthWithOutBuoyancy):

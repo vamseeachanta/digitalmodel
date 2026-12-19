@@ -11,11 +11,13 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The package contains module-level plate stress, buckling resistance and utilization calculations, with a separate stiffener/girder section-property and Euler-stress route. [src/digitalmodel/structural/plate_capacity/plateBucklingCal_G.py:L26-L67] [src/digitalmodel/structural/plate_capacity/plateBucklingCal_G.py:L269-L274] [src/digitalmodel/structural/plate_capacity/StiffnerBuckling_Cal/StiffnerBuckling_Cal.py:L30-L108] [src/digitalmodel/structural/plate_capacity/StiffnerBuckling_Cal/StiffnerBuckling_Cal.py:L220-L243]
 
-Scope includes `DataProvision`, `PlateBuckling_Plots`, `StiffnerBuckling_Cal`, `calculations` and `z_superseded`; no nested pack is excluded. The structural domain is marked stable; this is domain metadata, not evidence that these scripts are validated. [docs/registry/module-routing.yaml:L423-L428] [src/digitalmodel/structural/plate_capacity/__init__.py:L1-L1]
+Scope includes `DataProvision`, `PlateBuckling_Plots`, `StiffnerBuckling_Cal`, `calculations` and `z_superseded`; no nested pack is excluded. Main also contains three newer top-level modules that the code revision above does not include and this pack does not cover: `elastic_buckling.py` (`square_plate_elastic_buckling_stress`), `classical_elastic_buckling.py` (`governing_half_waves`, `plate_buckling_coefficient`, `rectangular_plate_elastic_buckling_stress`) and `perry_robertson.py` (`perry_robertson_strength_ratio`, `perry_robertson_stress`) [src/digitalmodel/structural/plate_capacity/elastic_buckling.py:L15-L15] (main 205ab782a) [src/digitalmodel/structural/plate_capacity/classical_elastic_buckling.py:L49-L93] (main 205ab782a) [src/digitalmodel/structural/plate_capacity/perry_robertson.py:L50-L86] (main 205ab782a). The structural domain is marked stable; this is domain metadata, not evidence that these scripts are validated. [docs/registry/module-routing.yaml:L423-L428] [src/digitalmodel/structural/plate_capacity/__init__.py:L1-L1]
 
 The main plate route handles simply supported and side-clamped uniform loading, longitudinal and transverse stresses, shear and combined utilization; the stiffener main script ends at a resistance heading with no implemented final check below it. [src/digitalmodel/structural/plate_capacity/plateBucklingCal_G.py:L36-L119] [src/digitalmodel/structural/plate_capacity/plateBucklingCal_G.py:L261-L274] [src/digitalmodel/structural/plate_capacity/StiffnerBuckling_Cal/StiffnerBuckling_Cal.py:L220-L243]
 

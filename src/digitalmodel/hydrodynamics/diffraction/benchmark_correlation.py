@@ -188,7 +188,7 @@ def build_hydro_coefficients_html(
 
     dof_labels = ["Surge", "Sway", "Heave", "Roll", "Pitch", "Yaw"]
     parts: List[str] = [
-        "<h2>Hydrodynamic Coefficients</h2>"
+        '<h2 id="hydro-coefficients">Hydrodynamic Coefficients</h2>'
         "<p>Pairwise correlation of frequency-dependent added-mass "
         "and radiation-damping matrices (6&times;6 DOF). Values "
         "near 1.000 indicate identical coefficients. Cells marked "

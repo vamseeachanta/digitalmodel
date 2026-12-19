@@ -25,7 +25,8 @@ _SOLVER_READY_EXTENSIONS: dict[str, set[str]] = {
     "orcawave": {".gdf"},
     "aqwa": {".dat"},
 }
-# Solver-native auxiliary formats with no panel-mesh handler (copied as-is)
+# Solver-native auxiliary formats with no panel-mesh handler: copied as-is,
+# then structurally checked by the quality gate (#4641)
 _PASSTHROUGH_EXTENSIONS = {".fdf"}
 # WAMIT control-surface format — solver-native for OrcaWave control surfaces
 # only (BodyControlSurfaceMeshFormat 'Wamit csf'; the L00_validation_wamit
@@ -232,7 +233,7 @@ def package_spec_meshes(
     each other.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
-    geometry quality checks: a FAIL verdict raises ``MeshQualityError`` and
+    geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
     a machine-readable ``mesh_quality_report.json`` is written next to the
     packaged meshes. Non-blocking warnings are returned for the caller to
     surface.

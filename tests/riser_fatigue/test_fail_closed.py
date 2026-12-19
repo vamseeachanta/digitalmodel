@@ -410,3 +410,67 @@ def test_RF10_reversed_thickness_penalty_cannot_pass(touch):
     assert assess_touchdown_fatigue(histogram).pass_fail == "FAIL"
     with pytest.raises(ValueError, match="thickness_exponent"):
         assess_touchdown_fatigue(replace(histogram, thickness_exponent=-1))
+
+
+def test_viv_damage_from_exposure_hours_hand_calculation(segment):
+    """VIV only: 0.001 Hz for 876.6 h/y (one tenth of 8766 h) over 10 years.
+
+    n = 0.001 * 0.1 * 31,557,600 s/y * 10 y = 31,557.6 cycles at 100 MPa.
+    DNV-RP-C203 (Oct 2011) Table 2-2, F1 in seawater with cathodic protection:
+    log N = 11.299 - 3 log S gives N = 10**5.299, below the 1e6 slope change.
+    Life = 10 y / D and the margin is that life over 10 y x DFF 2.
+    """
+    segment.pop("wave")
+    segment["wave_exclusion"] = {"reason": "VIV only", "evidence": "synthetic"}
+    segment["viv_cases"] = [{"stress_range_MPa": 100, "frequency_hz": 0.001,
+                             "exposure_hours_per_year": 876.6}]
+    rows, summary = _evaluate_segment(segment, 10, 2, "F1", "seawater_cp")
+    damage = 31_557.6 / 10**5.299
+    assert rows[0]["cycles"] == pytest.approx(31_557.6, rel=1e-12)
+    assert summary["viv_damage"] == pytest.approx(damage, rel=1e-9)
+    assert summary["total_damage"] == summary["viv_damage"]
+    assert summary["fatigue_life_years"] == pytest.approx(10 / damage, rel=1e-9)
+    assert summary["dff_margin"] == pytest.approx(10 / damage / 20, rel=1e-9)
+    assert summary["passes_dff"] is True
+
+
+@pytest.mark.parametrize("edit, message", [
+    (lambda s: s.update(viv_cases=["100 MPa"]), "VIV case must be a mapping"),
+    (lambda s: s["viv_cases"][0].update(exposure_fraction=1.5), r"in \(0, 1\]"),
+    (lambda s: s["wave"].update(cycles=[1, 2]), "equal length"),
+    (lambda s: s["wave"].update(cycles=[]), "cycles must be a non-empty list"),
+])
+def test_malformed_loading_is_rejected(segment, edit, message):
+    edit(segment)
+    with pytest.raises(ValueError, match=message):
+        evaluate(segment)
+
+
+def test_router_and_segment_require_mappings():
+    with pytest.raises(ValueError, match="settings must be a mapping"):
+        router({"riser_fatigue": None})
+    with pytest.raises(ValueError, match="segment must be a mapping"):
+        evaluate("segment")
+    controls = {"design_life_years": 25, "dff": 10, "segments": [], "sn_curve": {
+        "curve": "F1", "environment": "seawater_cp", "basis": "synthetic"}}
+    with pytest.raises(ValueError, match="segments must be a non-empty list"):
+        router({"riser_fatigue": controls})
+
+
+@pytest.mark.parametrize("value", ["text", 10**400])
+def test_unparseable_number_is_a_value_error(value):
+    from digitalmodel.riser_fatigue.validation import finite_number
+
+    with pytest.raises(ValueError, match="dff must be a finite number"):
+        finite_number(value, "dff")
+
+
+def test_router_writes_beside_the_input_file(segment, tmp_path):
+    segment["id"] = "tdz"
+    cfg = {"_config_file_path": str(tmp_path / "case-7.yml"), "riser_fatigue": {
+        "design_life_years": 25, "dff": 10, "segments": [segment], "sn_curve": {
+            "curve": "F1", "environment": "seawater_cp", "basis": "synthetic"}}}
+    router(cfg)
+    assert (tmp_path / "results/case-7_riser_fatigue.csv").is_file()
+    assert (tmp_path / "results/case-7_riser_fatigue_summary.csv").is_file()
+    assert cfg["riser_fatigue"]["governing_segment"] == "tdz"

@@ -84,7 +84,7 @@ You should see 12 load cases with the 1-year return period conditions applied.
 
 ## Step 3: Generate Operability Report with Sample Data (2 minutes)
 
-Since we don't have OrcaFlex simulation results yet, use sample data to test the analysis:
+Until OrcaFlex simulation results are available, use sample data to test the analysis:
 
 ```bash
 python scripts/analyze_operability_results.py \
@@ -456,7 +456,7 @@ python scripts/analyze_operability_results.py \
 - **Key Mapper**: `scripts/yaml_key_mapper.py`
 
 ### Source Code:
-- **Analyzer Class**: `src/digitalmodel/modules/orcaflex/operability_analysis.py`
+- **Analyzer Class**: `src/digitalmodel/solvers/orcaflex/operability_analysis.py`
 
 ---
 

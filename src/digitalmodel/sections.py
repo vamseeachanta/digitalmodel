@@ -4,12 +4,13 @@
 """Cross-section property computation via sectionproperties.
 
 Provides a standardized API for computing structural section properties
-for I-sections, CHS, RHS, angles and channels using millimetre inputs.
+for I-sections, CHS, RHS, angles, channels, tees and custom polygons using
+millimetre inputs.
 
 Reference: vamseeachanta/workspace-hub#1498
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
 from inspect import signature
 from math import isfinite
@@ -17,17 +18,21 @@ from numbers import Integral, Real
 from typing import Optional
 
 import matplotlib
+import pint
 
 matplotlib.use("Agg")
 
 from sectionproperties.analysis import Section
+from sectionproperties.pre.geometry import Geometry
 from sectionproperties.pre.library import (
     angle_section,
     channel_section,
     circular_hollow_section,
     i_section,
     rectangular_hollow_section,
+    tee_section,
 )
+from shapely.geometry import Polygon
 
 
 @dataclass
@@ -47,7 +52,7 @@ class SectionProperties:
     """
 
     label: str
-    section_type: str  # "i_section", "chs", "rhs", "angle", "channel", "custom"
+    section_type: str  # "i_section", "chs", "rhs", "angle", "channel", "tee", "custom"
     area: float
     ixx: float
     iyy: float
@@ -71,12 +76,12 @@ class SectionProperties:
 def compute_section_properties(
     section_type: str, dimensions: Mapping[str, object]
 ) -> SectionProperties:
-    """Dispatch explicit shape selectors with millimetre-based plain numbers.
+    """Dispatch explicit shape selectors with plain millimetre numbers or Pint quantities.
 
     Dimensions and options match the selected compute_* wrapper. Mesh size is
     an area in mm^2; n/n_r must be integers, excluding booleans.
     The input mapping is copied.
-    Unit-bearing values are unsupported. Elastic sx/sy use positive fibres,
+    Pint lengths and areas are converted. Elastic sx/sy use positive fibres,
     which need not govern for asymmetric sections. See the sections API guide.
 
     Raises:
@@ -85,7 +90,8 @@ def compute_section_properties(
     """
     wrappers: dict[str, Callable[..., SectionProperties]] = {
         "i_section": compute_i_section, "chs": compute_chs, "rhs": compute_rhs,
-        "angle": compute_angle, "channel": compute_channel,
+        "angle": compute_angle, "channel": compute_channel, "tee": compute_tee,
+        "custom": compute_custom,
     }
     if not isinstance(section_type, str) or section_type not in wrappers:
         raise ValueError(f"Unsupported section type; choose from {', '.join(wrappers)}")
@@ -98,9 +104,12 @@ def compute_section_properties(
         if name == "label":
             if value is not None and not isinstance(value, str):
                 raise TypeError("label must be a string or None")
+        elif section_type == "custom" and name in {"points", "holes"}:
+            continue  # compute_custom checks every coordinate.
         elif name in {"n", "n_r"} and not isinstance(value, Integral):
             raise TypeError(f"{name} must be an integer point count")
         else:
+            value = arguments[name] = _in_mm(value, name, "mm^2" if name == "mesh_size" else "mm")
             try:
                 valid_number = (
                     not isinstance(value, bool) and not hasattr(value, "units")
@@ -110,8 +119,8 @@ def compute_section_properties(
                 valid_number = False
             if not valid_number:
                 raise TypeError(
-                    f"{name} must be a finite plain number (mm; mesh_size in mm^2); "
-                    "unit-bearing values are unsupported"
+                    f"{name} must be a finite plain number (mm; mesh_size in mm^2) "
+                    "or a Pint quantity"
                 )
     return wrapper(**arguments)
 
@@ -302,3 +311,91 @@ def compute_channel(
     """
     geom = channel_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
     return _analyze_section(geom, label or f"C {d:.0f}x{b:.0f}", "channel", mesh_size)
+
+
+def compute_tee(
+    d: float,
+    b: float,
+    t_f: float,
+    t_w: float,
+    r: float,
+    n_r: int = 16,
+    mesh_size: float = 10,
+    label: Optional[str] = None,
+) -> SectionProperties:
+    """Compute properties for a tee section with the flange at the top.
+
+    Args:
+        d: Overall depth including the flange (mm).
+        b: Flange width (mm).
+        t_f: Flange thickness (mm).
+        t_w: Web thickness (mm).
+        r: Fillet radius (mm).
+        n_r: Number of points discretising the fillet radius.
+        mesh_size: Target finite-element mesh area (mm^2).
+        label: Optional display label.
+
+    Returns:
+        SectionProperties dataclass. ``sx`` is the flange-side elastic modulus,
+        which is larger than the stem-tip value for a common tee.
+    """
+    geom = tee_section(d=d, b=b, t_f=t_f, t_w=t_w, r=r, n_r=n_r)
+    return _analyze_section(geom, label or f"T {d:.0f}x{b:.0f}x{t_f:.1f}", "tee", mesh_size)
+
+
+def _in_mm(value: object, name: str, unit: str) -> object:
+    """Return a Pint quantity as its magnitude in ``unit``; pass anything else through."""
+    if not isinstance(value, pint.Quantity):
+        return value
+    try:
+        return value.to(unit).magnitude
+    except pint.DimensionalityError as error:
+        raise TypeError(f"{name} must be convertible to {unit}: {error}") from error
+
+
+def _ring(points: object, name: str) -> list[tuple[float, float]]:
+    """Return one polygon ring as finite float pairs, or raise TypeError."""
+    message = f"{name} must be a sequence of at least three finite (x, y) pairs in mm"
+    if not isinstance(points, Sequence) or isinstance(points, str) or len(points) < 3:
+        raise TypeError(message)
+    ring = []
+    for point in points:
+        if not isinstance(point, Sequence) or isinstance(point, str) or len(point) != 2:
+            raise TypeError(message)
+        point = [_in_mm(value, name, "mm") for value in point]
+        for value in point:
+            if (isinstance(value, bool) or hasattr(value, "units")
+                    or not isinstance(value, Real) or not isfinite(value)):
+                raise TypeError(message)
+        ring.append((float(point[0]), float(point[1])))
+    return ring
+
+
+def compute_custom(
+    points: Sequence[Sequence[float]],
+    holes: Sequence[Sequence[Sequence[float]]] = (),
+    mesh_size: float = 10,
+    label: Optional[str] = None,
+) -> SectionProperties:
+    """Compute properties for one polygon, with optional holes.
+
+    Args:
+        points: Outer boundary as (x, y) pairs in mm, in order around the shape.
+        holes: Hole boundaries, each a list of (x, y) pairs in mm.
+        mesh_size: Target finite-element mesh area (mm^2).
+        label: Optional display label.
+
+    Returns:
+        SectionProperties dataclass about centroidal axes parallel to x and y.
+
+    Raises:
+        TypeError: A coordinate is not a finite plain number or Pint length.
+        ValueError: The boundary crosses itself, encloses no area, or a hole is
+            not inside it.
+    """
+    if not isinstance(holes, Sequence) or isinstance(holes, str):
+        raise TypeError("holes must be a sequence of boundaries")
+    polygon = Polygon(_ring(points, "points"), [_ring(h, "each hole") for h in holes])
+    if not polygon.is_valid or polygon.area <= 0:
+        raise ValueError("points and holes must form one simple polygon with positive area")
+    return _analyze_section(Geometry(polygon), label or "custom polygon", "custom", mesh_size)

@@ -12,8 +12,9 @@ Thin facade over worldenergydata economics backends:
 - **ABEX**: ``worldenergydata.decommissioning.DecommissioningCostEstimator``.
 - **Financial metrics**: ``worldenergydata.economics.dcf`` (CashFlowSchedule → NPV/MIRR).
 
-Fiscal regime selection (5 countries) is recorded on the result for downstream
-tax-adjusted analysis; the facade itself does pre-tax evaluation.
+Production profiles and annual oil/gas prices override the screening decline
+and flat oil price. Revenue interests apply before optional regime-specific
+tax adjustments in evaluate_economics. The DCF schedule is pre-tax.
 
 Usage
 -----
@@ -33,6 +34,21 @@ Usage
 ... )
 >>> result = evaluate_economics(inp)
 >>> print(f"NPV ${result.metrics.npv_usd_mm:,.0f} MM")
+
+Example with synthetic well starts, a 365-day grid and annual prices:
+
+>>> from dataclasses import replace
+>>> from digitalmodel.field_development import (
+...     AnnualPrices, WellSchedule, generate_production_profile,
+... )
+>>> wells = [WellSchedule(day, 90, 730, 5000, 0.001, b_factor=0.5)
+...          for day in (0, 180)]
+>>> profile = generate_production_profile(
+...     wells, period_ends_days=range(365, 365 * (inp.field_life_years + 1), 365),
+...     associated_gor_scf_per_bbl=500,
+... )
+>>> deck = (AnnualPrices(70, 3, net_revenue_interest=0.8),) * inp.field_life_years
+>>> result = evaluate_economics(replace(inp, production_profile=profile, price_deck=deck))
 """
 
 from __future__ import annotations
@@ -48,6 +64,8 @@ from pkgutil import iter_modules
 from typing import Callable, Optional
 
 import numpy as np
+
+from .production_profile import ProductionPeriod, _validate_number
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +160,26 @@ def _derive_decline_rate_from_eur(
 # ---------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class AnnualPrices:
+    """Realized prices and retained share of sales for one producing year.
+
+    Exclude deductions already modeled by the selected fiscal calculator.
+    Gas is priced per thousand standard cubic feet.
+    """
+
+    oil_usd_per_bbl: float
+    gas_usd_per_mcf: float = 0.0
+    net_revenue_interest: float = 1.0
+
+    def __post_init__(self) -> None:
+        _validate_number("oil_usd_per_bbl", self.oil_usd_per_bbl)
+        _validate_number("gas_usd_per_mcf", self.gas_usd_per_mcf)
+        _validate_number("net_revenue_interest", self.net_revenue_interest)
+        if self.net_revenue_interest > 1:
+            raise ValueError("net_revenue_interest must be in [0, 1]")
+
+
 @dataclass
 class EconomicsInput:
     """Normalised input for field development economics evaluation.
@@ -149,6 +187,11 @@ class EconomicsInput:
     Required fields establish the minimum parameters for a screening-level
     evaluation.  Optional fields allow user-provided overrides that bypass
     backend estimation.
+
+    production_profile overrides the decline model. Include every 365-day
+    year end through field_life_years. The optional price_deck has one entry
+    per producing year. Without it, oil earns the flat input price and gas
+    earns zero. Production capacity remains the cost estimation basis.
     """
 
     # Required
@@ -178,6 +221,8 @@ class EconomicsInput:
     decline_rate: Optional[float] = None
     b_factor: float = 0.5
     reservoir_recovery_factor: float = 0.15  # Fraction of OOIP used to derive EUR
+    production_profile: tuple[ProductionPeriod, ...] | None = None
+    price_deck: tuple[AnnualPrices, ...] | None = None
 
     def __post_init__(self) -> None:
         # Validate host_type against HostType enum values
@@ -213,12 +258,23 @@ class EconomicsInput:
                 f"got {self.reservoir_recovery_factor!r}"
             )
 
+        if self.price_deck is not None:
+            self.price_deck = tuple(self.price_deck)
+            if len(self.price_deck) != self.field_life_years or not all(
+                isinstance(prices, AnnualPrices) for prices in self.price_deck
+            ):
+                raise ValueError("price_deck requires one AnnualPrices per producing year")
+        if self.production_profile is not None:
+            self.production_profile = tuple(self.production_profile)
+            _annual_volumes(self.production_profile, self.field_life_years)
+
         # EUR-based decline rate derivation — only fires when caller did NOT
         # explicitly provide decline_rate (None sentinel).  An explicit
         # decline_rate=0.0 is preserved as-is and will fail later validation
         # for non-LINEAR types, giving the caller a clear error.
         if (
-            self.reservoir_size_mmbbl is not None
+            self.production_profile is None
+            and self.reservoir_size_mmbbl is not None
             and self.decline_rate is None
             and self.decline_type == DeclineType.LINEAR
         ):
@@ -584,6 +640,47 @@ def _production_factors(inp: EconomicsInput, n: int) -> list[float]:
 # ---------------------------------------------------------------------------
 
 
+def _annual_volumes(
+    profile: tuple[ProductionPeriod, ...], years: int
+) -> list[tuple[float, float]]:
+    """Sum bbl and scf without prorating a period across a price boundary."""
+    volumes = []
+    start = oil = gas = 0.0
+    for period in profile:
+        if not isinstance(period, ProductionPeriod):
+            raise ValueError("production_profile requires ProductionPeriod entries")
+        year_end = (len(volumes) + 1) * 365
+        if period.start_day != start or not start < period.end_day <= year_end:
+            raise ValueError("production_profile must be contiguous with 365-day year ends")
+        oil += period.oil_bbl
+        gas += period.gas_scf
+        start = period.end_day
+        if start == year_end:
+            _validate_number("annual oil", oil)
+            _validate_number("annual gas", gas)
+            volumes.append((oil, gas))
+            oil = gas = 0.0
+    if start != years * 365:
+        raise ValueError("production_profile must cover exactly field_life_years")
+    return volumes
+
+
+def _annual_sales(inp: EconomicsInput) -> list[tuple[float, float]]:
+    """Return oil utilization and retained USD revenue, including year zero."""
+    capacity = inp.production_capacity_bopd * 365.0
+    n = inp.field_life_years
+    if inp.production_profile is None:
+        volumes = [(capacity * f, 0.0) for f in _production_factors(inp, n)[1:]]
+    else:
+        volumes = _annual_volumes(inp.production_profile, n)
+    deck = inp.price_deck or (AnnualPrices(inp.oil_price_usd_per_bbl),) * n
+    sales = [(0.0, 0.0)]
+    for (oil, gas), prices in zip(volumes, deck, strict=True):
+        gross = oil * prices.oil_usd_per_bbl + gas / 1000 * prices.gas_usd_per_mcf
+        sales.append((oil / capacity, gross * prices.net_revenue_interest))
+    return sales
+
+
 def _build_annual_cashflows(
     inp: EconomicsInput,
     capex_mm: float,
@@ -594,8 +691,7 @@ def _build_annual_cashflows(
 
     Assumptions:
     - Year 0-2: CAPEX spread 30/50/20
-    - Year 1 onwards: plateau production for 60% of field life, then linear
-      decline to 20% of plateau
+    - Year 1 onwards: supplied profile or screening decline model
     - Final year: ABEX
     - Carbon cost applied if provided
     """
@@ -609,14 +705,10 @@ def _build_annual_cashflows(
             cashflows[i] -= capex_mm * frac
 
     # Revenue and OPEX from year 1 onwards
-    factors = _production_factors(inp, n)
-    annual_revenue_mm = (
-        inp.production_capacity_bopd * 365.0 * inp.oil_price_usd_per_bbl / 1_000_000.0
-    )
-
+    sales = _annual_sales(inp)
     for yr in range(1, n + 1):
-        prod_factor = factors[yr]
-        revenue = annual_revenue_mm * prod_factor
+        prod_factor, revenue_usd = sales[yr]
+        revenue = revenue_usd / 1_000_000.0
         opex = opex_mm_yr * prod_factor
 
         # Carbon cost
@@ -747,16 +839,13 @@ def _apply_fiscal_regime(
 
     n = inp.field_life_years
     adjusted = cashflows.copy()
-    factors = _production_factors(inp, n)
-    annual_revenue_mm = (
-        inp.production_capacity_bopd * 365.0 * inp.oil_price_usd_per_bbl / 1e6
-    )
+    sales = _annual_sales(inp)
 
     capex_schedule = [0.30, 0.50, 0.20]
 
     for yr in range(n + 1):
-        prod_factor = factors[yr]
-        revenue_yr = annual_revenue_mm * prod_factor
+        prod_factor, revenue_usd = sales[yr]
+        revenue_yr = revenue_usd / 1e6
         opex_yr = opex_mm_yr * prod_factor
 
         capex_yr = 0.0
@@ -865,11 +954,15 @@ def evaluate_economics(inp: EconomicsInput) -> EconomicsResult:
     )
 
     # --- Result ---
+    pricing = (
+        "annual oil/gas price deck and net revenue interest"
+        if inp.price_deck is not None else f"oil price=${inp.oil_price_usd_per_bbl}/bbl"
+    )
     basis = (
         f"Screening-level evaluation for {inp.field_name}; "
         f"{inp.host_type} at {inp.water_depth_m:.0f} m; "
         f"regime={inp.fiscal_regime.value}; "
-        f"oil price=${inp.oil_price_usd_per_bbl}/bbl; "
+        f"{pricing}; "
         f"discount rate={inp.discount_rate:.0%}."
     )
 
@@ -957,17 +1050,12 @@ def build_economics_schedule(
     capex_arr[n] += abex_usd_mm * 1_000_000.0
 
     # Revenue, OPEX, carbon from year 1
-    factors = _production_factors(inp, n)
-    annual_revenue = (
-        inp.production_capacity_bopd * 365.0 * inp.oil_price_usd_per_bbl
-    )
+    sales = _annual_sales(inp)
     annual_opex = opex_usd_mm_per_yr * 1_000_000.0
     emission_intensity = 0.04  # tCO2/bbl Scope 1+2
 
     for yr in range(1, n + 1):
-        prod_factor = factors[yr]
-
-        revenue_arr[yr] = annual_revenue * prod_factor
+        prod_factor, revenue_arr[yr] = sales[yr]
         opex_arr[yr] = annual_opex * prod_factor
 
         annual_bbl = inp.production_capacity_bopd * 365.0 * prod_factor
@@ -1063,6 +1151,8 @@ def decline_sensitivity(
     bracket. No crossing yields None; no extrapolation is performed. All
     NPVs use the evaluator's USD MM units and existing fiscal/adapter rules.
     """
+    if inp.production_profile is not None:
+        raise ValueError("Cannot sweep decline with a fixed production_profile")
     try:
         model = DeclineType(decline_type)
     except (ValueError, TypeError) as exc:

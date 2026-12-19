@@ -1,0 +1,71 @@
+# C03 forward comparison under docs/domains/orcaflex/SEMANTIC_DIFF_TAXONOMY.md
+# Run tests/solvers/orcaflex/modular_generator/test_c03_fpso_semantic_proof.py.
+# The regression applies exactly these changes to the independent reference,
+# then requires type-sensitive equality of all 13 parsed sections.
+# Mapping order and scalar spellings that parse identically are outside the count.
+reference: monolithic/C03 Turret moored FPSO.yml
+source: spec.yml
+
+# C1. Only these saved camera settings disappear from General.
+C1:
+  - DefaultViewAzimuth
+  - DefaultViewCentre
+  - DefaultViewElevation
+  - DefaultViewMode
+  - DefaultViewSize
+
+# C2. Each path changes from integer to exactly equal float. Indices start at 0.
+# Yes/No and true/false already parse as booleans and cause no parsed diff.
+C2:
+  - [6DBuoys, 0, InitialPosition, 0]
+  - [6DBuoys, 0, InitialPosition, 1]
+  - [6DBuoys, 0, InitialPosition, 2]
+  - [6DBuoys, 0, Mass]
+  - [ClumpTypes, 0, Volume]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 0, 0]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 0, 1]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 1, 0]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 1, 1]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 2, 0]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 2, 1]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 3, 0]
+  - [Environment, 'CurrentDepth, CurrentFactor, CurrentRotation', 4, 0]
+  - [Environment, RefCurrentDirection]
+  - [Environment, RefCurrentSpeed]
+  - [Environment, SeabedNormalStiffness]
+  - [Environment, SeabedOriginDepth]
+  - [Environment, SeabedShearStiffness]
+  - [Environment, SeabedSlope]
+  - [Environment, WaveTrains, 0, WaveDirection]
+  - [Environment, WaveTrains, 0, WaveHeight]
+  - [Environment, WaveTrains, 0, WavePeriod]
+  - [Environment, WindDirection]
+  - [Environment, WindSpeed]
+  - [LineTypes, 5, ID]
+  - [LineTypes, 6, ID]
+  - [LineTypes, 7, ID]
+  - [LineTypes, 8, EA]
+  - [LineTypes, 8, ID]
+  - [LineTypes, 8, OD]
+  - [LineTypes, 9, ID]
+  - [Shapes, 0, Origin, 0]
+  - [Shapes, 0, Origin, 1]
+  - [Shapes, 1, Length]
+  - [Shapes, 1, Origin, 0]
+  - [Shapes, 1, Origin, 1]
+  - [VesselTypes, 0, Length]
+
+# C3. Only this explicit null is omitted under constant wind (taxonomy OQ-1).
+# GenericModelBuilder passes the authored Groups through in this model.
+C3:
+  - Environment.VerticalWindVariationFactor
+
+# C4. Changed or unresolved vessel, turret, line, attachment or contact targets
+# block the proof. The external shaded drawing name matches. Its file is unchecked.
+C4: []
+# C5. Generation, master resolution and strict YAML validation must succeed.
+# This offline check does not exercise native loading.
+C5: []
+# C6. Any other drift, including in RAOs, leg geometry, waves or solver controls,
+# blocks the proof. No numerical tolerance or solver response comparison is used.
+C6: []

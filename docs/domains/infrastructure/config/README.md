@@ -1,17 +1,7 @@
 # config
 
-> Part of `digitalmodel.infrastructure`
+> `digitalmodel.infrastructure.config`
 
-## Overview
+Centralized configuration management for digitalmodel Provides Pydantic-based settings with environment variable support and YAML config registry Phase 2A (WRK-415): also consolidates ConfigLoader/SchemaValidator/ConfigManager/ConfigModel.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.infrastructure.config import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/infrastructure/config](../../../../src/digitalmodel/infrastructure/config/)

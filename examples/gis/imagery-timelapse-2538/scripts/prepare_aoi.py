@@ -10,7 +10,7 @@ from pathlib import Path
 import geopandas as gpd
 from shapely.geometry import Point, mapping
 
-WORKDIR = Path('/mnt/local-analysis/ace2-gis-timelapse')
+WORKDIR = Path(__file__).resolve().parents[1]
 MANIFEST = WORKDIR / 'addresses.json'
 MILES_TO_METERS = 1609.344
 
@@ -35,9 +35,9 @@ def feature_collection(geometry, properties):
 
 def main() -> None:
     manifest = json.loads(MANIFEST.read_text())
-    output_root = Path(manifest['output_root'])
-    cache_root = Path(manifest['cache_root'])
-    log_root = Path(manifest['log_root'])
+    output_root = WORKDIR / manifest['output_root']
+    cache_root = WORKDIR / manifest['cache_root']
+    log_root = WORKDIR / manifest['log_root']
     now = datetime.now(timezone.utc).isoformat()
 
     statuses = []
@@ -123,7 +123,8 @@ def main() -> None:
         }
         metadata_path = manifest_dir / f'{slug}-aoi-metadata.json'
         metadata_path.write_text(json.dumps(metadata, indent=2))
-        statuses.append({'slug': slug, 'stage': 'aoi_prepared', 'status': 'complete', 'metadata': str(metadata_path)})
+        statuses.append({'slug': slug, 'stage': 'aoi_prepared', 'status': 'complete',
+                         'metadata': metadata_path.relative_to(output_root).as_posix()})
 
     batch_status = {
         'issue': 2538,

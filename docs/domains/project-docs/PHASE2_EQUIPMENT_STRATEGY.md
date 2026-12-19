@@ -2,7 +2,7 @@
 
 **Date:** 2025-10-25
 **Status:** 📋 Planning
-**Previous Phase:** [Phase 1 - Vessel Database Scraping](./WEB_SCRAPING_FINDINGS.md)
+**Previous Phase:** [Phase 1 - Vessel Database Scraping](../automation/WEB_SCRAPING_FINDINGS.md)
 
 ---
 
@@ -306,9 +306,9 @@ class EquipmentScraper(BaseScraper):
 
 ## References
 
-- [Phase 1 Findings](./WEB_SCRAPING_FINDINGS.md)
-- [Selenium Setup Guide](./SELENIUM_SETUP.md)
-- [Selenium Final Results](./SELENIUM_FINAL_RESULTS.md)
+- [Phase 1 Findings](../automation/WEB_SCRAPING_FINDINGS.md)
+- [Selenium Setup Guide](../automation/SELENIUM_SETUP.md)
+- [Selenium Final Results](../automation/SELENIUM_FINAL_RESULTS.md)
 - Equipment Baseline: `data/equipment/README.md`
 
 ---

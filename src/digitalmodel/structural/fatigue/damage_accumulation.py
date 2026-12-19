@@ -247,8 +247,13 @@ class LinearDamageAccumulation(DamageAccumulationBase):
                     stress_amplitude, mean_stress, material.yield_strength
                 )
             else:
-                logger.warning(f"Unknown mean stress correction: {correction_method}")
-                continue
+                raise ValueError(f"Unknown mean stress correction: {correction_method}")
+
+            if not np.isfinite(corrected_amplitude):
+                raise ValueError(
+                    f"Mean stress {mean_stress:g} reaches the material strength; "
+                    f"the {correction_method} correction has no finite range"
+                )
 
             # Update stress range
             corrected_df.loc[idx, 'range'] = 2 * corrected_amplitude

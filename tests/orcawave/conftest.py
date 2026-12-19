@@ -12,6 +12,13 @@ import pytest
 
 
 @pytest.fixture
+def requires_plotly():
+    """Skip a test that renders a chart when Plotly is not installed."""
+    pytest.importorskip("plotly.graph_objects")
+    pytest.importorskip("plotly.subplots")
+
+
+@pytest.fixture
 def mock_diff_single_body():
     """Mock Diffraction object for a single-body model (6 DOFs)."""
     diff = MagicMock()

@@ -25,7 +25,7 @@ validation:
   passes: true
 provenance:
   basename: fowt_mooring
-  code_version: dc413dcfc
+  code_version: 6328a96d7
   standards:
   - id: DNV-RP-0360
     edition: 2021-09

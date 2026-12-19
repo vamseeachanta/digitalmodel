@@ -649,9 +649,8 @@ manager.store(f"coordination/{session_id}/task1", {"status": "running"})
 
 ## Related Documentation
 
-- [Claude-Flow Hooks](../workflow/CLAUDE_FLOW_HOOKS.md)
-- [Agent Coordination Patterns](../ai/AGENT_COORDINATION.md)
-- [Memory Management Best Practices](../standards/MEMORY_STANDARDS.md)
+- [Implementation summary](../infrastructure/MEMORY_LIFECYCLE_IMPLEMENTATION_SUMMARY.md)
+- [Retention policies](../../../.claude/memory-retention-policies.yaml)
 
 ## Support
 

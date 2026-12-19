@@ -19,6 +19,7 @@ div ids), so the golden bytes are stable across runs and machines.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
@@ -212,6 +213,15 @@ def test_output_matches_golden(name: str, tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.parametrize("name", sorted(FIXTURES))
+def test_contents_links_have_a_target(name: str, tmp_path: Path) -> None:
+    """The contents list names only sections that the report contains."""
+    html = _render(name, tmp_path)
+    links = re.findall(r'<li><a href="#([^"]+)">', html)
+    assert "executive-summary" in links
+    assert [link for link in links if f'id="{link}"' not in html] == []
+
+
 def _regenerate() -> None:
     """Write golden files from the CURRENT generator implementation."""
     import tempfile
@@ -221,7 +231,7 @@ def _regenerate() -> None:
         tmp = Path(td)
         for name in sorted(FIXTURES):
             html = _render(name, tmp)
-            (GOLDEN_DIR / f"{name}.html").write_text(html, encoding="utf-8")
+            (GOLDEN_DIR / f"{name}.html").write_text(html, encoding="utf-8", newline="\n")
             print(f"wrote {name}.html ({len(html)} bytes)")
 
 

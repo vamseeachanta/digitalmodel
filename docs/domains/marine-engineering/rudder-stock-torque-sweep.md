@@ -92,6 +92,8 @@ Key fields:
 from digitalmodel.naval_architecture import (
     load_packaged_rudder_stock_torque_yaml,
     run_rudder_stock_torque_sweep,
+)
+from digitalmodel.naval_architecture.rudder_stock_torque import (
     write_rudder_stock_torque_results,
 )
 

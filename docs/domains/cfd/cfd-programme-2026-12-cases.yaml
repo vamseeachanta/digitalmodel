@@ -1,0 +1,498 @@
+# Case matrix for docs/domains/cfd/cfd-programme-2026-12.md. Run hours are estimates unless marked measured.
+schema_version: 1
+title: CFD programme case matrix, December 2026
+report: cfd-programme-2026-12.md
+as_of: '2026-12-18'
+units:
+  cells_million: cells in millions, one entry per grid or variant
+  run_hours: wall-clock hours on the whole machine, one run at a time, solver only
+  memory_gb_largest: GB for the solver on the largest grid
+run_hours_formula: sum over grids of cells x iterations x rate / 3600
+estimate_warning: Run hours are planning estimates, good to about a factor of two. Measure the rate with a 200-iteration
+  run before booking a machine.
+machines:
+  M1:
+    cpu: 2 x Xeon E5-2630 v3
+    cores: 16
+    ram_gb: 31
+    free_disk_gb: 51
+    gpu: null
+    state: 'busy: hull grid study on 12 cores'
+    rates: as M2
+  M2:
+    cpu: 2 x Xeon E5-2630 v3
+    cores: 16
+    ram_gb: 31
+    free_disk_gb: 155
+    gpu: driver not working
+    state: free
+    ranks: 16
+    max_cells_million: 6
+  M3:
+    cpu: NVIDIA GB10, Arm, 20 threads
+    cores: 20
+    ram_gb: 121
+    free_disk_gb: 638
+    gpu: integrated, unified memory
+    state: free
+    ranks: 20
+    max_cells_million: 30
+  M4:
+    cpu: Threadripper PRO 3955WX, 8 threads visible
+    cores: 8
+    ram_gb: 62
+    free_disk_gb: 60
+    gpu: 2 x RTX 3090, 24 GB each
+    state: shared
+    ranks: 6
+    max_cells_million: 3
+rates_microseconds_per_cell_iteration:
+  steady_cht_small:
+    basis: 'measured on M4 (0.24 M cells, 6 ranks, laminar, half of the cells solid): 196 s / (240 180 cells x 4
+      000 iterations); M2 and M3 scaled (estimate)'
+    M1: 0.45
+    M2: 0.45
+    M3: 0.12
+    M4: 0.2
+  steady_cht:
+    basis: 'estimate: half of the steady_buoyant rate, because solid cells solve one equation'
+    M1: 2.5
+    M2: 2.5
+    M3: 0.6
+    M4: 1.25
+  steady_buoyant_small:
+    basis: 'measured on M4 (0.12 to 0.20 M cells, 6 ranks): 0.72 to 0.78; M2 and M3 scaled (estimate)'
+    M1: 1.6
+    M2: 1.6
+    M3: 0.4
+    M4: 0.8
+  steady_buoyant:
+    basis: 'estimate: 1.2 x the simpleFoam rate, for the energy equation'
+    M1: 5.0
+    M2: 5.0
+    M3: 1.2
+    M4: 2.5
+  steady_simple:
+    basis: 'measured at about 3.9 M cells: 2.0 on an 8-core x86 machine, 2.0 to 4.4 on the dual E5 class; M3 scaled
+      from interFoam (estimate)'
+    M1: 4.0
+    M2: 4.0
+    M3: 1.0
+    M4: 2.0
+  lts_interfoam:
+    basis: 'measured at about 6 M cells: dual E5 class 5.4 to 6.1, M3 1.0 to 1.6, M4 2.9 to 3.5'
+    M1: 5.8
+    M2: 5.8
+    M3: 1.3
+    M4: 3.2
+  transient_interfoam:
+    basis: 'estimate: LTS rate plus 10 % for one more pressure corrector'
+    M1: 6.4
+    M2: 6.4
+    M3: 1.45
+    M4: 3.5
+  transient_buoyant:
+    basis: 'measured on M4: 9.3 (42 k cells, 4 ranks, per time step); M2 and M3 scaled (estimate)'
+    M1: 20.0
+    M2: 20.0
+    M3: 4.5
+    M4: 9.3
+memory_gb_per_million_cells:
+  steady_cht_small: 2.5
+  steady_cht: 2.5
+  steady_buoyant_small: 2.0
+  steady_buoyant: 2.0
+  steady_simple: 1.5
+  lts_interfoam: 2.0
+  transient_interfoam: 2.0
+  transient_buoyant: 2.0
+cases:
+  - id: HT-01
+    case_class: natural_convection
+    name: Tall air cavity (Betts and Bokhari)
+    solver: buoyantSimpleFoam
+    model: k-omega SST, wall-resolved
+    kernel: steady_buoyant_small
+    cells_million: [0.08, 0.16, 0.32]
+    iterations_or_steps: 4000
+    memory_gb_largest: 0.6
+    run_hours_all_grids_estimate:
+      M2: 1.0
+      M3: 0.25
+      M4: 0.5
+    assigned_machine: M4
+    benchmark: Betts and Bokhari 2000, Ra 0.86e6; ERCOFTAC case 79; shipped as the buoyantCavity tutorial
+    pass_criterion: Mid-height temperature profile within 5 % of the plate temperature difference and peak velocity
+      within 10 % of the measured value; heat balance within 0.5 %; three-grid uncertainty stated
+    status: 'run on M4, 18 Dec 2026, 0.32 h: temperature passes, peak velocity fails (21 to 24 % high), runs/ht-01-tall-cavity'
+    first_ten_order: 1
+  - id: HT-02
+    case_class: conjugate_heat_transfer
+    name: Hot-water pipe in air (Saitoh et al.)
+    solver: chtMultiRegionFoam
+    model: free and forced convection, three regions
+    kernel: transient_buoyant
+    cells_million: [0.1, 0.55]
+    iterations_or_steps: [20000, 20000]
+    memory_gb_largest: 1.1
+    run_hours_all_grids_estimate:
+      M2: 72.2
+      M3: 16.2
+      M4: 33.6
+    assigned_machine: M3
+    benchmark: Saitoh et al. 1993 data with ready OpenFOAM cases, Zenodo 7635861, CC BY 4.0
+    pass_criterion: Time-averaged Nusselt number around the pipe within 5 % of the data (the source reports 2.4
+      % at 0.55 M cells); solid-side and fluid-side heat flow equal within 1 %
+    status: 'run; pass: mean Nu +2.5 % free and +4.7 % forced; see runs/ht-02-hot-water-pipe'
+    first_ten_order: 2
+    note: The published cases use OpenFOAM 8; they need porting to v2606.
+  - id: HT-03
+    case_class: chip_cooling
+    name: Micro-channel heat sink unit cell (Qu and Mudawar)
+    solver: chtMultiRegionSimpleFoam
+    model: laminar, water and copper, temperature-dependent viscosity
+    kernel: steady_cht
+    cells_million: [0.35, 1.0, 2.8]
+    iterations_or_steps: 4000
+    memory_gb_largest: 7.0
+    run_hours_all_grids_estimate:
+      M2: 11.5
+      M3: 2.8
+      M4: 5.8
+    assigned_machine: M3
+    benchmark: 'Qu and Mudawar 2002: 21 slots 231 x 713 micrometres in copper, 100 and 200 W/cm2, Re 139 to 1 672'
+    pass_criterion: Pressure drop within 10 % and thermocouple temperature rise within 5 % of the measured values
+      at three Reynolds numbers (hours are for one; add two at the medium grid); grid uncertainty at most 3 %
+    status: 'run; limits not met: temperature rise up to +14 %, pressure drop +23 to +29 %; grid uncertainty 0.7 % or less; see runs/ht-03-micro-channel'
+    first_ten_order: 3
+    note: Plenum contraction and expansion losses are added by the paper's formulas.
+  - id: HT-04
+    case_class: chip_cooling
+    name: Plate-fin heat sink in an air duct (Ventola et al.)
+    solver: chtMultiRegionSimpleFoam
+    model: k-omega SST, air and aluminium
+    kernel: steady_cht
+    cells_million: [0.6, 1.7, 4.8]
+    iterations_or_steps: 4000
+    memory_gb_largest: 12.0
+    run_hours_all_grids_estimate:
+      M2: 19.7
+      M3: 4.7
+      M4: 9.9
+    assigned_machine: M3
+    benchmark: Ventola et al. 2016, 14 fins, seven air speeds 5.5 to 13.6 m/s; an OpenFOAM-based cloud tool is within
+      1.2 % for the five lower speeds
+    pass_criterion: Junction-to-air resistance within 5 % of the measured value at 5.47, 8.59 and 11.23 m/s; grid
+      uncertainty at most 3 %
+    status: 'run; pass: resistance +0.4 to +2.4 % against measurement, grid uncertainty 1.3 to 1.8 %; see runs/ht-04-plate-fin'
+    first_ten_order: 4
+    note: Read the resistances in the original paper first; the secondary table has two different powers for one
+      point.
+  - id: HT-05
+    case_class: chip_cooling
+    name: 'GPU cold plate, 700 W: grid study of the existing case'
+    solver: chtMultiRegionSimpleFoam
+    model: laminar water, copper, interface layer, die
+    kernel: steady_cht
+    cells_million: [0.24, 0.81, 2.7]
+    iterations_or_steps: 4000
+    memory_gb_largest: 6.8
+    run_hours_all_grids_estimate:
+      M2: 10.4
+      M3: 2.5
+      M4: 5.2
+    assigned_machine: M3
+    benchmark: Resistance network and Shah and London friction (draft PR 4745)
+    pass_criterion: Grid uncertainty on junction-to-inlet resistance at most 2 %; pressure drop within 5 % of Shah
+      and London with entrance loss (it is -17 % on the coarse grid); heat balance within 0.5 %
+    status: coarse grid run (PR 4745)
+    first_ten_order: 5
+  - id: HT-06
+    case_class: chip_cooling
+    name: Production-pitch cold plate with manifold, resolved and porous
+    solver: chtMultiRegionSimpleFoam
+    model: resolved fins, then Darcy-Forchheimer fin block
+    kernel: steady_cht
+    cells_million: [6.0, 0.8]
+    iterations_or_steps: 5000
+    memory_gb_largest: 15.0
+    run_hours_all_grids_estimate:
+      M2: 23.6
+      M3: 5.7
+      M4: 11.8
+    assigned_machine: M3
+    benchmark: Own resolved model, after HT-03 and HT-05 pass
+    pass_criterion: Porous model within 5 % of the resolved model on resistance and pressure drop at three flows
+      (hours are for one); manifold flow split reported
+    status: not run
+    first_ten_order: 6
+    note: A vendor flow and resistance curve turns this into a validation; none is public in a usable form.
+  - id: HT-07
+    case_class: room_airflow
+    name: Annex 20 ventilated room (Nielsen)
+    solver: buoyantSimpleFoam
+    model: k-epsilon, realizable k-epsilon, k-omega SST, Reynolds-stress
+    kernel: steady_buoyant_small
+    cells_million: [0.05, 0.05, 0.05, 0.05, 0.11, 0.25]
+    iterations_or_steps: 5000
+    memory_gb_largest: 0.5
+    run_hours_all_grids_estimate:
+      M2: 1.2
+      M3: 0.31
+      M4: 0.62
+    assigned_machine: M4
+    benchmark: IEA Annex 20 two-dimensional test case, laser velocity data, cfd-benchmarks.com
+    pass_criterion: Velocity at the two measured sections within 10 % of the supply velocity at 80 % of the points;
+      the turbulence model for rooms is chosen here
+    status: 'run on M4, 18 Dec 2026, 2.8 h: standard k-epsilon passes with 90 % of points, the other three models fail, runs/ht-07-annex20-room'
+    first_ten_order: 7
+  - id: HT-08
+    case_class: data_center
+    name: Four-rack room, before and after containment (Kuzay et al.)
+    solver: buoyantPimpleFoam
+    model: k-omega SST, open-box servers, porous doors, black-box cooler
+    kernel: transient_buoyant
+    cells_million: [0.8, 0.8]
+    iterations_or_steps: [12000, 12000]
+    memory_gb_largest: 1.6
+    run_hours_all_grids_estimate:
+      M2: 106.7
+      M3: 24.0
+      M4: 49.6
+    assigned_machine: M3
+    benchmark: Kuzay et al. 2022, 11 sensors, 2 kW; OpenFOAM cases and data, Zenodo 7035829, CC BY 4.0
+    pass_criterion: Mean rack exhaust error at most 1.0 K and maximum at most 2.0 K in both layouts (the source
+      reports 0.56 and 1.1 K, 0.47 and 1.6 K)
+    status: not run
+    first_ten_order: 8
+    note: 'Cell count and step count are assumptions until the archive is opened. Low power: it does not prove a
+      high-density hall.'
+  - id: HT-09
+    case_class: data_center
+    name: Ten-rack research module (Wibron et al.)
+    solver: buoyantSimpleFoam
+    model: best two models of HT-07; black-box racks and coolers
+    kernel: steady_buoyant
+    cells_million: [0.5, 1.5, 4.2]
+    iterations_or_steps: 6000
+    memory_gb_largest: 8.4
+    run_hours_all_grids_estimate:
+      M2: 51.7
+      M3: 12.4
+      M4: 25.8
+    assigned_machine: M3
+    benchmark: Wibron et al. 2018, velocity on five lines, measured rack and cooler flows
+    pass_criterion: Velocity within 0.1 m/s of the data, or inside the grid-uncertainty band, at 70 % of the points;
+      return temperature within 1 % of the heat balance
+    status: not run
+    first_ten_order: 9
+    note: Probe positions are read from figures in the paper.
+  - id: HT-10
+    case_class: data_center
+    name: Full hall, 100 racks, mixed air and liquid
+    solver: buoyantSimpleFoam
+    model: model from HT-09; black-box racks; cold-plate heat share from HT-06
+    kernel: steady_buoyant
+    cells_million: [3.0, 6.0, 12.0, 6.0, 6.0]
+    iterations_or_steps: 6000
+    memory_gb_largest: 24.0
+    run_hours_all_grids_estimate:
+      M2: 275.0
+      M3: 66.0
+      M4: 137.5
+    assigned_machine: M3
+    benchmark: None published for a hall at this power; grid study and heat balance only
+    pass_criterion: Heat balance within 1 %; grid uncertainty on rack inlet temperature rise at most 10 %; RCI and
+      RTI reported for open, contained and one-cooler-off layouts
+    status: ten-rack pod run (PR 4745)
+    first_ten_order: 10
+    note: Screening status until a measured hall is available.
+  - id: HT-11
+    case_class: chip_cooling
+    name: 'Immersion tank: heat sink in dielectric fluid'
+    solver: chtMultiRegionSimpleFoam
+    model: laminar or transitional, Boussinesq, Pr above 100
+    kernel: steady_cht
+    cells_million: [1.0, 2.0, 4.0]
+    iterations_or_steps: 8000
+    memory_gb_largest: 10.0
+    run_hours_all_grids_estimate:
+      M2: 38.9
+      M3: 9.3
+      M4: 19.4
+    assigned_machine: M3
+    benchmark: 'UT Arlington cold plate in EC-100 (IPACK2023-112010): heater temperature against flow; values in
+      figures only'
+    pass_criterion: Heater temperature rise within 10 %
+    status: not run
+  - id: HT-12
+    case_class: engine_room
+    name: Engine room ventilation (ISO 8861 case) with radiation
+    solver: buoyantSimpleFoam
+    model: realizable k-epsilon, view-factor radiation
+    kernel: steady_buoyant
+    cells_million: [0.2, 0.67, 2.3]
+    iterations_or_steps: 6000
+    memory_gb_largest: 4.6
+    run_hours_all_grids_estimate:
+      M2: 26.4
+      M3: 6.3
+      M4: 13.2
+    assigned_machine: M3
+    benchmark: ISO 8861 hand calculation; room model from HT-07. No public full-scale data set found
+    pass_criterion: Heat balance within 1 %; casing rise explained against ISO 8861; radiation converged
+    status: coarse grid run, radiation off (PR 4745)
+  - id: HT-13
+    case_class: subsea_enclosure
+    name: Gas gap between horizontal cylinders
+    solver: buoyantSimpleFoam
+    model: laminar then k-omega SST
+    kernel: steady_buoyant_small
+    cells_million: [0.03, 0.06, 0.12]
+    iterations_or_steps: 5000
+    memory_gb_largest: 0.5
+    run_hours_all_grids_estimate:
+      M2: 0.47
+      M3: 0.12
+      M4: 0.23
+    assigned_machine: M4
+    benchmark: Kuehn and Goldstein 1978, with the Sandia review SAND2002-3132
+    pass_criterion: Equivalent conductivity within 10 % at three Rayleigh numbers
+    status: not run
+  - id: HT-14
+    case_class: subsea_enclosure
+    name: Subsea vessel in a cross-current, three-dimensional
+    solver: chtMultiRegionSimpleFoam
+    model: k-omega SST, wall-resolved outside (Pr about 10)
+    kernel: steady_buoyant
+    cells_million: [4.0, 8.0]
+    iterations_or_steps: 6000
+    memory_gb_largest: 16.0
+    run_hours_all_grids_estimate:
+      M2: 100.0
+      M3: 24.0
+      M4: 50.0
+    assigned_machine: M3
+    benchmark: HT-13 inside; cylinder cross-flow correlation outside
+    pass_criterion: Outside heat-transfer coefficient within 15 % of the correlation; heat balance within 1 %
+    status: axisymmetric case run (PR 4745)
+  - id: FS-01
+    case_class: hull_resistance
+    name: Duisburg Test Case, grid triplet
+    solver: interFoam (LTS)
+    model: k-omega SST, wall functions, half domain
+    kernel: lts_interfoam
+    cells_million: [0.35, 1.0, 2.8]
+    iterations_or_steps: 4000
+    memory_gb_largest: 5.6
+    run_hours_all_grids_estimate:
+      M2: 26.7
+      M3: 6.0
+      M4: 14.8
+    assigned_machine: M2
+    benchmark: DTCHull tutorial; tank C_T 3.670e-3 at Fn 0.218
+    pass_criterion: R_T within the published OpenFOAM band and U_G stated; friction and pressure judged separately
+    status: 'default grid run: -0.2 % on R_T'
+  - id: FS-02
+    case_class: hull_resistance
+    name: KCS at Fn 0.26, grid triplet
+    solver: interFoam (LTS)
+    model: k-omega SST, free attitude
+    kernel: lts_interfoam
+    cells_million: [1.2, 3.5, 6.0]
+    iterations_or_steps: 10000
+    memory_gb_largest: 12.0
+    run_hours_all_grids_estimate:
+      M2: 172.4
+      M3: 38.6
+      M4: 95.1
+    assigned_machine: M3
+    benchmark: Tokyo 2015 case 2.1, C_T 3.711e-3
+    pass_criterion: C_T within 3 %, or the gap explained
+    status: prepared, not qualified
+  - id: FS-03
+    case_class: propeller
+    name: Potsdam propeller, five advance ratios
+    solver: simpleFoam (MRF)
+    model: k-omega SST, then a transition model
+    kernel: steady_simple
+    cells_million: [3.7, 3.7, 3.7, 3.7, 3.7]
+    iterations_or_steps: 2000
+    memory_gb_largest: 5.6
+    run_hours_all_grids_estimate:
+      M2: 41.1
+      M3: 10.3
+      M4: 20.6
+    assigned_machine: M3
+    benchmark: SVA Potsdam open-water data, smp'11
+    pass_criterion: Thrust within 5 % at J 0.6 to 1.0 with formed prism layers
+    status: not run
+  - id: FS-04
+    case_class: wave_loads
+    name: Regular wave on a vertical cylinder
+    solver: interFoam
+    model: laminar or k-omega SST, wave generation and absorption
+    kernel: transient_interfoam
+    cells_million: [0.7, 2.0]
+    iterations_or_steps: [8000, 12000]
+    memory_gb_largest: 4.0
+    run_hours_all_grids_estimate:
+      M2: 52.6
+      M3: 11.9
+      M4: 28.8
+    assigned_machine: M3
+    benchmark: MacCamy-Fuchs theory (in the repository); REEF3D comparison in issue 4811
+    pass_criterion: Force amplitude within 5 % in the linear range
+    status: passed in the repository for one condition
+  - id: FS-05
+    case_class: sloshing
+    name: Tank sloshing, three-dimensional
+    solver: interFoam
+    model: laminar, prescribed roll
+    kernel: transient_interfoam
+    cells_million: [0.7, 2.0]
+    iterations_or_steps: [15000, 20000]
+    memory_gb_largest: 4.0
+    run_hours_all_grids_estimate:
+      M2: 89.8
+      M3: 20.3
+      M4: 49.1
+    assigned_machine: M3
+    benchmark: SPHERIC Test 10 and linear theory (in the repository)
+    pass_criterion: Frequency within 1 %; pressure peak within the published spread
+    status: 2-D passed; 3-D scaling runs only
+  - id: WL-01
+    case_class: external_aero
+    name: Silsoe 6 m cube in a wind profile
+    solver: simpleFoam
+    model: k-omega SST and realizable k-epsilon, atmospheric boundary layer
+    kernel: steady_simple
+    cells_million: [0.8, 2.3, 6.4]
+    iterations_or_steps: 4000
+    memory_gb_largest: 9.6
+    run_hours_all_grids_estimate:
+      M2: 42.2
+      M3: 10.6
+      M4: 21.1
+    assigned_machine: M3
+    benchmark: Silsoe cube full-scale pressures (Richards and Hoxey)
+    pass_criterion: Windward and roof-centre pressure coefficients within 0.15; profile kept along the empty domain
+      within 5 %
+    status: not run
+  - id: WL-02
+    case_class: external_aero
+    name: Topside module, 12 wind directions
+    solver: simpleFoam
+    model: as WL-01, porous blocks for dense piping
+    kernel: steady_simple
+    cells_million: [8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0, 8.0]
+    iterations_or_steps: 4000
+    memory_gb_largest: 12.0
+    run_hours_all_grids_estimate:
+      M2: 426.7
+      M3: 106.7
+      M4: 213.3
+    assigned_machine: M3
+    benchmark: WL-01, then a published wind-tunnel block array
+    pass_criterion: Drag within 10 % of the array data; grid study at the governing direction
+    status: not run
