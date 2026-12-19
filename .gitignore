@@ -370,6 +370,14 @@ docs/reports/*
 !/docs/reports/modules/bemrosetta/results.json
 !/docs/reports/modules/bemrosetta/manifest.json
 !/docs/reports/modules/bemrosetta/README.md
+# Retain only the deterministic structural-analysis module report deliverables.
+!/docs/reports/modules/structural_analysis/
+/docs/reports/modules/structural_analysis/*
+!/docs/reports/modules/structural_analysis/index.html
+!/docs/reports/modules/structural_analysis/changes.json
+!/docs/reports/modules/structural_analysis/results.json
+!/docs/reports/modules/structural_analysis/manifest.json
+!/docs/reports/modules/structural_analysis/README.md
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -695,6 +703,7 @@ docs/reports/abstracted-hulls/*
 # Reproducible vessel seakeeping module documentation
 !/scripts/reports/
 /scripts/reports/*
+!/scripts/reports/build_structural_analysis_module_report.py
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_parachute_module_report.py
