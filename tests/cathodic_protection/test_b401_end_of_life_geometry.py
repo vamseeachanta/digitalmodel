@@ -300,3 +300,30 @@ def test_engine_bracelet_inner_radius():
     assert ver["anode_resistance_final_ohm"] == pytest.approx(0.144573, abs=1e-6)
     assert ver["final_geometry_warning"] is None
     assert _model_outputs(cfg["inputs"], cfg["results"])[1] == pytest.approx(0.25 / 0.144573, rel=1e-5)
+
+
+@pytest.mark.parametrize(("final_radius", "expected"), [(0.04, 0.625), (0.02, 0.681818)])
+def test_engine_short_flush_supplied_final_radius_takes_precedence(final_radius, expected):
+    """Fresh short flush L/W/T = 0.5/0.2/0.05 m with final length 0.4 m and a supplied
+    final radius. The radius sets the final width 2 r, thickness defaulting to the width:
+    r = 0.04: W_f = 0.08 m, 0.4 >= 4 x 0.08, long flush R = 0.30 / (0.4 + 0.08) = 0.625 ohm.
+    r = 0.02: W_f = 0.04 m, R = 0.30 / (0.4 + 0.04) = 0.681818 ohm.
+    """
+    cfg = _engine_config("flush_mounted", length_m=0.5, width_m=0.2, thickness_m=0.05,
+                         individual_anode_mass_kg=10.0, utilization_factor=0.80,
+                         final_length_m=0.4, final_radius_m=final_radius)
+    ver = run_cathodic_protection(cfg)["results"]["current_output_verification"]
+    assert ver["anode_resistance_final_ohm"] == pytest.approx(expected, abs=1e-6)
+
+
+def test_engine_accepts_explicit_zero_insert_volume():
+    """insert_volume_m3: 0 is the 7.9.3 default (insert neglected): R_f = 0.114118 ohm."""
+    ver = run_cathodic_protection(_engine_config(insert_volume_m3=0.0))["results"][
+        "current_output_verification"]
+    assert ver["anode_resistance_final_ohm"] == pytest.approx(0.114118, abs=1e-6)
+
+
+@pytest.mark.parametrize("value", [-0.001, float("nan"), True])
+def test_engine_rejects_invalid_insert_volume(value):
+    with pytest.raises(ValueError, match="insert_volume_m3"):
+        run_cathodic_protection(_engine_config(insert_volume_m3=value))

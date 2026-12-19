@@ -586,12 +586,19 @@ def final_anode_geometry(
                 length, radius, final_width, final_thickness, final_exposed_area_m2, basis, None
             )
         length = final_length_m or length_m
-        final_width = final_width_m or width
+        if final_width_m is not None:
+            final_width, final_thickness = final_width_m, final_thickness_m or thickness
+        elif final_radius_m is not None:
+            # A supplied final radius sets the final width 2 r; the thickness
+            # defaults to that width, as in calculate_anode_resistance.
+            final_width = 2.0 * final_radius_m
+            final_thickness = final_thickness_m or final_width
+        else:
+            final_width, final_thickness = width, final_thickness_m or thickness
         area = final_exposed_area_m2 or length * final_width
         basis = f"{_CLAUSE}.6: initial area facing the structure, L x W{input_note}"
         return FinalAnodeGeometry(
-            length, final_radius_m or radius_m, final_width,
-            final_thickness_m or thickness, area, basis, None,
+            length, final_radius_m or radius_m, final_width, final_thickness, area, basis, None,
         )
 
     # Bracelet (7.9.6)

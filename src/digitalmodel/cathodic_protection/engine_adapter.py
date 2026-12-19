@@ -675,7 +675,16 @@ def _b401_final_geometry(
     area = _optional_anode_number(anode, "final_exposed_area_m2")
     inner_radius = _optional_anode_number(anode, "inner_radius_m")
     insert = anode.get("insert_volume_m3")
-    insert_volume = 0.0 if insert is None else _optional_anode_number(anode, "insert_volume_m3")
+    if insert is None:
+        insert_volume = 0.0
+    elif isinstance(insert, bool) or not isinstance(insert, (int, float)) or not (
+        math.isfinite(insert) and insert >= 0
+    ):
+        raise ValueError(
+            f"inputs.anode.insert_volume_m3 must be a finite number >= 0, got {insert!r}"
+        )
+    else:
+        insert_volume = float(insert)
 
     if kind is not AnodeType.FLUSH_MOUNT and (width is not None or thickness is not None):
         raise ValueError("final_width_m and final_thickness_m require a flush-mounted anode")
