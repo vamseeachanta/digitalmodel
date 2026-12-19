@@ -112,3 +112,19 @@ def test_sigma_y_without_method_statement_is_refused():
 def test_bad_pressure_side_is_refused():
     with pytest.raises(ValueError, match="pressure_side"):
         _check(2800.0, 30.0, side="both")
+
+
+def test_critical_stress_is_on_the_full_area_where_the_check_reaches_unity():
+    """critical_stress = min(Nks,Rd, Nkp,Rd) / (As + s t), the basis of sigma_x."""
+    a = StiffenedPanelBucklingAnalyzer(MAT)
+    r = a.stiffener_interaction(_panel(4400.0), 100.0)
+    assert r.critical_stress == pytest.approx(213.44, abs=0.01)
+    assert a.stiffener_interaction(_panel(4400.0), r.critical_stress).utilization == pytest.approx(1.0)
+
+
+def test_critical_stress_does_not_grow_with_the_probe_above_euler():
+    a = StiffenedPanelBucklingAnalyzer(MAT)
+    low = a.stiffener_interaction(_panel(10000.0), 100.0)
+    high = a.stiffener_interaction(_panel(10000.0), 355.0)
+    assert high.utilization == float("inf") and high.passes is False
+    assert high.critical_stress == pytest.approx(low.critical_stress)

@@ -20,7 +20,7 @@
     ],
     "generated_by": "panel_buckling_parametric",
     "validated": true,
-    "generated_at": "2026-12-19 13:43 UTC"
+    "generated_at": "2026-12-19 13:53 UTC"
   },
   "lookup": [
     {
@@ -42,7 +42,7 @@
       "plate_util": 0.8797,
       "column_util": 0.9314,
       "torsional_util": 0.6475,
-      "critical_stress_mpa": 136.48,
+      "critical_stress_mpa": 107.36,
       "status": "PASS"
     },
     {
@@ -64,7 +64,7 @@
       "plate_util": 1.3196,
       "column_util": 1.3971,
       "torsional_util": 1.0984,
-      "critical_stress_mpa": 136.48,
+      "critical_stress_mpa": 107.36,
       "status": "FAIL"
     },
     {
@@ -86,7 +86,7 @@
       "plate_util": 1.7595,
       "column_util": 1.8629,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 136.48,
+      "critical_stress_mpa": 107.36,
       "status": "FAIL"
     },
     {
@@ -108,7 +108,7 @@
       "plate_util": 1.1379,
       "column_util": 1.2327,
       "torsional_util": 0.8787,
-      "critical_stress_mpa": 136.48,
+      "critical_stress_mpa": 107.36,
       "status": "FAIL"
     },
     {
@@ -834,7 +834,7 @@
       "plate_util": 0.6835,
       "column_util": 0.8745,
       "torsional_util": 0.5965,
-      "critical_stress_mpa": 136.03,
+      "critical_stress_mpa": 114.35,
       "status": "PASS"
     },
     {
@@ -856,7 +856,7 @@
       "plate_util": 1.0252,
       "column_util": 1.3117,
       "torsional_util": 0.9716,
-      "critical_stress_mpa": 136.03,
+      "critical_stress_mpa": 114.35,
       "status": "FAIL"
     },
     {
@@ -878,7 +878,7 @@
       "plate_util": 1.3669,
       "column_util": 1.749,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 136.03,
+      "critical_stress_mpa": 114.35,
       "status": "FAIL"
     },
     {
@@ -900,7 +900,7 @@
       "plate_util": 0.8805,
       "column_util": 1.1643,
       "torsional_util": 0.736,
-      "critical_stress_mpa": 136.03,
+      "critical_stress_mpa": 114.35,
       "status": "FAIL"
     },
     {
@@ -922,7 +922,7 @@
       "plate_util": 0.6835,
       "column_util": 0.7189,
       "torsional_util": 0.5795,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 139.1,
       "status": "PASS"
     },
     {
@@ -944,7 +944,7 @@
       "plate_util": 1.0252,
       "column_util": 1.0783,
       "torsional_util": 0.9044,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 139.1,
       "status": "FAIL"
     },
     {
@@ -966,7 +966,7 @@
       "plate_util": 1.3669,
       "column_util": 1.4378,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 139.1,
       "status": "FAIL"
     },
     {
@@ -988,7 +988,7 @@
       "plate_util": 0.8805,
       "column_util": 0.9776,
       "torsional_util": 0.7054,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 139.1,
       "status": "PASS"
     },
     {
@@ -1098,7 +1098,7 @@
       "plate_util": 0.7977,
       "column_util": 0.9467,
       "torsional_util": 0.6126,
-      "critical_stress_mpa": 135.96,
+      "critical_stress_mpa": 105.63,
       "status": "PASS"
     },
     {
@@ -1120,7 +1120,7 @@
       "plate_util": 1.1966,
       "column_util": 1.42,
       "torsional_util": 1.0984,
-      "critical_stress_mpa": 135.96,
+      "critical_stress_mpa": 105.63,
       "status": "FAIL"
     },
     {
@@ -1142,7 +1142,7 @@
       "plate_util": 1.5954,
       "column_util": 1.8934,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 135.96,
+      "critical_stress_mpa": 105.63,
       "status": "FAIL"
     },
     {
@@ -1164,7 +1164,7 @@
       "plate_util": 1.0296,
       "column_util": 1.251,
       "torsional_util": 0.8787,
-      "critical_stress_mpa": 135.96,
+      "critical_stress_mpa": 105.63,
       "status": "FAIL"
     },
     {
@@ -1252,7 +1252,7 @@
       "plate_util": 1.0296,
       "column_util": 1.0318,
       "torsional_util": 0.7591,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 130.88,
       "status": "FAIL"
     },
     {
@@ -1362,7 +1362,7 @@
       "plate_util": 0.9883,
       "column_util": 1.021,
       "torsional_util": 0.6566,
-      "critical_stress_mpa": 135.91,
+      "critical_stress_mpa": 97.94,
       "status": "FAIL"
     },
     {
@@ -1384,7 +1384,7 @@
       "plate_util": 1.4824,
       "column_util": 1.5316,
       "torsional_util": 1.0984,
-      "critical_stress_mpa": 135.91,
+      "critical_stress_mpa": 97.94,
       "status": "FAIL"
     },
     {
@@ -1406,7 +1406,7 @@
       "plate_util": 1.9765,
       "column_util": 2.0421,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 135.91,
+      "critical_stress_mpa": 97.94,
       "status": "FAIL"
     },
     {
@@ -1428,7 +1428,7 @@
       "plate_util": 1.2764,
       "column_util": 1.3402,
       "torsional_util": 0.8787,
-      "critical_stress_mpa": 135.91,
+      "critical_stress_mpa": 97.94,
       "status": "FAIL"
     },
     {
@@ -1626,7 +1626,7 @@
       "plate_util": 0.6096,
       "column_util": 0.8223,
       "torsional_util": 0.576,
-      "critical_stress_mpa": 135.35,
+      "critical_stress_mpa": 121.61,
       "status": "PASS"
     },
     {
@@ -1648,7 +1648,7 @@
       "plate_util": 0.9144,
       "column_util": 1.2335,
       "torsional_util": 0.883,
-      "critical_stress_mpa": 135.35,
+      "critical_stress_mpa": 121.61,
       "status": "FAIL"
     },
     {
@@ -1670,7 +1670,7 @@
       "plate_util": 1.2192,
       "column_util": 1.6446,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 135.35,
+      "critical_stress_mpa": 121.61,
       "status": "FAIL"
     },
     {
@@ -1692,7 +1692,7 @@
       "plate_util": 0.7834,
       "column_util": 1.1017,
       "torsional_util": 0.6993,
-      "critical_stress_mpa": 135.35,
+      "critical_stress_mpa": 121.61,
       "status": "FAIL"
     },
     {
@@ -1714,7 +1714,7 @@
       "plate_util": 0.6096,
       "column_util": 0.6866,
       "torsional_util": 0.5683,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 145.65,
       "status": "PASS"
     },
     {
@@ -1736,7 +1736,7 @@
       "plate_util": 0.9144,
       "column_util": 1.0299,
       "torsional_util": 0.8631,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 145.65,
       "status": "FAIL"
     },
     {
@@ -1758,7 +1758,7 @@
       "plate_util": 1.2192,
       "column_util": 1.3732,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 145.65,
       "status": "FAIL"
     },
     {
@@ -1780,7 +1780,7 @@
       "plate_util": 0.7834,
       "column_util": 0.9388,
       "torsional_util": 0.6866,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 145.65,
       "status": "PASS"
     },
     {
@@ -1890,7 +1890,7 @@
       "plate_util": 0.6689,
       "column_util": 0.8884,
       "torsional_util": 0.5827,
-      "critical_stress_mpa": 135.2,
+      "critical_stress_mpa": 112.56,
       "status": "PASS"
     },
     {
@@ -1912,7 +1912,7 @@
       "plate_util": 1.0034,
       "column_util": 1.3326,
       "torsional_util": 0.923,
-      "critical_stress_mpa": 135.2,
+      "critical_stress_mpa": 112.56,
       "status": "FAIL"
     },
     {
@@ -1934,7 +1934,7 @@
       "plate_util": 1.3378,
       "column_util": 1.7768,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 135.2,
+      "critical_stress_mpa": 112.56,
       "status": "FAIL"
     },
     {
@@ -1956,7 +1956,7 @@
       "plate_util": 0.861,
       "column_util": 1.181,
       "torsional_util": 0.714,
-      "critical_stress_mpa": 135.2,
+      "critical_stress_mpa": 112.56,
       "status": "FAIL"
     },
     {
@@ -1978,7 +1978,7 @@
       "plate_util": 0.6689,
       "column_util": 0.7294,
       "torsional_util": 0.5721,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 137.1,
       "status": "PASS"
     },
     {
@@ -2000,7 +2000,7 @@
       "plate_util": 1.0034,
       "column_util": 1.0941,
       "torsional_util": 0.8831,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 137.1,
       "status": "FAIL"
     },
     {
@@ -2022,7 +2022,7 @@
       "plate_util": 1.3378,
       "column_util": 1.4588,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 137.1,
       "status": "FAIL"
     },
     {
@@ -2044,7 +2044,7 @@
       "plate_util": 0.861,
       "column_util": 0.9902,
       "torsional_util": 0.6945,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 137.1,
       "status": "PASS"
     },
     {
@@ -2154,7 +2154,7 @@
       "plate_util": 0.7536,
       "column_util": 0.9575,
       "torsional_util": 0.5924,
-      "critical_stress_mpa": 135.09,
+      "critical_stress_mpa": 104.44,
       "status": "PASS"
     },
     {
@@ -2176,7 +2176,7 @@
       "plate_util": 1.1304,
       "column_util": 1.4362,
       "torsional_util": 1.0984,
-      "critical_stress_mpa": 135.09,
+      "critical_stress_mpa": 104.44,
       "status": "FAIL"
     },
     {
@@ -2198,7 +2198,7 @@
       "plate_util": 1.5071,
       "column_util": 1.9149,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 135.09,
+      "critical_stress_mpa": 104.44,
       "status": "FAIL"
     },
     {
@@ -2220,7 +2220,7 @@
       "plate_util": 0.971,
       "column_util": 1.2639,
       "torsional_util": 0.757,
-      "critical_stress_mpa": 135.09,
+      "critical_stress_mpa": 104.44,
       "status": "FAIL"
     },
     {
@@ -2242,7 +2242,7 @@
       "plate_util": 0.7536,
       "column_util": 0.7745,
       "torsional_util": 0.5773,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 129.11,
       "status": "PASS"
     },
     {
@@ -2264,7 +2264,7 @@
       "plate_util": 1.1304,
       "column_util": 1.1618,
       "torsional_util": 0.9489,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 129.11,
       "status": "FAIL"
     },
     {
@@ -2286,7 +2286,7 @@
       "plate_util": 1.5071,
       "column_util": 1.5491,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 129.11,
       "status": "FAIL"
     },
     {
@@ -2308,7 +2308,7 @@
       "plate_util": 0.971,
       "column_util": 1.0444,
       "torsional_util": 0.715,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 129.11,
       "status": "FAIL"
     },
     {
@@ -2418,7 +2418,7 @@
       "plate_util": 0.5723,
       "column_util": 0.7789,
       "torsional_util": 0.5656,
-      "critical_stress_mpa": 134.52,
+      "critical_stress_mpa": 128.39,
       "status": "PASS"
     },
     {
@@ -2440,7 +2440,7 @@
       "plate_util": 0.8584,
       "column_util": 1.1683,
       "torsional_util": 0.8577,
-      "critical_stress_mpa": 134.52,
+      "critical_stress_mpa": 128.39,
       "status": "FAIL"
     },
     {
@@ -2462,7 +2462,7 @@
       "plate_util": 1.1446,
       "column_util": 1.5578,
       "torsional_util": 1.2357,
-      "critical_stress_mpa": 134.52,
+      "critical_stress_mpa": 128.39,
       "status": "FAIL"
     },
     {
@@ -2484,7 +2484,7 @@
       "plate_util": 0.7344,
       "column_util": 1.0496,
       "torsional_util": 0.6833,
-      "critical_stress_mpa": 134.52,
+      "critical_stress_mpa": 128.39,
       "status": "FAIL"
     },
     {
@@ -2506,7 +2506,7 @@
       "plate_util": 0.5723,
       "column_util": 0.6563,
       "torsional_util": 0.5621,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 152.36,
       "status": "PASS"
     },
     {
@@ -2528,7 +2528,7 @@
       "plate_util": 0.8584,
       "column_util": 0.9845,
       "torsional_util": 0.8488,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 152.36,
       "status": "PASS"
     },
     {
@@ -2550,7 +2550,7 @@
       "plate_util": 1.1446,
       "column_util": 1.3127,
       "torsional_util": 1.1799,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 152.36,
       "status": "FAIL"
     },
     {
@@ -2572,7 +2572,7 @@
       "plate_util": 0.7344,
       "column_util": 0.9025,
       "torsional_util": 0.6773,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 152.36,
       "status": "PASS"
     },
     {
@@ -2682,7 +2682,7 @@
       "plate_util": 0.6096,
       "column_util": 0.838,
       "torsional_util": 0.5693,
-      "critical_stress_mpa": 134.28,
+      "critical_stress_mpa": 119.34,
       "status": "PASS"
     },
     {
@@ -2704,7 +2704,7 @@
       "plate_util": 0.9144,
       "column_util": 1.257,
       "torsional_util": 0.8693,
-      "critical_stress_mpa": 134.28,
+      "critical_stress_mpa": 119.34,
       "status": "FAIL"
     },
     {
@@ -2726,7 +2726,7 @@
       "plate_util": 1.2192,
       "column_util": 1.6759,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 134.28,
+      "critical_stress_mpa": 119.34,
       "status": "FAIL"
     },
     {
@@ -2748,7 +2748,7 @@
       "plate_util": 0.7832,
       "column_util": 1.1205,
       "torsional_util": 0.6897,
-      "critical_stress_mpa": 134.28,
+      "critical_stress_mpa": 119.34,
       "status": "FAIL"
     },
     {
@@ -2770,7 +2770,7 @@
       "plate_util": 0.6096,
       "column_util": 0.6953,
       "torsional_util": 0.5643,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 143.82,
       "status": "PASS"
     },
     {
@@ -2792,7 +2792,7 @@
       "plate_util": 0.9144,
       "column_util": 1.0429,
       "torsional_util": 0.8555,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 143.82,
       "status": "FAIL"
     },
     {
@@ -2814,7 +2814,7 @@
       "plate_util": 1.2192,
       "column_util": 1.3906,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 143.82,
       "status": "FAIL"
     },
     {
@@ -2836,7 +2836,7 @@
       "plate_util": 0.7832,
       "column_util": 0.9493,
       "torsional_util": 0.6811,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 143.82,
       "status": "PASS"
     },
     {
@@ -2946,7 +2946,7 @@
       "plate_util": 0.6592,
       "column_util": 0.9009,
       "torsional_util": 0.5738,
-      "critical_stress_mpa": 134.1,
+      "critical_stress_mpa": 111.0,
       "status": "PASS"
     },
     {
@@ -2968,7 +2968,7 @@
       "plate_util": 0.9887,
       "column_util": 1.3514,
       "torsional_util": 0.8947,
-      "critical_stress_mpa": 134.1,
+      "critical_stress_mpa": 111.0,
       "status": "FAIL"
     },
     {
@@ -2990,7 +2990,7 @@
       "plate_util": 1.3183,
       "column_util": 1.8019,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 134.1,
+      "critical_stress_mpa": 111.0,
       "status": "FAIL"
     },
     {
@@ -3012,7 +3012,7 @@
       "plate_util": 0.8477,
       "column_util": 1.1961,
       "torsional_util": 0.6996,
-      "critical_stress_mpa": 134.1,
+      "critical_stress_mpa": 111.0,
       "status": "FAIL"
     },
     {
@@ -3034,7 +3034,7 @@
       "plate_util": 0.6592,
       "column_util": 0.7374,
       "torsional_util": 0.567,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 135.61,
       "status": "PASS"
     },
     {
@@ -3056,7 +3056,7 @@
       "plate_util": 0.9887,
       "column_util": 1.1061,
       "torsional_util": 0.8692,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 135.61,
       "status": "FAIL"
     },
     {
@@ -3078,7 +3078,7 @@
       "plate_util": 1.3183,
       "column_util": 1.4748,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 135.61,
       "status": "FAIL"
     },
     {
@@ -3100,7 +3100,7 @@
       "plate_util": 0.8477,
       "column_util": 0.9998,
       "torsional_util": 0.6867,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 135.61,
       "status": "PASS"
     },
     {
@@ -3474,7 +3474,7 @@
       "plate_util": 0.5764,
       "column_util": 0.7965,
       "torsional_util": 0.5621,
-      "critical_stress_mpa": 133.27,
+      "critical_stress_mpa": 125.54,
       "status": "PASS"
     },
     {
@@ -3496,7 +3496,7 @@
       "plate_util": 0.8646,
       "column_util": 1.1948,
       "torsional_util": 0.851,
-      "critical_stress_mpa": 133.27,
+      "critical_stress_mpa": 125.54,
       "status": "FAIL"
     },
     {
@@ -3518,7 +3518,7 @@
       "plate_util": 1.1528,
       "column_util": 1.5931,
       "torsional_util": 1.2591,
-      "critical_stress_mpa": 133.27,
+      "critical_stress_mpa": 125.54,
       "status": "FAIL"
     },
     {
@@ -3540,7 +3540,7 @@
       "plate_util": 0.7396,
       "column_util": 1.0708,
       "torsional_util": 0.6783,
-      "critical_stress_mpa": 133.27,
+      "critical_stress_mpa": 125.54,
       "status": "FAIL"
     },
     {
@@ -3562,7 +3562,7 @@
       "plate_util": 0.5764,
       "column_util": 0.6644,
       "torsional_util": 0.5599,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 150.52,
       "status": "PASS"
     },
     {
@@ -3584,7 +3584,7 @@
       "plate_util": 0.8646,
       "column_util": 0.9966,
       "torsional_util": 0.8447,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 150.52,
       "status": "PASS"
     },
     {
@@ -3606,7 +3606,7 @@
       "plate_util": 1.1528,
       "column_util": 1.3288,
       "torsional_util": 1.1904,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 150.52,
       "status": "FAIL"
     },
     {
@@ -3628,7 +3628,7 @@
       "plate_util": 0.7396,
       "column_util": 0.9122,
       "torsional_util": 0.6742,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 150.52,
       "status": "PASS"
     },
     {
@@ -3738,7 +3738,7 @@
       "plate_util": 0.6096,
       "column_util": 0.8533,
       "torsional_util": 0.5647,
-      "critical_stress_mpa": 132.99,
+      "critical_stress_mpa": 117.2,
       "status": "PASS"
     },
     {
@@ -3760,7 +3760,7 @@
       "plate_util": 0.9144,
       "column_util": 1.2799,
       "torsional_util": 0.8595,
-      "critical_stress_mpa": 132.99,
+      "critical_stress_mpa": 117.2,
       "status": "FAIL"
     },
     {
@@ -3782,7 +3782,7 @@
       "plate_util": 1.2192,
       "column_util": 1.7065,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 132.99,
+      "critical_stress_mpa": 117.2,
       "status": "FAIL"
     },
     {
@@ -3804,7 +3804,7 @@
       "plate_util": 0.7829,
       "column_util": 1.1389,
       "torsional_util": 0.683,
-      "critical_stress_mpa": 132.99,
+      "critical_stress_mpa": 117.2,
       "status": "FAIL"
     },
     {
@@ -3826,7 +3826,7 @@
       "plate_util": 0.6096,
       "column_util": 0.7026,
       "torsional_util": 0.5615,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 142.32,
       "status": "PASS"
     },
     {
@@ -3848,7 +3848,7 @@
       "plate_util": 0.9144,
       "column_util": 1.0539,
       "torsional_util": 0.8498,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 142.32,
       "status": "FAIL"
     },
     {
@@ -3870,7 +3870,7 @@
       "plate_util": 1.2192,
       "column_util": 1.4053,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 142.32,
       "status": "FAIL"
     },
     {
@@ -3892,7 +3892,7 @@
       "plate_util": 0.7829,
       "column_util": 0.9581,
       "torsional_util": 0.6771,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 142.32,
       "status": "PASS"
     },
     {
@@ -4266,7 +4266,7 @@
       "plate_util": 0.5557,
       "column_util": 0.7638,
       "torsional_util": 0.5578,
-      "critical_stress_mpa": 132.22,
+      "critical_stress_mpa": 130.93,
       "status": "PASS"
     },
     {
@@ -4288,7 +4288,7 @@
       "plate_util": 0.8335,
       "column_util": 1.1456,
       "torsional_util": 0.8415,
-      "critical_stress_mpa": 132.22,
+      "critical_stress_mpa": 130.93,
       "status": "FAIL"
     },
     {
@@ -4310,7 +4310,7 @@
       "plate_util": 1.1113,
       "column_util": 1.5275,
       "torsional_util": 1.151,
-      "critical_stress_mpa": 132.22,
+      "critical_stress_mpa": 130.93,
       "status": "FAIL"
     },
     {
@@ -4332,7 +4332,7 @@
       "plate_util": 0.7125,
       "column_util": 1.0315,
       "torsional_util": 0.6718,
-      "critical_stress_mpa": 132.22,
+      "critical_stress_mpa": 130.93,
       "status": "FAIL"
     },
     {
@@ -4354,7 +4354,7 @@
       "plate_util": 0.5557,
       "column_util": 0.6378,
       "torsional_util": 0.5571,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 156.79,
       "status": "PASS"
     },
     {
@@ -4376,7 +4376,7 @@
       "plate_util": 0.8335,
       "column_util": 0.9567,
       "torsional_util": 0.8388,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 156.79,
       "status": "PASS"
     },
     {
@@ -4398,7 +4398,7 @@
       "plate_util": 1.1113,
       "column_util": 1.2756,
       "torsional_util": 1.136,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 156.79,
       "status": "FAIL"
     },
     {
@@ -4420,7 +4420,7 @@
       "plate_util": 0.7125,
       "column_util": 0.8803,
       "torsional_util": 0.6701,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 156.79,
       "status": "PASS"
     },
     {
@@ -4530,7 +4530,7 @@
       "plate_util": 0.5797,
       "column_util": 0.8143,
       "torsional_util": 0.5595,
-      "critical_stress_mpa": 131.82,
+      "critical_stress_mpa": 122.81,
       "status": "PASS"
     },
     {
@@ -4552,7 +4552,7 @@
       "plate_util": 0.8695,
       "column_util": 1.2214,
       "torsional_util": 0.8459,
-      "critical_stress_mpa": 131.82,
+      "critical_stress_mpa": 122.81,
       "status": "FAIL"
     },
     {
@@ -4574,7 +4574,7 @@
       "plate_util": 1.1594,
       "column_util": 1.6285,
       "torsional_util": 1.4646,
-      "critical_stress_mpa": 131.82,
+      "critical_stress_mpa": 122.81,
       "status": "FAIL"
     },
     {
@@ -4596,7 +4596,7 @@
       "plate_util": 0.7438,
       "column_util": 1.0921,
       "torsional_util": 0.6746,
-      "critical_stress_mpa": 131.82,
+      "critical_stress_mpa": 122.81,
       "status": "FAIL"
     },
     {
@@ -4618,7 +4618,7 @@
       "plate_util": 0.5797,
       "column_util": 0.6717,
       "torsional_util": 0.5582,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 148.88,
       "status": "PASS"
     },
     {
@@ -4640,7 +4640,7 @@
       "plate_util": 0.8695,
       "column_util": 1.0075,
       "torsional_util": 0.8416,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 148.88,
       "status": "FAIL"
     },
     {
@@ -4662,7 +4662,7 @@
       "plate_util": 1.1594,
       "column_util": 1.3434,
       "torsional_util": 1.2652,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 148.88,
       "status": "FAIL"
     },
     {
@@ -4684,7 +4684,7 @@
       "plate_util": 0.7438,
       "column_util": 0.921,
       "torsional_util": 0.6719,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 148.88,
       "status": "PASS"
     },
     {
@@ -5322,7 +5322,7 @@
       "plate_util": 0.5601,
       "column_util": 0.7831,
       "torsional_util": 0.5562,
-      "critical_stress_mpa": 130.62,
+      "critical_stress_mpa": 127.69,
       "status": "PASS"
     },
     {
@@ -5344,7 +5344,7 @@
       "plate_util": 0.8401,
       "column_util": 1.1747,
       "torsional_util": 0.8386,
-      "critical_stress_mpa": 130.62,
+      "critical_stress_mpa": 127.69,
       "status": "FAIL"
     },
     {
@@ -5366,7 +5366,7 @@
       "plate_util": 1.1201,
       "column_util": 1.5662,
       "torsional_util": 1.1471,
-      "critical_stress_mpa": 130.62,
+      "critical_stress_mpa": 127.69,
       "status": "FAIL"
     },
     {
@@ -5388,7 +5388,7 @@
       "plate_util": 0.7181,
       "column_util": 1.0547,
       "torsional_util": 0.6696,
-      "critical_stress_mpa": 130.62,
+      "critical_stress_mpa": 127.69,
       "status": "FAIL"
     },
     {
@@ -5410,7 +5410,7 @@
       "plate_util": 0.5601,
       "column_util": 0.6451,
       "torsional_util": 0.5561,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 155.02,
       "status": "PASS"
     },
     {
@@ -5432,7 +5432,7 @@
       "plate_util": 0.8401,
       "column_util": 0.9676,
       "torsional_util": 0.8369,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 155.02,
       "status": "PASS"
     },
     {
@@ -5454,7 +5454,7 @@
       "plate_util": 1.1201,
       "column_util": 1.2901,
       "torsional_util": 1.1337,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 155.02,
       "status": "FAIL"
     },
     {
@@ -5476,7 +5476,7 @@
       "plate_util": 0.7181,
       "column_util": 0.889,
       "torsional_util": 0.6687,
-      "critical_stress_mpa": 158.08,
+      "critical_stress_mpa": 155.02,
       "status": "PASS"
     },
     {
@@ -5586,7 +5586,7 @@
       "plate_util": 0.8686,
       "column_util": 0.9081,
       "torsional_util": 0.5522,
-      "critical_stress_mpa": 150.75,
+      "critical_stress_mpa": 110.12,
       "status": "PASS"
     },
     {
@@ -5608,7 +5608,7 @@
       "plate_util": 1.3029,
       "column_util": 1.3622,
       "torsional_util": 0.99,
-      "critical_stress_mpa": 150.75,
+      "critical_stress_mpa": 110.12,
       "status": "FAIL"
     },
     {
@@ -5630,7 +5630,7 @@
       "plate_util": 1.7372,
       "column_util": 1.8163,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 150.75,
+      "critical_stress_mpa": 110.12,
       "status": "FAIL"
     },
     {
@@ -5652,7 +5652,7 @@
       "plate_util": 1.1043,
       "column_util": 1.1515,
       "torsional_util": 0.792,
-      "critical_stress_mpa": 150.75,
+      "critical_stress_mpa": 110.12,
       "status": "FAIL"
     },
     {
@@ -6378,7 +6378,7 @@
       "plate_util": 0.5673,
       "column_util": 0.8612,
       "torsional_util": 0.495,
-      "critical_stress_mpa": 150.39,
+      "critical_stress_mpa": 116.11,
       "status": "PASS"
     },
     {
@@ -6400,7 +6400,7 @@
       "plate_util": 0.851,
       "column_util": 1.2919,
       "torsional_util": 0.7798,
-      "critical_stress_mpa": 150.39,
+      "critical_stress_mpa": 116.11,
       "status": "FAIL"
     },
     {
@@ -6422,7 +6422,7 @@
       "plate_util": 1.1347,
       "column_util": 1.7225,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 150.39,
+      "critical_stress_mpa": 116.11,
       "status": "FAIL"
     },
     {
@@ -6444,7 +6444,7 @@
       "plate_util": 0.7158,
       "column_util": 1.0839,
       "torsional_util": 0.607,
-      "critical_stress_mpa": 150.39,
+      "critical_stress_mpa": 116.11,
       "status": "FAIL"
     },
     {
@@ -6466,7 +6466,7 @@
       "plate_util": 0.5673,
       "column_util": 0.6578,
       "torsional_util": 0.4753,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 152.02,
       "status": "PASS"
     },
     {
@@ -6488,7 +6488,7 @@
       "plate_util": 0.851,
       "column_util": 0.9867,
       "torsional_util": 0.7322,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 152.02,
       "status": "PASS"
     },
     {
@@ -6510,7 +6510,7 @@
       "plate_util": 1.1347,
       "column_util": 1.3156,
       "torsional_util": 1.0898,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 152.02,
       "status": "FAIL"
     },
     {
@@ -6532,7 +6532,7 @@
       "plate_util": 0.7158,
       "column_util": 0.8397,
       "torsional_util": 0.5772,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 152.02,
       "status": "PASS"
     },
     {
@@ -6642,7 +6642,7 @@
       "plate_util": 0.7566,
       "column_util": 0.9375,
       "torsional_util": 0.513,
-      "critical_stress_mpa": 150.34,
+      "critical_stress_mpa": 106.67,
       "status": "PASS"
     },
     {
@@ -6664,7 +6664,7 @@
       "plate_util": 1.135,
       "column_util": 1.4062,
       "torsional_util": 0.99,
-      "critical_stress_mpa": 150.34,
+      "critical_stress_mpa": 106.67,
       "status": "FAIL"
     },
     {
@@ -6686,7 +6686,7 @@
       "plate_util": 1.5133,
       "column_util": 1.875,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 150.34,
+      "critical_stress_mpa": 106.67,
       "status": "FAIL"
     },
     {
@@ -6708,7 +6708,7 @@
       "plate_util": 0.9564,
       "column_util": 1.1753,
       "torsional_util": 0.6561,
-      "critical_stress_mpa": 150.34,
+      "critical_stress_mpa": 106.67,
       "status": "FAIL"
     },
     {
@@ -6906,7 +6906,7 @@
       "plate_util": 0.9883,
       "column_util": 1.0152,
       "torsional_util": 0.5504,
-      "critical_stress_mpa": 150.3,
+      "critical_stress_mpa": 98.51,
       "status": "FAIL"
     },
     {
@@ -6928,7 +6928,7 @@
       "plate_util": 1.4824,
       "column_util": 1.5227,
       "torsional_util": 0.99,
-      "critical_stress_mpa": 150.3,
+      "critical_stress_mpa": 98.51,
       "status": "FAIL"
     },
     {
@@ -6950,7 +6950,7 @@
       "plate_util": 1.9765,
       "column_util": 2.0303,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 150.3,
+      "critical_stress_mpa": 98.51,
       "status": "FAIL"
     },
     {
@@ -6972,7 +6972,7 @@
       "plate_util": 1.2606,
       "column_util": 1.2929,
       "torsional_util": 0.792,
-      "critical_stress_mpa": 150.3,
+      "critical_stress_mpa": 98.51,
       "status": "FAIL"
     },
     {
@@ -7170,7 +7170,7 @@
       "plate_util": 0.4614,
       "column_util": 0.8132,
       "torsional_util": 0.4701,
-      "critical_stress_mpa": 149.73,
+      "critical_stress_mpa": 122.97,
       "status": "PASS"
     },
     {
@@ -7192,7 +7192,7 @@
       "plate_util": 0.6921,
       "column_util": 1.2198,
       "torsional_util": 0.7173,
-      "critical_stress_mpa": 149.73,
+      "critical_stress_mpa": 122.97,
       "status": "FAIL"
     },
     {
@@ -7214,7 +7214,7 @@
       "plate_util": 0.9228,
       "column_util": 1.6265,
       "torsional_util": 0.998,
-      "critical_stress_mpa": 149.73,
+      "critical_stress_mpa": 122.97,
       "status": "FAIL"
     },
     {
@@ -7236,7 +7236,7 @@
       "plate_util": 0.5808,
       "column_util": 1.0262,
       "torsional_util": 0.5694,
-      "critical_stress_mpa": 149.73,
+      "critical_stress_mpa": 122.97,
       "status": "FAIL"
     },
     {
@@ -7258,7 +7258,7 @@
       "plate_util": 0.4614,
       "column_util": 0.6324,
       "torsional_util": 0.4612,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.12,
       "status": "PASS"
     },
     {
@@ -7280,7 +7280,7 @@
       "plate_util": 0.6921,
       "column_util": 0.9486,
       "torsional_util": 0.6988,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.12,
       "status": "PASS"
     },
     {
@@ -7302,7 +7302,7 @@
       "plate_util": 0.9228,
       "column_util": 1.2648,
       "torsional_util": 0.9548,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.12,
       "status": "FAIL"
     },
     {
@@ -7324,7 +7324,7 @@
       "plate_util": 0.5808,
       "column_util": 0.8093,
       "torsional_util": 0.5565,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.12,
       "status": "PASS"
     },
     {
@@ -7434,7 +7434,7 @@
       "plate_util": 0.5449,
       "column_util": 0.8853,
       "torsional_util": 0.4783,
-      "critical_stress_mpa": 149.62,
+      "critical_stress_mpa": 112.95,
       "status": "PASS"
     },
     {
@@ -7456,7 +7456,7 @@
       "plate_util": 0.8174,
       "column_util": 1.328,
       "torsional_util": 0.7435,
-      "critical_stress_mpa": 149.62,
+      "critical_stress_mpa": 112.95,
       "status": "FAIL"
     },
     {
@@ -7478,7 +7478,7 @@
       "plate_util": 1.0898,
       "column_util": 1.7707,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 149.62,
+      "critical_stress_mpa": 112.95,
       "status": "FAIL"
     },
     {
@@ -7500,7 +7500,7 @@
       "plate_util": 0.6868,
       "column_util": 1.1128,
       "torsional_util": 0.5835,
-      "critical_stress_mpa": 149.62,
+      "critical_stress_mpa": 112.95,
       "status": "FAIL"
     },
     {
@@ -7522,7 +7522,7 @@
       "plate_util": 0.5449,
       "column_util": 0.6762,
       "torsional_util": 0.466,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 147.89,
       "status": "PASS"
     },
     {
@@ -7544,7 +7544,7 @@
       "plate_util": 0.8174,
       "column_util": 1.0143,
       "torsional_util": 0.7134,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 147.89,
       "status": "FAIL"
     },
     {
@@ -7566,7 +7566,7 @@
       "plate_util": 1.0898,
       "column_util": 1.3524,
       "torsional_util": 1.0898,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 147.89,
       "status": "FAIL"
     },
     {
@@ -7588,7 +7588,7 @@
       "plate_util": 0.6868,
       "column_util": 0.8618,
       "torsional_util": 0.5645,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 147.89,
       "status": "PASS"
     },
     {
@@ -7698,7 +7698,7 @@
       "plate_util": 0.6863,
       "column_util": 0.9594,
       "torsional_util": 0.4894,
-      "critical_stress_mpa": 149.54,
+      "critical_stress_mpa": 104.23,
       "status": "PASS"
     },
     {
@@ -7720,7 +7720,7 @@
       "plate_util": 1.0294,
       "column_util": 1.4391,
       "torsional_util": 0.8697,
-      "critical_stress_mpa": 149.54,
+      "critical_stress_mpa": 104.23,
       "status": "FAIL"
     },
     {
@@ -7742,7 +7742,7 @@
       "plate_util": 1.3726,
       "column_util": 1.9188,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 149.54,
+      "critical_stress_mpa": 104.23,
       "status": "FAIL"
     },
     {
@@ -7764,7 +7764,7 @@
       "plate_util": 0.8654,
       "column_util": 1.2016,
       "torsional_util": 0.6099,
-      "critical_stress_mpa": 149.54,
+      "critical_stress_mpa": 104.23,
       "status": "FAIL"
     },
     {
@@ -7786,7 +7786,7 @@
       "plate_util": 0.6863,
       "column_util": 0.7214,
       "torsional_util": 0.4722,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 138.62,
       "status": "PASS"
     },
     {
@@ -7808,7 +7808,7 @@
       "plate_util": 1.0294,
       "column_util": 1.0821,
       "torsional_util": 0.7727,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 138.62,
       "status": "FAIL"
     },
     {
@@ -7830,7 +7830,7 @@
       "plate_util": 1.3726,
       "column_util": 1.4428,
       "torsional_util": 1.0898,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 138.62,
       "status": "FAIL"
     },
     {
@@ -7852,7 +7852,7 @@
       "plate_util": 0.8654,
       "column_util": 0.916,
       "torsional_util": 0.5787,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 138.62,
       "status": "PASS"
     },
     {
@@ -7962,7 +7962,7 @@
       "plate_util": 0.4147,
       "column_util": 0.7697,
       "torsional_util": 0.4573,
-      "critical_stress_mpa": 148.87,
+      "critical_stress_mpa": 129.92,
       "status": "PASS"
     },
     {
@@ -7984,7 +7984,7 @@
       "plate_util": 0.6221,
       "column_util": 1.1546,
       "torsional_util": 0.6918,
-      "critical_stress_mpa": 148.87,
+      "critical_stress_mpa": 129.92,
       "status": "FAIL"
     },
     {
@@ -8006,7 +8006,7 @@
       "plate_util": 0.8294,
       "column_util": 1.5394,
       "torsional_util": 0.9368,
-      "critical_stress_mpa": 148.87,
+      "critical_stress_mpa": 129.92,
       "status": "FAIL"
     },
     {
@@ -8028,7 +8028,7 @@
       "plate_util": 0.5213,
       "column_util": 0.974,
       "torsional_util": 0.5516,
-      "critical_stress_mpa": 148.87,
+      "critical_stress_mpa": 129.92,
       "status": "PASS"
     },
     {
@@ -8050,7 +8050,7 @@
       "plate_util": 0.4147,
       "column_util": 0.606,
       "torsional_util": 0.4534,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.02,
       "status": "PASS"
     },
     {
@@ -8072,7 +8072,7 @@
       "plate_util": 0.6221,
       "column_util": 0.909,
       "torsional_util": 0.6837,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.02,
       "status": "PASS"
     },
     {
@@ -8094,7 +8094,7 @@
       "plate_util": 0.8294,
       "column_util": 1.212,
       "torsional_util": 0.9203,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.02,
       "status": "FAIL"
     },
     {
@@ -8116,7 +8116,7 @@
       "plate_util": 0.5213,
       "column_util": 0.7776,
       "torsional_util": 0.5458,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.02,
       "status": "PASS"
     },
     {
@@ -8226,7 +8226,7 @@
       "plate_util": 0.4614,
       "column_util": 0.8365,
       "torsional_util": 0.4619,
-      "critical_stress_mpa": 148.68,
+      "critical_stress_mpa": 119.54,
       "status": "PASS"
     },
     {
@@ -8248,7 +8248,7 @@
       "plate_util": 0.6921,
       "column_util": 1.2548,
       "torsional_util": 0.7025,
-      "critical_stress_mpa": 148.68,
+      "critical_stress_mpa": 119.54,
       "status": "FAIL"
     },
     {
@@ -8270,7 +8270,7 @@
       "plate_util": 0.9228,
       "column_util": 1.673,
       "torsional_util": 0.9713,
-      "critical_stress_mpa": 148.68,
+      "critical_stress_mpa": 119.54,
       "status": "FAIL"
     },
     {
@@ -8292,7 +8292,7 @@
       "plate_util": 0.5806,
       "column_util": 1.0542,
       "torsional_util": 0.5585,
-      "critical_stress_mpa": 148.68,
+      "critical_stress_mpa": 119.54,
       "status": "FAIL"
     },
     {
@@ -8314,7 +8314,7 @@
       "plate_util": 0.4614,
       "column_util": 0.6477,
       "torsional_util": 0.4562,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 154.39,
       "status": "PASS"
     },
     {
@@ -8336,7 +8336,7 @@
       "plate_util": 0.6921,
       "column_util": 0.9715,
       "torsional_util": 0.6902,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 154.39,
       "status": "PASS"
     },
     {
@@ -8358,7 +8358,7 @@
       "plate_util": 0.9228,
       "column_util": 1.2954,
       "torsional_util": 0.9403,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 154.39,
       "status": "FAIL"
     },
     {
@@ -8380,7 +8380,7 @@
       "plate_util": 0.5806,
       "column_util": 0.8276,
       "torsional_util": 0.55,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 154.39,
       "status": "PASS"
     },
     {
@@ -8490,7 +8490,7 @@
       "plate_util": 0.5303,
       "column_util": 0.9058,
       "torsional_util": 0.4674,
-      "critical_stress_mpa": 148.54,
+      "critical_stress_mpa": 110.4,
       "status": "PASS"
     },
     {
@@ -8512,7 +8512,7 @@
       "plate_util": 0.7954,
       "column_util": 1.3587,
       "torsional_util": 0.7199,
-      "critical_stress_mpa": 148.54,
+      "critical_stress_mpa": 110.4,
       "status": "FAIL"
     },
     {
@@ -8534,7 +8534,7 @@
       "plate_util": 1.0606,
       "column_util": 1.8116,
       "torsional_util": 1.32,
-      "critical_stress_mpa": 148.54,
+      "critical_stress_mpa": 110.4,
       "status": "FAIL"
     },
     {
@@ -8556,7 +8556,7 @@
       "plate_util": 0.6678,
       "column_util": 1.1373,
       "torsional_util": 0.568,
-      "critical_stress_mpa": 148.54,
+      "critical_stress_mpa": 110.4,
       "status": "FAIL"
     },
     {
@@ -8578,7 +8578,7 @@
       "plate_util": 0.5303,
       "column_util": 0.6913,
       "torsional_util": 0.4596,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 144.66,
       "status": "PASS"
     },
     {
@@ -8600,7 +8600,7 @@
       "plate_util": 0.7954,
       "column_util": 1.0369,
       "torsional_util": 0.7004,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 144.66,
       "status": "FAIL"
     },
     {
@@ -8622,7 +8622,7 @@
       "plate_util": 1.0606,
       "column_util": 1.3826,
       "torsional_util": 1.0898,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 144.66,
       "status": "FAIL"
     },
     {
@@ -8644,7 +8644,7 @@
       "plate_util": 0.6678,
       "column_util": 0.8799,
       "torsional_util": 0.5557,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 144.66,
       "status": "PASS"
     },
     {
@@ -8754,7 +8754,7 @@
       "plate_util": 0.3892,
       "column_util": 0.7326,
       "torsional_util": 0.4501,
-      "critical_stress_mpa": 147.89,
+      "critical_stress_mpa": 136.5,
       "status": "PASS"
     },
     {
@@ -8776,7 +8776,7 @@
       "plate_util": 0.5837,
       "column_util": 1.0989,
       "torsional_util": 0.6785,
-      "critical_stress_mpa": 147.89,
+      "critical_stress_mpa": 136.5,
       "status": "FAIL"
     },
     {
@@ -8798,7 +8798,7 @@
       "plate_util": 0.7783,
       "column_util": 1.4652,
       "torsional_util": 0.912,
-      "critical_stress_mpa": 147.89,
+      "critical_stress_mpa": 136.5,
       "status": "FAIL"
     },
     {
@@ -8820,7 +8820,7 @@
       "plate_util": 0.4887,
       "column_util": 0.9295,
       "torsional_util": 0.5418,
-      "critical_stress_mpa": 147.89,
+      "critical_stress_mpa": 136.5,
       "status": "PASS"
     },
     {
@@ -8842,7 +8842,7 @@
       "plate_util": 0.3892,
       "column_util": 0.581,
       "torsional_util": 0.4488,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 172.1,
       "status": "PASS"
     },
     {
@@ -8864,7 +8864,7 @@
       "plate_util": 0.5837,
       "column_util": 0.8716,
       "torsional_util": 0.6753,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 172.1,
       "status": "PASS"
     },
     {
@@ -8886,7 +8886,7 @@
       "plate_util": 0.7783,
       "column_util": 1.1621,
       "torsional_util": 0.9051,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 172.1,
       "status": "FAIL"
     },
     {
@@ -8908,7 +8908,7 @@
       "plate_util": 0.4887,
       "column_util": 0.7476,
       "torsional_util": 0.5396,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 172.1,
       "status": "PASS"
     },
     {
@@ -9018,7 +9018,7 @@
       "plate_util": 0.4197,
       "column_util": 0.7937,
       "torsional_util": 0.453,
-      "critical_stress_mpa": 147.61,
+      "critical_stress_mpa": 126.0,
       "status": "PASS"
     },
     {
@@ -9040,7 +9040,7 @@
       "plate_util": 0.6295,
       "column_util": 1.1905,
       "torsional_util": 0.6843,
-      "critical_stress_mpa": 147.61,
+      "critical_stress_mpa": 126.0,
       "status": "FAIL"
     },
     {
@@ -9062,7 +9062,7 @@
       "plate_util": 0.8393,
       "column_util": 1.5874,
       "torsional_util": 0.9252,
-      "critical_stress_mpa": 147.61,
+      "critical_stress_mpa": 126.0,
       "status": "FAIL"
     },
     {
@@ -9084,7 +9084,7 @@
       "plate_util": 0.5274,
       "column_util": 1.0028,
       "torsional_util": 0.5459,
-      "critical_stress_mpa": 147.61,
+      "critical_stress_mpa": 126.0,
       "status": "FAIL"
     },
     {
@@ -9106,7 +9106,7 @@
       "plate_util": 0.4197,
       "column_util": 0.6197,
       "torsional_util": 0.4506,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 161.36,
       "status": "PASS"
     },
     {
@@ -9128,7 +9128,7 @@
       "plate_util": 0.6295,
       "column_util": 0.9296,
       "torsional_util": 0.679,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 161.36,
       "status": "PASS"
     },
     {
@@ -9150,7 +9150,7 @@
       "plate_util": 0.8393,
       "column_util": 1.2394,
       "torsional_util": 0.9133,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 161.36,
       "status": "FAIL"
     },
     {
@@ -9172,7 +9172,7 @@
       "plate_util": 0.5274,
       "column_util": 0.794,
       "torsional_util": 0.5422,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 161.36,
       "status": "PASS"
     },
     {
@@ -9282,7 +9282,7 @@
       "plate_util": 0.4614,
       "column_util": 0.8579,
       "torsional_util": 0.4562,
-      "critical_stress_mpa": 147.39,
+      "critical_stress_mpa": 116.57,
       "status": "PASS"
     },
     {
@@ -9304,7 +9304,7 @@
       "plate_util": 0.6921,
       "column_util": 1.2868,
       "torsional_util": 0.6921,
-      "critical_stress_mpa": 147.39,
+      "critical_stress_mpa": 116.57,
       "status": "FAIL"
     },
     {
@@ -9326,7 +9326,7 @@
       "plate_util": 0.9228,
       "column_util": 1.7157,
       "torsional_util": 0.9517,
-      "critical_stress_mpa": 147.39,
+      "critical_stress_mpa": 116.57,
       "status": "FAIL"
     },
     {
@@ -9348,7 +9348,7 @@
       "plate_util": 0.5803,
       "column_util": 1.0798,
       "torsional_util": 0.5509,
-      "critical_stress_mpa": 147.39,
+      "critical_stress_mpa": 116.57,
       "status": "FAIL"
     },
     {
@@ -9370,7 +9370,7 @@
       "plate_util": 0.4614,
       "column_util": 0.6608,
       "torsional_util": 0.4527,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 151.32,
       "status": "PASS"
     },
     {
@@ -9392,7 +9392,7 @@
       "plate_util": 0.6921,
       "column_util": 0.9913,
       "torsional_util": 0.6839,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 151.32,
       "status": "PASS"
     },
     {
@@ -9414,7 +9414,7 @@
       "plate_util": 0.9228,
       "column_util": 1.3217,
       "torsional_util": 0.9291,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 151.32,
       "status": "FAIL"
     },
     {
@@ -9436,7 +9436,7 @@
       "plate_util": 0.5803,
       "column_util": 0.8434,
       "torsional_util": 0.5454,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 151.32,
       "status": "PASS"
     },
     {
@@ -9546,7 +9546,7 @@
       "plate_util": 0.3734,
       "column_util": 0.7022,
       "torsional_util": 0.4457,
-      "critical_stress_mpa": 146.86,
+      "critical_stress_mpa": 142.41,
       "status": "PASS"
     },
     {
@@ -9568,7 +9568,7 @@
       "plate_util": 0.5601,
       "column_util": 1.0533,
       "torsional_util": 0.6707,
-      "critical_stress_mpa": 146.86,
+      "critical_stress_mpa": 142.41,
       "status": "FAIL"
     },
     {
@@ -9590,7 +9590,7 @@
       "plate_util": 0.7468,
       "column_util": 1.4044,
       "torsional_util": 0.8988,
-      "critical_stress_mpa": 146.86,
+      "critical_stress_mpa": 142.41,
       "status": "FAIL"
     },
     {
@@ -9612,7 +9612,7 @@
       "plate_util": 0.4685,
       "column_util": 0.893,
       "torsional_util": 0.536,
-      "critical_stress_mpa": 146.86,
+      "critical_stress_mpa": 142.41,
       "status": "PASS"
     },
     {
@@ -9634,7 +9634,7 @@
       "plate_util": 0.3734,
       "column_util": 0.5588,
       "torsional_util": 0.4459,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 178.96,
       "status": "PASS"
     },
     {
@@ -9656,7 +9656,7 @@
       "plate_util": 0.5601,
       "column_util": 0.8382,
       "torsional_util": 0.6703,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 178.96,
       "status": "PASS"
     },
     {
@@ -9678,7 +9678,7 @@
       "plate_util": 0.7468,
       "column_util": 1.1176,
       "torsional_util": 0.8966,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 178.96,
       "status": "FAIL"
     },
     {
@@ -9700,7 +9700,7 @@
       "plate_util": 0.4685,
       "column_util": 0.7209,
       "torsional_util": 0.5359,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 178.96,
       "status": "PASS"
     },
     {
@@ -9810,7 +9810,7 @@
       "plate_util": 0.3952,
       "column_util": 0.7574,
       "torsional_util": 0.4476,
-      "critical_stress_mpa": 146.44,
+      "critical_stress_mpa": 132.03,
       "status": "PASS"
     },
     {
@@ -9832,7 +9832,7 @@
       "plate_util": 0.5927,
       "column_util": 1.1361,
       "torsional_util": 0.6744,
-      "critical_stress_mpa": 146.44,
+      "critical_stress_mpa": 132.03,
       "status": "FAIL"
     },
     {
@@ -9854,7 +9854,7 @@
       "plate_util": 0.7903,
       "column_util": 1.5148,
       "torsional_util": 0.9059,
-      "critical_stress_mpa": 146.44,
+      "critical_stress_mpa": 132.03,
       "status": "FAIL"
     },
     {
@@ -9876,7 +9876,7 @@
       "plate_util": 0.4962,
       "column_util": 0.9593,
       "torsional_util": 0.5387,
-      "critical_stress_mpa": 146.44,
+      "critical_stress_mpa": 132.03,
       "status": "PASS"
     },
     {
@@ -9898,7 +9898,7 @@
       "plate_util": 0.3952,
       "column_util": 0.5938,
       "torsional_util": 0.4472,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 168.4,
       "status": "PASS"
     },
     {
@@ -9920,7 +9920,7 @@
       "plate_util": 0.5927,
       "column_util": 0.8907,
       "torsional_util": 0.6727,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 168.4,
       "status": "PASS"
     },
     {
@@ -9942,7 +9942,7 @@
       "plate_util": 0.7903,
       "column_util": 1.1877,
       "torsional_util": 0.9012,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 168.4,
       "status": "FAIL"
     },
     {
@@ -9964,7 +9964,7 @@
       "plate_util": 0.4962,
       "column_util": 0.763,
       "torsional_util": 0.5376,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 168.4,
       "status": "PASS"
     },
     {
@@ -10074,7 +10074,7 @@
       "plate_util": 0.4237,
       "column_util": 0.8165,
       "torsional_util": 0.4497,
-      "critical_stress_mpa": 146.13,
+      "critical_stress_mpa": 122.48,
       "status": "PASS"
     },
     {
@@ -10096,7 +10096,7 @@
       "plate_util": 0.6355,
       "column_util": 1.2247,
       "torsional_util": 0.6788,
-      "critical_stress_mpa": 146.13,
+      "critical_stress_mpa": 122.48,
       "status": "FAIL"
     },
     {
@@ -10118,7 +10118,7 @@
       "plate_util": 0.8474,
       "column_util": 1.633,
       "torsional_util": 0.9164,
-      "critical_stress_mpa": 146.13,
+      "critical_stress_mpa": 122.48,
       "status": "FAIL"
     },
     {
@@ -10140,7 +10140,7 @@
       "plate_util": 0.5324,
       "column_util": 1.0301,
       "torsional_util": 0.5417,
-      "critical_stress_mpa": 146.13,
+      "critical_stress_mpa": 122.48,
       "status": "FAIL"
     },
     {
@@ -10162,7 +10162,7 @@
       "plate_util": 0.4237,
       "column_util": 0.632,
       "torsional_util": 0.4485,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.24,
       "status": "PASS"
     },
     {
@@ -10184,7 +10184,7 @@
       "plate_util": 0.6355,
       "column_util": 0.9479,
       "torsional_util": 0.6755,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.24,
       "status": "PASS"
     },
     {
@@ -10206,7 +10206,7 @@
       "plate_util": 0.8474,
       "column_util": 1.2639,
       "torsional_util": 0.9079,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.24,
       "status": "FAIL"
     },
     {
@@ -10228,7 +10228,7 @@
       "plate_util": 0.5324,
       "column_util": 0.8087,
       "torsional_util": 0.5395,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 158.24,
       "status": "PASS"
     },
     {
@@ -10602,7 +10602,7 @@
       "plate_util": 0.3793,
       "column_util": 0.7275,
       "torsional_util": 0.4443,
-      "critical_stress_mpa": 145.23,
+      "critical_stress_mpa": 137.46,
       "status": "PASS"
     },
     {
@@ -10624,7 +10624,7 @@
       "plate_util": 0.569,
       "column_util": 1.0912,
       "torsional_util": 0.6683,
-      "critical_stress_mpa": 145.23,
+      "critical_stress_mpa": 137.46,
       "status": "FAIL"
     },
     {
@@ -10646,7 +10646,7 @@
       "plate_util": 0.7586,
       "column_util": 1.4549,
       "torsional_util": 0.8952,
-      "critical_stress_mpa": 145.23,
+      "critical_stress_mpa": 137.46,
       "status": "FAIL"
     },
     {
@@ -10668,7 +10668,7 @@
       "plate_util": 0.476,
       "column_util": 0.9233,
       "torsional_util": 0.5341,
-      "critical_stress_mpa": 145.23,
+      "critical_stress_mpa": 137.46,
       "status": "PASS"
     },
     {
@@ -10690,7 +10690,7 @@
       "plate_util": 0.3793,
       "column_util": 0.5708,
       "torsional_util": 0.4449,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 175.2,
       "status": "PASS"
     },
     {
@@ -10712,7 +10712,7 @@
       "plate_util": 0.569,
       "column_util": 0.8562,
       "torsional_util": 0.6687,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 175.2,
       "status": "PASS"
     },
     {
@@ -10734,7 +10734,7 @@
       "plate_util": 0.7586,
       "column_util": 1.1415,
       "torsional_util": 0.8943,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 175.2,
       "status": "FAIL"
     },
     {
@@ -10756,7 +10756,7 @@
       "plate_util": 0.476,
       "column_util": 0.7353,
       "torsional_util": 0.5346,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 175.2,
       "status": "PASS"
     },
     {
@@ -10866,7 +10866,7 @@
       "plate_util": 0.4003,
       "column_util": 0.7815,
       "torsional_util": 0.4457,
-      "critical_stress_mpa": 144.8,
+      "critical_stress_mpa": 127.95,
       "status": "PASS"
     },
     {
@@ -10888,7 +10888,7 @@
       "plate_util": 0.6004,
       "column_util": 1.1723,
       "torsional_util": 0.6711,
-      "critical_stress_mpa": 144.8,
+      "critical_stress_mpa": 127.95,
       "status": "FAIL"
     },
     {
@@ -10910,7 +10910,7 @@
       "plate_util": 0.8005,
       "column_util": 1.5631,
       "torsional_util": 0.901,
-      "critical_stress_mpa": 144.8,
+      "critical_stress_mpa": 127.95,
       "status": "FAIL"
     },
     {
@@ -10932,7 +10932,7 @@
       "plate_util": 0.5026,
       "column_util": 0.9882,
       "torsional_util": 0.5362,
-      "critical_stress_mpa": 144.8,
+      "critical_stress_mpa": 127.95,
       "status": "PASS"
     },
     {
@@ -10954,7 +10954,7 @@
       "plate_util": 0.4003,
       "column_util": 0.6056,
       "torsional_util": 0.4459,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.12,
       "status": "PASS"
     },
     {
@@ -10976,7 +10976,7 @@
       "plate_util": 0.6004,
       "column_util": 0.9084,
       "torsional_util": 0.6706,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.12,
       "status": "PASS"
     },
     {
@@ -10998,7 +10998,7 @@
       "plate_util": 0.8005,
       "column_util": 1.2112,
       "torsional_util": 0.8981,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.12,
       "status": "FAIL"
     },
     {
@@ -11020,7 +11020,7 @@
       "plate_util": 0.5026,
       "column_util": 0.7771,
       "torsional_util": 0.536,
-      "critical_stress_mpa": 183.53,
+      "critical_stress_mpa": 165.12,
       "status": "PASS"
     },
     {
@@ -11130,7 +11130,7 @@
       "plate_util": 0.8686,
       "column_util": 0.9088,
       "torsional_util": 0.5387,
-      "critical_stress_mpa": 153.12,
+      "critical_stress_mpa": 110.03,
       "status": "PASS"
     },
     {
@@ -11152,7 +11152,7 @@
       "plate_util": 1.3029,
       "column_util": 1.3633,
       "torsional_util": 0.9739,
-      "critical_stress_mpa": 153.12,
+      "critical_stress_mpa": 110.03,
       "status": "FAIL"
     },
     {
@@ -11174,7 +11174,7 @@
       "plate_util": 1.7372,
       "column_util": 1.8177,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 153.12,
+      "critical_stress_mpa": 110.03,
       "status": "FAIL"
     },
     {
@@ -11196,7 +11196,7 @@
       "plate_util": 1.1041,
       "column_util": 1.1524,
       "torsional_util": 0.7792,
-      "critical_stress_mpa": 153.12,
+      "critical_stress_mpa": 110.03,
       "status": "FAIL"
     },
     {
@@ -11922,7 +11922,7 @@
       "plate_util": 0.5577,
       "column_util": 0.8642,
       "torsional_util": 0.4806,
-      "critical_stress_mpa": 152.79,
+      "critical_stress_mpa": 115.71,
       "status": "PASS"
     },
     {
@@ -11944,7 +11944,7 @@
       "plate_util": 0.8366,
       "column_util": 1.2964,
       "torsional_util": 0.7559,
-      "critical_stress_mpa": 152.79,
+      "critical_stress_mpa": 115.71,
       "status": "FAIL"
     },
     {
@@ -11966,7 +11966,7 @@
       "plate_util": 1.1155,
       "column_util": 1.7285,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 152.79,
+      "critical_stress_mpa": 115.71,
       "status": "FAIL"
     },
     {
@@ -11988,7 +11988,7 @@
       "plate_util": 0.701,
       "column_util": 1.0788,
       "torsional_util": 0.5889,
-      "critical_stress_mpa": 152.79,
+      "critical_stress_mpa": 115.71,
       "status": "FAIL"
     },
     {
@@ -12010,7 +12010,7 @@
       "plate_util": 0.5577,
       "column_util": 0.6516,
       "torsional_util": 0.4605,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 153.48,
       "status": "PASS"
     },
     {
@@ -12032,7 +12032,7 @@
       "plate_util": 0.8366,
       "column_util": 0.9774,
       "torsional_util": 0.7089,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 153.48,
       "status": "PASS"
     },
     {
@@ -12054,7 +12054,7 @@
       "plate_util": 1.1155,
       "column_util": 1.3031,
       "torsional_util": 1.0649,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 153.48,
       "status": "FAIL"
     },
     {
@@ -12076,7 +12076,7 @@
       "plate_util": 0.701,
       "column_util": 0.8236,
       "torsional_util": 0.5591,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 153.48,
       "status": "PASS"
     },
     {
@@ -12186,7 +12186,7 @@
       "plate_util": 0.7566,
       "column_util": 0.9417,
       "torsional_util": 0.499,
-      "critical_stress_mpa": 152.75,
+      "critical_stress_mpa": 106.19,
       "status": "PASS"
     },
     {
@@ -12208,7 +12208,7 @@
       "plate_util": 1.135,
       "column_util": 1.4125,
       "torsional_util": 0.9739,
-      "critical_stress_mpa": 152.75,
+      "critical_stress_mpa": 106.19,
       "status": "FAIL"
     },
     {
@@ -12230,7 +12230,7 @@
       "plate_util": 1.5133,
       "column_util": 1.8834,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 152.75,
+      "critical_stress_mpa": 106.19,
       "status": "FAIL"
     },
     {
@@ -12252,7 +12252,7 @@
       "plate_util": 0.9543,
       "column_util": 1.1754,
       "torsional_util": 0.6357,
-      "critical_stress_mpa": 152.75,
+      "critical_stress_mpa": 106.19,
       "status": "FAIL"
     },
     {
@@ -12450,7 +12450,7 @@
       "plate_util": 0.9883,
       "column_util": 1.0205,
       "torsional_util": 0.5359,
-      "critical_stress_mpa": 152.71,
+      "critical_stress_mpa": 97.99,
       "status": "FAIL"
     },
     {
@@ -12472,7 +12472,7 @@
       "plate_util": 1.4824,
       "column_util": 1.5307,
       "torsional_util": 0.9739,
-      "critical_stress_mpa": 152.71,
+      "critical_stress_mpa": 97.99,
       "status": "FAIL"
     },
     {
@@ -12494,7 +12494,7 @@
       "plate_util": 1.9765,
       "column_util": 2.041,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 152.71,
+      "critical_stress_mpa": 97.99,
       "status": "FAIL"
     },
     {
@@ -12516,7 +12516,7 @@
       "plate_util": 1.2606,
       "column_util": 1.2993,
       "torsional_util": 0.7792,
-      "critical_stress_mpa": 152.71,
+      "critical_stress_mpa": 97.99,
       "status": "FAIL"
     },
     {
@@ -12714,7 +12714,7 @@
       "plate_util": 0.4383,
       "column_util": 0.8172,
       "torsional_util": 0.455,
-      "critical_stress_mpa": 152.15,
+      "critical_stress_mpa": 122.36,
       "status": "PASS"
     },
     {
@@ -12736,7 +12736,7 @@
       "plate_util": 0.6575,
       "column_util": 1.2259,
       "torsional_util": 0.6939,
-      "critical_stress_mpa": 152.15,
+      "critical_stress_mpa": 122.36,
       "status": "FAIL"
     },
     {
@@ -12758,7 +12758,7 @@
       "plate_util": 0.8767,
       "column_util": 1.6345,
       "torsional_util": 0.9601,
-      "critical_stress_mpa": 152.15,
+      "critical_stress_mpa": 122.36,
       "status": "FAIL"
     },
     {
@@ -12780,7 +12780,7 @@
       "plate_util": 0.5497,
       "column_util": 1.0224,
       "torsional_util": 0.5509,
-      "critical_stress_mpa": 152.15,
+      "critical_stress_mpa": 122.36,
       "status": "FAIL"
     },
     {
@@ -12802,7 +12802,7 @@
       "plate_util": 0.4383,
       "column_util": 0.6276,
       "torsional_util": 0.4459,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 159.33,
       "status": "PASS"
     },
     {
@@ -12824,7 +12824,7 @@
       "plate_util": 0.6575,
       "column_util": 0.9414,
       "torsional_util": 0.6755,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 159.33,
       "status": "PASS"
     },
     {
@@ -12846,7 +12846,7 @@
       "plate_util": 0.8767,
       "column_util": 1.2553,
       "torsional_util": 0.9203,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 159.33,
       "status": "FAIL"
     },
     {
@@ -12868,7 +12868,7 @@
       "plate_util": 0.5497,
       "column_util": 0.7949,
       "torsional_util": 0.5379,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 159.33,
       "status": "PASS"
     },
     {
@@ -12978,7 +12978,7 @@
       "plate_util": 0.5318,
       "column_util": 0.891,
       "torsional_util": 0.4634,
-      "critical_stress_mpa": 152.05,
+      "critical_stress_mpa": 112.24,
       "status": "PASS"
     },
     {
@@ -13000,7 +13000,7 @@
       "plate_util": 0.7976,
       "column_util": 1.3365,
       "torsional_util": 0.7196,
-      "critical_stress_mpa": 152.05,
+      "critical_stress_mpa": 112.24,
       "status": "FAIL"
     },
     {
@@ -13022,7 +13022,7 @@
       "plate_util": 1.0635,
       "column_util": 1.782,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 152.05,
+      "critical_stress_mpa": 112.24,
       "status": "FAIL"
     },
     {
@@ -13044,7 +13044,7 @@
       "plate_util": 0.6677,
       "column_util": 1.1109,
       "torsional_util": 0.5651,
-      "critical_stress_mpa": 152.05,
+      "critical_stress_mpa": 112.24,
       "status": "FAIL"
     },
     {
@@ -13066,7 +13066,7 @@
       "plate_util": 0.5318,
       "column_util": 0.6719,
       "torsional_util": 0.4508,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 148.84,
       "status": "PASS"
     },
     {
@@ -13088,7 +13088,7 @@
       "plate_util": 0.7976,
       "column_util": 1.0078,
       "torsional_util": 0.69,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 148.84,
       "status": "FAIL"
     },
     {
@@ -13110,7 +13110,7 @@
       "plate_util": 1.0635,
       "column_util": 1.3437,
       "torsional_util": 1.0649,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 148.84,
       "status": "FAIL"
     },
     {
@@ -13132,7 +13132,7 @@
       "plate_util": 0.6677,
       "column_util": 0.848,
       "torsional_util": 0.5461,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 148.84,
       "status": "PASS"
     },
     {
@@ -13242,7 +13242,7 @@
       "plate_util": 0.6863,
       "column_util": 0.9665,
       "torsional_util": 0.4748,
-      "critical_stress_mpa": 151.98,
+      "critical_stress_mpa": 103.47,
       "status": "PASS"
     },
     {
@@ -13264,7 +13264,7 @@
       "plate_util": 1.0294,
       "column_util": 1.4497,
       "torsional_util": 0.8155,
-      "critical_stress_mpa": 151.98,
+      "critical_stress_mpa": 103.47,
       "status": "FAIL"
     },
     {
@@ -13286,7 +13286,7 @@
       "plate_util": 1.3726,
       "column_util": 1.933,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 151.98,
+      "critical_stress_mpa": 103.47,
       "status": "FAIL"
     },
     {
@@ -13308,7 +13308,7 @@
       "plate_util": 0.8625,
       "column_util": 1.2015,
       "torsional_util": 0.5909,
-      "critical_stress_mpa": 151.98,
+      "critical_stress_mpa": 103.47,
       "status": "FAIL"
     },
     {
@@ -13330,7 +13330,7 @@
       "plate_util": 0.6863,
       "column_util": 0.7174,
       "torsional_util": 0.4573,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 139.39,
       "status": "PASS"
     },
     {
@@ -13352,7 +13352,7 @@
       "plate_util": 1.0294,
       "column_util": 1.0761,
       "torsional_util": 0.7372,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 139.39,
       "status": "FAIL"
     },
     {
@@ -13374,7 +13374,7 @@
       "plate_util": 1.3726,
       "column_util": 1.4348,
       "torsional_util": 1.0649,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 139.39,
       "status": "FAIL"
     },
     {
@@ -13396,7 +13396,7 @@
       "plate_util": 0.8625,
       "column_util": 0.9026,
       "torsional_util": 0.5601,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 139.39,
       "status": "PASS"
     },
     {
@@ -13506,7 +13506,7 @@
       "plate_util": 0.3882,
       "column_util": 0.7738,
       "torsional_util": 0.4418,
-      "critical_stress_mpa": 151.3,
+      "critical_stress_mpa": 129.23,
       "status": "PASS"
     },
     {
@@ -13528,7 +13528,7 @@
       "plate_util": 0.5823,
       "column_util": 1.1608,
       "torsional_util": 0.6681,
-      "critical_stress_mpa": 151.3,
+      "critical_stress_mpa": 129.23,
       "status": "FAIL"
     },
     {
@@ -13550,7 +13550,7 @@
       "plate_util": 0.7765,
       "column_util": 1.5477,
       "torsional_util": 0.9032,
-      "critical_stress_mpa": 151.3,
+      "critical_stress_mpa": 129.23,
       "status": "FAIL"
     },
     {
@@ -13572,7 +13572,7 @@
       "plate_util": 0.4862,
       "column_util": 0.9703,
       "torsional_util": 0.5327,
-      "critical_stress_mpa": 151.3,
+      "critical_stress_mpa": 129.23,
       "status": "PASS"
     },
     {
@@ -13594,7 +13594,7 @@
       "plate_util": 0.3882,
       "column_util": 0.6021,
       "torsional_util": 0.4378,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 166.09,
       "status": "PASS"
     },
     {
@@ -13616,7 +13616,7 @@
       "plate_util": 0.5823,
       "column_util": 0.9031,
       "torsional_util": 0.66,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 166.09,
       "status": "PASS"
     },
     {
@@ -13638,7 +13638,7 @@
       "plate_util": 0.7765,
       "column_util": 1.2042,
       "torsional_util": 0.8877,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 166.09,
       "status": "FAIL"
     },
     {
@@ -13660,7 +13660,7 @@
       "plate_util": 0.4862,
       "column_util": 0.7642,
       "torsional_util": 0.5269,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 166.09,
       "status": "PASS"
     },
     {
@@ -13770,7 +13770,7 @@
       "plate_util": 0.4383,
       "column_util": 0.8426,
       "torsional_util": 0.4465,
-      "critical_stress_mpa": 151.13,
+      "critical_stress_mpa": 118.68,
       "status": "PASS"
     },
     {
@@ -13792,7 +13792,7 @@
       "plate_util": 0.6575,
       "column_util": 1.2639,
       "torsional_util": 0.6789,
-      "critical_stress_mpa": 151.13,
+      "critical_stress_mpa": 118.68,
       "status": "FAIL"
     },
     {
@@ -13814,7 +13814,7 @@
       "plate_util": 0.8767,
       "column_util": 1.6851,
       "torsional_util": 0.9341,
-      "critical_stress_mpa": 151.13,
+      "critical_stress_mpa": 118.68,
       "status": "FAIL"
     },
     {
@@ -13836,7 +13836,7 @@
       "plate_util": 0.5495,
       "column_util": 1.0528,
       "torsional_util": 0.5398,
-      "critical_stress_mpa": 151.13,
+      "critical_stress_mpa": 118.68,
       "status": "FAIL"
     },
     {
@@ -13858,7 +13858,7 @@
       "plate_util": 0.4383,
       "column_util": 0.6445,
       "torsional_util": 0.4407,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 155.15,
       "status": "PASS"
     },
     {
@@ -13880,7 +13880,7 @@
       "plate_util": 0.6575,
       "column_util": 0.9668,
       "torsional_util": 0.6666,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 155.15,
       "status": "PASS"
     },
     {
@@ -13902,7 +13902,7 @@
       "plate_util": 0.8767,
       "column_util": 1.2891,
       "torsional_util": 0.9058,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 155.15,
       "status": "FAIL"
     },
     {
@@ -13924,7 +13924,7 @@
       "plate_util": 0.5495,
       "column_util": 0.8152,
       "torsional_util": 0.5313,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 155.15,
       "status": "PASS"
     },
     {
@@ -14034,7 +14034,7 @@
       "plate_util": 0.515,
       "column_util": 0.9136,
       "torsional_util": 0.4522,
-      "critical_stress_mpa": 151.0,
+      "critical_stress_mpa": 109.46,
       "status": "PASS"
     },
     {
@@ -14056,7 +14056,7 @@
       "plate_util": 0.7726,
       "column_util": 1.3704,
       "torsional_util": 0.6961,
-      "critical_stress_mpa": 151.0,
+      "critical_stress_mpa": 109.46,
       "status": "FAIL"
     },
     {
@@ -14078,7 +14078,7 @@
       "plate_util": 1.0301,
       "column_util": 1.8271,
       "torsional_util": 1.2986,
-      "critical_stress_mpa": 151.0,
+      "critical_stress_mpa": 109.46,
       "status": "FAIL"
     },
     {
@@ -14100,7 +14100,7 @@
       "plate_util": 0.6461,
       "column_util": 1.138,
       "torsional_util": 0.5494,
-      "critical_stress_mpa": 151.0,
+      "critical_stress_mpa": 109.46,
       "status": "FAIL"
     },
     {
@@ -14122,7 +14122,7 @@
       "plate_util": 0.515,
       "column_util": 0.6887,
       "torsional_util": 0.4442,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 145.19,
       "status": "PASS"
     },
     {
@@ -14144,7 +14144,7 @@
       "plate_util": 0.7726,
       "column_util": 1.0331,
       "torsional_util": 0.6768,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 145.19,
       "status": "FAIL"
     },
     {
@@ -14166,7 +14166,7 @@
       "plate_util": 1.0301,
       "column_util": 1.3775,
       "torsional_util": 1.0649,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 145.19,
       "status": "FAIL"
     },
     {
@@ -14188,7 +14188,7 @@
       "plate_util": 0.6461,
       "column_util": 0.8682,
       "torsional_util": 0.5371,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 145.19,
       "status": "PASS"
     },
     {
@@ -14298,7 +14298,7 @@
       "plate_util": 0.3614,
       "column_util": 0.7362,
       "torsional_util": 0.4343,
-      "critical_stress_mpa": 150.33,
+      "critical_stress_mpa": 135.82,
       "status": "PASS"
     },
     {
@@ -14320,7 +14320,7 @@
       "plate_util": 0.5421,
       "column_util": 1.1044,
       "torsional_util": 0.6545,
-      "critical_stress_mpa": 150.33,
+      "critical_stress_mpa": 135.82,
       "status": "FAIL"
     },
     {
@@ -14342,7 +14342,7 @@
       "plate_util": 0.7228,
       "column_util": 1.4725,
       "torsional_util": 0.8791,
-      "critical_stress_mpa": 150.33,
+      "critical_stress_mpa": 135.82,
       "status": "FAIL"
     },
     {
@@ -14364,7 +14364,7 @@
       "plate_util": 0.4521,
       "column_util": 0.9252,
       "torsional_util": 0.5227,
-      "critical_stress_mpa": 150.33,
+      "critical_stress_mpa": 135.82,
       "status": "PASS"
     },
     {
@@ -14386,7 +14386,7 @@
       "plate_util": 0.3614,
       "column_util": 0.5775,
       "torsional_util": 0.433,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 173.17,
       "status": "PASS"
     },
     {
@@ -14408,7 +14408,7 @@
       "plate_util": 0.5421,
       "column_util": 0.8662,
       "torsional_util": 0.6515,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 173.17,
       "status": "PASS"
     },
     {
@@ -14430,7 +14430,7 @@
       "plate_util": 0.7228,
       "column_util": 1.1549,
       "torsional_util": 0.8727,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 173.17,
       "status": "FAIL"
     },
     {
@@ -14452,7 +14452,7 @@
       "plate_util": 0.4521,
       "column_util": 0.7347,
       "torsional_util": 0.5206,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 173.17,
       "status": "PASS"
     },
     {
@@ -14562,7 +14562,7 @@
       "plate_util": 0.3935,
       "column_util": 0.7995,
       "torsional_util": 0.4373,
-      "critical_stress_mpa": 150.06,
+      "critical_stress_mpa": 125.08,
       "status": "PASS"
     },
     {
@@ -14584,7 +14584,7 @@
       "plate_util": 0.5902,
       "column_util": 1.1992,
       "torsional_util": 0.6605,
-      "critical_stress_mpa": 150.06,
+      "critical_stress_mpa": 125.08,
       "status": "FAIL"
     },
     {
@@ -14606,7 +14606,7 @@
       "plate_util": 0.7869,
       "column_util": 1.599,
       "torsional_util": 0.8917,
-      "critical_stress_mpa": 150.06,
+      "critical_stress_mpa": 125.08,
       "status": "FAIL"
     },
     {
@@ -14628,7 +14628,7 @@
       "plate_util": 0.4927,
       "column_util": 1.0011,
       "torsional_util": 0.5269,
-      "critical_stress_mpa": 150.06,
+      "critical_stress_mpa": 125.08,
       "status": "FAIL"
     },
     {
@@ -14650,7 +14650,7 @@
       "plate_util": 0.3935,
       "column_util": 0.6172,
       "torsional_util": 0.4349,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 162.02,
       "status": "PASS"
     },
     {
@@ -14672,7 +14672,7 @@
       "plate_util": 0.5902,
       "column_util": 0.9258,
       "torsional_util": 0.6553,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 162.02,
       "status": "PASS"
     },
     {
@@ -14694,7 +14694,7 @@
       "plate_util": 0.7869,
       "column_util": 1.2344,
       "torsional_util": 0.8806,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 162.02,
       "status": "FAIL"
     },
     {
@@ -14716,7 +14716,7 @@
       "plate_util": 0.4927,
       "column_util": 0.7824,
       "torsional_util": 0.5233,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 162.02,
       "status": "PASS"
     },
     {
@@ -14826,7 +14826,7 @@
       "plate_util": 0.4383,
       "column_util": 0.8656,
       "torsional_util": 0.4406,
-      "critical_stress_mpa": 149.86,
+      "critical_stress_mpa": 115.53,
       "status": "PASS"
     },
     {
@@ -14848,7 +14848,7 @@
       "plate_util": 0.6575,
       "column_util": 1.2983,
       "torsional_util": 0.6683,
-      "critical_stress_mpa": 149.86,
+      "critical_stress_mpa": 115.53,
       "status": "FAIL"
     },
     {
@@ -14870,7 +14870,7 @@
       "plate_util": 0.8767,
       "column_util": 1.7311,
       "torsional_util": 0.9151,
-      "critical_stress_mpa": 149.86,
+      "critical_stress_mpa": 115.53,
       "status": "FAIL"
     },
     {
@@ -14892,7 +14892,7 @@
       "plate_util": 0.5492,
       "column_util": 1.0804,
       "torsional_util": 0.532,
-      "critical_stress_mpa": 149.86,
+      "critical_stress_mpa": 115.53,
       "status": "FAIL"
     },
     {
@@ -14914,7 +14914,7 @@
       "plate_util": 0.4383,
       "column_util": 0.6592,
       "torsional_util": 0.437,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 151.71,
       "status": "PASS"
     },
     {
@@ -14936,7 +14936,7 @@
       "plate_util": 0.6575,
       "column_util": 0.9888,
       "torsional_util": 0.6602,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 151.71,
       "status": "PASS"
     },
     {
@@ -14958,7 +14958,7 @@
       "plate_util": 0.8767,
       "column_util": 1.3183,
       "torsional_util": 0.8948,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 151.71,
       "status": "FAIL"
     },
     {
@@ -14980,7 +14980,7 @@
       "plate_util": 0.5492,
       "column_util": 0.8327,
       "torsional_util": 0.5265,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 151.71,
       "status": "PASS"
     },
     {
@@ -15090,7 +15090,7 @@
       "plate_util": 0.3451,
       "column_util": 0.7049,
       "torsional_util": 0.4298,
-      "critical_stress_mpa": 149.28,
+      "critical_stress_mpa": 141.86,
       "status": "PASS"
     },
     {
@@ -15112,7 +15112,7 @@
       "plate_util": 0.5176,
       "column_util": 1.0574,
       "torsional_util": 0.6466,
-      "critical_stress_mpa": 149.28,
+      "critical_stress_mpa": 141.86,
       "status": "FAIL"
     },
     {
@@ -15134,7 +15134,7 @@
       "plate_util": 0.6901,
       "column_util": 1.4098,
       "torsional_util": 0.866,
-      "critical_stress_mpa": 149.28,
+      "critical_stress_mpa": 141.86,
       "status": "FAIL"
     },
     {
@@ -15156,7 +15156,7 @@
       "plate_util": 0.4314,
       "column_util": 0.8876,
       "torsional_util": 0.5168,
-      "critical_stress_mpa": 149.28,
+      "critical_stress_mpa": 141.86,
       "status": "PASS"
     },
     {
@@ -15178,7 +15178,7 @@
       "plate_util": 0.3451,
       "column_util": 0.5551,
       "torsional_util": 0.43,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 180.15,
       "status": "PASS"
     },
     {
@@ -15200,7 +15200,7 @@
       "plate_util": 0.5176,
       "column_util": 0.8327,
       "torsional_util": 0.6463,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 180.15,
       "status": "PASS"
     },
     {
@@ -15222,7 +15222,7 @@
       "plate_util": 0.6901,
       "column_util": 1.1102,
       "torsional_util": 0.8643,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 180.15,
       "status": "FAIL"
     },
     {
@@ -15244,7 +15244,7 @@
       "plate_util": 0.4314,
       "column_util": 0.7079,
       "torsional_util": 0.5167,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 180.15,
       "status": "PASS"
     },
     {
@@ -15354,7 +15354,7 @@
       "plate_util": 0.3677,
       "column_util": 0.7626,
       "torsional_util": 0.4317,
-      "critical_stress_mpa": 148.89,
+      "critical_stress_mpa": 131.14,
       "status": "PASS"
     },
     {
@@ -15376,7 +15376,7 @@
       "plate_util": 0.5515,
       "column_util": 1.1438,
       "torsional_util": 0.6503,
-      "critical_stress_mpa": 148.89,
+      "critical_stress_mpa": 131.14,
       "status": "FAIL"
     },
     {
@@ -15398,7 +15398,7 @@
       "plate_util": 0.7353,
       "column_util": 1.5251,
       "torsional_util": 0.8729,
-      "critical_stress_mpa": 148.89,
+      "critical_stress_mpa": 131.14,
       "status": "FAIL"
     },
     {
@@ -15420,7 +15420,7 @@
       "plate_util": 0.46,
       "column_util": 0.9568,
       "torsional_util": 0.5195,
-      "critical_stress_mpa": 148.89,
+      "critical_stress_mpa": 131.14,
       "status": "PASS"
     },
     {
@@ -15442,7 +15442,7 @@
       "plate_util": 0.3677,
       "column_util": 0.5915,
       "torsional_util": 0.4313,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 169.05,
       "status": "PASS"
     },
     {
@@ -15464,7 +15464,7 @@
       "plate_util": 0.5515,
       "column_util": 0.8873,
       "torsional_util": 0.6488,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 169.05,
       "status": "PASS"
     },
     {
@@ -15486,7 +15486,7 @@
       "plate_util": 0.7353,
       "column_util": 1.1831,
       "torsional_util": 0.8688,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 169.05,
       "status": "FAIL"
     },
     {
@@ -15508,7 +15508,7 @@
       "plate_util": 0.46,
       "column_util": 0.7516,
       "torsional_util": 0.5185,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 169.05,
       "status": "PASS"
     },
     {
@@ -15618,7 +15618,7 @@
       "plate_util": 0.3977,
       "column_util": 0.8237,
       "torsional_util": 0.4339,
-      "critical_stress_mpa": 148.6,
+      "critical_stress_mpa": 121.41,
       "status": "PASS"
     },
     {
@@ -15640,7 +15640,7 @@
       "plate_util": 0.5966,
       "column_util": 1.2355,
       "torsional_util": 0.6548,
-      "critical_stress_mpa": 148.6,
+      "critical_stress_mpa": 121.41,
       "status": "FAIL"
     },
     {
@@ -15662,7 +15662,7 @@
       "plate_util": 0.7955,
       "column_util": 1.6473,
       "torsional_util": 0.8829,
-      "critical_stress_mpa": 148.6,
+      "critical_stress_mpa": 121.41,
       "status": "FAIL"
     },
     {
@@ -15684,7 +15684,7 @@
       "plate_util": 0.4979,
       "column_util": 1.0301,
       "torsional_util": 0.5226,
-      "critical_stress_mpa": 148.6,
+      "critical_stress_mpa": 121.41,
       "status": "FAIL"
     },
     {
@@ -15706,7 +15706,7 @@
       "plate_util": 0.3977,
       "column_util": 0.6307,
       "torsional_util": 0.4327,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 158.55,
       "status": "PASS"
     },
     {
@@ -15728,7 +15728,7 @@
       "plate_util": 0.5966,
       "column_util": 0.9461,
       "torsional_util": 0.6517,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 158.55,
       "status": "PASS"
     },
     {
@@ -15750,7 +15750,7 @@
       "plate_util": 0.7955,
       "column_util": 1.2614,
       "torsional_util": 0.8751,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 158.55,
       "status": "FAIL"
     },
     {
@@ -15772,7 +15772,7 @@
       "plate_util": 0.4979,
       "column_util": 0.7986,
       "torsional_util": 0.5205,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 158.55,
       "status": "PASS"
     },
     {
@@ -15882,7 +15882,7 @@
       "plate_util": 0.3343,
       "column_util": 0.6796,
       "torsional_util": 0.4268,
-      "critical_stress_mpa": 148.19,
+      "critical_stress_mpa": 147.14,
       "status": "PASS"
     },
     {
@@ -15904,7 +15904,7 @@
       "plate_util": 0.5014,
       "column_util": 1.0194,
       "torsional_util": 0.6416,
-      "critical_stress_mpa": 148.19,
+      "critical_stress_mpa": 147.14,
       "status": "FAIL"
     },
     {
@@ -15926,7 +15926,7 @@
       "plate_util": 0.6685,
       "column_util": 1.3593,
       "torsional_util": 0.858,
-      "critical_stress_mpa": 148.19,
+      "critical_stress_mpa": 147.14,
       "status": "FAIL"
     },
     {
@@ -15948,7 +15948,7 @@
       "plate_util": 0.4177,
       "column_util": 0.8573,
       "torsional_util": 0.513,
-      "critical_stress_mpa": 148.19,
+      "critical_stress_mpa": 147.14,
       "status": "PASS"
     },
     {
@@ -15970,7 +15970,7 @@
       "plate_util": 0.3343,
       "column_util": 0.5356,
       "torsional_util": 0.4281,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 186.69,
       "status": "PASS"
     },
     {
@@ -15992,7 +15992,7 @@
       "plate_util": 0.5014,
       "column_util": 0.8035,
       "torsional_util": 0.643,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 186.69,
       "status": "PASS"
     },
     {
@@ -16014,7 +16014,7 @@
       "plate_util": 0.6685,
       "column_util": 1.0713,
       "torsional_util": 0.8591,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 186.69,
       "status": "FAIL"
     },
     {
@@ -16036,7 +16036,7 @@
       "plate_util": 0.4177,
       "column_util": 0.6845,
       "torsional_util": 0.5142,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 186.69,
       "status": "PASS"
     },
     {
@@ -16124,7 +16124,7 @@
       "plate_util": 0.4177,
       "column_util": 0.4186,
       "torsional_util": 0.3696,
-      "critical_stress_mpa": 320.0,
+      "critical_stress_mpa": 318.39,
       "status": "PASS"
     },
     {
@@ -16146,7 +16146,7 @@
       "plate_util": 0.3512,
       "column_util": 0.7316,
       "torsional_util": 0.4283,
-      "critical_stress_mpa": 147.66,
+      "critical_stress_mpa": 136.68,
       "status": "PASS"
     },
     {
@@ -16168,7 +16168,7 @@
       "plate_util": 0.5268,
       "column_util": 1.0975,
       "torsional_util": 0.6441,
-      "critical_stress_mpa": 147.66,
+      "critical_stress_mpa": 136.68,
       "status": "FAIL"
     },
     {
@@ -16190,7 +16190,7 @@
       "plate_util": 0.7024,
       "column_util": 1.4633,
       "torsional_util": 0.8624,
-      "critical_stress_mpa": 147.66,
+      "critical_stress_mpa": 136.68,
       "status": "FAIL"
     },
     {
@@ -16212,7 +16212,7 @@
       "plate_util": 0.4391,
       "column_util": 0.9197,
       "torsional_util": 0.5148,
-      "critical_stress_mpa": 147.66,
+      "critical_stress_mpa": 136.68,
       "status": "PASS"
     },
     {
@@ -16234,7 +16234,7 @@
       "plate_util": 0.3512,
       "column_util": 0.5683,
       "torsional_util": 0.429,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 175.95,
       "status": "PASS"
     },
     {
@@ -16256,7 +16256,7 @@
       "plate_util": 0.5268,
       "column_util": 0.8525,
       "torsional_util": 0.6447,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 175.95,
       "status": "PASS"
     },
     {
@@ -16278,7 +16278,7 @@
       "plate_util": 0.7024,
       "column_util": 1.1367,
       "torsional_util": 0.862,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 175.95,
       "status": "FAIL"
     },
     {
@@ -16300,7 +16300,7 @@
       "plate_util": 0.4391,
       "column_util": 0.7237,
       "torsional_util": 0.5154,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 175.95,
       "status": "PASS"
     },
     {
@@ -16410,7 +16410,7 @@
       "plate_util": 0.373,
       "column_util": 0.7879,
       "torsional_util": 0.4298,
-      "critical_stress_mpa": 147.26,
+      "critical_stress_mpa": 126.92,
       "status": "PASS"
     },
     {
@@ -16432,7 +16432,7 @@
       "plate_util": 0.5595,
       "column_util": 1.1819,
       "torsional_util": 0.647,
-      "critical_stress_mpa": 147.26,
+      "critical_stress_mpa": 126.92,
       "status": "FAIL"
     },
     {
@@ -16454,7 +16454,7 @@
       "plate_util": 0.746,
       "column_util": 1.5758,
       "torsional_util": 0.868,
-      "critical_stress_mpa": 147.26,
+      "critical_stress_mpa": 126.92,
       "status": "FAIL"
     },
     {
@@ -16476,7 +16476,7 @@
       "plate_util": 0.4666,
       "column_util": 0.9872,
       "torsional_util": 0.5169,
-      "critical_stress_mpa": 147.26,
+      "critical_stress_mpa": 126.92,
       "status": "PASS"
     },
     {
@@ -16498,7 +16498,7 @@
       "plate_util": 0.373,
       "column_util": 0.6044,
       "torsional_util": 0.43,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 165.44,
       "status": "PASS"
     },
     {
@@ -16520,7 +16520,7 @@
       "plate_util": 0.5595,
       "column_util": 0.9067,
       "torsional_util": 0.6466,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 165.44,
       "status": "PASS"
     },
     {
@@ -16542,7 +16542,7 @@
       "plate_util": 0.746,
       "column_util": 1.2089,
       "torsional_util": 0.8656,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 165.44,
       "status": "FAIL"
     },
     {
@@ -16564,7 +16564,7 @@
       "plate_util": 0.4666,
       "column_util": 0.7671,
       "torsional_util": 0.5168,
-      "critical_stress_mpa": 187.8,
+      "critical_stress_mpa": 165.44,
       "status": "PASS"
     },
     {

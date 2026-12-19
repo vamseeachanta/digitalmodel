@@ -152,7 +152,9 @@ class StiffenerInteractionResult:
     """DNV-RP-C201 Sec. 7.7.1 result (stiffener with effective plate)."""
 
     utilization: float
-    critical_stress: float   # min(fk plate side, fk stiffener side) / gamma_M
+    # min(Nks,Rd, Nkp,Rd) / (As + s t): design axial resistance as a stress
+    # on the full loaded area, the same basis as sigma_x (Eq. 7.1).
+    critical_stress: float
     passes: bool
     details: Dict = field(default_factory=dict)
 
@@ -544,17 +546,23 @@ class StiffenedPanelBucklingAnalyzer:
         tau_rd = min(fy / math.sqrt(3.0), tau_crl, tau_crs) / gamma_m
         u = (tau / tau_rd) ** 2
 
+        # Design axial resistance as a stress on the full loaded area
+        # (As + s t), the basis of sigma_x in Eq. 7.1: with no lateral load
+        # Eq. 7.50 to 7.57 reach unity at NSd = min(Nks,Rd, Nkp,Rd).
+        critical = min(N_ks, N_kp) / (A_s + s * t)
         if N_sd >= N_E:
             # The 1/(1 - NSd/NE) amplification of Eq. 7.50 to 7.57 is not
-            # defined at or above the Euler load: report a failed check.
+            # defined at or above the Euler load: report a failed check, with
+            # the same resistance as below it.
             return StiffenerInteractionResult(
                 utilization=float("inf"),
-                critical_stress=min(N_E / A_e, fy) / gamma_m,
+                critical_stress=critical,
                 passes=False,
                 details={
                     "standard": "DNV-RP-C201, October 2010, Sec. 7.7.1",
                     "reason": "NSd >= NE (Eq. 7.72): beyond elastic buckling",
                     "N_Sd": N_sd, "N_E": N_E, "l_k": l_k, "s_e": s_e,
+                    "N_ks_Rd": N_ks, "N_kp_Rd": N_kp,
                 },
             )
         amp = 1.0 - N_sd / N_E
@@ -578,7 +586,6 @@ class StiffenedPanelBucklingAnalyzer:
             }
         governing_eq = max(eqs, key=eqs.get)
         utilization = max(0.0, eqs[governing_eq])
-        critical = min(ks["fk"], kp["fk"]) / gamma_m
         details = {
             "standard": "DNV-RP-C201, October 2010, Sec. 7.7.1",
             "equations": eqs,
