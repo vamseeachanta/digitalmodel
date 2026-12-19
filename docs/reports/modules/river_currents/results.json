@@ -1,0 +1,195 @@
+{
+  "bank": {
+    "bend_factors": [
+      0.8,
+      1.0,
+      1.2
+    ],
+    "blockage_factor": 1.11111111111,
+    "corrected_surface_speed_m_s": 3.33333333333,
+    "lateral_factors": [
+      0.0,
+      1.125,
+      1.5
+    ],
+    "superelevation_m": 0.208358868223
+  },
+  "extremes": {
+    "gumbel_location_m_s": 3.0,
+    "gumbel_return_level_m_s": 4.12518366366,
+    "gumbel_scale_m_s": 0.5,
+    "seasons": {
+      "dry": {
+        "count": 2,
+        "maximum": 2.0,
+        "mean": 1.5
+      },
+      "flood": {
+        "count": 2,
+        "maximum": 4.0,
+        "mean": 3.5
+      }
+    },
+    "weibull_return_levels_m_s": [
+      1.51742712939,
+      1.72329307018
+    ],
+    "weibull_scale_m_s": 1.0,
+    "weibull_shape": 2.0
+  },
+  "inputs": {
+    "bank": {
+      "beam_m": 20.0,
+      "depth_m": 5.0,
+      "draft_m": 2.5,
+      "gravity_m_s2": 9.80665,
+      "outer_bias": 0.2,
+      "positions_m": [
+        0.0,
+        25.0,
+        50.0
+      ],
+      "radius_m": 200.0,
+      "retardation": 1.0,
+      "speed_m_s": 2.0,
+      "width_m": 100.0
+    },
+    "extremes": {
+      "gumbel_series_m_s": [
+        2.45140564982,
+        2.67983153062,
+        2.83668287001,
+        2.97568962771,
+        3.11250533651,
+        3.25721856809,
+        3.42107549536,
+        3.62294966185,
+        3.90848039739,
+        4.48509762452
+      ],
+      "return_period_years": 10.0,
+      "samples_per_year": [
+        1.0,
+        2.0
+      ],
+      "season_labels": [
+        "dry",
+        "dry",
+        "flood",
+        "flood"
+      ],
+      "seasonal_values_m_s": [
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "weibull_series_m_s": [
+        0.226480229573,
+        0.403136365884,
+        0.536360021303,
+        0.656340548871,
+        0.773199198626,
+        0.893592578426,
+        1.02460827856,
+        1.17741002252,
+        1.37735978774,
+        1.7308183826
+      ]
+    },
+    "profile": {
+      "depth_m": 4.0,
+      "exponent_m": 6.0,
+      "heights_m": [
+        0.0,
+        1.0,
+        2.0,
+        3.0,
+        4.0
+      ],
+      "roughness_m": 0.01,
+      "shear_velocity_m_s": 0.1,
+      "surface_speed_m_s": 2.0,
+      "von_karman": 0.41
+    },
+    "vessel": {
+      "available_pull_n": [
+        300000.0,
+        250000.0
+      ],
+      "beam_m": 10.0,
+      "density_kg_m3": 1000.0,
+      "displacement_t": 500.0,
+      "draft_m": 2.0,
+      "efficiency": 0.8,
+      "length_m": 40.0,
+      "profile_exponent_m": 6.0,
+      "profile_surface_speed_m_s": 2.0,
+      "reserve_factor": 1.2,
+      "slices": 1000,
+      "uniform_speed_m_s": 2.0,
+      "water_depth_m": 3.0,
+      "yaw_capacity_nm": 0.0
+    }
+  },
+  "loads": {
+    "beam_uniform": {
+      "Fx_surge_N": 0.0,
+      "Fy_sway_N": 1728000.0,
+      "Mz_yaw_Nm": 23040000.0
+    },
+    "head_power_law": {
+      "Fx_surge_N": 171267.92736,
+      "Fy_sway_N": 0.0,
+      "Mz_yaw_Nm": 0.0
+    },
+    "head_uniform": {
+      "Fx_surge_N": 198000.0,
+      "Fy_sway_N": 0.0,
+      "Mz_yaw_Nm": 0.0
+    },
+    "slot_factor": 9.0,
+    "towing": [
+      {
+        "available_bollard_pull_N": 300000.0,
+        "go": true,
+        "required_bollard_pull_N": 297000.0,
+        "required_yaw_capacity_Nm": 0.0,
+        "yaw_ok": true
+      },
+      {
+        "available_bollard_pull_N": 250000.0,
+        "go": false,
+        "required_bollard_pull_N": 297000.0,
+        "required_yaw_capacity_Nm": 0.0,
+        "yaw_ok": true
+      }
+    ]
+  },
+  "profile": {
+    "log_mean_m_s": 1.21804013344,
+    "log_surface_speed_m_s": 1.46133281637,
+    "power_mean_m_s": 1.71428571429,
+    "power_speeds_m_s": [
+      0.0,
+      1.58740105197,
+      1.78179743628,
+      1.90636858599,
+      2.0
+    ],
+    "sampler_heights_m": [
+      0.0,
+      1.0,
+      2.0,
+      3.0,
+      4.0
+    ],
+    "sampler_speeds_m_s": [
+      0.0,
+      1.58740105197,
+      1.78179743628,
+      1.90636858599,
+      2.0
+    ]
+  }
+}

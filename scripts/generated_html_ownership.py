@@ -64,6 +64,11 @@ DISCOVERY_FALSE_POSITIVES = {
         "not docs/api; tests/reporting/test_parachute_module_report.py verifies "
         "byte reproduction, digest bindings and independent arithmetic"
     ),
+    "scripts/reports/build_river_currents_module_report.py": (
+        "renders the river-currents analysis under docs/reports/modules/river_currents, "
+        "not docs/api; tests/reporting/test_river_currents_module_report.py verifies "
+        "byte-identical rebuilds and independent hand calculations"
+    ),
     "scripts/reports/build_vessel_seakeeping_module_report.py": (
         "renders the seakeeping analysis under docs/reports, not docs/api; "
         "dedicated reporting tests verify byte reproduction and worked values"

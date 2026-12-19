@@ -26547,7 +26547,7 @@ families:
     what: Fits a zero-location Weibull by transformed-rank regression.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: 77f07331c1542ea9551dd8e7a6e4f154c33b15fc4daf3b12ddc6f4d82e11bb40
+    file_sha256: 0375d35841c495eb59b14223941a2dac873acf064e0627fbcbe8e113d366d772
     body_sha256: b2c5e0c12cb0bc885eb2d2123b9c7cb0a115cdf426ae7ef3a604a8d13531b200
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
     symbol: fit_gumbel
@@ -26556,7 +26556,7 @@ families:
     what: Fits annual maxima by a Gumbel probability plot.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: 77f07331c1542ea9551dd8e7a6e4f154c33b15fc4daf3b12ddc6f4d82e11bb40
+    file_sha256: 0375d35841c495eb59b14223941a2dac873acf064e0627fbcbe8e113d366d772
     body_sha256: 47a38685de85c3bb4fdd72b2ee31296eca7f7bb85d8b714a43cd9e4e06346748
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
     symbol: WeibullFit.return_level
@@ -26565,7 +26565,7 @@ families:
     what: Converts an annual exceedance probability using the supplied independent sample rate.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: 77f07331c1542ea9551dd8e7a6e4f154c33b15fc4daf3b12ddc6f4d82e11bb40
+    file_sha256: 0375d35841c495eb59b14223941a2dac873acf064e0627fbcbe8e113d366d772
     body_sha256: 354846d0aceaa25a4b3cfb3ba7df029908b93763055fad11fef2481ff891fdf5
   - path: src/digitalmodel/hydrodynamics/river_currents/extremes.py
     symbol: GumbelFit.return_level
@@ -26574,7 +26574,7 @@ families:
     what: Inverts a maximum-type Gumbel CDF for an annual return period.
     relation: independent
     module: hydrodynamics/river_currents/extremes.py
-    file_sha256: 77f07331c1542ea9551dd8e7a6e4f154c33b15fc4daf3b12ddc6f4d82e11bb40
+    file_sha256: 0375d35841c495eb59b14223941a2dac873acf064e0627fbcbe8e113d366d772
     body_sha256: 09a2c406aafcd68cba46c213e01cc93e8419e74d2d32560a4b5d838e4edb5dc1
   - path: src/digitalmodel/drilling_riser/postprocess/extremes.py
     symbol: gumbel_quantile

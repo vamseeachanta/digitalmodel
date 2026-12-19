@@ -1,0 +1,7 @@
+[
+  {
+    "change": "Initial module report (#3328): public API inventory, synthetic hand-checked worked example, and review fixes for non-finite profile parameters, log-law sampler depth, NumPy seasonal input and the example figure exponent.",
+    "date": "2026-12-18",
+    "revision": "A"
+  }
+]

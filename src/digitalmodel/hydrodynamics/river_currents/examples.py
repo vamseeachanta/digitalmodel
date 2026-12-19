@@ -76,9 +76,14 @@ def compute(data: dict) -> dict:
     }}
 
 
-def profile_svg(depth: float, surface_speed: float) -> str:
-    """Draw the shipped power-law profile as inline SVG with SI axis labels."""
-    heights, speeds = river_velocity_profile(31, depth, surface_velocity=surface_speed)
+def profile_svg(depth: float, surface_speed: float, exponent_m: float = 6.0) -> str:
+    """Draw the shipped power-law profile as inline SVG with SI axis labels.
+
+    ``exponent_m`` must be the exponent used for the loads so that the figure
+    shows the same profile as the calculation.
+    """
+    heights, speeds = river_velocity_profile(31, depth, surface_velocity=surface_speed,
+                                             exponent_m=exponent_m)
     points = ' '.join(f'{60 + 360 * u / surface_speed:.1f},{300 - 250 * z / depth:.1f}'
                       for z, u in zip(heights, speeds))
     return (
@@ -175,7 +180,7 @@ and efficiency {inp['efficiency']:.1f}. Yaw demand is compared separately with t
 {inp['yaw_capacity_Nm']:.1f} N m capacity. More nominal pull or reduced current is needed
 for the force criterion; actual towing requires a calibrated resistance and thrust assessment.</p>
 <table><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr>{tow_rows}</table>
-{profile_svg(inp['depth_m'], t['surface_speed_m_s'])}
+{profile_svg(inp['depth_m'], t['surface_speed_m_s'], inp['exponent_m'])}
 <h2>Assumptions and limits</h2><ul>{assumptions}</ul>
 <p>Tidal reversal, unsteady river hydraulics and calibrated operational acceptance remain outside this analysis (#2000, #2002).</p>
 <h2>Sources</h2><ul>{sources}</ul><p>The basis file also identifies the reused repository modules.</p>

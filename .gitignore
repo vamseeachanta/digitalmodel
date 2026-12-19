@@ -296,6 +296,15 @@ docs/reports/*
 !/docs/reports/modules/parachute/manifest.json
 !/docs/reports/modules/parachute/README.md
 
+# Retain only the deterministic river-currents module report deliverables.
+!/docs/reports/modules/river_currents/
+/docs/reports/modules/river_currents/*
+!/docs/reports/modules/river_currents/index.html
+!/docs/reports/modules/river_currents/changes.json
+!/docs/reports/modules/river_currents/results.json
+!/docs/reports/modules/river_currents/manifest.json
+!/docs/reports/modules/river_currents/README.md
+
 # Retain the normalized-section example source; generated output stays ignored.
 !/docs/reports/modules/passing_ship/
 /docs/reports/modules/passing_ship/*
@@ -682,6 +691,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_vessel_seakeeping_module_report.py
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_parachute_module_report.py
+!/scripts/reports/build_river_currents_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

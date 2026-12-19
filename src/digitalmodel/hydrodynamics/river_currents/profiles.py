@@ -36,6 +36,23 @@ def _as_array(x: ArrayLike) -> np.ndarray:
     return np.asarray(x, dtype=float)
 
 
+def _require_positive(**values: float) -> None:
+    """Reject NaN, infinite, zero and negative scalar parameters.
+
+    A bare ``value <= 0`` comparison is False for NaN, so NaN parameters
+    would otherwise pass validation and return non-finite speeds.
+    """
+    for name, value in values.items():
+        if not np.isfinite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and > 0")
+
+
+def _require_finite(**values: float) -> None:
+    for name, value in values.items():
+        if not np.isfinite(value):
+            raise ValueError(f"{name} must be finite")
+
+
 def power_law_profile(
     height_above_bed: ArrayLike,
     total_depth: float,
@@ -66,12 +83,11 @@ def power_law_profile(
         Current speed (m/s) at the requested height(s); same shape as input.
 
     Raises:
-        ValueError: If ``total_depth <= 0`` or ``exponent_m <= 0``.
+        ValueError: If ``total_depth`` or ``exponent_m`` is not finite and
+            positive, or ``surface_velocity`` is not finite.
     """
-    if total_depth <= 0:
-        raise ValueError("total_depth must be > 0")
-    if exponent_m <= 0:
-        raise ValueError("exponent_m must be > 0")
+    _require_positive(total_depth=total_depth, exponent_m=exponent_m)
+    _require_finite(surface_velocity=surface_velocity)
 
     z = _as_array(height_above_bed)
     z = np.clip(z, 0.0, total_depth)
@@ -105,12 +121,11 @@ def power_law_depth_averaged(
         Depth-averaged current speed (m/s).
 
     Raises:
-        ValueError: If ``total_depth <= 0`` or ``exponent_m <= 0``.
+        ValueError: If ``total_depth`` or ``exponent_m`` is not finite and
+            positive, or ``surface_velocity`` is not finite.
     """
-    if total_depth <= 0:
-        raise ValueError("total_depth must be > 0")
-    if exponent_m <= 0:
-        raise ValueError("exponent_m must be > 0")
+    _require_positive(total_depth=total_depth, exponent_m=exponent_m)
+    _require_finite(surface_velocity=surface_velocity)
     return surface_velocity * exponent_m / (exponent_m + 1.0)
 
 
@@ -143,15 +158,11 @@ def log_law_profile(
         Values below ``z_0`` (where the log law gives <= 0) are clamped to 0.
 
     Raises:
-        ValueError: If ``shear_velocity <= 0``, ``roughness_height <= 0``,
-            or ``von_karman <= 0``.
+        ValueError: If ``shear_velocity``, ``roughness_height`` or
+            ``von_karman`` is not finite and positive.
     """
-    if shear_velocity <= 0:
-        raise ValueError("shear_velocity must be > 0")
-    if roughness_height <= 0:
-        raise ValueError("roughness_height must be > 0")
-    if von_karman <= 0:
-        raise ValueError("von_karman must be > 0")
+    _require_positive(shear_velocity=shear_velocity,
+                      roughness_height=roughness_height, von_karman=von_karman)
 
     z = _as_array(height_above_bed)
     # Guard ln of non-positive ratios; clamp sub-roughness heights to z0.
@@ -194,14 +205,12 @@ def log_law_depth_averaged(
         Depth-averaged current speed (m/s).
 
     Raises:
-        ValueError: If inputs are non-positive or ``total_depth <= z_0``.
+        ValueError: If inputs are not finite and positive or
+            ``total_depth <= z_0``.
     """
-    if shear_velocity <= 0:
-        raise ValueError("shear_velocity must be > 0")
-    if roughness_height <= 0:
-        raise ValueError("roughness_height must be > 0")
-    if von_karman <= 0:
-        raise ValueError("von_karman must be > 0")
+    _require_positive(shear_velocity=shear_velocity,
+                      roughness_height=roughness_height, von_karman=von_karman)
+    _require_positive(total_depth=total_depth)
     if total_depth <= roughness_height:
         raise ValueError("total_depth must be > roughness_height")
 
@@ -242,10 +251,13 @@ def river_velocity_profile(
         height above the bed (m, 0 = bed, ``total_depth`` = surface).
 
     Raises:
-        ValueError: If ``n_points < 2`` or ``model`` is unknown.
+        ValueError: If ``n_points < 2``, ``total_depth`` is not finite and
+            positive, or ``model`` is unknown.
     """
     if n_points < 2:
         raise ValueError("n_points must be >= 2")
+    # The log-law branch never sees total_depth, so validate it here for both.
+    _require_positive(total_depth=total_depth)
 
     heights = np.linspace(0.0, total_depth, n_points)
     if model == "power_law":

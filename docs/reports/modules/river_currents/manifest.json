@@ -1,0 +1,25 @@
+{
+  "artifacts": {
+    "README.md": "848a821885b339d0b1f73518e5a0d6f9adaeaa8fa387c7f84ec30ed39a2f8f51",
+    "changes.json": "e51f8f6fad29b4c40abe5ce6fef24816c839b1eb7b235f93961c73810010e46a",
+    "index.html": "57a18fa34531def9da3c7c5df90917ccd59217be4a579b4393ea67e79c1aecb1",
+    "results.json": "d508f872a9a4e2c7fdcf30cc16d45f6c765954810649d5a96121fec3644b7292"
+  },
+  "digest_convention": "SHA-256 over exact UTF-8 bytes with LF line endings; manifest excludes itself.",
+  "reviewed_source_revision": "bb41176db30a370ebfc59edf892e3fd067f7672f",
+  "schema_version": 1,
+  "sources": {
+    "docs/api/_assets/brand.css": "a3d37e4e0461834c487833a3531f7e480e6248f001795e578601f812defc223a",
+    "docs/api/cfd/turbulent-flat-plate-verification.html": "bc8a4e0dbb12054424a29533beae7f3b5d66935fb98dff120e7ef83a06429e25",
+    "scripts/reports/build_river_currents_module_report.py": "5fd2244651db59edc20e4bbf28fae2f6ad9de898920f6db8759b87eefd61af46",
+    "src/digitalmodel/hydrodynamics/ocimf_loading.py": "318e84114cd8db6039fd033bc9ed75dc2eca5fa98c9dc7b972200f6ddf6ede1d",
+    "src/digitalmodel/hydrodynamics/river_currents/__init__.py": "6a0ec16833fe68c102eca4fed5c18fe54ab4d866de6d11ef5dd30d37174dfc2e",
+    "src/digitalmodel/hydrodynamics/river_currents/bank_effects.py": "0bd447a12f33805b70c148c1b4b1805dccd4cddb9048062b1896da82199daddb",
+    "src/digitalmodel/hydrodynamics/river_currents/examples.py": "2623b3772cdb135db5535cc59732db1f4ef4e6e3aed9a61dd2ee9e6558dd0f61",
+    "src/digitalmodel/hydrodynamics/river_currents/extremes.py": "0375d35841c495eb59b14223941a2dac873acf064e0627fbcbe8e113d366d772",
+    "src/digitalmodel/hydrodynamics/river_currents/profiles.py": "ce063356a6f8cbfdd6696dddc708a069c18412dc77795c4ee422c01f4d3d3cb7",
+    "src/digitalmodel/hydrodynamics/river_currents/vessel_forces.py": "6d71c40ee829a95ccb240eda241cac49bdf83a2dca8321a65d83e2427bc76e3a",
+    "tests/hydrodynamics/river_currents/test_review_fixes.py": "22f658532e0e239fd886369f8340a2e1682fbe5bdb83187d432bf8c5a463cd48",
+    "tests/reporting/test_river_currents_module_report.py": "c8f478488c5b58f7a79936914e478faa9c463eda0337530f4accc2fe3223682c"
+  }
+}

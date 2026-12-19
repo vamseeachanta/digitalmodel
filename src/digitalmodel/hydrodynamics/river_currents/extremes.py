@@ -107,7 +107,8 @@ def fit_gumbel(annual_maxima: Sequence[float]) -> GumbelFit:
 
 def seasonal_summary(values: Sequence[float], seasons: Sequence[str]) -> dict:
     """Return counts, means and maxima by supplied season, without annualising them."""
-    if len(values) != len(seasons) or not values:
+    # len(), not truthiness: NumPy arrays of two or more values have no truth value.
+    if len(values) != len(seasons) or len(values) == 0:
         raise ValueError("values and seasons must have matching nonzero lengths")
     groups: dict[str, list[float]] = {}
     for value, season in zip(values, seasons):
