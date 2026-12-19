@@ -4998,6 +4998,144 @@
         "atlases/fpso_mooring_full/1e5aa37d689b/surrogate.json": "147d22b681489dcc9fc08488fc0d53f8742439df7b44d8438b093cdb23fb8818",
         "atlases/fpso_mooring_full/1e5aa37d689b/validation.json": "c8a81bcee29a26f56b34c83573bb15382ec3479da2a39fb9e8d23a723ac34093"
       }
+    },
+    {
+      "manifest": "atlases/rao_tabulation/cd964fa4dc39/manifest.yaml",
+      "workflow_id": "rao-tabulation",
+      "recorded_code_version": "e0dd9e26",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "cd964fa4dc3972872ab6b57f6f192bac10a32c2261ec93a0783a9871629a2b3d",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "linear",
+          "response": "heave_m",
+          "axes": [
+            {
+              "name": "frequency_rad_s",
+              "scale": "linear",
+              "grid": [
+                0.349066,
+                0.448799,
+                0.628319,
+                1.047198
+              ]
+            },
+            {
+              "name": "heading_deg",
+              "scale": "linear",
+              "grid": [
+                0.0,
+                90.0
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "database_path": "examples/workflows/rao-tabulation/input.yml"
+        },
+        "standards": [],
+        "input": "examples/workflows/rao-tabulation/input.yml",
+        "response_sources": [
+          "src/digitalmodel/hydrodynamics/interpolator.py",
+          "src/digitalmodel/hydrodynamics/models.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "364bfd5723ffacaf65e263d8d60e2a7b8b13af5da6afc9c801fc5c9587b430e0",
+        "src/digitalmodel/parametric/refresh.py": "3f49eb16f1992fbf52608a214ceb7f3cb8cb997da9dead148922acbb0094af27",
+        "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+        "examples/workflows/rao-tabulation/input.yml": "a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184",
+        "src/digitalmodel/hydrodynamics/interpolator.py": "e494a9b149ca5b90b8be4bbf20c2ad8d679f9fa65e6613eb2e0f3cb7672f0706",
+        "src/digitalmodel/hydrodynamics/models.py": "5bcd6ef03b2d9e9ee8ae4acb3edbe049d766cc72015540d00671bff4a856d291"
+      },
+      "artifacts": {
+        "atlases/rao_tabulation/cd964fa4dc39/grid.parquet": "0e5e03bdf89ccd318effe8702a46fd4d4fd889f57ba7394e77fc0087c75f2173",
+        "atlases/rao_tabulation/cd964fa4dc39/manifest.yaml": "b3f6f454805697b41bdf3aa265f84f3be4806fa2945b7456156423b2a6476b4b",
+        "atlases/rao_tabulation/cd964fa4dc39/surrogate.json": "600b188b2bf932fcf3f8d7c5066a45ed88471e82eb265ba31734ed0a4fea13fe",
+        "atlases/rao_tabulation/cd964fa4dc39/validation.json": "dec6a3c140e143577de33746583d9c162dfbf7b9c7d91e51b787be31acbaae37"
+      }
+    },
+    {
+      "manifest": "atlases/spectral_fatigue/0b94feffb616/manifest.yaml",
+      "workflow_id": "spectral-fatigue",
+      "recorded_code_version": "e0dd9e26",
+      "source_publication": "first-matching-artifact-publication",
+      "algorithm": "legacy-raw-v1",
+      "content_fingerprint": "0b94feffb6167caa24cf806ad443bc86ae0e3ca4354a07b2dd6e8a5c96935406",
+      "status": "VERIFIED",
+      "basis": {
+        "spec": {
+          "physics": "log_log",
+          "response": "annual_damage",
+          "axes": [
+            {
+              "name": "Hs",
+              "scale": "log",
+              "grid": [
+                1.0,
+                2.0,
+                3.0,
+                4.5,
+                6.0,
+                8.0
+              ]
+            },
+            {
+              "name": "Tp",
+              "scale": "linear",
+              "grid": [
+                6,
+                7,
+                8,
+                9,
+                10,
+                11,
+                12,
+                13,
+                14,
+                16
+              ]
+            }
+          ]
+        },
+        "response_kwargs": {
+          "gamma": 3.3,
+          "stress_gain_MPa_per_m": 20.0,
+          "sn_slope": 3.0,
+          "sn_intercept": 12.164
+        },
+        "standards": [
+          {
+            "id": "DNV-RP-C203",
+            "edition": "2011-10"
+          },
+          {
+            "id": "DNV-RP-C205",
+            "edition": "2021-09"
+          }
+        ],
+        "input": "examples/workflows/spectral-fatigue/input.yml",
+        "response_sources": [
+          "src/digitalmodel/fatigue/spectral_fatigue.py",
+          "src/digitalmodel/hydrodynamics/wave_spectra.py"
+        ]
+      },
+      "sources": {
+        "docs/registry/workflows.yaml": "364bfd5723ffacaf65e263d8d60e2a7b8b13af5da6afc9c801fc5c9587b430e0",
+        "src/digitalmodel/parametric/refresh.py": "3f49eb16f1992fbf52608a214ceb7f3cb8cb997da9dead148922acbb0094af27",
+        "src/digitalmodel/parametric/generate.py": "d55c1dc5488188f9d93663f1046b40329b4e7fb8d262e45df20a87f6a28100e1",
+        "examples/workflows/spectral-fatigue/input.yml": "21dc2b6fb560c05baa6809b93902a195e8d8664af2d7f34a8c9e1300637b8960",
+        "src/digitalmodel/fatigue/spectral_fatigue.py": "1beed482698ec6b839d7381ba2f742e96626758f39e3c17ff0dfcd416b7c1193",
+        "src/digitalmodel/hydrodynamics/wave_spectra.py": "7e234ae419da30c2d03648d3cdbf7da9dc0c0f1558da2fdc8a6148bfc9c1839e"
+      },
+      "artifacts": {
+        "atlases/spectral_fatigue/0b94feffb616/grid.parquet": "48ba183ba741a4307b81b0772ef18c66931b65c1bc9c757088deb4b03ec8f1e9",
+        "atlases/spectral_fatigue/0b94feffb616/manifest.yaml": "0833f952ab709d19db846466dfbb21802e82ad610a102adc6bc9f7ae82ae9a04",
+        "atlases/spectral_fatigue/0b94feffb616/surrogate.json": "fd93cd4d6d4039ad56e8000b0e03e4d311f8e6aacd93e09e4a95980073d04ce1",
+        "atlases/spectral_fatigue/0b94feffb616/validation.json": "c799f480f66a3f914b8382e0caa10ab4a9bdd6bef784acc97b0d7db4e23364bc"
+      }
     }
   ]
 }
