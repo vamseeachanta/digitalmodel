@@ -30,16 +30,17 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "scripts/reports/build_structural_analysis_module_report.py"
 REPORT = ROOT / "docs/reports/modules/structural_analysis"
 ARTIFACTS = {"index.html", "results.json", "changes.json", "manifest.json", "README.md"}
-REVISION = "bb41176db30a370ebfc59edf892e3fd067f7672f"
+REVISION = "d962227bab3fd67b1eace7e877f2fe7d62674132"
 
 # Synthetic inputs [H], repeated here rather than read from the builder.
 D, T, C, F = 0.324, 0.018, 0.001, 0.125
 SMYS, SMTS, E, NU = 450e6, 535e6, 207e9, 0.3
 P_I, P_E, M, TENSION = 30e6, 7e6, 100e3, 500e3
 # Factors as implemented in the reviewed source [S]; not standards values.
-GAMMA = 1.138 * 1.15 * 1.0
+GAMMA = 1.138 * 1.15 * 1.0  # pressure containment and combined loading
+GAMMA_OTHER = 1.14 * 1.15 * 1.0  # collapse and propagation
 ALPHA_U, F_0, ALPHA_FAB = 0.96, 0.005, 1.0
-F_D, F_C, F_P = 0.72, 0.80, 0.80
+F_D, F_C, F_P = 0.90 * 0.80, 0.70, 0.80  # pipeline zone; seamless pipe
 
 
 def builder():
@@ -54,33 +55,39 @@ def close(actual, expected, rel=1e-12):
     assert actual == pytest.approx(expected, rel=rel, abs=0)
 
 
+def collapse_root(t):
+    """Smallest positive root of the collapse cubic at wall t, with 0.96 SMYS."""
+    p_el = 2 * E * (t / D) ** 3 / (1 - NU ** 2)
+    p_p = 2 * ALPHA_U * SMYS * ALPHA_FAB * t / D
+    k = p_el * p_p * F_0 * D / t
+    roots = np.roots([1.0, -p_el, -(p_p ** 2 + k), p_el * p_p ** 2])
+    return p_el, p_p, min(r.real for r in roots if abs(r.imag) < 1e-6 * abs(r) and r.real > 0)
+
+
 def hand():
     """Independent arithmetic of the implemented forms."""
     t1 = T * (1 - F) - C
     t2 = T - C
     f_cb = min(ALPHA_U * SMYS, ALPHA_U * SMTS / 1.15)
     p_b = 2 * t1 / (D - t1) * 2 / math.sqrt(3) * f_cb
-    p_el = 2 * E * (t2 / D) ** 3 / (1 - NU ** 2)
-    p_p = 2 * SMYS * ALPHA_FAB * t2 / D
-    k = p_el * p_p * F_0 * D / t2
-    roots = np.roots([1.0, -p_el, -(p_p ** 2 + k), p_el * p_p ** 2])
-    p_c = min(r.real for r in roots if abs(r.imag) < 1e-6 * abs(r) and r.real > 0)
-    p_pr = 35 * SMYS * ALPHA_FAB * (t2 / D) ** 2.5
+    p_el, p_p, p_c = collapse_root(t1)
+    p_c2 = collapse_root(t2)[2]  # the combined check uses t2
+    p_pr = 35 * ALPHA_U * SMYS * ALPHA_FAB * (t2 / D) ** 2.5
     m_p = SMYS * ALPHA_FAB * (D - t2) ** 2 * t2
     s_p = SMYS * ALPHA_FAB * math.pi * (D - t2) * t2
-    q = (P_I - P_E) / p_c
+    q = (P_I - P_E) / p_c2
     combined = math.sqrt((GAMMA * M / m_p) ** 2 + (GAMMA * TENSION / s_p) ** 2 + q ** 2)
-    a_pb = 0.90 * (SMYS + SMTS) * T / (D - T)  # D/T = 18 > 15: thin-wall branch
+    a_pb = 0.90 * (SMYS + SMTS) * t2 / (D - t2)  # D/t2 = 19.06 > 15: thin-wall branch
     a_pel = 2 * E * (T / D) ** 3 / (1 - NU ** 2)
     a_py = 2 * SMYS * T / D
     a_pc = a_pel * a_py / math.sqrt(a_pel ** 2 + a_py ** 2)
     a_ppr = 24 * SMYS * (T / D) ** 2.4
     return {
-        "t1": t1, "t2": t2, "f_cb": f_cb, "p_b": p_b, "p_el": p_el, "p_p": p_p, "p_c": p_c,
+        "t1": t1, "t2": t2, "f_cb": f_cb, "p_b": p_b, "p_el": p_el, "p_p": p_p, "p_c": p_c, "p_c2": p_c2,
         "p_pr": p_pr, "m_p": m_p, "s_p": s_p, "q": q, "combined": combined,
         "dnv": {"pressure_containment": (P_I - P_E) / (p_b / GAMMA),
-                "collapse": P_E / (p_c / GAMMA),
-                "propagation_buckling": P_E / (p_pr / GAMMA)},
+                "collapse": P_E / (p_c / GAMMA_OTHER),
+                "propagation_buckling": P_E / (p_pr / GAMMA_OTHER)},
         "a_pb": a_pb, "a_pel": a_pel, "a_py": a_py, "a_pc": a_pc, "a_ppr": a_ppr,
         "api": {"burst": (P_I - P_E) / (F_D * a_pb), "collapse": P_E / (F_C * a_pc),
                 "propagation": P_E / (F_P * a_ppr)},
@@ -104,6 +111,7 @@ def assert_hand_balance(data):
     close(detail["collapse"]["p_el"], h["p_el"])
     close(detail["collapse"]["p_p"], h["p_p"])
     assert abs(detail["collapse"]["p_c"] - h["p_c"]) <= 2.0  # 1 Pa bisection stop
+    assert abs(detail["combined_loading"]["p_c"] - h["p_c2"]) <= 2.0
     close(detail["propagation_buckling"]["p_pr"], h["p_pr"])
     for name, expected in h["dnv"].items():
         close(dnv["checks"][name], expected, rel=1e-7)

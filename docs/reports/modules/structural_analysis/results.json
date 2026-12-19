@@ -1,28 +1,34 @@
 {
   "api_pressure_only": {
     "checks": {
-      "burst": 0.6125838190135992,
-      "collapse": 0.2078617898316636,
+      "burst": 0.6507378285023354,
+      "collapse": 0.237556331236187,
       "propagation": 0.8341387748259395
     },
     "code_reference": "API RP 1111 (2015)",
     "details": {
       "burst": {
-        "d_over_t": 18.000000000000004,
-        "f_d": 0.72,
-        "p_b": 52147058.82352941,
-        "p_b_design": 37545882.35294117,
+        "corrosion_allowance": 0.001,
+        "d_over_t": 19.058823529411768,
+        "design_to_test": 0.8,
+        "f_d": 0.7200000000000001,
+        "f_d_hydrotest": 0.9,
+        "p_b": 49089576.547231264,
+        "p_b_design": 35344495.11400651,
         "p_net": 23000000.0,
-        "utilisation": 0.6125838190135992
+        "t": 0.016999999999999998,
+        "t_nominal": 0.018,
+        "utilisation": 0.6507378285023354,
+        "zone": "pipeline"
       },
       "collapse": {
-        "f_c": 0.8,
+        "f_c": 0.7,
         "p_c": 42095278.82486804,
-        "p_c_design": 33676223.059894435,
+        "p_c_design": 29466695.177407626,
         "p_e": 7000000.0,
         "p_el": 78008411.34174466,
         "p_y": 49999999.99999999,
-        "utilisation": 0.2078617898316636
+        "utilisation": 0.237556331236187
       },
       "propagation": {
         "f_p": 0.8,
@@ -39,28 +45,34 @@
   },
   "api_with_moment": {
     "checks": {
-      "burst": 0.6125838190135992,
-      "collapse": 0.2078617898316636,
+      "burst": 0.6507378285023354,
+      "collapse": 0.237556331236187,
       "propagation": 0.8341387748259395
     },
     "code_reference": "API RP 1111 (2015)",
     "details": {
       "burst": {
-        "d_over_t": 18.000000000000004,
-        "f_d": 0.72,
-        "p_b": 52147058.82352941,
-        "p_b_design": 37545882.35294117,
+        "corrosion_allowance": 0.001,
+        "d_over_t": 19.058823529411768,
+        "design_to_test": 0.8,
+        "f_d": 0.7200000000000001,
+        "f_d_hydrotest": 0.9,
+        "p_b": 49089576.547231264,
+        "p_b_design": 35344495.11400651,
         "p_net": 23000000.0,
-        "utilisation": 0.6125838190135992
+        "t": 0.016999999999999998,
+        "t_nominal": 0.018,
+        "utilisation": 0.6507378285023354,
+        "zone": "pipeline"
       },
       "collapse": {
-        "f_c": 0.8,
+        "f_c": 0.7,
         "p_c": 42095278.82486804,
-        "p_c_design": 33676223.059894435,
+        "p_c_design": 29466695.177407626,
         "p_e": 7000000.0,
         "p_el": 78008411.34174466,
         "p_y": 49999999.99999999,
-        "utilisation": 0.2078617898316636
+        "utilisation": 0.237556331236187
       },
       "propagation": {
         "f_p": 0.8,
@@ -79,31 +91,34 @@
   },
   "dnv_loaded": {
     "checks": {
-      "collapse": 0.22070356079084646,
-      "combined_loading": 0.5897912220578759,
+      "collapse": 0.28817643944652793,
+      "combined_loading": 0.6077700081419711,
       "pressure_containment": 0.6325611504282622,
-      "propagation_buckling": 0.9223543628509483
+      "propagation_buckling": 0.9624743461208269
     },
     "code_reference": "DNV-ST-F101 (2021)",
     "details": {
       "collapse": {
         "f_0": 0.005,
-        "p_c": 41507712.730930895,
-        "p_c_design": 31716751.53276603,
+        "f_y": 432000000.0,
+        "gamma_m": 1.15,
+        "gamma_sc": 1.14,
+        "p_c": 31845073.863863945,
+        "p_c_design": 24290674.19059035,
         "p_e": 7000000.0,
-        "p_el": 65715933.62859934,
-        "p_p": 47222222.22222222,
-        "t2": 0.016999999999999998,
-        "utilisation": 0.22070356079084646
+        "p_el": 42923979.533597425,
+        "p_p": 39333333.333333336,
+        "t1": 0.01475,
+        "utilisation": 0.28817643944652793
       },
       "combined_loading": {
         "M_Sd": 100000.0,
         "M_p": 721004.8499999999,
         "S_Sd": 500000.0,
         "S_p": 7378187.426588308,
-        "p_c": 41507712.730930895,
-        "pressure_ratio": 0.5541138859925847,
-        "utilisation": 0.5897912220578759
+        "p_c": 40124715.70571263,
+        "pressure_ratio": 0.573212784077756,
+        "utilisation": 0.6077700081419711
       },
       "pressure_containment": {
         "f_cb": 432000000.0,
@@ -117,45 +132,51 @@
         "utilisation": 0.6325611504282622
       },
       "propagation_buckling": {
+        "f_y": 432000000.0,
+        "gamma_m": 1.15,
+        "gamma_sc": 1.14,
         "p_e": 7000000.0,
-        "p_pr": 9932082.905407574,
-        "p_pr_design": 7589274.016510718,
+        "p_pr": 9534799.589191271,
+        "p_pr_design": 7272921.120664586,
         "t2": 0.016999999999999998,
-        "utilisation": 0.9223543628509483
+        "utilisation": 0.9624743461208269
       }
     },
     "governing_check": "propagation_buckling",
     "is_safe": true,
-    "max_utilisation": 0.9223543628509483,
+    "max_utilisation": 0.9624743461208269,
     "unevaluated_loads": []
   },
   "dnv_pressure_only": {
     "checks": {
-      "collapse": 0.22070356079084646,
-      "combined_loading": 0.5541138859925847,
+      "collapse": 0.28817643944652793,
+      "combined_loading": 0.573212784077756,
       "pressure_containment": 0.6325611504282622,
-      "propagation_buckling": 0.9223543628509483
+      "propagation_buckling": 0.9624743461208269
     },
     "code_reference": "DNV-ST-F101 (2021)",
     "details": {
       "collapse": {
         "f_0": 0.005,
-        "p_c": 41507712.730930895,
-        "p_c_design": 31716751.53276603,
+        "f_y": 432000000.0,
+        "gamma_m": 1.15,
+        "gamma_sc": 1.14,
+        "p_c": 31845073.863863945,
+        "p_c_design": 24290674.19059035,
         "p_e": 7000000.0,
-        "p_el": 65715933.62859934,
-        "p_p": 47222222.22222222,
-        "t2": 0.016999999999999998,
-        "utilisation": 0.22070356079084646
+        "p_el": 42923979.533597425,
+        "p_p": 39333333.333333336,
+        "t1": 0.01475,
+        "utilisation": 0.28817643944652793
       },
       "combined_loading": {
         "M_Sd": 0.0,
         "M_p": 721004.8499999999,
         "S_Sd": 0.0,
         "S_p": 7378187.426588308,
-        "p_c": 41507712.730930895,
-        "pressure_ratio": 0.5541138859925847,
-        "utilisation": 0.5541138859925847
+        "p_c": 40124715.70571263,
+        "pressure_ratio": 0.573212784077756,
+        "utilisation": 0.573212784077756
       },
       "pressure_containment": {
         "f_cb": 432000000.0,
@@ -169,16 +190,19 @@
         "utilisation": 0.6325611504282622
       },
       "propagation_buckling": {
+        "f_y": 432000000.0,
+        "gamma_m": 1.15,
+        "gamma_sc": 1.14,
         "p_e": 7000000.0,
-        "p_pr": 9932082.905407574,
-        "p_pr_design": 7589274.016510718,
+        "p_pr": 9534799.589191271,
+        "p_pr_design": 7272921.120664586,
         "t2": 0.016999999999999998,
-        "utilisation": 0.9223543628509483
+        "utilisation": 0.9624743461208269
       }
     },
     "governing_check": "propagation_buckling",
     "is_safe": true,
-    "max_utilisation": 0.9223543628509483,
+    "max_utilisation": 0.9624743461208269,
     "unevaluated_loads": []
   },
   "geometry": {

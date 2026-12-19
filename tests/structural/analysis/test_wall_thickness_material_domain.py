@@ -39,8 +39,8 @@ def test_poissons_ratio_outside_isotropic_range_is_rejected(nu):
 def test_incompressible_limit_keeps_hand_elastic_collapse_value():
     """nu = 0.5 stays valid; p_el = 2E(t/D)^3/(1-nu^2) by hand.
 
-    Synthetic inputs: D = 0.324 m, t2 = 0.017 m (t = 0.018 m, c = 0.001 m),
-    E = 207e9 Pa, so p_el = 2*207e9*(0.017/0.324)**3/0.75 Pa.
+    Synthetic inputs: D = 0.324 m, t1 = 0.018*(1 - 0.125) - 0.001 = 0.01475 m,
+    E = 207e9 Pa, so p_el = 2*207e9*(0.01475/0.324)**3/0.75 Pa.
     """
     geometry = PipeGeometry(0.324, 0.018, corrosion_allowance=0.001)
     analyzer = WallThicknessAnalyzer(
@@ -48,5 +48,5 @@ def test_incompressible_limit_keeps_hand_elastic_collapse_value():
         DesignFactors(), DesignCode.DNV_ST_F101,
     )
     _, details = analyzer.check_collapse()
-    expected = 2 * 207e9 * (0.017 / 0.324) ** 3 / 0.75
+    expected = 2 * 207e9 * (0.01475 / 0.324) ** 3 / 0.75
     assert details["p_el"] == pytest.approx(expected, rel=1e-12)
