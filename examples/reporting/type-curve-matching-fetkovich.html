@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -124,6 +125,34 @@ details[open] summary{margin-bottom:8px;}
 
 <div class="content">
 <div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Recover the decline exponent and initial decline rate from a synthetic 24-month production history.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Fetkovich normalization, an Arps hyperbolic fit and a material balance time check</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Transient flow interpretation, pressure normalization and economic forecasting</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>The synthetic rates follow the fitted model exactly. The fit does not establish predictive accuracy on field data.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>Fetkovich (1980), SPE 4629, dimensionless decline curves</li>
+    <li>Blasingame et al. (1991), SPE 21513, material balance time</li>
+    <li>Arps (1945), hyperbolic decline</li>
+  </ul>
+  <p><strong>Design Life:</strong> 24 monthly samples over two 365-day years</p>
+  <p><strong>Environment:</strong> Boundary-dominated flow at constant flowing pressure</p>
+</div>
+
+<div class="card">
   <h2>Inputs</h2>
   <table>
     <thead><tr><th>Name</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Source</th></tr></thead>
@@ -154,14 +183,14 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$T$</td>
         <td>24</td>
         <td>months</td>
-        <td>Field data</td>
+        <td>Synthetic monthly history</td>
       </tr>
       <tr>
         <td><strong>Number of Data Points</strong></td>
         <td class="katex-inline">$N$</td>
         <td>24</td>
         <td>-</td>
-        <td>Monthly production records</td>
+        <td>One rate per month</td>
       </tr>
     </tbody>
   </table>
@@ -227,6 +256,38 @@ scipy.optimize.curve_fit.</p>
 </div>
 
 <div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Normalize the monthly times</h3>
+    <div class="calc-detail">For month j = 1 to 24, t = j / 12 years and tDd = 1.0 × t.
+Months 12 and 24 correspond to tDd = 1 and 2.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Construct the synthetic decline curve</h3>
+    <div class="calc-detail">With b = 0.5, qDd = (1 + 0.5 × tDd)^(−2).
+At month 12, qDd = 1 / 1.5² ≈ 0.44444 and q ≈ 444.44 bbl/day.
+At month 24, qDd = 1 / 2² = 0.25 and q = 250 bbl/day.
+</div>
+    <div class="calc-clause"><em>Ref: Fetkovich (1980), SPE 4629</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Check material balance time at month 24</h3>
+    <div class="calc-detail">Integrating the rate to two years gives Np = 1000 × 365 × 2 × (1 − 1/2)
+= 365000 bbl. Material balance time = 365000 / 250 = 1460 days.
+</div>
+    <div class="calc-clause"><em>Ref: Blasingame et al. (1991), SPE 21513</em></div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 4: Check the fitted parameters against all 24 rates</h3>
+    <div class="calc-detail">At q_i = 1000 bbl/day, D_i = 1.0/year and b = 0.5, each fitted rate equals
+the unrounded synthetic rate. The residual sum of squares reaches its minimum of zero.
+R² = 1 − 0 / total sum of squares = 1.0, above the example minimum of 0.95.
+</div>
+  </div>
+</div>
+
+<div class="card">
   <h2>Outputs</h2>
   <table>
     <thead><tr><th>Name</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Pass/Fail</th><th>Limit</th></tr></thead>
@@ -253,7 +314,7 @@ scipy.optimize.curve_fit.</p>
         <td>1.0</td>
         <td>-</td>
         <td><span class="badge badge-pass">PASS</span></td>
-        <td>≤ 0.95</td>
+        <td>≥ 0.95</td>
       </tr>
     </tbody>
   </table>
@@ -331,7 +392,7 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-fetkovich_type_curves"), {"type":"scatter","data":{"datasets":[{"label":"b = 0 (Exponential)","data":[{"x": 0.01, "y": 0.99}, {"x": 0.1, "y": 0.905}, {"x": 0.5, "y": 0.607}, {"x": 1.0, "y": 0.368}, {"x": 2.0, "y": 0.135}, {"x": 5.0, "y": 0.007}],"borderColor":"#94a3b8","backgroundColor":"#94a3b880","showLine":true,"pointRadius":4},{"label":"b = 0.5 (Matched)","data":[{"x": 0.01, "y": 0.995}, {"x": 0.1, "y": 0.953}, {"x": 0.5, "y": 0.816}, {"x": 1.0, "y": 0.667}, {"x": 2.0, "y": 0.444}, {"x": 5.0, "y": 0.198}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"b = 1.0 (Harmonic)","data":[{"x": 0.01, "y": 0.99}, {"x": 0.1, "y": 0.909}, {"x": 0.5, "y": 0.667}, {"x": 1.0, "y": 0.5}, {"x": 2.0, "y": 0.333}, {"x": 5.0, "y": 0.167}],"borderColor":"#94a3b8","backgroundColor":"#94a3b880","showLine":true,"pointRadius":4},{"label":"Production Data","data":[{"x": 0.082, "y": 0.955}, {"x": 0.164, "y": 0.912}, {"x": 0.247, "y": 0.872}, {"x": 0.329, "y": 0.833}, {"x": 0.411, "y": 0.797}, {"x": 0.493, "y": 0.763}, {"x": 0.575, "y": 0.73}, {"x": 0.658, "y": 0.699}, {"x": 0.822, "y": 0.642}, {"x": 0.986, "y": 0.59}, {"x": 1.151, "y": 0.543}, {"x": 1.315, "y": 0.5}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Dimensionless Time (tDd)"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Dimensionless Rate (qDd)"}}}}});
+new Chart(document.getElementById("chart-fetkovich_type_curves"), {"type":"scatter","data":{"datasets":[{"label":"b = 0 (Exponential)","data":[{"x": 0.01, "y": 0.99}, {"x": 0.1, "y": 0.905}, {"x": 0.5, "y": 0.607}, {"x": 1.0, "y": 0.368}, {"x": 2.0, "y": 0.135}, {"x": 5.0, "y": 0.007}],"borderColor":"#94a3b8","backgroundColor":"#94a3b880","showLine":true,"pointRadius":4},{"label":"b = 0.5 (Matched)","data":[{"x": 0.01, "y": 0.99}, {"x": 0.1, "y": 0.907}, {"x": 0.5, "y": 0.64}, {"x": 1.0, "y": 0.444}, {"x": 2.0, "y": 0.25}, {"x": 5.0, "y": 0.082}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4},{"label":"b = 1.0 (Harmonic)","data":[{"x": 0.01, "y": 0.99}, {"x": 0.1, "y": 0.909}, {"x": 0.5, "y": 0.667}, {"x": 1.0, "y": 0.5}, {"x": 2.0, "y": 0.333}, {"x": 5.0, "y": 0.167}],"borderColor":"#94a3b8","backgroundColor":"#94a3b880","showLine":true,"pointRadius":4},{"label":"Synthetic monthly rates","data":[{"x": 0.083333, "y": 0.9216}, {"x": 0.166667, "y": 0.852071}, {"x": 0.25, "y": 0.790123}, {"x": 0.333333, "y": 0.734694}, {"x": 0.416667, "y": 0.684899}, {"x": 0.5, "y": 0.64}, {"x": 0.583333, "y": 0.599376}, {"x": 0.666667, "y": 0.5625}, {"x": 0.75, "y": 0.528926}, {"x": 0.833333, "y": 0.49827}, {"x": 0.916667, "y": 0.470204}, {"x": 1.0, "y": 0.444444}, {"x": 1.083333, "y": 0.420745}, {"x": 1.166667, "y": 0.398892}, {"x": 1.25, "y": 0.378698}, {"x": 1.333333, "y": 0.36}, {"x": 1.416667, "y": 0.342653}, {"x": 1.5, "y": 0.326531}, {"x": 1.583333, "y": 0.31152}, {"x": 1.666667, "y": 0.297521}, {"x": 1.75, "y": 0.284444}, {"x": 1.833333, "y": 0.272212}, {"x": 1.916667, "y": 0.260751}, {"x": 2.0, "y": 0.25}],"borderColor":"#b91c1c","backgroundColor":"#b91c1c80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Dimensionless Time (tDd)"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Dimensionless Rate (qDd)"}}}}});
 });
 </script>
 </body>

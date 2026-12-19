@@ -72,6 +72,7 @@ tbody tr:hover>td{background:rgba(15,118,110,.03);}
 .badge-reviewed{background:#dbeafe;color:#1d4ed8;}
 .badge-approved{background:#dcfce7;color:var(--good);}
 
+.calc-detail{white-space:pre-line;overflow-wrap:anywhere;}
 .equation-block{background:#f8f9fa;border:1px solid var(--line);border-radius:10px;
   padding:16px 20px;margin:12px 0;position:relative;}
 .equation-block .eq-number{position:absolute;right:16px;top:50%;transform:translateY(-50%);
@@ -122,6 +123,32 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="content">
+<div class="card">
+  <h2>Scope</h2>
+  <p><strong>Objective:</strong> Calculate two flow ratios for an exposed pipeline and explain the withdrawal of the historical scour depths.</p>
+  <h3>Inclusions</h3>
+  <ul>
+    <li>Wave excursion relative to pipe diameter and the current share of combined velocity</li>
+  </ul>
+  <h3>Exclusions</h3>
+  <ul>
+    <li>Sediment mobility, equilibrium depth prediction and protection sizing</li>
+  </ul>
+  <h3>Limitations</h3>
+  <ul>
+    <li>Neither flow ratio supplies a validated relationship between sediment transport and scour depth.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Design Basis</h2>
+  <ul>
+    <li>DNV-RP-F107 (2019), pipeline protection risk context only</li>
+    <li>Sumer and Fredsøe (2002), The Mechanics of Scour in the Marine Environment</li>
+  </ul>
+  <p><strong>Environment:</strong> Unburied 0.5 m pipeline on a flat sandy bed in waves and current</p>
+</div>
+
 <div class="card">
   <h2>Inputs</h2>
   <table>
@@ -175,7 +202,7 @@ details[open] summary{margin-bottom:8px;}
 
 <div class="card">
   <h2>Methodology</h2>
-  <p>Pipeline scour depth prediction per DNV-RP-F107 Section 5</p>
+  <p>SUPERSEDED: Historical depth outputs are withdrawn and shall not be used for design. Current screening leaves scour depth NOT_EVALUATED; supplied-limit armour comparison does not establish a protection design.</p>
   <p><strong>Standard:</strong> DNV-RP-F107</p>
   <div class="equation-block">
     <div class="equation-name">Equation eq1: Keulegan-Carpenter number</div>
@@ -201,6 +228,28 @@ details[open] summary{margin-bottom:8px;}
 </div>
 
 <div class="card">
+  <h2>Calculations</h2>
+  <div class="calc-step">
+    <h3>Step 1: Normalize wave motion by pipe diameter</h3>
+    <div class="calc-detail">KC = U_w × T / D = 0.3 × 8 / 0.5 = 4.8.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 2: Find the current share of combined velocity</h3>
+    <div class="calc-detail">U_c + U_w = 0.8 + 0.3 = 1.1 m/s.
+The current fraction is 0.8 / 1.1 ≈ 0.727, above the example threshold of 0.5.
+</div>
+  </div>
+  <div class="calc-step">
+    <h3>Step 3: Identify the missing depth relationship</h3>
+    <div class="calc-detail">With e/D = 0, equation eq3 reduces to S = (S/D) × 0.5 m.
+No validated S/D is supplied. Depth remains NOT_EVALUATED.
+The historical S/D and S entries are withdrawn and shall not be used for design.
+</div>
+  </div>
+</div>
+
+<div class="card">
   <h2>Outputs</h2>
   <table>
     <thead><tr><th>Name</th><th>Symbol</th><th>Value</th><th>Unit</th><th>Pass/Fail</th><th>Limit</th></tr></thead>
@@ -222,7 +271,7 @@ details[open] summary{margin-bottom:8px;}
         <td>—</td>
       </tr>
       <tr>
-        <td><strong>Equilibrium scour depth</strong></td>
+        <td><strong>Equilibrium scour depth (withdrawn)</strong></td>
         <td class="katex-inline">$S$</td>
         <td>0.3</td>
         <td>m</td>
@@ -230,7 +279,7 @@ details[open] summary{margin-bottom:8px;}
         <td>—</td>
       </tr>
       <tr>
-        <td><strong>Scour-to-diameter ratio</strong></td>
+        <td><strong>Scour-to-diameter ratio (withdrawn)</strong></td>
         <td class="katex-inline">$S/D$</td>
         <td>0.6</td>
         <td>-</td>
