@@ -173,6 +173,9 @@ def test_shallow_history_and_missing_revision_fail_closed(builder, tmp_path):
 
 
 def test_repository_rows_matches_and_input_bytes_are_reproducible(builder):
+    if git(ROOT, "rev-parse", "--is-shallow-repository").strip() == b"true":
+        pytest.skip("Only the repository-history rebuild is skipped: first reachable appearance needs full history; "
+                    "the shallow fail-closed test above still runs")
     paths = git(ROOT, "ls-tree", "-r", "--name-only", "-z", "HEAD", "--",
                 *(R + name for name in builder.FOLDERS)).split(b"\0")
     candidates = {p.decode() for p in paths if p.endswith((b".yml", b".yaml"))}
