@@ -1,0 +1,17 @@
+[
+  {
+    "change": "Initial module report added to expose the input, method and answer chain, the closed-form abeam sway check, the Wang scaling finding and the review fixes to the result-cache key and moment unit mapping.",
+    "date": "2026-12-18",
+    "revision": "A"
+  },
+  {
+    "change": "Rebuilt on the merged input checks of #5002 and #5145. Findings F4 and F5 are closed and F3 and F8 partly closed; no computed load changed.",
+    "date": "2026-12-19",
+    "revision": "B"
+  },
+  {
+    "change": "Finding F3: a finite depth is refused unless the placeholder factor is accepted; no computed load changed.",
+    "date": "2026-12-19",
+    "revision": "C"
+  }
+]

@@ -45,6 +45,165 @@ Table 1. Layers in the package and the existing modules they reuse.
 
 Table 2. Reference case results against the NREL Cost of Wind Energy Review: 2024 Edition fixed-bottom reference.
 
+## Resource bases
+
+The case file also holds named wind resource bases. `reference` (the
+default) is the single 2023 year of buoy 44008 scaled by the long-term factor
+1.07, as published in Table 2. `isd_44008_1984_2008` is 18 calendar years of
+the same buoy from the NOAA Integrated Surface Database (136,706 hours, gaps
+and processing in `src/digitalmodel/wind_energy/data/SOURCES.md`). It
+replaces the wind of the energy calculation only, with no long-term factor
+because the record is itself the long-term sample; the foundation, the
+installation campaign and so the capital cost keep the 2023 year, where wind
+and waves are paired hour by hour.
+
+```bash
+python -m digitalmodel.wind_energy --resource-basis isd_44008_1984_2008 --out multiyear.json
+python examples/wind_energy/multiyear_resource.py multiyear.json checks.json
+```
+
+| Quantity | 2023 year x 1.07 | 18 years, all hours | Year to year (18 years) |
+|---|---|---|---|
+| Hub height mean wind speed | 9.34 m/s | 9.51 m/s | 8.44 to 10.36 m/s |
+| Gaussian wake loss | 5.58% | 5.27% | |
+| Net capacity factor | 46.4% | 47.8% | mean 47.5%, std 4.0 points, 42.0% to 53.4% |
+| LCOE (FCR) | 107.3 USD/MWh | 104.1 USD/MWh | mean 105.3, std 8.6, 93.2 to 118.4 USD/MWh |
+
+Table 3. Reference case on the single year and on the multi-year record;
+stored results `examples/wind_energy/fixed_bottom_multiyear_results.json`.
+
+| Case (multi-year basis) | Hub mean (m/s) | Net CF | LCOE (USD/MWh) |
+|---|---|---|---|
+| Base: shear exponent 0.10, anemometer 3.8 m | 9.51 | 47.8% | 104.1 |
+| Shear exponent 0.14 | 11.01 | 53.2% | 94.6 |
+| Anemometer height 5.0 m | 9.25 | 46.3% | 107.5 |
+| Only the 9 years with at least 90% of hours (mean of years) | | 49.9% | 100.2 |
+
+Table 4. Sensitivities of the multi-year basis
+(`examples/wind_energy/fixed_bottom_multiyear_checks.json`).
+
+Limits of the multi-year basis:
+
+- The year-to-year spread includes any change of hull or anemometer height
+  over 1984 to 2008; that history is not established (NDBC station history not
+  readable). The years 1988 to 1992 average 7.1 m/s at the anemometer against
+  5.8 to 6.6 m/s in 1984 to 1987; the record alone cannot separate climate from
+  a sensor change.
+- Each year is the mean over its recorded hours. Where gaps fall in one season
+  the year mean departs from the mean of its monthly means by up to 0.38 m/s
+  (1998: 5.90 against 6.28 m/s), so the year-to-year spread is partly a gap
+  effect.
+- Shear: no open measured offshore wind profile was readable from the session
+  that built the basis (the NREL OEDI data lake lists none; FINO and lidar
+  buoy hosts were not reachable). The shear exponent 0.10 is therefore not
+  compared with a measured profile; Table 4 gives its effect.
+
+## Cost bases
+
+The case file holds named cost bases. `reference` is the case as published
+(Table 2) and is the default; `quantities` builds more of the capital cost
+from quantities. Select one with `--cost-basis NAME` or
+`run(cfg, cost_basis=NAME)`; the stored result of the second is
+`examples/wind_energy/fixed_bottom_quantities_results.json`.
+
+```bash
+python -m digitalmodel.wind_energy --cost-basis quantities --out quantities.json
+```
+
+The `quantities` basis changes these items and keeps every other input:
+
+- Offshore substation: the NREL 2024 allowance (243 USD/kW) is replaced by
+  NREL ORBIT `OffshoreSubstationDesign` (orbit-nrel 1.3.1). For 600 MW it
+  gives one substation with three 230 MW transformers, a 2,941.5 t topside,
+  a 1,176.6 t substructure and a 411.8 t pile. Transformers, shunt reactors,
+  switchgear, topside structure and substructure are priced from these
+  quantities; the topside design lump sum (193.14 million USD per HVAC
+  substation in ORBIT's `common_costs.yaml`), the ancillary systems and the
+  land assembly factor remain allowances.
+- Installation port: the monthly port rate (2,498,449 USD per month) times
+  the months of all six campaigns (18.9 months), as ORBIT
+  `InstallPhase.port_costs` charges it. Campaigns that overlap each pay rent.
+- Offshore substation installation: the heavy lift vessel and one feeder, with
+  the steps of ORBIT `OffshoreSubstationInstallation`.
+- Scour protection placement: rock mass per pile from the pile diameter (ORBIT
+  `ScourProtectionDesign`; 3,938 t at 9.1 m), two piles per trip. The rock
+  itself stays in the 25 USD/kW allowance.
+- Crews ashore: hours of the port, landfall and onshore cable crews at the
+  employer cost of construction labour (BLS, December 2023). Crew sizes and
+  progress rates come from a public construction plan for an Atlantic coast farm
+  (Vineyard Northeast, Appendix II-A). They are planning values for a larger
+  project; the onshore route is ORBIT's default 3 km.
+- Onshore substation construction: ORBIT's rate per substation. The same plan
+  gives 20 people for 33 months, which is 5.3 million USD of labour at 46.50
+  USD per hour against 5.2 million USD (2024) from ORBIT.
+
+ORBIT rates are 2024 USD and take the same CPI factor (0.97135) to 2023 USD
+as the other ORBIT rates in the case.
+
+| Quantity | reference | quantities |
+|---|---|---|
+| Share of capital cost built from quantities | 28.9% | 31.6% |
+| Offshore substation | 243.0 USD/kW (allowance) | 468.0 USD/kW (138.8 from quantities) |
+| Installation | 295.9 USD/kW (vessels only) | 406.5 USD/kW |
+| Capital cost | 4,447 USD/kW | 4,860 USD/kW |
+| LCOE (fixed charge rate) | 107.3 USD/MWh | 114.1 USD/MWh |
+| LCOE (discounted cross-check) | 103.4 USD/MWh | 109.9 USD/MWh |
+
+Table 5. Reference and quantities cost bases, 2023 USD. Energy and foundation
+quantities are the same in both.
+
+### Installation against the NREL 2024 reference
+
+| Component | Workflow, USD/kW | NREL 2024, USD/kW | Difference |
+|---|---|---|---|
+| Turbine installation | 67.7 | 112 | -44.3 |
+| Substructure and foundation installation | 97.4 | 172 | -74.6 |
+| Array cable installation | 49.1 | 226 | -176.9 |
+| Export cable installation | 80.0 | 305 | -225.0 |
+| Offshore substation installation | 3.0 | 15 | -12.0 |
+| Mobilisation | 15.1 | not shown | |
+| Port rent | 76.3 | not shown | |
+| Port, landfall and onshore cable crews | 9.5 | not shown | |
+| Total in the NREL scope | 398.1 | 830 | -431.9 |
+| Onshore substation construction | 8.4 | outside | |
+
+Table 6. Installation in the quantities basis against NREL/PR-5000-91775
+slides 37 and 65. The NREL cable rows are differences between its total and
+its supply lines (477 - 251 and 532 - 227).
+
+Cables carry 402 of the 432 USD/kW difference on vessel time alone. Port rent, crews and
+onshore works add 94 USD/kW in all and do not explain the gap. NREL does not
+publish the cable campaign behind its figure, so no cause is claimed here. No
+rate was adjusted towards the NREL total. The result lists what is not priced
+under `installation.not_priced`: offshore technicians above the vessel crew
+(an input, because no public head count per operation was found), support
+vessels, the landfall drilling rig, onshore cable supply and plant, route
+clearance and cable protection.
+
+The rise in capital cost comes mainly from ORBIT's HVAC topside design lump
+sum, which alone (187.6 million USD in 2023 USD, 312.7 USD/kW) exceeds the
+whole NREL 2024 substation allowance (145.8 million USD). The quantities
+basis therefore does not reproduce the NREL substation figure; the
+difference is between two public NREL sources, not a result of the sizing.
+
+Items that keep an allowance, and the evidence a build-up still lacks:
+
+- Turbine (1,770 USD/kW): no public cost per unit of a turbine quantity in
+  the sources used; NREL and ORBIT give USD/kW only.
+- Scour protection (25 USD/kW): ORBIT computes the rock mass from the pile
+  diameter, but has no default rock rate; its example configurations use
+  40 USD/t with no price year.
+- Substation pile steel: ORBIT's `oss_pile_cost_rate` is 0 USD/t, so the
+  411.8 t of pile carry no cost in either basis.
+- Development and lease (290 USD/kW): ORBIT gives lump sums per project,
+  not quantities.
+- Onshore substation equipment and the onshore transmission line: not priced
+  in either basis. ORBIT prices the equipment per export cable, but needs its
+  reactive compensation calculation, which this package does not have; its line
+  formula states no money year.
+- Soft costs (contingency, financing, insurance, commissioning,
+  decommissioning): fractions of hard cost in both bases.
+
 ## Validation
 
 - Horns Rev 1, 270 deg +/- 2.5 deg at 8 m/s (UpWind WP8, Riso-R-1765, Table 11):
@@ -67,10 +226,12 @@ Table 2. Reference case results against the NREL Cost of Wind Energy Review: 202
 
 ## Not yet covered
 
-Fatigue, soil capacity and pile driving, buckling, dynamic amplification,
+In the reference basis: fatigue, soil capacity and dynamic amplification (the
+`foundation` basis has them, see `monopile-checks.md`). In every basis: pile
+driving, buckling,
 nonlinear (stream function) wave kinematics, tower and rotor dynamics (an
 aero-servo-elastic solver such as OpenFAST), substation design (an allowance
-is used), port and marshalling costs, long-term correction against a
+in the reference basis; ORBIT sizing in the quantities basis), long-term correction against a
 reanalysis, atmospheric stability in the shear profile, and blockage.
 
 Notes: the Gaussian wake model uses root-sum-square superposition, as the

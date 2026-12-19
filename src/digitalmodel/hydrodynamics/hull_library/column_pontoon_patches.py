@@ -2,7 +2,7 @@
 import numpy as np
 from numpy.typing import NDArray
 
-from .column_pontoon_flip import flip_planar
+from .column_pontoon_flip import cross_rows, flip_planar, triangle_keys, triangle_normal
 from .column_pontoon_quality import optimize_quad_centres
 
 Array = NDArray[np.float64]
@@ -13,7 +13,7 @@ def triangulate(ring: Array) -> list[Array]:
     ids = list(range(len(ring)))
     extent = float(np.max(np.ptp(ring, axis=0)))
     local = (ring-ring[0]) / extent if extent else np.zeros_like(ring)
-    normal = np.sum(np.cross(local, np.roll(local, -1, axis=0)), axis=0)
+    normal = np.sum(cross_rows(local, np.roll(local, -1, axis=0)), axis=0)
     if np.linalg.norm(normal) < 1e-12:
         raise ValueError("cannot triangulate degenerate clipped patch")
     result = []
@@ -22,9 +22,9 @@ def triangulate(ring: Array) -> list[Array]:
         for j in range(len(ids)):
             tri = ring[[ids[j-1], ids[j], ids[(j+1) % len(ids)]]]
             candidate = local[[ids[j-1], ids[j], ids[(j+1) % len(ids)]]]
-            area = np.dot(np.cross(candidate[1]-candidate[0], candidate[2]-candidate[0]), normal)
+            area = np.dot(triangle_normal(candidate), normal)
             remaining = local[ids[:j] + ids[j+1:]]
-            rem_area = np.dot(np.sum(np.cross(remaining, np.roll(remaining, -1, axis=0)), axis=0), normal)
+            rem_area = np.dot(np.sum(cross_rows(remaining, np.roll(remaining, -1, axis=0)), axis=0), normal)
             if area > np.linalg.norm(normal)*1e-7 and rem_area > np.linalg.norm(normal)*1e-7:
                 lengths = np.linalg.norm(tri-np.roll(tri, -1, axis=0), axis=1)
                 choices.append((lengths.min()/lengths.max(), j, tri))
@@ -51,15 +51,15 @@ def refine(patches: list[Array], limit: float = 20) -> tuple[list[Array], list[i
         cuts = set()
         _, ratios = optimize_quad_centres(triangles)
         for tri, ratio in zip(triangles, ratios):
-            lengths = np.linalg.norm(tri-np.roll(tri, -1, axis=0), axis=1)
             if ratio > limit:
+                lengths = np.linalg.norm(tri-np.roll(tri, -1, axis=0), axis=1)
                 i = int(np.argmax(lengths))
                 cuts.add(edge_key(tri[i], tri[(i+1)%3]))
         if not cuts:
             break
         output, owners = [], []
-        for tri, group in zip(triangles, groups):
-            marks = [edge_key(tri[i], tri[(i+1)%3]) in cuts for i in range(3)]
+        for tri, group, corners in zip(triangles, groups, triangle_keys(triangles)):
+            marks = [tuple(sorted((corners[i], corners[(i+1)%3]))) in cuts for i in range(3)]
             pieces = split_triangle(tri, marks)
             if any(marks):
                 changed.add(group)

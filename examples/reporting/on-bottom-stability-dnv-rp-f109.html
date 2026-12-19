@@ -220,9 +220,9 @@ details[open] summary{margin-bottom:8px;}
       <tr>
         <td><strong>Safety factor</strong></td>
         <td class="katex-inline">$\gamma$</td>
-        <td>1.1</td>
+        <td>1.32</td>
         <td>-</td>
-        <td>—</td>
+        <td>DNV-RP-F109 (October 2010) Table 3-5, normal safety class, North Sea winter storms, sand</td>
       </tr>
     </tbody>
   </table>
@@ -262,8 +262,8 @@ details[open] summary{margin-bottom:8px;}
   </div>
   <div class="equation-block">
     <div class="equation-name">Equation eq5: Lateral stability utilization</div>
-    <div class="katex-display">$$\eta = \frac{\gamma (F_D + F_I)}{\mu (W_s - F_L)}$$</div>
-    <div class="equation-desc">Stable when eta &lt;= 1.0</div>
+    <div class="katex-display">$$\eta = \frac{\gamma (F_D + F_I + \mu F_L)}{\mu W_s}$$</div>
+    <div class="equation-desc">Clause 3.6.2 Eq. (3.38) without passive resistance; stable when eta &lt;= 1.0</div>
     <span class="eq-number">(eq5)</span>
     
   </div>
@@ -317,7 +317,7 @@ details[open] summary{margin-bottom:8px;}
       <tr>
         <td><strong>Utilization</strong></td>
         <td class="katex-inline">$\eta$</td>
-        <td>0.4354</td>
+        <td>0.6073</td>
         <td>-</td>
         <td>—</td>
         <td>—</td>
@@ -325,7 +325,7 @@ details[open] summary{margin-bottom:8px;}
       <tr>
         <td><strong>Required submerged weight</strong></td>
         <td class="katex-inline">$W_{s,req}$</td>
-        <td>910.59</td>
+        <td>1116.15</td>
         <td>N/m</td>
         <td>—</td>
         <td>—</td>
@@ -342,7 +342,7 @@ details[open] summary{margin-bottom:8px;}
   <details open>
     <summary>Assumptions</summary>
     <ol>
-    <li>Simplified static method (DNV-RP-F109 Sec 3.2)</li>
+    <li>Absolute lateral static stability method (DNV-RP-F109 Sec 3.6)</li>
     <li>Combined wave + current velocity applied as single design velocity</li>
     <li>Pipe resting on flat seabed, no embedment</li>
     <li>No end effects or axial forces considered</li>

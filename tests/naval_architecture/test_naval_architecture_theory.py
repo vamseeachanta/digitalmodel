@@ -134,6 +134,7 @@ def test_downflooding_limit_in_damage_and_compliance_workflows():
     # The registry GZ curve reaches 0.945 m at 30°. Just one more degree
     # contributes 0.0168 m·rad, below the 0.030 m·rad required by §2.2.1.
     limit = 31.0
+    del intact["downflooding_not_limiting"]
     intact["downflooding_angle_deg"] = limit
     result = run_damage_stability(case)["imo_intact_stability"]
     assert not result["overall_pass"]

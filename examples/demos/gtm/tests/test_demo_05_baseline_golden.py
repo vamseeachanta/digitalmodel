@@ -14,9 +14,10 @@ The golden was frozen on the CORRECTED, DISCRIMINATING output. History:
     connector-mating tolerance, so it is driven by the lateral current load (~34 N/m) alone; the
     vertical self-weight sag is reacted by the lowering rigging (a different DOF) and is excluded.
     With current-only loading the tie-in deflection collapses (util ~0.14 at L=100 m) and NEVER
-    governs; in-air lift bending governs ALL 300 cases (util^2 length growth) and NO_GOes only the
-    100 m jumper (lift util 1.22). The sweep DISCRIMINATES: 240 GO / 0 MARGINAL / 60 NO_GO,
-    in_air_bending governing all 300. See the demo module Phase 2 / Phase 5 docstrings.
+    governs; in-air lift bending governs ALL 300 cases;
+  * fourth fix (#5200): the lift factor comes from DNVGL-ST-N001 (2016) Table 16-1, offshore, not a
+    fixed 1.10. It is 1.96 for the 20 m jumper and 1.66 for the 100 m one. The 80 m jumper now
+    fails with the 100 m one: 180 GO / 0 MARGINAL / 120 NO_GO, in_air_bending governing all 300. See the demo module Phase 2 / Phase 5 docstrings.
 
 Run with:
     PYTHONPATH=examples/demos/gtm:src \\
@@ -110,16 +111,15 @@ def test_case_count_and_status_split(produced_results, golden_results):
 
     The length-scaling lift-bending span makes utilisation respond to jumper length, so the sweep
     is no longer all-GO: with the ratified current-only tie-in basis only in-air lift bending can
-    govern, and only the 100 m jumper exceeds the allowable -> NO_GO (60 cases = 1 length x 2
-    vessels x 6 depths x 5 Hs). No case is MARGINAL.
+    govern, and the 80 m and 100 m jumpers exceed the allowable -> NO_GO (120 cases = 2 lengths x
+    2 vessels x 6 depths x 5 Hs). No case is MARGINAL.
     """
     assert len(produced_results) == 300
     assert len(golden_results) == 300
     produced_split = _split(produced_results)
     golden_split = _split(golden_results)
     assert produced_split == golden_split
-    # The ratified discriminating output (current-only tie-in): 240 GO / 0 MARGINAL / 60 NO_GO.
-    assert produced_split == {"GO": 240, "MARGINAL": 0, "NO_GO": 60}
+    assert produced_split == {"GO": 180, "MARGINAL": 0, "NO_GO": 120}
 
 
 def _split(results):
@@ -172,17 +172,21 @@ def test_phase2_inair_bending_scales_and_is_bounded(produced_results):
         p2 = r["phases"]["in_air_bending"]
         assert "lift_span_m" in p2 and p2["lift_span_m"] < r["length_m"]  # span < full length
         assert p2["bending_stress_mpa"] < 500.0  # never a multiple of SMYS (orig was ~2120 MPa)
-    # Short jumpers pass in-air bending; the 100 m jumper exceeds the allowable (it NO_GOs).
+    # Short jumpers pass in-air bending; the 80 m and 100 m jumpers exceed the allowable (NO_GO).
     short = _find(produced_results, "Large CSV", 20.0, 1500, 2.0)["phases"]["in_air_bending"]
     assert short["status"] == "PASS" and short["bending_stress_mpa"] < 268.8
-    # Hand-check anchor: L=100 m, Large CSV → span 0.5*75 = 37.5 m, σ ≈ 327.84 MPa, util ≈ 1.220.
+    # Hand-check anchor: L=100 m, Large CSV. Static hook load 92.43 x 100 + 5000 = 14.243 t, so
+    # DAF = 1 + 0.25 sqrt(100 / 14.243) = 1.66243; w_eff = 906.49 x 1.66243 = 1506.98 N/m;
+    # M = 1506.98 x 37.5^2 / 8 = 264.90 kN m; σ = 495.5 MPa; util = 495.5 / 268.8 = 1.843.
     anchor = _find(produced_results, "Large CSV", 100.0, 1500, 2.0)
     p2 = anchor["phases"]["in_air_bending"]
     assert p2["lift_span_m"] == 37.5
-    assert p2["w_eff_n_per_m"] == 997.14
-    assert abs(p2["bending_moment_knm"] - 175.28) < 0.1
-    assert abs(p2["bending_stress_mpa"] - 327.84) < 0.1
-    assert abs(p2["utilisation"] - 1.2197) < 0.001
+    assert p2["lift_daf"] == 1.6624
+    assert p2["lift_daf_basis"] == "DNVGL-ST-N001 (2016) Table 16-1, offshore, lift in air"
+    assert abs(p2["w_eff_n_per_m"] - 1506.98) < 0.05
+    assert abs(p2["bending_moment_knm"] - 264.90) < 0.1
+    assert abs(p2["bending_stress_mpa"] - 495.48) < 0.1
+    assert abs(p2["utilisation"] - 1.8433) < 0.001
 
 
 def test_phase5_tiein_current_only_lateral_never_governs(produced_results):
@@ -308,7 +312,8 @@ def test_loader_depths_are_int_lengths_and_hs_are_float():
 def test_loader_resolves_constants_and_span_models():
     """All constants + the NEW Phase-2 / Phase-5 span-model parameters resolve to today's values."""
     config = load_demo05_config(_BASELINE_CONFIG_PATH)
-    assert config.daf_liftoff == 1.10
+    assert config.daf_liftoff is None
+    assert config.lift_location == "offshore"
     assert config.daf_splash == 1.30
     assert config.rigging_mass_kg == 5000.0
     assert config.cd_cylinder == 1.2

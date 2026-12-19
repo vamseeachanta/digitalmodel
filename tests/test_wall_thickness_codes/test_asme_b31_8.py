@@ -52,13 +52,13 @@ class TestAsmeB318Burst:
     def test_burst_hand_calc_validation(self):
         """Validate Barlow burst against hand calculation.
 
+        t is the wall less the 1 mm corrosion allowance (#5152):
         p_d = 2 * S * t * F * E * T / D
-            = 2 * 448e6 * 0.0214 * 0.72 * 1.0 * 1.0 / 0.27305
-            = 2 * 448e6 * 0.0214 * 0.72 / 0.27305
-            = 50.52 MPa
+            = 2 * 448e6 * 0.0204 * 0.72 * 1.0 * 1.0 / 0.27305
+            = 48.20 MPa
 
         p_net = 25e6 - 10e6 = 15e6 Pa
-        util = 15 / 50.52 = 0.297
+        util = 15 / 48.20 = 0.311
         """
         geom = make_10inch()
         mat = make_x65()
@@ -69,7 +69,7 @@ class TestAsmeB318Burst:
         util, details = strategy._check_burst(geom, mat, loads)
 
         D = 0.27305
-        t = 0.0214
+        t = 0.0214 - 0.001
         expected_p_d = 2 * 448e6 * t * 0.72 * 1.0 * 1.0 / D
         expected_util = 15e6 / expected_p_d
 

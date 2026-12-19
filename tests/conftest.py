@@ -81,6 +81,20 @@ def store_data_marker(request):
             "run scripts/data/fetch.py <id>"
         )
 
+
+@pytest.fixture(scope="module", autouse=True)
+def default_matplotlib_settings():
+    """Start every test module from the matplotlib defaults.
+
+    Several modules set a global style when they are imported or called (for
+    example ``hydrodynamics/passing_ship/visualization.py``), which changed the
+    charts of every later test module in the same process. The backend is kept.
+    """
+    matplotlib = sys.modules.get("matplotlib")
+    if matplotlib is not None and hasattr(matplotlib, "rc_file_defaults"):
+        matplotlib.rc_file_defaults()
+
+
 # pytest's ``-m`` lexer (``_pytest.mark.expression``) reads a marker identifier
 # as one run of word characters and ``: + - . [ ] \ /``, so ``slow-solver`` and
 # ``solver.extra`` are whole identifiers that do not name ``solver``.
@@ -139,9 +153,49 @@ def network_tests_opted_in(config):
     return (getattr(config.option, "markexpr", "") or "").strip() == "network"
 
 
+# Tests that took over 5 s in a measured run (scripts/ci/slow_tests.txt) carry the
+# ``slow`` marker. The pull request gate deselects them (scripts/ci/fast_gate.py
+# run, -m "not slow"); the nightly full run keeps them.
+_SLOW_LIST = Path(__file__).resolve().parents[1] / "scripts" / "ci" / "slow_tests.txt"
+SLOW_TESTS = frozenset(
+    line.strip()
+    for line in (_SLOW_LIST.read_text(encoding="utf-8").splitlines() if _SLOW_LIST.is_file() else [])
+    if line.strip() and not line.lstrip().startswith("#")
+)
+
+
+def pytest_itemcollected(item):
+    if item.nodeid in SLOW_TESTS:
+        item.add_marker(pytest.mark.slow)
+
+
 def pytest_runtest_setup(item):
     if item.get_closest_marker("network") is not None and not network_tests_opted_in(item.config):
         pytest.skip(f"live network test: set {NETWORK_OPT_IN_ENV}=1 or pass -m network to run")
+
+
+def plain_property_value(value):
+    """Return ``value`` with numpy scalars replaced by the Python number they hold.
+
+    pytest-xdist sends each report to the controller through execnet, which
+    serialises only built-in types. A numpy scalar passed to ``record_property``
+    raised ``DumpError: can't serialize <class 'numpy.float64'>`` and stopped the
+    whole ``-n`` run (#5108). The value and its JUnit text are unchanged.
+    """
+    item = getattr(value, "item", None)
+    if callable(item) and type(value).__module__ == "numpy" and getattr(value, "ndim", 1) == 0:
+        return item()
+    return value
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Keep recorded properties serialisable for pytest-xdist."""
+    outcome = yield
+    report = outcome.get_result()
+    report.user_properties = [
+        (name, plain_property_value(value)) for name, value in report.user_properties
+    ]
 
 
 def pytest_collection_modifyitems(config, items):

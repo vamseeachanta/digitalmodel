@@ -3,11 +3,17 @@ import os
 import sys
 
 
-try:
-    import OrcFxAPI  # noqa: F401  (vendor module; optional at import time)
-except Exception:
-    print("OrcaFlex license not available. Run on different computer")
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import available as _orcfxapi_available
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
 from matplotlib import rc
+
+OrcFxAPI = _orcfxapi_lazy_api() if _orcfxapi_available() else None
+if OrcFxAPI is None:
+    print('OrcaFlex license not available. Run on different computer')
 
 rc("mathtext", default="regular")
 

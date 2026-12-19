@@ -485,9 +485,11 @@ class TestOneAtATimeSensitivity:
             df, ["wave_height", "wave_period", "current_speed"],
             "tension", basic_parameter_ranges,
         )
+        # All three inputs rise together: no effect can be separated (#4958)
         assert len(results) == 3
-        assert results[0].ranking == 1
-        assert results[0].method == "one_at_a_time"
+        assert all(r.method == "one_at_a_time" for r in results)
+        assert all(r.status == "not_evaluated" for r in results)
+        assert all(r.sensitivity_index is None and r.ranking is None for r in results)
 
     def test_constant_param_skipped(self, service, basic_parameter_ranges):
         df = pd.DataFrame({

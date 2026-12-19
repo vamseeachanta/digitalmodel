@@ -12,7 +12,8 @@ Covers:
   • Buoyancy module – displaced weight, hydrostatic OD, buoyancy density
   • Strake module – same methodology as buoyancy for vortex-suppression strakes
   • Rigging – sling stiffness, spreader-bar geometry, sling lengths
-  • Crane Configuration – SWL, DDF, dynamic capacity for two cranes (SZ / DZ)
+  • Crane Configuration – SWL and DDF for two cranes (SZ / DZ); dynamic
+    utilisation = load × DDF / SWL (the factor is applied to the load)
   • Weight Check – kit weights, centres of gravity, total lift weight
 
 Author : auto-generated from Excel workbook
@@ -24,7 +25,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Tuple
+from typing import Dict, List, Tuple, Optional
 
 # ──────────────────────────────────────────────────────────────────────
 #  UNIT-CONVERSION CONSTANTS
@@ -120,7 +121,9 @@ class JumperConfig:
     crane_sz_swl_te: float = 77.5    # 70+30/4
     crane_dz_radius_m: float = 12.0
     crane_dz_swl_te: float = 100.0
-    ddf: float = 1.3
+    # Lift dynamic factor of the job. No default: 1.3 is below DNVGL-ST-N001 (2016)
+    # Table 16-1 for an offshore lift under 69 t.
+    ddf: Optional[float] = None
 
 
 KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
@@ -144,6 +147,7 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
         kit2_wi_insul_kg=8309.0,
         kit3_wi_insul_kg=6134.0,
         kit4_wi_insul_kg=8730.0,
+        ddf=1.3,  # Crane Configuration!C4
     ),
     "gom_tieback_plet_plem": JumperConfig(
         name="gom_tieback_plet_plem",
@@ -164,6 +168,7 @@ KNOWN_JUMPER_CONFIGS: Dict[str, JumperConfig] = {
         crane_dz_swl_te=100.0,
         crane_sz_radius_m=18.0,
         crane_dz_radius_m=12.0,
+        ddf=1.3,  # Crane Configuration!C4
     ),
 }
 
@@ -384,16 +389,26 @@ class CraneConfig:
     name: str = ""
     radius_m: float = 0.0      # Crane Configuration!C2/D2
     swl_te: float = 0.0        # Crane Configuration!C3/D3
-    ddf: float = 1.3           # Crane Configuration!C4/D4
+    ddf: Optional[float] = None  # Crane Configuration!C4/D4, job value
     hook_height_m: float = 0.0  # Crane Configuration!C9/D9
     tip_height_m: float = 0.0   # Crane Configuration!C10/D10
 
-    # Derived
-    dynamic_capacity_te: float = field(init=False, default=0.0)
+    @property
+    def dynamic_capacity_te(self) -> float:
+        """Retired: refuses with the reason (issue #5226).
 
-    def __post_init__(self) -> None:
-        # Source: Crane Configuration!C5 = SWL * DDF
-        self.dynamic_capacity_te = self.swl_te * self.ddf
+        The workbook cell Crane Configuration!C5 = SWL × DDF raised the crane
+        rating by the dynamic factor. The dynamic factor applies to the load,
+        not to the crane (API Spec 2C 3.1.2(a); see #5175). Use
+        :func:`compute_crane_dynamic_utilisation`, which returns
+        load × DDF / SWL.
+        """
+        raise AttributeError(
+            "CraneConfig.dynamic_capacity_te is retired: the dynamic factor "
+            "applies to the load, not to the crane SWL (API Spec 2C 3.1.2(a)). "
+            "Use compute_crane_dynamic_utilisation(crane, lift_weight_te), "
+            "which returns load x DDF / SWL."
+        )
 
 
 @dataclass
@@ -726,6 +741,43 @@ def compute_crane_utilisation(crane: CraneConfig, lift_weight_te: float) -> floa
     if crane.swl_te == 0:
         return float("inf")
     return lift_weight_te / crane.swl_te
+
+
+def compute_crane_dynamic_utilisation(
+    crane: CraneConfig,
+    lift_weight_te: float,
+    dynamic_factor: float | None = None,
+) -> float:
+    """Dynamic crane utilisation = load × dynamic factor / SWL.
+
+    The dynamic factor is applied to the load, not to the crane SWL
+    (API Spec 2C 3.1.2(a); issue #5226). Example: 50 t × 1.3 / 77.5 t = 0.839.
+
+    Args:
+        crane: crane configuration (``swl_te``; ``ddf`` when no factor is given).
+        lift_weight_te: static lift weight in tonnes.
+        dynamic_factor: dynamic factor on the load; defaults to ``crane.ddf``.
+
+    Returns:
+        Utilisation as a fraction; above 1.0 the dynamic load exceeds the SWL.
+
+    Raises:
+        ValueError: no dynamic factor given here or on the crane; SWL, load or
+            dynamic factor not positive.
+    """
+    factor = crane.ddf if dynamic_factor is None else dynamic_factor
+    if factor is None:
+        raise ValueError(
+            f"crane {crane.name!r}: no dynamic factor: give dynamic_factor or crane.ddf; "
+            "no factor is assumed"
+        )
+    if crane.swl_te <= 0:
+        raise ValueError(f"crane {crane.name!r}: SWL must be positive, got {crane.swl_te}")
+    if lift_weight_te <= 0:
+        raise ValueError(f"lift weight must be positive, got {lift_weight_te}")
+    if factor <= 0:
+        raise ValueError(f"dynamic factor must be positive, got {factor}")
+    return lift_weight_te * factor / crane.swl_te
 
 
 def compute_orcaflex_sections(
@@ -1322,7 +1374,8 @@ if __name__ == "__main__":
     print(f"  Clamps (5×):         {wc['total_clamp_kg']:.0f} kg")
 
     for name, crane in results["cranes"].items():
-        uc = compute_crane_utilisation(crane, wc["grand_total_kg"] / 1000.0)
-        print(f"\nCrane {name}: SWL={crane.swl_te} Te, "
-              f"Dynamic Cap={crane.dynamic_capacity_te:.1f} Te, "
-              f"UC={uc:.4f}")
+        lift_te = wc["grand_total_kg"] / 1000.0
+        uc = compute_crane_utilisation(crane, lift_te)
+        dyn_uc = compute_crane_dynamic_utilisation(crane, lift_te)
+        print(f"\nCrane {name}: SWL={crane.swl_te} Te, DDF={crane.ddf}, "
+              f"static UC={uc:.4f}, dynamic UC (load x DDF / SWL)={dyn_uc:.4f}")

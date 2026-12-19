@@ -13,6 +13,7 @@ Workability statistics reuse :func:`digitalmodel.weather_window.workflow.assess_
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 
 import numpy as np
@@ -122,3 +123,30 @@ def simulate_operation(hs, op: Operation, start_hour: int = 0, wind=None) -> dic
         "hs_limit_m": op.hs_limit_m,
         "wind_limit_ms": op.wind_limit_ms,
     }
+
+
+def scour_rock_mass_t(diameter_m: float, d: dict) -> float:
+    """Rock mass (t, rounded up) of the scour protection around one monopile.
+
+    As ORBIT ``ScourProtectionDesign`` (orbit-nrel 1.3.1,
+    ``ORBIT/phases/design/scour_protection_design.py``), which cites
+    DNV-OS-J101 (May 2014): a layer of ``thickness_m`` from the pile wall to
+    r = D / 2 + S / tan(phi), with scour depth S = ``scour_depth_over_d`` x D.
+    """
+    r_pile = diameter_m / 2.0
+    r = r_pile + d["scour_depth_over_d"] * diameter_m / math.tan(math.radians(d["friction_angle_deg"]))
+    volume = math.pi * d["thickness_m"] * (r**2 - r_pile**2)
+    return float(math.ceil(d["rock_density_kg_m3"] * volume / 1000.0))
+
+
+def scour_port_hours_per_pile(rock_t: float, d: dict) -> float:
+    """Loading and transit hours per pile for the rock vessel.
+
+    The vessel fills up at each call, so it serves floor(capacity / rock mass)
+    piles per trip (ORBIT ``install_scour_protection``). Sailing between piles
+    is left out (about 0.3 h at 6 km/h and 7 rotor diameters).
+    """
+    piles = math.floor(d["vessel_capacity_t"] / rock_t)
+    if piles < 1:
+        raise ValueError(f"rock mass {rock_t:.0f} t exceeds the vessel capacity {d['vessel_capacity_t']} t")
+    return (d["load_hours"] + 2.0 * d["port_distance_km"] / d["transit_km_per_h"]) / piles

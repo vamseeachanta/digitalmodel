@@ -297,13 +297,18 @@ def dnv_pressure_containment_check(
     t_nom: float,
     mat: PipeMaterial,
     safety_class: str = "normal",
+    p_e: float = 0.0,
     **kwargs: float,
 ) -> dict[str, object]:
-    """Check local incidental pressure against allowable burst resistance.
+    """Check the local incidental pressure against the containment limit.
 
-    Condition (DNV-ST-F101 Section 5.4.2.1)::
+    Condition (DNV-OS-F101, October 2013, Sec. 5 D201, Eq. 5.6, first term)::
 
-        p_li <= p_b(t1) / gamma_inc
+        p_li - p_e <= p_b(t1) / (gamma_m * gamma_SC)
+
+    The mill and system pressure test terms of Eq. 5.6 are not evaluated.
+    ``gamma_inc`` is not a resistance factor: the caller applies it to a
+    design pressure to obtain ``p_li``.
 
     Args:
         p_li:          Local incidental pressure [MPa].
@@ -311,24 +316,37 @@ def dnv_pressure_containment_check(
         t_nom:         Nominal wall thickness [m].
         mat:           Pipeline material.
         safety_class:  One of ``"low"``, ``"normal"``, ``"high"``.
+        p_e:           External pressure credited against ``p_li`` [MPa],
+                       finite and nonnegative. Default 0.0 gives no credit.
         **kwargs:      Forwarded to :func:`dnv_burst_resistance`
                        (``t_fab_neg``, ``t_corr``, ``temp_derating``).
 
     Returns:
         Dict with keys:
         - ``pass`` (bool): True when criterion is satisfied.
-        - ``utilization`` (float): p_li / p_b_allowable.
+        - ``utilization`` (float): (p_li - p_e) / p_b_allowable, not below 0.
         - ``p_b`` (float): Burst resistance [MPa].
-        - ``p_b_allowable`` (float): p_b / gamma_inc [MPa].
+        - ``p_b_allowable`` (float): p_b / (gamma_m * gamma_SC) [MPa], the
+          limit on the net incidental pressure.
+
+    Raises:
+        ValueError: If safety_class is invalid, or a pressure is not finite
+            or p_e is negative.
     """
     _validate_safety_class(safety_class)
+    if not math.isfinite(p_li):
+        raise ValueError(f"p_li must be finite, got {p_li}")
+    if not math.isfinite(p_e) or p_e < 0.0:
+        raise ValueError(f"p_e must be finite and nonnegative, got {p_e}")
 
     p_b = dnv_burst_resistance(D=D, t_nom=t_nom, mat=mat, **kwargs)
-    p_b_allowable = p_b / GAMMA_INC
-    utilization = p_li / p_b_allowable if p_b_allowable > 0.0 else float("inf")
+    p_b_allowable = p_b / (GAMMA_M * GAMMA_SC[safety_class])
+    p_net = max(p_li - p_e, 0.0)
+    utilization = p_net / p_b_allowable if p_b_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        # A wall sized exactly to the limit must pass its own check.
+        "pass": utilization <= 1.0 or math.isclose(utilization, 1.0, rel_tol=1e-9),
         "utilization": utilization,
         "p_b": p_b,
         "p_b_allowable": p_b_allowable,
@@ -560,7 +578,7 @@ def api_ovality_reduction_factor(ovality: float) -> float:
 
 
 # ---------------------------------------------------------------------------
-# API RP 1111: Combined Bending and External Pressure (Section 4.3.3.2)
+# API RP 1111 (2009): Combined Bending and External Pressure (Section 4.3.2.2)
 # ---------------------------------------------------------------------------
 
 def api_combined_loading_external_check(
@@ -574,7 +592,7 @@ def api_combined_loading_external_check(
     condition: str = "installation",
     manufacturing: str = "seamless",
 ) -> dict[str, object]:
-    """Combined bending and external pressure check per API RP 1111 Eq. (12).
+    """Bending with external pressure, API RP 1111 (2009) Section 4.3.2.2, Eq. (13).
 
     Interaction formula::
 
@@ -583,9 +601,17 @@ def api_combined_loading_external_check(
     where::
         epsilon_b = t / (2 * D)
 
-    Factors (f_i):
+    Factors (f_i), as used in the Annex D example of the 2009 edition:
     - 3.33 for installation.
     - 2.00 for in-place.
+
+    Section 4.3.2.2 suggests 2.0 for both and leaves the choice to the designer.
+
+    The collapse factor f_o is 0.7 (seamless, ERW) or 0.6 (DSAW), as printed in
+    the 2009 edition. The May 2011 errata replaces it with f_o / g(delta), which
+    lowers the pressure term. This check keeps the printed value, so its
+    utilization is never below the errata value. The standard gives D/t = 50 as
+    the maximum for Eq. (13); the function does not enforce it.
 
     Args:
         epsilon:       Signed bending strain. The check uses its magnitude.
@@ -627,6 +653,14 @@ def api_combined_loading_external_check(
 # API RP 1111: Combined Bending, Tension, and Internal Pressure (Section 4.3.1.2)
 # ---------------------------------------------------------------------------
 
+def _require_net_internal_pressure(p_i: float, p_e: float) -> None:
+    if not p_i >= p_e:
+        raise ValueError(
+            f"p_i must be at least p_e, got p_i={p_i!r} and p_e={p_e!r}: "
+            "net external pressure needs a collapse check, not a burst ratio"
+        )
+
+
 def api_combined_loading_internal_check(
     p_i: float,
     p_e: float,
@@ -637,9 +671,13 @@ def api_combined_loading_internal_check(
     mat: PipeMaterial,
     phi: float = 0.9,
 ) -> dict[str, object]:
-    """Combined loading utilization per API RP 1111 Section 4.3.1.2 / Eq. (8).
+    """Pressure and tension per API RP 1111 (2009) Section 4.3.1.2, Eq. (8).
 
-    Interaction equation::
+    Equation (8) has the pressure and effective tension terms only. The moment
+    term is an addition made here and is not part of the standard: with ``M=0``
+    the check is exactly Equation (8).
+
+    Interaction used here::
 
         sqrt( ((p_i - p_e) / p_b)^2 + (T_e / T_y)^2 + (M / M_p)^2 ) <= phi
 
@@ -651,15 +689,20 @@ def api_combined_loading_internal_check(
         p_i:    Internal pressure [MPa].
         p_e:    External pressure [MPa].
         T_e:    Effective tension [N].
-        M:      Bending moment [N·m].
+        M:      Bending moment [N·m]. Not in Equation (8); 0 gives the code check.
         D:      Outside diameter [m].
         t:      Wall thickness [m].
         mat:    Pipeline material (SMYS/SMTS).
-        phi:    Combined load design factor. Default 0.9.
+        phi:    Limit on the root. Equation (8) gives 0.90 for operational
+                loads (default) and 0.96 for extreme and hydrotest loads.
 
     Returns:
         Dict with keys: ``pass``, ``utilization``, ``p_b``, ``T_y``, ``M_p``.
+
+    Raises:
+        ValueError: If ``p_i`` is below ``p_e``.
     """
+    _require_net_internal_pressure(p_i, p_e)
     smys_pa = mat.SMYS * 1.0e6
     T_y = smys_pa * math.pi * (D - t) * t
     M_p = smys_pa * (D - t) ** 2 * t
@@ -796,15 +839,40 @@ from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
     dnv_combined_loading_check,
 )
 
-# API RP 1111 internal pressure / combined loading + config workflow
-from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (  # noqa: E402
-    DF_BURST,
-    api_burst_pressure,
-    api_internal_pressure_check,
-    api_combined_loading_check,
-    WallThicknessSizingWorkflow,
-    run_sizing_from_yaml,
-)
+# API RP 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_workflow imports this module, so its names are resolved on
+# first access (PEP 562) instead of at import time; an eager import here made
+# ``import pipeline_pressure_workflow`` in a fresh interpreter fail (#5044).
+_WORKFLOW_NAMES = frozenset({
+    "DF_BURST",
+    "api_burst_pressure",
+    "api_internal_pressure_check",
+    "api_combined_loading_check",
+    "WallThicknessSizingWorkflow",
+    "run_sizing_from_yaml",
+})
+
+from typing import TYPE_CHECKING  # noqa: E402
+
+if TYPE_CHECKING:  # names for linters and type checkers; resolved lazily below
+    from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (
+        DF_BURST,
+        WallThicknessSizingWorkflow,
+        api_burst_pressure,
+        api_combined_loading_check,
+        api_internal_pressure_check,
+        run_sizing_from_yaml,
+    )
+
+
+def __getattr__(name: str):
+    if name in _WORKFLOW_NAMES:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
+
+        value = getattr(pipeline_pressure_workflow, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     # Constants

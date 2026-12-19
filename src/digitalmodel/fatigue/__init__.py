@@ -5,7 +5,7 @@ DNV-RP-C203 S-N curves with pyLife WoehlerCurve backend,
 Miner's rule damage accumulation, and thickness correction.
 
 Extended with 8 additional modules (v2.0):
-- sn_library: 221 S-N curves from 17 international standards
+- sn_library: 222 S-N curves from 17 international standards
 - scf_library: Stress concentration factor equations
 - hotspot_stress: Hotspot stress extrapolation
 - spectral_fatigue: Frequency-domain fatigue (Dirlik, etc.)

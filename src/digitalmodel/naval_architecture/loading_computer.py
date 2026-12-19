@@ -251,6 +251,24 @@ class LongitudinalStrength:
 IMO_MAX_CRITERION_ANGLE_DEG = 40.0
 
 
+def _require_items_within_hull(hull: BoxHull, items: list[WeightItem]) -> None:
+    """Refuse a weight item whose centre or extent lies outside the hull (NA-03).
+
+    The load curve runs from x = 0 to L only. Weight outside it was dropped or
+    compressed onto the hull while its full moment still entered the trim, which
+    understated the bending moment.
+    """
+    tol = 1e-9 * hull.length_m
+    for it in items:
+        half = 0.0 if it.length_m is None else it.length_m / 2.0
+        x0, x1 = it.lcg_m - half, it.lcg_m + half
+        if x0 < -tol or x1 > hull.length_m + tol:
+            raise ValueError(
+                f"weight item {it.name!r}: extent [{x0:g}, {x1:g}] m lies outside "
+                f"the hull length [0, {hull.length_m:g}] m"
+            )
+
+
 def total_weight_and_centroids(items: list[WeightItem]) -> tuple[float, float, float]:
     """Total weight, longitudinal CG and vertical CG (KG) of the condition."""
     w = sum(it.weight_t for it in items)
@@ -274,6 +292,7 @@ def solve_equilibrium(
     """
     if not _is_finite_number(rho_t_m3) or rho_t_m3 <= 0.0:
         raise ValueError("rho_t_m3 must be finite and positive")
+    _require_items_within_hull(hull, items)
     w, lcg, kg = total_weight_and_centroids(items)
     volume = w / rho_t_m3
     draft = volume / (hull.length_m * hull.beam_m)
@@ -352,8 +371,14 @@ def intact_stability(
     eq: Equilibrium,
     max_heel_deg: float = 60.0,
     step_deg: float = 5.0,
+    downflooding_angle_deg: float | None = None,
+    downflooding_not_limiting: str | None = None,
 ) -> IntactStability:
-    """Build the GZ curve and check IMO IS Code 2008 intact criteria."""
+    """Build the GZ curve and check IMO IS Code 2008 intact criteria.
+
+    Without a downflooding angle, or the reason no opening limits the curve,
+    the verdict is "not_evaluated" or "fail", never "pass" (#2597).
+    """
     n = int(round(max_heel_deg / step_deg))
     angles = [i * step_deg for i in range(n + 1)]
     gz = [gz_wall_sided(eq.gm_t_m, eq.bm_t_m, a) for a in angles]
@@ -362,14 +387,22 @@ def intact_stability(
     angle_max = angles[gz.index(max_gz)]
     area_30 = gz_area_under_curve(angles, gz, 30.0)
     area_40 = gz_area_under_curve(angles, gz, 40.0)
-    imo = check_imo_intact_stability(angles, gz, eq.gm_t_m)
+    imo = check_imo_intact_stability(
+        angles,
+        gz,
+        eq.gm_t_m,
+        downflooding_angle_deg=downflooding_angle_deg,
+        downflooding_not_limiting=downflooding_not_limiting,
+    )
 
     # NA-02: the Scribanti formula is valid only until the deck edge immerses
     # or the bilge emerges. IMO criteria up to 40 deg evaluated beyond that
     # angle come from an invalid model, so the verdict cannot be "pass".
     limit = wall_sided_validity_limit_deg(eq)
     notes: list[str] = []
-    status = "pass" if imo["overall_pass"] else "fail"
+    status = imo["status"]
+    if imo["reason"]:
+        notes.append(imo["reason"])
     if limit is None:
         notes.append(
             "wall-sided GZ validity limit is not established: Equilibrium does "
@@ -522,6 +555,7 @@ def longitudinal_strength(
     """
     if n_stations < 3:
         raise ValueError("n_stations must be >= 3")
+    _require_items_within_hull(hull, items)
 
     L = hull.length_m
     x = [i * L / (n_stations - 1) for i in range(n_stations)]
@@ -649,6 +683,12 @@ def run_loading_computer(settings: dict) -> dict:
         eq,
         max_heel_deg=float(settings.get("max_heel_deg", 60.0)),
         step_deg=float(settings.get("heel_step_deg", 5.0)),
+        downflooding_angle_deg=(
+            None
+            if settings.get("downflooding_angle_deg") is None
+            else float(settings["downflooding_angle_deg"])
+        ),
+        downflooding_not_limiting=settings.get("downflooding_not_limiting"),
     )
 
     ls_cfg = settings.get("longitudinal_strength", {})

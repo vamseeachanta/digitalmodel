@@ -51,9 +51,9 @@ inputs:
     source: "Sand seabed — DNV-RP-F109 Table 4-1"
   - name: "Safety factor"
     symbol: "\\gamma"
-    value: 1.1
+    value: 1.32
     unit: "-"
-    source: "DNV-RP-F109 Sec 4.2"
+    source: "DNV-RP-F109 (October 2010) Table 3-5, normal safety class, North Sea winter storms, sand"
 methodology:
   description: "On-bottom stability of subsea pipeline using simplified method per DNV-RP-F109"
   standard: "DNV-RP-F109"
@@ -72,8 +72,8 @@ methodology:
       description: "Hydrodynamic inertia force per unit length"
     - id: eq4
       name: "Lateral stability"
-      latex: "\\gamma F_H \\leq \\mu (W_s - F_L)"
-      description: "Pipeline stable when factored horizontal load does not exceed frictional resistance"
+      latex: "\\gamma (F_H + \\mu F_L) \\leq \\mu W_s"
+      description: "Clause 3.6.2 Eq. (3.38) without passive resistance; F_H = F_D + F_I"
     - id: eq5
       name: "Vertical stability"
       latex: "W_s \\geq \\gamma F_L"
@@ -96,14 +96,14 @@ outputs:
     notes: "1025 * 3.29 * pi/4 * 0.5^2 * 0.5"
   - name: "Lateral utilization"
     symbol: "\\eta_{lat}"
-    value: 0.5392
+    value: 0.7137
     unit: "-"
     notes: "< 1.0 — PASS. Computed via check_lateral_stability"
   - name: "Vertical utilization"
     symbol: "\\eta_{vert}"
-    value: 0.12684
+    value: 0.15221
     unit: "-"
-    notes: "< 1.0, PASS. gamma * F_L / W_s = 1.1 * 0.230625 / 2.0 (F_L in kN/m)"
+    notes: "< 1.0, PASS. gamma * F_L / W_s = 1.32 * 0.230625 / 2.0 (F_L in kN/m)"
 assumptions:
   - "Steady-state current (no wave-current interaction correction)"
   - "Pipe on flat seabed, no embedment"

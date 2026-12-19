@@ -40,6 +40,7 @@ from digitalmodel.current_loads import (
     spread_summary,
 )
 from digitalmodel.current_loads import lookup
+from digitalmodel.current_loads.codes import PostCriticalReynoldsWarning, dnv_cd_reynolds_check
 from digitalmodel.current_loads.sources import MissingCodeValue, parse_register
 
 K = 0.5 * 1025.0 * 0.65 * 1.0
@@ -161,7 +162,8 @@ def test_reynolds_reference_case():
 
 
 def test_reference_spread_and_steps():
-    rows = reference_spread()
+    with pytest.warns(PostCriticalReynoldsWarning):
+        rows = reference_spread()
     summary = spread_summary(rows)
     assert summary["force_min"] == pytest.approx(25909.72, rel=1e-6)
     assert summary["force_max"] == pytest.approx(53812.5, rel=1e-9)  # slab, Cd 1.05
@@ -201,3 +203,94 @@ def test_lookup_rows_hand_values():
     r = rows[("power_1_7", "100", "100", "2")]
     assert float(r["total_force_kN"]) == pytest.approx(159.4444, abs=1e-4)
     assert math.isclose(float(r["f_at_depth_N_per_m"]), 0.0)
+
+
+# --------------------------------------------------------------- issue #5198
+# Entries confirmed from the repository's wind register, which records a read of
+# the public October 2010 copy of DNV-RP-C205: Sec. 6.7.1.5, p. 56.
+
+WIND_REGISTER = REPO / "src/digitalmodel/wind/data/wind_basis_register.yml"
+CONFIRMED_5198 = (
+    "dnv.cd.steady_smooth",
+    "dnv.cd.steady_rough",
+    "dnv.cd.steady_transition",
+    "dnv.cd.steady_reynolds_min",
+)
+
+
+def _wind_cds():
+    import yaml
+
+    with open(WIND_REGISTER, encoding="utf-8") as fh:
+        entry = yaml.safe_load(fh)["values"]["cylinder.dnv.cds"]
+    assert entry["locator_status"] == "confirmed"
+    assert entry["locator"].startswith("6.7.1.5, p. 56")
+    return entry
+
+
+def test_confirmed_entries_cite_6_7_1_5_and_their_source():
+    reg = load_register()
+    for key in CONFIRMED_5198:
+        assert reg[key].clause_status == "confirmed", key
+        assert reg[key].clause.startswith("Sec. 6.7.1.5, p. 56"), key
+    # Sec. 6.7.2 (the register's former citation) is no longer cited for C_DS.
+    assert not any("6.7.2" in reg[k].clause for k in CONFIRMED_5198)
+
+
+def test_6_7_1_5_smooth_and_rough_limits_match_the_read_record():
+    """Sec. 6.7.1.5: C_DS = 0.65 below k/D 1e-4 and 1.05 above 1e-2."""
+    cds = _wind_cds()["value"]
+    reg = load_register()
+    assert reg["dnv.cd.steady_smooth"].value == cds["smooth"] == 0.65
+    assert reg["dnv.cd.steady_rough"].value == cds["rough"] == 1.05
+    assert dnv_cd_steady(1e-5) == cds["smooth"]
+    assert dnv_cd_steady(2e-2) == cds["rough"]
+
+
+def test_6_7_1_5_transition_matches_the_read_record():
+    """Sec. 6.7.1.5: C_DS = (29 + 4 log10(k/D)) / 20 for 1e-4 < k/D < 1e-2."""
+    cds = _wind_cds()["value"]
+    for ratio in (2e-4, 1e-3, 5e-3):
+        expected = (cds["a"] + cds["b"] * math.log10(ratio)) / cds["div"]
+        assert dnv_cd_steady(ratio) == pytest.approx(expected, rel=1e-12)
+    # hand value: k/D = 1e-3 -> (29 - 12) / 20 = 0.85
+    assert dnv_cd_steady(1e-3) == pytest.approx(0.85, rel=1e-12)
+
+
+def test_6_7_1_5_reynolds_limit_and_reference_case_warning():
+    """Sec. 6.7.1.5 applies for Re > 1e6; the reference case is at about 8.4e5."""
+    assert "Re > 1e6" in _wind_cds()["locator"]
+    check = dnv_cd_reynolds_check(1.0, 1.0)
+    assert check["reynolds_min"] == 1.0e6
+    assert check["reynolds"] == pytest.approx(1.0 / 1.19e-6)  # 840 336
+    assert check["below_range"] is True
+    with pytest.warns(PostCriticalReynoldsWarning, match="8.4e\\+05"):
+        reference_spread()
+    # 2 m/s on a 1 m member: Re = 1.68e6, inside the range, no warning
+    assert dnv_cd_reynolds_check(1.0, 2.0)["below_range"] is False
+    import warnings
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", PostCriticalReynoldsWarning)
+        reference_spread(surface_speed=2.0)
+
+
+def test_roughness_table_reference_and_status():
+    """Table 6-1 steel values match the read record; marine growth stays unconfirmed."""
+    import yaml
+
+    with open(WIND_REGISTER, encoding="utf-8") as fh:
+        wind = yaml.safe_load(fh)["values"]["cylinder.dnv.roughness_m"]
+    assert wind["locator"] == "Table 6-1, p. 56"
+    k = load_register()["dnv.roughness.k"]
+    assert k.clause.startswith("Table 6-1, p. 56")
+    assert k.value["steel_new_uncoated"] == wind["value"]["new_uncoated"]
+    assert k.value["steel_painted"] == wind["value"]["painted"]
+    assert k.value["steel_highly_corroded"] == wind["value"]["highly_corroded"]
+    assert k.clause_status == "to verify"
+
+
+def test_entries_still_to_verify_count():
+    """Issue #5198: 18 entries were 'to verify'; three of them are now confirmed."""
+    statuses = [v.clause_status for v in load_register().values()]
+    assert statuses.count("to verify") == 15

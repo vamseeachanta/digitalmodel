@@ -378,8 +378,24 @@ FINITE_DEPTH_CORRECTION_STATUS = "placeholder_unqualified"
 FINITE_DEPTH_MODES = ("surge", "sway", "yaw")
 
 
+def require_placeholder_accepted(accepted: bool, option: str) -> None:
+    """Refuse a finite-depth load unless the placeholder factor is accepted (PS-04).
+
+    ``option`` names the argument or setting that accepts it.
+    """
+    if accepted is not True:
+        raise NotImplementedError(
+            "finite water depth is not evaluated: the only depth factor in "
+            "passing_ship is an uncited placeholder that understates the "
+            "shallow-water increase. Use digitalmodel.hydrodynamics."
+            "wang_passing_ship.wang_passing_forces(depth=...), which sums "
+            f"Wang's images, or set {option}=True to obtain the placeholder value"
+        )
+
+
 def finite_depth_correction(
-    h: float, T: float, L: float, y: float, mode: str = 'surge'
+    h: float, T: float, L: float, y: float, mode: str = 'surge',
+    *, accept_placeholder: bool = False,
 ) -> float:
     """
     Calculate finite water depth correction factor.
@@ -390,11 +406,13 @@ def finite_depth_correction(
         L: Vessel length [m]
         y: Lateral separation [m]
         mode: Force mode ('surge', 'sway', or 'yaw')
+        accept_placeholder: must be True to obtain the factor (see Note)
     
     Returns:
         Correction factor (multiply infinite depth force by this)
 
     Raises:
+        NotImplementedError: unless ``accept_placeholder`` is True.
         ValueError: for non-finite or non-positive inputs, an unknown mode, or
             a water depth that does not exceed the draft (grounded hull).
 
@@ -402,7 +420,9 @@ def finite_depth_correction(
         This factor is an uncited placeholder (PS-04): the harmonic
         coefficients and the shallow-water multiplier have no published source
         or validity range, and the factor steps to 1.0 at h/T = 5. Results
-        that use it are not a qualified finite-depth prediction.
+        that use it are not a qualified finite-depth prediction. For two equal
+        200 m x 300 m2 hulls at 60 m separation, 50 m stagger and h/T = 1.2 the
+        factor on sway is 1.10; the image sum in ``wang_passing_ship`` gives 4.26.
     """
     h = _require_finite("h (water depth)", h, positive=True)
     T = _require_finite("T (draft)", T, positive=True)
@@ -415,6 +435,7 @@ def finite_depth_correction(
             f"water depth h={h} m does not exceed draft T={T} m; "
             "the finite-depth correction is not defined for a grounded hull"
         )
+    require_placeholder_accepted(accept_placeholder, "accept_placeholder")
 
     # Depth ratio
     h_T = h / T
@@ -462,7 +483,8 @@ def calculate_forces_with_depth(
     vessel_params: dict,
     passing_params: dict,
     water_depth: Optional[float] = None,
-    rho: float = 1025.0
+    rho: float = 1025.0,
+    *, accept_placeholder: bool = False,
 ) -> Tuple[float, float, float]:
     """
     Calculate all forces with optional finite depth correction.
@@ -472,10 +494,18 @@ def calculate_forces_with_depth(
         passing_params: Dictionary with U, y, x
         water_depth: Water depth [m], None for infinite depth
         rho: Water density [kg/m³]
+        accept_placeholder: must be True for a finite ``water_depth``; the
+            factor applied there is an uncited placeholder (PS-04)
     
     Returns:
         Tuple of (surge_force, sway_force, yaw_moment)
+
+    Raises:
+        NotImplementedError: for a finite depth unless ``accept_placeholder``.
     """
+    if water_depth is not None:
+        require_placeholder_accepted(accept_placeholder, "accept_placeholder")
+
     # Calculate infinite depth forces
     surge = calculate_surge_force_infinite(**vessel_params, **passing_params, rho=rho)
     sway = calculate_sway_force_infinite(**vessel_params, **passing_params, rho=rho)
@@ -488,21 +518,24 @@ def calculate_forces_with_depth(
             T=vessel_params['T'],
             L=vessel_params['L'],
             y=passing_params['y'],
-            mode='surge'
+            mode='surge',
+            accept_placeholder=True,
         )
         sway_corr = finite_depth_correction(
             h=water_depth,
             T=vessel_params['T'],
             L=vessel_params['L'],
             y=passing_params['y'],
-            mode='sway'
+            mode='sway',
+            accept_placeholder=True,
         )
         yaw_corr = finite_depth_correction(
             h=water_depth,
             T=vessel_params['T'],
             L=vessel_params['L'],
             y=passing_params['y'],
-            mode='yaw'
+            mode='yaw',
+            accept_placeholder=True,
         )
         
         surge *= surge_corr

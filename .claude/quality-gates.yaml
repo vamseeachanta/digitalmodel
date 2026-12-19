@@ -30,6 +30,7 @@ gates:
     test_roots:
       [
         "tests/asset_integrity/",
+        "tests/corrosion_allowance/",
         "tests/engineering_validation/",
         "tests/materials/",
         "tests/process_piping/",
@@ -47,7 +48,7 @@ gates:
         "tests/test_wall_thickness_parametric.py",
         "tests/test_wall_thickness_phases.py",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/asset_integrity/ tests/engineering_validation/ tests/materials/ tests/process_piping/ tests/test_wall_thickness.py tests/test_wall_thickness_api_rp_2rd.py tests/test_wall_thickness_api_std_2rd.py tests/test_wall_thickness_codes/ tests/test_wall_thickness_comparison.py tests/test_wall_thickness_dnv_editions.py tests/test_wall_thickness_editions.py tests/test_wall_thickness_interactive_report.py tests/test_wall_thickness_lookup.py tests/test_wall_thickness_mt_report.py tests/test_wall_thickness_mt_report_envelope_4277.py tests/test_wall_thickness_parametric.py tests/test_wall_thickness_phases.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/asset_integrity/ tests/corrosion_allowance/ tests/engineering_validation/ tests/materials/ tests/process_piping/ tests/test_wall_thickness.py tests/test_wall_thickness_api_rp_2rd.py tests/test_wall_thickness_api_std_2rd.py tests/test_wall_thickness_codes/ tests/test_wall_thickness_comparison.py tests/test_wall_thickness_dnv_editions.py tests/test_wall_thickness_editions.py tests/test_wall_thickness_interactive_report.py tests/test_wall_thickness_lookup.py tests/test_wall_thickness_mt_report.py tests/test_wall_thickness_mt_report_envelope_4277.py tests/test_wall_thickness_parametric.py tests/test_wall_thickness_phases.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
@@ -178,6 +179,7 @@ gates:
         "tests/hydrodynamics/test_seakeeping.py",
         "tests/hydrodynamics/test_shear_flow_loader.py",
         "tests/hydrodynamics/test_wavespectra_adapter.py",
+        "tests/hydrodynamics/test_wave_mechanics_study_examples.py",
         "tests/hydrodynamics/fender_design/test_project_basis.py",
         "tests/hydrodynamics/test_propeller_rudder_bollard.py",
         "tests/hydrodynamics/test_rectangular_body_hand_checks.py",
@@ -206,8 +208,9 @@ gates:
         "tests/test_ht_integration.py",
         "tests/motion_forecast/",
         "tests/current_loads/",
+        "tests/wave_loads/",
       ]
-    command: "uv run --no-sources --with \"assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@v0.2.1\" --with-editable '.[test]' python -m pytest tests/hydrodynamics/river_currents/ tests/hydrodynamics/hull_library/ tests/hydrodynamics/parametric_hull_analysis/ tests/hydrodynamics/rao_analysis/ tests/hydrodynamics/test_fail_open_4979_hy_medium.py tests/hydrodynamics/test_fail_open_pro05_hy.py tests/hydrodynamics/test_fail_open_pro05_review.py tests/hydrodynamics/test_hydrodynamics_cli.py tests/hydrodynamics/test_hydrodynamics_unit.py tests/hydrodynamics/test_propeller_rudder_driveoff.py tests/hydrodynamics/test_propeller_rudder_review.py tests/hydrodynamics/test_rectangular_buoy_inertia.py tests/hydrodynamics/test_roll_damping_decay.py tests/hydrodynamics/test_roll_damping_hull.py tests/hydrodynamics/test_roll_damping_run.py tests/hydrodynamics/test_seakeeping.py tests/hydrodynamics/test_shear_flow_loader.py tests/hydrodynamics/test_wavespectra_adapter.py tests/hydrodynamics/fender_design/test_project_basis.py tests/hydrodynamics/test_propeller_rudder_bollard.py tests/hydrodynamics/test_rectangular_body_hand_checks.py tests/hydrodynamics/test_rectangular_body_hydrodynamic_methods.py tests/hydrodynamics/test_rectangular_body_methods.py tests/hydrodynamics/test_rectangular_drag_grid.py tests/hydrodynamics/test_rectangular_hydrodynamic_methods.py tests/hydrodynamics/test_rectangular_surface_grid.py tests/hydrodynamics/test_roll_damping_lloyd.py tests/hydrodynamics/test_roll_damping_report_cases.py tests/hydrodynamics/test_roll_damping_screening.py tests/hydrodynamics/test_roll_damping_screening_cases.py tests/hydrodynamics/test_forced_roll_damping.py tests/hydrodynamics/test_propeller_rudder_open_water.py tests/hydrodynamics/test_roll_cfd_2d.py tests/hydrodynamics/test_roll_damping_hull_library.py tests/hydrodynamics/test_seakeeping_audit_4275.py tests/hydrodynamics/test_section_radiation_2d.py tests/hydrodynamics/test_propeller_rudder_yaw_sign.py tests/hydrodynamics/test_zero_crossing_period_4275.py tests/hydrodynamics/test_buoyancy_tangential.py tests/unit/hydrodynamics/ tests/test_ht_integration.py tests/motion_forecast/ tests/current_loads/ -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with \"assetutilities @ git+https://github.com/${GITHUB_REPOSITORY%/*}/assetutilities.git@v0.2.1\" --with-editable '.[test]' python -m pytest tests/hydrodynamics/river_currents/ tests/hydrodynamics/hull_library/ tests/hydrodynamics/parametric_hull_analysis/ tests/hydrodynamics/rao_analysis/ tests/hydrodynamics/test_fail_open_4979_hy_medium.py tests/hydrodynamics/test_fail_open_pro05_hy.py tests/hydrodynamics/test_fail_open_pro05_review.py tests/hydrodynamics/test_hydrodynamics_cli.py tests/hydrodynamics/test_hydrodynamics_unit.py tests/hydrodynamics/test_propeller_rudder_driveoff.py tests/hydrodynamics/test_propeller_rudder_review.py tests/hydrodynamics/test_rectangular_buoy_inertia.py tests/hydrodynamics/test_roll_damping_decay.py tests/hydrodynamics/test_roll_damping_hull.py tests/hydrodynamics/test_roll_damping_run.py tests/hydrodynamics/test_seakeeping.py tests/hydrodynamics/test_shear_flow_loader.py tests/hydrodynamics/test_wavespectra_adapter.py tests/hydrodynamics/test_wave_mechanics_study_examples.py tests/hydrodynamics/fender_design/test_project_basis.py tests/hydrodynamics/test_propeller_rudder_bollard.py tests/hydrodynamics/test_rectangular_body_hand_checks.py tests/hydrodynamics/test_rectangular_body_hydrodynamic_methods.py tests/hydrodynamics/test_rectangular_body_methods.py tests/hydrodynamics/test_rectangular_drag_grid.py tests/hydrodynamics/test_rectangular_hydrodynamic_methods.py tests/hydrodynamics/test_rectangular_surface_grid.py tests/hydrodynamics/test_roll_damping_lloyd.py tests/hydrodynamics/test_roll_damping_report_cases.py tests/hydrodynamics/test_roll_damping_screening.py tests/hydrodynamics/test_roll_damping_screening_cases.py tests/hydrodynamics/test_forced_roll_damping.py tests/hydrodynamics/test_propeller_rudder_open_water.py tests/hydrodynamics/test_roll_cfd_2d.py tests/hydrodynamics/test_roll_damping_hull_library.py tests/hydrodynamics/test_seakeeping_audit_4275.py tests/hydrodynamics/test_section_radiation_2d.py tests/hydrodynamics/test_propeller_rudder_yaw_sign.py tests/hydrodynamics/test_zero_crossing_period_4275.py tests/hydrodynamics/test_buoyancy_tangential.py tests/unit/hydrodynamics/ tests/test_ht_integration.py tests/motion_forecast/ tests/current_loads/ tests/wave_loads/ -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
@@ -229,6 +232,7 @@ gates:
         "tests/infrastructure/utils/",
         "tests/infrastructure/validation/",
         "tests/common/test_validate.py",
+        "tests/common/test_fast_yaml.py",
         "tests/data_systems/",
         "tests/benchmarks/",
         "tests/test_cache.py",
@@ -237,7 +241,7 @@ gates:
         "tests/test_pint_benchmark.py",
         "tests/test_quality_metrics.py",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/infrastructure/base_solvers/ tests/infrastructure/common/ tests/infrastructure/contracts/ tests/infrastructure/core/ tests/infrastructure/factories/ tests/infrastructure/property/ tests/infrastructure/security/ tests/infrastructure/unit/ tests/infrastructure/utils/ tests/infrastructure/validation/ tests/common/test_validate.py tests/data_systems/ tests/benchmarks/ tests/test_cache.py tests/test_config.py tests/test_config_registry.py tests/test_pint_benchmark.py tests/test_quality_metrics.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/infrastructure/base_solvers/ tests/infrastructure/common/ tests/infrastructure/contracts/ tests/infrastructure/core/ tests/infrastructure/factories/ tests/infrastructure/property/ tests/infrastructure/security/ tests/infrastructure/unit/ tests/infrastructure/utils/ tests/infrastructure/validation/ tests/common/test_validate.py tests/common/test_fast_yaml.py tests/data_systems/ tests/benchmarks/ tests/test_cache.py tests/test_config.py tests/test_config_registry.py tests/test_pint_benchmark.py tests/test_quality_metrics.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 
@@ -434,8 +438,10 @@ gates:
         "tests/test_sections.py",
         "tests/test_spectral_fatigue.py",
         "tests/test_spectral_fatigue_validation.py",
+        "tests/wind/",
+        "tests/wind_energy/test_cost_basis.py",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/structural/ tests/fatigue/ tests/ansys/ tests/unit/structural/ tests/rainflow_comparison_results/ tests/test_complete_fatigue_pipeline.py tests/test_fatigue_basic.py tests/test_plate_buckling_units.py tests/test_plate_capacity.py tests/test_rainflow_with_effective_tension.py tests/test_sections.py tests/test_spectral_fatigue.py tests/test_spectral_fatigue_validation.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/structural/ tests/fatigue/ tests/ansys/ tests/unit/structural/ tests/rainflow_comparison_results/ tests/test_complete_fatigue_pipeline.py tests/test_fatigue_basic.py tests/test_plate_buckling_units.py tests/test_plate_capacity.py tests/test_rainflow_with_effective_tension.py tests/test_sections.py tests/test_spectral_fatigue.py tests/test_spectral_fatigue_validation.py tests/wind/ tests/wind_energy/test_cost_basis.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 

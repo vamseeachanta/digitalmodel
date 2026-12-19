@@ -125,6 +125,8 @@ class PileCapacityWorkflow:
         workflow_cfg = cfg.get("pile_capacity", {})
         pile = workflow_cfg["pile"]
         nc = float(pile.get("Nc", 9.0))
+        # one of the two is required; the capacity function refuses neither or both
+        tip = {key: pile.get(key) for key in ("wall_thickness_m", "tip_condition")}
         if workflow_cfg.get("soil_layers"):
             layers = [
                 (
@@ -135,7 +137,7 @@ class PileCapacityWorkflow:
                 for layer in workflow_cfg["soil_layers"]
             ]
             result = alpha_method_capacity_multilayer(
-                D=float(pile["diameter_m"]), layers=layers, Nc=nc
+                D=float(pile["diameter_m"]), layers=layers, Nc=nc, **tip
             )
         else:
             soil = workflow_cfg["soil"]
@@ -145,6 +147,7 @@ class PileCapacityWorkflow:
                 Su=float(soil["Su_kpa"]),
                 sigma_v=float(soil["sigma_v_kpa"]),
                 Nc=nc,
+                **tip,
             )
 
         design_cfg = workflow_cfg.get("design", {})

@@ -75,6 +75,14 @@ class CalculationConfig(BaseModel):
     max_iterations: int = Field(1000, gt=100, le=10000, description="Maximum iterations")
     cache_size: int = Field(1000, gt=100, le=10000, description="Result cache size")
     depth_modes: int = Field(10, gt=1, le=50, description="Number of depth correction modes")
+    accept_placeholder_depth_factor: bool = Field(
+        False,
+        strict=True,
+        description=(
+            "Accept the uncited finite-depth factor (#4979 PS-04). When false, a "
+            "finite water depth is refused"
+        ),
+    )
     
     @field_validator('lateral_separation')
     @classmethod
@@ -285,6 +293,11 @@ class UnitConverter:
         'MN.m': 1e6,
         'MN*m': 1e6,
         'meganewton-meter': 1e6,
+        # Moment = force x arm, from this class's own lbf and ft factors.
+        # convert_config maps 'moment' to 'lbf.ft', which was missing, so the
+        # SI value was returned unchanged under an Imperial label (#4979 PS-11).
+        'lbf.ft': 4.44822 * 0.3048,
+        'lbf*ft': 4.44822 * 0.3048,
     }
     
     VELOCITY_TO_SI = {
