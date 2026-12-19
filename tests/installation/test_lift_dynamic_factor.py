@@ -3,13 +3,17 @@
 Offshore, 3 t to 100 t: 1 + 0.25 sqrt(100 / SHL), SHL the static hook load in t.
 """
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
+import digitalmodel
+from digitalmodel.installation.installation_pamphlet.calculations import assess_lifts
 from digitalmodel.installation.jumper_installation import calculations as jumper
 from digitalmodel.lifting_lug.code_checks import lift_dynamic_factor
-from digitalmodel.marine_ops.installation import go_no_go, jumper_lift
+from digitalmodel.marine_ops.installation import go_no_go, jumper_lift, vessel_suitability
 from digitalmodel.marine_ops.installation.vessel_suitability import LiftRequirement, assess_vessel
 
 # 900 kg/m of pipe, 50 m long, plus 5 t of rigging: a 50 t static hook load.
@@ -82,6 +86,28 @@ def test_jumper_without_a_factor_is_refused():
     vessel, common_jumper = {"name": "V"}, {**JUMPER, "name": "J"}
     with pytest.raises(ValueError, match="no factor is assumed"):
         jumper.run_parametric_sweep([vessel], COMMON, [common_jumper])
+
+
+def test_base_configs_do_not_supply_a_favourable_factor():
+    base = Path(digitalmodel.__file__).parent / "base_configs" / "modules"
+    read = lambda name: yaml.safe_load((base / name / f"{name}.yml").read_text(encoding="utf-8"))[name]
+    constants = read("jumper_installation")["constants"]
+    assert "daf_liftoff" not in constants and "lift_location" not in constants
+    pamphlet = read("installation_pamphlet")
+    assert "daf" not in pamphlet and pamphlet["lift_location"] == "offshore"
+
+
+def test_pamphlet_lift_rows_by_location_or_stated_factor(monkeypatch):
+    # 50 t offshore: 50 x 1.35355 = 67.7 t; 250 t: 250 x 1.25 = 312.5 t.
+    monkeypatch.setattr(vessel_suitability, "assess_named", lambda name, req: None)
+    items = [{"item": "A", "mass_air_te": 50.0}, {"item": "B", "mass_air_te": 250.0}]
+    rows = assess_lifts({"name": "V"}, items, 40.0, lift_location="offshore")
+    assert [row["hook_load_te"] for row in rows] == [67.7, 312.5]
+    assert [row["daf"] for row in rows] == [1.354, 1.25]
+    stated = assess_lifts({"name": "V"}, items, 40.0, daf=1.3)
+    assert [row["hook_load_te"] for row in stated] == [65.0, 325.0]
+    with pytest.raises(ValueError, match="no factor is assumed"):
+        assess_lifts({"name": "V"}, items, 40.0)
 
 
 def test_lift_requirement_needs_a_factor_or_a_location():
