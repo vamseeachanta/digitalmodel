@@ -1448,8 +1448,6 @@ The [repository implementation map](https://github.com/vamseeachanta/digitalmode
 | `DownloadedExamplesIntegrator._extract_common_configs` [src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py:L356-L385] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `KnowledgeIntegrator._extract_patterns` [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L83-L102] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `KnowledgeIntegrator.build_searchable_index` [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L223-L261] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `OrcFxAPIConverter._initialize_api` [src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py:L55-L95] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
-| `OrcFxAPIConverter.convert_file` [src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py:L105-L165] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `detect_format` [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L30-L91] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `ModularToSingleConverter.convert` [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L29-L90] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
 | `ModularToSingleConverter._merge_master` [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L107-L165] | Mapped: Builds OrcaFlex model text or model sections | independent | not checked | none |
@@ -2917,20 +2915,13 @@ below remain open and prevent a CLEARED status.
 
 Top-level Python source inventory: these bullets establish file presence only. Import or header locators establish no algorithm behaviour; detailed coverage is limited to the implementation paths cited above.
 
-- `OrcaFlexAnalysis.py`. [src/digitalmodel/solvers/orcaflex/OrcaFlexAnalysis.py:L1-L1]
 - `__init__.py`. `[src/digitalmodel/solvers/orcaflex/__init__.py:L4-L9]`
 - `all_vars.py`. [src/digitalmodel/solvers/orcaflex/all_vars.py:L1-L1]
-- `comprehensive_benchmark.py`. [src/digitalmodel/solvers/orcaflex/comprehensive_benchmark.py:L1-L4]
 - `convert_cli.py`. [src/digitalmodel/solvers/orcaflex/convert_cli.py:L2-L7]
-- `deploy_production_optimization.py`. [src/digitalmodel/solvers/orcaflex/deploy_production_optimization.py:L1-L6]
 - `dynamics_progress.py`. [src/digitalmodel/solvers/orcaflex/dynamics_progress.py:L1-L1]
 - `file_size_optimizer.py`. [src/digitalmodel/solvers/orcaflex/file_size_optimizer.py:L1-L6]
-- `file_size_profiler.py`. [src/digitalmodel/solvers/orcaflex/file_size_profiler.py:L1-L5]
-- `hybrid_processor.py`. [src/digitalmodel/solvers/orcaflex/hybrid_processor.py:L1-L5]
 - `inverse_resolver.py`. [src/digitalmodel/solvers/orcaflex/inverse_resolver.py:L1-L6]
-- `io_optimizer.py`. [src/digitalmodel/solvers/orcaflex/io_optimizer.py:L1-L5]
 - `library_generator.py`. [src/digitalmodel/solvers/orcaflex/library_generator.py:L1-L6]
-- `memory_optimizer_advanced.py`. [src/digitalmodel/solvers/orcaflex/memory_optimizer_advanced.py:L1-L5]
 - `modal_benchmark.py`. [src/digitalmodel/solvers/orcaflex/modal_benchmark.py:L4-L9]
 - `model_catalogue.py`. [src/digitalmodel/solvers/orcaflex/model_catalogue.py:L4-L4]
 - `model_catalogue_render.py`. [src/digitalmodel/solvers/orcaflex/model_catalogue_render.py:L4-L4]
@@ -2957,7 +2948,6 @@ Top-level Python source inventory: these bullets establish file presence only. I
 - `orcaflex_linetypes.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_linetypes.py:L1-L1]
 - `orcaflex_modal_analysis.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_modal_analysis.py:L1-L1]
 - `orcaflex_model_components.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_model_components.py:L1-L1]
-- `orcaflex_model_linesetup_wizard.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_model_linesetup_wizard.py:L2-L2]
 - `orcaflex_model_utilities.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_model_utilities.py:L1-L1]
 - `orcaflex_objects.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_objects.py:L2-L2]
 - `orcaflex_optimized_parallel.py`. [src/digitalmodel/solvers/orcaflex/orcaflex_optimized_parallel.py:L1-L6]
@@ -2984,7 +2974,6 @@ Top-level Python source inventory: these bullets establish file presence only. I
 - `umbilical_installation_IV_to_host.py`. [src/digitalmodel/solvers/orcaflex/umbilical_installation_IV_to_host.py:L1-L1]
 - `umbilical_installation_lower_2nd_end.py`. [src/digitalmodel/solvers/orcaflex/umbilical_installation_lower_2nd_end.py:L1-L1]
 - `universal_cli.py`. [src/digitalmodel/solvers/orcaflex/universal_cli.py:L2-L7]
-- `verify_optimization_deployment.py`. [src/digitalmodel/solvers/orcaflex/verify_optimization_deployment.py:L1-L4]
 - `visualization.py`. [src/digitalmodel/solvers/orcaflex/visualization.py:L1-L1]
 - `yaml_timestep_validation.py`. [src/digitalmodel/solvers/orcaflex/yaml_timestep_validation.py:L1-L4]
 - `yaml_utils.py`. [src/digitalmodel/solvers/orcaflex/yaml_utils.py:L1-L6]

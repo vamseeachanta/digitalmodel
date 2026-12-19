@@ -6958,26 +6958,6 @@ families:
     module: solvers/orcaflex
     file_sha256: ad70dd032b272309e58e4a2b896dca80962370ddfd68ffaaa0fac7886d4fd57d
     body_sha256: 64724aafc4d1e5d08b1c4b3acd89e0f195b409899aed475e30a0a7a399755467
-  - path: &a8246c4c66b src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py
-    symbol: OrcFxAPIConverter._initialize_api
-    line: 55
-    kind: writer
-    what: *ae08252f3a6
-    signals: *a509c5dfbb2
-    relation: independent
-    module: solvers/orcaflex
-    file_sha256: da3be683eda4db860cc28722627d8159ab6578ea6b099b671edcad59e6175b38
-    body_sha256: eeff3d11645c9b0683f7bcd3e2fe720531da8f4dc022ec686d5880e56d3674e4
-  - path: *a8246c4c66b
-    symbol: OrcFxAPIConverter.convert_file
-    line: 105
-    kind: writer
-    what: *ae08252f3a6
-    signals: *aeef24b049b
-    relation: independent
-    module: solvers/orcaflex
-    file_sha256: da3be683eda4db860cc28722627d8159ab6578ea6b099b671edcad59e6175b38
-    body_sha256: 27eff27a2875e19d0942a3e04c14d538c97da42667486673419d2fe41f700776
   - path: src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py
     symbol: detect_format
     line: 30
@@ -31160,10 +31140,6 @@ rejected_candidates:
   symbol:
   reason: *a0957e52299
   families: [wave-spectra]
-- path: src/digitalmodel/solvers/orcaflex/OrcaFlexAnalysis.py
-  symbol:
-  families: [*a4a6997f7bf]
-  reason: *aba6a311013
 - path: src/digitalmodel/solvers/orcaflex/all_vars.py
   symbol:
   families: [*a4a6997f7bf]
@@ -31201,10 +31177,6 @@ rejected_candidates:
   line: 208
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
-- path: src/digitalmodel/solvers/orcaflex/core/migrate_config.py
-  symbol:
-  reason: *a0957e52299
-  families: [*a4a6997f7bf]
 - path: *ac98a18a574
   symbol: OrcaFlexModelWrapper.__init__
   line: 144
@@ -31245,10 +31217,6 @@ rejected_candidates:
   line: 690
   reason: *a0957e52299
   families: [*ada1ca9f368]
-- path: src/digitalmodel/solvers/orcaflex/deploy_production_optimization.py
-  symbol:
-  reason: *a0957e52299
-  families: *af82562913d
 - path: &a68cc72e33e src/digitalmodel/solvers/orcaflex/examples_integration/batch_converter.py
   symbol: OrcaFlexBatchConverter.__init__
   line: 23
@@ -31378,10 +31346,6 @@ rejected_candidates:
   line: 328
   reason: *a0957e52299
   families: [*ada1ca9f368, *a4a6997f7bf]
-- path: src/digitalmodel/solvers/orcaflex/examples_integration/fix_extraction.py
-  symbol:
-  reason: *a3f2430ac9e
-  families: *af82562913d
 - path: src/digitalmodel/solvers/orcaflex/file_size_optimizer.py
   symbol:
   families: [*a4a6997f7bf]
@@ -31394,14 +31358,6 @@ rejected_candidates:
   symbol:
   reason: *a060311478d
   families: [wave-spectra]
-- path: src/digitalmodel/solvers/orcaflex/hybrid_processor.py
-  symbol:
-  reason: *a0957e52299
-  families: [*ada1ca9f368]
-- path: src/digitalmodel/solvers/orcaflex/io_optimizer.py
-  symbol:
-  reason: *a0957e52299
-  families: [*ada1ca9f368]
 - path: src/digitalmodel/solvers/orcaflex/model_catalogue.py
   symbol:
   reason: *a0957e52299
@@ -32235,10 +32191,6 @@ rejected_candidates:
 - path: src/digitalmodel/solvers/orcaflex/utils/validate_bom.py
   symbol:
   reason: *a0957e52299
-  families: [*a4a6997f7bf]
-- path: src/digitalmodel/solvers/orcaflex/verify_optimization_deployment.py
-  symbol:
-  reason: *a3f2430ac9e
   families: [*a4a6997f7bf]
 - path: *acc11279726
   symbol: orcaflex_dump
@@ -35233,11 +35185,6 @@ rejected_candidates:
   symbol:
   reason: *a0957e52299
   families: *af82562913d
-- path: tests/security/test_review_20260523_remaining.py
-  symbol: test_orcaflexanalysis_no_empty_try_pass
-  line: 108
-  reason: *a0957e52299
-  families: [*ada1ca9f368, *a4a6997f7bf]
 - path: tests/seismic/test_response_spectrum_workflow.py
   symbol: test_engine_dispatches_registered_response_spectrum_workflow
   line: 95
@@ -37861,13 +37808,6 @@ rejected_candidates:
 - path: *a3b189ca01f
   symbol: ModularToSingleConverter._extract_includefiles
   line: 183
-  families:
-  - orcaflex-text-model-writers
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/solvers/orcaflex/hybrid_processor.py
-  symbol: HybridOrcaFlexProcessor
-  line: 323
   families:
   - orcaflex-text-model-writers
   disposition: needs_review
@@ -43787,23 +43727,9 @@ rejected_candidates:
   - irregular-frequency-treatment
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/solvers/orcaflex/core/migrate_config.py
-  symbol: ConfigurationMigrator.validate_config
-  line: 265
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/solvers/orcaflex/core/registry.py
   symbol: ComponentRegistry._validate_component
   line: 236
-  families:
-  - irregular-frequency-treatment
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/solvers/orcaflex/deploy_production_optimization.py
-  symbol: ProductionDeployment.validate_optimizations
-  line: 174
   families:
   - irregular-frequency-treatment
   disposition: needs_review
@@ -50528,23 +50454,9 @@ rejected_candidates:
   - external-solver-batch-run-stacks
   disposition: needs_review
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: *a8246c4c66b
-  symbol: OrcFxAPIConverter
-  line: 25
-  families:
-  - external-solver-batch-run-stacks
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: *a3b189ca01f
   symbol: ModularToSingleConverter._resolve_include_path
   line: 206
-  families:
-  - external-solver-batch-run-stacks
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/solvers/orcaflex/hybrid_processor.py
-  symbol: HybridOrcaFlexProcessor
-  line: 323
   families:
   - external-solver-batch-run-stacks
   disposition: needs_review
