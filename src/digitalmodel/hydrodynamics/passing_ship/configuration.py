@@ -75,6 +75,14 @@ class CalculationConfig(BaseModel):
     max_iterations: int = Field(1000, gt=100, le=10000, description="Maximum iterations")
     cache_size: int = Field(1000, gt=100, le=10000, description="Result cache size")
     depth_modes: int = Field(10, gt=1, le=50, description="Number of depth correction modes")
+    accept_placeholder_depth_factor: bool = Field(
+        False,
+        strict=True,
+        description=(
+            "Accept the uncited finite-depth factor (#4979 PS-04). When false, a "
+            "finite water depth is refused"
+        ),
+    )
     
     @field_validator('lateral_separation')
     @classmethod
