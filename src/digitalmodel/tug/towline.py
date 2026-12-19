@@ -5,20 +5,66 @@
 The towline load is driven by the tug's bollard pull amplified by dynamic
 effects — chiefly the assisted vessel's through-water speed, which can multiply
 the static load several-fold (MAIB *Biter*: 4.6 kn vs the 2-3 kn norm raised
-loads 2-5x). The required minimum breaking load (MBL) follows the governing
-classification society's safety factor. A parted line stores and releases
+loads 2-5x). The required minimum breaking load (MBL) follows a named class
+rule, edition and clause (``TOWLINE_RULES``). A parted line stores and releases
 elastic energy in a snap-back arc — the dominant tug-crew injury path.
 
 References:
-    - Classification-society towing-gear factors (LR ~2.5x, ABS/DNV ~2.0x)
+    - DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020
+    - DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104, January 2010
+    - ABS Steel Vessels Under 90 m, 2014, 5-11-1/9.3 and its towline clause 5.1
     - MAIB *Biter* (2023) on speed-driven towline load amplification
     - Maritime Mutual / Polestar snap-back loss-prevention guidance
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from digitalmodel.tug.constants import CLASS_TOWLINE_SAFETY_FACTOR, GRAVITY_M_S2
+from digitalmodel.tug.constants import GRAVITY_M_S2
+
+
+def _dnv_2020_factor(bollard_pull_t: float) -> float:
+    """Utility factor K of DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3]."""
+    design_force_kn = bollard_pull_t * GRAVITY_M_S2
+    if design_force_kn <= 200.0:
+        return 2.5
+    if design_force_kn < 1000.0:
+        return 2.625 - design_force_kn / 1600.0
+    return 2.0
+
+
+def _dnv_2010_factor(bollard_pull_t: float) -> float:
+    """Table D1 of the DNV 2010 ship rules, Pt.5 Ch.7 Sec.2 D104."""
+    if bollard_pull_t < 40.0:
+        return 3.0
+    if bollard_pull_t <= 90.0:
+        return 3.64 - 0.8 * bollard_pull_t / 50.0
+    return 2.2
+
+
+def _abs_2014_factor(bollard_pull_t: float) -> float:
+    """Reference Load 2BP of 5-11-1/9.3, without the discretionary reduction."""
+    return 2.0
+
+
+# Rule key -> (factor on bollard pull, rule reference). Every entry names its
+# rule, edition and clause. Do not add a society without all three.
+TOWLINE_RULES: dict[str, tuple[Callable[[float], float], str]] = {
+    "DNV": (
+        _dnv_2020_factor,
+        "DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020, amended October 2020",
+    ),
+    "DNV-2010": (
+        _dnv_2010_factor,
+        "DNV Rules for Classification of Ships Pt.5 Ch.7 Sec.2 D104 Table D1, "
+        "January 2010",
+    ),
+    "ABS": (
+        _abs_2014_factor,
+        "ABS Rules for Steel Vessels Under 90 m, 2014, 5-11-1/9.3 (RL = 2BP)",
+    ),
+}
 
 
 @dataclass
@@ -33,6 +79,7 @@ class TowlineLoadResult:
     required_mbl_t: float  # design load * safety factor
     selected_mbl_t: float | None
     adequate: bool | None  # selected_mbl >= required_mbl
+    rule: str  # rule, edition and clause behind safety_factor
 
 
 def speed_amplification_factor(
@@ -68,36 +115,59 @@ def speed_amplification_factor(
 
 def towline_load(
     bollard_pull_t: float,
-    society: str = "LR",
+    society: str = "DNV",
     dynamic_factor: float = 1.0,
     selected_mbl_t: float | None = None,
 ) -> TowlineLoadResult:
     """Required towline minimum breaking load for a given bollard pull.
 
     design_load = bollard_pull * dynamic_factor
-    required_MBL = design_load * class_safety_factor
+    required_MBL = design_load * class_factor(bollard_pull)
+
+    The class factor falls as bollard pull rises, so it is read at the bollard
+    pull and not at the amplified load. The dynamic factor is an addition of
+    this module; none of the three rules contains it.
 
     Args:
-        bollard_pull_t: static towline load, taken as the tug bollard pull, tonnes.
-        society: classification society key ('LR', 'ABS', 'DNV').
+        bollard_pull_t: static towline load, taken as the tug bollard pull,
+            tonnes-force.
+        society: key in TOWLINE_RULES:
+            'DNV' - DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020. K is
+            2.5 up to 200 kN, 2.625 - Tb/1600 to 1000 kN, then 2.0.
+            'DNV-2010' - Table D1 of the January 2010 ship rules, for a tug
+            classed to them. 3.0 below 40 t, 3.64 - 0.8 BP/50 to 90 t, then 2.2.
+            'ABS' - Under 90 m rules, 2014, RL = 2BP. The reduction above
+            51 tf is at the discretion of ABS and is not applied.
+            'LR' raises ValueError: no rule, edition and clause is on file.
         dynamic_factor: amplification from speed/sea state (see
             speed_amplification_factor).
-        selected_mbl_t: candidate line MBL to check, tonnes (optional).
+        selected_mbl_t: candidate line MBL to check, tonnes-force (optional).
 
     Returns:
-        TowlineLoadResult with required MBL and adequacy of any selected line.
+        TowlineLoadResult with required MBL, the rule used and adequacy of any
+        selected line.
+
+    Raises:
+        ValueError: nonfinite or out-of-range input, or a society without a
+            cited rule.
     """
-    if bollard_pull_t <= 0:
-        raise ValueError("bollard_pull_t must be positive")
-    if dynamic_factor < 1.0:
-        raise ValueError("dynamic_factor must be >= 1.0")
+    if not math.isfinite(bollard_pull_t) or bollard_pull_t <= 0:
+        raise ValueError("bollard_pull_t must be positive and finite")
+    if not math.isfinite(dynamic_factor) or dynamic_factor < 1.0:
+        raise ValueError("dynamic_factor must be finite and >= 1.0")
+    if selected_mbl_t is not None and (
+        not math.isfinite(selected_mbl_t) or selected_mbl_t <= 0
+    ):
+        raise ValueError("selected_mbl_t must be positive and finite")
 
     key = society.upper()
-    if key not in CLASS_TOWLINE_SAFETY_FACTOR:
+    if key not in TOWLINE_RULES:
         raise ValueError(
-            f"unknown society {society!r}; use one of {list(CLASS_TOWLINE_SAFETY_FACTOR)}"
+            f"no cited towline rule for society {society!r}; "
+            f"use one of {list(TOWLINE_RULES)}"
         )
-    sf = CLASS_TOWLINE_SAFETY_FACTOR[key]
+    factor, rule = TOWLINE_RULES[key]
+    sf = factor(bollard_pull_t)
 
     design_load = bollard_pull_t * dynamic_factor
     required_mbl = design_load * sf
@@ -112,6 +182,7 @@ def towline_load(
         required_mbl_t=required_mbl,
         selected_mbl_t=selected_mbl_t,
         adequate=adequate,
+        rule=rule,
     )
 
 

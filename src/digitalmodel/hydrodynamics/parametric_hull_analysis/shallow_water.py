@@ -199,8 +199,8 @@ def pianc_bank_suction_force(
     midship_area: float,
     bank_clearance: float,
     slope: BankSlopeType,
-    beam: float = 1.0,
-    vessel_length: float = 1.0,
+    beam: float,
+    vessel_length: float,
     rho: float = 1025.0,
 ) -> BankEffectResult:
     """PIANC 121 bank suction force model.
@@ -228,9 +228,9 @@ def pianc_bank_suction_force(
     slope : BankSlopeType
         Bank slope category.
     beam : float
-        Vessel beam [m], for non-dimensionalisation.
+        Vessel beam [m], for non-dimensionalisation.  Required.
     vessel_length : float
-        Vessel length [m], for yaw moment lever arm.
+        Vessel length [m], for yaw moment lever arm.  Required.
     rho : float
         Water density [kg/m³].
 
@@ -238,14 +238,53 @@ def pianc_bank_suction_force(
     -------
     BankEffectResult
 
+    Raises
+    ------
+    ValueError
+        If any numeric input is non-finite; if water depth, midship
+        area, beam, vessel length or density is not > 0; if speed is
+        negative; or if the bank clearance is less than beam / 2 (the
+        vessel side would lie inside the bank).
+
     References
     ----------
     PIANC Report 121 (2014), §5.2, Harbour Approach Channels.
     """
+    # HL-01: invalid geometry raises instead of returning a vanishing
+    # ("no bank effect") or amplified force.
+    inputs = {
+        "speed_ms": speed_ms,
+        "water_depth": water_depth,
+        "midship_area": midship_area,
+        "bank_clearance": bank_clearance,
+        "beam": beam,
+        "vessel_length": vessel_length,
+        "rho": rho,
+    }
+    for name, value in inputs.items():
+        if value is None or not np.isfinite(value):
+            raise ValueError(
+                f"pianc_bank_suction_force: {name} must be finite, got {value!r}"
+            )
+    for name in ("water_depth", "midship_area", "beam", "vessel_length", "rho"):
+        if inputs[name] <= 0:
+            raise ValueError(
+                f"pianc_bank_suction_force: {name} must be > 0, got {inputs[name]!r}"
+            )
+    if speed_ms < 0:
+        raise ValueError(
+            f"pianc_bank_suction_force: speed_ms must be >= 0, got {speed_ms!r}"
+        )
+    if bank_clearance < beam / 2.0:
+        raise ValueError(
+            "pianc_bank_suction_force: bank_clearance "
+            f"({bank_clearance!r} m) is less than beam / 2 ({beam / 2.0!r} m)"
+        )
+
     a, b = _BANK_FORCE_COEFFICIENTS[slope]
 
     # Non-dimensional bank proximity function
-    f_bank = a * np.exp(-b * bank_clearance / beam) if beam > 0 else 0.0
+    f_bank = a * np.exp(-b * bank_clearance / beam)
 
     # Lateral force
     F_y = rho * speed_ms**2 * (midship_area / water_depth) * f_bank

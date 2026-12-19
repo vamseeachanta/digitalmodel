@@ -214,19 +214,23 @@ def test_runtime_solver_error_has_equilibrium_context(three_lines, monkeypatch, 
 
 
 @pytest.mark.parametrize("heading,expected", [
-    (0, (14.9081352776, 0.0)),
-    (20, (14.0291814189, 5.2262264675)),
-    (-20, (14.0291814189, -5.2262264675)),
-    (140, (-11.5406355962, 9.5365142693)),
+    (0, (7.8930961239, 0.0)),
+    (20, (7.3632915500, 2.3760473405)),
+    (-20, (7.3632915500, -2.3760473405)),
+    (140, (-5.7393631325, 5.1887738675)),
 ])
 @pytest.mark.parametrize("scale", [1.0, 1e6])
 def test_independent_offset_pins(chain, heading, expected, scale):
     """Independent arc-length worksheet, with no workflow solver calls.
 
-    Exact elastic catenary, ends free of the seabed, V the fairlead vertical force
-    and U=V-w*L the anchor one: rise
-    (V^2-U^2)/(2*EA*w) + (hypot(H,V)-hypot(H,U))/w = 100 m fixes V, and the span is
-    H*L/EA + H/w*(asinh(V/H)-asinh(U/H)) = 57.8219641780 m at H=1000 N.
+    Exact elastic catenary with the anchor on a flat frictionless seabed,
+    NREL/TP-500-41958 (2007) Eqs. 2-38a,b with C_B = 0 (#4278 item 3). With V
+    the fairlead vertical force, the rise
+    H/w*(sqrt(1+(V/H)^2)-1) + V^2/(2*w*EA) = 100 m fixes V, and the span is
+    (L - V/w) + H/w*asinh(V/H) + H*L/EA = 121.5891722146 m at H=1000 N
+    (V = 10763.589 N < w*L, so 90.28 m of line rests on the bed). The former pins, 57.822 m
+    and offsets near 14.9 m, used the free-hanging equations, whose anchor
+    force U = V - w*L < 0 put the line below the seabed.
     For each displaced span, bisect that relation for H; a two-component root then
     balances H towards three anchors against the 1000 N applied load. These
     literals are its displacement roots.
@@ -242,7 +246,7 @@ def test_independent_offset_pins(chain, heading, expected, scale):
         {"n_lines": 3, "line_length": 200.0, "water_depth": 100.0,
          "pretension": 1000.0 * scale}, scaled,
     )
-    assert model["baseline_span"] == pytest.approx(57.8219641780, abs=1e-7)
+    assert model["baseline_span"] == pytest.approx(121.5891722146, abs=1e-7)
     equilibrium, _ = workflow._static_equilibrium(
         {"total_heading_deg": heading, "total_force_N": 1000.0 * scale}, model,
     )

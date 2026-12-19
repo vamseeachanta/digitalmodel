@@ -95,12 +95,21 @@ class TestMooringLineDesign:
 
     def test_estimate_catenary(self):
         """Catenary estimate should return valid result."""
+        # Average w = 0.248 kN/m, rise h = 1490 m, L = 2250 m: the grounded
+        # model holds up to T = w (h + (L^2 - h^2)/(2h)) = 606.07 kN. The former
+        # 1500 kN gave a 3975 m suspended arc on a 2250 m line (#4278 item 5).
         design = MooringLineDesign(
             water_depth=1500.0,
-            target_pretension=1500.0,
+            target_pretension=500.0,
         )
         result = design.estimate_catenary()
         assert result.horizontal_tension > 0
+        assert result.suspended_length <= design.total_length
+
+    def test_lift_off_pretension_is_rejected(self):
+        design = MooringLineDesign(water_depth=1500.0, target_pretension=1500.0)
+        with pytest.raises(ValueError, match="lifts off"):
+            design.estimate_catenary()
 
     def test_mbl_check(self):
         """MBL check should return utilisation ratios."""
@@ -108,6 +117,11 @@ class TestMooringLineDesign:
         utils = design.check_mbl(max_tension_kn=3000.0)
         for key, val in utils.items():
             assert 0 < val < 1.0  # should not exceed MBL at 3000 kN
+
+
+# Default segments with a pretension inside the grounded model's 606.07 kN
+# lift-off limit (see test_estimate_catenary).
+FEASIBLE = MooringLineDesign(target_pretension=500.0)
 
 
 class TestSpreadMooring:
@@ -124,13 +138,13 @@ class TestSpreadMooring:
 
     def test_layout_line_count(self):
         """Layout should generate correct number of lines."""
-        config = SpreadMooringConfig(num_lines=12, num_groups=4)
+        config = SpreadMooringConfig(num_lines=12, num_groups=4, line_design=FEASIBLE)
         layout = config.generate_layout()
         assert len(layout) == 12
 
     def test_layout_azimuths_cover_360(self):
         """Lines should span approximately 360 degrees."""
-        config = SpreadMooringConfig(num_lines=8, num_groups=4)
+        config = SpreadMooringConfig(num_lines=8, num_groups=4, line_design=FEASIBLE)
         layout = config.generate_layout()
         azimuths = [l["azimuth_deg"] for l in layout]
         assert min(azimuths) < 10
@@ -138,7 +152,7 @@ class TestSpreadMooring:
 
     def test_anchor_positions_nonzero(self):
         """Anchor positions should be at non-zero distances."""
-        config = SpreadMooringConfig(num_lines=4, num_groups=4)
+        config = SpreadMooringConfig(num_lines=4, num_groups=4, line_design=FEASIBLE)
         layout = config.generate_layout()
         for line in layout:
             assert line["anchor_radius"] > 0
@@ -230,3 +244,23 @@ class TestUtilityFunctions:
         assert chain.mbl > 0
         assert chain.axial_stiffness > 0
         assert chain.submerged_weight > 0
+
+
+class TestSolveCatenaryLiftOff:
+    """#4278 item 5: grounded closed form needs s + L_b = L, L_b >= 0.
+
+    Hand values (Irvine, Cable Structures, 1981): depth 100 m, w = 1 kN/m,
+    T = 200 kN gives H = T - w h = 100 kN, a = 100 m, s = sqrt(h^2 + 2 a h)
+    = 173.205 m and x_s = a acosh(1 + h/a) = 131.696 m.
+    """
+
+    def test_line_shorter_than_suspended_arc_is_rejected(self):
+        with pytest.raises(ValueError, match="lifts off"):
+            solve_catenary(100.0, 150.0, 1000.0, 0.0, pretension=200.0)
+
+    def test_grounded_line_closes(self):
+        result = solve_catenary(100.0, 300.0, 1000.0, 0.0, pretension=200.0)
+        assert result.horizontal_tension == pytest.approx(100.0)
+        assert result.suspended_length == pytest.approx(173.21, abs=0.01)
+        assert result.grounded_length == pytest.approx(126.79, abs=0.01)
+        assert result.anchor_radius == pytest.approx(258.49, abs=0.01)

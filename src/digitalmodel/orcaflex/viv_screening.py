@@ -445,7 +445,11 @@ def viv_screening(
             viv_input.outer_diameter, viv_input.stability_parameter,
         )
 
-        if check["cross_flow_lock_in"] or check["in_line_lock_in"]:
+        # Between the two bands DNV-RP-F105 (2006) still gives an in-line response
+        # (4.3.5, to V_R = 4.5) and a cross-flow one (Figure 4-5, from V_R = 2).
+        vr = viv_input.current_speed / (fn * viv_input.outer_diameter)
+        between_bands = 3.5 < vr < min(viv_input.lock_in_vr_range[0], 4.5)
+        if check["cross_flow_lock_in"] or check["in_line_lock_in"] or between_bands:
             overall_pass = False
             if check["a_d_ratio"] > largest_response:
                 critical_mode = mode_n

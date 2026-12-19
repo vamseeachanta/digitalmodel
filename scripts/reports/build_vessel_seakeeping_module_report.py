@@ -40,7 +40,9 @@ CHANGES = [{"revision": "A", "date": "2026-10-21", "change":
            {"revision": "I", "date": "2026-12-05", "change":
             "The seakeeping module source digest is refreshed after the response is integrated on the union of the spectrum and RAO frequency grids with both factors interpolated by frequency; the example RAO grid is uniform and equals the spectrum grid, so calculation inputs and results are unchanged."},
            {"revision": "J", "date": "2026-12-18", "change":
-            "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, so the result no longer depends on the number of response samples; the example results are recalculated."}]
+            "The spectral engine now builds the wave spectrum with a step of at most 1% of the peak frequency instead of one point per response sample, so the result no longer depends on the number of response samples; the example results are recalculated."},
+           {"revision": "K", "date": "2026-12-19", "change":
+            "The workflow summary now carries the upper operability bound, the not-evaluated share, its reason and a status, and each sea-state row carries the reason. The report checks the full key set and refuses bounded results; the example is fully evaluated, so its operability values are unchanged."}]
 SOURCES = [EXAMPLE, "examples/workflows/vessel-seakeeping/README.md",
            "src/digitalmodel/vessel_seakeeping/workflow.py",
            "src/digitalmodel/hydrodynamics/seakeeping.py",
@@ -59,9 +61,11 @@ def validate_output(inputs, rows, summaries, status):
     """
     dofs, states = inputs["dofs"], inputs["sea_states"]
     row_keys = {"dof", "unit", "hs", "tp", "probability", "criterion",
-                "significant_amplitude", "operable"}
+                "significant_amplitude", "operable", "not_evaluated_reason"}
     summary_keys = {"dof", "unit", "criterion", "operability_pct",
-                    "required_operability_pct", "passes"}
+                    "operability_upper_pct", "not_evaluated_pct",
+                    "not_evaluated_reason", "required_operability_pct",
+                    "passes", "status"}
     if (len(rows) != len(dofs) * len(states) or not isinstance(summaries, list)
             or len(summaries) != len(dofs)):
         raise ValueError("Report output has incomplete or surplus records")
@@ -70,10 +74,21 @@ def validate_output(inputs, rows, summaries, status):
         return (not isinstance(value, bool) and isinstance(value, (int, float))
                 and math.isfinite(value))
 
+    # The report presents fully evaluated screening only. A sea state outside
+    # the RAO band leaves operability between two bounds, not determined.
+    if any(isinstance(row, dict) and row.get("not_evaluated_reason") != ""
+           for row in rows) or any(
+               isinstance(summary, dict) and (
+                   summary.get("not_evaluated_pct") != 0
+                   or summary.get("not_evaluated_reason") != ""
+                   or summary.get("status") == "not_evaluated")
+               for summary in summaries):
+        raise ValueError("Report output has sea states that were not evaluated")
     for index, (dof, summary) in enumerate(zip(dofs, summaries, strict=True)):
         if (not isinstance(summary, dict) or set(summary) != summary_keys
                 or any(not finite(summary[key]) for key in (
-                    "criterion", "operability_pct", "required_operability_pct"))):
+                    "criterion", "operability_pct", "operability_upper_pct",
+                    "required_operability_pct"))):
             raise ValueError("Report output has invalid summary scalars or shape")
         subset = rows[index * len(states):(index + 1) * len(states)]
         operable_weight = 0.0
@@ -98,7 +113,9 @@ def validate_output(inputs, rows, summaries, status):
                 or summary["criterion"] != dof["criterion"]
                 or summary["required_operability_pct"] != required
                 or not math.isclose(summary["operability_pct"], operability, rel_tol=0, abs_tol=1e-10)
-                or summary["passes"] is not (operability >= required)):
+                or summary["passes"] is not (operability >= required)
+                or summary["operability_upper_pct"] != summary["operability_pct"]
+                or summary["status"] != ("pass" if operability >= required else "fail")):
             raise ValueError("Report output has a stale summary or changed labels")
     expected_status = "pass" if all(row["passes"] for row in summaries) else "fail"
     if status != expected_status:
@@ -121,11 +138,16 @@ def calculate(scratch):
     with Path(result["results_csv"]).open() as stream:
         reader = csv.DictReader(stream)
         columns = reader.fieldnames or []
-        if len(columns) != 8 or len(set(columns)) != 8:
+        if len(columns) != 9 or len(set(columns)) != 9:
             raise ValueError("Report output has invalid CSV columns")
         raw = list(reader)
     rows = []
     for row in raw:
+        if row.get("not_evaluated_reason") != "":
+            # Not evaluated: no amplitude or verdict; validate_output refuses it.
+            row.update(significant_amplitude=None, operable=None)
+            rows.append(row)
+            continue
         try:
             for key in ("hs", "tp", "probability", "significant_amplitude", "criterion"):
                 row[key] = float(row[key])

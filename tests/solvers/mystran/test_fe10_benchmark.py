@@ -115,7 +115,7 @@ def test_retained_artifacts_match_manifest():
     listed = {entry["path"] for entry in manifest["files"]}
     documentation = set(manifest["documentation"])
     actual = {p.relative_to(PACKAGE).as_posix() for p in PACKAGE.rglob("*")
-              if p.is_file() and p.name != "manifest.json"}
+              if p.is_file() and p.name != "manifest.json" and p.parent.name != "__pycache__"}
     assert all(Path(path).suffix == ".md" for path in documentation)
     assert not listed & documentation
     assert listed | documentation == actual

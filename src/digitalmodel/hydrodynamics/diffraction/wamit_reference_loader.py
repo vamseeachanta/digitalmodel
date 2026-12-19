@@ -427,7 +427,10 @@ class WamitReferenceLoader:
 
         Constructs the full schema-compliant result object with RAOSet,
         AddedMassSet, and DampingSet. DOFs not present in rao_data are
-        filled with zero arrays.
+        filled with NaN arrays (D2-05) and listed in ``RAOSet.notes``, so
+        consumers that check finiteness refuse them instead of reading a
+        zero response. Absent matrix sets are zero matrices marked
+        ``source="placeholder"``.
 
         Args:
             vessel_name: Vessel identifier.
@@ -470,9 +473,9 @@ class WamitReferenceLoader:
                 mag = np.array(rao_data[dof_name]["magnitude"], dtype=np.float64)
                 phase = np.array(rao_data[dof_name]["phase"], dtype=np.float64)
             else:
-                # Fill missing DOFs with zeros
-                mag = np.zeros((nfreq, nhead), dtype=np.float64)
-                phase = np.zeros((nfreq, nhead), dtype=np.float64)
+                # Absent DOF: NaN marks missing data, not a zero response.
+                mag = np.full((nfreq, nhead), np.nan, dtype=np.float64)
+                phase = np.full((nfreq, nhead), np.nan, dtype=np.float64)
 
             components[dof_name] = RAOComponent(
                 dof=dof_enum,
@@ -507,6 +510,12 @@ class WamitReferenceLoader:
             created_date=now,
             source_file=source,
         )
+        absent_dofs = [name for name in _DOF_NAMES if name not in rao_data]
+        if absent_dofs:
+            rao_set.notes = (
+                "absent RAO DOFs (NaN-filled, not reference data): "
+                + ", ".join(absent_dofs)
+            )
 
         # Build added mass matrices
         am_matrices = _build_matrix_list(added_mass_data, "added_mass", freq_arr)

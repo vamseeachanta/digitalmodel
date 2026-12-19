@@ -92,14 +92,16 @@ def test_input_validation():
     """Test that invalid inputs raise errors."""
     solver = CatenarySolver()
 
-    # Length too short
+    # Length too short for an inextensible line. A finite-EA line may stretch
+    # past its unstretched length (#4278 item 2), so the rejection applies to
+    # EA = inf; see test_finite_ea_chord_longer_than_length_is_solved.
     with pytest.raises(ValueError, match="Length.*straight distance"):
         params = CatenaryInput(
             length=50.0,  # Too short for 100m span
             horizontal_span=100.0,
             vertical_span=0.0,
             weight_per_length=100.0,
-            ea_stiffness=1e8
+            ea_stiffness=float("inf")
         )
         solver.solve(params)
 
@@ -188,3 +190,32 @@ if __name__ == "__main__":
     print("\n" + "="*50)
     print("ALL TESTS PASSED - Phase 1 solver working in new location!")
     print("="*50)
+
+
+def test_finite_ea_chord_longer_than_length_is_solved():
+    """Level ends, L = 100 m, H = 10 kN, w = 10 N/m, EA = 1 MN (#4278 item 2).
+
+    NREL/TP-500-41958 (2007) Eq. 2-35a for a symmetric line:
+    X = 2 (H/w) asinh(w L / (2 H)) + H L / EA
+      = 2000 asinh(0.05) + 1 = 100.958380 m > L.
+    """
+    import math
+
+    from digitalmodel.marine_ops.marine_analysis.catenary.utils import (
+        validate_catenary_inputs,
+    )
+
+    span = 2.0 * 1000.0 * math.asinh(0.05) + 1.0
+    assert span == pytest.approx(100.958380, abs=5e-7)
+    params = CatenaryInput(
+        length=100.0,
+        horizontal_span=span,
+        vertical_span=0.0,
+        weight_per_length=10.0,
+        ea_stiffness=1.0e6,
+    )
+    assert validate_catenary_inputs(100.0, span, 0.0, 10.0, 1.0e6)[0]
+    results = CatenarySolver(tolerance=1e-10).solve(params)
+    assert results.converged
+    assert results.horizontal_tension == pytest.approx(10000.0, rel=1e-6)
+    assert not validate_catenary_inputs(100.0, span, 0.0, 10.0, float("inf"))[0]

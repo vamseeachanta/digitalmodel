@@ -104,8 +104,12 @@ class TestMTLookupGenerator:
         gen = MTLookupGenerator(config)
         df = gen.generate()
         util_cols = [c for c in df.columns if c.startswith("util_")]
+        loaded = (df["moment_kNm"] != 0) | (df["tension_kN"] != 0)
         for col in util_cols:
-            assert (df[col] >= 0).all(), f"Negative utilisation in {col}"
+            evaluated = df[col].notna()
+            assert (df.loc[evaluated, col] >= 0).all(), f"Negative utilisation in {col}"
+            # NaN marks an unevaluated (M, T) point only, never a pressure-only one.
+            assert loaded[~evaluated].all(), f"Unevaluated origin in {col}"
 
     def test_generate_zero_moment_zero_tension_row_exists(self):
         config = make_config(n_moment_steps=10, n_tension_steps=10)
@@ -135,9 +139,15 @@ class TestMTLookupGenerator:
         # Last row = max moment + max tension
         last_row = df.iloc[-1]
         util_cols = [c for c in df.columns if c.startswith("util_")]
-        # At least one code should show high utilisation at the boundary
-        max_util = max(last_row[col] for col in util_cols)
-        assert max_util > 0.5  # Should be significant at full capacity
+        assert util_cols
+        # F101: M equals the largest code M_p, at least F101's own M_p, so the
+        # moment term alone is >= (gamma_SC x gamma_m)^2 = (1.138 x 1.15)^2
+        # and utilisation exceeds 1.3087 (#4277 item 15).
+        assert last_row["util_DNV_ST_F101"] > 1.138 * 1.15
+        assert not last_row["allowable_DNV_ST_F101"]
+        # API RP 1111 evaluates pressure only: the point is unevaluated.
+        assert pd.isna(last_row["util_API_RP_1111"])
+        assert not last_row["allowable_API_RP_1111"]
 
     def test_generate_allowable_is_boolean(self):
         config = make_config()

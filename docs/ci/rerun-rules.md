@@ -52,7 +52,7 @@ also requires it on the domain workflow.
 
 **R4, drafts.** The draft condition is on `Detect touched test domains` and
 `Domain test aggregate` (the jobs between them need the first), on
-`Quality Gates (Python 3.11)` and `Run Quality Gates`, on `Atlas staleness check`
+`Run Quality Gates`, on `Atlas staleness check`
 and on `focused-tests`. `Parametric package tests` carries no draft condition
 and runs for a draft that touches its paths; it runs on a hosted runner.
 

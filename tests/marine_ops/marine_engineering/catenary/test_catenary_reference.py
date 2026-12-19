@@ -289,13 +289,15 @@ def test_solver_tensions_close_elastic_geometry_issue_3994(stiffness):
 
 
 @pytest.mark.parametrize("stiffness", [1.0e8, 6.4e10], ids=["synthetic", "chain"])
-def test_touchdown_distance_lies_on_elastic_shape(stiffness):
-    """Touchdown distance is read on the stretched line, not the rigid one.
+def test_fairlead_above_the_sea_surface_is_rejected(stiffness):
+    """A rise above ``water_depth`` puts the fairlead above the sea surface.
 
-    Closed-form elastic coordinates from the solver's H and anchor V locate
-    the unstretched station where the height above the anchor equals
-    ``water_depth``. With EA = 1e8 N the rigid inversion gave 240.272 m
-    against the elastic 240.807 m.
+    With the anchor on the seabed, ``water_depth`` bounds the fairlead rise.
+    This case (rise 400 m, depth 100 m) was previously solved and reported a
+    "touchdown" where the line height above the anchor equalled the depth,
+    a point 100 m above the bed (#4278 item 3). The elastic touchdown on a
+    grounded line is checked against NREL/TP-500-41958 Eqs. 2-38a,b in
+    ``test_solver_seabed_contact.py``.
     """
     from digitalmodel.marine_ops.marine_analysis.catenary import (
         CatenaryInput,
@@ -310,22 +312,8 @@ def test_touchdown_distance_lies_on_elastic_shape(stiffness):
         ea_stiffness=stiffness,
         water_depth=100.0,
     )
-    result = CatenarySolver(tolerance=1e-12).solve(inputs)
-    weight = inputs.weight_per_length
-    horizontal = result.horizontal_tension
-    anchor = result.vertical_tension_fairlead - weight * inputs.length
-    scale = horizontal / weight
-
-    def height(s):
-        return scale * (
-            hypot(1.0, (anchor + weight * s) / horizontal) - hypot(1.0, anchor / horizontal)
-        ) + (anchor * s + 0.5 * weight * s * s) / stiffness
-
-    station = _bisect(lambda s: height(s) - inputs.water_depth, 0.0, inputs.length)
-    expected = horizontal * station / stiffness + scale * (
-        asinh((anchor + weight * station) / horizontal) - asinh(anchor / horizontal)
-    )
-    assert result.touchdown_distance == pytest.approx(expected, rel=1e-9)
+    with pytest.raises(ValueError, match="water_depth"):
+        CatenarySolver(tolerance=1e-12).solve(inputs)
 
 
 def test_elastic_elongation_by_independent_quadrature(reference):

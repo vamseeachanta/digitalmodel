@@ -17,6 +17,8 @@ Revision 2 corrects modal coverage and fatigue provenance for [audit items 1 and
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Accuracy update, 2026-12-19 (#4983): an optional `in_line` block (`safety_class`, `span_type`, and `turbulence_intensity` with `flow_angle_deg`) selects the DNV-RP-F105 (February 2006) Sec. 4.3 in-line response model in `in_line_f105.py`. With the block, in-line damage enters the verdict, the in-line band is the factored F105 band, and T9 withholds a pass when a mode has a design reduced velocity between 2 and 16 (Figure 4-5). Without it, T6 is unchanged. T8 withholds a pass when a mode lies between 3.5 and 4.0, outside both bands. Statements below that in-line lock-in is unassessed describe the case without the block.
+
 ## 1. Purpose and scope
 
 `router` parses one structure and a scalar current or current-speed envelope, builds modal cross-flow and in-line lock-in flags, estimates annual cross-flow Miner damage, compares screening life with design life times DFF, and writes result tables. [src/digitalmodel/viv_screening/workflow.py:L25-L57]
