@@ -12,6 +12,7 @@ from pathlib import Path
 from digitalmodel.hydrodynamics.berth_mooring import (
     SOURCE_URLS,
     drag_load,
+    input_digest,
     load_spec,
     write_campaign,
 )
@@ -53,12 +54,48 @@ def _response_summary(
     return "PASS", ""
 
 
+def _check_manifest(spec: dict, manifest: dict) -> None:
+    """Refuse a manifest that does not belong to the input or contradicts itself.
+
+    The stored criterion, utilisation and status of each row are recomputed from
+    the input and the stored peak (HY-22); the report prints none of them on trust.
+    """
+    if manifest["input_sha256"] != input_digest(spec):
+        raise ValueError("manifest input digest does not match the report input")
+    for row in manifest["response"]:
+        label = f"response row {row['case']} / {row['object']}"
+        peak = row["peak_kn"]
+        if peak is not None and not (math.isfinite(peak) and peak >= 0):
+            raise ValueError(f"{label}: peak_kn must be finite and nonnegative")
+        criterion = spec["criteria"].get(row["object"])
+        allowable = None if criterion is None else criterion["allowable_kn"]
+        source = None if criterion is None else criterion["source"]
+        if row["allowable_kn"] != allowable or row["criterion_source"] != source:
+            raise ValueError(f"{label}: criterion does not match the report input")
+        if peak is None or allowable is None:
+            status, utilisation = "NOT_EVALUATED", None
+        else:
+            status = "PASS" if peak <= allowable else "FAIL"
+            utilisation = peak / allowable
+        if row["status"] != status:
+            raise ValueError(f"{label}: stored status {row['status']}, recomputed {status}")
+        stored = row["utilisation"]
+        if (stored is None) != (utilisation is None) or (
+            stored is not None and not math.isclose(stored, utilisation, rel_tol=1e-9)
+        ):
+            raise ValueError(f"{label}: stored utilisation does not match peak / allowable")
+
+
 def build_report(spec: dict, manifest: dict) -> ReportSpec:
     """Build a standard report with a revision table directly after summary.
+
+    Raises ValueError when the manifest was not produced from ``spec`` or a
+    stored status differs from the one its own peak and allowable give.
 
     Native preparation is separate from coupled response. Force peaks are
     sampled applied-load peaks, not line/fender loads and not continuous peaks.
     """
+    _check_manifest(spec, manifest)
     wind, current = drag_load(spec["wind"]), drag_load(spec["current"])
     total = [a + b for a, b in zip(wind, current)]
 

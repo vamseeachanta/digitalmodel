@@ -115,6 +115,7 @@ The public names below are defined in the modules. Package exports are narrower,
 
 - `default_frequency_grid` and `WaveSpectra.generate_spectrum` dispatch `jonswap`, `pierson_moskowitz`, `bretschneider` and `issc`. `spectral_moment` supports inverse moments. `significant_height_from_spectrum`, `zero_crossing_period_from_spectrum`, `energy_period_from_spectrum`, `peak_frequency_from_spectrum`, `wave_power` and `spectrum_statistics` supply derived quantities.
 - `SpectrumBandCoverageError` is raised instead of rescaling a sampled band that excludes the spectral peak or holds less than `MIN_BAND_ENERGY_FRACTION` (50 %, a screening choice of the module, not a sourced value) of the spectrum m0. `operability_analysis` marks such a sea state as not evaluated.
+- Nonfinite or negative Hs, Tp and spectral density are refused, as is a JONSWAP gamma outside `JONSWAP_GAMMA_RANGE` (1 to 7).
 - Grid docstrings quantify truncation errors. Tail tests check quadrature, power and downstream fatigue. In `tests/marine_ops/marine_engineering/test_wave_spectra.py`, 1,000-point JONSWAP generation and moment integration passed the respective 10 ms and 1 ms limits. These are local timing checks.
 - **Observed overlap.** For Hs 4 m, Tp 10 s, gamma 3.3 and 21 equally spaced points from 0.2 to 1.2 rad/s, trapezoidal m0 was **1.0000 m²** here and **0.9421 m²** for `orcawave.wave_spectrum.jonswap`. This library scales the sampled band to Hs²/16. OrcaWave retains the analytical normalization and finite-band loss.
 
