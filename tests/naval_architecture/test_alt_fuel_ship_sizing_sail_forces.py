@@ -1,0 +1,139 @@
+# ABOUTME: Hand-verified tests for sail thrust, side force and heeling moment
+# ABOUTME: from the apparent-wind triangle (alt_fuel_ship_sizing.sail_forces).
+"""Tests for ``digitalmodel.alt_fuel_ship_sizing.sail_forces``.
+
+The coefficients below are round synthetic numbers chosen so that every
+expected value can be checked by hand. They are not data for any real rig.
+Air density 1.2 kg/m3 is a round test input, not a recommended value.
+"""
+
+import math
+
+import pytest
+
+from digitalmodel.alt_fuel_ship_sizing import (
+    SailCoefficients,
+    WindRoseBin,
+    apparent_wind,
+    sail_forces_apparent,
+    sail_forces_true,
+    thrust_matrix_from_sail,
+    thrust_per_area_table,
+    wind_assist_saving,
+)
+from digitalmodel.alt_fuel_ship_sizing.constants import KNOT_MPS
+
+RHO = 1.2
+SYNTH = SailCoefficients.from_lists(
+    rig="synthetic test rig",
+    awa_deg=[0.0, 90.0, 180.0],
+    cl=[0.0, 1.0, 0.0],
+    cd=[0.1, 0.5, 1.0],
+    source="round synthetic values for unit tests",
+)
+
+
+class TestApparentWind:
+    def test_head_wind_adds_to_ship_speed(self):
+        aw = apparent_wind(5.0, 10.0, 0.0)
+        assert aw.aws_mps == pytest.approx(15.0)
+        assert aw.awa_deg == pytest.approx(0.0)
+
+    def test_beam_wind_equal_to_ship_speed_gives_45_deg(self):
+        aw = apparent_wind(10.0, 10.0, 90.0)
+        assert aw.aws_mps == pytest.approx(10.0 * math.sqrt(2.0))
+        assert aw.awa_deg == pytest.approx(45.0)
+
+    def test_following_wind_faster_than_ship(self):
+        aw = apparent_wind(4.0, 10.0, 180.0)
+        assert aw.aws_mps == pytest.approx(6.0)
+        assert aw.awa_deg == pytest.approx(180.0)
+
+    def test_following_wind_slower_than_ship_comes_from_ahead(self):
+        aw = apparent_wind(10.0, 4.0, 180.0)
+        assert aw.aws_mps == pytest.approx(6.0)
+        assert aw.awa_deg == pytest.approx(0.0, abs=1e-9)
+
+    def test_port_and_starboard_are_symmetric(self):
+        a = apparent_wind(6.0, 9.0, 60.0)
+        b = apparent_wind(6.0, 9.0, -60.0)
+        assert (a.aws_mps, a.awa_deg) == pytest.approx((b.aws_mps, b.awa_deg))
+
+    def test_negative_speed_rejected(self):
+        with pytest.raises(ValueError):
+            apparent_wind(-1.0, 5.0, 90.0)
+
+
+class TestSailForces:
+    def test_beam_apparent_wind_thrust_is_lift_side_is_drag(self):
+        """AWA 90: q*A = 0.5*1.2*10^2*100 = 6000 N; L = 6000, D = 3000;
+        X = L = 6000 N, Y = D = 3000 N, heel = 3000 * 20 = 60000 N m."""
+        f = sail_forces_apparent(SYNTH, 100.0, 10.0, 90.0, RHO, 20.0)
+        assert f.lift_n == pytest.approx(6000.0)
+        assert f.drag_n == pytest.approx(3000.0)
+        assert f.thrust_n == pytest.approx(6000.0)
+        assert f.side_force_n == pytest.approx(3000.0)
+        assert f.heeling_moment_nm == pytest.approx(60000.0)
+
+    def test_head_apparent_wind_is_pure_drag(self):
+        """AWA 0: CL 0, CD 0.1 -> X = -600 N, Y = 0."""
+        f = sail_forces_apparent(SYNTH, 100.0, 10.0, 0.0, RHO)
+        assert f.thrust_n == pytest.approx(-600.0)
+        assert f.side_force_n == pytest.approx(0.0, abs=1e-9)
+
+    def test_interpolated_angle_hand_verified(self):
+        """AWA 45: CL 0.5, CD 0.3; q*A = 6000 N; L = 3000, D = 1800;
+        X = (3000 - 1800) * sin45 = 848.528 N; Y = (3000 + 1800) * sin45
+        = 3394.113 N."""
+        f = sail_forces_apparent(SYNTH, 100.0, 10.0, 45.0, RHO)
+        assert (f.cl, f.cd) == pytest.approx((0.5, 0.3))
+        assert f.thrust_n == pytest.approx(1200.0 * math.sqrt(0.5))
+        assert f.side_force_n == pytest.approx(4800.0 * math.sqrt(0.5))
+
+    def test_true_wind_path_matches_apparent(self):
+        """Ship 10 m/s, true beam wind 10 m/s -> AWS 14.142, AWA 45."""
+        a = sail_forces_true(SYNTH, 100.0, 10.0, 10.0, 90.0, RHO, 15.0)
+        b = sail_forces_apparent(SYNTH, 100.0, 10.0 * math.sqrt(2.0), 45.0, RHO, 15.0)
+        assert a.thrust_n == pytest.approx(b.thrust_n)
+        assert a.heeling_moment_nm == pytest.approx(b.heeling_moment_nm)
+
+    def test_forces_scale_with_area_and_density(self):
+        base = sail_forces_apparent(SYNTH, 100.0, 8.0, 70.0, RHO)
+        scaled = sail_forces_apparent(SYNTH, 300.0, 8.0, 70.0, 2.0 * RHO)
+        assert scaled.thrust_n == pytest.approx(6.0 * base.thrust_n)
+
+    def test_angle_outside_polar_raises(self):
+        narrow = SailCoefficients.from_lists(
+            "narrow", [30.0, 150.0], [1.0, 1.0], [0.2, 0.2], "synthetic"
+        )
+        with pytest.raises(ValueError, match="outside"):
+            sail_forces_apparent(narrow, 100.0, 10.0, 20.0, RHO)
+
+    def test_missing_source_rejected(self):
+        with pytest.raises(ValueError, match="source"):
+            SailCoefficients.from_lists("x", [0.0, 180.0], [0.0, 0.0], [1.0, 1.0], " ")
+
+    def test_non_positive_density_rejected(self):
+        with pytest.raises(ValueError):
+            sail_forces_apparent(SYNTH, 100.0, 10.0, 90.0, 0.0)
+
+
+class TestTables:
+    def test_thrust_per_area_table(self):
+        """Row AWS 10: q = 60 N/m2; AWA 0 -> -6, AWA 90 -> 60, AWA 180
+        -> CD 1.0 * 60 = 60 N/m2 (drag pushes the ship from astern)."""
+        table = thrust_per_area_table(SYNTH, [0.0, 10.0], [0.0, 90.0, 180.0], RHO)
+        assert table[0] == pytest.approx([0.0, 0.0, 0.0])
+        assert table[1] == pytest.approx([-6.0, 60.0, 60.0])
+
+    def test_matrix_feeds_route_saving(self):
+        """Ship 10 kn; single bin TWS 10 m/s at TWA 90, probability 1.
+        Saving = T [kN] * V [m/s] / eta_D, T from the true-wind forces."""
+        v = 10.0 * KNOT_MPS
+        matrix = thrust_matrix_from_sail(
+            SYNTH, 1000.0, v, [5.0, 10.0, 15.0], [0.0, 90.0, 180.0], RHO
+        )
+        expected_kn = sail_forces_true(SYNTH, 1000.0, v, 10.0, 90.0, RHO).thrust_n / 1000.0
+        assert matrix.thrust_kn[1][1] == pytest.approx(expected_kn)
+        result = wind_assist_saving(matrix, [WindRoseBin(10.0, 90.0, 1.0)], 10.0, 5000.0, 0.7)
+        assert result.expected_power_saving_kw == pytest.approx(expected_kn * v / 0.7)
