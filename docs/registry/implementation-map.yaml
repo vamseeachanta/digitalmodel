@@ -53441,7 +53441,7 @@ rejected_candidates:
   reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
 - path: src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py
   symbol: SpanOnsetScreening.stability_parameter
-  line: 55
+  line: 68
   families:
   - dnv-rp-e305-on-bottom-stability
   disposition: needs_review
@@ -54044,13 +54044,6 @@ rejected_candidates:
 - path: src/digitalmodel/subsea/pipeline/buckling_common.py
   symbol: CommonBucklingCaculations.get_water_depth
   line: 165
-  families:
-  - linear-wave-kinematics
-  disposition: needs_review
-  reason: Name matches a recorded search pattern; engineering membership has not been established. Excluded from implementation counts pending inspection.
-- path: src/digitalmodel/subsea/pipeline/free_span/span_onset_screening.py
-  symbol: SpanOnsetScreening._seabed_proximity_factor
-  line: 93
   families:
   - linear-wave-kinematics
   disposition: needs_review
