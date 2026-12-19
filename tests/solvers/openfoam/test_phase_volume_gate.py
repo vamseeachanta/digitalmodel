@@ -168,3 +168,25 @@ def test_check_log_and_cli(tmp_path, capsys):
 def test_cli_requires_tolerance(tmp_path):
     with pytest.raises(SystemExit):
         main([str(tmp_path / "log")])
+
+
+@pytest.mark.parametrize("bad", ["-nan", "nan", "NaN", "-inf", "inf", "+Infinity"])
+def test_signed_non_finite_fraction_raises(bad):
+    with pytest.raises(PhaseVolumeLogError, match="non-finite"):
+        parse_phase_volume_history(_log([0.5, 0.5, bad]))
+
+
+def test_signed_nan_in_min_max_raises():
+    text = _log([0.5]) + (
+        "Time = 2\nPhase-1 volume fraction = 0.5  Min(alpha.water) = -nan  Max(alpha.water) = 1\n"
+    )
+    with pytest.raises(PhaseVolumeLogError, match="non-finite"):
+        parse_phase_volume_history(text)
+
+
+def test_unreadable_phase_print_raises():
+    text = (
+        _log([0.5]) + "Time = 2\nPhase-1 volume fraction = ???  Min(alpha.water) = 0\n"
+    )
+    with pytest.raises(PhaseVolumeLogError, match="unreadable"):
+        parse_phase_volume_history(text)

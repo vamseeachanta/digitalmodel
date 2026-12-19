@@ -53,7 +53,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Sequence
 
-_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|nan|-?inf"
+_NUMBER = r"[+-]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|(?i:nan|inf(?:inity)?))"
+_PHASE_MARKER = re.compile(r"\bvolume fraction\s*=")
 _TIME = re.compile(rf"^\s*Time\s*=\s*({_NUMBER})\s*s?\s*$")
 _PHASE = re.compile(
     rf"^\s*(?P<label>\S+)\s+volume fraction\s*=\s*(?P<frac>{_NUMBER})"
@@ -120,8 +121,9 @@ def parse_phase_volume_history(
     Only prints that follow a ``Time =`` line are used; the last print in a
     step wins. Steps without a print are skipped. A ``Time`` that does not
     increase (for example, concatenated restart logs) raises
-    :class:`PhaseVolumeLogError`, as does a non-finite printed value or a
-    change of label or field part-way through the log.
+    :class:`PhaseVolumeLogError`, as does a non-finite printed value, a
+    phase print that cannot be read, or a change of label or field
+    part-way through the log.
     """
     samples: list[PhaseVolumeSample] = []
     label: str | None = None
@@ -143,9 +145,16 @@ def parse_phase_volume_history(
             pending = None
             current_time = t
             continue
-        m_phase = _PHASE.match(line)
-        if not m_phase or current_time is None:
+        if current_time is None or not _PHASE_MARKER.search(line):
             continue
+        m_phase = _PHASE.match(line)
+        if not m_phase or ("Min(" in line and m_phase.group("min") is None):
+            # A phase print the parser cannot read (for example a value
+            # spelled in a way the pattern does not know) must not be skipped:
+            # dropping it could turn a broken run into a pass.
+            raise PhaseVolumeLogError(
+                f"line {line_no}: unreadable phase-volume print: {line.strip()!r}"
+            )
         this_label = m_phase.group("label")
         this_field = m_phase.group("field")
         if label is None:
