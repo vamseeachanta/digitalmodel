@@ -2941,7 +2941,6 @@ Top-level Python source inventory: these bullets establish file presence only. I
 - `opp_linkedstatistics.py`. [src/digitalmodel/solvers/orcaflex/opp_linkedstatistics.py:L2-L2]
 - `opp_range_graph.py`. [src/digitalmodel/solvers/orcaflex/opp_range_graph.py:L1-L1]
 - `opp_summary.py`. [src/digitalmodel/solvers/orcaflex/opp_summary.py:L2-L2]
-- `opp_summary_superseded.py`. [src/digitalmodel/solvers/orcaflex/opp_summary_superseded.py:L2-L2]
 - `opp_time_series.py`. [src/digitalmodel/solvers/orcaflex/opp_time_series.py:L2-L2]
 - `opp_time_series_v2.py`. [src/digitalmodel/solvers/orcaflex/opp_time_series_v2.py:L1-L6]
 - `opp_visualization.py`. [src/digitalmodel/solvers/orcaflex/opp_visualization.py:L1-L1]
