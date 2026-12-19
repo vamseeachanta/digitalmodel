@@ -70,30 +70,52 @@ class Level1YAMLValidator:
         if isinstance(content, dict):
             result.sections = list(content.keys())
 
-        # Extract and validate includefiles
-        includefiles = extract_includefiles(content)
-        missing_includes = []
+        # Follow every includefile, including nested ones, and parse each
+        # (#4955: only the base file used to be parsed).
+        graph = self.build_dependency_graph(file_path)
+        missing_includes: list = []
+        seen_includes: set = set()
+        for parent, children in graph.items():
+            for child in children:
+                if child in seen_includes:
+                    continue
+                seen_includes.add(child)
+                child_path = Path(child)
+                label = self._include_label(file_path, child_path)
+                if not child_path.exists():
+                    # Recorded ONLY in missing_includes (not duplicated into
+                    # syntax_errors) so the issue is reported once.
+                    missing_includes.append(label)
+                    continue
+                valid_child, _, child_error = load_yaml_file(child_path)
+                if not valid_child:
+                    result.syntax_errors.append(f"Include {label}: {child_error}")
 
-        for include_file in includefiles:
-            include_path = resolve_include_path(file_path, include_file)
+        for cycle in self.detect_circular_dependencies(graph):
+            chain = " -> ".join(self._include_label(file_path, Path(p)) for p in cycle)
+            result.syntax_errors.append(f"Circular include: {chain}")
 
-            if not include_path.exists():
-                # Recorded ONLY in missing_includes (not duplicated into
-                # syntax_errors) so the issue is reported once.
-                missing_includes.append(include_file)
-
-        result.total_modules = len(includefiles)
+        result.total_modules = len(seen_includes)
         result.missing_includes = missing_includes
         result.includes_resolved = len(missing_includes) == 0
 
-        # Determine overall status.  A missing include file is a guaranteed
-        # OrcaFlex load failure, so it is FAIL (not WARN).
-        if result.yaml_valid and result.includes_resolved:
+        # Determine overall status.  A missing include file, an include with a
+        # syntax error and a circular include are each a guaranteed OrcaFlex
+        # load failure, so they are FAIL (not WARN).
+        if result.yaml_valid and result.includes_resolved and not result.syntax_errors:
             result.status = ValidationStatus.PASS
         else:
             result.status = ValidationStatus.FAIL
 
         return result
+
+    @staticmethod
+    def _include_label(base_file: Path, include_path: Path) -> str:
+        """Include path relative to the base file's folder, for messages."""
+        try:
+            return str(include_path.relative_to(base_file.resolve().parent))
+        except ValueError:
+            return str(include_path)
 
     def validate_module(self, file_path: Path) -> dict:
         """
@@ -155,40 +177,36 @@ class Level1YAMLValidator:
         """
         Build dependency graph of module includes.
 
+        Keys and values are both resolved absolute path strings, so the graph
+        can be searched for cycles (#4955: values used to be the raw include
+        names, so no cycle could ever be found).  Missing or unparseable
+        includes appear as values but have no entry of their own.
+
         Args:
             base_file: Path to base YAML file
 
         Returns:
-            Dictionary mapping files to their includes
+            Dictionary mapping each file to the files it includes
         """
-        graph = {}
-        visited = set()
+        graph: dict = {}
 
-        def traverse(file_path: Path, depth: int = 0):
-            """Recursively traverse include dependencies."""
-            if depth > 10:  # Prevent infinite recursion
-                return
-
+        def traverse(file_path: Path) -> None:
             file_key = str(file_path)
-            if file_key in visited:
+            if file_key in graph:
                 return
-
-            visited.add(file_key)
-
             valid, content, _ = load_yaml_file(file_path)
             if not valid or not content:
                 return
+            children = [
+                str(resolve_include_path(file_path, include))
+                for include in extract_includefiles(content)
+            ]
+            graph[file_key] = children
+            for child in children:
+                if Path(child).exists():
+                    traverse(Path(child))
 
-            includes = extract_includefiles(content)
-            graph[file_key] = includes
-
-            # Recursively check included files
-            for include_file in includes:
-                include_path = resolve_include_path(file_path, include_file)
-                if include_path.exists():
-                    traverse(include_path, depth + 1)
-
-        traverse(base_file)
+        traverse(Path(base_file).resolve())
         return graph
 
     def detect_circular_dependencies(self, dependency_graph: dict) -> list:

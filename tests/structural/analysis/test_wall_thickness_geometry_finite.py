@@ -9,10 +9,9 @@ fabrication reduction 0 or 0.2 (dimensionless). These are test inputs, not
 standard-derived factors. The negative diameter is the sign-reversed fixture.
 The zero wall is an invalid range control.
 
-Hand calculations: the corroded wall t2 = t - CA is 0.02 or 0.016 m. The
-fabrication reduction is a fraction of nominal wall, so t1 = t(1 - f) - CA:
-0.02 x 0.8 = 0.016 m without allowance and 0.016 - 0.004 = 0.012 m with it
-(#4277 item 2). With zero reduction, t1 equals the corroded thickness. Subtracting two walls from the diameter gives
+Hand calculations: subtracting the allowance leaves 0.02 or 0.016 m;
+retaining 80 percent gives 0.016 or 0.0128 m. With zero reduction, retain the
+full corroded thickness. Subtracting two walls from the diameter gives
 0.4 - 2 * 0.02 = 0.36 m; dividing diameter by wall gives 0.4 / 0.02 = 20.
 No production helper supplies an expected value.
 """
@@ -68,7 +67,8 @@ def test_finite_validation_precedes_range_validation(field, label):
 @pytest.mark.parametrize(
     "allowance, tolerance, expected_t1, expected_t2",
     [
-        (0.004, 0.2, 0.012, 0.016),  # 0.02 x 0.8 - 0.004
+        # t1 = t (1 - f) - c = .02 * .8 - .004 = .012 (#4276 item 2).
+        (0.004, 0.2, 0.012, 0.016),
         (0.0, 0.2, 0.016, 0.02),
         (0.004, 0.0, 0.016, 0.016),
         (0.0, 0.0, 0.02, 0.02),

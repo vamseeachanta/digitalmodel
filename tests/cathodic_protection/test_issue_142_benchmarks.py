@@ -176,6 +176,7 @@ def test_floating_storage_hull_table_mapping(quantity: str, places: int | None) 
     ("number_of_anodes_mass", None, 2419),
     ("governing_case", None, "mass"),
     ("anode_resistance_ohm", 3, .379),
+    ("final_anode_resistance_ohm", 2, .45),
 ])
 def test_floating_storage_hull_source_basis(
     quantity: str, places: int | None, source: float | str,
@@ -186,8 +187,11 @@ def test_floating_storage_hull_source_basis(
     Calculation Results prints the currents, net mass, mass count, governing
     criterion and initial resistance above; scratch arithmetic from those
     inputs reproduces each within half the last printed digit.
-    Source counts by initial/final current are excluded: its depleted-anode
-    geometry differs from the sizing module's semicylinder model.
+    The source's depleted semicylinder (1.260 m long, 0.060 m wide) gives
+    0.45 ohm; the sizing module derives the radius from the remaining mass on
+    the same 7.9.5 geometry and agrees to that printed digit.
+    Source counts by initial/final current are excluded: they are not
+    re-derived here.
     """
     actual = _hull_actual(source_basis=True)[quantity]
     if places is None:

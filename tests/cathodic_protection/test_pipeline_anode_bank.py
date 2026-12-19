@@ -64,10 +64,13 @@ def test_bank_demand_resistance_and_far_potential_are_hand_derived() -> None:
     )
     # ri=sqrt(100/(pi*1*2750)); R=.3/(2*pi)*(ln(4/ri)-1).
     assert bank.anode_resistance_ohm.individual.initial == pytest.approx(0.1248929728)
-    # rf uses (1-.9)*100=10 kg remaining in the same equation.
-    assert bank.anode_resistance_ohm.individual.final == pytest.approx(0.1798631428)
-    # Efar=-1.05+(.36+.3392920066)*.1798631428+.0001818947.
-    expected_far = -1.05 + 0.6992920066 * 0.1798631428 + 0.000181894736842
+    # End of life, DNV-RP-B401 (2010, amended 2011) 7.9.3-7.9.4 (#4276):
+    # (1-.9)*100=10 kg remaining as a cylinder of length Lf=.9*1=.9 m,
+    # rf=sqrt(10/(pi*.9*2750))=.0358622 m; R=.3/(2*pi*.9)*(ln(4*.9/rf)-1).
+    # The full-length cylinder (rf=.0340213 m at L=1 m) gave .1798631 ohm.
+    assert bank.anode_resistance_ohm.individual.final == pytest.approx(0.1914636130)
+    # Efar=-1.05+(.36+.3392920066)*.1914636130+.0001818947.
+    expected_far = -1.05 + 0.6992920066 * 0.1914636130 + 0.000181894736842
     assert bank.sides[0].far_potential_V == pytest.approx(expected_far)
     assert bank.sides[0].protection_ok is True
 
@@ -78,7 +81,8 @@ def test_two_sides_and_structure_all_load_the_bank() -> None:
     data.banks[0].sides.append(side)
     bank = design_anode_bank_cp(data).banks[0]
     # Ibank=.36+2*(pi*.5*100*.060*.036)=1.038584013 A.
-    expected_bank = -1.05 + 1.0385840132 * 0.1798631428
+    # Rfinal=.1914636130 ohm (0.9 L end-of-life cylinder, see above).
+    expected_bank = -1.05 + 1.0385840132 * 0.1914636130
     assert bank.sides[0].potential_envelope.potential_V[0] == pytest.approx(expected_bank)
     assert bank.sides[0].potential_envelope.distance_m == [0.0, 25.0, 50.0, 75.0, 100.0]
 
@@ -178,11 +182,14 @@ def test_fjc_extension_uses_area_weighted_side_current_per_length() -> None:
     })
     bank = design_anode_bank_cp(data).banks[0]
     # Eq. (11) q_metal=.00433539786 A/m; q_bank=I_side/L=.00390185808 A/m.
-    # A=R'*q_metal=2.32421053e-8, B=Rbank*q_bank=.000701800456,
-    # C=-1.05+.1798631428*.36-(-.8)=-.185249269; root=261.694831 m.
-    assert bank.sides[0].extended_protected_length_m == pytest.approx(261.694831321)
-    # Exact Eq. (20) uses q_metal in both A and 2*R*q, giving 159.920836 m.
-    assert bank.sides[0].isolated_bank_protected_length_m == pytest.approx(159.920836269)
+    # A=R'*q_metal=2.32421053e-8, B=Rbank*q_bank=.000747063845,
+    # C=-1.05+.1914636130*.36-(-.8)=-.181073099; root=240.579018 m.
+    # (Full-length final cylinder, Rbank=.1798631428, gave 261.694831 m.)
+    assert bank.sides[0].extended_protected_length_m == pytest.approx(240.579018, rel=1e-8)
+    # Exact Eq. (20) uses q_metal in both A and 2*R*q: B=2*.1914636130*
+    # .00433539786, C=Ea-Ec=-.25, giving 150.273388 m (159.920836 m with the
+    # full-length final cylinder).
+    assert bank.sides[0].isolated_bank_protected_length_m == pytest.approx(150.273388, rel=1e-8)
 
 
 def test_finite_search_cap_is_distinct_from_physical_impossibility() -> None:

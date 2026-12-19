@@ -41,7 +41,7 @@ def test_remaining_wall_matches_pipeline_module_definition():
 def test_tolerance_alone_can_exhaust_the_wall():
     # 10 mm x (1 - 0.5) - 5 mm = 0: no load-bearing wall remains.
     g = PipeGeometry(0.5, 0.010, corrosion_allowance=0.005, fabrication_tolerance=0.5)
-    with pytest.raises(ValueError, match="Remaining wall thickness must be positive"):
+    with pytest.raises(ValueError, match="t1 must be positive"):
         g.t1
 
 

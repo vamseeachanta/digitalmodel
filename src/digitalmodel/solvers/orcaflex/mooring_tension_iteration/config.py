@@ -14,10 +14,15 @@ import pandas as pd
 from loguru import logger
 
 
+# Iteration methods accepted by MooringTensionIterator. A misspelt name is an
+# error: it previously fell through to the EA-based route silently.
+VALID_METHODS = frozenset({"scipy", "newton_raphson", "ea_based"})
+
+
 @dataclass
 class ConvergenceSettings:
     """Convergence criteria and algorithm parameters."""
-    tolerance: float = 1.0  # Percentage tolerance
+    tolerance: float = 1.0  # % of target tension; used by every convergence check
     max_iterations: int = 10
     damping_factor: float = 0.8  # For stability
     min_tolerance: float = 0.1  # Minimum absolute tolerance in kN
@@ -184,6 +189,11 @@ class IterationConfig:
         
         # Parse method
         self.method = mti_config.get('method', 'scipy')
+        if self.method not in VALID_METHODS:
+            raise ValueError(
+                f"Unknown mooring_tension_iteration method {self.method!r}; "
+                f"expected one of {sorted(VALID_METHODS)}"
+            )
         
         # Parse convergence settings
         if 'convergence' in mti_config:

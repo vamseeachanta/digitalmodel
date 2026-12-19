@@ -1,0 +1,318 @@
+"""Parameterised OrcaFlex model YAML round trip (issue #2078, first slice).
+
+Licence-free: text models only, no OrcFxAPI.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from digitalmodel.solvers.orcaflex.parameterised_model import (
+    SPEC_SCHEMA,
+    ModelTextError,
+    SpecApplicationError,
+    apply_spec,
+    dump_model,
+    extract,
+    load_model,
+    main,
+    parse_model_text,
+    perturb,
+    render,
+    verify_round_trip,
+)
+
+REPO = Path(__file__).resolve().parents[3]
+
+MODEL = """\
+%YAML 1.1
+# Type: Model
+# Program: OrcaFlex 11.6b
+---
+General:
+  StageDuration: [10, 100]
+Environment:
+  WaterSurfaceZ: 0
+  Density: 1.025
+  SeabedType: Flat
+  WaterDepth: 150
+  SeabedNormalStiffness: 100
+  SeabedShearStiffness: ~
+  SeaSurfaceClarity: 0.5
+  WaveTrains:
+    - Name: Wave1
+      WaveType: JONSWAP
+      WaveDirection: 180
+      WaveHs: 4.5
+      WaveTz: 8
+      WaveGamma: 3.3
+      WaveSpectrumMinRelFrequency: 0.5
+  RefCurrentSpeed: 1
+  RefCurrentDirection: 90
+  CurrentDepth, CurrentFactor, CurrentRotation:
+    - [0, 1, 0]
+    - [150, 0.5, 0]
+  WindSpeed: 10
+LineTypes:
+  - Name: Pipe
+    Category: General
+    OD: 0.3
+    ID: 0.25
+    MassPerUnitLength: 0.12
+    EI: [12000, ~]
+    EA: 4.0e6
+    CompressionIsLimited: No
+    Pen: [1, Solid, Red]
+Vessels:
+  - Name: Host
+    VesselType: Vessel type1
+    Draught: Draught1
+    Connection: Free
+    InitialPosition: [0, 0, 0]
+    Orientation: [0, 0, 180]
+    PrimaryMotion: None
+    IncludeWindLoad: On
+Lines:
+  - Name: Riser
+    IncludeTorsion: No
+    TopEnd: End A
+    Connection, ConnectionX, ConnectionY, ConnectionZ, ConnectionAzimuth, ConnectionDeclination, ConnectionGamma, ConnectionReleaseStage, ConnectionzRelativeTo:
+      - [Host, 50, 0, -10, 0, 160, 0]
+      - [Anchored, 600, 0, 0, 0, 90, 0, ~, Seabed]
+    LineType, Length, TargetSegmentLength:
+      - [Pipe, 300, 5]
+      - [Pipe, 100, 2]
+    ContentsDensity: 0.8
+    StaticsStep1: Catenary
+Shapes:
+  - Name: Seabed marker
+    Shape: Block
+"""
+
+
+@pytest.fixture
+def model():
+    return parse_model_text(MODEL)
+
+
+def test_extract_names_in_scope_parameters(model):
+    spec = extract(model).spec
+    assert spec["schema"] == SPEC_SCHEMA
+    assert spec["source"]["program_version"] == "11.6b"
+    env = spec["environment"]
+    assert env["water_depth"] == 150
+    assert env["seabed_shear_stiffness"] is None
+    assert env["wave_trains"]["Wave1"] == {
+        "wave_type": "JONSWAP", "direction": 180, "hs": 4.5, "tz": 8, "gamma": 3.3,
+    }
+    assert env["current_profile"] == [
+        {"depth": 0, "factor": 1, "rotation": 0},
+        {"depth": 150, "factor": 0.5, "rotation": 0},
+    ]
+    assert spec["line_types"]["Pipe"]["bending_stiffness"] == [12000, None]
+    assert spec["vessels"]["Host"]["orientation"] == [0, 0, 180]
+    line = spec["lines"]["Riser"]
+    assert line["sections"][1] == {"line_type": "Pipe", "length": 100, "target_segment_length": 2}
+    # A row shorter than its header omits the trailing cells; they stay absent.
+    assert "release_stage" not in line["end_connections"][0]
+    assert line["end_connections"][1]["z_relative_to"] == "Seabed"
+
+
+def test_yes_no_on_stay_as_text(model):
+    assert extract(model).spec["line_types"]["Pipe"]["compression_is_limited"] == "No"
+    text = render(model, extract(model).spec)
+    assert "IncludeWindLoad: On" in text
+    assert "CompressionIsLimited: No" in text
+
+
+def test_residual_is_named_per_type(model):
+    ext = extract(model)
+    env = ext.coverage["Environment"]
+    assert env.residual == {"SeaSurfaceClarity": 1}
+    assert ext.coverage["Environment.WaveTrains"].residual == {"WaveSpectrumMinRelFrequency": 1}
+    assert ext.coverage["LineTypes"].residual == {"Pen": 1}
+    assert ext.coverage["Vessels"].residual == {"IncludeWindLoad": 1}
+    assert ext.coverage["Lines"].keys_in_spec == ext.coverage["Lines"].keys
+    assert ext.out_of_scope_sections == {"General": 1, "Shapes": 1}
+    assert ext.self_contained
+
+
+def test_both_round_trip_directions(model):
+    result = verify_round_trip(model)
+    assert result.model_to_model
+    assert result.text_model_to_model
+    assert result.spec_to_spec
+    assert result.residual_preserved
+
+
+def test_edited_spec_reaches_model_text(model):
+    spec = extract(model).spec
+    spec["environment"]["water_depth"] = 1200
+    spec["lines"]["Riser"]["sections"][0]["length"] = 1350.5
+    spec["line_types"]["Pipe"]["outer_diameter"] = 0.3239
+    new = parse_model_text(render(model, spec))
+    assert new.data["Environment"]["WaterDepth"] == 1200
+    assert new.data["Lines"][0]["LineType, Length, TargetSegmentLength"][0] == ["Pipe", 1350.5, 5]
+    assert new.data["LineTypes"][0]["OD"] == 0.3239
+    # Unchanged residual and key order.
+    assert new.data["Shapes"] == model.data["Shapes"]
+    assert list(new.data["Environment"]) == list(model.data["Environment"])
+
+
+def test_perturb_changes_every_number(model):
+    spec = extract(model).spec
+    edited = perturb(spec)
+    assert edited["environment"]["water_depth"] != spec["environment"]["water_depth"]
+    assert edited["lines"]["Riser"]["sections"][0]["length"] != 300
+
+
+def test_sections_can_be_resized_when_every_column_is_in_scope(model):
+    spec = extract(model).spec
+    spec["lines"]["Riser"]["sections"].append(
+        {"line_type": "Pipe", "length": 50, "target_segment_length": 1}
+    )
+    data = apply_spec(model, spec)
+    assert data["Lines"][0]["LineType, Length, TargetSegmentLength"][-1] == ["Pipe", 50, 1]
+
+
+def test_resize_refused_when_table_has_residual_columns():
+    text = MODEL.replace(
+        "LineType, Length, TargetSegmentLength:\n      - [Pipe, 300, 5]\n      - [Pipe, 100, 2]",
+        "LineType, Length, TargetSegmentLength, DisturbanceVessel:\n"
+        "      - [Pipe, 300, 5, (none)]\n      - [Pipe, 100, 2, Host]",
+    )
+    model = parse_model_text(text)
+    ext = extract(model)
+    assert ext.coverage["Lines"].residual == {
+        "LineType, Length, TargetSegmentLength, DisturbanceVessel :: DisturbanceVessel": 1
+    }
+    assert verify_round_trip(model).ok
+    spec = ext.spec
+    spec["lines"]["Riser"]["sections"].pop()
+    with pytest.raises(SpecApplicationError, match="residual"):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize(
+    ("edit", "message"),
+    [
+        (lambda s: s["lines"].update({"Missing": {}}), "not in the base model"),
+        (lambda s: s["vessels"]["Host"].update({"length": 100}), "not present in the base"),
+        (lambda s: s["vessels"]["Host"].update({"colour": "red"}), "not a parameter in scope"),
+        (lambda s: s.update({"shapes": {}}), "not in scope"),
+        (lambda s: s.update({"schema": "other"}), "schema"),
+    ],
+)
+def test_spec_outside_the_base_is_refused(model, edit, message):
+    spec = extract(model).spec
+    edit(spec)
+    with pytest.raises(SpecApplicationError, match=message):
+        apply_spec(model, spec)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("Environment:\n  WaterDepth: 100\n  WaterDepth: 200\n", "duplicate key 'WaterDepth' at line 3"),
+        ("Environment: {}\n---\nLines: []\n", "2 YAML documents"),
+        ("Lines:\n  - Name: A\n  - Name: A\n", "duplicate object name"),
+        ("Lines:\n  - IncludeTorsion: No\n", "has no Name"),
+        ("- 1\n", "not a mapping"),
+    ],
+)
+def test_lossy_text_is_refused(text, message):
+    with pytest.raises(ModelTextError, match=message):
+        extract(parse_model_text(text))
+
+
+def test_name_keyed_form_and_object_operations():
+    text = (
+        "Environment:\n  WaveTrains:\n    Deleted: Wave1\n    New: Wave1\n"
+        "    Wave1:\n      WaveType: Airy\n      WaveHeight: 2\n"
+        "LineTypes:\n  New:\n    - A\n  A:\n    OD: 0.2\n  B:\n"
+        "Lines:\n  New: L\n  L:\n    LineType, Length:\n      - [A, 10]\n"
+    )
+    model = parse_model_text(text)
+    ext = extract(model)
+    assert ext.spec["line_types"] == {"A": {"outer_diameter": 0.2}, "B": {}}
+    assert ext.spec["environment"]["wave_trains"]["Wave1"] == {"wave_type": "Airy", "height": 2}
+    assert ext.coverage["Environment.WaveTrains"].residual == {
+        "<operation New>": 1, "<operation Deleted>": 1,
+    }
+    assert verify_round_trip(model).ok
+
+
+def test_dependencies_mark_spec_as_partial():
+    text = "BaseFile: base.yml\nLineTypes:\n  - Name: A\n    IncludeFile: a.yml\n"
+    ext = extract(parse_model_text(text))
+    assert not ext.self_contained
+    assert ext.dependencies == {"BaseFile": "base.yml", "LineTypes[0].IncludeFile": "a.yml"}
+    assert any("unresolved" in finding for finding in ext.findings)
+
+
+def test_dumped_text_reparses_to_same_data(model):
+    text = dump_model(model.data, model.header)
+    assert text.startswith("%YAML 1.1\n# Type: Model")
+    assert parse_model_text(text).data == model.data
+
+
+# Regression cases from the repository's example models (one per family).
+CORPUS = [
+    "docs/benchmarks/catenary_closed_form/inputs/catenary_c2_elastic.yml",
+    "docs/domains/orcaflex/templates/risers/scr_hybrid/base/scr_base.yml",
+    "docs/domains/orcaflex/templates/platforms/fpso_hybrid/variations/deep_water_1500m.yml",
+    "docs/domains/orcaflex/installation/pipeline/route_a/monolithic/_05_150mLB_umb_a.yml",
+    "docs/domains/orcaflex/jumper/sut_mm/resonance/monolithic/SUT_DZ_00deg_1990m_properties.yml",
+    "docs/domains/orcaflex/installation/manifold/region_a/monolithic/dz_ahc_on.yml",
+    "docs/domains/orcaflex/risers/drilling/gom_semi/gom_semi.yml",
+]
+
+
+@pytest.mark.parametrize("relative", CORPUS)
+def test_repository_models_round_trip(relative):
+    model = load_model(REPO / relative)
+    result = verify_round_trip(model)
+    assert result.ok, (
+        result.model_to_model, result.text_model_to_model,
+        result.spec_to_spec, result.residual_preserved,
+    )
+    assert any(c.keys_in_spec for c in result.extraction.coverage.values())
+
+
+def test_report_cli(tmp_path):
+    root = tmp_path / "root"
+    root.mkdir()
+    (root / "a.yml").write_text(MODEL, encoding="utf-8")
+    (root / "dup.yml").write_text("Environment:\n  A: 1\n  A: 2\nLines: []\n", encoding="utf-8")
+    (root / "fragment.yml").write_text("LineTypes: []\n", encoding="utf-8")
+    out = tmp_path / "out"
+    assert main([str(root), "--output", str(out)]) == 0
+    rows = [json.loads(line) for line in (out / "roundtrip.jsonl").read_text().splitlines()]
+    assert [(r["path"], r["status"]) for r in rows] == [("a.yml", "ok"), ("dup.yml", "refused")]
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["status"] == {"ok": 1, "refused": 1}
+    assert summary["coverage_by_type"]["LineTypes"]["residual"] == {"Pen": 1}
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        (
+            "Lines:\n  - Name: L\n    LineType, Length:\n      - [A, 1]\n"
+            "    LineType, Length, TargetSegmentLength:\n      - [A, 1, 1]\n",
+            "more than one source for parameter 'sections'",
+        ),
+        (
+            "Lines:\n  - Name: L\n    Connection, ConnectionX, ConnectionY, ConnectionZ, "
+            "ConnectionAzimuth, ConnectionAzm:\n      - [Fixed, 0, 0, 0, 1, 2]\n",
+            "more than one source for parameter 'azimuth'",
+        ),
+        ("Lines:\n  - Name: L\n    LineType, Length:\n      - [A, 1, 2]\n", "longer than its header"),
+    ],
+)
+def test_ambiguous_tables_are_refused(text, message):
+    with pytest.raises(ModelTextError, match=message):
+        extract(parse_model_text(text))

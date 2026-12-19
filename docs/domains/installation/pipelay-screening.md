@@ -8,6 +8,9 @@ fractions (0.001 means 0.1%). Convert quantities before calling; no implicit uni
 conversion is performed. Steel diameter excludes coating; wet unit weight
 includes coatings, contents and displacement.
 
+For a rigid in-line structure in the pipe string, see
+[In-line structure strain during S-lay](slay-ils-strain.md).
+
 ## Method and required basis
 
 `lay_geometry` takes horizontal touchdown tension H, uniform wet weight w and
