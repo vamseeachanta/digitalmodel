@@ -68,3 +68,4 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 |---|---|
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
 | [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
+| [Well tubulars module analysis](reports/modules/well_tubulars/index.html) | Public `well/tubulars` API inventory, synthetic 5.5 in P110 production-casing checks against hand arithmetic, open findings F1 (triaxial load case) and F2 (VME envelope roots) and `NOT_EVALUATED` limits |
