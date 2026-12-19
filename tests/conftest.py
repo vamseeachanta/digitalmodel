@@ -1,6 +1,7 @@
 # Copyright (c) 2024 Digital Model Project
 # Licensed under the MIT License. See LICENSE file for details.
 """Pytest configuration for marine engineering tests."""
+import gc
 import os
 import re
 import sys
@@ -9,6 +10,41 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+
+# Each pytest-xdist worker otherwise starts one BLAS thread per core, so four
+# workers run sixteen threads on four cores. Set before numpy is imported; an
+# explicit setting in the environment wins.
+if "PYTEST_XDIST_WORKER" in os.environ:
+    for _name in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+        os.environ.setdefault(_name, "1")
+
+@pytest.hookimpl(wrapper=True)
+def pytest_collection(session):
+    """Pause garbage collection while the items are created, then freeze them.
+
+    The items live until the session ends. Otherwise every full collection in a
+    test walks all of them (0.6 s each time in a full run).
+    """
+    was_enabled = gc.isenabled()
+    gc.disable()
+    try:
+        return (yield)
+    finally:
+        if was_enabled:
+            gc.enable()
+        gc.collect()
+        gc.freeze()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_sessionfinish(session):
+    """Unfreeze before reporting: hypothesis inspects referrers when it is first imported."""
+    gc.unfreeze()
+
+
+def pytest_unconfigure(config):
+    """Freeze again: pytest and the interpreter collect garbage several times on the way out."""
+    gc.freeze()
 
 
 @pytest.fixture
