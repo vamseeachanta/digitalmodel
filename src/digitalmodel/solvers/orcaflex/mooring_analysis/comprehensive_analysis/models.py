@@ -148,7 +148,7 @@ class StiffnessMetrics:
     dominant_direction: Tuple[float, float, float]  # unit vector
     stiffness_ratios: Dict[str, float]  # x/y, x/z, y/z ratios
     anisotropy_factor: float
-    critical_lines: List[str]  # highest/lowest stiffness
+    critical_lines: Optional[List[str]]  # highest/lowest stiffness, None if not evaluated
     natural_periods: Optional[Dict[str, float]] = None  # seconds
     system_characteristics: Dict[str, Any] = field(default_factory=dict)
     compliance_matrix: Optional[np.ndarray] = None

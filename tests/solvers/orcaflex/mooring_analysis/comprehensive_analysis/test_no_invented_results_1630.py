@@ -8,6 +8,7 @@ import pytest
 from digitalmodel.solvers.orcaflex.mooring_analysis.comprehensive_analysis import (
     GroupComparator,
     PretensionAnalyzer,
+    StiffnessAnalyzer,
 )
 from digitalmodel.solvers.orcaflex.mooring_analysis.comprehensive_analysis.context_extractor import (
     ContextExtractor,
@@ -132,3 +133,8 @@ def test_llm_context_is_refused():
 def test_standards_are_named_without_uncited_criteria(vessel, secondary):
     assert ContextExtractor().apply_standards(ContextInfo(vessel_type=vessel)) == {
         "primary": "DNV-OS-E301", "secondary": secondary}
+
+
+def test_critical_lines_are_marked_not_evaluated():
+    """A summed matrix cannot name a line, so an empty list would be misleading."""
+    assert StiffnessAnalyzer().analyze_characteristics(np.eye(3)).critical_lines is None
