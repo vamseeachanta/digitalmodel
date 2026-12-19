@@ -41,7 +41,24 @@ def validate_mesh(
     Returns a dict with ``available``, ``k33``, ``k33_positive``, and (when an
     expectation is supplied) ``k33_ratio`` / ``mass_ratio`` plus a ``checks``
     pass/fail summary. Never raises if Capytaine is absent.
+
+    A supplied expectation that cannot be evaluated is recorded as ``None`` in
+    ``checks`` with a reason in ``not_evaluated``, and ``passed`` is False.
+
+    Raises:
+        ValueError: If ``tol`` is not finite in [0, 1), or an expectation is
+            supplied that is not finite and positive.
     """
+    if not (isinstance(tol, (int, float)) and np.isfinite(tol) and 0.0 <= tol < 1.0):
+        raise ValueError(f"tol must be finite and in [0, 1); got {tol!r}")
+    for name, value in (
+        ("expected_waterplane_m2", expected_waterplane_m2),
+        ("expected_mass_t", expected_mass_t),
+    ):
+        if value is not None and not (
+            isinstance(value, (int, float)) and np.isfinite(value) and value > 0
+        ):
+            raise ValueError(f"{name} must be finite and > 0; got {value!r}")
     try:
         from digitalmodel.hydrodynamics.capytaine.models import (
             BodyConfig,
@@ -87,19 +104,28 @@ def validate_mesh(
         out["displaced_volume_m3"] = float(vol)
         out["mesh_mass_t"] = float(vol) * rho / 1000.0
 
-    checks = {"heave_stiffness_positive": k33 > 0}
-    if expected_waterplane_m2:
+    checks: dict = {"heave_stiffness_positive": k33 > 0}
+    not_evaluated: list[str] = []
+    if expected_waterplane_m2 is not None:
         expected = rho * g * expected_waterplane_m2
         out["k33_expected"] = expected
         out["k33_ratio"] = k33 / expected if expected else None
         checks["k33_within_tol"] = (
             abs(out["k33_ratio"] - 1.0) <= tol if k33 > 0 else False
         )
-    if expected_mass_t and vol is not None:
-        out["mass_ratio"] = (
-            out["mesh_mass_t"] / expected_mass_t if expected_mass_t else None
-        )
-        checks["floats_at_expected_mass"] = abs(out["mass_ratio"] - 1.0) <= tol
+    if expected_mass_t is not None:
+        if vol is not None:
+            out["mass_ratio"] = out["mesh_mass_t"] / expected_mass_t
+            checks["floats_at_expected_mass"] = abs(out["mass_ratio"] - 1.0) <= tol
+        else:
+            # D1-09: a supplied mass expectation is never silently dropped.
+            checks["floats_at_expected_mass"] = None
+            not_evaluated.append(
+                "floats_at_expected_mass: the BEM result provides no displaced "
+                "volume, so the expected mass is not compared"
+            )
     out["checks"] = checks
-    out["passed"] = all(checks.values())
+    if not_evaluated:
+        out["not_evaluated"] = not_evaluated
+    out["passed"] = all(value is True for value in checks.values())
     return out

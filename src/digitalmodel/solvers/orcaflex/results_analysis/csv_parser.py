@@ -113,10 +113,9 @@ class CSVParser:
                     return FileType.DM_INPUTS
                 else:
                     return FileType.DM_SUMMARY
-            elif any(trace_pattern in filename for trace_pattern in ['trace', 'time', 'ts_']):
-                return FileType.TIME_TRACE
             else:
-                # Try to identify by examining file structure
+                # A name such as "results_" or "trace" does not make a time
+                # trace; the file must have a time column (#4958).
                 return self._identify_by_structure(file_path)
                 
         except Exception as e:
@@ -135,8 +134,8 @@ class CSVParser:
             if heading_count >= 20:  # Likely has polar data
                 return FileType.DM_SUMMARY
                 
-            # Check for time column
-            if any('time' in col for col in columns):
+            # Check for a time column: "time" or "t" as a whole word
+            if any(re.match(r'^\s*(time|t)\b', col) for col in columns):
                 return FileType.TIME_TRACE
                 
             return FileType.UNKNOWN
@@ -155,13 +154,10 @@ class CSVParser:
         Returns:
             ParsedColumn with extracted metadata
         """
-        # Extract units using regex
-        unit = None
-        for unit_type, pattern in self.UNIT_PATTERNS.items():
-            match = re.search(pattern, column_name, re.IGNORECASE)
-            if match:
-                unit = match.group(0)
-                break
+        # Units: read whole from brackets or a trailing unit token, so
+        # "m/s" is not read as "m" (#4958).
+        from .component_classifier import classify_parameter_name, extract_unit
+        unit = extract_unit(column_name)
         
         # Extract component
         component = None
@@ -170,24 +166,10 @@ class CSVParser:
                 component = comp_type
                 break
         
-        # Extract parameter (simplified approach)
-        parameter = None
-        param_patterns = {
-            'force_x': r'fx|force.*x',
-            'force_y': r'fy|force.*y', 
-            'force_z': r'fz|force.*z',
-            'moment_x': r'mx|moment.*x',
-            'moment_y': r'my|moment.*y',
-            'moment_z': r'mz|moment.*z',
-            'displacement_x': r'x|disp.*x|pos.*x',
-            'displacement_y': r'y|disp.*y|pos.*y',
-            'displacement_z': r'z|disp.*z|pos.*z'
-        }
-        
-        for param_name, pattern in param_patterns.items():
-            if re.search(pattern, column_name, re.IGNORECASE):
-                parameter = param_name
-                break
+        # Parameter from whole tokens and the unit: "Max Tension (kN)" is a
+        # tension, not displacement_x because "max" contains "x" (#4958).
+        # None means not recognised.
+        parameter = classify_parameter_name(column_name)
         
         # Clean name for display
         clean_name = re.sub(r'[^\w\s-]', ' ', column_name).strip()

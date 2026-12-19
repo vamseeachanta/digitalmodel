@@ -33,20 +33,23 @@ class OrcaflexLineTypes:
         self.save_model(umbilical_properties_dict, line_type, cfg)
 
     def assign_key_umbilical_properties(self, line_type):
-        umbilical_template = omu.get_umbilical_LineType_template()
+        """OrcaFlex line type (te, kN, m) from SI inputs.
+
+        ``mass`` is in kg/m, ``seawater_density`` in kg/m3, ``ID`` and ``OD`` in m,
+        bending and torsional stiffness in N.m2 and axial stiffness in N.
+        ``template_file`` names the OrcaFlex YAML file with the starting line type.
+        """
+        outer_diameter = self.displaced_outer_diameter(line_type)
+        umbilical_template = omu.get_umbilical_LineType_template(
+            line_type.get("template_file")
+        )
         umbilical_properties = umbilical_template["LineTypes"][
             umbilical_template["LineTypes"]["New"]
         ].copy()
         ID = line_type["ID"]
-        buoyancy_force = line_type["mass"]["air"] - line_type["mass"]["water"]
-        OD = round(
-            ((buoyancy_force * 4) / (math.pi * line_type["seawater_density"]) + ID**2)
-            ** 0.5,
-            4,
-        )
         MassPerUnitLength = round(line_type["mass"]["air"] / 1000, 5)
 
-        umbilical_properties["OD"] = OD
+        umbilical_properties["OD"] = outer_diameter
         umbilical_properties["ID"] = ID
         umbilical_properties["MassPerUnitLength"] = MassPerUnitLength
         umbilical_properties["EI"][0] = round(
@@ -59,6 +62,27 @@ class OrcaflexLineTypes:
 
         return umbilical_properties
 
+    @staticmethod
+    def displaced_outer_diameter(line_type):
+        """Outside diameter (m) whose displaced volume gives the mass difference.
+
+        OD = sqrt(4 (m_air - m_water) / (pi rho) + ID^2), masses in kg/m, rho in kg/m3.
+        """
+        density = line_type["seawater_density"]
+        # Unit guard, not a design range: water is about 1000 kg/m3, 1 te/m3,
+        # 62 lb/ft3 or 10 kN/m3, so this separates kg/m3 from the others.
+        if not 900 <= density <= 1200:
+            raise ValueError(
+                f"seawater_density must be in kg/m3 (about 1025), got {density}"
+            )
+        displaced_mass = line_type["mass"]["air"] - line_type["mass"]["water"]
+        if not displaced_mass > 0:
+            raise ValueError("mass in air must exceed mass in water (both kg/m)")
+        return round(
+            (displaced_mass * 4 / (math.pi * density) + line_type["ID"] ** 2) ** 0.5,
+            4,
+        )
+
     def save_model(self, yaml_data, line_type, cfg):
 
         output_dir = line_type["output_dir"]
@@ -68,5 +92,5 @@ class OrcaflexLineTypes:
         filename = line_type["output_filename"]
 
         save_data.saveDataYaml(
-            yaml_data, output_dir + "\\" + filename, default_flow_style=False
+            yaml_data, os.path.join(output_dir, filename), default_flow_style=False
         )

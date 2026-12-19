@@ -36,6 +36,27 @@ def _cell(row: Dict[str, Any], key: str) -> Optional[str]:
     return value
 
 
+def _required(row: Dict[str, Any], keys: tuple, what: str, component: str) -> str:
+    """Return the first non-blank cell among ``keys`` or raise naming them.
+
+    Missing physical data is an error: the generator used to fill it with
+    invented values (e.g. 95 te and 12 m for a buoy, #4962).
+    """
+    for key in keys:
+        value = _cell(row, key)
+        if value is not None:
+            return value
+    name = next(
+        (row[k] for k in ("Name", "LineTypeID", "RiserID", "BuoyID", "VesselID")
+         if _cell(row, k) is not None),
+        "<unnamed row>",
+    )
+    raise ValueError(
+        f"{component} {name!r}: {what} is missing; supply one of the columns "
+        f"{', '.join(keys)} (no default value is assumed)"
+    )
+
+
 def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
     """
     Convert a CSV row to line type properties.
@@ -51,6 +72,9 @@ def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
     CSV mass columns are kg/m and bare EA/EI columns are N-based, so they are
     converted; EA_kN / EI_kNm2 columns are already in OrcaFlex units.
 
+    OD, mass per unit length and EA are required; a missing one raises
+    ValueError naming the accepted columns (no invented defaults, #4962).
+
     Args:
         row: Dictionary with CSV column values
 
@@ -58,7 +82,7 @@ def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
         Dictionary of OrcaFlex line type properties (no section header)
     """
     # Handle different column naming conventions for outer diameter
-    od = float(row.get("OD_m", row.get("OD", row.get("Diameter_m", 0.1))))
+    od = float(_required(row, ("OD_m", "OD", "Diameter_m"), "outside diameter", "Line type"))
 
     # Handle different column naming conventions for inner diameter
     # Note: "ID" in risers.csv is inner diameter, not identifier
@@ -71,10 +95,10 @@ def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
         or _cell(row, "Mass_kg_per_m")
         or _cell(row, "Mass")
     )
-    if mass_raw is not None:
-        mass = float(mass_raw) / 1000.0  # kg/m -> te/m
-    else:
-        mass = 0.1  # default, te/m
+    if mass_raw is None:
+        _required(row, ("MassPerUnitLength_kg_m", "Mass_kg_per_m", "Mass"),
+                  "mass per unit length (kg/m)", "Line type")
+    mass = float(mass_raw) / 1000.0  # kg/m -> te/m
 
     # Handle EA (axial stiffness): EA_kN is already kN; bare EA is in N -> kN
     if _cell(row, "EA_kN") is not None:
@@ -82,7 +106,7 @@ def csv_row_to_line_type(row: Dict[str, Any]) -> Dict[str, Any]:
     elif _cell(row, "EA") is not None:
         ea = float(row["EA"]) / 1000.0  # N -> kN
     else:
-        ea = 100000  # default, kN
+        _required(row, ("EA_kN", "EA"), "axial stiffness EA", "Line type")
 
     # Handle EI (bending stiffness): EI_kNm2 is already kN.m^2; bare EI is N.m^2
     if _cell(row, "EI_kNm2") is not None:
@@ -127,6 +151,10 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
     which uses te-scale Mass) and the SI UnitsSystem declared by the consuming
     templates (e.g. mooring_systems/calm_buoy_hybrid/base/calm_buoy_base.yml).
 
+    Mass, diameter, height and the cylinder drag and added-mass
+    coefficients are required; a missing one raises ValueError naming the
+    accepted columns (no invented defaults, #4962).
+
     Args:
         row: Dictionary with CSV column values
 
@@ -139,10 +167,10 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
     elif _cell(row, "Mass_kg") is not None:
         mass = float(row["Mass_kg"]) / 1000.0  # kg -> te
     else:
-        mass = 95.0  # default, te
+        _required(row, ("Mass_te", "Mass_kg"), "mass", "Buoy type")
 
-    diameter = float(row.get("Diameter_m", 12.0))
-    height = float(row.get("Height_m", 4.5))
+    diameter = float(_required(row, ("Diameter_m",), "diameter (m)", "Buoy type"))
+    height = float(_required(row, ("Height_m",), "height (m)", "Buoy type"))
 
     # Estimate moments of inertia for cylinder (te.m^2, since mass is in te)
     radius = diameter / 2
@@ -163,10 +191,10 @@ def csv_row_to_buoy_type(row: Dict[str, Any]) -> Dict[str, Any]:
 
     # Add cylinder data if we have diameter/height
     if diameter and height:
-        cd_normal = float(row.get("Cd_Normal", row.get("Cd", 0.8)))
-        cd_axial = float(row.get("Cd_Axial", 1.13))
-        ca_normal = float(row.get("Ca_Normal", row.get("Cm", 1.0)))
-        ca_axial = float(row.get("Ca_Axial", 0.92))
+        cd_normal = float(_required(row, ("Cd_Normal", "Cd"), "normal drag coefficient", "Buoy type"))
+        cd_axial = float(_required(row, ("Cd_Axial",), "axial drag coefficient", "Buoy type"))
+        ca_normal = float(_required(row, ("Ca_Normal", "Cm"), "normal added-mass coefficient", "Buoy type"))
+        ca_axial = float(_required(row, ("Ca_Axial",), "axial added-mass coefficient", "Buoy type"))
 
         props["Cylinders"] = [{
             "CylinderOuterDiameter": diameter,
@@ -194,7 +222,7 @@ def csv_row_to_vessel_type(row: Dict[str, Any]) -> Dict[str, Any]:
         Dictionary of OrcaFlex vessel type properties (no section header)
     """
     props = {
-        "Length": float(row.get("Length_m", 250)),
+        "Length": float(_required(row, ("Length_m",), "length (m)", "Vessel type")),
         "RAOResponseUnits": "degrees",
         "RAOWaveUnit": "amplitude",
         "WavesReferredToBy": "period (s)",

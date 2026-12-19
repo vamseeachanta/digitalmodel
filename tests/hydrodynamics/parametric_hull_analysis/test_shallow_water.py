@@ -212,6 +212,7 @@ class TestPiancBankSuctionForce:
             bank_clearance=20.0,
             slope=BankSlopeType.MODERATE,
             beam=30.0,
+            vessel_length=200.0,
         )
         assert isinstance(result, BankEffectResult)
 
@@ -224,6 +225,7 @@ class TestPiancBankSuctionForce:
             bank_clearance=20.0,
             slope=BankSlopeType.MODERATE,
             beam=30.0,
+            vessel_length=200.0,
         )
         assert result.lateral_force_N == pytest.approx(0.0)
         assert result.yaw_moment_Nm == pytest.approx(0.0)
@@ -232,11 +234,11 @@ class TestPiancBankSuctionForce:
         """Force proportional to V^2."""
         r1 = pianc_bank_suction_force(
             speed_ms=2.0, water_depth=15.0, midship_area=200.0,
-            bank_clearance=20.0, slope=BankSlopeType.MODERATE, beam=30.0,
+            bank_clearance=20.0, slope=BankSlopeType.MODERATE, beam=30.0, vessel_length=200.0,
         )
         r2 = pianc_bank_suction_force(
             speed_ms=4.0, water_depth=15.0, midship_area=200.0,
-            bank_clearance=20.0, slope=BankSlopeType.MODERATE, beam=30.0,
+            bank_clearance=20.0, slope=BankSlopeType.MODERATE, beam=30.0, vessel_length=200.0,
         )
         assert pytest.approx(r2.lateral_force_N / r1.lateral_force_N, rel=1e-10) == 4.0
 
@@ -244,11 +246,11 @@ class TestPiancBankSuctionForce:
         """Larger bank clearance → smaller suction force (exponential decay)."""
         r_close = pianc_bank_suction_force(
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
-            bank_clearance=10.0, slope=BankSlopeType.MODERATE, beam=30.0,
+            bank_clearance=16.0, slope=BankSlopeType.MODERATE, beam=30.0, vessel_length=200.0,
         )
         r_far = pianc_bank_suction_force(
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
-            bank_clearance=50.0, slope=BankSlopeType.MODERATE, beam=30.0,
+            bank_clearance=50.0, slope=BankSlopeType.MODERATE, beam=30.0, vessel_length=200.0,
         )
         assert r_close.lateral_force_N > r_far.lateral_force_N
 
@@ -256,11 +258,11 @@ class TestPiancBankSuctionForce:
         """Steep bank produces more suction than gentle bank."""
         r_steep = pianc_bank_suction_force(
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
-            bank_clearance=20.0, slope=BankSlopeType.STEEP, beam=30.0,
+            bank_clearance=20.0, slope=BankSlopeType.STEEP, beam=30.0, vessel_length=200.0,
         )
         r_gentle = pianc_bank_suction_force(
             speed_ms=3.0, water_depth=15.0, midship_area=200.0,
-            bank_clearance=20.0, slope=BankSlopeType.GENTLE, beam=30.0,
+            bank_clearance=20.0, slope=BankSlopeType.GENTLE, beam=30.0, vessel_length=200.0,
         )
         assert r_steep.lateral_force_N > r_gentle.lateral_force_N
 
@@ -289,7 +291,7 @@ class TestPiancBankSuctionForce:
         result = pianc_bank_suction_force(
             speed_ms=V, water_depth=h, midship_area=Am,
             bank_clearance=y_bank, slope=BankSlopeType.MODERATE,
-            beam=B, rho=rho,
+            beam=B, vessel_length=200.0, rho=rho,
         )
         assert pytest.approx(result.lateral_force_N, rel=1e-10) == expected
 

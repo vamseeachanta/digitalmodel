@@ -48,6 +48,31 @@ _M_CLAMPED = 12.0
 _M_SIMPLY_SUPPORTED = 8.0
 
 
+def _require_positive(**values: float) -> None:
+    """NB-07: raise ValueError naming each input that is not finite and > 0.
+
+    A zero or negative rule input yields a zero or negative requirement, and an
+    infinite stress or yield drives the requirement to zero; the rule check is
+    not evaluated on such inputs.
+    """
+    bad = [
+        name for name, value in values.items()
+        if not (math.isfinite(value) and value > 0)
+    ]
+    if bad:
+        raise ValueError(f"{', '.join(bad)} must be finite and > 0")
+
+
+def _require_finite_nonnegative(**values: float) -> None:
+    """Raise ValueError naming each input that is not finite and >= 0."""
+    bad = [
+        name for name, value in values.items()
+        if not (math.isfinite(value) and value >= 0)
+    ]
+    if bad:
+        raise ValueError(f"{', '.join(bad)} must be finite and >= 0")
+
+
 def material_factor_f1(yield_mpa: float) -> float:
     """DNV material factor ``f1 = ReH / 235`` (>= 1 for higher-strength steel)."""
     return yield_mpa / 235.0
@@ -66,6 +91,7 @@ def minimum_plate_thickness(length_m: float, location: str,
     Raises:
         KeyError: if ``location`` is not one of the tabulated locations.
     """
+    _require_positive(length_m=length_m, yield_mpa=yield_mpa)
     key = location.strip().lower()
     if key not in _MIN_THICKNESS_COEFF:
         raise KeyError(
@@ -77,6 +103,7 @@ def minimum_plate_thickness(length_m: float, location: str,
 
 def plate_aspect_factor(spacing_m: float, span_m: float) -> float:
     """DNV plate aspect factor ``k_a = (1.1 - 0.25 s/l)^2``, capped at 1.0."""
+    _require_positive(spacing_m=spacing_m, span_m=span_m)
     return min(1.0, (1.1 - 0.25 * spacing_m / span_m) ** 2)
 
 
@@ -88,6 +115,10 @@ def plate_thickness_for_pressure(
 
     ``t = 15.8 * k_a * s * sqrt(p) / sqrt(sigma) + t_k``.
     """
+    _require_positive(spacing_m=spacing_m, span_m=span_m,
+                      pressure_kn_m2=pressure_kn_m2,
+                      permissible_mpa=permissible_mpa)
+    _require_finite_nonnegative(corrosion_mm=corrosion_mm)
     ka = plate_aspect_factor(spacing_m, span_m)
     return (15.8 * ka * spacing_m * math.sqrt(pressure_kn_m2)
             / math.sqrt(permissible_mpa) + corrosion_mm)
@@ -102,6 +133,9 @@ def required_section_modulus(
     ``Z = 1000 * p * s * l^2 / (m * sigma)`` (m = 12 clamped / 8 simply
     supported).
     """
+    _require_positive(spacing_m=spacing_m, span_m=span_m,
+                      pressure_kn_m2=pressure_kn_m2,
+                      permissible_mpa=permissible_mpa, m_factor=m_factor)
     return (1000.0 * pressure_kn_m2 * spacing_m * span_m ** 2
             / (m_factor * permissible_mpa))
 
@@ -114,6 +148,7 @@ def check_minimum_plate_thickness(
     yield_mpa: float = 235.0,
 ) -> dict:
     """Check actual plate thickness against the location minimum."""
+    _require_finite_nonnegative(actual_t_mm=actual_t_mm)
     req = minimum_plate_thickness(length_m, location, yield_mpa)
     return {"name": f"Minimum plate thickness ({location})",
             "code": CODE_REFERENCE, "pass": bool(actual_t_mm >= req),
@@ -126,6 +161,7 @@ def check_plate_thickness_pressure(
     permissible_mpa: float, *, corrosion_mm: float = 0.0,
 ) -> dict:
     """Check actual plate thickness against the lateral-pressure requirement."""
+    _require_finite_nonnegative(actual_t_mm=actual_t_mm)
     req = plate_thickness_for_pressure(
         spacing_m, span_m, pressure_kn_m2, permissible_mpa,
         corrosion_mm=corrosion_mm)
@@ -140,6 +176,7 @@ def check_stiffener_section_modulus(
     permissible_mpa: float, *, m_factor: float = _M_CLAMPED,
 ) -> dict:
     """Check actual stiffener section modulus against the rule minimum."""
+    _require_finite_nonnegative(actual_z_cm3=actual_z_cm3)
     req = required_section_modulus(
         spacing_m, span_m, pressure_kn_m2, permissible_mpa, m_factor=m_factor)
     return {"name": "Stiffener section modulus", "code": CODE_REFERENCE,

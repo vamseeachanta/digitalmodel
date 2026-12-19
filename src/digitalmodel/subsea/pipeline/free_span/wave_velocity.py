@@ -278,6 +278,20 @@ def spectral_moments(omega: np.ndarray, Sv: np.ndarray) -> tuple[float, float]:
 # Main API
 # =========================================================================
 
+def _check_input(name: str, value: float, *, minimum: float,
+                 strict: bool = False) -> None:
+    """Raise ValueError naming *name* if *value* is not finite or below range."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(f"{name} must be a real number, got {value!r}") from None
+    if isinstance(value, bool) or not math.isfinite(number):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    if number < minimum or (strict and number == minimum):
+        relation = ">" if strict else ">="
+        raise ValueError(f"{name} must be {relation} {minimum}, got {value!r}")
+
+
 def compute_wave_velocity(
     Hs: float,
     Tp: float,
@@ -302,12 +316,12 @@ def compute_wave_velocity(
     water_depth_m : float
         Water depth h [m].
     pipe_elevation_m : float
-        Pipe bottom elevation above seabed [m].
-        Use seabed_gap + OD/2 for pipe centre, or seabed_gap for bottom.
+        Elevation above the seabed [m]. With ``pipe_od_m > 0`` this is the
+        seabed gap (pipe bottom) and the velocity is evaluated at the pipe
+        centre, ``pipe_elevation_m + pipe_od_m / 2``. With ``pipe_od_m == 0``
+        the velocity is evaluated at ``pipe_elevation_m`` itself.
     pipe_od_m : float
-        Pipe outer diameter [m].  If provided, elevation is adjusted to
-        the point D/2 above the seabed gap (pipe centre) when
-        pipe_elevation_m represents the gap.
+        Pipe outer diameter [m] (default 0, no centre offset).
     gamma : float, optional
         JONSWAP peak enhancement factor.  Auto-selected if omitted.
     n_freq : int
@@ -318,7 +332,19 @@ def compute_wave_velocity(
     Returns
     -------
     WaveVelocityResult
-        Contains Uw_ms, Tu_s, gamma, M0, M2.
+        Contains Uw_ms, Tu_s, gamma, M0, M2. ``Hs == 0`` (calm sea) returns
+        zero velocity and moments.
+
+    Raises
+    ------
+    ValueError
+        Names the input that is not finite or is out of range: ``Hs < 0``,
+        ``Tp <= 0``, ``water_depth_m <= 0``, ``pipe_elevation_m < 0``,
+        ``pipe_od_m < 0``, ``gamma <= 0``, ``n_freq < 2``,
+        ``omega_max_factor <= 0.01`` (the grid starts at 0.01 ωp), or an
+        evaluation point above the still-water level
+        (``pipe_elevation_m + pipe_od_m / 2 > water_depth_m``). These are
+        domain checks on the calculation, not limits taken from DNV-RP-F105.
 
     Examples
     --------
@@ -326,18 +352,35 @@ def compute_wave_velocity(
     ...                                pipe_elevation_m=0.5, pipe_od_m=0.2731)
     >>> print(f"Uw = {result.Uw_ms:.3f} m/s, Tu = {result.Tu_s:.2f} s")
     """
-    if Hs <= 0 or Tp <= 0:
+    _check_input("Hs", Hs, minimum=0.0)
+    _check_input("Tp", Tp, minimum=0.0, strict=True)
+    _check_input("water_depth_m", water_depth_m, minimum=0.0, strict=True)
+    _check_input("pipe_elevation_m", pipe_elevation_m, minimum=0.0)
+    _check_input("pipe_od_m", pipe_od_m, minimum=0.0)
+    if gamma is not None:
+        _check_input("gamma", gamma, minimum=0.0, strict=True)
+    if isinstance(n_freq, bool) or not isinstance(n_freq, (int, np.integer)) or n_freq < 2:
+        raise ValueError(f"n_freq must be an integer >= 2, got {n_freq!r}")
+    _check_input("omega_max_factor", omega_max_factor, minimum=0.01, strict=True)
+
+    # Pipe elevation: use centre of pipe if OD provided
+    z_pipe = pipe_elevation_m
+    if pipe_od_m > 0:
+        z_pipe = pipe_elevation_m + pipe_od_m / 2.0
+    if float(z_pipe) > float(water_depth_m):
+        raise ValueError(
+            "pipe_elevation_m + pipe_od_m/2 must not exceed water_depth_m: "
+            f"{float(z_pipe)} m > {float(water_depth_m)} m"
+        )
+
+    if Hs == 0:
+        # Calm sea: no wave excitation, so zero velocity and moments.
         return WaveVelocityResult(Uw_ms=0.0, Tu_s=0.0, gamma=1.0, M0=0.0, M2=0.0)
 
     if gamma is None:
         gamma = jonswap_gamma(Hs, Tp)
 
     wp = 2.0 * math.pi / Tp
-
-    # Pipe elevation: use centre of pipe if OD provided
-    z_pipe = pipe_elevation_m
-    if pipe_od_m > 0:
-        z_pipe = pipe_elevation_m + pipe_od_m / 2.0
 
     # Frequency array (skip ω=0 to avoid division by zero)
     omega_max = omega_max_factor * wp

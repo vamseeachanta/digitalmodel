@@ -16,9 +16,7 @@ import yaml
 import time
 
 from digitalmodel.solvers.orcaflex.core.exceptions import LicenseError
-from digitalmodel.solvers.orcaflex.core.mock_artifacts import write_mock_artifact
 
-from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 
 
 def _mock_mode_requested() -> bool:
@@ -58,6 +56,8 @@ class RunResults:
     total_time: float = 0.0
     sim_files_created: List[Path] = None
     error_details: List[Dict] = None
+    # Files found by discovery but not run, each with the reason (#4957)
+    excluded: List[Dict] = None
     
     def __post_init__(self):
         if self.results is None:
@@ -66,6 +66,18 @@ class RunResults:
             self.sim_files_created = []
         if self.error_details is None:
             self.error_details = []
+        if self.excluded is None:
+            self.excluded = []
+
+    @property
+    def status(self) -> str:
+        """'success' only when at least one model ran and none failed;
+        'failed' when any model failed; 'no_models' when nothing ran."""
+        if self.total == 0:
+            return "no_models"
+        if self.failed > 0 or self.successful < self.total:
+            return "failed"
+        return "success"
     
     @property
     def success_rate(self) -> float:
@@ -283,6 +295,7 @@ class UniversalOrcaFlexRunner:
         output_dir.mkdir(parents=True, exist_ok=True)
         
         # Discover models to process
+        excluded: List[Dict] = []
         if models:
             # Specific models provided
             model_files = [self.path_resolver.resolve_path(m) for m in models]
@@ -296,10 +309,14 @@ class UniversalOrcaFlexRunner:
                 exclude_patterns=exclude_patterns
             )
             logger.info(f"Discovered {len(model_files)} models matching pattern")
+            # #4957: files left out by discovery are listed, not hidden
+            excluded = list(getattr(self.model_discovery, 'exclusions', []))
+            for entry in excluded:
+                logger.warning(f"Not run: {entry['model']} ({entry['reason']})")
         
         if not model_files:
             logger.warning("No models found to process")
-            return RunResults(total=0)
+            return RunResults(total=0, excluded=excluded)
         
         # Display models to process
         logger.info(f"\nModels to process: {len(model_files)}")
@@ -308,10 +325,10 @@ class UniversalOrcaFlexRunner:
         if len(model_files) > 5:
             logger.info(f"  ... and {len(model_files) - 5} more")
         
-        # Process models
+        # Process models.  Both paths use the same solve function
+        # (batch_processor.solve_model) and update the status reporter (#4957).
+        status_reporter = kwargs.pop('status_reporter', self.status_reporter)
         if parallel and len(model_files) > 1:
-            # Extract status_reporter from kwargs if present to avoid duplicate
-            status_reporter = kwargs.pop('status_reporter', self.status_reporter)
             results = self.batch_processor.process_batch(
                 models=model_files,
                 output_directory=output_dir,
@@ -321,12 +338,13 @@ class UniversalOrcaFlexRunner:
         else:
             # Sequential processing
             results = self._process_sequential(
-                model_files, output_dir, **kwargs
+                model_files, output_dir, status_reporter=status_reporter, **kwargs
             )
         
         # Generate summary
         total_time = time.time() - start_time
         run_results = self._create_run_results(results, total_time)
+        run_results.excluded = excluded
         
         # Display summary
         self._display_summary(run_results)
@@ -349,9 +367,15 @@ class UniversalOrcaFlexRunner:
     def _process_sequential(self, 
                           model_files: List[Path], 
                           output_dir: Path,
+                          status_reporter: Optional[Any] = None,
                           **kwargs) -> List[Dict]:
         """Process models sequentially."""
+        from .batch_processor import record_result
+
         results = []
+        if status_reporter is not None:
+            status_reporter.total = len(model_files)
+            status_reporter.start_time = time.time()
         
         for i, model_file in enumerate(model_files, 1):
             logger.info(f"Processing [{i}/{len(model_files)}]: {model_file.name}")
@@ -359,6 +383,8 @@ class UniversalOrcaFlexRunner:
             # Process single model
             result = self._process_single_model(model_file, output_dir, **kwargs)
             results.append(result)
+            if status_reporter is not None:
+                record_result(status_reporter, result, model_file.name)
             
             # Update status
             if result['success']:
@@ -372,92 +398,16 @@ class UniversalOrcaFlexRunner:
                             model_file: Path, 
                             output_dir: Path,
                             **kwargs) -> Dict:
-        """Process a single model file."""
-        result = {
-            'model': model_file.name,
-            'input': str(model_file),
-            'success': False,
-            'sim_file': None,
-            'error': None,
-            'duration': 0
-        }
-        
-        start_time = time.time()
-        
-        try:
-            if self.mock_mode:
-                # Mock processing
-                analysis_type = kwargs.get('analysis_type', 'static')
-                # Simulate longer processing for dynamic analysis
-                if analysis_type == 'static':
-                    time.sleep(0.1)
-                elif analysis_type == 'dynamic':
-                    time.sleep(0.2)
-                else:  # both
-                    time.sleep(0.3)
-                
-                # #1631 D6: a mock artifact must not sit at the real
-                # artifact path where a consumer globbing *.sim would find it.
-                sim_file = write_mock_artifact(
-                    output_dir / f"{model_file.stem}.sim",
-                    model_file.name,
-                    f"analysis: {analysis_type}",
-                )
-                result['sim_file'] = str(sim_file)
-                result['success'] = True
-                result['mock'] = True
-                result['analysis_type'] = analysis_type
-            else:
-                # Real OrcaFlex processing
-                import OrcFxAPI
-                
-                # Get analysis type from kwargs
-                analysis_type = kwargs.get('analysis_type', 'static')
-                simulation_time = kwargs.get('simulation_time', 100.0)
-                
-                # Load model directly with file path (as per OrcaFlex documentation)
-                logger.debug(f"Loading model: {model_file}")
-                model = OrcFxAPI.Model(str(model_file))
-                
-                # Set simulation parameters before running
-                if analysis_type in ['dynamic', 'both'] and simulation_time:
-                    try:
-                        logger.debug(f"Setting simulation duration to {simulation_time} seconds")
-                        # Access General data and set simulation duration
-                        general = model['General']
-                        # Set the simulation duration for the first stage (Build-up)
-                        general.StageDuration[0] = simulation_time
-                        logger.debug(f"Simulation duration set successfully")
-                    except Exception as e:
-                        logger.warning(f"Could not set simulation duration: {e}. Using model defaults.")
-                
-                # Run analysis based on type
-                if analysis_type in ['static', 'both']:
-                    logger.debug(f"Running static analysis for {model_file.name}")
-                    model.CalculateStatics()
-                    # #3838: the state is the only signal of a diverged solve,
-                    # and it is read before the .sim is saved as a success.
-                    check_statics(model, context=str(model_file))
+        """Process a single model file with the shared solve function."""
+        from .batch_processor import solve_model
 
-                if analysis_type in ['dynamic', 'both']:
-                    logger.debug(f"Running dynamic simulation for {model_file.name}")
-                    # Run the simulation
-                    model.RunSimulation()
-                    check_simulation(model, context=str(model_file))
-                
-                # Save simulation
-                sim_file = output_dir / f"{model_file.stem}.sim"
-                model.SaveSimulation(str(sim_file))
-                
-                result['sim_file'] = str(sim_file)
-                result['success'] = True
-                
-        except Exception as e:
-            result['error'] = str(e)
-            logger.debug(f"Error processing {model_file.name}: {e}")
-        
-        result['duration'] = time.time() - start_time
-        return result
+        return solve_model(
+            model_file,
+            output_dir,
+            analysis_type=kwargs.get('analysis_type', 'static'),
+            simulation_time=kwargs.get('simulation_time'),
+            mock_mode=self.mock_mode,
+        )
     
     def _create_run_results(self, results: List[Dict], total_time: float) -> RunResults:
         """Create RunResults from processing results."""

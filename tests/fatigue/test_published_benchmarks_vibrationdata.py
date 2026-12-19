@@ -58,14 +58,8 @@ from digitalmodel.structural.fatigue.frequency_domain import (
 )
 from digitalmodel.structural.fatigue.sn_curves import PowerLawSNCurve
 
-# Known defect of digitalmodel.fatigue.spectral_fatigue, not of the benchmark:
-# issue #2583 and #4275 items 1-2, fixed in open PR #4273 (which took over #4326).
-# Not strict, so that PR and this file can merge in either order; drop the marks
-# once it is merged.
-KNOWN_DEFECT = pytest.mark.xfail(
-    strict=False,
-    reason="#2583 / PR #4273: Hz moments divided by 2*pi again; Dirlik uses epsilon for alpha2",
-)
+# #2583 and #4275 items 1-2 reached main with #4511 (which contains #4273); the
+# former non-strict expected-failure marks on the fatigue-module cases are removed.
 
 
 # ---------------------------------------------------------------------------
@@ -232,7 +226,7 @@ def rates_fatigue_hz(f, psd):
 @pytest.mark.parametrize(
     "rates",
     [rates_structural, rates_dnv, rates_fatigue_angular,
-     pytest.param(rates_fatigue_hz, marks=KNOWN_DEFECT)],
+     rates_fatigue_hz],
 )  # fmt: skip
 def test_zero_crossing_and_peak_rates(rates, case):
     """SM Example 1 (page 3) and Example 2 (page 7), statistics of the response PSD."""
@@ -446,7 +440,7 @@ def test_damage_table_4_stainless_relative_to_narrow_band(name):
 @pytest.mark.parametrize(
     "damage",
     [pytest.param(structural(DirlikMethod), id="structural DirlikMethod"),
-     pytest.param(moment_based(dirlik_damage), id="fatigue dirlik_damage", marks=KNOWN_DEFECT)],
+     pytest.param(moment_based(dirlik_damage), id="fatigue dirlik_damage")],
 )  # fmt: skip
 def test_dirlik_damage_welded_steel(damage, example):
     """EP Tables 2 to 4, Dirlik, m = 3.5. Same 2 % basis as the other methods."""

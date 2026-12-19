@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """
 ABOUTME: Catenary analysis for mooring lines including geometry calculations,
-tension distribution, and horizontal/vertical stiffness per DNV-OS-E301.
+tension distribution, and horizontal/vertical stiffness from inextensible
+grounded catenary geometry with series elastic stretch (no standard clause
+is implemented; #4278 item 15).
 """
 
 import numpy as np

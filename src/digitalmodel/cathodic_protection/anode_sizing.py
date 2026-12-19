@@ -629,6 +629,16 @@ def final_anode_geometry(
     )
 
 
+def fresh_short_flush_area(length_m: float, width_m: float, thickness_m: float) -> float:
+    """Exposed area of a fresh rectangular flush-mounted plate [m2].
+
+    The outer face and the four sides are exposed: ``L w + 2 (L + w) t``.
+    The face against the structure is not. At end of life only the face
+    remains, ``L w`` (DNV-RP-B401 (2010) 7.9.6, ``final_anode_geometry``).
+    """
+    return length_m * width_m + 2.0 * (length_m + width_m) * thickness_m
+
+
 def governing_case(n_mass: int, n_initial: int, n_final: int) -> str:
     """Name of the case that sets ``max(n_mass, n_initial, n_final)``."""
     n = max(n_mass, n_initial, n_final)
@@ -700,7 +710,17 @@ def design_cp_system(
     )
     n_mass = kernel.anode_count(total_mass, p.anode_net_mass_kg)
 
-    # Step 3: fresh anode resistance and output → initial count
+    # Step 3: fresh anode resistance and output → initial count. A fresh
+    # short flush plate with a given thickness exposes its face and sides.
+    exposed_area = p.anode_exposed_area_m2
+    if (
+        exposed_area is None
+        and AnodeType(p.anode_type) is AnodeType.FLUSH_MOUNT
+        and p.anode_thickness_m is not None
+    ):
+        width = p.anode_width_m if p.anode_width_m is not None else 2.0 * p.anode_radius_m
+        if not _long_flush(p.anode_length_m, width, p.anode_thickness_m):
+            exposed_area = fresh_short_flush_area(p.anode_length_m, width, p.anode_thickness_m)
     R_a = calculate_anode_resistance(
         p.anode_type,
         p.anode_length_m,
@@ -708,7 +728,7 @@ def design_cp_system(
         p.resistivity_ohm_m,
         width_m=p.anode_width_m,
         thickness_m=p.anode_thickness_m,
-        exposed_area_m2=p.anode_exposed_area_m2,
+        exposed_area_m2=exposed_area,
     )
     i_anode = kernel.anode_current_output(p.driving_voltage_V, R_a)
     n_initial = kernel.anodes_for_current(i_initial, i_anode)
