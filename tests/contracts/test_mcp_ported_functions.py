@@ -1,0 +1,243 @@
+"""Contract for the digitalmodel functions that the aceengineer.com MCP tools port.
+
+The table is ``tests/contracts/mcp_ported_functions.yaml`` (issue #5044). For
+each function the test checks that it imports, that its parameter names are
+unchanged, and that one reference call returns the pinned value to a relative
+tolerance of 1e-9. A rename, a reordered parameter or a changed result fails
+here, in the pull request gate, before the website parity suite sees it.
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import math
+import warnings
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+import yaml
+
+TABLE = Path(__file__).with_name("mcp_ported_functions.yaml")
+ENTRIES = yaml.safe_load(TABLE.read_text(encoding="utf-8"))["functions"]
+REL_TOL = 1e-9
+
+
+def resolve(path: str):
+    """Import ``path``; the tail may be ``Class.method``."""
+    parts = path.split(".")
+    for i in range(len(parts), 0, -1):
+        try:
+            obj = importlib.import_module(".".join(parts[:i]))
+        except ModuleNotFoundError:
+            continue
+        for name in parts[i:]:
+            obj = getattr(obj, name)
+        return obj
+    raise ImportError(path)
+
+
+# ---------------------------------------------------------------------------
+# Reference calls, one per table entry, keyed by the function's last name.
+# Inputs are the cases cited in the table's ``source`` field.
+# ---------------------------------------------------------------------------
+
+
+def _weld_fatigue_quickcheck(fn):
+    from digitalmodel.fatigue.weld_fatigue_quickcheck import StressBin
+
+    return fn(
+        [StressBin(90.0, 10000)],
+        "F",
+        environment="air",
+        thickness_mm=25,
+        design_life_years=25,
+        block_years=1,
+        allowable_damage=1,
+    )
+
+
+_HS_SERIES = [1, 1, 2.5, 1, 1.5, 1, 1, 3]
+
+
+def _assess_weather_window(fn):
+    return fn(_HS_SERIES, 1.5, 12, 3, None)
+
+
+def _analyse_persistence(fn):
+    import numpy as np
+
+    return fn(np.array(_HS_SERIES, dtype=float), 1.5, 3.0)
+
+
+def _design_cp_system(fn):
+    from digitalmodel.cathodic_protection.anode_sizing import AnodeSizingInput, AnodeType
+
+    inp = AnodeSizingInput(
+        surface_area_m2=8000,
+        coating_breakdown_factor=1,
+        current_density_mA_m2=100,
+        initial_breakdown_factor=1,
+        final_breakdown_factor=1,
+        initial_current_density_mA_m2=200,
+        final_current_density_mA_m2=130,
+        design_life_years=25,
+        anode_type=AnodeType("stand_off"),
+        anode_length_m=2,
+        anode_radius_m=0.1076,
+        anode_net_mass_kg=200,
+        resistivity_ohm_m=0.3,
+        anode_capacity_Ah_kg=2000.0,
+        utilization_factor=0.9,
+        driving_voltage_V=0.25,
+    )
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return fn(inp, edition="2010")
+
+
+def _anode_capacity(fn):
+    from digitalmodel.cathodic_protection.b401_tables import AnodeEnvironment, AnodeMaterial
+
+    return fn(AnodeMaterial.ALUMINIUM, AnodeEnvironment.SEAWATER, "2010")
+
+
+def _design_driving_voltage(fn):
+    from digitalmodel.cathodic_protection.b401_tables import AnodeMaterial
+
+    return fn(AnodeMaterial.ALUMINIUM, "2010")
+
+
+def _equivalent_radius_from_mass(fn):
+    return fn(200.0, 2.0, 2700.0, "2010")
+
+
+def _arps_decline_analysis(fn):
+    from digitalmodel.marine_ops.reservoir.modeling import ProductionData, ProductionForecast
+
+    # 24 months declining 3 % a month from 1000 bopd, starting January 2020.
+    rates = [1000.0 * 0.97**i for i in range(24)]
+    pf = ProductionForecast()
+    pf.add_production_data(
+        [ProductionData("w", datetime(2020 + i // 12, i % 12 + 1, 1), oil_rate=q) for i, q in enumerate(rates)]
+    )
+    return pf.arps_decline_analysis("exponential")
+
+
+def _monthly_rate(fn):
+    return fn(1000.0, 0.4, 0.5, 12)
+
+
+_X65 = dict(D=0.32385, t=0.0127)
+
+
+def _api_burst_pressure(fn):
+    from digitalmodel.subsea.pipeline.pipeline_pressure import PipeMaterial
+
+    return fn(_X65["D"], _X65["t"], PipeMaterial("x", 448.16, 530.9))
+
+
+def _api_collapse_pressure(fn):
+    return fn(_X65["D"], _X65["t"], 448.16, 207000, 0.3)
+
+
+def _api_elastic_collapse_pressure(fn):
+    return fn(_X65["D"], _X65["t"], 207000, 0.3)
+
+
+def _dnv_f101_single_defect(fn):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return fn(30, 0.375, 0.15, 8, 66700)
+
+
+def _submerged_weight_per_meter(fn):
+    return fn(_X65["D"], _X65["t"], 7850, 2400, 0.04, 0, 1025)
+
+
+def _absolute_stability_margin(fn):
+    return fn(600, 200, 100, 0.5, 1.25)
+
+
+def _hydrodynamic_loads(fn):
+    return fn(0.4239, 1, 0.5, 1025, 0.7, 3.29, 0.9)
+
+
+def _solve_catenary(fn):
+    from digitalmodel.subsea.mooring_analysis.catenary import CatenaryAnalyzer
+    from digitalmodel.subsea.mooring_analysis.models import LineType, MooringLineProperties
+
+    # Diameter, MBL and EA do not enter the inextensible solution.
+    line = MooringLineProperties(
+        line_type=list(LineType)[0], length=500, diameter=1.0, mbl=1.0, weight_water=1000, ea=1.0
+    )
+    analyzer = CatenaryAnalyzer(water_depth=100)
+    return fn.__get__(analyzer)(line, 981, 100)
+
+
+def _weather_window_operability(fn):
+    import numpy as np
+    from digitalmodel.marine_ops.installation.models import OperabilityResult
+
+    op = OperabilityResult(0.0, np.array([1, 2, 1.5], float), "", 0.0, {"tp_range_s": np.array([6, 8, 10], float)})
+    return fn(op, np.array([1, 2], float), np.array([6, 8, 10], float), np.array([[12, 3, 5], [1, 7, 2]], float))
+
+
+def _calculate_two_leg_sling_forces(fn):
+    return fn(100, 0)
+
+
+CALLS = {
+    name[1:]: call
+    for name, call in list(globals().items())
+    if name.startswith("_") and not name.startswith("__") and inspect.isfunction(call)
+}
+
+
+def _id(entry):
+    return entry["path"].rsplit(".", 1)[1]
+
+
+def _output(result, output):
+    if output == "return":
+        value = result
+    elif isinstance(result, dict):
+        value = result[output]
+    else:
+        value = getattr(result, output)
+    return float(getattr(value, "value", value))
+
+
+# ---------------------------------------------------------------------------
+# Tests
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.contracts
+def test_table_and_calls_cover_the_same_functions():
+    names = [_id(e) for e in ENTRIES]
+    assert len(names) == len(set(names)), "duplicate function names in the table"
+    assert set(names) == set(CALLS), "every table entry needs exactly one reference call"
+
+
+@pytest.mark.contracts
+@pytest.mark.parametrize("entry", ENTRIES, ids=_id)
+def test_parameter_names_are_unchanged(entry):
+    fn = resolve(entry["path"])
+    assert list(inspect.signature(fn).parameters) == entry["parameters"], (
+        f"{entry['path']} changed its parameters; the MCP tool {entry['tool']} "
+        f"({entry['tool_file']} on aceengineer.com) ports it. Update the website and "
+        f"tests/contracts/mcp_ported_functions.yaml together."
+    )
+
+
+@pytest.mark.contracts
+@pytest.mark.parametrize("entry", ENTRIES, ids=_id)
+def test_reference_value_is_unchanged(entry):
+    fn = resolve(entry["path"])
+    got = _output(CALLS[_id(entry)](fn), entry["output"])
+    assert math.isclose(got, entry["expected"], rel_tol=REL_TOL, abs_tol=0.0), (
+        f"{entry['path']} returned {entry['output']} = {got!r}, pinned {entry['expected']!r} "
+        f"({entry['source']}). The MCP tool {entry['tool']} ports it."
+    )

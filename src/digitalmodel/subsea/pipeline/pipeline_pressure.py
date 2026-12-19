@@ -779,15 +779,28 @@ from digitalmodel.subsea.pipeline.pipeline_pressure_dnv import (  # noqa: E402
     dnv_combined_loading_check,
 )
 
-# API RP 1111 internal pressure / combined loading + config workflow
-from digitalmodel.subsea.pipeline.pipeline_pressure_workflow import (  # noqa: E402
-    DF_BURST,
-    api_burst_pressure,
-    api_internal_pressure_check,
-    api_combined_loading_check,
-    WallThicknessSizingWorkflow,
-    run_sizing_from_yaml,
-)
+# API RP 1111 internal pressure / combined loading + config workflow.
+# pipeline_pressure_workflow imports this module, so its names are resolved on
+# first access (PEP 562) instead of at import time; an eager import here made
+# ``import pipeline_pressure_workflow`` in a fresh interpreter fail (#5044).
+_WORKFLOW_NAMES = frozenset({
+    "DF_BURST",
+    "api_burst_pressure",
+    "api_internal_pressure_check",
+    "api_combined_loading_check",
+    "WallThicknessSizingWorkflow",
+    "run_sizing_from_yaml",
+})
+
+
+def __getattr__(name: str):
+    if name in _WORKFLOW_NAMES:
+        from digitalmodel.subsea.pipeline import pipeline_pressure_workflow
+
+        value = getattr(pipeline_pressure_workflow, name)
+        globals()[name] = value
+        return value
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
     # Constants
