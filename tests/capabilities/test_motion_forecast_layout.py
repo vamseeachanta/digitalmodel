@@ -3,6 +3,9 @@
 """Browser layout regressions; Chromium must be installed for Playwright.
 
 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH may select an existing Chromium binary.
+Without a browser the layout tests skip and name the missing executable, unless
+BROWSER_LAYOUT_REQUIRED=1: the CI shard that installs Chromium sets it, so a
+missing browser there fails instead of skipping.
 """
 
 import os
@@ -11,7 +14,7 @@ from pathlib import Path
 
 import pytest
 import yaml
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
 
 PAGE = (Path(__file__).resolve().parents[2]
@@ -66,6 +69,24 @@ def test_capabilities_ci_installs_matching_chromium(request):
     assert args[args.index("-m") + 1] == "not solver and not slow and not browser_layout"
     domain_run = steps[run_index]["run"]
     assert "-m " not in domain_run, "Provisioned layout tests must remain enabled"
+    # Where CI installs Chromium, a missing browser fails instead of skipping.
+    assert steps[run_index]["env"][REQUIRED] == "${{ matrix.domain == 'capabilities' && '1' || '' }}"
+
+
+REQUIRED = "BROWSER_LAYOUT_REQUIRED"
+# Playwright's own message when the browser it would launch is not installed.
+NOT_INSTALLED = "Executable doesn't exist"
+
+
+def missing_browser_reason(error):
+    """Skip reason for a launch error that means no browser, else None."""
+    message = str(error)
+    if NOT_INSTALLED not in message:
+        return None
+    path = message.split(NOT_INSTALLED, 1)[1].split("\n", 1)[0].strip()
+    return (f"Chromium for Playwright is not installed ({NOT_INSTALLED.lower()} {path}); "
+            "run `python -m playwright install chromium` or set "
+            "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
 
 
 @pytest.fixture
@@ -74,7 +95,15 @@ def page():
         options = {}
         if executable := os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"):
             options["executable_path"] = executable
-        browser = playwright.chromium.launch(**options)
+        try:
+            browser = playwright.chromium.launch(**options)
+        except PlaywrightError as error:
+            reason = missing_browser_reason(error)
+            if reason is None:
+                raise
+            if os.environ.get(REQUIRED) == "1":
+                pytest.fail(f"{REQUIRED}=1 but {reason}")
+            pytest.skip(reason)
         page = browser.new_page(viewport={"width": 1440, "height": 900},
                                 device_scale_factor=1, reduced_motion="reduce")
         page.route("https://**/*", lambda route: route.abort())
@@ -144,3 +173,18 @@ def test_resize_switches_between_mobile_and_desktop_sizing(page):
     # before rendering, so intermediate resize widths can affect its budget.
     page.reload()
     assert canvas_sizes(page) == desktop
+
+
+def test_missing_browser_skips_with_reason():
+    error = PlaywrightError(
+        "BrowserType.launch: Executable doesn't exist at /browsers/chrome-headless-shell\n"
+        "Looks like Playwright was just installed or updated."
+    )
+    reason = missing_browser_reason(error)
+    assert reason == (
+        "Chromium for Playwright is not installed (executable doesn't exist at "
+        "/browsers/chrome-headless-shell); run `python -m playwright install chromium` "
+        "or set PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH"
+    )
+    # Any other launch failure is not a missing browser and must still error.
+    assert missing_browser_reason(PlaywrightError("Target page crashed")) is None
