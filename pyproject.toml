@@ -340,6 +340,7 @@ digitalmodel = [
     "installation/pipelay/ils/data/*.json",
     "subsea/riser_study/*.schema.json",
     "naval_architecture/data/*.yml",
+    "wind/data/*.yml",
     "wind_propulsion/data/*.csv",
     "wind_propulsion/data/*.md",
     "current_loads/data/*.yml",

@@ -436,8 +436,9 @@ gates:
         "tests/test_sections.py",
         "tests/test_spectral_fatigue.py",
         "tests/test_spectral_fatigue_validation.py",
+        "tests/wind/",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/structural/ tests/fatigue/ tests/ansys/ tests/unit/structural/ tests/rainflow_comparison_results/ tests/test_complete_fatigue_pipeline.py tests/test_fatigue_basic.py tests/test_plate_buckling_units.py tests/test_plate_capacity.py tests/test_rainflow_with_effective_tension.py tests/test_sections.py tests/test_spectral_fatigue.py tests/test_spectral_fatigue_validation.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/structural/ tests/fatigue/ tests/ansys/ tests/unit/structural/ tests/rainflow_comparison_results/ tests/test_complete_fatigue_pipeline.py tests/test_fatigue_basic.py tests/test_plate_buckling_units.py tests/test_plate_capacity.py tests/test_rainflow_with_effective_tension.py tests/test_sections.py tests/test_spectral_fatigue.py tests/test_spectral_fatigue_validation.py tests/wind/ -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 

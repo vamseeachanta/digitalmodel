@@ -296,6 +296,12 @@ modules:
     owner_wiki: docs/domains/wind/bottom-up-farm-workflow.md
     key_tests: [tests/wind_energy/]
     operator_map_row: docs/maps/digitalmodel-operator-map.md#wind_energy
+  - module: wind
+    entry_point: src/digitalmodel/wind/
+    maturity: development
+    owner_wiki: docs/domains/wind/README.md
+    key_tests: [tests/wind/]
+    operator_map_row: docs/maps/digitalmodel-operator-map.md#wind
   - module: hydrostatics
     entry_point: src/digitalmodel/hydrostatics/
     maturity: beta
