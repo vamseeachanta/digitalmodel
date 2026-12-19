@@ -107,16 +107,26 @@ class CoefficientValidator(ValidatorInterface):
         report = self.validate(results)
         return report.is_valid
 
-    def _negative_threshold(self, m: np.ndarray) -> float:
-        """Magnitude below zero tolerated on a diagonal, relative to the matrix.
+    def _negative_threshold(self, m: np.ndarray) -> np.ndarray:
+        """Magnitude below zero tolerated on each diagonal entry.
 
-        The tolerance is relative: ``tolerance * max(|m|)`` over finite
-        entries, so numerical noise on a large matrix is not flagged while a
-        diagonal of the same order as the matrix is.
+        The tolerance is relative to comparable coefficients only:
+        ``tolerance * max(|block|)`` over the finite entries of the diagonal
+        block holding that entry (translation 0-2, rotation 3-5 for a 6x6
+        matrix). Translation, rotation and coupling terms carry different
+        units, so a large rotational term must not hide a negative
+        translational diagonal. Other matrix sizes use the whole matrix.
         """
-        finite = np.abs(m[np.isfinite(m)])
-        scale = float(finite.max()) if finite.size else 0.0
-        return self.tolerance * scale
+        m = np.asarray(m, dtype=float)
+        n = m.shape[0] if m.ndim == 2 else 0
+        blocks = [slice(0, 3), slice(3, 6)] if n == 6 else [slice(0, n)]
+        thresholds = np.zeros(n)
+        for block in blocks:
+            sub = m[block, block]
+            finite = np.abs(sub[np.isfinite(sub)])
+            scale = float(finite.max()) if finite.size else 0.0
+            thresholds[block] = self.tolerance * scale
+        return thresholds
 
     def _validate_added_mass(self, added_mass: AddedMassSet) -> Tuple[List[str], List[str]]:
         """Validate added mass matrices.

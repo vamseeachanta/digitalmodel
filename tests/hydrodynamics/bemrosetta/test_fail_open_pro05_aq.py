@@ -127,6 +127,27 @@ def test_aq02_coefficient_validator_rejects_nonphysical_or_missing(case):
     assert CoefficientValidator().is_valid(_coeff_case(case)) is False
 
 
+@pytest.mark.parametrize("kind", ["added_mass", "damping"])
+def test_aq02_rotational_scale_does_not_hide_negative_translation(kind):
+    # Codex review of #5002: with diagonal [-100, 100, 100, 1e8, 1e8, 1e8]
+    # a whole-matrix tolerance (1e6) hid the negative surge term. The
+    # tolerance is taken per block of comparable (same-unit) coefficients.
+    freqs = [0.3, 0.6]
+    mixed = _matrix_set(freqs, lambda w: np.diag([-100.0, 100, 100, 1e8, 1e8, 1e8]))
+    positive = _matrix_set(freqs, lambda w: np.diag([100.0, 100, 100, 1e8, 1e8, 1e8]))
+    results = NS(
+        added_mass=mixed if kind == "added_mass" else positive,
+        damping=mixed if kind == "damping" else positive,
+        raos=None,
+    )
+    report = CoefficientValidator().validate(results)
+    assert report.is_valid is False
+    clean = CoefficientValidator().validate(
+        NS(added_mass=positive, damping=positive, raos=None)
+    )
+    assert clean.is_valid is True
+
+
 def test_aq02_validate_coefficients_checks_added_mass_sign_by_default():
     freqs = [0.3, 0.6]
     results = NS(
