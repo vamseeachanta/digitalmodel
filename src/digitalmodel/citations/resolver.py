@@ -52,7 +52,7 @@ from digitalmodel.citations.schema import CitationResolutionError
 WIKI_REPO_URL = os.environ.get("DIGITALMODEL_WIKI_URL") or None
 ROUTING_RULE_URL = (
     "https://github.com/vamseeachanta/digitalmodel/blob/main/"
-    "docs/standards/calc-output-citation.md"
+    "docs/standards/calc-output-citation-v1.md"
 )
 
 RESOLVER_UNCONFIGURED_PREFIX = "resolver_unconfigured:"

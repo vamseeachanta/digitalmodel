@@ -1,7 +1,10 @@
-# Citations in calculation output
+# Citations in calculation output: version 1
 
 A calculation that uses a constant or formula from a standard returns a citation next to the number. The citation
 points to a page of the knowledge base that records the source, and the code checks the page at calculation time.
+
+This is the version that the code emits and checks today. Version 2 is opt-in and described in
+`docs/standards/calc-output-citation.md`.
 
 Code: `src/digitalmodel/citations/` (`schema.py`, `resolver.py`, `registry.py`). Tests: `tests/citations/`.
 

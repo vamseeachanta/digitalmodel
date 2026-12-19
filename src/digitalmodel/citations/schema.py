@@ -4,7 +4,7 @@ Per #2481 decisions:
 - D2: fail-closed at calc time; CitationResolutionError carries code_id
 - D3: direct file read for v1; migrate to MCP #2400 later without schema change
 
-Contract: docs/standards/calc-output-citation.md.
+Contract: docs/standards/calc-output-citation-v1.md.
 """
 from __future__ import annotations
 

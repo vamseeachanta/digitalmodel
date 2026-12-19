@@ -1,6 +1,6 @@
 """Citation schema and registry for standards-derived calc constants.
 
-Contract: docs/standards/calc-output-citation.md
+Contract: docs/standards/calc-output-citation-v1.md
 Governing issue: #2481
 """
 from __future__ import annotations
