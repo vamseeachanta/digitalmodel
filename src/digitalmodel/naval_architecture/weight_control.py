@@ -665,7 +665,9 @@ ROLLUP_COLUMNS = (
     "tcg_m",
 )
 
-_REQUIRED = ("item_id", "group_code", "mass_t", "vcg_m", "lcg_m")
+# NB-10: tcg_m is required like vcg_m/lcg_m; a blank TCG is not placed on the
+# centreline, which would understate the transverse (list) moment.
+_REQUIRED = ("item_id", "group_code", "mass_t", "vcg_m", "lcg_m", "tcg_m")
 _TRUE = {"1", "true", "yes", "y"}
 _FALSE = {"", "0", "false", "no", "n"}
 
