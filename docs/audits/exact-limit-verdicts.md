@@ -7,7 +7,7 @@ values as equal when they agree to 1e-9 relative. This list records each compari
 refer to that date.
 
 - Changed: 536 comparisons in 263 modules.
-- Left plain: 587 comparisons, by reason, below.
+- Left plain: 586 comparisons, by reason, below.
 
 No calculated number changes. A search that bisects on a verdict keeps a plain comparison,
 because the allowance would move the number that it returns.
@@ -851,22 +851,22 @@ hydrodynamics/diffraction/multi_solver_comparator.py:1071 comparison.magnitude_s
 hydrodynamics/diffraction/multi_solver_comparator.py:1076 and comparison.magnitude_stats.correlation
 hydrodynamics/diffraction/multi_solver_comparator.py:1079 and comparison.relative_rms_error
 hydrodynamics/diffraction/multi_solver_comparator.py:1185 elif levels.count("FULL") + levels.count("MAJORITY") >= 4:
-hydrodynamics/diffraction/output_validator.py:240 if max_mag > 5.0:
-hydrodynamics/diffraction/output_validator.py:247 if max_mag > 20.0:
-hydrodynamics/diffraction/output_validator.py:294 if min_phase < -180 or max_phase > 360:
-hydrodynamics/diffraction/output_validator.py:294 if min_phase < -180 or max_phase > 360:
-hydrodynamics/diffraction/output_validator.py:302 if max_val > 1e10:
-hydrodynamics/diffraction/output_validator.py:309 if max_val > 1e10:
-hydrodynamics/diffraction/output_validator.py:332 if freqs.min_freq > 0.1:
-hydrodynamics/diffraction/output_validator.py:339 if freqs.max_freq < 1.5:
-hydrodynamics/diffraction/output_validator.py:349 if max_diff / min_diff > 5.0:
-hydrodynamics/diffraction/output_validator.py:355 if freqs.count < 20:
-hydrodynamics/diffraction/output_validator.py:379 if angular_range < 350:
-hydrodynamics/diffraction/output_validator.py:389 if max_diff > 45:
-hydrodynamics/diffraction/output_validator.py:395 if heads.count < 8:
-hydrodynamics/diffraction/output_validator.py:421 if max_val > amp_limit:
-hydrodynamics/diffraction/output_validator.py:457 if symmetry_error > 0.01 * np.max(np.abs(matrix.matrix)):
-hydrodynamics/diffraction/output_validator.py:465 if symmetry_error > 0.01 * np.max(np.abs(matrix.matrix)):
+hydrodynamics/diffraction/output_validator.py:259 if max_mag > 5.0:
+hydrodynamics/diffraction/output_validator.py:266 if max_mag > 20.0:
+hydrodynamics/diffraction/output_validator.py:313 if min_phase < -180 or max_phase > 360:
+hydrodynamics/diffraction/output_validator.py:313 if min_phase < -180 or max_phase > 360:
+hydrodynamics/diffraction/output_validator.py:321 if max_val > 1e10:
+hydrodynamics/diffraction/output_validator.py:328 if max_val > 1e10:
+hydrodynamics/diffraction/output_validator.py:351 if freqs.min_freq > 0.1:
+hydrodynamics/diffraction/output_validator.py:358 if freqs.max_freq < 1.5:
+hydrodynamics/diffraction/output_validator.py:368 if max_diff / min_diff > 5.0:
+hydrodynamics/diffraction/output_validator.py:374 if freqs.count < 20:
+hydrodynamics/diffraction/output_validator.py:398 if angular_range < 350:
+hydrodynamics/diffraction/output_validator.py:408 if max_diff > 45:
+hydrodynamics/diffraction/output_validator.py:414 if heads.count < 8:
+hydrodynamics/diffraction/output_validator.py:441 if factor is not None and max_val > amp_limit:
+hydrodynamics/diffraction/output_validator.py:477 if symmetry_error > 0.01 * np.max(np.abs(matrix.matrix)):
+hydrodynamics/diffraction/output_validator.py:485 if symmetry_error > 0.01 * np.max(np.abs(matrix.matrix)):
 hydrodynamics/diffraction/report_builders_header.py:206 mq_status = "PASS" if mq.area_ratio < 10 and mq.panel_count >= 100 else "WARN"
 hydrodynamics/diffraction/report_builders_header.py:206 mq_status = "PASS" if mq.area_ratio < 10 and mq.panel_count >= 100 else "WARN"
 hydrodynamics/diffraction/report_builders_header.py:248 zeta_status = "LOW" if zeta < 2.0 else "OK"
@@ -875,7 +875,7 @@ hydrodynamics/diffraction/report_computations.py:318 elif report_data.gm_transve
 hydrodynamics/diffraction/report_computations.py:326 if report_data.mesh_quality.area_ratio > 10:
 hydrodynamics/diffraction/report_computations.py:334 if report_data.mesh_quality.panel_count < 100:
 hydrodynamics/diffraction/report_computations.py:353 elif zeta < 2.0:
-hydrodynamics/diffraction/wamit_l00_validation.py:144 if calc_peak > bands.null_abs_floor:
+hydrodynamics/diffraction/wamit_l00_validation.py:154 if calc_peak > bands.null_abs_floor:
 hydrodynamics/hull_library/analysis_setup.py:380 if not worst <= max_rao_scale_deviation:
 hydrodynamics/hull_library/column_pontoon_form.py:236 passed=bool(np.all(relative <= 0.005)))
 hydrodynamics/hull_library/column_pontoon_form.py:267 report.edge_ratio_passed = report.max_aspect_ratio <= report.edge_ratio_bound
@@ -1063,8 +1063,7 @@ solvers/orcaflex/modular_generator/slay_probe.py:246 0 <= overbend_strain <= s1_
 solvers/orcaflex/modular_input_validation/utils.py:92 return diff_percent <= tolerance_percent
 solvers/orcaflex/modular_input_validation/utils.py:107 if min_value is not None and value < min_value:
 solvers/orcaflex/modular_input_validation/utils.py:109 if max_value is not None and value > max_value:
-solvers/orcaflex/mooring.py:531 if tension_difference > tolerance:
-solvers/orcaflex/mooring.py:547 if fender_force_difference > tolerance:
+solvers/orcaflex/mooring.py:563 if tension_difference > tolerance:
 solvers/orcaflex/mooring_analysis/comprehensive_analysis/config.py:220 if self.fender.warning_utilization >= self.fender.critical_utilization:
 solvers/orcaflex/mooring_analysis/comprehensive_analysis/pretension.py:194 elif metrics.convergence_percentage >= 75:
 solvers/orcaflex/mooring_tension_iteration/tension_analyzer.py:97 return error_pct <= tolerance or error <= min_tolerance_kn

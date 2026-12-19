@@ -57,7 +57,6 @@ StatusReporter
 UNIVERSAL_RUNNER_AVAILABLE
 
 # Post-Processing
-OrcaFlexPostProcessor
 POST_PROCESSING_AVAILABLE
 
 # Run-to-Sim
@@ -65,9 +64,7 @@ run_models
 ORCAFLEX_AVAILABLE
 
 # Core Infrastructure
-BaseAnalysisEngine
 ModelInterface
-AnalysisConfiguration
 CORE_AVAILABLE
 ```
 
@@ -173,8 +170,6 @@ The module consolidates extensive existing functionality:
 
 ### Performance Optimization
 - `orcaflex_optimized_parallel.py` - Parallel execution
-- `memory_optimizer_advanced.py` - Memory management
-- `io_optimizer.py` - I/O optimization
 - `performance_monitor.py` - Performance tracking
 
 ### File Management

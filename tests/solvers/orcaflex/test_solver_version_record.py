@@ -275,7 +275,8 @@ FACADE = ORCAFLEX_PKG / "orcaflex_api.py"
 # lazy_api() or available().
 KNOWN_MODULE_SCOPE_IMPORTERS: set = set()
 
-# The 21 modules migrated onto the gate in #5219.
+# The 21 modules migrated onto the gate in #5219, less ``OrcaFlexAnalysis`` and
+# ``comprehensive_benchmark``, which #4964 removed because nothing called them.
 MIGRATED_5219 = (
     "digitalmodel.structural.parametric_coordinator",
     "digitalmodel.hydrodynamics.diffraction.solver.orcawave_converter",
@@ -291,23 +292,19 @@ MIGRATED_5219 = (
     "digitalmodel.solvers.orcaflex.orcaflex_modal_analysis",
     "digitalmodel.solvers.orcaflex.orcaflex_optimized_parallel_v2",
     "digitalmodel.solvers.orcaflex.orcaflex_custom_analysis",
-    "digitalmodel.solvers.orcaflex.OrcaFlexAnalysis",
     "digitalmodel.solvers.orcaflex.orcaflex_iterative_runs",
     "digitalmodel.solvers.orcaflex.orcaflex_yml_converter",
     "digitalmodel.solvers.orcaflex.orcaflex_optimized_parallel",
     "digitalmodel.solvers.orcaflex.opp_time_series_v2",
-    "digitalmodel.solvers.orcaflex.comprehensive_benchmark",
     "digitalmodel.solvers.orcaflex.all_vars",
 )
 
-# Two of them did not import on main before #5219 either, for reasons that do
-# not involve OrcFxAPI: ``OrcaFlexAnalysis`` imports a top-level ``common``
-# package that does not exist (the module is listed for deletion in #4964), and
-# ``all_vars`` imports ``assetutilities.common.path_resolver``, which the
-# installed assetutilities does not provide. The import test below accepts their
-# failure only when the missing module is not OrcFxAPI.
+# One of them did not import on main before #5219 either, for a reason that
+# does not involve OrcFxAPI: ``all_vars`` imports
+# ``assetutilities.common.path_resolver``, which the installed assetutilities
+# does not provide. The import test below accepts its failure only when the
+# missing module is not OrcFxAPI.
 PRE_EXISTING_IMPORT_FAILURES = {
-    "digitalmodel.solvers.orcaflex.OrcaFlexAnalysis",
     "digitalmodel.solvers.orcaflex.all_vars",
 }
 

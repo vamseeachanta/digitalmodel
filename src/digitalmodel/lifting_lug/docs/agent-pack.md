@@ -18,6 +18,7 @@ criteria and applicability remain NOT_EVALUATED.
 | --- | --- | --- |
 | 0 | 2026-11-05 | Record the public inventory, synthetic example and qualification gaps so documentation drift is detectable. |
 | 1 | 2026-12-19 | #5102: add the DNVGL-ST-N001 (2016) and DNV 2.7-3 (2011) checks and the required consequence factor. |
+| 2 | 2026-12-19 | #5255, #5256: add the DNV 2.7-3 (2011) sling breaking-load function and the API RP 2A-WSD lift load factor. |
 
 ## 1. Purpose and scope
 
@@ -76,10 +77,12 @@ rows show getter signatures; access those members as attributes.
 | `Padeye.effective_radius_mm` | `Padeye.effective_radius_mm(self)` | Thickness-weighted radius, mm. | [src/digitalmodel/lifting_lug/code_checks.py:L103-L107] |
 | `n001_dynamic_factor` | `n001_dynamic_factor(static_hook_load_t: float, location: str)` | float | [src/digitalmodel/lifting_lug/code_checks.py:L110-L123] |
 | `lift_dynamic_factor` | `lift_dynamic_factor(static_hook_load_t: float, dynamic_factor: float \| None=None, lift_location: str \| None=None)` | tuple[float, str]: factor and its basis; exactly one of the two options is required. | [src/digitalmodel/lifting_lug/code_checks.py:L126-L148] |
-| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L151-L164] |
-| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L167-L210] |
-| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L213-L222] |
-| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L225-L232] |
+| `api_rp_2a_wsd_lift_load_factor` | `api_rp_2a_wsd_lift_load_factor(lift_location: str, member: str, edition: str)` | dict: minimum load factor of API RP 2A-WSD 2.4.2.c, tension allowable over yield, required yield over static tension stress, and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L166-L191] |
+| `n001_load_factors` | `n001_load_factors(static_hook_load_t: float, location: str, skew_factor: float)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L194-L207] |
+| `dnv_273_load_factors` | `dnv_273_load_factors(gross_mass_t: float, operational_class: str, legs: int=1, skew_factor: float \| None=None, most_loaded_share: float \| None=None, sling_angle_deg: float \| None=None)` | list[LoadFactor] | [src/digitalmodel/lifting_lug/code_checks.py:L210-L253] |
+| `dnv_273_sling_required_mbl_kn` | `dnv_273_sling_required_mbl_kn(resultant_sling_force_kn: float, edition: str)` | dict: required sling minimum breaking load (MBL) in kN to DNV 2.7-3 (2011-05) 7.3.2, the resultant sling force, the factor and clause. | [src/digitalmodel/lifting_lug/code_checks.py:L262-L283] |
+| `n001_checks` | `n001_checks(padeye: Padeye, design_load_kn: float, use: str)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L286-L295] |
+| `dnv_273_checks` | `dnv_273_checks(padeye: Padeye, design_load_kn: float)` | Bearing and tear-out result dictionaries. | [src/digitalmodel/lifting_lug/code_checks.py:L298-L305] |
 | `LugCheck` | `name: str; demand_mpa: float; allowable_mpa: float; utilization: float; passes: bool` | Dataclass record; fields shown at left. | [src/digitalmodel/lifting_lug/workflow.py:L57-L63] |
 | `design_load_kn` | `design_load_kn(static_load_kn: float, dynamic_amplification: float, skew_factor: float, consequence_factor: float=1.0)` | float | [src/digitalmodel/lifting_lug/workflow.py:L66-L81] |
 | `lug_checks` | `lug_checks(design_load_kn: float, total_thickness_mm: float, pin_diameter_mm: float, hole_diameter_mm: float, outer_radius_mm: float, yield_strength_mpa: float)` | list[LugCheck] | [src/digitalmodel/lifting_lug/workflow.py:L84-L117] |

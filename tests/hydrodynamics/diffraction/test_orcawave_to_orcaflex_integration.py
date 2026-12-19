@@ -58,17 +58,17 @@ class TestRaoDataToDiffractionResults:
     def test_bridge_produces_valid_results(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
         coeffs = xlsx_to_hydro_coefficients(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao, coeffs)
+        results = rao_data_to_diffraction_results(rao, coeffs, water_depth=100.0)
         assert isinstance(results, DiffractionResults)
 
     def test_bridge_preserves_vessel_name(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao)
+        results = rao_data_to_diffraction_results(rao, water_depth=100.0)
         assert results.vessel_name == "test01_unit_box"
 
     def test_bridge_rao_set_has_all_dofs(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao)
+        results = rao_data_to_diffraction_results(rao, water_depth=100.0)
         for dof in DOF:
             comp = results.raos.get_component(dof)
             assert comp is not None
@@ -77,13 +77,13 @@ class TestRaoDataToDiffractionResults:
     def test_bridge_added_mass_present(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
         coeffs = xlsx_to_hydro_coefficients(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao, coeffs)
+        results = rao_data_to_diffraction_results(rao, coeffs, water_depth=100.0)
         assert results.added_mass is not None
         assert len(results.added_mass.matrices) == 50
 
     def test_bridge_without_coefficients_uses_zero_matrices(self):
         rao = xlsx_to_rao_data(PIPELINE_XLSX)
-        results = rao_data_to_diffraction_results(rao, coeffs=None)
+        results = rao_data_to_diffraction_results(rao, coeffs=None, water_depth=100.0)
         # Should have zero-filled matrices (DiffractionResults requires them)
         assert results.added_mass is not None
         assert results.damping is not None
@@ -106,7 +106,8 @@ class TestFullExportRoundTrip:
         self.rao = xlsx_to_rao_data(PIPELINE_XLSX)
         self.coeffs = xlsx_to_hydro_coefficients(PIPELINE_XLSX)
         self.results = rao_data_to_diffraction_results(
-            self.rao, self.coeffs, source_file=str(PIPELINE_XLSX)
+            self.rao, self.coeffs, source_file=str(PIPELINE_XLSX),
+            water_depth=100.0,
         )
         self.exporter = OrcaFlexExporter(self.results, self.output_dir)
         self.outputs = self.exporter.export_all()
@@ -178,7 +179,7 @@ class TestDofLevelValidation:
     def _setup(self, tmp_path):
         self.rao = xlsx_to_rao_data(PIPELINE_XLSX)
         self.coeffs = xlsx_to_hydro_coefficients(PIPELINE_XLSX)
-        self.results = rao_data_to_diffraction_results(self.rao, self.coeffs)
+        self.results = rao_data_to_diffraction_results(self.rao, self.coeffs, water_depth=100.0)
 
     @pytest.mark.parametrize(
         "dof,dof_idx",
@@ -259,7 +260,7 @@ class TestHydroCoefficientsRoundTrip:
     def _setup(self):
         self.coeffs = xlsx_to_hydro_coefficients(PIPELINE_XLSX)
         self.rao = xlsx_to_rao_data(PIPELINE_XLSX)
-        self.results = rao_data_to_diffraction_results(self.rao, self.coeffs)
+        self.results = rao_data_to_diffraction_results(self.rao, self.coeffs, water_depth=100.0)
 
     def test_added_mass_matrix_count(self):
         assert len(self.results.added_mass.matrices) == len(self.coeffs.frequencies)

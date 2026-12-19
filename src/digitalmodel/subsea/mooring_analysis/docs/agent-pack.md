@@ -522,8 +522,6 @@ The following location ledger includes every mapped entry for the three families
 | `DownloadedExamplesIntegrator._extract_common_configs`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrate_downloaded_examples.py:L356-L385] |
 | `KnowledgeIntegrator._extract_patterns`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L83-L102] |
 | `KnowledgeIntegrator.build_searchable_index`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/integrator.py:L223-L261] |
-| `OrcFxAPIConverter._initialize_api`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py:L55-L95] |
-| `OrcFxAPIConverter.convert_file`; mapped independent | [src/digitalmodel/solvers/orcaflex/examples_integration/orcfxapi_converter.py:L105-L165] |
 | `detect_format`; mapped independent | [src/digitalmodel/solvers/orcaflex/format_converter/format_detector.py:L30-L91] |
 | `ModularToSingleConverter.convert`; mapped independent | [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L29-L90] |
 | `ModularToSingleConverter._merge_master`; mapped independent | [src/digitalmodel/solvers/orcaflex/format_converter/modular_to_single.py:L107-L165] |

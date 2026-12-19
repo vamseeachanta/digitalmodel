@@ -28,6 +28,24 @@ class AqwaReader:
 
     read_plt = staticmethod(read_plt)
 
+    _CATEGORIES = {
+        "equilibrium": "process_equilibrium_result",
+        "frequency": "process_frequency_result",
+        "timeresponse": "process_timeresponse_result",
+    }
+
+    @staticmethod
+    def _check_process(process, err, input_file, plt_1d_array):
+        """Raise when AqwaReader failed; log what a successful run reported."""
+        message = (err or b"").decode("utf-8", errors="replace").strip()
+        if process.returncode != 0:
+            raise RuntimeError(
+                f"AqwaReader failed for {input_file}, selector {plt_1d_array}: "
+                f"exit code {process.returncode}: {message}"
+            )
+        if message:
+            logging.warning(f"AqwaReader reported for {input_file}: {message}")
+
     def router(self, cfg):
         self.aqwareader_exe = au.get_aqwareader_exe(cfg)
         self.workbench_bat = au.get_workbench_bat(cfg)
@@ -122,23 +140,31 @@ class AqwaReader:
         result_group = {}
         for plt_1d_array in plt_2d_array:
             args = self.get_args_for_data(input_file, cfg, plt_1d_array)
+            result_category = result_item["category"]
+            if result_category not in self._CATEGORIES:
+                raise ValueError(
+                    f"Unknown result category {result_category!r}; expected one "
+                    f"of {sorted(self._CATEGORIES)}"
+                )
+            process_result = getattr(self, self._CATEGORIES[result_category])
             stdout_process = subprocess.Popen(
                 args, stdout=subprocess.PIPE, stderr=subprocess.PIPE
             )
             stdout_output, err = stdout_process.communicate()
-            result_category = result_item["category"]
-            if result_category == "equilibrium":
-                result_plt_1d_item = self.process_equilibrium_result(
-                    input_file, stdout_output
-                )
-            elif result_category == "frequency":
-                result_plt_1d_item = self.process_frequency_result(
-                    input_file, stdout_output
-                )
-            elif result_category == "timeresponse":
-                result_plt_1d_item = self.process_timeresponse_result(
-                    input_file, stdout_output
-                )
+            self._check_process(stdout_process, err, input_file, plt_1d_array)
+            try:
+                result_plt_1d_item = process_result(input_file, stdout_output)
+            except (AttributeError, IndexError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"AqwaReader output for {input_file}, selector "
+                    f"{plt_1d_array}, could not be read: {exc}"
+                ) from exc
+            for label, series in result_plt_1d_item.items():
+                if not len(series) or not np.all(np.isfinite(series)):
+                    raise ValueError(
+                        f"AqwaReader output for {input_file}, selector "
+                        f"{plt_1d_array}, has no finite series {label!r}"
+                    )
 
             result_group = update_deep_dictionary(result_group, result_plt_1d_item)
             change_result_plt_1d_item = self.get_change_of_data_result_group(
@@ -155,9 +181,10 @@ class AqwaReader:
                     input_file, cfg, plt_1d_array, result_format="csv"
                 )
                 csv_process = subprocess.Popen(
-                    args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+                    args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE
                 )
-                csv_out, err = csv_process.communicate()
+                _, err = csv_process.communicate()
+                self._check_process(csv_process, err, input_file, plt_1d_array)
 
             # code = subprocess.call(args, stdout = ts, stderr = ts)
             logging.debug(f"Returned {err} \n")

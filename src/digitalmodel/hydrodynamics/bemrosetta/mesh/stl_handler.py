@@ -117,28 +117,40 @@ class STLHandler(BaseMeshHandler):
         vertex_map = {}
         current_panel = []
 
-        for line in lines:
+        for number, line in enumerate(lines, 1):
             line = line.strip().lower()
 
             if line.startswith('vertex'):
-                parts = line.split()
-                if len(parts) >= 4:
-                    try:
-                        vertex = (float(parts[1]), float(parts[2]), float(parts[3]))
+                try:
+                    x, y, z = (float(v) for v in line.split()[1:4])
+                except ValueError as e:
+                    raise MeshError(
+                        f"Invalid vertex on line {number}: {line}",
+                        mesh_file=str(file_path)
+                    ) from e
+                vertex = (x, y, z)
+                if not np.all(np.isfinite(vertex)):
+                    raise MeshError(
+                        f"Vertex is not finite on line {number}: {line}",
+                        mesh_file=str(file_path)
+                    )
 
-                        # Deduplicate vertices
-                        if vertex not in vertex_map:
-                            vertex_map[vertex] = len(vertices)
-                            vertices.append(vertex)
+                # Deduplicate vertices
+                if vertex not in vertex_map:
+                    vertex_map[vertex] = len(vertices)
+                    vertices.append(vertex)
 
-                        current_panel.append(vertex_map[vertex])
-                    except ValueError:
-                        pass  # Skip malformed lines
+                current_panel.append(vertex_map[vertex])
 
             elif line.startswith('endfacet'):
-                if len(current_panel) == 3:
-                    # STL is triangular, pad to quad format with -1
-                    panels.append(current_panel + [-1])
+                if len(current_panel) != 3:
+                    raise MeshError(
+                        f"The facet ending on line {number} has "
+                        f"{len(current_panel)} vertices, not 3",
+                        mesh_file=str(file_path)
+                    )
+                # STL is triangular, pad to quad format with -1
+                panels.append(current_panel + [-1])
                 current_panel = []
 
         if not vertices or not panels:
@@ -175,6 +187,14 @@ class STLHandler(BaseMeshHandler):
             vertices = []
             panels = []
             vertex_map = {}
+
+            held = (file_path.stat().st_size - 84) // 50
+            if held < n_triangles:
+                raise MeshError(
+                    f"Binary STL file declares {n_triangles} triangles but "
+                    f"holds {held}",
+                    mesh_file=str(file_path)
+                )
 
             for _ in range(n_triangles):
                 # Normal vector (skip, we'll compute our own)

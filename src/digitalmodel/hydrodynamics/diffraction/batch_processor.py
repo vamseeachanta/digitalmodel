@@ -141,6 +141,11 @@ class BatchProcessor:
                 validation_report = validate_results(results, output_file=validation_file)
                 result.validation_status = validation_report['overall_status']
                 print(f"  Validation status: {result.validation_status}")
+                if result.validation_status not in ('PASS', 'WARNING'):
+                    raise ValueError(
+                        f"Validation status is {result.validation_status}; "
+                        "OrcaFlex files were not exported"
+                    )
 
             # Export to requested formats
             print(f"  Exporting to OrcaFlex formats...")
@@ -167,7 +172,7 @@ class BatchProcessor:
             result.output_files = output_files
             result.status = 'success'
 
-            if result.validation_status in ['WARNING', 'FAIL']:
+            if result.validation_status == 'WARNING':
                 result.status = 'warning'
 
             print(f"  [OK] Completed: {config.vessel_name}")

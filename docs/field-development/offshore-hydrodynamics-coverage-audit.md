@@ -32,7 +32,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Natural periods and encounter frequency | `naval_architecture/seakeeping.py` | None | 1/15 | 7/8 (87.5%) | 52 | 64/64 (100.0%) | 21/22 (95.5%) | PARTIAL |
 | Hull geometry inputs | `naval_architecture/hull_form.py` | None | 1/19 | 12/19 (63.2%) | 29 | 123/161 (76.4%) | 38/68 (55.9%) | PARTIAL |
 | Lift and splash-zone response | `orcaflex/installation_analysis.py` | DNV-RP-H103, DNVGL-ST-E273, N001 | 1/46 | 6/8 (75.0%) | 63 | 235/237 (99.2%) | 78/80 (97.5%) | PARTIAL |
-| Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/17 | 6/8 (75.0%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
+| Vortex-induced vibration (VIV) screen | `orcaflex/viv_screening.py` | DNV-RP-C205, DNV-RP-F105 | 1/19 | 6/9 (66.7%) | 65 | 122/123 (99.2%) | 41/42 (97.6%) | PARTIAL |
 | Grid-normalized spectra | `hydrodynamics/wave_spectra.py` | DNV-RP-C205 §§3.5.1–2 | 3/102 | 1/3 (33.3%) | 179 | 130/132 (98.5%) | 22/24 (91.7%) | PARTIAL |
 | Single-axis spectral operability | `hydrodynamics/seakeeping.py` | DNV-RP-C205 in module notes | 2/22 | 5/5 (100.0%) | 63 | 55/60 (91.7%) | 19/24 (79.2%) | PARTIAL |
 | Shared encounter-based resonance margin | — | No verified criterion | — | — | — | — | — | GAP |
@@ -49,7 +49,7 @@ The **Tests** column counts distinct pytest cases that executed code in that mod
 | Mean and slow drift | `orcawave/drift_forces.py` | None | 1/11 | 6/8 (75.0%) | 115 | 161/161 (100.0%) | 52/52 (100.0%) | PARTIAL |
 | Per-axis vessel criteria | `vessel_seakeeping/workflow.py` | DNV-RP-C205 for spectra | 2/12 | 1/1 (100.0%) | 10 | 103/124 (83.1%) | 36/57 (63.2%) | PARTIAL |
 | Crane-tip operating limits | `marine_ops/installation/operability.py` | DNV-RP-H103, DNV-ST-N001 | 1/12 | 3/3 (100.0%) | 12 | 52/53 (98.1%) | 19/20 (95.0%) | PARTIAL |
-| Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/38 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
+| Jumper lift decisions | `marine_ops/installation/go_no_go.py` | DNV-RP-H103, DNV-ST-N001 | 1/43 | 6/6 (100.0%) | 26 | 127/139 (91.4%) | 35/46 (76.1%) | STRONG |
 | Rolling motion decisions | `motion_forecast/decision.py` | Per criterion configuration | 1/8 | 1/2 (50.0%) | 8 | 42/42 (100.0%) | 8/8 (100.0%) | PARTIAL |
 | Wave-only weather windows | `orcaflex/weather_window.py` | C205, H103, N001, API RP 2MET | 1/17 | 6/7 (85.7%) | 50 | 103/103 (100.0%) | 36/38 (94.7%) | STRONG |
 
@@ -108,7 +108,7 @@ The public names below are defined in the modules. Package exports are narrower,
 ### `orcaflex/viv_screening.py`
 
 - `VIVDirection`, `BoundaryCondition`, `strouhal_number` and `VIVScreeningInput` expose `reynolds_number`, `st`, `vortex_shedding_frequency`, `stability_parameter` and `check_reduced_velocity`. `BeamProperties` supplies `moment_of_inertia`, `bending_stiffness`, `boundary_constants`, `natural_frequency` and `natural_frequencies`.
-- `viv_screening` loops over modes and returns `VIVScreeningResult` with the first critical mode. `estimate_response_amplitude` uses a fixed cross-flow band. Docstrings cite C205 (2019) §9, F105 (2017) §§4–5 and Blevins. R2 H34 frames the wider VIV problem.
+- `viv_screening` loops over modes and returns `VIVScreeningResult` with the first critical mode. `estimate_response_amplitude` uses a fixed cross-flow band. `round_positive` rounds for presentation without turning a positive value into zero. Docstrings cite C205 (2019) §9, F105 (2017) §§4–5 and Blevins. R2 H34 frames the wider VIV problem.
 - Domain and parametric tests cover invalid bands, a pinned-beam hand calculation and JSON/CSV output through `orcaflex/viv_screening_workflow.py`. The nonpositive natural frequency guard was missed. Full fatigue assessment belongs to Domain 4.
 
 ### `hydrodynamics/wave_spectra.py`

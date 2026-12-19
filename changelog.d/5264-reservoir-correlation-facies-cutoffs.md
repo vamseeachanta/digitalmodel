@@ -1,0 +1,1 @@
+- Reservoir: add `well_correlation`, `facies_analysis` and `cutoffs` (net/pay flags, net-to-gross, pay zones) modules with value tests (#5264).

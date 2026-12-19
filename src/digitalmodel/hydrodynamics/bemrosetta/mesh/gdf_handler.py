@@ -84,29 +84,28 @@ class GDFHandler(BaseMeshHandler):
                 mesh_file=str(file_path)
             )
 
-        # Read ULEN, GRAV (line 2)
-        try:
-            parts = lines[line_idx].split()
-            # ulen = float(parts[0]) if len(parts) > 0 else 1.0  # Not used currently
-            # grav = float(parts[1]) if len(parts) > 1 else 9.81  # Not used currently
-            line_idx += 1
-        except (IndexError, ValueError) as e:
-            raise MeshError(
-                f"Invalid ULEN/GRAV line: {lines[line_idx]}",
-                mesh_file=str(file_path)
-            ) from e
+        def fail(message: str, index: int) -> MeshError:
+            return MeshError(f"{message} (line {index + 1})", mesh_file=str(file_path))
 
-        # Read symmetry flags (line 3)
-        try:
-            parts = lines[line_idx].split()
-            isx = int(parts[0]) if len(parts) > 0 else 0
-            isy = int(parts[1]) if len(parts) > 1 else 0
-            line_idx += 1
-        except (IndexError, ValueError) as e:
-            raise MeshError(
-                f"Invalid symmetry flags line: {lines[line_idx]}",
-                mesh_file=str(file_path)
-            ) from e
+        def record(name: str, convert) -> tuple:
+            """Two leading values of the current header line."""
+            try:
+                first, second = lines[line_idx].split()[:2]
+                return convert(first), convert(second)
+            except (IndexError, ValueError) as e:
+                raise fail(f"Invalid {name} line", line_idx) from e
+
+        # WAMIT v7 User Manual, 6.1: ULEN makes the output nondimensional. It
+        # does not scale the vertices, which are read as metres.
+        units = record("ULEN GRAV", float)
+        if not all(np.isfinite(v) and v > 0 for v in units):
+            raise fail(f"ULEN and GRAV must be finite and positive, got {units}", line_idx)
+        line_idx += 1
+
+        isx, isy = record("ISX ISY", int)
+        if isx not in (0, 1) or isy not in (0, 1):
+            raise fail(f"ISX and ISY must be 0 or 1, got {isx} {isy}", line_idx)
+        line_idx += 1
 
         # Determine symmetry plane
         symmetry_plane = None
@@ -129,35 +128,33 @@ class GDFHandler(BaseMeshHandler):
 
         # Read panel vertices
         vertices = []
-        panels = []
         vertex_map = {}
 
-        for panel_idx in range(npan):
-            panel_vertices = []
-            for _ in range(4):
-                if line_idx >= len(lines):
-                    break
-                line = lines[line_idx].strip()
-                if not line:
-                    line_idx += 1
-                    continue
-                parts = line.split()
-                if len(parts) >= 3:
-                    try:
-                        vertex = (float(parts[0]), float(parts[1]), float(parts[2]))
-
-                        # Check for existing vertex (deduplication)
-                        if vertex not in vertex_map:
-                            vertex_map[vertex] = len(vertices)
-                            vertices.append(vertex)
-
-                        panel_vertices.append(vertex_map[vertex])
-                    except ValueError:
-                        pass  # Skip malformed lines
-                line_idx += 1
-
-            if len(panel_vertices) == 4:
-                panels.append(panel_vertices)
+        corners = []
+        for index in range(line_idx, len(lines)):
+            if not lines[index].strip():
+                continue
+            if len(corners) == 4 * npan:
+                raise fail(f"Data after the declared {npan} panels", index)
+            try:
+                x, y, z = (float(v) for v in lines[index].split()[:3])
+            except ValueError as e:
+                # With an error in the first panel no panel is usable at all.
+                prefix = "No valid panels: i" if len(corners) < 4 else "I"
+                raise fail(f"{prefix}nvalid vertex {lines[index].strip()!r}", index) from e
+            vertex = (x, y, z)
+            if not np.all(np.isfinite(vertex)):
+                raise fail("Vertex is not finite", index)
+            if vertex not in vertex_map:
+                vertex_map[vertex] = len(vertices)
+                vertices.append(vertex)
+            corners.append(vertex_map[vertex])
+        if len(corners) != 4 * npan:
+            raise MeshError(
+                f"GDF file declares {npan} panels but holds {len(corners)} vertices",
+                mesh_file=str(file_path),
+            )
+        panels = [corners[i:i + 4] for i in range(0, len(corners), 4)]
 
         if not vertices or not panels:
             raise MeshError(

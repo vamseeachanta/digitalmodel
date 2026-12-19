@@ -26,10 +26,9 @@ from typing import Any
 _EXPORT_GROUPS = (
     ("universal", "UNIVERSAL_RUNNER_AVAILABLE",
      ("UniversalOrcaFlexRunner", "StatusReporter")),
-    ("opp", "POST_PROCESSING_AVAILABLE", ("OrcaFlexPostProcessor",)),
+    ("opp", "POST_PROCESSING_AVAILABLE", ()),
     ("run_to_sim", "ORCAFLEX_AVAILABLE", ("run_models",)),
-    ("core", "CORE_AVAILABLE",
-     ("BaseAnalysisEngine", "ModelInterface", "AnalysisConfiguration")),
+    ("core", "CORE_AVAILABLE", ("ModelInterface",)),
     ("template_generator", "TEMPLATE_GENERATOR_AVAILABLE",
      ("TemplateManager", "TemplateGenerator", "ModelValidator")),
 )
@@ -71,7 +70,6 @@ __all__ = [
     'UNIVERSAL_RUNNER_AVAILABLE',
 
     # Post-processing
-    'OrcaFlexPostProcessor',
     'POST_PROCESSING_AVAILABLE',
 
     # Run-to-sim
@@ -79,9 +77,7 @@ __all__ = [
     'ORCAFLEX_AVAILABLE',
 
     # Core
-    'BaseAnalysisEngine',
     'ModelInterface',
-    'AnalysisConfiguration',
     'CORE_AVAILABLE',
 
     # Template generator

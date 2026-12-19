@@ -13,7 +13,10 @@ from digitalmodel.hydrodynamics.diffraction.aqwa_runner import (
     AQWARunResult,
     AQWARunStatus,
 )
-from digitalmodel.hydrodynamics.diffraction.output_schemas import DiffractionResults
+from digitalmodel.hydrodynamics.diffraction.output_schemas import (
+    DiffractionResults,
+    require_water_depth,
+)
 
 LIS_FILE_PATTERNS = ["*.LIS", "*.lis"]
 
@@ -75,7 +78,12 @@ class AQWAResultExtractor:
                 error_message=selection_error,
             )
 
-        water_depth = self._extract_water_depth(run_result)
+        try:
+            water_depth = self._extract_water_depth(run_result)
+        except ValueError as exc:
+            return AQWAExtractionResult(
+                success=False, lis_file=lis_file, error_message=str(exc)
+            )
         vessel_name = self._vessel_name or run_result.spec_name or "AQWA_Vessel"
 
         try:
@@ -162,7 +170,11 @@ class AQWAResultExtractor:
         return None
 
     def _extract_water_depth(self, run_result: AQWARunResult) -> float:
-        """Determine water depth from constructor arg or a sensible default."""
-        if self._water_depth is not None:
-            return self._water_depth
-        return 0.0
+        """Return the depth given here, else the depth the runner recorded.
+
+        Raises ValueError when neither is known; no default is assumed.
+        """
+        depth = self._water_depth
+        if depth is None:
+            depth = run_result.water_depth
+        return require_water_depth(depth)

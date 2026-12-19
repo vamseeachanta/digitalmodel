@@ -99,9 +99,9 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
 
     Moebs, Ling and Sanny (2016), University Physics Volume 1, section 15.1,
     equation 15.10, gives T = 2 pi sqrt(m/k). The effective mass is M + A(T).
-    Linear interpolation and nearest-endpoint values outside the stored range
-    are assumed, based on previous experience; out-of-range results must be
-    identified as not bracketed by their caller.
+    Linear interpolation is assumed, based on previous experience. A result
+    outside the stored periods is not bracketed by the added-mass data and
+    raises ValueError.
     https://openstax.org/books/university-physics-volume-1/pages/15-1-simple-harmonic-motion
 
     Args:
@@ -117,7 +117,9 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
     added_mass = np.asarray(added_mass, dtype=float)
     if periods.ndim != 1 or periods.shape != added_mass.shape or periods.size < 2:
         raise ValueError("Natural-period interpolation needs matching stored curves")
-    if mass <= 0.0 or stiffness <= 0.0:
+    if not (np.all(np.isfinite(periods) & (periods > 0.0)) and np.all(np.isfinite(added_mass))):
+        raise ValueError("Stored periods must be finite and positive and added mass finite")
+    if not all(np.isfinite(v) and v > 0.0 for v in (mass, stiffness)):
         raise ValueError("Natural-period mass and stiffness must be positive")
     order = np.argsort(periods)
     value = 2.0 * np.pi * np.sqrt(mass / stiffness)
@@ -127,6 +129,13 @@ def natural_period(periods: np.ndarray, added_mass: np.ndarray, mass: float, sti
             raise ValueError("The interpolated effective mass is not positive")
         updated = 2.0 * np.pi * np.sqrt(effective / stiffness)
         if abs(updated - value) <= 1e-6 * updated:
+            low, high = float(periods.min()), float(periods.max())
+            slack = 1e-6 * high  # iteration tolerance
+            if not low - slack <= updated <= high + slack:
+                raise ValueError(
+                    f"Natural period not bracketed: {updated:.4g} s is outside "
+                    f"the stored periods {low:g} to {high:g} s"
+                )
             return float(updated)
         value = updated
     raise ValueError("The stored added-mass natural-period iteration did not converge")
@@ -145,7 +154,13 @@ def drag_band_flags(periods: np.ndarray, natural_periods: list[float]) -> np.nda
         Boolean flags with the same shape as periods.
     """
     periods = np.asarray(periods, dtype=float)
+    if not np.all(np.isfinite(periods) & (periods > 0.0)):
+        raise ValueError("Wave periods must be finite and positive")
     flagged = np.zeros(periods.shape, dtype=bool)
     for natural in natural_periods:
+        if not (np.isfinite(natural) and natural > 0.0):
+            raise ValueError(
+                f"Each natural period must be finite and positive, got {natural}"
+            )
         flagged |= (periods >= 0.8 * natural) & (periods <= 1.2 * natural)
     return flagged

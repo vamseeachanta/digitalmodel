@@ -82,6 +82,7 @@ from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     HydrostaticResults,
     RAOComponent,
     RAOSet,
+    require_water_depth,
 )
 from digitalmodel.hydrodynamics.diffraction.validation_runner import run_validation
 
@@ -234,6 +235,7 @@ class RunResult:
     duration_seconds: float | None = None
     error_message: str | None = None
     spec_name: str | None = None
+    water_depth: float | None = None  # m, inf for deep water; None if unknown
     # --- #611 output contract ---
     owr_path: Path | None = None
     data_file: Path | None = None
@@ -360,7 +362,7 @@ class OrcaWaveRunner:
         self._result: RunResult | None = None
         # Retained from the spec during prepare() so the post-Calculate()
         # adapter can stamp DiffractionResults sub-schemas with water_depth.
-        self._water_depth: float = 0.0
+        self._water_depth: float | None = None
 
     @property
     def result(self) -> RunResult | None:
@@ -440,6 +442,7 @@ class OrcaWaveRunner:
             status=RunStatus.PREPARING,
             output_dir=output_dir,
             spec_name=spec_name,
+            water_depth=self._water_depth,
         )
 
         # Package meshes first (copy ready formats, convert others via
@@ -737,7 +740,7 @@ class OrcaWaveRunner:
     ) -> DiffractionResults:
         """Translate populated OrcFxAPI result arrays into DiffractionResults."""
         vessel_name = self._result.spec_name or "OrcaWave_Vessel"
-        water_depth = float(self._water_depth)
+        water_depth = require_water_depth(self._water_depth)
         created = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
         # Frequencies (Hz, descending) -> rad/s ascending.
@@ -904,14 +907,12 @@ class OrcaWaveRunner:
 
     @staticmethod
     def _spec_water_depth(spec: DiffractionSpec) -> float:
-        """Resolve a numeric water depth from the spec (0.0 for 'infinite')."""
-        try:
-            wd = spec.environment.water_depth
-        except AttributeError:
-            return 0.0
-        if isinstance(wd, (int, float)):
-            return float(wd)
-        return 0.0  # "infinite" -> sentinel 0.0
+        """Return the spec's water depth in m; ``math.inf`` for 'infinite'.
+
+        Raises ValueError when the spec states no usable depth.
+        """
+        environment = getattr(spec, "environment", None)
+        return require_water_depth(getattr(environment, "water_depth", None))
 
     def _mark_validation_skipped(self, reason: str) -> None:
         """Record a SKIPPED validation verdict with an explanatory reason.

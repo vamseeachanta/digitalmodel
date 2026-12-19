@@ -4,7 +4,6 @@
 # URL is built with escaping (URL.create, not raw .format); IEX API key is not
 # stamped into os.environ; tempfile.mktemp removed from blender CAD converters.
 
-import re
 from pathlib import Path
 
 import pytest
@@ -104,9 +103,3 @@ def test_blender_temp_files_no_mktemp(relpath):
     assert "NamedTemporaryFile(" in code
     assert "finally:" in code
 
-
-def test_orcaflexanalysis_no_empty_try_pass():
-    """[Low] nonsensical `try: pass except Exception:` must be gone."""
-    text = (SRC / "solvers" / "orcaflex" / "OrcaFlexAnalysis.py").read_text()
-    # Collapse the file and look for the empty try body pattern.
-    assert re.search(r"try:\s*\n\s*pass\s*\n\s*except", text) is None
