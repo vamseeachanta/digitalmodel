@@ -64,7 +64,6 @@ from digitalmodel.hydrodynamics.diffraction.export_contract import (
 )
 from digitalmodel.hydrodynamics.diffraction.input_schemas import DiffractionSpec
 from digitalmodel.hydrodynamics.diffraction.mesh_packaging import (
-    copy_spec_meshes,
     iter_mesh_references,
     package_spec_meshes,
 )
@@ -981,23 +980,6 @@ class OrcaWaveRunner:
             modular_files = sorted(modular_dir.glob("*.yml"))
 
         return single_file, modular_files
-
-    def _copy_mesh_files(
-        self,
-        spec: DiffractionSpec,
-        output_dir: Path,
-        spec_dir: Path | None = None,
-    ) -> list[Path]:
-        """Copy mesh files referenced in the spec to the output directory.
-
-        Delegates to :func:`mesh_packaging.copy_spec_meshes`, the shared
-        implementation also used by ``SpecConverter`` (#605). Relative mesh
-        paths resolve against *spec_dir* (the directory containing the spec
-        YAML file).
-
-        Returns list of destination paths.
-        """
-        return copy_spec_meshes(spec, output_dir, spec_dir=spec_dir)
 
     def _validate_mesh_references(
         self, spec: DiffractionSpec, output_dir: Path
