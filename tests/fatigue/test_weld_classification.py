@@ -91,3 +91,56 @@ class TestDetailCategoryListing:
     def test_list_has_at_least_14_categories(self):
         cats = list_dnv_detail_categories()
         assert len(cats) >= 14
+
+
+# ── Longitudinal attachment length (#4922) ─────────────────────────────────
+def _gusset(**kwargs):
+    return WeldDetail(
+        description="longitudinal attachment, fillet welded gusset",
+        joint_type="attachment",
+        transverse_load=False,
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    "length, cls",
+    [(50, "E"), (50.1, "F"), (120, "F"), (120.1, "F1"), (300, "F1"), (300.1, "G")],
+)
+def test_attachment_length_sets_the_class(length, cls):
+    result = classify_weld_detail(_gusset(attachment_length_mm=length))
+    assert result.dnv_class == cls
+    assert result.confidence == "high"
+    assert (result.bs_class == "E") is (cls == "E")
+
+
+def test_missing_attachment_length_is_flagged():
+    result = classify_weld_detail(_gusset())
+    assert result.dnv_class == "E"
+    assert result.confidence == "low"
+    assert "length not given" in result.notes
+
+
+def test_length_does_not_change_other_details():
+    base = dict(description="butt weld", joint_type="butt")
+    assert classify_weld_detail(
+        WeldDetail(**base, attachment_length_mm=400)
+    ) == classify_weld_detail(WeldDetail(**base))
+
+
+@pytest.mark.parametrize("length", [0, -1, float("nan"), float("inf")])
+def test_invalid_attachment_length_is_rejected(length):
+    with pytest.raises(ValueError):
+        _gusset(attachment_length_mm=length)
+
+
+def test_connection_assessment_forwards_the_length():
+    from digitalmodel.structural.structural_analysis.connection_scf import (
+        assess_connection,
+    )
+
+    result = assess_connection(
+        "non-load carrying attachment", 50.0, 1.2,
+        joint_type="attachment", transverse_load=False, attachment_length_mm=400,
+    )
+    assert result.sn_class == "G"

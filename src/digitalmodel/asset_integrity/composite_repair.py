@@ -13,9 +13,22 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
+# ASME PCC-2-2026 (7th edition), issue #4924. The standard text is not held; the
+# notes below rest on public summaries of the 2026 changes (C. D. Rodery,
+# PVP2026-174897, as summarised publicly in December 2026).
+#
+# The 2026 edition removed a required Article 401 (high-risk composite repair)
+# laminate-thickness equation, which depended on a minimum installation pressure
+# and was flagged as possibly non-conservative. No public replacement is
+# known. This module maps repair classes only and implements no laminate-thickness
+# equation, removed or otherwise; tests/asset_integrity/test_pcc2_2026_update.py
+# pins that. Repairs sized with the removed equation are a re-evaluation item in
+# the FFS offering catalogue.
+PCC2_EDITION = "2026"
+ARTICLE_401_THICKNESS_EQUATION_IMPLEMENTED = False
 BASIS_NOTES = (
     "ISO 24817 (composite repairs for pipework)",
-    "ASME PCC-2, non-metallic composite repair articles",
+    f"ASME PCC-2-{PCC2_EDITION}, non-metallic composite repair articles",
 )
 EM_DASH = "\u2014"
 REPAIR_CLASSES: dict[str, str] = {

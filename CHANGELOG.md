@@ -15,6 +15,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   current profile. `operations_generic.yml` holds generic Gulf of Mexico inputs.
   `envelope.py` and the operability atlas are unchanged.
 
+- fatigue (#4922): **results change.** The mooring-chain worked example uses the
+  DNVGL-OS-E301 studless curve a_D = 6.0e10 instead of 1.55e15, so its damage is
+  25,833 times higher and the example now fails its check.
+  `classify_weld_detail` and `assess_connection` take `attachment_length_mm`
+  (C203 E/F/F1/G at 50/120/300 mm); without it a longitudinal attachment stays
+  class E with "low" confidence. `ResilienceFactors.chain_corrosion_grade`
+  (default 1, new chain) reduces chain fatigue life. `BS7910_LAWS` holds sourced
+  crack growth constants, and `findley_critical_plane` has `normalise_uniaxial`.
+  `docs/benchmarks/fatlas/` adds crack growth and multiaxial comparisons.
+
+- fatigue: `fatlas_benchmark` benchmarks the DNV-RP-C203 welded classes
+  (as-welded, TIG, HFMI) and the chain T-N curves against FATLAS test data
+  (#4920). Raw data are fetched at a pinned commit and are not committed;
+  `docs/benchmarks/fatlas/` holds derived statistics with citations. The
+  `Deng2025-welded` rows (CC BY-NC-ND) are excluded.
+
 - viv_screening: optional `structure.hydrodynamic_diameter_m` sets the diameter
   used for shedding, reduced velocity and A/D on a riser with buoyancy foam.
   Stiffness still uses the pipe diameter. Values below the pipe diameter are
