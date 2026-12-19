@@ -1,4 +1,5 @@
 """Plate, weld and common-geometry SCFs re-exported by scf_library."""
+# CI timing probe for PR #5117; this pull request is closed unmerged.
 
 import math
 
