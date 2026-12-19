@@ -390,3 +390,58 @@ def test_a_docs_only_pull_request_still_runs_the_contracts(monkeypatch, tmp_path
     assert result["selected"] == contracts
     smoke = set(fast_gate.read_list(ROOT / "scripts/ci/smoke_tests.txt")) - set(contracts)
     assert not smoke & set(result["selected"])
+
+
+def _named_repo(tmp_path):
+    """A repository whose tests read a demo, a data table and a pinned report by path."""
+    import subprocess
+    files = {
+        "examples/demos/lift/crane_demo.py": "FACTOR = 1.3\n",
+        "docs/cases/case-table.json": "{}\n",
+        "src/digitalmodel/spectra.py": "X = 1\n",
+        "docs/reports/seakeeping/manifest.json": '{"sources": {"src/digitalmodel/spectra.py": "ab"}}\n',
+        "tests/test_demo.py": 'DEMO = ROOT / "examples" / "demos" / "lift" / "crane_demo.py"\n',
+        "tests/test_cases.py": 'TABLE = CAMPAIGN / "case-table.json"\n',
+        "tests/test_report.py": 'REPORT = ROOT / "docs/reports/seakeeping"\n',
+        **{f"tests/test_readme_{i}.py": "README = 'README.md'\n" for i in range(fast_gate.NAMED_MAX + 1)},
+    }
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=tmp_path, check=True)
+    return tmp_path
+
+
+def test_pr_selects_tests_that_read_a_changed_file_by_path(tmp_path):
+    """#5109: a demo loaded by path, a case table and a digest-pinned source escaped the gate."""
+    root = _named_repo(tmp_path)
+    changed = ["examples/demos/lift/crane_demo.py", "docs/cases/case-table.json",
+               "src/digitalmodel/spectra.py", "examples/README.md", "changelog.d/1-x.md"]
+    assert fast_gate.named_tests(changed, root) == {
+        "docs/cases/case-table.json": ["tests/test_cases.py"],
+        "examples/demos/lift/crane_demo.py": ["tests/test_demo.py"],
+        "src/digitalmodel/spectra.py": ["tests/test_report.py"],
+    }  # README.md: more than NAMED_MAX test files name it, so it selects none
+    assert fast_gate.named_tests(changed, tmp_path / "missing") == {}
+
+
+def test_pr_contracts_run_with_their_slow_tests(monkeypatch, tmp_path):
+    result = select_for(monkeypatch, tmp_path, ["README.md"])
+    contracts = sorted(fast_gate.read_list(ROOT / "scripts/ci/repo_contract_tests.txt"))
+    assert result["whole"] == contracts
+    whole = [group for group in result["groups"] if group.get("whole")]
+    assert sorted(path for group in whole for path in group["tests"]) == contracts
+    for group in result["groups"]:
+        command = fast_gate.pytest_command(group, Path("j.xml"), "", "", markers=fast_gate.PR_MARKERS)
+        assert (fast_gate.PR_MARKERS in command) is not bool(group.get("whole"))
+
+
+def test_a_data_file_a_manifest_pins_is_not_skipped(monkeypatch, tmp_path):
+    """No code names the file, but a manifest pins it, so its tests run (Codex review on #5298)."""
+    monkeypatch.setattr(fast_gate, "skip_tests", lambda changed: True)
+    monkeypatch.setattr(fast_gate, "named_tests", lambda changed: {
+        "data/study/raw/force.dat": ["tests/scripts/test_fast_gate.py"]})
+    result = select_for(monkeypatch, tmp_path, ["data/study/raw/force.dat"])
+    assert result["skip_tests"] is False
+    assert "tests/scripts/test_fast_gate.py" in result["selected"]

@@ -188,6 +188,29 @@ def _calculate_two_leg_sling_forces(fn):
     return fn(100, 0)
 
 
+def _api_internal_pressure_check(fn):
+    from digitalmodel.subsea.pipeline.pipeline_pressure import PipeMaterial
+
+    return fn(25, 0, _X65["D"], _X65["t"], PipeMaterial("x", 448.16, 530.9), 0.9, "design")
+
+
+def _slay_bending_check(fn):
+    return fn(
+        0.508, 200, 150, t=0.0127, SMYS=448.16, sagbend_depth=300, overbend_depth=0, ovality=0.005,
+        manufacturing="seamless", strain_amplification=1, bending_safety_factor=2,
+    )
+
+
+def _dnv_maop(fn):
+    from digitalmodel.subsea.pipeline.pipeline_pressure import PipeMaterial
+
+    return fn(0.5, 0.02, PipeMaterial("x", 450, 500), "low")
+
+
+def _api_arrestor_limit(fn):
+    return fn(_X65["D"], _X65["t"], 448.16)
+
+
 CALLS = {
     name[1:]: call
     for name, call in list(globals().items())
