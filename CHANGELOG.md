@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- subsea.pipeline (#5100): `api_combined_loading_check` is deprecated and no
+  longer cites API RP 1111, which has no such equation. Its pressure term is
+  now limited to 0.90 of burst pressure (it passed at 1.00). It and
+  `api_combined_loading_internal_check` raise ValueError when `p_i` is below
+  `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
+  4.3.2.2 Eq. (13).
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
