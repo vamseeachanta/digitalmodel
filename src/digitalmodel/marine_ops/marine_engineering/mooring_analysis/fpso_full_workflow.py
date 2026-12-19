@@ -2,10 +2,11 @@
 from __future__ import annotations
 
 import math
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from io import StringIO
 from typing import Any
 import numpy as np
+from scipy.optimize import least_squares
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 from digitalmodel.marine_ops.marine_engineering.environmental_loading import (
@@ -19,7 +20,12 @@ from digitalmodel.marine_ops.marine_engineering.mooring_analysis import (
     CatenaryInput,
     CatenarySolver,
 )
-from .component_database import ChainGrade, ChainProperties, ComponentDatabase, LinkType
+from .component_database import (
+    ChainGrade,
+    ChainProperties,
+    ComponentDatabase,
+    LinkType,
+)
 from .fpso_full_catenary import baseline_bounds
 from .fpso_full_output import (
     configured_result_folder,
@@ -165,23 +171,41 @@ class FPSOMooringFullWorkflow:
             "coefficients": asdict(steady.coefficients),
         }
 
+    EMPIRICAL_SCREENING = "empirical screening, certification not specified"
+    PLACEHOLDER_PROPERTY = "placeholder, not a certified property"
+    PLACEHOLDER_VERDICT = (
+        "screening placeholder: chain MBL, EA and weight come from the empirical "
+        "formula and are not certified properties, so min_safety_factor is not "
+        "a pass or fail result"
+    )
+
     def _chain_properties(self, mooring: dict) -> ChainProperties:
         diameter = float(mooring["chain_diameter"])
+        if not math.isfinite(diameter) or diameter <= 0:
+            raise ValueError("chain_diameter must be finite and positive")
         grade = str(mooring.get("chain_grade", "R4"))
         link_type = str(mooring.get("chain_link_type", "Studless"))
-        try:
+        source = mooring.get("chain_source")
+        if source is None:
             return ComponentDatabase().get_chain(diameter, grade, link_type)
-        except (FileNotFoundError, ValueError):
-            chain_link = (
-                LinkType.STUDLESS
-                if link_type.lower() == "studless"
-                else LinkType.STUD_LINK
+        if source != "empirical_screening":
+            raise ValueError(
+                f"Unknown chain_source {source!r}; omit it for a database record "
+                "or set 'empirical_screening'"
             )
-            return ChainProperties.from_excel_formula(
-                diameter,
-                ChainGrade[grade.upper()],
-                chain_link,
-            )
+        # #4278 item 21: the formula chain only when the input names this basis.
+        if link_type.lower() == "studless":
+            link = LinkType.STUDLESS
+        elif link_type.lower() in ("stud", "stud link", "studlink", "stud_link"):
+            link = LinkType.STUD_LINK
+        else:
+            raise ValueError(f"Unknown chain_link_type {link_type!r}")
+        try:
+            chain_grade = ChainGrade[grade.upper()]
+        except KeyError as exc:
+            raise ValueError(f"Unknown chain_grade {grade!r}") from exc
+        chain = ChainProperties.from_excel_formula(diameter, chain_grade, link)
+        return replace(chain, certification="not specified", notes=self.EMPIRICAL_SCREENING)
 
     def _line_model(self, vessel: dict, mooring: dict, chain: ChainProperties) -> dict:
         water_depth = float(mooring["water_depth"])
@@ -197,7 +221,8 @@ class FPSOMooringFullWorkflow:
             "baseline_span": self._baseline_span(
                 chain, water_depth, line_length, pretension
             ),
-            "weight_per_length": chain.weight_water * 9.81,
+            # One gravity conversion for this component: the property's own.
+            "weight_per_length": chain.weight_force_water,
             "ea_stiffness": float(chain.stiffness) * 1000.0,
             "mbl_N": float(chain.mbl) * 1000.0,
         }
@@ -210,7 +235,7 @@ class FPSOMooringFullWorkflow:
         pretension: float,
     ) -> float:
         solver = CatenarySolver()
-        weight = chain.weight_water * 9.81
+        weight = chain.weight_force_water
         max_span = math.sqrt(max(line_length**2 - water_depth**2, 1.0)) * 0.98
         low, high = baseline_bounds(
             solver,
@@ -230,61 +255,59 @@ class FPSOMooringFullWorkflow:
                 low = mid
             else:
                 high = mid
-        return 0.5 * (low + high)
+        span = 0.5 * (low + high)
+        achieved = self._solve_line(
+            solver, line_length, span, water_depth, weight, chain
+        )["horizontal_tension_N"]
+        if not math.isclose(achieved, pretension, rel_tol=1e-8, abs_tol=0.01):
+            raise ValueError(f"pretension target {pretension} N unmet at {achieved} N")
+        return span
 
     def _static_equilibrium(
         self, forces: dict, line_model: dict
     ) -> tuple[dict, list[dict]]:
         force_mag = float(forces["total_force_N"])
-        direction = math.radians(float(forces["total_heading_deg"]))
-        unit = np.array([math.cos(direction), math.sin(direction)])
-        high = self._equilibrium_bracket(force_mag, unit, line_model)
-        low = 0.0
-        for _ in range(50):
-            mid = 0.5 * (low + high)
-            balance = self._restoring_projection(mid, unit, line_model) + force_mag
-            if balance > 0.0:
-                low = mid
-            else:
-                high = mid
-        offset = 0.5 * (low + high)
-        lines = self._line_tensions(offset * unit, line_model)
-        restoring = self._restoring_force(offset * unit, line_model, lines)
+        heading = float(forces["total_heading_deg"])
+        if not math.isfinite(force_mag) or force_mag < 0 or not math.isfinite(heading):
+            raise ValueError("Unresolved static equilibrium: invalid applied load")
+        direction = math.radians(heading)
+        # Scale by the applied load, without hiding imbalance behind pretension.
+        force_scale = max(force_mag, 1.0)
+        force_tolerance = max(0.01, force_mag * 1e-8)
+        applied = force_mag * np.array([math.cos(direction), math.sin(direction)])
+
+        def force_residual(offset: np.ndarray) -> np.ndarray:
+            try:
+                lines = self._line_tensions(offset, line_model)
+            except (ValueError, RuntimeError):
+                # The trust-region solver rejects a nonfinite trial and reduces its step.
+                return np.full(2, np.nan)
+            return (applied + self._restoring_force(offset, line_model, lines)) / force_scale
+
+        try:
+            solution = least_squares(
+                force_residual, np.zeros(2), method="trf",
+                ftol=1e-12, xtol=1e-12, gtol=1e-12,
+            )
+            offset = solution.x
+            lines = self._line_tensions(offset, line_model)
+            restoring = self._restoring_force(offset, line_model, lines)
+        except (ValueError, RuntimeError) as exc:
+            raise ValueError(f"Unresolved static equilibrium: {exc}") from exc
+
+        residual = applied + restoring
+        if not np.all(np.abs(residual) <= force_tolerance):
+            raise ValueError(f"Unresolved static equilibrium: force residual {residual} N")
         equilibrium = {
-            "offset_m": offset,
-            "offset_x_m": offset * float(unit[0]),
-            "offset_y_m": offset * float(unit[1]),
+            "offset_m": float(np.linalg.norm(offset)),
+            "offset_x_m": float(offset[0]),
+            "offset_y_m": float(offset[1]),
             "restoring_fx_N": float(restoring[0]),
             "restoring_fy_N": float(restoring[1]),
+            "residual_fx_N": float(residual[0]),
+            "residual_fy_N": float(residual[1]),
         }
         return equilibrium, lines
-
-    def _equilibrium_bracket(
-        self,
-        force_mag: float,
-        unit: np.ndarray,
-        line_model: dict,
-    ) -> float:
-        high = 1.0
-        for _ in range(12):
-            balance = self._restoring_projection(high, unit, line_model) + force_mag
-            if balance <= 0.0:
-                return high
-            high *= 2.0
-        return high
-
-    def _restoring_projection(
-        self,
-        offset: float,
-        unit: np.ndarray,
-        line_model: dict,
-    ) -> float:
-        try:
-            lines = self._line_tensions(offset * unit, line_model)
-        except ValueError:
-            return float("-inf")
-        restoring = self._restoring_force(offset * unit, line_model, lines)
-        return float(np.dot(restoring, unit))
 
     def _line_tensions(self, offset: np.ndarray, line_model: dict) -> list[dict]:
         solver = CatenarySolver()
@@ -384,7 +407,7 @@ class FPSOMooringFullWorkflow:
     ) -> dict:
         max_tension = max(line["top_tension_N"] for line in line_tensions)
         max_line = max(line_tensions, key=lambda item: item["top_tension_N"])
-        return json_safe({
+        result = {
             "inputs": {key: dict(cfg[key]) for key in (
                 "vessel", "environment", "mooring"
             )},
@@ -395,6 +418,11 @@ class FPSOMooringFullWorkflow:
             "static_equilibrium": equilibrium,
             "line_tensions": line_tensions,
             "chain": asdict(chain),
+            "chain_source": (
+                self.EMPIRICAL_SCREENING
+                if cfg["mooring"].get("chain_source") == "empirical_screening"
+                else "component database"
+            ),
             "summary": {
                 "n_lines": len(line_tensions),
                 "pretension_N": float(cfg["mooring"]["pretension"]),
@@ -404,4 +432,13 @@ class FPSOMooringFullWorkflow:
                 "min_safety_factor": min(
                     line["safety_factor"] for line in line_tensions),
             },
-        })
+        }
+        if cfg["mooring"].get("chain_source") == "empirical_screening":
+            # The formula chain's MBL, EA and weight are not certified values
+            # (#4354 review: about 321 kN MBL for R4 120 mm), so the safety
+            # factor is reported as a screening placeholder.
+            result["chain_property_status"] = {
+                key: self.PLACEHOLDER_PROPERTY for key in ("mbl", "ea", "weight")
+            }
+            result["summary"]["verdict"] = self.PLACEHOLDER_VERDICT
+        return json_safe(result)

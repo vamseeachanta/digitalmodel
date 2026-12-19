@@ -377,10 +377,10 @@ generator.add_component(
 
 ## Related Documentation
 
-- [Model Generator API](../../../src/digitalmodel/modules/orcaflex/model_generator/README.md)
-- [Component Library Reference](../../components/README.md)
-- [OrcaFlex Converter](../../../.claude/skills/orcaflex-file-conversion/SKILL.md)
-- [Universal Runner](../../../.claude/skills/orcaflex-modeling/SKILL.md)
+- [Model Generator API](../../../../../../src/digitalmodel/solvers/orcaflex/model_generator/README.md)
+- [Component library](../../components/)
+- [File conversion quick start](../../../QUICKSTART_FILE_CONVERSION.md)
+- [Universal Runner](../../../../../../src/digitalmodel/solvers/orcaflex/universal/README.md)
 
 ---
 

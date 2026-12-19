@@ -11,10 +11,12 @@ wall thinner than required, which is unconservative and gives no sign of it.
    top trial wall 0.484375 in is 42,837 psi at P_i = 6,000 psi, above the limit,
    so the required wall is above the grid; at 5,000 psi it is 35,697 psi (in grid).
 2. API_TR_5C3.get_collapse_minimum_thickness: trial D/t runs from 0.795*(D/t0) to
-   29.705*(D/t0); collapse pressure Pe = 46.95e6/(x*(x-1)^2) falls with x = D/t.
-   Hand case: OD 10.75 in, t0 = 0.5 in. The thickest trial is D/t = 17.0925
-   (wall 0.62893 in), where Pe = 10,606.8 psi. At P_o = 15,000 psi the exact
-   required wall is 0.70252 in; the old search returned 0.62893 in.
+   29.705*(D/t0); collapse pressure falls with x = D/t. Hand case: OD 10.75 in,
+   t0 = 0.5 in, SMYS 80,000 psi. The thickest trial is D/t = 17.0925 (wall
+   0.62893 in), in the plastic regime (#4634): 80,000*(3.070755/17.0925 - 0.06672)
+   - 1,955.28 = 7,079.5 psi. At P_o = 15,000 psi the yield regime governs,
+   160,000*(x - 1)/x^2 = 15,000 gives x = 9.5497, and the exact required wall is
+   1.12569 in; the old search returned 0.62893 in.
 """
 
 import importlib
@@ -24,6 +26,8 @@ import types
 
 import numpy as np
 import pytest
+
+from .collapse_oracle import SMYS as C_SMYS, collapse_psi as _collapse_pressure, exact_wall
 
 MODULES = [
     "digitalmodel.asset_integrity.custom.PipeCapacity",
@@ -155,10 +159,6 @@ C_OD = 10.75
 C_T0 = 0.5
 
 
-def _collapse_pressure(d_over_t):
-    return 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-
-
 def _collapse_trials():
     r = C_OD / C_T0
     return [r / 2 + (30 * r - r / 2) / 100 * k for k in range(1, 100)]
@@ -167,7 +167,8 @@ def _collapse_trials():
 def _collapse(module_name, p_o):
     cfg = {
         "Outer_Pipe": {"Geometry": {"Nominal_OD": C_OD, "Nominal_ID": C_OD - 2 * C_T0,
-                                    "Design_WT": C_T0}},
+                                    "Design_WT": C_T0},
+                       "Material": {"SMYS": C_SMYS}},
         "Design": [{"InternalPressure": {"Outer_Pipe": 0.0},
                     "ExternalPressure": {"Outer_Pipe": p_o}}],
     }
@@ -175,11 +176,7 @@ def _collapse(module_name, p_o):
 
 
 def _collapse_exact_wall(p_o):
-    lo, hi = 1.0001, 1000.0
-    for _ in range(200):
-        mid = (lo + hi) / 2
-        lo, hi = (mid, hi) if _collapse_pressure(mid) > p_o else (lo, mid)
-    return C_OD / ((lo + hi) / 2)
+    return exact_wall(C_OD, p_o)
 
 
 def _collapse_grid_wall(p_o):
@@ -191,24 +188,27 @@ def _collapse_grid_wall(p_o):
 def test_collapse_hand_case():
     first = _collapse_trials()[0]
     assert first == pytest.approx(17.0925, rel=1e-12)
-    assert _collapse_pressure(first) == pytest.approx(10606.8, abs=0.1)
+    assert _collapse_pressure(first) == pytest.approx(7079.5, abs=0.1)
     assert C_OD / first == pytest.approx(0.628931, abs=1e-6)
-    assert _collapse_exact_wall(15000.0) == pytest.approx(0.70252, abs=1e-5)
+    assert _collapse_exact_wall(15000.0) == pytest.approx(1.12569, abs=1e-5)
 
 
 @pytest.mark.parametrize("module_name", MODULES)
 def test_collapse_wall_above_grid_is_refused(module_name):
     api = _collapse(module_name, 15000.0)
     with pytest.raises(ValueError, match=r"above the search ceiling of 0\.6289 in"):
-        api.get_collapse_minimum_thickness()  # was a silent 0.6289 in, required 0.7025 in
+        api.get_collapse_minimum_thickness()  # was a silent 0.6289 in, required 1.1257 in
     assert api.P_o == 15000.0
     assert api.d_over_t == pytest.approx(C_OD / C_T0)
 
 
 @pytest.mark.parametrize("module_name", MODULES)
-def test_collapse_in_grid_result_is_unchanged(module_name):
+def test_collapse_in_grid_result_is_the_root_solve(module_name):
+    # #4629 replaced the in-grid linear interpolation with a root solve, so the
+    # in-grid result is the exact root, no longer the interpolated grid value.
     result = _collapse(module_name, 3000.0).get_collapse_minimum_thickness()
-    assert result == pytest.approx(_collapse_grid_wall(3000.0), rel=1e-12)
+    assert result == pytest.approx(_collapse_exact_wall(3000.0), rel=1e-9)
+    assert result > _collapse_grid_wall(3000.0)
 
 
 @pytest.mark.parametrize("module_name", MODULES)

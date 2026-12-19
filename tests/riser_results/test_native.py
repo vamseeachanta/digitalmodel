@@ -104,3 +104,56 @@ def test_native_grid_mismatch_fails_without_interpolation():
     objects["riser"].RangeGraph = graph
     with pytest.raises(ValueError, match="grid"):
         NativeAdapter(binding).read("synthetic.sim", {}, options)
+
+
+def test_static_read_returns_static_values_without_histories():
+    binding, options, _, calls = fake_binding()
+    options = {**options, "analysis_type": "static"}
+    snapshot = NativeAdapter(binding).read("synthetic.sim", {}, options)
+    assert snapshot["arc_length"] == [0, 10, 20, 30]
+    assert snapshot["touchdown_arc_length"] == [20]  # clearance is zero from 20 m on
+    assert snapshot["times_s"] == [] and snapshot["stress_histories"] == []
+    assert snapshot["profiles"]["effective_tension"] == {"static": [1, 1, 1, 1], "min": None, "max": None}
+    assert snapshot["top_angle"] == {"static": 1, "history": []}
+    assert not any(call[0] == "TimeHistory" for call in calls)
+
+
+def test_fully_grounded_line_has_no_touchdown():
+    with pytest.raises(ValueError, match="entire line is grounded"):
+        final_touchdown([0, 10, 20], [0, 0, 0], 0)
+
+
+def test_unfinished_or_empty_results_are_rejected():
+    binding, options, objects, _ = fake_binding()
+    model = binding.Model("synthetic.sim")
+    model.simulationTimeStatus.CurrentTime = 3000
+    with pytest.raises(ValueError, match="stationary interval is incomplete"):
+        NativeAdapter(binding).read("synthetic.sim", {}, options)
+    model.state.name = "InStaticState"
+    with pytest.raises(ValueError, match="completed result state"):
+        NativeAdapter(binding).read("synthetic.sim", {}, options)
+    objects["riser"].RangeGraph = lambda variable, period: SimpleNamespace(X=[], Min=[], Max=[])
+    with pytest.raises(ValueError, match="arc grid is empty"):
+        NativeAdapter(binding).read("synthetic.sim", {}, {**options, "analysis_type": "static"})
+
+
+def test_stress_section_must_be_valid_and_uniform():
+    binding, options, objects, _ = fake_binding()
+    objects["pipe"].StressID = 0.2731
+    with pytest.raises(ValueError, match="valid StressOD and StressID"):
+        NativeAdapter(binding).read("synthetic.sim", {}, options)
+    objects["pipe"].StressID = 0.2343
+    objects["joint"] = SimpleNamespace(StressOD=0.2731, StressID=0.2300)
+    objects["riser"].LineType = ["pipe", "joint"]
+    with pytest.raises(ValueError, match="sections differ"):
+        NativeAdapter(binding).read("synthetic.sim", {}, options)
+
+
+def test_load_adapter_wraps_the_installed_binding(monkeypatch):
+    import sys
+
+    from digitalmodel.riser_results.native import load_adapter
+
+    binding = SimpleNamespace()
+    monkeypatch.setitem(sys.modules, "OrcFxAPI", binding)
+    assert load_adapter().api is binding

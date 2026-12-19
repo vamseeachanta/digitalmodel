@@ -664,10 +664,8 @@ Potential improvements for future versions:
 
 ## Related Documentation
 
-- [File Organization Standards](../.agent-os/standards/FILE_ORGANIZATION_STANDARDS.md)
-- [AI Agent Guidelines](../docs/domains/ai/AI_AGENT_GUIDELINES.md)
-- [Development Workflow](../docs/domains/workflow/DEVELOPMENT_WORKFLOW.md)
-- [HTML Reporting Standards](../docs/domains/standards/HTML_REPORTING_STANDARDS.md)
+- [Repository structure standard](../../standards/repo-structure.md)
+- [HTML Reporting Standards](HTML_REPORTING_STANDARDS.md)
 
 ## Support
 

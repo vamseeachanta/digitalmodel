@@ -104,7 +104,7 @@ class TestBuildInventory:
 
     def test_usage_stats_from_spec_files(self):
         """Usage stats should work with spec directory (may be empty)."""
-        spec_dir = PROJECT_ROOT / "docs" / "modules" / "orcaflex" / "library"
+        spec_dir = PROJECT_ROOT / "docs" / "domains" / "orcaflex" / "library"
         if spec_dir.exists():
             usage = scan_spec_library(spec_dir)
             # Should return a dict even if no specs matched

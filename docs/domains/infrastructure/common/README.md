@@ -1,17 +1,8 @@
 # common
 
-> Part of `digitalmodel.infrastructure`
+> `digitalmodel.infrastructure.common`
 
-## Overview
+digitalmodel.infrastructure.common - Backward-compat namespace (deprecated).
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.infrastructure.common import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/infrastructure/common](../../../../src/digitalmodel/infrastructure/common/)
+- Tests: [tests/infrastructure/common](../../../../tests/infrastructure/common/)

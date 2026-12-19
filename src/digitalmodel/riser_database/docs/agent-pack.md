@@ -11,11 +11,13 @@
 | Status | DRAFT; second-provider clearance pending |
 | Implementation-map ref | `1dba289c5dc1bc8dc82d72e4bfe02f8dcfc22c23` (pack code pin); map data revision `270c8759c374b67a7f032953e7fcdb14e0224461` |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 `RiserDatabase` loads five keyed reference tables, checks their fingerprints and column sets, and exposes typed rows and exact-key lookups; citation getters return scalar factors with a `Citation` rather than performing a riser response analysis. [src/digitalmodel/riser_database/loader.py:L162-L168] [src/digitalmodel/riser_database/loader.py:L183-L214] [src/digitalmodel/riser_database/loader.py:L235-L289] [src/digitalmodel/riser_database/getters.py:L122-L141]
 
-The package scope includes all three Python files and no excluded subpackage; its public exports include the loader, five row classes, seven getters and the bundled citation helper. [src/digitalmodel/riser_database/__init__.py:L8-L48]
+The package scope includes all three Python files and no excluded subpackage; its public exports include the loader, five row classes, seven getters and the bundled citation helper. On main the package has a fourth Python file, `code_check_getters.py`, and exports an eighth getter, `get_dnv_safety_class_factor`, which takes a `low`, `normal` or `high` selector, raises `ValueError` for any other value and never falls back to a standalone default [src/digitalmodel/riser_database/__init__.py:L8-L48] (main 205ab782a) [src/digitalmodel/riser_database/code_check_getters.py:L30-L50] (main 205ab782a). [src/digitalmodel/riser_database/__init__.py:L8-L48]
 
 Registry maturity is `development`; the initial documentation's three-table and two-getter description is historical rather than a current inventory. [docs/registry/module-routing.yaml:L484-L489] [docs/riser_database.md:L3-L6] [src/digitalmodel/riser_database/loader.py:L162-L168] [src/digitalmodel/riser_database/__init__.py:L40-L47]
 
@@ -57,7 +59,7 @@ The code pin above applies to the original inventory and line citations. Revisio
 | DFF, SCF, weight, buoyancy and equivalent-stress design factors | dimensionless | `CitedValue(value, citation, units)` | [src/digitalmodel/riser_database/getters.py:L122-L243] |
 | Flex-joint limits | degrees | One `CitedValue` per selected kind | [src/digitalmodel/riser_database/getters.py:L246-L276] |
 | Envelope criteria | dimensionless design factor; angles in degrees | Frozen object with criteria set, category and three cited quantities | [src/digitalmodel/riser_database/getters.py:L113-L119] [src/digitalmodel/riser_database/getters.py:L344-L359] |
-| `riser_citations()` | keyed cited values | Five keys on success; empty mapping on any caught resolution failure, with first warning only | [src/digitalmodel/riser_database/getters.py:L377-L395] |
+| `riser_citations()` | keyed cited values | Five keys on success; empty mapping on any caught resolution failure, with first warning only; on main only exhausted wiki discovery (`resolver_unconfigured:`) with no explicit root returns an empty mapping, with a one-shot warning, and any other resolution error is raised [src/digitalmodel/riser_database/getters.py:L366-L403] (main 205ab782a) | [src/digitalmodel/riser_database/getters.py:L377-L395] |
 
 Vector axes and RAO phase are NOT_APPLICABLE to the scalar and identifier outputs; no vector, motion or complex response is returned. [src/digitalmodel/riser_database/loader.py:L60-L141] [src/digitalmodel/riser_database/getters.py:L113-L119]
 
@@ -162,7 +164,7 @@ rg -n 'float\(|int\(|DEFAULT|FACTOR|LIMIT|\.get\(|units=|_m\b|_mm\b|_in\b|_ft\b|
 
 | Site | Symptom / classification | Existing detection / gap | Tracking |
 |---|---|---|---|
-| S01 `getters.py:386–395` | Every `CitationResolutionError` becomes `{}`; later calls lose even the warning, including a configured but stale wiki | RDB-04 detects standalone degradation only; no detection check exists for configured-wiki rejection | #2166; [src/digitalmodel/riser_database/getters.py:L377-L395] |
+| S01 `getters.py:386–395` | Every `CitationResolutionError` becomes `{}`; later calls lose even the warning, including a configured but stale wiki (resolved in code on main: configured roots and page errors are raised, and `test_helper_rejects_stale_configured_wiki` and `test_helper_preserves_configured_page_errors` exist in `tests/riser_database/test_citations.py:L295-L355` (main 205ab782a); #2166 is still open for residual edition labels) | RDB-04 detects standalone degradation only; no detection check exists for configured-wiki rejection | #2166; [src/digitalmodel/riser_database/getters.py:L377-L395] |
 | S25 `loader.py:243` | Manifest parsing uses `yaml.safe_load`, whose duplicate mapping keys can overwrite earlier values; strict duplicate-key rejection is absent | no detection check exists for duplicate manifest keys | issue pending (1); [src/digitalmodel/riser_database/loader.py:L242-L256] |
 | S02 `loader.py:50–51` | Empty numeric field becomes `None`; unknown is distinct from true zero | RDB-03 missing-depth fixture | [src/digitalmodel/riser_database/loader.py:L49-L57] [tests/riser_database/test_loader.py:L88-L91] |
 | S03 `loader.py:53` | `float` of external CSV text accepts nonfinite strings; comma/group/decimal conventions are not normalized; malformed text raises | no detection check exists for nonfinite or locale input | issue pending (1); [src/digitalmodel/riser_database/loader.py:L49-L57] |
@@ -210,7 +212,7 @@ Append-only record; no earlier entries are asserted.
 
 | Date | Entry | Lesson and evidence | Pack change | Shared-log reference |
 |---|---|---|---|---|
-| 2026-10-16 | Initial pack | Treat standalone degradation and configured-wiki errors separately; the current helper catches both. [src/digitalmodel/riser_database/getters.py:L377-L395] | S01 and RDB-04 limit the fail-closed claim | #2166 |
+| 2026-10-16 | Initial pack | Treat standalone degradation and configured-wiki errors separately; the current helper catches both. [src/digitalmodel/riser_database/getters.py:L377-L395] | S01 and RDB-04 limit the fail-closed claim (at the pin; on main the helper is fail-closed for configured wikis) | #2166 |
 | 2026-10-16 | Initial pack | An optional numeric cell is unknown, not zero, and a table hash does not validate physical input domains. [src/digitalmodel/riser_database/loader.py:L49-L57] [src/digitalmodel/riser_database/loader.py:L183-L214] | S02–S04, S12–S24 | issue pending (1) |
 
 ## 8. Maintainer
@@ -274,7 +276,7 @@ The 61 baseline skips comprise one unimplemented migration module, one unavailab
 
 | Open item | Disposition / responsible review | Issue |
 |---|---|---|
-| S01 configured-wiki fail-open | Maintainer correction; current code confirms the existing incident | #2166 |
+| S01 configured-wiki fail-open | Maintainer correction; current code confirms the existing incident (at the pin; fixed in code on main, see S01 above) | #2166 |
 | Numeric completeness, finite/physical domains, mixed units, unverified elevation datum/sign, YAML criteria/category shape and flattening loss, S03–S04/S12–S27/S29–S37 | Maintainer validation work; no module code changed here | issue pending (1) |
 | API RP 16Q placeholder crosswalk, historical docs and standards-basis uncertainty | Maintainer metadata/documentation reconciliation; licensed clause text remains unchecked | issue pending (2) |
 | Empty in-package map inventory | Maintainer map update/classification for the section-3 methods | issue pending (3) |

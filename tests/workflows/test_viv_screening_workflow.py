@@ -23,6 +23,7 @@ def screening_input():
         "viv_screening": {
             "design_life_years": 20.0,
             "dff": 3.0,
+            "sn_curve": {"curve": "F1", "environment": "seawater_cp"},
             "structure": {
                 "length_m": 60.0,
                 "outer_diameter_m": 0.2731,
@@ -183,15 +184,25 @@ def test_invalid_physics_fails_closed(tmp_path, screening_input, group, key, val
 
 
 def test_damage_rate_is_annual_and_verdict_uses_dff(tmp_path, screening_input):
-    first = run_input(tmp_path, screening_input)
     settings = screening_input["viv_screening"]
-    settings.update(design_life_years=1.0, dff=1.0)
+    settings.update(design_life_years=5.0, dff=3.0)
+    first = run_input(tmp_path, screening_input)
+    settings.update(design_life_years=6.0, dff=2.0)
     second = run_input(tmp_path, screening_input)
     assert first["screening_status"] == "fail"
-    assert second["screening_status"] == "pass"
+    assert second["screening_status"] == "fail"
+    assert first["required_life_years"] == 15.0
+    assert second["required_life_years"] == 12.0
     assert second["screening_damage_rate_per_year"] == pytest.approx(
         first["screening_damage_rate_per_year"]
     )
+    assert first["screening_life_years"] == pytest.approx(
+        1 / first["screening_damage_rate_per_year"]
+    )
+    # Life exceeds the required life, but mode 2 is in-line locked and
+    # unassessed, so the screen escalates instead of passing (#3283 V01).
+    settings.update(design_life_years=1.0, dff=1.0)
+    assert_escalated(run_input(tmp_path, screening_input), "T6")
 
 
 def test_profile_intersection_and_il_only_requires_stress(tmp_path, screening_input):
@@ -245,9 +256,8 @@ def test_il_only_lock_in_is_unassessed(tmp_path, screening_input):
     result = run_input(tmp_path, screening_input)
     assert result["cf_lock_in_count"] == 0
     assert result["il_lock_in_count"] == 1
-    assert result["screening_status"] == "pass"
-    assert result["screening_damage_rate_per_year"] == 0.0
-    assert result["screening_life_years"] == float("inf")
+    # Zero cross-flow damage cannot certify in-line lock-in (#3283 V01).
+    assert_escalated(result, "T6", "in-line fatigue is not assessed")
     assert result.get("il_lock_in_unassessed") is True
     summary = pd.read_csv(result["summary_csv"]).iloc[0]
     assert bool(summary["il_lock_in_unassessed"]) is True
@@ -273,8 +283,9 @@ def test_mixed_lock_in_preserves_example_totals(tmp_path):
     assert result["lock_in_modes"] == [1, 2]
     assert result["cf_lock_in_count"] == result["il_lock_in_count"] == 1
     assert result["screening_status"] == "fail"
-    assert result["screening_damage_rate_per_year"] == 0.09283365625182306
-    assert result["screening_life_years"] == 10.771955348687046
+    # Unrounded A/D 0.52211389 (was rounded to 0.5221 before #3283 V03).
+    assert result["screening_damage_rate_per_year"] == 0.09284600890335798
+    assert result["screening_life_years"] == 10.770522199192051
     assert result.get("il_lock_in_unassessed") is True
     summary = pd.read_csv(result["summary_csv"]).iloc[0]
     assert bool(summary["il_lock_in_unassessed"]) is True
@@ -334,7 +345,8 @@ def test_il_mode_beyond_requested_modes_cannot_clear_screen(tmp_path, screening_
     settings["n_modes"] = 4
     complete = run_input(tmp_path, screening_input)
     assert complete["lock_in_modes"] == [3]
-    assert complete["screening_status"] == "pass"
+    # In-line-only lock-in is not assessed for fatigue, so it cannot pass (#3283 V01).
+    assert_escalated(complete, "T6")
     assert pd.read_csv(complete["results_csv"]).iloc[-1]["Vr_hi"] == pytest.approx(0.95)
 
 
@@ -431,4 +443,29 @@ def test_modal_coverage_rejects_invalid_frequency(
 
     monkeypatch.setattr(BeamProperties, "natural_frequency", lambda self, mode: frequency)
     with pytest.raises(ValueError, match="natural frequency"):
+        run_input(tmp_path, screening_input)
+
+
+def test_hydrodynamic_diameter_sets_reduced_velocity_not_stiffness(
+    tmp_path, screening_input
+):
+    """Vr = U/(f D) and Re = U D/nu use the foam; the frequency keeps the pipe EI."""
+    block = screening_input["viv_screening"]
+    bare = run_input(tmp_path, copy.deepcopy(screening_input))
+    block["structure"]["hydrodynamic_diameter_m"] = 0.5462  # twice the pipe diameter
+    foam = run_input(tmp_path, screening_input)
+    foam_rows = pd.read_csv(tmp_path / "results/input_viv_screening.csv")
+    inertia = math.pi / 64 * (0.2731**4 - 0.2287**4)
+    frequency = math.pi / 2 / 60.0**2 * math.sqrt(2.07e11 * inertia / 180.0)
+    row = foam_rows.iloc[0]  # the second run overwrote the first
+    assert row["f_n_Hz"] == pytest.approx(frequency, rel=1e-9)
+    assert row["Vr_hi"] == pytest.approx(0.22 / (frequency * 0.5462), rel=1e-9)
+    assert row["reynolds"] == pytest.approx(0.22 * 0.5462 / 1.19e-6, rel=1e-9)
+    assert foam["structure"]["outer_diameter_m"] == bare["structure"]["outer_diameter_m"]
+
+
+@pytest.mark.parametrize("value", [0.2, 0.0, -1.0, float("nan"), "wide"])
+def test_invalid_hydrodynamic_diameter_fails_closed(tmp_path, screening_input, value):
+    screening_input["viv_screening"]["structure"]["hydrodynamic_diameter_m"] = value
+    with pytest.raises(ValueError, match="hydrodynamic_diameter_m"):
         run_input(tmp_path, screening_input)

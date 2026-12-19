@@ -109,6 +109,11 @@ def complete_inputs():
         "beam_m": 20.0, "draft_m": 7.0, "depth_m": 10.0,
         "displacement_tonnes": 1000.0, "cb": 0.65,
         "actual_z_cm3": 500000.0, "prop_diameter_m": 4.0, "trim_m": 0.0,
+        "imo_weather": {
+            "windage_area_m2": 500.0, "windage_lever_m": 6.0, "kg_m": 8.0,
+            "deck_edge_immersion_deg": 20.0, "downflooding_angle_deg": 60.0,
+            "bilge": "round", "bilge_keel_area_m2": 0.0,
+        },
     }
 
 
@@ -310,5 +315,6 @@ def test_direct_stability_check_rejects_malformed_curve(angles, gz):
 def test_stability_row_and_aggregate_identify_limited_scope():
     report = run_compliance_checks(complete_inputs())
     assert "Part A 2.2" in report["checks"][0]["name"]
-    assert "Part A 2.2 only" in report["name"]
+    assert "Part A 2.3" in report["checks"][1]["name"]
+    assert "Part A 2.2 and 2.3" in report["name"]
     assert report["status"] == "PASS"

@@ -3,13 +3,15 @@
 | Header | Value |
 | --- | --- |
 | Module / repository | `weather_window` / `digitalmodel` |
-| Package / scope | `src/digitalmodel/weather_window`; both Python files, with the imported persistence implementation examined as a dependency |
+| Package / scope | `src/digitalmodel/weather_window`; both Python files at the pin (main also has `forecast.py` [src/digitalmodel/weather_window/forecast.py:L1-L101] (main 205ab782a)), with the imported persistence implementation examined as a dependency |
 | Pack revision / date | 1 / 2026-10-25 |
 | Code pin | `f1d58a2ac0db65e68b5b690f0a609ef4746d114e` |
 | Analysis family | Engineering calculations (`EC`); AQG r0, Python calculations |
 | Quality role / status | Engineering calculations quality manager / `DRAFT` |
 
 Weather-window dependency source citations are refreshed to `ff5124706aed26ec8b64629b9a31686d2c9c05ed`; this package and the other source citations retain the code pin above.
+
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
 ## 1. Purpose and scope
 
@@ -178,7 +180,7 @@ rg -n --glob '*.py' 'float\(|int\(|dtype=float|or \{\}|get\(|None|hours|_m|write
 | Standards/provenance are descriptive | WW6 detects absent editions, clause evidence and citation sidecar in results. [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/weather_window/workflow.py:L83-L99] | Issue pending (3). |
 | [#2614](https://github.com/vamseeachanta/digitalmodel/issues/2614): upstream wind/current rejection | Non-None wind/current limits are rejected during `OperabilityInput` validation and checked again before calculation; the regression file covers validation, trusted-data bypasses and fail-before-scatter behaviour. This wrapper does not call that class. [src/digitalmodel/orcaflex/weather_window.py:L107-L161] [tests/orcaflex/test_operability_limits.py] [src/digitalmodel/weather_window/workflow.py:L58-L70] | Rejection is implemented upstream; this wrapper retains its explicit Hs-only screening contract. |
 | #924: feature lead, not a defect incident | Closed-form and workflow assertions cover the feature's run counting and fit; WW2/WW3 are detection checks for regression. [tests/workflows/test_durable_workflows.py:L1554-L1568] [tests/workflows/test_durable_workflows.py:L2310-L2349] | No incident attributed to this issue. |
-| #1661: integration lead, not an established incident | Current package accepts caller-provided Hs values and contains no network fetch. [src/digitalmodel/weather_window/workflow.py:L23-L29] [src/digitalmodel/weather_window/workflow.py:L102-L141] | #1661; no detection check exists for live-data integration here. |
+| #1661: integration lead, not an established incident | At the pin the package accepted only caller-provided Hs values. #1661 is closed (2026-12-18): main adds `forecast.assess_forecast_window`, which takes a client exposing `query_by_date` (the Open-Meteo client is the documented example), keeps the samples in the requested period, requires at least two samples at a constant step, calls `assess_weather_window` and returns `first_viable_window_start` and the forecast period; it applies no alpha-factor reduction to the Hs limit [src/digitalmodel/weather_window/forecast.py:L1-L101] (main 205ab782a). `workflow.py` itself still has no network fetch [src/digitalmodel/weather_window/workflow.py:L23-L29] [src/digitalmodel/weather_window/workflow.py:L102-L141] | #1661; no detection check exists for live-data integration here. |
 
 ## 7. Lessons log
 
@@ -250,6 +252,6 @@ Offline evidence at the code pin, baseline and after this documentation change: 
 | C3: standards qualification from section 3, independent published benchmark, Citation sidecar, input fingerprint and output provenance | Family quality manager to confirm editions/clause titles; maintainers to add evidence and test coverage. Issue pending (3). [src/digitalmodel/weather_window/workflow.py:L19-L20] [src/digitalmodel/weather_window/workflow.py:L83-L99] [src/digitalmodel/weather_window/workflow.py:L132-L141] |
 | C4: section-3 method families absent from map inventory | Maintainers to register families and re-run inventory/search at the first map revision with in-package rows. Issue pending (4). [src/digitalmodel/weather_window/workflow.py:L30-L99] |
 | C5: upstream wind/current rejection | [#2614](https://github.com/vamseeachanta/digitalmodel/issues/2614) is addressed by rejecting active unsupported limits, with regression coverage in [tests/orcaflex/test_operability_limits.py]; the separate Hs-only wrapper retains its existing contract. [src/digitalmodel/orcaflex/weather_window.py:L107-L161] [src/digitalmodel/weather_window/workflow.py:L48-L54] |
-| C6: live metocean integration | Existing integration lead #1661; current router expects provided series, and no live-data detection check exists here. [src/digitalmodel/weather_window/workflow.py:L102-L117] |
+| C6: live metocean integration | Integration lead #1661 (closed 2026-12-18; forecast entry point `assess_forecast_window` added on main [src/digitalmodel/weather_window/forecast.py:L56-L101] (main 205ab782a), tested in `tests/weather_window/test_forecast_window.py` (main 205ab782a)); the workflow router still expects provided series, and no live-data detection check was recorded at the pin. [src/digitalmodel/weather_window/workflow.py:L102-L117] |
 
 Existing issue [#924](https://github.com/vamseeachanta/digitalmodel/issues/924) is a feature reference; the upstream incident [#2614](https://github.com/vamseeachanta/digitalmodel/issues/2614) is addressed by unsupported-limit rejection. The remaining input, rounding, provenance and map gaps are grouped into four issue drafts. [src/digitalmodel/weather_window/workflow.py:L48-L141] [src/digitalmodel/orcaflex/weather_window.py:L107-L161] [src/digitalmodel/orcaflex/weather_window.py:L253-L263]

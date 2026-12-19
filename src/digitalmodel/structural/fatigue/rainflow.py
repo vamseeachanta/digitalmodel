@@ -8,7 +8,7 @@ variable amplitude fatigue analysis.
 
 Key Features:
 - ASTM E1049-85 compliant rainflow counting
-- Fast implementation with vectorized operations
+- Counting by the shared structural rainflow kernel
 - Half-cycle and full-cycle extraction
 - Gate filtering for noise removal
 - Cycle range binning and statistics
@@ -27,27 +27,11 @@ import logging
 from pathlib import Path
 import warnings
 
+from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
+
 # Configure pandas to use Python strings instead of pyarrow strings for compatibility
 # with pandas 3.0+ which may have issues with pyarrow string backend
 pd.options.mode.string_storage = 'python'
-
-# Optional numba import for performance
-try:
-    from numba import jit, njit
-    NUMBA_AVAILABLE = True
-except ImportError:
-    # Fallback decorators that do nothing
-    def jit(*args, **kwargs):
-        def decorator(func):
-            return func
-        return decorator
-
-    def njit(*args, **kwargs):
-        def decorator(func):
-            return func
-        return decorator
-
-    NUMBA_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
 
@@ -81,130 +65,28 @@ class CycleStatistics:
     filter_removed: int
 
 
-@njit(cache=True)
-def _find_turning_points_numba(time_series: np.ndarray) -> np.ndarray:
+def _turning_points(time_series: np.ndarray) -> np.ndarray:
+    """Return the peaks and valleys of a series, with both ends.
+
+    A peak or valley held over several equal samples is one turning point.
+    A constant series of two or more samples has none.
     """
-    Find turning points (peaks and valleys) using numba for speed
-
-    Parameters
-    ----------
-    time_series : np.ndarray
-        Input time series data
-
-    Returns
-    -------
-    np.ndarray
-        Array of turning points
-    """
-    n = len(time_series)
-    if n < 3:
-        return time_series.copy()
-
-    # Pre-allocate with maximum possible size
-    turning_points = np.empty(n, dtype=np.float64)
-    tp_count = 0
-
-    # Add first point if it's different from second
-    if time_series[0] != time_series[1]:
-        turning_points[tp_count] = time_series[0]
-        tp_count += 1
-
-    # Find interior turning points
-    for i in range(1, n - 1):
-        prev_val = time_series[i - 1]
-        curr_val = time_series[i]
-        next_val = time_series[i + 1]
-
-        # Peak condition
-        if curr_val > prev_val and curr_val > next_val:
-            turning_points[tp_count] = curr_val
-            tp_count += 1
-        # Valley condition
-        elif curr_val < prev_val and curr_val < next_val:
-            turning_points[tp_count] = curr_val
-            tp_count += 1
-        # Handle plateau conditions
-        elif curr_val != prev_val and curr_val != next_val:
-            if (curr_val - prev_val) * (next_val - curr_val) < 0:
-                turning_points[tp_count] = curr_val
-                tp_count += 1
-
-    # Add last point if it's different from second-to-last
-    if time_series[-1] != time_series[-2]:
-        turning_points[tp_count] = time_series[-1]
-        tp_count += 1
-
-    return turning_points[:tp_count]
+    points = np.array(extract_reversals(time_series)[0], dtype=np.float64)
+    if len(points) == 1 and len(time_series) > 1:
+        return points[:0]
+    return points
 
 
-@njit(cache=True)
-def _rainflow_counting_numba(turning_points: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
-    """
-    Perform rainflow counting using numba for speed
-
-    Parameters
-    ----------
-    turning_points : np.ndarray
-        Array of turning points
-
-    Returns
-    -------
-    ranges : np.ndarray
-        Cycle ranges
-    counts : np.ndarray
-        Cycle counts (0.5 for half cycles, 1.0 for full cycles)
-    """
-    n = len(turning_points)
-    if n < 2:
-        return np.array([]), np.array([])
-
-    # Use dynamic arrays for cycles
-    max_cycles = n  # Conservative estimate
-    ranges = np.empty(max_cycles, dtype=np.float64)
-    counts = np.empty(max_cycles, dtype=np.float64)
-    cycle_count = 0
-
-    # Stack for rainflow counting
-    stack = np.empty(n, dtype=np.float64)
-    stack_size = 0
-
-    # Process each turning point
-    for i in range(n):
-        # Add point to stack
-        stack[stack_size] = turning_points[i]
-        stack_size += 1
-
-        # Check for extractable cycles
-        while stack_size >= 3:
-            # Get last three points
-            X = abs(stack[stack_size - 3] - stack[stack_size - 2])
-            Y = abs(stack[stack_size - 2] - stack[stack_size - 1])
-
-            if X <= Y:
-                # Extract cycle
-                if stack_size >= 4:
-                    # Full cycle
-                    range_val = abs(stack[stack_size - 3] - stack[stack_size - 2])
-                    ranges[cycle_count] = range_val
-                    counts[cycle_count] = 1.0
-                    cycle_count += 1
-
-                    # Remove the extracted points
-                    stack[stack_size - 3] = stack[stack_size - 1]
-                    stack_size -= 2
-                else:
-                    break
-            else:
-                break
-
-    # Extract remaining half cycles
-    for i in range(stack_size - 1):
-        range_val = abs(stack[i] - stack[i + 1])
-        ranges[cycle_count] = range_val
-        counts[cycle_count] = 0.5
-        cycle_count += 1
-
-    return ranges[:cycle_count], counts[:cycle_count]
+def _count_turning_points(
+    turning_points: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Count cycles, returning ranges, means and counts (0.5 half, 1.0 full)."""
+    cycles = count_reversals(turning_points, range(len(turning_points)))
+    return (
+        np.array([c.range_value for c in cycles], dtype=np.float64),
+        np.array([c.mean_value for c in cycles], dtype=np.float64),
+        np.array([c.count for c in cycles], dtype=np.float64),
+    )
 
 
 class RainflowCounter:
@@ -311,11 +193,12 @@ class RainflowCounter:
 
     def _find_turning_points(self, time_series: np.ndarray) -> np.ndarray:
         """Find turning points in time series"""
-        return _find_turning_points_numba(time_series)
+        return _turning_points(time_series)
 
     def _rainflow_count(self, turning_points: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
         """Perform rainflow counting algorithm"""
-        return _rainflow_counting_numba(turning_points)
+        ranges, _, counts = _count_turning_points(turning_points)
+        return ranges, counts
 
     def _apply_gate_filter(self,
                           ranges: np.ndarray,
@@ -365,6 +248,8 @@ class RainflowCounter:
         """
         Combine cycles with similar ranges
 
+        Each group keeps its largest range, so merging never lowers damage.
+
         Parameters
         ----------
         ranges : np.ndarray
@@ -390,13 +275,15 @@ class RainflowCounter:
 
         # Define tolerance for "similar" ranges
         tolerance = self.params.bin_width or (np.max(ranges) - np.min(ranges)) / 1000
+        if tolerance <= 0:  # every range is equal
+            return np.array([np.max(ranges)]), np.array([np.sum(counts)])
 
         # Round ranges to tolerance
         df['range_rounded'] = np.round(df['range'] / tolerance) * tolerance
 
         # Group and sum
         grouped = df.groupby('range_rounded').agg({
-            'range': 'mean',  # Use mean of actual ranges
+            'range': 'max',
             'count': 'sum'
         }).reset_index()
 
@@ -549,49 +436,8 @@ class RainflowCounter:
         pd.DataFrame
             Cycles with range, mean, and count
         """
-        n = len(turning_points)
-        if n < 2:
-            return pd.DataFrame(columns=['range', 'mean', 'count'])
-
-        cycles = []
-        stack = []
-
-        for i in range(n):
-            stack.append(turning_points[i])
-
-            while len(stack) >= 3:
-                X = abs(stack[-3] - stack[-2])
-                Y = abs(stack[-2] - stack[-1])
-
-                if X <= Y:
-                    if len(stack) >= 4:
-                        # Full cycle
-                        stress_range = abs(stack[-3] - stack[-2])
-                        mean_stress = (stack[-3] + stack[-2]) / 2
-                        cycles.append({
-                            'range': stress_range,
-                            'mean': mean_stress,
-                            'count': 1.0
-                        })
-                        # Remove extracted points
-                        del stack[-3:-1]
-                    else:
-                        break
-                else:
-                    break
-
-        # Extract remaining half cycles
-        for i in range(len(stack) - 1):
-            stress_range = abs(stack[i] - stack[i + 1])
-            mean_stress = (stack[i] + stack[i + 1]) / 2
-            cycles.append({
-                'range': stress_range,
-                'mean': mean_stress,
-                'count': 0.5
-            })
-
-        # Create DataFrame and aggregate
-        df = pd.DataFrame(cycles)
+        ranges, means, counts = _count_turning_points(turning_points)
+        df = pd.DataFrame({'range': ranges, 'mean': means, 'count': counts})
         if len(df) == 0:
             return pd.DataFrame(columns=['range', 'mean', 'count'])
 
@@ -601,8 +447,8 @@ class RainflowCounter:
         df['mean_rounded'] = np.round(df['mean'] / tolerance) * tolerance
 
         grouped = df.groupby(['range_rounded', 'mean_rounded']).agg({
-            'range': 'mean',
-            'mean': 'mean',
+            'range': 'max',
+            'mean': 'max',
             'count': 'sum'
         }).reset_index()
 

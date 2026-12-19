@@ -1,40 +1,47 @@
-# ABOUTME: Downloads and updates OrcaFlex examples from Orcina website
-# ABOUTME: Extracts .yml and .py files, optionally keeps binary .dat/.sim for conversion
+# ABOUTME: Compares Orcina's OrcaFlex examples pages with our recorded index
+# ABOUTME: Downloads named examples only on request, and never into this repo
 
 """
 OrcaFlex Examples Updater
 
-Downloads official OrcaFlex examples from Orcina website and extracts
-files for use as reference examples.
+Reads the category pages of the Orcina examples site and reports which examples
+are new, re-issued or withdrawn since the index in this repository was written.
+By default nothing is downloaded.
 
 Usage:
-    python scripts/update_orcaflex_examples.py
-    python scripts/update_orcaflex_examples.py --categories a c k
-    python scripts/update_orcaflex_examples.py --dry-run
-    python scripts/update_orcaflex_examples.py --keep-binaries  # For conversion workflow
+    python scripts/update_orcaflex_examples.py                      # check the site
+    python scripts/update_orcaflex_examples.py --categories c k     # check two pages
+    python scripts/update_orcaflex_examples.py --write-index        # record the site
+    python scripts/update_orcaflex_examples.py --download K05 L06 \\
+        --output-dir <folder outside this repository>
 
-Workflow for YAML conversion:
-    1. python scripts/update_orcaflex_examples.py --keep-binaries
-    2. python scripts/convert_orcaflex_to_yml.py
-    3. python scripts/update_orcaflex_examples.py  # To clean up binaries
+Terms (read 2026-12-18): Orcina publishes no licence for the example files. Its
+help states "Copyright Orcina Ltd. All rights reserved", and its robots.txt asks
+automated clients not to fetch the example zip files. So a download has to name
+its examples, is made by a person for their own use, and is refused inside this
+public repository. Keep the files in private storage. See
+docs/domains/orcaflex/examples/catalog/orcina_examples_catalogue.md.
+
+Workflow for YAML conversion (the conversion needs an OrcaFlex licence):
+    1. python scripts/update_orcaflex_examples.py --download K05 --output-dir DIR
+    2. python scripts/convert_orcaflex_to_yml.py --help
 """
 
 import argparse
+import json
 import logging
-import os
 import re
-import shutil
-import subprocess
 import sys
+import time
 import zipfile
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Optional
 from urllib.parse import unquote
 
 import requests
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Comment
 
-# Configure logging
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s - %(levelname)s - %(message)s",
@@ -42,372 +49,275 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
-# Constants
 ORCINA_EXAMPLES_URL = "https://www.orcina.com/resources/examples/"
-DEFAULT_OUTPUT_DIR = Path(__file__).parent.parent / "data" / "orcaflex_examples"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_INDEX = (
+    REPO_ROOT / "docs/domains/orcaflex/examples/metadata/orcina_site_index.json"
+)
+REQUEST_DELAY_S = 1.0
 
-# Example categories from Orcina website
+# Example categories on the Orcina site: page key -> name
 CATEGORIES = {
-    "a": ("A_production_risers", "Production Risers"),
-    "b": ("B_drilling_risers", "Drilling Risers"),
-    "c": ("C_moorings", "Moorings"),
-    "d": ("D_riser_installation", "Riser Installation"),
-    "e": ("E_pipelay_recovery", "Pipelay and Recovery"),
-    "f": ("F_payload_handling", "Payload Handling"),
-    "g": ("G_deployment", "Deployment"),
-    "h": ("H_offloading_systems", "Offloading Systems"),
-    "i": ("I_towed_systems", "Towed Systems"),
-    "j": ("J_defence", "Defence"),
-    "k": ("K_renewables", "Renewables"),
-    "l": ("L_diffraction", "Diffraction"),
-    "m": ("M_pipelines", "Pipelines"),
-    "z": ("Z_miscellaneous", "Miscellaneous"),
+    "a": "Production risers",
+    "b": "Drilling risers",
+    "c": "Moorings",
+    "d": "Riser installation",
+    "e": "Pipelay and recovery",
+    "f": "Payload handling",
+    "g": "Deployment",
+    "h": "Offloading systems",
+    "i": "Towed systems",
+    "j": "Defence",
+    "k": "Renewables",
+    "l": "Diffraction",
+    "m": "Pipelines",
+    "z": "Miscellaneous",
 }
 
-# File extensions to keep (text-readable)
-KEEP_EXTENSIONS = {".yml", ".yaml", ".py", ".txt", ".md", ".json", ".csv"}
+# Native OrcaFlex and OrcaWave files, removed on request after conversion
+BINARY_EXTENSIONS = {".dat", ".sim", ".owr", ".owd", ".wrk", ".gdf", ".dll", ".bts"}
 
-# File extensions to remove (binary)
-REMOVE_EXTENSIONS = {".dat", ".sim", ".owr", ".owd", ".wrk", ".gdf", ".dll", ".bts", ".x"}
+CODE_PATTERN = re.compile(r"^([A-Z]\d{2})\s+(.+)$")
+DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}(?= \d{2}:\d{2}:\d{2}$)")
+SIZE_PATTERN = re.compile(r"\((\d+(?:\.\d+)?)\s*([KMG])b\)", re.IGNORECASE)
+MB_PER_UNIT = {"K": 0.001, "M": 1.0, "G": 1000.0}
 
 
-class OrcaFlexExamplesUpdater:
-    """Downloads and processes OrcaFlex examples from Orcina website."""
+class SiteFormatError(RuntimeError):
+    """The page was fetched but does not look like an examples page."""
 
-    def __init__(
-        self,
-        output_dir: Path,
-        categories: Optional[list[str]] = None,
-        dry_run: bool = False,
-        keep_zips: bool = False,
-        keep_pdfs: bool = True,
-        keep_binaries: bool = False,
-    ):
-        self.output_dir = Path(output_dir)
-        self.categories = categories or list(CATEGORIES.keys())
-        self.dry_run = dry_run
-        self.keep_zips = keep_zips
-        self.keep_pdfs = keep_pdfs
-        self.keep_binaries = keep_binaries
-        self.session = requests.Session()
-        self.session.headers.update(
-            {
-                "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) OrcaFlexExamplesUpdater/1.0"
-            }
+
+@dataclass(frozen=True)
+class Example:
+    """One example as published on the site."""
+
+    code: str
+    title: str
+    category: str
+    updated: Optional[str]
+    zip_url: str
+    zip_mb: Optional[float]
+    pdf_url: Optional[str]
+
+
+def _size_mb(text: str) -> Optional[float]:
+    match = SIZE_PATTERN.search(text)
+    if match is None:
+        return None
+    return round(float(match.group(1)) * MB_PER_UNIT[match.group(2).upper()], 3)
+
+
+def parse_category_page(html: str, key: str) -> list[Example]:
+    """Read every example from one category page.
+
+    Raises SiteFormatError when the page holds no examples or one cannot be
+    read, so a changed site layout is never reported as "nothing new".
+    """
+    soup = BeautifulSoup(html, "html.parser")
+    examples = []
+    for panel in soup.select("div.row.examples"):
+        heading = panel.find("h3")
+        title_match = CODE_PATTERN.match(heading.get_text(strip=True)) if heading else None
+        if title_match is None:
+            raise SiteFormatError(f"category {key}: an example panel has no coded title")
+        code, title = title_match.groups()
+
+        zip_url = pdf_url = zip_mb = None
+        for link in panel.find_all("a", href=True):
+            href = link["href"]
+            if href.lower().endswith(".zip") and zip_url is None:
+                zip_url, zip_mb = href, _size_mb(link.get_text())
+            elif href.lower().endswith(".pdf") and pdf_url is None:
+                pdf_url = href
+        if zip_url is None:
+            raise SiteFormatError(f"{code}: no zip link found")
+
+        # The page carries the time of the last change in an HTML comment.
+        updated = None
+        for comment in panel.find_all(string=lambda node: isinstance(node, Comment)):
+            date = DATE_PATTERN.match(comment.strip())
+            if date:
+                updated = date.group(0)
+                break
+        examples.append(
+            Example(code, title, CATEGORIES[key], updated, zip_url, zip_mb, pdf_url)
+        )
+    if not examples:
+        raise SiteFormatError(f"category {key}: no examples found")
+    return examples
+
+
+def fetch_examples(session: requests.Session, keys: list[str]) -> dict[str, Example]:
+    """Fetch and read the given category pages. Any failure is raised."""
+    found: dict[str, Example] = {}
+    for position, key in enumerate(keys):
+        if position:
+            time.sleep(REQUEST_DELAY_S)
+        response = session.get(ORCINA_EXAMPLES_URL, params={"key": key}, timeout=30)
+        response.raise_for_status()
+        examples = parse_category_page(response.text, key)
+        logger.info("%s %s: %d examples", key.upper(), CATEGORIES[key], len(examples))
+        found.update({example.code: example for example in examples})
+    return found
+
+
+def load_index(path: Path) -> dict[str, Example]:
+    """Read the recorded index; an absent file is an empty index."""
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {row["code"]: Example(**row) for row in data["examples"]}
+
+
+def write_index(path: Path, examples: dict[str, Example]) -> None:
+    """Record the site as one row per example, in code order."""
+    rows = [asdict(examples[code]) for code in sorted(examples)]
+    data = {"source": ORCINA_EXAMPLES_URL, "examples": rows}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+
+def compare(
+    recorded: dict[str, Example], site: dict[str, Example], keys: list[str]
+) -> dict[str, list[str]]:
+    """Codes that are new, changed or withdrawn within the categories read."""
+    names = {CATEGORIES[key] for key in keys}
+    known = {code: row for code, row in recorded.items() if row.category in names}
+    return {
+        "new": sorted(set(site) - set(known)),
+        "changed": sorted(c for c in set(site) & set(known) if site[c] != known[c]),
+        "withdrawn": sorted(set(known) - set(site)),
+    }
+
+
+def check_output_dir(output_dir: Path) -> Path:
+    """Refuse a download folder inside this public repository."""
+    resolved = output_dir.resolve()
+    if resolved == REPO_ROOT or REPO_ROOT in resolved.parents:
+        raise ValueError(
+            f"{output_dir} is inside this public repository. Orcina's example files "
+            "carry no licence to redistribute them; choose a private folder."
+        )
+    return resolved
+
+
+def download_example(
+    session: requests.Session, example: Example, output_dir: Path, keep_zip: bool = True
+) -> Path:
+    """Download and unpack one example into <output_dir>/<code>/<updated>/.
+
+    The date folder keeps a re-issued example beside the earlier copy.
+    """
+    target = output_dir / example.code / (example.updated or "undated")
+    target.mkdir(parents=True, exist_ok=True)
+    zip_path = target / unquote(example.zip_url.rsplit("/", 1)[-1])
+    with session.get(example.zip_url, stream=True, timeout=120) as response:
+        response.raise_for_status()
+        with open(zip_path, "wb") as f:
+            for chunk in response.iter_content(chunk_size=1 << 16):
+                f.write(chunk)
+    with zipfile.ZipFile(zip_path) as archive:
+        archive.extractall(target / "files")
+    if not keep_zip:
+        zip_path.unlink()
+    return target
+
+
+def remove_binaries(folder: Path) -> int:
+    """Delete native OrcaFlex and OrcaWave files; return how many were deleted."""
+    doomed = [
+        path
+        for path in folder.rglob("*")
+        if path.is_file() and path.suffix.lower() in BINARY_EXTENSIONS
+    ]
+    for path in doomed:
+        path.unlink()
+    return len(doomed)
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        description="Check the Orcina examples site for new or re-issued examples",
+        epilog="Categories: " + ", ".join(f"{k} {v}" for k, v in CATEGORIES.items()),
+    )
+    parser.add_argument(
+        "--categories", nargs="+", choices=list(CATEGORIES), metavar="KEY",
+        help="category pages to read (default: all)",
+    )
+    parser.add_argument(
+        "--index", type=Path, default=DEFAULT_INDEX, help="recorded index file"
+    )
+    parser.add_argument(
+        "--write-index", action="store_true",
+        help="record the site in the index (all categories only)",
+    )
+    parser.add_argument(
+        "--download", nargs="+", metavar="CODE", default=[],
+        help="examples to download, for example K05 L06 (needs --output-dir)",
+    )
+    parser.add_argument(
+        "--output-dir", type=Path, help="private download folder, outside this repository"
+    )
+    parser.add_argument(
+        "--delete-zips", action="store_true", help="delete each zip after unpacking"
+    )
+    parser.add_argument(
+        "--delete-binaries", action="store_true",
+        help="delete native files after unpacking, keeping scripts, text and PDFs",
+    )
+    return parser
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    """Return 0 when the index matches the site, 3 when it does not, 1 on failure."""
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    keys = args.categories or list(CATEGORIES)
+    if args.write_index and args.categories:
+        parser.error("--write-index records the whole site; leave out --categories")
+    if args.download and args.output_dir is None:
+        parser.error("--download needs --output-dir")
+
+    session = requests.Session()
+    session.headers.update({"User-Agent": "OrcaFlexExamplesUpdater/2.0"})
+    try:
+        output_dir = check_output_dir(args.output_dir) if args.download else None
+        recorded = load_index(args.index)
+        site = fetch_examples(session, keys)
+        changes = compare(recorded, site, keys)
+        for kind, codes in changes.items():
+            for code in codes:
+                row = site.get(code) or recorded[code]
+                print(f"{kind:9} {code} {row.title} (site date {row.updated})")
+        print(
+            f"{len(site)} examples on the site; "
+            + ", ".join(f"{len(codes)} {kind}" for kind, codes in changes.items())
         )
 
-    def get_zip_urls(self, category_key: str) -> list[str]:
-        """Fetch ZIP file URLs from a category page."""
-        url = f"{ORCINA_EXAMPLES_URL}?key={category_key}"
-        logger.info(f"Fetching category {category_key.upper()} from {url}")
-
-        try:
-            response = self.session.get(url, timeout=30)
-            response.raise_for_status()
-        except requests.RequestException as e:
-            logger.error(f"Failed to fetch {url}: {e}")
-            return []
-
-        soup = BeautifulSoup(response.text, "html.parser")
-        zip_urls = []
-
-        for link in soup.find_all("a", href=True):
-            href = link["href"]
-            if href.endswith(".zip"):
-                zip_urls.append(href)
-
-        logger.info(f"Found {len(zip_urls)} ZIP files in category {category_key.upper()}")
-        return zip_urls
-
-    def download_file(self, url: str, dest_path: Path) -> bool:
-        """Download a file from URL to destination path."""
-        if self.dry_run:
-            logger.info(f"[DRY-RUN] Would download: {url}")
-            return True
-
-        try:
-            response = self.session.get(url, stream=True, timeout=120)
-            response.raise_for_status()
-
-            dest_path.parent.mkdir(parents=True, exist_ok=True)
-
-            with open(dest_path, "wb") as f:
-                for chunk in response.iter_content(chunk_size=8192):
-                    f.write(chunk)
-
-            logger.info(f"Downloaded: {dest_path.name}")
-            return True
-
-        except requests.RequestException as e:
-            logger.error(f"Failed to download {url}: {e}")
-            return False
-
-    def extract_zip(self, zip_path: Path, extract_dir: Path) -> bool:
-        """Extract a ZIP file to destination directory."""
-        if self.dry_run:
-            logger.info(f"[DRY-RUN] Would extract: {zip_path.name}")
-            return True
-
-        try:
-            with zipfile.ZipFile(zip_path, "r") as zf:
-                zf.extractall(extract_dir)
-            logger.info(f"Extracted: {zip_path.name}")
-            return True
-        except zipfile.BadZipFile as e:
-            logger.error(f"Failed to extract {zip_path}: {e}")
-            return False
-
-    def clean_extracted_files(self, directory: Path) -> dict[str, int]:
-        """Remove binary files and keep only text-readable files."""
-        if self.dry_run:
-            logger.info(f"[DRY-RUN] Would clean: {directory}")
-            return {"removed": 0, "kept": 0}
-
-        if self.keep_binaries:
-            logger.info("Keeping binary files (.dat, .sim) for conversion workflow")
-            return {"removed": 0, "kept": 0}
-
-        stats = {"removed": 0, "kept": 0}
-
-        for file_path in directory.rglob("*"):
-            if not file_path.is_file():
-                continue
-
-            ext = file_path.suffix.lower()
-
-            # Remove binary files
-            if ext in REMOVE_EXTENSIONS:
-                file_path.unlink()
-                stats["removed"] += 1
-            # Optionally remove PDFs
-            elif ext == ".pdf" and not self.keep_pdfs:
-                file_path.unlink()
-                stats["removed"] += 1
-            else:
-                stats["kept"] += 1
-
-        return stats
-
-    def organize_files(self, category_dir: Path) -> dict[str, list[Path]]:
-        """Organize extracted files into yml_models and python_scripts folders."""
-        if self.dry_run:
-            return {"yml": [], "py": []}
-
-        yml_dir = self.output_dir / "yml_models"
-        py_dir = self.output_dir / "python_scripts"
-        yml_dir.mkdir(exist_ok=True)
-        py_dir.mkdir(exist_ok=True)
-
-        organized = {"yml": [], "py": []}
-
-        # Get category prefix from directory name (e.g., "A" from "A_production_risers")
-        category_prefix = category_dir.name.split("_")[0]
-
-        for file_path in category_dir.rglob("*"):
-            if not file_path.is_file():
-                continue
-
-            ext = file_path.suffix.lower()
-
-            if ext in {".yml", ".yaml"}:
-                # Create clean filename with category prefix
-                new_name = f"{category_prefix}_{self._clean_filename(file_path.stem)}.yml"
-                dest = yml_dir / new_name
-                if not dest.exists():
-                    shutil.copy2(file_path, dest)
-                    organized["yml"].append(dest)
-
-            elif ext == ".py":
-                # Create clean filename with category prefix
-                new_name = f"{category_prefix}_{self._clean_filename(file_path.stem)}.py"
-                dest = py_dir / new_name
-                if not dest.exists():
-                    shutil.copy2(file_path, dest)
-                    organized["py"].append(dest)
-
-        return organized
-
-    def _clean_filename(self, name: str) -> str:
-        """Clean filename by removing special characters."""
-        # Decode URL encoding
-        name = unquote(name)
-        # Remove example number prefix if already present (e.g., "L06 ")
-        name = re.sub(r"^[A-Z]\d+\s*", "", name)
-        # Replace spaces and special chars with underscores
-        name = re.sub(r"[^\w\-]", "_", name)
-        # Remove multiple underscores
-        name = re.sub(r"_+", "_", name)
-        # Remove leading/trailing underscores
-        name = name.strip("_")
-        return name
-
-    def process_category(self, category_key: str) -> dict:
-        """Process a single category: download, extract, clean, organize."""
-        if category_key not in CATEGORIES:
-            logger.warning(f"Unknown category: {category_key}")
-            return {"status": "skipped", "reason": "unknown category"}
-
-        dir_name, description = CATEGORIES[category_key]
-        category_dir = self.output_dir / dir_name
-        category_dir.mkdir(parents=True, exist_ok=True)
-
-        logger.info(f"\n{'='*60}")
-        logger.info(f"Processing Category {category_key.upper()}: {description}")
-        logger.info(f"{'='*60}")
-
-        # Get ZIP URLs
-        zip_urls = self.get_zip_urls(category_key)
-        if not zip_urls:
-            return {"status": "empty", "files": 0}
-
-        results = {
-            "status": "success",
-            "downloaded": 0,
-            "extracted": 0,
-            "yml_files": [],
-            "py_files": [],
-        }
-
-        for url in zip_urls:
-            # Download ZIP
-            filename = unquote(url.split("/")[-1])
-            zip_path = category_dir / filename
-
-            if self.download_file(url, zip_path):
-                results["downloaded"] += 1
-
-                # Extract ZIP
-                extract_dir = category_dir / zip_path.stem
-                if self.extract_zip(zip_path, extract_dir):
-                    results["extracted"] += 1
-
-                # Remove ZIP if not keeping
-                if not self.keep_zips and not self.dry_run:
-                    zip_path.unlink()
-
-        # Clean binary files
-        if not self.dry_run:
-            clean_stats = self.clean_extracted_files(category_dir)
-            logger.info(
-                f"Cleaned: removed {clean_stats['removed']} binary files, "
-                f"kept {clean_stats['kept']} text files"
+        codes = [code.upper() for code in args.download]
+        unknown = [code for code in codes if code not in site]
+        if unknown:
+            raise ValueError(f"not on the pages read: {', '.join(unknown)}")
+        for code in codes:
+            time.sleep(REQUEST_DELAY_S)
+            folder = download_example(
+                session, site[code], output_dir, keep_zip=not args.delete_zips
             )
+            if args.delete_binaries:
+                remove_binaries(folder / "files")
+            print(f"downloaded {code} to {folder}")
 
-        # Organize files
-        organized = self.organize_files(category_dir)
-        results["yml_files"] = [str(p) for p in organized["yml"]]
-        results["py_files"] = [str(p) for p in organized["py"]]
-
-        return results
-
-    def run(self) -> dict:
-        """Run the full update process for all selected categories."""
-        logger.info(f"OrcaFlex Examples Updater")
-        logger.info(f"Output directory: {self.output_dir}")
-        logger.info(f"Categories: {', '.join(c.upper() for c in self.categories)}")
-        logger.info(f"Dry run: {self.dry_run}")
-
-        # Create output directory
-        if not self.dry_run:
-            self.output_dir.mkdir(parents=True, exist_ok=True)
-
-        all_results = {}
-        total_yml = 0
-        total_py = 0
-
-        for category_key in self.categories:
-            results = self.process_category(category_key)
-            all_results[category_key] = results
-            total_yml += len(results.get("yml_files", []))
-            total_py += len(results.get("py_files", []))
-
-        # Summary
-        logger.info(f"\n{'='*60}")
-        logger.info("SUMMARY")
-        logger.info(f"{'='*60}")
-        logger.info(f"Categories processed: {len(self.categories)}")
-        logger.info(f"Total YML files: {total_yml}")
-        logger.info(f"Total Python scripts: {total_py}")
-        logger.info(f"Output directory: {self.output_dir}")
-
-        return all_results
-
-
-def main():
-    """Main entry point."""
-    parser = argparse.ArgumentParser(
-        description="Download and update OrcaFlex examples from Orcina website",
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog="""
-Categories:
-  a - Production Risers      h - Offloading Systems
-  b - Drilling Risers        i - Towed Systems
-  c - Moorings               j - Defence
-  d - Riser Installation     k - Renewables
-  e - Pipelay and Recovery   l - Diffraction
-  f - Payload Handling       m - Pipelines
-  g - Deployment             z - Miscellaneous
-
-Examples:
-  python update_orcaflex_examples.py                    # Update all categories
-  python update_orcaflex_examples.py --categories a c k # Update specific categories
-  python update_orcaflex_examples.py --dry-run          # Preview without downloading
-        """,
-    )
-
-    parser.add_argument(
-        "--output-dir",
-        type=Path,
-        default=DEFAULT_OUTPUT_DIR,
-        help=f"Output directory (default: {DEFAULT_OUTPUT_DIR})",
-    )
-    parser.add_argument(
-        "--categories",
-        nargs="+",
-        choices=list(CATEGORIES.keys()),
-        help="Specific categories to update (default: all)",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Preview actions without downloading",
-    )
-    parser.add_argument(
-        "--keep-zips",
-        action="store_true",
-        help="Keep ZIP files after extraction",
-    )
-    parser.add_argument(
-        "--no-pdfs",
-        action="store_true",
-        help="Remove PDF documentation files",
-    )
-    parser.add_argument(
-        "--keep-binaries",
-        action="store_true",
-        help="Keep binary .dat/.sim files for YAML conversion workflow",
-    )
-
-    args = parser.parse_args()
-
-    updater = OrcaFlexExamplesUpdater(
-        output_dir=args.output_dir,
-        categories=args.categories,
-        dry_run=args.dry_run,
-        keep_zips=args.keep_zips,
-        keep_pdfs=not args.no_pdfs,
-        keep_binaries=args.keep_binaries,
-    )
-
-    try:
-        results = updater.run()
-        return 0
-    except KeyboardInterrupt:
-        logger.info("\nOperation cancelled by user")
+        if args.write_index:
+            write_index(args.index, site)
+            print(f"index written: {args.index}")
+            return 0
+    except (requests.RequestException, SiteFormatError, ValueError, OSError,
+            zipfile.BadZipFile) as error:
+        logger.error("%s", error)
         return 1
-    except Exception as e:
-        logger.error(f"Unexpected error: {e}")
-        return 1
+    return 3 if any(changes.values()) else 0
 
 
 if __name__ == "__main__":

@@ -271,3 +271,33 @@ def test_build_reproducibility_and_manifest(adapter, tmp_path):
         assert governing[0]["check_id"] == "API_RP1111_propagation_empty_1500m"
     assert all(row["commit"] == manifest["commit"] for row in rows)
     assert manifest["limits"]
+
+
+def test_wall_without_pressure_capacity_fails_instead_of_stopping_the_sweep(adapter):
+    """API STD 2RD returns an infinite ratio once the pressure margin is gone.
+
+    NPS 8 at 10 mm: checked wall 0.875*10 - 3 = 5.75 mm, so
+    pb = 0.45*(450 + 535)*ln(219.1/207.6) = 23.898 MPa and 20/pb = 0.837 exceeds
+    the 0.8 design factor. The 21.2 mm wall of the matrix keeps a finite ratio.
+    """
+    section = next(row for row in adapter.read_matrix() if row["nps_in"] == 8)
+    pb = 0.45 * (450 + 535) * math.log(219.1 / (219.1 - 2 * 5.75))
+    assert 20.0 / pb > 0.8
+    rows = {(row["code"], row["check"], row["condition"]): row["utilisation"]
+            for row in adapter.evaluate(section, 10.0, adapter.load_basis())}
+    assert rows[("API STD 2RD", "combined", "pressure_only")] == math.inf
+    assert rows[("API STD 2RD", "burst", "pressure_only")] == pytest.approx(20.0 / (0.8 * pb))
+
+
+def test_undefined_utilisation_still_stops_the_sweep(adapter, monkeypatch):
+    section = next(row for row in adapter.read_matrix() if row["nps_in"] == 8)
+
+    class Undefined:
+        check_names = ("burst",)
+
+        def run_checks(self, *args):
+            return {"burst": (math.nan, {})}
+
+    monkeypatch.setattr(adapter, "STRATEGIES", (("undefined", "undefined", Undefined()),))
+    with pytest.raises(ValueError, match="Non-finite"):
+        adapter.evaluate(section, 21.2, adapter.load_basis())

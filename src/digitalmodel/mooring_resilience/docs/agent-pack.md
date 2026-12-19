@@ -11,6 +11,8 @@
 | Quality role | Engineering calculations quality manager |
 | Status | DRAFT |
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 `assess` combines interpolated intact tension, scaled damaged tension, anchor holding capacity and a constant-amplitude fatigue proxy into utilizations, fatigue margin and a traffic light. [src/digitalmodel/mooring_resilience/screening.py:L146-L184]
@@ -23,7 +25,7 @@ The tension query uses only wave height, period and water depth; changing `n_lin
 
 ## 2. Inputs and outputs
 
-Input ranges below describe the pinned default atlas grids, not a general design envelope; the dataclasses contain no range validation. [src/digitalmodel/mooring_resilience/screening.py:L43-L72] [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L5-L24] [atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml:L5-L29]
+Input ranges below describe the pinned default atlas grids, not a general design envelope; the dataclasses contain no range validation. [src/digitalmodel/mooring_resilience/screening.py:L43-L72] [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L5-L24] [atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml:L5-L29] On main the `default.txt` pointers select other atlas ids (`1e5aa37d689b` for `fpso_mooring_full`, `8a4c6161728c` for `anchor_capacity`) [atlases/fpso_mooring_full/default.txt:L1-L1] (main 205ab782a) [atlases/anchor_capacity/default.txt:L1-L1] (main 205ab782a); their manifests carry the same axes and grids as the cited ones and differ in recorded validation error, code version and fingerprints. [atlases/fpso_mooring_full/1e5aa37d689b/manifest.yaml:L1-L40] (main 205ab782a)
 
 | Input | Unit | Allowed range / behavior | Default | Source |
 | --- | --- | --- | --- | --- |
@@ -66,7 +68,7 @@ Atlas persistence consists of `default.txt`, `surrogate.json`, `manifest.yaml`, 
 | Tension atlas provenance | The FPSO atlas records DNV-OS-E301 (2018-07) as provenance for its maximum line tension response. The resilience screen applies the ABS line factors after querying the atlas. [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L1-L5] [atlases/fpso_mooring_full/879f4f041243/manifest.yaml:L30-L39] [src/digitalmodel/mooring_resilience/screening.py:L152-L168] |
 | Upstream anchor reference | The anchor atlas declares DNV-RP-E303, edition 2005, without a clause; it does not establish the basis of the package's separate foundation factor. Clause text not checked against the licensed copy. [atlases/anchor_capacity/c8f67ad7b69c/manifest.yaml:L35-L44] [src/digitalmodel/mooring_resilience/screening.py:L64-L64] |
 
-The example README and report template still label the line checks as API RP 2SK and the foundation check as DNV-OS-E301. They give no editions or clauses for those references or for DNV-RP-C203. [examples/marine_ops/mooring_resilience/README.md:L13-L18] [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L151-L156]
+The example README and report template previously labelled the line checks as API RP 2SK; on main they label them ABS DEC quasi-static (intact and damaged) and the foundation check DNV-OS-E301 geotechnical, without editions or clauses, and give none for DNV-RP-C203. [examples/marine_ops/mooring_resilience/README.md:L13-L18] (main 205ab782a) [examples/marine_ops/mooring_resilience/run_resilience_curves.py:L151-L156] (main 205ab782a)
 
 The numeric factors remain in `ResilienceFactors`; citation getters are separate, and the equality test compares only the defaults against a synthetic standards-page fixture. [src/digitalmodel/mooring_resilience/screening.py:L60-L72] [src/digitalmodel/mooring_resilience/screening.py:L150-L150] [tests/unit/marine_ops/test_mooring_resilience.py:L130-L147]
 

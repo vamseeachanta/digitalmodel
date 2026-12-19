@@ -20,6 +20,9 @@ qualification of the engineering methods or proof of a historical execution.
 | 6 | 2026-10-25 | Bind CI ancestry and inventory comparisons to destination base evidence so a contributor fork's default ref cannot bypass integration policy. |
 | 3 | 2026-10-25 | Bind regenerated source and artifact bytes before publication, resolving the first matching committed publication without replacing historical entries. |
 | 7 | 2026-11-12 | Add retained publication evidence for nine omitted computed atlases and reconcile the inventory totals. |
+| 8 | 2026-12-05 | Clarify retained publication resolution, the frozen legacy exception, pre-merge test failures and the updated default-branch checkout required after squash integration. |
+| 9 | 2026-12-04 | Verify regeneration publications against authenticated pull-request head ancestry before squash or rebase integration, and report publication retention. |
+| 10 | 2026-12-05 | Require the committed PR inventory for a PR-only match, limit implicit heads to local feature branches, and include artifact-only changes in the retained search. |
 
 ## Inventory and interpretation
 
@@ -239,22 +242,56 @@ instead of `source_revision`, with the usual complete source map, basis,
 fingerprint and four artifact digests. Build the source map with
 `source_record(workflow_id, archive_reader(source_root))`, verify it with
 `verify_sources`, and record the exact generated artifact digests. Add a new
-entry; preserve every historical entry and artifact.
+entry; preserve every historical entry and artifact. A branch-only publication
+makes `test_all_retained_bases_reconstruct` fail before merge.
+Omitting its entry while publishing the computed manifest also makes
+`test_inventory_covers_every_computed_manifest` fail.
 
-The trusted record remains subject to review. Verification searches commits
-in `HEAD` ancestry that changed the manifest or its sources, oldest first, and accepts only
-a commit whose source bytes reconstruct the fingerprint and whose artifact
-bytes match every digest. Both selection fields together are rejected. Old
-records continue to require their pinned revision in `origin/main` ancestry.
-Regeneration records use the reviewed branch's retained `HEAD` ancestry so they
-can be checked before merge. The result reports the resolved full source
-revision; the manifest's original `code_version` is preserved.
+The trusted record remains subject to review. Verification searches retained
+commits in `HEAD` ancestry that changed any recorded artifact or source, oldest
+first. The selected commit must match every digest and reproduce the fingerprint.
+Old records continue to require their pinned revision in `origin/main` ancestry.
+Both selection fields
+together are rejected. An exact frozen legacy record instead uses its archived
+publication and archived main-ancestry evidence. The result reports the full source
+revision and preserves the manifest's original `code_version`.
 
-Before the sources and artifacts are committed, verification fails with
+For `first-matching-artifact-publication` records only, retained publications
+take priority. When none matches, verification also searches the authenticated
+pull-request head and its ancestors outside the retained ref, under any merge
+policy and without a policy request. Every artifact digest, source digest and
+reconstructed fingerprint shall match at the selected revision. A PR-only match
+also requires the supplied row to equal the inventory row committed at the PR
+head, and the recorded source digests to equal the checked-out revision, which is
+the synthetic merge in pull-request CI. An implicit `HEAD` is available only on an
+attached local feature branch outside CI, and only when the retained ref names a
+branch; with a bare commit, supply `--pr-head`. A detached checkout or tag run requires retained evidence unless an
+explicit or authenticated PR head is supplied. The result reports
+`publication: pr-head` before integration or
+`publication: retained` when retained history supplies the matching bytes,
+including after squash or rebase integration. The record binds those bytes
+without a self-referential commit ID. Historical `source_revision` entries and
+their merge-only exception remain unchanged.
+
+The retained ref is `origin/main` locally and the destination base in
+pull-request CI. A new publication present only on a pull-request branch is
+therefore not verifiable before merge. After merge or squash integration, the
+publication resolves from an updated default-branch checkout with a refreshed
+retained ref. After a squash, fetching the retained ref alone is insufficient
+from the original pull-request checkout: its `HEAD` history still lacks the
+squash commit. Resolution does not establish verification success; the verifier
+also checks artifact digests at the checked-out revision and the recorded
+status. The result reports the resolved full source revision; the manifest's
+original `code_version` is preserved.
+
+Until the new sources and artifacts are committed and reachable from both
+`HEAD` and the retained ref, verification fails with
 `No committed publication matches regeneration evidence`. This is an expected
-pre-publication rejection, not permission to bypass verification. Re-run at the
-published head. As with historical records, digest reconstruction establishes
-source identity, not proof of numerical execution or engineering qualification.
+pre-publication rejection, not permission to bypass verification or the package
+reconstruction test. Re-run from the updated default branch after fetching the
+retained ref, or supply an up-to-date `--retained-ref` from that checkout.
+As with historical records, digest reconstruction establishes source identity,
+not proof of numerical execution or engineering qualification.
 
 For a source archive, retain every file named in an entry's `sources` map at its
 repository-relative path, preserving exact bytes and line endings. The archive

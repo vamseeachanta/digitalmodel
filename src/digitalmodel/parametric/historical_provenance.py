@@ -19,6 +19,7 @@ import json
 import os
 import re
 import subprocess
+from collections.abc import Mapping
 from http.client import HTTPException, HTTPSConnection
 from pathlib import Path, PurePosixPath
 from typing import Callable
@@ -51,7 +52,8 @@ def sha256(data: bytes) -> str:
 
 def _relative(name: str) -> str:
     path = PurePosixPath(name)
-    if (not name or path.is_absolute() or "\\" in name
+    # NUL is rejected here; subprocess and open() raise a bare ValueError for it.
+    if (not name or "\x00" in name or path.is_absolute() or "\\" in name
             or ".." in path.parts or path.as_posix() != name):
         raise EvidenceError("Evidence path must be a normalized relative path")
     return name
@@ -265,6 +267,17 @@ def _commit(root: Path, ref: str) -> str:
     return _git(root, "rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}").decode().strip()
 
 
+def _default_branch(root: Path, retained_ref: str) -> str | None:
+    """Return refs/heads/<name> for the retained ref, or None for a bare commit."""
+    try:
+        full = _git(root, "rev-parse", "--verify", "--symbolic-full-name",
+                    "--end-of-options", retained_ref).decode().strip().splitlines()
+    except EvidenceError:
+        return None
+    match = re.fullmatch(r"refs/(?:heads|remotes/[^/]+)/(.+)", full[-1]) if full else None
+    return "refs/heads/" + match[1] if match and match[1] != "HEAD" else None
+
+
 def _ancestor(root: Path, revision: str, head: str) -> bool:
     try:
         _git(root, "merge-base", "--is-ancestor", revision, head)
@@ -372,21 +385,30 @@ def _integration_policy(root: Path, retained_ref: str) -> dict:
     return policy
 
 
-def _ci_event_base(root: Path, retained_ref: str, revision: str) -> str:
+def _ci_event_base(root: Path, retained_ref: str, revision: str) -> tuple[str, str]:
+    """Return the destination's retained default and the PR comparison base."""
     try:
         _integration_repository(root)
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
         base = event["pull_request"]["base"]
         value = base["sha"]
-        if (base["ref"] != retained_ref.rsplit("/", 1)[-1]
-                or not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value)):
+        if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{40}", value):
             raise ValueError("Invalid destination base")
-        retained = _commit(root, value)
-        if not _ancestor(root, retained, revision):
+        destination = _commit(root, value)
+        if not _ancestor(root, destination, revision):
             raise ValueError("Destination base outside checkout")
+        default = retained_ref.rsplit("/", 1)[-1]
+        if base["ref"] == default:
+            return destination, destination
+
+        # A stack's parent is valid for computing the PR delta only. Its
+        # history cannot establish retention, nor can a fork's origin/main.
+        if (not base["ref"] or base["ref"] != os.environ.get("GITHUB_BASE_REF")
+                or base["repo"]["default_branch"] != default):
+            raise ValueError("Unconfirmed stacked destination")
+        return _commit(root, "refs/ci/retained-default"), destination
     except (OSError, ValueError, KeyError, TypeError):
         raise EvidenceError("Unavailable or invalid CI destination base or retained branch in event payload") from None
-    return retained
 
 
 def _check_ci_base(root: Path, ci_ref: str, retained: str, revision: str) -> None:
@@ -402,12 +424,15 @@ def _check_ci_base(root: Path, ci_ref: str, retained: str, revision: str) -> Non
 
 
 def _retention_context(root: Path, retained_ref: str, revision: str,
-                       pr_head: str | None) -> tuple[str, str | None]:
+                       pr_head: str | None) -> tuple[str, str | None, str]:
     ci_ref = re.fullmatch(r"refs/pull/([0-9]+)/(?:head|merge)", os.environ.get("GITHUB_REF", ""))
     event = ci_ref is not None and bool(os.environ.get("GITHUB_EVENT_PATH"))
-    retained = _ci_event_base(root, retained_ref, revision) if event else _commit(root, retained_ref)
+    if event:
+        retained, destination = _ci_event_base(root, retained_ref, revision)
+    else:
+        retained = destination = _commit(root, retained_ref)
     if not ci_ref:
-        return retained, None
+        return retained, None, destination
     head = _ci_head(root, ci_ref[0], retained, revision)
     if pr_head and _commit(root, pr_head) != head:
         raise EvidenceError("Explicit head does not match the CI pull request head")
@@ -415,16 +440,18 @@ def _retention_context(root: Path, retained_ref: str, revision: str,
         raise EvidenceError("Pull request head is outside the current checkout ancestry")
     if not event:
         _check_ci_base(root, ci_ref[0], retained, revision)
-    return retained, head
+    return retained, head, destination
 
 
 def _verify_retention(record: dict, root: Path, retained_ref: str,
                       revision: str, pr_head: str | None) -> None:
-    retained, head = _retention_context(root, retained_ref, revision, pr_head)
+    retained, head, destination = _retention_context(root, retained_ref, revision, pr_head)
     source = record["source_revision"]
     migrated = _uses_legacy_snapshot(root, source)
     on_default = migrated or _ancestor(root, source, retained)
-    retained_label = "CI destination base" if head and os.environ.get("GITHUB_EVENT_PATH") else retained_ref
+    retained_label = retained_ref
+    if head and os.environ.get("GITHUB_EVENT_PATH"):
+        retained_label = "CI destination base" if retained == destination else "CI default branch"
     remedy = "refresh trusted destination event evidence." if retained_label != retained_ref else (
         "or the retained ref is stale; fetch it.")
     retention_hint = f" Retained ref {retained_label} ({retained}) does not retain source {source}; {remedy}"
@@ -432,7 +459,8 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
         branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
     except EvidenceError:
         branch = ""
-    default_branch = "refs/heads/" + retained_ref.rsplit("/", 1)[-1]
+    default_branch = (_default_branch(root, retained_ref)
+                      or "refs/heads/" + retained_ref.rsplit("/", 1)[-1])
     if (_ancestor(root, revision, retained)
             or branch == default_branch or os.environ.get("GITHUB_REF") == default_branch):
         if not on_default:
@@ -447,7 +475,7 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
         head = _commit(root, pr_head or "HEAD")
         if not _ancestor(root, head, revision):
             raise EvidenceError("Pull request head is outside the current checkout ancestry")
-    base = _git(root, "merge-base", retained, head).decode().strip()
+    base = _git(root, "merge-base", destination, head).decode().strip()
     before = _inventory_at(root, base)
     current = _inventory_at(root, head).get(record["manifest"])
     changed = current is not None and current != before.get(record["manifest"])
@@ -471,17 +499,22 @@ def _verify_retention(record: dict, root: Path, retained_ref: str,
                             + retention_hint)
 
 
-def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main") -> str:
+def _regeneration_revision(record: dict, root: Path, retained: str = "origin/main",
+                           *, pr_head: str | None = None) -> str:
     """Find the first reachable publication matching every recorded byte.
 
     Regenerations cannot pin their own commit ID inside that commit. Bind the
-    artifact and source digests instead. New publications must be reachable
-    from HEAD and retained main. Migrated ones use their exact archived commit.
+    artifact and source digests instead. Prefer publications reachable from
+    HEAD and retained main, then ancestry unique to the authenticated PR head.
+    Migrated publications use their exact archived commit.
     """
     if "source_revision" in record:
         raise EvidenceError("Ambiguous source publication")
     if record["source_publication"] != "first-matching-artifact-publication":
         raise EvidenceError("Unsupported source publication selection")
+    artifacts = record.get("artifacts")
+    if not isinstance(artifacts, Mapping):
+        raise EvidenceError("Atlas artifact inventory must be a mapping")
     manifest = _relative(record["manifest"])
     try:
         published = legacy_evidence.publication_revision(root, record)
@@ -494,17 +527,31 @@ def _regeneration_revision(record: dict, root: Path, retained: str = "origin/mai
             raise EvidenceError("Recorded publication is outside retained history")
         candidates = [published]
     else:
-        paths = [manifest, *(_relative(name) for name in record["sources"])]
-        commits = _git(root, "log", "--reverse", "--format=%H", "HEAD", "--", *paths)
-        candidates = (sha for sha in commits.decode("ascii").splitlines()
-                      if _ancestor(root, sha, retained))
-    for revision in candidates:
-        try:
-            verify_artifacts(record, root, revision=revision)
-            verify_sources(record, git_reader(root, revision))
-        except EvidenceError:
-            continue
-        return revision
+        # A new grid, surrogate or validation file can be the only change.
+        paths = [_relative(name) for name in (*artifacts, *record["sources"])]
+        # Path filtering alone can drop retained commits behind a merge.
+        commits = _git(root, "log", "--full-history", "--reverse", "--format=%H",
+                       "HEAD", "--", *paths)
+        candidates = [sha for sha in commits.decode("ascii").splitlines()
+                      if _ancestor(root, sha, retained)]
+    for publication in ("retained", "pr-head"):
+        if publication == "pr-head":
+            if published or pr_head is None:
+                break
+            if _inventory_at(root, pr_head).get(manifest) != record:
+                raise EvidenceError(
+                    "No committed publication matches regeneration evidence: "
+                    "entry does not match the committed inventory at the pull request head"
+                )
+            commits = _git(root, "rev-list", "--reverse", pr_head, "--not", retained)
+            candidates = commits.decode("ascii").splitlines()
+        for revision in candidates:
+            try:
+                verify_artifacts(record, root, revision=revision)
+                verify_sources(record, git_reader(root, revision))
+            except EvidenceError:
+                continue
+            return revision
     raise EvidenceError("No committed publication matches regeneration evidence")
 
 
@@ -514,18 +561,41 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
 
     Changed, committed entries may use pull-request ancestry under merge-only policy.
     Default-branch checks require pinned sources in the retained default ref.
-    Regeneration records resolve the first digest-matched committed publication.
+    Regeneration records prefer retained publications, then the authenticated
+    pull-request head's ancestry, regardless of merge policy.
     """
     regeneration = "source_publication" in record
     revision = _git(root, "rev-parse", "HEAD").decode("ascii").strip()
     if regeneration:
-        retained, _ = _retention_context(root, retained_ref, revision, pr_head)
-        source_revision = _regeneration_revision(record, root, retained)
+        retained, head, _ = _retention_context(root, retained_ref, revision, pr_head)
+        if head is None:
+            try:
+                branch = _git(root, "symbolic-ref", "--quiet", "HEAD").decode().strip()
+            except EvidenceError:
+                branch = ""
+            default_branch = _default_branch(root, retained_ref)
+            ci_ref = os.environ.get("GITHUB_REF")
+            local_feature = branch.startswith("refs/heads/") and not any(
+                os.environ.get(key) for key in
+                ("CI", "GITHUB_ACTIONS", "GITHUB_REF", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH")
+            )
+            # Without a known default branch, HEAD may be that branch: require --pr-head.
+            implicit = local_feature and default_branch is not None
+            if branch != default_branch and ci_ref != default_branch and (pr_head or implicit):
+                head = _commit(root, pr_head or "HEAD")
+                if not _ancestor(root, head, revision):
+                    raise EvidenceError("Pull request head is outside the current checkout ancestry")
+        source_revision = _regeneration_revision(record, root, retained, pr_head=head)
     else:
         source_revision = record["source_revision"]
         _verify_retention(record, root, retained_ref, revision, pr_head)
     read = git_reader(root, source_revision)
     verify_artifacts(record, root, revision=revision)
+    if regeneration and not (
+        _uses_legacy_snapshot(root, source_revision)
+        or _ancestor(root, source_revision, retained)
+    ):
+        read = git_reader(root, revision)
     try:
         fingerprint = verify_sources(record, read)
     except FingerprintMismatch:
@@ -539,6 +609,9 @@ def verify_git(record: dict, root: Path = ROOT, *, retained_ref: str = "origin/m
     result["working_tree_drift"] = _working_tree_drift(record, root, revision)
     if regeneration:
         result["source_revision"] = source_revision
+        result["publication"] = "retained" if (
+            _uses_legacy_snapshot(root, source_revision) or _ancestor(root, source_revision, retained)
+        ) else "pr-head"
     return result
 
 

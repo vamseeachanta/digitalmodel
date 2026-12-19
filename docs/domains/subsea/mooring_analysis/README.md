@@ -1,17 +1,10 @@
 # mooring_analysis
 
-> Part of `digitalmodel.subsea`
+> `digitalmodel.subsea.mooring_analysis`
 
-## Overview
+Mooring Analysis Module - Design and analyze mooring systems including CALM/SALM buoys, spread mooring, catenary analysis, and safety factor verification.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.subsea.mooring_analysis import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/subsea/mooring_analysis](../../../../src/digitalmodel/subsea/mooring_analysis/)
+- [Package README](../../../../src/digitalmodel/subsea/mooring_analysis/README.md)
+- [Knowledge pack](../../../../src/digitalmodel/subsea/mooring_analysis/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/subsea/mooring_analysis](../../../../tests/subsea/mooring_analysis/)

@@ -18,6 +18,30 @@ After delegation to the shared structural kernel, `sigproc_astm` satisfies the
 counting contract on all four histories. The OrcaFlex design-life routes retain
 their separate hold pending verification of duration scaling.
 
+**2026-12-18 update: every path conforms.** The tables below stay as the record
+of what the earlier code returned. `calm_buoy`, `fapps_counting` and
+`struct_fatigue` now use the shared structural kernel as well.
+
+The September signals had no held peaks, so they missed a second defect. A peak
+held over several equal samples (clipped or coarsely recorded data) was dropped
+by `calm_buoy`, `fapps_counting`, `struct_fatigue` **and `fapps_counter`**, which
+this record had called conforming. Two signals were added to the contract.
+Maximum range returned by the earlier code:
+
+| signal | span | calm_buoy | fapps_counting | fapps_counter | struct_fatigue |
+|---|---|---|---|---|---|
+| `[0, 10, 10, 0]` | 10 | none | none | none | none |
+| sine of amplitude 50 clipped at 30 | 60 | 4.9 | 4.9 | 4.9 | none |
+| random, standard deviation 2, rounded to whole units (seed 1) | 15 | 8 | 10 | 12 | 10 |
+
+`struct_fatigue` also returned no cycles at all when every range was equal, as in
+`[0, 100, 0, 100, ...]`.
+
+Damage routes: the structural and file-batch refusals are lifted. The CALM buoy
+and OrcaFlex time-trace routes still refuse, for reasons other than counting
+(`damage_hold` in `counting_contract.py`). Results produced earlier through
+`fapps_counter` on clipped or coarsely recorded histories should be recounted.
+
 ## 1. Measured behaviour
 
 Each path was invoked through its public entry point on four deterministic

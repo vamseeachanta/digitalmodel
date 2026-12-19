@@ -188,7 +188,7 @@ wellhead package. `WellheadSpec` is defined locally; its docstring allows a
 nominal tree interface. There is no source package named wellhead at this pin.
 The tree package imports its own design_checks, flow_capacity, pressure_control
 and tree_catalog modules; no capping-stack coupling was found. Thus the relation
-is conceptual interface data, with integration still deferred in #484, rather
+is conceptual interface data, with integration still absent (the tree module requested by #484 exists on main and #484 is closed as completed, but `capping_stack` imports nothing from it), rather
 than an implemented dependency.
 [src/digitalmodel/subsea/capping_stack/interface_check.py:L59-L74]
 [src/digitalmodel/subsea/capping_stack/__init__.py:L20-L23]
@@ -210,6 +210,5 @@ column and deployment assumptions; finite-domain validation in static screens;
 polynomial/gas inflow source transcription; transient source and boundary
 qualification; phase changes, compositional gradients, connector geometry,
 ROV/current/line dynamics and tree integration. HIPPS valve-sizing corrections
-#2835 and #3174 are in flight at pack preparation; this pin intentionally
-predates those branches. Re-pin and rerun both inventories and worked examples
-before adopting their numerical behavior. No standards-compliance claim is made.
+#2835 and #3174 are closed unmerged, and the liquid range checks and exact zero-flow handling are now present in `subsea/hipps/valve_sizing.py` on main; this pin predates them. The capping-stack sources are unchanged between the pin and main. Re-pin and rerun both inventories and worked examples
+before adopting that numerical behavior. No standards-compliance claim is made.

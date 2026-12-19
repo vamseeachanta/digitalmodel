@@ -110,10 +110,14 @@ def run_campaign(campaign: dict) -> dict:
             repairs[key] = result.repair_recommendation
         # A positive planning estimate cannot defer field work or a failed screen.
         interval, basis = risk.recommended_interval_yr, risk.governing
-        if not result.passes:
+        # passes also withholds clearance on field status (#3279 A11), so the
+        # verdict is checked first to keep the governing basis label.
+        if result.verdict not in ("ACCEPT", "MONITOR"):
             interval, basis = 0.0, result.verdict
         elif result.sufficiency_status != "SUFFICIENT":
             interval, basis = 0.0, result.sufficiency_status
+        elif not result.passes:
+            interval, basis = 0.0, "CLEARANCE_WITHHELD"
         register.append({
             **risk.to_dict(), "verdict": result.verdict,
             "sufficiency_status": result.sufficiency_status,

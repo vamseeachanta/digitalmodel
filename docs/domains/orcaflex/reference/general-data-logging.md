@@ -1,12 +1,12 @@
-# General data: Logging
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
 
-OrcaFlex stores the results of a simulation by sampling at regular intervals and storing the samples in a temporary [log file](Logfiles.htm). When you save the simulation OrcaFlex writes the data to the simulation file, followed by a copy of the log file, so that the sampled values can be read back in again at a later date. The [location of any log files](Logfiles.htm#LogFileLocation) used by OrcaFlex is given in the [general data properties report](Generaldata,Propertiesreport.htm) and the [general data results](Generaldata,Results.htm).
+# General data: Logging
+
+OrcaFlex stores the results of a simulation by sampling at regular intervals and storing the samples in a temporary [log file](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Logfiles.htm). When you save the simulation OrcaFlex writes the data to the simulation file, followed by a copy of the log file, so that the sampled values can be read back in again at a later date. The [location of any log files](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Logfiles.htm#LogFilesLogFileLocation) used by OrcaFlex is given in the [general data properties report](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Propertiesreport.htm) and the [general data results](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Results.htm).
 
 ### Sample interval
 
-You can control the time interval between log samples by setting the **target sample interval** on the general data form. The **actual sample interval** will be the nearest whole multiple of the dynamic time step. You can obtain more information about the logging from the [general data properties report](Generaldata,Propertiesreport.htm). This reports the number of log samples that will be taken and the size of the resulting simulation file.
+You can control the time interval between log samples by setting the **target sample interval** on the general data form. The **actual sample interval** will be the nearest whole multiple of the dynamic time step. You can obtain more information about the logging from the [general data properties report](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata,Propertiesreport.htm). This reports the number of log samples that will be taken and the size of the resulting simulation file.
 
 ### Logging precision
 

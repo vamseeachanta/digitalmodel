@@ -76,7 +76,7 @@ parallel_processing:
 
 ### Basic Usage (Automatic Parallel)
 ```python
-from digitalmodel.infrastructure.engine import engine
+from digitalmodel.engine import engine
 
 # Automatically uses parallel processing if multiple files detected
 engine("viz.yml")
@@ -114,7 +114,7 @@ parallel_processing:
 - Results are aggregated after all processing completes
 
 ### Files Modified
-1. `src/digitalmodel/modules/orcaflex/opp_visualization.py`
+1. `src/digitalmodel/solvers/orcaflex/opp_visualization.py`
    - Added `_process_single_file()` for parallel execution
    - Added `_save_views_parallel()` for managing parallel workers
    - Enhanced `get_visualizations()` to detect and route to parallel processing
@@ -141,7 +141,7 @@ OrcaFlex visualization is primarily **I/O-bound** rather than CPU-bound:
 - Calculating statics (some CPU, but OrcaFlex handles it efficiently)
 - Saving image files to disk (I/O wait)
 
-Since workers spend most time waiting for I/O, we can have many more workers than CPU cores without overloading the system. This is why 30 workers (even on an 8-core machine) can provide excellent performance.
+Since workers spend most time waiting for I/O, the pool can have many more workers than CPU cores without overloading the system. This is why 30 workers (even on an 8-core machine) can provide excellent performance.
 
 ## Future Enhancements
 

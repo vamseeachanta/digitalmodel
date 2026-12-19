@@ -11,7 +11,7 @@ against an inline jsonschema, mirroring the validation idiom of ``prospect_adapt
   - ``span_lengths_m`` items stay ``int`` (BD-2),
   - finite gap-ratio items are ``float``, the jumper mid-water gap is ``float('inf')`` (BD-3),
   - the ``boundary_condition`` LABEL is mapped to the exact beam coefficient
-    (``pinned -> C_N_PINNED == 3.5596``, ``fixed -> C_N_FIXED``) imported from the demo
+    (``pinned -> C_N_PINNED == pi^2``, ``fixed -> C_N_FIXED``) imported from the demo
     module so there is ONE definition of the coefficient (BD-5).
 
 Phase-1 boundary (ADR-0002): this module drives ONLY the sweep loop. The locked physical
@@ -41,7 +41,7 @@ except ImportError as exc:  # pragma: no cover
     ) from exc
 
 # Import the beam boundary-condition coefficients from the demo module so there is exactly
-# ONE definition of each coefficient (BD-5: never hardcode 3.56 here). The demo module is
+# ONE definition of each coefficient (BD-5: import rather than duplicate values). The demo module is
 # importable as `demo_01_dnv_freespan_viv` when PYTHONPATH includes examples/demos/gtm.
 try:
     from demo_01_dnv_freespan_viv import C_N_FIXED, C_N_PINNED

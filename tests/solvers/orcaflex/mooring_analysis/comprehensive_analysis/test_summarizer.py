@@ -87,3 +87,12 @@ def test_overall_summary_refuses_unassessed_compliance(unassessed_results, group
         match=r"DNV-OS-E301 compliance assessment is unavailable; .*cannot be assured",
     ):
         ComprehensiveSummarizer().summarize_overall(all_results)
+
+
+@pytest.mark.parametrize("grouped", [False, True], ids=["no-runs", "grouped"])
+def test_group_summary_refuses_uncalculated_contents(unassessed_results, grouped):
+    """No trend, ranking or recommendation is calculated, so none is returned."""
+    with pytest.raises(NotImplementedError, match="Group summary is unavailable"):
+        ComprehensiveSummarizer().summarize_group(
+            "synthetic-group", [unassessed_results] if grouped else []
+        )

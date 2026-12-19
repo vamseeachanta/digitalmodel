@@ -903,6 +903,9 @@ class BS7910_2013():
             pp = ParallelProcessComponents(cfg=None)
             number_of_workers = pp.get_number_of_workers(50)
 
+        # Validate the bins and log an inferred top edge once, before any
+        # Pool dispatch (#4349).
+        self._histogram_bin_midpoints(histograms, warn=True)
         self.approximate_flaw_growth_df = pd.DataFrame(
             columns=self.cfg.default['settings']
             ['flaw_growth_properties_columns'])
@@ -963,6 +966,9 @@ class BS7910_2013():
             pp = ParallelProcessComponents(cfg=None)
             number_of_workers = pp.get_number_of_workers(50)
 
+        # Validate the bins and log an inferred top edge once, before any
+        # Pool dispatch (#4349).
+        self._histogram_bin_midpoints(histograms, warn=True)
         self.flaw_growth_df = pd.DataFrame(columns=self.cfg.default['settings']
                                            ['flaw_growth_properties_columns'])
         f_o_s = self.cfg.default['settings']['factor_of_safety']
@@ -1022,7 +1028,11 @@ class BS7910_2013():
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         for c_index in range(0, len(self.cfg.default['settings']['c_array'])):
             self.flaw.dimensions['c'] = self.cfg.default['settings']['c_array'][
                 c_index]
@@ -1079,7 +1089,7 @@ class BS7910_2013():
                         self.delta_P_m = 0
                         self.delta_P_b = (
                             midpoints[histogram_row_index]
-                        ) / 1000 * bending_factor
+                        ) / bin_unit_per_mpa * bending_factor
                         self.get_flaw_growth_from_one_cycle()
 
                         delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
@@ -1108,7 +1118,7 @@ class BS7910_2013():
             .format(component_name, location_item, flaw_orientation))
         return self.flaw_growth_for_single_flaw_location_df
 
-    def _histogram_bin_midpoints(self, histograms):
+    def _histogram_bin_midpoints(self, histograms, warn=False):
         """Return the stress-range midpoint of every histogram row (#4428).
 
         The combined fatigue sheet holds bin starts only, so the top row needs
@@ -1117,21 +1127,41 @@ class BS7910_2013():
         uniform bins take the last start plus one step. The writer builds
         starts with ``range(range[0], range[1], step)``, so its true upper edge
         is at most that value and the inferred top midpoint is never lower.
+
+        Bin starts must be finite and strictly increasing. ``warn=True`` logs
+        the inferred edge once per instance; the per-location solvers, which
+        also run in Pool workers, call this silently (#4349).
         """
-        starts = [float(start) for start in histograms['bins']]
+        try:
+            starts = [float(start) for start in histograms['bins']]
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Histogram bin starts must be numbers") from exc
+        if not starts:
+            raise ValueError("Histogram has no bins")
+        if not all(math.isfinite(start) for start in starts):
+            raise ValueError(f"Histogram bin starts must be finite, got {starts}")
+        steps = np.diff(starts)
+        if (steps <= 0).any():
+            raise ValueError(
+                f"Histogram bin starts must be strictly increasing, got {starts}")
         histogram_cfg = self.cfg.loading['histograms']['from_xlsx'][0]
         upper = histogram_cfg.get('bins_upper_edge')
         if upper is None:
-            steps = np.diff(starts)
-            if len(starts) < 2 or steps[0] <= 0 or not np.allclose(
-                    steps, steps[0], rtol=0, atol=1e-9 * abs(steps[0])):
+            if len(starts) == 1:
+                raise ValueError(
+                    "A single histogram bin has no width; declare "
+                    "loading.histograms.from_xlsx[0].bins_upper_edge")
+            if not np.allclose(steps, steps[0], rtol=0,
+                               atol=1e-9 * abs(steps[0])):
                 raise ValueError(
                     "Histogram bins are not uniform; declare "
                     "loading.histograms.from_xlsx[0].bins_upper_edge")
             upper = starts[-1] + steps[0]
-            logging.warning(
-                "bins_upper_edge not declared; top histogram bin closed at "
-                "%s (last start plus one uniform step)", upper)
+            if warn and not getattr(self, '_bins_upper_edge_warned', False):
+                self._bins_upper_edge_warned = True
+                logging.warning(
+                    "bins_upper_edge not declared; top histogram bin closed at "
+                    "%s (last start plus one uniform step)", upper)
         elif (isinstance(upper, bool) or not isinstance(upper, (int, float))
               or not math.isfinite(upper) or upper <= starts[-1]):
             raise ValueError(
@@ -1139,6 +1169,22 @@ class BS7910_2013():
                 f"start {starts[-1]}, got {upper!r}")
         edges = [*starts, float(upper)]
         return [(edges[i] + edges[i + 1]) / 2 for i in range(len(starts))]
+
+    def _histogram_bin_unit_per_mpa(self):
+        """Divisor from histogram bin values to MPa: 1000 for kPa bins (#4349).
+
+        A ``stress_unit`` declared on loading.histograms.from_xlsx[0] other
+        than kPa raises here instead of being read as kPa. Each flaw-growth
+        run calls this once, at its start, before any growth step.
+        """
+        from digitalmodel.common.histogram_stress_unit import (
+            bin_unit_per_mpa,
+            stress_unit_of,
+        )
+
+        where = "loading.histograms.from_xlsx[0]"
+        block = self.cfg.loading['histograms']['from_xlsx'][0]
+        return bin_unit_per_mpa(stress_unit_of(block, where), where)
 
     def get_flaw_growth_from_one_cycle(self):
         self.get_flaw_fad_properties()
@@ -1209,7 +1255,11 @@ class BS7910_2013():
         a_end = self.cfg.default['settings']['a_array']['end']
         a_step = self.cfg.default['settings']['a_array']['step']
         a_nsteps = int((a_end - a_start) / a_step + 1)
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
+        # One unit lookup per run, not per histogram row (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         for c in self.cfg.default['settings']['c_array']:
             self.approximate_flaw_growth_for_single_flaw_location_and_length_df = pd.DataFrame(
                 columns=self.cfg.default['settings']
@@ -1226,7 +1276,7 @@ class BS7910_2013():
                         self.delta_P_m = 0
                         self.delta_P_b = (
                             midpoints[histogram_row_index]
-                        ) / 1000 * bending_factor
+                        ) / bin_unit_per_mpa * bending_factor
                         self.get_flaw_growth_from_one_cycle()
 
                         delta_a_per_bin = self.delta_a_per_cycle_stress * number_of_cycles
@@ -1234,6 +1284,8 @@ class BS7910_2013():
                             'a'] = self.flaw.dimensions['a'] + delta_a_per_bin
                         self.flaw.dimensions['c'] = self.flaw.dimensions['c']
 
+                # K_r and L_r of the grown flaw, as in the detailed growth loop.
+                self.get_flaw_fad_properties()
                 self.get_K_r_allowable()
                 self.approximate_flaw_growth_for_single_flaw_location_and_length_df.loc[
                     len(self.

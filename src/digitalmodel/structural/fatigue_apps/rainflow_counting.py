@@ -28,6 +28,8 @@ import logging
 from datetime import datetime
 import json
 
+from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
+
 # Set up logging
 logging.basicConfig(
     level=logging.INFO,
@@ -69,33 +71,7 @@ class RainflowCounter:
         Returns:
             Array of turning points
         """
-        if len(time_series) < 3:
-            return time_series
-        
-        turning_points = []
-        
-        # Start with first point if it's a turning point
-        if time_series[0] != time_series[1]:
-            turning_points.append(time_series[0])
-        
-        # Find interior turning points
-        for i in range(1, len(time_series) - 1):
-            # Check if it's a peak
-            if time_series[i] > time_series[i-1] and time_series[i] > time_series[i+1]:
-                turning_points.append(time_series[i])
-            # Check if it's a valley
-            elif time_series[i] < time_series[i-1] and time_series[i] < time_series[i+1]:
-                turning_points.append(time_series[i])
-            # Check for equal values that change direction
-            elif time_series[i] != time_series[i-1] and time_series[i] != time_series[i+1]:
-                if (time_series[i] - time_series[i-1]) * (time_series[i+1] - time_series[i]) < 0:
-                    turning_points.append(time_series[i])
-        
-        # Add last point if it's a turning point
-        if time_series[-1] != time_series[-2]:
-            turning_points.append(time_series[-1])
-        
-        return np.array(turning_points)
+        return np.array(extract_reversals(time_series)[0])
     
     def apply_gate_filter(self, ranges: np.ndarray, max_range: float) -> np.ndarray:
         """
@@ -134,66 +110,13 @@ class RainflowCounter:
         Returns:
             Tuple of (ranges, counts) arrays
         """
-        if len(turning_points) < 2:
-            return np.array([]), np.array([])
+        # Aggregate same ranges
+        totals: Dict[float, float] = {}
+        for cycle in count_reversals(turning_points, range(len(turning_points))):
+            totals[cycle.range_value] = totals.get(cycle.range_value, 0.0) + cycle.count
         
-        # Stack for rainflow counting
-        stack = []
-        cycles = []
-        
-        # Process each turning point
-        for i, point in enumerate(turning_points):
-            stack.append(point)
-            
-            # Check for extractable cycles
-            while len(stack) >= 3:
-                # Get last three points
-                X = abs(stack[-3] - stack[-2])
-                Y = abs(stack[-2] - stack[-1])
-                
-                if X <= Y:
-                    # Extract cycle
-                    if len(stack) >= 4:
-                        # Full cycle
-                        range_val = abs(stack[-3] - stack[-2])
-                        cycles.append(('full', range_val))
-                        # Remove the extracted points
-                        del stack[-3:-1]
-                    else:
-                        break
-                else:
-                    break
-        
-        # Extract remaining half cycles
-        for i in range(len(stack) - 1):
-            range_val = abs(stack[i] - stack[i + 1])
-            cycles.append(('half', range_val))
-        
-        # Separate full and half cycles
-        full_cycles = [c[1] for c in cycles if c[0] == 'full']
-        half_cycles = [c[1] for c in cycles if c[0] == 'half']
-        
-        # Combine results (count half cycles as 0.5)
-        if full_cycles or half_cycles:
-            all_ranges = full_cycles + half_cycles
-            all_counts = [1.0] * len(full_cycles) + [0.5] * len(half_cycles)
-            
-            # Aggregate same ranges
-            unique_ranges = {}
-            for r, c in zip(all_ranges, all_counts):
-                if r in unique_ranges:
-                    unique_ranges[r] += c
-                else:
-                    unique_ranges[r] = c
-            
-            ranges = np.array(list(unique_ranges.keys()))
-            counts = np.array(list(unique_ranges.values()))
-            
-            # Sort by range
-            sort_idx = np.argsort(ranges)
-            return ranges[sort_idx], counts[sort_idx]
-        else:
-            return np.array([]), np.array([])
+        ranges = np.array(sorted(totals), dtype=float)
+        return ranges, np.array([totals[r] for r in ranges], dtype=float)
     
     def process_time_series(self, 
                            time_series: np.ndarray,
@@ -340,26 +263,7 @@ class RainflowCounter:
         
         Returns:
             Summary DataFrame with all results
-
-        Raises:
-            NonConservativeCountingError: always, pending issue #3839.
-
-                No module imports this class, so there is no in-process damage
-                consumer to block. The hand-off to damage is by file: this is
-                the documented Module 2 step whose ``*_cycles.csv`` output is
-                read by the Module 3 damage calculator
-                (``INPUT_FILE_STRUCTURE.md``), and the counter understates the
-                maximum range (169.556 of a 177.1224 span on broadband input).
-                ``process_time_series`` and ``rainflow_counting_astm`` remain
-                callable for diagnostic use.
         """
-        from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
-
-        refuse_damage_calculation(
-            "fapps_counting",
-            "fatigue_apps.rainflow_counting.RainflowCounter.process_batch",
-        )
-
         input_dir = Path(input_dir)
         files = sorted(input_dir.glob(pattern))
         

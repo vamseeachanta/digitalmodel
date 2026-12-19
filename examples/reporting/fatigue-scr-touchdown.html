@@ -116,7 +116,7 @@ details[open] summary{margin-bottom:8px;}
       <div class="meta-chip"><strong>Date</strong>2026-03-13</div>
       <div class="meta-chip"><strong>Author</strong>Vamsee Achanta</div>
         <div class="meta-chip"><strong>Project</strong>Generic SCR Fatigue</div>
-      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (2021)</div>
+      <div class="meta-chip"><strong>Standard</strong>DNV-RP-C203 (October 2011 tables)</div>
     </div>
   </div>
 </div>
@@ -132,7 +132,7 @@ details[open] summary{margin-bottom:8px;}
         <td class="katex-inline">$C$</td>
         <td>DNV E</td>
         <td>-</td>
-        <td>DNV-RP-C203 Table 2-1</td>
+        <td>DNV-RP-C203 (October 2011), Table 2-2</td>
       </tr>
       <tr>
         <td><strong>Stress Concentration Factor</strong></td>
@@ -190,7 +190,7 @@ range histograms. The S-N curve class E is used per DNV-RP-C203
 for welded tubular joints in seawater with cathodic protection.
 A DFF of 10 is applied for safety-critical locations with no
 planned inspection access.</p>
-  <p><strong>Standard:</strong> DNV-RP-C203 (2021)</p>
+  <p><strong>Standard:</strong> DNV-RP-C203 (October 2011 tables)</p>
   <div class="equation-block">
     <div class="equation-name">Equation 1: S-N Curve</div>
     <div class="katex-display">$$\log N = \log \bar{a} - m \log \Delta\sigma$$</div>
@@ -292,7 +292,7 @@ planned inspection access.</p>
   <details open>
     <summary>References</summary>
     <ol>
-    <li>DNV-RP-C203 (2021) — Fatigue Design of Offshore Steel Structures</li>
+    <li>DNV-RP-C203 (October 2011 tables), Fatigue Design of Offshore Steel Structures</li>
     <li>DNV-OS-F201 (2010) — Dynamic Risers</li>
     <li>API RP 2RD — Design of Risers for Floating Production Systems</li>
     </ol>
@@ -327,7 +327,7 @@ document.addEventListener("DOMContentLoaded", function() {
 </script>
 <script>
 document.addEventListener('DOMContentLoaded', function() {
-new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV E Curve","data":[{"x": 10, "y": "6.31e8"}, {"x": 20, "y": "7.89e7"}, {"x": 50, "y": "5.05e6"}, {"x": 100, "y": "6.31e5"}, {"x": 200, "y": "7.89e4"}, {"x": 500, "y": "5.05e3"}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
+new Chart(document.getElementById("chart-sn_curve"), {"type":"scatter","data":{"datasets":[{"label":"DNV E Curve","data":[{"x": 10, "y": 22387211386}, {"x": 20, "y": 699600356}, {"x": 50, "y": 7163908}, {"x": 74.131025, "y": 1000000}, {"x": 100, "y": 407380}, {"x": 200, "y": 50923}, {"x": 500, "y": 3259}],"borderColor":"#0f766e","backgroundColor":"#0f766e80","showLine":true,"pointRadius":4}]},"options":{"responsive":true,"scales":{"x":{"type":"logarithmic","title":{"display":true,"text":"Stress Range"}},"y":{"type":"logarithmic","title":{"display":true,"text":"Cycles to Failure"}}}}});
 new Chart(document.getElementById("chart-damage_by_seastate"), {"type":"bar","data":{"labels":[1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0],"datasets":[{"label":"Damage","data":[0.001, 0.003, 0.008, 0.025, 0.065, 0.12, 0.21, 0.32, 0.18, 0.068],"backgroundColor":"#8a5a2bcc","borderColor":"#8a5a2b","borderWidth":1}]},"options":{"responsive":true,"scales":{"x":{"title":{"display":true,"text":"Significant Wave Height"}},"y":{"title":{"display":true,"text":"Damage Fraction"}}}}}});
 });
 </script>

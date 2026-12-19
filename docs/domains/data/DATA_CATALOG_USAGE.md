@@ -25,7 +25,7 @@ This discovers all data files in `/data` and creates `/data/catalog.yml`.
 ### 2. Load Data Using Catalog
 
 ```python
-from digitalmodel.data import DataCatalog
+from digitalmodel.data_systems.data import DataCatalog
 
 # Load catalog
 catalog = DataCatalog.load_catalog("data/catalog.yml")
@@ -144,7 +144,7 @@ Validation is **permissive** by default (warns on unknown fields, doesn't fail).
 ### Creating Entries
 
 ```python
-from digitalmodel.data import CatalogEntry, DataCatalog
+from digitalmodel.data_systems.data import CatalogEntry, DataCatalog
 
 # Create entry manually
 entry = CatalogEntry(
@@ -166,7 +166,7 @@ catalog.save()
 ### Discovery
 
 ```python
-from digitalmodel.data import CatalogDiscovery
+from digitalmodel.data_systems.data import CatalogDiscovery
 from pathlib import Path
 
 # Discover files
@@ -231,7 +231,7 @@ entry.update_hash(base_path=Path("data"))
 ### Module Catalog Merging
 
 ```python
-from digitalmodel.data import create_master_catalog
+from digitalmodel.data_systems.data import create_master_catalog
 
 # Create master with module catalog merging
 catalog = create_master_catalog(
@@ -279,7 +279,7 @@ shackles = pd.read_excel("data/crosby/204_subsea_shackles_g2100.xlsx")
 
 **After:**
 ```python
-from digitalmodel.data import DataCatalog
+from digitalmodel.data_systems.data import DataCatalog
 
 # Load via catalog
 catalog = DataCatalog.load_catalog("data/catalog.yml")
@@ -299,7 +299,7 @@ shackles = catalog.load("shackles_g2100")
 Run catalog tests:
 
 ```bash
-uv run python -m pytest tests/data/test_catalog.py -v
+uv run python -m pytest tests/data_systems/data/test_catalog.py -v
 ```
 
 All 31 tests should pass:

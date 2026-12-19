@@ -55,5 +55,5 @@ API 579 configs additionally need:
 - `PlotSettings` for visualization
 
 See the test data YAMLs for complete reference:
-- `src/digitalmodel/asset_integrity/tests/test_data/API579/16in_gas_b318.yml`
-- `src/digitalmodel/asset_integrity/tests/test_data/API579/12in_oil_cml28_b314.yml`
+- `tests/asset_integrity/test_data/API579/16in_gas_b318.yml`
+- `tests/asset_integrity/test_data/API579/12in_oil_cml28_b314.yml`

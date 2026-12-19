@@ -1,0 +1,74 @@
+currency: USD
+cost_basis: illustrative
+provenance: Synthetic test catalogue, not vendor or market data. Sizes, costs and the zinc density are test assumptions.
+entries:
+  - id: AL-01
+    material: Al-based
+    anode_type: stand_off
+    net_mass_kg: 50
+    length_m: 1.0
+    density_kg_m3: 2750
+    unit_cost: 100
+  - id: AL-02
+    material: Al-based
+    anode_type: stand_off
+    net_mass_kg: 80
+    length_m: 1.2
+    density_kg_m3: 2750
+    unit_cost: 150
+  - id: AL-03
+    material: Al-based
+    anode_type: stand_off
+    net_mass_kg: 120
+    length_m: 1.5
+    density_kg_m3: 2750
+    unit_cost: 210
+  - id: AL-04
+    material: Al-based
+    anode_type: stand_off
+    net_mass_kg: 160
+    length_m: 1.8
+    density_kg_m3: 2750
+    unit_cost: 270
+  - id: AL-05
+    material: Al-based
+    anode_type: stand_off
+    net_mass_kg: 200
+    length_m: 2.0
+    density_kg_m3: 2750
+    unit_cost: 330
+  - id: AL-06
+    material: Al-based
+    anode_type: stand_off
+    net_mass_kg: 260
+    length_m: 2.2
+    density_kg_m3: 2750
+    unit_cost: 420
+  - id: ZN-01
+    material: Zn-based
+    anode_type: stand_off
+    net_mass_kg: 60
+    length_m: 0.9
+    density_kg_m3: 7130
+    unit_cost: 130
+  - id: ZN-02
+    material: Zn-based
+    anode_type: stand_off
+    net_mass_kg: 100
+    length_m: 1.1
+    density_kg_m3: 7130
+    unit_cost: 200
+  - id: ZN-03
+    material: Zn-based
+    anode_type: stand_off
+    net_mass_kg: 150
+    length_m: 1.4
+    density_kg_m3: 7130
+    unit_cost: 290
+  - id: ZN-04
+    material: Zn-based
+    anode_type: stand_off
+    net_mass_kg: 220
+    length_m: 1.8
+    density_kg_m3: 7130
+    unit_cost: 410

@@ -68,8 +68,9 @@ def test_04_rayleigh_maxima():
         frequencies=[], spectral_density=[], m0=1, m2=(2 * np.pi / 10) ** 2, m4=1
     )
     stats = short_term_statistics(response, duration_s=10000)
-    assert stats.most_probable_maximum_3hr == pytest.approx(3.71692218885, rel=1e-5)
-    assert stats.expected_maximum_3hr == pytest.approx(3.8722137659, rel=1e-5)
+    assert stats.duration_s == 10000
+    assert stats.most_probable_maximum == pytest.approx(3.71692218885, rel=1e-5)
+    assert stats.expected_maximum == pytest.approx(3.8722137659, rel=1e-5)
 
 
 def test_05_significant_amplitudes():

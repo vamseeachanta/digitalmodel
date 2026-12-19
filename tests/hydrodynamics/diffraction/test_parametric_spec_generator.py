@@ -1,8 +1,8 @@
 """Tests for the parametric spec bridge (hull_library -> DiffractionSpec).
 
 ABOUTME: Validates the bridge module that converts HullProfile objects to
-DiffractionSpec spec.yml files, including mass/inertia estimation,
-mesh generation + GDF export, and batch parametric generation.
+DiffractionSpec spec.yml files, including explicit inertia and
+the labelled estimate opt-in (#4645), mesh generation + GDF export, and batch parametric generation.
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ from digitalmodel.hydrodynamics.diffraction.parametric_spec_generator import (
     estimate_cog,
     estimate_mass,
     estimate_radii_of_gyration,
+    generate_batch_diffraction_specs,
     generate_batch_specs,
     generate_diffraction_spec,
     generate_spec_yaml,
@@ -33,6 +34,11 @@ from digitalmodel.hydrodynamics.hull_library.profile_schema import (
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _estimating_config(**kwargs) -> SpecGeneratorConfig:
+    """Config that opts in to the uncited inertia estimates (#4645)."""
+    return SpecGeneratorConfig(estimate_inertia=True, **kwargs)
 
 
 def _make_barge_profile(
@@ -183,13 +189,13 @@ class TestGenerateDiffractionSpec:
     def test_produces_valid_spec(self, tmp_path: Path):
         """Generated spec passes Pydantic validation."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         assert isinstance(spec, DiffractionSpec)
 
     def test_gdf_file_created(self, tmp_path: Path):
         """GDF mesh file is created on disk."""
         profile = _make_barge_profile()
-        generate_diffraction_spec(profile, tmp_path)
+        generate_diffraction_spec(profile, tmp_path, _estimating_config())
         gdf_path = tmp_path / "test_barge.gdf"
         assert gdf_path.exists()
         assert gdf_path.stat().st_size > 0
@@ -197,13 +203,13 @@ class TestGenerateDiffractionSpec:
     def test_vessel_name_matches(self, tmp_path: Path):
         """Vessel name in spec matches the hull profile name."""
         profile = _make_barge_profile(name="my_hull")
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         assert spec.vessel.name == "my_hull"
 
     def test_vessel_type_matches(self, tmp_path: Path):
         """Vessel type in spec matches the hull type."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         assert spec.vessel.type == "barge"
 
     def test_inertia_mode_explicit(self, tmp_path: Path):
@@ -211,7 +217,7 @@ class TestGenerateDiffractionSpec:
         the solver (previously pinned free_floating — under which the OrcaWave
         backend drops BodyMass and CoG x-y entirely)."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         assert spec.vessel.inertia.mode == "explicit"
 
     @pytest.mark.parametrize("symmetry", [False, True])
@@ -248,14 +254,14 @@ class TestGenerateDiffractionSpec:
     def test_mass_populates_correctly(self, tmp_path: Path):
         """Mass is estimated from Cb * L * B * T * rho."""
         profile = _make_barge_profile(cb=0.85)
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         expected = 0.85 * 100.0 * 20.0 * 5.0 * 1025.0
         assert spec.vessel.inertia.mass == pytest.approx(expected)
 
     def test_radii_populates(self, tmp_path: Path):
         """Radii of gyration are populated in the spec."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         radii = spec.vessel.inertia.radii_of_gyration
         assert radii is not None
         assert len(radii) == 3
@@ -264,14 +270,14 @@ class TestGenerateDiffractionSpec:
     def test_environment_defaults(self, tmp_path: Path):
         """Environment has default deep water settings."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         assert spec.environment.water_depth == "infinite"
         assert spec.environment.water_density == pytest.approx(1025.0)
 
     def test_frequency_range(self, tmp_path: Path):
         """Frequency range has default values."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         freqs = spec.frequencies.to_frequencies_rad_s()
         assert len(freqs) == 30
         assert freqs[0] == pytest.approx(0.2)
@@ -280,7 +286,7 @@ class TestGenerateDiffractionSpec:
     def test_heading_range(self, tmp_path: Path):
         """Heading range has default values."""
         profile = _make_barge_profile()
-        spec = generate_diffraction_spec(profile, tmp_path)
+        spec = generate_diffraction_spec(profile, tmp_path, _estimating_config())
         headings = spec.wave_headings.to_heading_list()
         assert headings[0] == pytest.approx(0.0)
         assert headings[-1] == pytest.approx(180.0)
@@ -314,14 +320,14 @@ class TestGenerateSpecYaml:
     def test_writes_yaml_file(self, tmp_path: Path):
         """spec.yml file is written to disk."""
         profile = _make_barge_profile()
-        yaml_path = generate_spec_yaml(profile, tmp_path)
+        yaml_path = generate_spec_yaml(profile, tmp_path, _estimating_config())
         assert yaml_path.exists()
         assert yaml_path.suffix == ".yml"
 
     def test_yaml_roundtrip(self, tmp_path: Path):
         """Written YAML can be loaded back as a valid DiffractionSpec."""
         profile = _make_barge_profile()
-        yaml_path = generate_spec_yaml(profile, tmp_path)
+        yaml_path = generate_spec_yaml(profile, tmp_path, _estimating_config())
         reloaded = DiffractionSpec.from_yaml(yaml_path)
         assert reloaded.vessel.name == profile.name
 
@@ -354,10 +360,98 @@ class TestBatchGeneration:
             },
         )
 
-        results = list(generate_batch_specs(space, catalog, tmp_path))
+        results = list(
+            generate_batch_specs(space, catalog, tmp_path, _estimating_config())
+        )
         assert len(results) == 6  # 3 * 2 combinations
         for variation_id, yaml_path in results:
             assert yaml_path.exists()
             assert yaml_path.suffix == ".yml"
             # Each variant has its own subdirectory
             assert yaml_path.parent.name == variation_id
+
+
+# ---------------------------------------------------------------------------
+# Explicit inertia or a labelled estimate (#4645)
+# ---------------------------------------------------------------------------
+
+TAG = "uncited-estimate:vessel.inertia"
+
+
+class TestExplicitInertia:
+    """Inertia is a caller input; estimation is an opt-in that is labelled."""
+
+    def test_no_overrides_raises_without_opt_in(self, tmp_path: Path):
+        out = tmp_path / "out"
+        with pytest.raises(ValueError, match="estimate_inertia=True") as err:
+            generate_diffraction_spec(_make_barge_profile(), out)
+        for name in ("mass_override", "cog_override", "radii_override"):
+            assert name in str(err.value)
+        assert not out.exists()  # refused before anything is written
+
+    def test_partial_override_names_only_missing(self, tmp_path: Path):
+        config = SpecGeneratorConfig(mass_override=5.0e6)
+        with pytest.raises(ValueError, match="cog_override, radii_override") as err:
+            generate_diffraction_spec(_make_barge_profile(), tmp_path, config)
+        assert "mass_override" not in str(err.value)
+
+    def test_opt_in_labels_each_estimated_field(self, tmp_path: Path):
+        spec = generate_diffraction_spec(
+            _make_barge_profile(), tmp_path, _estimating_config()
+        )
+        assert spec.metadata.tags == [
+            TAG,
+            f"{TAG}.mass",
+            f"{TAG}.centre_of_gravity",
+            f"{TAG}.radii_of_gyration",
+        ]
+
+    def test_opt_in_with_mass_override_labels_only_estimates(self, tmp_path: Path):
+        spec = generate_diffraction_spec(
+            _make_barge_profile(), tmp_path, _estimating_config(mass_override=5.0e6)
+        )
+        assert spec.vessel.inertia.mass == 5.0e6
+        assert f"{TAG}.mass" not in spec.metadata.tags
+        assert f"{TAG}.centre_of_gravity" in spec.metadata.tags
+        assert f"{TAG}.radii_of_gyration" in spec.metadata.tags
+
+    def test_uncited_label_survives_yaml(self, tmp_path: Path):
+        path = generate_spec_yaml(
+            _make_barge_profile(), tmp_path, _estimating_config()
+        )
+        tags = DiffractionSpec.from_yaml(path).metadata.tags
+        assert TAG in tags and f"{TAG}.mass" in tags
+
+    @pytest.mark.parametrize("estimate_inertia", [False, True])
+    def test_explicit_overrides_carry_no_label(self, tmp_path: Path, estimate_inertia):
+        config = SpecGeneratorConfig(
+            mass_override=5.0e6,
+            cog_override=[40.0, 0.0, -3.0],
+            radii_override=[7.0, 25.0, 27.0],
+            estimate_inertia=estimate_inertia,
+        )
+        spec = generate_diffraction_spec(_make_barge_profile(), tmp_path, config)
+        assert spec.vessel.inertia.mass == 5.0e6
+        assert spec.vessel.inertia.centre_of_gravity == [40.0, 0.0, -3.0]
+        assert spec.vessel.inertia.radii_of_gyration == [7.0, 25.0, 27.0]
+        assert not [t for t in spec.metadata.tags if t.startswith("uncited-estimate")]
+
+    @pytest.mark.parametrize(
+        "generate", [generate_batch_specs, generate_batch_diffraction_specs]
+    )
+    def test_batch_without_opt_in_raises_before_writing(self, tmp_path: Path, generate):
+        from digitalmodel.hydrodynamics.hull_library.catalog import HullCatalog
+        from digitalmodel.hydrodynamics.hull_library.parametric_hull import (
+            HullParametricSpace,
+            ParametricRange,
+        )
+
+        catalog = HullCatalog()
+        catalog.register_hull(_make_barge_profile(name="base_barge"))
+        space = HullParametricSpace(
+            base_hull_id="base_barge",
+            ranges={"length_scale": ParametricRange(min=0.8, max=1.2, steps=3)},
+        )
+        with pytest.raises(ValueError, match="estimate_inertia=True"):
+            list(generate(space, catalog, tmp_path))
+        assert list(tmp_path.iterdir()) == []
