@@ -34,6 +34,10 @@ def fracture_mechanics(cfg):
     from datetime import datetime
     t_start = datetime.now()
 
+    digest = input_digest(cfg)
+    # Outcomes from an earlier execution are never carried into this one (A88).
+    cfg['Result'] = {}
+
     from .common.fracture_mechanics_components import \
         FractureMechanicsComponents
     fracture_components = FractureMechanicsComponents(cfg)
@@ -44,6 +48,11 @@ def fracture_mechanics(cfg):
     fracture_components.get_initial_allowable_flaw_for_life()
     fracture_components.save_result_tables()
     fracture_components.create_visualizations()
+
+    cfg.setdefault('Result', {})['fracture_mechanics_check_status'] = {
+        'flaw_limits': check_record(
+            'Analysis.fracture_mechanics.flaw_limits', 'flaw limit', True, digest),
+    }
 
     t_end = datetime.now()
     print("Time taken to process: {0} seconds".format((t_end - t_start).seconds))

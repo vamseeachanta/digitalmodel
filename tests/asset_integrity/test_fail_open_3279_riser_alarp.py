@@ -229,3 +229,20 @@ def test_a64_valid_inputs_unchanged():
     """A64: finite inputs keep the documented worked example."""
     res = gross_disproportion_check(2.0e6, 1.0e6)
     assert res.measure_required and math.isclose(res.disproportion_ratio, 2.0)
+
+
+def test_committed_riser_explorer_matches_builder():
+    """Review of #4965: the published explorer must reflect the current envelopes."""
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "riser_explorer_builder", root / "scripts/ffs/build_riser_joint_explorer.py")
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    expected = json.dumps(builder.build_tables(), separators=(",", ":"))
+    page = (root / "docs/api/ffs/riser-joint-acceptance-explorer.html").read_text(
+        encoding="utf-8")
+    assert expected in page, "regenerate with scripts/ffs/build_riser_joint_explorer.py"

@@ -263,3 +263,18 @@ def test_a83_reevaluation_drops_earlier_design_conditions(monkeypatch):
     assert set(result["by_design_condition"]) == {0}
     assert result["Design_WT_Max_Pressure"][tag] == 1200.0
     assert result["governing_design_condition"][tag]["Design_WT_Max_Pressure"] == 0
+
+
+@pytest.mark.parametrize("temperature", [
+    pytest.param({"Ambient": {PIPE: 50}, "Operating": {PIPE: None}}, id="operating-none"),
+    pytest.param({"Ambient": {PIPE: 50}, "Operating": None}, id="operating-block-none"),
+    pytest.param({"Ambient": {PIPE: 50}}, id="ambient-only"),
+    pytest.param({"Operating": {PIPE: 82}, "Maximum": {PIPE: None}}, id="maximum-none"),
+])
+def test_a79_ambient_only_or_null_service_temperature_raises(temperature):
+    """Review of #4965: Ambient 50 with Operating None gave factor 1."""
+    cfg = {"Design": [_condition(temperature)]}
+    original = deepcopy(cfg)
+    with pytest.raises(ValueError, match="temperature"):
+        MaterialProperties(cfg).set_up_temperature_derating(PIPE)
+    assert cfg == original

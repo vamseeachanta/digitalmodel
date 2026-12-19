@@ -24,6 +24,7 @@ human-readable explanation, one per flag, in the same order.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
@@ -47,6 +48,9 @@ APPLICABILITY_UNFLAGGED_INVALID_FLAG = "APPLICABILITY_NOT_OK_UNFLAGGED"
 """A record stated ``ok=False`` (or a non-boolean ok) without naming a flag (#3279 A16)."""
 
 APPLICABILITY_RECORD_MISSING_FLAG = "APPLICABILITY_RECORD_MISSING"
+
+# Relative tolerance for a value at an upper limit (floating-point rounding only).
+_LIMIT_REL_TOL = 1e-9
 """Validity evidence was required but absent; applicability is unknown (#3279 A16)."""
 
 
@@ -109,7 +113,9 @@ def check_upper_limit(
         method: method / standard name for the note.
         advice: what to do instead of trusting the extrapolated number.
     """
-    if value <= limit:
+    # A value that equals the limit up to floating-point rounding (for example
+    # d = 0.8 t computed in inches) is inside the range (review of #4965).
+    if value <= limit or math.isclose(value, limit, rel_tol=_LIMIT_REL_TOL):
         return Applicability()
     return flagged(
         flag,

@@ -6,6 +6,7 @@ Findings A16, A36, A37, A38, A48, A49 and A50. Each test names its finding.
 import math
 from types import SimpleNamespace
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -21,6 +22,7 @@ from digitalmodel.asset_integrity.ffs_acceptance_curves import (
 )
 from digitalmodel.asset_integrity.ffs_lookup import (
     build_lookup,
+    signature,
     evaluate_pipe_corroded,
     evaluate_plate_metal_loss,
     query_index,
@@ -212,6 +214,20 @@ def test_a49_query_index_matches_full_basis():
                        maop_psi=10000.0)["verdict"] == b["verdict"]
 
 
+def test_a49_key_accepts_numpy_reals_and_rejects_bool_nonfinite():
+    base = {"method": "b31g", "grade": "X52", "D_in": 20.0, "t_in": 0.5,
+            "d_in": 0.1, "L_in": 2.0, "maop_psi": 1000.0, "safety_factor": 1.39}
+    ref = signature("pipe_corroded_strength", base)
+    as_numpy = dict(base, D_in=np.int64(20), t_in=np.float64(0.5),
+                    L_in=np.int32(2), maop_psi=np.float32(1000.0))
+    assert signature("pipe_corroded_strength", as_numpy) == ref
+    assert signature("pipe_corroded_strength", dict(base, L_in=2)) == ref
+    for bad in (True, np.bool_(True), float("nan"), np.float64("inf"),
+                np.float32("nan"), None, [1.0]):
+        with pytest.raises(ValueError):
+            signature("pipe_corroded_strength", dict(base, maop_psi=bad))
+
+
 # --- A50: applicability carried into records, index and export -------------
 def test_a50_record_and_index_carry_applicability(tmp_path):
     rec = evaluate_pipe_corroded(method="modified", grade="X52", D_in=12.0, t_in=0.5,
@@ -235,3 +251,18 @@ def test_a50_record_never_accepts_outside_applicability():
                   1000.0, "safe_pressure_psi", True, governing="b31g",
                   applicability=flagged)
     assert rec["acceptable"] is None and rec["verdict"] == "UNKNOWN"
+
+
+def test_a41_dt_exactly_at_limit_is_inside_range():
+    """Review of #4965: d = 0.8 t in inches must not be refused by rounding."""
+    from digitalmodel.asset_integrity.applicability import check_upper_limit
+    from digitalmodel.asset_integrity.corroded_pipe import b31g_original
+
+    t = 0.375
+    d = 0.8 * t
+    assert d / t > 0.8  # the rounding the guard must tolerate
+    assert check_upper_limit(d / t, 0.8, flag="F", quantity="d/t", method="M").ok
+    assert not check_upper_limit(0.8001, 0.8, flag="F", quantity="d/t", method="M").ok
+    result = b31g_original(12.75, t, d, 2.0, 52000.0, maop_psi=500.0)
+    assert result.applicability.ok
+    assert result.acceptable is not None

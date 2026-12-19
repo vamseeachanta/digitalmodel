@@ -363,6 +363,152 @@ def test_a77_explicit_zero_counts_remain_zero_demand():
     assert table.a.iloc[-1] == pytest.approx(0.8)
 
 
+# --- A74 review: growth keeps the user's solution selection ---------------
+
+# The legacy aggregators concatenate onto an empty DataFrame; pandas'
+# FutureWarning about that is unrelated to these checks.
+_LEGACY_CONCAT = pytest.mark.filterwarnings(
+    "ignore:The behavior of DataFrame concatenation:FutureWarning")
+
+
+class _AnnexGrowthStub(_GrowthStub):
+    """Growth solvers that run the real annex selection and acceptance check.
+
+    B = 25.4 mm, ri = 127 mm; only K_r and delta_K_I are stubbed.
+    """
+
+    def __init__(self, selection, location, orientation, c_array=(10.0,)):
+        super().__init__()
+        settings = self.cfg.default["settings"]
+        settings.update(scf_bending=1.0, multi_process=False,
+                        location_array=[location],
+                        orientation_array=[orientation],
+                        c_array=list(c_array))
+        if selection is not None:
+            settings["stress_intensity_factor_solution"] = selection
+        self.cfg.loading["histograms"]["from_xlsx"][0]["component_index"] = [1]
+        self.cfg.update(
+            pipe_properties={"geometry": {"Nominal_ID": 10.0,
+                                          "Nominal_OD": 12.0}},
+            Outer_Pipe={"Geometry": {"Design_WT": 1.0}})
+        self.flaw.geometry = "thin_pipe"
+        self.table_lookups = 0
+
+    def get_stress_intensity_solution_by_table_data(self, table):
+        self.table_lookups += 1
+        return {"deep": {"M_m": 1.0, "M_b": 1.0, "M_km": 1.0, "M_kb": 1.0}}
+
+    def get_flaw_fad_properties(self):
+        self.a, self.c = self.flaw.dimensions["a"], self.flaw.dimensions["c"]
+        self.get_reference_annexes()
+        self.get_stress_intensity_factor_solution_by_annex(
+            self.stress_intensity_annex)
+        super().get_flaw_fad_properties()
+
+
+def _run_growth(stub):
+    histograms = _histograms([0, 0, 4])
+    stub.get_approximate_flaw_growth_due_to_histograms(histograms, 1.0)
+    stub.get_flaw_growth_due_to_histograms(histograms, 1.0)
+    return stub
+
+
+@_LEGACY_CONCAT
+@pytest.mark.parametrize("location, orientation", [
+    pytest.param("external_surface", "axial", id="external-axial"),
+    pytest.param("internal_surface", "circumferential", id="internal-circ"),
+])
+def test_a74_growth_completes_with_constant_values(location, orientation):
+    # Growth used to overwrite the selection with 'table', which Annex
+    # M.7.2.4 and M.7.3.2 reject, so it raised after the other steps passed.
+    stub = _run_growth(_AnnexGrowthStub("constant_values", location,
+                                        orientation))
+    assert len(stub.flaw_growth_df) > 1
+    assert set(stub.flaw_growth_df.flaw_location) == {location}
+    assert stub.stress_intensity_solution_basis == "constant_values"
+    assert stub.stress_intensity_solution_qualified is False
+    assert stub.table_lookups == 0
+    assert (stub.cfg.default["settings"]["stress_intensity_factor_solution"]
+            == "constant_values")
+
+
+@_LEGACY_CONCAT
+def test_a74_explicit_table_selection_still_uses_table_in_growth():
+    # Annex M.7.2.2: the approximate step uses the fixed coefficients, the
+    # detailed growth step the requested table.
+    stub = _AnnexGrowthStub("table", "internal_surface", "axial")
+    stub.get_approximate_flaw_growth_due_to_histograms(_histograms([0, 0, 4]),
+                                                       1.0)
+    assert stub.table_lookups == 0
+    assert stub.cfg.default["settings"]["stress_intensity_factor_solution"] == "table"
+    stub.get_flaw_growth_due_to_histograms(_histograms([0, 0, 4]), 1.0)
+    assert stub.table_lookups > 0
+    assert stub.stress_intensity_solution_qualified is True
+
+
+# --- A72 review: one inapplicable length does not stop a sweep -------------
+
+class _ApplicabilitySweepStub(_SweepStub):
+    """Unstable-limit sweep with the real applicability check (B = 10 mm)."""
+
+    def __init__(self, c_array):
+        super().__init__(lambda a: a / 2)
+        self.cfg.default["settings"].update(
+            a_array={"start": 1.0, "end": 3.0, "step": 1.0},
+            orientation_array=["axial"], c_array=c_array)
+
+    def get_flaw_fad_properties(self):
+        self.a, self.c = self.flaw.dimensions["a"], self.flaw.dimensions["c"]
+        self.stress_intensity_annex = "Annex_M_7_2_2"
+        self.B, self.ri, self.W = 10.0, 50.0, 1000.0
+        self.perform_flaw_dimension_acceptance_check()
+        super().get_flaw_fad_properties()
+
+
+def test_a72_unstable_sweep_records_out_of_range_length():
+    # c = 0.5 gives a/c = 2 > 1.0; c = 10 is in range.
+    stub = _ApplicabilitySweepStub([0.5, 10.0])
+    stub.iterate_flaw_length_for_unstable_limits()
+    table = stub.critical_allowable_flaw_df
+    assert table.flaw_length.tolist() == [10.0]
+    assert table.flaw_depth.tolist() == [2.0]
+    [entry] = stub.not_assessed_flaws
+    assert entry["flaw_length"] == 0.5 and entry["assessed"] is False
+    assert "a/c" in entry["reason"]
+
+
+def test_a72_unstable_sweep_without_assessable_length_raises():
+    with pytest.raises(ValueError, match="No flaw length"):
+        _ApplicabilitySweepStub([0.5]).iterate_flaw_length_for_unstable_limits()
+
+
+@_LEGACY_CONCAT
+def test_a72_growth_sweeps_record_out_of_range_length():
+    # c = 0.5: a/c = 2 (approximate, a = 1) and 1.6 (detailed, a = 0.8),
+    # above the Annex M.7.2.2 limit of 1.0.
+    stub = _run_growth(_AnnexGrowthStub("constant_values", "internal_surface",
+                                        "axial", c_array=(0.5, 10.0)))
+    assert set(stub.approximate_flaw_growth_df.initial_flaw_length) == {10.0}
+    assert set(stub.flaw_growth_df.c) == {10.0}
+    assert [(e["stage"], e["flaw_length"]) for e in stub.not_assessed_flaws] == [
+        ("approximate_flaw_growth", 0.5), ("flaw_growth", 0.5)]
+    assert all("a/c" in e["reason"] for e in stub.not_assessed_flaws)
+
+
+@pytest.mark.parametrize("approximate", [True, False],
+                         ids=["approximate", "detailed"])
+def test_a72_growth_sweep_without_assessable_length_raises(approximate):
+    stub = _AnnexGrowthStub("constant_values", "internal_surface", "axial",
+                            c_array=(0.5,))
+    args = (1.0, 1, 1.0, _histograms([0, 0, 4]), "internal_surface")
+    with pytest.raises(ValueError, match="No flaw length"):
+        if approximate:
+            stub.get_approximate_flaw_growth_solution_for_single_flaw_location(
+                *args, 1, "axial")
+        else:
+            stub.get_flaw_growth_for_single_flaw_location(*args, "axial")
+
+
 # --- A87: YAML overlay failures --------------------------------------------
 
 def _base(tmp_path):

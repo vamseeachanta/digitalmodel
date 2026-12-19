@@ -44,6 +44,25 @@ def _finite_width_secant(a, c, W, thickness):
     return fw
 
 
+class FlawApplicabilityError(ValueError):
+    """Flaw dimensions outside the solution's code limits (#3279 A72)."""
+
+
+def _not_assessed(stage, flaw, flaw_length, error):
+    """Record of a swept flaw length that is not assessed; no allowable flaw."""
+    return {'stage': stage, 'flaw_location': flaw.location,
+            'flaw_orientation': flaw.orientation, 'flaw_length': flaw_length,
+            'assessed': False, 'reason': str(error)}
+
+
+def _require_assessed_length(stage, assessed_count, entries):
+    """Raise when no length of a sweep is assessable (#3279 A72 review)."""
+    if assessed_count == 0:
+        raise FlawApplicabilityError(
+            "No flaw length in the {} sweep is within code limits: {}".format(
+                stage, "; ".join(entry['reason'] for entry in entries)))
+
+
 def _last_passing_fad_row(fad_df, depth_column):
     """Index of the last row before the first FAD failure (#3279 A76).
 
@@ -191,9 +210,23 @@ class BS7910_2013():
                 'orientation_array']:
             self.flaw.orientation = flaw_orientation
 
+            # A length outside the code limits is recorded as not assessed
+            # and the other lengths are still computed (#3279 A72 review).
+            entries, assessed = [], 0
             for c in self.cfg.default['settings']['c_array']:
-                self.iterate_flaw_length_for_unstable_limits_for_single_c_value(
-                    a_nsteps, a_start, a_step, c)
+                rows_before = len(self.critical_allowable_flaw_df)
+                try:
+                    self.iterate_flaw_length_for_unstable_limits_for_single_c_value(
+                        a_nsteps, a_start, a_step, c)
+                    assessed += 1
+                except FlawApplicabilityError as exc:
+                    self.critical_allowable_flaw_df = \
+                        self.critical_allowable_flaw_df.iloc[:rows_before]
+                    entries.append(
+                        _not_assessed('fracture_limit', self.flaw, c, exc))
+            self.not_assessed_flaws = getattr(self, 'not_assessed_flaws',
+                                              []) + entries
+            _require_assessed_length('fracture_limit', assessed, entries)
 
     def iterate_flaw_length_for_unstable_limits_for_single_c_value(
             self, a_nsteps, a_start, a_step, c):
@@ -843,7 +876,7 @@ class BS7910_2013():
                             a_over_B_dash, 0.625 * a_over_c + 0.6))
 
         if violations:
-            raise ValueError(
+            raise FlawApplicabilityError(
                 "Flaw dimensions beyond code limits of {}; the flaw is not "
                 "assessed: {}".format(self.stress_intensity_annex,
                                       "; ".join(violations)))
@@ -1040,9 +1073,26 @@ class BS7910_2013():
     # TODO combine approximate and actual flaw growth functions (get_approximate_flaw_growth_due_to_histograms, get_flaw_growth_due_to_histograms)
     def get_approximate_flaw_growth_due_to_histograms(self, histograms,
                                                       bending_factor):
-        self.cfg.default['settings'][
-            'stress_intensity_factor_solution'] = 'constant_values'
+        # The approximate step uses the fixed coefficients; the user's
+        # selection is restored afterwards so the detailed growth step keeps
+        # it (#3279 A74 review). The detailed step used to overwrite it with
+        # 'table', which A74 rejects for Annex M.7.2.4 and M.7.3.2.
+        settings = self.cfg.default['settings']
+        key = 'stress_intensity_factor_solution'
+        missing = object()
+        user_selection = settings.get(key, missing)
+        settings[key] = 'constant_values'
+        try:
+            self._get_approximate_flaw_growth_due_to_histograms(
+                histograms, bending_factor)
+        finally:
+            if user_selection is missing:
+                settings.pop(key, None)
+            else:
+                settings[key] = user_selection
 
+    def _get_approximate_flaw_growth_due_to_histograms(self, histograms,
+                                                       bending_factor):
         if self.cfg.default['settings']['multi_process']:
             pp = ParallelProcessComponents(cfg=None)
             number_of_workers = pp.get_number_of_workers(50)
@@ -1079,6 +1129,7 @@ class BS7910_2013():
                     function_args)
                 pool.close()
                 for df in flaw_growth_for_single_flaw_location_df_array:
+                    self._collect_not_assessed(df)
                     if not (len(df) == 0):
                         self.approximate_flaw_growth_df = pd.concat(
                             [self.approximate_flaw_growth_df, df], sort=True)
@@ -1090,6 +1141,8 @@ class BS7910_2013():
                         allowable_initial_flaw_for_single_flaw_location_df = self.get_approximate_flaw_growth_solution_for_single_flaw_location(
                             bending_factor, component_index, f_o_s, histograms,
                             location_item, service_life, flaw_orientation)
+                        self._collect_not_assessed(
+                            allowable_initial_flaw_for_single_flaw_location_df)
                         if not (len(
                                 allowable_initial_flaw_for_single_flaw_location_df
                         ) == 0):
@@ -1104,8 +1157,7 @@ class BS7910_2013():
 
     def get_flaw_growth_due_to_histograms(self, histograms, bending_factor):
 
-        self.cfg.default['settings'][
-            'stress_intensity_factor_solution'] = 'table'
+        # The user's stress_intensity_factor_solution applies unchanged.
         if self.cfg.default['settings']['multi_process']:
             pp = ParallelProcessComponents(cfg=None)
             number_of_workers = pp.get_number_of_workers(50)
@@ -1137,6 +1189,7 @@ class BS7910_2013():
                     function_args)
                 pool.close()
                 for df in flaw_growth_for_single_flaw_location_df_array:
+                    self._collect_not_assessed(df)
                     if not (len(df) == 0):
                         self.flaw_growth_df = pd.concat(
                             [self.flaw_growth_df, df], sort=True)
@@ -1148,6 +1201,8 @@ class BS7910_2013():
                         allowable_initial_flaw_for_single_flaw_location_df = self.get_flaw_growth_for_single_flaw_location(
                             bending_factor, component_index, f_o_s, histograms,
                             location_item, flaw_orientation)
+                        self._collect_not_assessed(
+                            allowable_initial_flaw_for_single_flaw_location_df)
                         if not (len(
                                 allowable_initial_flaw_for_single_flaw_location_df
                         ) == 0):
@@ -1159,10 +1214,40 @@ class BS7910_2013():
 
             print("...... for {0} ... COMPLETE \n".format(component_name))
 
-    def get_flaw_growth_for_single_flaw_location(self, bending_factor,
-                                                 component_index, f_o_s,
-                                                 histograms, location_item,
-                                                 flaw_orientation):
+    def _sweep_flaw_lengths(self, stage, solve, *args):
+        """Solve each c_array length alone; record inapplicable ones.
+
+        A length outside the code limits used to stop the whole sweep and
+        lose the valid lengths (#3279 A72 review). It is now recorded in
+        ``attrs['not_assessed']`` of the result, with no allowable flaw.
+        """
+        frames, entries = [], []
+        # One unit lookup per sweep, not per length (#4349).
+        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
+        for c in self.cfg.default['settings']['c_array']:
+            try:
+                frames.append(solve(*args, c_values=[c],
+                                    bin_unit_per_mpa=bin_unit_per_mpa))
+            except FlawApplicabilityError as exc:
+                entries.append(_not_assessed(stage, self.flaw, c, exc))
+        _require_assessed_length(stage, len(frames), entries)
+        result = pd.concat(frames, ignore_index=True)
+        result.attrs['not_assessed'] = entries
+        return result
+
+    def _collect_not_assessed(self, df):
+        self.not_assessed_flaws = getattr(self, 'not_assessed_flaws', []) + \
+            list(df.attrs.get('not_assessed', []))
+
+    def get_flaw_growth_for_single_flaw_location(self, *args):
+        self.flaw_growth_for_single_flaw_location_df = self._sweep_flaw_lengths(
+            'flaw_growth', self._flaw_growth_for_flaw_lengths, *args)
+        return self.flaw_growth_for_single_flaw_location_df
+
+    def _flaw_growth_for_flaw_lengths(self, bending_factor, component_index,
+                                      f_o_s, histograms, location_item,
+                                      flaw_orientation, c_values,
+                                      bin_unit_per_mpa):
         self.flaw_growth_for_single_flaw_location_df = pd.DataFrame(
             columns=self.cfg.default['settings']
             ['flaw_growth_properties_columns'])
@@ -1172,16 +1257,13 @@ class BS7910_2013():
         print(
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
-        # One unit lookup per run, not per histogram row (#4349).
-        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
         _validate_histogram_demand(
             histograms, component_index, f_o_s,
             self.cfg.default['settings']['service_life']['solution_step'],
             'service_life.solution_step')
-        for c_index in range(0, len(self.cfg.default['settings']['c_array'])):
-            self.flaw.dimensions['c'] = self.cfg.default['settings']['c_array'][
-                c_index]
+        for c in c_values:
+            self.flaw.dimensions['c'] = c
             df_temp = self.approximate_flaw_growth_df[
                 (self.approximate_flaw_growth_df.component == component_name) &
                 (self.approximate_flaw_growth_df.flaw_location == location_item)
@@ -1393,8 +1475,17 @@ class BS7910_2013():
                                     sort=True)
 
     def get_approximate_flaw_growth_solution_for_single_flaw_location(
+            self, *args):
+        self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df = \
+            self._sweep_flaw_lengths(
+                'approximate_flaw_growth',
+                self._approximate_flaw_growth_for_flaw_lengths, *args)
+        return self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df
+
+    def _approximate_flaw_growth_for_flaw_lengths(
             self, bending_factor, component_index, f_o_s, histograms,
-            location_item, service_life, flaw_orientation):
+            location_item, service_life, flaw_orientation, c_values,
+            bin_unit_per_mpa):
         self.approximate_allowable_initial_flaw_analysis_single_flaw_location_df = pd.DataFrame(
             columns=self.cfg.default['settings']
             ['approximate_initial_flaw_properties_columns'])
@@ -1409,12 +1500,10 @@ class BS7910_2013():
         a_end = self.cfg.default['settings']['a_array']['end']
         a_step = self.cfg.default['settings']['a_array']['step']
         a_nsteps = int((a_end - a_start) / a_step + 1)
-        # One unit lookup per run, not per histogram row (#4349).
-        bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
         midpoints = self._histogram_bin_midpoints(histograms)
         _validate_histogram_demand(histograms, component_index, f_o_s,
                                    service_life, 'service life')
-        for c in self.cfg.default['settings']['c_array']:
+        for c in c_values:
             self.approximate_flaw_growth_for_single_flaw_location_and_length_df = pd.DataFrame(
                 columns=self.cfg.default['settings']
                 ['approximate_initial_flaw_properties_columns'])

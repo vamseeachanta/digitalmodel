@@ -27,9 +27,11 @@ from __future__ import annotations
 
 import json
 import math
+import numbers
 from pathlib import Path
 from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
 
 from .applicability import Applicability
@@ -61,6 +63,12 @@ _KEY_FIELDS = {
     ],
 }
 
+# Version of the index-key format. ``build_lookup`` stamps it into ``meta``
+# and ``query_index`` refuses a lookup built with any other format, so a stale
+# artifact fails loudly instead of returning a silent miss for every query.
+# 2: full assessment basis (criteria included) at full float precision (#3279 A49).
+KEY_FORMAT = "ffs_lookup.key/2"
+
 # Evaluator defaults applied when a query omits a criterion (same values as
 # ``evaluate_pipe_corroded`` / ``evaluate_plate_metal_loss``).
 _PIPE_SAFETY_FACTOR = 1.39
@@ -70,9 +78,9 @@ _PLATE_GAMMA_M = 1.15
 
 def _key_value(field_name: str, v: Any) -> str:
     """Exact, type-normalised key token: numbers at full float precision."""
-    if isinstance(v, bool):
+    if isinstance(v, (bool, np.bool_)):
         raise ValueError(f"{field_name} must not be a boolean")
-    if isinstance(v, (int, float)):
+    if isinstance(v, numbers.Real):  # int, float and numpy integer/floating
         f = float(v)
         if not math.isfinite(f):
             raise ValueError(f"{field_name} must be finite, got {v!r}")
@@ -261,6 +269,7 @@ def build_lookup(records: list, *, meta_extra: Optional[dict] = None) -> dict:
     }
     if meta_extra:
         meta.update(meta_extra)
+    meta["key_format"] = KEY_FORMAT  # not overridable: it describes the index
     return {"meta": meta, "lookup": records, "index": index}
 
 
@@ -270,7 +279,17 @@ def query_index(lookup: dict, domain: str, **params) -> Optional[dict]:
     Omitted criteria take the evaluator defaults (pipe: Barlow MAOP and
     safety factor 1.39; plate: fca 0 mm, gamma_m 1.15), so the query matches
     the basis an evaluation with the same arguments would have used.
+
+    Raises ValueError when ``lookup`` was not built with the current
+    ``KEY_FORMAT`` (e.g. a stale committed artifact); otherwise a scenario
+    absent from the index returns None.
     """
+    found = (lookup.get("meta") or {}).get("key_format")
+    if found != KEY_FORMAT:
+        raise ValueError(
+            f"FFS lookup key format {found!r} does not match {KEY_FORMAT!r}; "
+            "rebuild the lookup (examples/demos/asset_integrity/ffs_lookup_build.py)"
+        )
     params = dict(params)
     if domain == "pipe_corroded_strength":
         if "method" in params:

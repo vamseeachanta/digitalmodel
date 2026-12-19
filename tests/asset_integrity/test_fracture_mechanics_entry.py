@@ -99,3 +99,31 @@ def test_enabled_check_does_not_hide_component_failure(components):
         fracture_mechanics(cfg)
 
     components.return_value.save_result_tables.assert_not_called()
+
+
+def test_a88_enabled_check_replaces_stale_result_and_records_status(components):
+    """Review of #4965: the enabled path clears an old Result and records EVALUATED."""
+    cfg = {
+        "default": {"Analysis": {"fracture_mechanics": {"flaw_limits": True}}},
+        "Result": {"acceptable": True},
+    }
+
+    fracture_mechanics(cfg)
+
+    assert "acceptable" not in cfg["Result"]
+    record = cfg["Result"]["fracture_mechanics_check_status"]["flaw_limits"]
+    assert record["status"] == "EVALUATED"
+    assert len(record["input_digest"]) == 64
+
+
+def test_a88_failed_enabled_check_leaves_no_evaluated_status(components):
+    cfg = {
+        "default": {"Analysis": {"fracture_mechanics": {"flaw_limits": True}}},
+        "Result": {"acceptable": True},
+    }
+    components.return_value.critical_flaw_limits.side_effect = RuntimeError("failed")
+
+    with pytest.raises(RuntimeError):
+        fracture_mechanics(cfg)
+
+    assert cfg["Result"] == {}

@@ -72,18 +72,31 @@ class MaterialProperties():
 
     @staticmethod
     def _design_temperature(condition, pipe_flag, index):
-        """Governing (highest) Ambient/Operating/Maximum temperature, degF."""
+        """Governing (highest) Ambient/Operating/Maximum temperature, degF.
+
+        Operating or Maximum must be given; an ambient value alone does not
+        bound the service temperature. A level that is present for this pipe
+        but ``None`` is refused rather than skipped (#3279 A79).
+        """
         block = condition.get("Temperature")
-        values = []
+        values = {}
         if isinstance(block, dict):
-            for entry in block.values():
-                if isinstance(entry, dict) and entry.get(pipe_flag) is not None:
-                    values.append(entry[pipe_flag])
-        if not values:
+            for level, entry in block.items():
+                if isinstance(entry, dict) and pipe_flag in entry:
+                    if entry[pipe_flag] is None:
+                        raise ValueError(
+                            f"design temperature {level} for {pipe_flag} in load "
+                            f"condition {index} is given as None; temperature "
+                            "de-rating is not established without it"
+                        )
+                    values[level] = entry[pipe_flag]
+        if not values.keys() & {"Operating", "Maximum"}:
             raise ValueError(
-                f"design temperature for {pipe_flag} is not given in load condition "
-                f"{index}; temperature de-rating is not established without it"
+                f"Operating or Maximum design temperature for {pipe_flag} is not "
+                f"given in load condition {index}; temperature de-rating is not "
+                "established without it"
             )
+        values = list(values.values())
         for value in values:
             MaterialProperties._check_temperature(value)
         return max(values)
