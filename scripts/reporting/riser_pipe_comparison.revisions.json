@@ -1,5 +1,5 @@
 {
-  "revision": "7",
+  "revision": "8",
   "history": [
     {
       "revision": "0",
@@ -39,9 +39,14 @@
     {
       "revision": "7",
       "date": "2026-12-19",
+      "change": "API RP 1111 module: burst uses the wall less the corrosion allowance (Sec. 4.3.1) and takes a pipeline or riser zone, 0.72 or 0.60 of burst (#5152). RP 1111 burst utilisations rise when a corrosion allowance is given."
+    },
+    {
+      "revision": "8",
+      "date": "2026-12-19",
       "change": "API RP 1111 module: the collapse factor is 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe, by the 2009 edition Sec. 4.3.2.1, instead of 0.80 (#5141). RP 1111 collapse utilisations rise."
     }
   ],
-  "criteria_sha256": "6831b580d9ad621299d50202e5ab2d977d0446f5f236adffe9cddd18423b29b3",
+  "criteria_sha256": "df14c91b0fe308661de5515332e949eae72c6fd6c2a25772c11addcc271c5f65",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

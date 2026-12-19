@@ -665,9 +665,10 @@ class TestAPIHandCalcValidation:
         # Verify D/t triggers thick-wall formula
         assert details["d_over_t"] <= 15.0
 
-        # Hand-calc burst pressure
+        # Hand-calc burst pressure on the wall less the 1 mm corrosion
+        # allowance (API RP 1111 Sec. 4.3.1; #5152)
         D = 0.27305
-        t = 0.02144
+        t = 0.02144 - 0.001
         expected_p_b = 0.45 * (448e6 + 531e6) * math.log(D / (D - 2 * t))
         assert abs(details["p_b"] - expected_p_b) / expected_p_b < 0.001
 

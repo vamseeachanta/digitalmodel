@@ -11,7 +11,7 @@
       "source_sibling": "generic",
       "source_project": null,
       "module": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-      "module_sha256": "507af32bf0ec069b7edba93ed962fdf855e8e5f091adb3940d1dab6bb9b2a42d",
+      "module_sha256": "3cdcaab147dd1dc47266ba3cd0ba3680259295500e2f793a11ac5b9c538d7c69",
       "checks": {
         "burst": {
           "section": "Clause number and title not established",
@@ -28,7 +28,7 @@
       },
       "constants": [
         "_check_burst.p_b coefficients and branch threshold",
-        "EDITION_FACTORS.f_d",
+        "BURST_ZONE_FACTORS",
         "COLLAPSE_FACTORS",
         "EDITION_FACTORS.f_p",
         "_check_collapse.p_el coefficient",

@@ -140,9 +140,9 @@
   "checks_table": {
     "file": "tab-wt-checks.csv",
     "rows": 324,
-    "sha256": "62c7f8e84ca1bcb27228f68f317e6f307f7ab7622605977a6d644b78cdd68a51"
+    "sha256": "6b0bc855ffc5cda93ab4cff8e8a6d00f965577949f1bddeec2b41a70ecb908e0"
   },
-  "commit": "7478f94f32dac30f149a70570219e4003acc458a",
+  "commit": "d8d849cef4b09af82a6c5d191cb2e9d5a5c98dc8",
   "commit_scope": "HEAD source revision; sources digests bind the actual calculation bytes",
   "limits": [
     "Pressure-only module screens; not standard certification, procurement or dynamic resistance.",
@@ -418,16 +418,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 14.07731958762887,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 67921716.47463936,
-              "p_b_design": 48903635.861740336,
+              "p_b_design": 48903635.86174034,
               "p_net": 20000000.0,
-              "utilisation": 0.4089675470458621
+              "t": 0.019399999999999997,
+              "t_nominal": 0.019399999999999997,
+              "utilisation": 0.408967547045862,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.4089675470458621
+            "utilisation": 0.408967547045862
           },
           {
             "check": "collapse",
@@ -472,16 +478,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 14.07731958762887,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 67921716.47463936,
-              "p_b_design": 48903635.861740336,
+              "p_b_design": 48903635.86174034,
               "p_net": -15077724.375,
-              "utilisation": -0.3083149976338677
+              "t": 0.019399999999999997,
+              "t_nominal": 0.019399999999999997,
+              "utilisation": -0.30831499763386766,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": -0.3083149976338677
+            "utilisation": -0.30831499763386766
           },
           {
             "check": "collapse",
@@ -934,16 +946,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 11.238683127572015,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 86860298.91505052,
-              "p_b_design": 62539415.218836375,
+              "p_b_design": 62539415.21883638,
               "p_net": 20000000.0,
-              "utilisation": 0.31979832126694013
+              "t": 0.024300000000000002,
+              "t_nominal": 0.024300000000000002,
+              "utilisation": 0.3197983212669401,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.31979832126694013
+            "utilisation": 0.3197983212669401
           },
           {
             "check": "collapse",
@@ -988,16 +1006,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 11.238683127572015,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 86860298.91505052,
-              "p_b_design": 62539415.218836375,
+              "p_b_design": 62539415.21883638,
               "p_net": -15077724.375,
-              "utilisation": -0.2410915471825312
+              "t": 0.024300000000000002,
+              "t_nominal": 0.024300000000000002,
+              "utilisation": -0.24109154718253117,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": -0.2410915471825312
+            "utilisation": -0.24109154718253117
           },
           {
             "check": "collapse",
@@ -1452,16 +1476,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 14.090266449157149,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 67854276.02778341,
-              "p_b_design": 48855078.740004055,
+              "p_b_design": 48855078.74000406,
               "p_net": 20000000.0,
-              "utilisation": 0.40937402038456605
+              "t": 0.0229875,
+              "t_nominal": 0.0229875,
+              "utilisation": 0.409374020384566,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.40937402038456605
+            "utilisation": 0.409374020384566
           },
           {
             "check": "collapse",
@@ -1506,16 +1536,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 14.090266449157149,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 67854276.02778341,
-              "p_b_design": 48855078.740004055,
+              "p_b_design": 48855078.74000406,
               "p_net": -15077724.375,
-              "utilisation": -0.30862143228220595
+              "t": 0.0229875,
+              "t_nominal": 0.0229875,
+              "utilisation": -0.3086214322822059,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": -0.30862143228220595
+            "utilisation": -0.3086214322822059
           },
           {
             "check": "collapse",
@@ -1968,12 +2004,18 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 11.261190786614515,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 86668555.37495624,
-              "p_b_design": 62401359.86996849,
+              "p_b_design": 62401359.869968496,
               "p_net": 20000000.0,
-              "utilisation": 0.3205058357971021
+              "t": 0.0287625,
+              "t_nominal": 0.0287625,
+              "utilisation": 0.3205058357971021,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
@@ -2022,16 +2064,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 11.261190786614515,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 86668555.37495624,
-              "p_b_design": 62401359.86996849,
+              "p_b_design": 62401359.869968496,
               "p_net": -15077724.375,
-              "utilisation": -0.24162493263638574
+              "t": 0.0287625,
+              "t_nominal": 0.0287625,
+              "utilisation": -0.2416249326363857,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": -0.24162493263638574
+            "utilisation": -0.2416249326363857
           },
           {
             "check": "collapse",
@@ -2486,16 +2534,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 14.090032154340834,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 67855495.2817048,
-              "p_b_design": 48855956.60282745,
+              "p_b_design": 48855956.60282746,
               "p_net": 20000000.0,
-              "utilisation": 0.40936666459300347
+              "t": 0.015550000000000001,
+              "t_nominal": 0.015550000000000001,
+              "utilisation": 0.4093666645930034,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.40936666459300347
+            "utilisation": 0.4093666645930034
           },
           {
             "check": "collapse",
@@ -2540,12 +2594,18 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 14.090032154340834,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 67855495.2817048,
-              "p_b_design": 48855956.60282745,
+              "p_b_design": 48855956.60282746,
               "p_net": -15077724.375,
-              "utilisation": -0.3086158868523189
+              "t": 0.015550000000000001,
+              "t_nominal": 0.015550000000000001,
+              "utilisation": -0.3086158868523189,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
@@ -3002,16 +3062,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "pressure_only",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 11.243104554201409,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 86822565.47887895,
-              "p_b_design": 62512247.14479284,
+              "p_b_design": 62512247.14479285,
               "p_net": 20000000.0,
-              "utilisation": 0.3199373069036435
+              "t": 0.0194875,
+              "t_nominal": 0.0194875,
+              "utilisation": 0.31993730690364347,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 0.0,
             "internal_pressure_pa": 20000000.0,
-            "utilisation": 0.3199373069036435
+            "utilisation": 0.31993730690364347
           },
           {
             "check": "collapse",
@@ -3056,16 +3122,22 @@
             "code_label": "API-RP-1111, 5th Edition (2015)",
             "condition": "empty_1500m",
             "details": {
+              "corrosion_allowance": 0,
               "d_over_t": 11.243104554201409,
-              "f_d": 0.72,
+              "design_to_test": 0.8,
+              "f_d": 0.7200000000000001,
+              "f_d_hydrotest": 0.9,
               "p_b": 86822565.47887895,
-              "p_b_design": 62512247.14479284,
+              "p_b_design": 62512247.14479285,
               "p_net": -15077724.375,
-              "utilisation": -0.2411963265386461
+              "t": 0.0194875,
+              "t_nominal": 0.0194875,
+              "utilisation": -0.24119632653864606,
+              "zone": "pipeline"
             },
             "external_pressure_pa": 15077724.375,
             "internal_pressure_pa": 0.0,
-            "utilisation": -0.2411963265386461
+            "utilisation": -0.24119632653864606
           },
           {
             "check": "collapse",
@@ -3408,7 +3480,7 @@
       }
     ]
   },
-  "source_tree_dirty": false,
+  "source_tree_dirty": true,
   "sources": [
     {
       "path": "scripts/reporting/build_riser_pipe_comparison.py",
@@ -3440,11 +3512,11 @@
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness.py",
-      "sha256": "6392ce45cdfb6ea7493a803aec5721f54b78c29a1845dac2ffbf9b197cd5993f"
+      "sha256": "a4a4ce7b73dbfd44239e0e6ca0e4fc04041f88e8f776dfe4d1ee1503f47e0640"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_1111.py",
-      "sha256": "507af32bf0ec069b7edba93ed962fdf855e8e5f091adb3940d1dab6bb9b2a42d"
+      "sha256": "3cdcaab147dd1dc47266ba3cd0ba3680259295500e2f793a11ac5b9c538d7c69"
     },
     {
       "path": "src/digitalmodel/structural/analysis/wall_thickness_codes/api_rp_2rd.py",
