@@ -57,7 +57,7 @@ from quantities. Select one with `--cost-basis NAME` or
 python -m digitalmodel.wind_energy --cost-basis quantities --out quantities.json
 ```
 
-The `quantities` basis changes two items and keeps every other input:
+The `quantities` basis changes these items and keeps every other input:
 
 - Offshore substation: the NREL 2024 allowance (243 USD/kW) is replaced by
   NREL ORBIT `OffshoreSubstationDesign` (orbit-nrel 1.3.1). For 600 MW it
@@ -68,23 +68,64 @@ The `quantities` basis changes two items and keeps every other input:
   substation in ORBIT's `common_costs.yaml`), the ancillary systems and the
   land assembly factor remain allowances.
 - Installation port: the monthly port rate (2,498,449 USD per month) times
-  the months of the monopile and turbine campaigns (6.19 months), as ORBIT
-  `InstallPhase.port_costs` charges it.
+  the months of all six campaigns (18.9 months), as ORBIT
+  `InstallPhase.port_costs` charges it. Campaigns that overlap each pay rent.
+- Offshore substation installation: the heavy lift vessel and one feeder, with
+  the steps of ORBIT `OffshoreSubstationInstallation`.
+- Scour protection placement: rock mass per pile from the pile diameter (ORBIT
+  `ScourProtectionDesign`; 3,938 t at 9.1 m), two piles per trip. The rock
+  itself stays in the 25 USD/kW allowance.
+- Crews ashore: hours of the port, landfall and onshore cable crews at the
+  employer cost of construction labour (BLS, December 2023). Crew sizes and
+  progress rates come from a public construction plan for an Atlantic coast farm
+  (Vineyard Northeast, Appendix II-A). They are planning values for a larger
+  project; the onshore route is ORBIT's default 3 km.
+- Onshore substation construction: ORBIT's rate per substation. The same plan
+  gives 20 people for 33 months, which is 5.3 million USD of labour at 46.50
+  USD per hour against 5.2 million USD (2024) from ORBIT.
 
 ORBIT rates are 2024 USD and take the same CPI factor (0.97135) to 2023 USD
 as the other ORBIT rates in the case.
 
 | Quantity | reference | quantities |
 |---|---|---|
-| Share of capital cost built from quantities | 28.9% | 30.5% |
+| Share of capital cost built from quantities | 28.9% | 31.6% |
 | Offshore substation | 243.0 USD/kW (allowance) | 468.0 USD/kW (138.8 from quantities) |
-| Installation port | not priced | 25.0 USD/kW |
-| Capital cost | 4,447 USD/kW | 4,754 USD/kW |
-| LCOE (fixed charge rate) | 107.3 USD/MWh | 112.4 USD/MWh |
-| LCOE (discounted cross-check) | 103.4 USD/MWh | 108.3 USD/MWh |
+| Installation | 295.9 USD/kW (vessels only) | 406.5 USD/kW |
+| Capital cost | 4,447 USD/kW | 4,860 USD/kW |
+| LCOE (fixed charge rate) | 107.3 USD/MWh | 114.1 USD/MWh |
+| LCOE (discounted cross-check) | 103.4 USD/MWh | 109.9 USD/MWh |
 
-Table 3. Reference and quantities cost bases, 2023 USD. Energy, foundation
-and installation quantities are the same in both.
+Table 3. Reference and quantities cost bases, 2023 USD. Energy and foundation
+quantities are the same in both.
+
+### Installation against the NREL 2024 reference
+
+| Component | Workflow, USD/kW | NREL 2024, USD/kW | Difference |
+|---|---|---|---|
+| Turbine installation | 67.7 | 112 | -44.3 |
+| Substructure and foundation installation | 97.4 | 172 | -74.6 |
+| Array cable installation | 49.1 | 226 | -176.9 |
+| Export cable installation | 80.0 | 305 | -225.0 |
+| Offshore substation installation | 3.0 | 15 | -12.0 |
+| Mobilisation | 15.1 | not shown | |
+| Port rent | 76.3 | not shown | |
+| Port, landfall and onshore cable crews | 9.5 | not shown | |
+| Total in the NREL scope | 398.1 | 830 | -431.9 |
+| Onshore substation construction | 8.4 | outside | |
+
+Table 4. Installation in the quantities basis against NREL/PR-5000-91775
+slides 37 and 65. The NREL cable rows are differences between its total and
+its supply lines (477 - 251 and 532 - 227).
+
+Cables carry 402 of the 432 USD/kW difference on vessel time alone. Port rent, crews and
+onshore works add 94 USD/kW in all and do not explain the gap. NREL does not
+publish the cable campaign behind its figure, so no cause is claimed here. No
+rate was adjusted towards the NREL total. The result lists what is not priced
+under `installation.not_priced`: offshore technicians above the vessel crew
+(an input, because no public head count per operation was found), support
+vessels, the landfall drilling rig, onshore cable supply and plant, route
+clearance and cable protection.
 
 The rise in capital cost comes mainly from ORBIT's HVAC topside design lump
 sum, which alone (187.6 million USD in 2023 USD, 312.7 USD/kW) exceeds the
@@ -103,11 +144,10 @@ Items that keep an allowance, and the evidence a build-up still lacks:
   411.8 t of pile carry no cost in either basis.
 - Development and lease (290 USD/kW): ORBIT gives lump sums per project,
   not quantities.
-- Onshore substation and grid works: not priced in either basis. ORBIT's
-  `ElectricalDesign` prices them per export cable, but needs its reactive
-  compensation calculation, which this package does not have.
-- Offshore substation installation and scour placement vessel days, crews
-  and marshalling: not simulated.
+- Onshore substation equipment and the onshore transmission line: not priced
+  in either basis. ORBIT prices the equipment per export cable, but needs its
+  reactive compensation calculation, which this package does not have; its line
+  formula states no money year.
 - Soft costs (contingency, financing, insurance, commissioning,
   decommissioning): fractions of hard cost in both bases.
 
@@ -136,8 +176,7 @@ Items that keep an allowance, and the evidence a build-up still lacks:
 Fatigue, soil capacity and pile driving, buckling, dynamic amplification,
 nonlinear (stream function) wave kinematics, tower and rotor dynamics (an
 aero-servo-elastic solver such as OpenFAST), substation design (an allowance
-in the reference basis; ORBIT sizing in the quantities basis), marshalling
-costs, long-term correction against a
+in the reference basis; ORBIT sizing in the quantities basis), long-term correction against a
 reanalysis, atmospheric stability in the shear profile, and blockage.
 
 Notes: the Gaussian wake model uses root-sum-square superposition, as the
