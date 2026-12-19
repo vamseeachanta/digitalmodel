@@ -37,8 +37,8 @@ MARKITDOWN_CONVERTER = "tests/workflows/standalone/markitdown/test_converter.py"
 # These modules collect when their dependencies are available. Each key names
 # a live collect_ignore entry and its value records the runtime failure.
 COLLECTS_BUT_RED = {
-    "tests/workflows/orcawave/test_com_connection.py": (
-        "4 of 9 fail on stale @patch targets 'api.orcawave_com...'"
+    "tests/workflows/orcawave/test_mcp_server_init.py": (
+        "2 of 2 fail: OrcaWaveMCPServer uses a pre-2.x FastMCP API (#4980)"
     ),
     "tests/workflows/orcawave/test_end_to_end.py": (
         "3 of 11 fail importing the removed src.mcp.orcawave tree"
