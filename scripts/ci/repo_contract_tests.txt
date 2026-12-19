@@ -13,5 +13,6 @@ tests/contracts/test_solver_marker_coverage.py
 tests/contracts/test_test_environment_docs.py
 tests/docs/test_digitalmodel_routing_contract.py
 tests/scripts/test_cfd_python_install.py
+tests/scripts/test_changelog_fragments.py
 tests/scripts/test_orphan_tests.py
 tests/scripts/test_src_domain_routes.py
