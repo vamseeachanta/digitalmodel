@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   empty fatigue report is `NOT_EVALUATED`.
 
 - orcaflex reporting (#5071): line type diameters, EA and EI are converted from
-  the model's units to m, kN and kN·m². A US or User model was shown with SI
+  the model's units to m, kN and kN·m². A model in feet and kips was shown with SI
   labels on unconverted values. Unknown units and missing stiffness are shown
   as not available, not as zero.
 
