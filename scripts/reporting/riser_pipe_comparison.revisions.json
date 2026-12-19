@@ -1,5 +1,5 @@
 {
-  "revision": "6",
+  "revision": "7",
   "history": [
     {
       "revision": "0",
@@ -35,8 +35,13 @@
       "revision": "6",
       "date": "2026-12-19",
       "change": "API RP 1111 module: September 2015 issue labelled 5th edition and direct calls reject a section with no remaining wall (#4277 items 9, 18); comparison values unchanged."
+    },
+    {
+      "revision": "7",
+      "date": "2026-12-19",
+      "change": "API RP 1111 module: the collapse factor is 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe, by the 2009 edition Sec. 4.3.2.1, instead of 0.80 (#5141). RP 1111 collapse utilisations rise."
     }
   ],
-  "criteria_sha256": "bbf0cc83820533ba142034edac3bc229f87e3e54ec8c920bfb121725922f4da0",
+  "criteria_sha256": "6831b580d9ad621299d50202e5ab2d977d0446f5f236adffe9cddd18423b29b3",
   "criteria_recorded_at": "2026-12-19T00:00:00Z"
 }

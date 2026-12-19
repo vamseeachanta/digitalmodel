@@ -348,7 +348,7 @@ def test_three_code_artifacts_and_minimum_wall_readback(tmp_path):
     rp = [entry for entry in sidecar["citations"] if entry["code"] == "API RP 1111"]
     assert {entry["constant"] for entry in rp} == {
         "_check_burst.p_b coefficients and branch threshold", "EDITION_FACTORS.f_d",
-        "EDITION_FACTORS.f_c", "EDITION_FACTORS.f_p", "_check_collapse.p_el coefficient",
+        "COLLAPSE_FACTORS", "EDITION_FACTORS.f_p", "_check_collapse.p_el coefficient",
         "_check_collapse.p_y coefficient", "_check_propagation.p_pr coefficient and exponent"}
     assert all("unqualified" in entry["qualification"] for entry in rp)
     assert "Minimum passing nominal wall" in page

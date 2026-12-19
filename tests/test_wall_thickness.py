@@ -118,11 +118,11 @@ class TestPipeMaterial:
 
     def test_pipe_material_alpha_fab_uoe(self):
         m = PipeMaterial(grade="X65", smys=448e6, smts=531e6, fabrication_type=FabricationType.UOE)
-        assert m.alpha_fab == 0.93
+        assert m.alpha_fab == 0.85
 
     def test_pipe_material_alpha_fab_uo(self):
         m = PipeMaterial(grade="X65", smys=448e6, smts=531e6, fabrication_type=FabricationType.UO)
-        assert m.alpha_fab == 0.85
+        assert m.alpha_fab == 0.93
 
 
 class TestDesignLoads:
@@ -618,7 +618,7 @@ class TestDNVHandCalcValidation:
 
         p_pr = 35 * f_y * alpha_fab * (t2/D)^2.5
         t2 = WT - corrosion = 0.02144 - 0.001 = 0.02044 m
-        p_pr = 35 * 448e6 * 1.0 * (0.02044/0.27305)^2.5
+        p_pr = 35 * 0.96 * 448e6 * 1.0 * (0.02044/0.27305)^2.5 (alpha_U = 0.96, Table 5-4)
         """
         geom = PipeGeometry(
             outer_diameter=0.27305, wall_thickness=0.02144,
@@ -632,7 +632,7 @@ class TestDNVHandCalcValidation:
         _, details = analyzer.check_propagation_buckling()
 
         t2 = 0.02144 - 0.001
-        expected_p_pr = 35 * 448e6 * 1.0 * (t2 / 0.27305) ** 2.5
+        expected_p_pr = 35 * 0.96 * 448e6 * 1.0 * (t2 / 0.27305) ** 2.5
         assert abs(details["p_pr"] - expected_p_pr) / expected_p_pr < 0.001
 
 

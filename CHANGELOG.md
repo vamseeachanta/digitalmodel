@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- structural.analysis wall thickness (#5141): external-pressure checks follow the
+  code text, and allowable pressures fall by up to 28 %. API RP 1111 collapse
+  uses 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe (2009
+  edition, Sec. 4.3.2.1), not 0.80. `alpha_fab` is 0.85 for UOE and 0.93 for UO
+  (they were swapped), with ERW and TRB added. DNV F101 collapse uses the minimum
+  wall t1, collapse and propagation use 0.96 SMYS, and both take gamma_SC from the
+  "Other" row of Table 5-3 (DNV-OS-F101, October 2013). The RP 1111 edition
+  factors no longer hold `f_c`; call `collapse_factor(fabrication_type)`.
+
 - hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
   wraps the direction, so 270 degrees gives the same surge size as 90 degrees
   (it took the head-current branch, 3.3 times larger), and a component is zero
