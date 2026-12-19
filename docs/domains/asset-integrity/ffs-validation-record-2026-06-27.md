@@ -57,6 +57,20 @@ pins the corrected pressure, while
 600.387304151111 psi is below the 630 psi demand and requires DERATE.
 F2 <= 0, F2 > 1 and nonfinite F2 are rejected by the explicit engine path.
 
+### Default usage factor (2026-12-19, issue 5154)
+
+With no usage input, `dnv_f101_single_defect` now applies F1 = 0.9 and
+F2 = 0.72, total F = 0.648, and records the F2 basis as a default. Before this
+change the default was a total F of 0.72 without F1, which gave 1.11 times the
+Part B pressure. For the row 8 geometry the default safe working pressure is
+now 864.557717977600 psi; 960.619686641778 psi remains reachable only through
+the deprecated `usage_factor=0.72` alias.
+`test_dnv_rp_f101::test_part_b_example6_october_2010` pins DNV-RP-F101
+(October 2010) Appendix B Example 6: failure pressure 15.87 N/mm2 and safe
+working pressure 10.28 N/mm2 at (0.9)(0.72). The Part A tables are labelled
+January 2015 in the result; that edition is not held, and the October 2010
+class name `normal` is refused rather than mapped to `medium`.
+
 Reference: DNV-RP-F101 Part B, total usage factor and single-defect pressure
 criterion. All values above are regenerated from the reference geometry;
 no licensed table is reproduced. Catalog `dnv-f101` remains live for this bounded
