@@ -14,7 +14,10 @@ from scipy import interpolate
 
 # Reader imports
 from digitalmodel.units import Q_
-from digitalmodel.subsea.pipeline.buckling_common import CommonBucklingCaculations
+from digitalmodel.subsea.pipeline.buckling_common import (
+    CommonBucklingCaculations,
+    get_tension,
+)
 
 viz_templates = VisualizationTemplates()
 cbc = CommonBucklingCaculations()
@@ -102,7 +105,6 @@ class LateralBuckling:
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         system_properties = cfg["pipeline"]["system_properties"]
         friction = cfg["pipeline"]["friction_force"]
-        tension_cfg = cfg["pipeline"]["tension"]
 
         pressure = pipe_properties[0]["internal_fluid"]["pressure"]
         A = pipe_properties[0]["section"]["A"]
@@ -116,9 +118,9 @@ class LateralBuckling:
 
         differential_temperature = lateral_buckling_df["differential_temperature"]
 
-        fully_restrained_axial_force_term1 = tension_cfg[
-            "lay_tension"
-        ] - pressure * Ai * (1 - 2 * Poissonsratio)
+        fully_restrained_axial_force_term1 = get_tension(
+            cfg, "lay_tension"
+        ) - pressure * Ai * (1 - 2 * Poissonsratio)
         fully_restrained_axial_force = [
             fully_restrained_axial_force_term1
             - A * E * ThermalExpansionCoefficient * item
@@ -132,14 +134,14 @@ class LateralBuckling:
         for idx in range(0, len(length_array)):
             if length_array[idx] < anchor_length_start:
                 effective_axial_force = (
-                    -friction["axial"] * length_array[idx] + tension_cfg["start"]
+                    -friction["axial"] * length_array[idx] + get_tension(cfg, "start")
                 )
             elif length_array[idx] < anchor_length_end:
                 effective_axial_force = fully_restrained_axial_force[idx]
             else:
                 effective_axial_force = (
                     -friction["axial"] * (length_array[-1] - length_array[idx])
-                    + tension_cfg["end"]
+                    + get_tension(cfg, "end")
                 )
             effective_axial_force_array.append(effective_axial_force)
         lateral_buckling_df["effective_axial_force"] = effective_axial_force_array
@@ -200,7 +202,6 @@ class LateralBuckling:
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         system_properties = cfg["pipeline"]["system_properties"]
         friction = cfg["pipeline"]["friction_force"]
-        tension_cfg = cfg["pipeline"]["tension"]
 
         pressure = pipe_properties[0]["internal_fluid"]["pressure"]
         A = pipe_properties[0]["section"]["A"]
@@ -249,8 +250,8 @@ class LateralBuckling:
 
         reference_length = (
             friction["axial"] * length_array[-1]
-            + tension_cfg["start"]
-            - tension_cfg["end"]
+            + get_tension(cfg, "start")
+            - get_tension(cfg, "end")
         ) / (2 * friction["axial"])
         if length_start_0 > length_array[-1] or length_start_0 < length_array[0]:
             length_start = reference_length
@@ -271,7 +272,6 @@ class LateralBuckling:
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         system_properties = cfg["pipeline"]["system_properties"]
         friction = cfg["pipeline"]["friction_force"]
-        tension_cfg = cfg["pipeline"]["tension"]
 
         pressure = pipe_properties[0]["internal_fluid"]["pressure"]
         A = pipe_properties[0]["section"]["A"]
@@ -335,7 +335,6 @@ class LateralBuckling:
         pipe_properties = cfg["pipeline"]["pipe_properties"]
         system_properties = cfg["pipeline"]["system_properties"]
         friction = cfg["pipeline"]["friction_force"]
-        tension_cfg = cfg["pipeline"]["tension"]
 
         pressure = pipe_properties[0]["internal_fluid"]["pressure"]
         A_system = system_properties["A"]
@@ -343,7 +342,7 @@ class LateralBuckling:
         Ai = pipe_properties[0]["section"]["Ai"]
 
         logitudinal_force_term1 = (
-            tension_cfg["start"] - tension_cfg["lay_tension"] + pressure * Ai
+            get_tension(cfg, "start") - get_tension(cfg, "lay_tension") + pressure * Ai
         )
         longitudinal_force_hot_end = [
             logitudinal_force_term1 - friction["axial"] * (item - length_array[0])
@@ -356,7 +355,7 @@ class LateralBuckling:
         lateral_buckling_df["longitudinal_stress_hot_end"] = longitudinal_stress_hot_end
 
         logitudinal_force_term1 = (
-            tension_cfg["end"] - tension_cfg["lay_tension"] + pressure * Ai
+            get_tension(cfg, "end") - get_tension(cfg, "lay_tension") + pressure * Ai
         )
         longitudinal_force_cold_end = [
             logitudinal_force_term1 - friction["axial"] * (length_array[-1] - item)

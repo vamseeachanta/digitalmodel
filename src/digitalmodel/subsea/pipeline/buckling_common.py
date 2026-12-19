@@ -11,7 +11,23 @@ from scipy import interpolate
 viz_templates = VisualizationTemplates()
 
 # Factor from the stated unit to pressure times area (psi and inch give lbf).
-_LAY_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+
+
+def get_tension(cfg, key):
+    """``pipeline.tension[key]`` in lbf, converted from ``pipeline.tension.unit``.
+
+    ``key`` is ``lay_tension``, ``start`` or ``end``. A missing value is zero. A
+    value without a unit is taken in the force unit of pressure times area.
+    """
+    tension_cfg = cfg["pipeline"].get("tension") or {}
+    unit = tension_cfg.get("unit")
+    if unit not in _TENSION_FACTORS:
+        raise ValueError(
+            f"pipeline.tension.unit {unit!r} is not supported; use one of "
+            f"{[item for item in _TENSION_FACTORS if item]}"
+        )
+    return (tension_cfg.get(key) or 0.0) * _TENSION_FACTORS[unit]
 
 
 class CommonBucklingCaculations:
@@ -177,14 +193,8 @@ class CommonBucklingCaculations:
         section = pipe_properties[0]["section"]
         material = pipe_properties[0]["material"]
         A = section["A"]
-        tension_cfg = cfg["pipeline"].get("tension", {})
-        unit = tension_cfg.get("unit")
-        if unit not in _LAY_TENSION_FACTORS:
-            raise ValueError(
-                f"pipeline.tension.unit {unit!r} is not supported; use one of "
-                f"{[item for item in _LAY_TENSION_FACTORS if item]}"
-            )
-        lay_tension = (tension_cfg.get("lay_tension") or 0.0) * _LAY_TENSION_FACTORS[unit]
+        tension_cfg = cfg["pipeline"].get("tension") or {}
+        lay_tension = get_tension(cfg, "lay_tension")
         pressure_at_lay = tension_cfg.get("internal_pressure_at_lay") or 0.0
 
         longitudinal_stress_fully_restrained = df[
