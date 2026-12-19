@@ -184,6 +184,11 @@ CONDITIONS_BY_CODE = {
 }
 
 
+def _most_restrictive(conditions: List[Dict]) -> Dict:
+    """Lowest design factor; the first listed entry wins a tie (#4277 item 38)."""
+    return min(conditions, key=lambda cond: cond["f_d"])
+
+
 def generate_mt_report(
     geometry: PipeGeometry,
     material: PipeMaterial,
@@ -211,23 +216,20 @@ def generate_mt_report(
     Returns:
         Complete HTML string.
     """
-    strategy_cls = CODE_REGISTRY.get(code)
-    if strategy_cls is None:
-        raise ValueError(f"No strategy registered for {code}")
-    if edition is not None:
-        try:
-            strategy = strategy_cls(edition=edition)
-        except TypeError:
-            strategy = strategy_cls()
-    else:
-        strategy = strategy_cls()
+    conditions = CONDITIONS_BY_CODE.get(code)
+    if conditions is None:
+        # Never borrow another code's condition curves (#4277 item 37).
+        raise ValueError(f"No M-T operating conditions are defined for {code.value}")
+    # One edition route with the analyzer: an unsupported edition raises
+    # instead of silently running the default edition (#4277 item 12).
+    strategy = WallThicknessAnalyzer(
+        geometry, material, DesignLoads(), DesignFactors(), code=code, edition=edition,
+    )._strategy_for(code)
 
     # Build edition label for report header
     edition_label = ""
     if hasattr(strategy, "edition_info"):
         edition_label = f" — {strategy.edition_info.edition_label} ({strategy.edition_info.edition_year})"
-
-    conditions = CONDITIONS_BY_CODE.get(code, API_RP_1111_CONDITIONS)
 
     loads = DesignLoads(
         internal_pressure=internal_pressure,
@@ -254,7 +256,7 @@ def generate_mt_report(
     # Hoop stress and allowable (use most restrictive condition for key points)
     p_net = internal_pressure - external_pressure
     sigma_h = p_net * d_i / (2 * t) if t > 0 else 0.0
-    f_d = conditions[0]["f_d"]
+    f_d = _most_restrictive(conditions)["f_d"]
     sigma_allow = f_d * material.smys
 
     # Build key engineering points
@@ -712,7 +714,7 @@ def _build_pressure_sensitivity_chart(
 ) -> str:
     """Build Plotly chart comparing envelopes across pressure levels.
 
-    Shows the first (most restrictive) condition's envelope at each pressure level.
+    Shows the most restrictive (lowest f_d) condition's envelope at each pressure level.
     """
     if conditions is None:
         conditions = API_RP_1111_CONDITIONS
@@ -737,8 +739,8 @@ def _build_pressure_sensitivity_chart(
         label_suffix = "" if pf == 1.0 else f" (+{(pf - 1) * 100:.0f}%)"
         pi_label = f"P_i = {case['pi_MPa']:.0f} MPa{label_suffix}"
 
-        # Show the first (most restrictive) condition's envelope
-        first_cond_name = conditions[0]["name"]
+        # Show the most restrictive condition's envelope
+        first_cond_name = _most_restrictive(conditions)["name"]
         env = case["envelopes"].get(first_cond_name)
         if env:
             color = pressure_colors[idx % len(pressure_colors)]
@@ -771,7 +773,7 @@ def _build_pressure_sensitivity_chart(
                 ),
             ))
 
-    first_cond = conditions[0]
+    first_cond = _most_restrictive(conditions)
     fig.update_layout(
         title=(
             f"Pressure Sensitivity — {first_cond['name']} Envelope "
