@@ -148,7 +148,7 @@ They are not exported from the package root. See [integration_guide.md](integrat
 ## Command line
 
 `python -m digitalmodel.hydrodynamics.passing_ship [options]`. One of `--config` or `--batch` is required;
-`--batch` also requires `--input-directory`. A file that fails to load prints an error to stderr and the run still exits 0; check the output.
+`--batch` also requires `--input-directory`. The exit code is 1 when a file gives no result or a batch matches no file; the files without a result are named on stderr.
 
 | Option | Default | Meaning |
 |--------|---------|---------|

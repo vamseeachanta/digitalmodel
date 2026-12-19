@@ -26640,12 +26640,12 @@ families:
     body_sha256: 95c51f08a2cd8681d045cf7859a02f33ce9ef10bcb867e9e1c055d4aa7463713
   - path: src/digitalmodel/hydrodynamics/planing_hull/solver.py
     symbol: PlaningMotionSolver._wave_surface
-    line: 209
+    line: 234
     kind: function
     what: Evaluates first- and second-harmonic regular-wave surface elevation in an encounter frame.
     relation: independent
     module: hydrodynamics/planing_hull/solver.py
-    file_sha256: c5adc5931d4cc3673954a28f00732cf881c5553a23f5bfad474ec8de5ff4498c
+    file_sha256: cb4a8e4ee173f830ad7bfd6b7a6bd03fcec78dfd8af2d14d45ba2e4f09952d50
     body_sha256: 1eec33fc086f5a884656ce5315a6b8a180089e10733a7e4332dfe8c777c39c55
   - path: src/digitalmodel/solvers/openfoam/validation/wave_tank.py
     symbol: dispersion_wavenumber
