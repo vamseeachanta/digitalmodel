@@ -124,7 +124,7 @@ cases:
     benchmark: Betts and Bokhari 2000, Ra 0.86e6; ERCOFTAC case 79; shipped as the buoyantCavity tutorial
     pass_criterion: Mid-height temperature profile within 5 % of the plate temperature difference and peak velocity
       within 10 % of the measured value; heat balance within 0.5 %; three-grid uncertainty stated
-    status: not run
+    status: 'run on M4, 18 Dec 2026, 0.32 h: temperature passes, peak velocity fails (21 to 24 % high), runs/ht-01-tall-cavity'
     first_ten_order: 1
   - id: HT-02
     case_class: conjugate_heat_transfer
