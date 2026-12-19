@@ -32,8 +32,21 @@ def pinned_beam_case():
     return beam, frequency
 
 
-def run_screen(result_dir, **params):
+# Explicit case data equal to the illustrative model defaults: the adapter
+# requires every physical input to be declared (#3283 V09).
+DECLARED_INPUT = {"outer_diameter": 0.273, "current_speed": 0.8,
+                  "kinematic_viscosity": 1.19e-6, "mass_ratio": 1.5, "damping_ratio": 0.01}
+DECLARED_BEAM = {"length": 100.0, "outer_diameter": 0.273, "inner_diameter": 0.203,
+                 "youngs_modulus": 207e9, "mass_per_length": 120.0,
+                 "effective_tension": 0.0, "boundary": "pinned_pinned"}
+
+
+def run_screen(result_dir, declare=True, **params):
     basename = "viv_parametric_screening"
+    if declare:
+        params = {**params,
+                  "input": {**DECLARED_INPUT, **(params.get("input") or {})},
+                  "beam": {**DECLARED_BEAM, **(params.get("beam") or {})}}
     cfg = {
         "basename": basename,
         "Analysis": {"result_folder": result_dir},
