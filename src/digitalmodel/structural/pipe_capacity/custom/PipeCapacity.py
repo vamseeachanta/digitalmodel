@@ -266,6 +266,14 @@ class DNVWallThickness:
         D = self._get_nominal_od()
         t_min = max(1e-6, 0.001 * D)
         t_max = 0.45 * D
+        # The upper endpoint must pass, or no wall in the bracket is a solution
+        # (#4277 item 5); an unevaluable pressure (e.g. zero modulus) also fails.
+        pc_max = self._collapse_pressure(t_max)
+        if pc_max is None or not pc_max >= target:
+            raise ValueError(
+                f"DNV collapse sizing: no wall up to 0.45 D = {t_max} meets the "
+                f"factored demand {target}; collapse pressure there is {pc_max}"
+            )
         for _ in range(60):
             t_mid = 0.5 * (t_min + t_max)
             pc = self._collapse_pressure(t_mid)
