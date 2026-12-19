@@ -189,10 +189,19 @@ def _leg(name, ea):
     }
 
 
-def test_item26_router_rejects_name_collision_with_unequal_ea():
-    system = ModularMooringSystem(lines=[_leg("A", 300000.0), _leg("B", 600000.0)])
-    with pytest.raises(ValueError, match=r"chain_84mm_R4.*EA.*300000.*600000"):
-        MooringRouter().route(system)
+def test_item26_router_keeps_unequal_ea_in_distinct_types():
+    """Item 26 first failed closed on this collision; since #4015 the EA
+    override is part of the line-type name, so each leg keeps its own EA.
+    The shared-name guard is still exercised by the rope breaking-load case in
+    tests/solvers/orcaflex/modular_generator/routers/test_mooring_router.py."""
+    out = MooringRouter().route(
+        ModularMooringSystem(lines=[_leg("A", 300000.0), _leg("B", 600000.0)])
+    )
+    ea = {lt["name"]: lt["properties"]["EA"] for lt in out["line_types"]}
+    assert ea == {"chain_84mm_R4_ea300000.0": 300000.0, "chain_84mm_R4_ea600000.0": 600000.0}
+    rows = [line["properties"]["LineType, Length, NumberOfSegments"][0][0]
+            for line in out["lines"]]
+    assert rows == ["chain_84mm_R4_ea300000.0", "chain_84mm_R4_ea600000.0"]
 
 
 def test_item26_router_identical_segments_still_share_one_type():

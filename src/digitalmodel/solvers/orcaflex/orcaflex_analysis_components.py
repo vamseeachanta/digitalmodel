@@ -105,7 +105,8 @@ class OrcaFlexAnalysis():
         self.save_cfg_files_from_multiple_files()
 
     def save_data(self):
-        from common.data import SaveData
+        # #4951: there is no top-level `common` package; SaveData lives in assetutilities.
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
         save_data.saveDataYaml(self.cfg, self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'],
                                False)
@@ -186,7 +187,10 @@ class OrcaFlexAnalysis():
         return Variable_RAO_df
 
     def get_RAO(self, signal, excitation, cfg_fft):
-        from common.time_series_components import TimeSeriesComponents
+        # #4951: there is no top-level `common` package.
+        from digitalmodel.signal_processing.time_series.time_series_components import (
+            TimeSeriesComponents,
+        )
         ts_comp = TimeSeriesComponents({'default': {'analysis': {'fft': cfg_fft}}})
         RAO_raw, RAO_filtered = ts_comp.get_RAO(signal=signal, excitation=excitation, cfg_rao=cfg_fft)
 
@@ -236,7 +240,7 @@ class OrcaFlexAnalysis():
         return cfg_time_series_array
 
     def process_range_graphs(self):
-        from common.visualizations import Visualization
+        from assetutilities.common.visualizations import Visualization
         if self.cfg['default']['Analysis']['RangeGraph']['flag']:
             vizualization = Visualization()
             # vizualization.orcaflex_range_plot(RangeAllFiles, self.cfg)
@@ -284,7 +288,7 @@ class OrcaFlexAnalysis():
 
     def saveSummaryToExcel(self, SummaryFileNameArray):
         if len(self.SummaryDFAllFiles) > 0:
-            from common.data import SaveData
+            from assetutilities.common.data import SaveData
             save_data = SaveData()
             customdata = {
                 "FileName": self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'] + '.xlsx',
@@ -385,7 +389,7 @@ class OrcaFlexAnalysis():
                 return None
 
             try:
-                from common.data import PandasChainedAssignent
+                from assetutilities.common.data import PandasChainedAssignent
                 with PandasChainedAssignent():
                     self.load_matrix.loc[(self.load_matrix['fe_filename'] == file_name), 'RunStatus'] = RunStatus
             except Exception as e:
@@ -816,12 +820,12 @@ class OrcaFlexAnalysis():
         self.all_histogram_file_dfs.append(self.sum_df)
 
     def qa_histograms(self):
-        from common.ETL_components import ETL_components
+        from digitalmodel.infrastructure.utils.ETL_components import ETL_components
         etl_components = ETL_components(cfg=None)
         self.sum_df = etl_components.get_sum_df_from_df_array(self.all_histogram_file_dfs)
 
     def save_histograms(self):
-        from common.data import SaveData
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
         customdata = {
             "FileName": self.cfg['Analysis']['result_folder'] + self.cfg['Analysis']['file_name'] + '_histograms.xlsx',
@@ -855,7 +859,7 @@ class OrcaFlexAnalysis():
         print("Ran script files successfully")
 
     def save_cfg_files_from_multiple_files(self):
-        from common.data import SaveData
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
 
         for file_index in range(0, len(self.cfg_array)):
@@ -867,9 +871,8 @@ class OrcaFlexAnalysis():
                                   input_files_without_extension):
         import os
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
-        if len(filename_components) > 1:
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
@@ -880,7 +883,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.sim'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.yml')
+            input_files_with_extension.append(filename_without_extension + '.yml')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -894,9 +897,8 @@ class OrcaFlexAnalysis():
                                input_files_without_extension):
         import os
         filename = self.simulation_filenames[fileIndex]
-        filename_components = filename.split('.')
-        filename_without_extension = filename.replace('.' + filename_components[-1], "")
-        if len(filename_components) > 1:
+        filename_without_extension, extension = os.path.splitext(filename)
+        if extension:
             input_files_with_extension.append(filename)
             input_files_without_extension.append(filename_without_extension)
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
@@ -907,7 +909,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.yml'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.yml')
+            input_files_with_extension.append(filename_without_extension + '.yml')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -916,7 +918,7 @@ class OrcaFlexAnalysis():
                 analysis_type.append('statics')
         elif os.path.isfile(filename_without_extension + '.dat'):
             input_files_without_extension.append(filename_without_extension)
-            input_files_with_extension.append(input_files_without_extension[fileIndex] + '.dat')
+            input_files_with_extension.append(filename_without_extension + '.dat')
             if self.cfg['default']['Analysis']['Analyze']['flag'] and self.cfg['default']['Analysis']['Analyze'][
                     'simulation']:
                 analysis_type.append('simulation')
@@ -958,7 +960,7 @@ class OrcaFlexAnalysis():
         return filename_without_extension
 
     def transform_output(self, cfg):
-        from common.data import TransformData
+        from assetutilities.common.data import TransformData
         trans_data = TransformData()
         trans_data.get_transformed_data(cfg)
 
@@ -969,7 +971,7 @@ class OrcaFlexAnalysis():
         df_array = [item['RAO_df'] for item in self.RAO_df_array]
         df_label_array = [item['Label'] for item in self.RAO_df_array]
 
-        from common.data import SaveData
+        from assetutilities.common.data import SaveData
         save_data = SaveData()
 
 

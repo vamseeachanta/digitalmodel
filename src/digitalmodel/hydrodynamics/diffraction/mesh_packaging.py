@@ -25,7 +25,8 @@ _SOLVER_READY_EXTENSIONS: dict[str, set[str]] = {
     "orcawave": {".gdf"},
     "aqwa": {".dat"},
 }
-# Solver-native auxiliary formats with no panel-mesh handler (copied as-is)
+# Solver-native auxiliary formats with no panel-mesh handler: copied as-is,
+# then structurally checked by the quality gate (#4641)
 _PASSTHROUGH_EXTENSIONS = {".fdf"}
 # WAMIT control-surface format — solver-native for OrcaWave control surfaces
 # only (BodyControlSurfaceMeshFormat 'Wamit csf'; the L00_validation_wamit
@@ -120,28 +121,6 @@ def resolve_mesh_path(mesh_file: str, spec_dir: Path | None) -> Path:
     return (spec_dir / mesh_path).resolve()
 
 
-def copy_spec_meshes(
-    spec: DiffractionSpec,
-    output_dir: Path,
-    spec_dir: Path | None = None,
-) -> list[Path]:
-    """Copy every existing referenced mesh into *output_dir*.
-
-    Missing files are skipped (pre-flight validation is responsible for
-    failing on those); already-copied identical files are not re-copied.
-    Returns the destination paths.
-    """
-    copied: list[Path] = []
-    for reference in iter_mesh_references(spec):
-        source = resolve_mesh_path(reference.mesh_file, spec_dir)
-        if source.exists():
-            dest = output_dir / source.name
-            if not dest.exists() or not dest.samefile(source):
-                shutil.copy2(source, dest)
-            copied.append(dest)
-    return copied
-
-
 def _check_supported_formats(spec: DiffractionSpec, solver: str) -> None:
     """Raise ValueError listing every unsupported mesh format, before any write."""
     ready = _SOLVER_READY_EXTENSIONS[solver]
@@ -232,7 +211,7 @@ def package_spec_meshes(
     each other.
 
     With *quality_gates* enabled (#608), every packaged panel mesh runs the
-    geometry quality checks: a FAIL verdict raises ``MeshQualityError`` and
+    geometry quality checks and every ``.fdf`` zone a structural check: a FAIL verdict raises ``MeshQualityError`` and
     a machine-readable ``mesh_quality_report.json`` is written next to the
     packaged meshes. Non-blocking warnings are returned for the caller to
     surface.

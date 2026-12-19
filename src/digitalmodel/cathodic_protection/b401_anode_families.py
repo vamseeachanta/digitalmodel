@@ -10,9 +10,10 @@ from pydantic import BaseModel, Field, model_validator
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import Edition
 from digitalmodel.cathodic_protection.anode_sizing import (
+    FINAL_LENGTH_FRACTION,
     AnodeType,
     calculate_anode_resistance,
-    depleted_equivalent_radius,
+    final_anode_geometry,
 )
 from digitalmodel.cathodic_protection.b401_tables import (
     AMBIENT_ANODE_TEMPERATURE_C,
@@ -125,24 +126,33 @@ def _fresh_shape(family: AnodeFamily) -> AnodeShape:
 
 
 def _radii(family: AnodeFamily, utilization: float) -> tuple[float, float]:
+    """Fresh radius and the end-of-life radius, DNV-RP-B401 (2010) 7.9.3-7.9.5.
+
+    Stand-off families without ``final_length_m`` use the 7.9.4 length
+    ``0.9 L``. The final volume is the remaining alloy ``(1 - u) m_a / rho``
+    (7.9.3), whether or not a fresh radius is given. Full consumption
+    (``u = 1``) leaves no alloy and raises ``ValueError``.
+    """
     initial = family.radius_m or kernel.equivalent_radius_from_mass(
         family.individual_mass_kg, family.length_m, family.density_kg_m3
     )
-    final_length = family.final_length_m or family.length_m
-    if family.radius_m is not None:
-        remaining_area_fraction = (1.0 - utilization) * family.length_m / final_length
-        final = initial * remaining_area_fraction**0.5
-    elif utilization == 1.0:
-        # Preserve the mass-based helper's fresh-radius fallback at full depletion.
-        final = initial
-    else:
-        final = depleted_equivalent_radius(
-            family.individual_mass_kg,
-            final_length,
-            utilization,
-            family.density_kg_m3,
-        )
-    return initial, final
+    final = final_anode_geometry(
+        family.anode_type, family.length_m, initial, family.individual_mass_kg,
+        utilization, family.density_kg_m3,
+        width_m=family.width_m, thickness_m=family.thickness_m,
+        final_length_m=_final_length(family),
+        final_width_m=family.final_width_m, final_thickness_m=family.final_thickness_m,
+        final_exposed_area_m2=family.final_exposed_area_m2,
+    )
+    return initial, final.radius_m
+
+
+def _final_length(family: AnodeFamily) -> float | None:
+    if family.final_length_m is not None:
+        return family.final_length_m
+    if family.anode_type is AnodeType.STAND_OFF:
+        return FINAL_LENGTH_FRACTION * family.length_m
+    return None
 
 
 def _resistances(
@@ -162,7 +172,7 @@ def _resistances(
     )
     final = calculate_anode_resistance(
         family.anode_type,
-        family.final_length_m or family.length_m,
+        _final_length(family) or family.length_m,
         final_radius,
         family.electrolyte_resistivity_ohm_m,
         width_m=family.final_width_m,

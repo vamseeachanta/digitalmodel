@@ -167,17 +167,18 @@ class ModularToSingleConverter:
     def _load_include(
         self, master: Path, inc_path_str: str, warnings: list[str]
     ) -> dict[str, Any] | None:
-        """Load an include file, recording a warning if it is missing."""
+        """Load an include file, recording a warning if it is missing or empty."""
         inc_path = self._resolve_include_path(master, inc_path_str)
         if not inc_path.exists():
             warnings.append(f"Include file not found: {inc_path_str}")
             return None
 
-        with open(inc_path) as f:
+        with open(inc_path, encoding="utf-8-sig") as f:
             inc_data = yaml.safe_load(f)
 
         if inc_data and isinstance(inc_data, dict):
             return inc_data
+        warnings.append(f"Include file has no sections: {inc_path_str}")
         return None
 
     @staticmethod

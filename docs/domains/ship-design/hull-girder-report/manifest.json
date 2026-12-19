@@ -5,24 +5,24 @@
       "sha256": "d37471a7fb7ea91b774699f93a025091c116af790c5bf3f2e95027cb82031242"
     },
     "examples/workflows/hull-girder-report-pack/build_report.py": {
-      "bytes": 27048,
-      "sha256": "e411229ebd819c4ce3bf5d53f153a8ec34c028aca4ef7bda0baa00b5689e3803"
+      "bytes": 27209,
+      "sha256": "cade7a34f1f29f2e099765b45a9bf0015df0711a0f2f702b34244bdc9fb6daa2"
     },
     "examples/workflows/hull-girder-report-pack/revisions.json": {
       "bytes": 952,
       "sha256": "9cdb8bead71a66a9e956c4b2c3036c0a4be5f782435acafbe97b3893253d3e8d"
     },
     "examples/workflows/hull-girder-report-pack/screening_input.yml": {
-      "bytes": 2187,
-      "sha256": "d97d7f5a618ef55216e43829af10b3f0298ddd5257d8b00f441990b159774b50"
+      "bytes": 2586,
+      "sha256": "9e8315f61283018bc619c6d2138c7b087210ce45b6a32df0d3003db66f7d6d19"
     },
     "src/digitalmodel/naval_architecture/hull_girder_screening.py": {
-      "bytes": 40497,
-      "sha256": "3866889d74051a2bc740be01a60be3d13b5cace501a4d1a5df36643129a689b1"
+      "bytes": 44504,
+      "sha256": "18610752afc972aca7c95ba92c8b49f03cfa8744680a4630273160f03f28c9f9"
     },
     "src/digitalmodel/naval_architecture/hull_girder_strength.py": {
-      "bytes": 15589,
-      "sha256": "a91b9702a35eace0f760fcbfeb23708137021ddc7fdf82d5ab171dd2c99a943a"
+      "bytes": 16626,
+      "sha256": "df6b6c4f787a01899a28753e765957971e115839feee1cc04d8b772d0a592d9d"
     },
     "tests/naval_architecture/test_hull_girder_screening.py": {
       "bytes": 20449,

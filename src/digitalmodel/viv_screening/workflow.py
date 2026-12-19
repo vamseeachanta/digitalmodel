@@ -44,6 +44,21 @@ def router(cfg: dict) -> dict:
     life = None if rate is None else (1 / rate if rate > 0 else math.inf)
     required_life = settings["design_life_years"] * settings["dff"]
     locked = [row["mode"] for row in rows if row["cf_lock_in"] or row["il_lock_in"]]
+    # In-line fatigue is not modelled, so cross-flow damage alone cannot clear
+    # an in-line lock-in (#3283 V01). A cross-flow FAIL stands: in-line damage
+    # can only add to it. Otherwise the screen escalates instead of passing.
+    if (
+        not reasons
+        and any(row["il_lock_in"] for row in rows)
+        and not (locked and life < required_life)
+    ):
+        reasons.append(
+            "T6: in-line lock-in present; in-line fatigue is not assessed by "
+            "this screening, so cross-flow damage alone cannot pass it"
+        )
+        rate = life = None
+        for row in rows:
+            row.update(stress_range_MPa=None, cycles_per_year=None, damage_per_year=None)
     status = (
         "escalate"
         if reasons
@@ -84,13 +99,14 @@ def _mode_rows(settings: dict, beam, viv) -> list[dict]:
             raise ValueError(
                 "viv_screening natural frequency must be finite and positive"
             )
-        low = envelope["minimum"] / (frequency * beam.outer_diameter)
-        high = envelope["maximum"] / (frequency * beam.outer_diameter)
+        low = envelope["minimum"] / (frequency * viv.outer_diameter)
+        high = envelope["maximum"] / (frequency * viv.outer_diameter)
         cf = _intersection(low, high, *CF_LOCK_IN_VR, 6.0)
         il = _intersection(low, high, *IL_LOCK_IN_VR, 2.25)
+        # Full precision: rounding A/D here zeroed near-boundary damage (#3283 V03).
         amplitude = (
             estimate_response_amplitude(
-                cf, beam.outer_diameter, viv.stability_parameter
+                cf, viv.outer_diameter, viv.stability_parameter, decimals=None
             )
             if cf is not None
             else 0.0
@@ -140,6 +156,13 @@ def _escalation_reasons(settings: dict, rows: list[dict], viv) -> list[str]:
     if not 300 <= viv.reynolds_number <= 1e7:
         reasons.append(
             "T5: Reynolds number outside workflow applicability window [300, 1e7]"
+        )
+    # Inclusive lock-in at a band edge has zero modelled A/D; that is an
+    # indeterminate response, not zero fatigue (#3283 V02).
+    if any(row["cf_lock_in"] and not row["A_over_D"] > 0 for row in rows):
+        reasons.append(
+            "T7: cross-flow lock-in with zero modelled A/D (band edge or "
+            "suppressed response); response is indeterminate"
         )
     return reasons
 
@@ -221,7 +244,7 @@ def _provenance(curve_settings: dict) -> dict:
         "units": {"stress": "MPa", "frequency": "Hz", "speed": "m/s"},
         "validated_path": "screening",
         "limitations": [
-            "cross-flow damage only; in-line lock-in flags only",
+            "cross-flow damage only; in-line lock-in escalates (T6)",
             "synthetic analytic golden; corpus validation deferred",
         ],
         "applicability_basis": "Escalation thresholds and Reynolds window from workflow plan",

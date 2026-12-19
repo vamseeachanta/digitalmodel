@@ -91,7 +91,10 @@ class SpectrumResult(BaseModel):
     hs_computed: float = Field(..., description="Hs from spectral integration")
     tp_computed: float = Field(..., description="Tp from peak of spectrum")
     tz: float = Field(..., description="Zero-crossing period T02")
-    t01: float = Field(..., description="Mean period T01 = m0/m1")
+    t01: float = Field(
+        ...,
+        description="Mean period T01 = 2*pi*m0/m1 (s), angular-frequency moments",
+    )
 
 
 class SpectralMoments(BaseModel):
@@ -139,10 +142,11 @@ def spectral_periods(moments: SpectralMoments) -> Dict[str, float]:
     """Derive characteristic periods from spectral moments.
 
     Args:
-        moments: Spectral moments.
+        moments: Spectral moments of S(omega) in angular frequency (rad/s).
 
     Returns:
-        Dict with Tz (T02), T01, T_mean, bandwidth parameter epsilon.
+        Dict with Tz = 2*pi*sqrt(m0/m2) (T02), T01 = 2*pi*m0/m1 and
+        bandwidth parameter epsilon.
     """
     m0, m1, m2, m4 = moments.m0, moments.m1, moments.m2, moments.m4
     if min(m0, m1, m2, m4) <= 0:

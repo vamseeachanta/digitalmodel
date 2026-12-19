@@ -1,6 +1,6 @@
-# 6D buoys: Lumped buoy properties
-
 > Source: Orcina WebHelp (https://www.orcina.com/webhelp/)
+
+# 6D buoys: Lumped buoy properties
 
 |  |  |
 | --- | --- |
@@ -16,12 +16,12 @@
 
 The lumped buoy height is used for two main purposes:
 
-* To determine the contact area used to calculate forces of [contact with shapes and the seabed](6Dbuoytheory,Contactforces.htm#6DBuoyContactForces).
-* To calculate the [proportion wet](6Dbuoytheory,Overview.htm#6DBuoyProportionWet) (used to scale the hydrostatic and hydrodynamic forces) and the centre of *wetted* volume (the point at which they are applied).
+* To determine the contact area used to calculate forces of [contact with shapes and the seabed](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Contactforces.htm#6DBuoyContactForces).
+* To calculate the [proportion wet](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Overview.htm#6DBuoyProportionWet) (used to scale the hydrostatic and hydrodynamic forces) and the centre of *wetted* volume (the point at which they are applied).
 
 ## Damping
 
-Hydrodynamic damping forces and moments may be applied to the buoy. These are directly proportional to the velocity or angular velocity of the buoy; this velocity may be [relative to the fluid or to earth](6Dbuoys,Commondata.htm#BuoyDampingRelativeTo). For each of the buoy axes directions, you define the magnitude of the **unit force** to be applied when the relative velocity is 1 length unit/second. OrcaFlex then scales these magnitudes by the instantaneous relative velocity and applies the resulting force at the buoy origin. Similarly you can specify **unit moments**, applied about each axis, when the relative angular velocity is 1 radian/second. Full details of these calculations are given under the [theory for lumped buoy damping](6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm#hcLumpedBuoyDamping).
+Hydrodynamic damping forces and moments may be applied to the buoy. These are directly proportional to the velocity or angular velocity of the buoy; this velocity may be [relative to the fluid or to earth](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoys,Commondata.htm). For each of the buoy axes directions, you define the magnitude of the **unit force** to be applied when the relative velocity is 1 length unit/second. OrcaFlex then scales these magnitudes by the instantaneous relative velocity and applies the resulting force at the buoy origin. Similarly you can specify **unit moments**, applied about each axis, when the relative angular velocity is 1 radian/second. Full details of these calculations are given under the [theory for lumped buoy damping](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm).
 
 ## Drag
 
@@ -29,12 +29,12 @@ Hydrodynamic and aerodynamic drag forces and moments may be applied to the buoy.
 
 |  |  |
 | --- | --- |
-| Note: | Aerodynamic drag is only included if the [include wind loads on 6D buoys](Environment,Winddata.htm#WindLoadsIncluded) option is enabled in the environment data. |
+| Note: | Aerodynamic drag is only included if the [include wind loads on 6D buoys](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Environment,Winddata.htm) option is enabled in the environment data. |
 
 The drag forces are specified by giving, for each of the local buoy axes directions, the **drag area** that is subject to drag loading in that direction and the corresponding **drag coefficient**.
 
 Drag moment properties are specified in a similar way, except that instead of
-a drag area you give a **moment of area**. See the [theory for lumped buoy drag](6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm#Drag) for more details.
+a drag area you give a **moment of area**. See the [theory for lumped buoy drag](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm#6DBuoyTheoryLumpedBuoyAddedMassDampingAndDragDrag) for more details.
 
 |  |  |
 | --- | --- |
@@ -42,7 +42,7 @@ a drag area you give a **moment of area**. See the [theory for lumped buoy drag]
 
 ## Fluid inertia
 
-Fluid inertia properties are those that are proportional to the acceleration of the sea and the buoy. These accelerations have two main effects. Firstly, they result in forces and moments being applied to the buoy – these are referred to as the fluid acceleration loads. Secondly, the buoy experiences an increase in inertia – this is known as the added mass. More details are presented in the [lumped buoy added mass and inertia](6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm) topic.
+Fluid inertia properties are those that are proportional to the acceleration of the sea and the buoy. These accelerations have two main effects. Firstly, they result in forces and moments being applied to the buoy – these are referred to as the fluid acceleration loads. Secondly, the buoy experiences an increase in inertia – this is known as the added mass. More details are presented in the [lumped buoy added mass and inertia](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Lumpedbuoyaddedmass,dampinganddrag.htm) topic.
 
 The fluid inertia properties can be specified by providing either only the **diagonal values** or the **full matrices**.
 
@@ -60,7 +60,7 @@ The rotational fluid inertia properties of the buoy are given, for each buoy axi
 
 ### Fluid inertia specified by full matrices
 
-In this case, the added mass and fluid inertia properties are given as full $6{\times}6$ symmetric matrices. These matrices should be defined at the **centre of volume** and be for the fully submerged geometry that the buoy represents; when the buoy is not fully submerged they will be scaled by the [proportion wet](6Dbuoytheory,Overview.htm#6DBuoyProportionWet). The added mass matrix is simply added in to the buoy's virtual mass matrix. The fluid inertia matrix is multiplied by the instantaneous fluid acceleration vector to produce the fluid acceleration loads.
+In this case, the added mass and fluid inertia properties are given as full $6{\times}6$ symmetric matrices. These matrices should be defined at the **centre of volume** and be for the fully submerged geometry that the buoy represents; when the buoy is not fully submerged they will be scaled by the [proportion wet](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Overview.htm#6DBuoyProportionWet). The added mass matrix is simply added in to the buoy's virtual mass matrix. The fluid inertia matrix is multiplied by the instantaneous fluid acceleration vector to produce the fluid acceleration loads.
 
 The units of the $3{\times}3$ blocks of the added mass and fluid inertia matrices are
 \begin{equation} \nonumber
@@ -71,10 +71,10 @@ ML & ML^2
 \end{matrix}
 \right]
 \end{equation}
-where $M$ and $L$ denote the [units](Generaldata.htm) of mass and length, respectively.
+where $M$ and $L$ denote the [units](https://www.orcina.com/webhelp/OrcaFlex/Content/html/Generaldata.htm) of mass and length, respectively.
 
 ## Slam/water exit force
 
-The [slam force](6Dbuoytheory,Slamforce.htm), as the buoy enters or exits the water, can be modelled by setting the **slam force data** and (if constant slam coefficient data are specified) the **slam area**. Separate slam data are specified for water entry and water exit, and each can be either a constant coefficient or [variable with submergence](6Dbuoytheory,Slamforce.htm#VariableSlamData).
+The [slam force](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Slamforce.htm), as the buoy enters or exits the water, can be modelled by setting the **slam force data** and (if constant slam coefficient data are specified) the **slam area**. Separate slam data are specified for water entry and water exit, and each can be either a constant coefficient or [variable with submergence](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoytheory,Slamforce.htm).
 
-If variable slam data are in use for water entry/exit then the slam area is not used for that direction of motion. If constant slam coefficients are in use for entry/exit then no slam/water exit force will be applied for that direction of motion if the value for slam area is zero, and the [slam force results](6Dbuoys,Results.htm#6DBuoySlamForceResults) will not be available.
+If variable slam data are in use for water entry/exit then the slam area is not used for that direction of motion. If constant slam coefficients are in use for entry/exit then no slam/water exit force will be applied for that direction of motion if the value for slam area is zero, and the [slam force results](https://www.orcina.com/webhelp/OrcaFlex/Content/html/6Dbuoys,Results.htm) will not be available.

@@ -22,7 +22,10 @@ from .design_fatigue_factor import (
     required_calculated_life,
     select_design_fatigue_factor,
 )
-from .crack_growth import paris_law_life, stress_intensity_factor, inspection_interval
+from .crack_growth import (
+    BS7910_LAWS, Bs7910Law,
+    paris_law_life, stress_intensity_factor, inspection_interval,
+)
 from .woehler_fitting import fit_woehler_curve, design_curve
 from .rainflow import rainflow_count, stress_histogram, fatigue_life
 

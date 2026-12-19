@@ -1,17 +1,7 @@
 # calculations
 
-> Part of `digitalmodel.infrastructure`
+> `digitalmodel.infrastructure.calculations`
 
-## Overview
+Calculations module for digitalmodel package.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.infrastructure.calculations import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/infrastructure/calculations](../../../../src/digitalmodel/infrastructure/calculations/)

@@ -53,7 +53,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "SeabedNormalStiffness": data["FEASettings"]["Seabed"]["Stiffness"][FEAType]
         / Q_(
             data["MainPipe"]["InsulationSection"]["OD"]
-            + 2 * data["geometry"]["Strakes"]["BaseThickness"], 'inch'
+            + 2 * (data["geometry"]["Strakes"]["BaseThickness"] or 0), 'inch'
         ).to('m').magnitude,
     }
     model1["Environment"] = environment(data, customData, FEAType, LoadingIndex)
@@ -73,7 +73,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
                 "DampingRatio": data["FEASettings"]["Damping"][FEAType]["DampingRatio"],
                 "Period1": data["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"][
                     "WaveTrains"
-                ][0]["WaveTz"],
+                ][0]["WavePeriod"],
                 "ApplyToGeometricStiffness": data["FEASettings"]["Damping"][FEAType][
                     "ApplyToGeometricStiffness"
                 ],
@@ -136,7 +136,7 @@ def orcaflexModel(data, FEAType, LoadingIndex=0):
         "Category": "General",
         "OD": Q_(
             data["MainPipe"]["InsulationSection"]["OD"]
-            + 2 * data["geometry"]["Strakes"]["BaseThickness"], 'inch'
+            + 2 * (data["geometry"]["Strakes"]["BaseThickness"] or 0), 'inch'
         ).to('m').magnitude,
         "ID": Q_(data["MainPipe"]["SteelSection"]["ID"], 'inch').to('m').magnitude,
         "MassPerUnitLength": data["MainPipe"]["equivalentPipe"]["WithoutBuoyancy"][
@@ -411,7 +411,7 @@ def seaAndSeabed(data):
 def wave(data, FEAType, LoadingIndex):
     model = {}
     # Waves
-    # print(data['EnvironmentLoad'][FEAType][LoadingIndex])
+    train = data["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"]["WaveTrains"][0]
     if (
         data["EnvironmentLoad"][FEAType][LoadingIndex]["Wave"]["WaveTrains"][0][
             "WaveType"
@@ -423,14 +423,14 @@ def wave(data, FEAType, LoadingIndex):
             {
                 "WaveTrains": [
                     {
-                        "Name": "Wave1",
+                        "Name": train.get("Name", "Wave1"),
                         "WaveType": "Dean Stream",
-                        "WaveDirection": 180,
-                        "WaveHeight": 7,
-                        "WavePeriod": 8,
-                        "WaveOrigin": [0, 0],
-                        "WaveTimeOrigin": 0,
-                        "WaveStreamFunctionOrder": 5,
+                        "WaveDirection": train["WaveDirection"],
+                        "WaveHeight": train["WaveHeight"],
+                        "WavePeriod": train["WavePeriod"],
+                        "WaveOrigin": train.get("WaveOrigin", [0, 0]),
+                        "WaveTimeOrigin": train.get("WaveTimeOrigin", 0),
+                        "WaveStreamFunctionOrder": train.get("WaveStreamFunctionOrder", 5),
                     }
                 ]
             }
@@ -1217,7 +1217,7 @@ def WriteOrcaflexModel(Files, cfg):
                 with open(file, "r") as infile:
                     f.write(infile.read())
             else:
-                yaml.dump(file, f)
+                f.write(file.decode("utf-8") if isinstance(file, bytes) else yaml.dump(dict(file), sort_keys=False))
     print('Successfully write file: "{0}"'.format(cfg["Analysis"]["fe_filename"]))
 
 

@@ -225,7 +225,7 @@ The sweep found no cache-writing path or error-path empty-dictionary return; emp
 
 Other source conflicts: the material code and document differ in yield, ultimate and shear-modulus entries, and the document discusses an ASME stress-intensity path absent from the member calculation; no detection check exists for source reconciliation, issue pending (3). [src/digitalmodel/structural/parachute/frame_model.py:L10-L20] [docs/domains/structural/parachute/material-properties-4130.md:L20-L34] [docs/domains/structural/parachute/structural-analysis-method.md:L113-L131] [src/digitalmodel/structural/parachute/member_check.py:L22-L209]
 
-Issue leads #214 and #1666 concern wider frame-load work and #1677 concerns deployment dynamics; these are scope leads, not proof of a historical calculation incident, and no detection check exists here for completion of their wider deliverables. [docs/roadmaps/structural-parachute-example.md:L133-L147]
+Issue leads #214 and #1666 concern wider frame-load work (#214 is open; #1666 is closed as not planned) and #1677 concerns deployment dynamics; these are scope leads, not proof of a historical calculation incident, and no detection check exists here for completion of their wider deliverables. [docs/roadmaps/structural-parachute-example.md:L133-L147]
 
 Additional published issue leads read during preparation: #1703, “Cross-tool structural comparison framework”; #3309, “Module report with drag and frame worked example”. Their requested integrated evidence is not established by this pack’s arithmetic checks (repository issues #1703 and #3309, read 2026-11-07).
 

@@ -54,6 +54,7 @@ SHAPES = [
     ("rhs", dict(d=40, b=20, t=2, r_out=3, n_r=4)),
     ("angle", dict(d=40, b=20, t=2, r_r=2, r_t=1, n_r=4)),
     ("channel", dict(d=40, b=20, t_f=3, t_w=2, r=0, n_r=4)),
+    ("tee", dict(d=40, b=20, t_f=3, t_w=2, r=0, n_r=4)),
 ]
 
 
@@ -87,7 +88,7 @@ def no_analysis(monkeypatch):
     return guard
 
 
-@pytest.mark.parametrize("selector", ["tee", "custom", "__dict__", "CHS", "", None, []])
+@pytest.mark.parametrize("selector", ["bulb", "polygon", "__dict__", "CHS", "", None, []])
 def test_unsupported_selectors_raise_before_analysis(no_analysis, selector):
     with pytest.raises(ValueError, match="Unsupported section type"):
         sections.compute_section_properties(selector, {"d": 20, "t": 2})
@@ -146,7 +147,7 @@ def test_point_counts_require_integers_before_dispatch(
     builders = {
         "i_section": "i_section", "chs": "circular_hollow_section",
         "rhs": "rectangular_hollow_section", "angle": "angle_section",
-        "channel": "channel_section",
+        "channel": "channel_section", "tee": "tee_section",
     }
     geometry = Mock(side_effect=AssertionError("geometry reached for invalid count"))
     monkeypatch.setattr(sections, builders[section_type], geometry)
@@ -162,3 +163,95 @@ def test_dispatch_computes_serializable_chs_properties():
     assert isinstance(result, sections.SectionProperties)
     assert result.area == pytest.approx(math.pi * (10**2 - 8**2), rel=0.01)
     assert json.loads(json.dumps(result.to_dict())) == result.to_dict()
+
+
+def test_tee_matches_two_rectangles():
+    """Flange 60 x 10 mm over a 10 x 50 mm stem, no fillet.
+
+    A = 600 + 500 = 1100 mm^2. Centroid from the stem tip:
+    (600*55 + 500*25)/1100 = 45500/1100 = 41.3636 mm.
+    Ixx = 60*10^3/12 + 600*(55 - 41.3636)^2 + 10*50^3/12 + 500*(41.3636 - 25)^2
+        = 5000 + 111570.2 + 104166.7 + 133884.3 = 354621.2 mm^4.
+    Flange side: S = Ixx/(60 - 41.3636) = 19028.5 mm^3.
+    Equal-area axis: 550/60 = 9.1667 mm below the flange top, so
+    Z = 60*9.1667^2/2 + 60*0.8333^2/2 + 500*(0.8333 + 25) = 15458.3 mm^3.
+    """
+    result = sections.compute_section_properties(
+        "tee", dict(d=60, b=60, t_f=10, t_w=10, r=0, mesh_size=20)
+    )
+    assert result.section_type == "tee"
+    assert result.area == pytest.approx(1100.0, rel=1e-9)
+    assert result.ixx == pytest.approx(354621.2, rel=1e-6)
+    assert result.sx == pytest.approx(19028.5, rel=1e-5)
+    assert result.zx == pytest.approx(15458.3, rel=1e-3)
+
+
+def test_custom_box_matches_rectangle_difference():
+    """40 x 60 mm box with a 20 x 40 mm hole.
+
+    A = 2400 - 800 = 1600 mm^2; Ixx = (40*60^3 - 20*40^3)/12 = 613333.3 mm^4;
+    Iyy = (60*40^3 - 40*20^3)/12 = 293333.3 mm^4; Sx = Ixx/30 = 20444.4 mm^3.
+    """
+    outer = [(0, 0), (40, 0), (40, 60), (0, 60)]
+    hole = [(10, 10), (30, 10), (30, 50), (10, 50)]
+    result = sections.compute_section_properties(
+        "custom", {"points": outer, "holes": [hole], "mesh_size": 20, "label": "box"}
+    )
+    assert (result.label, result.section_type) == ("box", "custom")
+    assert result.area == pytest.approx(1600.0, rel=1e-9)
+    assert result.ixx == pytest.approx(613333.333, rel=1e-6)
+    assert result.iyy == pytest.approx(293333.333, rel=1e-6)
+    assert result.sx == pytest.approx(20444.444, rel=1e-6)
+
+
+@pytest.mark.parametrize("points", [
+    None, "square", [(0, 0), (1, 0)], [(0, 0), (1, 0), (1,)],
+    [(0, 0), (1, 0), (True, 1)], [(0, 0), (1, 0), (1, float("nan"))],
+    [(0, 0), (1, 0), (UnitBearingFloat(1), 1)],
+])
+def test_custom_rejects_bad_coordinates(no_analysis, points):
+    with pytest.raises(TypeError, match="points must be"):
+        sections.compute_section_properties("custom", {"points": points})
+    no_analysis.assert_not_called()
+
+
+@pytest.mark.parametrize("points,holes", [
+    ([(0, 0), (10, 10), (10, 0), (0, 10)], ()),
+    ([(0, 0), (5, 0), (10, 0)], ()),
+    ([(0, 0), (10, 0), (10, 10), (0, 10)], [[(20, 20), (21, 20), (21, 21)]]),
+])
+def test_custom_rejects_invalid_polygons(no_analysis, points, holes):
+    with pytest.raises(ValueError, match="one simple polygon"):
+        sections.compute_section_properties("custom", {"points": points, "holes": holes})
+    no_analysis.assert_not_called()
+
+
+def test_pint_quantities_are_converted_to_mm(monkeypatch):
+    """1 in = 25.4 mm and 1 cm^2 = 100 mm^2 by definition."""
+    from digitalmodel.units import Q_
+
+    wrapper = Mock()
+    monkeypatch.setattr(sections, "_analyze_section", wrapper)
+    sections.compute_section_properties(
+        "chs", {"d": Q_(10, "inch"), "t": Q_(1, "cm"), "mesh_size": Q_(1, "cm**2"), "label": "x"}
+    )
+    geometry, *_, mesh_size = wrapper.call_args.args
+    assert geometry.geom.bounds[2] - geometry.geom.bounds[0] == pytest.approx(254)
+    assert mesh_size == pytest.approx(100)
+
+
+def test_pint_polygon_coordinates_are_converted():
+    from digitalmodel.units import Q_
+
+    cm = [[Q_(x, "cm"), Q_(y, "cm")] for x, y in [(0, 0), (1, 0), (1, 1), (0, 1)]]
+    result = sections.compute_section_properties("custom", {"points": cm})
+    assert result.area == pytest.approx(100)
+
+
+@pytest.mark.parametrize("key,unit", [("d", "kg"), ("d", "mm**2"), ("mesh_size", "mm"), ("n", "mm")])
+def test_pint_quantities_with_the_wrong_dimension_are_rejected(no_analysis, key, unit):
+    from digitalmodel.units import Q_
+
+    with pytest.raises(TypeError, match=f"^{key} must be"):
+        sections.compute_section_properties("chs", {"d": 20, "t": 2, key: Q_(20, unit)})
+    no_analysis.assert_not_called()

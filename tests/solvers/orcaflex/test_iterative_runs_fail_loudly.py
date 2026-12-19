@@ -1,0 +1,107 @@
+"""Repeated OrcaFlex runs stop on a missing file and save under the right name.
+
+A stand-in replaces the licensed library. It records which model file was loaded and
+where the result was saved.
+"""
+import logging
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+from digitalmodel.solvers.orcaflex import orcaflex_iterative_runs as module
+
+
+@pytest.fixture
+def runs(monkeypatch):
+    """Return the runner and a list of (loaded, simulation, data) records."""
+    saved = []
+
+    class Model:
+        state = None
+        data = None
+
+        def LoadData(self, name):
+            self.loaded = name
+
+        def RunSimulation(self):
+            pass
+
+        def SaveSimulation(self, name):
+            saved.append([self.loaded, name, None])
+
+        def SaveData(self, name):
+            saved[-1][2] = name
+
+    monkeypatch.setattr(module, "OrcFxAPI", SimpleNamespace(Model=Model), raising=False)
+    return module.OrcaflexIterativeRuns(), saved
+
+
+def configure(folder, names, skip=(), missing=()):
+    """Write one model and one change file for each name, and return the configuration."""
+    data, paths = [], []
+    for number, name in enumerate(names):
+        path = folder / f"{name}.yml"
+        if name not in missing:
+            path.write_text("General: {}\n", encoding="utf-8")
+        change = folder / f"change_{name}.yml"
+        change.write_text(f"Case: {number}\n", encoding="utf-8")
+        entry = {"Name": str(path)}
+        if name not in skip:
+            entry["iterate_yml"] = {"name": str(change), "add": [], "delete": [], "replace": []}
+        data.append(entry)
+        paths.append(str(path))
+    return {"Files": {"data": data}, "Analysis": {"input_files": {"with_ext": paths}},
+            "orcaflex": {"iterate": {"overwrite_data": True}}}
+
+
+def test_missing_file_stops_before_anything_is_written(tmp_path, runs):
+    runner, saved = runs
+    cfg = configure(tmp_path, ["a", "b", "c"], missing=["a", "c"])
+    before = sorted(tmp_path.iterdir())
+    with pytest.raises(FileNotFoundError, match=r"a\.yml.*c\.yml"):
+        runner.prepare_iterative_runs(cfg)
+    assert sorted(tmp_path.iterdir()) == before and saved == []
+
+
+def test_file_dropped_from_the_input_list_is_reported(tmp_path, runs):
+    cfg = configure(tmp_path, ["a", "b"])
+    del cfg["Analysis"]["input_files"]["with_ext"][0]
+    with pytest.raises(ValueError, match="2 files are configured but 1 were found"):
+        runs[0].prepare_iterative_runs(cfg)
+
+
+def test_result_is_saved_under_its_own_name_after_a_skip(tmp_path, runs, caplog):
+    """The first file is skipped, so the one run belongs to the second file."""
+    runner, saved = runs
+    with caplog.at_level(logging.WARNING):
+        runner.prepare_iterative_runs(configure(tmp_path, ["a", "b"], skip=["a"]))
+    assert [r.levelname for r in caplog.records if "a.yml ... SKIP" in r.message] == ["WARNING"]
+    runner.run_iterative_simulations()
+    assert saved == [[str(tmp_path / "_b_01.yml"), str(tmp_path / "b.sim"), str(tmp_path / "b.yml")]]
+
+
+def test_each_file_gets_its_own_changes(tmp_path, runs):
+    runs[0].prepare_iterative_runs(configure(tmp_path, ["a", "b"]))
+    for number, name in enumerate("ab"):
+        written = yaml.safe_load((tmp_path / f"_{name}_01.yml").read_text(encoding="utf-8"))
+        assert written["Case"] == number
+
+
+def test_only_the_extension_becomes_sim(tmp_path, runs):
+    """A folder name that holds the extension must not change."""
+    folder = tmp_path / "yml_models"
+    folder.mkdir()
+    runner, saved = runs
+    runner.prepare_iterative_runs(configure(folder, ["a"]))
+    runner.run_iterative_simulations()
+    assert saved[0][1] == str(folder / "a.sim")
+
+
+def test_second_call_does_not_repeat_the_first(tmp_path, runs):
+    runner, saved = runs
+    for name in ("one", "two"):
+        (tmp_path / name).mkdir()
+        runner.prepare_iterative_runs(configure(tmp_path / name, ["a"]))
+    runner.run_iterative_simulations()
+    assert len(saved) == 1 and "two" in saved[0][1]

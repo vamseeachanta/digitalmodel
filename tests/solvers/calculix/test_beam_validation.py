@@ -161,10 +161,10 @@ def test_rect_mixed_solid_behavior_is_preserved(tmp_path):
     assert "*BEAM SECTION, ELSET=MIXED, MATERIAL=MAT, SECTION=RECT\n0.1, 0.2" in text
 
 
-def test_pipe_explains_unsupported_b32r_and_circ_policy_is_versioned(tmp_path):
+def test_pipe_names_the_b32r_option_and_circ_policy_is_versioned(tmp_path):
     writer = mixed_writer()
     writer.add_beam_section("EBEAM_B32", "MAT", "PIPE", (.08, .01))
-    assert_rejected(writer, tmp_path, "PIPE.*EBEAM_B32.*B32R.*unsupported.*B32")
+    assert_rejected(writer, tmp_path, r"PIPE.*EBEAM_B32.*requires B32R; found.*B32\..*quadratic_beam_type='B32R'")
     writer = mixed_writer()
     writer.add_beam_section("EBEAM_B31", "MAT", "CIRC", (.05,))
     assert_rejected(writer, tmp_path, r"CIRC.*EBEAM_B31.*B31.*v2\.21")

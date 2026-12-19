@@ -37,9 +37,9 @@ manager.close()
 
 ## Documentation
 
-- **Migration Guide**: `docs/database_manager_migration_guide.md`
-- **Implementation Summary**: `docs/database_manager_implementation_summary.md`
-- **Tests**: `tests/core/test_database_manager.py`
+- **Migration Guide**: `docs/domains/data/database_manager_migration_guide.md`
+- **Implementation Summary**: `docs/domains/data/database_manager_implementation_summary.md`
+- **Tests**: `tests/infrastructure/core/test_database_manager.py`
 
 ## Installation
 
@@ -160,16 +160,16 @@ manager, status = get_db_connection_pooled(db_properties)
 
 ## Examples
 
-See `docs/database_manager_migration_guide.md` for comprehensive examples.
+See `docs/domains/data/database_manager_migration_guide.md` for comprehensive examples.
 
 ## Testing
 
 ```bash
 # Run tests
-python -m pytest tests/core/test_database_manager.py -v
+python -m pytest tests/infrastructure/core/test_database_manager.py -v
 
 # With coverage
-python -m pytest tests/core/test_database_manager.py --cov=src/digitalmodel/core
+python -m pytest tests/infrastructure/core/test_database_manager.py --cov=src/digitalmodel/infrastructure/core
 ```
 
 ## License

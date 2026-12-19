@@ -128,7 +128,7 @@ scripts/
 ├── generate_sample_metrics.py     # Sample data generator
 └── agent_dashboard_cli.py         # CLI wrapper
 
-src/digitalmodel/modules/visualization/
+src/digitalmodel/visualization/
 ├── __init__.py
 └── agent_dashboard.py             # Main dashboard module
 
@@ -198,7 +198,7 @@ pytest tests/test_agent_dashboard.py -v
 pytest tests/test_agent_dashboard.py::TestAgentDashboard -v
 
 # With coverage
-pytest tests/test_agent_dashboard.py --cov=src/digitalmodel/modules/visualization
+pytest tests/test_agent_dashboard.py --cov=src/digitalmodel/visualization
 ```
 
 Test coverage includes:

@@ -1,17 +1,5 @@
 # fea_model
 
-> Part of `digitalmodel.solvers`
+> `digitalmodel.solvers.fea_model`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.solvers.fea_model import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/solvers/fea_model](../../../../src/digitalmodel/solvers/fea_model/)

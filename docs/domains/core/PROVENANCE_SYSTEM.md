@@ -470,7 +470,7 @@ Run the comprehensive test suite:
 
 ```bash
 cd /d/workspace-hub/digitalmodel
-uv run python -m pytest tests/core/test_provenance.py -v
+uv run python -m pytest tests/infrastructure/core/test_provenance.py -v
 ```
 
 Test coverage includes:
@@ -521,52 +521,6 @@ for i, file in enumerate(large_file_list):
         tracker.save(f"checkpoint_{i}.json")
 ```
 
-## Integration with digitalmodel Modules
-
-### OrcaFlex Module
-
-```python
-from digitalmodel.orcaflex_modeling import run_simulation
-from digitalmodel.core.provenance import ProvenanceTracker, track_provenance
-
-tracker = ProvenanceTracker()
-
-@track_provenance(tracker, source="model.yml", output_key="sim_results")
-def run_orcaflex_analysis(model_path):
-    return run_simulation(model_path)
-```
-
-### Fatigue Analysis Module
-
-```python
-from digitalmodel.structural.fatigue_analysis import calculate_damage
-from digitalmodel.core.provenance import track_provenance
-
-@track_provenance(tracker, source="stress_history.csv", output_key="fatigue_damage")
-def perform_fatigue_calculation(stress_file):
-    return calculate_damage(stress_file)
-```
-
-### Metocean Data Module
-
-```python
-from digitalmodel.data_procurement.metocean import fetch_era5_data
-from digitalmodel.core.provenance import DataProvenance
-
-data = fetch_era5_data(location, date_range)
-
-prov = DataProvenance(
-    source="ERA5_API",
-    source_version="v1",
-    source_hash=compute_hash(data),
-    metadata={
-        "location": location,
-        "date_range": date_range,
-        "variables": ["wave_height", "wave_period"]
-    }
-)
-```
-
 ## Future Enhancements
 
 Planned features for future releases:
@@ -582,8 +536,8 @@ Planned features for future releases:
 
 For issues or questions:
 - Create an issue in the repository
-- See `examples/provenance_integration_examples.py` for more examples
-- Review test suite: `tests/core/test_provenance.py`
+- See `examples/domains/core/provenance_integration_examples.py` for more examples
+- Review test suite: `tests/infrastructure/core/test_provenance.py`
 
 ## References
 

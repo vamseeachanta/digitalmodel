@@ -15,6 +15,8 @@
 
 Citations without a separate revision refer to the code revision above; numerical checks below distinguish code criteria from independently qualified engineering limits. [src/digitalmodel/solvers/gmsh_meshing/models.py:L48-L52]
 
+Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
+
 ## 1. Purpose and scope
 
 The generator constructs box and cylinder volume meshes, imports STEP through OCC, generates STL surface meshes, delegates MSH/VTK writes to Gmsh, and writes a mesh-only CalculiX INP. [src/digitalmodel/solvers/gmsh_meshing/mesh_generator.py:L68-L157] [src/digitalmodel/solvers/gmsh_meshing/mesh_generator.py:L181-L255]
@@ -23,7 +25,7 @@ The generator constructs box and cylinder volume meshes, imports STEP through OC
 
 The routing registry assigns the solvers domain maturity `beta`; the generic module README still has description/API placeholders, so neither that README nor historical portfolio counts establish validation. [docs/registry/module-routing.yaml:L354-L359] [docs/domains/solvers/gmsh_meshing/README.md:L5-L17]
 
-Scope includes all eight Python files in this package, including the fixture and parser; the generic methods generate meshes and the INP writer emits nodes/elements/sets rather than a complete analysis with material, load or step definitions. [src/digitalmodel/solvers/gmsh_meshing/mesh_generator.py:L234-L255] [src/digitalmodel/solvers/gmsh_meshing/tank_fixture.py:L254-L269]
+Scope includes all eight Python files in this package at the code pin, including the fixture and parser; main now has a ninth, `spool_pilot.py` (synthetic flanged-spool parameters, closed-form comparator and judge), that this pack does not cover [src/digitalmodel/solvers/gmsh_meshing/spool_pilot.py:L1-L5] (main 205ab782a); the generic methods generate meshes and the INP writer emits nodes/elements/sets rather than a complete analysis with material, load or step definitions. [src/digitalmodel/solvers/gmsh_meshing/mesh_generator.py:L234-L255] [src/digitalmodel/solvers/gmsh_meshing/tank_fixture.py:L254-L269]
 
 ## 2. Inputs and outputs
 

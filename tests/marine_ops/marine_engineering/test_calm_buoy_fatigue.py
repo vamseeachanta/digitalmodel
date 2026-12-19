@@ -34,24 +34,15 @@ from digitalmodel.marine_ops.marine_engineering.calm_buoy_fatigue import (
 )
 from digitalmodel.fatigue.counting_contract import NonConservativeCountingError
 
-# Issue #3839: RainflowFatigue.count_cycles extracts a maximum tension range below the
-# history's peak-to-valley span (50.0 of a 100.0 span on a pure sine), so damage
-# accumulated from it is understated. `ScatterDiagramFatigue.compute` and
-# `compute_fatigue_life` — the two damage entry points bound to that counter — now
-# refuse. The assertions below are preserved verbatim rather than rewritten, and marked
-# expected-fail against the refusal; strict=True turns a repair into a failure demanding
-# this marker's removal and a re-review of the numbers asserted here.
-#
-# Cost recorded rather than hidden: the refusal is unconditional and precedes input
-# validation, so `test_scatter_probabilities_must_sum_to_one`,
-# `test_missing_seastate_tension_raises_keyerror` and
-# `test_compute_requires_either_csv_or_scatter` no longer exercise the validation they
-# were written for. Those validations guard a calculation that cannot run.
+# Issue #3839: the counter is repaired, but the two damage entry points still refuse:
+# they report one history's damage as design-life damage without scaling by its
+# duration, and the S-N curves do not state a tension or stress range. The assertions
+# below are kept as written; strict=True demands a review of them when the hold lifts.
 # https://github.com/vamseeachanta/workspace-hub/issues/3839
 _REFUSED_3839 = pytest.mark.xfail(
     raises=NonConservativeCountingError,
     strict=True,
-    reason="calm_buoy refuses damage calculation pending #3839",
+    reason="calm_buoy damage routes are on hold (#3839)",
 )
 
 
@@ -236,20 +227,17 @@ class TestRainflowFatigue:
         # Allow ±10 % tolerance for half-cycle handling at signal edges
         assert abs(total - n_cycles) / n_cycles < 0.1
 
-    def test_dominant_range_for_mean_start_sinusoid(self):
-        """ASTM E1049: sinusoid starting at mean yields half-cycles of range = amplitude.
+    def test_dominant_range_is_peak_to_valley(self):
+        """A sinusoid of amplitude A swings 2A between peak and valley.
 
-        For a signal sin(t) starting at mean (zero crossing), rainflow extracts
-        two half-cycles per period each of range = amplitude (not 2*amplitude).
-        The dominant (and only) range equals the single amplitude A.
+        Only the first and last half cycles, from and to the mean, span A.
         """
         amplitude = 150.0
         tension = _make_sinusoidal_tension(amplitude_kn=amplitude, n_cycles=100)
         rf = RainflowFatigue()
         ranges, counts = rf.count_cycles(tension)
-        # Dominant range for a mean-start sinusoid = amplitude (one-sided swing)
         dominant_range = ranges[np.argmax(counts)]
-        assert pytest.approx(dominant_range, rel=0.05) == amplitude
+        assert pytest.approx(dominant_range, rel=1e-6) == 2 * amplitude
 
     def test_constant_signal_produces_no_cycles(self):
         """Flat tension time history must produce zero cycles."""

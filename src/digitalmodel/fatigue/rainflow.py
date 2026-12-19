@@ -90,7 +90,8 @@ def stress_histogram(
         'stress_range' and 'cycles'.
     bin_edges : array-like, optional
         Explicit bin edges. If *None*, ``n_bins`` equally spaced bins
-        are generated spanning the data range.
+        are generated spanning the data range. Explicit edges must cover
+        every stress range.
     n_bins : int
         Number of bins when ``bin_edges`` is not provided (default 20).
 
@@ -99,6 +100,12 @@ def stress_histogram(
     pd.DataFrame
         Columns: 'stress_range' (bin centre) and 'cycles' (weighted sum).
         Compatible with :func:`~digitalmodel.fatigue.damage.miner_damage`.
+
+    Raises
+    ------
+    ValueError
+        If explicit ``bin_edges`` leave out any cycle; dropping cycles would
+        understate the damage.
     """
     if cycle_counts.empty:
         return pd.DataFrame(columns=["stress_range", "cycles"])
@@ -113,6 +120,13 @@ def stress_histogram(
         if np.isclose(lo, hi):
             hi = lo + 1.0
         bin_edges = np.linspace(lo, hi, n_bins + 1)
+    else:
+        bin_edges = np.asarray(bin_edges, dtype=float)
+        if ranges.min() < bin_edges[0] or ranges.max() > bin_edges[-1]:
+            raise ValueError(
+                f"bin_edges [{bin_edges[0]:g}, {bin_edges[-1]:g}] do not cover the "
+                f"stress ranges [{ranges.min():g}, {ranges.max():g}]"
+            )
 
     # Weighted histogram: sum cycle counts per bin
     counts, edges = np.histogram(ranges, bins=bin_edges, weights=weights)
@@ -146,7 +160,9 @@ def fatigue_life(
     Parameters
     ----------
     time_series : array-like
-        1-D stress time history (MPa).
+        1-D stress time history (MPa). The series is taken as one year of
+        loading: ``years_to_failure`` is ``1 / damage`` with no duration
+        scaling. Scale the result for any other record length.
     sn_curve_name : str
         DNV-RP-C203 curve name, e.g. 'D', 'F', 'B1'.
     environment : str

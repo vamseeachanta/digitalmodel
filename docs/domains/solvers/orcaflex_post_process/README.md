@@ -1,17 +1,8 @@
-# orcaflex_post_process (moved)
+# post_process
 
-> Now at `digitalmodel.solvers.orcaflex.post_process`
+> `digitalmodel.solvers.orcaflex.post_process`
 
-## Overview
+OrcaFlex post-processing module.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.solvers.orcaflex.post_process import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/solvers/orcaflex/post_process](../../../../src/digitalmodel/solvers/orcaflex/post_process/)
+- [Knowledge pack](../../../../src/digitalmodel/solvers/orcaflex/post_process/docs/agent-pack.md): scope, inputs, methods, limits and tests

@@ -2,8 +2,8 @@
   "schema_version": 1,
   "status": "PASS",
   "readiness": "ASSUMED_ANALYTICAL_ONLY",
-  "source_revision": "0ed7d8b8e2989db31514f2e871d43d4ae28b189f",
-  "utility_sha256": "1c864adbf8fd32284c8f3d96dd09dcc32d438018a99c39605a290d4947b8b4d8",
+  "source_revision": "304829bcdb50d9c67e9912b2b0d7fb13d65397c0",
+  "utility_sha256": "8ec654b2a3290c32e157eb9a39ece97088321a05c56e0bdf9c2566cdf89c37b0",
   "counts": {
     "assumed_attempted": 4,
     "assumed_completed": 4,
@@ -113,8 +113,8 @@
   "sources": {
     "REPORT": {
       "path": "docs/domains/risers/scr-slwr-coverage-2026-10.md",
-      "sha256": "e62d49cbaa8a35ab77a90378548da6ee7291fd1f6a2222e479c77734a5febae9",
-      "bytes": 30230,
+      "sha256": "022d4780febb38b9919502ec2b85b544b008b581b09d690eb49d0a5e99b17180",
+      "bytes": 32272,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     },
     "FIXTURE": {
@@ -161,8 +161,8 @@
     },
     "SCR_INTERFACE": {
       "path": "src/digitalmodel/marine_ops/marine_analysis/catenary/simplified.py",
-      "sha256": "5a0e89d7f4b07f70bb78fd90ed9dc621fae49c7e079c6b43ed81045ab4b5c969",
-      "bytes": 13763,
+      "sha256": "8cc895c94b79c2c5cca5a9b89a64d295bf0aadfda6fd6c177c5400d5dcd742b1",
+      "bytes": 18515,
       "freshness": "Pinned bytes verified at replay; upstream freshness unverified"
     },
     "SLWR_INTERFACE": {

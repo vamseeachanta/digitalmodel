@@ -60,6 +60,12 @@ def _all_single_slope_cases(std_to_attr=_STD_TO_ATTR):
             yield std, cls_name, params
 
 
+_YAML_NUMERIC_CASES = [
+    (std, name, params) for std, name, params in _all_single_slope_cases(_YAML_STD_TO_ATTR)
+    if (std, name) != ("BS", "C")  # Class C is a library reference.
+]
+
+
 def _all_multislope_cases():
     """Yield (curve_class, expected_params) for multislope parametrize."""
     for cls_name, params in StandardSNCurves.DNV_MULTISLOPE_CURVES.items():
@@ -103,6 +109,9 @@ class TestSNCurvesYAML:
     def test_yaml_curve_count_api(self, yaml_data):
         assert len(yaml_data["standards"]["API"]["curves"]) == EXPECTED_COUNTS["API"]
 
+    def test_yaml_bs_c_references_design_curve(self, yaml_data):
+        assert yaml_data["standards"]["BS"]["curves"]["C"] == {"curve_id": "BS7608:C:air"}
+
     def test_yaml_curve_count_bs(self, yaml_data):
         assert len(yaml_data["standards"]["BS"]["curves"]) == EXPECTED_COUNTS["BS"]
 
@@ -131,8 +140,8 @@ class TestYAMLCurveValues:
 
     @pytest.mark.parametrize(
         "standard, curve_class, expected",
-        list(_all_single_slope_cases(_YAML_STD_TO_ATTR)),
-        ids=[f"{s}-{c}" for s, c, _ in _all_single_slope_cases(_YAML_STD_TO_ATTR)],
+        _YAML_NUMERIC_CASES,
+        ids=[f"{s}-{c}" for s, c, _ in _YAML_NUMERIC_CASES],
     )
     def test_yaml_single_slope_values(self, yaml_data, standard, curve_class, expected):
         yaml_curve = yaml_data["standards"][standard]["curves"][curve_class]
@@ -237,8 +246,8 @@ class TestCrossCheck:
 
     @pytest.mark.parametrize(
         "standard, curve_class, expected",
-        list(_all_single_slope_cases(_YAML_STD_TO_ATTR)),
-        ids=[f"{s}-{c}" for s, c, _ in _all_single_slope_cases(_YAML_STD_TO_ATTR)],
+        _YAML_NUMERIC_CASES,
+        ids=[f"{s}-{c}" for s, c, _ in _YAML_NUMERIC_CASES],
     )
     def test_python_yaml_value_match(self, yaml_data, standard, curve_class, expected):
         """Every value in the Python dict must equal the corresponding YAML value."""

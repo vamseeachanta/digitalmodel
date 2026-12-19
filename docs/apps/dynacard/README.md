@@ -46,7 +46,7 @@ specified example basis; the application does not reconcile that mismatch.
 
 ## CSV format
 
-The downloadable [template.csv](template.csv) contains the first example surface
+The downloadable [template.csv](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/apps/dynacard/template.csv) contains the first example surface
 card and a comment header describing units and sampling. The required header is
 `position_in,load_lbf`. The worked-example column names
 `surface_position_in,surface_load_lbf` are also accepted. Columns are
@@ -132,7 +132,7 @@ References:
   scaled to the specified 40 in stroke and fluid-load basis, then transformed to
   surface cards with the reference forward model. They are synthetic surface
   examples, not measured field cards. `build_assets.build_examples()` reads the
-  committed [results document](../../domains/artificial_lift/dynacard-examples/results.json)
+  committed [results document](https://github.com/vamseeachanta/digitalmodel/blob/f5c0009c6dd9e009cdac636d3dfbd7ae0ec1f79c/docs/domains/artificial_lift/dynacard-examples/results.json)
   and preserves its surface samples, well basis and source metadata without
   reconstructing cards. Each loaded example links to its worked-example section.
 

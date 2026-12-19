@@ -1,0 +1,27 @@
+# HT-01 of docs/domains/cfd/cfd-programme-2026-12.md. Read by scripts/cfd/heat_transfer/ht01_tall_cavity.py.
+id: HT-01
+name: Tall air cavity (Betts and Bokhari)
+solver: buoyantSimpleFoam
+geometry_m: {width: 0.076, height: 2.18, depth: 0.52}
+walls_k: {cold: 288.15, hot: 307.75}   # 15.0 and 34.6 degC; other walls adiabatic
+air: {pressure_pa: 101325, mol_weight: 28.96, cp: 1004.4, mu: 1.831e-5, pr: 0.705}
+turbulence: {model: kOmegaSST, k0: 3.75e-4, omega0: 0.12, epsilon0: 1.0e-3, prt: 0.85}
+model_checks: [LaunderSharmaKE, kEpsilonPhitF, GEKO]   # coarse grid only
+# Cells across, up and deep. End-to-middle cell ratio is fixed, so the grids are one family.
+middle_to_wall_cell_ratio: {width: 10, height: 4, depth: 10}
+grids:
+  coarse: [36, 140, 16]
+  medium: [46, 176, 20]
+  fine: [58, 222, 24]
+iterations: 4000
+relaxation: {p_rgh: 0.7, U: 0.3, h: 0.8, turbulence: 0.7}
+decomposition: [1, 6, 1]
+monitor_window: 500
+heights: [0.1, 0.3, 0.4, 0.5, 0.6, 0.7, 0.9]   # fractions of the height with measured profiles
+reference:
+  profiles: ERCOFTAC case 79 files shipped with the OpenFOAM buoyantCavity tutorial (read at run time, not copied here)
+  nusselt_mean: 5.85   # ERCOFTAC UFR 4-10, Ra 0.86e6
+pass:
+  temperature_pct_of_plate_difference: 5.0
+  peak_velocity_pct: 10.0
+  heat_balance_pct: 0.5

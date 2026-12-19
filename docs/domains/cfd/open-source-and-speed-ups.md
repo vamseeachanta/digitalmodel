@@ -13,7 +13,7 @@
    - pyvista reads the VTK snapshots [12].
    - No Holtrop-Mennen package exists on PyPI. The one in this repository (`naval_architecture/holtrop_mennen.py`) should be checked once against the published worked example and kept.
 
-Companion pages: [current practice](ship-resistance-cfd-practice.md) (procedures, uncertainty, benchmark data), [rerun rules](rerun-rules.md) and the [road map](roadmaps/ship-resistance-cfd.md). All sources were accessed on 2026-12-16 unless stated. *Not verified* means the figure was not read in a primary source.
+Companion pages: [current practice](ship-resistance-cfd-practice.md) (procedures, uncertainty, benchmark data), [CFD programme](cfd-programme-2026-12.md) (tools, machines and run plan for all case types), [rerun rules](rerun-rules.md) and the [road map](roadmaps/ship-resistance-cfd.md). All sources were accessed on 2026-12-16 unless stated. *Not verified* means the figure was not read in a primary source.
 
 ## 1. Open-source cases that can be reused
 

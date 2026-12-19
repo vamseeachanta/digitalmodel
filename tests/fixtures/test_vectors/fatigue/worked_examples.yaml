@@ -12,7 +12,7 @@ equations:
     latex: "N = a \\Delta\\sigma^{-3}"
     description: "DNV-RP-C203 (2011) Table 2-3, single slope, no fatigue limit (#2165)"
   - name: "Chain S-N curve"
-    latex: "\\log(N) = 15.19 - 3.0 \\times \\log(\\Delta\\sigma)"
+    latex: "\\log(N) = 10.778 - 3.0 \\times \\log(\\Delta\\sigma)"
     description: "DNVGL-OS-E301 R3 studless chain curve, seawater+CP"
   - name: "Effective stress with SCF"
     latex: "S_{eff} = SCF \\times S_{nominal}"
@@ -39,7 +39,7 @@ inputs:
   - name: "Chain curve A"
     symbol: "A_chain"
     unit: "MPa^3 * cycles"
-    test_value: 1.55e15
+    test_value: 6.0e10
   - name: "Chain curve m"
     symbol: "m"
     unit: "dimensionless"
@@ -89,7 +89,7 @@ worked_examples:
   - description: "Mooring chain link: DNVGL-OS-E301 R3 studless, seawater+CP, SCF=1.0, DFF=5, 25y"
     inputs:
       curve: "Chain-R3-Studless-SwCP"
-      A: 1.55e15
+      A: 6.0e10
       m: 3.0
       scf: 1.0
       dff: 5.0
@@ -99,6 +99,8 @@ worked_examples:
       cycles_per_year: 600000
     outputs:
       damage_positive: true
+      damage: 138.335
+      passes: false
       fatigue_limit: 0.0
       name: "Mooring Chain Link"
     use_as_test: true
@@ -138,7 +140,7 @@ worked_examples:
     outputs:
       fatigue_limit: 0.0
     use_as_test: true
-  - description: "Chain curve: no fatigue limit per DNVGL-OS-E301 Cl. 6.3.3"
+  - description: "Chain curve: single slope, no fatigue limit"
     inputs:
       curve: "Chain-R3-Studless-SwCP"
     outputs:
@@ -148,13 +150,13 @@ assumptions:
   - "Weibull stress distribution for synthetic histograms (no client data)"
   - "Seawater+CP: DNV-RP-C203 (2011) Table 2-2, knee at 1e6 cycles, m2 = 5 below it, no cut-off"
   - "Free corrosion: DNV-RP-C203 (2011) Table 2-3, m = 3, no fatigue limit"
-  - "Chain curve: log(K)=15.19, m=3.0 per DNVGL-OS-E301 Table 6-2"
+  - "Chain curve: a_D=6.0e10 (log 10.778), m=3.0 per DNVGL-OS-E301 (2018), studless"
   - "Palmgren-Miner linear damage accumulation"
   - "Reference thickness 25 mm (no thickness correction)"
 references:
   - "DNV-RP-C203 (2011) Tables 2-2 and 2-3 — seawater S-N curves"
   - "DNV-RP-C203 (edition not established) Cl. 2.4.3 — seawater free-corrosion guidance"
-  - "DNVGL-OS-E301 (2021) Table 6-2 — chain S-N curves"
+  - "DNVGL-OS-E301 (2018) studless chain curve, as quoted by Lone et al. (2022), engrXiv 2377"
   - "DNVGL-ST-F101 (2017) Cl. 6.7 — DFF for seabed pipelines"
   - "DNVGL-ST-F201 (2018) Cl. 5.4.4 — SCR DFF requirements"
   - "API RP 2SK (2005) Table 5.5-1 — mooring DFF requirements"

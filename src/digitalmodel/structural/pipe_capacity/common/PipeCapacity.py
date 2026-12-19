@@ -5,6 +5,7 @@ import math
 
 from digitalmodel.structural.pipe_capacity.api_std_2rd import APIStd2RDCollapseInverse
 from digitalmodel.units import Q_
+from digitalmodel.well.tubulars.casing import collapse_pressure
 from digitalmodel.infrastructure.utils.update_deep import update_deep_dictionary
 
 
@@ -922,14 +923,27 @@ class API_TR_5C3:
         self.P_o = self.loads["ExternalPressure"][pipe_flag]
         self.P_i = self.loads["InternalPressure"][pipe_flag]
 
+    def _collapse(self, t=None):
+        """Collapse pressure (psi) and regime at wall ``t``, no axial load.
+
+        API TR 5C3 (first edition, 2008) splits collapse into yield, plastic,
+        transition and elastic regimes by D/t, with limits and coefficients that
+        depend on the minimum yield strength. The elastic formula alone overstates
+        the resistance below the transition/elastic limit (#4634). Clause text
+        not checked against the licensed copy.
+        """
+        t = self.t if t is None else t
+        smys = self.cfg[self.pipe_flag]["Material"]["SMYS"]
+        if not (math.isfinite(smys) and smys > 0):
+            raise ValueError(f"SMYS must be finite and positive, got {smys}")
+        return collapse_pressure(self.D_o, t, smys)
+
     def get_collapse_pressure(self, t=None):
-        if t == None:
-            t = self.t
+        return self._collapse(t)[0]
 
-        d_over_t = self.D_o / t
-        Pe = 46.95e6 / (d_over_t * (d_over_t - 1) ** 2)
-
-        return Pe
+    def get_collapse_regime(self, t=None):
+        """Governing regime: yield, plastic, transition or elastic."""
+        return self._collapse(t)[1]
 
     def get_collapse_minimum_thickness(self, external_pressure=None):
         import numpy as np
@@ -943,7 +957,8 @@ class API_TR_5C3:
         number_of_steps = 100
         parameter_attribute = "d_over_t"
         # TODO Set attr to run it further. Generalize the code for reuse as common code.
-        parameter_min = self.d_over_t / 2
+        # Below D/t = 2 (a solid bar) the yield formula falls again (#4634).
+        parameter_min = max(self.d_over_t / 2, 2.0)
         parameter_max = self.d_over_t * 30
         for step in range(1, number_of_steps):
             self.d_over_t = (

@@ -1,17 +1,7 @@
 # validation
 
-> Part of `digitalmodel.infrastructure`
+> `digitalmodel.infrastructure.validation`
 
-## Overview
-
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.infrastructure.validation import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/infrastructure/validation](../../../../src/digitalmodel/infrastructure/validation/)
+- [Package README](../../../../src/digitalmodel/infrastructure/validation/README.md)
+- Tests: [tests/infrastructure/validation](../../../../tests/infrastructure/validation/)

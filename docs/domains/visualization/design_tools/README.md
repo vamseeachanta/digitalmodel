@@ -1,17 +1,9 @@
 # design_tools
 
-> Part of `digitalmodel.visualization`
+> `digitalmodel.visualization.design_tools`
 
-## Overview
+Design Tools package.
 
-TODO: Module description
-
-## Usage
-
-```python
-from digitalmodel.visualization.design_tools import ...
-```
-
-## API Reference
-
-TODO: Document public API
+- Source: [src/digitalmodel/visualization/design_tools](../../../../src/digitalmodel/visualization/design_tools/)
+- [Knowledge pack](../../../../src/digitalmodel/visualization/design_tools/docs/agent-pack.md): scope, inputs, methods, limits and tests
+- Tests: [tests/visualization/design_tools](../../../../tests/visualization/design_tools/)

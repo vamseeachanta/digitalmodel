@@ -15,7 +15,7 @@ and :mod:`digitalmodel.fatigue.crack_growth`.
 
 References
 ----------
-- DNV-RP-C203 (2021), Section 5 — Fatigue assessment
+- DNV-RP-C203 (2021), Section 5, fatigue assessment. S-N values verified against the October 2011 tables.
 - NORSOK N-004 (2013), Annex C — Fatigue analysis reporting requirements
 """
 
@@ -79,6 +79,11 @@ class FatigueCheckLocation(BaseModel):
     notes: str = ""
 
 
+_DEFAULT_STANDARD = (
+    "DNV-RP-C203 (2021), S-N library values verified against the October 2011 edition"
+)
+
+
 class FatigueReport(BaseModel):
     """Complete fatigue assessment report.
 
@@ -97,7 +102,7 @@ class FatigueReport(BaseModel):
     structure: str = ""
     analyst: str = ""
     date: str = ""
-    standard: str = "DNV-RP-C203 (2021)"
+    standard: str = _DEFAULT_STANDARD
     locations: List[FatigueCheckLocation] = Field(default_factory=list)
     summary: dict = Field(default_factory=dict)
 
@@ -113,7 +118,7 @@ def generate_report(
     structure: str = "",
     analyst: str = "",
     date: str = "",
-    standard: str = "DNV-RP-C203 (2021)",
+    standard: str = _DEFAULT_STANDARD,
 ) -> FatigueReport:
     """Create a FatigueReport from a list of check locations.
 
@@ -126,6 +131,8 @@ def generate_report(
     Returns
     -------
     FatigueReport
+        ``summary["overall_status"]`` is ``"NOT_EVALUATED"`` when
+        *locations* is empty.
     """
     n_pass = sum(1 for loc in locations if loc.pass_fail == "PASS")  # nosec B105 # Fatigue acceptance status, not a credential.
     n_fail = len(locations) - n_pass
@@ -143,7 +150,9 @@ def generate_report(
         "min_calculated_life_years": (
             round(min_life, 2) if min_life != float("inf") else "inf"
         ),
-        "overall_status": "PASS" if n_fail == 0 else "FAIL",
+        "overall_status": (
+            "NOT_EVALUATED" if not locations else "PASS" if n_fail == 0 else "FAIL"
+        ),
     }
 
     return FatigueReport(

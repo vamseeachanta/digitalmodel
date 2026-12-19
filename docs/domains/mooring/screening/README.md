@@ -1,4 +1,4 @@
-# Mooring static-line analysis — R6
+# Mooring static-line analysis — R7
 
 Five homogeneous static line solutions are computed at the source page's depths.
 Sixty catenary matrix entries reuse those solutions; sixty taut or hybrid entries
@@ -15,6 +15,7 @@ constrained by prescribed, assumed pretension and is not peak sea-state tension.
 | R4 | 2026-12-03 | The factor issuer is corrected to ABS. Quasi-static factors 2.00/1.43 replace dynamic factors 1.67/1.25 in the mooring_resilience static-equilibrium screen. This separate static-line record applies no standard factors; its source pins and citation prose are refreshed, and its outputs are regenerated. Static results and acceptance criteria remain unchanged. |
 | R5 | 2026-12-04 | The source pins now include the spread and turret anchor radius correction and its regression tests. The five static line solutions use a separate force-based solver and retain the same geometry and tensions. |
 | R6 | 2026-12-04 | The layout tests now require complete anchor counts, exact zero coordinates at equal line length and depth, and independently calculated spread radii. The test digest and dependent record are refreshed; the five static line solutions and acceptance criteria remain unchanged. |
+| R7 | 2026-12-18 | The source pins are refreshed for merged changes #4356 and #4357. The citation registry gains a factor-description helper, and the simplified catenary module states the angle datum of its angle-based route. This record uses the unchanged force-based route; the five static line solutions and acceptance criteria remain unchanged. Python 3.12.13 replaces 3.11.17 as run metadata only. |
 
 The human-readable result is [report.html](report.html). Native line components,
 geometry and every matrix entry are retained in [results.json](results.json).

@@ -1,0 +1,111 @@
+"""Wind resource layer: statistics of a measured wind series.
+
+Weibull fits, direction sectors and the joint speed and direction frequency
+table that the farm energy calculation integrates over.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import gamma
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class Weibull:
+    """Two-parameter Weibull distribution of wind speed."""
+
+    k: float  # shape
+    A: float  # scale, m/s
+
+    @property
+    def mean(self) -> float:
+        return self.A * gamma(1.0 + 1.0 / self.k)
+
+    def pdf(self, u):
+        u = np.asarray(u, dtype=float)
+        x = np.clip(u, 0.0, None) / self.A
+        return (self.k / self.A) * x ** (self.k - 1.0) * np.exp(-(x**self.k))
+
+    def cdf(self, u):
+        u = np.asarray(u, dtype=float)
+        return 1.0 - np.exp(-((np.clip(u, 0.0, None) / self.A) ** self.k))
+
+    def scaled(self, factor: float) -> "Weibull":
+        """Same shape, scale multiplied (a power law shear factor)."""
+        return Weibull(self.k, self.A * factor)
+
+
+def _clean(speeds) -> np.ndarray:
+    u = np.asarray(speeds, dtype=float)
+    u = u[np.isfinite(u)]
+    if u.size < 2:
+        raise ValueError("need at least two finite wind speeds")
+    return u
+
+
+def fit_weibull_moments(speeds) -> Weibull:
+    """Method of moments: match the mean and standard deviation exactly."""
+    u = _clean(speeds)
+    cv = u.std(ddof=0) / u.mean()
+    lo, hi = 0.2, 20.0
+
+    def f(k):
+        return gamma(1 + 2 / k) / gamma(1 + 1 / k) ** 2 - 1.0 - cv**2
+
+    for _ in range(200):  # bisection; f decreases with k
+        mid = 0.5 * (lo + hi)
+        if f(mid) > 0.0:
+            lo = mid
+        else:
+            hi = mid
+    k = 0.5 * (lo + hi)
+    return Weibull(k=k, A=u.mean() / gamma(1.0 + 1.0 / k))
+
+
+def fit_weibull_mle(speeds) -> Weibull:
+    """Maximum likelihood fit (Newton iteration on k). Zero speeds are dropped."""
+    u = _clean(speeds)
+    u = u[u > 0.0]
+    lnu = np.log(u)
+    k = fit_weibull_moments(u).k
+    for _ in range(100):
+        uk = u**k
+        s0, s1, s2 = uk.sum(), (uk * lnu).sum(), (uk * lnu**2).sum()
+        g = s1 / s0 - 1.0 / k - lnu.mean()
+        dg = (s2 * s0 - s1**2) / s0**2 + 1.0 / k**2
+        step = g / dg
+        k -= step
+        if abs(step) < 1e-10:
+            break
+    A = ((u**k).mean()) ** (1.0 / k)
+    return Weibull(k=k, A=A)
+
+
+def sector_index(direction_deg, n_sectors: int = 12) -> np.ndarray:
+    """Sector number 0..n-1, sector 0 centred on north."""
+    width = 360.0 / n_sectors
+    d = np.mod(np.asarray(direction_deg, dtype=float) + width / 2.0, 360.0)
+    return np.floor(d / width).astype(int) % n_sectors
+
+
+def sector_frequencies(direction_deg, n_sectors: int = 12) -> np.ndarray:
+    """Fraction of records in each direction sector (sums to 1)."""
+    d = np.asarray(direction_deg, dtype=float)
+    d = d[np.isfinite(d)]
+    counts = np.bincount(sector_index(d, n_sectors), minlength=n_sectors)
+    return counts / counts.sum()
+
+
+def joint_frequency(speed, direction_deg, speed_edges, n_sectors: int = 12) -> np.ndarray:
+    """Joint frequency table [sector, speed bin] from paired records (sums to 1)."""
+    u = np.asarray(speed, dtype=float)
+    d = np.asarray(direction_deg, dtype=float)
+    ok = np.isfinite(u) & np.isfinite(d)
+    u, d = u[ok], d[ok]
+    s = sector_index(d, n_sectors)
+    b = np.clip(np.digitize(u, speed_edges) - 1, 0, len(speed_edges) - 2)
+    table = np.zeros((n_sectors, len(speed_edges) - 1))
+    np.add.at(table, (s, b), 1.0)
+    return table / table.sum()

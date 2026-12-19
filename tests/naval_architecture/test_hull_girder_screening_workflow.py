@@ -27,12 +27,15 @@ def _cfg(tmp_path, **overrides):
             "lightship": [
                 {"name": "cargo", "weight_t": W, "x_start_m": 25.0, "x_end_m": 75.0},
             ],
+            "tanks": [],
+            "point_weights": [],
         },
         "buoyancy": {"method": "box"},
         "allowables": {
             "shear_force": {
                 "x_m": [0.0, 25.0, 75.0, 100.0],
                 "positive_t": [1000.0, 5000.0, 5000.0, 1000.0],
+                "negative_t": [1000.0, 5000.0, 5000.0, 1000.0],
             },
             "bending_moment": {
                 "x_m": [0.0, 50.0, 100.0],
@@ -79,8 +82,13 @@ def test_router_utilization_table(tmp_path):
     assert rows["Midship"]["bending_utilization"] == pytest.approx(0.5, rel=1e-2)
     assert rows["Fr 25"]["shear_utilization"] == pytest.approx(0.5, rel=1e-2)
     assert all(row["status"] == "pass" for row in rows.values())
-    assert cfg["hull_girder_screening"]["max_bending_utilization"] == pytest.approx(
-        0.5, rel=1e-2
+    # The summary covers the whole hull, not only the three frames. With
+    # s = x - 25: M = 31250 + 2500 s - 50 s^2 and allowable = 72500 + 2100 s.
+    # dr/ds = 0 at s^2 + 69.0476 s - 1101.19 = 0, so s = 13.362 and r = 0.5542.
+    summary = cfg["hull_girder_screening"]
+    assert summary["max_bending_utilization"] == pytest.approx(0.5542, rel=1e-3)
+    assert abs(summary["x_max_bending_utilization_m"] - 50.0) == pytest.approx(
+        50.0 - 38.362, abs=0.25
     )
 
 
@@ -252,18 +260,22 @@ def test_router_wave_loads_total_utilization(tmp_path):
                 "shear_force": {
                     "x_m": [0.0, 25.0, 75.0, 100.0],
                     "positive_t": [1000.0, 5000.0, 5000.0, 1000.0],
+                    "symmetric": True,
                 },
                 "bending_moment": {
                     "x_m": [0.0, 50.0, 100.0],
                     "hogging_t_m": [20000.0, 125000.0, 20000.0],
+                    "symmetric": True,
                 },
                 "total_shear_force": {
                     "x_m": [0.0, 100.0],
                     "positive_t": [8000.0, 8000.0],
+                    "symmetric": True,
                 },
                 "total_bending_moment": {
                     "x_m": [0.0, 50.0, 100.0],
                     "hogging_t_m": [50000.0, 250000.0, 50000.0],
+                    "symmetric": True,
                 },
             },
         )
@@ -285,12 +297,9 @@ def test_router_wave_loads_total_utilization(tmp_path):
         abs(mid["total_sagging_t_m"]) / 250000.0, rel=1e-6
     )
     assert cfg["screening_status"] == "pass"
-    assert result["max_total_bending_utilization"] == pytest.approx(
-        max(
-            r["bending_utilization"]
-            for r in result["total_utilization"]
-            if r["bending_utilization"] is not None
-        )
+    # The whole-hull maximum is at least the largest reported frame value.
+    assert result["max_total_bending_utilization"] >= max(
+        r["bending_utilization"] for r in result["total_utilization"]
     )
     # stations CSV gains the wave/total envelope columns
     stations_csv = (
@@ -343,6 +352,7 @@ def test_router_total_allowables_require_wave_loads(tmp_path):
             "total_bending_moment": {
                 "x_m": [0.0, 100.0],
                 "hogging_t_m": [80000.0, 80000.0],
+                "sagging_t_m": [80000.0, 80000.0],
             },
         },
     )
