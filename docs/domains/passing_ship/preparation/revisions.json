@@ -1,5 +1,5 @@
 {
-  "revision": "4",
+  "revision": "5",
   "history": [
     {
       "revision": "initial",
@@ -20,6 +20,11 @@
       "revision": "4",
       "date": "2026-10-20",
       "change": "Added optional response inputs to the serialized specifications and refreshed schema provenance; these force preparation cases still contain no response solution."
+    },
+    {
+      "revision": "5",
+      "date": "2026-12-19",
+      "change": "The force integrals use the configured quadrature tolerance, 1e-6 instead of a fixed 1e-4, and the schema marks a displacement derived from the hull size."
     }
   ]
 }

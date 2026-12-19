@@ -53,7 +53,9 @@ def vessel():
                 horizontal_stiffness_n_m=1000,
             )
         )
-    return MooredVesselSpec(hull=HullSpec(loa=10, beam=2, draft=1), mooring_lines=lines)
+    return MooredVesselSpec(
+        hull=HullSpec(loa=10, beam=2, draft=1, block_coefficient=0.75), mooring_lines=lines,
+    )
 
 
 @pytest.fixture
