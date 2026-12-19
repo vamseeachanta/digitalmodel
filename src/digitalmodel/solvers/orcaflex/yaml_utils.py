@@ -14,6 +14,8 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import fast_yaml
+
 logger = logging.getLogger(__name__)
 
 
@@ -21,7 +23,7 @@ def load_yaml_document(path: Path) -> Any:
     """Read UTF-8 YAML, warning when legacy cp1252 decoding is used."""
     try:
         with path.open(encoding="utf-8-sig") as stream:
-            return yaml.safe_load(stream)
+            return fast_yaml.safe_load(stream)
     except UnicodeDecodeError:
         raw = path.read_bytes()
         text = raw.decode("cp1252")
@@ -30,7 +32,7 @@ def load_yaml_document(path: Path) -> Any:
             "check the source encoding for mixed or damaged text",
             path,
         )
-        return yaml.safe_load(text)
+        return fast_yaml.safe_load(text)
 
 
 class OrcaFlexLoader(yaml.SafeLoader):

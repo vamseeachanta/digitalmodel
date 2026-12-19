@@ -1,0 +1,219 @@
+{
+  "metric": "max_rel_error",
+  "max_rel_error": 0.040718525606183234,
+  "threshold": 0.1,
+  "passes": true,
+  "n_holdout": 17,
+  "worst_samples": [
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.25,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 3.6909787513901513,
+      "actual": 3.546567741974499,
+      "rel_error": 0.040718525606183234,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.35
+      },
+      "predicted": 1.369278839505297,
+      "actual": 1.423379296144422,
+      "rel_error": 0.03800846112183139,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.35,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 2.6502855647347396,
+      "actual": 2.6007537158537564,
+      "rel_error": 0.01904519008433804,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.45,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 2.102162997024459,
+      "actual": 2.079478111967152,
+      "rel_error": 0.010908931874184239,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.65
+      },
+      "predicted": 2.035903831096562,
+      "actual": 2.052668272634155,
+      "rel_error": 0.008167146031871679,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.55,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.7593492363006973,
+      "actual": 1.747079856175592,
+      "rel_error": 0.007022792966065833,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.015,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 2.4698147234919596,
+      "actual": 2.456660427172711,
+      "rel_error": 0.005354543987337985,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.9500000000000001
+      },
+      "predicted": 2.529283536254537,
+      "actual": 2.538366587835056,
+      "rel_error": 0.003578305680530467,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.020999999999999998,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 2.3496887394395554,
+      "actual": 2.343961437240737,
+      "rel_error": 0.002443428508602211,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 1.25
+      },
+      "predicted": 2.9435011828610866,
+      "actual": 2.9494155835214415,
+      "rel_error": 0.0020052788401197083,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 40.0,
+        "od_m": 0.4,
+        "wt_m": 0.027,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 2.2822143227927096,
+      "actual": 2.279164666186143,
+      "rel_error": 0.0013380589177305554,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 35.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 2.019027877164085,
+      "actual": 2.0190278771640844,
+      "rel_error": 2.1995199515215605e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 15.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 0.8652976616417506,
+      "actual": 0.8652976616417505,
+      "rel_error": 1.2830533050542435e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 65.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 3.7496232004475853,
+      "actual": 3.749623200447586,
+      "rel_error": 1.1843568969731478e-16,
+      "in_range": true
+    },
+    {
+      "point": {
+        "span_length_m": 25.0,
+        "od_m": 0.4,
+        "wt_m": 0.024,
+        "current_velocity_ms": 0.8
+      },
+      "predicted": 1.4421627694029175,
+      "actual": 1.4421627694029175,
+      "rel_error": 0.0,
+      "in_range": true
+    }
+  ],
+  "local_error_map": {
+    "": {
+      "span_length_m": [
+        1.2830533050542435e-16,
+        0.0,
+        2.1995199515215605e-16,
+        0.0,
+        0.0,
+        1.1843568969731478e-16
+      ],
+      "od_m": [
+        0.040718525606183234,
+        0.01904519008433804,
+        0.010908931874184239,
+        0.007022792966065833
+      ],
+      "wt_m": [
+        0.005354543987337985,
+        0.002443428508602211,
+        0.0013380589177305554
+      ],
+      "current_velocity_ms": [
+        0.03800846112183139,
+        0.008167146031871679,
+        0.003578305680530467,
+        0.0020052788401197083
+      ]
+    }
+  },
+  "densification_log": []
+}

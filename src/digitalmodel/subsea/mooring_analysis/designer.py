@@ -46,9 +46,31 @@ class MooringDesigner:
     """
     Check line strength by applying a scalar factor to maximum line tension.
 
-    The default intact and damaged factors use the ABS Guide for Position
-    Mooring Systems, April 2022, Section 3/7.7, Table 3 (DEC).
+    The intact and damaged factors use the ABS Guide for Position Mooring
+    Systems, April 2022, Section 3/7.7, Table 3 (DEC). The table gives one
+    factor for a quasi-static analysis and a lower one for a dynamic analysis
+    (intact 2.00 and 1.67; one broken line 1.43 and 1.25). API RP 2SK, 3rd
+    edition (2005), Sec. 7.2, Table 5, states the same rows as tension limits
+    of 50 % / 60 % MBS intact and 70 % / 80 % MBS damaged.
+
+    The designer solves a static catenary, so its tension is quasi-static
+    unless the caller applies a dynamic amplification factor. The analysis
+    method selects the factor:
+
+    * ``analysis_method="quasi_static"``: the quasi-static factor applies.
+      ``dynamic_factor`` shall be at least 1.0.
+    * ``analysis_method="dynamic"``: the dynamic factor applies. The caller
+      states that ``dynamic_factor`` represents the line dynamics, so it shall
+      exceed 1.0; a factor of 1.0 leaves the quasi-static tension and is
+      refused (issue #5153).
+    * ``analysis_method=None`` (default): a ``dynamic_factor`` of 1.0 selects
+      the quasi-static factor; any larger factor selects the dynamic factor.
+      Whether a given factor covers the line dynamics is not checked here.
+
+    Each result reports the method and factor used in ``details``.
     """
+
+    ANALYSIS_METHODS = ("quasi_static", "dynamic")
 
     # The ABS rows cover intact lines and one broken line at new equilibrium.
     SAFETY_FACTORS = {
@@ -301,11 +323,42 @@ class MooringDesigner:
             raise ValueError(f"Line {line.line_id} grounded catenary reach did not close")
         return result, segment, float((anchor[0] - x) / h_dist)
 
+    @classmethod
+    def resolve_analysis_method(
+        cls, dynamic_factor: float, analysis_method: Optional[str] = None
+    ) -> str:
+        """Return the analysis method that selects the line-strength factor.
+
+        Raises:
+            ValueError: For an unknown method, a nonfinite factor or a factor
+                below 1.0, or a dynamic method with a factor of 1.0.
+        """
+        factor = float(dynamic_factor)
+        if not np.isfinite(factor) or factor < 1.0:
+            raise ValueError(
+                f"dynamic_factor must be finite and at least 1.0, got {dynamic_factor!r}"
+            )
+        if analysis_method is None:
+            return 'quasi_static' if factor == 1.0 else 'dynamic'
+        if analysis_method not in cls.ANALYSIS_METHODS:
+            raise ValueError(
+                f"analysis_method must be one of {cls.ANALYSIS_METHODS}, "
+                f"got {analysis_method!r}"
+            )
+        if analysis_method == 'dynamic' and factor == 1.0:
+            raise ValueError(
+                "analysis_method='dynamic' needs a dynamic_factor above 1.0: the "
+                "designer solves a static catenary, and the dynamic strength "
+                "factor does not apply to a quasi-static tension"
+            )
+        return analysis_method
+
     def analyze_intact_condition(
         self,
         load_case: DesignLoadCase,
         vessel_offset: Tuple[float, float, float] = (0.0, 0.0, 0.0),
-        dynamic_factor: float = 1.5
+        dynamic_factor: float = 1.5,
+        analysis_method: Optional[str] = None,
     ) -> List[MooringDesignResult]:
         """
         Analyze mooring system in intact condition.
@@ -314,6 +367,8 @@ class MooringDesigner:
             load_case: Design load case
             vessel_offset: Vessel offset (surge, sway, yaw)
             dynamic_factor: Dynamic amplification factor
+            analysis_method: ``"quasi_static"``, ``"dynamic"`` or None; see
+                the class docstring for how it selects the strength factor.
 
         Returns:
             List of design results per line
@@ -321,10 +376,11 @@ class MooringDesigner:
         if load_case.condition == ConditionType.TRANSIENT:
             raise self._transient_error(load_case)
 
+        method = self.resolve_analysis_method(dynamic_factor, analysis_method)
         results = []
-        sf_required = self.SAFETY_FACTORS[ConditionType.INTACT]['dynamic']
+        sf_required = self.SAFETY_FACTORS[ConditionType.INTACT][method]
         strength_details = mooring_strength_factor_details(
-            self._abs_condition(load_case.condition),
+            self._abs_condition(load_case.condition, method),
             sf_required,
         )
 
@@ -365,6 +421,8 @@ class MooringDesigner:
                 details={
                     'condition': 'intact',
                     **strength_details,
+                    'analysis_method': method,
+                    'strength_factor': sf_required,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -376,7 +434,8 @@ class MooringDesigner:
         self,
         load_case: DesignLoadCase,
         vessel_offset: Tuple[float, float, float] = (0.0, 0.0, 0.0),
-        dynamic_factor: float = 1.5
+        dynamic_factor: float = 1.5,
+        analysis_method: Optional[str] = None,
     ) -> List[MooringDesignResult]:
         """
         Analyze mooring system with one line failed.
@@ -385,6 +444,8 @@ class MooringDesigner:
             load_case: Design load case with damaged_line_id specified
             vessel_offset: Vessel offset (surge, sway, yaw)
             dynamic_factor: Dynamic amplification factor
+            analysis_method: ``"quasi_static"``, ``"dynamic"`` or None; see
+                the class docstring for how it selects the strength factor.
 
         Returns:
             List of design results for remaining lines
@@ -398,10 +459,11 @@ class MooringDesigner:
         if matches != 1:
             raise ValueError(f"damaged_line_id {load_case.damaged_line_id!r} must match exactly one line")
 
+        method = self.resolve_analysis_method(dynamic_factor, analysis_method)
         results = []
-        sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED]['dynamic']
+        sf_required = self.SAFETY_FACTORS[ConditionType.DAMAGED][method]
         strength_details = mooring_strength_factor_details(
-            self._abs_condition(load_case.condition),
+            self._abs_condition(load_case.condition, method),
             sf_required,
         )
 
@@ -462,6 +524,8 @@ class MooringDesigner:
                     **strength_details,
                     'failed_line': load_case.damaged_line_id,
                     'load_increase_factor': load_increase_factor,
+                    'analysis_method': method,
+                    'strength_factor': sf_required,
                     'dynamic_factor': dynamic_factor,
                     'vessel_offset': vessel_offset
                 }
@@ -469,7 +533,9 @@ class MooringDesigner:
 
         return results
 
-    def _abs_condition(self, condition: ConditionType) -> Optional[MooringCondition]:
+    def _abs_condition(
+        self, condition: ConditionType, method: str = 'dynamic'
+    ) -> Optional[MooringCondition]:
         """Return the registered ABS row, which covers mobile and permanent moorings.
 
         CALM and SALM systems are mooring terminals, outside the registered rows.
@@ -477,9 +543,11 @@ class MooringDesigner:
         if self.system.system_type in (MooringType.CALM, MooringType.SALM):
             return None
         return {
-            ConditionType.INTACT: MooringCondition.INTACT_DYNAMIC,
-            ConditionType.DAMAGED: MooringCondition.DAMAGED_DYNAMIC,
-        }.get(condition)
+            (ConditionType.INTACT, 'dynamic'): MooringCondition.INTACT_DYNAMIC,
+            (ConditionType.DAMAGED, 'dynamic'): MooringCondition.DAMAGED_DYNAMIC,
+            (ConditionType.INTACT, 'quasi_static'): MooringCondition.INTACT_QUASI_STATIC,
+            (ConditionType.DAMAGED, 'quasi_static'): MooringCondition.DAMAGED_QUASI_STATIC,
+        }.get((condition, method))
 
     @staticmethod
     def _transient_error(load_case: DesignLoadCase) -> ValueError:
@@ -495,7 +563,8 @@ class MooringDesigner:
         self,
         load_cases: List[DesignLoadCase],
         vessel_offset: Tuple[float, float, float] = (0.0, 0.0, 0.0),
-        dynamic_factor: float = 1.5
+        dynamic_factor: float = 1.5,
+        analysis_method: Optional[str] = None,
     ) -> List[MooringDesignResult]:
         """
         Analyze intact and damaged load cases. Transient assessments are unsupported.
@@ -504,6 +573,8 @@ class MooringDesigner:
             load_cases: List of design load cases
             vessel_offset: Vessel offset
             dynamic_factor: Dynamic amplification factor
+            analysis_method: ``"quasi_static"``, ``"dynamic"`` or None; see
+                the class docstring for how it selects the strength factor.
 
         Returns:
             Combined list of all design results
@@ -515,13 +586,15 @@ class MooringDesigner:
                 results = self.analyze_intact_condition(
                     load_case,
                     vessel_offset,
-                    dynamic_factor
+                    dynamic_factor,
+                    analysis_method,
                 )
             elif load_case.condition == ConditionType.DAMAGED:
                 results = self.analyze_damaged_condition(
                     load_case,
                     vessel_offset,
-                    dynamic_factor
+                    dynamic_factor,
+                    analysis_method,
                 )
             elif load_case.condition == ConditionType.TRANSIENT:
                 raise self._transient_error(load_case)
@@ -582,6 +655,9 @@ class MooringDesigner:
                     'n_lines': len(res),
                     'strength_factor_bases': sorted({
                         r.details['strength_factor_basis'] for r in res if 'strength_factor_basis' in r.details
+                    }),
+                    'analysis_methods': sorted({
+                        r.details['analysis_method'] for r in res if 'analysis_method' in r.details
                     }),
                     'all_pass': all(r.passes for r in res),
                     'min_sf': round(min(r.safety_factor for r in res if r.safety_factor > 0), 2)

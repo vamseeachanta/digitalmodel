@@ -362,6 +362,14 @@ docs/reports/*
 !/docs/reports/modules/well_tubulars/results.json
 !/docs/reports/modules/well_tubulars/manifest.json
 !/docs/reports/modules/well_tubulars/README.md
+# Reproducible BEMRosetta module report (#3315); retain only these deliverables.
+!/docs/reports/modules/bemrosetta/
+/docs/reports/modules/bemrosetta/*
+!/docs/reports/modules/bemrosetta/index.html
+!/docs/reports/modules/bemrosetta/changes.json
+!/docs/reports/modules/bemrosetta/results.json
+!/docs/reports/modules/bemrosetta/manifest.json
+!/docs/reports/modules/bemrosetta/README.md
 # END shared module-report retention rules
 !docs/domains/cathodic_protection/reports/
 !docs/domains/cathodic_protection/reports/**
@@ -691,6 +699,7 @@ docs/reports/abstracted-hulls/*
 !/scripts/reports/build_capping_stack_module_report.py
 !/scripts/reports/build_parachute_module_report.py
 !/scripts/reports/build_well_tubulars_module_report.py
+!/scripts/reports/build_bemrosetta_module_report.py
 !/docs/reports/
 
 # Runtime state of the solver queue (docs/solver/README.md)

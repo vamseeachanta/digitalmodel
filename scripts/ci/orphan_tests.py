@@ -23,15 +23,18 @@ OPAQUE_STEPS = {
     "capability-card-links": "aba52666a5a1423219cd",
     "docs": "353d11fe0834ad4c8bc1",
     "full-matrix-sweep": "d1154645af1ff8a56a3d",
-    "gmsh-meshing-tests": "bbae518a24f8da211663",
+    "gmsh-meshing-tests": "065d5ece4617d25c88ad",
     "pages": "50d2a08a6b213216900a",
     # Main push only, paths limited to the atlas build basis (19 Dec 2026); no test command added.
-    "parametric-atlas-drift": "fb1945393c207a590bb7",
+    "parametric-atlas-drift": "30f73bcf5fb466252e07",
     # Runs scripts/ci/fast_gate.py, whose test files are a subset of the domain commands.
     "pr-fast": "727ef682889d155bf4de",
+    # A base change only: calls quality-gates.yml; runs no test command of its own.
+    "pr-base-change": "226e2a44e9b3c0cc369d",
     "publish": "9f7edf6e4675003a16d6",
-    "quality-gates-by-domain": "25963e411c4acba16fd0",
-    "quality-gates": "ecf404742c534eea439b",
+    "quality-gates-by-domain": "5ebf427b4a285d77e402",
+    # 19 Dec 2026: no "edited" trigger, plus workflow_call for pr-base-change; no test command added.
+    "quality-gates": "12373d066ddc703d8dd0",
     # Builds and caches the PR test environment on main; runs no test.
     "uv-cache-warm": "3472d974851a79990577",
     "repo-structure": "8ba88f4f16552c04f33f",
@@ -263,7 +266,8 @@ def manual_only(text):
         events = re.findall(r"\w+", value)
     else:
         events = re.findall(r"^  ([\w-]+):", block, re.M)
-    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request"}:
+    # workflow_call: the caller is audited as a workflow of its own (pr-base-change.yml).
+    if not events or set(events) - {"workflow_dispatch", "push", "schedule", "pull_request", "workflow_call"}:
         raise ValueError(f"unresolved workflow triggers {events}")
     return events == ["workflow_dispatch"]
 

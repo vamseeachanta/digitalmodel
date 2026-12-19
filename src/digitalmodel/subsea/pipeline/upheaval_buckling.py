@@ -88,7 +88,9 @@ class UpheavalBuckling:
         available_download = trench_and_rock_burial_model["burial_rock_weight"][
             "pipe_seabed"
         ]
-        required_download = cfg["pipeline"].get("required_download_N_m", 0.0)
+        required_download, download_margin, cover_check = self.get_cover_check(
+            available_download, cfg["pipeline"].get("required_download_N_m")
+        )
         cfg["pipeline"]["upheaval_buckling"] = {
             "force_in_pipeline_section": force_in_pipeline_section,
             "level_1_analysis": level_1_result,
@@ -96,13 +98,35 @@ class UpheavalBuckling:
             "trench_and_rock_burial_model": trench_and_rock_burial_model,
             "available_download_N_m": available_download,
             "required_download_N_m": required_download,
-            "download_margin_N_m": available_download - required_download,
-            "cover_check": "Pass"
-            if available_download >= required_download
-            else "Fail",
+            "download_margin_N_m": download_margin,
+            "cover_check": cover_check,
         }
 
         return df
+
+    def get_cover_check(self, available_download, required_download):
+        """Compare the available download with the demand the caller supplies.
+
+        The demand is not calculated here. DNV-RP-F110 (October 2007) Sec. 8.3
+        derives it from the pipe configuration with the uplift resistance factor
+        (Eq. 21, 22) and the load effect factor (Eq. 26 to 28). Without a demand
+        the check is reported as not evaluated. The available download is
+        unfactored.
+        """
+        if required_download is None:
+            return None, None, "Not evaluated: required_download_N_m not given"
+        if (
+            isinstance(required_download, bool)
+            or not isinstance(required_download, (int, float))
+            or not math.isfinite(required_download)
+            or required_download <= 0
+        ):
+            raise ValueError(
+                "pipeline.required_download_N_m must be a positive number; "
+                "leave it out if the demand has not been calculated"
+            )
+        margin = available_download - required_download
+        return required_download, margin, "Pass" if margin >= 0 else "Fail"
 
     def get_level_1_analysis(
         self,
@@ -193,7 +217,9 @@ class UpheavalBuckling:
         friction_angle_of_burial_material = soil_cfg["trench"][
             "friction_angle_of_burial_material"
         ]
-        friction_coefficient_burial = math.radians(friction_angle_of_burial_material)
+        friction_coefficient_burial = math.tan(
+            math.radians(friction_angle_of_burial_material)
+        )
 
         friction_df = pd.DataFrame()
         u = [item**u_m / 100 for item in list(range(0, 101, 1))]
@@ -240,9 +266,8 @@ class UpheavalBuckling:
             "friction_angle_of_burial_material"
         ]
         trench_angle = soil_cfg["trench"]["trench_angle"]
-        friction_coefficient_burial = math.tan(
-            math.radians(friction_angle_of_burial_material)
-        )
+        friction_angle = math.radians(friction_angle_of_burial_material)
+        friction_coefficient_burial = math.tan(friction_angle)
         H = soil_cfg["trench"]["burial_depth_to_pipe_center_line"]
         Ht = soil_cfg["trench"]["trench_depth_below_seabed"]
         OD = pipe_properties[0]["coating"][-1]["OD"]
@@ -252,15 +277,10 @@ class UpheavalBuckling:
         burial_rock_weight = 0
         term_1 = density_of_burial_material * H * OD
         term_2 = math.pi / 8 * density_of_burial_material * OD**2
-        term_3 = (
-            density_of_burial_material * H**2 * math.tan(friction_coefficient_burial)
-        )
-        term_4 = (
-            density_of_burial_material
-            * H**2
-            * math.tan(friction_coefficient_burial)
-            * math.cos(friction_coefficient_burial)
-        )
+        # No clause is recorded for the cosine reduction in term_4 (pipe near the
+        # trench bottom); it is kept, with the friction angle used once.
+        term_3 = density_of_burial_material * H**2 * friction_coefficient_burial
+        term_4 = term_3 * math.cos(friction_angle)
         if H > OD / 2 and H <= (Ht - zeta_trench_factor) and Ht > 0:
             burial_rock_weight = term_1 - term_2 + term_3
         elif H > (Ht - zeta_trench_factor) and H > OD / 2:
@@ -281,6 +301,7 @@ class UpheavalBuckling:
         length_array = list(df["length"])
         section_length = length_array[-1] * pipeline_section_percent / 100
         df_section = df[df["length"] <= section_length]
+        # Effective force S0 (DNV-RP-F110 Eq. 7), mean over the hot end section.
         force_in_pipeline_section = df_section[
             "longitudinal_force_fully_restrained"
         ].mean()
