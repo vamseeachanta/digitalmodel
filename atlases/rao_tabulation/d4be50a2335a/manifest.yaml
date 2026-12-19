@@ -1,0 +1,31 @@
+atlas_id: d4be50a2335a
+basename: rao_tabulation
+physics: linear
+response: heave_m
+axes:
+- name: frequency_rad_s
+  scale: linear
+  grid:
+  - 0.349066
+  - 0.448799
+  - 0.628319
+  - 1.047198
+- name: heading_deg
+  scale: linear
+  grid:
+  - 0.0
+  - 90.0
+validation:
+  metric: max_rel_error
+  max_rel_error: 4.285760554585119e-07
+  threshold: 0.05
+  passes: true
+provenance:
+  basename: rao_tabulation
+  code_version: dec4b05b
+  standards: []
+  response_kwargs:
+    database_path: examples/workflows/rao-tabulation/input.yml
+  workflow_id: rao-tabulation
+  content_fingerprint: d4be50a2335ade9c83b58943bb34de1bad4a9ba0d425cb1f147ebf18e51835bb
+  input_template_sha256: a4ef606d3cd305e0c13edeb08c385500d0e4953bfd25505371478c46c3499184
