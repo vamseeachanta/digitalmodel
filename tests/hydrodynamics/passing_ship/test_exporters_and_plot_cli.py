@@ -16,7 +16,7 @@ from digitalmodel.hydrodynamics.passing_ship.exporters import ResultExporter
 CONFIG = {
     "moored_vessel": {"length": 180.0, "beam": 32.0, "draft": 11.0, "block_coefficient": 0.8},
     "passing_vessel": {"length": 200.0, "beam": 32.0, "draft": 11.0, "block_coefficient": 0.8},
-    "environment": {"water_depth": 50.0, "water_density": 1025.0},
+    "environment": {"water_density": 1025.0},
     "calculation": {
         "lateral_separation": 50.0,
         "passing_velocity": 5.0,
