@@ -102,8 +102,6 @@ entries:
     purpose: The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision a9f09147 alongside the validation record.
   - path: atlases/fowt_mooring/1f1871cd817d/
     purpose: The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision a1fed2cf0 alongside the validation record.
-  - path: atlases/fowt_mooring/5cbbbbbc0caa/
-    purpose: The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision dc413dcfc alongside the validation record.
   - path: atlases/fowt_mooring/7ac02c8bc7f0/
     purpose: The grid and surrogate tabulate minimum bend radius utilisation for floating wind turbine moorings for code revision 0fb9dfcc alongside the validation record.
   - path: atlases/fowt_mooring/b4046a89d219/
@@ -126,8 +124,6 @@ entries:
     purpose: The grid and surrogate tabulate pipeline free-span utilisation for code revision a3a67b4b alongside the validation record.
   - path: atlases/inspection_planning/
     purpose: This family groups lookup tables for remaining life for inspection planning.
-  - path: atlases/inspection_planning/02ffe617696a/
-    purpose: The grid and surrogate tabulate remaining life for inspection planning for code revision dc413dcfc alongside the validation record.
   - path: atlases/inspection_planning/ad2fc3ee7a73/
     purpose: The grid and surrogate tabulate remaining life for inspection planning for code revision 0cefe0c8 alongside the validation record.
   - path: atlases/legacy-evidence/
