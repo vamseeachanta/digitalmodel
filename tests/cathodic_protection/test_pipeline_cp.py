@@ -126,6 +126,14 @@ def test_anode_spacing_clamp_that_stays_feasible_keeps_demand():
     assert result.number_of_anodes * 0.5 >= 100.0
 
 
+def test_anode_spacing_exact_multiple_is_feasible():
+    """0.9 A / 0.3 A = 3 anodes; 300 m at the 100 m minimum pitch holds 3.
+    Floating point gives 3 * 0.3 = 0.8999999999999999, which must not reject it."""
+    result = anode_spacing(300.0, 0.9, 0.3, min_spacing_m=100.0)
+    assert result.number_of_anodes == 3
+    assert result.anode_spacing_m == 100.0
+
+
 def test_anode_spacing_rejects_nonpositive_output():
     with pytest.raises(ValueError, match="anode_current_output_A"):
         anode_spacing(1000.0, 10.0, 0.0)

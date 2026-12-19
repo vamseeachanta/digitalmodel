@@ -202,16 +202,19 @@ def anode_spacing(
         )
 
     n_anodes = max(1, math.ceil(current_demand_A / anode_current_output_A))
+    n_required = n_anodes
     spacing = pipeline_length_m / n_anodes
 
     # Clamp to min/max
     spacing = max(min_spacing_m, min(spacing, max_spacing_m))
     n_anodes = max(1, math.ceil(pipeline_length_m / spacing))
-    if n_anodes * anode_current_output_A < current_demand_A:
+    # Compare whole counts, not n * output against demand: 3 * 0.3 A is
+    # 0.8999999999999999 in floating point and would reject 3 anodes for 0.9 A.
+    if n_anodes < n_required:
         raise ValueError(
             f"infeasible: {n_anodes} anodes at the {min_spacing_m:g} m minimum pitch supply "
             f"{n_anodes * anode_current_output_A:g} A, below the {current_demand_A:g} A demand "
-            f"({math.ceil(current_demand_A / anode_current_output_A)} anodes needed)"
+            f"({n_required} anodes needed)"
         )
     current_per_anode = current_demand_A / n_anodes
 
