@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- cathodic_protection.dnv_rp_f103 (#5052): `BraceletDesignInput` rejects NaN,
+  infinite and out-of-range values with a message that names the field.
+  Previously a NaN fluid temperature selected the > 120 °C column, and
+  `field_joint_length_m` without a joint count was ignored.
+  `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
+  Appendix A3 case is pinned for the 2010 and 2019 editions.
+
 - orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
   ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
   or negative-frequency input (previously a negative Hs returned zeros and a
