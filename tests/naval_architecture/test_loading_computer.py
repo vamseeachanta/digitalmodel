@@ -97,7 +97,7 @@ def test_overload_sinks_the_box_raises():
 def test_intact_stability_positive_gm_and_passes_imo():
     hull = _barge_hull()
     eq = solve_equilibrium(hull, _balanced_items(), RHO)
-    intact = intact_stability(eq)
+    intact = intact_stability(eq, downflooding_not_limiting="test curve, no openings")
 
     assert eq.gm_t_m > 0.0
     assert intact.gm_m == pytest.approx(eq.gm_t_m)
@@ -108,6 +108,15 @@ def test_intact_stability_positive_gm_and_passes_imo():
     # the wall-sided curve cannot support an IMO "pass" (issue #4979).
     assert intact.wall_sided_limit_deg < 40.0
     assert intact.screening_status == "not_evaluated"
+
+
+def test_intact_stability_without_downflooding_input_is_not_a_pass():
+    """Issue #2597: the missing input is named and no GZ row passes."""
+    eq = solve_equilibrium(_barge_hull(), _balanced_items(), RHO)
+    intact = intact_stability(eq)
+    assert intact.imo_check["overall_pass"] is False
+    assert intact.screening_status == "not_evaluated"
+    assert "downflooding_angle_deg" in intact.notes[0]
 
 
 def test_high_kg_reduces_gm_and_can_fail():

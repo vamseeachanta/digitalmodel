@@ -123,9 +123,18 @@ def scf_shoulder_fillet(
     d: float,
     r: float,
 ) -> float:
-    """SCF for a stepped shaft with shoulder fillet under tension.
+    """SCF for a stepped circular shaft with shoulder fillet under tension.
 
-    Peterson's Stress Concentration Factors, Chart 3.1.
+    Curve fit of Pilkey, Formulas for Stress, Strain, and Structural Matrices,
+    2nd ed. (2005), as reproduced at
+    https://amesweb.info/StressConcentrationFactor/SteppedShaftWithShoulderFillet.aspx
+    (read 19 Dec 2026)::
+
+        Kt = C1 + C2 (2h/D) + C3 (2h/D)^2 + C4 (2h/D)^3,  h = (D - d) / 2
+
+    Each coefficient is a + b sqrt(h/r) + c (h/r), with one set for
+    0.1 <= h/r <= 2 and one for 2 < h/r <= 20. The nominal stress is on the
+    smaller section, 4 P / (pi d^2).
 
     Parameters
     ----------
@@ -136,17 +145,45 @@ def scf_shoulder_fillet(
     Returns
     -------
     float : SCF
+
+    Raises
+    ------
+    ValueError
+        Dimensions are not physical, or h/r is outside 0.1 to 20.
     """
-    if d <= 0 or D <= d or r <= 0:
+    if not (0 < d < D < math.inf and 0 < r < math.inf):
         raise ValueError("Require D > d > 0 and r > 0")
     h = (D - d) / 2.0
     ratio = h / r
-    # Peterson approximation (simplified)
-    C1 = 0.926 + 1.157 * math.sqrt(ratio) - 0.099 * ratio
-    C2 = 0.012 - 3.036 * math.sqrt(ratio) + 0.961 * ratio
-    t_ratio = 2.0 * h / d  # h/r normalised
-    scf = C1 + C2 * t_ratio
+    if 0.1 <= ratio <= 2.0:
+        fit = _SHOULDER_TENSION_LOW
+    elif 2.0 < ratio <= 20.0:
+        fit = _SHOULDER_TENSION_HIGH
+    else:
+        raise ValueError(
+            f"h/r = {ratio:.3g} is outside the fitted range 0.1 to 20 (h = (D - d)/2)"
+        )
+    x = 2.0 * h / D
+    scf = sum(
+        (a + b * math.sqrt(ratio) + c * ratio) * x**power
+        for power, (a, b, c) in enumerate(fit)
+    )
     return round(max(scf, 1.0), 4)
+
+
+# Rows C1 to C4, columns a, b, c of a + b sqrt(h/r) + c (h/r).
+_SHOULDER_TENSION_LOW = (
+    (0.926, 1.157, -0.099),
+    (0.012, -3.036, 0.961),
+    (-0.302, 3.977, -1.744),
+    (0.365, -2.098, 0.878),
+)
+_SHOULDER_TENSION_HIGH = (
+    (1.200, 0.860, -0.022),
+    (-1.805, -0.346, -0.038),
+    (2.198, -0.486, 0.165),
+    (-0.593, -0.028, -0.106),
+)
 
 
 def scf_circumferential_groove(

@@ -8,6 +8,7 @@ import click
 import json
 import math
 import sys
+import copy
 import numpy as np
 from pathlib import Path
 from typing import Optional
@@ -199,6 +200,9 @@ def design_verification(
         if line_length is None:
             line_length = default_line_length(
                 anchor_radius - fairlead_radius, water_depth - FAIRLEAD_DEPTH)
+        # Copy the catalog entry: assigning length on the shared library
+        # object would leak this run's length into later callers.
+        base_material = copy.copy(base_material)
         base_material.length = line_length
 
         # Create vessel

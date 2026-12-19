@@ -1,6 +1,6 @@
 # Riser standards citation audit
 
-The seven-input inventory records 158 literal citation occurrences, three edition-label differences and 65 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
+The seven-input inventory records 158 literal citation occurrences, three edition-label differences and 63 occurrences without a local year. No normative calculation error or divergent threshold is established. Existing formulae, thresholds, labels and register entries are retained; unresolved editions require document-holder review before selecting a correction.
 
 ## Revision history
 
@@ -8,6 +8,7 @@ The seven-input inventory records 158 literal citation occurrences, three editio
 |---|---|---|
 | 1 | 2026-11-16 | Record the bounded citation evidence and unresolved applicability to support review. |
 | 2 | 2026-11-22 | Add the six occurrences introduced by #4066 (E015–E017, F004–F006): the OS-F201 (2010) combined-loading delegation and the F101 Eq. 5.9 collapse references. Historical OS-F201 labels are not counted as ST-F201 conflicts; the F101 references join M05 and M06. Line numbers of earlier rows still locate the recorded base. |
+| 3 | 2026-12-19 | #5101: the mooring chain factor of 5 cited API RP 2SK Table 5.5-1. The cited clause is now DNVGL-OS-E301 (2018) Ch.2 Sec.2 [6.4.2]; rows G025–G032 updated. API RP 2SK (2005) 7.5 gives 3. |
 
 ## Evidence and coverage
 

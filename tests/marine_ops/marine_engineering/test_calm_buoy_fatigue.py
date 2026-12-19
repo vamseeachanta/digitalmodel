@@ -93,14 +93,15 @@ class TestSNcurve:
         assert sn.K > 0
         assert sn.m > 0
 
-    def test_chain_sn_parameters_match_api_rp_2sk(self):
-        """Chain S-N: K=1.57e11, m=3.0 per API RP 2SK seawater+CP."""
+    def test_chain_sn_parameters_are_unchanged(self):
+        """K=1.57e11, m=3.0; the source is not established, so no code is named."""
         sn = CHAIN_SN_SEAWATER
+        assert "API" not in sn.name and "API" not in WIRE_ROPE_SN_SEAWATER.name
         assert pytest.approx(sn.K, rel=1e-3) == 1.57e11
         assert pytest.approx(sn.m, rel=1e-6) == 3.0
 
-    def test_wire_rope_sn_parameters_match_api_rp_2sk(self):
-        """Wire rope S-N: K=1.0e11, m=4.0 per API RP 2SK."""
+    def test_wire_rope_sn_parameters_are_unchanged(self):
+        """K=1.0e11, m=4.0; the source is not established."""
         sn = WIRE_ROPE_SN_SEAWATER
         assert pytest.approx(sn.K, rel=1e-3) == 1.0e11
         assert pytest.approx(sn.m, rel=1e-6) == 4.0

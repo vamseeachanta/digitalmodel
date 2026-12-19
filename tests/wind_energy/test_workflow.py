@@ -60,3 +60,32 @@ def test_installation_waits_on_weather(result):
         assert op["waiting_hours"] > 0
         assert op["elapsed_days"] * 24 == pytest.approx(
             op["working_hours"] + op["port_transit_hours"] + op["waiting_hours"], abs=1)
+
+
+QUANTITIES = GOLDEN.with_name("fixed_bottom_quantities_results.json")
+
+
+@pytest.fixture(scope="module")
+def quantities():
+    return run(load_config(), cost_basis="quantities")
+
+
+def test_quantities_basis_matches_stored_result(quantities):
+    gold = json.loads(QUANTITIES.read_text())
+    for path in [("cost", "total_usd_per_kw"), ("cost", "bottom_up_share"), ("lcoe", "fcr_usd_per_mwh"),
+                 ("installation", "port_months")]:
+        a, b = quantities, gold
+        for k in path:
+            a, b = a[k], b[k]
+        assert a == pytest.approx(b, rel=1e-6), path
+    assert quantities["cost_basis"]["name"] == "quantities"
+
+
+def test_quantities_basis_raises_the_share_and_leaves_energy_alone(result, quantities):
+    assert quantities["energy"] == result["energy"]
+    assert quantities["foundation"]["mass_t"] == result["foundation"]["mass_t"]
+    assert result["cost"]["bottom_up_share"] == pytest.approx(0.2894, abs=5e-5)
+    assert quantities["cost"]["bottom_up_share"] == pytest.approx(0.3052, abs=5e-5)
+    assert quantities["cost"]["total_usd_per_kw"] == pytest.approx(4754.5, abs=0.1)
+    assert quantities["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(112.4, abs=0.05)
+    assert "cost_basis" not in result  # the reference output keeps its published form

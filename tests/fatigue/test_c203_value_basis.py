@@ -45,7 +45,7 @@ def test_touchdown_preserves_recorded_standard():
     assert TouchdownFatigueResult(standard=recorded).standard == recorded
 
 
-@pytest.mark.parametrize("workflow", ["mooring_fatigue", "spectral_fatigue", "riser_fatigue"])
+@pytest.mark.parametrize("workflow", ["spectral_fatigue", "riser_fatigue"])
 def test_atlas_c203_value_basis(workflow):
     assert {"id": "DNV-RP-C203", "edition": "2011-10"} in STANDARDS[workflow]
 

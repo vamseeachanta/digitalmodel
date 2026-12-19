@@ -100,6 +100,11 @@ class LineTypeBuilder(BaseBuilder):
         """Only generate for pipeline models."""
         return self.spec.is_pipeline()
 
+    def _seabed_friction(self) -> float:
+        """Lateral friction from the spec, or the uncited default of 0.5 (#4954)."""
+        value = self.spec.environment.seabed.friction_coefficient
+        return 0.5 if value is None else value
+
     def build(self) -> dict[str, Any]:
         """Build the LineTypes section from pipeline segments.
 
@@ -216,7 +221,7 @@ class LineTypeBuilder(BaseBuilder):
             "Cs": DEFAULT_HYDRO_COEFFS["Cs"],
             "Ce": DEFAULT_HYDRO_COEFFS["Ce"],
             # Seabed interaction
-            "SeabedLateralFrictionCoefficient": 0.5,
+            "SeabedLateralFrictionCoefficient": self._seabed_friction(),
             "SeabedAxialFrictionCoefficient": None,
             "ClashStiffness": 0,
             "AllowableStress": None,
@@ -322,7 +327,7 @@ class LineTypeBuilder(BaseBuilder):
             "BendingStressLoadingFactor": 1,
             "ShearStressLoadingFactor": 1,
             "TorsionalStressLoadingFactor": 1,
-            "SeabedLateralFrictionCoefficient": 0.5,
+            "SeabedLateralFrictionCoefficient": self._seabed_friction(),
             "SeabedAxialFrictionCoefficient": None,
             "RayleighDampingCoefficients": "(no damping)",
             "Pen": [1, "Solid", "Lime"],

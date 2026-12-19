@@ -515,6 +515,18 @@ def test_hy13_descending_frequencies_do_not_give_negative_power():
         WaveSpectra().wave_power(omega[::-1], np.ones_like(omega))
 
 
+def test_hy13_bin_masked_in_either_array_is_not_checked():
+    """Both intervals next to the masked bin drop out; 3 to 4 rad/s at density 1 gives 1."""
+    ws = WaveSpectra()
+    mask = [False, True, False, False]
+    by_density = ws.spectral_moment(
+        np.array([1.0, NAN, 3.0, 4.0]), np.ma.array(np.ones(4), mask=mask))
+    by_frequency = ws.spectral_moment(
+        np.ma.array([1.0, 2.0, 3.0, 4.0], mask=mask), np.array([1.0, -1.0, 1.0, 1.0]))
+    assert by_density == pytest.approx(1.0)
+    assert by_frequency == pytest.approx(1.0)
+
+
 # ---------------------------------------------------------------- HY-14
 
 

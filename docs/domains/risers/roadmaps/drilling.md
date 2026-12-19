@@ -5,6 +5,9 @@ Publish the simplified screen first. Paths below start in
 visible and report missing checks as **not evaluated**. The envelope cites
 API RP 16Q and API STD 2RD. The event models cite API RP 16Q and ISO 13624-1.
 
+[Simplified envelopes by operation](../operations-envelope/README.md) cover stages 1,
+3 and 4 at screening level for one generic riser in 1,500 m and 3,000 m of water.
+
 ## 1. Connected drilling in increasing sea states
 
 - **Inputs.** Use one generic stack, depth, mud weight and operating top

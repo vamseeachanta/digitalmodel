@@ -477,7 +477,7 @@ class WaveSpectra:
 
         Raises:
             ValueError: If a spectral density is negative or not finite (HY-13)
-                or the frequencies decrease. Masked bins are not checked.
+                or the frequencies decrease. Bins masked in either array are not checked.
         """
         # Float so integer grids allow negative orders; a NumPy mask is kept, so masked
         # bins stay out of the integral exactly as before.
@@ -485,11 +485,14 @@ class WaveSpectra:
         xp = np.ma if masked else np
         w = xp.asarray(frequencies, dtype=float)
         s = xp.asarray(spectrum, dtype=float)
-        if np.any(np.ma.filled(~(np.isfinite(s) & (s >= 0.0)), False)):
+        # A bin masked in either array is outside the integral, so neither value is checked.
+        used = ~(np.ma.getmaskarray(w) | np.ma.getmaskarray(s))
+        w_used, s_used = np.ma.getdata(w)[used], np.ma.getdata(s)[used]
+        if not np.all(np.isfinite(s_used) & (s_used >= 0.0)):
             raise ValueError("Spectral densities must be finite and nonnegative")
-        if np.any(np.ma.filled(~np.isfinite(w), False)):
+        if not np.all(np.isfinite(w_used)):
             raise ValueError("Spectrum frequencies must be finite")
-        if np.any(np.ma.filled(np.diff(w) < 0.0, False)):
+        if np.any(np.diff(w_used) < 0.0):
             raise ValueError("Spectrum frequencies must be in ascending order")
         if n < 0:
             # omega**n is unbounded at omega <= 0: a bin with no energy adds nothing,
