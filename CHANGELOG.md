@@ -9,12 +9,122 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- structural.analysis wall thickness (#5141): external-pressure checks follow the
+  code text, and allowable pressures fall by up to 28 %. API RP 1111 collapse
+  uses 0.7 for seamless and ERW pipe and 0.6 for cold expanded pipe (2009
+  edition, Sec. 4.3.2.1), not 0.80. `alpha_fab` is 0.85 for UOE and 0.93 for UO
+  (they were swapped), with ERW and TRB added. DNV F101 collapse uses the minimum
+  wall t1, collapse and propagation use 0.96 SMYS, and both take gamma_SC from the
+  "Other" row of Table 5-3 (DNV-OS-F101, October 2013). The RP 1111 edition
+  factors no longer hold `f_c`; call `collapse_factor(fabrication_type)`.
+
+- wall thickness (#5152): the API RP 1111 and ASME B31.8 burst routes use the
+  wall less the corrosion allowance (`PipeGeometry.t2`), as the other burst
+  routes do. They used the nominal wall, so a 3 mm allowance on a 508 x 22.2 mm
+  X65 pipe allowed 29.05 MPa (RP 1111) and 28.32 MPa (B31.8) where the limits
+  are 24.97 and 24.49 MPa. `WallThicknessAnalyzer` and `ApiRp1111Strategy`
+  take `zone="pipeline"` (default, 0.90 x 0.80 = 0.72 of burst) or
+  `zone="riser"` (riser and platform piping, 0.75 x 0.80 = 0.60, API RP 1111
+  Sec. 4.3.1). The burst details state the zone, wall and factors used.
+  ASME B31.8 refuses `zone="riser"`: its riser factor is not established
+  because the B31.8 offshore chapter text is not held. Other codes refuse a
+  zone other than `"pipeline"`. `check_api_burst` delegates to the strategy.
+
+- orcaflex.installation_analysis (#5166): `SlingConfig.safety_factor` defaults to
+  4.0, the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor on static sling load,
+  not 3.0. A value from 3 to 4 needs `safety_factor_justification`; below 3 is
+  refused. The result names the basis of the factor, reports the factor on the
+  static load alone, and marks `tilt_factor` as a project assumption. Slings that
+  passed between 3 and 4 now fail.
+
+- hydrodynamics (#4979, HY-12 and HY-15 to HY-21): `OCIMFLoading.current_load`
+  wraps the direction, so 270 degrees gives the same surge size as 90 degrees
+  (it took the head-current branch, 3.3 times larger), and a component is zero
+  at 0, 90, 180 and 270 degrees. These now raise instead of using an edge value
+  or dropping data: ROM 2.0-11 velocity below 2,000 t, `CoefficientDatabase`
+  outside its stored frequencies, oval tank fill outside 0.02 to 0.98, a bad
+  row in `read_moment_dat`, and a roll frequency that does not converge.
+  `compare_methods` raises when a method cannot be evaluated unless
+  `allow_skip=True`. `wang_passing_forces` takes optional `beams` to refuse
+  overlapping hulls.
+
+- viv_screening (#4983): an in-line lock-in gets a fatigue verdict when the
+  input declares `in_line.safety_class` and `in_line.span_type`. The response
+  amplitude, stress range and safety factors follow DNV-RP-F105 (February 2006)
+  Sec. 4.3 and Tables 2-2 and 2-3. A case in which a mode has a design reduced
+  velocity between 2 and 16 can fail but cannot pass (T9), because the F105
+  cross-flow response is not modelled. Without the block an in-line lock-in
+  still escalates (T6).
+- viv_screening and orcaflex.viv_screening (#4983): a mode with a reduced
+  velocity between 3.5 and 4.0 was outside both bands and passed. It now
+  escalates (T8), and `screening_pass` is False.
+
+- naval_architecture.hull_girder_strength (#5060): `wave_bending_moment`,
+  `wave_shear_force` and `rule_block_coefficient` raise ValueError naming the
+  input for boolean, non-finite or non-positive values and for a block
+  coefficient above 1.0. New keyword-only `require_rule_length=True` on
+  `wave_bending_moment` refuses a rule length outside IACS UR S11 90-500 m
+  (default still flags it with `length_applicable=False`). The MCP worked case
+  (L 200 m, B 32 m, Cb 0.80: C 9.75, M_hog 1,896,960 kN·m, M_sag
+  -2,059,200 kN·m) is pinned in `tests/naval_architecture/test_hull_girder_strength.py`.
+
+- naval_architecture (#4979): stability, weight and flotation helpers refuse
+  nonfinite or out-of-range input instead of returning a favourable number.
+  Results that change: `flooded_gm` divides the lost inertia by volume, not by
+  tonnes; platform `compute_gm` needs `waterplane_inertia_m4`, because its
+  former area term had no unit of length; `compute_gz_curve` interpolates KN.
+  `check_imo_intact_stability` marks a criterion beyond the end of the GZ curve
+  `not_evaluated`, and `interpolate_gz` and `displacement_at_draft` no longer
+  clamp outside their tables.
+
+- tug.towline (#5121): `towline_load` uses cited class rules instead of flat
+  factors. `DNV` follows DNVGL-RU-SHIP Pt.5 Ch.10 Sec.11 [3.6.3], July 2020
+  (K 2.5 to 2.0); `DNV-2010` follows Table D1 of the 2010 ship rules (3.0 to
+  2.2); `ABS` stays at 2.0 with its clause. `LR` now raises ValueError, and the
+  default society is `DNV`, not `LR`. A 30 t pull needs a 73.2 t line by `DNV`
+  (was 60 t). Results carry the rule in `rule`; `CLASS_TOWLINE_SAFETY_FACTOR`
+  is removed. Nonfinite input raises.
+
+- orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
+  ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
+  or negative-frequency input (previously a negative Hs returned zeros and a
+  NaN Hs returned NaN density). The JONSWAP worked case (Hs 4.0 m, Tp 10.0 s,
+  gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
+  pinned in `tests/orcawave/test_wave_spectrum.py`.
+
+- cathodic_protection.dnv_rp_f103 (#5052): `BraceletDesignInput` rejects NaN,
+  infinite and out-of-range values with a message that names the field.
+  Previously a NaN fluid temperature selected the > 120 °C column, and
+  `field_joint_length_m` without a joint count was ignored.
+  `design_bracelet_cp` raises when the anodes do not fit on the pipeline. The
+  Appendix A3 case is pinned for the 2010 and 2019 editions.
+
+- subsea.pipeline (#5100): `api_combined_loading_check` is deprecated and no
+  longer cites API RP 1111, which has no such equation. Its pressure term is
+  now limited to 0.90 of burst pressure (it passed at 1.00). It and
+  `api_combined_loading_internal_check` raise ValueError when `p_i` is below
+  `p_e`. Clause references follow the 2009 edition: 4.3.1.2 Eq. (8) and
+  4.3.2.2 Eq. (13).
+
+- subsea.pipeline.pipeline_pressure (#5151): `dnv_pressure_containment_check`
+  divides the burst resistance by gamma_m * gamma_SC (DNV-OS-F101, October 2013,
+  Eq. 5.6) instead of gamma_inc alone, and accepts an external pressure `p_e`.
+  The former allowable was 1.09, 1.19 and 1.37 times the code value for low,
+  normal and high class. `WallThicknessSizingWorkflow` passes the external
+  pressure, so a wall governed by containment reports a utilization of 1.0.
+
 - current_loads (#5003): steady current drag on a vertical circular member.
   Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
   and summed. The module gives drag per metre, force and seabed moment over a
   depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
   spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
   carry clause references marked `to verify`.
+
+- asset_integrity.dent_assessment (#5058): the combined dent strain follows
+  ASME B31.8-2018 Appendix R, (2/sqrt 3) sqrt(x² + xy + y²). The former
+  expression had a minus sign and no factor and understated the strain (2.70 %
+  instead of 3.72 % for OD 24 in, WT 0.5 in, depth 1 in). Dents accepted on the
+  6 % strain limit before this change need to be screened again.
 
 - fatigue: corrections that change results. Efthymiou in-plane bending,
   out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
@@ -26,6 +136,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   linearisation is exact for linear stress and needs points over the full
   thickness. `stress_histogram` rejects explicit bins that leave cycles out. An
   empty fatigue report is `NOT_EVALUATED`.
+
+- orcaflex reporting (#5071): line type diameters, EA and EI are converted from
+  the model's units to m, kN and kN·m². A model in feet and kips was shown with SI
+  labels on unconverted values. Unknown units and missing stiffness are shown
+  as not available, not as zero.
 
 - orcaflex: failures are no longer reported as success. The universal runner
   exits non-zero on failed or zero models, a parallel batch with failed files

@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from .calculator import PassingShipCalculator
-from .configuration import EnvironmentalConfig, VesselConfig
+from .configuration import CalculationConfig, EnvironmentalConfig, VesselConfig
 from .input_schemas import AnalysisCase, PassingShipSpec
 
 
@@ -144,6 +144,9 @@ def _calculator(spec: PassingShipSpec) -> PassingShipCalculator:
         vessel(spec.passing_ship.dimensions, spec.passing_ship.dimensions.draft),
         EnvironmentalConfig(water_depth=None if spec.environment.is_infinite_depth else spec.environment.water_depth,
                             water_density=spec.environment.water_density),
+        # The prepared samples are published as unqualified examples whose
+        # depth trend comes from the placeholder factor (PS-04).
+        CalculationConfig(accept_placeholder_depth_factor=True),
     )
 
 

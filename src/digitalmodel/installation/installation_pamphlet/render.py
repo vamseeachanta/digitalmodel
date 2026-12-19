@@ -291,13 +291,29 @@ def render_pamphlet_html(result: dict[str, Any], generated_label: str | None = N
         out = ""
         for r in d["lifts"]:
             bar = min(100, max(r["utilization_pct"], 1))
+            verdict = "<span class='b ok'>PASS</span>" if r["utilization_pct"] <= 100.0 else "<b>FAIL</b>"
             out += (
                 f"<tr><td class='l'>{r['item']}</td><td>{r['mass_air_te']:.2f}</td>"
-                f"<td>{r['hook_load_te']:.1f}</td><td>{r['swl_at_radius_te']:,.0f}</td>"
+                f"<td>{r['daf']:.2f}</td><td>{r['hook_load_te']:.1f}</td><td>{r['swl_at_radius_te']:,.0f}</td>"
                 f"<td><div class='ut'><span style='width:{bar:.0f}%'></span></div>{r['utilization_pct']:.1f}%</td>"
-                f"<td><span class='b ok'>PASS</span></td></tr>"
+                f"<td>{verdict}</td></tr>"
             )
         return out
+
+    def lift_note():
+        if not d["lifts"]:
+            return "No lift items."
+        top = max(d["lifts"], key=lambda r: r["utilization_pct"])
+        use = (
+            f"highest crane use: {top['item']} ({top['mass_air_te']:.0f} te &rarr; "
+            f"{top['hook_load_te']:.0f} te hook) at {top['utilization_pct']:.0f}% of SWL."
+        )
+        if top["utilization_pct"] > 100.0:
+            return f"<b>Lift capacity is exceeded</b> — {use}"
+        return (
+            f"<b>Lift capacity is within the crane SWL</b> — {use}\n"
+            "Check <b>seakeeping</b> and <b>station-keeping</b> (&sect;5–6) as well."
+        )
 
     def env_rows():
         labels = {
@@ -641,11 +657,10 @@ confirm against vessel RAO, MWS approval and the bridge/DP &amp; mooring teams b
 </div>
 
 <h2>2 &nbsp;Lift Suitability — Structures &amp; Jumpers</h2>
-<div class="sub">Hook load = air mass &times; DAF {d['daf']} (DNV-ST-N001); SWL interpolated at {d['lift_radius_m']:.0f} m radius.</div>
-<table><tr><th class="l">Item</th><th>Air mass (te)</th><th>Hook load (te)</th><th>SWL @ {d['lift_radius_m']:.0f} m (te)</th><th>Utilisation</th><th>Verdict</th></tr>
+<div class="sub">Hook load = air mass &times; DAF ({d['lifts'][0]['daf_basis'] if d['lifts'] else 'no lift items'}); SWL interpolated at {d['lift_radius_m']:.0f} m radius.</div>
+<table><tr><th class="l">Item</th><th>Air mass (te)</th><th>DAF</th><th>Hook load (te)</th><th>SWL @ {d['lift_radius_m']:.0f} m (te)</th><th>Utilisation</th><th>Verdict</th></tr>
 {lift_rows()}</table>
-<div class="note g"><b>Lift capacity is not the constraint</b> — heaviest item (250 te &rarr; 325 te hook) uses ~10% of SWL.
-Governing limits are <b>seakeeping</b> and <b>station-keeping</b> (&sect;5–6), not crane capacity.</div>
+<div class="note g">{lift_note()}</div>
 
 <h2>3 &nbsp;Operational Envelopes — Limiting Hs vs Tp {prov_badge(section_status(3))}</h2>
 <div class="sub">Closed-form JONSWAP &times; RAO motion-criteria screen (DNV-RP-H103 / ST-N001), &gamma;=3.3.</div>

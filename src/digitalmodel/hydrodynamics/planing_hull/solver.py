@@ -410,6 +410,10 @@ def compute_rao(
     PlaningRAO
         RAO amplitudes and phase angles.
     """
+    _validate_rao_inputs(
+        speed, wave_freq, wave_steepness, n_strips, dt, n_periods
+    )
+
     # Handle zero steepness: trivial zero-response solution
     if wave_steepness == 0.0:
         return PlaningRAO(
@@ -440,12 +444,11 @@ def compute_rao(
     pitch_ss = pitch_arr[n_skip:]
 
     if len(heave_ss) < 4:
-        return PlaningRAO(
-            heave_rao=0.0,
-            pitch_rao=0.0,
-            heave_phase=0.0,
-            pitch_phase=0.0,
-            second_harmonic_heave=0.0,
+        # A zero RAO here would be indistinguishable from a computed
+        # response (PS-13); the window is reported as not evaluated.
+        raise ValueError(
+            f"steady-state window has {len(heave_ss)} samples (< 4) after "
+            f"discarding 3 transient periods; increase n_periods or reduce dt"
         )
 
     # FFT-based amplitude and phase extraction
@@ -478,6 +481,48 @@ def compute_rao(
         pitch_phase=float(pitch_phase),
         second_harmonic_heave=float(sh2),
     )
+
+
+def _validate_rao_inputs(
+    speed: float,
+    wave_freq: float,
+    wave_steepness: float,
+    n_strips: int,
+    dt: float,
+    n_periods: int,
+) -> None:
+    """Reject compute_rao inputs outside the solver domain (PS-13, PS-14)."""
+
+    def _finite(name: str, value) -> float:
+        if isinstance(value, bool):
+            raise TypeError(f"{name} must be a real number, got {value!r}")
+        try:
+            value = float(value)
+        except (TypeError, ValueError) as exc:
+            raise TypeError(f"{name} must be a real number, got {value!r}") from exc
+        if not math.isfinite(value):
+            raise ValueError(f"{name} must be finite, got {value}")
+        return value
+
+    if _finite("speed", speed) < 0.0:
+        raise ValueError(f"speed must be >= 0, got {speed}")
+    if _finite("wave_freq", wave_freq) <= 0.0:
+        raise ValueError(f"wave_freq must be positive, got {wave_freq}")
+    if _finite("wave_steepness", wave_steepness) < 0.0:
+        raise ValueError(
+            f"wave_steepness must be >= 0 (k*a of a regular wave), got {wave_steepness}"
+        )
+    if _finite("dt", dt) <= 0.0:
+        raise ValueError(f"dt must be positive, got {dt}")
+    for name, value in (("n_strips", n_strips), ("n_periods", n_periods)):
+        if isinstance(value, bool) or not isinstance(value, (int, np.integer)):
+            raise TypeError(f"{name} must be an integer, got {value!r}")
+    if n_strips < 1:
+        raise ValueError(f"n_strips must be >= 1, got {n_strips}")
+    if n_periods <= 3:
+        raise ValueError(
+            f"n_periods must exceed the 3 discarded transient periods, got {n_periods}"
+        )
 
 
 def _nearest_freq_index(freqs: np.ndarray, target_hz: float) -> int:

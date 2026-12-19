@@ -155,8 +155,9 @@ workflows:
     parametric:
       physics: log_log
       response: damage
-      response_kwargs: {environment: seawater_cp}
       tolerance: {metric: max_rel_error, threshold: 0.10}
+      # DNVGL-OS-E301 curves only: the API RP 2SK curves take a tension ratio, not
+      # a stress, and DNV-RP-C203 welded classes are not valid for chain (#5101).
       # damage depends on (tension,area) only through stress = T*1000/A, so the
       # atlas grids on a DERIVED stress axis (#830) — collapses the old
       # tension x area grid (~16x fewer cells). The query supplies raw
@@ -167,19 +168,20 @@ workflows:
           grid: [11, 14, 18, 22, 27, 33, 40, 50, 62, 78, 98, 122, 150]
           derived: {fn: stress_from_tension_area, inputs: [tension_range_kN, area_mm2]}
         - {name: n_cycles, scale: log, grid: [10000, 100000, 1000000]}
-        - {name: sn_curve, values: [B1, B2, C, C1, C2, D, E, F]}
+        - name: sn_curve
+          values: ["DNVGL-OS-E301:stud_chain", "DNVGL-OS-E301:studless_chain",
+                   "DNVGL-OS-E301:stranded_rope", "DNVGL-OS-E301:spiral_rope"]
       atlas: atlases/mooring_fatigue
   # Versioned-routing canary (schema v2): a second algorithm version of the same
-  # id. v2 assesses against the DNV-RP-C203 free-corrosion S-N basis (single
-  # slope, no endurance limit, no cathodic-protection credit) — more conservative
-  # than v1's seawater-CP bilinear curve. Shipped `experimental` so unpinned
+  # id. v2 uses the API RP 2SK (2005) tension-ratio curves where v1 uses
+  # DNVGL-OS-E301. Shipped `experimental` so unpinned
   # routing stays on v1 (latest-stable); pin `digitalmodel:mooring-fatigue@2`
   # to opt in.
   - id: mooring-fatigue
     version: 2
     status: experimental
     basename: mooring_fatigue
-    title: Metallic mooring-line fatigue — conservative free-corrosion S-N basis
+    title: Metallic mooring-line fatigue on API RP 2SK tension-ratio curves
     input: examples/workflows/mooring-fatigue-v2/input.yml
     outputs:
       - examples/workflows/mooring-fatigue-v2/results/input.yml
@@ -970,6 +972,7 @@ workflows:
     parametric:
       physics: linear
       response: capacity_kN
+      response_kwargs: {tip_condition: open_lower_bound}  # no wall axis: lower bound for any wall
       tolerance: {metric: max_rel_error, threshold: 0.10}
       axes:
         - {name: diameter_m, scale: linear, grid: [0.5, 1.0, 1.5, 2.0, 2.5]}
@@ -1257,7 +1260,7 @@ workflows:
     runtime: offline
   - id: lifting-lug-design
     basename: lifting_lug
-    title: Lifting lug / padeye strength screening (bearing, net tension, shear tear-out; AISC / DNV-ST-0378)
+    title: Lifting lug / padeye strength screening (AISC ASD, DNVGL-ST-N001 or DNV 2.7-3)
     input: examples/workflows/lifting-lug-design/input.yml
     outputs:
       - examples/workflows/lifting-lug-design/results/input.yml

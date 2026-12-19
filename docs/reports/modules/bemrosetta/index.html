@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BEMRosetta module analysis</title><style>
+
+:root{
+
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+
+  --brand:#0b3d91; --accent:#0f8a7e;
+
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+  --r:12px; --wrap:1240px;
+}
+
+@media (prefers-color-scheme: dark){
+  :root{
+    --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+    --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+    --brand:#84a9e8; --accent:#3fb6c9;
+    --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+    --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+  }
+}
+
+
+:root[data-theme="light"]{
+  --ground:#eef3fa; --panel:#ffffff; --panel-2:#f3f6fc; --edge:#dbe4f0;
+  --ink:#13233f; --muted:#5b6b86; --faint:#8593ab; --grid:rgba(19,35,63,.09);
+  --brand:#0b3d91; --accent:#0f8a7e;
+  --go:#12905a; --caution:#c07d12; --nogo:#d8443f;
+  --shadow:0 1px 2px rgba(19,35,63,.06), 0 10px 26px rgba(19,35,63,.09);
+}
+:root[data-theme="dark"]{
+  --ground:#0b1826; --panel:#10222f; --panel-2:#16293733; --edge:rgba(120,160,190,.17);
+  --ink:#e6eef6; --muted:#93a8bd; --faint:#66809a; --grid:rgba(140,170,200,.12);
+  --brand:#84a9e8; --accent:#3fb6c9;
+  --go:#2fce8f; --caution:#f4b93a; --nogo:#ff6b6b;
+  --shadow:0 1px 0 rgba(255,255,255,.03), 0 12px 30px rgba(0,0,0,.4);
+}
+
+
+:root{
+  --navy:var(--brand);  --teal:var(--accent);
+  --line:var(--edge);   --soft:var(--panel-2);  --bg:var(--ground);
+  --mut:var(--muted);   --good:var(--go);  --warn:var(--caution);  --red:var(--nogo);
+}
+
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  line-height:1.55; -webkit-font-smoothing:antialiased;
+}
+.mono{font-family:ui-monospace,"SF Mono","Cascadia Code",Menlo,Consolas,monospace; font-variant-numeric:tabular-nums}
+.lbl{font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); font-weight:600}
+
+
+a.brandmark{text-decoration:none; color:inherit; display:inline-flex; align-items:center; border-radius:6px}
+a.brandmark:hover .lbl{color:var(--ink)}
+a.brandmark:focus-visible{outline:2px solid var(--accent); outline-offset:3px}
+
+
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible{
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.sr-only{
+  position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
+  overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; border:0;
+}
+
+
+
+*{box-sizing:border-box} body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:var(--ink);line-height:1.6;margin:0;background:var(--bg);}
+.wrap{max-width:920px;margin:0 auto;padding:0 24px 80px;background:#fff;box-shadow:0 0 40px rgba(0,0,0,.04);}
+header{border-bottom:3px solid var(--accent);padding:38px 0 22px;margin-bottom:8px}
+.kicker{text-transform:uppercase;letter-spacing:.12em;font-size:.72rem;color:var(--accent);font-weight:700}
+h1{font-size:1.8rem;line-height:1.2;margin:.3em 0 .15em} h2{font-size:1.25rem;margin:2.2em 0 .6em;padding-bottom:.3em;border-bottom:1px solid var(--line)}
+h3{font-size:1.02rem;margin:1.4em 0 .4em;color:var(--accent)} .sub{color:var(--mut);font-size:.95rem}
+.badge{display:inline-block;background:var(--good);color:#fff;font-weight:700;font-size:.8rem;padding:5px 12px;border-radius:4px}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0}
+.meta div{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.meta b{display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)} .meta span{font-size:.95rem;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.9rem} th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{background:var(--bg);font-size:.74rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)} td.good{color:var(--good);font-weight:700} td.warn{color:var(--warn);font-weight:700}
+figure{margin:18px 0;text-align:center} figure img{max-width:100%;border:1px solid var(--line);border-radius:6px} figcaption{font-size:.84rem;color:var(--mut);margin-top:8px}
+.eq{background:var(--bg);border-left:3px solid var(--accent);padding:10px 16px;margin:12px 0;font-family:'Cambria Math',Georgia,serif;font-size:1.05rem;overflow-x:auto}
+.callout{background:#eef6fb;border:1px solid #cce3f0;border-radius:8px;padding:14px 18px;margin:16px 0} .callout.key{background:#eefaf2;border-color:#bfe6cd}
+code{background:var(--bg);padding:1px 6px;border-radius:4px;font-size:.88em} footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);font-size:.82rem;color:var(--mut)}
+.refs li{font-size:.86rem;margin:.35em 0}
+
+.caption{font-size:0.9em;margin-top:0.25em}</style></head>
+<body class="hs-doc"><main class="wrap">
+<header><h1>BEMRosetta module analysis</h1><p>Draft for review, revision A</p>
+<p>Diffraction-coefficient reading, checking and conversion in <code>digitalmodel.hydrodynamics.bemrosetta</code>.</p></header>
+
+<h2 id="s1">1. Executive Summary</h2>
+<ul>
+<li>The module reads AQWA listing and QTF files and GDF, AQWA DAT and STL panel meshes, checks added mass and damping, and writes OrcaFlex vessel data. The optional BEMRosetta executable is not required for any function in this report [A-E].</li>
+<li>The Kramers-Kronig causality indicator reproduces the accuracy statements in its own documentation: 0.0072 against the documented 0.007 on the 0.05-5 rad/s grid and 0.1533 against the documented 0.15 on the 0.3-1.5 rad/s grid, for an exactly causal pair. The second value exceeds the 0.10 tolerance, so an exceedance on a short grid is not evidence of non-causal data; the module reports it as a warning [A, H].</li>
+<li>The open-box mesh area is 20.000 m2 against the hand value 20.000 m2, and is unchanged after a GDF write and re-read [B, C, H].</li>
+<li>The GDF reader stores ISX = 1 as the label <code>xz</code>. The repository convention used by <code>mesh_orientation</code> and <code>curvature_screen</code> names the mirrored axis, which is <code>x</code> for ISX = 1 [B, F, G]. This defect is finding AQ-20 of issue #4979, where its fix belongs; this report records it as an executable counterexample.</li>
+<li>The coefficient validator checks diagonal signs only. A damping matrix with a negative eigenvalue (-1.000) and positive diagonal passes without error [E, H].</li>
+<li>Physical accuracy of parsed coefficients against an independent solver is not established; no solver output or measured data is used in this report.</li>
+</ul>
+
+<h2 id="s2">2. Introduction</h2>
+<p>This report reviews the public functions of the module, states what the existing tests establish, and computes four worked examples from synthetic inputs. Scope follows issue #3315. The report does not cover the command-line interface beyond its inventory, the AQWA listing parser beyond its grid checks, or the BEMRosetta executable wrapper.</p>
+<p>Public entry points: <code>AQWAParser</code>, <code>QTFParser</code>, <code>OrcaFlexConverter</code> and <code>convert_to_orcaflex</code>, <code>GDFHandler</code>, <code>DATHandler</code>, <code>STLHandler</code> and <code>convert_mesh</code>, <code>CoefficientValidator</code> and <code>validate_coefficients</code>, <code>CausalityChecker</code> and <code>check_causality</code>, and the data models <code>PanelMesh</code>, <code>QTFData</code>, <code>BEMSolverMetadata</code> and <code>ConversionResult</code>.</p>
+
+<h2 id="s3">3. Design Data and Basis</h2>
+<p>All inputs are synthetic and defined in the builder [H]. The causal pair uses the retardation function quoted in the causality checker documentation [A]. The box is 4.000 m long, 2.000 m wide and 1.000 m deep, with the top open at the waterline z = 0. The coefficient matrices are diagonal apart from the stated off-diagonal terms. These inputs exercise the software; they do not represent a vessel.</p>
+<table><thead><tr><th>Quantity</th><th>Value</th><th>Source</th></tr></thead><tbody><tr><td>Causality indicator tolerance</td><td>0.1</td><td>[A] CausalityChecker default</td></tr><tr><td>Coefficient validator relative tolerance</td><td>0.01</td><td>[E] CoefficientValidator default</td></tr><tr><td>Retardation function a, b, c</td><td>0.3, 0.6, 0.5</td><td>[A] module docstring example</td></tr><tr><td>Box length, beam, draft (m)</td><td>4.000, 2.000, 1.000</td><td>[H] synthetic input</td></tr><tr><td>Box wetted area by hand (m2)</td><td>20.000</td><td>[H] L B + 2 T (L + B)</td></tr><tr><td>Gravity written to GDF headers (m/s2)</td><td>9.80665 (input); 9.81 (writer)</td><td>[B, H]</td></tr><tr><td>Damping minimum eigenvalue, counterexample</td><td>-1.000</td><td>[H] eigenvalues of [[1, 2], [2, 1]] are 3 and -1</td></tr></tbody></table><p class="caption">Table 5. Numbers used in this report and their sources.</p>
+
+<h2 id="s4">4. Analysis Methodology</h2>
+<p>Causality [A]. For K(t) = e<sup>-at</sup>(cos bt + c sin bt), B(&omega;) = &int; K(t) cos &omega;t dt and A(&omega;) - A(&infin;) = -(1/&omega;) &int; K(t) sin &omega;t dt over t &ge; 0. Both integrals have closed forms from &int; e<sup>-at</sup> e<sup>ist</sup> dt = 1/(a - is). The module evaluates (2/&pi;) P.V. &int; B(&omega;')/(&omega;'<sup>2</sup> - &omega;<sup>2</sup>) d&omega;' on the tabulated grid with assumed tails, fits A(&infin;) as the mean offset, and divides the largest residual by the variation of A. End frequencies are excluded.</p>
+<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check counts panels whose normal points towards the vertex mean by more than 0.1 in the dot product and fails when the count reaches 10 % of panels (at least one). The hand area of the open box is L B + 2 T (L + B).</p>
+<p>Coefficients [E]. A diagonal entry is an error when it is below minus the tolerance times the largest absolute entry of its own 3 by 3 block: translations (surge, sway, heave) or rotations (roll, pitch, yaw). Symmetry uses <code>numpy.allclose</code> with the same relative tolerance and gives a warning.</p>
+
+<h2 id="s5">5. Detailed Results</h2>
+<h3>5.1 Causality indicator</h3>
+<table><thead><tr><th>Grid (rad/s)</th><th>Points</th><th>Indicator</th><th>Docstring value</th><th>Exceeds 0.10</th></tr></thead><tbody><tr><td>0.05-5.0</td><td>100</td><td>0.0072</td><td>0.007</td><td>no</td></tr><tr><td>0.3-1.5</td><td>13</td><td>0.1533</td><td>0.15</td><td>yes</td></tr></tbody></table><p class="caption">Table 1. Kramers-Kronig indicator on an exactly causal pair [A, H].</p>
+<h3>5.2 Open-box mesh</h3>
+<table><thead><tr><th>Winding</th><th>Panels</th><th>Vertices</th><th>Area (m2)</th><th>Area after write (m2)</th><th>Max aspect ratio</th><th>Normals consistent</th><th>Score</th></tr></thead><tbody><tr><td>outward</td><td>5</td><td>8</td><td>20.000</td><td>20.000</td><td>4.000</td><td>yes</td><td>100.0</td></tr><tr><td>inward sides</td><td>5</td><td>8</td><td>20.000</td><td>20.000</td><td>4.000</td><td>no</td><td>80.0</td></tr></tbody></table><p class="caption">Table 2. Open-box GDF read, quality report and write; hand area 20.000 m2 [B-D, H].</p>
+<p>Reversing the four side panels changes the normal check to inconsistent and lowers the score from 100.0 to 80.0; area is unchanged because it uses the cross-product magnitude [C, D].</p>
+<h3>5.3 GDF symmetry flags</h3>
+<table><thead><tr><th>ISX ISY</th><th>Mirror planes per WAMIT v7.4 s6.1 [G]</th><th>Reader label [B]</th></tr></thead><tbody><tr><td>1 0</td><td>x = 0</td><td>xz</td></tr><tr><td>0 1</td><td>y = 0</td><td>yz</td></tr><tr><td>1 1</td><td>x = 0 and y = 0</td><td>xy</td></tr></tbody></table><p class="caption">Table 3. GDF symmetry flags and the label the reader stores [B, F, G].</p>
+<h3>5.4 Coefficient validator</h3>
+<table><thead><tr><th>Heave added mass (kg)</th><th>Tolerated below zero (kg)</th><th>Result</th></tr></thead><tbody><tr><td>-1.500e+04</td><td>2.000e+04</td><td>valid</td></tr><tr><td>-2.500e+04</td><td>2.000e+04</td><td>Negative added mass diagonal at freq=0.500</td></tr></tbody></table><p class="caption">Table 4. Diagonal-sign tolerance of the coefficient validator [E, H].</p>
+<p>The threshold is 0.01 &times; 2.000e+06 kg = 2.000e+04 kg, set by surge in the translation block; the rotational entries of 1e+09 kg m2 do not widen it. A damping matrix with surge-sway block [[1, 2], [2, 1]] has eigenvalues 3 and -1. The validator result for that matrix is: no errors [E, H].</p>
+
+<h2 id="s6">6. Key Findings</h2>
+<ol>
+<li>Code review, GDF symmetry label (AQ-20 in #4979). ISX = 1 is stored as <code>xz</code>, ISY = 1 as <code>yz</code> and both as <code>xy</code>. Consumers that read the label as mirrored axes would mirror about z for a half-body mesh. The GDF writer inverts the same mapping, so a GDF to GDF round trip keeps the flags.</li>
+<li>Code review, GDF reader (AQ-20 in #4979). Malformed vertex lines and panels with fewer than four vertices are skipped without a message.</li>
+<li>Code review, coefficient validator. The check named positive definiteness tests diagonal entries only (Table 4 and section 5.4).</li>
+<li>Code review, GDF writer. The writer records gravity as 9.81 m/s2 and unit length 1.0 regardless of the source file [B].</li>
+<li>The causality indicator behaves as documented. Its value depends on the assumed tails and grid extent (Table 1).</li>
+<li>Existing tests in <code>tests/hydrodynamics/bemrosetta/</code> cover parsing of synthetic listings, error paths, the fail-open findings of the PRO-05 audit and mesh round trips; the tests added with this report assert the numbers in Tables 1 to 4 against independent values.</li>
+</ol>
+
+<h2 id="s7">7. Limitations and Not Covered</h2>
+<p>Parsed AQWA coefficients are not compared with an independent solver run; accuracy of the parser against AQWA output is not established because no licensed listing is used. The OrcaFlex export is checked for structure by existing tests, not loaded into OrcaFlex. Non-planar quadrilateral areas depend on the split diagonal. The normal-direction check uses the vertex mean as an interior point and is unreliable for non-convex hulls. The causality indicator is a rough indicator by its own documentation [A].</p>
+
+<h2 id="s8">8. Recommendations</h2>
+<ul>
+<li>The GDF symmetry mapping should follow the mirrored-axis convention of <code>mesh_orientation</code>, with this report rebuilt after the fix; tracked in #4979 (AQ-20).</li>
+<li>The damping check should test the smallest eigenvalue of the symmetric part, since non-negative radiated power requires a positive semi-definite damping matrix, and should keep the diagonal test as a fallback message.</li>
+<li>The GDF writer should carry ULEN and gravity from the source mesh when they are known.</li>
+<li>Causality exceedances on grids shorter than about 20 points should be reported with the grid extent, so that a user can tell a tail effect from a data defect.</li>
+</ul>
+
+<h2 id="s9">9. References and Appendices</h2>
+<ol type="A" style="list-style:none;padding-left:0"><li>[A] <code>src/digitalmodel/hydrodynamics/bemrosetta/validators/causality_checker.py</code>: Kramers-Kronig indicator, its tail treatment and the documented accuracy statements (Ogilvie 1964 relation as cited in that file).</li><li>[B] <code>src/digitalmodel/hydrodynamics/bemrosetta/mesh/gdf_handler.py</code>: GDF reader and writer, including the ISX/ISY symmetry mapping.</li><li>[C] <code>src/digitalmodel/hydrodynamics/bemrosetta/models/mesh_models.py</code>: Panel normals, areas and centres; quadrilaterals are split on the first-to-third vertex diagonal.</li><li>[D] <code>src/digitalmodel/hydrodynamics/bemrosetta/mesh/mesh_handler.py</code>: Mesh quality report: degenerate panels, duplicate vertices, aspect ratio, normal-direction heuristic and the 0-100 score.</li><li>[E] <code>src/digitalmodel/hydrodynamics/bemrosetta/validators/coefficient_validator.py</code>: Added-mass and damping checks: symmetry, diagonal sign with a per-block tolerance, and non-finite values.</li><li>[F] <code>src/digitalmodel/hydrodynamics/diffraction/mesh_orientation.py</code>: Repository convention for GDF flags: ISX mirrors about x = 0 and ISY about y = 0 (comment at the ISX/ISY record parser).</li><li>[G] <code>tests/hydrodynamics/diffraction/test_mesh_preflight.py</code>: Repository citation of WAMIT User Manual v7.4, section 6.1, for ISX/ISY as x = 0 and y = 0 cut flags (manual text not reproduced).</li><li>[H] <code>scripts/reports/build_bemrosetta_module_report.py</code>: This builder: synthetic inputs and hand calculations.</li><li>[I] <code>tests/reporting/test_bemrosetta_module_report.py</code>: Rebuild test and independent value checks of every reported number.</li></ol>
+<p>Ogilvie, T. F. (1964), "Recent progress toward the understanding and prediction of ship motions", 5th Symposium on Naval Hydrodynamics, Bergen; cited by [A], page locator not verified in this repository.</p>
+<p>Rebuild: <code>PYTHONPATH=src python scripts/reports/build_bemrosetta_module_report.py --scratch &lt;external-scratch&gt; --output-dir docs/reports/modules/bemrosetta</code>. The manifest records SHA-256 digests of the delivered files, the builder and sources A-G at build time.</p>
+<table><thead><tr><th>Revision</th><th>Date</th><th>Change and cause</th></tr></thead><tbody><tr><td>A</td><td>2026-12-19</td><td>First issue. The module inventory, code-review findings, four worked examples and their limits are presented for initial review (issue #3315).</td></tr></tbody></table><p class="caption">Table 6. Revision history.</p>
+<details id="changes-panel"><summary>Engineering changes</summary><p>First issue. The module inventory, code-review findings, four worked examples and their limits are presented for initial review (issue #3315).</p></details>
+
+<h2 id="s10">10. Acronyms</h2>
+<p>BEM: boundary element method. GDF: WAMIT geometric data file. QTF: quadratic transfer function. RAO: response amplitude operator. ISX, ISY: GDF symmetry flags for the x = 0 and y = 0 planes. P.V.: Cauchy principal value.</p>
+</main><script id="calculation" type="application/json">{"box_hand_area_m2": 20.0, "damping_definiteness": {"damping_surge_sway_block": [[1.0, 2.0], [2.0, 1.0]], "errors": [], "min_eigenvalue": -1.0, "valid": true}, "gdf_symmetry": [{"flags": "1 0", "mirror_planes": "x = 0", "reader_label": "xz"}, {"flags": "0 1", "mirror_planes": "y = 0", "reader_label": "yz"}, {"flags": "1 1", "mirror_planes": "x = 0 and y = 0", "reader_label": "xy"}], "inputs": {"box": {"beam_m": 2.0, "draft_m": 1.0, "length_m": 4.0}, "kk_pair": {"a_per_s": 0.3, "b_rad_s": 0.6, "c": 0.5}, "kk_tolerance": 0.1, "validator_diagonal": [2000000.0, 1000000.0, null, 1000000000.0, 2000000000.0, 1000000000.0], "validator_tolerance": 0.01}, "kramers_kronig": [{"docstring_value": 0.007, "exceeds_tolerance": false, "indicator": 0.00721633044853, "n": 100, "w_max": 5.0, "w_min": 0.05}, {"docstring_value": 0.15, "exceeds_tolerance": true, "indicator": 0.153305308296, "n": 13, "w_max": 1.5, "w_min": 0.3}], "mesh": [{"aspect_ratio_max": 4.0, "consistent_normals": true, "n_panels": 5, "n_vertices": 8, "quality_score": 100.0, "rewritten_area_m2": 20.0, "total_area_m2": 20.0, "warnings": [], "winding": "outward"}, {"aspect_ratio_max": 4.0, "consistent_normals": false, "n_panels": 5, "n_vertices": 8, "quality_score": 80.0, "rewritten_area_m2": 20.0, "total_area_m2": 20.0, "warnings": ["Inconsistent panel normals detected"], "winding": "inward sides"}], "validator_tolerance": [{"errors": [], "heave_added_mass_kg": -15000.0, "threshold_kg": 20000.0, "valid": true}, {"errors": ["Negative added mass diagonal at freq=0.500"], "heave_added_mass_kg": -25000.0, "threshold_kg": 20000.0, "valid": false}]}</script></body></html>

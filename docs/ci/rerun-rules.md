@@ -13,7 +13,7 @@ separately; rules that depend on it are marked as not yet in force.
 | Rule | Statement | Enforced by | State |
 | --- | --- | --- | --- |
 | R1 | Tests run on a code push to the pull request, for the modules that push touches. | `Quality Gates by Domain`, `detect_touched_domains.py --diff-from merge-base` | In force with the merge-base detection change |
-| R2 | A title, description or label edit, a review and a comment run no job. The last result at that head stands. A change of base branch runs the gates. | Metadata-edit condition and second job name in the four gate workflows; `tests/workflows/test_ci_triggers.py` | In force with this change |
+| R2 | A title, description or label edit, a review and a comment start no run of a gate workflow. The last result at that head stands. A change of base branch runs the gates. | No gate workflow listens for `edited`; `PR base change` (`pr-base-change.yml`) calls `quality-gates.yml` for a base change; `tests/workflows/test_ci_triggers.py` | In force (19 Dec 2026) |
 | R3 | A newer push cancels the older run of the same pull request. | Per-pull-request `concurrency` group with `cancel-in-progress` | Already in force |
 | R4 | A draft pull request gets no gate run until it is marked ready, except the one job named in the note below. | Draft condition on the first job of each gate workflow | In force for the jobs listed in the note |
 | R5 | A merge to `main` starts no run on open pull requests. | No workflow listens for it | Already in force |
@@ -28,31 +28,35 @@ Table 1: rerun rules and where each is enforced.
 ## Notes on single rules
 
 **R2, edits.** GitHub sends one event, `edited`, for a title edit, a
-description edit and a change of base branch. The four gate workflows listen
-for it. Every job that starts a workflow, and every aggregate job, carries the
-condition `!(github.event.action == 'edited' && !github.event.changes.base)`;
-the jobs that need those are skipped with them:
+description edit and a change of base branch. No workflow that reports a
+required check (`Run Quality Gates`, `Domain test aggregate`) listens for it.
 
-- A base change changes the tree under test. Every job runs under its usual
-  name, in the pull request's usual concurrency group, exactly as for a push.
-- A title or description edit runs no job. A skipped job still posts a check,
-  and under the usual name that check would become the newest result at the
-  head and stand in for an earlier failure. Every job therefore takes the name
-  `Not run for a metadata edit - <job>` for this event, and the run takes a
-  concurrency group of its own so that it cancels nothing. The earlier checks
-  remain the newest under their names.
-  GitHub lists a skipped job under the unevaluated text of its name
-  expression (observed on runs 44006083186 and 44006083244); that text is not
-  the usual name either, so the outcome is the same.
+Until 19 Dec 2026 `Quality Gates` listened for `edited` and skipped its job
+for a title or description edit, under another job name. That did not
+protect the result. GitHub evaluates a workflow's checks on a head commit
+from its newest run there, so the skipped edit run displaced the earlier
+`Run Quality Gates` success, and the pull request read `blocked` although
+the check runs API still listed that success. The skipped check itself
+carried the unevaluated text of the name expression. Evidence: pull requests
+#5085, #5147, #5155 and #4975 were blocked, and in each the newest
+`Quality Gates` run on the blocked head was a skipped `edited` run. #5148 was
+blocked after an edit at 11:23 UTC on 19 Dec 2026. A close and reopen at
+11:52 UTC started a newer real run, and the pull request merged.
 
-The cost of a metadata edit is four workflow runs with no job started.
+A base change changes the tree under test. `PR base change`
+(`pr-base-change.yml`) listens for `edited` and calls `quality-gates.yml`
+only when `github.event.changes.base` is set; the check reads
+`Gates on the new base / Run Quality Gates`. It is a different workflow, so
+none of its runs, skipped or not, stands in for a `Quality Gates` or
+`PR fast gate` run. A title or description edit starts one run of it with no
+job, in a concurrency group of its own.
 
 **R2, reopen.** `reopened` remains a trigger; `tests/contracts/test_vba_credit.py`
 also requires it on the domain workflow.
 
 **R4, drafts.** The draft condition is on `Detect touched test domains` and
 `Domain test aggregate` (the jobs between them need the first), on
-`Quality Gates (Python 3.11)` and `Run Quality Gates`, on `Atlas staleness check`
+`Run Quality Gates`, on `Atlas staleness check`
 and on `focused-tests`. `Parametric package tests` carries no draft condition
 and runs for a draft that touches its paths; it runs on a hosted runner.
 

@@ -95,12 +95,13 @@ def findings(table):
     small = static.lower_angle_deg <= 10
     passed = static.status == "pass"
     ship = rating.host_type == "drillship"
+    semi = rating.host_type == "semi_submersible"
     total = 3600 * 4.4482216152605 * 15 / 16
     both = atlas[atlas.status.isin(["pass", "fail"])].join(envelope.status, rsuffix="_envelope")
     ran = drift[drift.status.isin(["pass", "fail"])]
     viv = table[(table.tool == "viv_screening") & table.modes_checked.notna()]
-    pool = envelope.moonpool_utilisation.notna()
-    other = envelope[["flexjoint_utilisation", "von_mises_utilisation"]].max(axis=1)
+    particulars = pd.read_csv(DATA / "rigs.csv").set_index("host_id")[["moonpool_length_m", "moonpool_width_m"]]
+    pool = envelope.host_id.map(particulars.notna().any(axis=1)).astype(bool)
     angle = envelope.flexjoint_utilisation[envelope.buoyancy_fraction > 0]
     full = static.utilisation.reindex(angle.index)
     return {
@@ -110,18 +111,16 @@ def findings(table):
         "static_cases": len(static), "static_pass": int(passed.sum()),
         "static_pass_lost": int((passed & (static.lower_angle_varying_tension_deg > 2)).sum()),
         "angle_over_10": int((static.lower_angle_deg > 10).sum()), "angle_max": static.lower_angle_deg.max(),
-        "moonpool_cases": int(pool.sum()), "moonpool_governs": int((envelope.governing_limit == "moonpool").sum()),
-        "moonpool_only": int((pool & (envelope.moonpool_utilisation > 1) & (other <= 1)).sum()),
-        "drillship_capacity_mn": rating[ship].system_capacity_kn.max() / 1000, "drillship_cases": int(ship.sum()),
-        "drillship_fail": int((rating[ship].status == "fail").sum()),
+        "moonpool_cases": int(pool.sum()), "moonpool_checked": int(envelope.moonpool_utilisation.notna().sum()),
+        "drillship_cases": int(ship.sum()),
+        "drillship_stopped": int((rating[ship].status == "missing_input").sum()),
         "drillship_fail_total": int((stack.top_tension_kn.reindex(rating[ship].index) > total).sum()),
-        "semi_cases": int((~ship).sum()), "semi_fail": int((rating[~ship].status == "fail").sum()),
+        "semi_cases": int(semi.sum()), "semi_fail": int((rating[semi].status == "fail").sum()),
         "atlas_cases": len(both), "atlas_pass_envelope_fail": int(((both.status == "pass") & (both.status_envelope == "fail")).sum()),
         "atlas_fail_envelope_pass": int(((both.status == "fail") & (both.status_envelope == "pass")).sum()),
         "atlas_tension_min": both.atlas_tension_ratio.min(), "atlas_tension_max": both.atlas_tension_ratio.max(),
         "drift_ran": len(ran), "drift_fail": int((ran.status == "fail").sum()),
         "drift_zero_circle": int((ran.watch_circle_m == 0).sum()),
-        "drift_flip": int(((ran.status == "fail") & (ran.time_with_reflection_bound_s > 60)).sum()),
         "viv_ran": len(viv), "viv_escalated": int((viv.status == "escalate").sum()), "viv_lock_min": int(viv.lock_in_modes.min()),
         "viv_lock_median": int(viv.lock_in_modes.median()), "viv_lock_max": int(viv.lock_in_modes.max())}
 

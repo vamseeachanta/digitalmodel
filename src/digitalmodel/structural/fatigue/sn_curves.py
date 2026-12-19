@@ -411,13 +411,13 @@ class StandardSNCurves:
         'E1': {'A': 1.81e10, 'm': 3.0, 'fatigue_limit': 18.0},
     }
 
-    # BS 7608 (revised) Curves — UK steel structures, m=4.0 slope
-    # log10(N) = log10(A) - m * log10(S), reference thickness t_ref=22mm
-    # Class D: log10(N) = 15.3697 - 4.0 * log10(S)  [S in MPa]
-    BS_7608_REVISED_CURVES = {
-        'D': {'A': 10 ** 15.3697, 'm': 4.0, 'fatigue_limit': 40.0,
-              'cutoff_cycles': 1e9},
-    }
+    # BS 7608 (revised) Curves. Class D is the BS 7608:2014 clause 16.2,
+    # Table 18 design curve (mean minus two standard deviations, C2 = 1.52e12,
+    # m = 3, then m = 5 beyond 5e7 cycles, clause 16.4; #5230), read from the shared catalogue
+    # record BS7608:D:air at the end of this module (#4265). The former entry
+    # (log A = 15.3697, m = 4) was the Table 18 class B mean line and gave
+    # lives 15 times too long at 100 MPa and 27 times at 50 MPa.
+    BS_7608_REVISED_CURVES: Dict[str, Dict[str, float]] = {}
 
     # ISO 19902 Annex O — offshore fixed steel structures
     # F_AIR:     log10(N) = 12.48 - 3.0 * log10(S)   [S in N/mm² = MPa]
@@ -1179,6 +1179,20 @@ _BS_C_PARAMS = {
     "A2": 10**_bs_c.log_a2, "m2": _bs_c.m2, "knee_cycles": _bs_c.n_transition,
 }
 StandardSNCurves.BS_CURVES["C"] = _BS_C_PARAMS.copy()
+
+
+def _bs7608_revised_from_library(curve_class: str) -> Dict[str, float]:
+    """BS 7608:2014 Table 18 design curve for one class, both segments, from
+    the shared catalogue record (the segment switch is at its knee stress)."""
+    rec = get_library_curve(f"BS7608:{curve_class}:air")
+    return {
+        "curve_id": rec.curve_id,
+        "A": 10.0**rec.log_a1, "m": rec.m1, "fatigue_limit": rec.endurance_limit,
+        "A2": 10.0**rec.log_a2, "m2": rec.m2, "knee_cycles": rec.n_transition,
+    }
+
+
+StandardSNCurves.BS_7608_REVISED_CURVES = {"D": _bs7608_revised_from_library("D")}
 
 
 def _legacy_bs_class_c(entry) -> bool:

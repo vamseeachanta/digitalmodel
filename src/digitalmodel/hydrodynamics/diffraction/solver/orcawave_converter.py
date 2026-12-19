@@ -16,7 +16,13 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Optional
 from datetime import datetime
 
-import OrcFxAPI
+# #5219: routed through the orcaflex_api gate instead of `import OrcFxAPI`, so
+# importing this module never loads the binding before
+# orcaflex_api.configure() can select the OrcaFlex version.
+from digitalmodel.solvers.orcaflex.orcaflex_api import lazy_api as _orcfxapi_lazy_api
+
+# The proxy resolves on first attribute access, so a host without the binding
+# imports this module and gets ModuleNotFoundError at the call site instead.
 
 from digitalmodel.hydrodynamics.diffraction.output_schemas import (
     DiffractionResults, RAOSet, AddedMassSet, DampingSet,
@@ -30,6 +36,13 @@ from .orcawave_data_extraction import (
     extract_all_added_mass,
     extract_all_damping
 )
+
+OrcFxAPI = _orcfxapi_lazy_api()
+
+
+# Unit labels of the wave-load RAOs read from the LoadRAOs table (D2-13).
+LOAD_RAO_TRANSLATION_UNIT = "load RAO: force/m (model units)"
+LOAD_RAO_ROTATION_UNIT = "load RAO: moment/m (model units)"
 
 
 class OrcaWaveConverter:
@@ -214,7 +227,10 @@ class OrcaWaveConverter:
             max_heading=0.0
         )
 
-        # Create RAO components for each DOF
+        # Create RAO components for each DOF. The extractor reads the vessel
+        # type LoadRAOs table, so the components are wave-load RAOs
+        # (force or moment per unit wave amplitude), not displacement RAOs;
+        # they are labelled as such rather than m/m and deg/m (D2-13).
         dof_components = {}
 
         for dof in DOF:
@@ -226,7 +242,9 @@ class OrcaWaveConverter:
                     phase=rao_data[dof_name]['phase'],
                     frequencies=frequencies,
                     headings=headings,
-                    unit=""  # Will be set by __post_init__
+                    unit=(LOAD_RAO_TRANSLATION_UNIT
+                          if dof in (DOF.SURGE, DOF.SWAY, DOF.HEAVE)
+                          else LOAD_RAO_ROTATION_UNIT),
                 )
                 dof_components[dof_name] = component
 
@@ -241,7 +259,10 @@ class OrcaWaveConverter:
             pitch=dof_components.get('pitch'),
             yaw=dof_components.get('yaw'),
             created_date=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-            source_file=str(self.model_file)
+            source_file=str(self.model_file),
+            notes=("Wave-load RAOs from the OrcaFlex vessel type LoadRAOs "
+                   "table (model force units per metre of wave amplitude); "
+                   "not displacement RAOs."),
         )
 
         return rao_set

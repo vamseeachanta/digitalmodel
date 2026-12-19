@@ -1,4 +1,4 @@
-"""Context extraction module using pattern matching and LLM."""
+"""Context extraction module using pattern matching."""
 
 from pathlib import Path
 from typing import Dict, Optional
@@ -17,8 +17,14 @@ class ContextExtractor:
         """Initialize context extractor.
         
         Args:
-            use_llm: Whether to use LLM for complex patterns
+            use_llm: Must be False. LLM extraction is not implemented; it
+                returned the pattern result with a raised confidence (#1630).
         """
+        if use_llm:
+            raise NotImplementedError(
+                "ContextExtractor LLM extraction is not implemented; use "
+                "use_llm=False. See issue #1630."
+            )
         self.use_llm = use_llm
         self.patterns = {
             'vessel': r'(?P<vessel>lngc|fsru|fpso|fso)',
@@ -62,10 +68,6 @@ class ContextExtractor:
             confidence_score=min(confidence, 1.0)
         )
         
-        # Use LLM if enabled and confidence is low
-        if self.use_llm and confidence < 0.5:
-            context = self._llm_extract_context(filename, context)
-        
         return context
     
     def _parse_depth(self, depth_str: Optional[str]) -> Optional[float]:
@@ -88,50 +90,21 @@ class ContextExtractor:
         except ValueError:
             return None
     
-    def _llm_extract_context(self, filename: str, initial_context: ContextInfo) -> ContextInfo:
-        """Use LLM to extract context from complex patterns.
-        
-        Args:
-            filename: Filename to analyze
-            initial_context: Initial context from pattern matching
-            
-        Returns:
-            Enhanced context information
-        """
-        # Placeholder for LLM integration
-        logger.info(f"LLM context extraction for: {filename}")
-        
-        # For now, return the initial context with slightly higher confidence
-        initial_context.confidence_score = min(initial_context.confidence_score + 0.2, 1.0)
-        return initial_context
-    
     def apply_standards(self, context: ContextInfo) -> Dict:
-        """Apply relevant industry standards based on context.
-        
+        """Name the standards usually consulted for the context.
+
+        No numeric criterion is returned. The safety factors and tension limits
+        given here before had no edition, clause or source (#1630); take them
+        from the governing standard.
+
         Args:
             context: Context information
-            
+
         Returns:
-            Applicable standards and criteria
+            ``primary`` and ``secondary`` standard names
         """
-        standards = {
-            'primary': 'DNV-OS-E301',
-            'secondary': [],
-            'criteria': {}
-        }
-        
-        # Apply vessel-specific standards
-        if context.vessel_type == 'lngc':
-            standards['secondary'].append('SIGTTO Guidelines')
-            standards['criteria']['min_safety_factor'] = 1.67
-        elif context.vessel_type == 'fsru':
-            standards['secondary'].append('API RP 2SK')
-            standards['criteria']['min_safety_factor'] = 1.5
-        
-        # Apply environment-specific criteria
-        if context.environment == 'survival':
-            standards['criteria']['tension_limit'] = 0.95
-        else:
-            standards['criteria']['tension_limit'] = 0.85
-        
-        return standards
+        secondary = {
+            'lngc': ['SIGTTO Guidelines'],
+            'fsru': ['API RP 2SK'],
+        }.get(context.vessel_type, [])
+        return {'primary': 'DNV-OS-E301', 'secondary': secondary}

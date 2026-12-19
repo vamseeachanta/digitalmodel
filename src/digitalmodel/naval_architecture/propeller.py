@@ -100,6 +100,95 @@ _KQ_V = [
 ]
 
 
+# Wageningen B-series regression range (Oosterveld & van Oossanen 1975).
+_Z_RANGE = (2, 7)
+_AE_A0_RANGE = (0.30, 1.05)
+_PD_RANGE = (0.50, 1.40)
+# Upper bound of the J scan used to locate the KT = 0 advance ratio.
+_J_SCAN_MAX = 3.0
+
+
+def _validate_bseries_geometry(PD: float, AE_A0: float, Z: int) -> None:
+    """NB-08: raise ValueError outside the B-series regression range."""
+    if isinstance(Z, bool) or int(Z) != Z or not (_Z_RANGE[0] <= Z <= _Z_RANGE[1]):
+        raise ValueError(
+            f"Z={Z!r} is outside the B-series regression range "
+            f"{_Z_RANGE[0]}-{_Z_RANGE[1]} blades"
+        )
+    if not (math.isfinite(AE_A0) and _AE_A0_RANGE[0] <= AE_A0 <= _AE_A0_RANGE[1]):
+        raise ValueError(
+            f"AE_A0={AE_A0!r} is outside the B-series regression range "
+            f"{_AE_A0_RANGE[0]}-{_AE_A0_RANGE[1]}"
+        )
+    if not (math.isfinite(PD) and _PD_RANGE[0] <= PD <= _PD_RANGE[1]):
+        raise ValueError(
+            f"PD={PD!r} is outside the B-series regression range "
+            f"{_PD_RANGE[0]}-{_PD_RANGE[1]}"
+        )
+
+
+def _poly(coeffs, s_exp, t_exp, u_exp, v_exp, J, PD, AE_A0, Z) -> float:
+    result = 0.0
+    for i in range(len(coeffs)):
+        result += (
+            coeffs[i]
+            * J ** s_exp[i]
+            * PD ** t_exp[i]
+            * AE_A0 ** u_exp[i]
+            * Z ** v_exp[i]
+        )
+    return result
+
+
+def _kt_poly(J: float, PD: float, AE_A0: float, Z: int) -> float:
+    return _poly(_KT_COEFFS, _KT_S, _KT_T, _KT_U, _KT_V, J, PD, AE_A0, Z)
+
+
+def _kq_poly(J: float, PD: float, AE_A0: float, Z: int) -> float:
+    return _poly(_KQ_COEFFS, _KQ_S, _KQ_T, _KQ_U, _KQ_V, J, PD, AE_A0, Z)
+
+
+def kt_zero_advance_ratio(PD: float, AE_A0: float, Z: int) -> float:
+    """Advance ratio at which the B-series KT polynomial first reaches zero.
+
+    The open-water regression covers J from 0 up to this value; beyond it the
+    polynomial is an extrapolation.
+    """
+    _validate_bseries_geometry(PD, AE_A0, Z)
+    step = 0.01
+    j_lo = 0.0
+    kt_lo = _kt_poly(j_lo, PD, AE_A0, Z)
+    while j_lo < _J_SCAN_MAX:
+        j_hi = j_lo + step
+        kt_hi = _kt_poly(j_hi, PD, AE_A0, Z)
+        if kt_hi <= 0.0 < kt_lo:
+            for _ in range(60):
+                j_mid = 0.5 * (j_lo + j_hi)
+                if _kt_poly(j_mid, PD, AE_A0, Z) > 0.0:
+                    j_lo = j_mid
+                else:
+                    j_hi = j_mid
+            return j_hi
+        j_lo, kt_lo = j_hi, kt_hi
+    raise ValueError(
+        f"KT polynomial has no zero for J in [0, {_J_SCAN_MAX}] "
+        f"(PD={PD}, AE_A0={AE_A0}, Z={Z})"
+    )
+
+
+def _validate_advance_ratio(J: float, PD: float, AE_A0: float, Z: int) -> None:
+    """NB-08: J must lie in [0, J(KT=0)] for the 1st-quadrant regression."""
+    _validate_bseries_geometry(PD, AE_A0, Z)
+    if not (math.isfinite(J) and J >= 0.0):
+        raise ValueError(f"J={J!r} must be finite and >= 0")
+    j_max = kt_zero_advance_ratio(PD, AE_A0, Z)
+    if J > j_max + 1e-9:
+        raise ValueError(
+            f"J={J} exceeds the B-series regression range (KT = 0 at "
+            f"J={j_max:.4f}); the polynomial is not evaluated beyond it"
+        )
+
+
 def wageningen_kt(J: float, PD: float, AE_A0: float, Z: int) -> float:
     """Wageningen B-series thrust coefficient KT (1st quadrant).
 
@@ -111,17 +200,13 @@ def wageningen_kt(J: float, PD: float, AE_A0: float, Z: int) -> float:
 
     Returns:
         KT: Thrust coefficient (non-dimensional)
+
+    Raises:
+        ValueError: if Z, P/D, AE/A0 or J lie outside the regression range
+            (J beyond the KT = 0 advance ratio included).
     """
-    result = 0.0
-    for i in range(len(_KT_COEFFS)):
-        result += (
-            _KT_COEFFS[i]
-            * J ** _KT_S[i]
-            * PD ** _KT_T[i]
-            * AE_A0 ** _KT_U[i]
-            * Z ** _KT_V[i]
-        )
-    return result
+    _validate_advance_ratio(J, PD, AE_A0, Z)
+    return _kt_poly(J, PD, AE_A0, Z)
 
 
 def wageningen_kq(J: float, PD: float, AE_A0: float, Z: int) -> float:
@@ -135,17 +220,13 @@ def wageningen_kq(J: float, PD: float, AE_A0: float, Z: int) -> float:
 
     Returns:
         KQ: Torque coefficient (non-dimensional)
+
+    Raises:
+        ValueError: if Z, P/D, AE/A0 or J lie outside the regression range
+            (J beyond the KT = 0 advance ratio included).
     """
-    result = 0.0
-    for i in range(len(_KQ_COEFFS)):
-        result += (
-            _KQ_COEFFS[i]
-            * J ** _KQ_S[i]
-            * PD ** _KQ_T[i]
-            * AE_A0 ** _KQ_U[i]
-            * Z ** _KQ_V[i]
-        )
-    return result
+    _validate_advance_ratio(J, PD, AE_A0, Z)
+    return _kq_poly(J, PD, AE_A0, Z)
 
 
 # ---------------------------------------------------------------------------
@@ -214,9 +295,9 @@ def kq_from_cq_star(cq_star: float, J: float) -> float:
 # 4-quadrant model — hybrid polynomial + physics-based approach
 # ---------------------------------------------------------------------------
 
-# Maximum β (degrees) for which the 1st-quadrant polynomial is valid.
-# Beyond this J grows too large and the polynomial diverges.
-_Q1_BETA_MAX = 82.0
+# Upper β (degrees) of the 1st quadrant. The polynomial itself is evaluated
+# only up to the β at which KT = 0 (see FourQuadrantPropeller._q1_beta_max).
+_Q1_BETA_MAX = 90.0
 
 
 def _q1_from_polynomial(beta_deg: float, PD: float, AE_A0: float, Z: int,
@@ -224,9 +305,9 @@ def _q1_from_polynomial(beta_deg: float, PD: float, AE_A0: float, Z: int,
     """Evaluate CT* or CQ* in Q1 using Wageningen polynomial."""
     J = 0.7 * math.pi * math.tan(math.radians(beta_deg))
     if coeff == "ct":
-        K = wageningen_kt(J, PD, AE_A0, Z)
+        K = _kt_poly(J, PD, AE_A0, Z)
         return ct_star_from_kt(K, J)
-    K = wageningen_kq(J, PD, AE_A0, Z)
+    K = _kq_poly(J, PD, AE_A0, Z)
     return cq_star_from_kq(K, J)
 
 
@@ -240,6 +321,9 @@ def _q234_physics_estimate(beta_deg: float, ct0: float, cq0: float,
     - Q4 (270-360): backing with ahead rotation, CT*>0, CQ*>0
 
     Approximated as sinusoidal variation with amplitude scaled to Q1 bollard.
+    The coefficients of the sinusoids have no source, the sign of the result
+    does not follow the list above over the whole of each quadrant (CT* is
+    negative at 270 deg, for example), and the curve is not continuous with Q1.
     """
     beta_rad = math.radians(beta_deg)
     amp = abs(ct0) if coeff == "ct" else abs(cq0)
@@ -255,8 +339,12 @@ def _q234_physics_estimate(beta_deg: float, ct0: float, cq0: float,
 class FourQuadrantPropeller:
     """4-quadrant propeller performance model.
 
-    Q1 (0°–82°): exact Wageningen polynomial converted to CT*/CQ*.
-    Q2–Q4 (82°–360°): physics-based sinusoidal estimate scaled to Q1 bollard.
+    Q1 (0° to β at KT = 0): Wageningen polynomial converted to CT*/CQ*.
+    Q1 beyond KT = 0 (over-advanced, below 90°): no model without Fourier
+    coefficients; ``ct_star``/``cq_star`` raise ValueError (NB-08).
+    Q2–Q4 (90°–360°): NotImplementedError without Fourier coefficients, unless
+    ``allow_unsourced_estimate`` is True. The estimate is a sinusoid scaled to
+    Q1 bollard whose coefficients have no source (NB-08).
 
     For exact Q2-Q4 data, load MARIN Fourier coefficients via load_fourier().
 
@@ -264,9 +352,13 @@ class FourQuadrantPropeller:
         Z: Number of blades
         AE_A0: Expanded area ratio
         PD: Pitch-diameter ratio
+        allow_unsourced_estimate: True accepts the sinusoidal Q2-Q4 estimate
     """
 
-    def __init__(self, Z: int, AE_A0: float, PD: float):
+    def __init__(self, Z: int, AE_A0: float, PD: float, *,
+                 allow_unsourced_estimate: bool = False):
+        self.allow_unsourced_estimate = allow_unsourced_estimate
+        _validate_bseries_geometry(PD, AE_A0, Z)
         self.Z = Z
         self.AE_A0 = AE_A0
         self.PD = PD
@@ -275,6 +367,29 @@ class FourQuadrantPropeller:
         # Cache bollard values for scaling Q2-Q4 estimates
         self._ct0 = _q1_from_polynomial(0.0, PD, AE_A0, Z, "ct")
         self._cq0 = _q1_from_polynomial(0.0, PD, AE_A0, Z, "cq")
+        # β at which the polynomial KT reaches zero (end of regression range).
+        self._q1_beta_max = math.degrees(
+            math.atan(kt_zero_advance_ratio(PD, AE_A0, Z) / (0.7 * math.pi))
+        )
+
+    def _check_beta(self, beta_deg: float) -> float:
+        if not math.isfinite(beta_deg):
+            raise ValueError(f"beta_deg={beta_deg!r} must be finite")
+        beta_deg = beta_deg % 360.0
+        if self._q1_beta_max < beta_deg < _Q1_BETA_MAX:
+            raise ValueError(
+                f"beta={beta_deg:.2f} deg is beyond the B-series polynomial "
+                f"range (KT = 0 at beta={self._q1_beta_max:.2f} deg); load "
+                "Fourier coefficients for over-advanced 1st-quadrant operation"
+            )
+        if beta_deg >= _Q1_BETA_MAX and self.allow_unsourced_estimate is not True:
+            raise NotImplementedError(
+                f"beta={beta_deg:.2f} deg is in quadrants 2-4, which are not "
+                "evaluated without four-quadrant data: call load_fourier(), or "
+                "set allow_unsourced_estimate=True to accept a sinusoidal "
+                "estimate whose coefficients have no source"
+            )
+        return beta_deg
 
     def load_fourier(self, ct_A: list[float], ct_B: list[float],
                      cq_C: list[float], cq_D: list[float]) -> None:
@@ -288,6 +403,10 @@ class FourQuadrantPropeller:
 
     def ct_star(self, beta_deg: float) -> float:
         """CT*(β) at any advance angle."""
+        if self._fourier_ct is None:
+            beta_deg = self._check_beta(beta_deg)
+        elif not math.isfinite(beta_deg):
+            raise ValueError(f"beta_deg={beta_deg!r} must be finite")
         beta_deg = beta_deg % 360.0
 
         # If Fourier coefficients loaded, use them everywhere
@@ -296,8 +415,8 @@ class FourQuadrantPropeller:
                 self._fourier_ct["A"], self._fourier_ct["B"], beta_deg
             )
 
-        # Q1: exact polynomial
-        if 0.0 <= beta_deg <= _Q1_BETA_MAX:
+        # Q1: polynomial within its regression range
+        if 0.0 <= beta_deg <= self._q1_beta_max:
             return _q1_from_polynomial(
                 beta_deg, self.PD, self.AE_A0, self.Z, "ct"
             )
@@ -307,6 +426,10 @@ class FourQuadrantPropeller:
 
     def cq_star(self, beta_deg: float) -> float:
         """CQ*(β) at any advance angle."""
+        if self._fourier_cq is None:
+            beta_deg = self._check_beta(beta_deg)
+        elif not math.isfinite(beta_deg):
+            raise ValueError(f"beta_deg={beta_deg!r} must be finite")
         beta_deg = beta_deg % 360.0
 
         if self._fourier_cq is not None:
@@ -314,7 +437,7 @@ class FourQuadrantPropeller:
                 self._fourier_cq["C"], self._fourier_cq["D"], beta_deg
             )
 
-        if 0.0 <= beta_deg <= _Q1_BETA_MAX:
+        if 0.0 <= beta_deg <= self._q1_beta_max:
             return _q1_from_polynomial(
                 beta_deg, self.PD, self.AE_A0, self.Z, "cq"
             )
@@ -352,16 +475,22 @@ def _fourier_eval(A: list[float], B: list[float], beta_deg: float) -> float:
 def four_quadrant_thrust(
     V_A: float, n: float, D: float, rho: float,
     Z: int, AE_A0: float, PD: float,
+    *, allow_unsourced_estimate: bool = False,
 ) -> float:
-    """Compute propeller thrust (N) at any operating point."""
-    prop = FourQuadrantPropeller(Z=Z, AE_A0=AE_A0, PD=PD)
+    """Compute propeller thrust (N); see FourQuadrantPropeller for its limits."""
+    prop = FourQuadrantPropeller(
+        Z=Z, AE_A0=AE_A0, PD=PD, allow_unsourced_estimate=allow_unsourced_estimate
+    )
     return prop.thrust(V_A, n, D, rho)
 
 
 def four_quadrant_torque(
     V_A: float, n: float, D: float, rho: float,
     Z: int, AE_A0: float, PD: float,
+    *, allow_unsourced_estimate: bool = False,
 ) -> float:
-    """Compute propeller torque (N·m) at any operating point."""
-    prop = FourQuadrantPropeller(Z=Z, AE_A0=AE_A0, PD=PD)
+    """Compute propeller torque (N·m); see FourQuadrantPropeller for its limits."""
+    prop = FourQuadrantPropeller(
+        Z=Z, AE_A0=AE_A0, PD=PD, allow_unsourced_estimate=allow_unsourced_estimate
+    )
     return prop.torque(V_A, n, D, rho)

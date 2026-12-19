@@ -60,3 +60,46 @@ def test_installation_waits_on_weather(result):
         assert op["waiting_hours"] > 0
         assert op["elapsed_days"] * 24 == pytest.approx(
             op["working_hours"] + op["port_transit_hours"] + op["waiting_hours"], abs=1)
+
+
+QUANTITIES = GOLDEN.with_name("fixed_bottom_quantities_results.json")
+
+
+@pytest.fixture(scope="module")
+def quantities():
+    return run(load_config(), cost_basis="quantities")
+
+
+def test_quantities_basis_matches_stored_result(quantities):
+    gold = json.loads(QUANTITIES.read_text())
+    for path in [("cost", "total_usd_per_kw"), ("cost", "bottom_up_share"), ("lcoe", "fcr_usd_per_mwh"),
+                 ("installation", "port_months")]:
+        a, b = quantities, gold
+        for k in path:
+            a, b = a[k], b[k]
+        assert a == pytest.approx(b, rel=1e-6), path
+    assert quantities["cost_basis"]["name"] == "quantities"
+
+
+def test_quantities_basis_raises_the_share_and_leaves_energy_alone(result, quantities):
+    assert quantities["energy"] == result["energy"]
+    assert quantities["foundation"]["mass_t"] == result["foundation"]["mass_t"]
+    assert result["cost"]["bottom_up_share"] == pytest.approx(0.2894, abs=5e-5)
+    assert quantities["cost"]["bottom_up_share"] == pytest.approx(0.3162, abs=5e-5)
+    assert quantities["cost"]["total_usd_per_kw"] == pytest.approx(4859.7, abs=0.1)
+    assert quantities["lcoe"]["fcr_usd_per_mwh"] == pytest.approx(114.1, abs=0.05)
+    assert "cost_basis" not in result  # the reference output keeps its published form
+
+
+def test_installation_is_compared_with_the_published_breakdown(quantities):
+    """The gap to the NREL installation cost is reported, not closed."""
+    inst = quantities["installation"]
+    d = inst["comparison"]
+    assert quantities["cost"]["groups_usd_per_kw"]["installation"] == pytest.approx(406.5, abs=0.1)
+    assert d["published_total_usd_per_kw"] == 830
+    assert d["difference_usd_per_kw"] == pytest.approx(-431.9, abs=0.1)
+    vessel = sum(x["vessel_time_usd_per_kw"] for x in d["components"])
+    assert vessel + d["mobilisation_usd_per_kw"] + sum(d["other_lines_usd_per_kw"].values()) == pytest.approx(
+        d["total_usd_per_kw"])
+    assert inst["port_months"] == pytest.approx(sum(c["elapsed_days"] for c in inst["campaign"]) / (365 / 12), abs=1e-3)
+    assert inst["not_priced"]

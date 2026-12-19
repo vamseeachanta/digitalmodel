@@ -26,18 +26,27 @@ factor (0.72), so methods are compared on the same basis.
 from __future__ import annotations
 
 import json
+import math
+import numbers
 from pathlib import Path
 from typing import Any, Optional
 
+import numpy as np
 import pandas as pd
 
+from .applicability import Applicability
 from .corroded_pipe import (
     SMYS_PSI,
     b31g_original,
     modified_b31g,
     rstreng_effective_area,
 )
-from .dnv_rp_f101 import SMTS_PSI, dnv_f101_single_defect
+from .dnv_rp_f101 import (
+    PART_B_DEFAULT_OPERATIONAL_FACTOR,
+    PART_B_MODELLING_FACTOR,
+    SMTS_PSI,
+    dnv_f101_single_defect,
+)
 from ..structural.structural_analysis.models import MARINE_GRADES, PlateGeometry
 from ..structural.structural_analysis.plate_metal_loss_ffs import (
     assess_plate_uniform_loss,
@@ -46,33 +55,63 @@ from ..structural.structural_analysis.plate_metal_loss_ffs import (
 # Barlow MAOP design factor (ASME B31.8 location class 1, hoop-controlled).
 _DESIGN_FACTOR = 0.72
 
-# Fields (in order) that uniquely identify a scenario in each domain.
+# Fields (in order) that uniquely identify a scenario in each domain: the
+# complete assessment basis, including demand and criteria (#3279 A49).
 _KEY_FIELDS = {
     "pipe_corroded_strength": [
         "method", "grade", "D_in", "t_in", "d_in", "L_in",
+        "maop_psi", "safety_factor",
     ],
     "plate_metal_loss": [
         "grade", "length_mm", "width_mm", "thickness_mm",
-        "sigma_x_mpa", "metal_loss_mm",
+        "sigma_x_mpa", "metal_loss_mm", "fca_mm", "gamma_m",
     ],
 }
 
+# Version of the index-key format. ``build_lookup`` stamps it into ``meta``
+# and ``query_index`` refuses a lookup built with any other format, so a stale
+# artifact fails loudly instead of returning a silent miss for every query.
+# 2: full assessment basis (criteria included) at full float precision (#3279 A49).
+KEY_FORMAT = "ffs_lookup.key/2"
 
-def _num(v: Any) -> Any:
-    if isinstance(v, float):
-        return round(v, 6)
-    return v
+# Evaluator defaults applied when a query omits a criterion (same values as
+# ``evaluate_pipe_corroded`` / ``evaluate_plate_metal_loss``).
+_PIPE_SAFETY_FACTOR = 1.39
+_PLATE_FCA_MM = 0.0
+_PLATE_GAMMA_M = 1.15
+
+
+def _key_value(field_name: str, v: Any) -> str:
+    """Exact, type-normalised key token: numbers at full float precision."""
+    if isinstance(v, (bool, np.bool_)):
+        raise ValueError(f"{field_name} must not be a boolean")
+    if isinstance(v, numbers.Real):  # int, float and numpy integer/floating
+        f = float(v)
+        if not math.isfinite(f):
+            raise ValueError(f"{field_name} must be finite, got {v!r}")
+        return repr(f)
+    if isinstance(v, str):
+        return v
+    raise ValueError(f"{field_name} must be a number or string, got {type(v).__name__}")
 
 
 def signature(domain: str, inputs: dict) -> str:
-    """Deterministic O(1) lookup key for a scenario."""
+    """Deterministic O(1) lookup key for a scenario (full assessment basis)."""
     fields = _KEY_FIELDS[domain]
-    return domain + "|" + "|".join(f"{_num(inputs[f])}" for f in fields)
+    missing = [f for f in fields if f not in inputs]
+    if missing:
+        raise ValueError(f"{domain} key requires {missing}")
+    return domain + "|" + "|".join(_key_value(f, inputs[f]) for f in fields)
 
 
 def _record(domain, inputs, metric, metric_name, acceptable, governing,
-            extra=None, code_reference=""):
-    inputs = {k: _num(v) for k, v in inputs.items()}
+            extra=None, code_reference="", applicability=None):
+    # #3279 A50: the validity record travels with the number; outside the
+    # method's qualified range a numeric pass is reported as UNKNOWN.
+    app = None if applicability is None else applicability.to_dict()
+    if acceptable and app is not None and (app["ok"] is not True or app["flags"]):
+        acceptable = None
+    inputs = dict(inputs)
     rec = {
         "domain": domain,
         "inputs": inputs,
@@ -85,6 +124,7 @@ def _record(domain, inputs, metric, metric_name, acceptable, governing,
         ),
         "governing": governing,
         "code_reference": code_reference,
+        "applicability": app,
         "key": signature(domain, inputs),
     }
     if extra:
@@ -109,6 +149,7 @@ def evaluate_pipe_corroded(
     if maop_psi is None:
         maop_psi = barlow_maop_psi(D_in, t_in, smys)
     m = method.lower().replace("-", "_").replace(" ", "_")
+    factor_extra = {}
     if m in ("b31g", "b31g_original"):
         r = b31g_original(D_in, t_in, d_in, L_in, smys,
                           maop_psi=maop_psi, safety_factor=safety_factor)
@@ -122,9 +163,15 @@ def evaluate_pipe_corroded(
                                    maop_psi=maop_psi, safety_factor=safety_factor)
         metric, mname, accept = r.safe_pressure_psi, "safe_pressure_psi", r.acceptable
     elif m in ("dnv_f101", "dnv_rp_f101", "dnv"):
-        r = dnv_f101_single_defect(D_in, t_in, d_in, L_in, SMTS_PSI[grade],
-                                   maop_psi=maop_psi)
+        # Part B F1 x F2 = 0.9 x 0.72, DNV-RP-F101 (Oct 2010) Sec. 8.2 (#5154);
+        # F2 equals the Barlow design factor used for the MAOP datum.
+        r = dnv_f101_single_defect(
+            D_in, t_in, d_in, L_in, SMTS_PSI[grade], maop_psi=maop_psi,
+            modelling_factor=PART_B_MODELLING_FACTOR,
+            operational_usage_factor=PART_B_DEFAULT_OPERATIONAL_FACTOR,
+        )
         metric, mname, accept = r.allowable_pressure_psi, "allowable_pressure_psi", r.acceptable
+        factor_extra = {"total_usage_factor": round(r.details["total_usage_factor"], 4)}
     else:
         raise ValueError(
             f"unknown pipe method '{method}'. "
@@ -133,10 +180,12 @@ def evaluate_pipe_corroded(
     return _record(
         "pipe_corroded_strength",
         {"method": m, "grade": grade, "D_in": D_in, "t_in": t_in,
-         "d_in": d_in, "L_in": L_in},
+         "d_in": d_in, "L_in": L_in, "maop_psi": float(maop_psi),
+         "safety_factor": safety_factor},
         metric, mname, accept, governing=m,
-        extra={"maop_psi": round(float(maop_psi), 2)},
+        extra={"maop_psi": round(float(maop_psi), 2), **factor_extra},
         code_reference=r.code_reference,
+        applicability=r.applicability,
     )
 
 
@@ -155,7 +204,7 @@ def evaluate_plate_metal_loss(
         "plate_metal_loss",
         {"grade": grade, "length_mm": length_mm, "width_mm": width_mm,
          "thickness_mm": thickness_mm, "sigma_x_mpa": sigma_x_mpa,
-         "metal_loss_mm": metal_loss_mm},
+         "metal_loss_mm": metal_loss_mm, "fca_mm": fca_mm, "gamma_m": gamma_m},
         r.utilization, "utilization", bool(r.passes), governing="plate_buckling",
         extra={"capacity_retained_frac": round(r.capacity_retained_frac, 4),
                "remaining_thickness_mm": round(r.remaining_thickness_mm, 3)},
@@ -193,6 +242,8 @@ def record_from_assessment(result) -> dict:
         "key": f"component|{result.component_id}",
         "sufficiency_status": result.sufficiency_status,
         "remaining_life_yr": result.remaining_life_yr,
+        "applicability": (result.applicability.to_dict()
+                          if isinstance(result.applicability, Applicability) else None),
     }
 
 
@@ -200,12 +251,25 @@ def record_from_assessment(result) -> dict:
 # Lookup table
 # ---------------------------------------------------------------------------
 def build_lookup(records: list, *, meta_extra: Optional[dict] = None) -> dict:
-    """Assemble records into a meta/lookup/index structure."""
-    index = {
-        r["key"]: {"metric": r["metric"], "acceptable": r["acceptable"],
-                   "verdict": r["verdict"]}
-        for r in records
-    }
+    """Assemble records into a meta/lookup/index structure.
+
+    Records sharing a key must agree; a conflicting duplicate raises
+    ValueError instead of silently replacing the earlier entry (#3279 A49).
+    Each index entry carries the applicability status (#3279 A50).
+    """
+    index: dict = {}
+    for r in records:
+        app = r.get("applicability")
+        entry = {"metric": r["metric"], "acceptable": r["acceptable"],
+                 "verdict": r["verdict"],
+                 "applicability_ok": None if app is None else app["ok"],
+                 "applicability_flags": [] if app is None else list(app["flags"])}
+        if r["key"] in index and index[r["key"]] != entry:
+            raise ValueError(
+                f"conflicting duplicate lookup key {r['key']!r}: "
+                f"{index[r['key']]} vs {entry}"
+            )
+        index[r["key"]] = entry
     domains = sorted({r["domain"] for r in records})
     meta = {
         "module": "digitalmodel.asset_integrity.ffs_lookup",
@@ -217,11 +281,39 @@ def build_lookup(records: list, *, meta_extra: Optional[dict] = None) -> dict:
     }
     if meta_extra:
         meta.update(meta_extra)
+    meta["key_format"] = KEY_FORMAT  # not overridable: it describes the index
     return {"meta": meta, "lookup": records, "index": index}
 
 
 def query_index(lookup: dict, domain: str, **params) -> Optional[dict]:
-    """O(1) cached lookup: build the signature and return the index entry."""
+    """O(1) cached lookup: build the signature and return the index entry.
+
+    Omitted criteria take the evaluator defaults (pipe: Barlow MAOP and
+    safety factor 1.39; plate: fca 0 mm, gamma_m 1.15), so the query matches
+    the basis an evaluation with the same arguments would have used.
+
+    Raises ValueError when ``lookup`` was not built with the current
+    ``KEY_FORMAT`` (e.g. a stale committed artifact); otherwise a scenario
+    absent from the index returns None.
+    """
+    found = (lookup.get("meta") or {}).get("key_format")
+    if found != KEY_FORMAT:
+        raise ValueError(
+            f"FFS lookup key format {found!r} does not match {KEY_FORMAT!r}; "
+            "rebuild the lookup (examples/demos/asset_integrity/ffs_lookup_build.py)"
+        )
+    params = dict(params)
+    if domain == "pipe_corroded_strength":
+        if "method" in params:
+            params["method"] = params["method"].lower().replace("-", "_").replace(" ", "_")
+        if params.get("maop_psi") is None:
+            params["maop_psi"] = barlow_maop_psi(
+                params["D_in"], params["t_in"], SMYS_PSI[params["grade"]])
+        params["maop_psi"] = float(params["maop_psi"])
+        params.setdefault("safety_factor", _PIPE_SAFETY_FACTOR)
+    elif domain == "plate_metal_loss":
+        params.setdefault("fca_mm", _PLATE_FCA_MM)
+        params.setdefault("gamma_m", _PLATE_GAMMA_M)
     key = signature(domain, params)
     return lookup["index"].get(key)
 
@@ -236,9 +328,12 @@ def write_lookup(lookup: dict, out_dir) -> dict:
 
     rows = []
     for r in lookup["lookup"]:
+        app = r.get("applicability")
         row = {"domain": r["domain"], **r.get("inputs", {}),
                r["metric_name"]: r["metric"], "verdict": r["verdict"],
-               "acceptable": r["acceptable"], "governing": r["governing"]}
+               "acceptable": r["acceptable"], "governing": r["governing"],
+               "applicability_ok": None if app is None else app["ok"],
+               "applicability_flags": "" if app is None else ";".join(app["flags"])}
         rows.append(row)
     pd.DataFrame(rows).to_csv(csv_path, index=False)
     return {"json": str(json_path), "csv": str(csv_path)}

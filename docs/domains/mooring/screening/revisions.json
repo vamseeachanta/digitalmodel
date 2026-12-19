@@ -34,6 +34,11 @@
       "change": "The source pins are refreshed for merged changes #4356 and #4357. The citation registry gains a factor-description helper, and the simplified catenary module states the angle datum of its angle-based route. This record uses the unchanged force-based route; the five static line solutions and acceptance criteria remain unchanged. Python 3.12.13 replaces 3.11.17 as run metadata only.",
       "date": "2026-12-18",
       "revision": "R7"
+    },
+    {
+      "change": "The source pins are refreshed for merged change #5076. The separate closed-form solver in mooring_design.py now refuses a line whose suspended length exceeds the line length, and its tests gain hand values. This record uses the unchanged force-based solver; the five static line solutions and acceptance criteria remain unchanged.",
+      "date": "2026-12-19",
+      "revision": "R8"
     }
   ]
 }

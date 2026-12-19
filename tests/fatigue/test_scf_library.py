@@ -202,6 +202,99 @@ class TestEfthymiouTYAxialGolden:
         assert short_chord_factor_f1(0.5, 12.0, 20.0) == pytest.approx(1.0)
 
 
+# -- Test: #5053 MCP worked case and input validation ------------------------
+
+class TestEfthymiouTYAxialWorkedCase5053:
+    """Worked case pinned for the aceengineer.com MCP port (issue #5053).
+
+    D 1000, T 40, d 500, t 20 mm, theta 90 deg, L 10,000 mm, fixed ends:
+    beta=0.5, gamma=12.5, tau=0.5, alpha=20 (>= 12, so F1 = 1).
+    Comparator class: closed-form. The expected values below are evaluated
+    in the test from the published Table B-1 equations 1 and 3, written out
+    independently of ``_axial_base_terms``, and rounded to three decimals.
+    """
+
+    GEOM = dict(D=1000.0, T=40.0, d=500.0, t=20.0, theta=90.0, L=10000.0)
+
+    def test_parameters(self):
+        geom = TubularJointGeometry(**self.GEOM)
+        assert (geom.beta, geom.gamma, geom.tau, geom.alpha) == pytest.approx(
+            (0.5, 12.5, 0.5, 20.0)
+        )
+
+    def test_worked_case_fixed_ends(self):
+        b, g, t, a = 0.5, 12.5, 0.5, 20.0
+        # Eqn 1, chord saddle, sin(90)=1:  g*t^1.1*(1.11 - 3(b-0.52)^2)
+        chord_saddle = g * t**1.1 * (1.11 - 3.0 * (b - 0.52) ** 2)
+        # Eqn 3, brace saddle: 1.3 + g*t^0.52*a^0.1*(0.187 - 1.25 b^1.1 (b-0.96))
+        brace_saddle = 1.3 + g * t**0.52 * a**0.1 * (
+            0.187 - 1.25 * b**1.1 * (b - 0.96)
+        )
+        assert round(chord_saddle, 3) == pytest.approx(6.466)
+        assert round(brace_saddle, 3) == pytest.approx(6.655)
+
+        result = efthymiou_ty_axial(TubularJointGeometry(**self.GEOM))
+        assert result.scf_chord == pytest.approx(6.466, abs=5e-4)
+        assert result.scf_brace == pytest.approx(6.655, abs=5e-4)
+        assert result.governing == pytest.approx(6.655, abs=5e-4)
+        assert "fixed chord ends" in result.method
+
+    def test_signature_keyword_chord_ends(self):
+        geom = TubularJointGeometry(**self.GEOM)
+        assert efthymiou_ty_axial(geom, chord_ends="fixed") == efthymiou_ty_axial(geom)
+        with pytest.raises(TypeError):
+            efthymiou_ty_axial(geom, "fixed")  # chord_ends is keyword-only
+
+    @pytest.mark.parametrize(
+        ("field", "value", "name"),
+        [
+            ("D", 0.0, "D"),
+            ("T", -40.0, "T"),
+            ("d", float("nan"), "d"),
+            ("t", float("inf"), "t"),
+            ("theta", 0.0, "theta"),
+            ("L", -1.0, "L"),
+            ("L", float("nan"), "L"),
+            ("d", 150.0, "beta"),     # beta = 0.15 < 0.2
+            ("d", 1100.0, "beta"),    # beta = 1.1 > 1.0
+            ("t", 6.0, "tau"),        # tau = 0.15 < 0.2
+            ("t", 44.0, "tau"),       # tau = 1.1 > 1.0
+            ("T", 70.0, "gamma"),     # gamma = 7.14 < 8
+            ("T", 15.0, "gamma"),     # gamma = 33.3 > 32 (checked before tau)
+            ("L", 1500.0, "alpha"),   # alpha = 3 < 4
+            ("L", 21000.0, "alpha"),  # alpha = 42 > 40
+            ("theta", 15.0, "theta"),
+            ("theta", 100.0, "theta"),
+        ],
+    )
+    def test_out_of_range_input_raises_naming_input(self, field, value, name):
+        geom = TubularJointGeometry(**{**self.GEOM, field: value})
+        with pytest.raises(ValueError, match=rf"^{name}\b"):
+            efthymiou_ty_axial(geom)
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            dict(d=200.0, t=8.0),        # beta = 0.2, tau = 0.2
+            dict(d=1000.0, t=40.0),      # beta = 1.0, tau = 1.0
+            dict(T=62.5),                # gamma = 8
+            dict(T=15.625, t=10.0),      # gamma = 32, tau = 0.64
+            dict(L=2000.0),              # alpha = 4
+            dict(L=20000.0),             # alpha = 40
+            dict(theta=20.0),
+            dict(L=0.0),                 # default 2.5*D -> alpha = 5
+        ],
+    )
+    def test_range_bounds_are_inclusive(self, overrides):
+        result = efthymiou_ty_axial(TubularJointGeometry(**{**self.GEOM, **overrides}))
+        assert result.governing >= 1.0
+
+    def test_pinned_ends_validated_too(self):
+        geom = TubularJointGeometry(**{**self.GEOM, "theta": 10.0})
+        with pytest.raises(ValueError, match=r"^theta\b"):
+            efthymiou_ty_axial(geom, chord_ends="pinned")
+
+
 # -- Test: K-joint SCF --------------------------------------------------------
 
 class TestEfthymiouKJoint:
@@ -384,9 +477,23 @@ class TestPetersonGeometries:
     """Peterson's SCFs for common geometric stress raisers."""
 
     def test_shoulder_fillet_scf_positive(self):
-        """Shoulder fillet SCF >= 1.0."""
-        scf = scf_shoulder_fillet(D=50.0, d=30.0, r=5.0)
-        assert scf >= 1.0
+        """Shoulder fillet, four-term fit; both shafts gave 1.0 before #4949.
+
+        D 50, d 30, r 5: h/r = 2, 2h/D = 0.4; C1 to C4 = 2.3642, -2.3596, 1.8343,
+        -0.8460, so Kt = 2.3642 - 0.9438 + 0.2935 - 0.0541 = 1.6598.
+        """
+        assert scf_shoulder_fillet(D=50.0, d=30.0, r=5.0) == pytest.approx(1.6598, abs=2e-4)
+        assert scf_shoulder_fillet(D=100.0, d=50.0, r=12.5) == pytest.approx(1.5373, abs=2e-4)
+
+    def test_shoulder_fillet_fits_meet_at_h_over_r_of_two(self):
+        below = scf_shoulder_fillet(D=50.0, d=30.0, r=5.0)
+        above = scf_shoulder_fillet(D=50.0, d=30.0, r=4.9999)
+        assert above == pytest.approx(below, rel=0.005)
+
+    @pytest.mark.parametrize("r", [0.4, 150.0])
+    def test_shoulder_fillet_outside_the_fit_is_refused(self, r):
+        with pytest.raises(ValueError, match="fitted range"):
+            scf_shoulder_fillet(D=50.0, d=30.0, r=r)
 
     def test_shoulder_fillet_invalid_raises(self):
         """D must be > d > 0 and r > 0."""

@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from digitalmodel.hydrodynamics.passing_ship import (
+    CalculationConfig,
     EnvironmentalConfig,
     PassingShipCalculator,
     VesselConfig,
@@ -113,6 +114,7 @@ def comparison(wang_case):
         VesselConfig(length=160, beam=20, draft=8, block_coefficient=0.8),
         VesselConfig(length=120, beam=15, draft=6, block_coefficient=0.8),
         EnvironmentalConfig(water_depth=depth, water_density=DENSITY),
+        CalculationConfig(accept_placeholder_depth_factor=True),
     )
     # generate_time_history excludes its upper bound. Include +2L in the grid.
     history = generate_time_history(

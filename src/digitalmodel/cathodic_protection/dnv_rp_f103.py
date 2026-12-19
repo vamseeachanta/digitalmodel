@@ -36,7 +36,7 @@ import math
 from fractions import Fraction
 from typing import Any, Final
 
-from pydantic import BaseModel, Field, computed_field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from digitalmodel.cathodic_protection import _kernels as kernel
 from digitalmodel.cathodic_protection._edition import (
@@ -75,6 +75,9 @@ DEFAULT_METALLIC_VOLTAGE_DROP_V: Final = 0.15
 #: Seawater resistivity [ohm-m] default for the bracelet resistance.
 DEFAULT_SEAWATER_RESISTIVITY_OHM_M: Final = 0.30
 
+#: Lowest physical temperature [°C]; a lower value is a unit or sign error.
+ABSOLUTE_ZERO_C: Final = -273.15
+
 GOVERNING_MASS: Final = "mass"
 GOVERNING_FINAL: Final = "final"
 
@@ -83,7 +86,13 @@ _LEGACY_RESULT_EDITION: Final[F103Edition] = "2010"
 
 
 class BraceletDesignInput(BaseModel):
-    """Pipeline, coating, environment and bracelet anode data for F103 design."""
+    """Pipeline, coating, environment and bracelet anode data for F103 design.
+
+    Out-of-range input raises ``pydantic.ValidationError``, a ``ValueError``
+    whose message names the field. NaN and infinity are rejected in every field.
+    """
+
+    model_config = ConfigDict(allow_inf_nan=False)
 
     outer_diameter_m: float = Field(..., gt=0, description="Pipe outer diameter D [m]")
     wall_thickness_m: float = Field(..., gt=0, description="Pipe wall thickness WT [m]")
@@ -130,7 +139,9 @@ class BraceletDesignInput(BaseModel):
         default=Exposure.NON_BURIED, description="Table 5-1 / 6-2 exposure condition"
     )
     fluid_temperature_c: float = Field(
-        ..., description="Internal fluid temperature [°C] (Table 5-1 / 6-2 column)"
+        ...,
+        gt=ABSOLUTE_ZERO_C,
+        description="Internal fluid temperature [°C] (Table 5-1 / 6-2 column)",
     )
     design_life_years: float = Field(..., gt=0, description="Design life t_f [years]")
     seawater_resistivity_ohm_m: float = Field(
@@ -147,6 +158,7 @@ class BraceletDesignInput(BaseModel):
     )
     anode_surface_temperature_c: float = Field(
         default=AMBIENT_ANODE_TEMPERATURE_C,
+        gt=ABSOLUTE_ZERO_C,
         description=(
             "Anode surface temperature [°C] selecting the 2019 Table 6-3 row "
             "(ambient seawater for non-buried anodes; the fluid temperature is "
@@ -197,6 +209,15 @@ class BraceletDesignInput(BaseModel):
             raise ValueError(
                 "give either field_joint_area_fraction or field_joint_count, not both"
             )
+        if (
+            self.field_joint_length_m is not None
+            and self.field_joint_count is None
+            and self.field_joint_area_fraction is None
+        ):
+            raise ValueError(
+                "field_joint_length_m has no effect without field_joint_count; "
+                "give the joint count or field_joint_area_fraction"
+            )
         if self.field_joint_count:
             if self.field_joint_length_m is None:
                 raise ValueError("field_joint_length_m is required with field_joint_count")
@@ -208,6 +229,8 @@ class BraceletDesignInput(BaseModel):
                 >= Fraction(str(self.length_m))
             ):
                 raise ValueError("total field-joint length must be less than pipeline length")
+        if self.bracelet_length_m > self.length_m:
+            raise ValueError("bracelet_length_m must not exceed length_m")
         if self.bracelet_thickness_m is None and self.bracelet_exposed_area_m2 is None:
             raise ValueError(
                 "give bracelet_thickness_m or bracelet_exposed_area_m2 for the "
@@ -394,11 +417,20 @@ def design_bracelet_cp(
     -------
     BraceletDesignResult
         Demands, mass, count, spacing, protected length and checks.
+
+    Raises
+    ------
+    ValueError
+        For an out-of-range input (the message names it), a coating or anode
+        temperature with no row in the edition's tables, or more anodes than
+        fit end to end on the pipeline.
     """
     ed = normalize_f103_edition(edition, stacklevel=3)
     citations: list[str] = []
 
-    inp._check_geometry()
+    # Validate again: the model is mutable, so fields may have changed since
+    # construction.
+    inp = BraceletDesignInput.model_validate(inp.model_dump())
     area = inp.surface_area_m2
     fjc_fraction = inp.field_joint_fraction
     area_fjc = area * fjc_fraction
@@ -456,6 +488,11 @@ def design_bracelet_cp(
     n_anodes = max(1, n_mass, n_final)
     governing = GOVERNING_MASS if n_mass >= n_final else GOVERNING_FINAL
     spacing = inp.length_m / n_anodes
+    if spacing < inp.bracelet_length_m:
+        raise ValueError(
+            f"{n_anodes} anodes of bracelet_length_m={inp.bracelet_length_m:g} m do "
+            f"not fit on length_m={inp.length_m:g} m ({governing} case governs)"
+        )
 
     # Metallic drop with the area-weighted final breakdown factor: equals f_cf of the
     # linepipe coating when there is no field-joint area, and is larger (a

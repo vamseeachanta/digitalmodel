@@ -98,6 +98,8 @@ from typing import Dict
 
 import numpy as np
 
+from digitalmodel.codes import DNV_RP_C201
+
 from .models import MaterialProperties, PlateGeometry
 from .buckling import PlateBucklingAnalyzer
 from .panel_buckling import (
@@ -106,8 +108,8 @@ from .panel_buckling import (
     StiffenedPanelBucklingAnalyzer,
 )
 
-# Self-contained code reference (do not import from digitalmodel.codes).
-GRILLAGE_CODE_REFERENCE = "DNV-RP-C201"
+# The edition is defined once, in digitalmodel.codes.
+GRILLAGE_CODE_REFERENCE = DNV_RP_C201.label
 
 # This solver is a validated screening model (see module docstring). The overall
 # orthotropic mode is new; modes 1-3 reuse already-validated solvers.
@@ -384,6 +386,10 @@ class GrillageBucklingAnalyzer:
             sigma_y=sigma_y,
             tau=tau,
             gamma_m=gamma_m,
+            # The transverse frames carry sigma_y (mode 3), so the longitudinal
+            # stiffener is checked neglecting it: DNV-RP-C201 Sec. 7.1,
+            # method 2 of Sec. 8.4.
+            sigma_y_carried_by_girder=True,
         )
         long_col = long_res.details["column_result"].utilization
         long_tors = long_res.details["torsional"]["utilization"]
