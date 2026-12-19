@@ -109,8 +109,9 @@ def encounter_frequency(
         omega_e = omega - k * U * cos(beta)
 
     where k is the wave number from the dispersion relation and beta
-    is the wave heading relative to the vessel (0 = head seas, following
-    the DNV convention).
+    is the wave propagation heading relative to the vessel's direction
+    of travel (beta = pi is head seas, beta = 0 is following seas; this
+    matches the Capytaine wave-direction convention used for the RAOs).
 
     Parameters
     ----------
@@ -132,8 +133,8 @@ def encounter_frequency(
 
     Notes
     -----
-    Head seas (beta=0): omega_e > omega (frequency increases)
-    Following seas (beta=pi): omega_e < omega (frequency decreases)
+    Head seas (beta=pi): omega_e > omega (frequency increases)
+    Following seas (beta=0): omega_e < omega (frequency decreases)
     """
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
     heading_rad = np.atleast_1d(np.asarray(heading_rad, dtype=float))
@@ -183,13 +184,24 @@ def correct_rao_for_speed(
     -------
     RAOResult
         New RAOResult with encounter-frequency coordinates.
-        The ``omegas`` field contains encounter frequencies.
+        The ``omegas`` field contains encounter frequencies.  Grid points
+        outside a heading's mapped encounter-frequency band are NaN, not
+        zero, and the boolean array ``encounter_valid_mask`` (shape
+        ``(n_out, n_heading)``) is attached to the result to mark the
+        points that carry mapped data.
+
+    Raises
+    ------
+    ValueError
+        If the RAO result has no frequencies or amplitudes, or headings
+        are missing for a multi-heading amplitude array.
 
     Notes
     -----
     Regions where the encounter frequency mapping is non-monotonic
     (following seas near critical speed) are handled by retaining only
-    the portion where omega_e is increasing.
+    the portion where omega_e is increasing.  The remainder of the grid
+    for that heading is NaN (not evaluated).
     """
     from digitalmodel.hydrodynamics.capytaine.models import RAOResult
 
@@ -198,12 +210,24 @@ def correct_rao_for_speed(
     amp = rao_result.rao_amplitude   # (n_omega, n_heading, n_dof)
     phase = rao_result.rao_phase     # (n_omega, n_heading, n_dof)
 
+    # HL-02: missing solver output is an error, not zero-speed RAOs
+    # passed through as if corrected.
     if omegas is None or amp is None:
-        logger.warning("RAO result has no data, returning unchanged")
-        return rao_result
+        raise ValueError(
+            "correct_rao_for_speed: RAO result has no omegas or "
+            "rao_amplitude; the forward-speed correction is not evaluated"
+        )
+    amp = np.asarray(amp, dtype=float)
+    if headings is None:
+        if amp.ndim != 3 or amp.shape[1] != 1:
+            raise ValueError(
+                "correct_rao_for_speed: headings are None for an amplitude "
+                f"array of shape {amp.shape}"
+            )
+        headings = np.zeros(1)
 
     n_omega = len(omegas)
-    n_heading = len(headings) if headings is not None else 1
+    n_heading = len(headings)
     n_dof = amp.shape[-1]
     n_out = n_encounter_freq or n_omega
 
@@ -216,8 +240,10 @@ def correct_rao_for_speed(
     omega_e_grid = np.linspace(omega_e_min, omega_e_max, n_out)
 
     # Interpolate RAO for each heading and DOF
-    new_amp = np.zeros((n_out, n_heading, n_dof))
-    new_phase = np.zeros((n_out, n_heading, n_dof))
+    # HL-02: unmapped points are NaN (not evaluated), never zero response.
+    new_amp = np.full((n_out, n_heading, n_dof), np.nan)
+    new_phase = np.full((n_out, n_heading, n_dof), np.nan)
+    valid_mask = np.zeros((n_out, n_heading), dtype=bool)
 
     for j in range(n_heading):
         oe_col = omega_e[:, j] if omega_e.ndim > 1 else omega_e[:, 0]
@@ -231,25 +257,33 @@ def correct_rao_for_speed(
 
         oe_mono = oe_col[mono_mask]
         if len(oe_mono) < 2:
+            logger.warning(
+                "Heading index %d has fewer than 2 monotonic encounter "
+                "frequencies; RAO left as NaN (not evaluated)",
+                j,
+            )
             continue
 
+        valid_mask[:, j] = (omega_e_grid >= oe_mono[0]) & (
+            omega_e_grid <= oe_mono[-1]
+        )
         for d in range(n_dof):
             amp_mono = amp[mono_mask, j, d]
             phase_mono = phase[mono_mask, j, d] if phase is not None else np.zeros_like(amp_mono)
 
             new_amp[:, j, d] = np.interp(
                 omega_e_grid, oe_mono, amp_mono,
-                left=0.0, right=0.0,
+                left=np.nan, right=np.nan,
             )
             new_phase[:, j, d] = np.interp(
                 omega_e_grid, oe_mono, phase_mono,
-                left=0.0, right=0.0,
+                left=np.nan, right=np.nan,
             )
 
     # Build new RAOResult
     periods_e = np.where(omega_e_grid > 0, 2 * np.pi / omega_e_grid, np.inf)
 
-    return RAOResult(
+    result = RAOResult(
         rao=None,  # Complex RAO not trivially remapped
         rao_amplitude=new_amp,
         rao_phase=new_phase,
@@ -259,6 +293,8 @@ def correct_rao_for_speed(
         dof_names=rao_result.dof_names,
         dataset=None,
     )
+    result.encounter_valid_mask = valid_mask
+    return result
 
 
 # ---------------------------------------------------------------------------
