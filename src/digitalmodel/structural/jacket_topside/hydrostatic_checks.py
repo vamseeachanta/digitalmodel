@@ -193,7 +193,9 @@ def tension_pressure_uc(
     """
     Eq. 3.3.3-1: A^2 + B^2 + 2 nu |A| B <= 1.0.
 
-    A = (fa + fb - 0.5 fh)/Fy x SFx, B = fh/Fhc x SFh, nu = 0.3.
+    A = (fa + fb - 0.5 fh)/Fy x SFx, B = fh/Fhc x SFh, nu = 0.3, with
+    ``fa`` signed tension positive (a compressive axial stress is negative),
+    so that A reflects the maximum tensile stress combination.
     The interaction value A^2 + B^2 + 2 nu |A| B is returned as the
     unity check (the clause compares it with 1.0).
     """
@@ -221,6 +223,9 @@ def compression_pressure_uc(
 ) -> Dict[str, Optional[float]]:
     """
     Eq. 3.3.4-1 to -3.
+
+    ``fa`` is signed compression positive (negative for axial tension at the
+    compressive fibre of a bent tension member).
 
     3.3.4-1: (fa + 0.5 fh)/Fxc x SFx + fb/Fy x SFb <= 1.0, SFb = Fy/Fb
              (Fy/(1.33 Fb) with the one-third increase)

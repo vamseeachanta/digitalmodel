@@ -124,6 +124,9 @@ class MemberLoads:
     one_third_increase : bool
         True where the one-third increase in allowable stresses applies
         (Sec. 3.3.5, design condition 2); selects SFh = 1.5 instead of 2.0.
+        It applies to the hydrostatic checks (Sec. 3.2.5, 3.3.3, 3.3.4)
+        only; the axial, bending and combined checks stay on basic
+        allowables (their allowables are revised in #5147).
     sf_axial_compression : float or None
         Sec. 3.3.5 axial compression safety factor for the Sec. 3.3.4
         interaction (1.67 to 2.0 basic, 1.25 to 1.5 increased).  The table
@@ -527,20 +530,32 @@ def hydrostatic_pressure_checks(
     )
 
     fa, fb = loads.fa, loads.fb
+    # Signed axial stress at the extreme fibres (ksi):
+    # - tension positive for Eq. 3.3.3-1, whose A "should reflect the maximum
+    #   tensile stress combination";
+    # - compression positive for Eq. 3.3.4, whose fx "should reflect the
+    #   maximum compressive stress combination".
+    axial_tension = fa if loads.is_tension else -fa
+    axial_compression = -axial_tension
     parts: Dict[str, Dict] = {}
-    # Note to Sec. 3.3.4: if fb > fa + 0.5 fh, a compression member must
-    # also satisfy Eq. 3.3.3-1.
-    run_compression = not loads.is_tension
+    # Sec. 3.3.3 applies where longitudinal tension and hoop compression act
+    # together: a tension member, or a compression member with
+    # fb > fa + 0.5 fh (note to Sec. 3.3.4).
     run_tension = loads.is_tension or fb > fa + 0.5 * fh
+    # Sec. 3.3.4 applies where longitudinal compression and hoop compression
+    # act together, including the compressive fibre of a tension member.
+    run_compression = (not loads.is_tension) or (
+        axial_compression + fb + 0.5 * fh > 0.0
+    )
     if run_tension:
         parts["3.3.3-1"] = _hydro.tension_pressure_uc(
-            fa, fb, fh, Fy, hoop["Fhc"], loads.one_third_increase
+            axial_tension, fb, fh, Fy, hoop["Fhc"], loads.one_third_increase
         )
     missing_sf = run_compression and loads.sf_axial_compression is None
     if run_compression and not missing_sf:
         local = _hydro.local_buckling_stresses(D, t, Fy, E)
         parts["3.3.4"] = _hydro.compression_pressure_uc(
-            fa,
+            axial_compression,
             fb,
             fh,
             Fy,

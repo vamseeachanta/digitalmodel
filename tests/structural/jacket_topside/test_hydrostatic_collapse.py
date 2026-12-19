@@ -192,3 +192,49 @@ def test_workflow_carries_not_evaluated_to_overall_status():
     )
     cfg = JacketChecksWorkflow().router({"jacket_checks": {"members": [member]}})
     assert cfg["jacket_checks"]["overall_status"] == "FAIL"
+
+
+def test_bent_tension_member_checks_its_compressive_fibre_sec_3_3_4():
+    """Sec. 3.3.4 applies wherever longitudinal and hoop compression coexist.
+
+    Tension fa = 0.5 ksi, fb = 4 ksi, fh = 10.71 ksi: the compressive fibre
+    carries -0.5 + 4 + 5.355 = 8.855 ksi, so Eq. 3.3.4-3 runs (fx > 0.5 Fha).
+    """
+    s = TubularSection(80.0, 1.0, 50.0, 29000.0, 0.0)
+    r = member_checks(
+        s,
+        MemberLoads(
+            fa=0.5,
+            fb=4.0,
+            is_tension=True,
+            hydrostatic_pressure=0.2677496047,
+            unstiffened_length=160.0,
+            sf_axial_compression=2.0,
+        ),
+    )
+    part = r["axial_pressure"].details["3.3.4"]
+    assert part["fx"] == pytest.approx(-0.5 + 4.0 + 0.5 * 0.2677496047 * 40.0)
+    assert part["uc_eq_3_3_4_3"] == pytest.approx(1.0134, abs=1e-4)
+    assert r["governing"].status == "FAIL"
+
+
+def test_eq_3_3_3_1_uses_maximum_tensile_combination_for_compression_member():
+    """A = (fb - fa - 0.5 fh)/Fy x SFx for a compression member (fa = 5 ksi)."""
+    s = TubularSection(80.0, 1.0, 50.0, 29000.0, 0.0)
+    p = 0.2434087316
+    r = member_checks(
+        s,
+        MemberLoads(
+            fa=5.0,
+            fb=14.0,
+            hydrostatic_pressure=p,
+            unstiffened_length=160.0,
+            sf_axial_compression=2.0,
+        ),
+    )
+    fh = p * 40.0
+    part = r["axial_pressure"].details["3.3.3-1"]
+    assert part["A"] == pytest.approx((14.0 - 5.0 - 0.5 * fh) / 50.0 * 1.67)
+    assert part["unity_check"] == pytest.approx(0.9036, abs=1e-4)
+    assert r["axial_pressure"].unity_check == pytest.approx(0.9886, abs=1e-4)
+    assert r["axial_pressure"].passes is True
