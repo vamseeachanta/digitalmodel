@@ -1095,6 +1095,14 @@ def rom_velocity(displacement_t: float, condition: str, tugs: bool = True) -> fl
 def rom_accidental_factor(displacement_t: float, tugs: bool, velocity_m_s: float,
                           berthings_per_year: float, return_period_yr: float = 500.0) -> float:
     """ROM 2.0-11 Table 4.6.4.43: product of four factors, scaled (T_R/500)^(1/20), not below 1.10."""
+    # HY-10: NaN comparisons would select the smaller factor branches and a
+    # truthy string would read as "with tugs", so the inputs are validated.
+    displacement_t = _finite("displacement_t", displacement_t, positive=True)
+    velocity_m_s = _finite("velocity_m_s", velocity_m_s, positive=True)
+    berthings_per_year = _finite("berthings_per_year", berthings_per_year, positive=True)
+    return_period_yr = _finite("return_period_yr", return_period_yr, positive=True)
+    if not isinstance(tugs, bool):
+        raise ValueError(f"tugs must be true or false, got {tugs!r}")
     g = (1.50 if displacement_t <= 85_000 else 1.25) * (1.00 if tugs else 1.25)
     g *= 1.20 if velocity_m_s <= 0.10 else 1.00
     g *= 1.15 if berthings_per_year > 300 else 1.00

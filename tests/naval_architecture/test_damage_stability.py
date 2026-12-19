@@ -173,9 +173,8 @@ class TestFloodingCalculations:
             lost_waterplane_inertia_m4=5000.0,
             displacement_tonnes=10000.0,
         )
-        # GM_damaged = GM - I_lost / displacement
-        expected = 1.5 - 5000.0 / 10000.0  # = 1.0 m
-        assert abs(gm - expected) < 0.01
+        # V = 10000 / 1.025 = 9756.1 m3; GM_damaged = 1.5 - 5000 / V = 0.9875 m
+        assert gm == pytest.approx(0.9875)
 
 
 class TestInterpolation:

@@ -39,6 +39,7 @@ paths = [
     "tests/cfd/test_ht04_plate_fin.py",
     "tests/cfd/test_ht07_annex20_room.py",
     "tests/cfd/test_ht_run_common.py",
+    "tests/cfd/test_jbc_validation_tools.py",
     "tests/cfd/test_reef3d_benchmark_specs.py",
     "tests/cfd/test_sloshing_analytical_fixture.py",
     "tests/code_checks/test_api650_defaults.py",

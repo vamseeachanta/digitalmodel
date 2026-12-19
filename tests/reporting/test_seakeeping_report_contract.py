@@ -38,6 +38,12 @@ def control(tmp_path, monkeypatch):
     return build, source, inputs
 
 
+def bounds(operability, status):
+    """Operability bounds of a fully evaluated DOF, as the workflow reports them."""
+    return {"operability_upper_pct": operability, "not_evaluated_pct": 0.0,
+            "not_evaluated_reason": "", "status": status}
+
+
 def install_output(monkeypatch, tmp_path, damage=lambda rows, summaries, settings: None):
     """Replace only the method under evaluation with independently known output."""
     from digitalmodel.vessel_seakeeping import workflow
@@ -48,12 +54,15 @@ def install_output(monkeypatch, tmp_path, damage=lambda rows, summaries, setting
         settings = cfg["vessel_seakeeping"]
         rows = [
             {"dof": dof["name"], "unit": dof["unit"], **state,
-             "criterion": dof["criterion"], "significant_amplitude": 1.0, "operable": True}
+             "criterion": dof["criterion"], "significant_amplitude": 1.0, "operable": True,
+             "not_evaluated_reason": ""}
             for dof in settings["dofs"] for state in settings["sea_states"]
         ]
         summaries = [
             {"dof": dof["name"], "unit": dof["unit"], "criterion": dof["criterion"],
-             "operability_pct": 100.0, "required_operability_pct": 95.0, "passes": True}
+             "operability_pct": 100.0, "operability_upper_pct": 100.0,
+             "not_evaluated_pct": 0.0, "not_evaluated_reason": "",
+             "required_operability_pct": 95.0, "passes": True, "status": "pass"}
             for dof in settings["dofs"]
         ]
         damage(rows, summaries, settings)
@@ -61,7 +70,7 @@ def install_output(monkeypatch, tmp_path, damage=lambda rows, summaries, setting
         with path.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=[
                 "dof", "unit", "hs", "tp", "probability", "criterion",
-                "significant_amplitude", "operable",
+                "significant_amplitude", "operable", "not_evaluated_reason",
             ])
             writer.writeheader()
             writer.writerows(rows)
@@ -99,6 +108,8 @@ def test_complete_literal_control_and_independent_inputs(control, tmp_path, monk
     "failed_amplitude", "invalid_boolean", "stale_summary", "nan_summary",
     "infinite_summary", "changed_requirement", "stale_summary_flag", "stale_status",
     "nested_summary", "boolean_summary", "missing_field", "surplus_field",
+    "missing_bound_key", "bounded_summary", "stale_upper_bound", "stale_dof_status",
+    "unevaluated_row", "undetermined_status",
 ])
 def test_invalid_output_cannot_qualify(control, tmp_path, monkeypatch, damage):
     build, source, inputs = control
@@ -158,9 +169,32 @@ def test_invalid_output_cannot_qualify(control, tmp_path, monkeypatch, damage):
             rows[0].pop("criterion")
         elif damage == "surplus_field":
             summaries[0]["extra"] = 1.0
+        elif damage == "missing_bound_key":
+            summaries[0].pop("operability_upper_pct")
+        elif damage == "bounded_summary":
+            # Second review of #5002: a requirement between the bounds is
+            # undetermined; the report presents fully evaluated screening only.
+            rows[0]["not_evaluated_reason"] = "band misses the spectral peak"
+            rows[0]["significant_amplitude"] = None
+            rows[0]["operable"] = None
+            summaries[0].update(operability_pct=75.0, operability_upper_pct=100.0,
+                                not_evaluated_pct=25.0, passes=False,
+                                not_evaluated_reason="band misses the spectral peak",
+                                status="not_evaluated")
+            settings["returned_status"] = "not_evaluated"
+        elif damage == "stale_upper_bound":
+            summaries[0]["operability_upper_pct"] = 99.0
+        elif damage == "stale_dof_status":
+            summaries[0]["status"] = "fail"
+        elif damage == "unevaluated_row":
+            rows[0]["not_evaluated_reason"] = "band misses the spectral peak"
+        elif damage == "undetermined_status":
+            settings["returned_status"] = "not_evaluated"
 
     install_output(monkeypatch, tmp_path, corrupt)
-    with pytest.raises(ValueError, match="Report output"):
+    message = ("not evaluated" if damage in ("bounded_summary", "unevaluated_row")
+               else "Report output")
+    with pytest.raises(ValueError, match=message):
         build.calculate(tmp_path / "calculation")
     assert source.read_bytes() == original_bytes
     assert yaml.safe_load(original_bytes)["vessel_seakeeping"] == inputs
@@ -174,7 +208,9 @@ def test_valid_failed_screening_follows_current_evidence(control, tmp_path, monk
         rows[0]["significant_amplitude"] = 5.0
         rows[0]["operable"] = False
         summaries[0]["operability_pct"] = 75.0
+        summaries[0]["operability_upper_pct"] = 75.0
         summaries[0]["passes"] = False
+        summaries[0]["status"] = "fail"
         settings["returned_status"] = "fail"
 
     install_output(monkeypatch, tmp_path, fail_screen)
@@ -196,7 +232,8 @@ def test_literal_occurrence_threshold_equality(control):
     dof = inputs["dofs"][0]
     rows = [
         {"dof": "heave", "unit": "m", **state, "criterion": 2.0,
-         "significant_amplitude": amplitude, "operable": operable}
+         "significant_amplitude": amplitude, "operable": operable,
+         "not_evaluated_reason": ""}
         for state, amplitude, operable in zip(
             inputs["sea_states"], [1.0, 3.0], [True, False], strict=True,
         )
@@ -205,6 +242,7 @@ def test_literal_occurrence_threshold_equality(control):
     summaries = [{
         "dof": dof["name"], "unit": dof["unit"], "criterion": 2.0,
         "operability_pct": 95.0, "required_operability_pct": 95.0, "passes": True,
+        **bounds(95.0, "pass"),
     }]
     build.validate_output(inputs, rows, summaries, "pass")
 
@@ -226,7 +264,7 @@ def test_spectral_engine_occurrence_threshold_equality(control):
     assert [row["operable"] for row in result["sea_state_results"]] == [True, False]
     assert result["operability_pct"] == 95.0
     rows = [
-        {"dof": "heave", "unit": "m", "criterion": 0.75,
+        {"dof": "heave", "unit": "m", "criterion": 0.75, "not_evaluated_reason": "",
          **{key: value for key, value in row.items() if key != "m0"}}
         for row in result["sea_state_results"]
     ]
@@ -234,6 +272,7 @@ def test_spectral_engine_occurrence_threshold_equality(control):
         "dof": "heave", "unit": "m", "criterion": 0.75,
         "operability_pct": result["operability_pct"], "required_operability_pct": 95.0,
         "passes": result["operability_pct"] >= 95.0,
+        **bounds(result["operability_pct"], "pass"),
     }]
     assert summaries[0]["passes"] is True
     build.validate_output(inputs, rows, summaries, "pass")
@@ -254,7 +293,8 @@ def test_ordered_occurrence_accumulation_retains_failed_threshold(control, sourc
     expected = math.nextafter(95.0, -math.inf)
     rows = [
         {"dof": "heave", "unit": "m", "criterion": 0.75, **state,
-         "significant_amplitude": state["hs"] / 2.0, "operable": index != 2}
+         "significant_amplitude": state["hs"] / 2.0, "operable": index != 2,
+         "not_evaluated_reason": ""}
         for index, state in enumerate(inputs["sea_states"])
     ]
     operability = expected
@@ -268,7 +308,7 @@ def test_ordered_occurrence_accumulation_retains_failed_threshold(control, sourc
             inputs["sea_states"], {"heave": 0.75},
         )
         rows = [
-            {"dof": "heave", "unit": "m", "criterion": 0.75,
+            {"dof": "heave", "unit": "m", "criterion": 0.75, "not_evaluated_reason": "",
              **{key: value for key, value in row.items() if key != "m0"}}
             for row in result["sea_state_results"]
         ]
@@ -278,11 +318,12 @@ def test_ordered_occurrence_accumulation_retains_failed_threshold(control, sourc
     summaries = [{
         "dof": "heave", "unit": "m", "criterion": 0.75,
         "operability_pct": operability, "required_operability_pct": 95.0,
-        "passes": operability >= 95.0,
+        "passes": operability >= 95.0, **bounds(operability, "fail"),
     }]
     assert summaries[0]["passes"] is False
     build.validate_output(inputs, rows, summaries, "fail")
     assert "The requirement is not met." in build.summary_row(summaries[0])
     summaries[0]["passes"] = True
+    summaries[0]["status"] = "pass"
     with pytest.raises(ValueError, match="stale summary"):
         build.validate_output(inputs, rows, summaries, "pass")
