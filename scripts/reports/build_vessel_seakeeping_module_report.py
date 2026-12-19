@@ -121,11 +121,15 @@ def calculate(scratch):
     with Path(result["results_csv"]).open() as stream:
         reader = csv.DictReader(stream)
         columns = reader.fieldnames or []
-        if len(columns) != 8 or len(set(columns)) != 8:
+        if len(columns) != 9 or len(set(columns)) != 9:
             raise ValueError("Report output has invalid CSV columns")
         raw = list(reader)
     rows = []
     for row in raw:
+        # The report presents fully evaluated screening only: a sea state
+        # outside the RAO band leaves operability bounded, not determined.
+        if row.pop("not_evaluated_reason", None) != "":
+            raise ValueError("Report output has sea states that were not evaluated")
         try:
             for key in ("hs", "tp", "probability", "significant_amplitude", "criterion"):
                 row[key] = float(row[key])
@@ -136,6 +140,13 @@ def calculate(scratch):
         row["operable"] = row["operable"] == "True"
         rows.append(row)
     summaries = copy.deepcopy(result["dofs"])
+    for summary in summaries:
+        bounds = {key: summary.pop(key, None) for key in (
+            "operability_upper_pct", "not_evaluated_pct", "not_evaluated_reason", "status")}
+        if (bounds["not_evaluated_pct"] != 0 or bounds["not_evaluated_reason"] != ""
+                or bounds["operability_upper_pct"] != summary.get("operability_pct")
+                or bounds["status"] != ("pass" if summary.get("passes") else "fail")):
+            raise ValueError("Report output has sea states that were not evaluated")
     validate_output(inputs, rows, summaries, result["screening_status"])
     for row in rows:
         for key in ("hs", "tp", "probability", "significant_amplitude", "criterion"):

@@ -54,7 +54,23 @@ def router(cfg: dict) -> dict:
             spectrum_type=spectrum_type,
             gamma=gamma,
         )
+        # operability_pct counts a not-evaluated sea state as not operable
+        # (lower bound); operability_upper_pct counts it as operable. A
+        # requirement between the two bounds is not determined.
         operability_pct = result["operability_pct"]
+        operability_upper_pct = result.get("operability_upper_pct", operability_pct)
+        not_evaluated_pct = result.get("not_evaluated_pct", 0.0)
+        reasons = sorted({
+            str(s["not_evaluated_reason"])
+            for s in result["sea_state_results"]
+            if s.get("not_evaluated_reason")
+        })
+        if operability_pct >= required_operability:
+            dof_status = "pass"
+        elif operability_upper_pct < required_operability:
+            dof_status = "fail"
+        else:
+            dof_status = "not_evaluated"
         for sea_state in result["sea_state_results"]:
             rows.append(
                 {
@@ -66,6 +82,7 @@ def router(cfg: dict) -> dict:
                     "significant_amplitude": sea_state["significant_amplitude"],
                     "criterion": criterion,
                     "operable": sea_state["operable"],
+                    "not_evaluated_reason": sea_state.get("not_evaluated_reason", ""),
                 }
             )
         summaries.append(
@@ -74,8 +91,12 @@ def router(cfg: dict) -> dict:
                 "unit": dof["unit"],
                 "criterion": criterion,
                 "operability_pct": operability_pct,
+                "operability_upper_pct": operability_upper_pct,
+                "not_evaluated_pct": not_evaluated_pct,
+                "not_evaluated_reason": "; ".join(reasons),
                 "required_operability_pct": required_operability,
                 "passes": operability_pct >= required_operability,
+                "status": dof_status,
             }
         )
 
@@ -94,13 +115,24 @@ def router(cfg: dict) -> dict:
         "response_transfer": "S_response(w) = |RAO(w)|^2 * S_wave(w)",
         # Top-level pass/fail: the vessel is operable only if every DOF meets
         # its required operability. Drives the report's mitigation section.
-        "screening_status": "pass" if all(s["passes"] for s in summaries) else "fail",
+        # A not-evaluated DOF whose bounds straddle the requirement leaves the
+        # screen undetermined unless another DOF already fails.
+        "screening_status": _overall_status(summaries),
         "dofs": summaries,
         "results_csv": _display_path(csv_path),
         "summary_csv": _display_path(summary_path),
     }
     cfg["screening_status"] = cfg["vessel_seakeeping"]["screening_status"]
     return cfg
+
+
+def _overall_status(summaries: list[dict[str, Any]]) -> str:
+    statuses = {s["status"] for s in summaries}
+    if "fail" in statuses:
+        return "fail"
+    if "not_evaluated" in statuses:
+        return "not_evaluated"
+    return "pass"
 
 
 def _spectrum_type(settings: dict[str, Any]) -> str:

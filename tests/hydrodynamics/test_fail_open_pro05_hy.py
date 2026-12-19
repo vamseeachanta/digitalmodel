@@ -366,3 +366,51 @@ def test_hy10_rom_accidental_factor_validates_inputs(args):
     assert rom_accidental_factor(5e4, True, 0.15, 100) == pytest.approx(1.5)
     with pytest.raises(ValueError):
         rom_accidental_factor(*args)
+
+
+def test_hy02_vessel_workflow_reports_undetermined_operability(tmp_path):
+    # Second review of #5002: two sea states of probability 0.5, one at
+    # Tp 30 s outside the RAO band, 60 % required. Lower bound 50 %, upper
+    # bound 100 %: the screen is not determined.
+    from digitalmodel.vessel_seakeeping.workflow import router
+
+    freqs = [0.4, 0.6, 0.8, 1.0, 1.2, 1.4, 1.6, 1.8, 2.0]
+
+    def cfg(required, states):
+        return {
+            "vessel_seakeeping": {
+                "vessel": "test",
+                "spectrum_type": "jonswap",
+                "required_operability_pct": required,
+                "output_dir": str(tmp_path / f"out{required}"),
+                "rao_frequency_rad_s": freqs,
+                "sea_states": states,
+                "dofs": [{
+                    "name": "heave", "unit": "m",
+                    "rao_amplitude": [1.0] * len(freqs), "criterion": 5.0,
+                }],
+            }
+        }
+
+    states = [
+        {"hs": 1.0, "tp": 8.0, "probability": 0.5},
+        {"hs": 1.0, "tp": 30.0, "probability": 0.5},
+    ]
+    out = router(cfg(60.0, states))["vessel_seakeeping"]
+    heave = out["dofs"][0]
+    assert heave["operability_pct"] == pytest.approx(50.0)
+    assert heave["operability_upper_pct"] == pytest.approx(100.0)
+    assert heave["not_evaluated_pct"] == pytest.approx(50.0)
+    assert "spectral peak" in heave["not_evaluated_reason"]
+    assert heave["status"] == "not_evaluated"
+    assert out["screening_status"] == "not_evaluated"
+    # A requirement above the upper bound still fails, and one at or below
+    # the lower bound passes.
+    assert router(cfg(40.0, states))["vessel_seakeeping"]["screening_status"] == "pass"
+    strict = cfg(60.0, states)
+    strict["vessel_seakeeping"]["dofs"][0]["criterion"] = 0.01
+    # Lower bound 0 %, upper bound 50 % < 60 %: fails whatever the gap holds.
+    assert router(strict)["vessel_seakeeping"]["screening_status"] == "fail"
+    full = router(cfg(60.0, states[:1]))["vessel_seakeeping"]
+    assert full["screening_status"] == "pass"
+    assert full["dofs"][0]["not_evaluated_pct"] == 0.0

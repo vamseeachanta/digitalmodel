@@ -46,7 +46,17 @@ def test_rebuild_and_every_worked_value(tmp_path):
     assert data["inputs"] == inputs
     cfg["vessel_seakeeping"]["output_dir"] = str(tmp_path / "independent")
     result = router(cfg)["vessel_seakeeping"]
-    assert data["summary"] == result["dofs"]
+    bound_keys = ("operability_upper_pct", "not_evaluated_pct",
+                  "not_evaluated_reason", "status")
+    assert data["summary"] == [
+        {key: value for key, value in dof.items() if key not in bound_keys}
+        for dof in result["dofs"]
+    ]
+    # The worked example is fully evaluated: both operability bounds agree.
+    for dof in result["dofs"]:
+        assert dof["operability_upper_pct"] == dof["operability_pct"]
+        assert dof["not_evaluated_pct"] == 0.0
+        assert dof["status"] == ("pass" if dof["passes"] else "fail")
     assert data["status"] == result["screening_status"]
     with Path(result["results_csv"]).open(encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))

@@ -48,12 +48,15 @@ def install_output(monkeypatch, tmp_path, damage=lambda rows, summaries, setting
         settings = cfg["vessel_seakeeping"]
         rows = [
             {"dof": dof["name"], "unit": dof["unit"], **state,
-             "criterion": dof["criterion"], "significant_amplitude": 1.0, "operable": True}
+             "criterion": dof["criterion"], "significant_amplitude": 1.0, "operable": True,
+             "not_evaluated_reason": ""}
             for dof in settings["dofs"] for state in settings["sea_states"]
         ]
         summaries = [
             {"dof": dof["name"], "unit": dof["unit"], "criterion": dof["criterion"],
-             "operability_pct": 100.0, "required_operability_pct": 95.0, "passes": True}
+             "operability_pct": 100.0, "operability_upper_pct": 100.0,
+             "not_evaluated_pct": 0.0, "not_evaluated_reason": "",
+             "required_operability_pct": 95.0, "passes": True, "status": "pass"}
             for dof in settings["dofs"]
         ]
         damage(rows, summaries, settings)
@@ -61,7 +64,7 @@ def install_output(monkeypatch, tmp_path, damage=lambda rows, summaries, setting
         with path.open("w", encoding="utf-8", newline="") as stream:
             writer = csv.DictWriter(stream, fieldnames=[
                 "dof", "unit", "hs", "tp", "probability", "criterion",
-                "significant_amplitude", "operable",
+                "significant_amplitude", "operable", "not_evaluated_reason",
             ])
             writer.writeheader()
             writer.writerows(rows)
@@ -174,7 +177,9 @@ def test_valid_failed_screening_follows_current_evidence(control, tmp_path, monk
         rows[0]["significant_amplitude"] = 5.0
         rows[0]["operable"] = False
         summaries[0]["operability_pct"] = 75.0
+        summaries[0]["operability_upper_pct"] = 75.0
         summaries[0]["passes"] = False
+        summaries[0]["status"] = "fail"
         settings["returned_status"] = "fail"
 
     install_output(monkeypatch, tmp_path, fail_screen)
