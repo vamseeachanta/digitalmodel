@@ -907,6 +907,16 @@ class VonMises_Pipe():
 
         x = self.loads[
             'allowable_stress_to_yield_ratio'] * self.section_properties['SMYS']
+        if not math.isfinite(x) or not all(math.isfinite(s) for s in sigma):
+            # NaN stresses fail every comparison below and used to fall through
+            # to the ceiling trial (#3279 A85).
+            self.P_i = self.loads['InternalPressure'][self.pipe_flag]
+            self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
+            self.t = self.cfg[self.pipe_flag]['Geometry']['Design_WT']
+            raise ValueError(
+                f"Required wall is not evaluated: limit stress {x} or a sampled "
+                f"von Mises stress is not finite."
+            )
         if sigma[0] <= x:
             # The required wall is at or below the thinnest trial. Return the floor
             # as a conservative upper bound and warn; do not raise, so a nearly
@@ -936,7 +946,7 @@ class VonMises_Pipe():
         else:
             # Stress can fall and then rise with wall thickness. Only the first
             # failing-to-passing pair brackets the thin-side crossing.
-            min_wall_thickness_at_limit = float(t[-1])
+            min_wall_thickness_at_limit = None
             for index in range(len(t) - 1):
                 if sigma[index] > x >= sigma[index + 1]:
                     result = float(np.interp(
@@ -950,6 +960,16 @@ class VonMises_Pipe():
                         result = float(t[index + 1])
                     min_wall_thickness_at_limit = result
                     break
+            if min_wall_thickness_at_limit is None:
+                # No failing-to-passing pair: never report the ceiling trial as a
+                # required wall (#3279 A85).
+                self.P_i = self.loads['InternalPressure'][self.pipe_flag]
+                self.P_o = self.loads['ExternalPressure'][self.pipe_flag]
+                self.t = self.cfg[self.pipe_flag]['Geometry']['Design_WT']
+                raise ValueError(
+                    f"Required wall is not evaluated: no thickness trial brackets "
+                    f"the limit of {x:.0f} psi."
+                )
 
         # Restore the load-case state, including P_i when the argument replaced it.
         self.P_i = self.loads['InternalPressure'][self.pipe_flag]
@@ -984,11 +1004,34 @@ class VonMises_Pipe():
             'allowable_stress_to_yield_ratio'] * self.section_properties['SMYS']
         xp = sigma
         fp = P_i
-        result = np.interp(x, xp, fp)
-        burst_pressure_at_limit = float(result)
 
+        # Restore the load-case state before any refusal or return.
         self.P_i = self.loads['InternalPressure'][self.pipe_flag]
         self.t = self.cfg[self.pipe_flag]['Geometry']['Design_WT']
+
+        # np.interp clamps to a sweep endpoint outside the sampled stresses and is
+        # undefined for non-monotone samples (#3279 A85). Require finite samples,
+        # stress non-decreasing with pressure, and an allowable bracketed by the
+        # sweep; otherwise refuse rather than report an endpoint as a capacity.
+        if not math.isfinite(x) or not all(math.isfinite(s) for s in xp):
+            raise ValueError(
+                f"Burst pressure is not evaluated: allowable stress {x} or a "
+                f"sampled von Mises stress is not finite."
+            )
+        if any(b < a for a, b in zip(xp, xp[1:])):
+            raise ValueError(
+                "Burst pressure is not evaluated: von Mises stress is not "
+                "monotone over the internal pressure sweep "
+                f"{fp[0]:.0f} to {fp[-1]:.0f} psi, so the crossing is not unique."
+            )
+        if not xp[0] <= x <= xp[-1]:
+            raise ValueError(
+                f"Burst pressure is not evaluated: allowable stress {x:.0f} psi is "
+                f"outside the sampled stress range {xp[0]:.0f} to {xp[-1]:.0f} psi "
+                f"over internal pressures {fp[0]:.0f} to {fp[-1]:.0f} psi."
+            )
+        result = np.interp(x, xp, fp)
+        burst_pressure_at_limit = float(result)
 
         # TODO expose these results and include them in graphs
 

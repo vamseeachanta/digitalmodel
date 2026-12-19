@@ -1,0 +1,1 @@
+- Added ANSYS pressure vessel integration tests covering shell sizing, batch APDL generation, simulated solver output, and JSON and CSV exports (#5266).

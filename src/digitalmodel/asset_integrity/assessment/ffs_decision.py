@@ -366,6 +366,8 @@ def decide(
         margin_allowable: Allowable margin (e.g. RSFa = 0.90).
         remaining_life_yr: Years (float) or a pint time quantity. None/NaN
             means unknown; an explicit passing strength screen may omit life.
+            Zero or -inf life withholds ACCEPT/MONITOR even when
+            ``screening_pass`` is True (REPAIR for zero, ESCALATE for -inf).
         asset_class: One of :data:`ASSET_CLASSES`.
         derate: Injected de-rating callable ``(margin, allowable) -> Derating``
             built with :func:`reduced_mawp` / :func:`scaled_limit`.  Evaluated
@@ -445,7 +447,9 @@ def decide(
     else:
         # A caller's pass flag cannot override a numerically failed margin
         # (#3279 A13); the REPLACE / DERATE branches below then apply.
-        screening_pass = bool(screening_pass) and m >= m_a
+        # Nor can it override an exhausted (zero) or impossible (-inf) life
+        # (#3279 A14); NaN (life not supplied) keeps the explicit pass.
+        screening_pass = bool(screening_pass) and m >= m_a and not life <= 0.0
 
     if screening_pass:
         if m < m_a + b.monitor_band:

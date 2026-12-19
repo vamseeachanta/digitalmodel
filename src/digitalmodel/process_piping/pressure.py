@@ -11,6 +11,7 @@ No material allowables, quality factors or temperature tables are supplied.
 from dataclasses import dataclass
 
 from digitalmodel.citations.schema import Citation
+from digitalmodel.common.limits import within_limit
 from ._basis import citations, positive, nonnegative
 
 
@@ -76,7 +77,7 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
     ):
         raise ValueError("E and W must be <=1, Y<=1, and mill tolerance <1")
     p, d, s = design.pressure_pa, design.outside_diameter_m, design.allowable_stress_pa
-    if p / (s * design.quality_factor) > 0.385:
+    if not within_limit(p / (s * design.quality_factor), 0.385):
         raise ValueError(
             "pressure_pa: B31.3 304.1.2(b) special high-pressure consideration required"
         )
@@ -87,7 +88,7 @@ def pressure_thickness(design: PressureDesign) -> ThicknessResult:
     )
     finished = t + design.corrosion_allowance_m + design.mechanical_allowance_m
     nominal = finished / (1 - design.mill_tolerance_fraction)
-    if nominal >= d / 6:
+    if within_limit(d / 6, nominal):
         raise ValueError(
             "ordered wall >= D/6: outside this screen (project rule; "
             "B31.3 304.1.2 applies D/6 to t)")

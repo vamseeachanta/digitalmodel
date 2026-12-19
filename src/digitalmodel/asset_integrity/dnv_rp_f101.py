@@ -730,7 +730,12 @@ def dnv_f101_interacting(
 
     governing = min(candidates, key=lambda c: c["res"].capacity_pressure_psi)
     gres = governing["res"]
-    applicability = gres.applicability
+    # #3279 A41: the colony is assessed only when every candidate (each member
+    # and each composite) lies inside the method range.  The governing
+    # candidate alone can be inside while a deeper member is outside it.
+    applicability = _merge_candidate_applicability(
+        [c["res"].applicability for c in candidates]
+    )
     gov_details = {
         "interaction_limit_in": limit,
         "governing_kind": governing["kind"],
@@ -757,6 +762,21 @@ def dnv_f101_interacting(
         details=gov_details,
         applicability=applicability,
     )
+
+
+def _merge_candidate_applicability(records: Sequence[Applicability]) -> Applicability:
+    """Merge candidate records, dropping repeated identical (flag, note) pairs."""
+    merged = merge(*records)
+    seen = set()
+    flags: List[str] = []
+    notes: List[str] = []
+    for flag, note in zip(merged.flags, merged.notes):
+        if (flag, note) in seen:
+            continue
+        seen.add((flag, note))
+        flags.append(flag)
+        notes.append(note)
+    return Applicability(ok=merged.ok, flags=flags, notes=notes)
 
 
 # ---------------------------------------------------------------------------

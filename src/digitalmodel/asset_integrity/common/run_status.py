@@ -23,3 +23,48 @@ def check_record(flag, name, enabled, digest):
     return {'status': 'NOT_EVALUATED',
             'reason': '{0} disabled; no {1} outcome in this run'.format(flag, name),
             'input_digest': digest}
+
+
+def flaw_limits_record(flag, not_assessed, digest):
+    """Status of an enabled flaw-limit run (#3279 A72).
+
+    EVALUATED only when every swept flaw length was assessed. Otherwise
+    PARTIALLY_EVALUATED, with each not-assessed length and its reason.
+    """
+    if not not_assessed:
+        return check_record(flag, 'flaw limit', True, digest)
+    return {'status': 'PARTIALLY_EVALUATED',
+            'reason': '{0} enabled; {1} flaw length(s) not assessed: outside '
+                      'the solution applicability checks'.format(
+                          flag, len(not_assessed)),
+            'not_assessed': [dict(entry) for entry in not_assessed],
+            'input_digest': digest}
+
+
+def _is_true(value):
+    """True only for a boolean True (Python or NumPy), never 1 or 'True'."""
+    return type(value).__name__ in ('bool', 'bool_') and bool(value)
+
+
+def solution_basis_record(tables):
+    """Stress-intensity basis per saved table (#3279 A74).
+
+    ``tables`` maps a table name to a DataFrame. A table is qualified only
+    when every row records ``stress_intensity_solution_qualified`` True; a
+    missing column, a None or a False makes it unqualified.
+    """
+    record = {}
+    for name, table in tables.items():
+        columns = getattr(table, 'columns', None)
+        if columns is None or not hasattr(table, '__len__'):
+            continue
+        if 'assessed' in columns:
+            table = table[table['assessed'] == True]  # noqa: E712
+        basis_column = 'stress_intensity_solution_basis'
+        qualified_column = 'stress_intensity_solution_qualified'
+        bases = (sorted({str(value) for value in table[basis_column]})
+                 if basis_column in columns else [])
+        qualified = (len(table) > 0 and qualified_column in columns and
+                     all(_is_true(value) for value in table[qualified_column]))
+        record[name] = {'bases': bases, 'qualified': bool(qualified)}
+    return record

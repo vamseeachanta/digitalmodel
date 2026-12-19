@@ -232,6 +232,7 @@ gates:
         "tests/infrastructure/utils/",
         "tests/infrastructure/validation/",
         "tests/common/test_validate.py",
+        "tests/common/test_exact_limit_verdicts.py",
         "tests/common/test_fast_yaml.py",
         "tests/data_systems/",
         "tests/benchmarks/",
@@ -241,7 +242,7 @@ gates:
         "tests/test_pint_benchmark.py",
         "tests/test_quality_metrics.py",
       ]
-    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/infrastructure/base_solvers/ tests/infrastructure/common/ tests/infrastructure/contracts/ tests/infrastructure/core/ tests/infrastructure/factories/ tests/infrastructure/property/ tests/infrastructure/security/ tests/infrastructure/unit/ tests/infrastructure/utils/ tests/infrastructure/validation/ tests/common/test_validate.py tests/common/test_fast_yaml.py tests/data_systems/ tests/benchmarks/ tests/test_cache.py tests/test_config.py tests/test_config_registry.py tests/test_pint_benchmark.py tests/test_quality_metrics.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
+    command: "uv run --no-sources --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' --with-editable '.[test]' python -m pytest tests/infrastructure/base_solvers/ tests/infrastructure/common/ tests/infrastructure/contracts/ tests/infrastructure/core/ tests/infrastructure/factories/ tests/infrastructure/property/ tests/infrastructure/security/ tests/infrastructure/unit/ tests/infrastructure/utils/ tests/infrastructure/validation/ tests/common/test_validate.py tests/common/test_exact_limit_verdicts.py tests/common/test_fast_yaml.py tests/data_systems/ tests/benchmarks/ tests/test_cache.py tests/test_config.py tests/test_config_registry.py tests/test_pint_benchmark.py tests/test_quality_metrics.py -rfE -p no:randomly -p no:sugar --no-header -q --tb=line"
     failure_action: "block"
     warning_action: "report"
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.materials import legacy_pipeline_material_library_mpa
 
 
@@ -380,7 +381,7 @@ def dnv_pressure_containment_check(
 
     return {
         # A wall sized exactly to the limit must pass its own check.
-        "pass": utilization <= 1.0 or math.isclose(utilization, 1.0, rel_tol=1e-9),
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_b": p_b,
         "p_b_allowable": p_b_allowable,
@@ -591,7 +592,7 @@ def api_external_collapse_check(
     utilization = p_water / p_allowable if p_allowable > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_water": p_water,
         "p_c": p_c,
@@ -678,7 +679,7 @@ def api_combined_loading_external_check(
     utilization = (bending_term + pressure_term) / g_delta if g_delta > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "epsilon_b": epsilon_b,
         "p_c": p_c,
@@ -756,7 +757,7 @@ def api_combined_loading_internal_check(
     utilization = math.sqrt(p_term + t_term + m_term) / phi if phi > 0.0 else float("inf")
 
     return {
-        "pass": utilization <= 1.0,
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_b": p_b,
         "T_y": T_y,

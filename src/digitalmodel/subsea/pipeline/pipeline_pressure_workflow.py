@@ -20,6 +20,7 @@ import os
 import warnings
 from typing import Any
 
+from digitalmodel.common.limits import within_limit
 from digitalmodel.subsea.pipeline.pipeline_pressure import (
     MATERIAL_LIBRARY,
     GAMMA_INC,
@@ -159,7 +160,7 @@ def api_internal_pressure_check(
 
     return {
         # A pressure exactly at the limit passes; the tolerance covers rounding only.
-        "pass": utilization <= 1.0 or math.isclose(utilization, 1.0, rel_tol=1e-9),
+        "pass": within_limit(utilization, 1.0),
         "utilization": utilization,
         "p_b": p_b,
         "p_allowable": p_allowable,

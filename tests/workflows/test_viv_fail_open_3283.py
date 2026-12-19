@@ -164,6 +164,100 @@ def test_v09_core_reports_defaulted_inputs():
     assert "beam.length" not in result.undeclared_inputs
 
 
+# Legacy core and adapter (orcaflex/viv_screening.py), V02, V03 and V09 ---------
+
+CORE_INPUT = {"outer_diameter": OD, "kinematic_viscosity": 1.19e-6, "mass_ratio": 1.8,
+              "damping_ratio": 0.01}
+CORE_BEAM = {"length": LENGTH, "outer_diameter": OD, "inner_diameter": ID,
+             "youngs_modulus": E, "mass_per_length": MASS, "effective_tension": 0.0,
+             "boundary": "pinned_pinned"}
+
+
+def exact_speed(vr: float) -> float:
+    """Current speed whose mode-1 reduced velocity is exactly ``vr`` in floating point."""
+    frequency = BeamProperties(**CORE_BEAM).natural_frequency(1)
+    speed = vr * frequency * OD
+    while speed / (frequency * OD) < vr:
+        speed = math.nextafter(speed, math.inf)
+    while speed / (frequency * OD) > vr:
+        speed = math.nextafter(speed, 0.0)
+    assert speed / (frequency * OD) == vr
+    return speed
+
+
+def adapter(tmp_path, speed, n_modes=3, **inputs):
+    params = {"input": {**CORE_INPUT, "current_speed": speed, **inputs},
+              "beam": dict(CORE_BEAM), "n_modes": n_modes}
+    cfg = {"basename": "viv_parametric_screening",
+           "Analysis": {"result_folder": str(tmp_path)},
+           "viv_parametric_screening": params}
+    return VIVParametricScreeningWorkflow().router(cfg)["viv_parametric_screening"]
+
+
+def test_v09_core_withholds_pass_on_model_defaults():
+    # Audit probe: only the length is declared. The same case with every value
+    # declared passes, so the withheld verdict comes from the defaults alone.
+    result = viv_screening(VIVScreeningInput(), BeamProperties(length=10.0))
+    assert result.screening_pass is False
+    assert result.disposition == "undeclared_inputs"
+    assert len(result.undeclared_inputs) == 11
+    declared = viv_screening(
+        VIVScreeningInput(outer_diameter=0.273, current_speed=0.8, kinematic_viscosity=1.19e-6,
+                          mass_ratio=1.5, damping_ratio=0.01),
+        BeamProperties(length=10.0, outer_diameter=0.273, inner_diameter=0.203,
+                       youngs_modulus=207e9, mass_per_length=120.0, effective_tension=0.0,
+                       boundary="pinned_pinned"),
+    )
+    assert declared.undeclared_inputs == []
+    assert (declared.screening_pass, declared.disposition) == (True, "screened")
+
+
+@pytest.mark.parametrize("vr", [4.0, 8.0])
+def test_v02_core_band_edge_lock_in_has_no_zero_amplitude(tmp_path, vr):
+    # Audit probe V(4,3): the parabola is zero at Vr = 4 and 8, both inside the
+    # inclusive band. A locked mode reports no established A/D, not 0.0.
+    speed = exact_speed(vr)
+    result = viv_screening(VIVScreeningInput(**CORE_INPUT, current_speed=speed),
+                           BeamProperties(**CORE_BEAM), n_modes=3)
+    assert result.details[0]["cross_flow_lock_in"] is True
+    assert result.details[0]["a_d_ratio"] is None
+    assert result.screening_pass is False
+    out = adapter(tmp_path, speed)
+    assert (out["a_d_ratio"], out["fatigue_proxy"]) == (None, None)
+
+
+def test_v02_core_suppressed_amplitude_is_not_zero_response(tmp_path):
+    # Ks = pi^2 * 1e4 * 0.3 = 29609: exp(-0.15 Ks) underflows to 0 inside the band.
+    speed = exact_speed(6.0)
+    result = viv_screening(
+        VIVScreeningInput(**{**CORE_INPUT, "mass_ratio": 1.0e4, "damping_ratio": 0.3},
+                          current_speed=speed),
+        BeamProperties(**CORE_BEAM), n_modes=3)
+    assert result.details[0]["cross_flow_lock_in"] is True
+    assert result.details[0]["a_d_ratio"] is None
+    out = adapter(tmp_path, speed, mass_ratio=1.0e4, damping_ratio=0.3)
+    assert out["fatigue_proxy"] is None
+
+
+def test_v03_core_and_adapter_keep_a_positive_near_edge_amplitude(tmp_path):
+    # Audit probe V(4 + 1e-5, 3): unrounded A/D is about 9.6e-6, which four
+    # decimals turned into 0.0 and a zero fatigue proxy.
+    vr = 4.0 + 1e-5
+    ks = math.pi**2 * 1.8 * 0.01
+    unrounded = estimate_response_amplitude(vr, OD, ks, decimals=None)
+    assert 0 < unrounded < 5e-5
+    speed = exact_speed(vr)
+    result = viv_screening(VIVScreeningInput(**CORE_INPUT, current_speed=speed),
+                           BeamProperties(**CORE_BEAM), n_modes=3)
+    assert result.details[0]["a_d_ratio"] == pytest.approx(unrounded, rel=1e-3)
+    out = adapter(tmp_path, speed)
+    assert out["a_d_ratio"] == pytest.approx(unrounded, rel=1e-3)
+    assert out["fatigue_proxy"] > 0
+    # Values that four decimals keep positive are unchanged.
+    assert estimate_response_amplitude(6.0, OD, ks) == round(
+        estimate_response_amplitude(6.0, OD, ks, decimals=None), 4)
+
+
 # V10 -------------------------------------------------------------------------
 
 

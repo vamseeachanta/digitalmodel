@@ -43,6 +43,7 @@ internally at 25.4 mm/in and 145.038 psi/MPa).
 from __future__ import annotations
 
 import math
+from numbers import Integral
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -81,6 +82,11 @@ DEFAULT_WELD_CVN_JOULES = 27.0
 
 STEEL_E_PSI = 30.0e6
 STEEL_POISSON = 0.30
+
+
+def _is_int(value) -> bool:
+    """True for an integer (bool is not)."""
+    return isinstance(value, Integral) and not isinstance(value, bool)
 
 
 def _finite(value) -> bool:
@@ -452,7 +458,23 @@ def fleet_rollup(
     Datetime and timedelta life columns are rejected. Numeric life strings
     are converted before taking the minimum. Rows of other components do
     not contribute. The input register is not modified.
+
+    Parameters are validated before any count (issue 3279, A60):
+    ``campaign_years`` and ``high_fatigue_margin`` must be finite and
+    positive, ``n_campaigns`` a positive integer and
+    ``min_high_fatigue_joints`` a nonnegative integer.
     """
+    for name, value in (("campaign_years", campaign_years),
+                        ("high_fatigue_margin", high_fatigue_margin)):
+        if not _finite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}.")
+    if not _is_int(n_campaigns) or n_campaigns < 1:
+        raise ValueError(
+            f"n_campaigns must be a positive integer, got {n_campaigns!r}.")
+    if not _is_int(min_high_fatigue_joints) or min_high_fatigue_joints < 0:
+        raise ValueError(
+            "min_high_fatigue_joints must be a nonnegative integer, "
+            f"got {min_high_fatigue_joints!r}.")
     comp = register[register["component"] == component].copy()
     if comp.empty:
         raise ValueError(f"no rows for component '{component}'.")

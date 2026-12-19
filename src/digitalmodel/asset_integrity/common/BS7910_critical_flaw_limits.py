@@ -55,6 +55,56 @@ def _not_assessed(stage, flaw, flaw_length, error):
             'assessed': False, 'reason': str(error)}
 
 
+BASIS_COLUMNS = ['stress_intensity_solution_basis',
+                 'stress_intensity_solution_qualified']
+DEMAND_BASIS_COLUMN = 'demand_basis'
+DEMAND_BASIS_CONFIRMED_ZERO = 'CONFIRMED_ZERO'
+DEMAND_BASIS_HISTOGRAM = 'HISTOGRAM'
+
+
+def with_not_assessed_rows(df, entries, stage, length_column,
+                           location=None):
+    """Saved table with a row per not-assessed flaw length (#3279 A72).
+
+    Assessed rows get ``assessed=True``. Each not-assessed entry of
+    ``stage`` (and ``location`` when given) becomes a row with
+    ``assessed=False``, its flaw length in ``length_column`` and the
+    applicability failure in ``not_assessed_reason``; it carries no flaw
+    depth or FAD values, so it cannot be read as an allowable flaw.
+    """
+    table = df.copy()
+    table['assessed'] = True
+    table['not_assessed_reason'] = None
+    rows = [{
+        'component': entry.get('component'),
+        'flaw_location': entry['flaw_location'],
+        'flaw_orientation': entry['flaw_orientation'],
+        length_column: entry['flaw_length'],
+        'assessed': False,
+        'not_assessed_reason': entry['reason'],
+    } for entry in entries if entry['stage'] == stage and (
+        location is None or entry['flaw_location'] == location)]
+    if not rows:
+        return table
+    not_assessed = pd.DataFrame(rows)
+    if 'component' not in table.columns:
+        not_assessed = not_assessed.drop(columns=['component'])
+    if len(table) == 0:
+        return not_assessed.reindex(
+            columns=list(dict.fromkeys([*table.columns,
+                                        *not_assessed.columns])))
+    return pd.concat([table, not_assessed], ignore_index=True, sort=False)
+
+
+def _stamp_basis(df, basis, qualified, demand_basis=None):
+    """Record the stress-intensity and demand basis on every row (A74, A77)."""
+    df[BASIS_COLUMNS[0]] = basis
+    df[BASIS_COLUMNS[1]] = qualified
+    if demand_basis is not None:
+        df[DEMAND_BASIS_COLUMN] = demand_basis
+    return df
+
+
 def _require_assessed_length(stage, assessed_count, entries):
     """Raise when no length of a sweep is assessable (#3279 A72 review)."""
     if assessed_count == 0:
@@ -126,6 +176,11 @@ def _validate_histogram_demand(histograms, component_index, f_o_s, duration,
             "Histogram cycle counts for {} must be finite and nonnegative; "
             "invalid rows {}: {}".format(
                 column, invalid, [histograms[column].iloc[i] for i in invalid]))
+    # Every count explicitly zero: no growth, recorded as confirmed zero
+    # demand rather than as an ordinary histogram result (#3279 A77).
+    if len(counts) > 0 and all(count == 0 for count in counts):
+        return DEMAND_BASIS_CONFIRMED_ZERO
+    return DEMAND_BASIS_HISTOGRAM
 
 
 class BS7910_2013():
@@ -215,10 +270,19 @@ class BS7910_2013():
             entries, assessed = [], 0
             for c in self.cfg.default['settings']['c_array']:
                 rows_before = len(self.critical_allowable_flaw_df)
+                self._reset_solution_basis()
                 try:
                     self.iterate_flaw_length_for_unstable_limits_for_single_c_value(
                         a_nsteps, a_start, a_step, c)
                     assessed += 1
+                    # The basis of each saved row is kept with the row (A74).
+                    new_rows = self.critical_allowable_flaw_df.index[rows_before:]
+                    for column, value in zip(BASIS_COLUMNS,
+                                             self._solution_basis()):
+                        if column not in self.critical_allowable_flaw_df:
+                            self.critical_allowable_flaw_df[column] = None
+                        self.critical_allowable_flaw_df.loc[new_rows,
+                                                            column] = value
                 except FlawApplicabilityError as exc:
                     self.critical_allowable_flaw_df = \
                         self.critical_allowable_flaw_df.iloc[:rows_before]
@@ -261,6 +325,22 @@ class BS7910_2013():
             self.critical_allowable_flaw_df.loc[len(
                 self.critical_allowable_flaw_df)] = self.fad_properties_df.iloc[
                     last_passing]
+
+    def _reset_solution_basis(self):
+        """Clear the stress-intensity basis before a new flaw length (A74)."""
+        self.stress_intensity_solution_basis = None
+        self.stress_intensity_solution_qualified = None
+
+    def _solution_basis(self):
+        """(basis, qualified) of the latest solution; qualified only if True.
+
+        Annexes without a selection (equation solutions) leave the basis
+        unrecorded (None); only an explicit 'table' selection is qualified.
+        """
+        basis = getattr(self, 'stress_intensity_solution_basis', None)
+        qualified = getattr(self, 'stress_intensity_solution_qualified', None)
+        return basis, (True if qualified is True and basis == 'table' else
+                       (False if qualified is False else None))
 
     def get_flaw_fad_properties(self):
 
@@ -1224,12 +1304,24 @@ class BS7910_2013():
         frames, entries = [], []
         # One unit lookup per sweep, not per length (#4349).
         bin_unit_per_mpa = self._histogram_bin_unit_per_mpa()
+        # Both solvers take (bending_factor, component_index, f_o_s,
+        # histograms, ...); the component names a not-assessed record.
+        component = args[3].columns[args[1]]
         for c in self.cfg.default['settings']['c_array']:
+            self._reset_solution_basis()
+            self.demand_basis = None
             try:
-                frames.append(solve(*args, c_values=[c],
-                                    bin_unit_per_mpa=bin_unit_per_mpa))
+                frame = solve(*args, c_values=[c],
+                              bin_unit_per_mpa=bin_unit_per_mpa)
             except FlawApplicabilityError as exc:
-                entries.append(_not_assessed(stage, self.flaw, c, exc))
+                entry = _not_assessed(stage, self.flaw, c, exc)
+                entry['component'] = component
+                entries.append(entry)
+                continue
+            # Stress-intensity basis (A74) and demand basis (A77) are saved
+            # with each row, not only held on the instance.
+            frames.append(_stamp_basis(frame, *self._solution_basis(),
+                                       demand_basis=self.demand_basis))
         _require_assessed_length(stage, len(frames), entries)
         result = pd.concat(frames, ignore_index=True)
         result.attrs['not_assessed'] = entries
@@ -1258,10 +1350,17 @@ class BS7910_2013():
             "            ..... for component flaw location: {1}, flaw orientation: {2} ..."
             .format(component_name, location_item, flaw_orientation))
         midpoints = self._histogram_bin_midpoints(histograms)
-        _validate_histogram_demand(
+        self.demand_basis = _validate_histogram_demand(
             histograms, component_index, f_o_s,
             self.cfg.default['settings']['service_life']['solution_step'],
             'service_life.solution_step')
+        # A zero end life gave life_nsteps = 0 and a single zero-growth row
+        # (#3279 A77); the end life must be positive, as on the approximate
+        # path.
+        _validate_histogram_demand(
+            histograms, component_index, f_o_s,
+            max(self.cfg.default['settings']['service_life']['values']),
+            'service life (service_life.values end life)')
         for c in c_values:
             self.flaw.dimensions['c'] = c
             df_temp = self.approximate_flaw_growth_df[
@@ -1501,8 +1600,8 @@ class BS7910_2013():
         a_step = self.cfg.default['settings']['a_array']['step']
         a_nsteps = int((a_end - a_start) / a_step + 1)
         midpoints = self._histogram_bin_midpoints(histograms)
-        _validate_histogram_demand(histograms, component_index, f_o_s,
-                                   service_life, 'service life')
+        self.demand_basis = _validate_histogram_demand(
+            histograms, component_index, f_o_s, service_life, 'service life')
         for c in c_values:
             self.approximate_flaw_growth_for_single_flaw_location_and_length_df = pd.DataFrame(
                 columns=self.cfg.default['settings']

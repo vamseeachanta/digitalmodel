@@ -48,6 +48,9 @@ ffs_campaign:
       consequence_class: E
       row_spacing_in: 0.5
       repair_context:
+        active_leak: false
+        through_wall_now: false
+        pressure_psi: 1500
         defect_type: external_metal_loss
         service: oil
         temperature_f: 120
@@ -68,6 +71,9 @@ ffs_campaign:
       consequence_class: D
       row_spacing_in: 1
       repair_context:
+        active_leak: false
+        through_wall_now: false
+        pressure_psi: 1500
         defect_type: internal_metal_loss
         service: oil
         temperature_f: 120

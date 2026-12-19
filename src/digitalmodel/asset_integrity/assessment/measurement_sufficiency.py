@@ -126,9 +126,11 @@ class MeasurementSufficiency:
                 ``rsf_a``, ``t_mm_in``).
 
         Raises:
-            ValueError: if a measured reading is infinite or negative, the
-                Level 1 ``margin_in`` is missing or non-finite while strength
-                was evaluated, or ``rsf_a`` is not finite and positive
+            ValueError: if a measured reading is infinite or negative,
+                ``nominal_wt_in`` is not finite and positive, the Level 1
+                ``margin_in`` is missing or non-finite while strength was
+                evaluated, a Level 1 ``ACCEPT`` carries a negative
+                ``margin_in``, or ``rsf_a`` is not finite and positive
                 (#3279 A17).  A NaN ``rsf`` (strength not evaluated) returns
                 ``ESCALATE`` before the margin is required.
         """
@@ -137,6 +139,8 @@ class MeasurementSufficiency:
         readings = arr[~np.isnan(arr)]
         if not np.isfinite(readings).all() or (readings < 0).any():
             raise ValueError("Thickness readings must be finite and nonnegative.")
+        # A NaN nominal wall disables the degraded-cell count (#3279 A17).
+        nominal_wt_in = _positive_real(nominal_wt_in, "nominal_wt_in")
         rsf_a = _positive_real(level2_result.get("rsf_a"), "level2_result['rsf_a']")
         rsf_value = level2_result.get("rsf")
         if isinstance(rsf_value, bool) or not isinstance(rsf_value, Real):
@@ -164,7 +168,14 @@ class MeasurementSufficiency:
                 reasons=reasons, actions=actions, metrics=metrics,
             )
         # A sufficiency verdict needs the Level 1 thickness margin (#3279 A17).
-        _real(level1_result.get("margin_in"), "level1_result['margin_in']")
+        margin_in = _real(level1_result.get("margin_in"), "level1_result['margin_in']")
+        # margin_in = t_mm - t_min; a Level 1 ACCEPT with a negative margin
+        # is contradictory and cannot support sufficiency (#3279 A17).
+        if l1_pass and margin_in < 0.0:
+            raise ValueError(
+                "level1_result verdict ACCEPT contradicts margin_in="
+                f"{margin_in!r} < 0 (t_mm below t_min)"
+            )
 
         # --- Precedence 1: severe loss → escalate (data won't change need) ---
         if rsf < _SEVERE_RSF_FLOOR:

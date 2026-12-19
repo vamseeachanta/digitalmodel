@@ -19,6 +19,8 @@ from typing import Dict, List, Optional
 import numpy as np
 from pydantic import BaseModel, Field, model_validator
 
+from digitalmodel.common.limits import within_limit
+
 
 # ---------------------------------------------------------------------------
 # Scatter diagram
@@ -222,7 +224,7 @@ def analyse_persistence(
 
     Reference: DNV-OS-H101 Section 3, Noble Denton 0027/ND.
     """
-    below = hs_timeseries <= hs_limit
+    below = np.array([within_limit(hs, hs_limit) for hs in hs_timeseries], dtype=bool)
     total_below = float(np.sum(below)) * time_step_hours
 
     # Find consecutive windows
