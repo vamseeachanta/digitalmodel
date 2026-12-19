@@ -143,24 +143,81 @@ def read_vtk_polydata(blob: bytes) -> tuple[np.ndarray, list[list[int]]]:
     return pts, polys
 
 
+def read_vtp(blob: bytes) -> tuple[np.ndarray, list[list[int]]]:
+    """Points and polygons from a VTK XML PolyData file (ascii or uncompressed base64 binary)."""
+    import base64
+    text = blob.decode("latin-1")
+    if "compressor=" in text[:400]:
+        raise ValueError("compressed VTP is not supported")
+    hdr64 = "header_type='UInt64'" in text[:400] or 'header_type="UInt64"' in text[:400]
+    types = {"Float32": "<f4", "Float64": "<f8", "Int32": "<i4", "Int64": "<i8", "UInt32": "<u4", "UInt64": "<u8"}
+
+    def array(name: str) -> np.ndarray:
+        m = re.search(r"<DataArray([^>]*Name=['\"]%s['\"][^>]*)>(.*?)</DataArray>" % re.escape(name), text, re.S)
+        attrs, body = m.group(1), m.group(2).strip()
+        typ = types[re.search(r"type=['\"](\w+)['\"]", attrs).group(1)]
+        if "format='ascii'" in attrs or 'format="ascii"' in attrs:
+            return np.array(body.split(), dtype=typ)
+        raw = base64.b64decode(body)
+        return np.frombuffer(raw[8 if hdr64 else 4:], dtype=typ)
+
+    pts = array("Points").astype(float).reshape(-1, 3)
+    conn, offs = array("connectivity"), array("offsets")
+    starts = np.r_[0, offs[:-1]]
+    return pts, [list(conn[a:b]) for a, b in zip(starts, offs)]
+
+
 # ---------------------------------------------------------------- analysis
-def coefficients(run: Path, cond: dict, window: int) -> dict:
+def dominant_period(y: np.ndarray, lo: int = 100) -> int | None:
+    """Dominant oscillation period (iterations) of the second half of a history, or None."""
+    x = y[len(y) // 2:] - y[len(y) // 2:].mean()
+    if len(x) < 4 * lo:
+        return None
+    f = np.abs(np.fft.rfft(x))
+    fr = np.fft.rfftfreq(len(x))
+    ok = (fr > 0) & (fr < 1.0 / lo)
+    if not ok.any():
+        return None
+    return int(round(1.0 / fr[ok][np.argmax(f[ok])]))
+
+
+def coefficients(run: Path, cond: dict, window: int = 0, cycles: int = 2, settle_frac: float = 0.4) -> dict:
+    """Coefficient statistics.
+
+    Primary value: mean over the settled window (iterations after ``settle_frac`` of the run).
+    U_I: half the range of the one-cycle running mean inside that window (the uncertainty of a
+    whole-cycle mean). Also reported: the two-cycle final mean and the raw half-range of the final
+    cycle, 1/2 (S_U - S_L), which ITTC 7.5-03-01-01 uses for an oscillating history."""
     f = read_forces(run)
     q = 0.5 * cond["rho_kgm3"] * cond["U_mps"] ** 2 * cond["s0_m2"]
     it = f["Time"]
     ct = -2 * f["total_x"] / q
     cf = -2 * f["viscous_x"] / q
     cp = -2 * f["pressure_x"] / q
+    period = dominant_period(ct)
+    if window <= 0:
+        window = cycles * period if period else 500
     w = min(window, len(ct) // 2)
+    one = period if period and period <= w else w
     last = slice(-w, None)
-    prev = slice(-2 * w, -w)
-    out = {"iterations": int(it[-1]), "window": w}
+    out = {"iterations": int(it[-1]), "window": w, "period": period}
+    n0 = int(settle_frac * len(ct))
+    out["settled_from_it"] = int(it[n0])
+    P = period or 500
     for name, s in (("CT", ct), ("CF", cf), ("CP", cp)):
-        m = float(s[last].mean())
+        m = float(s[n0:].mean())
+        fin = s[-one:]
         out[name] = m
-        out[name + "_UI_pct"] = float((s[last].max() - s[last].min()) / 2 / abs(m) * 100)
-        out[name + "_drift_pct"] = float(abs(s[last].mean() - s[prev].mean()) / abs(m) * 100)
-    out["Fz_N"] = float(2 * f["total_z"][last].mean())
+        out[name + "_final2cyc"] = float(s[last].mean())
+        out[name + "_UI_raw_pct"] = float((fin.max() - fin.min()) / 2 / abs(m) * 100)
+        rm = np.convolve(s[n0:], np.ones(P) / P, mode="valid") if len(s) - n0 > P else s[n0:]
+        out[name + "_UI_pct"] = float((rm.max() - rm.min()) / 2 / abs(m) * 100)
+        out[name + "_drift_pct"] = float(abs(s[-one:].mean() - s[-2 * one:-one].mean()) / abs(m) * 100)
+        if period:
+            n = min(6, len(s) // period)
+            out[name + "_cycle_means"] = [float(s[len(s) - (k + 1) * period:len(s) - k * period].mean())
+                                          for k in range(n)][::-1]
+    out["Fz_N"] = float(2 * f["total_z"][n0:].mean())
     out["history"] = {"it": it, "CT": ct, "CF": cf, "CP": cp}
     return out
 
@@ -182,7 +239,7 @@ def attitude_check(run: Path, geom_check: dict, cond: dict, fz: float, window: i
         res["implied_extra_sinkage_pct_lpp"] = res["implied_extra_sinkage_m"] / cond["lpp_m"] * 100
     mom = tar_member(run, r"postProcessing/forces/.*/moment\.dat$")
     if mom and hyd:
-        d = read_dat(next(iter(mom.values())))
+        d = read_dat(next(iter(mom.values())).decode())
         my = 2 * d[-window:, 2].mean()  # total_y about CofR (midship, waterline)
         xg, zg = hyd["xG_m"], hyd["zG_m"]
         mw = (xg - 0.5 * cond["lpp_m"]) * W  # weight -W e_z at G, about CofR: My = (x - xc) W
@@ -263,16 +320,22 @@ def plot_history(res: dict, out: Path):
         if g not in res:
             continue
         h = res[g]["history"]
-        ax.plot(h["it"], h["CT"] * 1e3, lw=1.5, color=COLORS[g], label=g)
+        ax.plot(h["it"], h["CT"] * 1e3, lw=0.8, color=COLORS[g], alpha=0.35)
+        P = res[g].get("period") or 500
+        if len(h["CT"]) > P:
+            rm = np.convolve(h["CT"], np.ones(P) / P, mode="valid")
+            ax.plot(h["it"][P - 1:], rm * 1e3, lw=2, color=COLORS[g], label=f"{g} (running mean over {P} it.)")
+        ax.hlines(res[g]["CT"] * 1e3, res[g]["settled_from_it"], h["it"][-1], color=COLORS[g], lw=1, ls=":")
         ax.annotate(f"{g} {res[g]['CT']*1e3:.3f}", (h["it"][-1], res[g]["CT"] * 1e3), xytext=(6, 0),
                     textcoords="offset points", va="center", fontsize=9, color=INK)
     ax.axhline(EFD["CT"] * 1e3, color=INK2, lw=1, ls="--")
     ax.annotate(f"EFD {EFD['CT']*1e3:.3f}", (0, EFD["CT"] * 1e3), xytext=(4, 4), textcoords="offset points",
                 fontsize=9, color=INK2)
-    ax.set_ylim(EFD["CT"] * 1e3 * 0.8, EFD["CT"] * 1e3 * 1.2)
+    ax.set_ylim(EFD["CT"] * 1e3 * 0.6, EFD["CT"] * 1e3 * 1.4)
     ax.set_xlabel("LTS iteration", color=INK)
     ax.set_ylabel("C_T × 10³", color=INK)
-    ax.set_title("JBC case 1.1a, Fr 0.142: total resistance coefficient history", color=INK, fontsize=10, loc="left")
+    ax.set_title("JBC case 1.1a, Fr 0.142: C_T history (thin: per iteration; thick: one-cycle running mean)",
+                 color=INK, fontsize=10, loc="left")
     ax.legend(frameon=False, fontsize=9, loc="lower right")
     fig.tight_layout(rect=(0, 0, 0.9, 1))
     fig.savefig(out, dpi=130)
@@ -316,10 +379,11 @@ def plot_waves(run: Path, cond: dict, out: Path, grid: str):
     import matplotlib.pyplot as plt
     from matplotlib.colors import LinearSegmentedColormap, TwoSlopeNorm
     from matplotlib.tri import Triangulation
-    vtk = tar_member(run, r"postProcessing/snapshots/[^/]+/freeSurface\.vtk$")
+    vtk = tar_member(run, r"postProcessing/snapshots/[^/]+/freeSurface\.vt[kp]$")
     if not vtk:
         return None
-    pts, polys = read_vtk_polydata(next(iter(vtk.values())))
+    name, blob = next(iter(vtk.items()))
+    pts, polys = read_vtp(blob) if name.endswith(".vtp") else read_vtk_polydata(blob)
     tris = []
     for p in polys:
         for k in range(1, len(p) - 1):
@@ -362,7 +426,8 @@ def main(argv=None) -> int:
     ap.add_argument("--cases", type=Path, required=True, help="dir with <grid>/case_plan.json")
     ap.add_argument("--geom", type=Path, required=True, help="dir with geometry_check.json")
     ap.add_argument("--out", type=Path, required=True)
-    ap.add_argument("--window", type=int, default=500, help="final averaging window, iterations")
+    ap.add_argument("--window", type=int, default=0,
+                    help="final averaging window, iterations (0: two whole cycles of the dominant oscillation)")
     a = ap.parse_args(argv)
     a.out.mkdir(parents=True, exist_ok=True)
     geom = json.loads((a.geom / "geometry_check.json").read_text())
@@ -381,14 +446,17 @@ def main(argv=None) -> int:
         wall = man["wall_s"]
         ranks = man["decomposition"]["ranks"]
         yp = summ.get("yPlus", {}).get("hull", {})
-        att = attitude_check(run, geom, cond, c["Fz_N"], a.window)
+        att = attitude_check(run, geom, cond, c["Fz_N"], c["iterations"] - c["settled_from_it"])
         solver_s = wall.get("interFoam")
         rows[g] = {
             "grid": g, "cells": cells, "h0_m": plan["h0_m"], "hull_zone_m": plan["hull_zone_m"],
             "h_cells_m": (2 * 4.5 * 1.2 * 1.5 * cond["lpp_m"] ** 3 / cells) ** (1 / 3),
             "fs_dz_m": plan["fs_dz_m"], "n_layers": plan["n_layers"], "first_layer_m": plan["first_layer_m"],
-            "iterations": c["iterations"], "CT": c["CT"], "CF": c["CF"], "CP": c["CP"],
-            "CT_UI_pct": c["CT_UI_pct"], "CT_drift_pct": c["CT_drift_pct"], "CF_UI_pct": c["CF_UI_pct"],
+            "iterations": c["iterations"], "avg_window": c["window"], "osc_period": c["period"],
+            "CT": c["CT"], "CF": c["CF"], "CP": c["CP"],
+            "settled_from_it": c["settled_from_it"], "CT_final2cyc": c["CT_final2cyc"],
+            "CT_UI_pct": c["CT_UI_pct"], "CT_UI_raw_pct": c["CT_UI_raw_pct"],
+            "CT_drift_pct": c["CT_drift_pct"], "CF_UI_pct": c["CF_UI_pct"],
             "CP_UI_pct": c["CP_UI_pct"],
             "E_CT_pct_D": (EFD["CT"] - c["CT"]) / EFD["CT"] * 100,
             "CF_ITTC57": plan["cf_ittc57"], "CV_over_CF57": c["CF"] / plan["cf_ittc57"],
@@ -402,9 +470,10 @@ def main(argv=None) -> int:
             "us_per_cell_iter": (solver_s * ranks / ranks) / (cells * c["iterations"]) * 1e6 if solver_s else None,
         }
         rows[g]["attitude"] = att
+        rows[g]["CT_cycle_means"] = c.get("CT_cycle_means")
     if not rows:
         raise SystemExit("no runs found")
-    cols = [k for k in next(iter(rows.values())) if k != "attitude"]
+    cols = [k for k in next(iter(rows.values())) if k not in ("attitude", "CT_cycle_means")]
     with (a.out / "jbc_summary.csv").open("w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
         w.writeheader()
