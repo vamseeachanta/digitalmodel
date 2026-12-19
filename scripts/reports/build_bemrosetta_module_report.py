@@ -32,6 +32,10 @@ CHANGES = [
     {"revision": "A", "date": "2026-12-19", "change":
      "First issue. The module inventory, code-review findings, four worked "
      "examples and their limits are presented for initial review (issue #3315)."},
+    {"revision": "B", "date": "2026-12-19", "change":
+     "The mesh check reports a mesh with inconsistent, inward or opposed normals, "
+     "zero-area panels, non-finite vertices or no panels as invalid (issue #4979, "
+     "AQ-09). The normal check uses the panel winding and the enclosed volume."},
 ]
 SOURCES = {
     "A": (f"{PACKAGE}/validators/causality_checker.py",
@@ -44,7 +48,7 @@ SOURCES = {
           "first-to-third vertex diagonal."),
     "D": (f"{PACKAGE}/mesh/mesh_handler.py",
           "Mesh quality report: degenerate panels, duplicate vertices, aspect "
-          "ratio, normal-direction heuristic and the 0-100 score."),
+          "ratio, normal orientation, validity and the 0-100 score."),
     "E": (f"{PACKAGE}/validators/coefficient_validator.py",
           "Added-mass and damping checks: symmetry, diagonal sign with a "
           "per-block tolerance, and non-finite values."),
@@ -301,7 +305,7 @@ def render(data):
 
 <h2 id="s4">4. Analysis Methodology</h2>
 <p>Causality [A]. For K(t) = e<sup>-at</sup>(cos bt + c sin bt), B(&omega;) = &int; K(t) cos &omega;t dt and A(&omega;) - A(&infin;) = -(1/&omega;) &int; K(t) sin &omega;t dt over t &ge; 0. Both integrals have closed forms from &int; e<sup>-at</sup> e<sup>ist</sup> dt = 1/(a - is). The module evaluates (2/&pi;) P.V. &int; B(&omega;')/(&omega;'<sup>2</sup> - &omega;<sup>2</sup>) d&omega;' on the tabulated grid with assumed tails, fits A(&infin;) as the mean offset, and divides the largest residual by the variation of A. End frequencies are excluded.</p>
-<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check counts panels whose normal points towards the vertex mean by more than 0.1 in the dot product and fails when the count reaches 10 % of panels (at least one). The hand area of the open box is L B + 2 T (L + B).</p>
+<p>Mesh [B-D]. A quadrilateral area is the sum of the triangles (v0, v1, v2) and (v0, v2, v3); the normal is the unit cross product of the first two edges from v0. The normal check requires that adjacent panels traverse each shared edge in opposite directions and that the enclosed volume is positive; a mesh that fails is reported as invalid. The hand area of the open box is L B + 2 T (L + B).</p>
 <p>Coefficients [E]. A diagonal entry is an error when it is below minus the tolerance times the largest absolute entry of its own 3 by 3 block: translations (surge, sway, heave) or rotations (roll, pitch, yaw). Symmetry uses <code>numpy.allclose</code> with the same relative tolerance and gives a warning.</p>
 
 <h2 id="s5">5. Detailed Results</h2>
@@ -309,7 +313,7 @@ def render(data):
 {kk}
 <h3>5.2 Open-box mesh</h3>
 {mesh}
-<p>Reversing the four side panels changes the normal check to inconsistent and lowers the score from {m_out["quality_score"]:.1f} to {m_in["quality_score"]:.1f}; area is unchanged because it uses the cross-product magnitude [C, D].</p>
+<p>Reversing the four side panels changes the normal check to inconsistent, makes the mesh invalid and lowers the score from {m_out["quality_score"]:.1f} to {m_in["quality_score"]:.1f}; area is unchanged because it uses the cross-product magnitude [C, D].</p>
 <h3>5.3 GDF symmetry flags</h3>
 {sym}
 <h3>5.4 Coefficient validator</h3>
@@ -327,7 +331,7 @@ def render(data):
 </ol>
 
 <h2 id="s7">7. Limitations and Not Covered</h2>
-<p>Parsed AQWA coefficients are not compared with an independent solver run; accuracy of the parser against AQWA output is not established because no licensed listing is used. The OrcaFlex export is checked for structure by existing tests, not loaded into OrcaFlex. Non-planar quadrilateral areas depend on the split diagonal. The normal-direction check uses the vertex mean as an interior point and is unreliable for non-convex hulls. The causality indicator is a rough indicator by its own documentation [A].</p>
+<p>Parsed AQWA coefficients are not compared with an independent solver run; accuracy of the parser against AQWA output is not established because no licensed listing is used. The OrcaFlex export is checked for structure by existing tests, not loaded into OrcaFlex. Non-planar quadrilateral areas depend on the split diagonal. Where the surface has holes away from the waterline and symmetry planes, the enclosed volume is undefined; the report then warns and falls back to the vertex mean as an interior point, which is unreliable for non-convex hulls. The causality indicator is a rough indicator by its own documentation [A].</p>
 
 <h2 id="s8">8. Recommendations</h2>
 <ul>

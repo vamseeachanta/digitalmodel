@@ -3,5 +3,10 @@
     "revision": "A",
     "date": "2026-12-19",
     "change": "First issue. The module inventory, code-review findings, four worked examples and their limits are presented for initial review (issue #3315)."
+  },
+  {
+    "revision": "B",
+    "date": "2026-12-19",
+    "change": "The mesh check reports a mesh with inconsistent, inward or opposed normals, zero-area panels, non-finite vertices or no panels as invalid (issue #4979, AQ-09). The normal check uses the panel winding and the enclosed volume."
   }
 ]
