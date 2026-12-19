@@ -273,14 +273,14 @@ with pytest.MonkeyPatch.context() as patch:
 def test_iteration_refuses_before_solving_or_saving(module):
     """Issue #1629: no measured output means no solve and no replaced .sim file."""
     model = SolverStub([])
-    with pytest.raises(NotImplementedError, match="cannot be read from the model"):
+    with pytest.raises(ValueError, match="cannot be read from the model"):
         module.OrcaFlexCustomAnalysis().iterate_to_target_value(model, {})
     assert model.events == []
 
 
 def test_summary_measurement_refuses_instead_of_returning_zero(module):
     """A constant 0.0 would be read by the caller as a measured value."""
-    with pytest.raises(NotImplementedError, match="cannot be read from the model"):
+    with pytest.raises(ValueError, match="cannot be read from the model"):
         module.OrcaFlexCustomAnalysis().process_summary_by_model_and_cfg(None, {})
 
 

@@ -134,7 +134,11 @@ SOURCE_FILES: dict[str, list[str]] = {
         "src/digitalmodel/fatigue/damage.py",
         "src/digitalmodel/fatigue/_deterministic.py",
     ],
-    "pile_capacity": ["src/digitalmodel/geotechnical/pile_capacity.py"],
+    # alpha, unit friction and unit end bearing are computed in piles.py
+    "pile_capacity": [
+        "src/digitalmodel/geotechnical/pile_capacity.py",
+        "src/digitalmodel/geotechnical/piles.py",
+    ],
     "anchor_capacity": ["src/digitalmodel/geotechnical/anchors.py"],
     "spectral_fatigue": [
         "src/digitalmodel/fatigue/spectral_fatigue.py",

@@ -36,7 +36,8 @@ The member/joint checks are local capacity calculations; the workflow supplies n
 | Qu | Table 4.3-1 | K, T/Y and X; tension and compression; in-plane and out-of-plane bending |
 | Qf | Eq. 4.3-2, 4.3-3, Table 4.3-2 | From `ChordLoads`, which is required; chord tension is positive |
 | Thickened can | Eq. 4.3-4 | Only when `nominal_chord_wt` and `can_length` are given |
-| Mixed classification | Sec. 4.3.2 | Weighted average from `classification`; required for more than two braces |
+| Classification | Sec. 4.2.4, 4.3.2 | Weighted average from `classification`; required for more than two braces |
+| Two braces, no `classification` | Sec. 4.2.4 (#5202) | Lowest of K, T/Y and X on the same face, of T/Y and X on opposite faces; the result states it. K needs the axial loads balanced to within 10 % |
 | Interaction ratio | Eq. 4.3-5 | Axial + (in-plane) squared + out-of-plane |
 | Validity range | Sec. 4.3.1 | beta 0.2 to 1.0, gamma 10 to 50, theta 30 to 90 degrees, Fy up to 72 ksi; outside it the check raises `ValueError` |
 

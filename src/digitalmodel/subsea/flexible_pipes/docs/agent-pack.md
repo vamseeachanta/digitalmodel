@@ -13,6 +13,15 @@
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+### Armour utilisation factors, 2026-12-19 (#5203)
+
+Rows below that describe the default factors, `UTILISATION_FACTORS` or omitted curvature describe the code pin. The current code differs:
+
+- The factors are the tensile armour row of Table 6, read from API Spec 17J 1st edition (1996) and 3rd edition (2008). The 2014 edition could not be read, so it is refused.
+- `edition` or `utilisation_factor` is required. The result field `basis` names the edition and the table column.
+- Survival and accidental cases use 0.85. Only the hydrostatic test uses 0.91.
+- `applied_radius` without `minimum_bend_radius`, or the reverse, is refused. Without both, `not_evaluated` lists the curvature and wire bending checks.
+
 ## 1. Purpose and scope
 
 The package provides deterministic layered-section properties, tensile-armour stress/utilisation checks and a bend-stiffener radius screen for unbonded flexible pipes. [src/digitalmodel/subsea/flexible_pipes/__init__.py:L1-L12]
