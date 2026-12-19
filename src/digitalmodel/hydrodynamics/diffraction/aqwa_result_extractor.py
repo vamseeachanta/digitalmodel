@@ -110,8 +110,11 @@ class AQWAResultExtractor:
         """
         output_dir = run_result.output_dir
         if run_result.lis_file is not None:
+            # The runner captures the listing as output_dir / name, so a
+            # relative output directory is already part of the path; only a
+            # bare name is resolved against output_dir.
             lis_file = Path(run_result.lis_file)
-            if not lis_file.is_absolute():
+            if not lis_file.is_absolute() and not lis_file.is_file():
                 lis_file = output_dir / lis_file
             if not lis_file.is_file():
                 return None, f"Captured .LIS file not found: {lis_file}"

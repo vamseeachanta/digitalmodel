@@ -193,6 +193,32 @@ def test_d1_04_extractor_and_converter_refuse_a_foreign_listing(tmp_path):
         AQWAConverter(tmp_path, "vessel")
 
 
+def test_d1_04_captured_listing_under_relative_output_dir_is_found(
+    tmp_path, monkeypatch
+):
+    # The runner captures output_dir / name; with a relative output_dir the
+    # captured path already carries that prefix and must not gain it twice.
+    monkeypatch.chdir(tmp_path)
+    out = Path("output")
+    out.mkdir()
+    (out / "vessel.LIS").write_text(_lis_text(), encoding="utf-8")
+    run = AQWARunResult(
+        status=AQWARunStatus.COMPLETED, output_dir=out, spec_name="vessel"
+    )
+    run.lis_file = out / "vessel.LIS"
+    selected, reason = AQWAResultExtractor(water_depth=100.0)._select_lis_file(run)
+    assert reason is None
+    assert selected == out / "vessel.LIS"
+
+    bare = AQWARunResult(
+        status=AQWARunStatus.COMPLETED, output_dir=out, spec_name="vessel"
+    )
+    bare.lis_file = Path("vessel.LIS")
+    selected, reason = AQWAResultExtractor(water_depth=100.0)._select_lis_file(bare)
+    assert reason is None
+    assert selected == out / "vessel.LIS"
+
+
 # ---------------------------------------------------------------------------
 # D1-05
 # ---------------------------------------------------------------------------
