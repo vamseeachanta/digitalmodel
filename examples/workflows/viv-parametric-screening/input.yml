@@ -18,8 +18,14 @@ viv_parametric_screening:
   input:
     outer_diameter: 0.2032      # m (hydrodynamic diameter)
     current_speed: 1.0          # m/s
+    kinematic_viscosity: 1.19e-6  # m^2/s (seawater)
+    mass_ratio: 1.5             # m* incl. added mass
+    damping_ratio: 0.01         # structural damping ratio zeta
   beam:
     length: 60.0                # m span
     outer_diameter: 0.2032      # m
     inner_diameter: 0.15        # m
     mass_per_length: 60.0       # kg/m (incl. added mass)
+    youngs_modulus: 2.07e+11    # Pa
+    effective_tension: 0.0      # N
+    boundary: pinned_pinned

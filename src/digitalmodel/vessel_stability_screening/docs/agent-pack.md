@@ -15,6 +15,8 @@ Citations below resolve at the code revision unless a separate map revision is e
 
 Accuracy update, 2026-12-18: statements marked `main 205ab782a` were checked against that revision; all other citations keep the code pin above.
 
+Behaviour change, 2026-12-18 (audit #3284), which supersedes the pinned statements below on these points: the status can be `not_evaluated`, with `status_reasons`; free surface, downflooding and deck-edge angles must be stated or excluded with a reason; a disabled intact set needs a reason; a non-positive fluid GM or initial righting arm always fails; a requested max-KG limit takes part in the status; per-case damage criteria no longer drop shared limits; an unknown damaged heel is not taken as upright. Tests: `tests/naval_architecture/test_vessel_stability_fail_open.py` and `tests/naval_architecture/test_screening_numeric_guards.py`.
+
 ## 1. Purpose and scope
 
 `router` builds a loading condition, solves table-based equilibrium, evaluates intact criteria, optionally evaluates lifting, fluid-KG limits and damage cases, and returns results with CSV locations. [src/digitalmodel/vessel_stability_screening/workflow.py:L185-L352]

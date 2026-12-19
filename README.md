@@ -64,7 +64,7 @@ This repo is the **engineering** half of that loop — the solvers that size, an
 A Python package of engineering calculations where every function traces to an international standard. Library-first: importable calculations with CLI convenience wrappers.
 
 - 30 engineering disciplines (structural, subsea, hydrodynamics, cathodic protection, asset integrity, geotechnical, marine ops, and more)
-- 7,355 public functions across 1,077 source files
+- 3,044 Python source files under `src/digitalmodel/` (2026-12-19)
 - 42 standards fully implemented, 455 in capability map
 - Dual traceability: code docstrings cite standard clauses + YAML manifests for CI validation
 
@@ -168,15 +168,17 @@ from digitalmodel.cathodic_protection import dnv_rp_b401
 
 | Module | What It Does | Standards | Tests |
 |--------|-------------|-----------|-------|
-| structural/fatigue | S-N curves, rainflow counting, spectral fatigue | DNV-RP-C203, API RP 2A, BS 7608 (221 curves, 17 standards) | 808 |
-| cathodic_protection | Anode sizing, coating breakdown, current demand | DNV-RP-B401, API RP 1632, ISO 15589-2 | 72 |
-| subsea/on_bottom_stability | Pipeline stability on seabed | DNV-RP-F109 | 20 |
-| structural/analysis | Wall thickness, member capacity | ASME B31.4, DNV-ST-F101, Eurocode 3 | -- |
-| asset_integrity | Fitness-for-service assessment | API 579 Level 1/2/3, BS 7910 | -- |
-| hydrodynamics | Wave spectra, RAO processing, diffraction | (825 functions, standards mapping in progress) | -- |
-| solvers/orcaflex | OrcaFlex model generation and post-processing | -- | -- |
-| power | Generator controls, microgrid EMS, protection relays | IEEE 1547, NFPA 110, IEEE C37.112 | 210+ |
-| gis | CRS transforms, spatial queries, multi-format I/O | -- | -- |
+| structural/fatigue | S-N curves, rainflow counting, spectral fatigue | DNV-RP-C203, API RP 2A, BS 7608 (221 curves, 17 standards) | 1,012 |
+| cathodic_protection | Anode sizing, coating breakdown, current demand | DNV-RP-B401, DNV-RP-F103, API RP 1632, ISO 15589-2, ABS GN Ships | 3,563 |
+| subsea/on_bottom_stability | Pipeline stability on seabed | DNV-RP-F109 | 287 |
+| structural/analysis | Wall thickness, member capacity | ASME B31.4, DNV-ST-F101, Eurocode 3 | 219 |
+| asset_integrity | Fitness-for-service assessment | API 579 Level 1/2/3, BS 7910 | 3,085 |
+| hydrodynamics | Wave spectra, RAO processing, diffraction | (standards mapping in progress) | 9,184 (8 collection errors) |
+| solvers/orcaflex | OrcaFlex model generation and post-processing | -- | 5,509 (6 collection errors) |
+| power | Generator controls, microgrid EMS, protection relays | IEEE 1547, NFPA 110, IEEE C37.112 | 296 |
+| gis | CRS transforms, spatial queries, multi-format I/O | -- | 198 |
+
+Tests: `pytest --collect-only` count of the matching `tests/` folder at commit `6f1065a3` (2026-12-19). This table is a selection; [docs/STRUCTURE.md](docs/STRUCTURE.md) lists every package under `src/digitalmodel/`.
 
 For repo-wide current-state navigation, see [docs/maps/digitalmodel-operator-map.md](docs/maps/digitalmodel-operator-map.md). The canonical machine-readable routing registry is [docs/registry/module-routing.yaml](docs/registry/module-routing.yaml).
 
@@ -200,7 +202,7 @@ Current Tier 1 priorities:
 
 ## CLI Tools
 
-digitalmodel registers 27 CLI entry points. Run `digitalmodel --help` for the full list.
+digitalmodel registers 23 CLI entry points (`[project.scripts]` in `pyproject.toml`). Run `digitalmodel --help` for the full list.
 
 ## Testing
 

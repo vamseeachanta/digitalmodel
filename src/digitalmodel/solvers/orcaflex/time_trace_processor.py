@@ -450,7 +450,7 @@ class OrcaFlexTimeTraceProcessor:
         """Analyze single trace (for parallel processing)
 
         Raises:
-            NonConservativeCountingError: always, pending issue #3839 — see
+            NonConservativeCountingError: always — see
                 `_perform_fatigue_analysis`. This is the parallel twin of that
                 route and uses the same design-life duration scaling.
         """

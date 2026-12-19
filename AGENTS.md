@@ -6,8 +6,10 @@ depends_on: [assetutilities]
 maturity: beta
 ---
 # digitalmodel
-
-Contract: ../workspace-hub/AGENTS.md | Source: src/digitalmodel/
-Key modules: engine.py, asset_integrity/, cathodic_protection/, gis/, hydrodynamics/, field_development/
-Routing: docs/README.md | docs/maps/digitalmodel-operator-map.md | docs/registry/module-routing.yaml
-CI: Python 3.12 only. Pull request checks finish in 2 to 3 minutes: the tests of the touched modules plus the smoke set. The full suite runs every night on main. A slow test goes to the nightly run; never skip or weaken a check to save time.
+Standing rules: the 10 rules in fleet-ops `harness/AGENTS.md`. This file adds only what is specific to this repo.
+- Purpose: offshore, subsea and marine engineering calculations in Python (public repo). Code is in `src/digitalmodel/`, tests in `tests/`, examples in `examples/`, docs in `docs/`.
+- Routing: `docs/README.md`, `docs/maps/digitalmodel-operator-map.md` (module, source, tests, docs) and `docs/registry/module-routing.yaml`.
+- PR check (touched modules plus smoke, as `.github/workflows/pr-fast.yml` runs it): `uv run --no-project --with pyyaml python scripts/ci/fast_gate.py select --pr --base origin/main --head HEAD --out sel.json`, then `uv run --python 3.12 --no-sources --extra test --with 'assetutilities @ git+https://github.com/vamseeachanta/assetutilities.git@v0.2.1' python scripts/ci/fast_gate.py run --enforce --selection sel.json --junit junit.xml --out result.json`.
+- The full suite runs nightly on main. A slow test moves to the nightly run; never skip or weaken a check.
+- Repo rules in `.claude/rules/`: engineering writing register, geometry validation evidence, formatter scope, PyPI release controls. They apply to every agent, not only Claude.
+- Public repo: no client names, hostnames or private paths in any file, commit or PR.

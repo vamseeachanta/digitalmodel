@@ -189,6 +189,7 @@ def test_repair_recommendation_report_section_and_summary_are_rendered():
     decision = {
         **decision,
         "verdict": "REPAIR",
+        "action": "REPAIR",  # the report rejects a mismatched action (#3279 A23)
         "governing_criterion": "Level 1 FAIL; repair recommended.",
     }
 
