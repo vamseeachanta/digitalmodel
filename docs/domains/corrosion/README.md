@@ -42,9 +42,9 @@ against the document, and they shall be read against the project edition before 
 | NORSOK M-001 (2004) | maximum allowance, carbon-steel submarine pipelines (check on pipeline and riser rows) | 10.000 mm | 4.3.1 | confirmed |
 | NORSOK M-001 (2004) | splash zone, structures: at least 5.000 mm with thin coating; above 17.5 years `(life − X) × 0.4 mm`, X = 5 yr thin, 10 yr thick | formula | 4.3.4 | confirmed |
 | NORSOK M-001 (2004) | mooring chain: splash 0.4 mm/yr, submerged 0.1 mm/yr | rates | 5.9 | confirmed |
-| API RP 1111 (2015) | burst design on nominal wall; no allowance term | operator-specified | Sec. 4.3.1 | to verify |
+| API RP 1111 (2015) | burst limit on the wall less the allowance (as the burst route in `wall_thickness_codes/api_rp_1111.py`, #5152) | operator-specified | Sec. 4.3.1 | to verify |
 | ASME B31.4 (2019) | `t_n = t + A`, A includes the allowance; `F = 0.72` | operator-specified | 403.2.1, 403.3.1 | to verify |
-| ASME B31.8 (2020) | design formula on nominal wall; no allowance term | operator-specified | 841.1.1, Ch. VI | to verify |
+| ASME B31.8 (2020) | design formula `P = 2 S t F E T / D`; whether `t` excludes the allowance is to verify (the digitalmodel burst route deducts it, #5152) | operator-specified | 841.1.1, Ch. VI | to verify |
 | API 570 (2016) | rate from two readings; remaining life; half-life interval, Class 2 maximum 10 yr | formula | 7.1.1, 6.3, Table 1 | to verify |
 | API 579-1 (2021) | FCA = rate × future time | formula | Part 4 | to verify |
 

@@ -180,12 +180,12 @@ values:
 
   # ---------------------------------------------------------------- API RP 1111
   api1111.ca.treatment:
-    value: "burst design on nominal wall t; the RP adds no corrosion-allowance term; the operator sets any allowance"
+    value: "burst limit on the wall less the corrosion allowance (t = t_nominal - CA); the RP prescribes no allowance value; the operator sets it"
     unit: "-"
     document: api-rp-1111
     clause: "Sec. 4.3.1 (burst design) and Sec. 4 general (to verify)"
     clause_status: to verify
-    meaning: "how the allowance enters the design"
+    meaning: "how the allowance enters the design; matches the burst route in structural/analysis/wall_thickness_codes/api_rp_1111.py (#5152)"
   api1111.ca.value:
     value: null
     unit: mm
@@ -219,12 +219,12 @@ values:
 
   # ---------------------------------------------------------------- ASME B31.8
   b318.ca.treatment:
-    value: "P = 2 S t F E T / D on nominal wall t; no corrosion-allowance term in the design formula; corrosion handled by control measures"
+    value: "P = 2 S t F E T / D; the code prescribes no allowance value; whether t in the formula excludes the allowance is to verify"
     unit: "-"
     document: asme-b31-8
     clause: "para. 841.1.1 (design formula) and Chapter VI (corrosion control)"
     clause_status: to verify
-    meaning: "how the allowance enters the design"
+    meaning: "how the allowance enters the design; the digitalmodel B31.8 burst route uses the wall less the allowance (#5152)"
   b318.ca.value:
     value: null
     unit: mm

@@ -66,9 +66,10 @@ _CHAIN_SUB = AllowanceBasis("NORSOK M-001", "rate", "norsok.chain.rate_submerged
 _F101_INT = AllowanceBasis("DNV-OS-F101", "minimum", "f101.ca.internal_cmn_min",
                            "minimum, liquid water; design value from a corrosion assessment")
 _INTERNAL_OPERATOR = (
-    AllowanceBasis("API RP 1111", "not prescribed", "api1111.ca.treatment", "operator-specified"),
+    AllowanceBasis("API RP 1111", "not prescribed", "api1111.ca.treatment",
+                   "burst on wall less allowance; value operator-specified"),
     AllowanceBasis("ASME B31.4", "not prescribed", "b314.ca.treatment", "t_n = t + A; A operator-specified"),
-    AllowanceBasis("ASME B31.8", "not prescribed", "b318.ca.treatment", "no allowance term in the design formula"),
+    AllowanceBasis("ASME B31.8", "not prescribed", "b318.ca.treatment", "value operator-specified"),
 )
 
 # (zone, service) -> bases. A missing pair has no rule held: no pipeline in the

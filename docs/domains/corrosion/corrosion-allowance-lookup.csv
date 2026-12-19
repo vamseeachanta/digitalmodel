@@ -70,58 +70,58 @@ submerged_free,mooring_chain,30,NORSOK M-001,,0.100,3.000,rate,,norsok.chain.rat
 submerged_free,mooring_chain,40,NORSOK M-001,,0.100,4.000,rate,,norsok.chain.rate_submerged,confirmed,mooring chain
 submerged_free,mooring_chain,50,NORSOK M-001,,0.100,5.000,rate,,norsok.chain.rate_submerged,confirmed,mooring chain
 internal,pipeline,10,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,10,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,10,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,10,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,10,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,10,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,pipeline,15,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,15,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,15,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,15,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,15,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,15,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,pipeline,20,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,20,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,20,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,20,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,20,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,20,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,pipeline,25,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,25,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,25,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,25,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,25,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,25,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,pipeline,30,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,30,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,30,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,30,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,30,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,30,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,pipeline,40,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,40,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,40,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,40,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,40,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,40,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,pipeline,50,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,pipeline,50,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,pipeline,50,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,pipeline,50,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,pipeline,50,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,pipeline,50,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,10,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,10,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,10,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,10,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,10,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,10,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,15,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,15,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,15,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,15,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,15,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,15,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,20,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,20,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,20,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,20,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,20,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,20,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,25,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,25,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,25,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,25,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,25,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,25,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,30,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,30,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,30,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,30,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,30,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,30,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,40,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,40,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,40,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,40,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,40,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,40,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
 internal,riser,50,DNV-OS-F101,,,3.000,code minimum,false,f101.ca.internal_cmn_min,confirmed,"minimum, liquid water; design value from a corrosion assessment"
-internal,riser,50,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,operator-specified
+internal,riser,50,API RP 1111,,,,not prescribed,,api1111.ca.treatment,to verify,burst on wall less allowance; value operator-specified
 internal,riser,50,ASME B31.4,,,,not prescribed,,b314.ca.treatment,to verify,t_n = t + A; A operator-specified
-internal,riser,50,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,no allowance term in the design formula
+internal,riser,50,ASME B31.8,,,,not prescribed,,b318.ca.treatment,to verify,value operator-specified
