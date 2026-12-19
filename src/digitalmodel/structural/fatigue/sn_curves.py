@@ -413,7 +413,7 @@ class StandardSNCurves:
 
     # BS 7608 (revised) Curves. Class D is the BS 7608:2014 clause 16.2,
     # Table 18 design curve (mean minus two standard deviations, C2 = 1.52e12,
-    # m = 3, then m = 5 beyond 1e7 cycles), read from the shared catalogue
+    # m = 3, then m = 5 beyond 5e7 cycles, clause 16.4; #5230), read from the shared catalogue
     # record BS7608:D:air at the end of this module (#4265). The former entry
     # (log A = 15.3697, m = 4) was the Table 18 class B mean line and gave
     # lives 15 times too long at 100 MPa and 27 times at 50 MPa.

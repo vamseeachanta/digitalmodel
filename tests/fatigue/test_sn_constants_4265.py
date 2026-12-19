@@ -39,7 +39,8 @@ def test_bs7608_class_d_free_corrosion_worked_case():
 
 @pytest.mark.parametrize("cls", ["B", "C", "D", "E", "F", "F2", "G", "G2", "W1"])
 def test_bs7608_free_corrosion_is_one_third_of_air_first_segment(cls):
-    air = get_library_curve(f"BS7608:{cls}:air")
+    # Class B (plain steel) is first downgraded to class C (16.3.4, #5230).
+    air = get_library_curve(f"BS7608:{'C' if cls == 'B' else cls}:air")
     fc = get_library_curve(f"BS7608:{cls}:free_corrosion")
     s = 150.0  # above every class's knee, so air uses its first segment
     assert fc.cycles(s) == pytest.approx(air.cycles(s) / 3.0, rel=2e-4)

@@ -45,10 +45,73 @@ def test_bs7608_catalogue_branch_continuity(curve_class):
     knee_from_first = (curve.log_a1 - math.log10(n_knee)) / curve.m1
     knee_from_second = (curve.log_a2 - math.log10(n_knee)) / curve.m2
     assert knee_from_second == pytest.approx(knee_from_first, rel=0, abs=0.005)
-    if curve_class != "C":
-        # Classes other than C keep the 1e7-cycle knee and m2 = 5 (main).
-        assert curve.n_transition == 1e7
-        assert curve.m2 == 5.0
+    # BS 7608:2014 clause 16.4: slope m + 2 below Nov = 5e7 for B to W1 (#5230).
+    assert curve.n_transition == 5e7
+    assert curve.m2 == curve.m1 + 2
+
+
+# BS 7608:2014, Table 18, Sov column (N = 5e7), N/mm2, rounded in the table.
+@pytest.mark.parametrize(
+    "curve_class,sov_table,sov_calc,m2,log_a2",
+    [
+        ("B", 67, 66.8740, 6.0, 18.65051),
+        ("D", 31, 31.1657, 5.0, 15.16735),
+        ("E", 28, 27.5641, 5.0, 14.90069),
+        ("F", 23, 23.2814, 5.0, 14.53402),
+        ("G", 17, 16.9959, 5.0, 13.85069),
+        ("W1", 12, 12.3115, 5.0, 13.15052),
+    ],
+)
+def test_bs7608_slope_change_at_5e7_matches_table18_sov(
+    curve_class, sov_table, sov_calc, m2, log_a2
+):
+    """Sov = (10**log_a1 / 5e7)**(1/m1); e.g. D: (10**12.18 / 5e7)**(1/3)
+    = 30271.2**(1/3) = 31.166 MPa, Table 18 gives 31 (#5230)."""
+    curve = get_library_curve(f"BS7608:{curve_class}:air")
+    assert curve.switch_stress == pytest.approx(sov_calc, abs=1e-4)
+    assert round(curve.switch_stress) == sov_table
+    assert curve.m2 == m2
+    assert curve.log_a2 == pytest.approx(log_a2, abs=1e-5)
+    assert curve.cycles(curve.switch_stress) == pytest.approx(5e7)
+
+
+@pytest.mark.parametrize(
+    "curve_class,stress_mpa,expected_cycles,before_5230",
+    [
+        # D at 50 MPa, between Sov (31.17) and Soc (53.29): first segment,
+        # N = 10**12.18 / 50**3 = 1.513561e12 / 1.25e5 = 1.210849e7.
+        # Before #5230: 10**15.63 / 50**5 = 1.365054e7 (1.13 times).
+        ("D", 50.0, 12_108_490, 13_650_545),
+        # D at 20 MPa, below Sov: N = 5e7 * (31.1657 / 20)**5 = 4.594131e8.
+        # Before #5230: 10**15.63 / 20**5 = 1.333061e9 (2.90 times).
+        ("D", 20.0, 459_413_076, 1_333_060_996),
+        # B at 40 MPa, below Sov: N = 5e7 * (66.8740 / 40)**6 = 1.091830e9.
+        # Before #5230: 10**17.01 / 40**5 = 9.993096e8 (0.92 times).
+        ("B", 40.0, 1_091_830_067, 999_309_563),
+    ],
+)
+def test_bs7608_variable_amplitude_life_hand_calculation(
+    curve_class, stress_mpa, expected_cycles, before_5230
+):
+    curve_id = f"BS7608:{curve_class}:air"
+    expected = pytest.approx(expected_cycles, rel=1e-6)
+    assert get_library_curve(curve_id).cycles(stress_mpa) == expected
+    assert calculate_endurance(get_curve(curve_id), stress_mpa) == expected
+    assert get_library_curve(curve_id).cycles(stress_mpa) != pytest.approx(
+        before_5230, rel=1e-3)
+
+
+def test_bs7608_class_b_free_corrosion_is_downgraded_to_class_c():
+    """BS 7608:2014 16.3.4 / Table 20: plain-steel class B is downgraded to
+    class C, then life / 3: log a = 13.6262 - log10(3) = 13.14908, m = 3.5.
+    At 100 MPa: N = 10**13.149079 / 100**3.5 = 1.409544e13 / 1e7 = 1.409544e6;
+    Table 20 gives C2 = 1.41e13. Before #5230: 10**(15 - log10 3) / 100**4
+    = 3.3333e6 (2.36 times)."""
+    curve = get_library_curve("BS7608:B:free_corrosion")
+    assert curve.m1 == 3.5
+    assert curve.log_a1 == pytest.approx(13.14908, abs=1e-5)
+    assert curve.cycles(100.0) == pytest.approx(1_409_544, rel=1e-6)
+    assert curve.cycles(100.0) == pytest.approx(1.41e13 / 100.0**3.5, rel=0.005)
 
 
 def test_class_c_variable_amplitude_knee_in_both_library_apis():

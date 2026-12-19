@@ -889,7 +889,7 @@ class TestMathematicalProperties:
 
 BS7608_REVISED_D_A = 10 ** 12.18
 BS7608_REVISED_D_M = 3.0
-BS7608_REVISED_D_A2 = 10 ** 15.63
+BS7608_REVISED_D_A2 = 10 ** 15.16735  # continuity at 5e7, m = 5 (#5230)
 BS7608_REVISED_D_M2 = 5.0
 BS7608_TABLE18_D_C2 = 1.52e12  # BS 7608:2014 Table 18, class D design
 BS7608_REVISED_T_REF = 22.0  # mm, reference thickness per BS 7608 revised
@@ -907,12 +907,12 @@ class TestBS7608RevisedCurveParameters:
         curve = StandardSNCurves.get_curve("BS_7608_REVISED", "D")
         assert curve.m == pytest.approx(BS7608_REVISED_D_M, rel=1e-6)
         assert curve.m2 == pytest.approx(BS7608_REVISED_D_M2, rel=1e-6)
-        assert curve.knee_cycles == 1e7
+        assert curve.knee_cycles == 5e7  # BS 7608:2014 clause 16.4 (#5230)
 
     def test_bs7608_revised_d_coefficient(self):
         curve = StandardSNCurves.get_curve("BS_7608_REVISED", "D")
         assert curve.A == pytest.approx(BS7608_REVISED_D_A, rel=1e-9)
-        assert curve.A2 == pytest.approx(BS7608_REVISED_D_A2, rel=1e-9)
+        assert curve.A2 == pytest.approx(BS7608_REVISED_D_A2, rel=1e-5)
         # The stored 3-decimal intercept is within 0.5 % of Table 18.
         assert curve.A == pytest.approx(BS7608_TABLE18_D_C2, rel=0.005)
 
@@ -922,7 +922,7 @@ class TestBS7608RevisedCurveParameters:
         assert curve.A != pytest.approx(10 ** 15.3697, rel=1e-3)
 
     def test_bs7608_revised_d_known_n_at_100mpa(self):
-        """Hand calc, m = 3 segment (100 MPa is above the 53.29 MPa knee):
+        """Hand calc, m = 3 segment (100 MPa is above the 31.17 MPa knee):
         N = 10**12.18 / 100**3 = 1.513561e12 / 1e6 = 1.513561e6 cycles.
         Table 18 C2 = 1.52e12 gives 1.520e6. The former preset gave 2.343e7."""
         curve = StandardSNCurves.get_curve("BS_7608_REVISED", "D")
@@ -931,17 +931,20 @@ class TestBS7608RevisedCurveParameters:
         assert N == pytest.approx(1.52e6, rel=0.005)
 
     def test_bs7608_revised_d_known_n_at_50mpa(self):
-        """Hand calc, m = 5 segment (50 MPa is below the knee):
-        N = 10**15.63 / 50**5 = 4.265795e15 / 3.125e8 = 1.365054e7 cycles.
-        The former preset gave 3.748e8, 27.5 times longer."""
+        """Hand calc, m = 3 segment (50 MPa is above the 31.17 MPa knee at
+        5e7 cycles, clause 16.4; #5230):
+        N = 10**12.18 / 50**3 = 1.513561e12 / 1.25e5 = 1.210849e7 cycles.
+        With the knee at 1e7 (before #5230) it gave 1.365054e7; the former
+        preset gave 3.748e8."""
         curve = StandardSNCurves.get_curve("BS_7608_REVISED", "D")
         N = curve.get_allowable_cycles(50.0)
-        assert N == pytest.approx(13_650_545, rel=1e-6)
+        assert N == pytest.approx(12_108_490, rel=1e-6)
 
     def test_bs7608_revised_d_knee_stress(self):
-        """Knee: (10**12.18 / 1e7) ** (1/3) = 53.29 MPa."""
+        """Knee (Sov, clause 16.4): (10**12.18 / 5e7) ** (1/3) = 31.17 MPa;
+        Table 18 gives Sov = 31 (#5230). It was 53.29 MPa at 1e7 cycles."""
         curve = StandardSNCurves.get_curve("BS_7608_REVISED", "D")
-        assert curve.knee_stress == pytest.approx(53.2926, abs=1e-4)
+        assert curve.knee_stress == pytest.approx(31.1657, abs=1e-4)
 
     def test_bs7608_revised_d_matches_catalogue(self):
         from digitalmodel.fatigue.sn_library import get_library_curve
