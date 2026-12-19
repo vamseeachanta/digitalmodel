@@ -28,7 +28,7 @@ from digitalmodel.hydrodynamics.utube_tank import (
 from digitalmodel.hydrodynamics.wang_passing_ship import WangVessel, wang_passing_forces
 from digitalmodel.hydrodynamics.wave_spectra import (
     MIN_BAND_ENERGY_FRACTION,
-    SpectrumBandError,
+    SpectrumBandCoverageError,
     WaveSpectra,
 )
 
@@ -227,18 +227,11 @@ def test_hy04_operability_refuses_multiple_criteria():
     assert operability_analysis(f, rao, sd, {"heave": 10.0})["operability_pct"] == 100.0
 
 
-def test_hy02_band_refusal_is_specific_and_floor_is_labelled_a_choice():
+def test_hy02_band_refusal_is_specific():
     ws = WaveSpectra()
-    with pytest.raises(SpectrumBandError, match="screening choice"):
+    with pytest.raises(SpectrumBandCoverageError, match="holds"):
         ws.bretschneider(4.0, 10.0, freq_min=0.6, freq_max=0.7)
     assert MIN_BAND_ENERGY_FRACTION == 0.5
-    # The floor is a keyword: a looser screening floor accepts the same band.
-    omega, spectrum = ws.bretschneider(
-        4.0, 10.0, freq_min=0.6, freq_max=0.7, min_band_energy_fraction=0.05
-    )
-    assert ws.spectral_moment(omega, spectrum, n=0) == pytest.approx(1.0, rel=1e-6)
-    with pytest.raises(ValueError, match="min_band_energy_fraction"):
-        ws.jonswap(4.0, 10.0, min_band_energy_fraction=1.5)
 
 
 def test_hy02_operability_marks_out_of_band_sea_state_not_evaluated():
@@ -250,28 +243,18 @@ def test_hy02_operability_marks_out_of_band_sea_state_not_evaluated():
         {"hs": 2.0, "tp": 20.0, "probability": 0.2},  # peak 0.314 rad/s < 0.4
     ]
     result = operability_analysis(f, rao, sd, {"heave": 1.0})
-    # 0.5 operable over 0.8 evaluated; the out-of-band cell counts neither way.
-    assert result["operability_pct"] == pytest.approx(62.5)
-    assert result["evaluation_status"] == "PARTIAL"
-    assert result["fully_evaluated"] is False
-    assert result["not_evaluated_cells"] == [(2.0, 20.0)]
+    # The not-evaluated cell is not counted operable (lower bound); the upper
+    # bound counts it operable.
+    assert result["operability_pct"] == pytest.approx(50.0)
+    assert result["operability_upper_pct"] == pytest.approx(70.0)
     assert result["not_evaluated_probability"] == pytest.approx(0.2)
-    assert result["evaluated_probability"] == pytest.approx(0.8)
-    assert result["evaluated_probability_pct"] == pytest.approx(80.0)
     rows = result["sea_state_results"]
     assert [r["operable"] for r in rows] == [True, False, None]
-    assert rows[2]["status"] == "NOT_EVALUATED"
-    assert "excludes the spectral peak" in rows[2]["reason"]
-
-    only_out = operability_analysis(f, rao, [sd[2]], {"heave": 1.0})
-    assert only_out["evaluation_status"] == "NOT_EVALUATED"
-    assert math.isnan(only_out["operability_pct"])
+    assert "excludes the spectral peak" in rows[2]["not_evaluated_reason"]
 
     complete = operability_analysis(f, rao, sd[:2], {"heave": 1.0})
-    assert complete["evaluation_status"] == "COMPLETE"
-    assert complete["fully_evaluated"] is True
-    assert complete["not_evaluated_cells"] == []
     assert complete["not_evaluated_probability"] == 0.0
+    assert complete["operability_pct"] == complete["operability_upper_pct"]
 
 
 # ---------------------------------------------------------------- HY-05

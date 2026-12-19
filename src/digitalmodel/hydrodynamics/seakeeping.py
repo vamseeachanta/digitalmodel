@@ -26,7 +26,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 
-from .wave_spectra import MIN_BAND_ENERGY_FRACTION, SpectrumBandError, WaveSpectra
+from .wave_spectra import SpectrumBandCoverageError, WaveSpectra
 
 _trapezoid = getattr(np, "trapezoid", None) or np.trapz
 
@@ -140,8 +140,6 @@ def operability_analysis(
     criteria: Dict[str, float],
     spectrum_type: str = "jonswap",
     gamma: float = 3.3,
-    *,
-    min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
 ) -> Dict:
     """Compute operability percentage from scatter diagram and motion criteria.
 
@@ -165,37 +163,27 @@ def operability_analysis(
             the single RAO array cannot be checked against several DOF limits.
         spectrum_type: Wave spectrum type ('jonswap', 'pm', 'bretschneider').
         gamma: JONSWAP peakedness parameter.
-        min_band_energy_fraction: Minimum share of a sea state's full-band m0
-            that the RAO band must hold (passed to the spectrum; default 0.5 is
-            a screening choice of this implementation, not from a standard).
-
-    A sea state whose spectrum the RAO band cannot represent (the band misses
-    its peak or holds less than ``min_band_energy_fraction`` of its m0; see
-    :class:`SpectrumBandError`) is not rescaled and not evaluated. It is
-    excluded from both the numerator and the denominator of
-    ``operability_pct`` and is reported, with its probability, in
-    ``not_evaluated_cells`` and ``not_evaluated_probability``. Such a cell is
-    neither operable nor non-operable: ``operability_pct`` then applies to the
-    evaluated probability only, and ``evaluation_status`` is ``"PARTIAL"``
-    (or ``"NOT_EVALUATED"`` when no positive-probability cell was evaluated).
 
     Returns:
         Dictionary with:
-            - ``operability_pct``: percentage of the *evaluated* probability
-              that is operable; NaN when no positive-probability sea state was
-              evaluated
-            - ``sea_state_results``: per-sea-state breakdown; evaluated rows
-              keep their keys unchanged, and a not-evaluated row additionally
-              has ``status`` ``"NOT_EVALUATED"`` and a ``reason``, with
-              ``operable`` / ``m0`` / ``significant_amplitude`` set to ``None``
-            - ``evaluation_status``: ``"COMPLETE"``, ``"PARTIAL"`` or
-              ``"NOT_EVALUATED"``
-            - ``fully_evaluated``: True only when no probability was excluded
-            - ``not_evaluated_cells``: list of ``(hs, tp)`` tuples not evaluated
-            - ``not_evaluated_probability``: total probability of those cells
-            - ``evaluated_probability``: total probability of evaluated cells
-            - ``evaluated_probability_pct``: evaluated share of the total
-              scatter-diagram probability (100 when the total is zero)
+            - ``operability_pct``: probability-weighted percentage of sea
+              states evaluated as operable. Sea states that are not evaluated
+              count as not operable, so this is a lower bound.
+            - ``operability_upper_pct``: the same with every not-evaluated
+              sea state counted as operable (upper bound).
+            - ``not_evaluated_probability``: summed probability of the sea
+              states that were not evaluated, and ``not_evaluated_pct`` as a
+              percentage of the total probability.
+            - ``sea_state_results``: per-sea-state breakdown; a sea state the
+              RAO band cannot support has ``operable``, ``m0`` and
+              ``significant_amplitude`` set to None and a
+              ``not_evaluated_reason``.
+
+    A sea state whose spectrum the RAO frequency band cannot support (the
+    band misses the spectral peak or holds less than
+    ``wave_spectra.MIN_BAND_ENERGY_FRACTION`` of its energy) is not rescaled
+    and is not evaluated; the other sea states are still evaluated (review
+    finding 5 on HY-02).
 
     Raises:
         ValueError: If any probability is negative, or if the RAO frequencies
@@ -241,9 +229,7 @@ def operability_analysis(
 
     operable_weight = 0.0
     total_weight = 0.0
-    evaluated_weight = 0.0
     not_evaluated_weight = 0.0
-    not_evaluated_cells = []
     sea_state_results = []
 
     for entry in scatter_diagram:
@@ -260,29 +246,26 @@ def operability_analysis(
         step = SPECTRUM_STEP_PER_PEAK * 2.0 * math.pi / tp
         n_points = max(len(rao_freqs), math.ceil((freq_max - freq_min) / step) + 1)
 
-        if spectrum_type == "jonswap":
-            generate = ws.jonswap
-            extra = {"gamma": gamma}
-        elif spectrum_type == "pm":
-            generate = ws.pierson_moskowitz
-            extra = {}
-        elif spectrum_type == "bretschneider":
-            generate = ws.bretschneider
-            extra = {}
-        else:
-            raise ValueError(f"Unknown spectrum type: {spectrum_type}")
         try:
-            omega, S_wave = generate(
-                hs=hs, tp=tp, **extra,
-                freq_min=freq_min, freq_max=freq_max, n_points=n_points,
-                min_band_energy_fraction=min_band_energy_fraction,
-            )
-        except SpectrumBandError as exc:
-            # The RAO band cannot represent this sea state; rescaling it would
-            # misplace its energy. Mark the cell not evaluated rather than
-            # aborting the scatter diagram or counting the cell either way.
+            if spectrum_type == "jonswap":
+                omega, S_wave = ws.jonswap(
+                    hs=hs, tp=tp, gamma=gamma,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            elif spectrum_type == "pm":
+                omega, S_wave = ws.pierson_moskowitz(
+                    hs=hs, tp=tp,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            elif spectrum_type == "bretschneider":
+                omega, S_wave = ws.bretschneider(
+                    hs=hs, tp=tp,
+                    freq_min=freq_min, freq_max=freq_max, n_points=n_points,
+                )
+            else:
+                raise ValueError(f"Unknown spectrum type: {spectrum_type}")
+        except SpectrumBandCoverageError as exc:
             not_evaluated_weight += prob
-            not_evaluated_cells.append((hs, tp))
             sea_state_results.append({
                 "hs": hs,
                 "tp": tp,
@@ -290,11 +273,9 @@ def operability_analysis(
                 "m0": None,
                 "significant_amplitude": None,
                 "operable": None,
-                "status": "NOT_EVALUATED",
-                "reason": str(exc),
+                "not_evaluated_reason": str(exc),
             })
             continue
-        evaluated_weight += prob
 
         # The spectrum grid is uniform over the RAO band; the RAO may be
         # nonuniform. Integrate on the union of both grids so every supplied
@@ -328,32 +309,19 @@ def operability_analysis(
             "operable": is_operable,
         })
 
-    if evaluated_weight > 0:
-        operability_pct = operable_weight / evaluated_weight * 100.0
-    elif not_evaluated_weight > 0:
-        # Every cell with probability was excluded: no operability exists.
-        operability_pct = float("nan")
-    else:
-        operability_pct = 0.0  # empty or zero-probability scatter diagram
-
-    if not_evaluated_cells:
-        evaluation_status = (
-            "NOT_EVALUATED" if evaluated_weight == 0 and not_evaluated_weight > 0
-            else "PARTIAL"
+    if total_weight > 0:
+        operability_pct = operable_weight / total_weight * 100.0
+        operability_upper_pct = (
+            (operable_weight + not_evaluated_weight) / total_weight * 100.0
         )
+        not_evaluated_pct = not_evaluated_weight / total_weight * 100.0
     else:
-        evaluation_status = "COMPLETE"
-    evaluated_probability_pct = (
-        evaluated_weight / total_weight * 100.0 if total_weight > 0 else 100.0
-    )
+        operability_pct = operability_upper_pct = not_evaluated_pct = 0.0
 
     return {
         "operability_pct": operability_pct,
-        "sea_state_results": sea_state_results,
-        "evaluation_status": evaluation_status,
-        "fully_evaluated": evaluation_status == "COMPLETE",
-        "not_evaluated_cells": not_evaluated_cells,
+        "operability_upper_pct": operability_upper_pct,
         "not_evaluated_probability": not_evaluated_weight,
-        "evaluated_probability": evaluated_weight,
-        "evaluated_probability_pct": evaluated_probability_pct,
+        "not_evaluated_pct": not_evaluated_pct,
+        "sea_state_results": sea_state_results,
     }

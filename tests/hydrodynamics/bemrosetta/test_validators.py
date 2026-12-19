@@ -789,7 +789,7 @@ class TestCausalityCheckerAnalyticPair:
             _pair_results(self.W60, a_values, b_values)
         )
         assert report.metrics["kk_error_heave-heave"] > 1.0
-        assert any("Kramers-Kronig violation" in w for w in report.warnings)
+        assert any("Kramers-Kronig" in w for w in report.warnings)
         # Non-blocking: K-K residuals on a finite grid are diagnostics.
         assert report.errors == []
 

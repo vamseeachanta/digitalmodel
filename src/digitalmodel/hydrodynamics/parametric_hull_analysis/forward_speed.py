@@ -226,6 +226,15 @@ def correct_rao_for_speed(
             )
         headings = np.zeros(1)
 
+    # Review finding 1: the wave-frequency grid may be in any order. Sort it
+    # so the monotonic-region search below starts at the lowest frequency.
+    omegas = np.asarray(omegas, dtype=float)
+    order = np.argsort(omegas, kind="stable")
+    omegas = omegas[order]
+    amp = amp[order]
+    if phase is not None:
+        phase = np.asarray(phase, dtype=float)[order]
+
     n_omega = len(omegas)
     n_heading = len(headings)
     n_dof = amp.shape[-1]

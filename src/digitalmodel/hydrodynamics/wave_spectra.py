@@ -17,37 +17,23 @@ LEGACY_N_POINTS = 100
 
 # HY-02: minimum share of the spectrum's full-band m0 that the sampled band
 # must hold before it is rescaled to the target Hs, and the reference band
-# (multiples of the peak frequency) used to evaluate the full-band m0.
-# The 0.5 default is a screening choice of this implementation; it is not
-# taken from DNV-RP-C205 or any other standard. It rejects gross truncation
-# only: integrated-moment accuracy of a band above the floor is governed by
-# default_frequency_grid's qualification. Callers may set a stricter (or, at
-# their own risk, looser) floor with the ``min_band_energy_fraction`` keyword.
+# (multiples of the peak frequency) used to evaluate the full-band m0. The
+# 50 % floor is a screening choice made in this module, not a value taken
+# from a standard or other source; no source for it was found in this
+# repository. It rejects gross truncation only; integrated-moment accuracy of
+# a band above the floor is governed by default_frequency_grid's qualification.
 MIN_BAND_ENERGY_FRACTION = 0.5
 _REFERENCE_BAND_PEAK_MULTIPLE = 50.0
 _REFERENCE_BAND_POINTS = 20001
 
 
-class SpectrumBandError(ValueError):
-    """The sampled frequency band cannot represent the requested sea state (HY-02).
+class SpectrumBandCoverageError(ValueError):
+    """The sampled band misses the spectral peak or most of the energy (HY-02).
 
-    Raised when the band excludes the spectral peak or holds less than the
-    required share of the full-band m0, so rescaling it to the target Hs would
-    move the sea-state energy to the wrong frequencies. Callers that evaluate
-    many sea states (e.g. a scatter diagram) may catch this to mark the single
-    sea state as not evaluated instead of aborting.
+    Raised instead of rescaling the band to the target Hs. A caller that
+    evaluates many sea states (a scatter diagram) can mark the affected sea
+    state as not evaluated and continue with the others.
     """
-
-
-def _validate_min_band_energy_fraction(value: float) -> float:
-    if isinstance(value, bool) or not (
-        isinstance(value, (int, float, np.floating, np.integer))
-        and np.isfinite(value) and 0.0 < value <= 1.0
-    ):
-        raise ValueError(
-            f"min_band_energy_fraction must be a finite number in (0, 1], got {value!r}"
-        )
-    return float(value)
 
 
 def _positive_frequency_mask(frequencies: np.ndarray) -> np.ndarray:
@@ -118,28 +104,20 @@ class WaveSpectra:
         spectrum: np.ndarray,
         tp: float,
         raw_shape,
-        min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
     ) -> None:
         """Refuse a sampled band that misses the peak or most of the energy (HY-02).
 
         Rescaling the energy in an arbitrary band to the full Hs moves the sea
         state to the wrong frequencies. The band must contain the peak frequency
-        and at least ``min_band_energy_fraction`` of the full-band m0, evaluated
-        on a reference band of 0 to 50 x omega_p. The default floor
-        (MIN_BAND_ENERGY_FRACTION = 0.5) is a screening choice of this
-        implementation, not a value from a standard.
-
-        Raises:
-            SpectrumBandError: The band excludes the peak or holds too little energy.
-            ValueError: ``tp`` or ``min_band_energy_fraction`` is invalid.
+        and at least MIN_BAND_ENERGY_FRACTION of the full-band m0, evaluated on a
+        reference band of 0 to 50 x omega_p.
         """
-        min_fraction = _validate_min_band_energy_fraction(min_band_energy_fraction)
         if not (np.isfinite(tp) and tp > 0.0):
             raise ValueError(f"Peak period tp must be finite and positive, got {tp!r}")
         omega_p = 2 * np.pi / tp
         f_lo, f_hi = float(np.min(frequencies)), float(np.max(frequencies))
         if not (f_lo <= omega_p <= f_hi):
-            raise SpectrumBandError(
+            raise SpectrumBandCoverageError(
                 f"The sampled frequency band [{f_lo:.4g}, {f_hi:.4g}] rad/s excludes the spectral "
                 f"peak omega_p = {omega_p:.4g} rad/s (Tp = {tp} s)"
             )
@@ -151,12 +129,11 @@ class WaveSpectra:
         if not (full_m0 > 0.0):
             return  # zero-energy sea state; handled by the normalisation
         fraction = band_m0 / full_m0
-        if not fraction >= min_fraction:
-            raise SpectrumBandError(
+        if not fraction >= MIN_BAND_ENERGY_FRACTION:
+            raise SpectrumBandCoverageError(
                 f"The sampled frequency band [{f_lo:.4g}, {f_hi:.4g}] rad/s holds {fraction:.1%} "
-                f"of the spectrum m0 for Tp = {tp} s; at least {min_fraction:.0%} is "
-                "required before rescaling to Hs (min_band_energy_fraction: a screening "
-                "choice of this implementation, not a value from a standard)"
+                f"of the spectrum m0 for Tp = {tp} s; at least "
+                f"{MIN_BAND_ENERGY_FRACTION:.0%} is required before rescaling to Hs"
             )
 
     def _normalize_to_significant_height(
@@ -166,7 +143,6 @@ class WaveSpectra:
         hs: float,
         tp: Optional[float] = None,
         raw_shape=None,
-        min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
     ) -> np.ndarray:
         """Scale a discrete spectrum so its integrated energy matches the target Hs.
 
@@ -176,9 +152,7 @@ class WaveSpectra:
         """
         target_m0 = hs**2 / 16.0
         if raw_shape is not None and tp is not None and target_m0 > 0.0:
-            self._check_band_coverage(
-                frequencies, spectrum, tp, raw_shape, min_band_energy_fraction
-            )
+            self._check_band_coverage(frequencies, spectrum, tp, raw_shape)
         if target_m0 <= 0.0:
             return np.zeros_like(spectrum)
 
@@ -195,9 +169,7 @@ class WaveSpectra:
         gamma: float = 3.3,
         freq_min: float = 0.02,
         freq_max: Optional[float] = None,
-        n_points: Optional[int] = None,
-        *,
-        min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
+        n_points: Optional[int] = None
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Generate JONSWAP wave spectrum
@@ -211,16 +183,9 @@ class WaveSpectra:
             freq_min: Minimum frequency (rad/s)
             freq_max: Maximum frequency (rad/s)
             n_points: Number of frequency points
-            min_band_energy_fraction: Minimum share of the full-band m0 the
-                sampled band must hold before rescaling to Hs (default 0.5, a
-                screening choice of this implementation, not from a standard).
 
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
-
-        Raises:
-            SpectrumBandError: The band excludes the spectral peak or holds less
-                than ``min_band_energy_fraction`` of the full-band m0 (HY-02).
 
         Reference:
             DNV-RP-C205 Section 3.5.2
@@ -255,8 +220,7 @@ class WaveSpectra:
         S_jonswap = raw(omega)
 
         return omega, self._normalize_to_significant_height(
-            omega, S_jonswap, hs, tp=tp, raw_shape=raw,
-            min_band_energy_fraction=min_band_energy_fraction,
+            omega, S_jonswap, hs, tp=tp, raw_shape=raw
         )
 
     def pierson_moskowitz(
@@ -265,9 +229,7 @@ class WaveSpectra:
         tp: float,
         freq_min: float = 0.02,
         freq_max: Optional[float] = None,
-        n_points: Optional[int] = None,
-        *,
-        min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
+        n_points: Optional[int] = None
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Generate Pierson-Moskowitz wave spectrum (fully developed seas)
@@ -280,16 +242,9 @@ class WaveSpectra:
             freq_min: Minimum frequency (rad/s)
             freq_max: Maximum frequency (rad/s)
             n_points: Number of frequency points
-            min_band_energy_fraction: Minimum share of the full-band m0 the
-                sampled band must hold before rescaling to Hs (default 0.5, a
-                screening choice of this implementation, not from a standard).
 
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
-
-        Raises:
-            SpectrumBandError: The band excludes the spectral peak or holds less
-                than ``min_band_energy_fraction`` of the full-band m0 (HY-02).
 
         Reference:
             DNV-RP-C205 Section 3.5.1
@@ -316,8 +271,7 @@ class WaveSpectra:
         S_pm = raw(omega)
 
         return omega, self._normalize_to_significant_height(
-            omega, S_pm, hs, tp=tp, raw_shape=raw,
-            min_band_energy_fraction=min_band_energy_fraction,
+            omega, S_pm, hs, tp=tp, raw_shape=raw
         )
 
     def bretschneider(
@@ -326,9 +280,7 @@ class WaveSpectra:
         tp: float,
         freq_min: float = 0.02,
         freq_max: Optional[float] = None,
-        n_points: Optional[int] = None,
-        *,
-        min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
+        n_points: Optional[int] = None
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Generate Bretschneider two-parameter wave spectrum
@@ -341,16 +293,9 @@ class WaveSpectra:
             freq_min: Minimum frequency (rad/s)
             freq_max: Maximum frequency (rad/s)
             n_points: Number of frequency points
-            min_band_energy_fraction: Minimum share of the full-band m0 the
-                sampled band must hold before rescaling to Hs (default 0.5, a
-                screening choice of this implementation, not from a standard).
 
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
-
-        Raises:
-            SpectrumBandError: The band excludes the spectral peak or holds less
-                than ``min_band_energy_fraction`` of the full-band m0 (HY-02).
         """
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
@@ -373,8 +318,7 @@ class WaveSpectra:
         S_bs = raw(omega)
 
         return omega, self._normalize_to_significant_height(
-            omega, S_bs, hs, tp=tp, raw_shape=raw,
-            min_band_energy_fraction=min_band_energy_fraction,
+            omega, S_bs, hs, tp=tp, raw_shape=raw
         )
 
     def issc(
@@ -383,9 +327,7 @@ class WaveSpectra:
         tp: float,
         freq_min: float = 0.02,
         freq_max: Optional[float] = None,
-        n_points: Optional[int] = None,
-        *,
-        min_band_energy_fraction: float = MIN_BAND_ENERGY_FRACTION,
+        n_points: Optional[int] = None
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
         Generate ISSC modified Pierson-Moskowitz spectrum
@@ -399,16 +341,9 @@ class WaveSpectra:
             freq_min: Minimum frequency (rad/s)
             freq_max: Maximum frequency (rad/s)
             n_points: Number of frequency points
-            min_band_energy_fraction: Minimum share of the full-band m0 the
-                sampled band must hold before rescaling to Hs (default 0.5, a
-                screening choice of this implementation, not from a standard).
 
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
-
-        Raises:
-            SpectrumBandError: The band excludes the spectral peak or holds less
-                than ``min_band_energy_fraction`` of the full-band m0 (HY-02).
         """
         # Frequency array
         freq_max, n_points = default_frequency_grid(tp, freq_max, n_points)
@@ -431,8 +366,7 @@ class WaveSpectra:
         S_omega = raw(omega)
 
         return omega, self._normalize_to_significant_height(
-            omega, S_omega, hs, tp=tp, raw_shape=raw,
-            min_band_energy_fraction=min_band_energy_fraction,
+            omega, S_omega, hs, tp=tp, raw_shape=raw
         )
 
     def generate_spectrum(
@@ -447,10 +381,6 @@ class WaveSpectra:
 
         Returns:
             (frequencies, spectral_densities) in rad/s and m²·s
-
-        Raises:
-            SpectrumBandError: The band excludes the spectral peak or holds less
-                than ``min_band_energy_fraction`` of the full-band m0 (HY-02).
         """
         if params.spectrum_type == WaveSpectrumType.JONSWAP:
             return self.jonswap(
