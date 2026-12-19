@@ -1,0 +1,221 @@
+{
+  "api_pressure_only": {
+    "checks": {
+      "burst": 0.6125838190135992,
+      "collapse": 0.2078617898316636,
+      "propagation": 0.8341387748259395
+    },
+    "code_reference": "API RP 1111 (2015)",
+    "details": {
+      "burst": {
+        "d_over_t": 18.000000000000004,
+        "f_d": 0.72,
+        "p_b": 52147058.82352941,
+        "p_b_design": 37545882.35294117,
+        "p_net": 23000000.0,
+        "utilisation": 0.6125838190135992
+      },
+      "collapse": {
+        "f_c": 0.8,
+        "p_c": 42095278.82486804,
+        "p_c_design": 33676223.059894435,
+        "p_e": 7000000.0,
+        "p_el": 78008411.34174466,
+        "p_y": 49999999.99999999,
+        "utilisation": 0.2078617898316636
+      },
+      "propagation": {
+        "f_p": 0.8,
+        "p_e": 7000000.0,
+        "p_pr": 10489861.236610023,
+        "p_pr_design": 8391888.989288019,
+        "utilisation": 0.8341387748259395
+      }
+    },
+    "governing_check": "propagation",
+    "is_safe": true,
+    "max_utilisation": 0.8341387748259395,
+    "unevaluated_loads": []
+  },
+  "api_with_moment": {
+    "checks": {
+      "burst": 0.6125838190135992,
+      "collapse": 0.2078617898316636,
+      "propagation": 0.8341387748259395
+    },
+    "code_reference": "API RP 1111 (2015)",
+    "details": {
+      "burst": {
+        "d_over_t": 18.000000000000004,
+        "f_d": 0.72,
+        "p_b": 52147058.82352941,
+        "p_b_design": 37545882.35294117,
+        "p_net": 23000000.0,
+        "utilisation": 0.6125838190135992
+      },
+      "collapse": {
+        "f_c": 0.8,
+        "p_c": 42095278.82486804,
+        "p_c_design": 33676223.059894435,
+        "p_e": 7000000.0,
+        "p_el": 78008411.34174466,
+        "p_y": 49999999.99999999,
+        "utilisation": 0.2078617898316636
+      },
+      "propagation": {
+        "f_p": 0.8,
+        "p_e": 7000000.0,
+        "p_pr": 10489861.236610023,
+        "p_pr_design": 8391888.989288019,
+        "utilisation": 0.8341387748259395
+      }
+    },
+    "governing_check": "propagation",
+    "is_safe": false,
+    "max_utilisation": 0.8341387748259395,
+    "unevaluated_loads": [
+      "bending_moment"
+    ]
+  },
+  "dnv_loaded": {
+    "checks": {
+      "collapse": 0.22070356079084646,
+      "combined_loading": 0.5897912220578759,
+      "pressure_containment": 0.6325611504282622,
+      "propagation_buckling": 0.9223543628509483
+    },
+    "code_reference": "DNV-ST-F101 (2021)",
+    "details": {
+      "collapse": {
+        "f_0": 0.005,
+        "p_c": 41507712.730930895,
+        "p_c_design": 31716751.53276603,
+        "p_e": 7000000.0,
+        "p_el": 65715933.62859934,
+        "p_p": 47222222.22222222,
+        "t2": 0.016999999999999998,
+        "utilisation": 0.22070356079084646
+      },
+      "combined_loading": {
+        "M_Sd": 100000.0,
+        "M_p": 721004.8499999999,
+        "S_Sd": 500000.0,
+        "S_p": 7378187.426588308,
+        "p_c": 41507712.730930895,
+        "pressure_ratio": 0.5541138859925847,
+        "utilisation": 0.5897912220578759
+      },
+      "pressure_containment": {
+        "f_cb": 432000000.0,
+        "gamma_inc": 1.0,
+        "gamma_m": 1.15,
+        "gamma_sc": 1.138,
+        "p_b": 47584490.41586154,
+        "p_b_design": 36360121.04826282,
+        "p_net": 23000000.0,
+        "t1": 0.01475,
+        "utilisation": 0.6325611504282622
+      },
+      "propagation_buckling": {
+        "p_e": 7000000.0,
+        "p_pr": 9932082.905407574,
+        "p_pr_design": 7589274.016510718,
+        "t2": 0.016999999999999998,
+        "utilisation": 0.9223543628509483
+      }
+    },
+    "governing_check": "propagation_buckling",
+    "is_safe": true,
+    "max_utilisation": 0.9223543628509483,
+    "unevaluated_loads": []
+  },
+  "dnv_pressure_only": {
+    "checks": {
+      "collapse": 0.22070356079084646,
+      "combined_loading": 0.5541138859925847,
+      "pressure_containment": 0.6325611504282622,
+      "propagation_buckling": 0.9223543628509483
+    },
+    "code_reference": "DNV-ST-F101 (2021)",
+    "details": {
+      "collapse": {
+        "f_0": 0.005,
+        "p_c": 41507712.730930895,
+        "p_c_design": 31716751.53276603,
+        "p_e": 7000000.0,
+        "p_el": 65715933.62859934,
+        "p_p": 47222222.22222222,
+        "t2": 0.016999999999999998,
+        "utilisation": 0.22070356079084646
+      },
+      "combined_loading": {
+        "M_Sd": 0.0,
+        "M_p": 721004.8499999999,
+        "S_Sd": 0.0,
+        "S_p": 7378187.426588308,
+        "p_c": 41507712.730930895,
+        "pressure_ratio": 0.5541138859925847,
+        "utilisation": 0.5541138859925847
+      },
+      "pressure_containment": {
+        "f_cb": 432000000.0,
+        "gamma_inc": 1.0,
+        "gamma_m": 1.15,
+        "gamma_sc": 1.138,
+        "p_b": 47584490.41586154,
+        "p_b_design": 36360121.04826282,
+        "p_net": 23000000.0,
+        "t1": 0.01475,
+        "utilisation": 0.6325611504282622
+      },
+      "propagation_buckling": {
+        "p_e": 7000000.0,
+        "p_pr": 9932082.905407574,
+        "p_pr_design": 7589274.016510718,
+        "t2": 0.016999999999999998,
+        "utilisation": 0.9223543628509483
+      }
+    },
+    "governing_check": "propagation_buckling",
+    "is_safe": true,
+    "max_utilisation": 0.9223543628509483,
+    "unevaluated_loads": []
+  },
+  "geometry": {
+    "d_over_t": 18.000000000000004,
+    "t1_m": 0.01475,
+    "t2_m": 0.016999999999999998
+  },
+  "input_domain": [
+    {
+      "field": "poissons_ratio",
+      "message": "Poisson's ratio must be in (-1, 0.5]",
+      "rejected": true,
+      "value": "1.0"
+    },
+    {
+      "field": "youngs_modulus",
+      "message": "youngs_modulus must be finite",
+      "rejected": true,
+      "value": "inf"
+    }
+  ],
+  "inputs": {
+    "bending_moment_nm": 100000.0,
+    "corrosion_allowance_m": 0.001,
+    "effective_tension_n": 500000.0,
+    "external_pressure_pa": 7000000.0,
+    "fabrication_tolerance": 0.125,
+    "fabrication_type": "seamless",
+    "internal_pressure_pa": 30000000.0,
+    "material_label": "synthetic",
+    "outer_diameter_m": 0.324,
+    "poissons_ratio": 0.3,
+    "pressure_reference": "common reference for internal and external pressure; synthetic",
+    "safety_class": "medium",
+    "smts_pa": 535000000.0,
+    "smys_pa": 450000000.0,
+    "wall_thickness_m": 0.018,
+    "youngs_modulus_pa": 207000000000.0
+  }
+}

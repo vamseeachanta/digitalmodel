@@ -68,3 +68,4 @@ The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
 |---|---|
 | [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
 | [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
+| [Wall-thickness code-check module analysis](reports/modules/structural_analysis/index.html) | Public `structural/analysis` check API inventory, synthetic DNV-ST-F101 and API RP 1111 pressure checks against hand arithmetic, open findings and `NOT_EVALUATED` limits |
