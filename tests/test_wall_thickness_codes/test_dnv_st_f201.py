@@ -310,8 +310,6 @@ def test_combined_consistent_with_simplified_code_check_example():
         DNVOSF201Input(**inputs), np.array(inputs["arc_lengths"]),
         np.array(inputs["effective_tension_kN"]),
         np.array(inputs["bending_moment_kNm"]),
-        np.array(inputs["external_pressure_MPa"]),
-        np.array(inputs["internal_pressure_MPa"]),
     )
     geometry = PipeGeometry(inputs["outer_diameter"], inputs["wall_thickness"])
     material = PipeMaterial("X65", inputs["smys"], inputs["smts"])

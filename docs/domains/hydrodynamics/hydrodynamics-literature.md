@@ -32,9 +32,9 @@ Parameters: Hs significant wave height (m), Tp peak period (s), ωp = 2π/Tp (ra
 
 | Model | Form | Applicability | Source |
 |-------|------|---------------|--------|
-| Pierson-Moskowitz | S = α g² ω⁻⁵ exp[−1.25(ωp/ω)⁴] | Fully developed wind sea, one-parameter family in Hs and Tp | R12, R3 Sec. 3.5.1 |
+| Pierson-Moskowitz | S = α g² ω⁻⁵ exp[−1.25(ωp/ω)⁴] | Fully developed wind sea, one-parameter family in Hs and Tp | R12, R3 Sec. 3.5 |
 | Bretschneider | Two-parameter PM form in Hs and Tp | Open-ocean sea states | R3 |
-| JONSWAP | PM × γ^exp[−(ω−ωp)²/(2σ²ωp²)], σ = 0.07 (ω ≤ ωp), 0.09 above | Fetch-limited seas; γ = 3.3 mean; DNV-RP-C205 gives γ as a function of Tp/√Hs | R11, R3 Sec. 3.5.2 |
+| JONSWAP | PM × γ^exp[−(ω−ωp)²/(2σ²ωp²)], σ = 0.07 (ω ≤ ωp), 0.09 above | Fetch-limited seas; γ = 3.3 mean; DNV-RP-C205 gives γ as a function of Tp/√Hs | R11, R3 Sec. 3.5 |
 
 Relations: Hs = 4√m0; Tz = 2π√(m0/m2). Rayleigh amplitude statistics assume a narrow-band Gaussian process (R1).
 

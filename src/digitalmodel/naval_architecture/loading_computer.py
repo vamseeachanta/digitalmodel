@@ -66,6 +66,15 @@ from digitalmodel.naval_architecture.damage_stability import (
 )
 
 RHO_SEAWATER_T_M3 = 1.025  # t/m^3
+
+
+def _is_finite_number(value: Any) -> bool:
+    """True for a real, finite number (NaN and +/-inf are refused)."""
+    try:
+        return math.isfinite(value)
+    except TypeError:
+        return False
+
 RHO_FRESHWATER_T_M3 = 1.000  # t/m^3
 G_M_S2 = 9.81  # m/s^2 (for tonnes-force -> kN)
 
@@ -86,8 +95,10 @@ class BoxHull:
     depth_m: float
 
     def __post_init__(self) -> None:
-        if min(self.length_m, self.beam_m, self.depth_m) <= 0.0:
-            raise ValueError("hull length, beam and depth must be positive")
+        # NA-03: NaN passes a ``<= 0`` comparison, so finiteness is checked first.
+        dims = (self.length_m, self.beam_m, self.depth_m)
+        if not all(_is_finite_number(v) for v in dims) or min(dims) <= 0.0:
+            raise ValueError("hull length, beam and depth must be finite and positive")
 
 
 @dataclass
@@ -108,8 +119,21 @@ class WeightItem:
     length_m: float | None = None
 
     def __post_init__(self) -> None:
-        if self.weight_t < 0.0:
-            raise ValueError(f"weight_t must be non-negative for {self.name!r}")
+        # NA-03: a NaN weight or centre propagates into trim and the load curve
+        # (where max/min clipping silently discards it), so it is refused here.
+        if not _is_finite_number(self.weight_t) or self.weight_t < 0.0:
+            raise ValueError(
+                f"weight_t must be finite and non-negative for {self.name!r}"
+            )
+        for label, value in (("lcg_m", self.lcg_m), ("vcg_m", self.vcg_m)):
+            if not _is_finite_number(value):
+                raise ValueError(f"{label} must be finite for {self.name!r}")
+        if self.length_m is not None and (
+            not _is_finite_number(self.length_m) or self.length_m <= 0.0
+        ):
+            raise ValueError(
+                f"length_m must be finite and positive when given for {self.name!r}"
+            )
 
 
 @dataclass
@@ -121,6 +145,28 @@ class DamageCase:
     x_center_m: float  # longitudinal centre of the compartment from aft end
     permeability: float = 0.95  # fraction of volume floodable
     breadth_m: float | None = None  # defaults to full beam
+
+    def __post_init__(self) -> None:
+        # NA-04: a negative or NaN compartment length makes the "damage" raise
+        # GM; every field is checked for finiteness and sign.
+        if not _is_finite_number(self.length_m) or self.length_m <= 0.0:
+            raise ValueError(
+                f"damage case {self.name!r}: length_m must be finite and positive"
+            )
+        if not _is_finite_number(self.x_center_m):
+            raise ValueError(f"damage case {self.name!r}: x_center_m must be finite")
+        if not _is_finite_number(self.permeability) or not (
+            0.0 <= self.permeability <= 1.0
+        ):
+            raise ValueError(
+                f"damage case {self.name!r}: permeability must be finite and 0.0-1.0"
+            )
+        if self.breadth_m is not None and (
+            not _is_finite_number(self.breadth_m) or self.breadth_m <= 0.0
+        ):
+            raise ValueError(
+                f"damage case {self.name!r}: breadth_m must be finite and positive"
+            )
 
 
 # --------------------------------------------------------------------------- #
@@ -142,6 +188,11 @@ class Equilibrium:
     km_m: float
     gm_t_m: float  # transverse metacentric height
     gm_l_m: float  # longitudinal metacentric height
+    # Hull section used for the wall-sided GZ validity limit (NA-02). ``None``
+    # when an Equilibrium is constructed without them; the limit is then
+    # unknown and the intact verdict cannot be "pass".
+    beam_m: float | None = None
+    depth_m: float | None = None
 
 
 @dataclass
@@ -155,6 +206,10 @@ class IntactStability:
     area_0_40_m_rad: float
     imo_check: dict
     screening_status: str
+    # NA-02: heel at which the wall-sided formula stops being valid
+    # (min of deck-edge immersion and bilge emergence); None if unknown.
+    wall_sided_limit_deg: float | None = None
+    notes: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -192,6 +247,10 @@ class LongitudinalStrength:
 # --------------------------------------------------------------------------- #
 # Core calculations
 # --------------------------------------------------------------------------- #
+#: Largest heel (deg) used by the IMO IS Code 2008 GZ criteria (area 0-40 deg).
+IMO_MAX_CRITERION_ANGLE_DEG = 40.0
+
+
 def total_weight_and_centroids(items: list[WeightItem]) -> tuple[float, float, float]:
     """Total weight, longitudinal CG and vertical CG (KG) of the condition."""
     w = sum(it.weight_t for it in items)
@@ -213,6 +272,8 @@ def solve_equilibrium(
     longitudinal centre of buoyancy lies under the centre of gravity. For a box
     hull the closed forms above apply.
     """
+    if not _is_finite_number(rho_t_m3) or rho_t_m3 <= 0.0:
+        raise ValueError("rho_t_m3 must be finite and positive")
     w, lcg, kg = total_weight_and_centroids(items)
     volume = w / rho_t_m3
     draft = volume / (hull.length_m * hull.beam_m)
@@ -255,7 +316,24 @@ def solve_equilibrium(
         km_m=km,
         gm_t_m=gm_t,
         gm_l_m=gm_l,
+        beam_m=hull.beam_m,
+        depth_m=hull.depth_m,
     )
+
+
+def wall_sided_validity_limit_deg(eq: Equilibrium) -> float | None:
+    """Heel (deg) at which the wall-sided GZ formula stops being valid.
+
+    For a box section of beam B, upright draft T and depth D the waterline at
+    heel phi reaches the deck edge at ``tan(phi) = 2 (D - T) / B`` and the bilge
+    emerges at ``tan(phi) = 2 T / B``; the smaller angle governs. Returns
+    ``None`` when the Equilibrium does not carry the beam and depth.
+    """
+    if eq.beam_m is None or eq.depth_m is None:
+        return None
+    deck_edge = math.degrees(math.atan(2.0 * (eq.depth_m - eq.draft_m) / eq.beam_m))
+    bilge = math.degrees(math.atan(2.0 * eq.draft_m / eq.beam_m))
+    return min(deck_edge, bilge)
 
 
 def gz_wall_sided(gm_m: float, bm_t_m: float, heel_deg: float) -> float:
@@ -274,8 +352,14 @@ def intact_stability(
     eq: Equilibrium,
     max_heel_deg: float = 60.0,
     step_deg: float = 5.0,
+    downflooding_angle_deg: float | None = None,
+    downflooding_not_limiting: str | None = None,
 ) -> IntactStability:
-    """Build the GZ curve and check IMO IS Code 2008 intact criteria."""
+    """Build the GZ curve and check IMO IS Code 2008 intact criteria.
+
+    Without a downflooding angle, or the reason no opening limits the curve,
+    the verdict is "not_evaluated" or "fail", never "pass" (#2597).
+    """
     n = int(round(max_heel_deg / step_deg))
     angles = [i * step_deg for i in range(n + 1)]
     gz = [gz_wall_sided(eq.gm_t_m, eq.bm_t_m, a) for a in angles]
@@ -284,7 +368,36 @@ def intact_stability(
     angle_max = angles[gz.index(max_gz)]
     area_30 = gz_area_under_curve(angles, gz, 30.0)
     area_40 = gz_area_under_curve(angles, gz, 40.0)
-    imo = check_imo_intact_stability(angles, gz, eq.gm_t_m)
+    imo = check_imo_intact_stability(
+        angles,
+        gz,
+        eq.gm_t_m,
+        downflooding_angle_deg=downflooding_angle_deg,
+        downflooding_not_limiting=downflooding_not_limiting,
+    )
+
+    # NA-02: the Scribanti formula is valid only until the deck edge immerses
+    # or the bilge emerges. IMO criteria up to 40 deg evaluated beyond that
+    # angle come from an invalid model, so the verdict cannot be "pass".
+    limit = wall_sided_validity_limit_deg(eq)
+    notes: list[str] = []
+    status = imo["status"]
+    if imo["reason"]:
+        notes.append(imo["reason"])
+    if limit is None:
+        notes.append(
+            "wall-sided GZ validity limit is not established: Equilibrium does "
+            "not carry beam_m and depth_m; IMO GZ criteria not evaluated"
+        )
+    elif limit < IMO_MAX_CRITERION_ANGLE_DEG:
+        notes.append(
+            f"wall-sided GZ is valid only to {limit:.2f} deg (deck-edge "
+            "immersion / bilge emergence), below the "
+            f"{IMO_MAX_CRITERION_ANGLE_DEG:g} deg needed by the IMO criteria; "
+            "IMO GZ criteria not evaluated"
+        )
+    if notes and status == "pass":
+        status = "not_evaluated"
 
     return IntactStability(
         gm_m=eq.gm_t_m,
@@ -295,7 +408,9 @@ def intact_stability(
         area_0_30_m_rad=area_30,
         area_0_40_m_rad=area_40,
         imo_check=imo,
-        screening_status="pass" if imo["overall_pass"] else "fail",
+        screening_status=status,
+        wall_sided_limit_deg=limit,
+        notes=notes,
     )
 
 
@@ -324,6 +439,15 @@ def damage_stability(
         raise ValueError("damaged breadth cannot exceed the hull beam")
     if not 0.0 <= damage.permeability <= 1.0:
         raise ValueError("permeability must be 0.0-1.0")
+    # NA-04: the compartment must lie within the hull length.
+    half = damage.length_m / 2.0
+    tol = 1e-9 * hull.length_m
+    if damage.x_center_m - half < -tol or damage.x_center_m + half > hull.length_m + tol:
+        raise ValueError(
+            f"damage case {damage.name!r}: compartment extent "
+            f"[{damage.x_center_m - half:g}, {damage.x_center_m + half:g}] m lies "
+            f"outside the hull length [0, {hull.length_m:g}] m"
+        )
 
     a_wp = hull.length_m * hull.beam_m
     # Volume of the compartment up to the intact waterline.
@@ -353,6 +477,18 @@ def damage_stability(
     if damaged_draft > hull.depth_m:
         status = "fail"
         notes.append("damaged draft exceeds hull depth — downflooding/loss")
+    # NA-03: NaN GM or draft makes every comparison above False.
+    if not (_is_finite_number(gm_damaged) and _is_finite_number(damaged_draft)):
+        status = "fail"
+        notes.append("damaged GM or draft is not finite — damage case not evaluated")
+    # NA-04: parallel sinkage ignores the trim from an off-centre compartment,
+    # so the end drafts are not checked against the depth.
+    if status == "pass" and abs(damage.x_center_m - hull.length_m / 2.0) > tol:
+        status = "not_evaluated"
+        notes.append(
+            "compartment is off midship; trim from end flooding and the end "
+            "drafts are not evaluated by the parallel-sinkage method"
+        )
 
     return DamageStability(
         case=damage.name,
@@ -466,9 +602,15 @@ def longitudinal_strength(
     max_bm = max(bm, key=abs)
     x_max_bm = x[bm.index(max_bm)]
 
-    status = "pass"
-    if allowable_bending_t_m is not None and abs(max_bm) > allowable_bending_t_m:
+    # NA-01: without an allowable the strength verdict is not evaluated.
+    if allowable_bending_t_m is None:
+        status = "not_evaluated"
+    elif not _is_finite_number(allowable_bending_t_m) or allowable_bending_t_m <= 0.0:
+        raise ValueError("allowable_bending_t_m must be finite and positive")
+    elif not _is_finite_number(max_bm) or abs(max_bm) > allowable_bending_t_m:
         status = "fail"
+    else:
+        status = "pass"
 
     return LongitudinalStrength(
         n_stations=n_stations,
@@ -521,6 +663,12 @@ def run_loading_computer(settings: dict) -> dict:
         eq,
         max_heel_deg=float(settings.get("max_heel_deg", 60.0)),
         step_deg=float(settings.get("heel_step_deg", 5.0)),
+        downflooding_angle_deg=(
+            None
+            if settings.get("downflooding_angle_deg") is None
+            else float(settings["downflooding_angle_deg"])
+        ),
+        downflooding_not_limiting=settings.get("downflooding_not_limiting"),
     )
 
     ls_cfg = settings.get("longitudinal_strength", {})
@@ -549,7 +697,13 @@ def run_loading_computer(settings: dict) -> dict:
 
     statuses = [intact.screening_status, strength.screening_status]
     statuses += [d["screening_status"] for d in damage_results]
-    overall = "fail" if "fail" in statuses else "pass"
+    # NA-01: "pass" only when every component was evaluated and passed.
+    if "fail" in statuses:
+        overall = "fail"
+    elif all(s == "pass" for s in statuses):
+        overall = "pass"
+    else:
+        overall = "not_evaluated"
 
     return {
         "hull": asdict(hull),

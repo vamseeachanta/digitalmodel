@@ -18,6 +18,7 @@ from typing import Any
 
 import yaml
 
+from digitalmodel.common import fast_yaml
 from .schema.generic import SECTION_REGISTRY, SINGLETON_SECTIONS
 
 logger = logging.getLogger(__name__)
@@ -246,7 +247,7 @@ class PostGenerationValidator:
                 continue
             try:
                 with open(yaml_path, encoding="utf-8") as fh:
-                    data = yaml.safe_load(fh)
+                    data = fast_yaml.safe_load(fh)
                 if isinstance(data, dict):
                     result[yaml_path.name] = data
             except (yaml.YAMLError, OSError) as exc:
@@ -839,7 +840,7 @@ def _load_yaml_document(path: Path) -> tuple[Any, str | None]:
     """
     try:
         with open(path, encoding="utf-8") as fh:
-            return yaml.safe_load(fh), None
+            return fast_yaml.safe_load(fh), None
     except (yaml.YAMLError, OSError) as exc:
         return None, str(exc)
 

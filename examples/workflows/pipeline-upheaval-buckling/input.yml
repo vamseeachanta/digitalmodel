@@ -8,7 +8,7 @@ inputs:
 
 pipeline:
   length: 2737
-  required_download_N_m: 30.0
+  required_download: {value: 30.0, unit: lbf/in}  # 5,254 N/m
   water_depth:
     length_factor: [0, 0.2, 0.4, 0.6, 0.8, 1.0]
     depth: [410, 407, 404, 400, 397, 397]

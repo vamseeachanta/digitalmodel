@@ -110,13 +110,30 @@ class VesselRAO(BaseModel):
 # ---------------------------------------------------------------------------
 
 class DAFInput(BaseModel):
-    """Input for Dynamic Amplification Factor calculation.
+    """Input for the crane-tip-driven dynamic amplification factor (DAF).
 
-    Reference: DNV-RP-H103 Section 5.2 (simplified method).
+    Model: the lifted load, mass ``M' = lifted_mass_kg * (1 + added_mass_factor)``,
+    hangs on a linear sling of stiffness ``K``; the crane tip moves harmonically
+    with amplitude ``z`` at frequency ``omega``. The load follows the tip
+    (DNV-RP-H103, April 2011, Sec. 5.3, dynamic forces on cable and lifted
+    object; issue #5144 cites Sec. 5.3.7.1 for the statement that the object's
+    motion is governed by the motion of the cable top). The force expression in
+    :meth:`calculate_daf` is derived from the undamped single-degree-of-freedom
+    equation of motion; it is not quoted from the standard.
+
+    ``static_weight_kN`` and ``lifted_mass_kg`` are independent inputs: the
+    static hook load may be a submerged weight while the mass is the in-air
+    mass. The caller is responsible for their consistency.
+
+    ``crane_tip_velocity_mps`` is not used by :meth:`calculate_daf`; the tip
+    velocity follows from ``crane_tip_heave_m`` and the wave period. The field
+    is kept so existing callers do not break.
     """
     static_weight_kN: float = Field(100.0, gt=0.0, description="Static hook load (kN)")
     crane_tip_heave_m: float = Field(1.0, ge=0.0, description="Crane tip heave SA (m)")
-    crane_tip_velocity_mps: float = Field(0.5, ge=0.0, description="Crane tip velocity SA (m/s)")
+    crane_tip_velocity_mps: float = Field(
+        0.5, ge=0.0, description="Crane tip velocity SA (m/s); not used by calculate_daf"
+    )
     sling_stiffness_kN_per_m: float = Field(5000.0, gt=0.0, description="Total sling stiffness (kN/m)")
     lifted_mass_kg: float = Field(50000.0, gt=0.0, description="Lifted mass in air (kg)")
     added_mass_factor: float = Field(1.0, ge=0.0, description="Added mass as fraction of dry mass (for subsea)")
@@ -129,52 +146,98 @@ class DAFInput(BaseModel):
         omega = math.sqrt(k / total_mass)
         return 2.0 * math.pi / omega if omega > 0 else float("inf")
 
-    def calculate_daf(self, wave_period: float = 10.0) -> Dict[str, float]:
-        """Calculate DAF using the simplified single-degree-of-freedom method.
+    def calculate_daf(
+        self,
+        wave_period: float = 10.0,
+        amplification_flag_limit: float = 2.0,
+    ) -> Dict[str, object]:
+        """Calculate the DAF from harmonic crane tip motion.
 
-        DAF = 1 + (a_ct / g) where a_ct = (2*pi/T_wave)^2 * z_ct
-        for T_wave >> T_natural (quasi-static).
+        With ``beta = omega / omega_n`` the load moves ``z / |1 - beta^2|`` and
+        the sling force amplitude is
 
-        More precise: DAF = max(1, 1 + delta_dyn / delta_static)
+            F = M' omega^2 z / |1 - beta^2| = K z beta^2 / |1 - beta^2|
 
-        Reference: DNV-RP-H103 Section 5.2.
+        and ``DAF = 1 + F / W`` with ``W = static_weight_kN``. For
+        ``beta << 1`` this reduces to the quasi-static ``F = M' a_ct``
+        (``DAF = 1 + a_ct / g`` when ``W = M' g``).
+
+        The result is not capped. The model has no damping, so near resonance
+        the force grows without bound; ``near_resonance`` is set when the
+        undamped amplification ``1 / |1 - beta^2|`` exceeds
+        ``amplification_flag_limit``. The default of 2.0 is a screening choice
+        made in this module, not a code value: above it the answer depends
+        mainly on damping that the model omits, and a damped analysis is
+        needed. At ``beta = 1`` the undamped force is unbounded and a
+        ``ValueError`` is raised.
+
+        ``slack_sling`` is set when ``F`` exceeds ``W``: the sling would go
+        slack and the linear model no longer applies (snap loads are not
+        covered).
 
         Args:
-            wave_period: Wave period for dynamic response (s).
+            wave_period: Period of the crane tip motion (s).
+            amplification_flag_limit: Undamped amplification above which
+                ``near_resonance`` is set.
 
         Returns:
-            Dict with DAF results.
+            Dict with the natural period, frequency ratio, undamped
+            amplification, dynamic force, DAF, dynamic hook load and flags.
+
+        Raises:
+            ValueError: for a non-positive wave period or flag limit, or at
+                resonance (``beta = 1``).
         """
-        g = 9.80665
+        if wave_period <= 0.0:
+            raise ValueError(f"wave_period must be > 0 s, got {wave_period}")
+        if amplification_flag_limit <= 0.0:
+            raise ValueError(
+                f"amplification_flag_limit must be > 0, got {amplification_flag_limit}"
+            )
+
         T_n = self.natural_period
-
-        # Dynamic force from crane tip motion
         omega_wave = 2.0 * math.pi / wave_period
-        omega_n = 2.0 * math.pi / T_n if T_n > 0 else float("inf")
+        omega_n = 2.0 * math.pi / T_n
+        beta = omega_wave / omega_n
 
-        # Frequency ratio
-        beta = omega_wave / omega_n if omega_n > 0 else 0.0
+        denom = abs(1.0 - beta**2)
+        if denom < 1e-9:
+            raise ValueError(
+                f"wave period {wave_period} s equals the natural period "
+                f"{T_n:.3f} s: the undamped response is unbounded; a damped "
+                "analysis is required"
+            )
+        amplification = 1.0 / denom
 
-        # DAF for single DOF without damping
-        if abs(1.0 - beta**2) > 1e-6:
-            daf_resonance = 1.0 / abs(1.0 - beta**2)
-        else:
-            daf_resonance = 10.0  # near resonance, capped
+        # Sling force amplitude: K * (relative stretch) = K * z * beta^2 / |1 - beta^2|
+        dyn_force = self.sling_stiffness_kN_per_m * self.crane_tip_heave_m * beta**2 * amplification
+        daf = 1.0 + dyn_force / self.static_weight_kN
 
-        # Dynamic amplitude: crane tip motion amplified by DAF
-        dyn_disp = self.crane_tip_heave_m * min(daf_resonance, 5.0)
-        dyn_force = self.sling_stiffness_kN_per_m * dyn_disp
-
-        # Total DAF
-        daf = 1.0 + dyn_force / self.static_weight_kN if self.static_weight_kN > 0 else 1.0
-        daf = max(1.0, min(daf, 5.0))  # clamp to reasonable range
+        near_resonance = amplification > amplification_flag_limit
+        slack_sling = dyn_force > self.static_weight_kN
+        warnings: List[str] = []
+        if near_resonance:
+            warnings.append(
+                f"near resonance: undamped amplification {amplification:.2f} exceeds "
+                f"{amplification_flag_limit:.2f} (beta = {beta:.3f}); the result depends "
+                "on damping the model omits"
+            )
+        if slack_sling:
+            warnings.append(
+                "dynamic force exceeds the static hook load: the sling goes slack and "
+                "the linear model does not apply (snap loads not covered)"
+            )
 
         return {
             "natural_period_s": round(T_n, 3),
             "frequency_ratio": round(beta, 4),
+            "amplification": round(amplification, 4),
             "dynamic_force_kN": round(dyn_force, 1),
             "daf": round(daf, 3),
             "dynamic_hook_load_kN": round(self.static_weight_kN * daf, 1),
+            "near_resonance": near_resonance,
+            "slack_sling": slack_sling,
+            "warnings": warnings,
         }
 
 
@@ -192,6 +255,15 @@ _SKL_REFERENCE = (
     "POU standard; for marine-operation lifts supply SKL explicitly from DNV-ST-N001 Sec.16"
 )
 _SKL_DOCUMENT_URL = "https://www.dnv.com/rules-standards/"
+
+# API RP 2A-WSD, 21st edition (text with the 2005 supplement), Sec. 2.4.2.f:
+# factor of 4 on the rated minimum breaking strength against the static sling
+# load in normal offshore conditions; not less than 3 in carefully controlled
+# conditions.
+_API_SLING_FACTOR = 4.0
+_API_SLING_FACTOR_FLOOR = 3.0
+_API_SLING_REFERENCE = "API RP 2A-WSD, 21st edition, Sec. 2.4.2.f"
+_TILT_FACTOR_BASIS = "project assumption; no standard clause cited"
 
 
 class SlingConfig(BaseModel):
@@ -212,11 +284,27 @@ class SlingConfig(BaseModel):
     Outside clause scope, supply an explicit SKL and its assessment basis.
     MGW cannot be inferred from a dynamic hook load; an omitted MGW leaves
     the <=100 t scope assumption unverified and is reported in the output.
+
+    ``safety_factor`` is the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor of
+    sling breaking strength on static sling load: 4 in normal offshore
+    conditions. A value from 3 to 4 needs ``safety_factor_justification`` (the
+    clause allows it for carefully controlled conditions); below 3 is refused.
+    It is not a DNV design factor and must not be used with a DNV design load.
+    The tension it is checked against also holds SKL and ``tilt_factor``, so the
+    check is stricter than the clause by those factors. Enter the static hook
+    load; a hook load that includes dynamics makes the check stricter again.
+    ``tilt_factor`` is a project assumption, not a code value.
     """
     num_slings: int = Field(4, ge=1, description="Number of slings")
     sling_angle_deg: float = Field(60.0, gt=0.0, lt=90.0, description="Sling angle from horizontal (deg)")
     sling_mbl_kN: float = Field(2000.0, gt=0.0, description="Sling MBL per leg (kN)")
-    safety_factor: float = Field(3.0, gt=1.0, description="Required safety factor on slings")
+    safety_factor: float = Field(
+        _API_SLING_FACTOR, ge=_API_SLING_FACTOR_FLOOR, allow_inf_nan=False,
+        description="Required factor of sling MBL on static sling load, API RP 2A-WSD Sec. 2.4.2.f; below 4 needs safety_factor_justification",
+    )
+    safety_factor_justification: Optional[str] = Field(
+        None, description="Reason conditions are carefully controlled; required for a safety factor below 4",
+    )
     skew_load_factor: Optional[float] = Field(
         None, ge=1.0, allow_inf_nan=False,
         description="Sling-length/fabrication tolerance factor in indeterminate rigging; excludes CoG offset. None selects leg-count default",
@@ -235,7 +323,8 @@ class SlingConfig(BaseModel):
     cog_offset_m: Optional[Tuple[float, float]] = Field(
         None, description="Extreme CoG (x,y) offset from lift-point centroid, metres",
     )
-    tilt_factor: float = Field(1.05, ge=1.0, description="Tilt/consequence factor")
+    tilt_factor: float = Field(1.05, ge=1.0, allow_inf_nan=False,
+                               description="Tilt/consequence factor; project assumption, no clause cited")
     matched_slings: bool = Field(True, description="Matched slings within EN 13414-1 tolerances")
     has_spreader_bars: bool = Field(False, description="Spreader bars invalidate the clause default")
     portable_unit_mgw_t: Optional[float] = Field(
@@ -262,6 +351,19 @@ class SlingConfig(BaseModel):
                     "outside clause scope: " + "; ".join(issues)
                     + "; supply an explicit skew_load_factor and nonblank skew_load_factor_justification"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _check_safety_factor(self) -> "SlingConfig":
+        # Assignment is not validated, so calculate_sling_tension repeats this.
+        if not self.safety_factor >= _API_SLING_FACTOR_FLOOR:
+            raise ValueError(f"safety_factor below 3 is not allowed by {_API_SLING_REFERENCE}")
+        reason = self.safety_factor_justification
+        if self.safety_factor < _API_SLING_FACTOR and not (reason and reason.strip()):
+            raise ValueError(
+                f"safety_factor below 4 needs a nonblank safety_factor_justification: "
+                f"{_API_SLING_REFERENCE} allows 3 to 4 only for carefully controlled conditions"
+            )
         return self
 
     def _clause_scope_issues(self) -> List[str]:
@@ -347,11 +449,15 @@ class SlingConfig(BaseModel):
         """Return the most-loaded tension with scope and SKL provenance.
 
         T_max = W_hook * PL * SKL * tilt / sin(theta); PL is a fraction.
-        hook_load_kN includes dynamics. Below-minimum inputs cannot pass.
+        The sling factor is an API RP 2A-WSD Sec. 2.4.2.f factor on static load,
+        so hook_load_kN is the static hook load; a load that includes dynamics
+        gives a stricter check. static_sling_load_kN = W_hook * PL / sin(theta)
+        leaves out SKL and tilt. Below-minimum inputs cannot pass.
         """
         if not math.isfinite(hook_load_kN) or hook_load_kN < 0:
             raise ValueError("hook_load_kN must be finite and non-negative")
         self._select_skew_default()
+        self._check_safety_factor()
         share, share_basis = self._load_share()
         # §3.5.5 requires PL at the extreme CoG; SKL covers length tolerances.
         # Retain the estimate for diagnostics but block unstated equal-share PL.
@@ -363,11 +469,12 @@ class SlingConfig(BaseModel):
         below_minimum = self.skew_load_factor is not None and self.skew_load_factor < minimum
         skl = self.effective_skew_load_factor
 
-        sling_tension = (hook_load_kN * share * skl *
-                         self.tilt_factor / sin_theta)
+        static_load = hook_load_kN * share / sin_theta
+        sling_tension = static_load * skl * self.tilt_factor
 
         utilisation = sling_tension / self.sling_mbl_kN
         achieved_sf = self.sling_mbl_kN / sling_tension if sling_tension > 0 else float("inf")
+        static_sf = self.sling_mbl_kN / static_load if static_load > 0 else float("inf")
 
         return {
             "sling_tension_per_leg_kN": round(sling_tension, 1),
@@ -375,6 +482,17 @@ class SlingConfig(BaseModel):
             "achieved_safety_factor": round(achieved_sf, 2),
             "pass": (achieved_sf >= self.safety_factor and not below_minimum
                      and (not share_assumed or self.allow_equal_load_share)),
+            "required_safety_factor": self.safety_factor,
+            "safety_factor_basis": (
+                f"{_API_SLING_REFERENCE}: sling MBL on static sling load; checked against "
+                "the tension that also holds skew_load_factor and tilt_factor; "
+                "not a DNV design-load check"
+            ),
+            "safety_factor_justification": self.safety_factor_justification,
+            "static_sling_load_kN": round(static_load, 1),
+            "safety_factor_on_static_load": round(static_sf, 2),
+            "tilt_factor": self.tilt_factor,
+            "tilt_factor_basis": _TILT_FACTOR_BASIS,
             "load_share_assumed": share_assumed,
             "allow_equal_load_share": self.allow_equal_load_share,
             "most_loaded_share": share,
@@ -396,6 +514,15 @@ class SlingConfig(BaseModel):
                         "angle from vertical >=30 degrees; four-leg 1.33 assumes "
                         "matched slings, EN 13414-1 tolerances. POU standard; "
                         "for marine-operation lifts supply SKL explicitly from DNV-ST-N001 Sec.16",
+            }, {
+                "code_id": "API RP 2A-WSD",
+                "title": "Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design",
+                "publisher": "API",
+                "revision": "21st edition",
+                "section": "2.4.2.f",
+                "url": "https://www.api.org/products-and-services/standards",
+                "note": "Sling factor of safety 4 on static sling load in normal offshore "
+                        "conditions; minimum 3 in carefully controlled conditions",
             }],
         }
 

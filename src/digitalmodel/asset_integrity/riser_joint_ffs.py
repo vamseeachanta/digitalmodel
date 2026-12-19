@@ -83,6 +83,16 @@ STEEL_E_PSI = 30.0e6
 STEEL_POISSON = 0.30
 
 
+def _finite(value) -> bool:
+    """True for a finite real number (bool and non-numeric values are not)."""
+    if isinstance(value, bool):
+        return False
+    try:
+        return math.isfinite(value)
+    except TypeError:
+        return False
+
+
 # ---------------------------------------------------------------------------
 # Level-1 flaw-acceptance envelope
 # ---------------------------------------------------------------------------
@@ -140,12 +150,12 @@ def level1_flaw_envelope(
     *,
     region: str = "base",
     method: str = "modified_b31g",
-    corrosion_rate_in_per_yr: float = 0.0,
+    corrosion_rate_in_per_yr: Optional[float] = None,
     campaign_years: float = 0.0,
     depth_fracs: Optional[list] = None,
     max_length_in: float = 40.0,
     weld_sigma_m_mpa: Optional[float] = None,
-    weld_sigma_b_mpa: float = 0.0,
+    weld_sigma_b_mpa: Optional[float] = None,
     weld_k_mat: Optional[float] = None,
     weld_cvn_joules: Optional[float] = None,
 ) -> dict:
@@ -170,22 +180,52 @@ def level1_flaw_envelope(
 
     ``campaign_years`` > 0 gives the campaign-*end* envelope: each charted
     depth is assessed at ``d + corrosion_rate * campaign_years`` so the flaw
-    still passes after growing through the campaign.
+    still passes after growing through the campaign.  A campaign-end envelope
+    requires an explicit finite nonnegative ``corrosion_rate_in_per_yr``
+    (issue 3279, A58); omitting it raises ``ValueError`` rather than assuming
+    zero growth.
 
     Returns dict with ``depth_in`` / ``depth_frac`` / ``max_acceptable_length_in``
     (0.0 where the region cap or the strength/fracture check excludes the
     depth); weld results also carry the stress/toughness basis used.
+    ``basis_status`` is ``"provisional"`` when weld bending or toughness was
+    not supplied and a default was assumed (listed in ``assumed_inputs``),
+    else ``"established"``.  A provisional envelope is not a measured-basis
+    acceptance.
     """
     if region not in ("base", "weld"):
         raise ValueError(f"region must be 'base' or 'weld', got '{region}'.")
     if grade not in SMYS_PSI:
         raise ValueError(f"unknown grade '{grade}'. Use one of {sorted(SMYS_PSI)}.")
+    for name, value in (("od_in", od_in), ("wt_in", wt_in),
+                        ("design_pressure_psi", design_pressure_psi)):
+        if not _finite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}.")
+    if not _finite(campaign_years) or campaign_years < 0:
+        raise ValueError(
+            f"campaign_years must be finite and nonnegative, got {campaign_years!r}.")
+    if corrosion_rate_in_per_yr is None:
+        if campaign_years > 0:
+            raise ValueError(
+                "campaign-end envelope requires an explicit corrosion_rate_in_per_yr "
+                "growth basis; zero growth is not assumed.")
+        corrosion_rate_in_per_yr = 0.0
+    if not _finite(corrosion_rate_in_per_yr) or corrosion_rate_in_per_yr < 0:
+        raise ValueError(
+            "corrosion_rate_in_per_yr must be finite and nonnegative, got "
+            f"{corrosion_rate_in_per_yr!r}.")
     cap = DEPTH_CAP_BASE_METAL if region == "base" else DEPTH_CAP_WELD
     growth_in = corrosion_rate_in_per_yr * campaign_years
     depth_fracs = depth_fracs or [round(0.05 * i, 2) for i in range(1, 18)]  # 0.05..0.85
 
     weld_basis: dict = {}
+    assumed: list = []
     if region == "weld":
+        if weld_sigma_b_mpa is None:
+            assumed.append("weld_sigma_b_mpa")
+            weld_sigma_b_mpa = 0.0
+        if weld_k_mat is None and weld_cvn_joules is None:
+            assumed.append("weld_toughness")
         sigma_m = (weld_sigma_m_mpa if weld_sigma_m_mpa is not None
                    else design_pressure_psi * od_in / (2.0 * wt_in) / PSI_PER_MPA)
         sigma_y = SMYS_PSI[grade] / PSI_PER_MPA
@@ -230,6 +270,8 @@ def level1_flaw_envelope(
         "depth_frac": list(depth_fracs), "depth_in": depth_in,
         "max_acceptable_length_in": max_len,
         **weld_basis,
+        "basis_status": "provisional" if assumed else "established",
+        "assumed_inputs": assumed,
     }
 
 
@@ -295,6 +337,9 @@ class JointPlacement:
     eligible_zones: list = field(default_factory=list)
     verdict: str = "ACCEPT"          # ACCEPT | RESTRICTED | REPAIR
     reason: str = ""
+    #: Unrounded collapse-limited depth; governing selection uses this value
+    #: so presentation rounding cannot tie away a worse result (3279, A62).
+    acceptable_depth_ft_raw: Optional[float] = None
 
 
 def place_joint(
@@ -317,8 +362,32 @@ def place_joint(
     low-fatigue (mid) band nor stays collapse-qualified at 50% of the campaign
     depth goes to repair; a joint failing only on depth is RESTRICTED
     (usable in shallower campaigns).
+
+    Inputs are validated before any verdict (issue 3279, A59): life must be
+    finite and nonnegative, minimum wall finite and positive, campaign depth
+    and duration finite and positive, and zone margins a nonempty mapping of
+    top/mid/bottom to finite positive factors that includes ``mid``.
     """
-    margins = zone_margins or ZONE_FATIGUE_MARGIN
+    if not _finite(min_life_years) or min_life_years < 0:
+        raise ValueError(
+            f"min_life_years must be finite and nonnegative, got {min_life_years!r}.")
+    if not _finite(wt_min_in) or wt_min_in <= 0:
+        raise ValueError(f"wt_min_in must be finite and positive, got {wt_min_in!r}.")
+    for name, value in (("campaign_water_depth_ft", campaign_water_depth_ft),
+                        ("campaign_years", campaign_years)):
+        if not _finite(value) or value <= 0:
+            raise ValueError(f"{name} must be finite and positive, got {value!r}.")
+    margins = ZONE_FATIGUE_MARGIN if zone_margins is None else zone_margins
+    if (
+        not isinstance(margins, dict)
+        or "mid" not in margins
+        or not set(margins) <= set(ZONE_FATIGUE_MARGIN)
+        or not all(_finite(m) and m > 0 for m in margins.values())
+    ):
+        raise ValueError(
+            "zone_margins must map zones from "
+            f"{sorted(ZONE_FATIGUE_MARGIN)} (including 'mid') to finite positive "
+            f"factors, got {zone_margins!r}.")
     depth_ok_ft = acceptable_water_depth_ft(
         od_in, wt_min_in, grade,
         differential_head_fraction=differential_head_fraction)
@@ -331,11 +400,12 @@ def place_joint(
         min_life_years=min_life_years,
         acceptable_depth_ft=round(depth_ok_ft, 1),
         eligible_zones=zones,
+        acceptable_depth_ft_raw=depth_ok_ft,
     )
     if zones:
         return placement
     strong_at_half = depth_ok_ft >= 0.5 * campaign_water_depth_ft
-    fits_mid = min_life_years >= campaign_years * margins.get("mid", 1.0)
+    fits_mid = min_life_years >= campaign_years * margins["mid"]
     if not fits_mid and not strong_at_half:
         placement.verdict = "REPAIR"
         placement.reason = (

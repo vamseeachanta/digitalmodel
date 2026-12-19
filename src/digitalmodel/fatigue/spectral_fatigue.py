@@ -271,8 +271,35 @@ _MAX_LOG10_INTERCEPT = 30.0
 _MOMENT_RATIO_TOLERANCE = 1e-9
 
 
-def _check_dirlik_inputs(moments: SpectralMoments, sn_intercept: float) -> None:
-    """Raise ValueError for a raw S-N intercept or impossible moments."""
+def _is_real(value) -> bool:
+    return isinstance(value, (int, float, np.integer, np.floating)) and not isinstance(
+        value, (bool, np.bool_)
+    )
+
+
+def _check_dirlik_inputs(
+    moments: SpectralMoments,
+    sn_slope: float,
+    sn_intercept: float,
+    duration: float,
+) -> None:
+    """Raise ValueError naming the input for unusable Dirlik inputs."""
+    if not isinstance(moments, SpectralMoments):
+        raise ValueError(
+            f"moments must be a SpectralMoments, got {type(moments).__name__}"
+        )
+    # Same slope bound as benasciutti_tovo_damage; S-N slopes of DNV-RP-C203
+    # Table 2-1 to 2-4 are 3 to 5.
+    if not _is_real(sn_slope) or not math.isfinite(sn_slope) or sn_slope < 1.0:
+        raise ValueError(
+            f"sn_slope must be a finite number of at least 1, got {sn_slope!r}"
+        )
+    if not _is_real(sn_intercept):
+        raise ValueError(f"sn_intercept must be a number, got {sn_intercept!r}")
+    if not _is_real(duration) or not math.isfinite(duration) or duration <= 0:
+        raise ValueError(
+            f"duration must be a finite positive number of seconds, got {duration!r}"
+        )
     if not math.isfinite(sn_intercept) or sn_intercept > _MAX_LOG10_INTERCEPT:
         raise ValueError(
             "sn_intercept is log10(a), not a: it must be finite and at most "
@@ -308,26 +335,51 @@ def dirlik_damage(
         Finite positive angular-frequency moments of the stress PSD,
         MPa**2 * (rad/s)**n, with m1**2 <= m0*m2 and m2**2 <= m0*m4.
     sn_slope : float
-        S-N curve slope *m*.
+        S-N curve slope *m* (-), finite and at least 1. The caller supplies
+        it from a sourced curve, for example DNV-RP-C203 (2021) Sec. 2.4,
+        Table 2-1 (in air): curve D, m = 3.0, log10(a) = 12.164 for
+        N <= 1e7. A one-slope curve is assumed over all ranges.
     sn_intercept : float
         log10 of the S-N intercept *a* for stress ranges in MPa, not *a*
-        itself; at most 30.
+        itself; finite and at most 30.
     duration : float
-        Seconds. Retained for API compatibility and not used: the returned
-        damage is a rate, so multiply ``damage_rate`` by the exposure time.
+        Seconds, finite and positive. Retained for API compatibility and
+        not used: the returned damage is a rate, so multiply
+        ``damage_rate`` by the exposure time.
 
     Returns
     -------
     SpectralFatigueResult
-        ``damage_rate`` is the Miner damage per second (1/s).
+        ``damage_rate`` is the Miner damage per second (1/s);
+        ``damage_per_year`` is that rate times 365.25 days;
+        ``equivalent_stress_range`` is E[S**m]**(1/m) in MPa, rounded to
+        3 decimals; ``bandwidth_parameter`` is Vanmarcke's epsilon;
+        ``peak_rate`` is sqrt(m4/m2)/(2 pi) in 1/s.
+
+    Notes
+    -----
+    Range PDF: Dirlik (1985), PhD thesis, University of Warwick,
+    as restated in Metals (2021) Eqs. (8), (9). Damage rate
+    D = nu_p * E[S**m] / a (Palmgren-Miner), with
+    E[S**m] = (2 sqrt(m0))**m * (D1 Q**m Gamma(1+m)
+    + sqrt(2)**m Gamma(1+m/2) (D2 |R|**m + D3)).
+
+    Worked case (issue #5061, hand-checked in
+    tests/fatigue/test_dirlik_damage_5061.py): m0 100, m1 60, m2 40,
+    m4 20, m 3, log10(a) 12.164 gives damage_rate 1.8904e-09 1/s,
+    damage_per_year 0.05966, equivalent_stress_range 29.046 MPa,
+    bandwidth 0.4472, peak_rate 0.11254 1/s.
 
     Raises
     ------
     ValueError
-        If ``sn_intercept`` is not finite or exceeds 30, if a moment is not
-        finite and positive, or if the moments break either inequality.
+        Naming the input: ``moments`` not a SpectralMoments, a moment not
+        finite and positive or the moments breaking either inequality;
+        ``sn_slope`` not finite, boolean or below 1; ``sn_intercept``
+        boolean, not finite or above 30; ``duration`` not finite and
+        positive.
     """
-    _check_dirlik_inputs(moments, sn_intercept)
+    _check_dirlik_inputs(moments, sn_slope, sn_intercept, duration)
     m0 = moments.m0
     m1 = moments.m1
     m2 = moments.m2

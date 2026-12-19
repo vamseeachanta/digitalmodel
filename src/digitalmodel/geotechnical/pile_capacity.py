@@ -40,7 +40,7 @@ def alpha_method_capacity(
     sigma_v: float,
     Nc: float = DEFAULT_NC,
 ) -> PileCapacityResult:
-    """Single-layer alpha method pile capacity per API RP 2GEO Sec 7.3.
+    """Single-layer alpha method pile capacity per API RP 2GEO Sec. 8.1.3.
 
     Q = pi * D * L * f + Nc * Su * Ap
     f = alpha * Su
@@ -86,7 +86,7 @@ def alpha_method_capacity_multilayer(
     layers: list[tuple[float, float, float]],
     Nc: float = DEFAULT_NC,
 ) -> PileCapacityResult:
-    """Multi-layer alpha method pile capacity per API RP 2GEO Sec 7.3.
+    """Multi-layer alpha method pile capacity per API RP 2GEO Sec. 8.1.3.
 
     Sums skin friction across all layers. End bearing is computed from
     the last (tip) layer's undrained shear strength.

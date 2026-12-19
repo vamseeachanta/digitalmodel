@@ -27,6 +27,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from digitalmodel.common import fast_yaml
 from digitalmodel import legacy_evidence
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -166,7 +167,7 @@ def _basis(workflow_id: str, read: Reader) -> tuple[dict, list[str]]:
                     and isinstance(node.target, ast.Name)
                     and node.target.id in {"SOURCE_FILES", "STANDARDS"}):
                 constants[node.target.id] = ast.literal_eval(node.value)
-        rows = yaml.safe_load(read(REGISTRY))["workflows"]
+        rows = fast_yaml.safe_load(read(REGISTRY))["workflows"]
         row = next(r for r in rows if r["id"] == workflow_id)
         block = row["parametric"]
         basename = row["basename"]
@@ -239,7 +240,7 @@ def verify_artifacts(record: dict, root: Path, *, revision: str | None = None) -
     for name, expected in record["artifacts"].items():
         if sha256(read(name)) != expected:
             raise EvidenceError(f"Artifact digest mismatch: {name}")
-    manifest_data = yaml.safe_load(read(record["manifest"]))
+    manifest_data = fast_yaml.safe_load(read(record["manifest"]))
     provenance = manifest_data["provenance"]
     if (provenance["content_fingerprint"] != record["content_fingerprint"]
             or provenance["workflow_id"] != record["workflow_id"]
