@@ -31,7 +31,7 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_03_mudmat_installation_report.html",
-      "sha256": "07be8baefbf495a17f4b75f4c30f603c38fe5139cba56842cda9c4e1104d1198",
+      "sha256": "ee2d55e296723ca5ae4a36fb4845bcf9ba81beaa294c4918f49fdabade27f6bb",
       "page_classification": "not_classified_as_manual"
     },
     {
@@ -41,7 +41,7 @@
     },
     {
       "path": "examples/demos/gtm/output/demo_05_jumper_installation_report.html",
-      "sha256": "7bbcc9eae946234fd27fea548f0ab606d529ca560ccb8b74a939bccb142c34ab",
+      "sha256": "908536be4c3c57703579cba6b392bc3757c32facd533ef75b3472a2008286920",
       "page_classification": "not_classified_as_manual"
     },
     {
