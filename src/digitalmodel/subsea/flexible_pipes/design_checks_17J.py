@@ -265,7 +265,7 @@ def armour_bending_stress(armour: TensileArmour, applied_radius: float) -> float
 #: Table 6, by edition, material and use: (storage, operation). Other polymers:
 #: the manufacturer's documented value.
 SHEATH_STRAIN_LIMITS = {
-    "1996": {  # 3.5 % for PVDF in dynamic use, "subject to the MBR factors of 5.2.2.7"
+    "1996": {  # 3.5 % for PVDF in dynamic use, tied to the 5.2.2.7 MBR factors
         ("PE", "static"): (0.077, 0.077), ("PE", "dynamic"): (0.077, 0.077),
         ("PA", "static"): (0.077, 0.077), ("PA", "dynamic"): (0.077, 0.077),
         ("PVDF", "static"): (0.070, 0.070), ("PVDF", "dynamic"): (0.035, 0.035),
@@ -308,8 +308,8 @@ def flexible_pipe_mbr_m(
     manufacturer's verified method (2008 Sec. 6.2): give the lever that reproduces
     it, for example the sheath outer radius for plain bending about the pipe axis.
 
-    The 1996 PVDF dynamic limit (3.5 % "subject to the MBR safety factors of
-    5.2.2.7") is applied at storage MBR, before the factor. Read at operating MBR
+    The 1996 PVDF dynamic limit of 3.5 %, which Table 6 ties to the 5.2.2.7
+    factors, is applied at storage MBR, before the factor. Read at operating MBR
     instead, the 1996 result equals the 2008 one. The basis states this reading.
 
     ``application`` is "static", "dynamic" or "dynamic_abnormal_or_accidental";
