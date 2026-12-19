@@ -419,7 +419,77 @@ def plot_waves(run: Path, cond: dict, out: Path, grid: str):
             "min_trough_z_over_lpp": float(z[keep].min() / 1e3)}
 
 
+def free_surface(run: Path):
+    vtk = tar_member(run, r"postProcessing/snapshots/[^/]+/freeSurface\.vt[kp]$")
+    if not vtk:
+        return None
+    name, blob = next(iter(vtk.items()))
+    return read_vtp(blob) if name.endswith(".vtp") else read_vtk_polydata(blob)
+
+
+def wave_cut(run: Path, L: float, y_over_l: float = 0.1, n: int = 200):
+    """Elevation z/Lpp along y = -y_over_l Lpp (x/Lpp -0.5 to 1.5): intersections of the iso-surface
+    triangles with that line, averaged in x bins (robust to overlapping iso-surface pieces)."""
+    fs = free_surface(run)
+    if fs is None:
+        return None
+    pts, polys = fs
+    y0 = -y_over_l * L
+    xs, zs = [], []
+    for p in polys:
+        for k in range(1, len(p) - 1):
+            t = pts[[p[0], p[k], p[k + 1]]]
+            d = t[:, 1] - y0
+            for i in range(3):
+                j = (i + 1) % 3
+                if (d[i] < 0) != (d[j] < 0):
+                    w = d[i] / (d[i] - d[j])
+                    q = t[i] + w * (t[j] - t[i])
+                    xs.append(q[0] / L)
+                    zs.append(q[2] / L)
+    xs, zs = np.array(xs), np.array(zs)
+    edges = np.linspace(-0.5, 1.5, n + 1)
+    idx = np.digitize(xs, edges) - 1
+    ok = (idx >= 0) & (idx < n)
+    cnt = np.bincount(idx[ok], minlength=n)
+    tot = np.bincount(idx[ok], weights=zs[ok], minlength=n)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        z = np.where(cnt > 0, tot / cnt, np.nan)
+    return 0.5 * (edges[1:] + edges[:-1]), z
+
+
+def plot_wave_cuts(runs: Path, grids: list[str], L: float, out: Path, y_over_l: float = 0.1):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(8, 3.6), dpi=130)
+    _style(ax)
+    stats = {}
+    for g in grids:
+        wc = wave_cut(runs / f"jbc-{g}", L, y_over_l)
+        if wc is None:
+            continue
+        x, z = wc
+        ax.plot(x, z * 1e3, lw=2, color=COLORS[g], label=g)
+        stats[g] = {"x_over_lpp": x[::10].round(3).tolist(), "z_over_lpp_e3": (z[::10] * 1e3).round(3).tolist()}
+    ax.axvspan(0, 1, color="#efefef", zorder=0)
+    ax.annotate("hull (AP to FP)", (0.5, ax.get_ylim()[1]), xytext=(0, -12), textcoords="offset points",
+                ha="center", fontsize=8.5, color=INK2)
+    ax.set_xlabel("x / Lpp (AP = 0, FP = 1)", color=INK)
+    ax.set_ylabel("z / Lpp × 10³", color=INK)
+    ax.set_title(f"Longitudinal wave cut at y / Lpp = {y_over_l}", color=INK, fontsize=10, loc="left")
+    ax.legend(frameon=False, fontsize=9)
+    fig.tight_layout()
+    fig.savefig(out, dpi=130)
+    plt.close(fig)
+    return stats
+
+
 # ---------------------------------------------------------------- main
+def CONDITION_L(cases: Path, grid: str) -> float:
+    return json.loads((cases / grid / "case_plan.json").read_text())["condition"]["lpp_m"]
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--runs", type=Path, required=True, help="dir with jbc-<grid>/ run folders")
@@ -496,6 +566,8 @@ def main(argv=None) -> int:
                                                           for _ in [0]))["condition"],
                     a.out / "jbc_wave_pattern.png", finest)
     vv["wave_pattern"] = wv
+    vv["wave_cut_y0.1"] = plot_wave_cuts(a.runs, [g for g in ["coarse", "medium", "fine"] if g in rows],
+                                         CONDITION_L(a.cases, finest), a.out / "jbc_wave_cut.png")
     (a.out / "jbc_vv.json").write_text(json.dumps(vv, indent=2, default=float))
     for g in ["coarse", "medium", "fine"]:
         if g in rows:
