@@ -1,24 +1,28 @@
 # ABOUTME: Pile axial capacity calculations per API RP 2GEO.
 # ABOUTME: Implements alpha method (clay), beta method (sand), end bearing, total capacity.
-"""Pile axial capacity — API RP 2GEO method.
+"""Pile axial capacity, API RP 2GEO main text method.
+
+Clauses are those of API Spec 2GEO / ISO 19901-4, 1st edition, page proof 1
+(January 2011). API RP 2A-WSD, 21st edition, Supplement 3 (October 2007),
+Sec. 6.4.1 to 6.4.3 gives the same values.
 
 Implements:
-- skin_friction_clay: alpha method for cohesive soils (Sec 7.3)
-- skin_friction_sand: beta method for cohesionless soils (Sec 8.2)
-- end_bearing_clay: Nc * Su for cohesive soils (Sec 7.4)
-- end_bearing_sand: Nq * sigma_v' for cohesionless soils (Sec 8.3)
-- axial_capacity: total compressive pile capacity (Sec 7.2)
+- skin_friction_clay: alpha method for cohesive soils (Sec. 8.1.3, Eq. 17 and 18)
+- end_bearing_clay: 9 Su for cohesive soils (Sec. 8.1.3, Eq. 20)
+- sand_design_parameters: beta, limiting f, Nq and limiting q (Sec. 8.1.4, Table 1)
+- skin_friction_sand: beta sigma_v', limited (Sec. 8.1.4, Eq. 21)
+- end_bearing_sand: Nq sigma_v', limited (Sec. 8.1.4, Eq. 22)
+- axial_capacity: total compressive capacity (Sec. 8.1.2, Eq. 16)
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import math
 from typing import Any
 
 
 STANDARD = "API RP 2GEO"
 DEFAULT_NC = 9.0
-DEFAULT_NQ = 40.0
 
-# Valid input ranges per API RP 2GEO (from dark-intelligence YAML archive)
+# Typical input ranges from the project's method archive. They are not limits of API RP 2GEO.
 _RANGE_PILE_DIAMETER_M = (0.3, 3.0)
 _RANGE_PILE_LENGTH_M = (10.0, 100.0)
 _RANGE_SU_KPA = (10.0, 200.0)
@@ -31,7 +35,7 @@ def validate_pile_inputs(
     su_kpa: float | None = None,
     sigma_v_kpa: float | None = None,
 ) -> None:
-    """Validate pile inputs against API RP 2GEO typical ranges.
+    """Validate pile inputs against typical ranges (project screening values, not a clause).
 
     Args:
         pile_diameter_m: Outer pile diameter (m). Valid range [0.3, 3.0].
@@ -46,25 +50,25 @@ def validate_pile_inputs(
         lo, hi = _RANGE_PILE_DIAMETER_M
         if not (lo <= pile_diameter_m <= hi):
             raise ValueError(
-                f"pile_diameter_m={pile_diameter_m} out of API RP 2GEO range [{lo}, {hi}] m"
+                f"pile_diameter_m={pile_diameter_m} out of the typical range [{lo}, {hi}] m"
             )
     if pile_length_m is not None:
         lo, hi = _RANGE_PILE_LENGTH_M
         if not (lo <= pile_length_m <= hi):
             raise ValueError(
-                f"pile_length_m={pile_length_m} out of API RP 2GEO range [{lo}, {hi}] m"
+                f"pile_length_m={pile_length_m} out of the typical range [{lo}, {hi}] m"
             )
     if su_kpa is not None:
         lo, hi = _RANGE_SU_KPA
         if not (lo <= su_kpa <= hi):
             raise ValueError(
-                f"su_kpa={su_kpa} out of API RP 2GEO range [{lo}, {hi}] kPa"
+                f"su_kpa={su_kpa} out of the typical range [{lo}, {hi}] kPa"
             )
     if sigma_v_kpa is not None:
         lo, hi = _RANGE_SIGMA_V_KPA
         if not (lo <= sigma_v_kpa <= hi):
             raise ValueError(
-                f"sigma_v_kpa={sigma_v_kpa} out of API RP 2GEO range [{lo}, {hi}] kPa"
+                f"sigma_v_kpa={sigma_v_kpa} out of the typical range [{lo}, {hi}] kPa"
             )
 
 
@@ -77,12 +81,81 @@ class SkinFrictionClayResult:
     standard: str = STANDARD
 
 
+def _finite(name: str, value: float, *, positive: bool = True) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise ValueError(f"{name} must be a finite number, got {value!r}")
+    if value < 0 or (positive and value == 0):
+        raise ValueError(f"{name} must be {'positive' if positive else 'nonnegative'}, got {value!r}")
+    return float(value)
+
+
+@dataclass(frozen=True)
+class SandDesignParameters:
+    """Main text method parameters for one cohesionless soil.
+
+    ``source`` names where the four values come from: Table 1, or the site data
+    that justify other values (Table 1, note).
+    """
+
+    beta: float
+    limiting_friction_kpa: float
+    nq: float
+    limiting_bearing_kpa: float
+    source: str
+
+    def __post_init__(self) -> None:
+        for name in ("beta", "limiting_friction_kpa", "nq", "limiting_bearing_kpa"):
+            _finite(name, getattr(self, name))
+        if not isinstance(self.source, str) or not self.source.strip():
+            raise ValueError("source must name where the sand parameters come from")
+
+
+SAND_TABLE_SOURCE = "API RP 2GEO (2011) Sec. 8.1.4, Table 1"
+
+# (relative density, soil) -> beta, limiting f (kPa), Nq, limiting q (kPa).
+SAND_TABLE_1 = {
+    ("medium dense", "sand-silt"): (0.29, 67.0, 12.0, 3000.0),
+    ("medium dense", "sand"): (0.37, 81.0, 20.0, 5000.0),
+    ("dense", "sand-silt"): (0.37, 81.0, 20.0, 5000.0),
+    ("dense", "sand"): (0.46, 96.0, 40.0, 10000.0),
+    ("very dense", "sand-silt"): (0.46, 96.0, 40.0, 10000.0),
+    ("very dense", "sand"): (0.56, 115.0, 50.0, 12000.0),
+}
+
+
+def sand_design_parameters(relative_density: str, soil: str = "sand") -> SandDesignParameters:
+    """Sand parameters by density class, API RP 2GEO Sec. 8.1.4, Table 1.
+
+    Values are for open-ended pipe piles driven unplugged in siliceous soil. The
+    25 % higher beta that the clause permits for full displacement piles is not
+    applied.
+
+    Args:
+        relative_density: "medium dense" (35 to 65 %), "dense" (65 to 85 %) or
+            "very dense" (85 to 100 %).
+        soil: "sand" or "sand-silt".
+
+    Raises:
+        ValueError: For any other soil. The table gives no values for very loose
+            and loose soils or for silt, and recommends CPT-based methods there.
+    """
+    key = (str(relative_density).strip().lower(), str(soil).strip().lower())
+    if key not in SAND_TABLE_1:
+        raise ValueError(
+            f"{SAND_TABLE_SOURCE} has no values for relative_density={relative_density!r}, "
+            f"soil={soil!r}. It covers {sorted(SAND_TABLE_1)}. For loose sand and silt it "
+            "recommends CPT-based methods; supply SandDesignParameters with their source"
+        )
+    return SandDesignParameters(*SAND_TABLE_1[key], source=f"{SAND_TABLE_SOURCE}, {key[0]} {key[1]}")
+
+
 @dataclass
 class SkinFrictionSandResult:
     """Result of beta-method skin friction calculation."""
 
     unit_friction_kpa: float
     beta: float
+    limited: bool = False
     standard: str = STANDARD
 
 
@@ -91,17 +164,25 @@ class EndBearingResult:
     """Result of end bearing calculation."""
 
     unit_bearing_kpa: float
+    limited: bool = False
     standard: str = STANDARD
 
 
 @dataclass
 class AxialCapacityResult:
-    """Total axial pile capacity breakdown."""
+    """Total axial pile capacity breakdown.
+
+    ``tip_condition`` is "plugged", "unplugged" (Sec. 8.1.2 comparison made), or
+    "plugged (assumed)" when no wall thickness was given. For an unplugged pile
+    ``end_bearing_kn`` is the annulus bearing plus the internal friction.
+    """
 
     total_capacity_kn: float
     skin_friction_kn: float
     end_bearing_kn: float
     standard: str = STANDARD
+    tip_condition: str = "plugged (assumed)"
+    sand_sources: list[str] = field(default_factory=list)
 
 
 def skin_friction_clay(
@@ -109,7 +190,7 @@ def skin_friction_clay(
     effective_overburden_kpa: float,
     validate: bool = False,
 ) -> SkinFrictionClayResult:
-    """Alpha method for unit skin friction in clay per API RP 2GEO Sec 7.3.
+    """Alpha method for unit skin friction in clay per API RP 2GEO Sec. 8.1.3.
 
     Alpha = 0.5 * (Su/sigma_v')^(-0.5)  for Su/sigma_v' <= 1.0
     Alpha = 0.5 * (Su/sigma_v')^(-0.25) for Su/sigma_v' > 1.0
@@ -118,7 +199,7 @@ def skin_friction_clay(
     Args:
         undrained_shear_strength_kpa: Undrained shear strength Su (kPa).
         effective_overburden_kpa: Effective vertical overburden stress (kPa).
-        validate: If True, raise ValueError if inputs are outside API RP 2GEO ranges.
+        validate: If True, raise ValueError if inputs are outside the typical ranges.
 
     Returns:
         SkinFrictionClayResult with unit friction and alpha factor.
@@ -147,28 +228,24 @@ def skin_friction_clay(
 
 def skin_friction_sand(
     effective_overburden_kpa: float,
-    friction_angle_deg: float,
-    k0: float,
+    parameters: SandDesignParameters,
 ) -> SkinFrictionSandResult:
-    """Beta method for unit skin friction in sand per API RP 2GEO Sec 8.2.
+    """Unit shaft friction in sand, f = min(beta sigma_v', f_lim).
 
-    f = beta * sigma_v'  where beta = K0 * tan(delta)
-    delta is taken as friction_angle - 5 degrees (interface friction).
+    API RP 2GEO Sec. 8.1.4, Eq. 21 and the limiting values of Table 1.
 
     Args:
         effective_overburden_kpa: Effective vertical overburden stress (kPa).
-        friction_angle_deg: Soil friction angle phi (degrees).
-        k0: Lateral earth pressure coefficient.
-
-    Returns:
-        SkinFrictionSandResult with unit friction and beta factor.
+        parameters: From :func:`sand_design_parameters`, or the caller's own
+            values with their source.
     """
-    delta_rad = math.radians(friction_angle_deg - 5.0)
-    beta = k0 * math.tan(delta_rad)
-    unit_friction = beta * effective_overburden_kpa
+    sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    unlimited = parameters.beta * sigma_v
+    limit = parameters.limiting_friction_kpa
     return SkinFrictionSandResult(
-        unit_friction_kpa=unit_friction,
-        beta=beta,
+        unit_friction_kpa=min(unlimited, limit),
+        beta=parameters.beta,
+        limited=unlimited > limit,
     )
 
 
@@ -176,7 +253,7 @@ def end_bearing_clay(
     undrained_shear_strength_kpa: float,
     nc: float = DEFAULT_NC,
 ) -> EndBearingResult:
-    """Unit end bearing in clay per API RP 2GEO Sec 7.4.
+    """Unit end bearing in clay per API RP 2GEO Sec. 8.1.3.
 
     q = Nc * Su, where Nc is typically 9.
 
@@ -194,22 +271,38 @@ def end_bearing_clay(
 
 def end_bearing_sand(
     effective_overburden_kpa: float,
-    nq: float = DEFAULT_NQ,
+    parameters: SandDesignParameters,
 ) -> EndBearingResult:
-    """Unit end bearing in sand per API RP 2GEO Sec 8.3.
+    """Unit end bearing in sand, q = min(Nq sigma_v', q_lim).
 
-    q = Nq * sigma_v'.
+    API RP 2GEO Sec. 8.1.4, Eq. 22 and the limiting values of Table 1.
 
     Args:
         effective_overburden_kpa: Effective vertical stress at pile tip (kPa).
-        nq: Bearing capacity factor.
-
-    Returns:
-        EndBearingResult with unit bearing pressure.
+        parameters: As for :func:`skin_friction_sand`.
     """
-    return EndBearingResult(
-        unit_bearing_kpa=nq * effective_overburden_kpa,
-    )
+    sigma_v = _finite("effective_overburden_kpa", effective_overburden_kpa, positive=False)
+    unlimited = parameters.nq * sigma_v
+    limit = parameters.limiting_bearing_kpa
+    return EndBearingResult(unit_bearing_kpa=min(unlimited, limit), limited=unlimited > limit)
+
+
+def _layer_sand_parameters(layer: dict[str, Any]) -> SandDesignParameters:
+    old = [key for key in ("phi_deg", "k0", "nq") if key in layer]
+    if old:
+        raise ValueError(
+            f"sand layer keys {old} are no longer used: they gave beta and q without the "
+            "limiting values of API RP 2GEO Table 1. Give relative_density (and soil), or "
+            "sand_parameters with beta, limiting_friction_kpa, nq, limiting_bearing_kpa and source"
+        )
+    supplied = layer.get("sand_parameters")
+    if (supplied is None) == ("relative_density" not in layer):
+        raise ValueError("a sand layer needs either relative_density or sand_parameters")
+    if supplied is None:
+        return sand_design_parameters(layer["relative_density"], layer.get("soil", "sand"))
+    if isinstance(supplied, SandDesignParameters):
+        return supplied
+    return SandDesignParameters(**supplied)
 
 
 def axial_capacity(
@@ -217,36 +310,54 @@ def axial_capacity(
     pile_length_m: float,
     layers: list[dict[str, Any]],
     validate: bool = False,
+    wall_thickness_m: float | None = None,
 ) -> AxialCapacityResult:
-    """Total axial compressive pile capacity per API RP 2GEO Sec 7.2.
+    """Total axial compressive pile capacity per API RP 2GEO Sec. 8.1.2, Eq. 16.
 
     Q = Qf + Qp = sum(f_i * As_i) + q * Ap
 
     Each layer dict must contain:
         type: "clay" or "sand"
-        thickness_m: layer thickness (m)
-    For clay: su_kpa, sigma_v_kpa
-    For sand: phi_deg, sigma_v_kpa, k0
+        thickness_m: layer thickness (m); the layers must add up to pile_length_m
+        sigma_v_kpa: effective vertical stress (kPa) representative of the layer
+    For clay: su_kpa
+    For sand: relative_density, with soil ("sand" by default or "sand-silt"); or
+        sand_parameters (beta, limiting_friction_kpa, nq, limiting_bearing_kpa,
+        source)
+    The last layer also gives the end bearing, so its sigma_v_kpa and su_kpa
+    should be the tip values. Use thin layers: friction is constant in a layer.
+
+    With wall_thickness_m, the end bearing is the lesser of q on the full end
+    area and q on the wall annulus plus internal friction, the internal unit
+    friction being equal to the outer one (Sec. 8.1.2 to 8.1.4). Without it the
+    pile is taken as fully plugged and the result says so.
 
     Args:
         pile_diameter_m: Outer diameter of pile (m).
         pile_length_m: Embedded length of pile (m).
         layers: List of soil layer dicts.
-        validate: If True, raise ValueError if pile dimensions are outside API RP 2GEO ranges.
+        validate: If True, raise ValueError if pile dimensions are outside the typical ranges.
+        wall_thickness_m: Wall thickness at the tip of an open-ended pile (m).
 
     Returns:
         AxialCapacityResult with total, skin friction, and end bearing.
 
     Raises:
-        ValueError: If layers is empty, pile dimensions are invalid, or validate=True and
-                    inputs are outside API RP 2GEO ranges.
+        ValueError: If layers is empty or does not add up to the pile length, if a sand
+                    layer has no usable parameters, if pile dimensions are invalid, or validate=True and
+                    inputs are outside the typical ranges.
     """
     if not layers:
         raise ValueError("layers must not be empty")
-    if pile_diameter_m <= 0:
-        raise ValueError("pile_diameter_m must be positive")
-    if pile_length_m <= 0:
-        raise ValueError("pile_length_m must be positive")
+    _finite("pile_diameter_m", pile_diameter_m)
+    _finite("pile_length_m", pile_length_m)
+    if wall_thickness_m is not None and 2 * _finite("wall_thickness_m", wall_thickness_m) >= pile_diameter_m:
+        raise ValueError("wall_thickness_m must be less than half the pile diameter")
+    total_thickness = math.fsum(_finite("thickness_m", layer["thickness_m"]) for layer in layers)
+    if not math.isclose(total_thickness, pile_length_m, rel_tol=1e-6):
+        raise ValueError(
+            f"layer thicknesses add up to {total_thickness:g} m, not pile_length_m = {pile_length_m:g} m"
+        )
 
     if validate:
         validate_pile_inputs(
@@ -259,6 +370,8 @@ def axial_capacity(
 
     total_skin_friction_kn = 0.0
 
+    sand_sources: list[str] = []
+
     for layer in layers:
         layer_type = layer["type"]
         thickness = layer["thickness_m"]
@@ -270,11 +383,10 @@ def axial_capacity(
             )
             unit_friction = sf.unit_friction_kpa
         elif layer_type == "sand":
-            sf = skin_friction_sand(
-                effective_overburden_kpa=layer["sigma_v_kpa"],
-                friction_angle_deg=layer["phi_deg"],
-                k0=layer.get("k0", 0.8),
-            )
+            parameters = _layer_sand_parameters(layer)
+            if parameters.source not in sand_sources:
+                sand_sources.append(parameters.source)
+            sf = skin_friction_sand(layer["sigma_v_kpa"], parameters)
             unit_friction = sf.unit_friction_kpa
         else:
             raise ValueError(f"Unknown layer type: {layer_type}")
@@ -289,14 +401,23 @@ def axial_capacity(
             undrained_shear_strength_kpa=tip_layer["su_kpa"],
         )
     else:
-        eb = end_bearing_sand(
-            effective_overburden_kpa=tip_layer["sigma_v_kpa"],
-            nq=tip_layer.get("nq", DEFAULT_NQ),
-        )
+        eb = end_bearing_sand(tip_layer["sigma_v_kpa"], _layer_sand_parameters(tip_layer))
     end_bearing_kn = eb.unit_bearing_kpa * tip_area
+    tip_condition = "plugged (assumed)"
+    if wall_thickness_m is not None:
+        inner_diameter = pile_diameter_m - 2.0 * wall_thickness_m
+        annulus = tip_area - math.pi * (inner_diameter / 2.0) ** 2
+        unplugged_kn = (
+            eb.unit_bearing_kpa * annulus
+            + total_skin_friction_kn * inner_diameter / pile_diameter_m
+        )
+        tip_condition = "unplugged" if unplugged_kn < end_bearing_kn else "plugged"
+        end_bearing_kn = min(end_bearing_kn, unplugged_kn)
 
     return AxialCapacityResult(
         total_capacity_kn=total_skin_friction_kn + end_bearing_kn,
         skin_friction_kn=total_skin_friction_kn,
         end_bearing_kn=end_bearing_kn,
+        tip_condition=tip_condition,
+        sand_sources=sand_sources,
     )

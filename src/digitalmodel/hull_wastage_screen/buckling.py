@@ -75,8 +75,9 @@ def _panel(block, local, geometry, material, stress, gamma):
             "flange_thickness_mm": local[keys[2]]["lower_bound_mm"] if tee else 0.,
             "section_area_mm2": current.details["section"]["area_total"],
             "basis": "StiffenedPanelBucklingAnalyzer, plate field, column and tripping",
-            "limitation": "Full spacing effective. Pinned span and torsional restraint at frames. "
-                          "Uniform compression only, without lateral pressure."}
+            "limitation": "Column mode is DNV-RP-C201 (2010) Sec. 7.7.1 for a continuous "
+                          "stiffener with the Sec. 7.3 effective width. Torsional restraint at "
+                          "frames. Uniform compression only, without lateral pressure."}
 
 
 def plate_screen(block, local):
