@@ -191,7 +191,8 @@ def test_near_boundary_report_retains_governing_precision(tmp_path):
     report = (tmp_path / "hull-wastage.html").read_text(encoding="utf-8")
     for text in ("sm_deck_m3: 0.896", "modulus_fraction: 0.900",
                  "remaining_thickness_mm: 10.750", "na_area_m2: 0.01075",
-                 "sm_deck_m3: 0.02150", "&lt;b&gt;synthetic&lt;/b&gt;"):
+                 # 2 (.01075) + 2 (.01075**3) / 12 + .01075 / 12 m4 over 1 m
+                 "sm_deck_m3: 0.02240", "&lt;b&gt;synthetic&lt;/b&gt;"):
         assert text in report
     assert "code_qualified: False" in report
     assert "age_applicability" in report

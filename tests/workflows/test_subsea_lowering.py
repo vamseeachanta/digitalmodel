@@ -178,7 +178,8 @@ def test_minimum_bound_equality_and_failure(basis):
 
 
 def test_weather_window_and_standard_report(basis):
-    """[0.5,1,2,0.5] at 1 h gives spells 2 h and 1 h, 75% workability."""
+    """[0.5,1,2,0.5] at 1 h gives spells 2 h and 1 h: 75 % calm hours and,
+    for a 2 h operation, 50 % workability (hours in the 2 h spell only)."""
     weather = {
         "hs_timeseries_m": [0.5, 1, 2, 0.5],
         "time_step_hours": 1,
@@ -186,7 +187,8 @@ def test_weather_window_and_standard_report(basis):
         "source": "Arithmetic exercise",
     }
     result = assess_sweep(basis, records(basis), weather)
-    assert result["weather_window"]["workability_pct"] == 75
+    assert result["weather_window"]["workability_pct"] == 50
+    assert result["weather_window"]["calm_hours_pct"] == 75
     assert result["weather_window"]["num_viable_windows"] == 1
     html = build_report(basis, result, date="2026-10-20")
     assert "Subsea structure lowering analysis" in html

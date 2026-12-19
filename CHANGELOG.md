@@ -28,6 +28,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   holds numbers read from public copies. New: along-wind gust factors
   (EN Annex B, ASCE 6.5.8) and cross-wind response (EN Annex E).
 
+- orcawave.wave_spectrum (#5055): `jonswap` and `pierson_moskowitz` raise
+  ValueError naming `hs`, `tp`, `gamma` or `omega` for nonpositive, nonfinite
+  or negative-frequency input (previously a negative Hs returned zeros and a
+  NaN Hs returned NaN density). The JONSWAP worked case (Hs 4.0 m, Tp 10.0 s,
+  gamma 3.3, 4,000 points over 0.05-4.0 rad/s: m0 1.0019 m², Hm0 4.004 m) is
+  pinned in `tests/orcawave/test_wave_spectrum.py`.
+
+- current_loads (#5003): steady current drag on a vertical circular member.
+  Profiles: power law (1/7th), slab, linear shear, DNV wind-generated, measured
+  and summed. The module gives drag per metre, force and seabed moment over a
+  depth range, a DNV-RP-C205 / API RP 2A-WSD / ISO / API RP 2SK reference-case
+  spread, and a unit-basis CSV lookup (`docs/domains/current/`). Code values
+  carry clause references marked `to verify`.
+
+- fatigue: corrections that change results. Efthymiou in-plane bending,
+  out-of-plane bending brace and gap K-joint SCFs follow DNV-RP-C203 (October
+  2011) Tables B-1 and B-3. `scf_butt_weld_misalignment` follows Eqn 3.1.2 and
+  no longer depends on plate order. `apply_environment_to_sn` uses the tabulated
+  cathodic-protection shift (-0.4 for C to W3). `classify_weld_detail` returns
+  class D with low confidence for text it does not recognise, not B1, and
+  matches T-joint, CHS and backing-strip wording. Through-thickness
+  linearisation is exact for linear stress and needs points over the full
+  thickness. `stress_histogram` rejects explicit bins that leave cycles out. An
+  empty fatigue report is `NOT_EVALUATED`.
+
+- orcaflex: failures are no longer reported as success. The universal runner
+  exits non-zero on failed or zero models, a parallel batch with failed files
+  raises, and modular input validation fails empty documents and Level 3
+  failures. Reports contain the geometry, materials, boundary, mesh and load
+  sections again. Monte Carlo sensitivity pairs each response with its own
+  sample. Post-processing keeps every file's time series and stop time.
+
 - ffs (#4944): the API 579-1 router returns a `routing_basis` and sends a single
   pit or an isolated pair to Part 5 citing Para. 6.2.5.1(f). Pitting Level 2
   reports `pit_couples` (spacing, diameters, depths, ligament) beside the

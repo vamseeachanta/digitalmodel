@@ -15,10 +15,114 @@ from threading import Lock
 import psutil
 from digitalmodel.solvers.orcaflex.core.mock_artifacts import write_mock_artifact
 
-from digitalmodel.solvers.orcaflex.run_state import check_statics
+from digitalmodel.solvers.orcaflex.run_state import check_simulation, check_statics
 from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
 
 logger = logging.getLogger(__name__)
+
+
+VALID_ANALYSIS_TYPES = ('static', 'dynamic', 'both')
+
+
+def record_result(status_reporter: Any, result: Dict, model_name: str) -> None:
+    """Record one model result on a status reporter (both run paths)."""
+    if hasattr(status_reporter, 'log_result'):
+        status_reporter.log_result(
+            model_name,
+            bool(result.get('success')),
+            sim_file=result.get('sim_file'),
+            error=result.get('error'),
+            duration=result.get('duration', 0) or 0,
+        )
+    if hasattr(status_reporter, 'current_model'):
+        status_reporter.current_model = model_name
+
+
+def solve_model(model_path: Path,
+                output_directory: Path,
+                analysis_type: str = 'static',
+                simulation_time: Optional[float] = None,
+                mock_mode: bool = False) -> Dict:
+    """Load, solve and save one model.  The one solve used by both the
+    parallel and the sequential path of the universal runner (#4957).
+
+    ``analysis_type`` is 'static' (statics only), 'dynamic' (dynamic
+    simulation, which OrcaFlex starts from statics) or 'both' (statics,
+    checked, then the simulation).  A ``simulation_time`` that cannot be
+    written to the model is an error, not a warning: the model is not run
+    with a duration the caller did not ask for.
+
+    The duration is written to ``General.StageDuration[0]``, as the runner
+    has always done.  Whether that is the build-up stage rather than the
+    main simulation stage is open in #4957 and needs a licensed check.
+    """
+    model_path = Path(model_path)
+    output_directory = Path(output_directory)
+    result = {
+        'model': model_path.name,
+        'input': str(model_path),
+        'success': False,
+        'sim_file': None,
+        'error': None,
+        'duration': 0,
+        'mock': mock_mode,
+        'analysis_type': analysis_type,
+    }
+    start_time = time.time()
+
+    try:
+        if analysis_type not in VALID_ANALYSIS_TYPES:
+            raise ValueError(
+                f"analysis_type must be one of {VALID_ANALYSIS_TYPES}, got {analysis_type!r}"
+            )
+        if mock_mode:
+            time.sleep({'static': 0.1, 'dynamic': 0.2, 'both': 0.3}[analysis_type])
+            # #1631 D6: a mock artifact must not sit at the real artifact
+            # path where a consumer globbing *.sim would find it.
+            sim_file = write_mock_artifact(
+                output_directory / f"{model_path.stem}.sim",
+                model_path.name,
+                f"analysis: {analysis_type}",
+            )
+            result['sim_file'] = str(sim_file)
+            result['success'] = True
+        else:
+            import OrcFxAPI
+
+            if model_path.suffix.lower() not in ('.yml', '.yaml', '.dat'):
+                raise ValueError(f"Unsupported file type: {model_path.suffix}")
+            logger.debug(f"Loading model: {model_path}")
+            model = OrcFxAPI.Model(str(model_path))
+
+            if analysis_type in ('dynamic', 'both') and simulation_time:
+                try:
+                    model['General'].StageDuration[0] = simulation_time
+                except Exception as e:
+                    raise ValueError(
+                        f"simulation_time={simulation_time} could not be written to "
+                        f"General.StageDuration of {model_path.name}: {e}"
+                    ) from e
+
+            if analysis_type in ('static', 'both'):
+                model.CalculateStatics()
+                # #3838: the state is the only signal of a diverged solve,
+                # and it is read before the .sim is saved as a success.
+                check_statics(model, context=str(model_path))
+
+            if analysis_type in ('dynamic', 'both'):
+                model.RunSimulation()
+                check_simulation(model, context=str(model_path))
+
+            sim_file = output_directory / f"{model_path.stem}.sim"
+            model.SaveSimulation(str(sim_file))
+            result['sim_file'] = str(sim_file)
+            result['success'] = True
+    except Exception as e:
+        result['error'] = str(e)
+        logger.debug(f"Error processing {model_path.name}: {e}")
+
+    result['duration'] = time.time() - start_time
+    return result
 
 
 class BatchProcessor:
@@ -256,63 +360,19 @@ class BatchProcessor:
         return results
     
     def _default_processor(self, model_path: Path, output_directory: Path, **kwargs) -> Dict:
-        """Default model processor function."""
-        result = {
-            'model': model_path.name,
-            'input': str(model_path),
-            'success': False,
-            'sim_file': None,
-            'error': None,
-            'duration': 0,
-            'mock': self.mock_mode
-        }
-        
-        start_time = time.time()
-        
-        try:
-            if self.mock_mode:
-                # Simulate processing
-                time.sleep(0.1)
-                # #1631 D6: same forgery as universal_runner, in the batch
-                # path. Distinct directory, .mock infix, in-band marker.
-                sim_file = write_mock_artifact(
-                    output_directory / f"{model_path.stem}.sim", model_path.name
-                )
-                result['sim_file'] = str(sim_file)
-                result['success'] = True
-            else:
-                # Real OrcaFlex processing
-                import OrcFxAPI
-                
-                model = OrcFxAPI.Model()
-                
-                # Load based on file type
-                if model_path.suffix.lower() in ['.yml', '.yaml']:
-                    model.LoadData(str(model_path))
-                elif model_path.suffix.lower() == '.dat':
-                    model.LoadDataFile(str(model_path))
-                else:
-                    raise ValueError(f"Unsupported file type: {model_path.suffix}")
-                
-                # Run static analysis
-                model.CalculateStatics()
-                # #3838: a statics solve that did not reach a static state must
-                # not be saved as a .sim and reported successful.
-                check_statics(model, context=str(model_path))
+        """Default model processor: the same solve as the sequential path.
 
-                # Save simulation
-                sim_file = output_directory / f"{model_path.stem}.sim"
-                model.SaveSimulation(str(sim_file))
-                
-                result['sim_file'] = str(sim_file)
-                result['success'] = True
-                
-        except Exception as e:
-            result['error'] = str(e)
-        
-        result['duration'] = time.time() - start_time
-        return result
-    
+        #4957: this used to load the model and run statics only, whatever
+        ``analysis_type`` and ``simulation_time`` asked for.
+        """
+        return solve_model(
+            model_path,
+            output_directory,
+            analysis_type=kwargs.get('analysis_type', 'static'),
+            simulation_time=kwargs.get('simulation_time'),
+            mock_mode=self.mock_mode,
+        )
+
     def _handle_result(self, result: Dict, model: Path, status_reporter: Optional[Any]):
         """Handle a processing result."""
         with self.lock:
@@ -337,12 +397,10 @@ class BatchProcessor:
                 f"[{progress:.1f}% @ {rate:.1f}/s]"
             )
             
-            # Update status reporter
+            # Update status reporter.  log_result also lists failed models
+            # and created .sim files, which the saved report reads (#4957).
             if status_reporter:
-                status_reporter.completed = self.completed_count
-                status_reporter.success = self.successful
-                status_reporter.failed = self.failed
-                status_reporter.current_model = model.name
+                record_result(status_reporter, result, model.name)
                 
                 if hasattr(status_reporter, 'update_terminal_title'):
                     status_reporter.update_terminal_title()

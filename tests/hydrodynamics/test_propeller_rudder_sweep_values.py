@@ -82,7 +82,7 @@ def test_actuator_disk_sweep_hand_values(synthetic_input):
     delta=30 deg=pi/6 rad is below the model's 35 deg stall clamp:
     C_L=pi**2/6 and C_D=abs(C_L)*sin(pi/6)=pi**2/12.
     Lift=q_R*3*C_L=q_R*pi**2/2 N; drag=q_R*3*C_D=q_R*pi**2/4 N.
-    With cos(60 deg)=1/2, surge=-drag, sway=-lift/2, yaw=5*sway N*m.
+    With cos(60 deg)=1/2, surge=-drag, sway=-lift/2, yaw=-5*sway N*m.
     Signs follow the adapter's positive-forward/port/bow-to-port convention.
     """
     config = validate_propeller_rudder_input(synthetic_input)
@@ -94,7 +94,7 @@ def test_actuator_disk_sweep_hand_values(synthetic_input):
     drag = q_rudder * math.pi**2 / 4.0
     assert row["F_surge_N"] == pytest.approx(-drag, rel=REL_TOL)
     assert row["F_sway_N"] == pytest.approx(-drag, rel=REL_TOL)
-    assert row["F_yaw_Nm"] == pytest.approx(-5.0 * drag, rel=REL_TOL)
+    assert row["F_yaw_Nm"] == pytest.approx(5.0 * drag, rel=REL_TOL)
     assert row["method"] == "actuator_disk_flat_plate"
 
 
@@ -119,7 +119,7 @@ def test_sweep_cartesian_cases_and_units(synthetic_input, speed_units):
     Synthetic axes are speeds (2, 4) in the selected unit, shaft speeds
     (0, 0.75, 1.5) rev/s, and angles (-30, 0, 30) deg. Both input speed-unit
     branches must preserve the paired columns using the stated knot convention.
-    The 5 m lever arm converts each returned sway force in N to yaw in N*m;
+    The 5 m aft lever arm gives yaw = -5 * sway in N*m for each returned row;
     the separate hand-value test fixes the absolute force scale.
     """
     speeds = [2.0, 4.0]
@@ -157,7 +157,7 @@ def test_sweep_cartesian_cases_and_units(synthetic_input, speed_units):
         assert row["ship_speed_m_s"] == pytest.approx(
             row["ship_speed_kn"] * 0.514444, rel=REL_TOL
         )
-        assert row["F_yaw_Nm"] == pytest.approx(5.0 * row["F_sway_N"], rel=REL_TOL)
+        assert row["F_yaw_Nm"] == pytest.approx(-5.0 * row["F_sway_N"], rel=REL_TOL)
         assert all(
             math.isfinite(row[key]) for key in ("F_surge_N", "F_sway_N", "F_yaw_Nm")
         )
@@ -199,5 +199,5 @@ def test_sweep_zero_shaft_speed_boundary(synthetic_input, ship_speed, angle_sign
     assert row["F_surge_N"] == pytest.approx(-drag, rel=REL_TOL, abs=0.0)
     assert row["F_sway_N"] == pytest.approx(-angle_sign * drag, rel=REL_TOL, abs=0.0)
     assert row["F_yaw_Nm"] == pytest.approx(
-        -angle_sign * 5.0 * drag, rel=REL_TOL, abs=0.0
+        angle_sign * 5.0 * drag, rel=REL_TOL, abs=0.0
     )

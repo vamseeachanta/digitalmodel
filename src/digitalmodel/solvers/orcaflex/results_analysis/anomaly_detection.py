@@ -20,10 +20,22 @@ import logging
 from dataclasses import dataclass
 from enum import Enum
 from datetime import datetime
-import warnings
 
-warnings.filterwarnings('ignore')
 logger = logging.getLogger(__name__)
+
+# Default outlier thresholds per method. One shared factor of 1.5 flagged about
+# 13 % of normally distributed data as z-score outliers (#4958).
+# - iqr: Tukey fences, Q1 - 1.5*IQR and Q3 + 1.5*IQR.
+# - z_score: |z| > 3, about 0.27 % of a normal sample.
+# - modified_z_score: |M| > 3.5, Iglewicz and Hoaglin, as given in the
+#   NIST/SEMATECH e-Handbook of Statistical Methods, section 1.3.5.17.
+# Callers can pass their own ``threshold_factor``.
+DEFAULT_OUTLIER_THRESHOLDS = {
+    'iqr': 1.5,
+    'z_score': 3.0,
+    'modified_z_score': 3.5,
+}
+MIN_OUTLIER_SAMPLE = 3
 
 
 class AnomalyType(Enum):
@@ -133,26 +145,32 @@ class AnomalyDetectionService:
         self,
         data: Union[pd.Series, np.ndarray],
         method: str = 'iqr',
-        threshold_factor: float = 1.5,
+        threshold_factor: Optional[float] = None,
         return_scores: bool = True
     ) -> Dict[str, Any]:
         """
         Detect statistical outliers using various methods
         
-        IQR Method: Outliers are values outside Q1 - 1.5*IQR and Q3 + 1.5*IQR
-        Z-Score Method: Outliers are values with |z-score| > threshold (typically 3)
-        Modified Z-Score: Uses median absolute deviation instead of standard deviation
+        IQR Method: Outliers are values outside Q1 - k*IQR and Q3 + k*IQR (default k = 1.5)
+        Z-Score Method: Outliers are values with |z-score| > k (default k = 3)
+        Modified Z-Score: Uses median absolute deviation instead of standard
+        deviation; outliers have |M| > k (default k = 3.5)
         
         Args:
             data: Input data (Series or array)
             method: Detection method ('iqr', 'z_score', 'modified_z_score')
-            threshold_factor: Threshold multiplier for outlier detection
+            threshold_factor: Threshold for outlier detection; None uses the
+                method default in ``DEFAULT_OUTLIER_THRESHOLDS``
             return_scores: Whether to return anomaly scores
             
         Returns:
             Dictionary with outlier indices, values, and scores
         """
         try:
+            if threshold_factor is None:
+                if method not in DEFAULT_OUTLIER_THRESHOLDS:
+                    raise ValueError(f"Unknown method: {method}")
+                threshold_factor = DEFAULT_OUTLIER_THRESHOLDS[method]
             # Convert to numpy array for processing
             if isinstance(data, pd.Series):
                 values = data.values
@@ -166,7 +184,7 @@ class AnomalyDetectionService:
             valid_values = values[valid_mask]
             valid_indices = original_index[valid_mask]
             
-            if len(valid_values) < 3:
+            if len(valid_values) < MIN_OUTLIER_SAMPLE:
                 raise ValueError("Need at least 3 valid data points for outlier detection")
             
             outlier_mask = np.zeros(len(valid_values), dtype=bool)
@@ -194,7 +212,8 @@ class AnomalyDetectionService:
                     'upper_bound': upper_bound,
                     'Q1': Q1,
                     'Q3': Q3,
-                    'IQR': IQR
+                    'IQR': IQR,
+                    'threshold': threshold_factor
                 }
             
             elif method == 'z_score':
@@ -752,10 +771,19 @@ class AnomalyDetectionService:
             numeric_columns = data.select_dtypes(include=[np.number]).columns.tolist()
             
             # Statistical outlier detection
+            results['skipped_columns'] = {}
             if any(method in ['iqr', 'z_score', 'modified_z_score'] for method in methods):
                 statistical_results = {}
                 
                 for column in numeric_columns:
+                    n_valid = int(data[column].notna().sum())
+                    if n_valid < MIN_OUTLIER_SAMPLE:
+                        # One short column must not stop the scan of the others.
+                        reason = f"fewer than {MIN_OUTLIER_SAMPLE} values ({n_valid} given)"
+                        results['skipped_columns'][column] = reason
+                        self.logger.warning(
+                            f"Column {column} skipped in outlier scan: {reason}")
+                        continue
                     column_results = {}
                     
                     if 'iqr' in methods:

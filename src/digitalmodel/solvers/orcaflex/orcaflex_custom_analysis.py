@@ -451,6 +451,9 @@ class OrcaFlexCustomAnalysis:
             for result in results['results']:
                 if result['status'] == 'failed':
                     logging.warning(f"  - {result['file_path']}: {result.get('error', 'Unknown error')}")
+            raise RuntimeError(
+                f"{failed} of {len(file_list)} OrcaFlex files failed; see parallel_results"
+            )
         
         print(f"Analysis done for {len(file_list)} input files using {num_threads} parallel threads")
 

@@ -71,8 +71,8 @@ into `GenericModel`-compatible dicts, which flow through the existing `GenericMo
 | Engineering Input | Router Logic | OrcaFlex Output |
 |---|---|---|
 | Chain grade (R3/R4/R5) + diameter | `CHAIN_DATABASE` lookup: MBL, mass, EA coefficients × d² | `LineTypes[].MassPerUnitLength`, `EA`, `AllowableTension` |
-| Wire rope diameter + MBL | `WIRE_ROPE_DEFAULTS`: mass × d², EA = 0.45 × MBL | `LineTypes[].MassPerUnitLength`, `EA` |
-| Segment type + diameter | Name generation: `chain_84mm_R3`, `wire_89mm` | `LineTypes[].Name` (deduplicated) |
+| Wire rope diameter + MBL | `WIRE_ROPE_DEFAULTS`: mass × d², EA = 0.78e8 × d² kN (d in m), MBL as authored | `LineTypes[].MassPerUnitLength`, `EA`, `AllowableTension` |
+| Segment type + diameter + overrides | Name generation: `chain_84mm_R3`, `wire_89mm`; each override that changes line-type data adds a suffix (chain `breaking_load` → `_mbl9000.0`, any `axial_stiffness` → `_ea800000.0`, `seabed_lateral_friction` → `_mu0.7`; #4015, #3989). Two segments that share a name with different data are rejected. | `LineTypes[].Name` (deduplicated) |
 | Segment list per line | Multi-section line definition | `Lines[].LineType, Length, NumberOfSegments` |
 | Anchor position [x,y,z] | Direct mapping | `Lines[].EndAConnection=Fixed`, `EndAX/Y/Z` |
 | Fairlead vessel + position | Vessel name reference | `Lines[].EndBConnection=<vessel>`, `EndBX/Y/Z` |

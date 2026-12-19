@@ -17,7 +17,11 @@ from datetime import date as calendar_date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from digitalmodel.weather_window.workflow import window_lengths_hours
+from digitalmodel.weather_window.workflow import (
+    calm_hours_pct,
+    window_lengths_hours,
+    window_workability,
+)
 
 PHASES = ("splash", "submerged", "landing")
 PENDING = "NOT_EVALUATED"
@@ -244,12 +248,16 @@ def _weather(weather, limit):
     duration = _number(weather["required_duration_hours"], positive=True)
     # Reuse the existing weather-window screen's inclusive Hs comparison.
     # Duration = count * time step; percent = 100 * fraction (unit definition).
+    # workability_pct counts only hours in spells at least the required
+    # duration; calm_hours_pct counts every hour at or below the limit.
     windows = window_lengths_hours(series, limit, step)
-    viable = sum(length >= duration for length in windows)
+    record_hours = len(series) * step
+    viable, workability = window_workability(windows, duration, record_hours)
     return {
         "status": "PASS" if viable else "FAIL",
         "hs_limit_m": limit,
-        "workability_pct": 100 * sum(v <= limit for v in series) / len(series),
+        "workability_pct": workability,
+        "calm_hours_pct": calm_hours_pct(windows, record_hours),
         "longest_window_hours": max(windows, default=0),
         "num_viable_windows": viable,
         "source": weather["source"],
@@ -388,7 +396,7 @@ def build_report(basis, result, *, date):
     limit = result["screened_hs_limit_m"]
     limit_text = "not established" if limit is None else f"{limit:g} m"
     weather_display = {
-        key: format(value, ".1f" if key == "workability_pct" else "g")
+        key: format(value, ".1f" if key.endswith("_pct") else "g")
         if isinstance(value, float)
         else value
         for key, value in result["weather_window"].items()

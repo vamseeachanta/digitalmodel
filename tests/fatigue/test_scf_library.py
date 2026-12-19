@@ -202,10 +202,103 @@ class TestEfthymiouTYAxialGolden:
         assert short_chord_factor_f1(0.5, 12.0, 20.0) == pytest.approx(1.0)
 
 
+# -- Test: #5053 MCP worked case and input validation ------------------------
+
+class TestEfthymiouTYAxialWorkedCase5053:
+    """Worked case pinned for the aceengineer.com MCP port (issue #5053).
+
+    D 1000, T 40, d 500, t 20 mm, theta 90 deg, L 10,000 mm, fixed ends:
+    beta=0.5, gamma=12.5, tau=0.5, alpha=20 (>= 12, so F1 = 1).
+    Comparator class: closed-form. The expected values below are evaluated
+    in the test from the published Table B-1 equations 1 and 3, written out
+    independently of ``_axial_base_terms``, and rounded to three decimals.
+    """
+
+    GEOM = dict(D=1000.0, T=40.0, d=500.0, t=20.0, theta=90.0, L=10000.0)
+
+    def test_parameters(self):
+        geom = TubularJointGeometry(**self.GEOM)
+        assert (geom.beta, geom.gamma, geom.tau, geom.alpha) == pytest.approx(
+            (0.5, 12.5, 0.5, 20.0)
+        )
+
+    def test_worked_case_fixed_ends(self):
+        b, g, t, a = 0.5, 12.5, 0.5, 20.0
+        # Eqn 1, chord saddle, sin(90)=1:  g*t^1.1*(1.11 - 3(b-0.52)^2)
+        chord_saddle = g * t**1.1 * (1.11 - 3.0 * (b - 0.52) ** 2)
+        # Eqn 3, brace saddle: 1.3 + g*t^0.52*a^0.1*(0.187 - 1.25 b^1.1 (b-0.96))
+        brace_saddle = 1.3 + g * t**0.52 * a**0.1 * (
+            0.187 - 1.25 * b**1.1 * (b - 0.96)
+        )
+        assert round(chord_saddle, 3) == pytest.approx(6.466)
+        assert round(brace_saddle, 3) == pytest.approx(6.655)
+
+        result = efthymiou_ty_axial(TubularJointGeometry(**self.GEOM))
+        assert result.scf_chord == pytest.approx(6.466, abs=5e-4)
+        assert result.scf_brace == pytest.approx(6.655, abs=5e-4)
+        assert result.governing == pytest.approx(6.655, abs=5e-4)
+        assert "fixed chord ends" in result.method
+
+    def test_signature_keyword_chord_ends(self):
+        geom = TubularJointGeometry(**self.GEOM)
+        assert efthymiou_ty_axial(geom, chord_ends="fixed") == efthymiou_ty_axial(geom)
+        with pytest.raises(TypeError):
+            efthymiou_ty_axial(geom, "fixed")  # chord_ends is keyword-only
+
+    @pytest.mark.parametrize(
+        ("field", "value", "name"),
+        [
+            ("D", 0.0, "D"),
+            ("T", -40.0, "T"),
+            ("d", float("nan"), "d"),
+            ("t", float("inf"), "t"),
+            ("theta", 0.0, "theta"),
+            ("L", -1.0, "L"),
+            ("L", float("nan"), "L"),
+            ("d", 150.0, "beta"),     # beta = 0.15 < 0.2
+            ("d", 1100.0, "beta"),    # beta = 1.1 > 1.0
+            ("t", 6.0, "tau"),        # tau = 0.15 < 0.2
+            ("t", 44.0, "tau"),       # tau = 1.1 > 1.0
+            ("T", 70.0, "gamma"),     # gamma = 7.14 < 8
+            ("T", 15.0, "gamma"),     # gamma = 33.3 > 32 (checked before tau)
+            ("L", 1500.0, "alpha"),   # alpha = 3 < 4
+            ("L", 21000.0, "alpha"),  # alpha = 42 > 40
+            ("theta", 15.0, "theta"),
+            ("theta", 100.0, "theta"),
+        ],
+    )
+    def test_out_of_range_input_raises_naming_input(self, field, value, name):
+        geom = TubularJointGeometry(**{**self.GEOM, field: value})
+        with pytest.raises(ValueError, match=rf"^{name}\b"):
+            efthymiou_ty_axial(geom)
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            dict(d=200.0, t=8.0),        # beta = 0.2, tau = 0.2
+            dict(d=1000.0, t=40.0),      # beta = 1.0, tau = 1.0
+            dict(T=62.5),                # gamma = 8
+            dict(T=15.625, t=10.0),      # gamma = 32, tau = 0.64
+            dict(L=2000.0),              # alpha = 4
+            dict(L=20000.0),             # alpha = 40
+            dict(theta=20.0),
+            dict(L=0.0),                 # default 2.5*D -> alpha = 5
+        ],
+    )
+    def test_range_bounds_are_inclusive(self, overrides):
+        result = efthymiou_ty_axial(TubularJointGeometry(**{**self.GEOM, **overrides}))
+        assert result.governing >= 1.0
+
+    def test_pinned_ends_validated_too(self):
+        geom = TubularJointGeometry(**{**self.GEOM, "theta": 10.0})
+        with pytest.raises(ValueError, match=r"^theta\b"):
+            efthymiou_ty_axial(geom, chord_ends="pinned")
+
+
 # -- Test: K-joint SCF --------------------------------------------------------
 
 class TestEfthymiouKJoint:
-    """K-joint balanced axial SCF (DNV-RP-C203 Table B-6)."""
+    """K-joint balanced axial SCF (DNV-RP-C203 App. B Table B-3)."""
 
     def test_k_joint_scf_positive(self):
         """K-joint SCFs must be >= 1.0."""
@@ -226,7 +319,60 @@ class TestEfthymiouKJoint:
         geom_large = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60, g=200)
         scf_small = efthymiou_k_axial(geom_small).governing
         scf_large = efthymiou_k_axial(geom_large).governing
-        assert scf_small != scf_large
+        # ATAN(8*zeta) grows with the gap, and so does Eqn 20.
+        assert scf_small < scf_large
+
+    def test_k_joint_published_values(self):
+        """Eqns 20-21: beta=0.5, gamma=10, tau=0.5, zeta=0.1, theta=60, hand worked."""
+        geom = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60, g=100)
+        # 0.53589*3.16228*(0.67-0.25+0.58) = 1.69462; *sin60 = 1.46758
+        # 1.64 + 0.29*1.30134*atan(0.8)(=0.67474) = 1.89464 -> 2.7805
+        # brace: (1.97-1.57*0.84090)*1.10190*0.90421*2.7805 + 1 = 2.80
+        result = efthymiou_k_axial(geom)
+        assert result.scf_chord == pytest.approx(2.7805, abs=0.002)
+        assert result.scf_brace == pytest.approx(2.800, abs=0.002)
+
+    def test_k_joint_zero_gap(self):
+        """zeta=0 removes the gap term: 1.69462*sin60*1.64 = 2.4068."""
+        geom = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60)
+        assert efthymiou_k_axial(geom).scf_chord == pytest.approx(2.4068, abs=0.002)
+
+    def test_overlap_k_joint_is_rejected(self):
+        geom = TubularJointGeometry(D=1000, T=50, d=500, t=25, theta=60, g=-20)
+        with pytest.raises(ValueError, match="Overlap"):
+            efthymiou_k_axial(geom)
+
+
+class TestEfthymiouTYBendingPublished:
+    """In-plane and out-of-plane bending, DNV-RP-C203 App. B Table B-1, Eqns 8-11."""
+
+    def test_ipb_published_values(self):
+        """beta=0.5, gamma=10, tau=0.5, theta=90."""
+        result = efthymiou_ty_ipb(TubularJointGeometry(D=1000, T=50, d=500, t=25))
+        # Eqn 8: 1.45*0.5*0.5^0.85*10^0.66 = 0.725*0.55478*4.57088 = 1.8385
+        # Eqn 9: 1 + 0.65*0.5*0.5^0.4*10^0.705 = 1 + 0.325*0.75786*5.06991 = 2.2487
+        assert result.scf_chord == pytest.approx(1.8385, abs=0.002)
+        assert result.scf_brace == pytest.approx(2.2487, abs=0.002)
+
+    def test_ipb_angle_exponents(self):
+        """sin^0.7 on the chord; sin^(0.06*gamma-1.16) on the brace."""
+        sin30 = 0.5
+        square = efthymiou_ty_ipb(TubularJointGeometry(D=1000, T=25, d=500, t=25))
+        oblique = efthymiou_ty_ipb(TubularJointGeometry(D=1000, T=25, d=500, t=25, theta=30))
+        assert oblique.scf_chord / square.scf_chord == pytest.approx(sin30**0.7, abs=1e-3)
+        assert (oblique.scf_brace - 1) / (square.scf_brace - 1) == pytest.approx(
+            sin30 ** (0.06 * 20 - 1.16), abs=1e-3
+        )
+
+    @pytest.mark.parametrize("length", [0, 6000])
+    def test_opb_brace_follows_the_chord_saddle(self, length):
+        """Eqn 11 = tau^-0.54 gamma^-0.05 (0.99-0.47b+0.08b^4) x Eqn 10 (with F3)."""
+        result = efthymiou_ty_opb(
+            TubularJointGeometry(D=1000, T=50, d=500, t=25, L=length)
+        )
+        # 1.45397 * 0.89125 * 0.76 = 0.98485
+        assert result.scf_brace / result.scf_chord == pytest.approx(0.98485, abs=1e-3)
+        assert result.scf_brace > 3.0
 
 
 # -- Test: Plate SCFs - butt weld misalignment --------------------------------
@@ -248,6 +394,17 @@ class TestButtWeldMisalignment:
         """Different thicknesses (no misalignment) should increase SCF."""
         scf = scf_butt_weld_misalignment(t1=25.0, t2=35.0, e=0.0)
         assert scf > 1.0
+
+    @pytest.mark.parametrize(("t1", "t2", "e", "expected"), [
+        (20.0, 20.0, 3.0, 1.45),       # Eqn 3.1.1 form: 1 + 3*3/20
+        (10.0, 20.0, 0.0, 1.7836),     # 1 + 6*5/(10*(1+2^1.5))
+        (25.0, 35.0, 0.0, 1.4517),     # 1 + 6*5/(25*(1+1.4^1.5))
+        (15.0, 30.0, 2.0, 1.9926),     # 1 + 6*(2+7.5)/(15*(1+2^1.5))
+    ])
+    def test_published_butt_weld_values(self, t1, t2, e, expected):
+        """DNV-RP-C203 Eqn 3.1.2, without the delta_0 allowance, in either order."""
+        assert scf_butt_weld_misalignment(t1, t2, e) == pytest.approx(expected, abs=2e-3)
+        assert scf_butt_weld_misalignment(t2, t1, e) == scf_butt_weld_misalignment(t1, t2, e)
 
     def test_zero_thickness_raises(self):
         """Zero plate thickness should raise ValueError."""

@@ -107,7 +107,8 @@ python scripts/analyze_operability_results.py \
    Minimum tension: 3384.9 kN @ 180°
    Mean tension: 3979.4 kN
    Intact limit: 4055.6 kN
-   Max utilization: 1.144 ❌
+   Damaged limit: 5615.4 kN
+   Governing heading: 90°, utilization 1.144, ❌ FAIL
 
 ✅ Comprehensive report saved: reports/operability_report_YYYYMMDD_HHMMSS.html
 ```
@@ -330,10 +331,15 @@ Shows top 10 worst-case headings with:
   - > 1.0 → ❌ FAIL (exceeds design)
   - 0.9-1.0 → ⚠️ WARNING (close to limit)
   - < 0.9 → ✅ PASS (acceptable)
+- **Damaged condition**: the damaged limit is checked against a `max_tension_damaged` column
+  (kN, one line broken). The higher utilization of the two conditions sets the status. Without
+  that column the report says "damaged not checked" and gives no plain PASS.
 
 ### Weather Downtime Analysis
 
-Based on wave scatter diagram:
+Based on wave scatter diagram. Each share is taken of the table's own total, so percentages,
+fractions and hours all work. The report prints the total. If a percentage table is short of 100,
+check which sea states are missing: the calculation spreads them like the recorded ones.
 - **Operational %**: Percentage of time Hs < operability limit
 - **Downtime %**: Percentage of time Hs > operability limit
 - **Hours/Year**: Actual operational hours annually

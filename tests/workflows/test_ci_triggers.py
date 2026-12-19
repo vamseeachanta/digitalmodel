@@ -22,6 +22,13 @@ WORKFLOWS = Path(__file__).resolve().parents[2] / ".github" / "workflows"
 # the "Domain test aggregate" check.
 GATES = ("quality-gates.yml",)
 # Workflows whose checkouts still build and guard a local merge of the live tip.
+# Main-push workflows whose newer push cancels the older one; manual and scheduled runs never cancel.
+PUSH_CANCELLING = (
+    "quality-gates-by-domain.yml",
+    "parametric-atlas-drift.yml",
+    "docs.yml",
+    "gmsh-meshing-tests.yml",
+)
 MERGE_GUARDED = ("quality-gates-by-domain.yml",)
 
 
@@ -445,6 +452,32 @@ def test_non_pr_runs_are_never_cancelled(filename: str, event: str) -> None:
     second = concurrency_result(filename, event, 102)
     assert first == (f"{load_workflow(filename)['name']}-run-101", False)
     assert second == (f"{load_workflow(filename)['name']}-run-102", False)
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_manual_runs_are_never_cancelled(filename: str) -> None:
+    """Manual runs keep separate groups identified by run ID."""
+    first = concurrency_result(filename, "workflow_dispatch", 101)
+    second = concurrency_result(filename, "workflow_dispatch", 102)
+    assert first == (f"{load_workflow(filename)['name']}-run-101", False)
+    assert second == (f"{load_workflow(filename)['name']}-run-102", False)
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_newer_push_cancels_older_push_on_same_ref(filename: str) -> None:
+    """A push run is superseded by a later push to the same branch."""
+    first = concurrency_result(filename, "push", 101)
+    second = concurrency_result(filename, "push", 102)
+    assert first == second
+    assert first == (f"{load_workflow(filename)['name']}-push-refs/heads/main", True)
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_scheduled_runs_are_never_cancelled(filename: str) -> None:
+    """Scheduled runs keep separate groups identified by run ID."""
+    first = concurrency_result(filename, "schedule", 101)
+    second = concurrency_result(filename, "schedule", 102)
+    assert first[0] != second[0] and first[1] is False and second[1] is False
 
 
 @pytest.mark.parametrize(
@@ -1001,3 +1034,10 @@ def test_shard_scope_summaries_name_the_nightly_sweep() -> None:
     sweep = load_workflow("full-matrix-sweep.yml")
     triggers = sweep["on"] if "on" in sweep else sweep[True]
     assert set(triggers) == {"schedule", "workflow_dispatch"}
+
+
+@pytest.mark.parametrize("filename", PUSH_CANCELLING)
+def test_every_job_has_a_timeout(filename: str) -> None:
+    """A stuck job must free its runner."""
+    for job_id, job in load_workflow(filename)["jobs"].items():
+        assert isinstance(job.get("timeout-minutes"), int), job_id

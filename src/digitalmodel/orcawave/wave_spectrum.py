@@ -167,6 +167,29 @@ def spectral_periods(moments: SpectralMoments) -> Dict[str, float]:
 # ---------------------------------------------------------------------------
 
 
+def _require_positive_finite(name: str, value: float) -> None:
+    """Raise ValueError naming ``name`` unless ``value`` is a positive finite scalar."""
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"{name} must be a positive finite number, got {value!r}"
+        ) from None
+    if not np.isfinite(number) or number <= 0:
+        raise ValueError(f"{name} must be a positive finite number, got {value!r}")
+
+
+def _require_frequency_grid(omega: np.ndarray) -> None:
+    """Raise ValueError naming ``omega`` for nonfinite or negative frequencies.
+
+    A zero frequency is allowed; spectra return zero density there.
+    """
+    if not np.all(np.isfinite(omega)):
+        raise ValueError("omega must contain only finite frequencies (rad/s)")
+    if np.any(omega < 0):
+        raise ValueError("omega must not contain negative frequencies (rad/s)")
+
+
 def pierson_moskowitz(
     omega: np.ndarray,
     hs: float,
@@ -184,8 +207,14 @@ def pierson_moskowitz(
 
     Returns:
         Spectral density array.
+
+    Raises:
+        ValueError: naming ``hs``, ``tp`` or ``omega`` when it is out of range.
     """
+    _require_positive_finite("hs", hs)
+    _require_positive_finite("tp", tp)
     omega = np.asanyarray(omega, dtype=float)
+    _require_frequency_grid(omega)
     omega_p = 2.0 * np.pi / tp
     s = np.zeros_like(omega)
     mask = omega > 0
@@ -219,11 +248,25 @@ def jonswap(
 
     Returns:
         Spectral density array.
+
+    Raises:
+        ValueError: naming ``hs``, ``tp``, ``gamma`` or ``omega`` when it is
+            out of range; ``gamma`` above exp(1/0.287) (about 32.6) is outside
+            the positive domain of the analytic normaliser.
+
+    Worked case (pinned in ``tests/orcawave/test_wave_spectrum.py``): Hs 4.0 m,
+    Tp 10.0 s, gamma 3.3, 4,000 points from 0.05 to 4.0 rad/s, trapezoidal
+    m0 = 1.0019 m^2 and Hm0 = 4.004 m (#5055).
     """
-    if not np.isfinite(gamma) or gamma <= 0:
-        raise ValueError("gamma must be positive and finite")
+    try:
+        gamma_value = float(gamma)
+    except (TypeError, ValueError):
+        raise ValueError(f"gamma must be positive and finite, got {gamma!r}") from None
+    if not np.isfinite(gamma_value) or gamma_value <= 0:
+        raise ValueError(f"gamma must be positive and finite, got {gamma!r}")
+    omega = np.asanyarray(omega, dtype=float)
+    s_pm = pierson_moskowitz(omega, hs, tp)  # validates hs, tp and omega
     omega_p = 2.0 * np.pi / tp
-    s_pm = pierson_moskowitz(omega, hs, tp)
 
     sigma = np.where(omega <= omega_p, 0.07, 0.09)
     exponent = np.where(
@@ -239,7 +282,8 @@ def jonswap(
 
     if c_gamma <= 0:
         raise ValueError(
-            "gamma exceeds the positive domain of the analytic JONSWAP normalizer"
+            f"gamma {gamma!r} exceeds the positive domain of the analytic "
+            "JONSWAP normalizer (gamma < exp(1/0.287))"
         )
     s_j = c_gamma * s_pm * enhancement
 

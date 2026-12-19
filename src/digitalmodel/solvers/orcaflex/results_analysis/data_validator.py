@@ -11,6 +11,8 @@ import logging
 from typing import Dict, List, Optional, Tuple, Union, Set
 from dataclasses import dataclass, field
 from enum import Enum
+
+from .component_classifier import classify_quantity
 import math
 import warnings
 
@@ -84,7 +86,19 @@ class DataValidator:
     - Component data consistency
     """
     
-    # Engineering limits for offshore structures (SI units)
+    # Engineering limits for offshore structures. Each limit is in the base
+    # unit of its quantity (force N, moment N·m, displacement m, rotation deg,
+    # velocity m/s, acceleration m/s²); column values are converted to that
+    # base unit with exact factors before comparison, and a column whose
+    # units are unknown is not evaluated (#4958).
+    LIMIT_BASE_UNITS = {
+        'forces': 'N', 'moments': 'N·m', 'displacements': 'm',
+        'rotations': 'deg', 'velocities': 'm/s', 'accelerations': 'm/s²',
+    }
+    QUANTITY_LIMIT_KEYS = {
+        'force': 'forces', 'moment': 'moments', 'length': 'displacements',
+        'angle': 'rotations', 'velocity': 'velocities', 'acceleration': 'accelerations',
+    }
     ENGINEERING_LIMITS = {
         'forces': {
             'min': -1e8,  # -100 MN (extreme compression)
@@ -360,28 +374,53 @@ class DataValidator:
         passed_checks = 0
         
         numeric_cols = df.select_dtypes(include=[np.number]).columns
+        not_evaluated = []
         
         for col in numeric_cols:
-            col_lower = col.lower()
             data = df[col].dropna()
             
             if len(data) == 0:
                 continue
             
-            # Determine parameter type from column name
-            param_type = None
-            if any(word in col_lower for word in ['fx', 'fy', 'fz', 'force']):
-                param_type = 'forces'
-            elif any(word in col_lower for word in ['mx', 'my', 'mz', 'moment']):
-                param_type = 'moments'
-            elif any(word in col_lower for word in ['x', 'y', 'z', 'disp', 'pos']):
-                param_type = 'displacements'
-            elif any(word in col_lower for word in ['rx', 'ry', 'rz', 'rot', 'deg']):
-                param_type = 'rotations'
-            elif 'vel' in col_lower:
-                param_type = 'velocities'
-            elif 'acc' in col_lower:
-                param_type = 'accelerations'
+            # Quantity and units from the column name (whole tokens): a
+            # rotation or velocity is not judged as a displacement (#4958).
+            info = classify_quantity(col)
+            if info.quantity is None:
+                if info.axis is not None or info.reason and info.reason.startswith('name states'):
+                    # e.g. a bare "x": the quantity is not stated; it is
+                    # reported instead of being judged as a displacement.
+                    not_evaluated.append(col)
+                    issues.append(ValidationIssue(
+                        category=ValidationCategory.ENGINEERING_LIMITS,
+                        severity=Severity.INFO,
+                        message=f"Column '{col}' not evaluated: {info.reason}",
+                        column=col,
+                    ))
+                continue  # not a recognised quantity: nothing to check
+            param_type = self.QUANTITY_LIMIT_KEYS.get(info.quantity)
+            if param_type is None or param_type not in self.ENGINEERING_LIMITS:
+                not_evaluated.append(col)
+                issues.append(ValidationIssue(
+                    category=ValidationCategory.ENGINEERING_LIMITS,
+                    severity=Severity.INFO,
+                    message=f"Column '{col}' not evaluated: no limit for {info.quantity}",
+                    column=col,
+                    metadata={'quantity': info.quantity},
+                ))
+                continue
+            if info.to_base is None:
+                not_evaluated.append(col)
+                issues.append(ValidationIssue(
+                    category=ValidationCategory.ENGINEERING_LIMITS,
+                    severity=Severity.INFO,
+                    message=f"Column '{col}' not evaluated against {param_type} limits: "
+                           f"{info.reason}",
+                    column=col,
+                    metadata={'quantity': info.quantity, 'unit': info.unit},
+                ))
+                continue
+            data = data * info.to_base  # to the base unit of the limit
+            base_unit = self.LIMIT_BASE_UNITS[param_type]
             
             if param_type and param_type in self.ENGINEERING_LIMITS:
                 limits = self.ENGINEERING_LIMITS[param_type]
@@ -394,8 +433,8 @@ class DataValidator:
                     issues.append(ValidationIssue(
                         category=ValidationCategory.ENGINEERING_LIMITS,
                         severity=Severity.ERROR,
-                        message=f"Column '{col}' has values below engineering limit: "
-                               f"{min_val:.2e} < {limits['min']:.2e}",
+                        message=f"Column '{col}' has values below {param_type} limit: "
+                               f"{min_val:.2e} < {limits['min']:.2e} {base_unit}",
                         column=col,
                         value_range=(min_val, max_val)
                     ))
@@ -406,8 +445,8 @@ class DataValidator:
                     issues.append(ValidationIssue(
                         category=ValidationCategory.ENGINEERING_LIMITS,
                         severity=Severity.ERROR,
-                        message=f"Column '{col}' has values above engineering limit: "
-                               f"{max_val:.2e} > {limits['max']:.2e}",
+                        message=f"Column '{col}' has values above {param_type} limit: "
+                               f"{max_val:.2e} > {limits['max']:.2e} {base_unit}",
                         column=col,
                         value_range=(min_val, max_val)
                     ))
@@ -424,7 +463,7 @@ class DataValidator:
                             severity=Severity.WARNING,
                             message=f"Column '{col}' has unusually high values: "
                                    f"range [{min_val:.2e}, {max_val:.2e}], "
-                                   f"typical max: {typical_max:.2e}",
+                                   f"typical max: {typical_max:.2e} {base_unit}",
                             column=col,
                             value_range=(min_val, max_val)
                         ))
@@ -434,7 +473,8 @@ class DataValidator:
         return issues, {
             'score': passed_checks / total_checks if total_checks > 0 else 1.0,
             'total_checks': total_checks,
-            'passed_checks': passed_checks
+            'passed_checks': passed_checks,
+            'not_evaluated': not_evaluated,
         }
     
     def _validate_unit_consistency(self, df: pd.DataFrame) -> Tuple[List[ValidationIssue], Dict]:
@@ -451,16 +491,12 @@ class DataValidator:
             'rotations': []
         }
         
-        for col in df.columns:
-            col_lower = col.lower()
-            if any(word in col_lower for word in ['fx', 'fy', 'fz', 'force']):
-                param_groups['forces'].append(col)
-            elif any(word in col_lower for word in ['mx', 'my', 'mz', 'moment']):
-                param_groups['moments'].append(col)
-            elif any(word in col_lower for word in ['x', 'y', 'z', 'disp', 'pos']):
-                param_groups['displacements'].append(col)
-            elif any(word in col_lower for word in ['rx', 'ry', 'rz', 'rot']):
-                param_groups['rotations'].append(col)
+        # Group by quantity read from whole tokens and the unit (#4958)
+        quantities = {col: classify_quantity(col) for col in df.columns}
+        for col, info in quantities.items():
+            key = self.QUANTITY_LIMIT_KEYS.get(info.quantity)
+            if key in param_groups:
+                param_groups[key].append(col)
         
         # Check unit consistency within parameter groups
         for param_type, columns in param_groups.items():
@@ -468,12 +504,8 @@ class DataValidator:
                 continue
                 
             # Extract units from column names
-            units_found = set()
-            for col in columns:
-                for unit_list in self.ENGINEERING_LIMITS.get(param_type, {}).get('units', []):
-                    if unit_list.lower() in col.lower():
-                        units_found.add(unit_list)
-                        break
+            units_found = {quantities[col].unit for col in columns
+                           if quantities[col].unit is not None}
             
             total_checks += 1
             if len(units_found) > 1:
@@ -489,11 +521,7 @@ class DataValidator:
         # Check for unit indicators in column names
         total_checks += len(df.select_dtypes(include=[np.number]).columns)
         for col in df.select_dtypes(include=[np.number]).columns:
-            has_unit = any(
-                unit in col.lower() 
-                for unit_list in [limits.get('units', []) for limits in self.ENGINEERING_LIMITS.values()]
-                for unit in unit_list
-            )
+            has_unit = quantities[col].unit is not None
             
             if not has_unit and self.validation_level == ValidationLevel.STRICT:
                 issues.append(ValidationIssue(

@@ -1,102 +1,70 @@
-# digitalmodel Documentation
+# digitalmodel documentation
 
-This is the canonical documentation entry point for digitalmodel issue routing.
-Use it with the repo entry surfaces before changing source, tests, docs, or
-routing registries.
+Start here to find the code, tests and docs for a change. The operator map gives the module, source folder, tests and docs for every package; the routing registry holds the same data for scripts.
 
-## Required Routing Surfaces
+## Routing surfaces
 
-| Surface | Role |
+| Surface | Use |
 |---|---|
-| [AGENTS.md](../AGENTS.md) | Worker entry point, commands, and repo constraints |
-| [README.md](../README.md) | Human overview and high-level module summary |
-| [docs/domains/README.md](domains/README.md) | Domain documentation layout and domain-doc caveats |
-| [docs/maps/digitalmodel-operator-map.md](maps/digitalmodel-operator-map.md) | Repo-wide code/tests/docs operator map |
-| [docs/registry/module-routing.yaml](registry/module-routing.yaml) | Canonical machine-readable module routing registry |
-| [Engineering analysis criteria](standards/analysis-parametric-lookup-criteria.html) | Required criteria for new or materially revised analysis deliverables, parametric studies and lookup datasets |
-| [Signed residual operators](standards/signed-residual-operators.html) | Explicit signed values, absolute residuals, relative errors and zero-reference handling |
-| [Engineering analysis workflow](standards/engineering-analysis-workflow.html) | Stage actions, evidence handoffs and exit conditions; [ANSYS](domains/ansys/analysis-workflow.html) and [AQWA](domains/aqwa/analysis-workflow.html) domain mappings |
+| [AGENTS.md](../AGENTS.md) | Repo rules, test command and PR check |
+| [README.md](../README.md) | Overview, installation and testing |
+| [docs/domains/README.md](domains/README.md) | Layout of the domain docs |
+| [docs/maps/digitalmodel-operator-map.md](maps/digitalmodel-operator-map.md) | Module, source, tests, docs and issue routing for every package |
+| [docs/registry/module-routing.yaml](registry/module-routing.yaml) | Machine-readable module routing |
+| [Engineering analysis criteria](standards/analysis-parametric-lookup-criteria.html) | Criteria for new or revised analyses, parametric studies and lookup datasets |
+| [Signed residual operators](standards/signed-residual-operators.html) | Signed values, absolute residuals, relative errors and zero references |
+| [Engineering analysis workflow](standards/engineering-analysis-workflow.html) | Stages, evidence handoffs and exit conditions; [ANSYS](domains/ansys/analysis-workflow.html) and [AQWA](domains/aqwa/analysis-workflow.html) mappings |
 
-## Route By Issue Type
+## Where to start by issue type
 
-New and materially revised engineering analysis deliverables shall follow the [parametric-analysis and lookup-dataset criteria](standards/analysis-parametric-lookup-criteria.html): explicit acceptance criteria, justified range coverage, independently verified responses and revision-bound lookup outputs. Existing shared workflow and source-data contracts retain authority; adoption shall be recorded per analysis, and this guide does not certify historical analyses or install cross-repository enforcement.
-
-| Issue type | Start with | Tests | Docs |
+| Issue type | Source | Tests | Docs |
 |---|---|---|---|
-| Engineering domain calculation | `src/digitalmodel/<domain>/` from the operator map | `tests/<domain>/` when present | `docs/domains/<domain>/`; [analysis criteria](standards/analysis-parametric-lookup-criteria.html) and [common workflow](standards/engineering-analysis-workflow.html) |
-| Solver integration | `src/digitalmodel/solvers/`, `src/digitalmodel/orcaflex/`, `src/digitalmodel/orcawave/`, and bridge rows in the operator map | `tests/solvers/`, `tests/orcaflex/`, `tests/orcawave/`, and integration tests | solver/domain docs plus the operator map; [analysis criteria](standards/analysis-parametric-lookup-criteria.html) |
-| Validation, traceability, or standards work | domain source row plus `src/digitalmodel/citations/` when citation metadata is involved | matching domain tests, `tests/citations/`, and `tests/engineering_validation/` | domain docs and registry entry; [analysis criteria](standards/analysis-parametric-lookup-criteria.html) |
-| Infrastructure, configs, or workflow routing | `src/digitalmodel/infrastructure/`, `src/digitalmodel/workflows/`, or `src/digitalmodel/data_systems/` | matching tests plus integration tests | domain docs and this routing entry point |
-| Documentation/indexing maintenance | `docs/README.md`, `docs/domains/README.md`, operator map, and registry | `tests/docs/test_digitalmodel_routing_contract.py` | this file |
+| Engineering calculation | `src/digitalmodel/<domain>/`, from the operator map | `tests/<domain>/` | `docs/domains/<domain>/`; [analysis criteria](standards/analysis-parametric-lookup-criteria.html) and [common workflow](standards/engineering-analysis-workflow.html) |
+| Solver integration | `src/digitalmodel/solvers/`, `src/digitalmodel/orcaflex/`, `src/digitalmodel/orcawave/` and the bridge rows in the operator map | `tests/solvers/`, `tests/orcaflex/`, `tests/orcawave/` and integration tests | Solver and domain docs, the operator map and the [analysis criteria](standards/analysis-parametric-lookup-criteria.html) |
+| Validation, traceability or standards | The domain source, plus `src/digitalmodel/citations/` for citation metadata | Domain tests, `tests/citations/` and `tests/engineering_validation/` | Domain docs and the registry entry; [analysis criteria](standards/analysis-parametric-lookup-criteria.html) |
+| Infrastructure, configuration or workflow routing | `src/digitalmodel/infrastructure/`, `src/digitalmodel/workflows/` or `src/digitalmodel/data_systems/` | Matching tests and integration tests | Domain docs and this page |
+| Documentation and indexes | This page, `docs/domains/README.md`, the operator map and the registry | `tests/docs/test_digitalmodel_routing_contract.py` | This page |
 
-## Operational runbooks
+New and materially revised analyses shall meet the [parametric-analysis and lookup-dataset criteria](standards/analysis-parametric-lookup-criteria.html): explicit acceptance criteria, justified range coverage, independently verified responses and revision-bound lookup outputs. Existing workflow and source-data contracts still apply. Adoption is recorded per analysis. This page does not certify past analyses.
 
-- [Solver queue](solver/README.md) covers inbox submissions, host scheduling and recovery.
-- [Support artifacts in metadata-only codes sweeps](runbooks/codes-sweep-support-artifacts.md)
-  covers the handling matrix, Wave 1 and 2 examples and report checks for [#1784](https://github.com/vamseeachanta/digitalmodel/issues/1784).
-- [Codex exec standard input in automation](runbooks/codex-exec-stdin.md):
-  disconnect inherited input when supplying only a prompt argument, or supply
-  finite stdin context intentionally.
+## Curated and raw surfaces
 
-## Curated Routing Surfaces
+Curated routing surfaces are small, reviewed and kept current, so they govern issue work:
 
-For offline reference interchange, see the [solver-reference export contract](domains/data_systems/solver-reference-exports.md), including strict readers, state rules, an adapter audit and a worked example.
+- `AGENTS.md`, `README.md`, `docs/README.md` and `docs/domains/README.md`
+- `docs/maps/digitalmodel-operator-map.md` and `docs/registry/module-routing.yaml`
+- [Analysis criteria](standards/analysis-parametric-lookup-criteria.html), [common analysis workflow](standards/engineering-analysis-workflow.html), [ANSYS workflow](domains/ansys/analysis-workflow.html) and [AQWA workflow](domains/aqwa/analysis-workflow.html)
+- [Welded-padeye parametric demand analysis](domains/lifting/welded-padeye.html): offline demands, exact lookup and a worked example; the historical reproduction is not verified
+- The focused tests that check these surfaces
 
-Curated routing surfaces are authoritative for issue work because they are small,
-reviewed, and intended for repeat use:
+The criteria and workflow pages are documents. They do not change the routing registry, and the routing tests do not enforce them.
 
-- `AGENTS.md`
-- `README.md`
-- `docs/README.md`
-- `docs/domains/README.md`
-- `docs/maps/digitalmodel-operator-map.md`
-- `docs/registry/module-routing.yaml`
-- [docs/standards/analysis-parametric-lookup-criteria.html](standards/analysis-parametric-lookup-criteria.html)
-- [Common analysis workflow](standards/engineering-analysis-workflow.html)
-- [ANSYS analysis workflow](domains/ansys/analysis-workflow.html)
-- [AQWA analysis workflow](domains/aqwa/analysis-workflow.html)
-- [Welded-padeye parametric demand analysis](domains/lifting/welded-padeye.html) — offline demands, exact lookup and worked example; historical reproduction remains unverified
-- focused tests that validate these surfaces
+Raw inventory surfaces (generated indexes, old reports, logs, cached outputs and large extracted inventories) help locate files. They do not replace the curated surfaces.
 
-The criteria and workflow definitions are documentation surfaces; the module routing registry remains unchanged. The existing documentation-routing tests remain applicable to their original contracts and do not establish criteria adoption or automated workflow enforcement.
+The [solver-reference export contract](domains/data_systems/solver-reference-exports.md) covers offline reference interchange: strict readers, state rules, an adapter audit and a worked example.
 
-Program workflow mappings are indexed at this entry point and in the common workflow. The domain-layout README describes directory organization; it is not a duplicate workflow index.
+## Where files belong
 
-Raw inventory surfaces are discovery aids only. Broad generated indexes, historic
-reports, logs, cached outputs, and large extracted inventories can help locate
-candidate files, but they do not replace the curated routing surfaces above.
+The placement rule is repo-vs-bulk-artifact-store. Source, tests, small curated docs, operator maps and routing registries stay in the repo. Large, generated, binary, cached, raw-crawl or fast-growing files go to a bulk artifact store. One implementation example is the shared workspace store at `${ACE_DATA_ROOT}/data`.
+
+## Runbooks
+
+| Runbook | Covers |
+|---|---|
+| [Solver queue](solver/README.md) | Inbox submissions, host scheduling and recovery |
+| [Support artifacts in metadata-only codes sweeps](runbooks/codes-sweep-support-artifacts.md) | Handling matrix, Wave 1 and 2 examples and report checks ([#1784](https://github.com/vamseeachanta/digitalmodel/issues/1784)) |
+| [Codex exec standard input](runbooks/codex-exec-stdin.md) | Disconnect inherited input when only a prompt argument is given, or supply finite stdin on purpose |
+| [Detached commands over SSH](runbooks/ssh-detached-launch.md) | Stream redirection, Linux session separation and completion checks |
 
 ## Knowledge pack review evidence
 
-Use the [Python source locator convention](standards/python-source-locators.md)
-for citations in pack prose and tables. It documents formatter-stable inline
-code and the existing document-scoped citation check.
+Cite Python source in pack prose and tables with the [Python source locator convention](standards/python-source-locators.md). It sets formatter-stable inline code and the document-scoped citation check.
 
-The [pipelay review and clearance index](registry/pipelay-review-clearance.json)
-links durable lesson entries, review responsibilities and C01–C07 evidence to
-the analytical knowledge pack. Assignments and clearance remain
-`NOT_EVALUATED`; offline regression does not establish native installation
-clearance. The index specifies evidence requirements and contains no executed
-review receipt.
+The [pipelay review and clearance index](registry/pipelay-review-clearance.json) links lesson entries, review responsibilities and the C01 to C07 evidence to the analytical knowledge pack. Assignments and clearance are `NOT_EVALUATED`. Offline regression does not establish native installation clearance, and the index holds no executed review receipt.
 
-## Repo-vs-Bulk-Artifact-Store
+## Module reports
 
-The universal placement rule is repo-vs-bulk-artifact-store. Keep source, tests,
-small curated docs, operator maps, and routing registries in the repo. Put large,
-generated, binary, cache, raw crawl, or fast-growing artifacts in a bulk artifact
-store instead. The shared workspace provides an implementation example at `${ACE_DATA_ROOT}/data`.
-
-## Operational runbooks
-
-- [Detached commands over SSH](runbooks/ssh-detached-launch.md): explicit stream redirection, Linux session separation and completion checks.
-
-## Subsea module reports
-
-- [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html):
-  public API inventory, synthetic pressure boundaries, buoyancy ratio and limits.
-
-## Module analyses
-
-- [Parachute module analysis](reports/modules/parachute/index.html): existing
-  methods, synthetic drag and elastic cantilever arithmetic, independent checks
-  and explicit `NOT_EVALUATED` qualification limits.
+| Report | Contents |
+|---|---|
+| [Capping-stack scalar module analysis](reports/modules/capping_stack/index.html) | Public API inventory, synthetic pressure boundaries, buoyancy ratio and limits |
+| [Parachute module analysis](reports/modules/parachute/index.html) | Existing methods, synthetic drag and elastic cantilever arithmetic, independent checks and `NOT_EVALUATED` qualification limits |
