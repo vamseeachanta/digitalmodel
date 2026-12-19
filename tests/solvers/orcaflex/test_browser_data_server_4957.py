@@ -30,9 +30,9 @@ def server(monkeypatch, tmp_path):
     module = importlib.import_module(MODULE)
     data = tmp_path / "data"
     (data / "runs").mkdir(parents=True)
-    (data / "runs" / "FST1_E_FST2_E_hwl_hdg000.csv").write_text("time,Tension\n0,1\n0.1,2\n")
+    (data / "runs" / "FST1_E_FST2_E_hwl_hdg000.csv").write_text("time,Tension\n0,1\n0.1,2\n", encoding="utf-8")
     (tmp_path / "secret").mkdir()
-    (tmp_path / "secret" / "other.csv").write_text("time,x\n0,1\n")
+    (tmp_path / "secret" / "other.csv").write_text("time,x\n0,1\n", encoding="utf-8")
     monkeypatch.setattr(module, "BASE_DIR", str(data))
     module.app.config["TESTING"] = True
     yield SimpleNamespace(module=module, client=module.app.test_client(), cors=cors_calls)

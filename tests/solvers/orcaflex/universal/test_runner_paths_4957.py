@@ -51,7 +51,7 @@ class _StandInModel:
 
     def SaveSimulation(self, path):
         self.calls.append("save")
-        Path(path).write_text("sim")
+        Path(path).write_text("sim", encoding="utf-8")
 
 
 @pytest.fixture
@@ -65,7 +65,7 @@ def _models(tmp_path: Path, names=("a.yml", "b.yml")) -> list:
     paths = []
     for name in names:
         p = tmp_path / name
-        p.write_text(MODEL_TEXT)
+        p.write_text(MODEL_TEXT, encoding="utf-8")
         paths.append(p)
     return paths
 
