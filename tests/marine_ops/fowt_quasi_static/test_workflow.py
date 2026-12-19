@@ -49,6 +49,7 @@ def test_fixed_attitude_reactions_include_weight_and_buoyancy():
 
 
 def test_retained_panel_outputs_require_matching_input_provenance(tmp_path):
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.workflow import load_basis, verify_retained_panels
     basis = load_basis(ROOT)
     (tmp_path/"coarse-provenance.json").write_text(json.dumps({"inputs": {"stale": True}}))
@@ -57,6 +58,7 @@ def test_retained_panel_outputs_require_matching_input_provenance(tmp_path):
 
 
 def test_retained_panel_output_tampering_is_detected_and_restored(tmp_path):
+    pytest.importorskip("capytaine")  # fowt extra; its domain gate installs it
     from digitalmodel.marine_ops.fowt_quasi_static.workflow import bem_inputs, executed_code_digests, load_basis, verify_retained_panels
     basis = load_basis(ROOT)
     for size, name in ((2.5, "coarse"), (2.0, "fine")):
