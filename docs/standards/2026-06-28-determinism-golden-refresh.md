@@ -4,7 +4,7 @@
 > `digitalmodel.workflow_api.golden.golden_workflow_test` (e.g.
 > `tests/workflow_api/goldens/buckling_parametric.json`). This is the control-plane
 > procedure for the determinism guarantee the whole determinism epic
-> ([workspace-hub#3281](https://github.com/vamseeachanta/workspace-hub/issues/3281))
+> (workspace-hub#3281)
 > rests on.
 
 ## What a determinism golden is

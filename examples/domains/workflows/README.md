@@ -6,7 +6,7 @@ This directory contains 10+ production-ready workflow examples demonstrating rea
 
 ```bash
 # Activate the uv environment
-cd D:/workspace-hub/digitalmodel
+cd digitalmodel
 source .venv/bin/activate  # On Unix/Mac
 # or
 .venv\Scripts\activate  # On Windows

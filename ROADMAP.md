@@ -154,7 +154,7 @@ and increase wave height before expanding to the full matrix.
 
 ## Document Intelligence Pipeline
 
-The workspace-hub document intelligence platform is the upstream data source for new calculation module development. The established workflow is: extraction (from engineering standards PDFs) to promotion (tables to CSV, equations to Python, procedures to YAML) to implementation (digitalmodel calculation modules).
+The document intelligence pipeline (maintained outside this repository) is the upstream data source for new calculation module development. The established workflow is: extraction (from engineering standards PDFs) to promotion (tables to CSV, equations to Python, procedures to YAML) to implementation (digitalmodel calculation modules).
 
 Three standards currently have promoted data ready for direct code use: DNV-RP-B401 (cathodic protection), DNV-RP-C203 (fatigue), and DNV-RP-F109 (on-bottom stability). The standards-transfer-ledger maps 425 standards to their target repositories and modules. Table extraction yields 69-93% accuracy; equation extraction requires manual reference. As new standards are extracted and promoted, they feed directly into Tier 1 and Tier 2 module development.
 

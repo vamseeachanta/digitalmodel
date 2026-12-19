@@ -22,7 +22,7 @@ loader refuses a table whose fingerprint drifted.
 **Licensing rule:** no DNV/API clause text, table content, or S-N parameter
 values in this public repo. Values come through `CitedValue` getters resolving
 against the **private** wiki (`.claude/rules/codes-standards-data-routing.md`
-in workspace-hub). The schema tests enforce exact column allowlists plus
+kept outside this repository). The schema tests enforce exact column allowlists plus
 content-shape tripwires (clause-locator regex for `section`; length and
 numeric-token-density caps on free text) so values cannot ride free-text
 columns either.
@@ -96,15 +96,14 @@ likewise carries no standards attribution (generic formula, project default).
   the raw data files. Patterns are generic and contain no private identifiers
   or licensed values.
 * **Layer B** (in-context): every public row matched against the PRIVATE
-  workspace-hub `.legal-deny-list.yaml` with case/separator normalization.
-  Skips loudly when workspace-hub is absent.
+  `.legal-deny-list.yaml` with case/separator normalization. Name its folder with
+  `WORKSPACE_HUB_ROOT`, or `workspace_root` in `paths.json`. Skips loudly when no
+  list is found.
 
-**Merge-gate procedure:** Layer B must run GREEN in a workspace-hub checkout
+**Merge-gate procedure:** Layer B must run GREEN with the private list configured
 **before the branch is first pushed** (exposure happens at push, not merge).
-Additionally run `workspace-hub/scripts/legal/legal-sanity-scan.sh
---repo=digitalmodel --diff-only` **while the changes are still uncommitted**
-(the flag diffs the working tree against HEAD; at PR time it is vacuous) and
-attach the output to the PR as evidence.
+Additionally run `python scripts/legal/check_identifiers.py <changed files>` in
+this repository before the first push and attach the output to the PR as evidence.
 
 ## Extension map
 

@@ -1,7 +1,8 @@
 """Quick validation test for wave spectra implementation."""
 
 import sys
-sys.path.insert(0, 'D:/workspace-hub/digitalmodel/src')
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / 'src'))
 
 from digitalmodel.hydrodynamics.wave_spectra import WaveSpectra
 import numpy as np

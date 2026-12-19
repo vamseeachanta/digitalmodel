@@ -6,8 +6,10 @@ Two layers (plan D4):
   actual loaded rows AND the raw data files. Patterns here are generic and
   public-safe — no client tokens, no internal share names.
 * Layer B (in-context only): matches every public row against the PRIVATE
-  workspace-hub deny list, with case/separator normalization to close
-  fixed-string evasion gaps. Skips loudly when workspace-hub is absent; a
+  deny list, with case/separator normalization to close fixed-string evasion
+  gaps. The folder that holds ``.legal-deny-list.yaml`` is named by
+  ``WORKSPACE_HUB_ROOT`` or ``workspace_root`` in ``paths.json``; an old
+  workspace-hub checkout is still found. Skips loudly when no list is found; a
   green in-context run BEFORE the first push is part of the merge gate.
 
 Failure output never echoes a private pattern — only its group and index.
@@ -116,9 +118,10 @@ def test_layer_b_private_deny_list_scan():
     deny_path = _deny_list_path()
     if deny_path is None:
         pytest.skip(
-            "workspace-hub .legal-deny-list.yaml not available (standalone "
-            "mode) — this test is the in-context HARD MERGE GATE and must run "
-            "green in a workspace-hub checkout before the branch is pushed"
+            "private .legal-deny-list.yaml not available (standalone mode) — "
+            "this test is the in-context HARD MERGE GATE and must run green "
+            "before the branch is pushed: set WORKSPACE_HUB_ROOT, or "
+            "workspace_root in paths.json, to the folder that holds the list"
         )
     patterns = _deny_patterns(deny_path)
     assert patterns, "deny list parsed to zero patterns — parser drift?"

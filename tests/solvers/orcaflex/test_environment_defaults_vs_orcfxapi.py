@@ -69,7 +69,7 @@ To run the OQ-3 verification:
        * Skip (no OrcFxAPI) → You're not on a licensed machine; switch to
                               licensed-win-1.
 
-  4. Capture the run output to ``workspace-hub/scripts/review/results/`` so
+  4. Post the run output on the issue so
      downstream auditors can see the evidence:
        gh issue comment 519 --repo vamseeachanta/digitalmodel \\
            --body "OQ-3 verification run $(date -u +%Y-%m-%d): <pasted output>"

@@ -24,7 +24,7 @@ def _registry() -> dict:
     pytest.skip(
         "knowledge base standards-registry.json not available (standalone mode) — "
         "this suite is part of the in-context merge gate and must run green "
-        "in a workspace-hub checkout before the PR"
+        "with a knowledge-base checkout configured before the PR"
     )
 
 

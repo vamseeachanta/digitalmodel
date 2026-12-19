@@ -25,7 +25,7 @@ Modules that want the old ``import OrcFxAPI`` spelling without the module-scope
 import use :func:`lazy_api`, which returns a proxy that resolves on first
 attribute access.
 
-Issue: https://github.com/vamseeachanta/workspace-hub/issues/3838
+Issue: workspace-hub #3838
 """
 
 from __future__ import annotations

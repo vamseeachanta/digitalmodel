@@ -38,7 +38,7 @@ from digitalmodel.fatigue.counting_contract import NonConservativeCountingError
 # they report one history's damage as design-life damage without scaling by its
 # duration, and the S-N curves do not state a tension or stress range. The assertions
 # below are kept as written; strict=True demands a review of them when the hold lifts.
-# https://github.com/vamseeachanta/workspace-hub/issues/3839
+# workspace-hub #3839
 _REFUSED_3839 = pytest.mark.xfail(
     raises=NonConservativeCountingError,
     strict=True,

@@ -14,9 +14,8 @@ Responsibilities
 
 This module is self-contained (no cross-repo import of
 `scripts.gtm.prospect_adapter`) so the digitalmodel repo can be cloned
-and tested without a workspace-hub checkout. The scripts/gtm/ scaffold
-remains as a parallel workspace-hub-tracked implementation that is
-expected to be consolidated in a follow-up.
+and tested on its own. The intake schema, template and canonical vessel
+library are in `intake/` beside this file.
 
 Plan section C (pseudocode) is the authoritative spec. This file
 implements the validation + materialization + delivery layers; the
@@ -55,25 +54,13 @@ except ImportError as exc:  # pragma: no cover
 
 
 # ---------------------------------------------------------------------------
-# Repo paths — resolve relative to this file so the module works from
-# both a digitalmodel checkout and a workspace-hub overlay.
+# Repo paths — resolve relative to this file. The schema and the canonical
+# vessel library ship beside this module, so no other repository is needed.
 # ---------------------------------------------------------------------------
 _THIS_FILE = Path(__file__).resolve()
-# digitalmodel/examples/demos/gtm/prospect_adapter.py → parents[4] is the
-# digitalmodel repo root; parents[5] is workspace-hub when overlayed.
-_DIGITALMODEL_ROOT = _THIS_FILE.parents[3]
-_WORKSPACE_HUB_ROOT = _THIS_FILE.parents[4]
-
-# The schema + canonical library live under workspace-hub/docs/gtm/intake/.
-# The adapter checks both possible roots so it works from either mount.
-_SCHEMA_CANDIDATES = (
-    _WORKSPACE_HUB_ROOT / "docs" / "gtm" / "intake" / "prospect-schema.json",
-    _DIGITALMODEL_ROOT / ".." / "docs" / "gtm" / "intake" / "prospect-schema.json",
-)
-_CANONICAL_CANDIDATES = (
-    _WORKSPACE_HUB_ROOT / "docs" / "gtm" / "intake" / "canonical-vessels",
-    _DIGITALMODEL_ROOT / ".." / "docs" / "gtm" / "intake" / "canonical-vessels",
-)
+_INTAKE_DIR = _THIS_FILE.parent / "intake"
+_SCHEMA_PATH = _INTAKE_DIR / "prospect-schema.json"
+_CANONICAL_DIR = _INTAKE_DIR / "canonical-vessels"
 
 # Fallback-audit sidecar lives under the demo directory so the
 # packaging step can exclude the whole `private-log/` subtree by path prefix.
@@ -212,27 +199,8 @@ class DeliveryResult:
 # ---------------------------------------------------------------------------
 
 
-def _first_existing(paths: Sequence[Path]) -> Path:
-    for p in paths:
-        resolved = p.resolve() if p.exists() else p
-        if resolved.exists():
-            return resolved
-    raise ProspectIntakeError(
-        "could not locate prospect-schema.json / canonical-vessels under any of: "
-        + ", ".join(str(p) for p in paths)
-    )
-
-
-def _schema_path() -> Path:
-    return _first_existing(_SCHEMA_CANDIDATES)
-
-
-def _canonical_dir() -> Path:
-    return _first_existing(_CANONICAL_CANDIDATES)
-
-
 def _load_schema() -> dict:
-    with _schema_path().open("r", encoding="utf-8") as fh:
+    with _SCHEMA_PATH.open("r", encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -308,7 +276,7 @@ def _cross_field_checks(intake: dict, demo: DemoId) -> None:
                 "vessel.source == 'canonical_ref' requires a non-empty canonical_ref"
             )
         resolved_ref = _resolve_canonical_ref(ref)
-        canonical_path = _canonical_dir() / f"{resolved_ref}.yaml"
+        canonical_path = _CANONICAL_DIR / f"{resolved_ref}.yaml"
         if not canonical_path.exists():
             raise ProspectIntakeError(
                 f"canonical vessel reference not found: {canonical_path}"
@@ -331,7 +299,7 @@ def _cross_field_checks(intake: dict, demo: DemoId) -> None:
         ref = vessel["canonical_ref"]
         resolved_ref = _resolve_canonical_ref(ref)
         canonical_body = yaml.safe_load(
-            (_canonical_dir() / f"{resolved_ref}.yaml").read_text(encoding="utf-8")
+            (_CANONICAL_DIR / f"{resolved_ref}.yaml").read_text(encoding="utf-8")
         )
         max_depth = (
             canonical_body.get("general", {}).get("max_water_depth_m")
@@ -402,7 +370,7 @@ def _resolved_vessel_body(prospect: ProspectInput) -> dict:
     if vessel.get("source") == "canonical_ref":
         ref = vessel.get("canonical_ref")
         resolved_ref = _resolve_canonical_ref(str(ref))
-        canonical_path = _canonical_dir() / f"{resolved_ref}.yaml"
+        canonical_path = _CANONICAL_DIR / f"{resolved_ref}.yaml"
         with canonical_path.open("r", encoding="utf-8") as fh:
             body = yaml.safe_load(fh)
         if not isinstance(body, dict):

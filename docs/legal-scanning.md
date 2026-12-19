@@ -1,7 +1,7 @@
 # Legal Scanning — CP Stream Repos
 
 > **Retired as a repository gate on 2026-10-03.** Under the owner's decision in
-> [workspace-hub issue 3936](https://github.com/vamseeachanta/workspace-hub/issues/3936),
+> workspace-hub issue 3936,
 > legal/identifier scans and the supporting census no longer run in pre-commit
 > or CI. The historical gate instructions below are superseded. Existing scanner
 > modules remain available to preserve sanitizer redaction consumers and tests;

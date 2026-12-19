@@ -211,7 +211,7 @@ Optional `bench_status` and `queue_status` paths are also cached. Install the
 shipped `cfd_status_cron.example` entry to refresh it periodically.
 
 Claude Code receives one fast, cache-only line from `cfd_statusline.sh`. To
-prepend an existing workspace-hub segment, set `WORKSPACE_STATUSLINE` to that
+prepend an existing status segment, set `WORKSPACE_STATUSLINE` to that
 executable and point `settings.json` at the combined command:
 
 ```json
