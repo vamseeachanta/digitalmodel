@@ -3,7 +3,9 @@
 No test needs OrcFxAPI: the solver objects are small fakes.
 """
 
+import importlib
 from collections import OrderedDict
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
@@ -121,6 +123,89 @@ def test_design_check_heatmap_shows_the_worst_load_case(monkeypatch):
     report = SimpleNamespace(design_checks=DesignCheckData(code="X", checks=checks))
     design_checks._build_design_checks_html(report)
     assert matrices == [[[1.3, 0.5]]]
+
+
+def test_boundary_section_does_not_invent_fixity():
+    from digitalmodel.solvers.orcaflex.reporting.models.boundary_conditions import (
+        BCData, BCEndData, SeabedModelData,
+    )
+    from digitalmodel.solvers.orcaflex.reporting.section_builders.boundary_conditions import (
+        _build_boundary_conditions_html,
+    )
+
+    data = BCData(
+        end_b=BCEndData(name="End B", type="Free", x=50.0, y=0.0, z=-5.0),
+        seabed=SeabedModelData(type="Linear"),
+    )
+    page = _build_boundary_conditions_html(SimpleNamespace(boundary_conditions=data, geometry=None))
+    assert "Fixed</td>" not in page
+    assert "<td>Slope [deg]</td><td>-</td>" in page
+
+
+def test_failed_report_section_is_escaped_and_logged(caplog):
+    from digitalmodel.solvers.orcaflex.reporting.models.report import OrcaFlexAnalysisReport
+    from digitalmodel.solvers.orcaflex.reporting.renderers.base import BaseRenderer
+
+    def fail(report):
+        raise ValueError("<script>bad</script>")
+
+    renderer = BaseRenderer()
+    renderer.get_section_config = lambda: [
+        {"id": "mesh", "title": "7. Mesh", "builder": fail, "mandatory": True}
+    ]
+    page = renderer.render(
+        OrcaFlexAnalysisReport(project_name="P", structure_id="S", structure_type="riser")
+    )
+    assert "&lt;script&gt;bad" in page and "<script>bad" not in page
+    assert "mesh" in caplog.text
+
+
+def test_pipeline_table_shows_missing_values_as_missing():
+    from digitalmodel.solvers.orcaflex.reporting.renderers.pipeline import PipelineRenderer
+
+    rows = [{"KP": 1200.0, "E": 5.0, "WD": None}]
+    report = SimpleNamespace(geometry=SimpleNamespace(kp_chainage_table=rows))
+    page = PipelineRenderer()._build_pipeline_geometry(
+        report, "cdn", lambda *_: '<h3 id="geometry-key-points">'
+    )
+    assert "<td>1200.0</td><td>5.0</td><td>-</td><td>-</td>" in page
+
+
+def test_validation_reports_count_critical_issues_of_every_level(tmp_path):
+    from digitalmodel.solvers.orcaflex.modular_input_validation.models import (
+        Level2Result, OrcaFlexAvailability, ValidationStatus,
+    )
+    from digitalmodel.solvers.orcaflex.modular_input_validation.reporters.html_reporter import (
+        HTMLReporter,
+    )
+    from digitalmodel.solvers.orcaflex.modular_input_validation.reporters.markdown_reporter import (
+        MarkdownReporter,
+    )
+    from digitalmodel.solvers.orcaflex.modular_input_validation.validator import (
+        ModularInputValidator,
+    )
+    from digitalmodel.solvers.orcaflex.modular_input_validation.config import ValidationConfig
+
+    broken = tmp_path / "broken.yml"
+    broken.write_text("Lines: [unclosed\n", encoding="utf-8")
+    config = ValidationConfig(reports_dir=tmp_path / "reports")
+    result = ModularInputValidator(config).validate_file(broken)
+    assert result.has_critical_issues
+
+    markdown = MarkdownReporter(tmp_path / "r.md")
+    assert "| Critical Issues | 1 |" in markdown._generate_summary([result])
+    skipped = markdown._generate_level_2_section(
+        Level2Result(
+            orcaflex_available=OrcaFlexAvailability.NO, status=ValidationStatus.SKIPPED
+        )
+    )
+    assert "| Static Analysis | Not run |" in skipped and "Failed" not in skipped
+
+    result.file_path = SimpleNamespace(name="<b>.yml")
+    page = HTMLReporter(tmp_path / "r.html")
+    assert page._generate_chart_data([result])["critical"] == [1]
+    assert "&lt;b&gt;.yml" in page._generate_results_table([result])
+    assert "<b>" not in page._generate_javascript(page._generate_chart_data([result]))
 
 
 # -- Results analysis ------------------------------------------------------------
@@ -673,3 +758,89 @@ def test_campaign_resume_regenerates_an_incomplete_run(tmp_path):
     assert (unfinished / "spec.yml").exists()
     again = campaign.generate(tmp_path / "out", spec_only=True, resume=True)
     assert (again.run_count, again.skipped_count) == (0, 2)
+
+
+# -- Run tools -------------------------------------------------------------------
+@pytest.mark.parametrize("module", [
+    "digitalmodel.solvers.orcaflex.orcaflex_model_components",
+    "digitalmodel.infrastructure.base_solvers.marine.orcaflex_model_components",
+])
+def test_dean_stream_wave_comes_from_the_load_case(module):
+    components = importlib.import_module(module).OrcaflexModelComponents
+    train = {"WaveType": "Dean Stream", "WaveDirection": 45, "WaveHeight": 12.5, "WavePeriod": 14.0}
+    load = {"EnvironmentLoad": {"Extreme": [{"Wave": {"WaveTrains": [train]}}]}}
+    stub = SimpleNamespace(
+        riser_model=SimpleNamespace(cfg=load), fea_type="Extreme", loading_index=0
+    )
+    written = components.wave(stub)["WaveTrains"][0]
+    assert {key: written[key] for key in train} == train
+
+
+def test_run_to_sim_fails_when_no_model_matches(tmp_path, monkeypatch):
+    from digitalmodel.solvers.orcaflex import run_to_sim_cli
+
+    monkeypatch.setattr(
+        "sys.argv", ["run-to-sim", "--all", "--mock", "--directory", str(tmp_path)]
+    )
+    with pytest.raises(SystemExit) as stopped:
+        run_to_sim_cli.main()
+    assert stopped.value.code == 1
+
+
+def test_view_images_keep_decimals_in_the_case_name(tmp_path):
+    from digitalmodel.solvers.orcaflex.opp_visualization import OPPVisualization
+
+    saved = []
+    model = SimpleNamespace(SaveModelView=lambda path, params: saved.append(Path(path).name))
+    cfg = {"visualization": {"output_directory": str(tmp_path)}}
+    for name in ("Hs_2.5_Tp_8.yml", "Hs_2.0_Tp_8.yml"):
+        OPPVisualization.save_image(SimpleNamespace(), cfg, model, name, None, "plan")
+    assert saved == ["Hs_2.5_Tp_8_plan.jpg", "Hs_2.0_Tp_8_plan.jpg"]
+
+
+@pytest.mark.parametrize("method, suffix", [
+    ("get_files_for_postprocess", ".sim"), ("get_files_for_analysis", ".dat"),
+])
+def test_missing_file_does_not_shift_the_files_after_it(tmp_path, method, suffix):
+    from digitalmodel.solvers.orcaflex.orcaflex_analysis_components import OrcaFlexAnalysis
+
+    folder = tmp_path / "x.sim_runs"
+    folder.mkdir()
+    found = folder / "b"
+    found.with_suffix(suffix).touch()
+    names = [str(folder / "missing"), str(found), str(folder / "a.sim")]
+    stub = SimpleNamespace(
+        simulation_filenames=names,
+        cfg={"default": {"Analysis": {"Analyze": {"flag": False}}}},
+    )
+    with_extension, without_extension = [], []
+    for index in range(len(names)):
+        getattr(OrcaFlexAnalysis, method)(stub, [], index, with_extension, without_extension)
+    assert without_extension == [str(found), str(folder / "a")]
+    assert len(with_extension) == 2 and with_extension[0].startswith(str(found))
+
+
+def test_verbose_output_handles_zero_files(capsys):
+    from digitalmodel.solvers.orcaflex.output_control import OutputController
+
+    with OutputController(OutputController.VERBOSE).progress_context(0, 4):
+        pass
+    assert "Files Processed:    0" in capsys.readouterr().out
+
+
+def test_thread_choice_ignores_small_inputs_and_is_never_zero(monkeypatch):
+    from digitalmodel.solvers.orcaflex import performance_monitor
+    from digitalmodel.solvers.orcaflex.file_size_optimizer import FileSizeOptimizer
+
+    optimizer = FileSizeOptimizer()
+    monkeypatch.setattr(
+        optimizer, "get_file_size_mb", lambda f: 1500.0 if f.endswith(".sim") else 0.01
+    )
+    sims = [f"{i}.sim" for i in range(3)]
+    mixed = sims + [f"{i}.yml" for i in range(5)]
+    assert optimizer.get_optimal_threads(mixed)[0] == optimizer.get_optimal_threads(sims)[0]
+
+    monkeypatch.setattr(
+        performance_monitor.psutil, "virtual_memory", lambda: SimpleNamespace(available=0.3e9, total=8e9)
+    )
+    assert performance_monitor.ResourceManager().calculate_optimal_threads([__file__]) == 1
