@@ -88,7 +88,7 @@ def test_hl03_uncovered_spectrum_or_heading_raises(method, rao, heading):
         if method == "compute_motions":
             cat.compute_motions("box", sea, rao)
         else:
-            cat.compute_accelerations("box", sea, rao, point=(0.0, 0.0, 0.0))
+            cat.compute_accelerations("box", sea, rao, point=(0.0, 0.0, 0.0), cog=(0.0, 0.0, 0.0))
     # A full-coverage unit RAO at the matching heading is still evaluated.
     sea0 = SeaStateDefinition(significant_height=4.0, peak_period=10.0, heading=0.0)
     resp = cat.compute_motions("box", sea0, _unit_rao(np.linspace(0.05, 4.0, 80)))
@@ -219,3 +219,40 @@ def test_hl08_distant_reference_rao_is_not_available(tmp_path):
     assert exact.rao_available is True
     assert exact.rao_status == "REFERENCE_HULL_UNSCALED"
     assert exact.rao_scaled is False
+
+
+# ---------------------------------------------------------------------------
+# HL-03: the centre of gravity sets the lever arms and is not assumed
+# ---------------------------------------------------------------------------
+
+
+def test_hl03_point_acceleration_needs_a_finite_cog():
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0, heading=0.0)
+    rao = _unit_rao(np.linspace(0.05, 4.0, 80))
+    with pytest.raises(TypeError, match="cog"):
+        cat.compute_accelerations("box", sea, rao, point=(50.0, 0.0, 0.0))
+    with pytest.raises(ValueError, match="cog"):
+        cat.compute_accelerations(
+            "box", sea, rao, point=(50.0, 0.0, 0.0), cog=(float("nan"), 0.0, 0.0)
+        )
+
+
+def test_hl03_pitch_acceleration_scales_with_the_lever_arm():
+    """Unit pitch RAO alone: vertical acceleration is dx times the pitch term.
+
+    With the point at x = 50 m, a CoG at 40 m gives dx = 10 m and the assumed
+    origin gave 50 m, five times as much.
+    """
+    cat = HullCatalog()
+    cat.register_hull(_profile())
+    sea = SeaStateDefinition(significant_height=4.0, peak_period=10.0, heading=0.0)
+    rao = _unit_rao(np.linspace(0.05, 4.0, 80))
+    rao.amplitudes[:, :, [0, 1, 2, 3, 5]] = 0.0
+    near, far = (
+        cat.compute_accelerations("box", sea, rao, point=(50.0, 0.0, 0.0), cog=(x, 0.0, 0.0))
+        for x in (40.0, 0.0)
+    )
+    assert near["vertical"] > 0
+    assert far["vertical"] == pytest.approx(5 * near["vertical"])

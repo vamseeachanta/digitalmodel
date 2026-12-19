@@ -61,7 +61,14 @@ def wave_number(
     -------
     ndarray
         Wave numbers [1/m].  Same shape as *omega*.
+
+    Raises
+    ------
+    ValueError
+        If the water depth is NaN, zero or negative (``np.inf`` is deep water).
     """
+    if not water_depth > 0:
+        raise ValueError(f"water_depth must be > 0 or np.inf, got {water_depth!r}")
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
     k_deep = omega**2 / g
 
@@ -136,6 +143,8 @@ def encounter_frequency(
     Head seas (beta=pi): omega_e > omega (frequency increases)
     Following seas (beta=0): omega_e < omega (frequency decreases)
     """
+    if not np.isfinite(forward_speed):
+        raise ValueError(f"forward_speed must be finite, got {forward_speed!r}")
     omega = np.atleast_1d(np.asarray(omega, dtype=float))
     heading_rad = np.atleast_1d(np.asarray(heading_rad, dtype=float))
 
@@ -188,13 +197,16 @@ def correct_rao_for_speed(
         outside a heading's mapped encounter-frequency band are NaN, not
         zero, and the boolean array ``encounter_valid_mask`` (shape
         ``(n_out, n_heading)``) is attached to the result to mark the
-        points that carry mapped data.
+        points that carry mapped data.  Phases (degrees) are interpolated
+        through the complex RAO, so a pair at 170 and -170 deg gives 180 deg,
+        not 0.  ``rao_phase`` is None when the input has no phases.
 
     Raises
     ------
     ValueError
         If the RAO result has no frequencies or amplitudes, or headings
-        are missing for a multi-heading amplitude array.
+        are missing for a multi-heading amplitude array, or the forward
+        speed or water depth is invalid.
 
     Notes
     -----
@@ -251,7 +263,8 @@ def correct_rao_for_speed(
     # Interpolate RAO for each heading and DOF
     # HL-02: unmapped points are NaN (not evaluated), never zero response.
     new_amp = np.full((n_out, n_heading, n_dof), np.nan)
-    new_phase = np.full((n_out, n_heading, n_dof), np.nan)
+    # A missing phase stays missing: zeros would read as a computed phase.
+    new_phase = None if phase is None else np.full((n_out, n_heading, n_dof), np.nan)
     valid_mask = np.zeros((n_out, n_heading), dtype=bool)
 
     for j in range(n_heading):
@@ -278,16 +291,18 @@ def correct_rao_for_speed(
         )
         for d in range(n_dof):
             amp_mono = amp[mono_mask, j, d]
-            phase_mono = phase[mono_mask, j, d] if phase is not None else np.zeros_like(amp_mono)
 
             new_amp[:, j, d] = np.interp(
                 omega_e_grid, oe_mono, amp_mono,
                 left=np.nan, right=np.nan,
             )
-            new_phase[:, j, d] = np.interp(
-                omega_e_grid, oe_mono, phase_mono,
-                left=np.nan, right=np.nan,
-            )
+            if phase is not None:
+                # Degrees wrap at +/-180, so the angle itself is not interpolated.
+                transfer = amp_mono * np.exp(1j * np.deg2rad(phase[mono_mask, j, d]))
+                new_phase[:, j, d] = np.rad2deg(np.angle(np.interp(
+                    omega_e_grid, oe_mono, transfer,
+                    left=complex(np.nan, np.nan), right=complex(np.nan, np.nan),
+                )))
 
     # Build new RAOResult
     periods_e = np.where(omega_e_grid > 0, 2 * np.pi / omega_e_grid, np.inf)
