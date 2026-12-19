@@ -31,6 +31,9 @@ from digitalmodel.asset_integrity.dent_assessment import (
 
 # Reference pipe: 24 in OD x 0.500 in WT (depth-only screens unless noted).
 OD, WT = 24.0, 0.500
+# Clearance needs confirmed feature flags and both dent lengths (issue #3279, A29).
+PLAIN = dict(on_weld=False, restrained=False, with_gouge_or_metal_loss=False)
+L12 = (12.0, 12.0)
 
 
 # --- Plain-dent depth screen around 7 % OD ----------------------------------
@@ -41,7 +44,7 @@ def test_defaults_are_the_published_values():
 
 
 def test_depth_just_below_7pct_accepts():
-    r = assess_dent(OD, WT, 0.069 * OD)
+    r = assess_dent(OD, WT, 0.069 * OD, *L12, **PLAIN)
     assert isinstance(r, DentAssessment)
     assert r.verdict == "ACCEPT"
     assert r.depth_ratio == pytest.approx(0.069)
@@ -58,7 +61,7 @@ def test_depth_just_above_7pct_needs_assessment_without_strain():
 
 
 def test_depth_exactly_at_limit_accepts():
-    r = assess_dent(OD, WT, PLAIN_DENT_DEPTH_LIMIT * OD)
+    r = assess_dent(OD, WT, PLAIN_DENT_DEPTH_LIMIT * OD, *L12, **PLAIN)
     assert r.verdict == "ACCEPT"
 
 
@@ -66,7 +69,7 @@ def test_threshold_is_parameterized():
     # ASME B31.8 operational practice (6 % OD) via the parameter.
     r = assess_dent(OD, WT, 0.065 * OD, plain_dent_depth_limit=0.06)
     assert r.verdict == "NEEDS_ASSESSMENT"
-    assert assess_dent(OD, WT, 0.065 * OD).verdict == "ACCEPT"
+    assert assess_dent(OD, WT, 0.065 * OD, *L12, **PLAIN).verdict == "ACCEPT"
 
 
 # --- Appendix R strain estimate (DERIVATION-ANCHOR) --------------------------
@@ -128,7 +131,7 @@ def test_strain_governs_when_depth_screen_passes():
 def test_deep_but_strain_qualified_dent_is_monitor():
     # Long smooth dent on a large pipe: 7.5 % OD (over the depth screen) but
     # estimated strain well under 6 % -> strain-qualified MONITOR.
-    r = assess_dent(42.0, 0.5, 0.075 * 42.0, 60.0, 60.0)
+    r = assess_dent(42.0, 0.5, 0.075 * 42.0, 60.0, 60.0, **PLAIN)
     assert r.strain is not None and r.strain.eps_max < PLAIN_DENT_STRAIN_LIMIT
     assert r.verdict == "MONITOR"
     assert "strain-qualified" in r.governing_criterion
@@ -137,7 +140,7 @@ def test_deep_but_strain_qualified_dent_is_monitor():
 # --- Monotonicity: deeper is never better ------------------------------------
 def test_verdict_monotonic_in_depth_with_strain():
     depths = [0.2, 0.5, 1.0, 1.5, 1.9, 2.4, 3.0, 3.6]
-    ranks = [VERDICT_ORDER[assess_dent(OD, WT, d, 12.0, 12.0).verdict]
+    ranks = [VERDICT_ORDER[assess_dent(OD, WT, d, 12.0, 12.0, **PLAIN).verdict]
              for d in depths]
     assert ranks == sorted(ranks)
     assert ranks[0] == VERDICT_ORDER["ACCEPT"]
@@ -158,25 +161,26 @@ def test_dent_gouge_always_needs_assessment():
         assert "fracture-controlled" in r.governing_criterion
 
 
-def test_dent_gouge_overrides_weld_and_strain_paths():
-    r = assess_dent(OD, WT, 0.10 * OD, 12.0, 12.0,
-                    on_weld=True, with_gouge_or_metal_loss=True)
-    assert r.verdict == "NEEDS_ASSESSMENT"
-    assert "dent-gouge" in r.governing_criterion
+def test_dent_gouge_preserves_worse_weld_rejection():
+    # Issue #3279, A30: the worst independent criterion governs.
+    r = assess_dent(OD, WT, 0.10 * OD, 12.0, 12.0, on_weld=True,
+                    restrained=False, with_gouge_or_metal_loss=True)
+    assert r.verdict == "REJECT"
+    assert any("dent-gouge" in n for n in r.validity_notes)
 
 
 # --- Weld and restraint modifiers --------------------------------------------
 def test_on_weld_is_stricter_than_body():
     depth = 0.05 * OD  # ACCEPT on the body, over the 2 % OD weld screen
-    body = assess_dent(OD, WT, depth)
-    weld = assess_dent(OD, WT, depth, on_weld=True)
+    body = assess_dent(OD, WT, depth, *L12, **PLAIN)
+    weld = assess_dent(OD, WT, depth, *L12, **{**PLAIN, "on_weld": True})
     assert body.verdict == "ACCEPT"
     assert weld.verdict == "REJECT"
     assert VERDICT_ORDER[weld.verdict] > VERDICT_ORDER[body.verdict]
 
 
 def test_shallow_dent_on_weld_is_monitor_not_accept():
-    r = assess_dent(OD, WT, 0.015 * OD, on_weld=True)
+    r = assess_dent(OD, WT, 0.015 * OD, *L12, **{**PLAIN, "on_weld": True})
     assert r.verdict == "MONITOR"
     assert "weld" in r.governing_criterion
 
@@ -189,8 +193,8 @@ def test_weld_threshold_parameterized():
 
 def test_restrained_caps_accept_at_monitor():
     depth = 0.04 * OD
-    assert assess_dent(OD, WT, depth).verdict == "ACCEPT"
-    r = assess_dent(OD, WT, depth, restrained=True)
+    assert assess_dent(OD, WT, depth, *L12, **PLAIN).verdict == "ACCEPT"
+    r = assess_dent(OD, WT, depth, *L12, **{**PLAIN, "restrained": True})
     assert r.verdict == "MONITOR"
     assert any("restrained" in n for n in r.validity_notes)
 
@@ -211,7 +215,7 @@ def test_sharp_dent_gets_profile_reliability_note():
 
 
 def test_zero_depth_accepts_with_no_strain():
-    r = assess_dent(OD, WT, 0.0)
+    r = assess_dent(OD, WT, 0.0, **PLAIN)
     assert r.verdict == "ACCEPT"
     assert r.strain is None
     assert r.depth_ratio == 0.0
