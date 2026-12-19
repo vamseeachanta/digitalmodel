@@ -21,6 +21,9 @@ CHANGES = [{
 }, {
     "revision": "B", "date": "2026-12-19",
     "change": "Values refreshed from the corrected checks. #5186 (#5152): the API RP 1111 burst check uses the wall less the corrosion allowance. #5182 (#5141): DNV-ST-F101 collapse uses t1, collapse and propagation use 0.96 SMYS and gamma_sc 1.14, and the API RP 1111 collapse factor is 0.7 for seamless pipe. Those utilisations rise; propagation still governs both codes.",
+}, {
+    "revision": "C", "date": "2026-12-19",
+    "change": "The DNV-ST-F101 pressure containment check includes the system pressure test in safety class low (factor 1.046 x 1.03 = 1.07738). The worked pipe is in class medium, so its values are unchanged.",
 }]
 SOURCES = [
     f"{PACKAGE}/{name}" for name in (
@@ -54,7 +57,7 @@ INVENTORY = {
         "Finite load set; net_internal_pressure [Pa] clamped at zero.",
     ),
     "DesignFactors": (
-        "Safety class.", "gamma_sc (pressure containment), gamma_sc_other (collapse and propagation), gamma_m and gamma_inc [-] as implemented.",
+        "Safety class.", "gamma_sc (pressure containment), gamma_sc_containment (the same with the system pressure test in class low), gamma_sc_other (collapse and propagation), gamma_m and gamma_inc [-] as implemented.",
     ),
     "WallThicknessResult": (
         "Built by perform_analysis.",
@@ -352,7 +355,7 @@ nav a {{ margin-right: 1em; }} svg {{ max-width: 100%; }}
 <pre>{escape(json_text(inputs))}</pre>
 <h2 id="s4">4. Method and public function inventory</h2>
 <p>Walls: t1 = t(1 &minus; f) &minus; c for burst and collapse, and t2 = t &minus; c for propagation and combined loading [S]. With t = {mm(inputs['wall_thickness_m'])} mm, f = 0.125 and c = {mm(inputs['corrosion_allowance_m'])} mm, t1 = {mm(geo['t1_m'])} mm and t2 = {mm(geo['t2_m'])} mm [H].</p>
-<p>DNV-ST-F101 strategy, as implemented [S]: f_cb = min(0.96 SMYS, 0.96 SMTS/1.15); p_b = (2 t1/(D &minus; t1))(2/&radic;3) f_cb; U_burst = (p_i &minus; p_e)/(p_b/(&gamma;_sc &gamma;_m &gamma;_inc)). Collapse: f_y = 0.96 SMYS, p_el = 2E(t1/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_p = 2 f_y &alpha;_fab t1/D, and p_c is the root in (0, min(p_el, p_p)) of (p_c &minus; p_el)(p_c<sup>2</sup> &minus; p_p<sup>2</sup>) = p_c p_el p_p f_0 D/t1, found by bisection to 1 Pa; U = p_e/(p_c/(&gamma;_sc,o &gamma;_m &gamma;_inc)), where &gamma;_sc,o is the safety class factor for limit states other than containment. Propagation: p_pr = 35 f_y &alpha;_fab (t2/D)<sup>2.5</sup>; U = p_e/(p_pr/(&gamma;_sc,o &gamma;_m &gamma;_inc)). Combined: M_p = SMYS &alpha;_fab (D &minus; t2)<sup>2</sup> t2, S_p = SMYS &alpha;_fab &pi;(D &minus; t2) t2, U = &radic;(m<sup>2</sup> + n<sup>2</sup> + q<sup>2</sup>) with m = &gamma;_sc &gamma;_m |M|/M_p, n = &gamma;_sc &gamma;_m |T|/S_p and q = (p_i &minus; p_e)/p_c, with p_c from the same cubic on t2. The combined form is labelled in the repository as a simplified form not checked against the standard's text [W].</p>
+<p>DNV-ST-F101 strategy, as implemented [S]: f_cb = min(0.96 SMYS, 0.96 SMTS/1.15); p_b = (2 t1/(D &minus; t1))(2/&radic;3) f_cb; U_burst = (p_i &minus; p_e)/(p_b/(&gamma;_sc &gamma;_m &gamma;_inc)), with &gamma;_sc multiplied by 1.03 in safety class low. Collapse: f_y = 0.96 SMYS, p_el = 2E(t1/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_p = 2 f_y &alpha;_fab t1/D, and p_c is the root in (0, min(p_el, p_p)) of (p_c &minus; p_el)(p_c<sup>2</sup> &minus; p_p<sup>2</sup>) = p_c p_el p_p f_0 D/t1, found by bisection to 1 Pa; U = p_e/(p_c/(&gamma;_sc,o &gamma;_m &gamma;_inc)), where &gamma;_sc,o is the safety class factor for limit states other than containment. Propagation: p_pr = 35 f_y &alpha;_fab (t2/D)<sup>2.5</sup>; U = p_e/(p_pr/(&gamma;_sc,o &gamma;_m &gamma;_inc)). Combined: M_p = SMYS &alpha;_fab (D &minus; t2)<sup>2</sup> t2, S_p = SMYS &alpha;_fab &pi;(D &minus; t2) t2, U = &radic;(m<sup>2</sup> + n<sup>2</sup> + q<sup>2</sup>) with m = &gamma;_sc &gamma;_m |M|/M_p, n = &gamma;_sc &gamma;_m |T|/S_p and q = (p_i &minus; p_e)/p_c, with p_c from the same cubic on t2. The combined form is labelled in the repository as a simplified form not checked against the standard's text [W].</p>
 <p>API RP 1111 strategy, as implemented [S]. Burst, on t2: p_b = 0.90(SMYS + SMTS) t2/(D &minus; t2) for D/t2 &gt; 15, otherwise 0.45(SMYS + SMTS) ln(D/(D &minus; 2 t2)); U = (p_i &minus; p_e)/(f_d p_b), with f_d = 0.90 &times; 0.80 in the pipeline zone and 0.75 &times; 0.80 in the riser zone. Collapse and propagation, on the nominal wall t: p_el = 2E(t/D)<sup>3</sup>/(1 &minus; &nu;<sup>2</sup>), p_y = 2 SMYS t/D, p_c = p_el p_y/&radic;(p_el<sup>2</sup> + p_y<sup>2</sup>); U = p_e/(f_c p_c). Propagation: p_pr = 24 SMYS (t/D)<sup>2.4</sup>; U = p_e/(f_p p_pr).</p>
 <p><code>perform_analysis</code> takes the maximum utilisation and its check name, and sets <code>is_safe</code> only when that maximum is &le; 1.0 and no nonzero moment or tension is left unevaluated by a pressure-only code [S].</p>
 <table><thead><tr><th>Public symbol (wall_thickness.py)</th><th>Inputs and units</th><th>Output and evaluated scope</th></tr></thead><tbody>{inventory_rows()}</tbody></table>

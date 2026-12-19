@@ -25,6 +25,7 @@ import math
 import logging
 
 from digitalmodel import codes as _codes
+from digitalmodel.subsea.pipeline.pipeline_pressure import dnv_containment_resistance_factor
 
 logger = logging.getLogger(__name__)
 
@@ -245,12 +246,27 @@ class DesignFactors:
 
     @property
     def gamma_sc(self) -> float:
-        """Safety class resistance factor for pressure containment."""
+        """Safety class resistance factor for pressure containment, Table 5-3.
+
+        Without the system pressure test; see :attr:`gamma_sc_containment`.
+        """
         return {
             SafetyClass.LOW: 1.046,
             SafetyClass.MEDIUM: 1.138,
             SafetyClass.HIGH: 1.308,
         }[self.safety_class]
+
+    @property
+    def gamma_sc_containment(self) -> float:
+        """Factor on p_b / gamma_m, with the system pressure test included.
+
+        DNV-OS-F101 (October 2013) Table 5-3 note 2: in safety class low the
+        system pressure test governs and adds 3 %, 1.046 x 1.03 = 1.07738.
+        Medium and high keep ``gamma_sc``. The value comes from
+        ``subsea.pipeline.pipeline_pressure``, where medium is named normal.
+        """
+        name = "normal" if self.safety_class is SafetyClass.MEDIUM else self.safety_class.value
+        return dnv_containment_resistance_factor(name)
 
     @property
     def gamma_sc_other(self) -> float:
@@ -352,7 +368,7 @@ class WallThicknessAnalyzer:
         p_b = (2 * t1 / (D - t1)) * (2 / math.sqrt(3)) * f_cb
 
         # Design pressure resistance
-        gamma_sc = self.factors.gamma_sc
+        gamma_sc = self.factors.gamma_sc_containment
         gamma_m = self.factors.gamma_m
         gamma_inc = self.factors.gamma_inc
         p_b_design = p_b / (gamma_sc * gamma_m * gamma_inc)
