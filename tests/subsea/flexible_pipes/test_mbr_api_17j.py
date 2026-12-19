@@ -1,6 +1,6 @@
 """API Spec 17J storage and operating MBR on the flexible-pipe-MBR reference case.
 
-Reference case of the llm-wiki page "Flexible Pipe MBR": dynamic riser, PVDF
+Reference case of row 13 of code variation report CV-2026-001 r2: dynamic riser, PVDF
 pressure sheath of outer radius 0.090 m, locking radius 1.6 m.
 
 Hand calculation (strain = r / R):
@@ -9,7 +9,7 @@ Hand calculation (strain = r / R):
     2008: storage = max(1.76, 0.090 / 0.070) = max(1.76, 1.286)    = 1.760 m
           operating = max(1.5 x 1.76, 0.090 / 0.035) = max(2.64, 2.571) = 2.640 m
     ratio 3.857 / 2.640 = 1.46
-The page gives 2.57 / 3.86 m (1996), 1.76 / 2.64 m (2008) and 1.46.
+The report row gives 2.57 / 3.86 m (1996), 1.76 / 2.64 m (2008) and 1.46.
 """
 
 import math
