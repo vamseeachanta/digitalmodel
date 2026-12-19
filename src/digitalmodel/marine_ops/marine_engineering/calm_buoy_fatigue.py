@@ -7,28 +7,60 @@ histories exported from OrcaFlex.
 Implements:
     - OrcaFlex CSV/XLSX tension reader (per mooring line)
     - Rainflow cycle counting per ASTM E1049
-    - Chain and wire rope S-N constants of unestablished source (see below)
     - Miner's rule accumulated damage
+    - Damage of a tension history scaled by its duration to the design life
     - Scatter diagram weighting (Hs/Tp bins)
     - Fatigue life and inspection interval output
 
+Damage routes (``compute_fatigue_life``, ``ScatterDiagramFatigue.compute``):
+    - Curves: the DNV-OS-E301 tension-tension curves of
+      ``digitalmodel.mooring_fatigue.curves`` (``N = aD * S**-m``, S the nominal
+      stress range in MPa). The aD and m values equal DNV-OS-E301 (October 2008)
+      Ch.2 Sec.2 F201, Table F1.
+    - Nominal stress range: tension range (kN) over the nominal area, two bars
+      ``2 * pi * d**2 / 4`` for chain and ``pi * d**2 / 4`` for wire rope,
+      DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102. ``nominal_diameter_mm`` is
+      required; any corrosion deduction (F302) is the caller's.
+    - Duration: a history of T seconds is taken to repeat for the whole design
+      life, so the design-life damage is ``D_history * T_D / T`` with T_D the
+      design life in seconds (F103: n_i = v_i P_i T_D). One year is 365.25 days.
+    - The legacy ``CHAIN_SN_SEAWATER`` and ``WIRE_ROPE_SN_SEAWATER`` constants have
+      no established source or load variable (#5101) and are refused by both
+      damage routes (#4968).
+
 References:
-    - API RP 2SK: Design and Analysis of Stationkeeping Systems for FPUs
-    - DNVGL-RP-C205: Environmental Conditions and Environmental Loads
+    - DNV-OS-E301 (October 2008, amended April 2009), Ch.2 Sec.2 F100 to F200
     - ASTM E1049-85: Cycle Counting in Fatigue Analysis
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
 
+from digitalmodel.mooring_fatigue.curves import (
+    CHAIN,
+    MOORING_CURVES,
+    STEEL_WIRE,
+    STRESS_RANGE,
+    MooringCurve,
+)
 from digitalmodel.structural.rainflow_cycles import count_reversals, extract_reversals
+
+#: Seconds in one year of 365.25 days (8,766 h), as the OrcaFlex time-trace route.
+SECONDS_PER_YEAR = 365.25 * 24.0 * 3600.0
+
+NOMINAL_AREA_CLAUSE = "DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102"
+DURATION_ASSUMPTION = (
+    "the tension history repeats for the whole design life; damage over the design "
+    "life is the history damage times design life over history duration "
+    "(DNV-OS-E301 (October 2008) Ch.2 Sec.2 F103)"
+)
 
 # ---------------------------------------------------------------------------
 # S-N Curve
@@ -118,6 +150,39 @@ class OrcaFlexTensionReader:
         """
         df = pd.read_csv(source)
         return self._parse_dataframe(df)
+
+    def read_csv_with_time(
+        self, source: Union[str, Path, "io.StringIO"]
+    ) -> Tuple[np.ndarray, Dict[str, np.ndarray]]:
+        """Read a CSV export whose headers state time in s and tension in kN.
+
+        Returns:
+            (time_s, tensions_kN): the time column and line name -> tension.
+
+        Raises:
+            ValueError: If the time header does not state ``(s)``, a tension
+                header does not state ``(kN)``, or time does not increase.
+        """
+        df = pd.read_csv(source)
+        time_col = self._find_time_column(list(df.columns))
+        if time_col is None:
+            raise ValueError(
+                "No time column found. Expected a column containing 'Time' or 'time'."
+            )
+        if "(s)" not in time_col:
+            raise ValueError(
+                f"time column {time_col!r} does not state its unit as (s)"
+            )
+        unstated = [c for c in df.columns if c != time_col and "(kN)" not in c]
+        if unstated:
+            raise ValueError(
+                "tension columns must state their unit as (kN): "
+                + ", ".join(map(str, unstated))
+            )
+        time_s = df[time_col].to_numpy(dtype=float)
+        if len(time_s) < 2 or not np.all(np.isfinite(time_s)) or np.any(np.diff(time_s) <= 0.0):
+            raise ValueError("time (s) must be finite and strictly increasing")
+        return time_s, self._parse_dataframe(df)
 
     def read_xlsx(
         self, source: Union[str, Path], sheet_name: Union[str, int] = 0
@@ -318,6 +383,69 @@ class MinersRuleDamage:
 
 
 # ---------------------------------------------------------------------------
+# Sourced curve, nominal stress and duration helpers (#4968)
+# ---------------------------------------------------------------------------
+
+def _positive(value: float, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a positive finite number")
+    value = float(value)
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name} must be a positive finite number, got {value}")
+    return value
+
+
+def _sourced_curve(curve: Union[MooringCurve, str, "SNcurve"]) -> MooringCurve:
+    """Return a DNV-OS-E301 stress-range curve; refuse every other curve."""
+    if isinstance(curve, str):
+        if curve not in MOORING_CURVES:
+            raise ValueError(f"unknown mooring curve {curve!r}")
+        curve = MOORING_CURVES[curve]
+    if isinstance(curve, SNcurve):
+        raise ValueError(
+            f"S-N curve {curve.name!r} has no established source or load variable "
+            "(#5101, #4968). Use a DNV-OS-E301 stress-range curve from "
+            "digitalmodel.mooring_fatigue.curves.MOORING_CURVES"
+        )
+    if not isinstance(curve, MooringCurve):
+        raise ValueError("sn_curve must be a MooringCurve or its curve_id")
+    if curve.load_variable != STRESS_RANGE or curve.intercept is None:
+        raise ValueError(
+            f"{curve.curve_id} is a tension-ratio curve; this route takes a nominal "
+            "stress range in MPa. Use the mooring_fatigue workflow for API RP 2SK"
+        )
+    return curve
+
+
+def nominal_area_mm2(curve: MooringCurve, nominal_diameter_mm: float) -> float:
+    """Nominal area for the stress range: DNV-OS-E301 (October 2008) Ch.2 Sec.2 F102.
+
+    Two bars, ``2 * pi * d**2 / 4``, for chain; ``pi * d**2 / 4`` for wire rope.
+    """
+    d = _positive(nominal_diameter_mm, "nominal_diameter_mm")
+    if curve.material == CHAIN:
+        return 2.0 * math.pi * d**2 / 4.0
+    if curve.material == STEEL_WIRE:
+        return math.pi * d**2 / 4.0
+    raise ValueError(f"no nominal area for material {curve.material}")
+
+
+def history_damage(
+    curve: MooringCurve,
+    area_mm2: float,
+    ranges_kN: np.ndarray,
+    counts: np.ndarray,
+) -> float:
+    """Miner damage of one history: tension ranges in kN, nominal area in mm2."""
+    ranges_kN = np.asarray(ranges_kN, dtype=float)
+    if ranges_kN.size == 0:
+        return 0.0
+    stress_MPa = ranges_kN * 1000.0 / area_mm2
+    cycles = curve.cycles(stress_MPa)
+    return float(np.sum(np.asarray(counts, dtype=float) / cycles))
+
+
+# ---------------------------------------------------------------------------
 # Scatter diagram weighted fatigue
 # ---------------------------------------------------------------------------
 
@@ -328,49 +456,57 @@ class ScatterDiagramFatigue:
 
     where p_i is the occurrence probability of sea state (Hs_i, Tp_i)
     and D_i is the Miner's damage computed from the tension history for
-    that sea state.
+    that sea state, scaled from the history's duration to the design life.
     """
 
     _PROB_TOLERANCE = 0.02  # allow 2 % rounding in scatter table
 
-    def __init__(self, sn_curve: SNcurve) -> None:
-        """Initialise with an S-N curve.
+    def __init__(self, sn_curve: Union[MooringCurve, str]) -> None:
+        """Initialise with a DNV-OS-E301 curve (or its curve_id).
 
-        Args:
-            sn_curve: SNcurve instance.
+        The curve is checked when ``compute`` runs; the legacy ``SNcurve``
+        constants are refused there.
         """
         self.sn_curve = sn_curve
         self._rf = RainflowFatigue()
-        self._miners = MinersRuleDamage(sn_curve)
 
     def compute(
         self,
         scatter: pd.DataFrame,
-        tension_per_seastate: Dict[Tuple[float, float], Dict[str, np.ndarray]],
+        tension_per_seastate_kN: Dict[Tuple[float, float], Dict[str, np.ndarray]],
+        *,
+        history_duration_s: Union[float, Dict[Tuple[float, float], float]],
+        design_life_years: float,
+        nominal_diameter_mm: float,
     ) -> Dict[str, float]:
-        """Compute weighted damage per mooring line.
+        """Design-life damage per mooring line, weighted by the scatter diagram.
+
+        ``D = sum_i p_i * D_i * T_D / T_i``: D_i is the Miner damage of the
+        history of sea state i, T_i its duration in seconds and T_D the design
+        life in seconds (DNV-OS-E301 (October 2008) Ch.2 Sec.2 F103).
 
         Args:
             scatter: DataFrame with columns ['Hs', 'Tp', 'probability'].
-            tension_per_seastate: Dict keyed by (Hs, Tp) to a dict of
-                line_name -> tension_array.
+            tension_per_seastate_kN: Dict keyed by (Hs, Tp) to a dict of
+                line_name -> effective tension history in kN.
+            history_duration_s: Duration of each history in seconds; one value
+                for all sea states or a dict keyed by (Hs, Tp).
+            design_life_years: Design life in years (365.25 days).
+            nominal_diameter_mm: Nominal chain or rope diameter in mm.
 
         Returns:
-            Dict mapping line name to total weighted damage.
+            Dict mapping line name to the damage over the design life.
 
         Raises:
-            ValueError: If probabilities do not sum to approximately 1.0.
+            ValueError: If probabilities do not sum to approximately 1.0, the
+                curve is not a sourced stress-range curve, or an input is not
+                positive and finite.
             KeyError: If a (Hs, Tp) bin from the scatter is absent from
-                tension_per_seastate.
-            NonConservativeCountingError: always. The reason is the
-                ``damage_hold`` of the ``calm_buoy`` counting path (#3839).
+                tension_per_seastate_kN or history_duration_s.
         """
-        from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
-
-        refuse_damage_calculation(
-            "calm_buoy",
-            "calm_buoy_fatigue.ScatterDiagramFatigue.compute",
-        )
+        curve = _sourced_curve(self.sn_curve)
+        area_mm2 = nominal_area_mm2(curve, nominal_diameter_mm)
+        design_life_s = _positive(design_life_years, "design_life_years") * SECONDS_PER_YEAR
 
         prob_sum = float(scatter["probability"].sum())
         if abs(prob_sum - 1.0) > self._PROB_TOLERANCE:
@@ -387,17 +523,26 @@ class ScatterDiagramFatigue:
             prob = float(row["probability"])
             key = (hs, tp)
 
-            if key not in tension_per_seastate:
+            if key not in tension_per_seastate_kN:
                 raise KeyError(
                     f"No tension data for sea state (Hs={hs}, Tp={tp})."
                 )
+            if isinstance(history_duration_s, dict):
+                if key not in history_duration_s:
+                    raise KeyError(
+                        f"No history duration for sea state (Hs={hs}, Tp={tp})."
+                    )
+                duration_s = history_duration_s[key]
+            else:
+                duration_s = history_duration_s
+            duration_s = _positive(duration_s, "history_duration_s")
 
-            line_tensions = tension_per_seastate[key]
+            line_tensions = tension_per_seastate_kN[key]
             for line_name, tension in line_tensions.items():
-                ranges, counts = self._rf.count_cycles(tension)
-                damage = self._miners.compute(ranges, counts)
+                ranges_kN, counts = self._rf.count_cycles(tension)
+                damage = history_damage(curve, area_mm2, ranges_kN, counts)
                 weighted[line_name] = weighted.get(line_name, 0.0) + (
-                    prob * damage
+                    prob * damage * design_life_s / duration_s
                 )
 
         return weighted
@@ -424,6 +569,7 @@ class MooringLineResult:
     fatigue_life_years: float
     inspection_interval_years: float
     design_life_exceeded: bool
+    basis: Dict[str, object] = field(default_factory=dict)
 
 
 # ---------------------------------------------------------------------------
@@ -437,25 +583,28 @@ class FatigueLifeReport:
     Inspection interval [years] = fatigue_life / safety_factor
     """
 
-    DEFAULT_INSPECTION_SAFETY_FACTOR = 3.0
-
     def __init__(
         self,
-        design_life_years: float = 25.0,
-        inspection_interval_safety_factor: float = DEFAULT_INSPECTION_SAFETY_FACTOR,
+        design_life_years: float,
+        inspection_interval_safety_factor: float,
     ) -> None:
         """Initialise report builder.
 
         Args:
             design_life_years: Target design life in years.
             inspection_interval_safety_factor: Divisor applied to fatigue
-                life to obtain the inspection interval.
+                life to obtain the inspection interval. No code value is
+                assumed; the caller states it.
         """
-        self.design_life_years = design_life_years
-        self.safety_factor = inspection_interval_safety_factor
+        self.design_life_years = _positive(design_life_years, "design_life_years")
+        self.safety_factor = _positive(
+            inspection_interval_safety_factor, "inspection_interval_safety_factor"
+        )
 
     def build(
-        self, damages: Dict[str, float]
+        self,
+        damages: Dict[str, float],
+        basis: Optional[Dict[str, object]] = None,
     ) -> Dict[str, MooringLineResult]:
         """Build fatigue life report for all mooring lines.
 
@@ -481,6 +630,7 @@ class FatigueLifeReport:
                 fatigue_life_years=fatigue_life,
                 inspection_interval_years=inspection_interval,
                 design_life_exceeded=(damage > 1.0),
+                basis=dict(basis or {}),
             )
         return results
 
@@ -491,80 +641,115 @@ class FatigueLifeReport:
 
 def compute_fatigue_life(
     tension_csv: Optional[Union[str, Path, "io.StringIO"]],
-    sn_curve: SNcurve,
-    design_life_years: float = 25.0,
-    inspection_interval_safety_factor: float = FatigueLifeReport.DEFAULT_INSPECTION_SAFETY_FACTOR,
+    sn_curve: Union[MooringCurve, str],
+    *,
+    design_life_years: float,
+    nominal_diameter_mm: float,
+    inspection_interval_safety_factor: float,
     scatter_diagram: Optional[pd.DataFrame] = None,
-    tension_per_seastate: Optional[
+    tension_per_seastate_kN: Optional[
         Dict[Tuple[float, float], Dict[str, np.ndarray]]
+    ] = None,
+    history_duration_s: Optional[
+        Union[float, Dict[Tuple[float, float], float]]
     ] = None,
 ) -> Dict[str, MooringLineResult]:
     """Compute CALM buoy mooring fatigue life.
 
     Two operating modes:
 
-    1. **Single sea state** — provide *tension_csv* only.  All tension
-       histories in the file contribute equally (no probability weighting).
+    1. **Single sea state** — provide *tension_csv* only. Its headers state
+       ``Time (s)`` and ``... (kN)``; the history duration is the last time
+       less the first. The history is taken to repeat for the design life.
 
-    2. **Scatter diagram** — provide *scatter_diagram* and
-       *tension_per_seastate*; *tension_csv* should be None.
-       Damage is weighted by sea-state occurrence probability.
+    2. **Scatter diagram** — provide *scatter_diagram*,
+       *tension_per_seastate_kN* and *history_duration_s*; *tension_csv*
+       should be None. Damage is weighted by sea-state occurrence probability.
+
+    The fatigue life in years is ``T / (D_history * SECONDS_PER_YEAR)`` for one
+    history of T seconds, so it is proportional to the stated duration.
 
     Args:
         tension_csv: Path or file-like object containing OrcaFlex tension
             export (CSV format).  Pass None when using scatter mode.
-        sn_curve: S-N curve to apply. The source of CHAIN_SN_SEAWATER and
-            WIRE_ROPE_SN_SEAWATER is not established.
-        design_life_years: Target design life in years (default 25).
-        inspection_interval_safety_factor: Safety factor on fatigue life
-            for inspection interval (default 3.0).
+        sn_curve: DNV-OS-E301 stress-range curve (``MooringCurve`` or its
+            ``curve_id``). ``CHAIN_SN_SEAWATER`` and ``WIRE_ROPE_SN_SEAWATER``
+            are refused.
+        design_life_years: Design life in years (365.25 days).
+        nominal_diameter_mm: Nominal chain or rope diameter in mm.
+        inspection_interval_safety_factor: Divisor on fatigue life for the
+            inspection interval; stated by the caller.
         scatter_diagram: Optional DataFrame with columns
             ['Hs', 'Tp', 'probability'].
-        tension_per_seastate: Optional dict keyed by (Hs, Tp) to a dict
-            of line_name -> tension_array.
+        tension_per_seastate_kN: Optional dict keyed by (Hs, Tp) to a dict
+            of line_name -> tension history in kN.
+        history_duration_s: Duration of each scatter-mode history in seconds.
 
     Returns:
-        Dict mapping line name to MooringLineResult.
+        Dict mapping line name to MooringLineResult; ``damage`` is the damage
+        over the design life and ``basis`` states curve, area and duration.
 
     Raises:
-        ValueError: If neither tension_csv nor scatter_diagram is provided.
-        NonConservativeCountingError: always — see
-            ScatterDiagramFatigue.compute.
+        ValueError: If neither tension_csv nor scatter_diagram is provided,
+            or an input is missing, unsourced or out of range.
     """
-    from digitalmodel.fatigue.counting_contract import refuse_damage_calculation
-
-    refuse_damage_calculation(
-        "calm_buoy",
-        "calm_buoy_fatigue.compute_fatigue_life",
-    )
-
     if tension_csv is None and scatter_diagram is None:
         raise ValueError(
-            "Either tension_csv or (scatter_diagram + tension_per_seastate) "
+            "Either tension_csv or (scatter_diagram + tension_per_seastate_kN) "
             "must be provided."
         )
 
+    curve = _sourced_curve(sn_curve)
+    area_mm2 = nominal_area_mm2(curve, nominal_diameter_mm)
     report_builder = FatigueLifeReport(
         design_life_years=design_life_years,
         inspection_interval_safety_factor=inspection_interval_safety_factor,
     )
+    basis: Dict[str, object] = {
+        "curve": curve.curve_id,
+        "standard": curve.standard,
+        "edition": curve.edition,
+        "clause": curve.clause,
+        "load_variable": STRESS_RANGE,
+        "nominal_diameter_mm": float(nominal_diameter_mm),
+        "nominal_area_mm2": area_mm2,
+        "nominal_area_clause": NOMINAL_AREA_CLAUSE,
+        "design_life_years": report_builder.design_life_years,
+        "seconds_per_year": SECONDS_PER_YEAR,
+        "assumption": DURATION_ASSUMPTION,
+    }
 
-    if scatter_diagram is not None and tension_per_seastate is not None:
-        # Scatter diagram mode
-        calc = ScatterDiagramFatigue(sn_curve=sn_curve)
-        damages = calc.compute(scatter_diagram, tension_per_seastate)
-        return report_builder.build(damages)
+    if scatter_diagram is not None:
+        if tension_per_seastate_kN is None or history_duration_s is None:
+            raise ValueError(
+                "scatter mode needs tension_per_seastate_kN and history_duration_s"
+            )
+        calc = ScatterDiagramFatigue(sn_curve=curve)
+        damages = calc.compute(
+            scatter_diagram,
+            tension_per_seastate_kN,
+            history_duration_s=history_duration_s,
+            design_life_years=design_life_years,
+            nominal_diameter_mm=nominal_diameter_mm,
+        )
+        basis["history_duration_s"] = history_duration_s
+        return report_builder.build(damages, basis)
 
-    # Single sea-state mode: read CSV, run rainflow + Miner's
-    reader = OrcaFlexTensionReader()
-    line_tensions = reader.read_csv(tension_csv)
+    if history_duration_s is not None:
+        raise ValueError(
+            "single sea-state mode takes the duration from the Time (s) column; "
+            "do not give history_duration_s"
+        )
+    time_s, line_tensions = OrcaFlexTensionReader().read_csv_with_time(tension_csv)
+    duration_s = float(time_s[-1] - time_s[0])
+    design_life_s = report_builder.design_life_years * SECONDS_PER_YEAR
 
     rf = RainflowFatigue()
-    miners = MinersRuleDamage(sn_curve=sn_curve)
     damages: Dict[str, float] = {}
-
     for line_name, tension in line_tensions.items():
-        ranges, counts = rf.count_cycles(tension)
-        damages[line_name] = miners.compute(ranges, counts)
+        ranges_kN, counts = rf.count_cycles(tension)
+        history = history_damage(curve, area_mm2, ranges_kN, counts)
+        damages[line_name] = history * design_life_s / duration_s
 
-    return report_builder.build(damages)
+    basis["history_duration_s"] = duration_s
+    return report_builder.build(damages, basis)
