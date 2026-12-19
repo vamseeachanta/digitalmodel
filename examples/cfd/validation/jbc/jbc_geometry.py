@@ -338,7 +338,7 @@ def write_stl(path: Path, v, f, regions: dict[str, np.ndarray]):
     tri = v[f]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-300
-    with path.open("w") as fh:
+    with path.open("w", encoding="utf-8") as fh:
         for name, mask in regions.items():
             fh.write(f"solid {name}\n")
             for nn, t in zip(n[mask], tri[mask]):

@@ -357,9 +357,9 @@ snGradSchemes {{ default limited corrected 0.5; }}
 wallDist {{ method meshWave; }}
 """)
     tut = Path("/usr/lib/openfoam/openfoam2606/tutorials/multiphase/interFoam/RAS/DTCHull/system/fvSolution")
-    fvs = tut.read_text()
+    fvs = tut.read_text(encoding="utf-8")
     fvs = fvs.replace("nNonOrthogonalCorrectors 0;", "nNonOrthogonalCorrectors 1;")
-    (out / "system/fvSolution").write_text(fvs)
+    (out / "system/fvSolution").write_text(fvs, encoding="utf-8")
     dmp = rules.get("damping")
     if dmp:
         d = {k: [v * L for v in vals] for k, vals in rules["domain_lpp"].items()}
