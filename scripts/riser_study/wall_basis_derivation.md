@@ -89,29 +89,34 @@ for each load, using the RP 2RD implementation reference.
 
 For RP 1111 (2015), use Pb above when D/t <= 15; otherwise use
 Pb1111 = 0.90*(Y + S)*r/(1 - r). Its candidates are burst n/(0.72*Pb1111),
-collapse external/(0.80*Pc), and propagation external/(0.80*24*Y*r^2.4).
-The factors and branch are from the RP 1111 implementation reference.
+collapse external/(0.70*Pc) for seamless pipe, and propagation external/(0.80*24*Y*r^2.4).
+The collapse factor follows API RP 1111, 4th edition (2009), Sec. 4.3.2.1. The other
+factors and the branch are from the RP 1111 implementation reference.
 
 For STD 2RD, candidates are burst n/(0.80*Pb), collapse external/(0.60*Pc),
 and combined = 0.0 because both moment and effective tension are zero.
 The combined pressure correction has no mechanical demand in this study.
 These equations follow the STD 2RD implementation reference.
 
-For F101 (2021), the adopted seamless alpha is 1.0, ovality f0 is 0.005,
-and G = 1.138*1.15*1.0 uses the actual `DesignFactors` defaults. The
-edition table alone does not set the active resistance factors. Define
+For F101 (2021), the adopted seamless alpha is 1.0 and ovality f0 is 0.005.
+G = 1.138*1.15*1.0 applies to pressure containment and Ge = 1.14*1.15*1.0 to
+collapse and propagation; both use the actual `DesignFactors` defaults. The
+edition table alone does not set the active resistance factors. The yield in the
+external-pressure checks is 0.96*Y, so Pp = 0.96*Py (DNV-OS-F101, 2013, Eq. 5.4 and
+Tables 5-3 and 5-4). The checked wall already carries the mill tolerance, so the
+minimum and corroded walls t1 and t2 are equal here. Define
 Fcb = min(0.96*Y, 0.96*S/1.15) and Pbd = (2*r/(1-r))*(2/sqrt(3))*Fcb.
-Solve the dimensionless collapse equation for x = Pcd/Py:
+Solve the dimensionless collapse equation for x = Pcd/Pp:
 
 ```text
-(1 - x*Py/Pel)*(1 - x²) - x*f0/r = 0
-0 < x < min(1, Pel/Py)
+(1 - x*Pp/Pel)*(1 - x²) - x*f0/r = 0
+0 < x < min(1, Pel/Pp)
 ```
 
 The reference bisects this bracket 100 times and checks the residual. Production
 bisects the pressure-scale cubic to a 1 Pa bracket. The independent comparison
 allows only the resulting numerical resolution. F101 candidates are containment
-n*G/Pbd, collapse external*G/Pcd, propagation external*G/(35*Y*r^2.5), and
+n*G/Pbd, collapse external*Ge/Pcd, propagation external*Ge/(35*0.96*Y*r^2.5), and
 combined abs(n)/Pcd for zero mechanical loads. This retains the implemented
 combined pressure term for both loads. References are the F101 strategy and
 the defaults above. The separate study guard is p/(0.60*Pb).
@@ -126,12 +131,12 @@ in the tests.
 
 | Nominal size (in) | Wall | Nominal wall (mm) | RP 1111 (%) | RP 2RD (%) | STD 2RD (%) | F101 (%) | 0.60 Pb (%) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 8 | W1 | 21.2 | 99.8 | 44.8 | 42.3 | 93.4 | 49.1 |
-| 8 | W2 | 25.7 | 58.1 | 34.6 | 32.4 | 53.1 | 38.4 |
-| 10 | W1 | 25.6 | 99.6 | 44.7 | 42.2 | 93.2 | 49.1 |
-| 10 | W2 | 31.2 | 58.0 | 34.5 | 32.3 | 53.0 | 38.4 |
-| 12 | W1 | 29.7 | 99.8 | 44.8 | 42.3 | 93.4 | 49.1 |
-| 12 | W2 | 36.3 | 58.3 | 34.6 | 32.4 | 53.3 | 38.5 |
+| 8 | W1 | 21.2 | 99.8 | 44.8 | 42.3 | 97.4 | 49.1 |
+| 8 | W2 | 25.7 | 58.1 | 34.6 | 32.4 | 55.4 | 38.4 |
+| 10 | W1 | 25.6 | 99.6 | 44.7 | 42.2 | 97.2 | 49.1 |
+| 10 | W2 | 31.2 | 58.0 | 34.5 | 32.3 | 55.4 | 38.4 |
+| 12 | W1 | 29.7 | 99.8 | 44.8 | 42.3 | 97.4 | 49.1 |
+| 12 | W2 | 36.3 | 58.3 | 34.6 | 32.4 | 55.6 | 38.5 |
 
 ## Table contract and limits
 

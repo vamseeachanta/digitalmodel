@@ -60,7 +60,12 @@ DEEP_ITEMS = [
 
 
 def _deep_settings(**extra) -> dict:
-    return {"hull": DEEP_HULL, "weight_items": DEEP_ITEMS, **extra}
+    return {
+        "hull": DEEP_HULL,
+        "weight_items": DEEP_ITEMS,
+        "downflooding_not_limiting": "test hull, no openings",
+        **extra,
+    }
 
 
 # --------------------------------------------------------------------------- #

@@ -37,8 +37,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  # A title or description edit gets a group of its own, so its no-op run cancels nothing.
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}${{ (github.event.action == 'edited' && !github.event.changes.base) && format('-metadata-edit-{0}', github.run_id) || '' }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && format('push-{0}', github.ref) || format('run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
 
 permissions:
@@ -46,11 +45,9 @@ permissions:
 
 jobs:
   atlas-drift:
-    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Atlas staleness check' || 'Atlas staleness check' }}"
+    name: Atlas staleness check
     # Draft pull requests wait: the gates start when the pull request is marked ready.
-    # A title or description edit ("edited" without a base change) runs no job. The job then
-    # takes another name, so its skipped check does not stand in for an earlier result.
-    if: ${{ (github.event_name != 'pull_request' || !github.event.pull_request.draft) && !(github.event.action == 'edited' && !github.event.changes.base) }}
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
     # GitHub-hosted: one job per main push, no local data or licence (licensed-solver drift is
     # only reported). On the busy self-hosted pool it queued for hours behind the domain shards.
     timeout-minutes: 15
@@ -153,10 +150,7 @@ jobs:
         run: python -m digitalmodel.parametric.refresh
 
   parametric-tests:
-    name: "${{ (github.event.action == 'edited' && !github.event.changes.base) && 'Not run for a metadata edit - Parametric package tests' || 'Parametric package tests' }}"
-    # A title or description edit ("edited" without a base change) runs no job. The job then
-    # takes another name, so its skipped check does not stand in for an earlier result.
-    if: ${{ !(github.event.action == 'edited' && !github.event.changes.base) }}
+    name: Parametric package tests
     timeout-minutes: 15
     runs-on: ubuntu-latest
     steps:

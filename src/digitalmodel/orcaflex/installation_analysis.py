@@ -256,6 +256,15 @@ _SKL_REFERENCE = (
 )
 _SKL_DOCUMENT_URL = "https://www.dnv.com/rules-standards/"
 
+# API RP 2A-WSD, 21st edition (text with the 2005 supplement), Sec. 2.4.2.f:
+# factor of 4 on the rated minimum breaking strength against the static sling
+# load in normal offshore conditions; not less than 3 in carefully controlled
+# conditions.
+_API_SLING_FACTOR = 4.0
+_API_SLING_FACTOR_FLOOR = 3.0
+_API_SLING_REFERENCE = "API RP 2A-WSD, 21st edition, Sec. 2.4.2.f"
+_TILT_FACTOR_BASIS = "project assumption; no standard clause cited"
+
 
 class SlingConfig(BaseModel):
     """Common-angle sling tension screening with separate CoG and skew effects.
@@ -275,11 +284,27 @@ class SlingConfig(BaseModel):
     Outside clause scope, supply an explicit SKL and its assessment basis.
     MGW cannot be inferred from a dynamic hook load; an omitted MGW leaves
     the <=100 t scope assumption unverified and is reported in the output.
+
+    ``safety_factor`` is the API RP 2A-WSD (21st edition) Sec. 2.4.2.f factor of
+    sling breaking strength on static sling load: 4 in normal offshore
+    conditions. A value from 3 to 4 needs ``safety_factor_justification`` (the
+    clause allows it for carefully controlled conditions); below 3 is refused.
+    It is not a DNV design factor and must not be used with a DNV design load.
+    The tension it is checked against also holds SKL and ``tilt_factor``, so the
+    check is stricter than the clause by those factors. Enter the static hook
+    load; a hook load that includes dynamics makes the check stricter again.
+    ``tilt_factor`` is a project assumption, not a code value.
     """
     num_slings: int = Field(4, ge=1, description="Number of slings")
     sling_angle_deg: float = Field(60.0, gt=0.0, lt=90.0, description="Sling angle from horizontal (deg)")
     sling_mbl_kN: float = Field(2000.0, gt=0.0, description="Sling MBL per leg (kN)")
-    safety_factor: float = Field(3.0, gt=1.0, description="Required safety factor on slings")
+    safety_factor: float = Field(
+        _API_SLING_FACTOR, ge=_API_SLING_FACTOR_FLOOR, allow_inf_nan=False,
+        description="Required factor of sling MBL on static sling load, API RP 2A-WSD Sec. 2.4.2.f; below 4 needs safety_factor_justification",
+    )
+    safety_factor_justification: Optional[str] = Field(
+        None, description="Reason conditions are carefully controlled; required for a safety factor below 4",
+    )
     skew_load_factor: Optional[float] = Field(
         None, ge=1.0, allow_inf_nan=False,
         description="Sling-length/fabrication tolerance factor in indeterminate rigging; excludes CoG offset. None selects leg-count default",
@@ -298,7 +323,8 @@ class SlingConfig(BaseModel):
     cog_offset_m: Optional[Tuple[float, float]] = Field(
         None, description="Extreme CoG (x,y) offset from lift-point centroid, metres",
     )
-    tilt_factor: float = Field(1.05, ge=1.0, description="Tilt/consequence factor")
+    tilt_factor: float = Field(1.05, ge=1.0, allow_inf_nan=False,
+                               description="Tilt/consequence factor; project assumption, no clause cited")
     matched_slings: bool = Field(True, description="Matched slings within EN 13414-1 tolerances")
     has_spreader_bars: bool = Field(False, description="Spreader bars invalidate the clause default")
     portable_unit_mgw_t: Optional[float] = Field(
@@ -325,6 +351,19 @@ class SlingConfig(BaseModel):
                     "outside clause scope: " + "; ".join(issues)
                     + "; supply an explicit skew_load_factor and nonblank skew_load_factor_justification"
                 )
+        return self
+
+    @model_validator(mode="after")
+    def _check_safety_factor(self) -> "SlingConfig":
+        # Assignment is not validated, so calculate_sling_tension repeats this.
+        if not self.safety_factor >= _API_SLING_FACTOR_FLOOR:
+            raise ValueError(f"safety_factor below 3 is not allowed by {_API_SLING_REFERENCE}")
+        reason = self.safety_factor_justification
+        if self.safety_factor < _API_SLING_FACTOR and not (reason and reason.strip()):
+            raise ValueError(
+                f"safety_factor below 4 needs a nonblank safety_factor_justification: "
+                f"{_API_SLING_REFERENCE} allows 3 to 4 only for carefully controlled conditions"
+            )
         return self
 
     def _clause_scope_issues(self) -> List[str]:
@@ -410,11 +449,15 @@ class SlingConfig(BaseModel):
         """Return the most-loaded tension with scope and SKL provenance.
 
         T_max = W_hook * PL * SKL * tilt / sin(theta); PL is a fraction.
-        hook_load_kN includes dynamics. Below-minimum inputs cannot pass.
+        The sling factor is an API RP 2A-WSD Sec. 2.4.2.f factor on static load,
+        so hook_load_kN is the static hook load; a load that includes dynamics
+        gives a stricter check. static_sling_load_kN = W_hook * PL / sin(theta)
+        leaves out SKL and tilt. Below-minimum inputs cannot pass.
         """
         if not math.isfinite(hook_load_kN) or hook_load_kN < 0:
             raise ValueError("hook_load_kN must be finite and non-negative")
         self._select_skew_default()
+        self._check_safety_factor()
         share, share_basis = self._load_share()
         # §3.5.5 requires PL at the extreme CoG; SKL covers length tolerances.
         # Retain the estimate for diagnostics but block unstated equal-share PL.
@@ -426,11 +469,12 @@ class SlingConfig(BaseModel):
         below_minimum = self.skew_load_factor is not None and self.skew_load_factor < minimum
         skl = self.effective_skew_load_factor
 
-        sling_tension = (hook_load_kN * share * skl *
-                         self.tilt_factor / sin_theta)
+        static_load = hook_load_kN * share / sin_theta
+        sling_tension = static_load * skl * self.tilt_factor
 
         utilisation = sling_tension / self.sling_mbl_kN
         achieved_sf = self.sling_mbl_kN / sling_tension if sling_tension > 0 else float("inf")
+        static_sf = self.sling_mbl_kN / static_load if static_load > 0 else float("inf")
 
         return {
             "sling_tension_per_leg_kN": round(sling_tension, 1),
@@ -438,6 +482,17 @@ class SlingConfig(BaseModel):
             "achieved_safety_factor": round(achieved_sf, 2),
             "pass": (achieved_sf >= self.safety_factor and not below_minimum
                      and (not share_assumed or self.allow_equal_load_share)),
+            "required_safety_factor": self.safety_factor,
+            "safety_factor_basis": (
+                f"{_API_SLING_REFERENCE}: sling MBL on static sling load; checked against "
+                "the tension that also holds skew_load_factor and tilt_factor; "
+                "not a DNV design-load check"
+            ),
+            "safety_factor_justification": self.safety_factor_justification,
+            "static_sling_load_kN": round(static_load, 1),
+            "safety_factor_on_static_load": round(static_sf, 2),
+            "tilt_factor": self.tilt_factor,
+            "tilt_factor_basis": _TILT_FACTOR_BASIS,
             "load_share_assumed": share_assumed,
             "allow_equal_load_share": self.allow_equal_load_share,
             "most_loaded_share": share,
@@ -459,6 +514,15 @@ class SlingConfig(BaseModel):
                         "angle from vertical >=30 degrees; four-leg 1.33 assumes "
                         "matched slings, EN 13414-1 tolerances. POU standard; "
                         "for marine-operation lifts supply SKL explicitly from DNV-ST-N001 Sec.16",
+            }, {
+                "code_id": "API RP 2A-WSD",
+                "title": "Planning, Designing and Constructing Fixed Offshore Platforms - Working Stress Design",
+                "publisher": "API",
+                "revision": "21st edition",
+                "section": "2.4.2.f",
+                "url": "https://www.api.org/products-and-services/standards",
+                "note": "Sling factor of safety 4 on static sling load in normal offshore "
+                        "conditions; minimum 3 in carefully controlled conditions",
             }],
         }
 
