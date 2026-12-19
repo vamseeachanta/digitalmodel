@@ -1,0 +1,1 @@
+- The independent MCP benchmark rechecks 34 tools, records unit mistakes and false warnings, and adds reference cases for five revised pipeline checks.

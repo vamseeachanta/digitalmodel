@@ -1,70 +1,64 @@
-**20 confirmed, 11 wrong, 1 inconclusive** among 32 listed tools. Eight tools mishandled inclusive limits. Four missed unit slips, including one of those eight.
+**10 of 11 fixed, 1 partly fixed, 0 unchanged.** Four new unit mistakes turned a failure into an unqualified pass. Correct inputs triggered unit warnings on four tools. The stability warning at exactly 1% contradicts the stated inclusive limit.
 
-| Tool and inputs | Expected | Returned | Likely cause |
-|---|---|---|---|
-| `stability_weight` with H = 137 N/m entered as 0.137, lift 87 N/m, weight 558.34 N/m, μ 0.4, γ 1.3 | Warn or refuse. At 137 N/m, 558.35 N/m required, unstable | No warning, 113.54525 N/m required, stable | A kN/m number fits the N/m range |
-| `sling_tension` with 137000 N entered as 137000 kN, angle 32° | Warn or refuse. At 137 kN, 80.774 kN per leg | 80773.721 kN per leg without warning | Positive force alone passes validation |
-| `wave_number` with 9300 ms entered as seconds, depth 23.7 m | Warn or refuse. At 9.3 s, wavelength 115.822 m | 141780.786 m. Only a depth warning | Period range extends to 90000 s |
-| `cost_escalation_factor` with 43672500 cents entered as USD, 2014 to 2017 | Warn or refuse. At USD 436725, result USD 373472.51 | USD 37347250.53. Only a provisional-index warning | Both magnitudes fit the price range |
-| `stability_weight` with H 137 N/m, lift 87 N/m, μ 0.4, γ 1.3, 0.682 kN/m entered as N/m | Warn about units. At 682 N/m, stable | Unstable, lateral utilisation 818.695. Only failure warnings | No scale check on weight |
-| `pipe_burst` with D 0.403 m, t 0.013 m, yield 415 MPa, tensile 527 MPa, factor 0.72, net 20.3472 MPa | PASS at 20.3472 MPa | FAIL at 20.347199999999997 MPa allowable | Rounded capacity |
-| `pipe_combined_loading` with same pipe, internal 28.434 MPa, external 3 MPa, tension 0 kN, operational | PASS at ratio 0.9 | FAIL at 0.9000000000000001 | Rounded pressure ratio |
-| `stability_weight` with H 82 N/m, lift 87 N/m, μ 0.4, γ 1.3, weight 379.6 N/m | Stable at 379.6 N/m | Unstable at 379.6000000000001 N/m required | Rounded utilisation |
-| `slay_strain` with D 0.234 m, overbend 23.4 m, sagbend 79 m | PASS at strain 0.005 | FAIL at 0.005000000000000001 | Rounded strain |
-| `berthing_energy` with 10000 t, 0.1 m/s, Cm 1.5, Ce 0.7, Cs 1, fender 52.5 kJ | Meets 52.5 kJ rating | Does not meet rating at 52.50000000000001 kJ | Rounded energy |
-| `towline_load` with 33.2 tf, other area, line 99.6 tf | Meets 99.6 tf minimum | Fails at 99.60000000000001 tf | Rounded product |
-| `pipe_bending_external_pressure` with D 0.224 m, t 0.00448 m, yield 415 MPa, outside 6.8 MPa, inside 0, strain 0.24%, ovality 0.3%, ERW, in place | Evaluate at D/t = 50, utilisation 3.40523, FAIL | Refused as above 50 | Rounded D/t |
-| `corrosion_capacity` with D 22 in, wall 0.204 in, defect 0.1734 in deep by 7.3 in long, tensile 70400 psi | Evaluate at d/t = 0.85, 325.588 psi | Refused as above 0.85 | Rounded d/t |
-| `bsee_production_lookup` with field WR627, 2015 only | 33 rows totalling 0 bbl oil, 0 Mcf gas, 0 bbl water | Three nulls and a no-records warning | Inconclusive. The snapshot may omit all-zero rows or the source may have changed |
+## New findings, highest consequence first
 
-The eight equality failures are consistent with binary floating-point comparison. Each of the six completed checks returned utilisation 1.0000000000000002. The two refusals arose before calculation. Compare exact decimal limits or use a narrowly bounded rounding allowance and test both sides. A displayed rounded value alone cannot establish a pass.
-
-The unit probes use known intended quantities. The calculations match the literal inputs. A single plausible number cannot reveal the intended unit with certainty. A unit confirmation or a prominent conversion would reduce this risk. All 32 negative and all 32 missing inputs were refused by field name. Of 32 primary scale probes, 27 were refused and one mooring weight received an explicit unit warning. The extra stability probe changed the decision without a warning.
-
-## First-use review
-
-All 32 ordinary responses state assumptions. A year followed by * means the citation gives a year while the result says the edition was not established. This occurred in 10 responses. Another nine expressly leave the edition open. A method name or publication date alone does not verify compliance.
-
-| Tool | Input clarity and limit tested | Edition or source in result |
+| Tool and controlled change | Correct entry and live response | Mistaken entry and live response |
 |---|---|---|
-| `berthing_energy` | Displacement and normal speed clear. Just over fender rating | PIANC WG33 2002 |
-| `bollard_pull_required` | Wind parts need individual coefficients. Current alone, efficiency 1 | H103 2011* and C301 2012* |
-| `bsee_production_lookup` | Code type and inclusive years clear. Zero-production year | OGOR-A files, dates below |
-| `cathodic_protection_anode_design` | Mounting controls geometry. One anode, bare steel | B401 2010 amended 2011* |
-| `corrosion_capacity` | Inches and psi explicit. Depth fraction 0.85 | F101 Part B, edition open |
-| `cost_escalation_factor` | USD and money years clear. Full 1998–2026 interval | BLS via FRED, provisional 2026 |
-| `current_drag` | Choose Cd or roughness. Supplied Cd at near-zero speed | C205 2010* |
-| `decline_and_eur` | Calendar start clear. Forecast time convention appears in result. Six months and one forecast step | Arps 1945 |
-| `mooring_catenary` | H, height, length and weight lack unit suffixes. Weight is submerged kg/m. Nearly zero grounded length | LibreTexts, The Catenary |
-| `morison_pipe_loads` | Signed simultaneous inputs clear. Zero velocity with acceleration | Morison equation |
-| `mudmat_bearing_capacity` | Soil-specific inputs clear. Effective width nearly zero | Hansen 1970, C212 edition open |
-| `ovality_collapse` | Fraction and denominator clear. Zero ovality | EPRG 2022, TU Delft 2016 |
-| `pile_axial_capacity_clay` | Shaft overburden defined. Alpha cap | API RP 2GEO, edition open |
-| `pipe_bending_external_pressure` | Ovality uses percent and a different denominator from ovality collapse. D/t just below 50 | API RP 1111 2009* |
-| `pipe_burst` | Optional check needs two inputs. D/t just below 15 | API RP 1111 2009* |
-| `pipe_collapse` | Manufacture labels differ in case from bending. Depth 3999.9 m | API RP 1111, edition open |
-| `pipe_combined_loading` | Effective tension distinguished from wall tension. Zero differential pressure | API RP 1111 2009* |
-| `pipe_pressure_containment_dnv` | Tolerance in percent, allowance in metres. Almost no wall left | DNV-ST-F101, edition open |
-| `pipe_wall_thickness` | Tolerance is a fraction. B31.4 and B31.8 only, gas factor 0.8 | ASME editions unverified |
-| `propagating_buckle` | Optional depth in metres. Near transition | API RP 1111, edition open |
-| `scatter_workability` | Hs, Tp and limits need descriptions for units. One bin exactly on limit | Weighted count |
-| `slay_strain` | Radii distinguished. Just above assumed 0.5% | API RP 1111, edition open |
-| `sling_tension` | Angle from vertical clear. Nearly horizontal | Static equilibrium |
-| `sn_fatigue_life` | Ranges and histogram duration clear. Near knee and damage limit | C203 2011* |
-| `snapback_energy` | Suffix t means tonnes-force here. Load at MBL | Linear spring |
-| `stability_weight` | Force per length explicit. Weight just below demand | F109, edition open |
-| `submerged_pipe_weight` | Radial thickness clear. Near neutral buoyancy | F109, edition open |
-| `tank_sloshing_period` | Diameters and heights clear. Minimum 0.1 m discovered by refusal, retested at 0.101 m | API 650 2007* |
-| `towline_load` | Suffix t means tonnes-force. Just below 40 tf | DNV-ST-N001 2023* |
-| `wave_number` | Depth and period clear. Shallow water | Linear dispersion |
-| `weather_window` | Time units clear. Duration just longer than longest window | DNVGL-ST-N001 2016* |
-| `wind_lcoe` | Mixed kW and MW bases explicit. Full-year output | NREL 2024 |
+| `sn_fatigue_life` class D in air, 25.000 mm plate, annual histogram, 18 years, allowable damage 0.5 | 100 MPa × 100,000 cycles plus 60 MPa × 500. Damage 1.2352114, life 7.2862 years, FAIL | 0.1 GPa entered as 0.1 MPa in the first bin. Damage 0.00133259, life 6,753.77 years, PASS |
+| `stability_weight` lift 87 N/m, weight 558.34 N/m, μ = 0.4, γ = 1.3 | Horizontal load 2,000 N/m. Required 6,613.1 N/m, unstable | 2 kN/m entered as 2 N/m. Required 119.6 N/m, stable |
+| `pipe_combined_loading` D = 0.456 m, t = 0.019 m, strengths 415 and 527 MPa, pressures 21 and 3 MPa, operational | Tension 10,000 kN. Utilisation 1.1610034, FAIL | 10 MN entered as 10 kN. Utilisation 0.5425818, PASS |
+| `weather_window` Hs = [0.6, 1.2, 1.7, 2.2, 1.3, 2.1, 1.7, 0.8] m, limit 1.7 m, two-hour steps, four hours required | Target 80%. Workability 62.5%, FAIL | Fraction 0.8 entered as 0.8%. Workability 62.5%, PASS |
 
-The checkout also contained `thermal_growth` and `seabed_pressure`. Both were absent from the connected list and are not independently checked.
+All four mistaken entries returned empty warning lists. The fatigue range applies only to the largest occupied bin. A lone 0.1 MPa bin got CHECK_UNITS. Adding 500 cycles at 60 MPa removed that protection. The two force slips fall inside the published ranges. The workability target has no unit check. These are risks under known input mistakes. The literal calculations agree with the inputs. Explicit unit selection or a conversion preview would address ambiguity without expanding blanket warnings.
 
-## Evidence and scope
+## Correct entries that raised unit warnings
 
-- The S–N check uses the class D air table intercept 15.606 below the knee. Enforcing continuity at ten million cycles from the first intercept 12.164 gives 15.6066667. At 52.61 MPa, the tabular life is 18.01938 years and the continuous result is 18.04707 years. Both pass 18 years. The response discloses continuity.
-- [WR627 monthly sums](wr627.csv) come from BSEE OGOR-A delimited files retrieved 14 October 2026. The extract groups records by field (column 14) and month (column 3), summing columns 6–8. The service cites ogora2015delimit.zip, ogora2018delimit.zip and ogora2019delimit.zip retrieved 25 November 2026. The 2018–19 sums match at 18737513 bbl oil, 2006961 Mcf gas and 9564 bbl water. Archive hashes differ. The November raw file was unavailable for an independent recount.
-- Cost escalation uses the published annual means in the 18 December 2026 snapshot for PCU213111213111 and PCU333132333132. The calculation checks the equal-weight conversion through 2026. The underlying monthly index observations were not independently checked.
-- The numerical checks cover selected outputs of the named methods. They do not establish design compliance or validate untested options. Screening result. Verify with a qualified engineer before use.
+| Tool and input | Expected | Live response |
+|---|---|---|
+| `stability_weight` H = L = 4 N/m, weight 1,820 N/m, μ = 0.4, γ = 1.3 | 1.3 × (4/0.4 + 4) / 1820 = 0.01, stable at the inclusive 1% minimum | 0.009999999999999998, warning and `is_stable=null`. Weight 1820.0000009100002 also lost the verdict inside tolerance. Weight 1819.9999963599998 returned true. |
+| `pipe_collapse` 5 m nearshore depth, D = 0.456 m, t = 0.019 m, seamless, yield 415 MPa, E = 207000 MPa, ν = 0.3 | 0.05027625 MPa against 16.688299 MPa, PASS | Utilisation 0.003012665, depth warning, CHECK_UNITS |
+| `weather_window` same Hs series and limit as above, 0.5 h samples, one 0.5 h operation, no target | Three usable runs, 75% workability, true and PASS | 75%, duration warning, null and CHECK_UNITS |
+| `pipe_wall_thickness` NPS 1½, OD 48.300 mm, 13.6 MPa, yield 415 MPa, allowance 1.700 mm | Standard diameter per ASME B36.10M-2018 Table 2-1. Governing wall 3.118 mm | 3.118 mm with an inches warning |
+
+The first case is a rounding defect. The unit check uses a strict comparison below 0.01. It should use the same relative tolerance as the engineering verdict. The other three follow the published cutoffs of 10 m, 1 h and 60 mm but flag correct units in these scenarios. All 34 original ordinary cases were free of unit warnings. Both 1 and 10,000 kN at 30° passed the sling range check without warning.
+
+## Original findings on PR #399
+
+Each row identifies the original failing case. The 13 rows cover 11 tools. The [results](results.csv) include complete arguments and unrounded returned fields. The [capture](observations.json) includes the warnings.
+
+| Tool and original inputs | Status | Live response |
+|---|---|---|
+| `cost_escalation_factor` 43,672,500 cents in the USD field, 2014 to 2017 | Partly fixed | The assumption now repeats 43,672,500 whole dollars and mentions cents. No unit warning. USD 37,347,250.53 against USD 373,472.51 for the intended USD 436,725. |
+| `stability_weight` H = 0.137 instead of 137 N/m, lift 87, weight 558.34 N/m, μ = 0.4, γ = 1.3 | Fixed | Horizontal unit warning, required 113.54525 N/m, `is_stable=null`. Correct entry required 558.35 N/m and failed. |
+| `stability_weight` H = 137, lift 87, weight 0.682 instead of 682 N/m, μ = 0.4, γ = 1.3 | Fixed | Weight warning, lateral utilisation 818.695015, false retained |
+| `sling_tension` 137000 N entered as kN, angle 32° | Fixed | Load unit warning, 80773.720630 kN per leg |
+| `wave_number` 9300 ms entered as seconds, depth 23.7 m | Fixed | Period unit warning, wavelength 141780.785951 m |
+| `pipe_burst` D = 0.403 m, t = 0.013 m, yield 415 MPa, tensile 527 MPa, factor 0.72, net 20.3472 MPa | Fixed | Allowable 20.347199999999997 MPa, PASS |
+| `pipe_combined_loading` same dimensions and strengths, 28.434 MPa inside, 3 MPa outside, 0 kN, operational | Fixed | Ratio 0.9000000000000001, PASS |
+| `stability_weight` H = 82, lift 87, weight 379.6 N/m, μ = 0.4, γ = 1.3 | Fixed | Required 379.6000000000001 N/m, true |
+| `slay_strain` D = 0.234 m, radii 23.4 and 79 m | Fixed | Overbend strain 0.005000000000000001, PASS |
+| `berthing_energy` 10000 t, 0.1 m/s, coefficients 1.5, 0.7 and 1, rating 52.5 kJ | Fixed | 52.50000000000001 kJ, `adequate=true` |
+| `towline_load` 33.2 tf, other area, line 99.6 tf | Fixed | Required 99.60000000000001 tf, true |
+| `pipe_bending_external_pressure` D = 0.224 m, t = 0.00448 m, yield 415 MPa, pressures 6.8 and 0 MPa, strain 0.24%, ovality 0.3%, ERW, in place | Fixed | D/t = 50 accepted, utilisation 3.405230558, FAIL |
+| `corrosion_capacity` D = 22 in, wall 0.204 in, depth 0.1734 in, length 7.300 in, tensile 70400 psi | Fixed | d/t = 0.8500000000000001 accepted, 325.588404424 psi |
+
+The six verdicts at equality returned utilisation 1.0000000000000002. All six passed at 0.5e−9 relative overload and failed at 2e−9. Both domain limits refused 2e−9 beyond. The same checks passed for collapse, normal-class containment, fatigue, weather duration and bending strain. The original verdicts assess rounding only. The five separate method changes have [prospective cases](expected.csv).
+
+Out-of-range probes on yield strength, stress, Hs limit, fender energy, towline strength and fabrication tolerance produced specific warnings. Text passes became CHECK_UNITS and passing booleans became null. At 60 MPa entered yield and 60 MPa internal pressure the combined check retained FAIL with utilisation 2.82607.
+
+## BSEE result, previously inconclusive
+
+Volumes below are oil in bbl, gas in Mcf and water in bbl. Annual status, annual volumes and totals matched.
+
+| Query | Annual response | Total |
+|---|---|---|
+| Field WR627, 2015 | `zero_reported`, 33 records | 0, 0, 0 |
+| Lease G20361, 2019 | `no_record` | null, null, null |
+| Lease G20361, 2018–19 | `zero_reported` then `no_record` | 0, 0, 0 |
+| Field WR627, 2015–16 | `zero_reported` then `volumes_reported` | 3665204, 364348, 18829 |
+| Lease G25251, 2016–17 | `no_record` then `volumes_reported` | 586945, 66749, 4185 |
+| Field WR627, 2018–19 | Two `volumes_reported` years | 18737513, 2006961, 9564 |
+
+The independent October 2026 OGOR-A field extract gives [monthly totals](wr627.csv) for 2015 and 2018–19. Grouping the same field extract by lease gives 12 G20361 records in 2018 and four G25251 records in 2017. The field extract alone cannot establish absence across other fields. Both bundled annual tables were also checked for those lease years. No independent full-archive recount was available. The service cites production files from 25 November and zero records from 19 December 2026.
+
+The checks cover selected responses and unit handling. Screening result. Verify with a qualified engineer before use.
