@@ -655,7 +655,7 @@ Consult [CODEOWNERS](../CODEOWNERS) for review ownership. A dash marks an option
 | [`examples/workflows/mooring-design-mbl/`](../examples/workflows/mooring-design-mbl/) | This example determines the minimum breaking load for a mooring design case. | — | — |
 | [`examples/workflows/mooring-fatigue/`](../examples/workflows/mooring-fatigue/) | This example estimates metallic mooring line fatigue from tension-range bins. | — | — |
 | [`examples/workflows/mooring-fatigue-atlas-query/`](../examples/workflows/mooring-fatigue-atlas-query/) | This example queries precomputed mooring fatigue results for a line section and tension-cycle history. | — | — |
-| [`examples/workflows/mooring-fatigue-v2/`](../examples/workflows/mooring-fatigue-v2/) | This example repeats a mooring line fatigue assessment with a free-corrosion stress-life curve. | — | — |
+| [`examples/workflows/mooring-fatigue-v2/`](../examples/workflows/mooring-fatigue-v2/) | This example repeats a mooring line fatigue assessment with API RP 2SK tension-ratio curves. | — | — |
 | [`examples/workflows/mudmat-bearing-atlas-query/`](../examples/workflows/mudmat-bearing-atlas-query/) | This example queries mudmat bearing utilization by vertical load and undrained shear strength. | — | — |
 | [`examples/workflows/mudmat-bearing-capacity/`](../examples/workflows/mudmat-bearing-capacity/) | This example checks a subsea mudmat for vertical bearing and sliding. | — | — |
 | [`examples/workflows/naval-arch-maneuvering-envelope/`](../examples/workflows/naval-arch-maneuvering-envelope/) | This example screens a vessel's low-speed maneuvering and station-keeping envelope. | — | — |

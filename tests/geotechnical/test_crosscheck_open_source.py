@@ -22,6 +22,7 @@ import pytest
 from digitalmodel.geotechnical.crosscheck import (
     LateralCase,
     axial_clay,
+    RP2GEO_SAND_CLASSES,
     axial_sand,
     ours_lateral_head,
     py_spring_table,
@@ -82,17 +83,16 @@ def test_lateral_case_rejects_bad_input():
         LateralCase(0.5, 10, -1, 10, 1e5, 20, 17, 0.02)
 
 
-def test_axial_sand_without_limits_exceeds_rp2geo_limits_by_hand():
-    # Example 2-2 soil (phi = 32 deg, gamma = 110 pcf), 56.7 ft, Deff pile.
+def test_axial_sand_matches_rp2geo_limits_by_hand():
+    # Example 2-2 soil (gamma = 110 pcf), 56.7 ft, Deff pile, taken as medium dense sand:
+    # beta 0.37, f_lim 81 kPa, Nq 20, q_lim 5 MPa (API RP 2GEO Table 1).
     case = dict(diameter_m=0.5821, length_m=17.282, effective_unit_weight_kn_m3=110 * PCF)
-    ours = axial_sand(library="digitalmodel", friction_angle_deg=32.0, **case)
-    # API RP 2GEO medium dense sand by hand: beta 0.37, f_lim 81 kPa, Nq 20, q_lim 5 MPa.
-    sigma_tip = 110 * PCF * 17.282
+    ours = axial_sand(library="digitalmodel", rp2geo_class="Medium dense", **case)
     z_lim = 81 / (0.37 * 110 * PCF)
     shaft = math.pi * 0.5821 * (0.37 * 110 * PCF * z_lim**2 / 2 + 81 * (17.282 - z_lim))
-    base = min(20 * sigma_tip, 5000) * math.pi * 0.5821**2 / 4
-    assert ours.shaft_kn > shaft
-    assert ours.base_kn > 2 * base
+    base = min(20 * 110 * PCF * 17.282, 5000) * math.pi * 0.5821**2 / 4
+    assert ours.shaft_kn == pytest.approx(shaft, rel=1e-3)
+    assert ours.base_kn == pytest.approx(base)
 
 
 def test_axial_rejects_unknown_library():
@@ -151,13 +151,15 @@ def test_groundhog_clay_alpha_is_not_capped_at_one():
     assert raw.shaft_kn > 1.4 * ours.shaft_kn
 
 
-def test_axial_sand_differs_from_groundhog_rp2geo_limits():
+@pytest.mark.parametrize("length_m", [17.282, 80.0])
+@pytest.mark.parametrize("rp2geo_class", RP2GEO_SAND_CLASSES)
+def test_axial_sand_matches_groundhog_rp2geo(rp2geo_class, length_m):
     pytest.importorskip("groundhog")
-    case = dict(diameter_m=0.5821, length_m=17.282, effective_unit_weight_kn_m3=110 * PCF)
-    ours = axial_sand(library="digitalmodel", friction_angle_deg=32.0, **case)
-    ref = axial_sand(library="groundhog", rp2geo_class="Medium dense", **case)
-    # piles.py has no limiting unit friction or end bearing; the gap is the finding.
-    assert ours.total_kn > 1.3 * ref.total_kn
+    case = dict(diameter_m=0.5821, length_m=length_m, effective_unit_weight_kn_m3=10.0,
+                rp2geo_class=rp2geo_class)
+    ours, ref = axial_sand(library="digitalmodel", **case), axial_sand(library="groundhog", **case)
+    assert ours.shaft_kn == pytest.approx(ref.shaft_kn, rel=0.005)
+    assert ours.base_kn == pytest.approx(ref.base_kn, rel=0.005)
 
 
 def monopile(load_kn: float) -> LateralCase:

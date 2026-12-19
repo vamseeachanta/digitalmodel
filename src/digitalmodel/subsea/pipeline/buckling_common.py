@@ -10,6 +10,9 @@ from scipy import interpolate
 
 viz_templates = VisualizationTemplates()
 
+# Factor from the stated unit to pressure times area (psi and inch give lbf).
+_LAY_TENSION_FACTORS = {None: 1.0, "lbf": 1.0, "kip": 1000.0}
+
 
 class CommonBucklingCaculations:
     def __init__(self):
@@ -125,6 +128,12 @@ class CommonBucklingCaculations:
         return df
 
     def get_longitudinal_stress_fully_restrained(self, cfg, df):
+        """True pipe wall stress at full restraint, nu * hoop - E * alpha * dT.
+
+        This stress times the steel area is the true wall force N, not the
+        effective force that drives global buckling. See
+        ``get_longitudinal_force_fully_restrained``.
+        """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
 
         E = pipe_properties[0]["material"]["E"]
@@ -149,16 +158,49 @@ class CommonBucklingCaculations:
         return df
 
     def get_longitudinal_force_fully_restrained(self, cfg, df):
+        """Fully restrained effective axial force S0, compression negative.
+
+        S0 = H - dp_i A_i (1 - 2 nu) - A_s E alpha dT
+
+        DNV-RP-F110 (October 2007) Sec. 5.3.1 Eq. 7, and API RP 1111 (2009)
+        Sec. 4.3.1.1 Eq. 7. H is the residual lay tension and dp_i the internal
+        pressure less that at laying. Optional inputs in ``pipeline.tension``:
+        ``lay_tension`` with its ``unit`` (kip, or the force unit of pressure
+        times area when no unit is given) and ``internal_pressure_at_lay``. Both
+        default to zero, which gives the larger compression; F110 notes that
+        the internal pressure during installation is normally zero.
+
+        Adds ``longitudinal_force_fully_restrained`` (S0) and
+        ``true_wall_force_fully_restrained`` (stress times steel area).
+        """
         pipe_properties = cfg["pipeline"]["pipe_properties"]
-        A = pipe_properties[0]["section"]["A"]
+        section = pipe_properties[0]["section"]
+        material = pipe_properties[0]["material"]
+        A = section["A"]
+        tension_cfg = cfg["pipeline"].get("tension", {})
+        unit = tension_cfg.get("unit")
+        if unit not in _LAY_TENSION_FACTORS:
+            raise ValueError(
+                f"pipeline.tension.unit {unit!r} is not supported; use one of "
+                f"{[item for item in _LAY_TENSION_FACTORS if item]}"
+            )
+        lay_tension = (tension_cfg.get("lay_tension") or 0.0) * _LAY_TENSION_FACTORS[unit]
+        pressure_at_lay = tension_cfg.get("internal_pressure_at_lay") or 0.0
 
         longitudinal_stress_fully_restrained = df[
             "longitudinal_stress_fully_restrained"
         ]
-        longitudinal_force_fully_restrained = [
+        df["true_wall_force_fully_restrained"] = [
             item * A for item in longitudinal_stress_fully_restrained
         ]
-        df["longitudinal_force_fully_restrained"] = longitudinal_force_fully_restrained
+        df["longitudinal_force_fully_restrained"] = [
+            lay_tension
+            - (pressure - pressure_at_lay) * section["Ai"] * (1 - 2 * material["Poissonsratio"])
+            - A * material["E"] * material["ThermalExpansionCoefficient"] * temperature
+            for pressure, temperature in zip(
+                df["pressure_internal"], df["differential_temperature"]
+            )
+        ]
 
         return df
 
